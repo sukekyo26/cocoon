@@ -3,10 +3,10 @@ module github.com/sukekyo26/cocoon
 go 1.27.2
 
 require (
-	github.com/charmbracelet/bubbles v1.0.0
-	github.com/charmbracelet/bubbletea v1.3.10
-	github.com/charmbracelet/huh v1.0.0
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/bubbles v1.0.1
+	github.com/charmbracelet/bubbletea v1.3.11
+	github.com/charmbracelet/huh v1.0.1
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/x/exp/teatest v0.0.0-20260924144451-d676b019604b
 	github.com/google/go-cmp v0.7.0
 	github.com/mattn/go-isatty v0.0.24
