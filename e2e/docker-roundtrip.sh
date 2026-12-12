@@ -366,6 +366,13 @@ fi
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
+# Files only their owner may read in a synced volume, for the image-sync
+# check after the sudo checks below.
+cat >>cocoon.toml <<'EOF_DOCKERFILE'
+
+[dockerfile]
+post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f"""
+EOF_DOCKERFILE
 "$COCOON" gen
 
 # Surface the generated artifacts to the CI log so PR reviewers can read
@@ -735,4 +742,34 @@ case "$SUDO_MODE" in
       }
     ;;
 esac
+
+# Image-sync copy on the first start after the image changes, without a
+# rebuild: make the ~/.local volume look like an older image's (stale stamp,
+# a file missing) and restart. The entrypoint must extract the root-owned
+# snapshot as the remapped user, keep the owner-only modes, warn about
+# nothing, and record the image's stamp.
+docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec'
+docker compose -f .devcontainer/docker-compose.yml restart dev
+sync_state=""
+sync_want="700 $host_uid 600 $host_uid "
+for _ in $(seq 1 30); do
+  sync_state="$(docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+    sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && cd ~/.local/share/cocoon-e2e && stat -c "%a %u" sec sec/f' 2>/dev/null | tr '\n' ' ' || true)"
+  [ "$sync_state" = "$sync_want" ] && break
+  sleep 1
+done
+test "$sync_state" = "$sync_want" ||
+  {
+    echo "image-sync copy failed: got '${sync_state}', want a stamp match and '${sync_want}'" >&2
+    docker compose -f .devcontainer/docker-compose.yml logs dev >&2 || true
+    exit 1
+  }
+sync_logs="$(docker compose -f .devcontainer/docker-compose.yml logs dev 2>&1)"
+if grep -q 'could not refresh' <<<"$sync_logs"; then
+  echo "image-sync copy printed a warning:" >&2
+  printf '%s\n' "$sync_logs" >&2
+  exit 1
+fi
+
 # trap EXIT (installed after `up -d` above) runs `down -v` on exit.
