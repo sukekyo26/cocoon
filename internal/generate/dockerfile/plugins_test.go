@@ -956,9 +956,13 @@ func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
 			if !slices.Equal(got[0].Args, tc.wantArgs) {
 				t.Errorf("args = %v, want %v", got[0].Args, tc.wantArgs)
 			}
+			keys, ok := tc.wantArgs[3].(string)
+			if !ok {
+				t.Fatalf("wantArgs[3] = %v, want the checksum keys string", tc.wantArgs[3])
+			}
 			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
 				msg := i18n.New(lang).Msg(got[0].Code, got[0].Args...)
-				if strings.Contains(msg, "%!") || !strings.Contains(msg, tc.wantArgs[3].(string)) {
+				if strings.Contains(msg, "%!") || !strings.Contains(msg, keys) {
 					t.Errorf("%s message renders badly: %s", lang, msg)
 				}
 			}
