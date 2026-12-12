@@ -28,7 +28,7 @@
 #                   the live kernel flag, and sudo behaviour match the mode.
 #   LOGIN_SHELL     bash (default) | zsh | fish, passed to `cocoon init --shell`.
 #                   Every loaded image is checked with e2e/check-rc-duplicates.sh
-#                   in this shell. zsh / fish builds read the bash cache scope
+#                   and e2e/check-login-path.sh in this shell. zsh / fish builds read the bash cache scope
 #                   and write none, so they do not grow the GHA cache.
 #
 # The presets differ in cost / coverage:
@@ -37,10 +37,11 @@
 #     family) is exercised on every PR.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
 #     image on debian 12, build-only (BUILD_ONLY): the install RUN succeeding
-#     and the rc-file check below passing are the checks, so the round-trip
-#     is skipped and the image is removed right after the check. This
-#     is the CI plugin canary — one job per catalog plugin so a failure names
-#     the culprit and no all-plugins image ever has to be loaded. Run per
+#     and the rc-file and login PATH checks below passing are the checks, so
+#     the round-trip is skipped and the image is removed right after the
+#     checks. This is the CI plugin canary — one job per catalog plugin so a
+#     failure names the culprit and no all-plugins image ever has to be
+#     loaded. Run per
 #     changed plugin on PRs and across the whole catalog on the weekly cron.
 #   - amd64-full / arm64-full — every catalog plugin enabled in ONE image,
 #     pinned to pin_entries below (un-pinned plugins float to LATEST). These
@@ -282,11 +283,12 @@ case "$PRESET" in
     plugins="$PLUGIN"
     pins="$(pins_for "$PLUGIN")"
     methods=""
-    # Plugin verification == build success + the rc check. The runtime
-    # round-trip (compose up + exec) only asserts plugin-independent
+    # Plugin verification == build success + the rc and login PATH checks.
+    # The runtime round-trip (compose up + exec) only asserts plugin-independent
     # entrypoint / UID-remap / no-new-privileges properties, which the
     # minimal preset and the --sudo none matrix already cover, so single
-    # skips it: build the install RUN, check the rc files, discard the image.
+    # skips it: build the install RUN, check the rc files and login PATH,
+    # discard the image.
     BUILD_ONLY=1
     ;;
   *)
@@ -596,14 +598,24 @@ if [ "$rc_check_rc" -ne 0 ]; then
   exit 1
 fi
 
-# BUILD_ONLY (single preset): the install RUN succeeded and the rc check
-# passed, which is the whole verification. The round-trip below exercises
+# A login shell (bash -lc, sh -lc) must keep every directory of the image's
+# PATH; Debian's /etc/profile resets it.
+login_path_rc=0
+docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" <"$script_dir/check-login-path.sh" || login_path_rc=$?
+if [ "$login_path_rc" -ne 0 ]; then
+  echo "::error::login PATH check failed (exit ${login_path_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# BUILD_ONLY (single preset): the install RUN succeeded and the rc and login
+# PATH checks passed, which is the whole verification. The round-trip below exercises
 # plugin-independent entrypoint / UID-remap / no-new-privileges behaviour
 # (covered by the minimal and --sudo none presets), so drop the image and
 # stop here.
 if [ -n "${BUILD_ONLY:-}" ]; then
   docker image rm "$image_name" >/dev/null
-  echo "build-only: install RUN and rc check passed for plugin '${PLUGIN}' (${PIN_MODE}, ${LOGIN_SHELL}); skipping runtime round-trip"
+  echo "build-only: install RUN, rc and login PATH checks passed for plugin '${PLUGIN}' (${PIN_MODE}, ${LOGIN_SHELL}); skipping runtime round-trip"
   exit 0
 fi
 
