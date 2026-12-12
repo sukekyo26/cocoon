@@ -368,12 +368,15 @@ fi
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
-# Files only their owner may read in a synced volume, and a volume mounted
-# below it, for the image-sync check after the sudo checks below.
+# Files only their owner may read in a synced volume, a volume mounted below
+# it, and a dir a root step makes in it, for the image-sync checks after the
+# sudo checks below.
 cat >>cocoon.toml <<'EOF_DOCKERFILE'
 
 [dockerfile]
-post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f && echo image >~/.local/share/cocoon-e2e/nested/img"""
+post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f && echo image >~/.local/share/cocoon-e2e/nested/img
+USER root
+RUN mkdir /home/${USERNAME}/.local/share/cocoon-e2e/rootdir && echo r >/home/${USERNAME}/.local/share/cocoon-e2e/rootdir/f"""
 EOF_DOCKERFILE
 # Some images' init already writes [volumes] (golang's ~/go): add to it.
 # shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
@@ -785,5 +788,22 @@ if grep -q 'could not refresh' <<<"$sync_logs"; then
   printf '%s\n' "$sync_logs" >&2
   exit 1
 fi
+
+# Image-sync without a uid remap (a host uid of 1000, which the runner's uid
+# is not): a new volume holds the image's files as Docker copied them, with
+# the dir the root step made. After a stale stamp, the next start must copy
+# the snapshot over them without a warning.
+noremap_vol="cocoon-e2e-noremap-$$"
+trap 'docker compose -f .devcontainer/docker-compose.yml down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
+noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 "$image_name")
+"${noremap_run[@]}" sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp'
+noremap_rc=0
+noremap_out="$("${noremap_run[@]}" sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && echo stamp-match' 2>&1)" || noremap_rc=$?
+test "$noremap_rc" -eq 0 && test "$noremap_out" = "stamp-match" ||
+  {
+    echo "image-sync copy without a uid remap failed (rc=$noremap_rc), want only 'stamp-match':" >&2
+    printf '%s\n' "$noremap_out" >&2
+    exit 1
+  }
 
 # trap EXIT (installed after `up -d` above) runs `down -v` on exit.

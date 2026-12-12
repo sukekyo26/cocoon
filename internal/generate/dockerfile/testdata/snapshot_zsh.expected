@@ -697,7 +697,11 @@ ENV PATH="$PATH:/home/${USERNAME}/.cargo/bin:/home/${USERNAME}/.local/bin:/home/
 # stamp is written: a partial copy must not carry the stamp into the volume,
 # or the next start would skip the retry. The dir's stamp belongs to the user,
 # who rewrites it after each copy. Only a missing dir is created: install -d
-# would also reset an existing one's mode.
+# would also reset an existing one's mode. Every entry in a dir that is not
+# the user's (a root step or plugin may leave some) is given to the user first:
+# the user extracts the snapshot and could not replace it in the volume. A
+# hard-linked file is first replaced by a copy, so the chown cannot reach its
+# other names outside the dir on a storage driver that keeps the link.
 USER root
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the image-sync snapshot, not '$home_want' (the passwd home). An ENV HOME in a plugin's [install.env] changed it." >&2; exit 1; fi && \
@@ -707,6 +711,9 @@ RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     for d in .local .proto; do \
       dir="/home/${USERNAME}/$d"; \
       { [ -d "$dir" ] || install -d -o "${USERNAME}" -g "${USERNAME}" "$dir"; } && \
+      find "$dir/" -type f -links +1 \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) \
+        -exec sh -c 'for f; do cp -p "$f" "$f.cocoon-unlink" && mv -f "$f.cocoon-unlink" "$f" || exit 1; done' sh {} + && \
+      find "$dir/" \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) -exec chown -h "${USERNAME}:${USERNAME}" {} + && \
       tar --numeric-owner -C "$dir" -cf "/home/${USERNAME}/.image-sync/files/$d.tar" . && \
       printf '%s\n' "$stamp" >"$dir/.cocoon-image-stamp" && \
       chown "${USERNAME}:${USERNAME}" "$dir/.cocoon-image-stamp" && \

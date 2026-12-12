@@ -195,6 +195,18 @@ adheres to [Semantic Versioning](https://semver.org/).
   as it is, so such a volume no longer receives the image's new files after a
   rebuild, and the parent directories belong to the user.
 
+- Fix the copy of the image's files into `~/.local` (and into the volumes a
+  plugin lists in `[install].refresh_volumes`) failing with a warning on
+  every start after a rebuild, without a UID/GID remap (a host UID of 1000),
+  when a root step in `[dockerfile].post_plugins` or a plugin that installs
+  as root had created a directory in it. The build now gives the user every
+  file and directory in these directories before the copy is taken, so what
+  you create there as root belongs to the user, and the setuid and setgid bits
+  and file capabilities on such files are dropped. A volume made by an image
+  built before this fix in that setup keeps warning; recreate it with
+  `.devcontainer/manage.sh clean volumes` (this deletes the data in this
+  project's volumes).
+
 - Fix `docker compose up` of a cocoon project started from inside another
   cocoon container using the outer container's service name for
   `container_name` and the volume names, which made the start fail on a
