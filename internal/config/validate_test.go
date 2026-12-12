@@ -1700,9 +1700,12 @@ func TestValidate_ContainerEnv(t *testing.T) {
 		codeReplace    = "err_field_container_env_path_replaces"
 		codeReserved   = "err_field_container_env_key_reserved"
 		codeKey        = "err_field_map_key_pattern"
+		codeBrace      = "err_field_container_env_value_brace"
 	)
+	// raw, when set, is the TOML literal of the value: strconv.Quote
+	// writes control chars as \xNN, which TOML rejects.
 	cases := []struct {
-		name, key, value, code string
+		name, key, value, raw, code string
 	}{
 		{name: "append-path", key: "PATH", value: "$PATH:/home/${USERNAME}/bin"},
 		{name: "braced-path", key: "PATH", value: "${PATH}:/x"},
@@ -1727,7 +1730,19 @@ func TestValidate_ContainerEnv(t *testing.T) {
 		{name: "carriage-return", key: "TOOL_DIR", value: "a\rb", code: codeUnsafe},
 		{name: "path-replaced", key: "PATH", value: "/home/${USERNAME}/bin", code: codeReplace},
 		{name: "path-lookalike", key: "PATH", value: "$PATHS:/x", code: codeReplace},
+		{name: "tab", key: "TOOL_DIR", raw: `"a\tb"`},
+		{name: "nul", key: "TOOL_DIR", raw: `"a\u0000b"`, code: codeUnsafe},
+		{name: "c0", key: "TOOL_DIR", raw: `"a\u0001b"`, code: codeUnsafe},
+		{name: "del", key: "TOOL_DIR", raw: `"a\u007fb"`, code: codeUnsafe},
+		{name: "default-modifier", key: "PATH", value: "${PATH:-/usr/bin}:/x"},
+		{name: "alt-modifier", key: "TOOL_FLAGS", value: "${TOOL_FLAGS:+$TOOL_FLAGS }-v"},
+		{name: "unclosed-brace", key: "PATH", value: "${PATH", code: codeBrace},
+		{name: "unclosed-modifier", key: "PATH", value: "$PATH:${X:-/a", code: codeBrace},
+		{name: "empty-brace", key: "TOOL_DIR", value: "${}/x", code: codeBrace},
+		{name: "digit-brace", key: "TOOL_DIR", value: "${1}/x", code: codeBrace},
+		{name: "other-modifier", key: "TOOL_DIR", value: "${X#pre}", code: codeBrace},
 		{name: "key-home", key: "HOME", value: "/x", code: codeReserved},
+		{name: "key-username", key: "USERNAME", value: "other", code: codeReserved},
 		{name: "key-user", key: "USER", value: "x", code: codeReserved},
 		{name: "key-cocoon", key: "COCOON_X", value: "x", code: codeReserved},
 		{name: "key-digit", key: "1BAD", value: "x", code: codeKey},
@@ -1736,8 +1751,12 @@ func TestValidate_ContainerEnv(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			lit := tc.raw
+			if lit == "" {
+				lit = tomlQuote(tc.value)
+			}
 			body := minimalWorkspace() + "\n[container.env]\n" +
-				tomlQuote(tc.key) + " = " + tomlQuote(tc.value) + "\n"
+				tomlQuote(tc.key) + " = " + lit + "\n"
 			err := loadWS(t, body)
 			if tc.code == "" {
 				require.NoError(t, err)
@@ -1772,11 +1791,11 @@ func TestValidate_ContainerEnvLoads(t *testing.T) {
 func TestValidate_ContainerEnvMessagesLocalized(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() + "\n[container.env]\n" +
-		"A = \"$HOME/x\"\nB = \"$(id)\"\nC = \"~/x\"\nHOME = \"/x\"\nPATH = \"/x\"\n"
+		"A = \"$HOME/x\"\nB = \"$(id)\"\nC = \"~/x\"\nD = \"${X\"\nHOME = \"/x\"\nPATH = \"/x\"\n"
 	err := loadWS(t, body)
 	var verr *config.ValidationError
 	require.ErrorAs(t, err, &verr)
-	require.Len(t, verr.Errors, 5)
+	require.Len(t, verr.Errors, 6)
 	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
 		cat := i18n.New(lang)
 		for _, fe := range verr.Errors {

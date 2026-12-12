@@ -1547,3 +1547,36 @@ func TestGenerate_ContainerEnvEmpty(t *testing.T) {
 		t.Error("an empty [container.env] must render the same Dockerfile as none")
 	}
 }
+
+// TestGenerate_ContainerEnvReservesLaterArgs pins that every ARG the
+// Dockerfile still reads after the [container.env] ENV is a reserved
+// [container.env] key: an ENV wins over an ARG of the same name, so
+// `USERNAME = "other"` would change the later USER, WORKDIR and RUN steps.
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnvReservesLaterArgs(t *testing.T) {
+	const marker = "COCOON_TEST_MARKER"
+	df := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{marker: "x"}
+	}, nil, warn.New())
+	at := strings.Index(df, marker+`="x"`)
+	if at < 0 {
+		t.Fatal("Dockerfile has no [container.env] ENV")
+	}
+	_, stage, ok := strings.Cut(df, "\nFROM ")
+	if !ok {
+		t.Fatal("Dockerfile has no FROM")
+	}
+	after := df[at:]
+	args := regexp.MustCompile(`(?m)^ARG ([A-Za-z_][A-Za-z0-9_]*)`).FindAllStringSubmatch(stage, -1)
+	if len(args) == 0 {
+		t.Fatal("no ARG after FROM; the check would prove nothing")
+	}
+	for _, m := range args {
+		name := m[1]
+		used := regexp.MustCompile(`\$\{?` + name + `\b`).MatchString(after)
+		if used && !config.ContainerEnvKeyReserved(name) {
+			t.Errorf("ARG %s is read after [container.env] but is not a reserved key", name)
+		}
+	}
+}
