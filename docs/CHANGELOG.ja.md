@@ -90,6 +90,12 @@ cocoon の主要な変更を記録します。フォーマットは
   公開した値と照らしたものではない。後のビルドでファイルが変わったことに気付けるだけである。
   checksum は版を pin してから設定する (pin なしでは次のリリースで合わなくなる)。
 
+- `android-sdk` プラグインを、arm64 で pin が無いとき、ダウンロードの前に止めて pin を
+  求めるよう変更。最新の command-line tools の `sdkmanager` は x86-64 のバイナリ
+  `bin/android` を動かすため、arm64 には入らない。`[plugins].enable` で Java だけの
+  リリース (例 `"android-sdk=14742923"`、20.0) を pin する。pin したリリースが arm64 で
+  `sdkmanager` で失敗し、`bin/android` を含むときは、エラーがそのことを言うようになった。
+
 - **BREAKING**: `rtk` プラグインを、arm64 でも amd64 と同じ静的リンク (musl) のビルドを
   入れるよう変更。これまで入れていた glibc のビルドは glibc 2.39 が要るため、Debian 12 と
   Ubuntu 22.04 では動かなかった。rtk が arm64 の静的リンクのビルドを出すのは 1.2.0 からなので、
@@ -202,6 +208,15 @@ cocoon の主要な変更を記録します。フォーマットは
   checksum が記録されていません。amd64 向けにビルドする場合、install ステップはこのリリース
   について upstream が公開する checksum でダウンロードを検証し、…`)。scaffold で作った
   プラグインは、その `plugin.toml` に `upstream_checksum = true` を足すまで前の警告のまま。
+
+- `android-sdk` プラグインが `latest` で
+  `failed to resolve latest commandline-tools BUILD_NUMBER` と出てビルドに失敗する
+  不具合を修正。ダウンロードページがビルド番号を出さなくなったため、install ステップは
+  SDK リポジトリの XML (`repository2-3.xml`) から読むようになった。最新の command-line
+  tools (24.0) は、ビルドのログに `sdkmanager` と `--licenses` の非推奨の警告と Android CLI の
+  metrics の案内を出し、存在しないパッケージ id でも終了コード 0 を返す。install ステップは
+  `api_level`・`build_tools`・`extra_packages` の各パッケージが入ったかを確かめ、入らなかった
+  id を挙げて止まるようになった。
 
 - `plugin.toml` と `cocoon.toml` の検証のエラーが、項目の名前を 2 回言う不具合を修正。
   `install.volumes: volumes に重複したエントリが含まれています` は

@@ -18,7 +18,9 @@ import (
 // levels up.
 const (
 	arm64ExcludePath     = "../../e2e/arm64-exclude.txt"
+	arm64PinOnlyPath     = "../../e2e/arm64-pin-only.txt"
 	pluginE2EExcludePath = "../../e2e/plugin-e2e-exclude.txt"
+	dockerRoundtripPath  = "../../e2e/docker-roundtrip.sh"
 )
 
 // readE2EIDList parses a shared id list the same way the shell consumers
@@ -61,11 +63,13 @@ func catalogIDs(t *testing.T) map[string]bool {
 
 // e2eExcludeLists are the shared exclude files: arm64-exclude.txt drops
 // arm64-unsafe plugins from arm64 e2e (plugin-e2e.yml's arm64 matrix and
-// docker-roundtrip.sh arm64-full); plugin-e2e-exclude.txt drops too-heavy
-// plugins from plugin-e2e.yml's automatic runs.
+// docker-roundtrip.sh arm64-full); arm64-pin-only.txt drops the arm64 latest
+// run of plugins whose latest does not install on arm64;
+// plugin-e2e-exclude.txt drops too-heavy plugins from plugin-e2e.yml's
+// automatic runs.
 //
 //nolint:gochecknoglobals // table shared by the guards below.
-var e2eExcludeLists = []string{arm64ExcludePath, pluginE2EExcludePath}
+var e2eExcludeLists = []string{arm64ExcludePath, arm64PinOnlyPath, pluginE2EExcludePath}
 
 // TestE2EExcludeIDsExist guards that every id in each exclude file is a real
 // embedded catalog plugin, so a renamed/removed plugin cannot leave a stale
@@ -114,5 +118,36 @@ func TestArm64ExcludeCoversAmd64OnlyPlugins(t *testing.T) {
 			require.Containsf(t, excluded, id,
 				"%s declares no arm64 in [metadata].arches; add it to %s", id, arm64ExcludePath)
 		}
+	}
+}
+
+// pinEntryIDs reads the plugin ids of docker-roundtrip.sh's pin_entries array.
+func pinEntryIDs(t *testing.T) []string {
+	t.Helper()
+	data, err := os.ReadFile(dockerRoundtripPath)
+	require.NoError(t, err)
+	_, rest, found := strings.Cut(string(data), "\npin_entries=(\n")
+	require.Truef(t, found, "%s has no pin_entries=( array", dockerRoundtripPath)
+	body, _, found := strings.Cut(rest, "\n)\n")
+	require.Truef(t, found, "%s pin_entries array is not closed", dockerRoundtripPath)
+	var ids []string
+	for line := range strings.SplitSeq(body, "\n") {
+		id, _, _ := strings.Cut(strings.TrimSpace(line), "=")
+		if id != "" && !strings.HasPrefix(id, "#") {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// TestArm64PinOnlyIDsArePinned guards that every plugin plugin-e2e.yml builds
+// only pinned on arm64 has a pin in pin_entries; without one its "pinned"
+// run floats to latest, which these plugins cannot install on arm64.
+func TestArm64PinOnlyIDsArePinned(t *testing.T) {
+	t.Parallel()
+	pinned := pinEntryIDs(t)
+	require.NotEmpty(t, pinned, "pin_entries parsed empty — format drift")
+	for _, id := range readE2EIDList(t, arm64PinOnlyPath) {
+		require.Containsf(t, pinned, id, "%s lists %q, which has no pin in %s pin_entries", arm64PinOnlyPath, id, dockerRoundtripPath)
 	}
 }

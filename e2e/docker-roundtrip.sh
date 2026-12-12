@@ -140,6 +140,7 @@ done <"$script_dir/apt-categories.txt"
 # android-studio stays unpinned: the upstream /studio table lists the SHA-256
 # of the current release only, so an older pin cannot be verified and stops the build.
 pin_entries=(
+  android-sdk=14742923
   aws-cli=2.34.48
   aws-sam-cli=1.160.1
   bun=1.3.3

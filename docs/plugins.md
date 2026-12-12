@@ -496,6 +496,10 @@ Use these embedded plugins as templates when writing your own:
   default because the emulator (~800 MB) and a system image (~2.5 GB)
   have no place in a build-only image; listing `emulator` also pulls in
   the runtime libraries the emulator needs (`libpulse0`, `libxkbfile1`).
+  On arm64 it needs a pinned `commandline-tools` build: the latest releases'
+  `sdkmanager` runs `bin/android`, an x86-64 binary, so an unpinned arm64
+  build stops before the download and asks for a pin of a Java-only release
+  such as `"android-sdk=14742923"` (20.0).
 - **`android-studio`** — `archive` method for a multi-GB IDE (~1.5 GB
   download, ~3.5 GB installed under `/opt/android-studio`), x86_64 only.
   The tarball name carries a release codename, so the pin is
