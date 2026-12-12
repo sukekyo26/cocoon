@@ -59,8 +59,10 @@ func newTeatestField(suggestions []string, target *string) *selectOrInputField {
 }
 
 // waitForText blocks until the program's cumulative output contains want.
-// teatest exposes a raw VT stream; lipgloss wraps SGR codes around ASCII
-// literals (not inside them), so bytes.Contains on the plain text matches.
+// teatest exposes a raw VT stream and bubbletea v2 writes only the cells that
+// changed, so want must be text drawn whole in one frame (the first list
+// draw, an error row): characters typed one key at a time can reach the
+// stream split by cursor moves.
 func waitForText(t *testing.T, tm *teatest.TestModel, want string) {
 	t.Helper()
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool {
@@ -194,10 +196,9 @@ func TestSelectOrInputField_Teatest_ValidationRecovery(t *testing.T) {
 	tm := teatest.NewTestModel(t, teaModel{m: f}, teatest.WithInitialTermSize(80, 24))
 	waitForText(t, tm, "alpha")
 
-	tm.Send(keyMsg(tea.KeyEnd)) // input row
-	tm.Type("x/y")              // '/' triggers reject; no g/G/j/k to be stolen by nav
-	waitForText(t, tm, "x/y")
-	tm.Send(keyMsg(tea.KeyEnter)) // commit -> validate fails
+	tm.Send(keyMsg(tea.KeyEnd))   // input row
+	tm.Type("x/y")                // '/' triggers reject; no g/G/j/k to be stolen by nav
+	tm.Send(keyMsg(tea.KeyEnter)) // commit -> validate fails, which proves "x/y" reached the input
 	waitForText(t, tm, "✕")       // error row painted by the live View
 
 	tm.Send(keyMsg(tea.KeyHome))  // back to suggestion row 0 (Update clears f.err first)
