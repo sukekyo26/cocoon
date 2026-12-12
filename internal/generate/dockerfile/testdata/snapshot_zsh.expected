@@ -99,7 +99,10 @@ COPY .cocoon/skel/example.bashrc /etc/skel/.shell_skel_example
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
 # host owner at container start. A base-image account already on 1000
 # (e.g. ubuntu:24.04 ships 'ubuntu') is removed first.
-RUN existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
+RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
+    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before creating the user, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before creating the user, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
     if [ -n "$existing_user" ] && [ "$existing_user" != "${USERNAME}" ]; then \
         userdel -r "$existing_user" 2>/dev/null || true; \
     fi && \
@@ -131,7 +134,10 @@ ENV COCOON_BIND_PATHS="/home/testuser/workspace"
 # (plugin install scripts, cert env exports, completion init) appends to it
 # via >> "$RC_FILE". fish in particular keeps its config under
 # ~/.config/fish/, a path useradd does not pre-create.
-RUN mkdir -p "$(dirname "$HOME/.zshrc")" && touch "$HOME/.zshrc"
+RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
+    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell rc setup, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell rc setup, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    mkdir -p "$(dirname "$HOME/.zshrc")" && touch "$HOME/.zshrc"
 
 # Seed ~/.cocoon with placeholder rc files so the cocoon named volume
 # (mounted at /home/${USERNAME}/.cocoon at runtime) inherits these comment
@@ -696,7 +702,10 @@ ENV PATH="/home/${USERNAME}/.cargo/bin:$PATH"
 # who rewrites it after each copy. Only a missing dir is created: install -d
 # would also reset an existing one's mode.
 USER root
-RUN stamp="$(cat /proc/sys/kernel/random/uuid)" && \
+RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
+    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the image-sync snapshot, not '$home_want' (the passwd home). An ENV HOME in a plugin's [install.env] changed it." >&2; exit 1; fi && \
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the image-sync snapshot, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    stamp="$(cat /proc/sys/kernel/random/uuid)" && \
     mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
     for d in .local .proto; do \
       dir="/home/${USERNAME}/$d"; \
@@ -709,7 +718,10 @@ RUN stamp="$(cat /proc/sys/kernel/random/uuid)" && \
 USER ${USERNAME}
 
 # Setup persistent shell history
-RUN echo 'export HISTFILE=~/.local/state/.zsh_history_docker' >> "$HOME/.zshrc" && \
+RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
+    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell history setup, not '$home_want' (the passwd home). An ENV HOME in a plugin's [install.env] changed it." >&2; exit 1; fi && \
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell history setup, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    echo 'export HISTFILE=~/.local/state/.zsh_history_docker' >> "$HOME/.zshrc" && \
     echo 'export HISTSIZE=10000' >> "$HOME/.zshrc" && \
     echo 'export SAVEHIST=20000' >> "$HOME/.zshrc" && \
     mkdir -p ~/.local/state && touch ~/.local/state/.zsh_history_docker

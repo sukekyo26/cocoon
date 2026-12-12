@@ -54,6 +54,15 @@ cocoon の主要な変更を記録します。フォーマットは
   `~/.proto/shims`・`~/.proto/bin`・`~/.local/bin`) が `PATH` に入らなくなった
   (`mise` を有効にしていれば、`~/.local/bin` は `mise activate` が足す)。
 
+- `[dockerfile]` のフラグメントで置いた `USER`・`SHELL` が、そのフラグメン
+  トの中だけに効くように変更。cocoon は `pre_user_setup` の後に `USER root` と
+  `SHELL ["/bin/sh", "-c"]` を、`post_plugins` の後に
+  `SHELL ["/bin/sh", "-c"]` を置き直します。`pre_user_setup` で置いた `SHELL`
+  は `post_plugins` に効かなくなるので、要るなら `post_plugins` にも書いてく
+  ださい。`HOME`・`USERNAME` を (`ENV`・`ARG` で) 置くフラグメントは、フラグメ
+  ントの名前を言う文でビルドを止めるようになりました。フラグメントで `FROM` に
+  より段を始めることは支えていません。
+  [`docs/configuration.ja.md`](configuration.ja.md#dockerfile) を参照。
 - **BREAKING**: `android-studio` プラグインを、ダウンロードを検証できなければ、検証なしで
   入れる代わりにビルドを止めるよう変更。`checksum_amd64` が無いとき、install ステップは
   https://developer.android.com/studio の表から SHA-256 を取るが、表は現行リリースしか
@@ -88,6 +97,10 @@ cocoon の主要な変更を記録します。フォーマットは
   `rust` プラグインは `. "$HOME/.cargo/env"` の行を rustup に任せて 2 つ目を書かないようにした。
   bash 補完の節は、`~/.bashrc` がまだ bash-completion を読み込んでいないときだけ足す
   (Debian と Ubuntu の既定の `.bashrc` は読み込んでいる)。
+
+- `[dockerfile].pre_user_setup` が、uid 1000 のユーザーの無いイメージで
+  `pipefail` 付きの `SHELL` (例: `SHELL ["/bin/bash", "-o", "pipefail", "-c"]`)
+  を置くか、root 以外の `USER` を置くと、イメージのビルドが落ちていたのを修正。
 
 - Debian 系のイメージのログインシェルで、プラグインの `PATH` が消える不具合を修正。
   Debian の `/etc/profile` が `PATH` を作り直すため、`bash -lc` と `sh -lc` が `bun`・`proto`・`go`
