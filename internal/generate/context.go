@@ -369,11 +369,13 @@ func (c *WorkspaceContext) UserEnv() map[string]string {
 	return c.WS.Env
 }
 
-// BuildEnvironment emits CONTAINER_SERVICE_NAME first, then TZ from
+// BuildEnvironment emits CONTAINER_SERVICE_NAME first (the literal service
+// name, never ${…}: compose lets a shell variable win over .env, and every
+// cocoon container exports this one), then TZ from
 // [locale].timezone (which overrides any [env].TZ with a stderr warning when
 // they differ), followed by remaining [env] entries in insertion order.
 func (c *WorkspaceContext) BuildEnvironment() []string {
-	out := []string{"CONTAINER_SERVICE_NAME=${CONTAINER_SERVICE_NAME}"}
+	out := []string{"CONTAINER_SERVICE_NAME=" + c.ServiceName()}
 	tz := c.LocaleTimezone()
 	envMap := c.UserEnv()
 	envOrder := c.envOrder()

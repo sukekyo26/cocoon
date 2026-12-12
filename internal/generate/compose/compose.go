@@ -78,7 +78,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 
 	mounts := buildVolumeMounts(ctx, mergedPlugin, mergedCustom, ctx.HomeFileMounts())
 	service := buildService(ctx, mounts)
-	volDefs := buildVolDefs(mergedPlugin, mergedCustom)
+	volDefs := buildVolDefs(ctx.ServiceName(), mergedPlugin, mergedCustom)
 
 	servicesContent := []yamlx.Pair{{Key: ctx.ServiceName(), Value: service}}
 	for _, sc := range ctx.SidecarNames() {
@@ -325,7 +325,9 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 	)})
 
 	pairs := []yamlx.Pair{
-		{Key: "container_name", Value: yamlx.Quoted("${CONTAINER_SERVICE_NAME}")},
+		// Literal, not ${CONTAINER_SERVICE_NAME}: that variable is exported in
+		// every cocoon container and would win over .env when nested (#264).
+		{Key: "container_name", Value: yamlx.Quoted(ctx.ServiceName())},
 		{Key: "build", Value: yamlx.Map(buildPairs...)},
 		{Key: "environment", Value: stringSeq(ctx.BuildEnvironment())},
 		{Key: "volumes", Value: yamlx.Seq(mounts...)},
@@ -459,28 +461,29 @@ func applyResources(ctx *generate.WorkspaceContext) []yamlx.Pair {
 	return pairs
 }
 
-func buildVolDefs(plugin []plugin.Volume, custom []volPair) []yamlx.Pair {
+func buildVolDefs(service string, plugin []plugin.Volume, custom []volPair) []yamlx.Pair {
+	prefix := "${COMPOSE_PROJECT_NAME}_" + service + "_"
 	out := make([]yamlx.Pair, 0, 2+len(plugin)+len(custom))
 	out = append(out,
 		yamlx.Pair{
 			Key:   "local",
-			Value: namedVolume("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_local"),
+			Value: namedVolume(prefix + "local"),
 		},
 		yamlx.Pair{
 			Key:   "cocoon",
-			Value: namedVolume("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_cocoon"),
+			Value: namedVolume(prefix + "cocoon"),
 		},
 	)
 	for _, pv := range plugin {
 		out = append(out, yamlx.Pair{
 			Key:   pv.VolumeName,
-			Value: namedVolume(fmt.Sprintf("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_%s", pv.VolumeName)),
+			Value: namedVolume(prefix + pv.VolumeName),
 		})
 	}
 	for _, cv := range custom {
 		out = append(out, yamlx.Pair{
 			Key:   cv.Name,
-			Value: namedVolume(fmt.Sprintf("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_%s", cv.Name)),
+			Value: namedVolume(prefix + cv.Name),
 		})
 	}
 	return out
