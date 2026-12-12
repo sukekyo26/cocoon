@@ -20,6 +20,9 @@ const (
 	shellReset  = `SHELL ["/bin/sh", "-c"]`
 	userAddHead = `existing_user="$(getent passwd 1000`
 	snapHead    = `stamp="$(cat /proc/sys/kernel/random/uuid)"`
+	rcHead      = `mkdir -p "$(dirname "$HOME/`
+	historyHead = `echo 'export HISTFILE=`
+	cocoonUser  = "\nENV COCOON_USER=${USERNAME}\n"
 )
 
 // generateWithFragments renders the snapshot fixture with the given
@@ -96,23 +99,47 @@ func TestGenerate_FragmentResetsUserAndShell(t *testing.T) {
 	}
 }
 
-// TestGenerate_CocoonEnvAfterPostPlugins pins that the generator's COCOON_*
-// ENV lines come after post_plugins, so a fragment cannot change what the
-// entrypoint reads at start.
+// TestGenerate_CocoonEnvPutBack pins where the generator's COCOON_* ENV lines
+// go: right after user creation (so [container.env], plugin installs and
+// post_plugins see them), and once more after post_plugins when it is
+// present, so a fragment cannot change what the entrypoint reads at start.
 //
 //nolint:paralleltest // generateFixture loads the shared snapshot fixture
-func TestGenerate_CocoonEnvAfterPostPlugins(t *testing.T) {
-	df := generateWithFragments(t, "", "ENV COCOON_USER=someone")
-	post := strings.Index(df, postEnd)
-	require.Positive(t, post)
-	snap := strings.Index(df, snapHead)
-	require.Equal(t, 1, strings.Count(df, "\nENV COCOON_USER=${USERNAME}\n"))
-	for _, k := range []string{"COCOON_USER", "COCOON_WORKSPACE", "COCOON_BIND_PATHS"} {
-		at := strings.LastIndex(df, "\nENV "+k+"=")
-		require.Positive(t, at, k)
-		require.Greater(t, at, post, "%s must come after post_plugins", k)
-		require.Less(t, at, snap, "%s must come before the image-sync RUN", k)
+func TestGenerate_CocoonEnvPutBack(t *testing.T) {
+	for _, post := range []string{"", "ENV COCOON_USER=someone"} {
+		t.Run("post="+post, func(t *testing.T) {
+			df := generateWithFragments(t, "", post)
+			first := strings.Index(df, cocoonUser)
+			require.Positive(t, first)
+			require.Less(t, first, strings.Index(df, rcHead), "COCOON_* must be set before the plugin installs")
+			if post == "" {
+				require.Equal(t, 1, strings.Count(df, cocoonUser))
+				return
+			}
+			require.Equal(t, 2, strings.Count(df, cocoonUser))
+			at := strings.Index(df, postEnd)
+			require.Positive(t, at)
+			again := nextStep(t, df, at)
+			for _, k := range []string{"COCOON_USER", "COCOON_WORKSPACE", "COCOON_BIND_PATHS"} {
+				require.Contains(t, again, "\nENV "+k+"=", "%s must be put back after post_plugins", k)
+			}
+		})
 	}
+}
+
+// TestGenerate_ContainerEnvSeesCocoonEnv pins that [container.env] can refer
+// to COCOON_WORKSPACE: the ENV that defines it comes first.
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnvSeesCocoonEnv(t *testing.T) {
+	df := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{"PROJ_BIN": "${COCOON_WORKSPACE}/bin"}
+	}, nil, warn.New())
+	use := strings.Index(df, `PROJ_BIN="${COCOON_WORKSPACE}/bin"`)
+	require.Positive(t, use)
+	def := strings.Index(df, "\nENV COCOON_WORKSPACE=")
+	require.Positive(t, def)
+	require.Less(t, def, use)
 }
 
 // TestGenerate_ReservedKeysCovered ties the generator's own ENV / ARG to
@@ -127,8 +154,9 @@ func TestGenerate_ReservedKeysCovered(t *testing.T) {
 	post := strings.Index(df, postEnd)
 	require.Positive(t, post)
 	checked := `if [ "${USERNAME}" != "testuser" ]`
-	require.Contains(t, runHead(t, df, userAddHead), checked)
-	require.Contains(t, runHead(t, df, snapHead), checked)
+	for _, head := range []string{userAddHead, rcHead, snapHead, historyHead} {
+		require.Contains(t, runHead(t, df, head), checked)
+	}
 
 	seen := 0
 	for _, m := range regexp.MustCompile(`(?m)^(ENV|ARG) ([A-Za-z_][A-Za-z0-9_]*)`).FindAllStringSubmatchIndex(df, -1) {
@@ -140,7 +168,7 @@ func TestGenerate_ReservedKeysCovered(t *testing.T) {
 		switch {
 		case k == "USERNAME":
 		case strings.HasPrefix(k, "COCOON_"):
-			require.Greater(t, m[0], post, "%s is reserved: set it after post_plugins or check it", k)
+			require.Greater(t, strings.LastIndex(df, "\nENV "+k+"="), post, "%s is reserved: put it back after post_plugins or check it", k)
 		default:
 			t.Errorf("the generator sets reserved %s, which nothing checks after the fragments", k)
 		}
@@ -148,11 +176,14 @@ func TestGenerate_ReservedKeysCovered(t *testing.T) {
 	require.Positive(t, seen, "no reserved key found; the scan is broken")
 }
 
-// TestGenerate_FragmentCheckRuns runs the check the generator puts at the head
-// of the user-creation and image-sync RUNs, with getent stubbed: it passes
-// when HOME is the passwd home and USERNAME is the configured name, and
-// otherwise exits 1 with a message that names the fragment only when there is
-// one (with none, the cause is the build itself, not the config).
+// TestGenerate_FragmentCheckRuns runs the checks the generator puts at the
+// head of the first root RUN and the first user RUN after each fragment, with
+// id and getent stubbed: a check passes when HOME is the passwd home of the
+// RUN's uid and USERNAME is the configured name, and otherwise exits 1. A HOME
+// fixed with ENV matches at most one of the two uids, so ENV HOME=/root gets
+// past the root check and is stopped by the user one. The message names the
+// fragment only when there is one, and before the plugins run it does not
+// blame a plugin.
 //
 //nolint:paralleltest // subprocess
 func TestGenerate_FragmentCheckRuns(t *testing.T) {
@@ -160,24 +191,33 @@ func TestGenerate_FragmentCheckRuns(t *testing.T) {
 	noFrag := generateWithFragments(t, "", "")
 
 	stubDir := t.TempDir()
-	stub := "#!/bin/sh\n[ \"$1\" = passwd ] && echo \"u:x:$2:0::/passwd/home:/bin/sh\"\n"
-	require.NoError(t, os.WriteFile(filepath.Join(stubDir, "getent"), []byte(stub), 0o700)) //nolint:gosec // test stub must be executable
+	stubs := map[string]string{
+		"id":     "[ \"$1\" = -u ] && echo \"$FAKE_UID\"\n",
+		"getent": "[ \"$1\" = passwd ] || exit 2\nif [ \"$2\" = 0 ]; then echo 'root:x:0:0::/root:/bin/sh'; else echo \"testuser:x:$2:$2::/home/testuser:/bin/sh\"; fi\n",
+	}
+	for name, body := range stubs {
+		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte("#!/bin/sh\n"+body), 0o700)) //nolint:gosec // test stub must be executable
+	}
 
+	steps := []struct {
+		marker, fragment, uid string
+	}{
+		{marker: userAddHead, fragment: "pre_user_setup", uid: "0"},
+		{marker: rcHead, fragment: "pre_user_setup", uid: "1000"},
+		{marker: snapHead, fragment: "post_plugins", uid: "0"},
+		{marker: historyHead, fragment: "post_plugins", uid: "1000"},
+	}
 	cases := []struct {
 		name, home, username string
-		wantRC               int
-		want                 []string
+		failRoot, failUser   bool
+		want                 string
 	}{
-		{name: "ok", home: "/passwd/home", username: "testuser", wantRC: 0},
-		{name: "home-changed", home: "/tmp/h", username: "testuser", wantRC: 1, want: []string{"HOME is '/tmp/h'", "not '/passwd/home'"}},
-		{name: "username-changed", home: "/passwd/home", username: "foo", wantRC: 1, want: []string{"USERNAME is 'foo'", "not 'testuser'"}},
-		{name: "username-empty", home: "/passwd/home", username: "", wantRC: 1, want: []string{"USERNAME is ''"}},
-	}
-	steps := []struct {
-		marker, fragment string
-	}{
-		{marker: userAddHead, fragment: "[dockerfile].pre_user_setup"},
-		{marker: snapHead, fragment: "[dockerfile].post_plugins"},
+		{name: "ok", username: "testuser"},
+		{name: "env-home-root", home: "/root", username: "testuser", failUser: true, want: "HOME is '/root'"},
+		{name: "env-home-user", home: "/home/testuser", username: "testuser", failRoot: true, want: "HOME is '/home/testuser'"},
+		{name: "env-home-other", home: "/tmp/h", username: "testuser", failRoot: true, failUser: true, want: "HOME is '/tmp/h'"},
+		{name: "username-changed", username: "foo", failRoot: true, failUser: true, want: "USERNAME is 'foo'"},
+		{name: "username-empty", username: "", failRoot: true, failUser: true, want: "USERNAME is ''"},
 	}
 	for _, step := range steps {
 		for _, frag := range []bool{true, false} {
@@ -187,10 +227,17 @@ func TestGenerate_FragmentCheckRuns(t *testing.T) {
 			}
 			script := runHead(t, df, step.marker) + "true"
 			for _, tc := range cases {
-				name := strings.Fields(step.fragment)[0] + "/" + map[bool]string{true: "fragment", false: "no-fragment"}[frag] + "/" + tc.name
+				name := step.fragment + "/uid" + step.uid + "/" + map[bool]string{true: "fragment", false: "no-fragment"}[frag] + "/" + tc.name
 				t.Run(name, func(t *testing.T) {
+					home := tc.home
+					if home == "" {
+						home = map[string]string{"0": "/root", "1000": "/home/testuser"}[step.uid]
+					}
 					cmd := exec.CommandContext(t.Context(), "sh", "-c", script) //nolint:gosec // runs the generator's own check
-					cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "HOME=" + tc.home, "USERNAME=" + tc.username}
+					cmd.Env = []string{
+						"PATH=" + stubDir + ":" + os.Getenv("PATH"),
+						"FAKE_UID=" + step.uid, "HOME=" + home, "USERNAME=" + tc.username,
+					}
 					out, err := cmd.CombinedOutput()
 					rc := 0
 					if err != nil {
@@ -198,18 +245,24 @@ func TestGenerate_FragmentCheckRuns(t *testing.T) {
 						require.ErrorAs(t, err, &exitErr, string(out))
 						rc = exitErr.ExitCode()
 					}
-					require.Equal(t, tc.wantRC, rc, string(out))
-					for _, w := range tc.want {
-						require.Contains(t, string(out), w)
+					wantFail := tc.failUser
+					if step.uid == "0" {
+						wantFail = tc.failRoot
 					}
-					if tc.wantRC == 0 {
+					if !wantFail {
+						require.Equal(t, 0, rc, string(out))
 						require.Empty(t, string(out))
 						return
 					}
+					require.Equal(t, 1, rc, string(out))
+					require.Contains(t, string(out), tc.want)
 					if frag {
-						require.Contains(t, string(out), step.fragment)
-					} else {
-						require.NotContains(t, string(out), "[dockerfile]", "with no fragment the message must not blame one")
+						require.Contains(t, string(out), "[dockerfile]."+step.fragment)
+						return
+					}
+					require.NotContains(t, string(out), "[dockerfile]", "with no fragment the message must not blame one")
+					if step.fragment == "pre_user_setup" {
+						require.NotContains(t, string(out), "plugin", "no plugin has run before the user exists")
 					}
 				})
 			}
