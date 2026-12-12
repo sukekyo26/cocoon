@@ -13,13 +13,19 @@
 set -uo pipefail
 
 user="${1:-}"
-[ -n "$user" ] || { echo "check-npm-prefix: no user given" >&2; exit 2; }
+[ -n "$user" ] || {
+  echo "check-npm-prefix: no user given" >&2
+  exit 2
+}
 if ! command -v npm >/dev/null 2>&1; then
   echo "check-npm-prefix: no npm in the image, skipped"
   exit 0
 fi
 home="$(getent passwd "$user" | cut -d: -f6)"
-[ -n "$home" ] || { echo "check-npm-prefix: no user '$user'" >&2; exit 2; }
+[ -n "$home" ] || {
+  echo "check-npm-prefix: no user '$user'" >&2
+  exit 2
+}
 want="$home/.npm-global"
 fail=0
 
@@ -51,7 +57,8 @@ printf '%s\n' '{"name":"cocoon-npm-check","version":"1.0.0","bin":{"cocoon-npm-c
   >"$work/pkg/package.json" || exit 2
 printf '%s\n' '#!/usr/bin/env node' 'console.log("ok")' >"$work/pkg/cli.js" || exit 2
 (cd "$work" && npm pack --silent ./pkg >/dev/null) || {
-  echo "check-npm-prefix: npm pack failed" >&2; exit 2
+  echo "check-npm-prefix: npm pack failed" >&2
+  exit 2
 }
 tgz="$work/cocoon-npm-check-1.0.0.tgz"
 chmod -R a+rX "$work" || exit 2
