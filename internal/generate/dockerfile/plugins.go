@@ -150,6 +150,7 @@ func buildPluginSnippets(
 	overrides map[string]config.PluginVersionOverride,
 	methods map[string]string,
 	sh shellEnv,
+	buildPath runPath,
 ) (pluginSnippets, bool, error) {
 	install := p.Install
 	override, hasOverride := resolveOverride(id, p.Version.VersionCapable, overrides)
@@ -199,6 +200,7 @@ func buildPluginSnippets(
 		extraVersions:  install.ExtraVersions,
 		method:         method,
 		sh:             sh,
+		buildPath:      buildPath,
 	}
 
 	out := pluginSnippets{install: "", userInstall: "", requiresRoot: install.RequiresRoot}
@@ -240,6 +242,17 @@ type runSpec struct {
 	extraVersions  map[string]plugin.ExtraVersionSpec
 	method         string
 	sh             shellEnv
+	buildPath      runPath
+}
+
+// runPath is the PATH prefix of a plugin's install RUNs: the [install].path
+// dirs of the plugins whose RUNs come before (install), or of every plugin
+// (user, as install_user.sh runs after all installs). It keeps the build
+// seeing what the per-plugin `ENV PATH` lines used to give it, while the
+// image's ENV puts the dirs behind the image's PATH.
+type runPath struct {
+	install string
+	user    string
 }
 
 func resolveOverride(
@@ -269,7 +282,8 @@ func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (stri
 			return "", err
 		}
 		snippet, err := renderInstallRun(rs.id, "# Install "+rs.comment, rs.argLines, body,
-			rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh)
+			rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
+			rs.buildPath.install)
 		if err != nil {
 			return "", err
 		}
@@ -297,7 +311,8 @@ func renderUserInstallSnippet(rs runSpec, userPath string, argLines []string) (s
 		return "", err
 	}
 	return renderInstallRun(rs.id, "# Configure "+rs.comment+" (user)", argLines, body,
-		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh)
+		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
+		rs.buildPath.user)
 }
 
 func renderEnvBlock(env map[string]string, pluginsFS fs.FS, id string) (string, error) {
@@ -374,12 +389,18 @@ func collectPluginSnippets(
 	sh shellEnv,
 ) (snippetGroups, error) {
 	g := snippetGroups{root: nil, nonRoot: nil, userPost: nil}
+	order := pluginInstallOrder(plugins, enabled)
+	userPath := strings.Join(pluginPathDirs(plugins, order), ":")
 	for _, id := range enabled {
 		p, ok := plugins[id]
 		if !ok {
 			continue
 		}
-		snips, emit, err := buildPluginSnippets(id, p, pluginsFS, overrides, methods, sh)
+		buildPath := runPath{
+			install: strings.Join(pluginPathDirs(plugins, order[:slices.Index(order, id)]), ":"),
+			user:    userPath,
+		}
+		snips, emit, err := buildPluginSnippets(id, p, pluginsFS, overrides, methods, sh, buildPath)
 		if err != nil {
 			return snippetGroups{root: nil, nonRoot: nil, userPost: nil}, err
 		}
@@ -458,7 +479,44 @@ func generatePluginInstalls(
 	}
 	parts = append(parts, g.nonRoot...)
 	parts = append(parts, g.userPost...)
+	if dirs := pluginPathDirs(plugins, pluginInstallOrder(plugins, enabled)); len(dirs) > 0 {
+		parts = append(parts, "# Plugin PATH dirs, behind the image's PATH (root never runs a user-writable dir first)\n"+
+			`ENV PATH="$PATH:`+strings.Join(dirs, ":")+`"`)
+	}
 	return strings.Join(parts, "\n"), nil
+}
+
+// pluginInstallOrder returns the loaded plugins of enabled in the order
+// generatePluginInstalls emits their install RUNs: root-requiring first,
+// then the rest, each in enabled order.
+func pluginInstallOrder(plugins map[string]*plugin.Plugin, enabled []string) []string {
+	var root, user []string
+	for _, id := range enabled {
+		p, ok := plugins[id]
+		switch {
+		case !ok:
+		case p.Install.RequiresRoot:
+			root = append(root, id)
+		default:
+			user = append(user, id)
+		}
+	}
+	return append(root, user...)
+}
+
+// pluginPathDirs lists the [install].path dirs of ids (in install order),
+// each once: the later plugin's dirs first, as when every plugin prepended
+// its own, and a plugin's dirs in the order it wrote them.
+func pluginPathDirs(plugins map[string]*plugin.Plugin, ids []string) []string {
+	var out []string
+	for i := len(ids) - 1; i >= 0; i-- {
+		for _, d := range plugins[ids[i]].Install.Path {
+			if !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
 }
 
 type installRunData struct {
@@ -501,11 +559,15 @@ func renderInstallRun(
 	extraVersions map[string]plugin.ExtraVersionSpec,
 	method string,
 	sh shellEnv,
+	pathBefore string,
 ) (string, error) {
 	envPairs := buildInstallEnvPairs(
 		versionCapable, checksumVerify, hasOverride, override,
 		buildArgs, extraVersions, method, sh,
 	)
+	if pathBefore != "" {
+		envPairs = append(envPairs, `PATH="`+pathBefore+`:$PATH"`)
+	}
 	body := string(scriptBody)
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
@@ -836,3 +898,48 @@ func expandUserDirs(userDirs []string) []string {
 	}
 	return slices.Sorted(maps.Keys(all))
 }
+
+// pluginPathScript renders the file the login shell's rc sources to put the
+// plugins' PATH dirs in front, and the rc line that sources it. The rc line
+// never changes with the plugin set, so toggling a plugin rebuilds only the
+// late RUN that writes the file. The script rebuilds PATH as dirs + the rest
+// minus dirs, so a nested shell reading the rc again leaves PATH unchanged.
+// dirs must already be expanded (no ${USERNAME}): rc files run after the
+// build, where that ARG no longer exists. zsh does not word-split, so the
+// POSIX script walks PATH with parameter expansion instead of IFS.
+func pluginPathScript(dirs []string, rcSyntax string) (rcLine, file, script string) {
+	if len(dirs) == 0 {
+		return "", "", ""
+	}
+	if rcSyntax == "fish" {
+		file = "/etc/cocoon/plugin-path.fish"
+		return "test -r " + file + "; and source " + file, file,
+			"set -l cocoon_new " + strings.Join(dirs, " ") + "\n" + pluginPathFishBody
+	}
+	file = "/etc/cocoon/plugin-path.sh"
+	return "if [ -r " + file + " ]; then . " + file + "; fi", file,
+		"cocoon_new='" + strings.Join(dirs, ":") + "'\n" + pluginPathShBody
+}
+
+const pluginPathShBody = `cocoon_rest=${PATH-}
+while [ -n "$cocoon_rest" ]; do
+  cocoon_dir=${cocoon_rest%%:*}
+  case $cocoon_rest in
+    *:*) cocoon_rest=${cocoon_rest#*:} ;;
+    *) cocoon_rest= ;;
+  esac
+  case ":$cocoon_new:" in
+    *":$cocoon_dir:"*) ;;
+    *) [ -z "$cocoon_dir" ] || cocoon_new="$cocoon_new:$cocoon_dir" ;;
+  esac
+done
+PATH=$cocoon_new
+export PATH
+unset cocoon_new cocoon_rest cocoon_dir
+`
+
+const pluginPathFishBody = `for cocoon_dir in $PATH
+    contains -- $cocoon_dir $cocoon_new; or set -a cocoon_new $cocoon_dir
+end
+set -gx PATH $cocoon_new
+`

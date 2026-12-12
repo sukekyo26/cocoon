@@ -76,7 +76,7 @@ func TestPluginShow_PrintsResolvedManifest(t *testing.T) {
 		t.Fatalf("show: err=%v stderr=%s", err, stderr.String())
 	}
 	out := stdout.String()
-	for _, w := range []string{"id:           uv", "source:       embedded"} {
+	for _, w := range []string{"id:           uv", "source:       embedded", "path:         /home/${USERNAME}/.local/bin"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("missing %q in:\n%s", w, out)
 		}

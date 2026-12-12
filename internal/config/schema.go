@@ -268,13 +268,12 @@ var SupportedImageVersions = map[string][]string{
 //   - "golang" → "go": the go plugin runs `tar -C /usr/local -xzf go.tar.gz`
 //     which directly overwrites the /usr/local/go directory the golang
 //     base image ships, making the base layer dead weight.
-//   - "rust" → "rust": the rust plugin's PATH = "$HOME/.cargo/bin:$PATH"
-//     prepends the user-local cargo dir ahead of the base image's
-//     /usr/local/cargo/bin, so the base toolchain is shadowed and never
-//     used.
-//   - "node" → "node": the node plugin extracts the official tarball into
-//     /usr/local/node and prepends /usr/local/node/bin to PATH, so the
-//     base image's /usr/local/bin/node is shadowed and never used.
+//   - "rust" → "rust": the rust plugin installs a second toolchain under
+//     ~/.cargo next to the base image's /usr/local/cargo, and which one runs
+//     depends on the shell (interactive shells put the plugin's first).
+//   - "node" → "node": the node plugin extracts a second node into
+//     /usr/local/node next to the base image's /usr/local/bin/node, with
+//     the same split by shell.
 //   - "denoland/deno" → "deno": the deno plugin unzips the binary directly
 //     over /usr/local/bin/deno, overwriting the one the base image ships.
 //

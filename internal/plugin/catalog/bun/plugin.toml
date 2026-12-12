@@ -9,6 +9,7 @@ packages = ["unzip"]
 
 [install]
 requires_root = false
+path = ["/home/${USERNAME}/.bun/bin"]
 volumes = ["/home/${USERNAME}/.bun"]
 refresh_volumes = ["/home/${USERNAME}/.bun"]
 default_method = "installer"
@@ -18,7 +19,6 @@ description = "Upstream bun.sh / bun.com installer script piped to bash"
 
 [install.env]
 BUN_INSTALL = "/home/${USERNAME}/.bun"
-PATH = "$BUN_INSTALL/bin:$PATH"
 
 [version]
 version_capable = true

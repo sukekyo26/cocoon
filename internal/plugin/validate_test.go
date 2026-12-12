@@ -110,6 +110,7 @@ func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 		"LOGIN_SHELL",
 		"COCOON_INSTALL_METHOD",
 		"USERNAME",
+		"PATH",
 	}
 	for _, name := range cases {
 		name := name
@@ -193,7 +194,7 @@ func TestValidate_InstallEnvValueAcceptsExpansion(t *testing.T) {
 		Install: plugin.Install{
 			DefaultMethod: "binary",
 			Methods:       map[string]plugin.InstallMethod{"binary": {Description: "Direct binary"}},
-			Env:           map[string]string{"PATH": "/usr/local/go/bin:$PATH"},
+			Env:           map[string]string{"GOPATH": "/home/${USERNAME}/go", "GOBIN": "$GOPATH/bin"},
 		},
 	}
 	require.NoError(t, p.Validate("test/plugin.toml"))
@@ -920,6 +921,121 @@ func TestValidate_RefreshVolumes(t *testing.T) {
 			require.Len(t, verr.Errors, 1)
 			require.Equal(t, tc.code, verr.Errors[0].Code)
 			require.Equal(t, []string{"install", "refresh_volumes"}, verr.Errors[0].Loc[:2])
+		})
+	}
+}
+
+// TestValidate_InstallPath pins the [install].path alphabet: absolute dirs
+// of [A-Za-z0-9._+-] and ${USERNAME}, which need no quoting in ENV, a RUN
+// env prefix or the generated rc files. One case per character class.
+func TestValidate_InstallPath(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		path []string
+		code string // "" = accepted
+	}{
+		{name: "system", path: []string{"/usr/local/go/bin"}},
+		{name: "username", path: []string{"/home/${USERNAME}/.local/bin"}},
+		{name: "nested", path: []string{"/usr/local/flutter/bin/cache/dart-sdk/bin"}},
+		{name: "punct", path: []string{"/opt/a+b/x-1.2_3"}},
+		{name: "two", path: []string{"/a", "/b"}},
+		{name: "empty", path: []string{""}, code: "err_pval_path_pattern"},
+		{name: "relative", path: []string{"bin"}, code: "err_pval_path_pattern"},
+		{name: "tilde", path: []string{"~/.local/bin"}, code: "err_pval_path_pattern"},
+		{name: "home-var", path: []string{"$HOME/.local/bin"}, code: "err_pval_path_pattern"},
+		{name: "home-braced", path: []string{"${HOME}/bin"}, code: "err_pval_path_pattern"},
+		{name: "other-var", path: []string{"$GOPATH/bin"}, code: "err_pval_path_pattern"},
+		{name: "path-var", path: []string{"$PATH"}, code: "err_pval_path_pattern"},
+		{name: "username-bare", path: []string{"/home/$USERNAME/bin"}, code: "err_pval_path_pattern"},
+		{name: "username-default", path: []string{"/home/${USERNAME:-dev}/bin"}, code: "err_pval_path_pattern"},
+		{name: "colon", path: []string{"/a:/b"}, code: "err_pval_path_pattern"},
+		{name: "single-quote", path: []string{"/opt/it's"}, code: "err_pval_path_pattern"},
+		{name: "double-quote", path: []string{`/opt/"x"`}, code: "err_pval_path_pattern"},
+		{name: "backquote", path: []string{"/opt/`id`"}, code: "err_pval_path_pattern"},
+		{name: "backslash", path: []string{`/opt/a\b`}, code: "err_pval_path_pattern"},
+		{name: "space", path: []string{"/opt/my tools"}, code: "err_pval_path_pattern"},
+		{name: "glob", path: []string{"/opt/*"}, code: "err_pval_path_pattern"},
+		{name: "newline", path: []string{"/opt/a\nENV X=1"}, code: "err_pval_path_pattern"},
+		{name: "double-slash", path: []string{"/opt//bin"}, code: "err_pval_path_pattern"},
+		{name: "trailing-slash", path: []string{"/opt/bin/"}, code: "err_pval_path_pattern"},
+		{name: "dot", path: []string{"/opt/./bin"}, code: "err_pval_path_pattern"},
+		{name: "dotdot", path: []string{"/opt/../bin"}, code: "err_pval_path_pattern"},
+		{name: "duplicate", path: []string{"/a", "/a"}, code: "err_pval_duplicate_entries"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Path:          tc.path,
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "path"}, verr.Errors[0].Loc[:2])
+		})
+	}
+}
+
+// TestValidate_InstallEnvPATHRejected pins that [install.env] PATH is refused
+// with the [install].path line to write instead: $PATH dropped, the plugin's
+// own env variables substituted, unknown ones left for the author.
+func TestValidate_InstallEnvPATHRejected(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{
+			name: "prepend",
+			env:  map[string]string{"PATH": "/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH"},
+			want: `path = ["/usr/local/go/bin", "/home/${USERNAME}/go/bin"]`,
+		},
+		{
+			name: "append-braced",
+			env:  map[string]string{"PATH": "${PATH}:/opt/x/bin"},
+			want: `path = ["/opt/x/bin"]`,
+		},
+		{
+			name: "own-var",
+			env:  map[string]string{"BUN_INSTALL": "/home/${USERNAME}/.bun", "PATH": "$BUN_INSTALL/bin:$PATH"},
+			want: `path = ["/home/${USERNAME}/.bun/bin"]`,
+		},
+		{
+			name: "unknown-var",
+			env:  map[string]string{"PATH": "$HOME/.x/bin:$PATH"},
+			want: `path = ["${HOME}/.x/bin"]`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Env:           tc.env,
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, p.Validate("test/plugin.toml"), &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, "err_pval_env_path", verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "env", "PATH"}, verr.Errors[0].Loc)
+			require.Equal(t, []any{tc.want}, verr.Errors[0].Args)
 		})
 	}
 }

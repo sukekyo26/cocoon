@@ -147,6 +147,11 @@ func LoadEnabledFromFS(
 		label := rel
 		if pathPrefix != "" {
 			label = filepath.Join(pathPrefix, id, "plugin.toml")
+		} else if l, ok := src.(*LayeredFS); ok {
+			// Name the file a project or user plugin's author has to edit.
+			if dir := l.PluginDir(id); dir != "" {
+				label = filepath.Join(dir, "plugin.toml")
+			}
 		}
 		p, err := loadFromFS(src, id, label)
 		if err != nil {

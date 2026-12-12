@@ -86,6 +86,50 @@ func TestNewLayeredFS_PriorityOrder(t *testing.T) {
 	}
 }
 
+// TestLayeredFS_PluginDir pins that PluginDir names the winning layer's
+// directory on disk, and "" for the embedded catalog and unknown ids.
+func TestLayeredFS_PluginDir(t *testing.T) {
+	t.Parallel()
+	userDir := writeUserOverlay(t)
+	projectDir := writeProjectOverlay(t)
+	layered := plugin.NewLayeredFS(makeEmbedded(), userDir, projectDir)
+	want := map[string]string{
+		"alpha": filepath.Join(projectDir, "alpha"),
+		"bravo": filepath.Join(userDir, "bravo"),
+		"delta": filepath.Join(userDir, "delta"),
+		"nope":  "",
+	}
+	for id, dir := range want {
+		if got := layered.PluginDir(id); got != dir {
+			t.Errorf("PluginDir(%q) = %q, want %q", id, got, dir)
+		}
+	}
+	if got := plugin.NewLayeredFS(makeEmbedded(), "", "").PluginDir("alpha"); got != "" {
+		t.Errorf("PluginDir(embedded alpha) = %q, want \"\"", got)
+	}
+}
+
+// TestLoadEnabledFromFS_LabelNamesLayerFile pins that a project plugin's
+// validation error names its file on disk, the one its author must edit.
+func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
+	t.Parallel()
+	projectDir := t.TempDir()
+	dir := filepath.Join(projectDir, "foo")
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec
+		t.Fatal(err)
+	}
+	body := "[metadata]\nname = \"foo\"\ndescription = \"x\"\nurl = \"https://example.com\"\n" +
+		"[install]\nrequires_root = false\n[install.env]\nPATH = \"/opt/foo/bin:$PATH\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	layered := plugin.NewLayeredFS(makeEmbedded(), "", projectDir)
+	_, err := plugin.LoadEnabledFromFS(layered, []string{"foo"}, warn.New(), "")
+	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "plugin.toml")) {
+		t.Fatalf("err = %v, want it to name %s", err, filepath.Join(dir, "plugin.toml"))
+	}
+}
+
 func TestNewLayeredFS_OnlyEmbeddedWhenOverlaysAbsent(t *testing.T) {
 	t.Parallel()
 

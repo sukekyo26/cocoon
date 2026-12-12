@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"time"
@@ -44,6 +45,8 @@ type LayeredFS struct {
 type layeredEntry struct {
 	name string
 	fsys fs.FS
+	// dir is the layer's directory on disk; "" for the embedded catalog.
+	dir string
 }
 
 // NewLayeredFS returns a LayeredFS overlaying project (highest) > user >
@@ -52,12 +55,12 @@ type layeredEntry struct {
 func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
 	var layers []layeredEntry
 	if dir, ok := dirFSIfPresent(projectDir); ok {
-		layers = append(layers, layeredEntry{name: SourceProject, fsys: dir})
+		layers = append(layers, layeredEntry{name: SourceProject, fsys: dir, dir: projectDir})
 	}
 	if dir, ok := dirFSIfPresent(userDir); ok {
-		layers = append(layers, layeredEntry{name: SourceUser, fsys: dir})
+		layers = append(layers, layeredEntry{name: SourceUser, fsys: dir, dir: userDir})
 	}
-	layers = append(layers, layeredEntry{name: SourceEmbedded, fsys: embedded})
+	layers = append(layers, layeredEntry{name: SourceEmbedded, fsys: embedded, dir: ""})
 
 	sources := make(map[string]string)
 	for _, l := range layers {
@@ -82,6 +85,18 @@ func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
 // the id is not present in any layer. Layer names are [SourceProject],
 // [SourceUser], or [SourceEmbedded].
 func (l *LayeredFS) Source(id string) string { return l.sources[id] }
+
+// PluginDir returns the on-disk directory of the plugin id in the layer
+// that owns it, or "" when the embedded catalog owns it (or no layer does).
+func (l *LayeredFS) PluginDir(id string) string {
+	src := l.sources[id]
+	for _, e := range l.layers {
+		if e.name == src && e.dir != "" {
+			return filepath.Join(e.dir, id)
+		}
+	}
+	return ""
+}
 
 // Sources returns a copy of the id-to-source map covering every plugin id
 // visible through the layered view.

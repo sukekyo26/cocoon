@@ -6,6 +6,7 @@ default = false
 
 [install]
 requires_root = false
+path = ["/home/${USERNAME}/.local/bin"]
 default_method = "installer"
 
 [install.methods.installer]
@@ -14,8 +15,6 @@ description = "Install via the upstream install.sh (default)"
 [install.methods.binary]
 description = "Direct binary tarball from GitHub Releases — for environments where raw.githubusercontent.com is blocked (e.g. Zscaler) or where piping curl|sh into a shell is forbidden by policy"
 
-[install.env]
-PATH = "/home/${USERNAME}/.local/bin:$PATH"
 
 [version]
 version_capable = true

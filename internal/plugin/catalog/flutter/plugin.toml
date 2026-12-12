@@ -24,6 +24,7 @@ packages = [
 
 [install]
 requires_root = true
+path = ["/usr/local/flutter/bin", "/usr/local/flutter/bin/cache/dart-sdk/bin", "/home/${USERNAME}/.pub-cache/bin"]
 volumes = [
   "/home/${USERNAME}/.pub-cache",
   "/home/${USERNAME}/.flutter",
@@ -36,7 +37,6 @@ description = "Multi-file Flutter SDK tarball from storage.googleapis.com/flutte
 [install.env]
 PUB_CACHE = "/home/${USERNAME}/.pub-cache"
 FLUTTER_ROOT = "/usr/local/flutter"
-PATH = "/usr/local/flutter/bin:/usr/local/flutter/bin/cache/dart-sdk/bin:$PUB_CACHE/bin:$PATH"
 
 [version]
 version_capable = true

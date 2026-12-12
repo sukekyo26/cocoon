@@ -122,7 +122,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "bun", name: "bun",
 			requiresRoot: false, versionCapable: true, firstVolume: "bun",
 			mustContain: []string{
-				"bun", "BUN_INSTALL", "PATH", "tlsv1.2", "retry 3",
+				"bun", "BUN_INSTALL", `/home/${USERNAME}/.bun/bin`, "tlsv1.2", "retry 3",
 				"bun.sh/install", "bun.com/install",
 				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
 			},
@@ -292,7 +292,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "mise", name: "mise",
 			requiresRoot: false, versionCapable: true, firstVolume: "mise",
 			mustContain: []string{
-				"mise", "PATH", "tlsv1.2", "retry 3", "mise.run",
+				"mise", `/home/${USERNAME}/.mise/shims`, "tlsv1.2", "retry 3", "mise.run",
 				"MISE_VERSION", "MISE_DATA_DIR", `"$RC_FILE"`, "LOGIN_SHELL", "mise activate",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
@@ -347,7 +347,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "proto", name: "proto",
 			requiresRoot: false, versionCapable: true, firstVolume: "proto",
 			mustContain: []string{
-				"proto", "PROTO_HOME", "PATH",
+				"proto", "PROTO_HOME", `/home/${USERNAME}/.proto/shims`,
 				"tlsv1.2", "retry 3", "moonrepo.dev/install/proto.sh",
 				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
 			},
@@ -357,7 +357,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "rust", name: "Rust",
 			requiresRoot: false, firstVolume: "cargo",
 			mustContain: []string{
-				"rustup", "retry 3", "PATH", "tlsv1.2",
+				"rustup", "retry 3", `/home/${USERNAME}/.cargo/bin`, "tlsv1.2",
 			},
 			// rustup writes the rc lines itself; a second copy here duplicates them.
 			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "env.fish", "--no-modify-path"},
@@ -454,7 +454,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "uv", name: "uv",
 			requiresRoot: false, versionCapable: true,
 			mustContain: []string{
-				"uv", "PATH", "tlsv1.2", "retry 3", "astral.sh/uv",
+				"uv", `/home/${USERNAME}/.local/bin`, "tlsv1.2", "retry 3", "astral.sh/uv",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`, `"$RC_FILE"`},
 		},
@@ -518,8 +518,8 @@ func TestPluginContracts(t *testing.T) {
 			content := installScriptCorpus(t, filepath.Join(pluginsDir, s.id), s.id)
 			// Some plugins also ship install_user.sh; concatenate so contract
 			// substrings can live in either file. (plugin.toml is already
-			// folded in by installScriptCorpus so [install.env]-scoped names
-			// like "PATH" / "GOPATH" match.)
+			// folded in by installScriptCorpus so [install.env] names like
+			// "GOPATH" and [install].path dirs match.)
 			if extra, err := os.ReadFile(filepath.Join(pluginsDir, s.id, "install_user.sh")); err == nil {
 				content += "\n" + string(extra)
 			}
@@ -683,10 +683,11 @@ func TestInstallersLeaveRCToPlugin(t *testing.T) {
 	}
 }
 
-// TestInstallScriptsLeavePATHToInstallEnv pins that no catalog script adds to
-// PATH from the rc file: Debian's skel ~/.bashrc returns early in a
-// non-interactive shell, so only [install.env] reaches bash -lc and scripts.
-func TestInstallScriptsLeavePATHToInstallEnv(t *testing.T) {
+// TestInstallScriptsLeavePATHToInstallPath pins that no catalog script adds to
+// PATH from the rc file: cocoon owns the order of [install].path dirs (ENV
+// behind the image's PATH, the rc in front), and a script's own rc line
+// would add a second copy outside that order.
+func TestInstallScriptsLeavePATHToInstallPath(t *testing.T) {
 	t.Parallel()
 	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
 	scripts, err := filepath.Glob(filepath.Join(pluginsDir, "*", "install*.sh"))
@@ -700,7 +701,7 @@ func TestInstallScriptsLeavePATHToInstallEnv(t *testing.T) {
 			if rcPath.MatchString(line) {
 				rel, err := filepath.Rel(pluginsDir, s)
 				require.NoError(t, err)
-				t.Errorf("%s:%d writes PATH for the rc file; declare it in [install.env]: %s", rel, i+1, strings.TrimSpace(line))
+				t.Errorf("%s:%d writes PATH for the rc file; declare it in [install].path: %s", rel, i+1, strings.TrimSpace(line))
 			}
 		}
 	}
