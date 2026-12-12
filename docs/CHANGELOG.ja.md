@@ -63,6 +63,7 @@ cocoon の主要な変更を記録します。フォーマットは
   ントの名前を言う文でビルドを止めるようになりました。フラグメントで `FROM` に
   より段を始めることは支えていません。
   [`docs/configuration.ja.md`](configuration.ja.md#dockerfile) を参照。
+
 - **BREAKING**: `android-studio` プラグインを、ダウンロードを検証できなければ、検証なしで
   入れる代わりにビルドを止めるよう変更。`checksum_amd64` が無いとき、install ステップは
   https://developer.android.com/studio の表から SHA-256 を取るが、表は現行リリースしか

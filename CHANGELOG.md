@@ -73,6 +73,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   stops the build with a message naming the fragment; starting a stage with
   `FROM` in a fragment is not supported. See
   [`docs/configuration.md`](docs/configuration.md#dockerfile).
+
 - **BREAKING**: Change the `android-studio` plugin to stop the build when it
   cannot verify the download, instead of installing it unverified. Without
   `checksum_amd64`, the install step takes the SHA-256 from the
