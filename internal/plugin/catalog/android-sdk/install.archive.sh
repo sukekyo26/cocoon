@@ -84,8 +84,9 @@ else
     "$REPO_XML_URL") || REPO_XML=""
   # sed puts each element on its own line so the XML's own line breaks do not
   # matter. awk reads to the end and prints in END: exiting early would SIGPIPE
-  # sed and, under pipefail, abort before the error below. Preview channels can
-  # carry the same path, so only the channel-0 package counts.
+  # sed, and pipefail would then throw away a number already found and stop
+  # with the error below. Preview channels can carry the same path, so only
+  # the channel-0 package counts.
   BUILD_NUMBER=$(printf '%s' "$REPO_XML" | sed 's/>/>\n/g' | awk '
     /<remotePackage[^>]*path="cmdline-tools;latest"/ { inpkg = 1; stable = 0; zip = "" }
     inpkg && /<channelRef[^>]*ref="channel-0"/ { stable = 1 }
