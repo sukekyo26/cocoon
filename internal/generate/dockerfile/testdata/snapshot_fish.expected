@@ -699,8 +699,8 @@ ENV PATH="$PATH:/home/${USERNAME}/.cargo/bin:/home/${USERNAME}/.local/bin:/home/
 # other names outside the dir on a storage driver that keeps the link.
 USER root
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
-    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the image-sync snapshot, not '$home_want' (the passwd home). An ENV HOME in a plugin's [install.env] changed it." >&2; exit 1; fi && \
-    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the image-sync snapshot, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the image-sync snapshot, not '$home_want' (the passwd home). Nothing cocoon generates sets it after the user is created: look for an ENV or ARG HOME above this step in .devcontainer/Dockerfile, and run cocoon gen to rewrite the file." >&2; exit 1; fi && \
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the image-sync snapshot, not 'testuser'. Nothing cocoon generates sets it after the user is created: look for an ENV or ARG USERNAME above this step in .devcontainer/Dockerfile, and run cocoon gen to rewrite the file." >&2; exit 1; fi && \
     stamp="$(cat /proc/sys/kernel/random/uuid)" && \
     mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
     for d in .local .proto; do \
@@ -718,8 +718,8 @@ USER ${USERNAME}
 
 # Setup persistent shell history
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
-    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell history setup, not '$home_want' (the passwd home). An ENV HOME in a plugin's [install.env] changed it." >&2; exit 1; fi && \
-    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell history setup, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell history setup, not '$home_want' (the passwd home). Nothing cocoon generates sets it after the user is created: look for an ENV or ARG HOME above this step in .devcontainer/Dockerfile, and run cocoon gen to rewrite the file." >&2; exit 1; fi && \
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell history setup, not 'testuser'. Nothing cocoon generates sets it after the user is created: look for an ENV or ARG USERNAME above this step in .devcontainer/Dockerfile, and run cocoon gen to rewrite the file." >&2; exit 1; fi && \
     mkdir -p ~/.local/share/fish && touch ~/.local/share/fish/fish_history
 
 # Inject [container.shell] env/aliases plus persistent shellrc bootstrap

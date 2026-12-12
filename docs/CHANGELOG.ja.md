@@ -99,6 +99,10 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- プラグインの `plugin.toml` が、cocoon とコンテナのユーザーが決める `HOME`・`USER`・
+  `USERNAME`・`COCOON_*` の変数を置けた不具合を修正。`[install.env]`・
+  `[install].build_args`・`[install.extra_versions].<key>.env` は、`[container.env]` と同じく
+  これらの名前を拒み、プラグインのファイルとキーを示す。
 - root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
   不具合を修正。プラグインを有効にすると、素の `docker exec` と root の `bash -c` は
   `~/.local/bin`・`~/.cargo/bin` などを `/usr/bin` より先に探したので、コンテナのユーザーが

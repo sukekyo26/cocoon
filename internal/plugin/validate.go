@@ -41,36 +41,30 @@ var reservedExtraVersionKeys = map[string]struct{}{
 	"checksum_arm64": {},
 }
 
-// reservedExtraVersionEnvs lists env variable names cocoon supplies to
-// every install script. A plugin's [install.extra_versions].<key>.env
-// — and any name in [install].build_args — must not collide with
-// these: otherwise the user-overridable value would silently shadow
-// (or be shadowed by) the framework-provided value, with no fail-fast
-// at decode time.
-//
-// The set has two sources cocoon must keep in lockstep:
-//
-//   - Per-RUN env injected by buildInstallEnvPairs in
-//     internal/generate/dockerfile/plugins.go: PIN, CHECKSUM_AMD64,
-//     CHECKSUM_ARM64, RC_FILE, RC_SYNTAX, LOGIN_SHELL,
-//     COCOON_INSTALL_METHOD.
-//   - Image-wide ARG/ENV emitted by the Dockerfile generator outside
-//     buildInstallEnvPairs: USERNAME. It is still off-limits because
-//     a colliding extra_versions.env / build_args entry would create
-//     `USERNAME="${USERNAME}"` in the RUN prefix and reduce to a
-//     redundant no-op (or, worse, mislead readers about its source).
+// installRunEnvKeys lists the env names buildInstallEnvPairs in
+// internal/generate/dockerfile/plugins.go puts in front of every install
+// RUN, plus PATH, which cocoon orders from [install].path. Keep it in
+// lockstep with buildInstallEnvPairs.
 //
 //nolint:gochecknoglobals // pin-down table for validation.
-var reservedExtraVersionEnvs = map[string]struct{}{
-	"PIN":                   {},
-	"CHECKSUM_AMD64":        {},
-	"CHECKSUM_ARM64":        {},
-	"RC_FILE":               {},
-	"RC_SYNTAX":             {},
-	"LOGIN_SHELL":           {},
-	"COCOON_INSTALL_METHOD": {},
-	"USERNAME":              {},
-	"PATH":                  {},
+var installRunEnvKeys = map[string]struct{}{
+	"PIN":            {},
+	"CHECKSUM_AMD64": {},
+	"CHECKSUM_ARM64": {},
+	"RC_FILE":        {},
+	"RC_SYNTAX":      {},
+	"LOGIN_SHELL":    {},
+	"PATH":           {},
+}
+
+// installRunEnvKeyReserved reports whether k cannot name an
+// [install.extra_versions].<key>.env or an [install].build_args entry. Both
+// land in the install RUN's env after cocoon's own pairs, so a colliding name
+// would shadow the value cocoon set: the per-RUN names above, and every name
+// config.EnvKeyReserved keeps from the image's ENV.
+func installRunEnvKeyReserved(k string) bool {
+	_, ok := installRunEnvKeys[k]
+	return ok || config.EnvKeyReserved(k)
 }
 
 // Validate returns a *config.ValidationError on failure so the CLI's error
@@ -250,6 +244,11 @@ func (m *Metadata) validateArches(a *config.Accumulator) {
 func (i *Install) validate(a *config.Accumulator) {
 	if i.Env != nil {
 		config.CheckMapKeys(a.At("env"), i.Env, rxEnvKey)
+		for _, k := range slices.Sorted(maps.Keys(i.Env)) {
+			if config.EnvKeyReserved(k) {
+				a.AddCode("err_pval_install_env_key_reserved", []any{k}, "env", k)
+			}
+		}
 		// Values are interpolated unquoted into a Dockerfile `ENV K="v"` line
 		// (dockerfile/plugins.go). $ stays legal so earlier ENV/ARG vars
 		// expand, but a newline or double-quote would break out of the line
@@ -269,7 +268,7 @@ func (i *Install) validate(a *config.Accumulator) {
 			a.AddCode("err_pval_build_arg_pattern", []any{rxBuildArg.String()}, "build_args", fmt.Sprintf("%d", idx))
 			continue
 		}
-		if _, reserved := reservedExtraVersionEnvs[b]; reserved {
+		if installRunEnvKeyReserved(b) {
 			// install.build_args entries are appended to the RUN env prefix
 			// as `<NAME>="${<NAME>}"` after the framework-provided env
 			// pairs. A name colliding with a reserved variable would
@@ -432,7 +431,7 @@ func checkExtraVersionEnv(
 		a.AddCode("err_pval_env_pattern", []any{rxBuildArg.String()}, "extra_versions", k, "env")
 		return false
 	}
-	if _, reserved := reservedExtraVersionEnvs[env]; reserved {
+	if installRunEnvKeyReserved(env) {
 		a.AddCode("err_pval_env_reserved", []any{env}, "extra_versions", k, "env")
 		return false
 	}

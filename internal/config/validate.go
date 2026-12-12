@@ -810,12 +810,13 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 	CheckMapValues(a.At("env"), s.Env, "\n\r", shellValueHazard)
 }
 
-// ContainerEnvKeyReserved reports whether k cannot be a [container.env] key:
+// EnvKeyReserved reports whether k cannot be a key of an env table that
+// becomes a Dockerfile ENV ([container.env] and a plugin's [install.env]):
 // HOME and USER belong to the container user, and COCOON_* and USERNAME are
 // set by cocoon. USERNAME is the Dockerfile ARG that the USER, WORKDIR and
-// RUN steps after the [container.env] ENV read, and an ENV of the same name
-// would win over it.
-func ContainerEnvKeyReserved(k string) bool {
+// RUN steps after those ENV lines read, and an ENV of the same name would
+// win over it.
+func EnvKeyReserved(k string) bool {
 	return k == "HOME" || k == "USER" || k == "USERNAME" || strings.HasPrefix(k, "COCOON_")
 }
 
@@ -830,7 +831,7 @@ func validateContainerEnv(a *Accumulator, env map[string]string) {
 		switch {
 		case !rxEnvKey.MatchString(k):
 			a.AddCode("err_field_map_key_pattern", []any{rxEnvKey.String()}, k)
-		case ContainerEnvKeyReserved(k):
+		case EnvKeyReserved(k):
 			a.AddCode("err_field_container_env_key_reserved", []any{k}, k)
 		case bad >= 0:
 			a.AddCode("err_field_map_value_unsafe_char", []any{rune(v[bad]), hazard}, k)
