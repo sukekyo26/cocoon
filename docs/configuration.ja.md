@@ -26,6 +26,7 @@
 | `[container]` | **required** | イメージの素性 (サービス名、ユーザー名、OS / バージョン) |
 | `[container.resources]` | optional | Compose のリソース上限 |
 | `[container.shell]` | optional | ログインシェル + シェル別 rc 注入 |
+| `[container.env]` | optional | イメージの環境変数（Dockerfile の `ENV`） |
 | `[container.hosts]` | optional | `/etc/hosts` 追加エントリ |
 | `[container.dns]` | optional | カスタム DNS リゾルバと検索ドメイン |
 | `[container.sysctls]` | optional | カーネルパラメータ |
@@ -166,23 +167,59 @@ env     = { EDITOR = "vim", PAGER = "less -R" }
 
 #### 言語イメージ向け PATH 自動設定
 
-`cocoon init` は、言語ベースイメージを選んだとき `[container.shell.env]` への自動追加を提示します（既定 on）。これを入れないと、公式イメージは（a）user install を root 所有の `/usr/local/...` に書き込もうとして失敗する（`npm install -g` / `pip install` / `cargo install` が `EACCES`、python 3.11+ では PEP 668 もヒット）か、（b）書き込み可能な user ディレクトリに置くが `PATH` に無くて呼び出せない（`go install` → `$HOME/go/bin`、`deno install` → `$HOME/.deno/bin`、`pip install --user` → `$HOME/.local/bin`）。自動追加は、書き込み可能な `$HOME` 配下のプレフィックスをイメージに設定し（不足している場合）、対応する bin ディレクトリを `PATH` に通します。
+`cocoon init` は、言語ベースイメージを選んだとき `[container.shell.env]` と [`[container.env]`](#containerenv) への自動追加を提示します（既定 on）。これを入れないと、公式イメージは（a）user install を root 所有の `/usr/local/...` に書き込もうとして失敗する（`npm install -g` / `pip install` / `cargo install` が `EACCES`、python 3.11+ では PEP 668 もヒット）か、（b）書き込み可能な user ディレクトリに置くが `PATH` に無くて呼び出せない（`go install` → `$HOME/go/bin`、`deno install` → `$HOME/.deno/bin`、`pip install --user` → `$HOME/.local/bin`）。自動追加は、書き込み可能な `$HOME` 配下のプレフィックスをイメージに設定し（不足している場合）、対応する bin ディレクトリを `PATH` に通します。
 
-対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成された `[container.shell.env]` ブロックの直上には自動コメント 3 行（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも image 依存の自動設定のため `--image` の指定が必須）。
+bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` に入ります。
 
-| `[container].image` | 自動追加される `[container.shell.env]` のエントリ |
-|---|---|
-| `node` | `NPM_CONFIG_PREFIX = "$HOME/.npm-global"`、`PATH = "$HOME/.npm-global/bin:$PATH"` |
-| `python` | `PATH = "$HOME/.local/bin:$PATH"` |
-| `golang` | `PATH = "$HOME/go/bin:$PATH"` |
-| `rust` | `CARGO_INSTALL_ROOT = "$HOME/.cargo"`、`PATH = "$HOME/.cargo/bin:$PATH"` |
-| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` |
+- `[container.shell.env]` は、対話シェル（VS Code の端末、`docker exec -it … bash`）で前に足します。自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
+- `[container.env]` は、イメージの `PATH` の後ろに足します。スクリプト・`bash -c`・`postCreateCommand`・`docker exec` でも、自分で入れたツールが見つかります。root にも見えるので後ろに足し、root の `PATH` ではシステムのディレクトリが先に残ります。これらのシェルでは、同じ名前のコマンドはイメージのものが先に見つかります。
+
+そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。入れ先の変数（`NPM_CONFIG_PREFIX`・`CARGO_INSTALL_ROOT`）は `[container.shell.env]` だけに置くので、root の `npm install -g`・`cargo install` は今までどおりイメージのディレクトリに書きます。そのため、非対話の `npm install -g` は root 所有の `/usr/local` に書こうとします。対話シェルから実行するか、`--prefix ~/.npm-global` を付けてください。
+
+対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも image 依存の自動設定のため `--image` の指定が必須）。
+
+| `[container].image` | 自動追加される `[container.shell.env]` のエントリ | 自動追加される `[container.env]` のエントリ |
+|---|---|---|
+| `node` | `NPM_CONFIG_PREFIX = "$HOME/.npm-global"`、`PATH = "$HOME/.npm-global/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"` |
+| `python` | `PATH = "$HOME/.local/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.local/bin"` |
+| `golang` | `PATH = "$HOME/go/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/go/bin"` |
+| `rust` | `CARGO_INSTALL_ROOT = "$HOME/.cargo"`、`PATH = "$HOME/.cargo/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
+| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.deno/bin"` |
 
 `ubuntu` / `debian` はプロンプトが出ません（修正すべき言語ランタイムを持っていないため）。`rust` は `CARGO_HOME` を上書きせず `CARGO_INSTALL_ROOT` のみを設定します。これにより rustup の状態と `cargo build` のレジストリキャッシュはイメージ既定の `/usr/local/cargo` に残り続け、影響を受けるのは `cargo install` の書き込み先だけになります。
 
 > **インライン `env = { ... }` と `[container.shell.env]` は併用できません。** TOML としては `[container.shell]` 配下の同一キー `env` に対する 2 重定義になるため、`cocoon gen` 時に `toml: key env should be a table, not a value` でパースが失敗します。自動追加されたサブセクションがある場合、追加 env はそのサブセクション内に書いてください（上のインライン形式のヒントを uncomment しないでください）。生成された設定ファイルでは、`[container.shell]` の env 例ブロック側と、自動追加されたサブセクション直上のコメント両方に同じ注意書きが入るので、どちらから編集を始めても制約が見えるようになっています。
 
 同じイメージに対応する cocoon プラグイン（`node` / `go` / `rust` / `deno`）は元から競合として弾かれるため、この自動追加は「cocoon プラグインを使わずに公式イメージをそのまま使う」場合にだけ働きます。
+
+### `[container.env]`
+
+イメージに焼き込む環境変数です。プラグインのインストールの後に、1 つの Dockerfile の `ENV`（キーは名前順）として書かれます。コンテナの全部のプロセス（非対話のシェル、`docker exec`、root も含む）に見えます。
+
+```toml
+[container.env]
+PATH = "$PATH:/home/${USERNAME}/tools/bin"
+TOOL_HOME = "/opt/tool"
+```
+
+ビルドは、イメージのそれより前の `ENV` と `ARG`（`$PATH`、`${USERNAME}`）から `$VAR` / `${VAR}` を展開するだけで、コマンドは実行しません。そのため、次のものは案内付きで拒否します。
+
+- キー：`^[A-Za-z_][A-Za-z0-9_]*$` に合わないもの。`HOME`・`USER`・`COCOON_*`。
+- `$HOME` / `$USER`（`${HOME}`・`${USER}` も）：ビルド中は空です。`/home/${USERNAME}` / `${USERNAME}` と書いてください。`$HOMEBREW_PREFIX` や `$USERNAME` のような長い名前は通ります。
+- `$(cmd)` とバッククォート：実行されず、文字のまま残ります。
+- 先頭か `:` の直後の `~`：展開されません。
+- `"`・`\`・改行・CR：引用符で囲んだ `ENV` の行を壊します。
+- `$PATH` / `${PATH}` を含まない `PATH`：イメージの `PATH` を置き換えてしまい、後のビルドの手順とエントリポイントがコマンドを見つけられません。`"$PATH:<dir>"` と書いてください。
+
+**root にも見えます。** コンテナのユーザーが書けるディレクトリは後ろに足してください（`"$PATH:<dir>"`）。前に足すと root の `PATH` でシステムのディレクトリより前に来て、ユーザーが置いたファイルが、root にとってシステムのコマンドの代わりに走りえます。
+
+**環境変数の表の使い分け：**
+
+| 表 | 書かれる所 | 見えるもの | `$HOME` | 向く用途 |
+|---|---|---|---|---|
+| [`[env]`](#env) | Compose の `environment:` | 全部のプロセス（実行時） | ホストのもの（`$VAR` / `${VAR}` は `cocoon gen` の時のホストの値） | 秘密の値・ホストの値 |
+| `[container.env]` | Dockerfile の `ENV` | 全部のプロセス（それより後のビルドの手順、root も） | 拒否（`/home/${USERNAME}` と書く） | イメージ全体の設定（後ろに足す `PATH` など） |
+| [`[container.shell.env]`](#containershell) | ログインシェルの rc ファイル | 対話シェル（bash・zsh）、fish は全部 | 展開される | ユーザーだけの設定（入れ先の変数、前に足す `PATH`、エディタやページャ） |
 
 ### `[container.hosts]`
 
@@ -531,7 +568,7 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 ## `[env]`
 
-コンテナへ渡す環境変数。キーは `^[A-Za-z_][A-Za-z0-9_]*$`。値中の `${VAR}` は `cocoon gen` 実行時にホストの環境変数を解決します。
+コンテナへ渡す環境変数。キーは `^[A-Za-z_][A-Za-z0-9_]*$`。値中の `${VAR}` は `cocoon gen` 実行時にホストの環境変数を解決します。イメージに焼き込む値（後ろに足す `PATH` など）は [`[container.env]`](#containerenv) を使ってください。[そこの表](#containerenv)で 3 つの環境変数の表を比べています。
 
 ```toml
 [env]

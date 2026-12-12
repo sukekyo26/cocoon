@@ -13,6 +13,12 @@ cocoon の主要な変更を記録します。フォーマットは
   イメージのファイルをそのボリュームへ写す。ボリュームに自分で足したファイルは残る。
   [`docs/plugins.ja.md`](plugins.ja.md) を参照。
 
+- `cocoon.toml` に `[container.env]` を追加。イメージに Dockerfile の `ENV` として書く
+  環境変数で、非対話のシェル・`docker exec`・root にも見える
+  (`[container.shell.env]` はシェルの rc ファイルにしか届かない)。ビルドで展開できない値
+  (`$HOME`・`$USER`・`$(cmd)`・`~`) と、`$PATH` を含まない `PATH` は案内付きで拒否する。
+  [`docs/configuration.ja.md`](configuration.ja.md#containerenv) を参照。
+
 ### 変更
 
 - `~/.local` にイメージのファイルを届ける方法を変更。コンテナは、起動のたびではなく、
@@ -36,6 +42,16 @@ cocoon の主要な変更を記録します。フォーマットは
   (`mise` を有効にしていれば、`~/.local/bin` は `mise activate` が足す)。
 
 ### 修正
+
+- 言語イメージの user-local の PATH 自動設定で入れたツール (`npm install -g`・
+  `pip install --user`・`go install`・`cargo install`・`deno install`) が、
+  対話シェルでしか見つからない不具合を修正。`cocoon init` は `[container.env]` にも、
+  bin ディレクトリをイメージの `PATH` の後ろに足す行を書くようにした。スクリプト・
+  `bash -c`・`postCreateCommand`・`docker exec` でも見つかる。対話シェルでは今までどおり
+  bin ディレクトリが先頭に来る。既存の `cocoon.toml` に当てるには、イメージに合う 1 行を
+  `[container.env]` に足す (`node` なら `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`。
+  [`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) の表を参照)。
+  `[container.shell.env]` はそのまま残す。
 
 - **セキュリティ**: ビルドに使う Go を 1.27.1 から 1.27.5 に更新し、`net/http`・
   `net/textproto`・`crypto/tls`・`crypto/x509`・`encoding/json` の修正
