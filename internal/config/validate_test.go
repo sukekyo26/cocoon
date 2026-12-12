@@ -734,14 +734,14 @@ func TestValidate_ContainerCapabilitiesRejectsAddDropConflict(t *testing.T) {
 
 func TestValidate_ContainerCapabilitiesRejectsEntrypointRequiredDrop(t *testing.T) {
 	t.Parallel()
-	for _, cap := range []string{
+	for _, capName := range []string{
 		"ALL", "CHOWN", "SETUID", "SETGID",
 		"CAP_CHOWN", "CAP_SETUID", "CAP_SETGID",
 	} {
-		t.Run(cap, func(t *testing.T) {
+		t.Run(capName, func(t *testing.T) {
 			t.Parallel()
 			body := minimalWorkspace() +
-				"\n[container.capabilities]\ndrop = [\"" + cap + "\"]\n"
+				"\n[container.capabilities]\ndrop = [\"" + capName + "\"]\n"
 			err := loadWS(t, body)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot be dropped")
