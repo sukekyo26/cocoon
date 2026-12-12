@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -1504,7 +1505,8 @@ func imageSyncRun(t *testing.T, got, home string) string {
 }
 
 // TestGenerate_ImageSyncSnapshotRun runs the generated snapshot RUN against a
-// temp home with install and chown stubbed: a missing dir is created owned by
+// temp home with install and chown stubbed (USERNAME must name a real user and
+// group, as find looks them up): a missing dir is created owned by
 // the user and an existing one is left alone; the snapshot is taken before
 // the stamp is written, so the stamp never rides a snapshot into a volume (a
 // partial copy would then skip the retry); the dir's stamp is handed to the
@@ -1513,6 +1515,7 @@ func imageSyncRun(t *testing.T, got, home string) string {
 //nolint:paralleltest // subprocess
 func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 	got := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Username = "root"
 		ws.Plugins.Enable = []string{"bun"}
 		ws.Plugins.Versions = nil
 		ws.Plugins.OptionsRaw = nil
@@ -1532,16 +1535,16 @@ func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
 	}
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
-	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=testuser", "HOME=/check/home"}
+	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=root", "HOME=/check/home"}
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 
 	log := readFile(t, logPath)
-	require.Contains(t, log, "install -d -o testuser -g testuser "+filepath.Join(home, ".local")+"\n")
-	require.NotContains(t, log, "install -d -o testuser -g testuser "+filepath.Join(home, ".bun"), "an existing dir must be left alone")
+	require.Contains(t, log, "install -d -o root -g root "+filepath.Join(home, ".local")+"\n")
+	require.NotContains(t, log, "install -d -o root -g root "+filepath.Join(home, ".bun"), "an existing dir must be left alone")
 	for _, d := range []string{".local", ".bun"} {
 		stamp := filepath.Join(home, d, ".cocoon-image-stamp")
-		require.Contains(t, log, "chown testuser:testuser "+stamp+"\n")
+		require.Contains(t, log, "chown root:root "+stamp+"\n")
 		want := readFile(t, filepath.Join(home, ".image-sync", "stamps", d))
 		require.NotEmpty(t, strings.TrimSpace(want))
 		require.Equal(t, want, readFile(t, stamp))
@@ -1552,6 +1555,161 @@ func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 			require.Contains(t, string(list), "./bin/bun")
 		}
 	}
+}
+
+// runImageSyncOwnership runs the generated snapshot RUN for ~/.local against
+// home with chown and tar logging their calls (tar still runs), and returns
+// the paths chowned (the stamp's chown left out), whether every such chown
+// passed -h and came before the first tar.
+func runImageSyncOwnership(t *testing.T, home, username string) (chowned []string, allH, beforeTar bool) {
+	t.Helper()
+	got := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Username = username
+		ws.Plugins.Enable = nil
+		ws.Plugins.Versions = nil
+		ws.Plugins.OptionsRaw = nil
+	}, nil, warn.New())
+	tarPath, err := exec.LookPath("tar")
+	require.NoError(t, err)
+	stubDir := t.TempDir()
+	logPath := filepath.Join(t.TempDir(), "calls.log")
+	for name, body := range map[string]string{
+		"chown":  "",
+		"getent": `echo "u:x:0:0::/check/home:/bin/sh"`,
+		"tar":    "exec " + tarPath + ` "$@"`,
+	} {
+		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
+		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
+	}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
+	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=" + username, "HOME=/check/home"}
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	allH, beforeTar = true, true
+	sawTar := false
+	for _, line := range strings.Split(readFile(t, logPath), "\n") {
+		if strings.HasPrefix(line, "tar ") {
+			sawTar = true
+			continue
+		}
+		if !strings.HasPrefix(line, "chown ") || strings.HasSuffix(line, ".cocoon-image-stamp") {
+			continue
+		}
+		// {} + batches many paths into one call; the temp paths hold no spaces.
+		hasH := false
+		for _, arg := range strings.Fields(line)[1:] {
+			switch {
+			case strings.HasPrefix(arg, "-"):
+				hasH = hasH || strings.Contains(arg, "h")
+			case strings.HasPrefix(arg, "/"):
+				chowned = append(chowned, arg)
+			}
+		}
+		allH = allH && hasH
+		beforeTar = beforeTar && !sawTar
+	}
+	require.True(t, sawTar, "the RUN must take the snapshot")
+	return chowned, allH, beforeTar
+}
+
+// giveAway hands paths to uid 65534 when the test runs as root, so that they
+// are not owned by USERNAME=root; as any other user they already are not.
+func giveAway(t *testing.T, paths ...string) {
+	t.Helper()
+	if os.Geteuid() != 0 {
+		return
+	}
+	for _, p := range paths {
+		require.NoError(t, os.Lchown(p, 65534, 65534))
+	}
+}
+
+// TestGenerate_ImageSyncSnapshotRunOwnsEntries pins that the snapshot RUN
+// gives the user every entry of a synced dir that is not theirs before the
+// snapshot is taken, without following symlinks, and that it replaces a
+// hard-linked file by a copy first, so the chown cannot reach the link's
+// other name outside the dir. USERNAME=root makes the test's files "not the
+// user's".
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRunOwnsEntries(t *testing.T) {
+	home := t.TempDir()
+	local := filepath.Join(home, ".local")
+	outsideDir := t.TempDir()
+	outside := filepath.Join(outsideDir, "tool")
+	require.NoError(t, os.MkdirAll(filepath.Join(local, "share", "sub"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(local, "share", "sub", "f"), []byte("f"), 0o600))
+	require.NoError(t, os.WriteFile(outside, []byte("outside"), 0o755)) //nolint:gosec // an executable stands in for a tool in /usr
+	require.NoError(t, os.Link(outside, filepath.Join(local, "tool")))
+	require.NoError(t, os.Symlink(outsideDir, filepath.Join(local, "link")))
+	require.NoError(t, os.Link(filepath.Join(local, "link"), filepath.Join(local, "link2")))
+	giveAway(t, local, filepath.Join(local, "share"), filepath.Join(local, "share", "sub"),
+		filepath.Join(local, "share", "sub", "f"), outside, filepath.Join(local, "link"), outsideDir)
+	outsideInfo, err := os.Stat(outside)
+	require.NoError(t, err)
+
+	chowned, allH, beforeTar := runImageSyncOwnership(t, home, "root")
+
+	require.True(t, beforeTar, "the entries must be the user's before the snapshot is taken")
+	require.True(t, allH, "chown must not follow a symlink to its target")
+	for _, p := range []string{local + "/", local + "/share", local + "/share/sub", local + "/share/sub/f", local + "/tool", local + "/link", local + "/link2"} {
+		require.Contains(t, chowned, p)
+	}
+	require.NotContains(t, chowned, outsideDir, "a symlink in the dir must not be followed")
+	require.NotContains(t, chowned, outside)
+	for _, p := range chowned {
+		require.False(t, strings.HasPrefix(p, local+"/link/"), "find must not descend through a symlink: %s", p)
+	}
+
+	inside, err := os.Stat(filepath.Join(local, "tool"))
+	require.NoError(t, err)
+	require.False(t, os.SameFile(outsideInfo, inside), "a hard-linked file must be replaced by a copy before the chown")
+	require.Equal(t, "outside", readFile(t, filepath.Join(local, "tool")))
+	require.Equal(t, "outside", readFile(t, outside))
+	linkInfo, err := os.Lstat(filepath.Join(local, "link2"))
+	require.NoError(t, err)
+	require.Equal(t, os.ModeSymlink, linkInfo.Mode().Type(), "a hard-linked symlink must stay a symlink")
+}
+
+// TestGenerate_ImageSyncSnapshotRunFollowsSyncedDirSymlink pins that a synced
+// dir that is itself a symlink has its target's entries given to the user, as
+// the snapshot's tar -C follows it.
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRunFollowsSyncedDirSymlink(t *testing.T) {
+	home := t.TempDir()
+	target := filepath.Join(t.TempDir(), "real")
+	require.NoError(t, os.MkdirAll(target, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(target, "f"), []byte("f"), 0o600))
+	require.NoError(t, os.Symlink(target, filepath.Join(home, ".local")))
+	giveAway(t, target, filepath.Join(target, "f"))
+
+	chowned, _, _ := runImageSyncOwnership(t, home, "root")
+
+	require.Contains(t, chowned, filepath.Join(home, ".local", "f"))
+}
+
+// TestGenerate_ImageSyncSnapshotRunKeepsOwnedEntries pins that entries already
+// owned by the user are not chowned: a chown copies a file into the RUN's
+// layer, so chowning everything would duplicate the synced dirs in the image.
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRunKeepsOwnedEntries(t *testing.T) {
+	me, err := user.Current()
+	require.NoError(t, err)
+	grp, err := user.LookupGroupId(me.Gid)
+	require.NoError(t, err)
+	if grp.Name != me.Username {
+		t.Skipf("USERNAME names both the owner and the group; %s's primary group is %s", me.Username, grp.Name)
+	}
+	home := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".local", "share"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".local", "share", "f"), []byte("f"), 0o600))
+
+	chowned, _, _ := runImageSyncOwnership(t, home, me.Username)
+
+	require.Empty(t, chowned)
 }
 
 // TestGenerate_ContainerEnv pins that [container.env] renders as one ENV
