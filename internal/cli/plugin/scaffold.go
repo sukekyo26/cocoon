@@ -105,7 +105,7 @@ type prompter interface {
 	Run(groups []*huh.Group) error
 }
 
-// huhPrompter is the charmbracelet/huh backed prompter.
+// huhPrompter is the huh-backed prompter.
 type huhPrompter struct{}
 
 // Run short-circuits to nil on empty groups so callers can pass an

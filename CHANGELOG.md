@@ -26,10 +26,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   to the v2 releases of the Charm libraries (huh, Bubble Tea, Bubbles, Lip
   Gloss). The prompts no longer ask the terminal for its background colour and
   always use the colours meant for a light background, so on a dark terminal
-  the titles and highlights look different. With `NO_COLOR` set, bold and
-  reverse video stay (only colours are dropped). With `TERM=dumb`, the
-  line-by-line prompts now keep colour escape codes in their titles even when
-  `NO_COLOR` is set.
+  the titles and highlights look different. The Yes/No buttons of the
+  `cocoon plugin scaffold` confirm prompts now sit at the left. With
+  `NO_COLOR` set, bold and reverse video stay (only colours are dropped). With
+  `TERM=dumb`, the line-by-line prompts now keep colour escape codes in their
+  titles even when `NO_COLOR` is set.
 
 ### Fixed
 

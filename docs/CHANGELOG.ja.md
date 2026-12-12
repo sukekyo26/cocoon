@@ -23,6 +23,7 @@ cocoon の主要な変更を記録します。フォーマットは
 - `cocoon init` と `cocoon plugin scaffold` の対話の入力を、Charm のライブラリ
   (huh・Bubble Tea・Bubbles・Lip Gloss) の v2 に変更。端末に背景色を問い合わせなくなり、
   いつも明るい背景向けの色で描くので、暗い背景の端末では題や選んだ行の色が変わる。
+  `cocoon plugin scaffold` の確認の Yes/No のボタンは左に寄る。
   `NO_COLOR` のときは色だけを消し、太字と反転は残る。`TERM=dumb` の 1 行ずつの入力では、
   `NO_COLOR` を付けても題に色のエスケープが残るようになった。
 
