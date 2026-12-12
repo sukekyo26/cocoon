@@ -203,6 +203,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   keeps the warning until you add `upstream_checksum = true` to its
   `plugin.toml`.
 
+- Fix the `android-sdk` plugin failing to build on `latest` with
+  `failed to resolve latest commandline-tools BUILD_NUMBER`: the download page
+  no longer shows the build number, so the install step now reads it from the
+  SDK repository XML (`repository2-3.xml`). The latest command-line tools
+  (24.0) print deprecation warnings for `sdkmanager` and `--licenses` and an
+  Android CLI metrics notice in the build log, and exit 0 for a package id
+  that does not exist. The install step now checks that each package from
+  `api_level`, `build_tools` and `extra_packages` was installed and stops with
+  the ids that were not.
+
 - Fix validation errors in `plugin.toml` and `cocoon.toml` that named the
   field twice. `install.volumes: volumes contains duplicate entries` now
   reads `install.volumes: contains duplicate entries`, and

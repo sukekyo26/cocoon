@@ -3,7 +3,8 @@
 #
 # Inputs (env):
 #   PIN                       : commandline-tools BUILD_NUMBER (e.g. "11076708"); empty = latest
-#                               (scraped from https://developer.android.com/studio)
+#                               (read from the stable cmdline-tools;latest package in
+#                               https://dl.google.com/android/repository/repository2-3.xml)
 #   CHECKSUM_AMD64            : sha256 of commandline-tools zip; falls back to
 #                               CHECKSUM_ARM64 when empty (verification is skipped only
 #                               when both are empty)
@@ -57,26 +58,45 @@ case "$ARCH" in
   *) CHECKSUM="${CHECKSUM_AMD64:-$CHECKSUM_ARM64}" ;;
 esac
 
-# Resolve the BUILD_NUMBER. Google does not publish a stable JSON / XML
-# manifest for commandline-tools, but the /studio page embeds the current
-# download URL with BUILD_NUMBER baked into the filename. Scrape it as the
+# Resolve the BUILD_NUMBER from the SDK repository XML that sdkmanager itself
+# reads: the stable (channel-0) cmdline-tools;latest package names its linux
+# archive commandlinetools-linux-<BUILD_NUMBER>_latest.zip. This is the
 # "upstream latest" the version_capable contract (docs/plugins.md) requires
-# when $PIN is empty. If the page shape changes and scraping fails, fail
-# loud rather than guessing a stale default.
+# when $PIN is empty. If it cannot be read, fail loud rather than guessing.
+# LIMIT: reads repository2-3.xml only; if Google stops updating it in favour of
+# a newer repository2-N.xml, latest goes stale silently. Switch to that one then.
 if [ -n "$PIN" ]; then
   BUILD_NUMBER="$PIN"
 else
-  STUDIO_HTML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://developer.android.com/studio)
-  BUILD_NUMBER=$(printf '%s' "$STUDIO_HTML" | tr -d '\n' |
-    grep -oE 'commandlinetools-linux-[0-9]+_latest\.zip' | head -n 1 |
-    sed -n 's/commandlinetools-linux-\([0-9]*\)_latest\.zip/\1/p') || true
-  if [ -z "$BUILD_NUMBER" ]; then
-    echo "ERROR: failed to resolve latest commandline-tools BUILD_NUMBER from https://developer.android.com/studio." >&2
-    echo "       Pin explicitly in the enable array: \"android-sdk=<BUILD_NUMBER>\"" >&2
-    echo "       (find the current BUILD_NUMBER under \"Command line tools only\" at the URL above)." >&2
-    exit 1
-  fi
+  REPO_XML_URL="https://dl.google.com/android/repository/repository2-3.xml"
+  REPO_XML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    "$REPO_XML_URL") || REPO_XML=""
+  # sed puts each element on its own line so the XML's own line breaks do not
+  # matter. awk reads to the end and prints in END: exiting early would SIGPIPE
+  # sed and, under pipefail, abort before the error below. Preview channels can
+  # carry the same path, so only the channel-0 package counts.
+  BUILD_NUMBER=$(printf '%s' "$REPO_XML" | sed 's/>/>\n/g' | awk '
+    /<remotePackage[^>]*path="cmdline-tools;latest"/ { inpkg = 1; stable = 0; zip = "" }
+    inpkg && /<channelRef[^>]*ref="channel-0"/ { stable = 1 }
+    inpkg && zip == "" && match($0, /commandlinetools-linux-[0-9]+_latest\.zip/) {
+      zip = substr($0, RSTART, RLENGTH)
+    }
+    inpkg && /<\/remotePackage>/ {
+      if (stable && zip != "" && found == "") found = zip
+      inpkg = 0
+    }
+    END { gsub(/[^0-9]/, "", found); print found }
+  ') || BUILD_NUMBER=""
+  case "$BUILD_NUMBER" in
+    '' | *[!0-9]*)
+      echo "ERROR: failed to resolve latest commandline-tools BUILD_NUMBER from ${REPO_XML_URL}." >&2
+      echo "       Pin explicitly in the enable array: \"android-sdk=<BUILD_NUMBER>\"" >&2
+      echo "       (the number is in the commandlinetools-linux-<BUILD_NUMBER>_latest.zip URL" >&2
+      echo "       of the stable cmdline-tools;latest package at the URL above)." >&2
+      exit 1
+      ;;
+  esac
+  echo "android-sdk: latest commandline-tools BUILD_NUMBER=${BUILD_NUMBER} (stable cmdline-tools;latest in ${REPO_XML_URL})"
 fi
 
 # Local mirror of [install.env].ANDROID_HOME. The Dockerfile emits the ENV
@@ -111,17 +131,37 @@ SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
 # `sdkmanager` call's exit status.
 yes 2>/dev/null | "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" --licenses >/dev/null || true
 
-if ! "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" \
-  "platform-tools" \
-  "platforms;android-${ANDROID_SDK_API_LEVEL}" \
-  "build-tools;${ANDROID_SDK_BUILD_TOOLS}" \
-  "${EXTRA_PACKAGES[@]}"; then
-  echo "ERROR: sdkmanager failed to install the requested packages." >&2
+PACKAGES=(
+  "platform-tools"
+  "platforms;android-${ANDROID_SDK_API_LEVEL}"
+  "build-tools;${ANDROID_SDK_BUILD_TOOLS}"
+  "${EXTRA_PACKAGES[@]}"
+)
+
+sdk_install_failed() {
+  echo "ERROR: $1" >&2
   echo "       api_level=\"${ANDROID_SDK_API_LEVEL}\", build_tools=\"${ANDROID_SDK_BUILD_TOOLS}\"," >&2
   echo "       extra_packages=\"${ANDROID_SDK_EXTRA_PACKAGES:-}\"" >&2
   echo "       Check those values in [plugins.options].android-sdk against the ids" >&2
   echo "       listed by \`sdkmanager --list\` (a typo in a package id fails here)." >&2
   exit 1
+}
+
+if ! "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" "${PACKAGES[@]}"; then
+  sdk_install_failed "sdkmanager failed to install the requested packages."
+fi
+
+# commandline-tools 24.0+ hands sdkmanager to the Android CLI, which exits 0
+# even for a package id it cannot find, so check that each id landed: an id
+# a;b;c installs under <root>/a/b/c. Entries starting with "-" are sdkmanager
+# options passed through extra_packages, not package ids.
+MISSING=()
+for pkg in "${PACKAGES[@]}"; do
+  case "$pkg" in -*) continue ;; esac
+  [ -d "${ANDROID_SDK_ROOT}/${pkg//;//}" ] || MISSING+=("$pkg")
+done
+if [ "${#MISSING[@]}" -gt 0 ]; then
+  sdk_install_failed "sdkmanager exited 0 but did not install: ${MISSING[*]}"
 fi
 
 # The emulator is a native binary whose runtime deps the SDK does not carry:

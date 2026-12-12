@@ -112,8 +112,13 @@ func TestPluginContracts(t *testing.T) {
 				"ANDROID_SDK_EXTRA_PACKAGES", "libpulse0", "libxkbfile1",
 				"--licenses", "yes",
 				"PIN",
+				// latest comes from the stable cmdline-tools;latest package of the
+				// SDK repository XML, not from the /studio HTML.
+				"repository2-3.xml", "cmdline-tools;latest", "channel-0",
+				// 24.0+ exits 0 for an unknown package id; each id must land as a dir.
+				"${pkg//;//}", "exited 0 but did not install",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{"developer.android.com/studio"}, noPlaceholders...), noApiNoJq...),
 		},
 		{
 			id: "aws-cli", name: "AWS CLI v2",

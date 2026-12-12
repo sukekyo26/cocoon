@@ -168,6 +168,15 @@ cocoon の主要な変更を記録します。フォーマットは
   について upstream が公開する checksum でダウンロードを検証し、…`)。scaffold で作った
   プラグインは、その `plugin.toml` に `upstream_checksum = true` を足すまで前の警告のまま。
 
+- `android-sdk` プラグインが `latest` で
+  `failed to resolve latest commandline-tools BUILD_NUMBER` と出てビルドに失敗する
+  不具合を修正。ダウンロードページがビルド番号を出さなくなったため、install ステップは
+  SDK リポジトリの XML (`repository2-3.xml`) から読むようになった。最新の command-line
+  tools (24.0) は、ビルドのログに `sdkmanager` と `--licenses` の非推奨の警告と Android CLI の
+  metrics の案内を出し、存在しないパッケージ id でも終了コード 0 を返す。install ステップは
+  `api_level`・`build_tools`・`extra_packages` の各パッケージが入ったかを確かめ、入らなかった
+  id を挙げて止まるようになった。
+
 - `plugin.toml` と `cocoon.toml` の検証のエラーが、項目の名前を 2 回言う不具合を修正。
   `install.volumes: volumes に重複したエントリが含まれています` は
   `install.volumes: 重複したエントリが含まれています` に、
