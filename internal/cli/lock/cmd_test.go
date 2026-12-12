@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -422,4 +423,100 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 	require.Equal(t, "35.0.0", entry.Extra["build_tools"])
 	_, err = runLockCmd(t, "--check")
 	require.NoError(t, err)
+}
+
+// amd64OnlyDemoTOML is demoPluginTOML declaring arches = ["amd64"] and no
+// arm64 URL token, so locking it never needs the arm64 sidecar.
+func amd64OnlyDemoTOML(t *testing.T) string {
+	t.Helper()
+	out := strings.Replace(demoPluginTOML, "default = false\n", "default = false\narches = [\"amd64\"]\n", 1)
+	out = strings.Replace(out, "arm64 = \"arm64\"\n", "", 1)
+	require.NotEqual(t, demoPluginTOML, out)
+	return out
+}
+
+// TestLock_FetchesOnlyDeclaredArches pins that `cocoon lock` resolves the
+// checksum only for the architectures a plugin declares in
+// [metadata].arches: an amd64-only plugin locks without its arm64 sidecar
+// being fetched (the stub has none, so fetching it would fail the lock).
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_FetchesOnlyDeclaredArches(t *testing.T) {
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": amd64OnlyDemoTOML(t)})
+	f := demoFetcher()
+	delete(f.bodies, "https://dl.acme.test/demo-1.2.3-arm64.bin.sha256")
+	swapFetcher(t, f)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("demo")
+	require.True(t, ok)
+	require.Equal(t, hexA, entry.ChecksumAMD64)
+	require.Empty(t, entry.ChecksumARM64)
+}
+
+// TestLock_WidenedArchesRefetchAtLockedVersion pins that once a plugin adds
+// an architecture to [metadata].arches, `cocoon lock --check` reports the
+// entry without that checksum as stale, and `cocoon lock` fetches the missing
+// checksum at the locked version instead of reusing the entry or moving a
+// "latest" entry to a newer release.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_WidenedArchesRefetchAtLockedVersion(t *testing.T) {
+	for _, enable := range []string{`"demo=1.2.3"`, `"demo"`} {
+		t.Run(enable, func(t *testing.T) {
+			lockPath := seedProject(t, enable, map[string]string{"demo": amd64OnlyDemoTOML(t)})
+			f := demoFetcher()
+			delete(f.bodies, "https://dl.acme.test/demo-1.2.3-arm64.bin.sha256")
+			swapFetcher(t, f)
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+
+			// Widen to both architectures; upstream has meanwhile released 1.3.0,
+			// whose sidecars are not stubbed, so resolving "latest" would fail.
+			pluginToml := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo", "plugin.toml")
+			require.NoError(t, os.WriteFile(pluginToml, []byte(demoPluginTOML), 0o600))
+			f = demoFetcher()
+			f.bodies["https://api.github.com/repos/acme/demo/releases/latest"] = `{"tag_name":"1.3.0"}`
+			swapFetcher(t, f)
+
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), "arm64")
+
+			out, err = runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			entry, ok := l.Find("demo")
+			require.True(t, ok)
+			require.Equal(t, "1.2.3", entry.Version)
+			require.Equal(t, hexA, entry.ChecksumAMD64)
+			require.Equal(t, hexB, entry.ChecksumARM64)
+
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+		})
+	}
+}
+
+// TestLock_SourcelessPinReusedWithoutChecksums pins that an exact-pinned
+// plugin with no [version.source] is reused offline: its entry never carries
+// a checksum, which must not count as missing.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_SourcelessPinReusedWithoutChecksums(t *testing.T) {
+	seedProject(t, `"nosrc=2.0.0"`, map[string]string{"nosrc": noSourcePluginTOML})
+	f := &countingFetcher{bodies: map[string]string{}}
+	swapFetcher(t, f)
+	_, err := runLockCmd(t)
+	require.NoError(t, err)
+	_, err = runLockCmd(t)
+	require.NoError(t, err)
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+	require.Zero(t, f.calls)
 }

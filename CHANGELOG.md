@@ -14,6 +14,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   Files you added to the volume are kept. See
   [`docs/plugins.md`](docs/plugins.md).
 
+- Add `[metadata].arches` to `plugin.toml`: a plugin that installs only on
+  some architectures lists them (`arches = ["amd64"]`), and `cocoon gen` and
+  `cocoon lock` then ask for the checksums of those architectures only. Left
+  out, a plugin supports both `amd64` and `arm64`, as before. When you add an
+  architecture to `arches`, `cocoon lock` fetches its missing checksum at the
+  locked version, and `cocoon lock --check` reports the lock as out of date
+  until then. See [`docs/plugins.md`](docs/plugins.md).
+
 - Add `[container.env]` to `cocoon.toml`: environment variables written into
   the image as a Dockerfile `ENV`, so non-interactive shells, `docker exec`
   and root see them too (`[container.shell.env]` only reaches the shell rc
@@ -108,6 +116,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   Docker Compose, and the project name still follows
   `COMPOSE_PROJECT_NAME`. `.devcontainer/.env` is unchanged. Run `cocoon gen`
   to pick it up.
+
+- Fix `cocoon gen` warning that a pinned plugin downloads WITHOUT
+  verification when only one of `checksum_amd64` / `checksum_arm64` is set.
+  The warning now names the architectures whose checksum is missing ("when
+  building for arm64 … Set checksum_arm64"), and `android-studio` and
+  `flutter`, which install on amd64 only, no longer ask for `checksum_arm64`.
+  A copy of a built-in plugin under `~/.cocoon/plugins/` or
+  `.cocoon/plugins/` keeps the old warning until you add `arches` to its
+  `plugin.toml`.
 
 ## [0.20.0] - 2026-10-07
 

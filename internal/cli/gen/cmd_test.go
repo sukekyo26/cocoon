@@ -981,3 +981,64 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 		t.Errorf("warning should name deps.lock;\nout:\n%s", out)
 	}
 }
+
+// TestGen_PinNoVerifyFollowsDeclaredArches runs `cocoon gen` on each embedded
+// amd64-only plugin, pinned through cocoon.lock. With checksum_amd64 set the
+// unverified-download warning must not appear; without any checksum it must,
+// naming amd64 only.
+func TestGen_PinNoVerifyFollowsDeclaredArches(t *testing.T) {
+	const (
+		studioPin  = "2026.1.4.8-quail4-patch1"
+		flutterPin = "3.44.1"
+		warnAmd64  = "when building for amd64 the install step downloads it WITHOUT verification. Set checksum_amd64 in"
+	)
+	amd64Sum := " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n"
+	cases := []struct {
+		name, id, pin, options, want string // want "" = no unverified-download warning
+	}{
+		{"android-studio/checksum_amd64_set", "android-studio", studioPin, "\n[plugins.options]\nandroid-studio" + amd64Sum, ""},
+		{"android-studio/no_checksum", "android-studio", studioPin, "", warnAmd64},
+		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, ""},
+		{"flutter/no_checksum", "flutter", flutterPin, "", warnAmd64},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv/t.Chdir block parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+tc.id+"="+tc.pin+`"]`) + tc.options
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = '" + tc.id + "'\nrequested = '=" + tc.pin +
+				"'\nversion = '" + tc.pin + "'\n"
+			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
+				t.Fatalf("write cocoon.lock: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+			}
+			out := stdout.String() + stderr.String()
+			if tc.want == "" {
+				if strings.Contains(out, "WITHOUT verification") {
+					t.Errorf("unexpected unverified-download warning:\n%s", out)
+				}
+				return
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("output missing %q\n--- got ---\n%s", tc.want, out)
+			}
+		})
+	}
+}

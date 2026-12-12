@@ -636,7 +636,7 @@ func validateVersionOverrides(
 		if override.Pin != "" && p.Version.VerifiesByChecksum() {
 			method, err := plugin.ResolveMethod(p, id, methods)
 			if err == nil && methodVerifiesByChecksum(method) {
-				warnMissingChecksum(warnings, id, override, p.Version.Source)
+				warnMissingChecksum(warnings, id, override, p)
 			}
 		}
 	}
@@ -676,20 +676,13 @@ func validateManualChecksums(
 				" verifies downloads in-script (not against a per-arch checksum); remove the checksum",
 				ErrInvalidVersionOverride, id, p.Version.Verify)
 		}
-		if autoResolvesChecksum(p.Version.Source) {
+		if p.Version.Source.ResolvesChecksum() {
 			return fmt.Errorf("%w: [plugins.options.%s] sets a manual checksum, but `cocoon lock` resolves the"+
 				" checksum automatically; remove it from [plugins.options] and run `cocoon lock`",
 				ErrInvalidVersionOverride, id)
 		}
 	}
 	return nil
-}
-
-// autoResolvesChecksum reports whether cocoon lock can fetch a per-arch
-// checksum for the plugin (a sidecar / shasums-file source). A nil source or a
-// "none" checksum kind means it cannot, so a manual checksum is permitted.
-func autoResolvesChecksum(src *plugin.VersionSource) bool {
-	return src != nil && src.Checksum.Type != "" && src.Checksum.Type != plugin.ChecksumNone
 }
 
 // methodVerifiesByChecksum reports whether the selected install method category
@@ -765,24 +758,37 @@ func checkExtraOverrideArrays(
 }
 
 // warnMissingChecksum emits the "pin without recorded checksum" advisory for a
-// checksum-verified plugin whose effective override carries no checksum. No-op
-// when warnings is nil or both checksums are present. The message depends on
-// whether the source can auto-resolve a checksum: an auto-resolvable plugin's
-// install step still verifies the download against the upstream-published
-// checksum (so running `cocoon lock` records it), whereas a plugin whose
-// upstream publishes none downloads WITHOUT verification until the user records
-// a manual checksum in [plugins.options].
+// checksum-verified plugin whose effective override lacks the checksum of an
+// architecture the plugin installs on ([plugin.Plugin.ChecksumArches]). No-op
+// when warnings is nil or every such checksum is present. The message depends
+// on whether the source can auto-resolve a checksum: an auto-resolvable
+// plugin's install step still verifies the download against the
+// upstream-published checksum (so running `cocoon lock` records it), whereas a
+// plugin whose upstream publishes none downloads WITHOUT verification on the
+// missing architectures until the user records a manual checksum in
+// [plugins.options]; that message names those architectures.
 func warnMissingChecksum(
-	warnings *warn.Sink, id string, override config.PluginVersionOverride, src *plugin.VersionSource,
+	warnings *warn.Sink, id string, override config.PluginVersionOverride, p *plugin.Plugin,
 ) {
-	if override.ChecksumAmd64 != nil && override.ChecksumArm64 != nil {
+	present := map[string]bool{
+		plugin.ArchAMD64: override.ChecksumAmd64 != nil,
+		plugin.ArchARM64: override.ChecksumArm64 != nil,
+	}
+	var missing, keys []string
+	for _, arch := range p.ChecksumArches() {
+		if !present[arch] {
+			missing = append(missing, arch)
+			keys = append(keys, "checksum_"+arch)
+		}
+	}
+	if len(missing) == 0 {
 		return
 	}
-	if autoResolvesChecksum(src) {
+	if p.Version.Source.ResolvesChecksum() {
 		warnings.Warn(warn.PinNoChecksum, id, override.Pin)
 		return
 	}
-	warnings.Warn(warn.PinNoVerify, id, override.Pin, id)
+	warnings.Warn(warn.PinNoVerify, id, override.Pin, strings.Join(missing, "/"), strings.Join(keys, "/"), id)
 }
 
 // userDirsBlockTmpl omits the trailing `USER ${USERNAME}`: the caller
