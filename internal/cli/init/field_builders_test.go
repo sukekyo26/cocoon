@@ -84,7 +84,7 @@ func TestFormatPathFixVolumes(t *testing.T) {
 }
 
 // TestFormatPathFixPreview covers both structural branches: an image with
-// volumes emits the [volumes] block after a blank-line separator, while an
+// volumes emits the [volumes] block after the two env tables, while an
 // image without volumes (python's shape) omits it entirely.
 func TestFormatPathFixPreview(t *testing.T) {
 	t.Parallel()
@@ -92,12 +92,15 @@ func TestFormatPathFixPreview(t *testing.T) {
 	t.Run("with volumes", func(t *testing.T) {
 		t.Parallel()
 		fix := imagePathFix{
-			Entries: []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/go/bin:$PATH"}},
-			Volumes: []pathFixVolume{{Name: "go", Path: "/home/${USERNAME}/go"}},
-			Command: "go install <pkg>@latest",
+			Entries:          []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/go/bin:$PATH"}},
+			ContainerEnvPath: "$PATH:/home/${USERNAME}/go/bin",
+			Volumes:          []pathFixVolume{{Name: "go", Path: "/home/${USERNAME}/go"}},
+			Command:          "go install <pkg>@latest",
 		}
 		want := "  [container.shell.env]\n" +
 			`  PATH = "$HOME/go/bin:$PATH"` +
+			"\n\n  [container.env]\n" +
+			`  PATH = "$PATH:/home/${USERNAME}/go/bin"` +
 			"\n\n  [volumes]\n" +
 			`  go = "/home/${USERNAME}/go"`
 		if got := formatPathFixPreview(fix); got != want {
@@ -108,12 +111,14 @@ func TestFormatPathFixPreview(t *testing.T) {
 	t.Run("without volumes omits the [volumes] block", func(t *testing.T) {
 		t.Parallel()
 		fix := imagePathFix{
-			Entries: []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/.local/bin:$PATH"}},
-			Volumes: nil,
-			Command: "pip install --user <pkg>",
+			Entries:          []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/.local/bin:$PATH"}},
+			ContainerEnvPath: "$PATH:/home/${USERNAME}/.local/bin",
+			Volumes:          nil,
+			Command:          "pip install --user <pkg>",
 		}
 		got := formatPathFixPreview(fix)
-		want := "  [container.shell.env]\n" + `  PATH = "$HOME/.local/bin:$PATH"`
+		want := "  [container.shell.env]\n" + `  PATH = "$HOME/.local/bin:$PATH"` +
+			"\n\n  [container.env]\n" + `  PATH = "$PATH:/home/${USERNAME}/.local/bin"`
 		if got != want {
 			t.Errorf("formatPathFixPreview (no volumes):\n got %q\nwant %q", got, want)
 		}

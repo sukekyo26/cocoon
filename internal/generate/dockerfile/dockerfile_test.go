@@ -1497,3 +1497,86 @@ func TestGenerate_ImageSyncDirs(t *testing.T) {
 		})
 	}
 }
+
+// TestGenerate_ContainerEnv pins that [container.env] renders as one ENV
+// instruction with sorted keys, after the plugin installs (so a PATH append
+// lands behind the plugins' PATH) and before [dockerfile].post_plugins and
+// the cocoon-path RUN (which records the final image PATH).
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnv(t *testing.T) {
+	post := "RUN echo post-plugins-marker"
+	df := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{
+			"PATH":     "$PATH:/home/${USERNAME}/.npm-global/bin",
+			"A_TOOL":   "/opt/a",
+			"lower_ok": "x y",
+		}
+		ws.Dockerfile = &config.DockerfileSpec{PostPlugins: &post}
+	}, nil, warn.New())
+
+	want := "ENV A_TOOL=\"/opt/a\" \\\n" +
+		"    PATH=\"$PATH:/home/${USERNAME}/.npm-global/bin\" \\\n" +
+		"    lower_ok=\"x y\"\n"
+	at := strings.Index(df, want)
+	if at < 0 {
+		t.Fatalf("Dockerfile has no [container.env] ENV block %q", want)
+	}
+	if n := strings.Count(df, "/.npm-global/bin"); n != 1 {
+		t.Errorf("[container.env] value appears %d times, want 1", n)
+	}
+	if last := strings.LastIndex(df, "# Configure "); last > at {
+		t.Error("[container.env] must come after every plugin install")
+	}
+	if p := strings.Index(df, post); p < at {
+		t.Error("[container.env] must come before [dockerfile].post_plugins")
+	}
+	loginPathScript(t, df)
+}
+
+// TestGenerate_ContainerEnvEmpty pins that no ENV block is written without
+// [container.env].
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnvEmpty(t *testing.T) {
+	base := generateFixture(t, nil, nil, warn.New())
+	empty := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{}
+	}, nil, warn.New())
+	if base != empty {
+		t.Error("an empty [container.env] must render the same Dockerfile as none")
+	}
+}
+
+// TestGenerate_ContainerEnvReservesLaterArgs pins that every ARG the
+// Dockerfile still reads after the [container.env] ENV is a reserved
+// [container.env] key: an ENV wins over an ARG of the same name, so
+// `USERNAME = "other"` would change the later USER, WORKDIR and RUN steps.
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnvReservesLaterArgs(t *testing.T) {
+	const marker = "COCOON_TEST_MARKER"
+	df := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{marker: "x"}
+	}, nil, warn.New())
+	at := strings.Index(df, marker+`="x"`)
+	if at < 0 {
+		t.Fatal("Dockerfile has no [container.env] ENV")
+	}
+	_, stage, ok := strings.Cut(df, "\nFROM ")
+	if !ok {
+		t.Fatal("Dockerfile has no FROM")
+	}
+	after := df[at:]
+	args := regexp.MustCompile(`(?m)^ARG ([A-Za-z_][A-Za-z0-9_]*)`).FindAllStringSubmatch(stage, -1)
+	if len(args) == 0 {
+		t.Fatal("no ARG after FROM; the check would prove nothing")
+	}
+	for _, m := range args {
+		name := m[1]
+		used := regexp.MustCompile(`\$\{?` + name + `\b`).MatchString(after)
+		if used && !config.ContainerEnvKeyReserved(name) {
+			t.Errorf("ARG %s is read after [container.env] but is not a reserved key", name)
+		}
+	}
+}

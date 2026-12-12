@@ -26,6 +26,7 @@ It then ascends to the parent directory and repeats, stopping at a `.git` bounda
 | `[container]` | **required** | Image identity (service name, username, OS / version) |
 | `[container.resources]` | optional | Compose resource limits |
 | `[container.shell]` | optional | Login shell + per-shell rc injection |
+| `[container.env]` | optional | Image environment variables (Dockerfile `ENV`) |
 | `[container.hosts]` | optional | Extra `/etc/hosts` entries |
 | `[container.dns]` | optional | Custom DNS resolvers and search domains |
 | `[container.sysctls]` | optional | Kernel parameters |
@@ -166,23 +167,60 @@ env     = { EDITOR = "vim", PAGER = "less -R" }
 
 #### Language-image PATH auto-injection
 
-`cocoon init` offers — and defaults on for — an auto-injection into `[container.shell.env]` when you pick a language base image. Without it, the official image's package managers either (a) write user installs to root-owned `/usr/local/...` directories (`npm install -g`, `pip install`, `cargo install`, failing with `EACCES` and — on python 3.11+ — PEP 668), or (b) place binaries in a writable user dir that is not on `PATH` (`go install` → `$HOME/go/bin`, `deno install` → `$HOME/.deno/bin`, `pip install --user` → `$HOME/.local/bin`). The injection points each tool at a writable `$HOME` prefix when the image lacks one and extends `PATH` so the bin dir is reachable.
+`cocoon init` offers — and defaults on for — an auto-injection into `[container.shell.env]` and [`[container.env]`](#containerenv) when you pick a language base image. Without it, the official image's package managers either (a) write user installs to root-owned `/usr/local/...` directories (`npm install -g`, `pip install`, `cargo install`, failing with `EACCES` and — on python 3.11+ — PEP 668), or (b) place binaries in a writable user dir that is not on `PATH` (`go install` → `$HOME/go/bin`, `deno install` → `$HOME/.deno/bin`, `pip install --user` → `$HOME/.local/bin`). The injection points each tool at a writable `$HOME` prefix when the image lacks one and extends `PATH` so the bin dir is reachable.
 
-The interactive prompt previews the exact keys / values before asking, and the generated block is preceded by three self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form) so the auto-added section reads correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags require `--image` to be set, since the fix is image-specific).
+The bin dir goes on `PATH` in both tables, for different shells:
 
-| `[container].image` | `[container.shell.env]` entries auto-added |
-|---|---|
-| `node` | `NPM_CONFIG_PREFIX = "$HOME/.npm-global"`, `PATH = "$HOME/.npm-global/bin:$PATH"` |
-| `python` | `PATH = "$HOME/.local/bin:$PATH"` |
-| `golang` | `PATH = "$HOME/go/bin:$PATH"` |
-| `rust` | `CARGO_INSTALL_ROOT = "$HOME/.cargo"`, `PATH = "$HOME/.cargo/bin:$PATH"` |
-| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` |
+- `[container.shell.env]` prepends it in the interactive shell (the VS Code terminal, `docker exec -it … bash`), so a tool you upgrade yourself (`npm install -g npm`) wins over the image's copy.
+- `[container.env]` appends it to the image `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find the tools you installed. It is appended because root sees it too: the system dirs stay first in root's `PATH`. In those shells the image's copy of a command wins over yours.
+
+The interactive shell therefore lists the dir twice, which is harmless. In a login shell (`bash -l`, `sh -l`, `su -`) the dir comes before the system dirs: `/etc/profile.d/cocoon-path.sh` puts the image's dirs back in front of the ones Debian's `/etc/profile` sets. The install prefixes (`NPM_CONFIG_PREFIX`, `CARGO_INSTALL_ROOT`) stay in `[container.shell.env]` only, so root's `npm install -g` and `cargo install` keep writing to the image's dirs. A non-interactive `npm install -g` therefore still writes to root-owned `/usr/local`; run it from the interactive shell or pass `--prefix ~/.npm-global`.
+
+The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, and why `[container.env]` appends) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags require `--image` to be set, since the fix is image-specific).
+
+| `[container].image` | `[container.shell.env]` entries auto-added | `[container.env]` entry auto-added |
+|---|---|---|
+| `node` | `NPM_CONFIG_PREFIX = "$HOME/.npm-global"`, `PATH = "$HOME/.npm-global/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"` |
+| `python` | `PATH = "$HOME/.local/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.local/bin"` |
+| `golang` | `PATH = "$HOME/go/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/go/bin"` |
+| `rust` | `CARGO_INSTALL_ROOT = "$HOME/.cargo"`, `PATH = "$HOME/.cargo/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
+| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.deno/bin"` |
 
 `ubuntu` and `debian` do not surface the prompt — they have no language runtime to fix up. `rust` uses `CARGO_INSTALL_ROOT` rather than overriding `CARGO_HOME` so rustup state and `cargo build`'s registry cache continue to live under the image-default `/usr/local/cargo`; only `cargo install`'s output is redirected under `$HOME`.
 
 > **Inline `env = { ... }` and `[container.shell.env]` cannot coexist.** TOML treats them as conflicting definitions of the same `env` key under `[container.shell]` and the parser will reject the file at `cocoon gen` time (`toml: key env should be a table, not a value`). Once the auto-injected subsection is present, append further env keys *inside* that subsection rather than uncommenting the inline-form hint above. The generated config file carries the same warning in two places (the `[container.shell]` env example block and the auto-comment above the auto-injected subsection) so the constraint stays visible whichever block you edit first.
 
 Enabling the matching cocoon plugin (`node` / `go` / `rust` / `deno`) for the same image is already rejected as a conflict, so the auto-injection only ever pairs with images you are using *without* the cocoon plugin overlay.
+
+### `[container.env]`
+
+Environment variables baked into the image as one Dockerfile `ENV` (keys sorted), written after the plugin installs. Every process in the container sees them — non-interactive shells, `docker exec`, and root included.
+
+```toml
+[container.env]
+PATH = "$PATH:/home/${USERNAME}/tools/bin"
+TOOL_HOME = "/opt/tool"
+```
+
+The build expands `$VAR` / `${VAR}` from the image's earlier `ENV` and `ARG` (`$PATH`, `${USERNAME}`) and runs nothing, so these are rejected with a hint:
+
+- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; `HOME`, `USER`, `USERNAME` and `COCOON_*` (`USERNAME` is the build argument that the later `USER`, `WORKDIR` and `RUN` steps read).
+- `$HOME` / `$USER` (also `${HOME}`, `${USER}`): empty during the build. Write `/home/${USERNAME}` / `${USERNAME}`. Longer names such as `$HOMEBREW_PREFIX` and `$USERNAME` are fine.
+- `$(cmd)` and backticks: not run; the text would stay literal.
+- `~` at the start or after a `:`: not expanded.
+- `${...}` other than `${NAME}`, `${NAME:-word}` and `${NAME:+word}`, or one without its closing `}`: the build fails on it.
+- `"`, `\`, and control characters other than tab (newline, carriage return, NUL, …): they would break the quoted `ENV` line or the build.
+- A `PATH` without `$PATH` / `${PATH}`: it would replace the image `PATH`, so the later build steps and the entrypoint could not find their commands. Write `"$PATH:<dir>"`.
+
+**Root sees these too.** Append dirs the container user can write to (`"$PATH:<dir>"`); prepending one puts it before the system dirs in root's `PATH`, so a file the user drops there would run in place of a system command for root.
+
+**Which env table to use:**
+
+| Table | Set in | Seen by | `$HOME` | Use for |
+|---|---|---|---|---|
+| [`[env]`](#env) | Compose `environment:` | every process, at run time | the host's (`$VAR` / `${VAR}` take the host's value at `cocoon gen`) | secrets and host values |
+| `[container.env]` | Dockerfile `ENV` | every process (the build steps after it, and root too) | rejected — write `/home/${USERNAME}` | image-wide settings such as an appended `PATH` |
+| [`[container.shell.env]`](#containershell) | the login shell's rc file | interactive shells (bash, zsh), every fish shell | expanded | user-only settings: install prefixes, a prepended `PATH`, editor and pager |
 
 ### `[container.hosts]`
 
@@ -541,7 +579,7 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 ## `[env]`
 
-Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references which resolve against the host's environment at `cocoon gen` time.
+Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references which resolve against the host's environment at `cocoon gen` time. For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the three env tables.
 
 ```toml
 [env]

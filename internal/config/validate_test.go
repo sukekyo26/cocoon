@@ -1685,3 +1685,123 @@ func TestValidate_PasswordSudoVsNoNewPrivileges(t *testing.T) {
 	}
 	require.Truef(t, found, "expected a container.sudo.mode mutual-exclusion error, got: %v", v.Errors)
 }
+
+// TestValidate_ContainerEnv pins the [container.env] rules: values become a
+// Dockerfile ENV, so anything the build cannot expand (runtime-only variables,
+// command substitution, ~) or that would break the quoted ENV line is
+// rejected, and a PATH must keep the image's PATH.
+func TestValidate_ContainerEnv(t *testing.T) {
+	t.Parallel()
+	const (
+		codeRuntimeVar = "err_field_container_env_value_runtime_var"
+		codeCommand    = "err_field_container_env_value_command"
+		codeTilde      = "err_field_container_env_value_tilde"
+		codeUnsafe     = "err_field_map_value_unsafe_char"
+		codeReplace    = "err_field_container_env_path_replaces"
+		codeReserved   = "err_field_container_env_key_reserved"
+		codeKey        = "err_field_map_key_pattern"
+		codeBrace      = "err_field_container_env_value_brace"
+	)
+	// raw, when set, is the TOML literal of the value: strconv.Quote
+	// writes control chars as \xNN, which TOML rejects.
+	cases := []struct {
+		name, key, value, raw, code string
+	}{
+		{name: "append-path", key: "PATH", value: "$PATH:/home/${USERNAME}/bin"},
+		{name: "braced-path", key: "PATH", value: "${PATH}:/x"},
+		{name: "prepend-path", key: "PATH", value: "/opt/x/bin:$PATH"},
+		{name: "homebrew-prefix", key: "TOOL_DIR", value: "$HOMEBREW_PREFIX/bin"},
+		{name: "username", key: "TOOL_DIR", value: "/home/$USERNAME/x"},
+		{name: "braced-username", key: "TOOL_DIR", value: "/home/${USERNAME}/x"},
+		{name: "plain", key: "lower_case", value: "plain text"},
+		{name: "empty", key: "EMPTY", value: ""},
+		{name: "home", key: "TOOL_DIR", value: "$HOME/x", code: codeRuntimeVar},
+		{name: "braced-home", key: "TOOL_DIR", value: "${HOME}/x", code: codeRuntimeVar},
+		{name: "home-default", key: "TOOL_DIR", value: "${HOME:-/root}/x", code: codeRuntimeVar},
+		{name: "user", key: "TOOL_DIR", value: "/home/$USER/x", code: codeRuntimeVar},
+		{name: "braced-user", key: "TOOL_DIR", value: "/home/${USER}/x", code: codeRuntimeVar},
+		{name: "command", key: "UID_DIR", value: "/run/$(id -u)", code: codeCommand},
+		{name: "backtick", key: "UID_DIR", value: "/run/`id -u`", code: codeCommand},
+		{name: "leading-tilde", key: "TOOL_DIR", value: "~/x", code: codeTilde},
+		{name: "path-tilde", key: "PATH", value: "$PATH:~/bin", code: codeTilde},
+		{name: "quote", key: "TOOL_DIR", value: `a"b`, code: codeUnsafe},
+		{name: "backslash", key: "TOOL_DIR", value: `a\b`, code: codeUnsafe},
+		{name: "newline", key: "TOOL_DIR", value: "a\nRUN id", code: codeUnsafe},
+		{name: "carriage-return", key: "TOOL_DIR", value: "a\rb", code: codeUnsafe},
+		{name: "path-replaced", key: "PATH", value: "/home/${USERNAME}/bin", code: codeReplace},
+		{name: "path-lookalike", key: "PATH", value: "$PATHS:/x", code: codeReplace},
+		{name: "tab", key: "TOOL_DIR", raw: `"a\tb"`},
+		{name: "nul", key: "TOOL_DIR", raw: `"a\u0000b"`, code: codeUnsafe},
+		{name: "c0", key: "TOOL_DIR", raw: `"a\u0001b"`, code: codeUnsafe},
+		{name: "del", key: "TOOL_DIR", raw: `"a\u007fb"`, code: codeUnsafe},
+		{name: "default-modifier", key: "PATH", value: "${PATH:-/usr/bin}:/x"},
+		{name: "alt-modifier", key: "TOOL_FLAGS", value: "${TOOL_FLAGS:+$TOOL_FLAGS }-v"},
+		{name: "unclosed-brace", key: "PATH", value: "${PATH", code: codeBrace},
+		{name: "unclosed-modifier", key: "PATH", value: "$PATH:${X:-/a", code: codeBrace},
+		{name: "empty-brace", key: "TOOL_DIR", value: "${}/x", code: codeBrace},
+		{name: "digit-brace", key: "TOOL_DIR", value: "${1}/x", code: codeBrace},
+		{name: "other-modifier", key: "TOOL_DIR", value: "${X#pre}", code: codeBrace},
+		{name: "key-home", key: "HOME", value: "/x", code: codeReserved},
+		{name: "key-username", key: "USERNAME", value: "other", code: codeReserved},
+		{name: "key-user", key: "USER", value: "x", code: codeReserved},
+		{name: "key-cocoon", key: "COCOON_X", value: "x", code: codeReserved},
+		{name: "key-digit", key: "1BAD", value: "x", code: codeKey},
+		{name: "key-dash", key: "BAD-KEY", value: "x", code: codeKey},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			lit := tc.raw
+			if lit == "" {
+				lit = tomlQuote(tc.value)
+			}
+			body := minimalWorkspace() + "\n[container.env]\n" +
+				tomlQuote(tc.key) + " = " + lit + "\n"
+			err := loadWS(t, body)
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"container", "env", tc.key}, verr.Errors[0].Loc)
+		})
+	}
+}
+
+// TestValidate_ContainerEnvLoads pins that [container.env] decodes into
+// ContainerSpec.Env next to an unrelated [container.shell.env].
+func TestValidate_ContainerEnvLoads(t *testing.T) {
+	t.Parallel()
+	body := minimalWorkspace() +
+		"\n[container.shell.env]\nPATH = \"$HOME/bin:$PATH\"\n" +
+		"\n[container.env]\nPATH = \"$PATH:/home/${USERNAME}/bin\"\nB = \"2\"\n"
+	tmp := t.TempDir() + "/ws.toml"
+	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+	ws, err := config.LoadWorkspace(tmp)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"PATH": "$PATH:/home/${USERNAME}/bin", "B": "2"}, ws.Container.Env)
+	require.Equal(t, "$HOME/bin:$PATH", ws.Container.Shell.Env["PATH"])
+}
+
+// TestValidate_ContainerEnvMessagesLocalized pins that every [container.env]
+// code renders from both catalogs instead of falling back to the key.
+func TestValidate_ContainerEnvMessagesLocalized(t *testing.T) {
+	t.Parallel()
+	body := minimalWorkspace() + "\n[container.env]\n" +
+		"A = \"$HOME/x\"\nB = \"$(id)\"\nC = \"~/x\"\nD = \"${X\"\nHOME = \"/x\"\nPATH = \"/x\"\n"
+	err := loadWS(t, body)
+	var verr *config.ValidationError
+	require.ErrorAs(t, err, &verr)
+	require.Len(t, verr.Errors, 6)
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		cat := i18n.New(lang)
+		for _, fe := range verr.Errors {
+			msg := fe.Localize(cat)
+			require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
+			require.NotEmpty(t, msg)
+		}
+	}
+}

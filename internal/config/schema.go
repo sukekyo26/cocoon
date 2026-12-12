@@ -158,15 +158,19 @@ type ContainerSpec struct {
 	DeprecatedOs        string `toml:"os,omitempty" jsonschema:"-"`
 	DeprecatedOsVersion string `toml:"os_version,omitempty" jsonschema:"-"`
 
-	Resources    *Resources          `toml:"resources,omitempty"`
-	Shell        *ContainerShellSpec `toml:"shell,omitempty"`
-	Hosts        map[string]string   `toml:"hosts,omitempty"`
-	DNS          *DNSSpec            `toml:"dns,omitempty"`
-	Sysctls      map[string]any      `toml:"sysctls,omitempty"`
-	Capabilities *CapabilitiesSpec   `toml:"capabilities,omitempty"`
-	SecurityOpt  *SecurityOptSpec    `toml:"security_opt,omitempty"`
-	Sudo         *SudoSpec           `toml:"sudo,omitempty"`
-	Skel         []SkelEntry         `toml:"skel,omitempty"`
+	Resources *Resources          `toml:"resources,omitempty"`
+	Shell     *ContainerShellSpec `toml:"shell,omitempty"`
+	// Env becomes one Dockerfile ENV, seen by every process in the image
+	// (root and docker exec included), unlike Shell.Env which only the
+	// interactive shell rc reads.
+	Env          map[string]string `toml:"env,omitempty"`
+	Hosts        map[string]string `toml:"hosts,omitempty"`
+	DNS          *DNSSpec          `toml:"dns,omitempty"`
+	Sysctls      map[string]any    `toml:"sysctls,omitempty"`
+	Capabilities *CapabilitiesSpec `toml:"capabilities,omitempty"`
+	SecurityOpt  *SecurityOptSpec  `toml:"security_opt,omitempty"`
+	Sudo         *SudoSpec         `toml:"sudo,omitempty"`
+	Skel         []SkelEntry       `toml:"skel,omitempty"`
 
 	// GroupAdd lists supplementary groups (name or numeric GID) the container
 	// user joins, emitted as Compose `group_add:`. Needed because the user runs
