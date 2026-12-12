@@ -28,6 +28,10 @@ COCOON_WORKSPACE="${COCOON_WORKSPACE:-/home/${COCOON_USER}/workspace}"
 # LIMIT: files the old image had and the new one dropped stay in the volume
 # (they cannot be told apart from the user's files). Clean the volume if they
 # get in the way.
+# LIMIT: the snapshot is root-owned, so a file in it that others cannot read
+# fails the copy into the warning path. Make it readable if a plugin needs one.
+# LIMIT: a command exec'd into the container while the copy runs can see a
+# half-written file (e.g. "Text file busy"). The copy runs once per build.
 # LIMIT: --remove-destination is GNU cp; every supported base image is
 # Debian-family. Revisit if a non-GNU base image is allowed.
 if [ "$(id -u)" -ne 0 ]; then
@@ -96,8 +100,9 @@ fi
 # (~/.local, ~/.cocoon, plugin volumes — created root-owned by Docker) and
 # image-baked dotfiles are writable. Bind-mounted paths ($COCOON_BIND_PATHS)
 # are pruned: chowning a bind mount rewrites ownership on the host and is
-# slow on large trees. ~/.image-sync is pruned too: it is only read, and
-# chowning it would copy every snapshot into the container's writable layer.
+# slow on large trees. ~/.image-sync is pruned too: it stays root-owned (the
+# usermod above skips it for that reason), and chowning it would copy every
+# snapshot into the container's writable layer.
 if [ "$target_uid" != "$cur_uid" ] || [ "$target_gid" != "$cur_gid" ]; then
   prune=(-path "$user_home/.image-sync" -prune -o)
   IFS=':' read -ra _paths <<<"${COCOON_BIND_PATHS:-$COCOON_WORKSPACE}"

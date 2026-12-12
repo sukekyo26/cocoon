@@ -705,15 +705,21 @@ ENV PATH="/home/${USERNAME}/.cargo/bin:$PATH"
 # Snapshot the image's files of each volume-backed dir below, with a stamp
 # naming this build; docker-entrypoint.sh copies a snapshot into its named
 # volume when the volume's stamp differs. Runs before the shell history
-# setup so no history file lands in a snapshot.
+# setup so no history file lands in a snapshot. The snapshot is root-owned
+# so the usermod -u of a uid remap leaves it alone instead of copying it
+# into the container's writable layer.
 RUN stamp="$(cat /proc/sys/kernel/random/uuid)" && \
-    mkdir -p "$HOME/.image-sync/files" "$HOME/.image-sync/stamps" && \
     for d in .local .proto; do \
       mkdir -p "$HOME/$d" && \
-      cp -a "$HOME/$d" "$HOME/.image-sync/files/$d" && \
-      printf '%s\n' "$stamp" >"$HOME/.image-sync/stamps/$d" && \
       printf '%s\n' "$stamp" >"$HOME/$d/.cocoon-image-stamp" || exit 1; \
     done
+USER root
+RUN mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
+    for d in .local .proto; do \
+      cp -R --preserve=mode,timestamps,links "/home/${USERNAME}/$d" "/home/${USERNAME}/.image-sync/files/$d" && \
+      cp "/home/${USERNAME}/$d/.cocoon-image-stamp" "/home/${USERNAME}/.image-sync/stamps/$d" || exit 1; \
+    done
+USER ${USERNAME}
 
 # Setup persistent shell history
 RUN echo 'export HISTFILE=~/.local/state/.zsh_history_docker' >> "$HOME/.zshrc" && \
