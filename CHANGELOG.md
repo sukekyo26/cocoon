@@ -102,6 +102,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   notice if the file changes. Pin the version before setting the checksum:
   without a pin, the next release no longer matches.
 
+- Change the `android-sdk` plugin to stop an unpinned build on arm64 before
+  any download and ask for a pin: the latest command-line tools' `sdkmanager`
+  runs `bin/android`, an x86-64 binary, so they cannot install on arm64. Pin a
+  Java-only release in `[plugins].enable`, such as `"android-sdk=14742923"`
+  (20.0). When a pinned release fails at `sdkmanager` on arm64 and ships
+  `bin/android`, the error now says so.
+
 - **BREAKING**: Change the `rtk` plugin to install the static (musl) build on
   arm64, as it does on amd64. The glibc build it installed before needs glibc
   2.39, so it did not run on Debian 12 or Ubuntu 22.04. rtk publishes the

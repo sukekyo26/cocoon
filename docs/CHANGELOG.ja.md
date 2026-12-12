@@ -85,6 +85,12 @@ cocoon の主要な変更を記録します。フォーマットは
   公開した値と照らしたものではない。後のビルドでファイルが変わったことに気付けるだけである。
   checksum は版を pin してから設定する (pin なしでは次のリリースで合わなくなる)。
 
+- `android-sdk` プラグインを、arm64 で pin が無いとき、ダウンロードの前に止めて pin を
+  求めるよう変更。最新の command-line tools の `sdkmanager` は x86-64 のバイナリ
+  `bin/android` を動かすため、arm64 には入らない。`[plugins].enable` で Java だけの
+  リリース (例 `"android-sdk=14742923"`、20.0) を pin する。pin したリリースが arm64 で
+  `sdkmanager` で失敗し、`bin/android` を含むときは、エラーがそのことを言うようになった。
+
 - **BREAKING**: `rtk` プラグインを、arm64 でも amd64 と同じ静的リンク (musl) のビルドを
   入れるよう変更。これまで入れていた glibc のビルドは glibc 2.39 が要るため、Debian 12 と
   Ubuntu 22.04 では動かなかった。rtk が arm64 の静的リンクのビルドを出すのは 1.2.0 からなので、

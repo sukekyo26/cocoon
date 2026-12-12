@@ -8,9 +8,9 @@
 #   CHECKSUM_AMD64            : sha256 of commandline-tools zip; falls back to
 #                               CHECKSUM_ARM64 when empty (verification is skipped only
 #                               when both are empty)
-#   CHECKSUM_ARM64            : same artifact — the zip is JVM-only / arch-agnostic,
-#                               so the same SHA pins both; consulted as a fallback
-#                               when CHECKSUM_AMD64 is empty
+#   CHECKSUM_ARM64            : same artifact — dl.google.com ships one linux zip for
+#                               every arch, so the same SHA pins both; consulted as a
+#                               fallback when CHECKSUM_AMD64 is empty
 #   ANDROID_SDK_API_LEVEL     : platform API level (e.g. "35"); supplied via [install.extra_versions]
 #   ANDROID_SDK_BUILD_TOOLS   : build-tools version (e.g. "35.0.0"); supplied via [install.extra_versions]
 #   ANDROID_SDK_EXTRA_PACKAGES: space-separated extra sdkmanager package ids (e.g.
@@ -46,9 +46,9 @@ else
   C_RST=''
 fi
 
-# Resolve the per-arch checksum. The Android command-line tools zip is JVM
-# bytecode plus shell wrappers — it is the same payload on amd64 and arm64,
-# so users typically pin the same SHA on both halves. When only one half is
+# Resolve the per-arch checksum. dl.google.com ships one linux command-line
+# tools zip for every arch (not that every release runs on arm64: see the
+# arm64 check below), so users typically pin the same SHA on both halves. When only one half is
 # set, fall back to the other rather than silently skipping verification: the
 # SHA the user supplied still validates this download.
 ARCH="$(dpkg --print-architecture)"
@@ -57,6 +57,17 @@ case "$ARCH" in
   arm64) CHECKSUM="${CHECKSUM_ARM64:-$CHECKSUM_AMD64}" ;;
   *) CHECKSUM="${CHECKSUM_AMD64:-$CHECKSUM_ARM64}" ;;
 esac
+
+# The latest command-line tools hand sdkmanager to bin/android, an x86-64
+# binary, so latest cannot install on arm64. Stop before any download and ask
+# for a pin instead.
+if [ "$ARCH" = arm64 ] && [ -z "$PIN" ]; then
+  echo "ERROR: android-sdk cannot install the latest command-line tools on arm64." >&2
+  echo "       Their sdkmanager runs bin/android, an x86-64 binary that does not run on arm64." >&2
+  echo "       Pin a release whose sdkmanager is Java-only in the enable array:" >&2
+  echo "       \"android-sdk=14742923\" (command-line tools 20.0)." >&2
+  exit 1
+fi
 
 # Resolve the BUILD_NUMBER from the SDK repository XML that sdkmanager itself
 # reads: the stable (channel-0) cmdline-tools;latest package names its linux
@@ -140,6 +151,9 @@ PACKAGES=(
 
 sdk_install_failed() {
   echo "ERROR: $1" >&2
+  if [ -n "${2:-}" ]; then
+    echo "       $2" >&2
+  fi
   echo "       api_level=\"${ANDROID_SDK_API_LEVEL}\", build_tools=\"${ANDROID_SDK_BUILD_TOOLS}\"," >&2
   echo "       extra_packages=\"${ANDROID_SDK_EXTRA_PACKAGES:-}\"" >&2
   echo "       Check those values in [plugins.options].android-sdk against the ids" >&2
@@ -148,7 +162,11 @@ sdk_install_failed() {
 }
 
 if ! "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" "${PACKAGES[@]}"; then
-  sdk_install_failed "sdkmanager failed to install the requested packages."
+  ARM64_HINT=""
+  if [ "$ARCH" = arm64 ] && [ -e "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android" ]; then
+    ARM64_HINT="This release ships bin/android, an x86-64 binary sdkmanager may run, which does not run on arm64; pin a Java-only release such as \"android-sdk=14742923\"."
+  fi
+  sdk_install_failed "sdkmanager failed to install the requested packages." "$ARM64_HINT"
 fi
 
 # commandline-tools 24.0+ hands sdkmanager to the Android CLI, which exits 0

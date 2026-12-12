@@ -463,6 +463,9 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `ndk;...`）を追加できる。emulator 約 800 MB・システムイメージ約 2.5 GB と
   大きく、ビルド専用イメージには不要なので既定は空。`emulator` を指定すると
   実行に必要な共有ライブラリ（`libpulse0` / `libxkbfile1`）も一緒に入る。
+  arm64 では `commandline-tools` の pin が要る。最新のリリースの `sdkmanager` は x86-64 の
+  バイナリ `bin/android` を動かすため、pin の無い arm64 のビルドはダウンロードの前に止まり、
+  Java だけのリリース（例 `"android-sdk=14742923"`、20.0）の pin を求める。
 - **`android-studio`** — 数 GB の IDE（ダウンロード約 1.5 GB、`/opt/android-studio`
   に展開して約 3.5 GB）を入れる `archive` メソッド。x86_64 専用。tar.gz の
   ファイル名にリリースのコードネームが入るため、pin は
