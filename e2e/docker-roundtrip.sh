@@ -2,7 +2,8 @@
 # Real Docker round-trip for the cocoon generator. Run from a CI workflow
 # (.github/workflows/e2e.yml or plugin-e2e.yml) after `just build` has
 # produced bin/cocoon. Builds a fresh project, generates .devcontainer/,
-# `docker buildx bake`s the image with GHA cache, and (except in the
+# `docker buildx bake`s the image with GHA cache, checks that no setting is
+# written twice into the login shell's rc files, and (except in the
 # build-only single preset) execs into the running container so generation
 # / install-script drift breaks CI before it breaks users.
 #
@@ -25,6 +26,10 @@
 #                     unset    -> default passwordless sudo posture.
 #                   The post-build / post-up checks assert the generated compose,
 #                   the live kernel flag, and sudo behaviour match the mode.
+#   LOGIN_SHELL     bash (default) | zsh | fish, passed to `cocoon init --shell`.
+#                   Every loaded image is checked with e2e/check-rc-duplicates.sh
+#                   in this shell. zsh / fish builds read the bash cache scope
+#                   and write none, so they do not grow the GHA cache.
 #
 # The presets differ in cost / coverage:
 #   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
@@ -32,7 +37,8 @@
 #     family) is exercised on every PR.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
 #     image on debian 12, build-only (BUILD_ONLY): the install RUN succeeding
-#     IS the check, so no image is loaded and the round-trip is skipped. This
+#     and the rc-file check below passing are the checks, so the round-trip
+#     is skipped and the image is removed right after the check. This
 #     is the CI plugin canary — one job per catalog plugin so a failure names
 #     the culprit and no all-plugins image ever has to be loaded. Run per
 #     changed plugin on PRs and across the whole catalog on the weekly cron.
@@ -253,9 +259,9 @@ case "$PRESET" in
   single)
     # One plugin in its own base+1-plugin image. The drift canary
     # (.github/workflows/plugin-e2e.yml) runs this per catalog plugin so a
-    # failure names the culprit and the image stays small enough that the
-    # build-only path below never has to --load a multi-GB all-plugins
-    # image (the old amd64-full disk-exhaustion failure mode). A plugin's
+    # failure names the culprit and the image it --loads for the rc check
+    # stays small, never a multi-GB all-plugins image (the old amd64-full
+    # disk-exhaustion failure mode). A plugin's
     # own build deps come from its [apt] packages (installed because the
     # plugin is enabled, independent of --apt-categories), so single uses
     # cocoon's default-on categories — not every category — without losing
@@ -276,11 +282,11 @@ case "$PRESET" in
     plugins="$PLUGIN"
     pins="$(pins_for "$PLUGIN")"
     methods=""
-    # Plugin verification == build success. The runtime round-trip
-    # (compose up + exec) only asserts plugin-independent entrypoint /
-    # UID-remap / no-new-privileges properties, which the minimal preset
-    # and the --sudo none matrix already cover, so single skips it: build the
-    # install RUN, prove it succeeds, discard the image.
+    # Plugin verification == build success + the rc check. The runtime
+    # round-trip (compose up + exec) only asserts plugin-independent
+    # entrypoint / UID-remap / no-new-privileges properties, which the
+    # minimal preset and the --sudo none matrix already cover, so single
+    # skips it: build the install RUN, check the rc files, discard the image.
     BUILD_ONLY=1
     ;;
   *)
@@ -298,6 +304,16 @@ extra=()
 [ -n "$plugins" ] && extra+=(--plugins "$plugins")
 [ -n "$pins" ] && extra+=(--plugin-versions "$pins")
 [ -n "$methods" ] && extra+=(--plugin-methods "$methods")
+LOGIN_SHELL="${LOGIN_SHELL:-bash}"
+case "$LOGIN_SHELL" in
+  bash | zsh | fish) ;;
+  *)
+    echo "unknown LOGIN_SHELL: $LOGIN_SHELL (bash | zsh | fish)" >&2
+    exit 1
+    ;;
+esac
+extra+=(--shell "$LOGIN_SHELL")
+
 # SUDO_MODE (e2e.yml matrix) selects the sudo posture via `cocoon init
 # --sudo <mode>`; unset leaves the default passwordless posture. ubuntu runs
 # the default, none, and password paths so each gets a Docker round-trip.
@@ -458,8 +474,8 @@ esac
 #     of the same preset; the preset name already encodes the arch.
 # GHA cache backend further isolates by branch.
 # mode=max captures all layers (within the 10GB/repo limit).
-# For non-build-only presets the subsequent `compose up -d` reuses the
-# just-loaded image instead of rebuilding.
+# The rc check and, for non-build-only presets, the subsequent
+# `compose up -d` reuse the just-loaded image instead of rebuilding.
 #   - single: per-plugin + per-arch + per-pin-mode
 #     (`e2e-single-<plugin>-<arch>-<mode>`) so the 67 weekly plugin builds
 #     do not thrash one shared scope; the two pin modes of the same plugin
@@ -500,15 +516,17 @@ while IFS= read -r line || [ -n "$line" ]; do
   env_args+=("$line")
 done <.devcontainer/.env
 
-# BUILD_ONLY (single preset) verifies the install RUN without taking the
-# image into the docker daemon: type=cacheonly runs every stage but exports
-# nothing locally, so the all-plugins-image disk doubling that --load caused
-# never happens. Other presets --load so the compose round-trip below can
-# exec into the just-built image.
-if [ -n "${BUILD_ONLY:-}" ]; then
-  output_arg=(--set "*.output=type=cacheonly")
-else
-  output_arg=(--load)
+# Every preset --loads the image under the name compose expects, so the rc
+# check below and the compose round-trip run the same image. single loads
+# one base+1-plugin image at a time and removes it after the check.
+image_name="$(docker compose -f .devcontainer/docker-compose.yml config --images)"
+output_arg=(--load --set "*.tags=${image_name}")
+
+# zsh / fish builds read the bash scope (shared base layers) but never write
+# one: the repo's GHA cache is at its size limit.
+cache_to_arg=()
+if [ "$LOGIN_SHELL" = bash ]; then
+  cache_to_arg=(--set "*.cache-to=type=gha,scope=${cache_scope},mode=max")
 fi
 
 # Factor the bake so the password-mode negative case (a missing-secret build
@@ -523,7 +541,7 @@ run_bake() {
     --set "*.context=$PWD" \
     --set "*.dockerfile=$PWD/.devcontainer/Dockerfile" \
     --set "*.cache-from=type=gha,scope=${cache_scope}" \
-    --set "*.cache-to=type=gha,scope=${cache_scope},mode=max" \
+    "${cache_to_arg[@]}" \
     --set "*.platform=linux/${arch}" \
     dev
 }
@@ -562,13 +580,30 @@ fi
 
 run_bake "${output_arg[@]}"
 
-# BUILD_ONLY (single preset): the install RUN just succeeded, which is the
-# whole verification. The round-trip below exercises plugin-independent
-# entrypoint / UID-remap / no-new-privileges behaviour (covered by the
-# minimal and --sudo none presets) and needs a loaded image we deliberately
-# did not produce, so stop here.
+# No setting may be written twice into the rc files the login shell reads
+# (cocoon and an upstream installer, or cocoon and the skel .bashrc).
+rc_check_rc=0
+docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" <"$script_dir/check-rc-duplicates.sh" || rc_check_rc=$?
+if [ "$rc_check_rc" -ne 0 ]; then
+  echo "::error::rc-file check failed (exit ${rc_check_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
+  echo "::group::rc files of the image"
+  docker run --rm -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" -c \
+    'for f in .bashrc .profile .zshenv .zshrc .config/fish/config.fish .config/fish/conf.d/*.fish; do
+       [ -f "$f" ] && { echo "== ~/$f"; cat -n "$f"; }
+     done; true'
+  echo "::endgroup::"
+  exit 1
+fi
+
+# BUILD_ONLY (single preset): the install RUN succeeded and the rc check
+# passed, which is the whole verification. The round-trip below exercises
+# plugin-independent entrypoint / UID-remap / no-new-privileges behaviour
+# (covered by the minimal and --sudo none presets), so drop the image and
+# stop here.
 if [ -n "${BUILD_ONLY:-}" ]; then
-  echo "build-only: install RUN succeeded for plugin '${PLUGIN}' (${PIN_MODE}); skipping runtime round-trip"
+  docker image rm "$image_name" >/dev/null
+  echo "build-only: install RUN and rc check passed for plugin '${PLUGIN}' (${PIN_MODE}, ${LOGIN_SHELL}); skipping runtime round-trip"
   exit 0
 fi
 

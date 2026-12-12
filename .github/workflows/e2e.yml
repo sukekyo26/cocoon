@@ -33,8 +33,8 @@ name: E2E
 # .trivyignore.yaml. Image CVEs are reported, never gated — they are upstream
 # base-image issues, so they land in the job summary as a delta signal for
 # SupportedImageVersions bumps instead of a red check. The plugin-side
-# counterpart lives in plugin-e2e.yml: that workflow cannot run `trivy image`
-# (its single preset forces BUILD_ONLY, so no image is ever loaded), but
+# counterpart lives in plugin-e2e.yml: that workflow does not run `trivy image`
+# (its single preset removes each image right after its rc check), but
 # plugin install scripts are inlined verbatim into the Dockerfile, so the
 # static gates cover every plugin there without a build.
 #
