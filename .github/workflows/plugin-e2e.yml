@@ -45,7 +45,9 @@ name: Plugin E2E
 # users do). On amd64 the latest build also runs with zsh and fish as the
 # login shell, since installers write a different rc file per shell; one
 # mode is enough as the installer script is fetched fresh either way. arm64 entries are skipped for plugins in e2e/arm64-exclude.txt
-# (install.sh hard-codes amd64 or fails fast on arm64).
+# (install.sh hard-codes amd64 or fails fast on arm64), and build only the
+# pinned version for plugins in e2e/arm64-pin-only.txt (latest does not
+# install on arm64).
 
 on:
   # No paths filter: a required check must report on every PR, so the
@@ -140,7 +142,7 @@ jobs:
                 [ -d "$catalog/$id" ] && plugins+=("$id")
               done
               if grep -qE \
-                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/arm64-exclude\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
+                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
                 <<<"$diff"; then
                 harness_changed=1
               fi
@@ -261,6 +263,16 @@ jobs:
           runs=("pinned bash" "latest bash")
           if [ "$ARCH" = amd64 ]; then
             runs+=("latest zsh" "latest fish")
+          else
+            # Plugins whose latest does not install on arm64 build only their
+            # pin there (e2e/arm64-pin-only.txt, guarded by
+            # internal/plugin/e2e_exclude_test.go).
+            while read -r line || [ -n "$line" ]; do
+              case "$line" in '' | '#'*) continue ;; esac
+              if [ "$line" = "$PLUGIN" ]; then
+                runs=("pinned bash")
+              fi
+            done <"$GITHUB_WORKSPACE/e2e/arm64-pin-only.txt"
           fi
           for run in "${runs[@]}"; do
             read -r mode shell <<<"$run"
