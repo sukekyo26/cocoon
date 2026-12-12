@@ -694,8 +694,17 @@ Dockerfile の所定フックポイントへ独自フラグメントを注入。
 
 | フィールド | 型 | 実行タイミング |
 |---|---|---|
-| `pre_user_setup` | string | `useradd` の前。 |
-| `post_plugins` | string | 各プラグインの `install.<category>.sh` の後。ここではプラグインのディレクトリはイメージの `PATH` の後ろにあります。イメージに同じ名前のコマンドがあるときは、プラグインのツールをフルパスで呼んでください。 |
+| `pre_user_setup` | string | `useradd` の前。ベースイメージのユーザーで走る。 |
+| `post_plugins` | string | 各プラグインの `install.<category>.sh` の後。コンテナのユーザーで走る。ここではプラグインのディレクトリはイメージの `PATH` の後ろにあるので、イメージに同じ名前のコマンドがあるときは、プラグインのツールをフルパスで呼ぶ。 |
+
+各フラグメントの後で、cocoon は自分の手順が頼るものを置き直します。フラグメントで置いた `USER`・`SHELL`・`COCOON_*` の変数は、そのフラグメントの中だけに効きます。
+
+- `pre_user_setup` の後：`USER root` と `SHELL ["/bin/sh", "-c"]`。そこで置いた `SHELL` は、後の手順と `post_plugins` に効きません。`post_plugins` でも使うなら、`post_plugins` の頭にも書いてください。
+- `post_plugins` の後：`SHELL ["/bin/sh", "-c"]` と、コンテナの entrypoint が読む `COCOON_*` の変数。
+
+`HOME` と `USERNAME` は置き直せません。フラグメントで `ENV`・`ARG` で置かないでください (パスは `/home/${USERNAME}/...` と書きます)。フラグメントがこれらを変えると、次の生成された手順が、フラグメントの名前を言う文でビルドを止めます。
+
+フラグメントで `FROM` により新しい段を始めることは、支えていません。多くの場合、新しい段では `ARG USERNAME` が切れるので、同じ文でビルドが止まります。
 
 ```toml
 [dockerfile]

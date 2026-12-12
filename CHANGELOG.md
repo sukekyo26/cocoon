@@ -72,6 +72,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   [`docs/configuration.md`](docs/configuration.md#containerenv) for the
   caveat for root).
 
+- Change the `[dockerfile]` fragments so that a `USER` or `SHELL` set in one
+  applies only inside it: cocoon puts back `USER root` and
+  `SHELL ["/bin/sh", "-c"]` after `pre_user_setup`, and
+  `SHELL ["/bin/sh", "-c"]` after `post_plugins`. A `SHELL` set in
+  `pre_user_setup` no longer reaches `post_plugins`; repeat it there if you
+  need it. A fragment that sets `HOME` or `USERNAME` (with `ENV` or `ARG`) now
+  stops the build with a message naming the fragment; starting a stage with
+  `FROM` in a fragment is not supported. See
+  [`docs/configuration.md`](docs/configuration.md#dockerfile).
+
 ### Fixed
 
 - Fix root running a user-writable plugin directory before the system
@@ -113,6 +123,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
   the bash completion block is added only when `~/.bashrc` does not load
   bash-completion already (the Debian and Ubuntu default `.bashrc` does).
+
+- Fix the image build failing when `[dockerfile].pre_user_setup` sets a
+  `SHELL` with `pipefail` (for example
+  `SHELL ["/bin/bash", "-o", "pipefail", "-c"]`) on an image without a uid 1000
+  user, or a `USER` other than root.
 
 - Fix login shells on Debian-based images losing the plugins' `PATH`:
   Debian's `/etc/profile` resets `PATH`, so `bash -lc` and `sh -lc` did not

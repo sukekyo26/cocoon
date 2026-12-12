@@ -323,8 +323,8 @@ func pathMigration(value string, env map[string]string) string {
 }
 
 // refreshVolumeReservedNames are home entries a refresh volume must not be:
-// "." and ".." escape the home dir in the generated cp, and .image-sync is
-// where the image keeps the files the entrypoint copies from.
+// "." and ".." escape the home dir in the generated snapshot paths, and
+// .image-sync is where the image keeps the snapshots the entrypoint extracts.
 //
 //nolint:gochecknoglobals // pin-down table for validation.
 var refreshVolumeReservedNames = map[string]struct{}{
