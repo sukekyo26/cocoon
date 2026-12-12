@@ -22,6 +22,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   tool) is no longer reset by a plain restart. A failed copy now prints a
   warning with the next step to `docker logs` and the container still starts,
   where it used to stop the container from starting.
+- Change the interactive prompts of `cocoon init` and `cocoon plugin scaffold`
+  to the v2 releases of the Charm libraries (huh, Bubble Tea, Bubbles, Lip
+  Gloss). The prompts no longer ask the terminal for its background colour and
+  always use the colours meant for a light background, so on a dark terminal
+  the titles and highlights look different. With `NO_COLOR` set, bold and
+  reverse video stay (only colours are dropped). With `TERM=dumb`, the
+  line-by-line prompts now keep colour escape codes in their titles even when
+  `NO_COLOR` is set.
 
 ### Fixed
 
