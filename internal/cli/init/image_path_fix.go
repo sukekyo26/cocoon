@@ -21,6 +21,22 @@ type pathFixVolume struct {
 	Path string
 }
 
+// npmrcPrefixLine is the ~/.npmrc line that sends the container user's
+// `npm install -g` to ~/.npm-global from every shell. The node image's fix
+// seeds it through [[container.skel]]; the node plugin's install_user.sh
+// writes the same line (a test keeps the two equal). npm expands ${HOME}
+// when it reads the file, and root reads only its own ~/.npmrc.
+const npmrcPrefixLine = "prefix=${HOME}/.npm-global"
+
+// pathFixSkel is a file `cocoon init` writes into the workspace and seeds
+// into the user's home through a [[container.skel]] entry. Source is
+// relative to the workspace root (the build context), Target to the home.
+type pathFixSkel struct {
+	Source  string
+	Target  string
+	Content string
+}
+
 // imagePathFix describes the auto-injection cocoon offers for one language
 // base image. Command is the user-facing example command (e.g. `npm install
 // -g <pkg>`) that the entries make work without sudo; it is spliced into
@@ -35,11 +51,14 @@ type pathFixVolume struct {
 // bin dir is prepended so a tool the user upgrades wins over the image's.
 // ContainerEnvPath goes to [container.env] (a Dockerfile ENV) so
 // non-interactive shells and docker exec find the same bin dir; it appends,
-// so root's PATH keeps the system dirs first.
+// so root's PATH keeps the system dirs first. Skel carries an install
+// prefix that must reach the user's non-interactive shells but not root
+// (npm's, in ~/.npmrc); nil for images whose prefix needs no file.
 type imagePathFix struct {
 	Entries          []pathFixEnvEntry
 	ContainerEnvPath string
 	Volumes          []pathFixVolume
+	Skel             *pathFixSkel
 	Command          string
 }
 
@@ -65,13 +84,17 @@ type imagePathFix struct {
 var imagePathFixes = map[string]imagePathFix{
 	"node": {
 		Entries: []pathFixEnvEntry{
-			{Key: "NPM_CONFIG_PREFIX", Value: "$HOME/.npm-global"},
 			{Key: "PATH", Value: "$HOME/.npm-global/bin:$PATH"},
 		},
 		ContainerEnvPath: "$PATH:/home/${USERNAME}/.npm-global/bin",
 		Volumes: []pathFixVolume{
 			{Name: "npm-global", Path: "/home/${USERNAME}/.npm-global"},
 			{Name: "npm", Path: "/home/${USERNAME}/.npm"},
+		},
+		Skel: &pathFixSkel{
+			Source:  ".cocoon/skel/npmrc",
+			Target:  ".npmrc",
+			Content: npmrcPrefixLine + "\n",
 		},
 		Command: "npm install -g <pkg>",
 	},
@@ -83,6 +106,7 @@ var imagePathFixes = map[string]imagePathFix{
 		// Volumes intentionally nil: $HOME/.local is already covered by
 		// the reserved `local:` named volume, so no extra entry is needed.
 		Volumes: nil,
+		Skel:    nil,
 		Command: "pip install --user <pkg>",
 	},
 	"golang": {
@@ -93,6 +117,7 @@ var imagePathFixes = map[string]imagePathFix{
 		Volumes: []pathFixVolume{
 			{Name: "go", Path: "/home/${USERNAME}/go"},
 		},
+		Skel:    nil,
 		Command: "go install <pkg>@latest",
 	},
 	"rust": {
@@ -104,6 +129,7 @@ var imagePathFixes = map[string]imagePathFix{
 		Volumes: []pathFixVolume{
 			{Name: "cargo", Path: "/home/${USERNAME}/.cargo"},
 		},
+		Skel:    nil,
 		Command: "cargo install <pkg>",
 	},
 	"denoland/deno": {
@@ -114,6 +140,7 @@ var imagePathFixes = map[string]imagePathFix{
 		Volumes: []pathFixVolume{
 			{Name: "deno", Path: "/home/${USERNAME}/.deno"},
 		},
+		Skel:    nil,
 		Command: "deno install <script>",
 	},
 }
@@ -125,6 +152,15 @@ var imagePathFixes = map[string]imagePathFix{
 func imagePathFixApplies(image string) bool {
 	_, ok := imagePathFixes[image]
 	return ok
+}
+
+// imagePathFixSkelFor returns the skel file the fix writes for the chosen
+// image, or nil when the fix is off or writes none.
+func imagePathFixSkelFor(image string, enabled bool) *pathFixSkel {
+	if !enabled || !imagePathFixApplies(image) {
+		return nil
+	}
+	return imagePathFixFor(image).Skel
 }
 
 // imagePathFixFor returns the entries and example command for image, or

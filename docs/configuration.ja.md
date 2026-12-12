@@ -174,13 +174,15 @@ bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` �
 - `[container.shell.env]` は、対話シェル（VS Code の端末、`docker exec -it … bash`）で前に足します。自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
 - `[container.env]` は、イメージの `PATH` の後ろに足します。スクリプト・`bash -c`・`postCreateCommand`・`docker exec` でも、自分で入れたツールが見つかります。root にも見えるので後ろに足し、root の `PATH` ではシステムのディレクトリが先に残ります。これらのシェルでは、同じ名前のコマンドはイメージのものが先に見つかります。
 
-そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じディレクトリを足すプラグイン（uv・mise・rtk・claude-code・copilot-cli は `~/.local/bin` を足します）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。入れ先の変数（`NPM_CONFIG_PREFIX`・`CARGO_INSTALL_ROOT`）は `[container.shell.env]` だけに置くので、root の `npm install -g`・`cargo install` は今までどおりイメージのディレクトリに書きます。そのため、非対話の `npm install -g` は root 所有の `/usr/local` に書こうとします。対話シェルから実行するか、`--prefix ~/.npm-global` を付けてください。
+そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じディレクトリを足すプラグイン（uv・mise・rtk・claude-code・copilot-cli は `~/.local/bin` を足します）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。入れ先の変数 `CARGO_INSTALL_ROOT` は `[container.shell.env]` だけに置くので、root の `cargo install` は今までどおりイメージのディレクトリに書きます。
+
+npm の入れ先は環境変数にしません。`node` では、`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをユーザーの `~/.npmrc` に写す [`[[container.skel]]`](#containerskel) の項も書きます。これで `npm install -g` は、スクリプトや `docker exec` を含むどのシェルからも `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。`node` プラグインも同じ行を書きます。[`[home_files]`](#home_files) でホストの `~/.npmrc` を共有すると、このファイルが隠れ、`npm install -g` は `EACCES` で失敗します。ホストのファイルに `prefix=${HOME}/.npm-global` を足す（ホストの npm もそれを使うようになります）か、`--prefix ~/.npm-global` を付けてください。npm は読むときに `${HOME}` を展開するので、`HOME` の無いプロセス（`env -u HOME`）では、入れ先が作業ディレクトリからの相対になります。
 
 対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも image 依存の自動設定のため `--image` の指定が必須）。
 
 | `[container].image` | 自動追加される `[container.shell.env]` のエントリ | 自動追加される `[container.env]` のエントリ |
 |---|---|---|
-| `node` | `NPM_CONFIG_PREFIX = "$HOME/.npm-global"`、`PATH = "$HOME/.npm-global/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"` |
+| `node` | `PATH = "$HOME/.npm-global/bin:$PATH"`（ほかに上の `~/.npmrc`） | `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"` |
 | `python` | `PATH = "$HOME/.local/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.local/bin"` |
 | `golang` | `PATH = "$HOME/go/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/go/bin"` |
 | `rust` | `CARGO_INSTALL_ROOT = "$HOME/.cargo"`、`PATH = "$HOME/.cargo/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |

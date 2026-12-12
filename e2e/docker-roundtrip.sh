@@ -643,6 +643,16 @@ if [ "$noninteractive_path_rc" -ne 0 ]; then
   exit 1
 fi
 
+# npm installs globally to the user's ~/.npm-global from every shell, and
+# root's npm never writes under the user's home. Skipped without npm.
+npm_prefix_rc=0
+docker run --rm -i -u root --entrypoint bash "$image_name" \
+  -s dev <"$script_dir/check-npm-prefix.sh" || npm_prefix_rc=$?
+if [ "$npm_prefix_rc" -ne 0 ]; then
+  echo "::error::npm prefix check failed (exit ${npm_prefix_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
 # BUILD_ONLY (single preset): the install RUN succeeded and the rc and login
 # PATH checks passed, which is the whole verification. The round-trip below exercises
 # plugin-independent entrypoint / UID-remap / no-new-privileges behaviour

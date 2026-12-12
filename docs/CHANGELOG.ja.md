@@ -108,7 +108,24 @@ cocoon の主要な変更を記録します。フォーマットは
   rtk の `[[plugins]]` を消して `cocoon lock` を実行する。`[plugins.options].rtk` に
   `checksum_arm64` を設定しているなら、静的リンクのビルドの値に替える。
 
+- **BREAKING**: `node` プラグインが、npm のグローバルの入れ先を、イメージの `ENV` の
+  `NPM_CONFIG_PREFIX` でなく、コンテナのユーザーの `~/.npmrc`
+  (`prefix=${HOME}/.npm-global`) で決めるよう変更。root にもその `ENV` が見えたので、root の
+  `npm install -g` がユーザーの `~/.npm-global` に root の持ち物を書いていた。root の
+  `npm install -g` は `/usr/local/node` に入るようになった。イメージに `NPM_CONFIG_PREFIX` は
+  無くなる。`[home_files]` でホストの `~/.npmrc` を共有していると、イメージのファイルが隠れ、
+  ホストのファイルに `prefix=` の行を足すまで、ユーザーの `npm install -g` は `EACCES` で
+  失敗する。[`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照。
+
 ### 修正
+
+- `cocoon init` の PATH 自動設定を入れた `node` イメージで、対話シェルの外 (スクリプト・
+  `bash -c`・`docker exec`) の `npm install -g` が `EACCES` で失敗する不具合を修正。
+  `cocoon init` は `.cocoon/skel/npmrc` と、npm の入れ先をユーザーの `~/.npmrc` に置く
+  `[[container.skel]]` の項を書くようにし、`[container.shell.env]` に `NPM_CONFIG_PREFIX` を
+  書かなくなった。`--force` はこのファイルも上書きする。既にある `cocoon.toml` では、
+  `cocoon init --force` をやり直すか、項を足す。`[container.shell.env]` に残った
+  `NPM_CONFIG_PREFIX` に害は無い。
 
 - root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
   不具合を修正。プラグインを有効にすると、素の `docker exec` と root の `bash -c` は

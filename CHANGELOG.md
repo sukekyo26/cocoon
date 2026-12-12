@@ -129,7 +129,26 @@ adheres to [Semantic Versioning](https://semver.org/).
   `cocoon lock`; replace a `checksum_arm64` you set in
   `[plugins.options].rtk` with the static build's value.
 
+- **BREAKING**: Change the `node` plugin to set npm's global prefix in the
+  container user's `~/.npmrc` (`prefix=${HOME}/.npm-global`) instead of the
+  `NPM_CONFIG_PREFIX` image `ENV`. Root saw that `ENV` too, so root's
+  `npm install -g` wrote root-owned files into the user's `~/.npm-global`;
+  root's `npm install -g` now goes to `/usr/local/node`. The image no longer
+  has `NPM_CONFIG_PREFIX`. If you share the host's `~/.npmrc` through
+  `[home_files]`, it hides the image's file, and the user's `npm install -g`
+  fails with `EACCES` until the host file has the `prefix=` line. See
+  [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection).
+
 ### Fixed
+
+- Fix `npm install -g` failing with `EACCES` outside the interactive shell
+  (scripts, `bash -c`, `docker exec`) on the `node` image with
+  `cocoon init`'s PATH fix. `cocoon init` now writes `.cocoon/skel/npmrc`
+  and a `[[container.skel]]` entry that puts npm's prefix in the user's
+  `~/.npmrc`, and no longer writes `NPM_CONFIG_PREFIX` into
+  `[container.shell.env]`; `--force` also overwrites that file. In an
+  existing `cocoon.toml`, rerun `cocoon init --force` or add the entry; a
+  `NPM_CONFIG_PREFIX` left in `[container.shell.env]` does no harm.
 
 - Fix root running a user-writable plugin directory before the system
   directories: with a plugin enabled, a bare `docker exec` and root's

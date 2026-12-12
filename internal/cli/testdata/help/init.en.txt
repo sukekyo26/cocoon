@@ -29,7 +29,7 @@ Flags:
       --certificates             force-enable [certificates] auto-bake from ~/.cocoon/certs/
       --devcontainer             force-enable .devcontainer/devcontainer.json output
       --dir string               container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")
-      --force                    overwrite an existing cocoon.toml
+      --force                    overwrite an existing cocoon.toml (and a skel file the image path fix writes, e.g. .cocoon/skel/npmrc)
   -h, --help                     help for init
       --image string             base image: ubuntu, debian, node, python, golang, rust, denoland/deno
       --image-path-fix           force the language-image PATH/install-prefix auto-injection (requires --image=node|python|golang|rust|denoland/deno; default on for those)

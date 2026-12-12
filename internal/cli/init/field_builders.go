@@ -201,7 +201,7 @@ func imagePathFixConfirm(cat *i18n.Catalog, image string, target *bool) *huh.Con
 
 // formatPathFixPreview renders the full set of TOML changes the user is
 // about to accept — section headers, both env tables, and (when present)
-// named-volume entries — so the prompt mirrors the structure that lands
+// the skel entry with its file's content and named-volume entries — so the prompt mirrors the structure that lands
 // in cocoon.toml. Python carries no Volumes (its install target is
 // already covered by the reserved `local:` named volume), so the
 // [volumes] block is omitted for that image.
@@ -211,6 +211,11 @@ func formatPathFixPreview(fix imagePathFix) string {
 	sb.WriteString(formatPathFixEntries(fix.Entries))
 	sb.WriteString("\n\n  [container.env]\n")
 	sb.WriteString(formatPathFixEntries([]pathFixEnvEntry{{Key: "PATH", Value: fix.ContainerEnvPath}}))
+	if fix.Skel != nil {
+		sb.WriteString("\n\n  [[container.skel]]\n")
+		fmt.Fprintf(&sb, "  source = %q\n  target = %q\n", fix.Skel.Source, fix.Skel.Target)
+		fmt.Fprintf(&sb, "  # %s: %s", fix.Skel.Source, strings.TrimSuffix(fix.Skel.Content, "\n"))
+	}
 	if len(fix.Volumes) > 0 {
 		sb.WriteString("\n\n  [volumes]\n")
 		sb.WriteString(formatPathFixVolumes(fix.Volumes))
