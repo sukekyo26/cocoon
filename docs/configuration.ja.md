@@ -525,6 +525,8 @@ IPv6 バインドは `[::1]:80:80` のように指定可能。各数値要素は
 my-data = "/home/${USERNAME}/.my-tool"
 ```
 
+パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。`$${USERNAME}`（Compose のエスケープ）は書いたまま残る。
+
 ---
 
 ## `[env]`
@@ -555,6 +557,8 @@ source   = "~/.ssh"
 target   = "/home/${USERNAME}/.ssh"
 readonly = true
 ```
+
+`target` の `${USERNAME}` は `cocoon gen` が `[container].username` に置き換える。`source` はホストのパスなのでそのまま書き、中の `${…}` は `[env]` の値と同じく Docker Compose がホストのシェル、次に `.devcontainer/.env` から補間する。ホストのシェルに別の `USERNAME` があると、`source` と `target` の `${USERNAME}` が別の値になりうる。
 
 ---
 

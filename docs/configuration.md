@@ -532,6 +532,8 @@ Named Docker volumes mapped under the container's home. Format: `<volume-name> =
 my-data = "/home/${USERNAME}/.my-tool"
 ```
 
+`cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it. `$${USERNAME}` (the Compose escape) is left as written.
+
 ---
 
 ## `[env]`
@@ -562,6 +564,8 @@ source   = "~/.ssh"
 target   = "/home/${USERNAME}/.ssh"
 readonly = true
 ```
+
+`cocoon gen` replaces `${USERNAME}` in `target` with `[container].username`. `source` is a host path and is written as is: Docker Compose interpolates any `${…}` in it, like `[env]` values, from the host shell first and then `.devcontainer/.env`. With a different `USERNAME` in the host shell, `${USERNAME}` in `source` and in `target` can differ.
 
 ---
 

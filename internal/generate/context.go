@@ -68,6 +68,31 @@ func (c *WorkspaceContext) Username() string {
 	return c.WS.Container.Username
 }
 
+// ExpandUsername replaces the `${USERNAME}` placeholder of a container path
+// with Username(), so the generated files carry the literal user name and a
+// shell USERNAME cannot override it through compose interpolation.
+// Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
+func (c *WorkspaceContext) ExpandUsername(p string) string {
+	const placeholder = "${USERNAME}"
+	var b strings.Builder
+	for {
+		i := strings.Index(p, placeholder)
+		if i < 0 {
+			b.WriteString(p)
+			return b.String()
+		}
+		b.WriteString(p[:i])
+		// An odd run of `$` before it ends in compose's `$$` escape, which
+		// makes `${USERNAME}` literal text, so it must stay as written.
+		if dollars := i - len(strings.TrimRight(p[:i], "$")); dollars%2 == 1 {
+			b.WriteString(placeholder)
+		} else {
+			b.WriteString(c.Username())
+		}
+		p = p[i+len(placeholder):]
+	}
+}
+
 // ComposeForwardPorts returns nil when [ports] is absent or empty.
 func (c *WorkspaceContext) ComposeForwardPorts() []config.ComposePort {
 	if c.WS == nil || c.WS.Ports == nil {

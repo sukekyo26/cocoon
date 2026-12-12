@@ -60,6 +60,15 @@ cocoon の主要な変更を記録します。フォーマットは
   `${CONTAINER_SERVICE_NAME}` でなく service 名そのものを書く。
   コンテナの中の環境変数と `.devcontainer/.env` は変わらない。`cocoon gen` で反映される。
 
+- ホストのシェルが `USERNAME`・`IMAGE`・`IMAGE_VERSION` を持っていると、
+  生成した `docker-compose.yml` で
+  `cocoon.toml` の値より優先される不具合を修正。対象は build args、ワークスペースのマウント、
+  `working_dir`、`${USERNAME}` で書いたコンテナの中のパス (プラグインのボリューム、`[volumes]`、
+  `[[mounts]].target`、`[home_files]`、サイドカーのボリュームとマウント先)。
+  生成物はこれらを値そのもので書く。ホスト側の値 (`source`・`[env]`・サイドカーのほかの項目) は
+  今までどおり Docker Compose が補間し、プロジェクト名も `COMPOSE_PROJECT_NAME` に従う。
+  `.devcontainer/.env` は変わらない。`cocoon gen` で反映される。
+
 ## [0.20.0] - 2026-10-07
 
 ### 追加

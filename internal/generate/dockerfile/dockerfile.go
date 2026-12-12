@@ -506,7 +506,7 @@ func cocoonEntrypointPaths(ctx *generate.WorkspaceContext) (workspace, bindPaths
 		workspace += "/" + ctx.ServiceName()
 	}
 	resolve := func(p string) string {
-		return strings.TrimRight(strings.ReplaceAll(p, "${USERNAME}", user), "/")
+		return strings.TrimRight(ctx.ExpandUsername(p), "/")
 	}
 	paths := []string{workspace}
 	for _, m := range ctx.HomeFileMounts() {
