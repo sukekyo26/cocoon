@@ -17,8 +17,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `[metadata].arches` to `plugin.toml`: a plugin that installs only on
   some architectures lists them (`arches = ["amd64"]`), and `cocoon gen` and
   `cocoon lock` then ask for the checksums of those architectures only. Left
-  out, a plugin supports both `amd64` and `arm64`, as before. See
-  [`docs/plugins.md`](docs/plugins.md).
+  out, a plugin supports both `amd64` and `arm64`, as before. When you add an
+  architecture to `arches`, `cocoon lock` fetches its missing checksum at the
+  locked version, and `cocoon lock --check` reports the lock as out of date
+  until then. See [`docs/plugins.md`](docs/plugins.md).
 
 ### Changed
 

@@ -171,7 +171,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | Flag | Type | Description |
 |---|---|---|
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
-| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, or any enabled plugin whose recorded `requested` no longer matches. For CI. |
+| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` no longer matches, or an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose upstream publishes checksums). Plain `cocoon lock` fetches such a missing checksum at the locked version. For CI. |
 | `--upgrade` | bool | Re-resolve `"latest"` constraints to the current newest release. Exact pins are untouched. |
 
 ### Sourceless plugins

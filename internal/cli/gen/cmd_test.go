@@ -982,19 +982,24 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 	}
 }
 
-// TestGen_PinNoVerifyFollowsDeclaredArches runs `cocoon gen` on the embedded
-// amd64-only android-studio plugin, pinned through cocoon.lock. With
-// checksum_amd64 set the unverified-download warning must not appear; without
-// any checksum it must, naming amd64 only.
+// TestGen_PinNoVerifyFollowsDeclaredArches runs `cocoon gen` on each embedded
+// amd64-only plugin, pinned through cocoon.lock. With checksum_amd64 set the
+// unverified-download warning must not appear; without any checksum it must,
+// naming amd64 only.
 func TestGen_PinNoVerifyFollowsDeclaredArches(t *testing.T) {
-	const pin = "2026.1.4.8-quail4-patch1"
-	cases := []struct {
-		name    string
-		options string
-		want    string // "" = no unverified-download warning
-	}{
-		{"checksum_amd64_set", "\n[plugins.options]\nandroid-studio = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n", ""},
-		{"no_checksum", "", "when building for amd64 the install step downloads it WITHOUT verification. Set checksum_amd64 in"},
+	type tcase struct {
+		name, id, pin, options, want string // want "" = no unverified-download warning
+	}
+	var cases []tcase
+	for _, p := range []struct{ id, pin string }{
+		{"android-studio", "2026.1.4.8-quail4-patch1"},
+		{"flutter", "3.44.1"},
+	} {
+		cases = append(cases,
+			tcase{p.id + "/checksum_amd64_set", p.id, p.pin,
+				"\n[plugins.options]\n" + p.id + " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n", ""},
+			tcase{p.id + "/no_checksum", p.id, p.pin, "",
+				"when building for amd64 the install step downloads it WITHOUT verification. Set checksum_amd64 in"})
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1008,12 +1013,12 @@ func TestGen_PinNoVerifyFollowsDeclaredArches(t *testing.T) {
 			pinEnglish(t)
 			t.Chdir(work)
 
-			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["android-studio=`+pin+`"]`) + tc.options
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+tc.id+"="+tc.pin+`"]`) + tc.options
 			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
 				t.Fatalf("write workspace.toml: %v", err)
 			}
-			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = 'android-studio'\nrequested = '=" + pin +
-				"'\nversion = '" + pin + "'\n"
+			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = '" + tc.id + "'\nrequested = '=" + tc.pin +
+				"'\nversion = '" + tc.pin + "'\n"
 			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
 				t.Fatalf("write cocoon.lock: %v", err)
 			}

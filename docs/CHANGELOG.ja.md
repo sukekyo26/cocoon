@@ -16,7 +16,9 @@ cocoon の主要な変更を記録します。フォーマットは
 - `plugin.toml` に `[metadata].arches` を追加。一部のアーキテクチャにだけ入る
   プラグインはそれを挙げ (`arches = ["amd64"]`)、`cocoon gen` と `cocoon lock` は
   そのアーキテクチャの checksum だけを求める。書かなければ、今までどおり `amd64` と
-  `arm64` の両方に対応する。[`docs/plugins.ja.md`](plugins.ja.md) を参照。
+  `arm64` の両方に対応する。`arches` にアーキテクチャを足すと、`cocoon lock` は欠けた
+  checksum を lock 済みの版で取り、それまで `cocoon lock --check` は lock が古いと報告する。
+  [`docs/plugins.ja.md`](plugins.ja.md) を参照。
 
 ### 変更
 

@@ -676,20 +676,13 @@ func validateManualChecksums(
 				" verifies downloads in-script (not against a per-arch checksum); remove the checksum",
 				ErrInvalidVersionOverride, id, p.Version.Verify)
 		}
-		if autoResolvesChecksum(p.Version.Source) {
+		if p.Version.Source.ResolvesChecksum() {
 			return fmt.Errorf("%w: [plugins.options.%s] sets a manual checksum, but `cocoon lock` resolves the"+
 				" checksum automatically; remove it from [plugins.options] and run `cocoon lock`",
 				ErrInvalidVersionOverride, id)
 		}
 	}
 	return nil
-}
-
-// autoResolvesChecksum reports whether cocoon lock can fetch a per-arch
-// checksum for the plugin (a sidecar / shasums-file source). A nil source or a
-// "none" checksum kind means it cannot, so a manual checksum is permitted.
-func autoResolvesChecksum(src *plugin.VersionSource) bool {
-	return src != nil && src.Checksum.Type != "" && src.Checksum.Type != plugin.ChecksumNone
 }
 
 // methodVerifiesByChecksum reports whether the selected install method category
@@ -791,7 +784,7 @@ func warnMissingChecksum(
 	if len(missing) == 0 {
 		return
 	}
-	if autoResolvesChecksum(p.Version.Source) {
+	if p.Version.Source.ResolvesChecksum() {
 		warnings.Warn(warn.PinNoChecksum, id, override.Pin)
 		return
 	}

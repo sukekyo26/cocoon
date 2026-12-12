@@ -3,6 +3,7 @@ package lockcli
 import (
 	"context"
 	"maps"
+	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -10,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/logx"
+	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
 
@@ -18,6 +20,7 @@ type pluginSpec struct {
 	id        string
 	requested string // "latest" or "=1.2.3"
 	override  config.PluginVersionOverride
+	plugin    *plugin.Plugin
 }
 
 // requestedSpecs returns the enabled version_capable plugins to lock, in enable
@@ -43,7 +46,7 @@ func requestedSpecs(wctx *generate.WorkspaceContext) (out []pluginSpec, skipped 
 			skipped = append(skipped, id)
 			continue
 		}
-		out = append(out, pluginSpec{id: id, requested: spec, override: ov})
+		out = append(out, pluginSpec{id: id, requested: spec, override: ov, plugin: p})
 	}
 	return out, skipped
 }
@@ -87,6 +90,9 @@ func checkLock(
 		if !maps.Equal(entry.Extra, s.override.Extra) {
 			return clihelpers.UsageErr("err_lock_stale_options", lockPath, s.id)
 		}
+		if missing := missingChecksumArches(entry, s.plugin); len(missing) > 0 {
+			return clihelpers.UsageErr("err_lock_missing_checksum", lockPath, s.id, strings.Join(missing, "/"))
+		}
 	}
 	log.Success(cat.Msg("lock_up_to_date", lockPath, len(specs)))
 	return nil
@@ -96,7 +102,6 @@ func checkLock(
 // --upgrade forces a floating re-resolution) and assembles the new lock.
 func buildLock(
 	ctx context.Context,
-	wctx *generate.WorkspaceContext,
 	specs []pluginSpec,
 	existing *lockfile.Lock,
 	upgrade bool,
@@ -106,23 +111,29 @@ func buildLock(
 	resolver := resolve.New(defaultFetcher)
 	entries := make([]lockfile.LockPlugin, 0, len(specs))
 	for _, s := range specs {
-		if reused, ok := reuseEntry(existing, s, upgrade); ok {
-			// The pinned version + checksums are still valid, but the
-			// [plugins.options] knobs (Extra) are not network-resolved — refresh
-			// them from the current workspace so a changed option is reflected in
-			// the output lock without forcing a re-resolution.
-			reused.Extra = s.override.Extra
-			entries = append(entries, reused)
-			log.Success(cat.Msg("lock_reused", s.id, reused.Version))
-			continue
-		}
-		res, err := resolver.Resolve(ctx, resolve.Request{
+		req := resolve.Request{
 			ID:       s.id,
-			Source:   wctx.Plugins[s.id].Version.Source,
+			Source:   s.plugin.Version.Source,
 			Version:  s.override.Pin, // concrete for "=x.y.z", "" for "latest"
 			IsLatest: s.requested == config.VersionSpecLatest,
-			Arches:   wctx.Plugins[s.id].ChecksumArches(),
-		})
+			Arches:   s.plugin.ChecksumArches(),
+		}
+		if reused, ok := reuseEntry(existing, s, upgrade); ok {
+			if len(missingChecksumArches(reused, s.plugin)) == 0 {
+				// The pinned version + checksums are still valid, but the
+				// [plugins.options] knobs (Extra) are not network-resolved — refresh
+				// them from the current workspace so a changed option is reflected in
+				// the output lock without forcing a re-resolution.
+				reused.Extra = s.override.Extra
+				entries = append(entries, reused)
+				log.Success(cat.Msg("lock_reused", s.id, reused.Version))
+				continue
+			}
+			// The plugin now declares an architecture the entry has no checksum
+			// for: fetch the checksums again at the locked version, not a newer one.
+			req.Version, req.IsLatest = reused.Version, false
+		}
+		res, err := resolver.Resolve(ctx, req)
 		if err != nil {
 			// Sourceless "latest" never reaches here: requestedSpecs skips it.
 			return nil, clihelpers.FailureWrap(err, "")
@@ -152,6 +163,23 @@ func reuseEntry(existing *lockfile.Lock, s pluginSpec, upgrade bool) (lockfile.L
 		return lockfile.LockPlugin{}, false //nolint:exhaustruct // forced refresh
 	}
 	return entry, true
+}
+
+// missingChecksumArches returns the architectures in p.ChecksumArches() whose
+// checksum the entry lacks, or nil when the plugin's source cannot resolve a
+// checksum at all (its entries never carry one).
+func missingChecksumArches(entry lockfile.LockPlugin, p *plugin.Plugin) []string {
+	if !p.Version.Source.ResolvesChecksum() {
+		return nil
+	}
+	recorded := map[string]string{plugin.ArchAMD64: entry.ChecksumAMD64, plugin.ArchARM64: entry.ChecksumARM64}
+	var missing []string
+	for _, arch := range p.ChecksumArches() {
+		if recorded[arch] == "" {
+			missing = append(missing, arch)
+		}
+	}
+	return missing
 }
 
 func toLockPlugin(s pluginSpec, res resolve.Resolved) lockfile.LockPlugin {

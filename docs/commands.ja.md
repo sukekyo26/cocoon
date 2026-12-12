@@ -171,7 +171,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` 記録が一致しない、のいずれか。CI 向け。 |
+| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` 記録が一致しない、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (上流が checksum を公開するプラグインのとき)、のいずれか。`--check` を付けない `cocoon lock` は、欠けた checksum を lock 済みの版で取り直す。CI 向け。 |
 | `--upgrade` | bool | `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は触らない。 |
 
 ### source なしプラグイン

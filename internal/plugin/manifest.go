@@ -148,6 +148,13 @@ type VersionSource struct {
 	Arch     map[string]string `toml:"arch,omitempty"`
 }
 
+// ResolvesChecksum reports whether `cocoon lock` can fetch a per-arch checksum
+// for the plugin (a sidecar / shasums-file source). A nil source or a "none"
+// checksum kind means it cannot, so a manual checksum is permitted.
+func (s *VersionSource) ResolvesChecksum() bool {
+	return s != nil && s.Checksum.Type != "" && s.Checksum.Type != ChecksumNone
+}
+
 // Latest-discovery kinds for [version.source.latest].type.
 const (
 	// LatestGitHubRelease reads tag_name from the GitHub releases/latest API

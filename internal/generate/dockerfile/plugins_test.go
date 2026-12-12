@@ -2,6 +2,7 @@ package dockerfile //nolint:testpackage // exercises unexported generatePluginIn
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -956,14 +957,18 @@ func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
 			if !slices.Equal(got[0].Args, tc.wantArgs) {
 				t.Errorf("args = %v, want %v", got[0].Args, tc.wantArgs)
 			}
-			keys, ok := tc.wantArgs[3].(string)
-			if !ok {
-				t.Fatalf("wantArgs[3] = %v, want the checksum keys string", tc.wantArgs[3])
+			arches, keys := tc.wantArgs[2], tc.wantArgs[3]
+			want := map[i18n.Lang]string{
+				i18n.LangEN: fmt.Sprintf("WARNING: 'p' is pinned to \"1.0.0\" but its upstream publishes no checksum,"+
+					" so when building for %s the install step downloads it WITHOUT verification."+
+					" Set %s in [plugins.options].p to verify.", arches, keys),
+				i18n.LangJA: fmt.Sprintf("警告: 'p' は \"1.0.0\" へ pin されていますが upstream が checksum を公開していないため、"+
+					"%s 向けにビルドする場合、install ステップは検証なしでダウンロードします。"+
+					"検証するには %s を [plugins.options].p に設定してください。", arches, keys),
 			}
-			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
-				msg := i18n.New(lang).Msg(got[0].Code, got[0].Args...)
-				if strings.Contains(msg, "%!") || !strings.Contains(msg, keys) {
-					t.Errorf("%s message renders badly: %s", lang, msg)
+			for lang, w := range want {
+				if msg := i18n.New(lang).Msg(got[0].Code, got[0].Args...); msg != w {
+					t.Errorf("%s message:\n got %s\nwant %s", lang, msg, w)
 				}
 			}
 		})
