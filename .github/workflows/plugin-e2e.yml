@@ -2,9 +2,10 @@ name: Plugin E2E
 
 # Per-plugin install-RUN verification. Every catalog plugin builds in its
 # own base+1-plugin image on debian 12: the plugin's install RUN running to
-# completion, and no setting written twice into the login shell's rc files
-# (e2e/check-rc-duplicates.sh), are the checks. Each image is loaded only
-# for that rc check and removed after it, so only one small image is on the
+# completion, no setting written twice into the login shell's rc files
+# (e2e/check-rc-duplicates.sh), and login shells keeping the image's PATH
+# (e2e/check-login-path.sh) are the checks. Each image is loaded only
+# for those checks and removed after them, so only one small image is on the
 # runner at a time — no all-plugins-in-one-image disk exhaustion like the
 # old amd64-full job. Entrypoint / identity / --sudo behaviour is plugin-independent and
 # already covered by the minimal preset in e2e.yml across every base image.
@@ -15,7 +16,8 @@ name: Plugin E2E
 #     the work small — it builds only the plugins whose
 #     internal/plugin/catalog/<id>/ files changed. If none changed but the
 #     harness every build runs through did (e2e/docker-roundtrip.sh,
-#     e2e/check-rc-duplicates.sh, the shared data files, or this workflow), it smoke-builds one
+#     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh, the shared data
+#     files, or this workflow), it smoke-builds one
 #     representative plugin ('go') — a harness regression breaks ALL plugin
 #     builds, too costly to find only on the weekly run. If nothing relevant
 #     changed it selects nothing, so build is skipped and the PR pays only
@@ -116,8 +118,9 @@ jobs:
               # job always reports. Build the plugins whose own catalog/<id>/
               # files changed (still on disk — a deleted plugin must not be
               # built). If none changed but the harness every build runs
-              # through did (docker-roundtrip.sh, check-rc-duplicates.sh, the
-              # shared data files, or this workflow), smoke one
+              # through did (docker-roundtrip.sh, check-rc-duplicates.sh,
+              # check-login-path.sh, the shared data files, or this
+              # workflow), smoke one
               # representative plugin ('go'): a
               # harness regression breaks ALL plugin builds — or silently
               # false-greens them — which is too costly to discover only on
@@ -133,7 +136,7 @@ jobs:
                 [ -d "$catalog/$id" ] && plugins+=("$id")
               done
               if grep -qE \
-                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/arm64-exclude\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
+                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/arm64-exclude\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
                 <<<"$diff"; then
                 harness_changed=1
               fi

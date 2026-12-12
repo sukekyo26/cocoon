@@ -450,19 +450,11 @@ else
 fi
 
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
-  {
-    # shellcheck disable=SC2016
-    echo 'set -gx PROTO_HOME $HOME/.proto'
-    # shellcheck disable=SC2016
-    echo 'set -gx PATH $PROTO_HOME/shims $PROTO_HOME/bin $PATH'
-  } >>"$RC_FILE"
+  # shellcheck disable=SC2016
+  echo 'set -gx PROTO_HOME $HOME/.proto' >>"$RC_FILE"
 else
-  {
-    # shellcheck disable=SC2016
-    echo 'export PROTO_HOME="$HOME/.proto"'
-    # shellcheck disable=SC2016
-    echo 'export PATH="$PROTO_HOME/shims:$PROTO_HOME/bin:$PATH"'
-  } >>"$RC_FILE"
+  # shellcheck disable=SC2016
+  echo 'export PROTO_HOME="$HOME/.proto"' >>"$RC_FILE"
 fi
 COCOON_PLUGIN_EOF
 ENV PROTO_HOME="/home/${USERNAME}/.proto"
@@ -678,26 +670,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 #
 # Inputs (env):
 #   PIN       : uv version to install; empty = latest
-#   RC_FILE   : absolute path to the user's login-shell rc file
-#   RC_SYNTAX : "posix" (bash/zsh) or "fish"
 set -euo pipefail
 
 # UV_NO_MODIFY_PATH: the installer would otherwise add its own
-# `. "$HOME/.local/bin/env"` to every shell's rc, duplicating the lines below.
+# `. "$HOME/.local/bin/env"` to every shell's rc; PATH comes from [install.env].
 if [ -n "$PIN" ]; then
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
     "https://astral.sh/uv/${PIN}/install.sh" | UV_NO_MODIFY_PATH=1 bash
 else
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
     https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 bash
-fi
-
-if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
-  # shellcheck disable=SC2016
-  echo 'set -gx PATH $HOME/.local/bin $PATH' >>"$RC_FILE"
-else
-  # shellcheck disable=SC2016
-  echo 'export PATH="$HOME/.local/bin:$PATH"' >>"$RC_FILE"
 fi
 COCOON_PLUGIN_EOF
 ENV PATH="/home/${USERNAME}/.local/bin:$PATH"
@@ -755,11 +737,43 @@ cat >>"$HOME/.bashrc" <<'COCOON_RC'
 COCOON_RC
 COCOON_RC_BLOCK
 
+# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l),
+# dropping the ENV PATH above. Put back the image's dirs that are missing;
+# root is left alone so it never runs from a dir the user can write.
+USER root
+RUN <<'COCOON_PATH_BLOCK'
+set -eu
+f=/etc/profile.d/cocoon-path.sh
+printf "cocoon_image_path='%s'\n" "$(printf '%s' "$PATH" | sed "s/'/'\\\\''/g")" >"$f"
+cat >>"$f" <<'COCOON_PATH_SH'
+if [ "$(command -p id -u)" != 0 ]; then
+  PATH=$(
+    set -f
+    IFS=:
+    add=
+    for dir in $cocoon_image_path; do
+      [ -n "$dir" ] || continue
+      case ":$add${PATH-}:" in
+        *":$dir:"*) ;;
+        *) add="$add$dir:" ;;
+      esac
+    done
+    if [ -n "${PATH-}" ]; then
+      printf '%s' "$add$PATH"
+    else
+      printf '%s' "${add%:}"
+    fi
+  )
+  export PATH
+fi
+unset cocoon_image_path
+COCOON_PATH_SH
+COCOON_PATH_BLOCK
+
 # Entrypoint: runs as root to remap UID/GID to the host owner, then drops
 # privileges to ${USERNAME} and re-execs itself. The unprivileged re-entry
 # copies the ~/.image-sync snapshots into their volumes once per image build
 # before exec'ing CMD.
-USER root
 COPY .devcontainer/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

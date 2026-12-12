@@ -32,6 +32,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   `TERM=dumb`, the line-by-line prompts now keep colour escape codes in their
   titles even when `NO_COLOR` is set.
 
+- Change where plugins put their `PATH`: a plugin adds its directory to `PATH`
+  in `[install.env]` only, and no longer in the login shell's rc file. The
+  `bun`, `proto`, `uv` and `mise` plugins now work this way. If you write your
+  own plugin, do the same (see [`docs/plugins.md`](docs/plugins.md)). As a
+  result, an interactive shell started with a reset environment, such as
+  `sudo -u <user> bash -i`, no longer has these plugins' directories on `PATH`:
+  `~/.bun/bin`, `~/.proto/shims`, `~/.proto/bin` and `~/.local/bin` (with
+  `mise` enabled, `mise activate` still adds `~/.local/bin`).
+
 ### Fixed
 
 - **Security**: Build cocoon with Go 1.27.5 (was 1.27.1) to pick up the
@@ -48,6 +57,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
   the bash completion block is added only when `~/.bashrc` does not load
   bash-completion already (the Debian and Ubuntu default `.bashrc` does).
+
+- Fix login shells on Debian-based images losing the plugins' `PATH`:
+  Debian's `/etc/profile` resets `PATH`, so `bash -lc` and `sh -lc` did not
+  find `bun`, `proto` or `go`. The image now adds
+  `/etc/profile.d/cocoon-path.sh`, which puts back the image's `PATH`
+  directories that are missing for the container user (root is left as is).
+  With zsh or fish as the login shell, a plugin's `PATH` directory also no
+  longer appears twice in an interactive shell.
 
 - Fix `bun`, `proto` and `nerd-fonts` staying at the old version after you
   change their version in `cocoon.toml` and rebuild the image: their named

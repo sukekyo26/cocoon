@@ -27,6 +27,14 @@ cocoon の主要な変更を記録します。フォーマットは
   `NO_COLOR` のときは色だけを消し、太字と反転は残る。`TERM=dumb` の 1 行ずつの入力では、
   `NO_COLOR` を付けても題に色のエスケープが残るようになった。
 
+- プラグインが `PATH` を足す場所を変更。プラグインは自分のディレクトリを `[install.env]` だけで
+  `PATH` に足し、ログインシェルの rc ファイルには書かない。`bun`・`proto`・`uv`・`mise` の
+  プラグインをこの形にした。自分でプラグインを書くときも同じようにする
+  ([`docs/plugins.ja.md`](plugins.ja.md) を参照)。このため、`sudo -u <user> bash -i` のように
+  環境を作り直して始めた対話シェルでは、これらのプラグインのディレクトリ (`~/.bun/bin`・
+  `~/.proto/shims`・`~/.proto/bin`・`~/.local/bin`) が `PATH` に入らなくなった
+  (`mise` を有効にしていれば、`~/.local/bin` は `mise activate` が足す)。
+
 ### 修正
 
 - **セキュリティ**: ビルドに使う Go を 1.27.1 から 1.27.5 に更新し、`net/http`・
@@ -41,6 +49,13 @@ cocoon の主要な変更を記録します。フォーマットは
   `rust` プラグインは `. "$HOME/.cargo/env"` の行を rustup に任せて 2 つ目を書かないようにした。
   bash 補完の節は、`~/.bashrc` がまだ bash-completion を読み込んでいないときだけ足す
   (Debian と Ubuntu の既定の `.bashrc` は読み込んでいる)。
+
+- Debian 系のイメージのログインシェルで、プラグインの `PATH` が消える不具合を修正。
+  Debian の `/etc/profile` が `PATH` を作り直すため、`bash -lc` と `sh -lc` が `bun`・`proto`・`go`
+  を見つけなかった。イメージに `/etc/profile.d/cocoon-path.sh` を置き、コンテナのユーザーには、
+  イメージの `PATH` のうち足りないディレクトリを戻す (root はそのまま)。
+  ログインシェルが zsh か fish のとき、対話シェルの `PATH` にプラグインのディレクトリが
+  2 回入ることもなくなった。
 
 - `cocoon.toml` で `bun`・`proto`・`nerd-fonts` の版を変えてイメージを作り直しても、
   古い版のまま残る不具合を修正。名前付きボリュームが新しいファイルを隠し、
