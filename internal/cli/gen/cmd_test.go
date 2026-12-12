@@ -987,19 +987,19 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 // unverified-download warning must not appear; without any checksum it must,
 // naming amd64 only.
 func TestGen_PinNoVerifyFollowsDeclaredArches(t *testing.T) {
-	type tcase struct {
+	const (
+		studioPin  = "2026.1.4.8-quail4-patch1"
+		flutterPin = "3.44.1"
+		warnAmd64  = "when building for amd64 the install step downloads it WITHOUT verification. Set checksum_amd64 in"
+	)
+	amd64Sum := " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n"
+	cases := []struct {
 		name, id, pin, options, want string // want "" = no unverified-download warning
-	}
-	var cases []tcase
-	for _, p := range []struct{ id, pin string }{
-		{"android-studio", "2026.1.4.8-quail4-patch1"},
-		{"flutter", "3.44.1"},
-	} {
-		cases = append(cases,
-			tcase{p.id + "/checksum_amd64_set", p.id, p.pin,
-				"\n[plugins.options]\n" + p.id + " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n", ""},
-			tcase{p.id + "/no_checksum", p.id, p.pin, "",
-				"when building for amd64 the install step downloads it WITHOUT verification. Set checksum_amd64 in"})
+	}{
+		{"android-studio/checksum_amd64_set", "android-studio", studioPin, "\n[plugins.options]\nandroid-studio" + amd64Sum, ""},
+		{"android-studio/no_checksum", "android-studio", studioPin, "", warnAmd64},
+		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, ""},
+		{"flutter/no_checksum", "flutter", flutterPin, "", warnAmd64},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
