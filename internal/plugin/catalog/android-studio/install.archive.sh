@@ -39,7 +39,7 @@ STUDIO_HTML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --
 # needed to build the URL (the version-only name 404s). The version has no
 # "-", so the first "-" of the pin separates the two.
 if [ -n "$PIN" ]; then
-  if ! printf '%s' "$PIN" | grep -qE '^[0-9.]+-[a-z0-9-]+$'; then
+  if ! grep -qE '^[0-9.]+-[a-z0-9-]+$' <<<"$PIN"; then
     echo "ERROR: android-studio pin \"${PIN}\" is not <version>-<codename>." >&2
     echo "       Pin as \"android-studio=2026.1.4.8-quail4-patch1\": the version and codename" >&2
     echo "       are the two parts of .../ide-zips/<version>/android-studio-<codename>-linux.tar.gz" >&2
