@@ -46,6 +46,11 @@ cocoon の主要な変更を記録します。フォーマットは
   `NO_COLOR` のときは色だけを消し、太字と反転は残る。`TERM=dumb` の 1 行ずつの入力では、
   `NO_COLOR` を付けても題に色のエスケープが残るようになった。
 
+- **BREAKING**: プラグインの `plugin.toml` の `[install.env]`・`[install].build_args`・
+  `[install.extra_versions].<key>.env` で、`HOME`・`USER`・`USERNAME` と `COCOON_*` の名前を
+  拒むように変更。`[container.env]` と同じく、これらは cocoon かコンテナのユーザーが決める。
+  エラーはプラグインのファイルとキーを示す。変数を別の名前にする。
+
 - **BREAKING**: プラグインが `PATH` に足す方法を変更。プラグインは新しい `[install].path` に
   ディレクトリを並べ、置く場所は cocoon が決める。`[install.env]` の `PATH` は拒み、
   代わりに書く行を、そのプラグインのファイルの名前と一緒に示す。移すときは、今の値を `:` で
@@ -99,10 +104,6 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
-- プラグインの `plugin.toml` が、cocoon とコンテナのユーザーが決める `HOME`・`USER`・
-  `USERNAME`・`COCOON_*` の変数を置けた不具合を修正。`[install.env]`・
-  `[install].build_args`・`[install.extra_versions].<key>.env` は、`[container.env]` と同じく
-  これらの名前を拒み、プラグインのファイルとキーを示す。
 - root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
   不具合を修正。プラグインを有効にすると、素の `docker exec` と root の `bash -c` は
   `~/.local/bin`・`~/.cargo/bin` などを `/usr/bin` より先に探したので、コンテナのユーザーが

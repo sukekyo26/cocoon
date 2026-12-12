@@ -55,6 +55,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   `TERM=dumb`, the line-by-line prompts now keep colour escape codes in their
   titles even when `NO_COLOR` is set.
 
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `HOME`, `USER`,
+  `USERNAME` and any `COCOON_*` name in `[install.env]`,
+  `[install].build_args` and `[install.extra_versions].<key>.env`, as
+  `[container.env]` already does: cocoon and the container user set these.
+  The error names the plugin's file and key; give the variable another name.
+
 - **BREAKING**: Change how a plugin adds to `PATH`: it lists its directories
   in the new `[install].path`, and cocoon places them. `PATH` in
   `[install.env]` is rejected with the line to write instead, naming the
@@ -118,11 +124,6 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Fix a plugin's `plugin.toml` being able to set `HOME`, `USER`,
-  `USERNAME` or a `COCOON_*` variable, which cocoon and the container user
-  own: `[install.env]`, `[install].build_args` and
-  `[install.extra_versions].<key>.env` now reject these names, naming the
-  plugin's file and key, as `[container.env]` already does.
 - Fix root running a user-writable plugin directory before the system
   directories: with a plugin enabled, a bare `docker exec` and root's
   `bash -c` searched `~/.local/bin`, `~/.cargo/bin` and the like before
