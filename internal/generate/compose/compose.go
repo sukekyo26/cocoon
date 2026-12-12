@@ -86,7 +86,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	servicesContent := []yamlx.Pair{{Key: ctx.ServiceName(), Value: service}}
 	for _, sc := range ctx.SidecarNames() {
 		spec := ctx.Sidecars()[sc]
-		sidecarSvc, sidecarVols := buildSidecar(sc, spec)
+		sidecarSvc, sidecarVols := buildSidecar(ctx, sc, spec)
 		servicesContent = append(servicesContent, yamlx.Pair{Key: sc, Value: sidecarSvc})
 		volDefs = append(volDefs, sidecarVols...)
 	}
@@ -248,7 +248,7 @@ type volPair struct {
 // hint v1 used to set in the override compose file; keeping it in the
 // generated output preserves that behaviour.
 func workspaceBindMount(ctx *generate.WorkspaceContext) string {
-	target := "/home/${USERNAME}/" + ctx.WS.Workspace.DirOrDefault()
+	target := "/home/" + ctx.Username() + "/" + ctx.WS.Workspace.DirOrDefault()
 	if ctx.WS.Workspace.IsNestedMount() {
 		target += "/" + ctx.ServiceName()
 	}
@@ -268,27 +268,27 @@ func buildVolumeMounts(
 	)
 	mounts = append(mounts,
 		yamlx.Quoted(workspaceBindMount(ctx)),
-		yamlx.Quoted("local:/home/${USERNAME}/.local"),
-		yamlx.Quoted("cocoon:/home/${USERNAME}/.cocoon"),
+		yamlx.Quoted("local:/home/"+ctx.Username()+"/.local"),
+		yamlx.Quoted("cocoon:/home/"+ctx.Username()+"/.cocoon"),
 	)
 	if ctx.WS.Container.DockerSocketEnabled() {
 		mounts = append(mounts, yamlx.Quoted("/var/run/docker.sock:/var/run/docker.sock"))
 	}
 	for _, pv := range pluginVols {
-		mounts = append(mounts, yamlx.Quoted(pv.VolumeName+":"+pv.MountPath))
+		mounts = append(mounts, yamlx.Quoted(pv.VolumeName+":"+ctx.ExpandUsername(pv.MountPath)))
 	}
 	for _, cv := range customVols {
-		mounts = append(mounts, yamlx.Quoted(cv.Name+":"+cv.Path))
+		mounts = append(mounts, yamlx.Quoted(cv.Name+":"+ctx.ExpandUsername(cv.Path)))
 	}
 	for _, m := range ctx.Mounts() {
-		mount := m.Source + ":" + m.Target
+		mount := m.Source + ":" + ctx.ExpandUsername(m.Target)
 		if m.Readonly {
 			mount += ":ro"
 		}
 		mounts = append(mounts, yamlx.Quoted(mount))
 	}
 	for _, m := range homeFiles {
-		mounts = append(mounts, yamlx.Quoted(m.Source+":"+m.Target))
+		mounts = append(mounts, yamlx.Quoted(m.Source+":"+ctx.ExpandUsername(m.Target)))
 	}
 	return mounts
 }
@@ -322,9 +322,9 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 		})
 	}
 	buildPairs = append(buildPairs, yamlx.Pair{Key: "args", Value: yamlx.Seq(
-		yamlx.Quoted("IMAGE=${IMAGE}"),
-		yamlx.Quoted("IMAGE_VERSION=${IMAGE_VERSION}"),
-		yamlx.Quoted("USERNAME=${USERNAME}"),
+		yamlx.Quoted("IMAGE="+ctx.WS.Container.Image),
+		yamlx.Quoted("IMAGE_VERSION="+ctx.WS.Container.ImageVersion),
+		yamlx.Quoted("USERNAME="+ctx.Username()),
 	)})
 
 	pairs := []yamlx.Pair{
@@ -372,7 +372,7 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 		pairs = append(pairs, yamlx.Pair{
 			Key: "working_dir",
 			Value: yamlx.Quoted(
-				"/home/${USERNAME}/" + ctx.WS.Workspace.DirOrDefault() + "/" + ctx.ServiceName(),
+				"/home/" + ctx.Username() + "/" + ctx.WS.Workspace.DirOrDefault() + "/" + ctx.ServiceName(),
 			),
 		})
 	}

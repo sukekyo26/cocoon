@@ -54,6 +54,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   inside the container and `.devcontainer/.env` are unchanged. Run
   `cocoon gen` to pick it up.
 
+- Fix a `USERNAME`, `IMAGE` or `IMAGE_VERSION` exported in the host shell
+  overriding the values from `cocoon.toml`
+  in the generated `docker-compose.yml`: the build args, the workspace mount,
+  `working_dir` and every container path written with `${USERNAME}` (plugin
+  volumes, `[volumes]`, `[[mounts]].target`, `[home_files]`, sidecar volumes
+  and mount targets). The file now carries the values themselves. Host-side
+  values (`source`, `[env]`, other sidecar fields) are still interpolated by
+  Docker Compose, and the project name still follows
+  `COMPOSE_PROJECT_NAME`. `.devcontainer/.env` is unchanged. Run `cocoon gen`
+  to pick it up.
+
 ## [0.20.0] - 2026-10-07
 
 ### Added

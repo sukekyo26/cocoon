@@ -8,24 +8,24 @@ services:
       additional_contexts:
         cocoon_user_certs: "${HOME:?HOME must be set on the host}/.cocoon/certs"
       args:
-        - "IMAGE=${IMAGE}"
-        - "IMAGE_VERSION=${IMAGE_VERSION}"
-        - "USERNAME=${USERNAME}"
+        - "IMAGE=ubuntu"
+        - "IMAGE_VERSION=24.04"
+        - "USERNAME=testuser"
     environment:
       - "CONTAINER_SERVICE_NAME=snapshot-test"
     volumes:
-      - "..:/home/${USERNAME}/workspace/snapshot-test:cached"
-      - "local:/home/${USERNAME}/.local"
-      - "cocoon:/home/${USERNAME}/.cocoon"
-      - "proto:/home/${USERNAME}/.proto"
-      - "aws:/home/${USERNAME}/.aws"
-      - "config:/home/${USERNAME}/.config"
-      - "copilot:/home/${USERNAME}/.copilot"
-      - "claude:/home/${USERNAME}/.claude"
-      - "cargo:/home/${USERNAME}/.cargo"
-      - "rustup:/home/${USERNAME}/.rustup"
-      - "go:/home/${USERNAME}/go"
-      - "deno:/home/${USERNAME}/.deno"
+      - "..:/home/testuser/workspace/snapshot-test:cached"
+      - "local:/home/testuser/.local"
+      - "cocoon:/home/testuser/.cocoon"
+      - "proto:/home/testuser/.proto"
+      - "aws:/home/testuser/.aws"
+      - "config:/home/testuser/.config"
+      - "copilot:/home/testuser/.copilot"
+      - "claude:/home/testuser/.claude"
+      - "cargo:/home/testuser/.cargo"
+      - "rustup:/home/testuser/.rustup"
+      - "go:/home/testuser/go"
+      - "deno:/home/testuser/.deno"
     ports:
       - "3000:3000"
     extra_hosts:
@@ -47,7 +47,7 @@ services:
     security_opt:
       - "seccomp=unconfined"
       - "no-new-privileges:true"
-    working_dir: "/home/${USERNAME}/workspace/snapshot-test"
+    working_dir: "/home/testuser/workspace/snapshot-test"
     tty: true
     init: true
     command: "sleep infinity"

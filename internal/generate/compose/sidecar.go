@@ -8,12 +8,13 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/yamlx"
 )
 
 // buildSidecar mirrors ComposeGenerator._build_sidecar_services for one
 // service. It returns (sidecar service node, top-level volume entries).
-func buildSidecar(name string, spec config.SidecarService) (*yaml.Node, []yamlx.Pair) {
+func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.SidecarService) (*yaml.Node, []yamlx.Pair) {
 	pairs := []yamlx.Pair{
 		{Key: "image", Value: yamlx.Quoted(spec.Image)},
 		{Key: "init", Value: yamlx.Bool(true)},
@@ -34,7 +35,7 @@ func buildSidecar(name string, spec config.SidecarService) (*yaml.Node, []yamlx.
 		pairs = append(pairs, yamlx.Pair{Key: "environment", Value: yamlx.Seq(items...)})
 	}
 
-	mounts, vols := buildSidecarVolumes(name, spec)
+	mounts, vols := buildSidecarVolumes(ctx, name, spec)
 	if len(mounts) > 0 {
 		pairs = append(pairs, yamlx.Pair{Key: "volumes", Value: yamlx.Seq(mounts...)})
 	}
@@ -84,12 +85,14 @@ func sidecarRuntimePairs(spec config.SidecarService) []yamlx.Pair {
 	return pairs
 }
 
-func buildSidecarVolumes(name string, spec config.SidecarService) ([]*yaml.Node, []yamlx.Pair) {
+func buildSidecarVolumes(
+	ctx *generate.WorkspaceContext, name string, spec config.SidecarService,
+) ([]*yaml.Node, []yamlx.Pair) {
 	keys := slices.Sorted(maps.Keys(spec.Volumes))
 	mounts := make([]*yaml.Node, 0, len(keys)+len(spec.Mounts))
 	vols := make([]yamlx.Pair, 0, len(keys))
 	for _, k := range keys {
-		path := spec.Volumes[k]
+		path := ctx.ExpandUsername(spec.Volumes[k])
 		ns := name + "_" + k
 		mounts = append(mounts, yamlx.Quoted(ns+":"+path))
 		vols = append(vols, yamlx.Pair{
@@ -98,7 +101,7 @@ func buildSidecarVolumes(name string, spec config.SidecarService) ([]*yaml.Node,
 		})
 	}
 	for _, m := range spec.Mounts {
-		mount := m.Source + ":" + m.Target
+		mount := m.Source + ":" + ctx.ExpandUsername(m.Target)
 		if m.Readonly {
 			mount += ":ro"
 		}
