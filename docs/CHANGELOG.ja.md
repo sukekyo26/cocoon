@@ -41,6 +41,12 @@ cocoon の主要な変更を記録します。フォーマットは
   ボリュームを消すまで届かなかった。作り直した後の最初の起動で、
   `manage.sh clean volumes` をしなくても新しい版が届く。
 
+- cocoon コンテナの中で別の cocoon プロジェクトを `docker compose up` すると、
+  `container_name` とボリューム名に外側のコンテナの service 名が入り、
+  コンテナ名の衝突で起動できない不具合を修正。生成する `docker-compose.yml` は、
+  `${CONTAINER_SERVICE_NAME}` でなく service 名そのものを書く。
+  コンテナの中の環境変数と `.devcontainer/.env` は変わらない。`cocoon gen` で反映される。
+
 ## [0.20.0] - 2026-10-07
 
 ### 追加
