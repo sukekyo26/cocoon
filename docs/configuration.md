@@ -718,16 +718,14 @@ Inject custom Dockerfile fragments at well-defined hook points. The injected con
 | `pre_user_setup` | string | Runs before `useradd`, as the base image's user. |
 | `post_plugins` | string | Runs after every plugin's `install.<category>.sh`, as the container user. |
 
-After each fragment, cocoon puts back what its own steps rely on, so a `USER` or `SHELL` you set applies only inside that fragment:
+After each fragment, cocoon puts back what its own steps rely on, so a `USER`, `SHELL` or `COCOON_*` variable you set applies only inside that fragment:
 
 - After `pre_user_setup`: `USER root` and `SHELL ["/bin/sh", "-c"]`. A `SHELL` set there no longer reaches the later steps or `post_plugins`; repeat it at the top of `post_plugins` if you need it there.
-- After `post_plugins`: `SHELL ["/bin/sh", "-c"]`.
+- After `post_plugins`: `SHELL ["/bin/sh", "-c"]` and the `COCOON_*` variables the container's entrypoint reads.
 
-Some changes cannot be put back, so the next generated step fails the build with a message naming the fragment:
+`HOME` and `USERNAME` cannot be put back. Do not set them with `ENV` or `ARG` in a fragment (write paths as `/home/${USERNAME}/...`); if a fragment changes them, the next generated step stops the build with a message naming the fragment.
 
-- `HOME`: do not set it with `ENV` or `ARG`. Write paths as `/home/${USERNAME}/...`.
-- `USERNAME`: do not set it with `ENV` or `ARG`.
-- `FROM`: do not start a new stage. A new stage drops `ARG USERNAME`.
+Starting a new stage with `FROM` in a fragment is not supported. It usually stops the build with the same message, because the new stage drops `ARG USERNAME`.
 
 ```toml
 [dockerfile]

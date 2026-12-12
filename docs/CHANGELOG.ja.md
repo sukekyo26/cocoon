@@ -53,8 +53,9 @@ cocoon の主要な変更を記録します。フォーマットは
   `SHELL ["/bin/sh", "-c"]` を、`post_plugins` の後に
   `SHELL ["/bin/sh", "-c"]` を置き直します。`pre_user_setup` で置いた `SHELL`
   は `post_plugins` に効かなくなるので、要るなら `post_plugins` にも書いてく
-  ださい。`HOME`・`USERNAME` を (`ENV`・`ARG` で) 置くか、`FROM` で段を始める
-  フラグメントは、フラグメントの名前を言う文でビルドを止めるようになりました。
+  ださい。`HOME`・`USERNAME` を (`ENV`・`ARG` で) 置くフラグメントは、フラグメ
+  ントの名前を言う文でビルドを止めるようになりました。フラグメントで `FROM` に
+  より段を始めることは支えていません。
   [`docs/configuration.ja.md`](configuration.ja.md#dockerfile) を参照。
 
 ### 修正

@@ -61,9 +61,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   `SHELL ["/bin/sh", "-c"]` after `pre_user_setup`, and
   `SHELL ["/bin/sh", "-c"]` after `post_plugins`. A `SHELL` set in
   `pre_user_setup` no longer reaches `post_plugins`; repeat it there if you
-  need it. A fragment that sets `HOME` or `USERNAME` (with `ENV` or `ARG`) or
-  starts a stage with `FROM` now stops the build with a message naming the
-  fragment. See [`docs/configuration.md`](docs/configuration.md#dockerfile).
+  need it. A fragment that sets `HOME` or `USERNAME` (with `ENV` or `ARG`) now
+  stops the build with a message naming the fragment; starting a stage with
+  `FROM` in a fragment is not supported. See
+  [`docs/configuration.md`](docs/configuration.md#dockerfile).
 
 ### Fixed
 
