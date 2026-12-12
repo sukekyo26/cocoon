@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Fail when a non-interactive shell misses a user-local PATH dir that the
-# interactive login shell has, or when the image PATH puts a user-local dir
-# before a system dir. Run inside a built image as the container user:
+# interactive login shell has, or when the image PATH does not start with the
+# base image's PATH. Run inside a built image as the container user:
 #
-#   docker run --rm -i -u <user> --entrypoint bash <image> -s <shell> < e2e/check-noninteractive-path.sh
+#   docker run --rm -i -u <user> --entrypoint bash <image> -s <shell> <base PATH> < e2e/check-noninteractive-path.sh
 #
-# Args:  <shell>   bash | zsh | fish (the image's login shell)
+# Args:  <shell>      bash | zsh | fish (the image's login shell)
+#        <base PATH>  the base image's own PATH (FROM <image>)
 # Exit:  0 ok, 1 a check failed (printed), 2 could not check
 #
 # The PATH this script starts with is the image's ENV PATH, which docker exec
@@ -14,7 +15,11 @@
 set -uo pipefail
 
 shell="${1:-}"
+base_path="${2:-}"
 image_path="$PATH"
+[ -n "$base_path" ] || {
+  echo "check-noninteractive-path: no base image PATH given" >&2; exit 2
+}
 fail=0
 
 # shellcheck disable=SC2016 # expanded by the checked shell, not here
@@ -56,20 +61,14 @@ check "bash -c" "$(path_of bash -c "$print_path")"
 check "sh -c" "$(path_of sh -c "$print_path")"
 check "docker exec" "$image_path"
 
-# A user-local dir before a system dir would let the container user shadow a
-# system command for root.
-home_seen=""
-IFS=: read -ra dirs <<<"$image_path"
-for d in "${dirs[@]}"; do
-  case "$d" in
-    /home/*) home_seen="${home_seen:-$d}" ;;
-    /usr/local/sbin | /usr/local/bin | /usr/sbin | /usr/bin | /sbin | /bin)
-      if [ -n "$home_seen" ]; then
-        echo "check-noninteractive-path: image PATH puts $home_seen before $d: $image_path" >&2
-        fail=1
-        break
-      fi
-      ;;
-  esac
-done
+# Everything cocoon adds (plugin dirs, [container.env]) goes behind the base
+# image's PATH: a dir in front would let a command there run in place of a
+# system one for root, whether under /home or a user-writable /usr/local dir.
+case "$image_path" in
+  "$base_path" | "$base_path":*) ;;
+  *)
+    echo "check-noninteractive-path: image PATH does not start with the base image's $base_path: $image_path" >&2
+    fail=1
+    ;;
+esac
 exit "$fail"
