@@ -67,7 +67,7 @@ if [ "$(id -u)" -ne 0 ]; then
     # the link's target, and keeps the modes of files only the user may read.
     if mounts_under "$dst" &&
       mkdir -p "$dst" &&
-      tar -C "$dst" --no-same-owner --anchored --no-wildcards "${mps[@]/#/--exclude=./}" \
+      tar -C "$dst" --no-same-owner --no-wildcards "${mps[@]/#/--exclude=./}" \
         -xpf "$HOME/.image-sync/files/$name.tar" &&
       printf '%s\n' "$want" >"$dst/.cocoon-image-stamp"; then
       :

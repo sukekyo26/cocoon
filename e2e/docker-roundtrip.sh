@@ -373,10 +373,15 @@ cat >>cocoon.toml <<'EOF_DOCKERFILE'
 
 [dockerfile]
 post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f && echo image >~/.local/share/cocoon-e2e/nested/img"""
-
-[volumes]
-cocoon-e2e-nested = "/home/${USERNAME}/.local/share/cocoon-e2e/nested"
 EOF_DOCKERFILE
+# Some images' init already writes [volumes] (golang's ~/go): add to it.
+# shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
+nested_volume='cocoon-e2e-nested = "/home/${USERNAME}/.local/share/cocoon-e2e/nested"'
+if grep -q '^\[volumes\]$' cocoon.toml; then
+  sed -i "/^\[volumes\]$/a $nested_volume" cocoon.toml
+else
+  printf '\n[volumes]\n%s\n' "$nested_volume" >>cocoon.toml
+fi
 "$COCOON" gen
 
 # Surface the generated artifacts to the CI log so PR reviewers can read
