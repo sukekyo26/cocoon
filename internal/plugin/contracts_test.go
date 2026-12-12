@@ -355,9 +355,9 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, firstVolume: "cargo",
 			mustContain: []string{
 				"rustup", "retry 3", "PATH", "tlsv1.2",
-				`"$RC_FILE"`, "RC_SYNTAX", "env.fish",
 			},
-			mustNotContain: []string{`>> ~/.bashrc`},
+			// rustup writes the rc lines itself; a second copy here duplicates them.
+			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "env.fish", "--no-modify-path"},
 		},
 		{
 			id: "kubectl", name: "kubectl",
@@ -649,4 +649,34 @@ func repoRoot(t *testing.T) string {
 		t.Fatalf("getwd: %v", err)
 	}
 	return filepath.Clean(filepath.Join(wd, "..", ".."))
+}
+
+// TestInstallersLeaveRCToPlugin pins that each upstream installer which would
+// edit the rc file itself is run so it does not, on every branch (PIN set or
+// not): the plugin's own rc lines must stay the only ones.
+func TestInstallersLeaveRCToPlugin(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	cases := []struct {
+		id, pipe string
+		want     int
+	}{
+		{"bun", `| PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL" bash`, 2},
+		{"uv", `| UV_NO_MODIFY_PATH=1 bash`, 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
+			t.Parallel()
+			b, err := os.ReadFile(filepath.Join(pluginsDir, tc.id, "install.installer.sh"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Count(string(b), tc.pipe); got != tc.want {
+				t.Errorf("%s: %q appears %d times, want %d (one per installer call)", tc.id, tc.pipe, got, tc.want)
+			}
+			if got := strings.Count(string(b), "| bash"); got != 0 {
+				t.Errorf("%s: %d installer call(s) piped to a bare bash", tc.id, got)
+			}
+		})
+	}
 }
