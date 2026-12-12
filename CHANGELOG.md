@@ -102,6 +102,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   notice if the file changes. Pin the version before setting the checksum:
   without a pin, the next release no longer matches.
 
+- Change the `android-sdk` plugin to stop an unpinned build on arm64 before
+  any download and ask for a pin: the latest command-line tools' `sdkmanager`
+  runs `bin/android`, an x86-64 binary, so they cannot install on arm64. Pin a
+  Java-only release in `[plugins].enable`, such as `"android-sdk=14742923"`
+  (20.0). When a pinned release fails at `sdkmanager` on arm64 and ships
+  `bin/android`, the error now says so.
+
 - **BREAKING**: Change the `rtk` plugin to install the static (musl) build on
   arm64, as it does on amd64. The glibc build it installed before needs glibc
   2.39, so it did not run on Debian 12 or Ubuntu 22.04. rtk publishes the
@@ -237,6 +244,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   checksum the upstream publishes for this release, …`). A scaffolded plugin
   keeps the warning until you add `upstream_checksum = true` to its
   `plugin.toml`.
+
+- Fix the `android-sdk` plugin failing to build on `latest` with
+  `failed to resolve latest commandline-tools BUILD_NUMBER`: the download page
+  no longer shows the build number, so the install step now reads it from the
+  SDK repository XML (`repository2-3.xml`). The latest command-line tools
+  (24.0) print deprecation warnings for `sdkmanager` and `--licenses` and an
+  Android CLI metrics notice in the build log, and exit 0 for a package id
+  that does not exist. The install step now checks that each package from
+  `api_level`, `build_tools` and `extra_packages` was installed and stops with
+  the ids that were not.
 
 - Fix validation errors in `plugin.toml` and `cocoon.toml` that named the
   field twice. `install.volumes: volumes contains duplicate entries` now

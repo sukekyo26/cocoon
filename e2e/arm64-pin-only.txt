@@ -1,0 +1,8 @@
+# Plugins whose arm64 e2e builds only the pinned version, because their
+# latest release does not install on arm64 and the install script stops an
+# unpinned arm64 build. Each needs a pin in docker-roundtrip.sh's
+# pin_entries. One plugin id per line; blank lines and #-comments are
+# ignored. Consumed by .github/workflows/plugin-e2e.yml (drops the arm64
+# latest run for these); internal/plugin/e2e_exclude_test.go guards that every
+# id here is a real catalog plugin with a pin.
+android-sdk
