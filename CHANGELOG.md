@@ -22,6 +22,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   locked version, and `cocoon lock --check` reports the lock as out of date
   until then. See [`docs/plugins.md`](docs/plugins.md).
 
+- Add `[container.env]` to `cocoon.toml`: environment variables written into
+  the image as a Dockerfile `ENV`, so non-interactive shells, `docker exec`
+  and root see them too (`[container.shell.env]` only reaches the shell rc
+  file). Values that the build cannot expand (`$HOME`, `$USER`, `$(cmd)`,
+  `~`) and a `PATH` without `$PATH` are rejected with a hint. See
+  [`docs/configuration.md`](docs/configuration.md#containerenv).
+
 ### Changed
 
 - Change how `~/.local` receives the image's files: the container copies them
@@ -50,6 +57,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   `mise` enabled, `mise activate` still adds `~/.local/bin`).
 
 ### Fixed
+
+- Fix tools installed with the language images' user-local PATH fix (`npm
+  install -g`, `pip install --user`, `go install`, `cargo install`,
+  `deno install`) being found only in interactive shells: `cocoon init` now
+  also writes `[container.env]` with the bin dir appended to the image
+  `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find
+  them. Interactive shells keep the bin dir first as before. To apply it to
+  an existing `cocoon.toml`, add the one line for your image under
+  `[container.env]` (for `node`: `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`;
+  see the table in [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection))
+  and keep `[container.shell.env]` as it is.
 
 - **Security**: Build cocoon with Go 1.27.5 (was 1.27.1) to pick up the
   `net/http`, `net/textproto`, `crypto/tls`, `crypto/x509` and `encoding/json`

@@ -606,6 +606,19 @@ if [ "$login_path_rc" -ne 0 ]; then
   exit 1
 fi
 
+# The language images' PATH fix ([container.env]) must reach non-interactive
+# shells and docker exec, appended behind the system dirs. minimal only:
+# plugins still prepend user-local dirs through [install.env].
+if [ "$PRESET" = minimal ]; then
+  noninteractive_path_rc=0
+  docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" \
+    -s "$LOGIN_SHELL" <"$script_dir/check-noninteractive-path.sh" || noninteractive_path_rc=$?
+  if [ "$noninteractive_path_rc" -ne 0 ]; then
+    echo "::error::non-interactive PATH check failed (exit ${noninteractive_path_rc}): shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+    exit 1
+  fi
+fi
+
 # BUILD_ONLY (single preset): the install RUN succeeded and the rc and login
 # PATH checks passed, which is the whole verification. The round-trip below exercises
 # plugin-independent entrypoint / UID-remap / no-new-privileges behaviour

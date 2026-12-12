@@ -184,9 +184,10 @@ func validateSudoPassword(cat *i18n.Catalog, s string) error {
 
 // imagePathFixConfirm builds the prompt that asks whether to auto-inject
 // the user-local install prefix / PATH for a language base image. The
-// description spells out the exact entries (both [container.shell.env]
-// and, when applicable, the matching [volumes] block that persists install
-// destinations across rebuilds) so a no answer is informed, not accidental.
+// description spells out the exact entries ([container.shell.env],
+// [container.env] and, when applicable, the matching [volumes] block that
+// persists install destinations across rebuilds) so a no answer is
+// informed, not accidental.
 func imagePathFixConfirm(cat *i18n.Catalog, image string, target *bool) *huh.Confirm {
 	fix := imagePathFixFor(image)
 	return huh.NewConfirm().
@@ -199,7 +200,7 @@ func imagePathFixConfirm(cat *i18n.Catalog, image string, target *bool) *huh.Con
 }
 
 // formatPathFixPreview renders the full set of TOML changes the user is
-// about to accept — section headers, env entries, and (when present)
+// about to accept — section headers, both env tables, and (when present)
 // named-volume entries — so the prompt mirrors the structure that lands
 // in cocoon.toml. Python carries no Volumes (its install target is
 // already covered by the reserved `local:` named volume), so the
@@ -208,6 +209,8 @@ func formatPathFixPreview(fix imagePathFix) string {
 	var sb strings.Builder
 	sb.WriteString("  [container.shell.env]\n")
 	sb.WriteString(formatPathFixEntries(fix.Entries))
+	sb.WriteString("\n\n  [container.env]\n")
+	sb.WriteString(formatPathFixEntries([]pathFixEnvEntry{{Key: "PATH", Value: fix.ContainerEnvPath}}))
 	if len(fix.Volumes) > 0 {
 		sb.WriteString("\n\n  [volumes]\n")
 		sb.WriteString(formatPathFixVolumes(fix.Volumes))
