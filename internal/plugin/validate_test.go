@@ -1163,3 +1163,57 @@ func TestValidate_ErrorNamesLocationOnce(t *testing.T) {
 		})
 	}
 }
+
+// TestValidate_UpstreamChecksum pins where [version].upstream_checksum may be
+// written: only on a version-capable, checksum-verified plugin whose source
+// cannot resolve a checksum. An explicit false is judged like true, since the
+// key itself is what is misplaced.
+func TestValidate_UpstreamChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n"
+	const latest = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
+	const sidecar = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
+		"manifest_url = \"https://example.com/${version}/SHA256SUMS\"\nasset_name = \"x-${version}.tar.gz\"\n"
+	const typeNone = latest + "[version.source.checksum]\ntype = \"none\"\n"
+	cases := []struct {
+		name     string
+		version  string
+		wantCode string // "" = accepted
+		wantSet  bool   // VerifiesUpstreamChecksum when accepted
+	}{
+		{"absent", "version_capable = true\n", "", false},
+		{"true_sourceless", "version_capable = true\nupstream_checksum = true\n", "", true},
+		{"false_sourceless", "version_capable = true\nupstream_checksum = false\n", "", false},
+		{"true_type_none", "version_capable = true\nupstream_checksum = true\n" + typeNone, "", true},
+		{"true_resolvable_source", "version_capable = true\nupstream_checksum = true\n" + sidecar, "err_pval_upstream_checksum_with_source", false},
+		{"false_resolvable_source", "version_capable = true\nupstream_checksum = false\n" + sidecar, "err_pval_upstream_checksum_with_source", false},
+		{"true_pgp", "version_capable = true\nverify = \"pgp\"\nupstream_checksum = true\n", "err_pval_upstream_checksum_for_pgp", false},
+		{"false_pgp", "version_capable = true\nverify = \"pgp\"\nupstream_checksum = false\n", "err_pval_upstream_checksum_for_pgp", false},
+		{"true_not_capable", "version_capable = false\nupstream_checksum = true\n", "err_pval_upstream_checksum_needs_capable", false},
+		{"false_not_capable", "version_capable = false\nupstream_checksum = false\n", "err_pval_upstream_checksum_needs_capable", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path := dir + "/plugin.toml"
+			require.NoError(t, os.WriteFile(path, []byte(head+"[version]\n"+tc.version), 0o600))
+			require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
+			p, err := plugin.Load(path)
+			if tc.wantCode == "" {
+				require.NoError(t, err)
+				require.Equal(t, tc.wantSet, p.Version.VerifiesUpstreamChecksum())
+				return
+			}
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, tc.wantCode, ve.Errors[0].Code)
+			require.Equal(t, "version.upstream_checksum", ve.Errors[0].LocString())
+			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+				require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
+			}
+		})
+	}
+}

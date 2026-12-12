@@ -74,9 +74,12 @@ func TestPluginContracts(t *testing.T) {
 		requiresRoot   bool
 		versionCapable bool
 		verify         string // [version].verify; empty = checksum default
-		firstVolume    string // empty = no volume to assert
-		mustContain    []string
-		mustNotContain []string
+		// upstreamChecksum mirrors [version].upstream_checksum; checked against
+		// the install scripts below.
+		upstreamChecksum bool
+		firstVolume      string // empty = no volume to assert
+		mustContain      []string
+		mustNotContain   []string
 	}
 
 	noPlaceholders := []string{
@@ -87,13 +90,13 @@ func TestPluginContracts(t *testing.T) {
 	specs := []spec{
 		{
 			id: "android-studio", name: "Android Studio",
-			requiresRoot: true, versionCapable: true, firstVolume: "config",
+			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "config",
 			mustContain: []string{
 				"developer.android.com/studio", "dl.google.com/android/studio/ide-zips",
 				"-linux.tar.gz", "sha256sum -c -", "CHECKSUM_AMD64",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "x86_64 only",
 				"/opt/android-studio", "/usr/local/bin/android-studio",
-				"rm -f /tmp/android-studio.tar.gz", "PIN",
+				"rm -f /tmp/android-studio.tar.gz", "PIN", "cannot verify Android Studio",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -244,7 +247,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id: "flutter", name: "Flutter",
-			requiresRoot: true, versionCapable: true, firstVolume: "pub-cache",
+			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "pub-cache",
 			mustContain: []string{
 				"flutter_infra_release", "FLUTTER_ROOT", "sha256sum -c -",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
@@ -460,7 +463,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id:           "zig", // metadata.name not asserted (kept loose to mirror old test).
-			requiresRoot: true, versionCapable: true,
+			requiresRoot: true, versionCapable: true, upstreamChecksum: true,
 			mustContain:    []string{"ziglang.org", "retry 3", "sha256sum -c -", ".shasum"},
 			mustNotContain: noPlaceholders,
 		},
@@ -505,6 +508,10 @@ func TestPluginContracts(t *testing.T) {
 			if p.Version.Verify != s.verify {
 				t.Errorf("version.verify = %q, want %q", p.Version.Verify, s.verify)
 			}
+			if p.Version.VerifiesUpstreamChecksum() != s.upstreamChecksum {
+				t.Errorf("version.upstream_checksum = %v, want %v", p.Version.VerifiesUpstreamChecksum(), s.upstreamChecksum)
+			}
+			checkSkipMatchesUpstreamChecksum(t, filepath.Join(pluginsDir, s.id), p)
 			if s.firstVolume != "" {
 				vols := plugin.GetVolumes([]string{s.id}, map[string]*plugin.Plugin{s.id: p})
 				if len(vols) == 0 {
@@ -535,6 +542,49 @@ func TestPluginContracts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkSkipMatchesUpstreamChecksum pins [version].upstream_checksum to the
+// install scripts of a plugin whose checksum `cocoon lock` cannot record: a
+// checksum-verified script that may run without $CHECKSUM_<arch> carries the
+// "verification skipped" warning exactly when the plugin does not declare
+// upstream_checksum = true.
+// LIMIT: a text match. A script that skips verification without that warning
+// passes; the per-plugin upstreamChecksum column makes the call explicit.
+func checkSkipMatchesUpstreamChecksum(t *testing.T, dir string, p *plugin.Plugin) {
+	t.Helper()
+	if !p.Version.VersionCapable || !p.Version.VerifiesByChecksum() || p.Version.Source.ResolvesChecksum() {
+		return
+	}
+	for name := range p.Install.Methods {
+		if name == "installer" || name == "apt" {
+			continue
+		}
+		body, err := os.ReadFile(filepath.Join(dir, "install."+name+".sh")) //nolint:gosec // catalog file
+		if err != nil {
+			t.Fatalf("read install.%s.sh: %v", name, err)
+		}
+		skips := strings.Contains(string(body), "verification skipped")
+		if skips == p.Version.VerifiesUpstreamChecksum() {
+			t.Errorf("install.%s.sh: has \"verification skipped\" = %v, but upstream_checksum = %v",
+				name, skips, p.Version.VerifiesUpstreamChecksum())
+		}
+	}
+}
+
+// TestAndroidStudioFailsClosedBeforeDownload pins that the install script
+// stops on a missing checksum before the ~1.5 GB download, not after it.
+func TestAndroidStudioFailsClosedBeforeDownload(t *testing.T) {
+	t.Parallel()
+	body, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "android-studio", "install.archive.sh"))
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	stop := strings.Index(string(body), "cannot verify Android Studio")
+	download := strings.Index(string(body), "-o /tmp/android-studio.tar.gz")
+	if stop < 0 || download < 0 || stop > download {
+		t.Errorf("the fail-closed exit (at %d) must come before the download (at %d)", stop, download)
 	}
 }
 

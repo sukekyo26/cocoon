@@ -897,20 +897,37 @@ func TestValidateVersionOverrides_PinWithoutChecksumWarning(t *testing.T) {
 	}
 }
 
-// TestValidateVersionOverrides_PinNoVerifyNamesMissingArches pins that the
-// unverified-download warning asks only for the checksums of the
-// architectures the plugin declares in [metadata].arches, names just the
-// missing ones, and renders cleanly in every catalog.
+// TestValidateVersionOverrides_PinNoVerifyNamesMissingArches pins the advisory
+// for a pin whose checksum `cocoon lock` cannot record: it asks only for the
+// checksums of the architectures the plugin declares in [metadata].arches,
+// names just the missing ones, and renders cleanly in every catalog. A plugin
+// declaring upstream_checksum = true gets an info note instead of the
+// unverified-download warning, with or without a checksum-type-none source.
 func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
 	t.Parallel()
 	sum := strings.Repeat("a", 64)
 	amd64Only := []string{plugin.ArchAMD64}
+	yes, no := true, false
+	noneSource := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
+	modes := []struct {
+		name      string
+		source    *plugin.VersionSource
+		upstream  *bool
+		wantLevel warn.Level
+		wantCode  string
+	}{
+		{"sourceless", nil, nil, warn.LevelWarn, warn.PinNoVerify},
+		{"sourceless_upstream_false", nil, &no, warn.LevelWarn, warn.PinNoVerify},
+		{"type_none", noneSource, nil, warn.LevelWarn, warn.PinNoVerify},
+		{"sourceless_upstream", nil, &yes, warn.LevelInfo, warn.PinUpstreamChecksum},
+		{"type_none_upstream", noneSource, &yes, warn.LevelInfo, warn.PinUpstreamChecksum},
+	}
 	cases := []struct {
 		name     string
 		arches   []string
 		amd64    bool
 		arm64    bool
-		wantArgs []any // nil = no warning
+		wantArgs []any // nil = nothing emitted
 	}{
 		{"undeclared_none", nil, false, false, []any{"p", "1.0.0", "amd64/arm64", "checksum_amd64/checksum_arm64", "p"}},
 		{"undeclared_amd64_only", nil, true, false, []any{"p", "1.0.0", "arm64", "checksum_arm64", "p"}},
@@ -921,58 +938,74 @@ func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
 		{"amd64_only_plugin_unused_arm64", amd64Only, false, true, []any{"p", "1.0.0", "amd64", "checksum_amd64", "p"}},
 		{"amd64_only_plugin_both", amd64Only, true, true, nil},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			plugins := map[string]*plugin.Plugin{
-				"p": {
-					Metadata: plugin.Metadata{Name: "p", URL: "https://example.com/x", Arches: tc.arches},
-					Install: plugin.Install{
-						DefaultMethod: "archive",
-						Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+	for _, m := range modes {
+		for _, tc := range cases {
+			t.Run(m.name+"/"+tc.name, func(t *testing.T) {
+				t.Parallel()
+				plugins := map[string]*plugin.Plugin{
+					"p": {
+						Metadata: plugin.Metadata{Name: "p", URL: "https://example.com/x", Arches: tc.arches},
+						Install: plugin.Install{
+							DefaultMethod: "archive",
+							Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+						},
+						Version: plugin.Version{VersionCapable: true, Source: m.source, UpstreamChecksum: m.upstream},
 					},
-					Version: plugin.Version{VersionCapable: true},
-				},
-			}
-			ov := config.PluginVersionOverride{Pin: "1.0.0"}
-			if tc.amd64 {
-				ov.ChecksumAmd64 = &sum
-			}
-			if tc.arm64 {
-				ov.ChecksumArm64 = &sum
-			}
-			sink := warn.New()
-			if err := validateVersionOverrides(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, sink); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			got := sink.All()
-			if tc.wantArgs == nil {
-				if len(got) != 0 {
-					t.Fatalf("want no warning, got %v", got)
 				}
-				return
-			}
-			if len(got) != 1 || got[0].Code != warn.PinNoVerify {
-				t.Fatalf("want one %s warning, got %v", warn.PinNoVerify, got)
-			}
-			if !slices.Equal(got[0].Args, tc.wantArgs) {
-				t.Errorf("args = %v, want %v", got[0].Args, tc.wantArgs)
-			}
-			arches, keys := tc.wantArgs[2], tc.wantArgs[3]
-			want := map[i18n.Lang]string{
-				i18n.LangEN: fmt.Sprintf("WARNING: 'p' is pinned to \"1.0.0\" but its upstream publishes no checksum,"+
-					" so when building for %s the install step downloads it WITHOUT verification."+
-					" Set %s in [plugins.options].p to verify.", arches, keys),
-				i18n.LangJA: fmt.Sprintf("警告: 'p' は \"1.0.0\" へ pin されていますが upstream が checksum を公開していないため、"+
-					"%s 向けにビルドする場合、install ステップは検証なしでダウンロードします。"+
-					"検証するには %s を [plugins.options].p に設定してください。", arches, keys),
-			}
-			for lang, w := range want {
-				if msg := i18n.New(lang).Msg(got[0].Code, got[0].Args...); msg != w {
-					t.Errorf("%s message:\n got %s\nwant %s", lang, msg, w)
+				ov := config.PluginVersionOverride{Pin: "1.0.0"}
+				if tc.amd64 {
+					ov.ChecksumAmd64 = &sum
 				}
-			}
-		})
+				if tc.arm64 {
+					ov.ChecksumArm64 = &sum
+				}
+				sink := warn.New()
+				if err := validateVersionOverrides(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, sink); err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				got := sink.All()
+				if tc.wantArgs == nil {
+					if len(got) != 0 {
+						t.Fatalf("want nothing emitted, got %v", got)
+					}
+					return
+				}
+				if len(got) != 1 || got[0].Code != m.wantCode || got[0].Level != m.wantLevel {
+					t.Fatalf("want one %s (level %d), got %v", m.wantCode, m.wantLevel, got)
+				}
+				if !slices.Equal(got[0].Args, tc.wantArgs) {
+					t.Errorf("args = %v, want %v", got[0].Args, tc.wantArgs)
+				}
+				arches, keys := tc.wantArgs[2], tc.wantArgs[3]
+				want := map[i18n.Lang]string{
+					i18n.LangEN: fmt.Sprintf("WARNING: 'p' is pinned to \"1.0.0\" but its upstream publishes no checksum,"+
+						" so when building for %s the install step downloads it WITHOUT verification."+
+						" Set %s in [plugins.options].p to verify.", arches, keys),
+					i18n.LangJA: fmt.Sprintf("警告: 'p' は \"1.0.0\" へ pin されていますが upstream が checksum を公開していないため、"+
+						"%s 向けにビルドする場合、install ステップは検証なしでダウンロードします。"+
+						"検証するには %s を [plugins.options].p に設定してください。", arches, keys),
+				}
+				if m.wantCode == warn.PinUpstreamChecksum {
+					want = map[i18n.Lang]string{
+						i18n.LangEN: fmt.Sprintf("INFO: 'p' is pinned to \"1.0.0\" without a recorded checksum;"+
+							" when building for %s the install step verifies the download against the checksum the"+
+							" upstream publishes for this release, and fails if the upstream no longer lists one."+
+							" Set %s in [plugins.options].p to record it, so the build keeps working if the upstream drops it.",
+							arches, keys),
+						i18n.LangJA: fmt.Sprintf("情報: 'p' は \"1.0.0\" へ pin されていますが checksum が記録されていません。"+
+							"%s 向けにビルドする場合、install ステップはこのリリースについて upstream が公開する checksum で"+
+							"ダウンロードを検証し、upstream が載せなくなっていれば失敗します。"+
+							"upstream が値を載せなくなってもビルドできるように記録するには、%s を [plugins.options].p に設定してください。",
+							arches, keys),
+					}
+				}
+				for lang, w := range want {
+					if msg := i18n.New(lang).Msg(got[0].Code, got[0].Args...); msg != w {
+						t.Errorf("%s message:\n got %s\nwant %s", lang, msg, w)
+					}
+				}
+			})
+		}
 	}
 }
 

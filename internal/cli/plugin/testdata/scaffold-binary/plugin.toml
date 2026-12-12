@@ -13,3 +13,7 @@ description = "Single binary download"
 
 [version]
 version_capable = true
+# The install script verifies against the upstream-published checksum when no
+# checksum is set, and fails if it cannot get one. Remove this line if it skips
+# verification instead, or once [version.source] lets `cocoon lock` record it.
+upstream_checksum = true

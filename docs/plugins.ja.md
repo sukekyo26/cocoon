@@ -130,6 +130,7 @@ install snippet が出ないだけ。
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | ユーザーが上書き可能なサブコンポーネント版を宣言する。`<key>` は `^[a-z][a-z0-9_]*$`；`env` は install スクリプトに渡る変数名（`^[A-Z_][A-Z0-9_]*$`、予約 env 名や `build_args` と衝突不可）；`default` は `[plugins.options].<id>` で key が未指定のときに使われる値。詳細は「サブコンポーネントバージョン」節を参照 |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | true なら install スクリプトが `$PIN` を受け取りバージョン固定できる（後述の「バージョン対応プラグイン」を参照） |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | 整合性検証方式: `"checksum"`（install スクリプトが `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` を検証）または `"pgp"`（スクリプトが同梱署名鍵で in-script 検証し、workspace 側 checksum を取らない）。`version_capable = true` のときのみ意味を持つ |
+| `[version]`  | `upstream_checksum` | bool             | `false` |   | `cocoon lock` がプラグインの checksum を記録できない（`[version.source]` が無い、または `checksum.type = "none"`）が、install スクリプトが `$CHECKSUM_<arch>` が空のときにリリースについて上流が公開する checksum でダウンロードを検証し、取れなければ失敗する場合に `true` にする（`flutter`・`zig`・`android-studio`、`cocoon plugin scaffold` の binary・archive の雛形から作ったプラグイン）。`cocoon gen` は検証なしの警告の代わりに情報を 1 行出す。`[version.source.checksum]` が checksum を解決する場合、`verify = "pgp"` の場合、`version_capable = true` でない場合は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
 
 strict unmarshal: 未知のトップレベルフィールドや既知セクション内の
 未知キーは loud に拒否される。`unknown field "foo"` を見たら
@@ -326,6 +327,16 @@ versioned プラグインは次の契約を守る:
     スキップは決してしない）。検証付きの再現可能なインストールには
     `[plugins.options]` に手動で `checksum_amd64` / `checksum_arm64` を記録する
     こと（上流が公開しないため `cocoon lock` では記録できない）。
+    上流が checksum を公開していても、プラグインに `[version.source]` が
+    無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は
+    記録できない。そのプラグインのスクリプトが上流の値で検証し、取れなければ
+    失敗するなら、`[version]` に `upstream_checksum = true` を書く。
+    `cocoon gen` は検証なしの警告ではなく情報を 1 行出す。値を記録するには、
+    上流が載せている値を `[plugins.options]` に写す —
+    `flutter`: `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`
+    にあるそのリリースの `sha256`、`zig`: `https://ziglang.org/download/index.json`
+    にあるそのリリースとアーキの `shasum`、`android-studio`:
+    https://developer.android.com/studio のダウンロード表の SHA-256。
     この取得 checksum 経路は CDN/mirror の破損や
     取り違えを防ぐが、それ単体では上流が完全に侵害された場合の証明には
     ならない — それが必要なら `cocoon lock` で checksum を記録するか
@@ -460,7 +471,13 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` の URL にある）。
   SHA-256 は `[plugins.options].android-studio` の `checksum_amd64`、無ければ
   pin が現行リリースのときに限り /studio のダウンロード表から取る。
-  `checksum_amd64` の無い古い pin は、警告を出したうえで検証なしで入れる。
+  どちらも無ければ、ダウンロードの前にビルドが失敗する。表は現行リリースしか
+  載せないので、`checksum_amd64` の無い pin は新しいリリースが出るとビルドが
+  止まり、pin なしのビルドは表を読めないと止まる。エラーは
+  `curl -fsSL <tarball の URL> | sha256sum` を案内するが、これは今サーバーが返した
+  ファイルのハッシュで、上流が公開した値と照らしたものではない。後のビルドで
+  ファイルが変わったことに気付けるだけである。`checksum_amd64` は版を pin して
+  から書く（pin なしでは次のリリースで合わなくなる）。
   起動は `android-studio` で行う。画面の転送はプラグインでは行わないので、
   環境に合わせて `[[mounts]]` でホストの X11 / Wayland ソケットをマウントし、
   `[env]` で `DISPLAY` / `WAYLAND_DISPLAY` を設定する。CJK フォントは入れないので、

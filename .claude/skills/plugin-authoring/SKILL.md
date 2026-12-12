@@ -115,6 +115,17 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `shasums-file` | `manifest_url`, `asset_name` | — | `manifest_url`（`SHA256SUMS` 等）を取得し、`asset_name` に一致する行の hash を取る |
 | `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または hash 非公開の `\| bash` インストーラ）。checksum は記録されない |
 
+### `[version].upstream_checksum` — lock が記録できない上流の checksum
+
+source が無い、または `checksum.type = "none"` で `cocoon lock` が checksum を記録できない
+のに、install スクリプトが `$CHECKSUM_<arch>` が空のとき上流の公開値（release JSON の
+`sha256` 等）で検証し、取れなければ `exit 1` するなら、`[version]` に
+`upstream_checksum = true` を書く（例: `flutter`・`zig`・`android-studio`）。`cocoon gen` は
+「検証なし」の警告ではなく情報を 1 行出す。逆に、公開値が無くて `WARNING: … verification
+skipped` を出して続行するスクリプトでは書かない（既定 false）。`[version.source.checksum]` が
+sidecar / shasums-file のプラグイン・`verify = "pgp"`・`version_capable = false` では
+書けない（false でも拒否）。`cocoon plugin scaffold` の binary / archive の雛形は true を出す。
+
 ### `${version}` / `${arch}` テンプレート
 
 `url` / `asset_url` / `manifest_url` / `asset_name` では次を展開できる:
@@ -225,8 +236,9 @@ vendor ドメインが落ちる環境向けの「代替経路」設計の参考�
 - **契約テスト spec 行（必須）** — `internal/plugin/contracts_test.go` の
   `TestPluginContracts` の `specs` スライスに 1 行追加する。無いと
   `plugin "<id>" has no contract spec in TestPluginContracts` で `just ci` が失敗する。
-  `requiresRoot` / `versionCapable` / `verify` / `firstVolume` を `plugin.toml` と一致
-  させ、`mustContain` で install スクリプトの要点（上流ドメイン・`sha256sum -c -`・
+  `requiresRoot` / `versionCapable` / `verify` / `upstreamChecksum` / `firstVolume` を
+  `plugin.toml` と一致させ（`upstreamChecksum` は lock が checksum を記録できないプラグインで
+  スクリプトの `verification skipped` の有無と照らされる）、`mustContain` で install スクリプトの要点（上流ドメイン・`sha256sum -c -`・
   `tlsv1.2`・`dpkg --print-architecture` 等）を pin、`mustNotContain` で
   `noPlaceholders` / `noApiNoJq` を否定する。
 - **e2e** — プラグインは `e2e/docker-roundtrip.sh` が catalog から自動検出して全
