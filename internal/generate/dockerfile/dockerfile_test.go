@@ -1453,11 +1453,11 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 }
 
 // TestGenerate_ImageSyncDirs pins which dirs the snapshot RUN covers: ~/.local
-// plus the refresh_volumes of enabled plugins only, and that the RUN precedes
-// the shell history setup (a history file in a snapshot would overwrite the
-// user's history whenever the image changes), and that the snapshot is taken
-// as root without preserving the owner (usermod -u on a uid remap would
-// otherwise chown it into the container's writable layer).
+// plus the refresh_volumes of enabled plugins only, and that the one RUN
+// runs as root (the snapshot must not follow a uid remap's usermod -u, and
+// the RUN must not depend on the USER post_plugins left) before the shell
+// history setup (a history file in a snapshot would overwrite the user's
+// history whenever the image changes).
 //
 //nolint:paralleltest // mutates the shared fixture per case
 func TestGenerate_ImageSyncDirs(t *testing.T) {
@@ -1477,24 +1477,79 @@ func TestGenerate_ImageSyncDirs(t *testing.T) {
 				ws.Plugins.Versions = nil
 				ws.Plugins.OptionsRaw = nil
 			}, nil, warn.New())
-			require.Equal(t, 2, strings.Count(got, tc.want), got)
-			require.Equal(t, 2, strings.Count(got, "for d in "), got)
-			snapshot := `cp -R --preserve=mode,timestamps,links "/home/${USERNAME}/$d" "/home/${USERNAME}/.image-sync/files/$d"`
-			require.Equal(t, 1, strings.Count(got, snapshot), got)
-			// The stamp must leave the snapshot right after it is taken: a
-			// partial copy would otherwise bring the new stamp into the volume
-			// and the next start would not retry.
-			require.Contains(t, got, snapshot+` && \`+"\n"+`      mv "/home/${USERNAME}/.image-sync/files/$d/.cocoon-image-stamp" "/home/${USERNAME}/.image-sync/stamps/$d" || exit 1;`)
-			snapAt := strings.Index(got, snapshot)
-			rootAt := strings.LastIndex(got[:snapAt], "\nUSER ")
-			require.True(t, strings.HasPrefix(got[rootAt:], "\nUSER root\n"), "snapshot RUN must run as root")
+			require.Equal(t, 1, strings.Count(got, "for d in "), got)
+			require.Equal(t, 1, strings.Count(got, tc.want), got)
+			snapAt := strings.Index(got, tc.want)
+			runAt := strings.LastIndex(got[:snapAt], "\nRUN ")
+			require.True(t, strings.HasSuffix(got[:runAt+1], "\nUSER root\n"), "snapshot RUN must directly follow USER root")
 			historyAt := strings.Index(got, "# Setup persistent shell history")
 			require.Positive(t, historyAt)
-			require.Less(t, snapAt, historyAt)
 			userAt := strings.Index(got[snapAt:], "\nUSER ")
 			require.True(t, strings.HasPrefix(got[snapAt+userAt:], "\nUSER ${USERNAME}\n"), "must switch back to the user after the snapshot")
 			require.Less(t, snapAt+userAt, historyAt)
+			require.NotContains(t, got, `"$HOME/$d`, "no image-sync step may depend on the build's HOME")
 		})
+	}
+}
+
+// imageSyncRun returns the image-sync RUN of a generated Dockerfile as a
+// shell script, with /home/${USERNAME} pointed at home.
+func imageSyncRun(t *testing.T, got, home string) string {
+	t.Helper()
+	at := strings.Index(got, ".image-sync/stamps")
+	require.Positive(t, at, got)
+	start := strings.LastIndex(got[:at], "\nRUN ") + len("\nRUN ")
+	end := at + strings.Index(got[at:], "\nUSER ")
+	return strings.ReplaceAll(got[start:end], "/home/${USERNAME}", home)
+}
+
+// TestGenerate_ImageSyncSnapshotRun runs the generated snapshot RUN against a
+// temp home with install and chown stubbed: a missing dir is created owned by
+// the user and an existing one is left alone; the snapshot is taken before
+// the stamp is written, so the stamp never rides a snapshot into a volume (a
+// partial copy would then skip the retry); the dir's stamp is handed to the
+// user, who rewrites it at start; and the image's stamp matches it.
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
+	got := generateFixture(t, func(ws *config.Workspace) {
+		ws.Plugins.Enable = []string{"bun"}
+		ws.Plugins.Versions = nil
+		ws.Plugins.OptionsRaw = nil
+	}, nil, warn.New())
+	home := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".bun", "bin"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".bun", "bin", "bun"), []byte("b"), 0o600))
+
+	stubDir := t.TempDir()
+	logPath := filepath.Join(t.TempDir(), "calls.log")
+	for name, body := range map[string]string{
+		"install": `for a; do last=$a; done; mkdir -p "$last"`,
+		"chown":   "",
+	} {
+		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
+		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
+	}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home))
+	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=dev"}
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	log := readFile(t, logPath)
+	require.Contains(t, log, "install -d -o dev -g dev "+filepath.Join(home, ".local")+"\n")
+	require.NotContains(t, log, "install -d -o dev -g dev "+filepath.Join(home, ".bun"), "an existing dir must be left alone")
+	for _, d := range []string{".local", ".bun"} {
+		stamp := filepath.Join(home, d, ".cocoon-image-stamp")
+		require.Contains(t, log, "chown dev:dev "+stamp+"\n")
+		want := readFile(t, filepath.Join(home, ".image-sync", "stamps", d))
+		require.NotEmpty(t, strings.TrimSpace(want))
+		require.Equal(t, want, readFile(t, stamp))
+		list, listErr := exec.CommandContext(t.Context(), "tar", "-tf", filepath.Join(home, ".image-sync", "files", d+".tar")).CombinedOutput()
+		require.NoError(t, listErr, string(list))
+		require.NotContains(t, string(list), ".cocoon-image-stamp", "the stamp must not be in the snapshot")
+		if d == ".bun" {
+			require.Contains(t, string(list), "./bin/bun")
+		}
 	}
 }
 
