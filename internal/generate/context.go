@@ -70,7 +70,7 @@ func (c *WorkspaceContext) Username() string {
 
 // ExpandUsername replaces the `${USERNAME}` placeholder of a container path
 // with Username(), so the generated files carry the literal user name and a
-// shell USERNAME cannot override it through compose interpolation (#271).
+// shell USERNAME cannot override it through compose interpolation.
 // Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
 func (c *WorkspaceContext) ExpandUsername(p string) string {
 	const placeholder = "${USERNAME}"

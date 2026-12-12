@@ -14,7 +14,7 @@ import (
 // allowedInterpolationVars are the only variables the compose file may read
 // through interpolation: HOME (host mount roots for certs / home_files) and
 // COMPOSE_PROJECT_NAME (volume names follow the compose project name). Every
-// other value cocoon knows at gen time is written as a literal (#271).
+// other value cocoon knows at gen time is written as a literal.
 var allowedInterpolationVars = []string{"COMPOSE_PROJECT_NAME", "HOME"}
 
 var (
@@ -64,7 +64,7 @@ func TestInterpolationNames(t *testing.T) {
 	}
 }
 
-// TestGen_InterpolatedVarsAreNotPassedIntoContainer guards #264 and #271:
+// TestGen_InterpolatedVarsAreNotPassedIntoContainer guards #264:
 // compose lets a shell variable win over .env, so the compose file may only
 // interpolate the allowed names, and none of them may be one cocoon exports
 // inside the container, or a cocoon project started from inside another

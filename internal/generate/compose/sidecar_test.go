@@ -83,8 +83,8 @@ func TestGenerate_WithSidecars(t *testing.T) {
 }
 
 // TestGenerate_SidecarPathsExpandUsername pins that a sidecar's container
-// paths carry the literal user name (a shell USERNAME must not override it,
-// #271) while a host-side source is left to compose interpolation.
+// paths carry the literal user name (a shell USERNAME must not override it)
+// while a host-side source is left to compose interpolation.
 func TestGenerate_SidecarPathsExpandUsername(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
