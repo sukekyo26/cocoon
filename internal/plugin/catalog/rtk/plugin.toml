@@ -31,4 +31,4 @@ asset_name = "rtk-${arch}.tar.gz"
 
 [version.source.arch]
 amd64 = "x86_64-unknown-linux-musl"
-arm64 = "aarch64-unknown-linux-gnu"
+arm64 = "aarch64-unknown-linux-musl"
