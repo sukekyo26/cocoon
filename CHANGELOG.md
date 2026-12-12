@@ -6,6 +6,23 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add `[install].refresh_volumes` to `plugin.toml`: a plugin lists the
+  `[install].volumes` entries that hold its tool, and the container copies the
+  image's files into those volumes on the first start after the image changes.
+  Files you added to the volume are kept. See
+  [`docs/plugins.md`](docs/plugins.md).
+
+### Changed
+
+- Change how `~/.local` receives the image's files: the container copies them
+  into the `~/.local` volume only on the first start after the image changes,
+  not on every start, so a file you changed there (for example a self-updated
+  tool) is no longer reset by a plain restart. A failed copy now prints a
+  warning with the next step to `docker logs` and the container still starts,
+  where it used to stop the container from starting.
+
 ### Fixed
 
 - **Security**: Build cocoon with Go 1.27.5 (was 1.27.1) to pick up the
@@ -22,6 +39,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
   the bash completion block is added only when `~/.bashrc` does not load
   bash-completion already (the Debian and Ubuntu default `.bashrc` does).
+
+- Fix `bun`, `proto` and `nerd-fonts` staying at the old version after you
+  change their version in `cocoon.toml` and rebuild the image: their named
+  volume used to hide the new files until you deleted the volume. The new
+  version now reaches the container on the first start after the rebuild,
+  without `manage.sh clean volumes`.
 
 ## [0.20.0] - 2026-10-07
 

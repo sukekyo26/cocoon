@@ -702,11 +702,26 @@ curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-erro
 COCOON_PLUGIN_EOF
 ENV PATH="/home/${USERNAME}/.cargo/bin:$PATH"
 
-# Backup image-installed files for volume-mount resilience
-RUN if [ -d ~/.local ]; then cp -a ~/.local ~/.image-local; else mkdir -p ~/.image-local; fi
-
-# create volume mount directories for permission
-RUN mkdir -p ~/.local
+# Snapshot the image's files of each volume-backed dir below, with a stamp
+# naming this build; docker-entrypoint.sh copies a snapshot into its named
+# volume when the volume's stamp differs. Runs before the shell history
+# setup so no history file lands in a snapshot. The snapshot is root-owned
+# so the usermod -u of a uid remap leaves it alone instead of copying it
+# into the container's writable layer. The stamp is moved out of the
+# snapshot: a partial copy must not carry it into the volume, or the next
+# start would skip the retry.
+RUN stamp="$(cat /proc/sys/kernel/random/uuid)" && \
+    for d in .local .proto; do \
+      mkdir -p "$HOME/$d" && \
+      printf '%s\n' "$stamp" >"$HOME/$d/.cocoon-image-stamp" || exit 1; \
+    done
+USER root
+RUN mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
+    for d in .local .proto; do \
+      cp -R --preserve=mode,timestamps,links "/home/${USERNAME}/$d" "/home/${USERNAME}/.image-sync/files/$d" && \
+      mv "/home/${USERNAME}/.image-sync/files/$d/.cocoon-image-stamp" "/home/${USERNAME}/.image-sync/stamps/$d" || exit 1; \
+    done
+USER ${USERNAME}
 
 # Setup persistent shell history
 RUN echo 'export HISTFILE=~/.local/state/.zsh_history_docker' >> "$HOME/.zshrc" && \
@@ -726,7 +741,8 @@ COCOON_RC_BLOCK
 
 # Entrypoint: runs as root to remap UID/GID to the host owner, then drops
 # privileges to ${USERNAME} and re-execs itself. The unprivileged re-entry
-# syncs image files into the volume-mounted ~/.local before exec'ing CMD.
+# copies the ~/.image-sync snapshots into their volumes once per image build
+# before exec'ing CMD.
 USER root
 COPY .devcontainer/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh

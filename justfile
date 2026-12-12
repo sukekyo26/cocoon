@@ -178,7 +178,7 @@ trivy-secret dir=devcontainer_dir:
 
 # Both build-free gates in one shot. They read the generated Dockerfile alone,
 # which is what makes them usable from plugin-e2e.yml, where the single preset
-# forces BUILD_ONLY and never loads an image.
+# removes each image right after its rc check.
 # Run both build-free Trivy gates over a generated .devcontainer/.
 trivy-static dir=devcontainer_dir: (trivy-config dir) (trivy-secret dir)
 
