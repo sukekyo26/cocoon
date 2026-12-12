@@ -129,8 +129,9 @@ of the install phase and the named-volume declaration in
 | `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | Architectures the plugin installs on: `amd64` and/or `arm64`, at least one, no duplicates. `cocoon gen` asks for (and `cocoon lock` fetches) the checksums of these architectures only. Set it when the install script fails on the others (`android-studio` and `flutter` declare `["amd64"]`), and add such a plugin to `e2e/arm64-exclude.txt`. Not the same as `[version.source.arch]`, which maps architecture names into URLs. |
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | Apt packages installed before the install scripts run. Validated like `cocoon.toml` `[apt].packages`; write `"a \| b"` for a package named differently per image (see [`[apt]`](configuration.md#apt)). |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | If true, the `install.<name>.sh` scripts run as root; otherwise as the unprivileged user. |
-| `[install]`  | `build_args`      | list of strings    | `[]`  |   | Names of build-time variables the plugin consumes. The generator emits matching `ARG <name>` lines once per plugin (next to whichever of the install scripts runs first) and threads `<name>="${<name>}"` into the per-RUN env prefix of every hook, so both `install.<name>.sh` and `install_user.sh` can read `$<name>` as a normal env var. ARG scope is stage-wide, so a single declaration covers both RUNs. Names match `^[A-Z_][A-Z0-9_]*$` and must not collide with cocoon-reserved env variables (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `COCOON_INSTALL_METHOD`, `USERNAME`) — the `build_args` pair is appended to the RUN prefix after the framework values and would silently shadow them. |
-| `[install]`  | `env`             | map<string,string> | `{}`  |   | `ENV` lines emitted after the install runs. Values can reference earlier `ENV`/`ARG` vars. Add a tool's directory to `PATH` here, not in `$RC_FILE`: non-interactive shells (`bash -lc`, scripts) do not read the rc file, and cocoon keeps the image's `PATH` in login shells. |
+| `[install]`  | `build_args`      | list of strings    | `[]`  |   | Names of build-time variables the plugin consumes. The generator emits matching `ARG <name>` lines once per plugin (next to whichever of the install scripts runs first) and threads `<name>="${<name>}"` into the per-RUN env prefix of every hook, so both `install.<name>.sh` and `install_user.sh` can read `$<name>` as a normal env var. ARG scope is stage-wide, so a single declaration covers both RUNs. Names match `^[A-Z_][A-Z0-9_]*$` and must not collide with cocoon-reserved env variables (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `COCOON_INSTALL_METHOD`, `USERNAME`, `PATH`) — the `build_args` pair is appended to the RUN prefix after the framework values and would silently shadow them. |
+| `[install]`  | `env`             | map<string,string> | `{}`  |   | `ENV` lines emitted after the install runs. Values can reference earlier `ENV`/`ARG` vars. `PATH` is rejected here: list the directories in `[install].path`. |
+| `[install]`  | `path`            | list of strings    | `[]`  |   | Directories the plugin adds to `PATH`, in the order to search them. Each is an absolute path of `A-Z a-z 0-9 . _ + -` and `${USERNAME}` (the only variable), with no `.` or `..` segment. cocoon owns their order (see [Plugin directories on `PATH`](#plugin-directories-on-path)); list a tool's directory here, not in `$RC_FILE`. |
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | Per-user paths under `/home/${USERNAME}/<dir>`; each one is `mkdir -p`'d, `chown`'d, and declared as a docker named volume so its contents persist across rebuilds. Docker copies the image's files into a named volume only while the volume is empty, so a volume that holds the plugin's tool also needs `refresh_volumes`. |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | The `volumes` entries whose files from the image are copied into the volume on the first container start after the image changes (`~/.local` always is). Files the user added to the volume are kept and nothing is deleted; files the image provides are overwritten. List a volume that holds the tool itself (bun's `~/.bun`); leave out volumes a tool updates by itself inside the container (rust's `~/.rustup`) or that hold packages the user installs (node's `~/.npm-global`), where overwriting would mix files of two versions. Each entry must also be in `volumes`, match `^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$`, and must not be `.`, `..` or `.image-sync`. |
 | `[install]`  | `default_method`  | string             | —     | ✓ | Name of the method picked when the config file's `[plugins.methods]` does not pin one. Must be a key under `[install.methods]`. Required because `[install.methods]` is now mandatory (single-method plugins still declare one entry). |
@@ -143,6 +144,34 @@ Strict unmarshal: unknown top-level fields and unknown keys inside
 known sections are rejected loud. If you see `unknown field "foo"`
 when loading a plugin, something in `plugin.toml` was renamed or
 removed — check this page for the current schema.
+
+### Plugin directories on `PATH`
+
+cocoon collects every enabled plugin's `[install].path` and places the
+directories itself, each one once:
+
+- **The image (`ENV PATH`)**: behind the image's own `PATH`, in one line
+  after the plugin installs. Root and non-interactive shells (`bash -c`,
+  `docker exec`, scripts) find the plugins' tools, but a command the
+  image also has (from the base image or apt) wins there.
+- **Interactive shells**: the rc file sources a file that puts the
+  directories in front, so the plugins' tools win in the VS Code terminal.
+- **Install scripts during the build**: each `install.<name>.sh` RUN gets
+  the directories of the plugins installed before it in front of `PATH`,
+  and `install_user.sh` gets every plugin's, so a script can call an
+  earlier plugin's tool by name.
+
+Among plugins, the one installed later comes first (root-requiring plugins
+install before the others, each group in `[plugins].enable` order); within
+a plugin, the order written. Directories are compared as written, so
+spell a shared one (`/home/${USERNAME}/.local/bin`) the same way. A
+variable other than `${USERNAME}` is rejected because the rc side runs
+after the build, where only the user name is known: write `$GOPATH/bin`
+as `/home/${USERNAME}/go/bin`. For a versioned install directory, link it
+to a fixed name and list that.
+
+`[install.env]` `PATH` is rejected with the `[install].path` line to
+write instead.
 
 ## `install.<name>.sh` vs `install_user.sh`
 
@@ -165,7 +194,7 @@ second hook keeps that boundary explicit and obvious.
 | Situation | Pick |
 |---|---|
 | `requires_root = false`; no rc edit needed | `install.<name>.sh` only |
-| `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install.env]`) | `install.<name>.sh` only — write to `$RC_FILE` from inside `install.<name>.sh` |
+| `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — write to `$RC_FILE` from inside `install.<name>.sh` |
 | `requires_root = true`; only `apt-get` / `/usr/local/bin` work | `install.<name>.sh` only |
 | `requires_root = true`; rc edit / `~/.config/<tool>` write / `<tool> init` | `install.<name>.sh` **and** `install_user.sh` |
 

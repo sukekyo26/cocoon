@@ -120,8 +120,9 @@ install snippet が出ないだけ。
 | `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | プラグインが入るアーキテクチャ。`amd64` と `arm64` から 1 つ以上、重複なし。`cocoon gen` はこのアーキテクチャの checksum だけを求め、`cocoon lock` もそれだけを取る。install スクリプトがほかのアーキテクチャで失敗するときに書く (`android-studio` と `flutter` は `["amd64"]`)。そのプラグインは `e2e/arm64-exclude.txt` にも足す。URL の中のアーキテクチャ名の対応表 `[version.source.arch]` とは別物 |
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | `install.<name>.sh` の前に apt-get install されるパッケージ。`cocoon.toml` の `[apt].packages` と同じ検証を受ける。イメージによって名前が違うパッケージは `"a \| b"` と書ける（[`[apt]`](configuration.ja.md#apt) 参照） |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | true なら `install.<name>.sh` を root で実行、false なら非特権ユーザー |
-| `[install]`  | `build_args`      | list of strings    | `[]`  |   | プラグインが消費するビルド時変数名群。ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (`install.<name>.sh` / `install_user.sh` のうち先に走る方の直前) 出力し、両 hook の per-RUN env prefix に `<name>="${<name>}"` を載せる。これにより `install.<name>.sh` も `install_user.sh` も `$<name>` を通常の環境変数として読める。ARG のスコープは stage 全体なので、宣言は 1 回で両 RUN をカバーする。`^[A-Z_][A-Z0-9_]*$` に一致し、cocoon 予約 env 名 (`PIN` / `CHECKSUM_AMD64` / `CHECKSUM_ARM64` / `RC_FILE` / `RC_SYNTAX` / `LOGIN_SHELL` / `COCOON_INSTALL_METHOD` / `USERNAME`) と衝突しないこと — `build_args` ペアは framework value の後に RUN プレフィックスへ追加されるため、衝突すると silent shadow になる |
-| `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可。ツールのディレクトリを `PATH` に足すのは `$RC_FILE` ではなくここ: 非対話シェル（`bash -lc`、スクリプト）は rc ファイルを読まず、cocoon はログインシェルでもイメージの `PATH` を保つ |
+| `[install]`  | `build_args`      | list of strings    | `[]`  |   | プラグインが消費するビルド時変数名群。ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (`install.<name>.sh` / `install_user.sh` のうち先に走る方の直前) 出力し、両 hook の per-RUN env prefix に `<name>="${<name>}"` を載せる。これにより `install.<name>.sh` も `install_user.sh` も `$<name>` を通常の環境変数として読める。ARG のスコープは stage 全体なので、宣言は 1 回で両 RUN をカバーする。`^[A-Z_][A-Z0-9_]*$` に一致し、cocoon 予約 env 名 (`PIN` / `CHECKSUM_AMD64` / `CHECKSUM_ARM64` / `RC_FILE` / `RC_SYNTAX` / `LOGIN_SHELL` / `COCOON_INSTALL_METHOD` / `USERNAME` / `PATH`) と衝突しないこと — `build_args` ペアは framework value の後に RUN プレフィックスへ追加されるため、衝突すると silent shadow になる |
+| `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可。`PATH` はここには書けない。ディレクトリは `[install].path` に書く |
+| `[install]`  | `path`            | list of strings    | `[]`  |   | プラグインが `PATH` に足すディレクトリ。探す順に並べる。各要素は `A-Z a-z 0-9 . _ + -` と `${USERNAME}`（使える変数はこれだけ）でできた絶対パスで、`.`・`..` の区切りは使えない。並びは cocoon が決める（[`PATH` に入るプラグインのディレクトリ](#path-に入るプラグインのディレクトリ)）。ツールのディレクトリは `$RC_FILE` ではなくここに書く |
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | `/home/${USERNAME}/<dir>` 形式のユーザー所有パス。各エントリは `mkdir -p` + `chown` され、永続化のため docker named volume として宣言される。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、プラグインのツールを置くボリュームは `refresh_volumes` にも書く |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | イメージが変わった後の最初のコンテナ起動で、イメージのファイルをボリュームへ写す `volumes` の項 (`~/.local` は常に写す)。利用者がボリュームに足したファイルは残り、何も消さない。イメージが持つファイルは上書きする。ツールそのものを置くボリューム (bun の `~/.bun`) を挙げる。コンテナの中でツールが自分で更新するボリューム (rust の `~/.rustup`) や、利用者が入れるパッケージを置くボリューム (node の `~/.npm-global`) は、上書きすると 2 つの版のファイルが混ざるので挙げない。各項は `volumes` にもあり、`^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$` に一致し、`.`・`..`・`.image-sync` でないこと |
 | `[install]`  | `default_method`  | string             | —     | ✓ | 設定ファイルの `[plugins.methods]` で指定が無いときに採用される method 名。`[install.methods]` のキー名と一致する必要がある。`[install.methods]` 必須化のためこのフィールドも必須 (method 1 つだけのプラグインも 1 エントリ宣言する) |
@@ -134,6 +135,33 @@ strict unmarshal: 未知のトップレベルフィールドや既知セクシ�
 未知キーは loud に拒否される。`unknown field "foo"` を見たら
 `plugin.toml` 内で改名・削除されたフィールドが残っている合図 —
 このページの最新スキーマと照合する。
+
+### `PATH` に入るプラグインのディレクトリ
+
+cocoon は、有効なプラグインの `[install].path` を集め、各ディレクトリを
+1 回ずつ、自分で並べる:
+
+- **イメージ（`ENV PATH`）**: プラグインの install の後に 1 行で、
+  イメージの `PATH` の後ろに足す。root と非対話シェル（`bash -c`・
+  `docker exec`・スクリプト）でもプラグインのツールは見つかるが、
+  イメージ（元のイメージか apt）にも同じ名前のコマンドがあれば、
+  そちらが先に見つかる。
+- **対話シェル**: rc ファイルが、ディレクトリを前に置くファイルを読む。
+  VS Code の端末では、プラグインのツールが先に見つかる。
+- **ビルド中の install スクリプト**: 各 `install.<name>.sh` の RUN には、
+  それより前に入ったプラグインのディレクトリを `PATH` の前に置いて渡す。
+  `install_user.sh` には全部のプラグインの分を渡す。前に入ったプラグインの
+  ツールは、名前で呼べる。
+
+プラグインどうしでは、後に入るものが前に来る（root の要るプラグインが先に
+入り、それぞれの組の中は `[plugins].enable` の順）。プラグインの中は書いた順。
+ディレクトリは書いた文字で比べるので、共有するもの
+（`/home/${USERNAME}/.local/bin`）は同じ綴りで書く。`${USERNAME}` 以外の
+変数を拒むのは、rc の側はビルドの後に動き、そこで分かるのはユーザー名だけ
+だから。`$GOPATH/bin` は `/home/${USERNAME}/go/bin` と書く。バージョンを
+名前に含む入れ先は、決まった名前のリンクを張り、そちらを書く。
+
+`[install.env]` の `PATH` は拒み、代わりに書く `[install].path` の行を示す。
 
 ## `install.<name>.sh` と `install_user.sh` の使い分け
 
@@ -155,7 +183,7 @@ strict unmarshal: 未知のトップレベルフィールドや既知セクシ�
 | 状況 | 選択 |
 |---|---|
 | `requires_root = false`、rc 編集なし | `install.<name>.sh` のみ |
-| `requires_root = false`、rc 編集あり（`PATH` は除く。`[install.env]` に書く） | `install.<name>.sh` のみ — 中で `$RC_FILE` に書く |
+| `requires_root = false`、rc 編集あり（`PATH` は除く。`[install].path` に書く） | `install.<name>.sh` のみ — 中で `$RC_FILE` に書く |
 | `requires_root = true`、`apt-get` / `/usr/local/bin` のみ | `install.<name>.sh` のみ |
 | `requires_root = true`、rc 編集 / `~/.config/<tool>` 書込 / `<tool> init` | `install.<name>.sh` **と** `install_user.sh` |
 

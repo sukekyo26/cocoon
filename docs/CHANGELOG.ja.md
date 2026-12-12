@@ -40,15 +40,36 @@ cocoon の主要な変更を記録します。フォーマットは
   `NO_COLOR` のときは色だけを消し、太字と反転は残る。`TERM=dumb` の 1 行ずつの入力では、
   `NO_COLOR` を付けても題に色のエスケープが残るようになった。
 
-- プラグインが `PATH` を足す場所を変更。プラグインは自分のディレクトリを `[install.env]` だけで
-  `PATH` に足し、ログインシェルの rc ファイルには書かない。`bun`・`proto`・`uv`・`mise` の
-  プラグインをこの形にした。自分でプラグインを書くときも同じようにする
-  ([`docs/plugins.ja.md`](plugins.ja.md) を参照)。このため、`sudo -u <user> bash -i` のように
-  環境を作り直して始めた対話シェルでは、これらのプラグインのディレクトリ (`~/.bun/bin`・
-  `~/.proto/shims`・`~/.proto/bin`・`~/.local/bin`) が `PATH` に入らなくなった
-  (`mise` を有効にしていれば、`~/.local/bin` は `mise activate` が足す)。
+- **BREAKING**: プラグインが `PATH` に足す方法を変更。プラグインは新しい `[install].path` に
+  ディレクトリを並べ、置く場所は cocoon が決める。`[install.env]` の `PATH` は拒み、
+  代わりに書く行を、そのプラグインのファイルの名前と一緒に示す。移すときは、今の値を `:` で
+  切って `$PATH` を除き、変数を書き下す (`$GOPATH/bin` は `/home/${USERNAME}/go/bin`。
+  使える変数は `${USERNAME}` だけ)。後ろに足していたディレクトリ (`"$PATH:/x"`) も、
+  対話シェルでは前に置かれる。ビルド中の install スクリプトは、今までどおり前に入った
+  プラグインのツールを名前で呼べる。ログインシェルの rc ファイルに `PATH` の行を書く
+  プラグインは無くなった。[`docs/plugins.ja.md`](plugins.ja.md#path-に入るプラグインのディレクトリ) を参照。
+
+- プラグインのディレクトリが `PATH` に入る位置を変更。イメージの `PATH` では、システムの
+  ディレクトリの後ろに足し、前に置くのは対話シェル (VS Code の端末、`bash -i`) だけにした。
+  イメージに同じ名前のコマンドがあると、`bash -c`・`sh -c`・`docker exec`・zsh の `-c` と `-lc`・
+  `[dockerfile].post_plugins` では、イメージのものが走るようになった。たとえば、言語の
+  イメージの `node` や `python` が proto・mise・uv で入れたものより、apt の `java`・`git`・
+  `cmake` が mise や proto のものより先になる。そのコマンドは、対話シェルかログインシェル
+  (`bash -lc`) から実行するか、フルパスで呼ぶか、`[container.env]` でディレクトリを前に
+  足す (root についての注意は [`docs/configuration.ja.md`](configuration.ja.md#containerenv) を参照)。
 
 ### 修正
+
+- root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
+  不具合を修正。プラグインを有効にすると、素の `docker exec` と root の `bash -c` は
+  `~/.local/bin`・`~/.cargo/bin` などを `/usr/bin` より先に探したので、コンテナのユーザーが
+  そこに置いたファイルが、root にとってシステムのコマンドの代わりに走りえた。
+- イメージの `PATH` に、同じプラグインのディレクトリが何度も入る不具合を修正
+  (`uv`・`mise`・`rtk` で `~/.local/bin` が 3 回)。
+- `mise use` で入れたツールが、対話シェルの外で見つからない不具合を修正。`bash -c`・
+  `bash -lc`・`docker exec` でも、mise の shims から見つかる。
+- project か user のプラグインの `plugin.toml` のエラーが、`<id>/plugin.toml` としか言わない
+  不具合を修正。直す必要のある `.cocoon/plugins/` か `~/.cocoon/plugins/` のファイルを示す。
 
 - 言語イメージの user-local の PATH 自動設定で入れたツール (`npm install -g`・
   `pip install --user`・`go install`・`cargo install`・`deno install`) が、

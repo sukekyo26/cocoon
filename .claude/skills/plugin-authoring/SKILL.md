@@ -77,10 +77,11 @@ cocoon plugin scaffold my-tool \
 `docs/plugins.ja.md` §4 / §6 / §7 を参照しながら次を埋める:
 
 - `[apt].packages` — 必要な OS パッケージ
-- `[install.env]` — `ENV` として出力したい変数
+- `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
+- `[install].path` — `PATH` に足すディレクトリ。絶対パスと `${USERNAME}` だけ（`$GOPATH/bin` ではなく `/home/${USERNAME}/go/bin`）。並びは cocoon が決める
 - `[install.build_args]` — Dockerfile の `ARG` 経由で受けたいビルド時変数名（catalog では現在未使用; 自作プラグイン向けの機構）
 - `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup
-- 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install.env]` に書く）
+- 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install].path` に書く）
 
 ## `[version.source]` — `cocoon lock` 対応の宣言
 
@@ -205,7 +206,7 @@ source なし（`[version.source]` を持てない上流）の参考: `aws-cli`�
 |:---|:---|:---|
 | `binary`    | `internal/plugin/catalog/kubectl/`     | `dl.k8s.io` 直 download、ARCH 切替、`sha256sum -c -` 検証 |
 | `binary`    | `internal/plugin/catalog/starship/`    | tar から単一抽出 + `install_user.sh` で rc 編集 |
-| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install \| bash` + `[install.env]` で PATH 出力 |
+| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install \| bash` + `[install].path` で PATH |
 | `installer` | `internal/plugin/catalog/proto/`       | `moonrepo.dev/install/proto.sh` + `PROTO_HOME` |
 | `apt`       | `internal/plugin/catalog/docker-cli/`  | サードパーティ apt repo 追加（keyring + `sources.list.d`）からの install |
 | `apt`       | `internal/plugin/catalog/google-chrome/` | `.deb` を `apt-get install` |
