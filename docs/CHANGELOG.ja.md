@@ -50,7 +50,8 @@ cocoon の主要な変更を記録します。フォーマットは
   プラグインは無くなった。[`docs/plugins.ja.md`](plugins.ja.md#path-に入るプラグインのディレクトリ) を参照。
 
 - プラグインのディレクトリが `PATH` に入る位置を変更。イメージの `PATH` では、システムの
-  ディレクトリの後ろに足し、前に置くのは対話シェル (VS Code の端末、`bash -i`) だけにした。
+  ディレクトリの後ろに足す。前に置くのは、対話シェル (VS Code の端末、`bash -i`)、bash と sh の
+  ログインシェル (`bash -lc`)、fish (`fish -c` も) にした。
   イメージに同じ名前のコマンドがあると、`bash -c`・`sh -c`・`docker exec`・zsh の `-c` と `-lc`・
   `[dockerfile].post_plugins` では、イメージのものが走るようになった。たとえば、言語の
   イメージの `node` や `python` が proto・mise・uv で入れたものより、apt の `java`・`git`・
@@ -89,7 +90,7 @@ cocoon の主要な変更を記録します。フォーマットは
   リリースバイナリは HTTPS 通信と JSON のデコード (リリース確認・プラグイン解決) でこの経路を通る。
 
 - 生成した Dockerfile が、ログインシェルの rc ファイルに同じ設定を 2 回書く不具合を修正。
-  `bun` と `uv` のインストーラーがプラグインの行と別に PATH の行を書かないようにし、
+  `bun` と `uv` のインストーラーが rc ファイルに PATH の行を書かないようにし、
   `rust` プラグインは `. "$HOME/.cargo/env"` の行を rustup に任せて 2 つ目を書かないようにした。
   bash 補完の節は、`~/.bashrc` がまだ bash-completion を読み込んでいないときだけ足す
   (Debian と Ubuntu の既定の `.bashrc` は読み込んでいる)。

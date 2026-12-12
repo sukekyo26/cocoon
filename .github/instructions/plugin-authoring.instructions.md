@@ -79,6 +79,8 @@ applyTo: "internal/plugin/catalog/**"
   description に URL を埋め込まない。
 - `requires_root` は実態に一致。`volumes` / `[install.env]` のパスは
   `/home/${USERNAME}/...` 形式。
+- `PATH` に足すディレクトリは `[install].path` に書き、`[install.env]` に
+  `PATH` は書かない（拒まれる）。並びは cocoon が決める。
 - ツールの本体を `volumes` のボリュームに置くなら、同じパスを `refresh_volumes`
   にも書く（書かないと、版を変えて作り直しても古い版が残る）。rust の `~/.rustup`
   のように中で自分で更新するものや、node の `~/.npm-global` のように利用者が

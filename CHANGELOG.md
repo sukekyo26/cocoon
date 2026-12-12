@@ -60,8 +60,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   [`docs/plugins.md`](docs/plugins.md#plugin-directories-on-path).
 
 - Change where the plugins' directories sit in `PATH`: the image's `PATH`
-  now ends with them, after the system directories, and only interactive
-  shells (the VS Code terminal, `bash -i`) put them in front. Where the image
+  now ends with them, after the system directories. Interactive shells (the
+  VS Code terminal, `bash -i`), bash and sh login shells (`bash -lc`) and
+  fish (`fish -c` too) put them in front. Where the image
   also has a command of the same name, `bash -c`, `sh -c`, `docker exec`,
   zsh's `-c` / `-lc` and `[dockerfile].post_plugins` now run the image's: for
   example a language image's `node` or `python` over the one proto, mise or
@@ -107,8 +108,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   plugin resolution).
 
 - Fix the generated Dockerfile writing the same setting twice into the login
-  shell's rc file: the `bun` and `uv` installers no longer add their own PATH
-  lines next to the plugin's, the `rust` plugin leaves the
+  shell's rc file: the `bun` and `uv` installers no longer add PATH lines to
+  it, the `rust` plugin leaves the
   `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
   the bash completion block is added only when `~/.bashrc` does not load
   bash-completion already (the Debian and Ubuntu default `.bashrc` does).
