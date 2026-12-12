@@ -79,6 +79,7 @@ type templateData struct {
 	SkelCopies             string
 	CustomCertificates     string
 	PluginInstalls         string
+	ContainerEnv           string
 	DockerfilePostPlugins  string
 	CocoonWorkspace        string
 	CocoonBindPaths        string
@@ -230,6 +231,10 @@ RUN mkdir -p "$HOME/.cocoon" && \
 
 {{ end -}}
 {{ with .PluginInstalls -}}
+{{ . }}
+
+{{ end -}}
+{{ with .ContainerEnv -}}
 {{ . }}
 
 {{ end -}}
@@ -401,6 +406,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		SkelCopies:             buildSkelCopies(ctx),
 		CustomCertificates:     certInstallEnv,
 		PluginInstalls:         pluginInstalls,
+		ContainerEnv:           buildContainerEnv(ctx.WS.Container.Env),
 		DockerfilePostPlugins:  postPlugins,
 		CocoonWorkspace:        cocoonWorkspace,
 		CocoonBindPaths:        cocoonBindPaths,
@@ -808,6 +814,21 @@ func buildAptThirdParty(ctx *generate.WorkspaceContext) string {
 // subsequent `useradd -m` copies and chowns them to the new user (no
 // explicit chown needed). Inserted between pre_user_setup and useradd
 // while the build is still executing as root.
+// buildContainerEnv renders [container.env] as one ENV instruction with
+// sorted keys. It sits after the plugin installs so a PATH append lands
+// behind the plugins' PATH, and before the cocoon-path RUN so login shells
+// keep it. Values were validated to need no escaping inside double quotes.
+func buildContainerEnv(env map[string]string) string {
+	if len(env) == 0 {
+		return ""
+	}
+	lines := make([]string, 0, len(env))
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		lines = append(lines, fmt.Sprintf(`%s="%s"`, k, env[k]))
+	}
+	return "# [container.env]\nENV " + strings.Join(lines, " \\\n    ")
+}
+
 func buildSkelCopies(ctx *generate.WorkspaceContext) string {
 	entries := ctx.SkelEntries()
 	if len(entries) == 0 {

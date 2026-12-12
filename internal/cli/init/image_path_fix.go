@@ -30,10 +30,17 @@ type pathFixVolume struct {
 // are emitted together (same prompt answer / same flag) because env
 // without volumes leaves rebuilds losing user installs, and volumes
 // without env mounts a directory the runtime never writes to.
+//
+// Entries go to [container.shell.env] for the interactive shell, where the
+// bin dir is prepended so a tool the user upgrades wins over the image's.
+// ContainerEnvPath goes to [container.env] (a Dockerfile ENV) so
+// non-interactive shells and docker exec find the same bin dir; it appends,
+// so root's PATH keeps the system dirs first.
 type imagePathFix struct {
-	Entries []pathFixEnvEntry
-	Volumes []pathFixVolume
-	Command string
+	Entries          []pathFixEnvEntry
+	ContainerEnvPath string
+	Volumes          []pathFixVolume
+	Command          string
 }
 
 // imagePathFixes lists every base image whose official Docker variant
@@ -61,6 +68,7 @@ var imagePathFixes = map[string]imagePathFix{
 			{Key: "NPM_CONFIG_PREFIX", Value: "$HOME/.npm-global"},
 			{Key: "PATH", Value: "$HOME/.npm-global/bin:$PATH"},
 		},
+		ContainerEnvPath: "$PATH:/home/${USERNAME}/.npm-global/bin",
 		Volumes: []pathFixVolume{
 			{Name: "npm-global", Path: "/home/${USERNAME}/.npm-global"},
 			{Name: "npm", Path: "/home/${USERNAME}/.npm"},
@@ -71,6 +79,7 @@ var imagePathFixes = map[string]imagePathFix{
 		Entries: []pathFixEnvEntry{
 			{Key: "PATH", Value: "$HOME/.local/bin:$PATH"},
 		},
+		ContainerEnvPath: "$PATH:/home/${USERNAME}/.local/bin",
 		// Volumes intentionally nil: $HOME/.local is already covered by
 		// the reserved `local:` named volume, so no extra entry is needed.
 		Volumes: nil,
@@ -80,6 +89,7 @@ var imagePathFixes = map[string]imagePathFix{
 		Entries: []pathFixEnvEntry{
 			{Key: "PATH", Value: "$HOME/go/bin:$PATH"},
 		},
+		ContainerEnvPath: "$PATH:/home/${USERNAME}/go/bin",
 		Volumes: []pathFixVolume{
 			{Name: "go", Path: "/home/${USERNAME}/go"},
 		},
@@ -90,6 +100,7 @@ var imagePathFixes = map[string]imagePathFix{
 			{Key: "CARGO_INSTALL_ROOT", Value: "$HOME/.cargo"},
 			{Key: "PATH", Value: "$HOME/.cargo/bin:$PATH"},
 		},
+		ContainerEnvPath: "$PATH:/home/${USERNAME}/.cargo/bin",
 		Volumes: []pathFixVolume{
 			{Name: "cargo", Path: "/home/${USERNAME}/.cargo"},
 		},
@@ -99,6 +110,7 @@ var imagePathFixes = map[string]imagePathFix{
 		Entries: []pathFixEnvEntry{
 			{Key: "PATH", Value: "$HOME/.deno/bin:$PATH"},
 		},
+		ContainerEnvPath: "$PATH:/home/${USERNAME}/.deno/bin",
 		Volumes: []pathFixVolume{
 			{Name: "deno", Path: "/home/${USERNAME}/.deno"},
 		},

@@ -149,8 +149,8 @@ func writeShellSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) 
 	writeImagePathFixEnv(sb, cat, s)
 }
 
-// writeImagePathFixEnv emits the [container.shell.env] subsection that
-// pairs with the prompt's auto-injection. No-op when the toggle is off
+// writeImagePathFixEnv emits the [container.shell.env] and [container.env]
+// subsections that pair with the prompt's auto-injection. No-op when the toggle is off
 // or when the image has no fix entry, so subsequent runs of `cocoon init
 // --force` against a different image cleanly drop the previous block.
 //
@@ -173,6 +173,11 @@ func writeImagePathFixEnv(sb *strings.Builder, cat *i18n.Catalog, s containerSpe
 	for _, e := range fix.Entries {
 		fmt.Fprintf(sb, "%s = %q\n", e.Key, e.Value)
 	}
+	sb.WriteByte('\n')
+	sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_container_env"))
+	sb.WriteByte('\n')
+	sb.WriteString("[container.env]\n")
+	fmt.Fprintf(sb, "PATH = %q\n", fix.ContainerEnvPath)
 	sb.WriteByte('\n')
 }
 

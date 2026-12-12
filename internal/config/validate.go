@@ -18,6 +18,11 @@ var (
 	rxEnvKey       = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	rxShellEnvKey  = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 	rxAliasKey     = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*$`)
+	// [container.env] values: $HOME / $USER are empty while the image
+	// builds; ~ is never expanded by ENV; a PATH must keep $PATH.
+	rxEnvRuntimeVar = regexp.MustCompile(`\$\{?(?:HOME|USER)\b`)
+	rxEnvTilde      = regexp.MustCompile(`(?:^|:)~`)
+	rxEnvPathRef    = regexp.MustCompile(`\$\{?PATH\b`)
 	// rxHomeFilesSegment: each path segment of a [home_files].files entry
 	// must consist only of POSIX portable filename chars (letters,
 	// digits, dot, hyphen, underscore). home_files paths flow into the
@@ -374,6 +379,7 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 	if c.Shell != nil {
 		c.Shell.validate(a.At("shell"))
 	}
+	validateContainerEnv(a.At("env"), c.Env)
 	validateExtraHosts(a.At("hosts"), c.Hosts)
 	if c.DNS != nil {
 		c.DNS.validate(a.At("dns"))
@@ -799,6 +805,35 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 	const shellValueHazard = "a newline would let the value escape the Dockerfile heredoc that writes the shell rc"
 	CheckMapValues(a.At("aliases"), s.Aliases, "\n\r", shellValueHazard)
 	CheckMapValues(a.At("env"), s.Env, "\n\r", shellValueHazard)
+}
+
+// validateContainerEnv checks [container.env], whose values land quoted in a
+// Dockerfile ENV: the build expands $VAR / ${VAR} from earlier ENV and ARG
+// only, and runs no command. One error per key, keys in sorted order.
+func validateContainerEnv(a *Accumulator, env map[string]string) {
+	const (
+		unsafe = "\n\r\"\\"
+		hazard = "the value is written inside a double-quoted Dockerfile ENV"
+	)
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		v := env[k]
+		switch {
+		case !rxEnvKey.MatchString(k):
+			a.AddCode("err_field_map_key_pattern", []any{"container.env", k, rxEnvKey.String()}, k)
+		case k == "HOME" || k == "USER" || strings.HasPrefix(k, "COCOON_"):
+			a.AddCode("err_field_container_env_key_reserved", []any{k}, k)
+		case strings.ContainsAny(v, unsafe):
+			a.AddCode("err_field_map_value_unsafe_char", []any{rune(v[strings.IndexAny(v, unsafe)]), hazard}, k)
+		case rxEnvRuntimeVar.MatchString(v):
+			a.AddCode("err_field_container_env_value_runtime_var", []any{rxEnvRuntimeVar.FindString(v)}, k)
+		case strings.Contains(v, "$(") || strings.Contains(v, "`"):
+			a.AddCode("err_field_container_env_value_command", nil, k)
+		case rxEnvTilde.MatchString(v):
+			a.AddCode("err_field_container_env_value_tilde", nil, k)
+		case k == "PATH" && !rxEnvPathRef.MatchString(v):
+			a.AddCode("err_field_container_env_path_replaces", nil, k)
+		}
+	}
 }
 
 // VersionSpecLatest is the canonical floating enable-array version constraint.
