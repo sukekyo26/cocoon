@@ -2,6 +2,9 @@
 package initcli
 
 import (
+	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -769,5 +772,71 @@ func TestRenderWorkspaceToml_ImagePathFix_Volumes_RoundTripParse(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestRenderWorkspaceToml_ImagePathFix_BothEnvTables pins, for every image in
+// imagePathFixes, that the fix lands in two tables: [container.shell.env]
+// keeps the interactive-shell entries unchanged (PATH prepended, install
+// roots), and [container.env] appends the same bin dir to the image PATH so
+// non-interactive shells and docker exec find it. The rendered file must
+// load through the validator.
+func TestRenderWorkspaceToml_ImagePathFix_BothEnvTables(t *testing.T) {
+	t.Parallel()
+	cat := i18n.New(i18n.LangEN)
+	for image, fix := range imagePathFixes {
+		t.Run(image, func(t *testing.T) {
+			t.Parallel()
+			got := renderWorkspaceToml(containerSpec{
+				ServiceName: "svc", Username: "dev",
+				Image: image, ImageVersion: "x",
+				Shell: "bash", MountRoot: ".", Devcontainer: true,
+				ImagePathFix: true,
+			}, cat)
+			tomlPath := filepath.Join(t.TempDir(), "cocoon.toml")
+			if err := os.WriteFile(tomlPath, []byte(got), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			ws, err := config.LoadWorkspace(tomlPath)
+			if err != nil {
+				t.Fatalf("rendered TOML does not load: %v\n--- got ---\n%s", err, got)
+			}
+			wantShell := map[string]string{}
+			var shellPath string
+			for _, e := range fix.Entries {
+				wantShell[e.Key] = e.Value
+				if e.Key == "PATH" {
+					shellPath = e.Value
+				}
+			}
+			if ws.Container.Shell == nil || !maps.Equal(ws.Container.Shell.Env, wantShell) {
+				t.Errorf("[container.shell.env] = %v, want %v", ws.Container.Shell, wantShell)
+			}
+			dir, ok := strings.CutSuffix(shellPath, ":$PATH")
+			if !ok {
+				t.Fatalf("shell PATH %q does not prepend to $PATH", shellPath)
+			}
+			wantEnv := map[string]string{
+				"PATH": "$PATH:" + strings.Replace(dir, "$HOME", "/home/${USERNAME}", 1),
+			}
+			if !maps.Equal(ws.Container.Env, wantEnv) {
+				t.Errorf("[container.env] = %v, want %v", ws.Container.Env, wantEnv)
+			}
+		})
+	}
+}
+
+// TestRenderWorkspaceToml_ImagePathFix_OffNoContainerEnv pins that opting
+// out of the fix writes no [container.env].
+func TestRenderWorkspaceToml_ImagePathFix_OffNoContainerEnv(t *testing.T) {
+	t.Parallel()
+	got := renderWorkspaceToml(containerSpec{
+		ServiceName: "svc", Username: "dev",
+		Image: "node", ImageVersion: "x",
+		Shell: "bash", MountRoot: ".", Devcontainer: true,
+		ImagePathFix: false,
+	}, i18n.New(i18n.LangEN))
+	if strings.Contains(got, "[container.env]") {
+		t.Errorf("[container.env] written with the fix off:\n%s", got)
 	}
 }
