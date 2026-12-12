@@ -91,6 +91,12 @@ cocoon の主要な変更を記録します。フォーマットは
   求めなくなった。`~/.cocoon/plugins/` や `.cocoon/plugins/` に写した組み込みプラグインは、
   その `plugin.toml` に `arches` を足すまで、前の警告のまま。
 
+- `plugin.toml` と `cocoon.toml` の検証のエラーが、項目の名前を 2 回言う不具合を修正。
+  `install.volumes: volumes に重複したエントリが含まれています` は
+  `install.volumes: 重複したエントリが含まれています` に、
+  `ports.forward.0.target: target は整数である必要があります` は
+  `ports.forward.0.target: 整数である必要があります` になった。
+
 ## [0.20.0] - 2026-10-07
 
 ### 追加

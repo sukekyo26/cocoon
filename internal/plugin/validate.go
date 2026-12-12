@@ -173,7 +173,7 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 func validateTemplatePlaceholders(a *config.Accumulator, raw, field string) {
 	for _, ph := range rxTemplatePlaceholder.FindAllString(raw, -1) {
 		if ph != "${version}" && ph != "${arch}" {
-			a.AddCode("err_pval_unknown_placeholder", []any{field, ph}, field)
+			a.AddCode("err_pval_unknown_placeholder", []any{ph}, field)
 		}
 	}
 }
@@ -184,30 +184,30 @@ func validateTemplatePlaceholders(a *config.Accumulator, raw, field string) {
 // third-party plugin.toml supplies. Untrusted-input gate per defensive-coding §5.
 func validateSourceURL(a *config.Accumulator, raw, field string) {
 	if raw == "" {
-		a.AddCode("err_pval_field_required", []any{field}, field)
+		a.AddCode("err_pval_field_required", nil, field)
 		return
 	}
 	validateTemplatePlaceholders(a, raw, field)
 	stripped := rxTemplatePlaceholder.ReplaceAllString(raw, "x")
 	if !rxPluginURL.MatchString(stripped) {
-		a.AddCode("err_pval_field_https", []any{field}, field)
+		a.AddCode("err_pval_field_https", nil, field)
 	}
 }
 
 func (m *Metadata) validate(a *config.Accumulator) {
 	if m.Name == "" {
-		a.AddCode("err_pval_field_required", []any{"name"}, "name")
+		a.AddCode("err_pval_field_required", nil, "name")
 	}
 	if m.Description == "" {
-		a.AddCode("err_pval_field_required", []any{"description"}, "description")
+		a.AddCode("err_pval_field_required", nil, "description")
 	}
 	if m.URL == "" {
-		a.AddCode("err_pval_field_required", []any{"url"}, "url")
+		a.AddCode("err_pval_field_required", nil, "url")
 	} else if !rxPluginURL.MatchString(m.URL) {
-		a.AddCode("err_pval_field_https", []any{"url"}, "url")
+		a.AddCode("err_pval_field_https", nil, "url")
 	}
 	if config.HasDuplicates(m.Conflicts) {
-		a.AddCode("err_pval_duplicate_entries", []any{"metadata.conflicts"}, "conflicts")
+		a.AddCode("err_pval_duplicate_entries", nil, "conflicts")
 	}
 	m.validateArches(a)
 }
@@ -228,13 +228,13 @@ func (m *Metadata) validateArches(a *config.Accumulator) {
 		}
 	}
 	if config.HasDuplicates(m.Arches) {
-		a.AddCode("err_pval_duplicate_entries", []any{"metadata.arches"}, "arches")
+		a.AddCode("err_pval_duplicate_entries", nil, "arches")
 	}
 }
 
 func (i *Install) validate(a *config.Accumulator) {
 	if i.Env != nil {
-		config.CheckMapKeys(a.At("env"), i.Env, rxEnvKey, "install.env")
+		config.CheckMapKeys(a.At("env"), i.Env, rxEnvKey)
 		// Values are interpolated unquoted into a Dockerfile `ENV K="v"` line
 		// (dockerfile/plugins.go). $ stays legal so earlier ENV/ARG vars
 		// expand, but a newline or double-quote would break out of the line
@@ -243,7 +243,7 @@ func (i *Install) validate(a *config.Accumulator) {
 			"a newline or double-quote would let the value escape the generated Dockerfile ENV line")
 	}
 	if config.HasDuplicates(i.BuildArgs) {
-		a.AddCode("err_pval_duplicate_entries", []any{"install.build_args"}, "build_args")
+		a.AddCode("err_pval_duplicate_entries", nil, "build_args")
 	}
 	for idx, b := range i.BuildArgs {
 		if !rxBuildArg.MatchString(b) {
@@ -263,7 +263,7 @@ func (i *Install) validate(a *config.Accumulator) {
 		}
 	}
 	if config.HasDuplicates(i.Volumes) {
-		a.AddCode("err_pval_duplicate_entries", []any{"install.volumes"}, "volumes")
+		a.AddCode("err_pval_duplicate_entries", nil, "volumes")
 	}
 	for idx, v := range i.Volumes {
 		if !rxPluginVolume.MatchString(v) {
@@ -290,7 +290,7 @@ var refreshVolumeReservedNames = map[string]struct{}{
 // names are safe to splice unquoted into the generated Dockerfile RUN.
 func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
 	if config.HasDuplicates(i.RefreshVolumes) {
-		a.AddCode("err_pval_duplicate_entries", []any{"install.refresh_volumes"}, "refresh_volumes")
+		a.AddCode("err_pval_duplicate_entries", nil, "refresh_volumes")
 	}
 	for idx, v := range i.RefreshVolumes {
 		loc := fmt.Sprintf("%d", idx)
@@ -369,7 +369,7 @@ func checkExtraVersionEnv(
 ) bool {
 	switch {
 	case env == "":
-		a.AddCode("err_pval_field_required", []any{"env"}, "extra_versions", k, "env")
+		a.AddCode("err_pval_field_required", nil, "extra_versions", k, "env")
 		return false
 	case !rxBuildArg.MatchString(env):
 		a.AddCode("err_pval_env_pattern", []any{rxBuildArg.String()}, "extra_versions", k, "env")
@@ -403,7 +403,7 @@ func checkExtraVersionDefault(a *config.Accumulator, k string, spec ExtraVersion
 		return
 	}
 	if bad, r := config.UnsafeExtraVersionRune(def); bad {
-		a.AddCode("err_field_extra_version_unsafe", []any{"default", r}, "extra_versions", k, "default")
+		a.AddCode("err_field_extra_version_unsafe", []any{r}, "extra_versions", k, "default")
 	}
 }
 
@@ -428,7 +428,7 @@ func (i *Install) validateMethods(a *config.Accumulator) {
 			a.AddCode("err_pval_method_name_pattern", []any{rxMethodName.String()}, "methods", name)
 		}
 		if m.Description == "" {
-			a.AddCode("err_pval_field_required", []any{"description"}, "methods", name, "description")
+			a.AddCode("err_pval_field_required", nil, "methods", name, "description")
 		}
 	}
 }

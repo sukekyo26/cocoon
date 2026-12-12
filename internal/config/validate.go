@@ -242,7 +242,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Ports != nil {
 		w.Ports.validate(a.At("ports"))
 	}
-	CheckMapKeys(a.At("env"), w.Env, rxEnvKey, "env")
+	CheckMapKeys(a.At("env"), w.Env, rxEnvKey)
 	if w.Apt != nil {
 		w.Apt.validate(a.At("apt"))
 	}
@@ -490,11 +490,11 @@ func validateSkel(a *Accumulator, entries []SkelEntry) {
 	seenTgt := map[string]int{}
 	for i, e := range entries {
 		idx := fmt.Sprintf("%d", i)
-		checkSkelPath(a.At(idx, "source"), e.Source, "source")
+		checkSkelPath(a.At(idx, "source"), e.Source)
 		if strings.HasSuffix(e.Target, "/") {
 			a.AddCode("err_field_skel_target_trailing_slash", nil, idx, "target")
 		} else {
-			checkSkelPath(a.At(idx, "target"), e.Target, "target")
+			checkSkelPath(a.At(idx, "target"), e.Target)
 		}
 		if prev, dup := seenSrc[e.Source]; dup && e.Source != "" {
 			a.AddCode("err_field_skel_source_duplicates", []any{prev}, idx, "source")
@@ -578,28 +578,28 @@ func (w *Workspace) validatePasswordSudoVsNoNewPrivileges(a *Accumulator) {
 	}
 }
 
-func checkSkelPath(a *Accumulator, p, label string) {
+func checkSkelPath(a *Accumulator, p string) {
 	switch {
 	case p == "":
-		a.AddCode("err_field_skel_path_empty", []any{label})
+		a.AddCode("err_field_skel_path_empty", nil)
 	case strings.HasPrefix(p, "/"):
-		a.AddCode("err_field_skel_path_relative", []any{label})
+		a.AddCode("err_field_skel_path_relative", nil)
 	case strings.HasPrefix(p, "~"):
-		a.AddCode("err_field_skel_path_tilde", []any{label})
+		a.AddCode("err_field_skel_path_tilde", nil)
 	case strings.HasPrefix(p, "-"):
-		a.AddCode("err_field_skel_path_dash", []any{label})
+		a.AddCode("err_field_skel_path_dash", nil)
 	case strings.Contains(p, ":"):
-		a.AddCode("err_field_skel_path_colon", []any{label})
+		a.AddCode("err_field_skel_path_colon", nil)
 	case containsWhitespaceOrCtrl(p):
-		a.AddCode("err_field_skel_path_whitespace", []any{label})
+		a.AddCode("err_field_skel_path_whitespace", nil)
 	default:
 		for _, seg := range strings.Split(p, "/") {
 			if seg == ".." {
-				a.AddCode("err_field_skel_path_dotdot_segments", []any{label})
+				a.AddCode("err_field_skel_path_dotdot_segments", nil)
 				return
 			}
 			if seg == "" {
-				a.AddCode("err_field_skel_path_empty_segments", []any{label})
+				a.AddCode("err_field_skel_path_empty_segments", nil)
 				return
 			}
 		}
@@ -790,8 +790,8 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 			a.AddCode("err_field_shell_default_oneof", []any{strings.Join(SupportedShells, `", "`)}, "default")
 		}
 	}
-	CheckMapKeys(a.At("aliases"), s.Aliases, rxAliasKey, "container.shell.aliases")
-	CheckMapKeys(a.At("env"), s.Env, rxShellEnvKey, "container.shell.env")
+	CheckMapKeys(a.At("aliases"), s.Aliases, rxAliasKey)
+	CheckMapKeys(a.At("env"), s.Env, rxShellEnvKey)
 	// Values flow verbatim into the Dockerfile heredoc that writes the shell
 	// rc (shellrc.RenderDockerfileBlock). $ / backtick stay legal so $HOME and
 	// $(cmd) expand, but an embedded newline would let the value forge a
@@ -1099,7 +1099,7 @@ func (w *Workspace) validateServices(a *Accumulator) {
 			scope.AddCode("err_field_image_empty", nil, "image")
 		}
 		if spec.Env != nil {
-			CheckMapKeys(scope.At("env"), spec.Env, rxEnvKey, "services.env")
+			CheckMapKeys(scope.At("env"), spec.Env, rxEnvKey)
 		}
 		if HasDuplicates(spec.DependsOn) {
 			scope.AddCode("err_field_depends_on_duplicate_entries", nil, "depends_on")
@@ -1152,10 +1152,10 @@ func (sm *SidecarMount) validate(a *Accumulator) {
 }
 
 // CheckMapKeys records a FieldError for every key of m that fails rx.
-func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp, label string) {
+func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp) {
 	for k := range m {
 		if !rx.MatchString(k) {
-			a.AddCode("err_field_map_key_pattern", []any{label, k, rx.String()}, k)
+			a.AddCode("err_field_map_key_pattern", []any{rx.String()}, k)
 		}
 	}
 }

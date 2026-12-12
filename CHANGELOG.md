@@ -108,6 +108,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   `.cocoon/plugins/` keeps the old warning until you add `arches` to its
   `plugin.toml`.
 
+- Fix validation errors in `plugin.toml` and `cocoon.toml` that named the
+  field twice. `install.volumes: volumes contains duplicate entries` now
+  reads `install.volumes: contains duplicate entries`, and
+  `ports.forward.0.target: target must be an integer` reads
+  `ports.forward.0.target: must be an integer`.
+
 ## [0.20.0] - 2026-10-07
 
 ### Added

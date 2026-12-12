@@ -1,0 +1,69 @@
+package config_test
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
+)
+
+// TestValidationError_NamesLocationOnce pins that a field error is rendered
+// with its location once, from the Accumulator, and that the message itself
+// formats cleanly (no `%!` verbs) in both catalogs.
+func TestValidationError_NamesLocationOnce(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		body   string
+		wantEN string
+		wantJA string
+	}{
+		{
+			name:   "map key pattern",
+			body:   pluginsTestWorkspace("[env]\n\"BAD-KEY\" = \"x\""),
+			wantEN: `env.BAD-KEY: key does not match pattern "^[A-Za-z_][A-Za-z0-9_]*$"`,
+			wantJA: `env.BAD-KEY: キーがパターン "^[A-Za-z_][A-Za-z0-9_]*$" に一致しません`,
+		},
+		{
+			name:   "skel path relative",
+			body:   pluginsTestWorkspace("[[container.skel]]\nsource = \"/abs\"\ntarget = \".x\""),
+			wantEN: "container.skel.0.source: must be relative (no leading /)",
+			wantJA: "container.skel.0.source: 相対パスにしてください (先頭の / は不可)。",
+		},
+		{
+			name:   "port must be integer",
+			body:   pluginsTestWorkspace("[ports]\nforward = [{ target = \"x\" }]"),
+			wantEN: "ports.forward.0.target: must be an integer",
+			wantJA: "ports.forward.0.target: 整数である必要があります",
+		},
+		{
+			name: "options extra value unsafe",
+			body: pluginsTestWorkspace("[plugins]\nenable = [\"android-sdk=14742923\"]\n\n" +
+				"[plugins.options]\nandroid-sdk = { platform = \"$x\" }"),
+			wantEN: `plugins.options.android-sdk.platform: contains unsafe character '$'`,
+			wantJA: `plugins.options.android-sdk.platform: 安全でない文字 '$' が含まれています`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tmp := t.TempDir() + "/ws.toml"
+			require.NoError(t, os.WriteFile(tmp, []byte(tc.body), 0o600))
+			_, err := config.LoadWorkspace(tmp)
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			for _, c := range []struct {
+				cat  *i18n.Catalog
+				want string
+			}{{i18n.New(i18n.LangEN), tc.wantEN}, {i18n.New(i18n.LangJA), tc.wantJA}} {
+				got := strings.TrimPrefix(ve.Localize(c.cat), tmp+": ")
+				require.NotContains(t, got, "%!")
+				require.True(t, strings.HasPrefix(got, c.want), "got  %q\nwant prefix %q", got, c.want)
+			}
+		})
+	}
+}
