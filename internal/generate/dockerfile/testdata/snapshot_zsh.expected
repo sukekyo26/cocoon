@@ -707,7 +707,9 @@ ENV PATH="/home/${USERNAME}/.cargo/bin:$PATH"
 # volume when the volume's stamp differs. Runs before the shell history
 # setup so no history file lands in a snapshot. The snapshot is root-owned
 # so the usermod -u of a uid remap leaves it alone instead of copying it
-# into the container's writable layer.
+# into the container's writable layer. The stamp is moved out of the
+# snapshot: a partial copy must not carry it into the volume, or the next
+# start would skip the retry.
 RUN stamp="$(cat /proc/sys/kernel/random/uuid)" && \
     for d in .local .proto; do \
       mkdir -p "$HOME/$d" && \
@@ -717,7 +719,7 @@ USER root
 RUN mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
     for d in .local .proto; do \
       cp -R --preserve=mode,timestamps,links "/home/${USERNAME}/$d" "/home/${USERNAME}/.image-sync/files/$d" && \
-      cp "/home/${USERNAME}/$d/.cocoon-image-stamp" "/home/${USERNAME}/.image-sync/stamps/$d" || exit 1; \
+      mv "/home/${USERNAME}/.image-sync/files/$d/.cocoon-image-stamp" "/home/${USERNAME}/.image-sync/stamps/$d" || exit 1; \
     done
 USER ${USERNAME}
 

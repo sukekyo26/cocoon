@@ -456,4 +456,23 @@ func TestEntrypoint_ImageSyncFailureWarnsAndStarts(t *testing.T) {
 	if got := readFile(t, filepath.Join(home, ".fonts", "a.ttf")); got != "font" {
 		t.Errorf("other volume not refreshed after one failed: %q", got)
 	}
+
+	// The next start retries; once the cause is fixed the copy goes through.
+	r = runEntrypointAsUser(t, home)
+	if !strings.Contains(r.stderr, "could not refresh ~/.bun") {
+		t.Errorf("second start with the cause unfixed did not retry:\n%s", r.stderr)
+	}
+	if err := os.Chmod(unreadable, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r = runEntrypointAsUser(t, home)
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Fatalf("start after the fix: exit = %d, stderr = %q", r.exitCode, r.stderr)
+	}
+	if got := readFile(t, filepath.Join(home, ".bun", "bin", "bun")); got != "new" {
+		t.Errorf("bun after the fix = %q, want %q", got, "new")
+	}
+	if got := readFile(t, filepath.Join(home, ".bun", ".cocoon-image-stamp")); got != "s2\n" {
+		t.Errorf("stamp after the fix = %q, want %q", got, "s2\n")
+	}
 }

@@ -1481,6 +1481,10 @@ func TestGenerate_ImageSyncDirs(t *testing.T) {
 			require.Equal(t, 2, strings.Count(got, "for d in "), got)
 			snapshot := `cp -R --preserve=mode,timestamps,links "/home/${USERNAME}/$d" "/home/${USERNAME}/.image-sync/files/$d"`
 			require.Equal(t, 1, strings.Count(got, snapshot), got)
+			// The stamp must leave the snapshot right after it is taken: a
+			// partial copy would otherwise bring the new stamp into the volume
+			// and the next start would not retry.
+			require.Contains(t, got, snapshot+` && \`+"\n"+`      mv "/home/${USERNAME}/.image-sync/files/$d/.cocoon-image-stamp" "/home/${USERNAME}/.image-sync/stamps/$d" || exit 1;`)
 			snapAt := strings.Index(got, snapshot)
 			rootAt := strings.LastIndex(got[:snapAt], "\nUSER ")
 			require.True(t, strings.HasPrefix(got[rootAt:], "\nUSER root\n"), "snapshot RUN must run as root")
