@@ -2,7 +2,6 @@ package e2escript_test
 
 import (
 	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -35,14 +34,12 @@ func runNonInteractivePathCheck(t *testing.T, imageDirs, loginPath, cPath, shPat
 	bash := "#!/bin/sh\nif [ \"$1\" = -lic ]; then " + marked(loginPath) + "; else " + marked(cPath) + "; fi\n"
 	sh := "#!/bin/sh\n" + marked(shPath) + "\n"
 	for name, body := range map[string]string{"bash": bash, "sh": sh} {
-		if err = os.WriteFile(filepath.Join(fakes, name), []byte(body), 0o700); err != nil { //nolint:gosec // test fake must be executable
-			t.Fatal(err)
-		}
+		writeFake(t, filepath.Join(fakes, name), body)
 	}
 	cmd := exec.CommandContext(t.Context(), bashPath, script, "bash") //nolint:gosec // repo-internal script
 	cmd.Env = []string{"PATH=" + fakes + ":" + imageDirs}
 	cmd.Stdin = strings.NewReader("")
-	outB, err := cmd.CombinedOutput()
+	outB, err := combinedOutput(cmd)
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
