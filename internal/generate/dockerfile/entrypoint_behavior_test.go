@@ -62,7 +62,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		t.Skip("bash not on PATH")
 	}
 	realBin := map[string]string{}
-	for _, name := range []string{"cut", "cp", "mkdir"} {
+	for _, name := range []string{"cut", "tar", "mkdir"} {
 		p, lookErr := exec.LookPath(name)
 		if lookErr != nil {
 			t.Skip(name + " not on PATH")
@@ -84,7 +84,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	// bodies run after the per-stub log line. id reports root for the bare
 	// `id -u` (so the script takes the root path) unless asUser, and 1000 for
 	// the user lookups; getent yields a passwd line so $user_home resolves;
-	// cut, cp and mkdir delegate to the real binaries so `getent | cut` and
+	// cut, tar and mkdir delegate to the real binaries so `getent | cut` and
 	// the image-sync copy work under PATH=stubDir.
 	bodies := map[string]string{
 		"id": "if [ \"$1\" = \"-u\" ] && [ -z \"$2\" ]; then echo " + bareUID + "; exit 0; fi\n" +
@@ -93,7 +93,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		"getent":   "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::/home/developer:/bin/bash\"; fi",
 		"stat":     "echo 1000",
 		"cut":      "exec " + realBin["cut"] + " \"$@\"",
-		"cp":       "exec " + realBin["cp"] + " \"$@\"",
+		"tar":      "exec " + realBin["tar"] + " \"$@\"",
 		"mkdir":    "exec " + realBin["mkdir"] + " \"$@\"",
 		"usermod":  "",
 		"groupmod": "",
@@ -284,6 +284,30 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 	}
 }
 
+// packSnapshots turns each ~/.image-sync/files/<name>/ tree written by
+// writeTree into the <name>.tar the image ships, keeping modes.
+func packSnapshots(t *testing.T, home string) {
+	t.Helper()
+	files := filepath.Join(home, ".image-sync", "files")
+	entries, err := os.ReadDir(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(files, e.Name())
+		out, tarErr := exec.CommandContext(t.Context(), "tar", "-C", dir, "-cf", dir+".tar", ".").CombinedOutput()
+		if tarErr != nil {
+			t.Fatalf("pack %s: %v\n%s", dir, tarErr, out)
+		}
+		if rmErr := os.RemoveAll(dir); rmErr != nil {
+			t.Fatal(rmErr)
+		}
+	}
+}
+
 func readFile(t *testing.T, p string) string {
 	t.Helper()
 	b, err := os.ReadFile(p) //nolint:gosec // test-owned temp path
@@ -358,6 +382,7 @@ func TestEntrypoint_ImageSync(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			home := t.TempDir()
 			writeTree(t, home, tc.files)
+			packSnapshots(t, home)
 			r := runEntrypointAsUser(t, home)
 			if r.exitCode != 0 || r.stderr != "" {
 				t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -380,14 +405,14 @@ func TestEntrypoint_ImageSyncAbsentIsNoop(t *testing.T) {
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
 	}
-	if logHasCmd(r.log, "cp") {
-		t.Errorf("cp ran without ~/.image-sync\nlog:\n%s", r.log)
+	if logHasCmd(r.log, "tar") {
+		t.Errorf("tar ran without ~/.image-sync\nlog:\n%s", r.log)
 	}
 }
 
-// TestEntrypoint_ImageSyncReplacesSymlink pins --remove-destination: a
-// symlink in the volume is replaced by the image file, and the link's target
-// outside the volume is left untouched.
+// TestEntrypoint_ImageSyncReplacesSymlink pins that a symlink in the volume
+// is replaced by the image file, and the link's target outside the volume is
+// left untouched.
 //
 //nolint:paralleltest // subprocess + PATH stubs
 func TestEntrypoint_ImageSyncReplacesSymlink(t *testing.T) {
@@ -397,6 +422,7 @@ func TestEntrypoint_ImageSyncReplacesSymlink(t *testing.T) {
 		".image-sync/files/.proto/bin/proto": "new",
 		".image-sync/stamps/.proto":          "s2\n",
 	})
+	packSnapshots(t, home)
 	writeTree(t, filepath.Dir(outside), map[string]string{"outside": "keep"})
 	if err := os.MkdirAll(filepath.Join(home, ".proto", "bin"), 0o750); err != nil {
 		t.Fatal(err)
@@ -437,7 +463,8 @@ func TestEntrypoint_ImageSyncFailureWarnsAndStarts(t *testing.T) {
 		".image-sync/files/.fonts/a.ttf": "font",
 		".image-sync/stamps/.fonts":      "s2\n",
 	})
-	unreadable := filepath.Join(home, ".image-sync", "files", ".bun", "bin", "bun")
+	packSnapshots(t, home)
+	unreadable := filepath.Join(home, ".image-sync", "files", ".bun.tar")
 	if err := os.Chmod(unreadable, 0o000); err != nil {
 		t.Fatal(err)
 	}
@@ -474,5 +501,75 @@ func TestEntrypoint_ImageSyncFailureWarnsAndStarts(t *testing.T) {
 	}
 	if got := readFile(t, filepath.Join(home, ".bun", ".cocoon-image-stamp")); got != "s2\n" {
 		t.Errorf("stamp after the fix = %q, want %q", got, "s2\n")
+	}
+}
+
+// TestEntrypoint_ImageSyncReplacesDirSymlink pins that a symlink in the volume
+// where the snapshot has a directory is replaced by a directory, so the copy
+// never writes into the link's target outside the volume.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncReplacesDirSymlink(t *testing.T) {
+	home := t.TempDir()
+	outside := t.TempDir()
+	writeTree(t, home, map[string]string{
+		".image-sync/files/.proto/bin/proto": "new",
+		".image-sync/stamps/.proto":          "s2\n",
+	})
+	packSnapshots(t, home)
+	writeTree(t, outside, map[string]string{"proto": "keep"})
+	if err := os.MkdirAll(filepath.Join(home, ".proto"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(home, ".proto", "bin")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	r := runEntrypointAsUser(t, home)
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+	}
+	if fi, err := os.Lstat(link); err != nil || !fi.IsDir() {
+		t.Errorf("volume entry is not a directory (err %v)", err)
+	}
+	if got := readFile(t, filepath.Join(link, "proto")); got != "new" {
+		t.Errorf("volume file = %q, want %q", got, "new")
+	}
+	if got := readFile(t, filepath.Join(outside, "proto")); got != "keep" {
+		t.Errorf("symlink target was overwritten: %q", got)
+	}
+}
+
+// TestEntrypoint_ImageSyncTruncatedSnapshotKeepsStamp pins that a copy that
+// fails part way (a truncated snapshot) warns and leaves the volume's stamp
+// stale, so the next start copies again.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncTruncatedSnapshotKeepsStamp(t *testing.T) {
+	home := t.TempDir()
+	writeTree(t, home, map[string]string{
+		".image-sync/files/.bun/a": "first",
+		".image-sync/files/.bun/b": strings.Repeat("x", 64*1024),
+		".image-sync/stamps/.bun":  "s2\n",
+		".bun/.cocoon-image-stamp": "s1\n",
+	})
+	packSnapshots(t, home)
+	snap := filepath.Join(home, ".image-sync", "files", ".bun.tar")
+	fi, err := os.Stat(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(snap, fi.Size()/2); err != nil {
+		t.Fatal(err)
+	}
+	r := runEntrypointAsUser(t, home)
+	if r.exitCode != 0 {
+		t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
+	}
+	if !strings.Contains(r.stderr, "could not refresh ~/.bun") {
+		t.Errorf("stderr missing the warning:\n%s", r.stderr)
+	}
+	if got := readFile(t, filepath.Join(home, ".bun", ".cocoon-image-stamp")); got != "s1\n" {
+		t.Errorf("stamp after a partial copy = %q, want the old %q", got, "s1\n")
 	}
 }

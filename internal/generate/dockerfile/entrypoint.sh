@@ -28,12 +28,8 @@ COCOON_WORKSPACE="${COCOON_WORKSPACE:-/home/${COCOON_USER}/workspace}"
 # LIMIT: files the old image had and the new one dropped stay in the volume
 # (they cannot be told apart from the user's files). Clean the volume if they
 # get in the way.
-# LIMIT: the snapshot is root-owned, so a file in it that others cannot read
-# fails the copy into the warning path. Make it readable if a plugin needs one.
 # LIMIT: a command exec'd into the container while the copy runs can see a
-# half-written file (e.g. "Text file busy"). The copy runs once per build.
-# LIMIT: --remove-destination is GNU cp; every supported base image is
-# Debian-family. Revisit if a non-GNU base image is allowed.
+# half-written file. The copy runs once per build.
 if [ "$(id -u)" -ne 0 ]; then
   shopt -s nullglob dotglob
   for stamp_file in "$HOME"/.image-sync/stamps/*; do
@@ -47,10 +43,10 @@ if [ "$(id -u)" -ne 0 ]; then
     if [ "$want" = "$have" ]; then
       continue
     fi
-    # --remove-destination replaces a symlink in the volume instead of
-    # writing through it to the link's target.
+    # tar replaces a symlink in the volume instead of writing through it to
+    # the link's target, and keeps the modes of files only the user may read.
     if mkdir -p "$dst" &&
-      cp -a --remove-destination "$HOME/.image-sync/files/$name/." "$dst/" &&
+      tar -C "$dst" --no-same-owner -xpf "$HOME/.image-sync/files/$name.tar" &&
       printf '%s\n' "$want" >"$dst/.cocoon-image-stamp"; then
       :
     else
