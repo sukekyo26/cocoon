@@ -265,11 +265,43 @@ USER ${USERNAME}
 {{ . }}
 
 {{ end -}}
+# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l),
+# dropping the ENV PATH above. Put back the image's dirs that are missing;
+# root is left alone so it never runs from a dir the user can write.
+USER root
+RUN <<'COCOON_PATH_BLOCK'
+set -eu
+f=/etc/profile.d/cocoon-path.sh
+printf "cocoon_image_path='%s'\n" "$(printf '%s' "$PATH" | sed "s/'/'\\\\''/g")" >"$f"
+cat >>"$f" <<'COCOON_PATH_SH'
+if [ "$(command -p id -u)" != 0 ]; then
+  PATH=$(
+    set -f
+    IFS=:
+    add=
+    for dir in $cocoon_image_path; do
+      [ -n "$dir" ] || continue
+      case ":$add${PATH-}:" in
+        *":$dir:"*) ;;
+        *) add="$add$dir:" ;;
+      esac
+    done
+    if [ -n "${PATH-}" ]; then
+      printf '%s' "$add$PATH"
+    else
+      printf '%s' "${add%:}"
+    fi
+  )
+  export PATH
+fi
+unset cocoon_image_path
+COCOON_PATH_SH
+COCOON_PATH_BLOCK
+
 # Entrypoint: runs as root to remap UID/GID to the host owner, then drops
 # privileges to ${USERNAME} and re-execs itself. The unprivileged re-entry
 # copies the ~/.image-sync snapshots into their volumes once per image build
 # before exec'ing CMD.
-USER root
 COPY .devcontainer/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
