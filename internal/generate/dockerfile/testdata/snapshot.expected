@@ -143,10 +143,11 @@ RUN mkdir -p "$HOME/.cocoon" && \
     printf '# cocoon: persisted shell rc (fish). Edit freely; survives container rebuild.\n' \
         > "$HOME/.cocoon/.shellrc.fish"
 
-# Enable bash completion
-RUN echo 'if [ -f /usr/share/bash-completion/bash_completion ]; then' >> "$HOME/.bashrc" && \
+# Enable bash completion unless the rc file (e.g. the skel copy) already does
+RUN grep -Eq '^[^#]*(^|[;&|[:space:]])(\.|source)[[:space:]]+"?(/usr/share/bash-completion/bash_completion|/etc/bash_completion)("|;|[[:space:]]|$)' "$HOME/.bashrc" || { \
+    echo 'if [ -f /usr/share/bash-completion/bash_completion ]; then' >> "$HOME/.bashrc" && \
     echo '  . /usr/share/bash-completion/bash_completion' >> "$HOME/.bashrc" && \
-    echo 'fi' >> "$HOME/.bashrc"
+    echo 'fi' >> "$HOME/.bashrc"; }
 
 # CA bundle env vars for tools that read them directly.
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
@@ -666,12 +667,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 #   RC_SYNTAX : "posix" (bash/zsh) or "fish"
 set -euo pipefail
 
+# UV_NO_MODIFY_PATH: the installer would otherwise add its own
+# `. "$HOME/.local/bin/env"` to every shell's rc, duplicating the lines below.
 if [ -n "$PIN" ]; then
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    "https://astral.sh/uv/${PIN}/install.sh" | bash
+    "https://astral.sh/uv/${PIN}/install.sh" | UV_NO_MODIFY_PATH=1 bash
 else
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://astral.sh/uv/install.sh | bash
+    https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 bash
 fi
 
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
@@ -690,29 +693,13 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 #!/usr/bin/env bash
 # Install Rust toolchain via rustup (https://github.com/rust-lang/rustup)
 #
-# Inputs (env):
-#   RC_FILE   : absolute path to the user's login-shell rc file
-#   RC_SYNTAX : "posix" (bash/zsh) or "fish"
+# rustup itself adds `. "$HOME/.cargo/env"` to ~/.profile, ~/.bashrc and
+# ~/.zshenv, and conf.d/rustup.fish for fish, so this script writes no rc
+# line of its own (it would duplicate rustup's).
 set -euo pipefail
 
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
   https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --component clippy --component rustfmt
-
-if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
-  # rustup writes both env (POSIX) and env.fish. Fall back to a literal PATH
-  # extension if env.fish is somehow absent so the plugin stays robust across
-  # rustup versions.
-  if [ -f "$HOME/.cargo/env.fish" ]; then
-    # shellcheck disable=SC2016
-    echo 'source "$HOME/.cargo/env.fish"' >>"$RC_FILE"
-  else
-    # shellcheck disable=SC2016
-    echo 'set -gx PATH $HOME/.cargo/bin $PATH' >>"$RC_FILE"
-  fi
-else
-  # shellcheck disable=SC2016
-  echo '. "$HOME/.cargo/env"' >>"$RC_FILE"
-fi
 COCOON_PLUGIN_EOF
 ENV PATH="/home/${USERNAME}/.cargo/bin:$PATH"
 

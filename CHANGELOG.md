@@ -16,6 +16,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   binaries reach through their HTTPS calls and JSON decoding (release check,
   plugin resolution).
 
+- Fix the generated Dockerfile writing the same setting twice into the login
+  shell's rc file: the `bun` and `uv` installers no longer add their own PATH
+  lines next to the plugin's, the `rust` plugin leaves the
+  `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
+  the bash completion block is added only when `~/.bashrc` does not load
+  bash-completion already (the Debian and Ubuntu default `.bashrc` does).
+
 ## [0.20.0] - 2026-10-07
 
 ### Added
