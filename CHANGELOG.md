@@ -102,6 +102,20 @@ adheres to [Semantic Versioning](https://semver.org/).
   notice if the file changes. Pin the version before setting the checksum:
   without a pin, the next release no longer matches.
 
+- **BREAKING**: Change the `rtk` plugin to install the static (musl) build on
+  arm64, as it does on amd64. The glibc build it installed before needs glibc
+  2.39, so it did not run on Debian 12 or Ubuntu 22.04. rtk publishes the
+  static arm64 build from 1.2.0, so on arm64 a version before 1.2.0 now stops
+  the build before the download, with both the `installer` and `binary`
+  methods, and `cocoon lock` stops on such a pin on any host, as the release
+  has no file to record a checksum for. `cocoon.lock` now records the static
+  build's checksum for arm64: a lock written before this change makes the
+  `binary` method stop on arm64 with a checksum mismatch, and a lock that holds
+  a version before 1.2.0 for `rtk` or `rtk=latest` makes the build stop as
+  above. For either, delete rtk's `[[plugins]]` entry in `cocoon.lock` and run
+  `cocoon lock`; replace a `checksum_arm64` you set in
+  `[plugins.options].rtk` with the static build's value.
+
 ### Fixed
 
 - Fix root running a user-writable plugin directory before the system

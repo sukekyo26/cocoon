@@ -200,10 +200,12 @@ func TestPluginContracts(t *testing.T) {
 				// binary method (install.binary.sh)
 				"github.com/rtk-ai/rtk", "sha256sum -c -", "checksums.txt",
 				"dpkg --print-architecture",
+				// arm64 takes the static build; the glibc one needs glibc 2.39
+				"aarch64-unknown-linux-musl",
 				// method-aware fail-fast
 				`COCOON_INSTALL_METHOD`,
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{"aarch64-unknown-linux-gnu"}, noPlaceholders...), noApiNoJq...),
 		},
 		{
 			id: "docker-cli", name: "Docker CLI",

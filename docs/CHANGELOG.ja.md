@@ -85,6 +85,18 @@ cocoon の主要な変更を記録します。フォーマットは
   公開した値と照らしたものではない。後のビルドでファイルが変わったことに気付けるだけである。
   checksum は版を pin してから設定する (pin なしでは次のリリースで合わなくなる)。
 
+- **BREAKING**: `rtk` プラグインを、arm64 でも amd64 と同じ静的リンク (musl) のビルドを
+  入れるよう変更。これまで入れていた glibc のビルドは glibc 2.39 を要るため、Debian 12 と
+  Ubuntu 22.04 では動かなかった。rtk が arm64 の静的リンクのビルドを出すのは 1.2.0 からなので、
+  arm64 で 1.2.0 より前の版は、`installer`・`binary` のどちらの method でもダウンロードの
+  前にビルドを止めるようになった。リリースに checksum を記録するファイルが無いため、
+  `cocoon lock` もそのような pin ではホストによらず止まる。`cocoon.lock` は arm64 に静的
+  リンクのビルドの checksum を記録するようになった。この変更より前に書いた lock では
+  `binary` の method が arm64 で checksum の不一致で止まり、`rtk` や `rtk=latest` に
+  1.2.0 より前の版を記録した lock では上のとおりビルドが止まる。どちらも、`cocoon.lock` の
+  rtk の `[[plugins]]` を消して `cocoon lock` を実行する。`[plugins.options].rtk` に
+  `checksum_arm64` を設定しているなら、静的リンクのビルドの値に替える。
+
 ### 修正
 
 - root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
