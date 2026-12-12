@@ -204,11 +204,12 @@ TOOL_HOME = "/opt/tool"
 
 The build expands `$VAR` / `${VAR}` from the image's earlier `ENV` and `ARG` (`$PATH`, `${USERNAME}`) and runs nothing, so these are rejected with a hint:
 
-- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; `HOME`, `USER` and `COCOON_*`.
+- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; `HOME`, `USER`, `USERNAME` and `COCOON_*` (`USERNAME` is the build argument that the later `USER`, `WORKDIR` and `RUN` steps read).
 - `$HOME` / `$USER` (also `${HOME}`, `${USER}`): empty during the build. Write `/home/${USERNAME}` / `${USERNAME}`. Longer names such as `$HOMEBREW_PREFIX` and `$USERNAME` are fine.
 - `$(cmd)` and backticks: not run; the text would stay literal.
 - `~` at the start or after a `:`: not expanded.
-- `"`, `\`, newline, carriage return: they would break the quoted `ENV` line.
+- `${...}` other than `${NAME}`, `${NAME:-word}` and `${NAME:+word}`, or one without its closing `}`: the build fails on it.
+- `"`, `\`, and control characters other than tab (newline, carriage return, NUL, …): they would break the quoted `ENV` line or the build.
 - A `PATH` without `$PATH` / `${PATH}`: it would replace the image `PATH`, so the later build steps and the entrypoint could not find their commands. Write `"$PATH:<dir>"`.
 
 **Root sees these too.** Append dirs the container user can write to (`"$PATH:<dir>"`); prepending one puts it before the system dirs in root's `PATH`, so a file the user drops there would run in place of a system command for root.

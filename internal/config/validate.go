@@ -23,6 +23,9 @@ var (
 	rxEnvRuntimeVar = regexp.MustCompile(`\$\{?(?:HOME|USER)\b`)
 	rxEnvTilde      = regexp.MustCompile(`(?:^|:)~`)
 	rxEnvPathRef    = regexp.MustCompile(`\$\{?PATH\b`)
+	// The ${...} forms the Dockerfile ENV documents; anything else (an
+	// unclosed brace, ${1}, ${X#y}) fails the build with "unsupported modifier".
+	rxEnvBraceRef = regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*(?::[-+][^}]*)?\}`)
 	// rxHomeFilesSegment: each path segment of a [home_files].files entry
 	// must consist only of POSIX portable filename chars (letters,
 	// digits, dot, hyphen, underscore). home_files paths flow into the
@@ -807,33 +810,64 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 	CheckMapValues(a.At("env"), s.Env, "\n\r", shellValueHazard)
 }
 
+// ContainerEnvKeyReserved reports whether k cannot be a [container.env] key:
+// HOME and USER belong to the container user, and COCOON_* and USERNAME are
+// set by cocoon. USERNAME is the Dockerfile ARG that the USER, WORKDIR and
+// RUN steps after the [container.env] ENV read, and an ENV of the same name
+// would win over it.
+func ContainerEnvKeyReserved(k string) bool {
+	return k == "HOME" || k == "USER" || k == "USERNAME" || strings.HasPrefix(k, "COCOON_")
+}
+
 // validateContainerEnv checks [container.env], whose values land quoted in a
 // Dockerfile ENV: the build expands $VAR / ${VAR} from earlier ENV and ARG
 // only, and runs no command. One error per key, keys in sorted order.
 func validateContainerEnv(a *Accumulator, env map[string]string) {
-	const (
-		unsafe = "\n\r\"\\"
-		hazard = "the value is written inside a double-quoted Dockerfile ENV"
-	)
+	const hazard = "the value is written inside a double-quoted Dockerfile ENV, and the build rejects control characters"
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		v := env[k]
+		bad := strings.IndexFunc(v, envUnsafeRune)
 		switch {
 		case !rxEnvKey.MatchString(k):
 			a.AddCode("err_field_map_key_pattern", []any{"container.env", k, rxEnvKey.String()}, k)
-		case k == "HOME" || k == "USER" || strings.HasPrefix(k, "COCOON_"):
+		case ContainerEnvKeyReserved(k):
 			a.AddCode("err_field_container_env_key_reserved", []any{k}, k)
-		case strings.ContainsAny(v, unsafe):
-			a.AddCode("err_field_map_value_unsafe_char", []any{rune(v[strings.IndexAny(v, unsafe)]), hazard}, k)
+		case bad >= 0:
+			a.AddCode("err_field_map_value_unsafe_char", []any{rune(v[bad]), hazard}, k)
 		case rxEnvRuntimeVar.MatchString(v):
 			a.AddCode("err_field_container_env_value_runtime_var", []any{rxEnvRuntimeVar.FindString(v)}, k)
 		case strings.Contains(v, "$(") || strings.Contains(v, "`"):
 			a.AddCode("err_field_container_env_value_command", nil, k)
 		case rxEnvTilde.MatchString(v):
 			a.AddCode("err_field_container_env_value_tilde", nil, k)
+		case !envBraceRefsWellFormed(v):
+			a.AddCode("err_field_container_env_value_brace", nil, k)
 		case k == "PATH" && !rxEnvPathRef.MatchString(v):
 			a.AddCode("err_field_container_env_path_replaces", nil, k)
 		}
 	}
+}
+
+// envUnsafeRune matches what would break the quoted ENV line or the build:
+// quote, backslash, DEL and every C0 control character except tab.
+func envUnsafeRune(r rune) bool {
+	return r == '"' || r == '\\' || r == 0x7f || (r < 0x20 && r != '\t')
+}
+
+// envBraceRefsWellFormed reports whether every "${" in v starts a
+// ${NAME}, ${NAME:-word} or ${NAME:+word}.
+func envBraceRefsWellFormed(v string) bool {
+	for i := strings.Index(v, "${"); i >= 0; {
+		if !rxEnvBraceRef.MatchString(v[i:]) {
+			return false
+		}
+		next := strings.Index(v[i+2:], "${")
+		if next < 0 {
+			break
+		}
+		i += 2 + next
+	}
+	return true
 }
 
 // VersionSpecLatest is the canonical floating enable-array version constraint.

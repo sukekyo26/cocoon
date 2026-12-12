@@ -810,10 +810,6 @@ func buildAptThirdParty(ctx *generate.WorkspaceContext) string {
 	return b.String()
 }
 
-// buildSkelCopies emits COPY directives that land under /etc/skel; the
-// subsequent `useradd -m` copies and chowns them to the new user (no
-// explicit chown needed). Inserted between pre_user_setup and useradd
-// while the build is still executing as root.
 // buildContainerEnv renders [container.env] as one ENV instruction with
 // sorted keys. It sits after the plugin installs so a PATH append lands
 // behind the plugins' PATH, and before the cocoon-path RUN so login shells
@@ -829,6 +825,10 @@ func buildContainerEnv(env map[string]string) string {
 	return "# [container.env]\nENV " + strings.Join(lines, " \\\n    ")
 }
 
+// buildSkelCopies emits COPY directives that land under /etc/skel; the
+// subsequent `useradd -m` copies and chowns them to the new user (no
+// explicit chown needed). Inserted between pre_user_setup and useradd
+// while the build is still executing as root.
 func buildSkelCopies(ctx *generate.WorkspaceContext) string {
 	entries := ctx.SkelEntries()
 	if len(entries) == 0 {
