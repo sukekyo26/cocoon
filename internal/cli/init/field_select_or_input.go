@@ -4,14 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/huh"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
@@ -37,11 +36,11 @@ type selectOrInputField struct {
 	focused  bool
 	validate func(string) error
 
-	theme  *huh.Theme
-	keymap huh.SelectKeyMap
-	width  int
-	height int
-	access bool
+	theme     huh.Theme
+	hasDarkBg bool
+	keymap    huh.SelectKeyMap
+	width     int
+	height    int
 }
 
 // newSelectOrInputField builds the field. otherLabel is the placeholder
@@ -67,10 +66,10 @@ func newSelectOrInputField(
 		focused:     false,
 		validate:    func(string) error { return nil },
 		theme:       nil,
+		hasDarkBg:   false,
 		keymap:      huh.SelectKeyMap{}, //nolint:exhaustruct // populated by WithKeyMap from huh.Form.
 		width:       0,
 		height:      0,
-		access:      false,
 	}
 
 	// Off-whitelist pre-fill lands on the input row with the value pre-typed.
@@ -120,8 +119,11 @@ func (f *selectOrInputField) Validate(fn func(string) error) *selectOrInputField
 func (*selectOrInputField) Init() tea.Cmd { return textinput.Blink }
 
 // Update routes keypresses and forwards stray messages to textinput.
-func (f *selectOrInputField) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	keymsg, ok := msg.(tea.KeyMsg)
+func (f *selectOrInputField) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
+	if bg, ok := msg.(tea.BackgroundColorMsg); ok {
+		f.hasDarkBg = bg.IsDark()
+	}
+	keymsg, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		// Forward non-key messages (e.g. cursor blink) to textinput only
 		// while the input row is active so its caret keeps blinking.
@@ -135,8 +137,8 @@ func (f *selectOrInputField) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	f.err = nil
 	// On the input row, printable keys (j/k/g/G included) are typed into the
 	// textinput rather than stolen by the vim Select nav keymap. Arrows, Enter
-	// and Tab are not KeyRunes, so they still flow through nav/submit below.
-	if f.cursor == len(f.suggestions) && keymsg.Type == tea.KeyRunes {
+	// and Tab carry no Text, so they still flow through nav/submit below.
+	if f.cursor == len(f.suggestions) && keymsg.Text != "" {
 		var cmd tea.Cmd
 		f.input, cmd = f.input.Update(keymsg)
 		return f, cmd
@@ -155,7 +157,7 @@ func (f *selectOrInputField) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return f, nil
 }
 
-func (f *selectOrInputField) handleNav(msg tea.KeyMsg) (tea.Cmd, bool) {
+func (f *selectOrInputField) handleNav(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	onInput := f.cursor == len(f.suggestions)
 	switch {
 	case key.Matches(msg, f.keymap.Up):
@@ -187,7 +189,7 @@ func (f *selectOrInputField) handleNav(msg tea.KeyMsg) (tea.Cmd, bool) {
 	return nil, false
 }
 
-func (f *selectOrInputField) handleSubmit(msg tea.KeyMsg) (tea.Cmd, bool) {
+func (f *selectOrInputField) handleSubmit(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch {
 	case key.Matches(msg, f.keymap.Prev):
 		return huh.PrevField, true
@@ -217,12 +219,12 @@ func (f *selectOrInputField) commit() tea.Cmd {
 func (f *selectOrInputField) activeStyles() *huh.FieldStyles {
 	theme := f.theme
 	if theme == nil {
-		theme = huh.ThemeCharm()
+		theme = huh.ThemeFunc(huh.ThemeCharm)
 	}
 	if f.focused {
-		return &theme.Focused
+		return &theme.Theme(f.hasDarkBg).Focused
 	}
-	return &theme.Blurred
+	return &theme.Theme(f.hasDarkBg).Blurred
 }
 
 // View shows the input row as a placeholder line when the cursor is
@@ -242,7 +244,7 @@ func (f *selectOrInputField) View() string {
 	}
 	if f.urlLine != "" {
 		urlStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.AdaptiveColor{Light: "#0066CC", Dark: "#7FDBFF"}).
+			Foreground(lipgloss.LightDark(f.hasDarkBg)(lipgloss.Color("#0066CC"), lipgloss.Color("#7FDBFF"))).
 			Underline(true)
 		sb.WriteString(urlStyle.Render(f.urlLine))
 		sb.WriteString("\n\n")
@@ -262,17 +264,18 @@ func (f *selectOrInputField) View() string {
 	}
 
 	if f.cursor == len(f.suggestions) {
-		f.input.PromptStyle = styles.TextInput.Prompt
-		f.input.Cursor.Style = styles.TextInput.Cursor
-		f.input.Cursor.TextStyle = styles.TextInput.CursorText
-		f.input.TextStyle = styles.TextInput.Text
-		f.input.PlaceholderStyle = styles.TextInput.Placeholder
+		st := f.input.Styles()
+		st.Cursor.Color = styles.TextInput.Cursor.GetForeground()
+		st.Focused.Prompt = styles.TextInput.Prompt
+		st.Focused.Text = styles.TextInput.Text
+		st.Focused.Placeholder = styles.TextInput.Placeholder
+		f.input.SetStyles(st)
 		f.input.Placeholder = f.otherLabel
 		w := maxW - cw - 1
 		if w < 8 {
 			w = 8
 		}
-		f.input.Width = w
+		f.input.SetWidth(w)
 		sb.WriteString(lipgloss.JoinHorizontal(lipgloss.Left, cursorIndicator, f.input.View()))
 	} else {
 		sb.WriteString(lipgloss.JoinHorizontal(lipgloss.Left, pad, styles.UnselectedOption.Render(f.otherLabel)))
@@ -320,10 +323,7 @@ func (f *selectOrInputField) KeyBinds() []key.Binding {
 }
 
 // WithTheme injects huh's theme.
-func (f *selectOrInputField) WithTheme(t *huh.Theme) huh.Field { f.theme = t; return f }
-
-// WithAccessible toggles screen-reader mode.
-func (f *selectOrInputField) WithAccessible(b bool) huh.Field { f.access = b; return f }
+func (f *selectOrInputField) WithTheme(t huh.Theme) huh.Field { f.theme = t; return f }
 
 // WithKeyMap pulls navigation from huh's Select profile.
 func (f *selectOrInputField) WithKeyMap(k *huh.KeyMap) huh.Field { f.keymap = k.Select; return f }
@@ -349,9 +349,6 @@ func (f *selectOrInputField) GetValue() any {
 // Run keeps the type compatible with `(huh.Field).Run()` even though
 // promptForMissing always wraps it in runSingleFieldForm.
 func (f *selectOrInputField) Run() error {
-	if f.access {
-		return f.RunAccessible(os.Stdout, os.Stdin)
-	}
 	if err := huh.NewForm(huh.NewGroup(f)).Run(); err != nil {
 		return fmt.Errorf("selectOrInputField form: %w", err)
 	}

@@ -6,7 +6,7 @@ import (
 	"os"
 	"regexp"
 
-	"github.com/charmbracelet/huh"
+	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
 	"github.com/sukekyo26/cocoon/internal/aptcategories"
