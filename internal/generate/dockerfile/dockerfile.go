@@ -2,6 +2,7 @@
 package dockerfile
 
 import (
+	"cmp"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -349,11 +350,6 @@ WORKDIR /home/${USERNAME}/{{ .WorkspaceDir }}
 
 // Generate produces Dockerfile contents.
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
-	root := opts.WorkspaceRoot
-	if root == "" {
-		root = ctx.ProjectDir
-	}
-
 	customVols := ctx.CustomVolumes()
 	customVolPaths := make([]string, 0, len(customVols))
 	for _, k := range slices.Sorted(maps.Keys(customVols)) {
@@ -424,7 +420,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		LocaleSedScript:        localeSed,
 		LocaleLang:             lang,
 		LocaleLanguage:         language,
-		RepoDir:                pickRepoDir(opts.RepoDir, root),
+		RepoDir:                pickRepoDir(opts.RepoDir, cmp.Or(opts.WorkspaceRoot, ctx.ProjectDir)),
 		LoginShellPath:         ctx.LoginShellPath(),
 		RCFilePath:             rcPath,
 		CustomShellRC:          customShellRC,
