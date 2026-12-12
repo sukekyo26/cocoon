@@ -591,7 +591,7 @@ if [ "$rc_check_rc" -ne 0 ]; then
   docker run --rm -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" -c \
     'for f in .bashrc .profile .zshenv .zshrc .config/fish/config.fish .config/fish/conf.d/*.fish; do
        [ -f "$f" ] && { echo "== ~/$f"; cat -n "$f"; }
-     done'
+     done; true'
   echo "::endgroup::"
   exit 1
 fi
