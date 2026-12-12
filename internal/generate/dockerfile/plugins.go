@@ -335,6 +335,32 @@ func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []stri
 	return out
 }
 
+// collectImageSyncDirs returns the home-relative dirs whose image files the
+// entrypoint refreshes into their named volumes: ~/.local first, then each
+// enabled plugin's [install].refresh_volumes in `enabled` order, deduplicated.
+// plugin validation restricts these names to [A-Za-z0-9_.-], so they are
+// safe to splice unquoted into the Dockerfile RUN.
+// LIMIT: each snapshot duplicates its dir in the image (bun ~100M, nerd-fonts
+// ~200M). Move the files instead if image size becomes a problem; that needs
+// the move inside each install RUN.
+func collectImageSyncDirs(plugins map[string]*plugin.Plugin, enabled []string) []string {
+	const homePrefix = "/home/${USERNAME}/"
+	out := []string{".local"}
+	for _, id := range enabled {
+		p, ok := plugins[id]
+		if !ok {
+			continue
+		}
+		for _, v := range p.Install.RefreshVolumes {
+			name := strings.TrimPrefix(v, homePrefix)
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
 type snippetGroups struct {
 	root, nonRoot, userPost []string
 }

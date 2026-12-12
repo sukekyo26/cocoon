@@ -42,10 +42,13 @@ var reservedVolumeNames = map[string]struct{}{
 // under a different volume name — would collide with the unconditional
 // `local:`/`cocoon:` mounts emitted by buildVolumeMounts and break
 // `docker compose up`. We reject them at gen time so the user sees a clear
-// error rather than a runtime mount conflict.
+// error rather than a runtime mount conflict. ~/.image-sync holds the image
+// snapshots docker-entrypoint.sh copies into volumes; a volume there would
+// hide them and silently stop the refresh.
 var reservedMountPaths = map[string]struct{}{
-	"/home/${USERNAME}/.local":  {},
-	"/home/${USERNAME}/.cocoon": {},
+	"/home/${USERNAME}/.local":      {},
+	"/home/${USERNAME}/.cocoon":     {},
+	"/home/${USERNAME}/.image-sync": {},
 }
 
 // Defaults applied to [container.resources] when the config file omits a

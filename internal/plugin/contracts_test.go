@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -679,4 +681,30 @@ func TestInstallersLeaveRCToPlugin(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCatalogRefreshVolumes pins which catalog plugins refresh a volume from
+// the image. Only plugins whose tool binary lives in the volume belong here;
+// self-updating trees (rust's toolchains) or user package dirs (node's
+// ~/.npm-global) would mix files of two versions if overwritten.
+func TestCatalogRefreshVolumes(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	entries, err := filepath.Glob(filepath.Join(pluginsDir, "*", "plugin.toml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
+	got := map[string][]string{}
+	for _, e := range entries {
+		p, err := plugin.Load(e)
+		require.NoError(t, err, e)
+		if len(p.Install.RefreshVolumes) > 0 {
+			got[filepath.Base(filepath.Dir(e))] = p.Install.RefreshVolumes
+		}
+	}
+	want := map[string][]string{
+		"bun":        {"/home/${USERNAME}/.bun"},
+		"proto":      {"/home/${USERNAME}/.proto"},
+		"nerd-fonts": {"/home/${USERNAME}/.fonts"},
+	}
+	require.Equal(t, want, got)
 }

@@ -14,6 +14,7 @@ var (
 	rxEnvKey              = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	rxBuildArg            = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 	rxPluginVolume        = regexp.MustCompile(`^/home/\$\{USERNAME\}/[^/]+$`)
+	rxRefreshVolume       = regexp.MustCompile(`^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -248,8 +249,39 @@ func (i *Install) validate(a *config.Accumulator) {
 			a.AddCode("err_pval_volume_pattern", []any{rxPluginVolume.String()}, "volumes", fmt.Sprintf("%d", idx))
 		}
 	}
+	i.validateRefreshVolumes(a)
 	i.validateMethods(a)
 	i.validateExtraVersions(a)
+}
+
+// refreshVolumeReservedNames are home entries a refresh volume must not be:
+// "." and ".." escape the home dir in the generated cp, and .image-sync is
+// where the image keeps the files the entrypoint copies from.
+//
+//nolint:gochecknoglobals // pin-down table for validation.
+var refreshVolumeReservedNames = map[string]struct{}{
+	".":           {},
+	"..":          {},
+	".image-sync": {},
+}
+
+// validateRefreshVolumes keeps refresh_volumes a subset of volumes whose
+// names are safe to splice unquoted into the generated Dockerfile RUN.
+func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
+	if config.HasDuplicates(i.RefreshVolumes) {
+		a.AddCode("err_pval_duplicate_entries", []any{"install.refresh_volumes"}, "refresh_volumes")
+	}
+	for idx, v := range i.RefreshVolumes {
+		loc := fmt.Sprintf("%d", idx)
+		name := v[strings.LastIndex(v, "/")+1:]
+		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxRefreshVolume.MatchString(v) {
+			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxRefreshVolume.String()}, "refresh_volumes", loc)
+			continue
+		}
+		if !slices.Contains(i.Volumes, v) {
+			a.AddCode("err_pval_refresh_volume_not_declared", []any{v}, "refresh_volumes", loc)
+		}
+	}
 }
 
 func (i *Install) validateExtraVersions(a *config.Accumulator) {

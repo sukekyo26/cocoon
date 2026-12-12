@@ -43,6 +43,7 @@ func TestGenerate_RejectsCustomVolumeOnReservedMountPath(t *testing.T) {
 	for _, path := range []string{
 		"/home/${USERNAME}/.local",
 		"/home/${USERNAME}/.cocoon",
+		"/home/${USERNAME}/.image-sync",
 	} {
 		ws := &config.Workspace{
 			Container: config.ContainerSpec{
@@ -106,6 +107,7 @@ func TestGenerate_RejectsPluginVolumeOnReservedMountPath(t *testing.T) {
 	for _, path := range []string{
 		"/home/${USERNAME}/.local",
 		"/home/${USERNAME}/.cocoon",
+		"/home/${USERNAME}/.image-sync",
 	} {
 		ws := &config.Workspace{
 			Container: config.ContainerSpec{

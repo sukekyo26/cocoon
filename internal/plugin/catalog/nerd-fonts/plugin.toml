@@ -10,6 +10,7 @@ packages = ["fontconfig"]
 [install]
 requires_root = false
 volumes = ["/home/${USERNAME}/.fonts"]
+refresh_volumes = ["/home/${USERNAME}/.fonts"]
 default_method = "archive"
 
 [install.methods.archive]

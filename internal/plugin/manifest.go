@@ -38,13 +38,16 @@ type Apt struct {
 // config file's [plugins.methods] map; absent overrides fall back
 // to DefaultMethod.
 type Install struct {
-	RequiresRoot  bool                        `toml:"requires_root"`
-	BuildArgs     []string                    `toml:"build_args,omitempty"`
-	Env           map[string]string           `toml:"env,omitempty"`
-	Volumes       []string                    `toml:"volumes,omitempty"`
-	DefaultMethod string                      `toml:"default_method,omitempty"`
-	Methods       map[string]InstallMethod    `toml:"methods,omitempty"`
-	ExtraVersions map[string]ExtraVersionSpec `toml:"extra_versions,omitempty"`
+	RequiresRoot bool              `toml:"requires_root"`
+	BuildArgs    []string          `toml:"build_args,omitempty"`
+	Env          map[string]string `toml:"env,omitempty"`
+	Volumes      []string          `toml:"volumes,omitempty"`
+	// RefreshVolumes names the Volumes entries whose image-provided files
+	// docker-entrypoint.sh copies into the named volume once per image build.
+	RefreshVolumes []string                    `toml:"refresh_volumes,omitempty"`
+	DefaultMethod  string                      `toml:"default_method,omitempty"`
+	Methods        map[string]InstallMethod    `toml:"methods,omitempty"`
+	ExtraVersions  map[string]ExtraVersionSpec `toml:"extra_versions,omitempty"`
 }
 
 // InstallMethod mirrors plugin.toml [install.methods.<name>]. The

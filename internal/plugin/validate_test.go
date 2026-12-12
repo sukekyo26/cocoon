@@ -869,3 +869,55 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 		})
 	}
 }
+
+// TestValidate_RefreshVolumes pins that refresh_volumes is a subset of
+// volumes whose names are safe to splice into the generated Dockerfile RUN.
+func TestValidate_RefreshVolumes(t *testing.T) {
+	t.Parallel()
+	const h = "/home/${USERNAME}/"
+	cases := []struct {
+		name    string
+		volumes []string
+		refresh []string
+		code    string // "" = accepted
+	}{
+		{name: "declared", volumes: []string{h + ".bun"}, refresh: []string{h + ".bun"}},
+		{name: "omitted", volumes: []string{h + ".bun"}},
+		{name: "empty", volumes: []string{h + ".bun"}, refresh: []string{}},
+		{name: "no-leading-dot", volumes: []string{h + "go"}, refresh: []string{h + "go"}},
+		{name: "stamp-suffix", volumes: []string{h + "foo.stamp"}, refresh: []string{h + "foo.stamp"}},
+		{name: "not-in-volumes", volumes: []string{h + ".bun"}, refresh: []string{h + ".local"}, code: "err_pval_refresh_volume_not_declared"},
+		{name: "trailing-slash", volumes: []string{h + ".bun"}, refresh: []string{h + ".bun/"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dotdot", volumes: []string{h + ".."}, refresh: []string{h + ".."}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dot", volumes: []string{h + "."}, refresh: []string{h + "."}, code: "err_pval_refresh_volume_pattern"},
+		{name: "image-sync", volumes: []string{h + ".image-sync"}, refresh: []string{h + ".image-sync"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "space", volumes: []string{h + "my tools"}, refresh: []string{h + "my tools"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dollar", volumes: []string{h + "$x"}, refresh: []string{h + "$x"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "outside-home", volumes: []string{h + ".bun"}, refresh: []string{"/opt/.bun"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "duplicate", volumes: []string{h + ".bun"}, refresh: []string{h + ".bun", h + ".bun"}, code: "err_pval_duplicate_entries"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Volumes:        tc.volumes,
+					RefreshVolumes: tc.refresh,
+					DefaultMethod:  "binary",
+					Methods:        map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "refresh_volumes"}, verr.Errors[0].Loc[:2])
+		})
+	}
+}
