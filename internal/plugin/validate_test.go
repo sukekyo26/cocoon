@@ -2,11 +2,13 @@ package plugin_test
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -213,7 +215,7 @@ version_capable = false
 	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 	_, err := plugin.Load(tmp)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "url must not be empty")
+	require.Contains(t, err.Error(), "url: must not be empty")
 }
 
 func TestValidate_URLBadShape(t *testing.T) {
@@ -247,7 +249,7 @@ version_capable = false
 			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 			_, err := plugin.Load(tmp)
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "url must start with https://")
+			require.Contains(t, err.Error(), "url: must start with https://")
 		})
 	}
 }
@@ -475,7 +477,7 @@ func TestValidate_VersionSourceRejected(t *testing.T) {
 			name:           "unknown_placeholder_in_asset_name",
 			versionCapable: true,
 			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SHA", AssetName: "tool-${foo}-${arch}.tar.gz"}},
-			wantContains:   "asset_name has unknown placeholder ${foo}",
+			wantContains:   "asset_name: has unknown placeholder ${foo}",
 		},
 	}
 	for _, tc := range cases {
@@ -559,7 +561,7 @@ func TestValidate_MethodsEmptyDescription(t *testing.T) {
 	}
 	err := p.Validate("test/plugin.toml")
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "description must not be empty")
+	require.Contains(t, err.Error(), "description: must not be empty")
 }
 
 // TestValidate_DefaultMethodWithoutMethods pins that default_method
@@ -733,7 +735,7 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "", Default: "35"},
 			},
-			wantSnippet: "env must not be empty",
+			wantSnippet: "env: must not be empty",
 		},
 		{
 			name: "env_lowercase",
@@ -805,49 +807,49 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: `36" rm -rf / "`},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_backslash",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: `36\nfoo`},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_newline",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "36\nfoo"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_cr",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "36\rfoo"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_dollar",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "$HOME/sdk"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_command_substitution",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "$(date)"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_backtick",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "`whoami`"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 	}
 	for _, tc := range cases {
@@ -992,5 +994,56 @@ func TestChecksumArches(t *testing.T) {
 	for _, tc := range cases {
 		p := &plugin.Plugin{Metadata: plugin.Metadata{Arches: tc.arches}}
 		require.Equal(t, tc.want, p.ChecksumArches(), "arches %v", tc.arches)
+	}
+}
+
+// TestValidate_ErrorNamesLocationOnce pins that plugin.toml field errors name
+// the field once, through the Accumulator's location, in both catalogs.
+func TestValidate_ErrorNamesLocationOnce(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\n"
+	const tail = "default = false\n[install]\nrequires_root = false\n"
+	cases := []struct {
+		name   string
+		body   string
+		wantEN string
+		wantJA string
+	}{
+		{
+			name:   "duplicate entries",
+			body:   head + "url = \"https://example.com/x\"\n" + tail + "volumes = [\"/home/${USERNAME}/a\", \"/home/${USERNAME}/a\"]\n[version]\nversion_capable = false\n",
+			wantEN: "install.volumes: contains duplicate entries",
+			wantJA: "install.volumes: 重複したエントリが含まれています",
+		},
+		{
+			name:   "field required",
+			body:   head + tail + "[version]\nversion_capable = false\n",
+			wantEN: "metadata.url: must not be empty",
+			wantJA: "metadata.url: 空にすることはできません",
+		},
+		{
+			name:   "field https",
+			body:   head + "url = \"http://example.com/x\"\n" + tail + "[version]\nversion_capable = false\n",
+			wantEN: "metadata.url: must start with https:// and contain no whitespace",
+			wantJA: "metadata.url: https:// で始まり空白を含まない必要があります",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tmp := t.TempDir() + "/plugin.toml"
+			require.NoError(t, os.WriteFile(tmp, []byte(tc.body), 0o600))
+			_, err := plugin.Load(tmp)
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			for _, c := range []struct {
+				cat  *i18n.Catalog
+				want string
+			}{{i18n.New(i18n.LangEN), tc.wantEN}, {i18n.New(i18n.LangJA), tc.wantJA}} {
+				got := strings.TrimPrefix(ve.Localize(c.cat), tmp+": ")
+				require.NotContains(t, got, "%!")
+				require.Equal(t, c.want, got)
+			}
+		})
 	}
 }

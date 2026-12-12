@@ -187,7 +187,7 @@ func materializeOptionEntry(a *Accumulator, id string, tbl map[string]any, ov *P
 				continue
 			}
 			if bad, r := UnsafeExtraVersionRune(s); bad {
-				a.AddCode("err_field_extra_version_unsafe", []any{"value", r}, "plugins", "options", id, k)
+				a.AddCode("err_field_extra_version_unsafe", []any{r}, "plugins", "options", id, k)
 				continue
 			}
 			if ov.Extra == nil {

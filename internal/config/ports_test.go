@@ -413,22 +413,22 @@ func TestPortsSpec_Validate_TypeMismatches(t *testing.T) {
 		{
 			"target_string_rejected",
 			[]any{map[string]any{"target": "3000"}},
-			"target must be an integer",
+			"target: must be an integer",
 		},
 		{
 			"host_ip_int_rejected",
 			[]any{map[string]any{"target": int64(3000), "host_ip": int64(1)}},
-			"host_ip must be a string",
+			"host_ip: must be a string",
 		},
 		{
 			"protocol_int_rejected",
 			[]any{map[string]any{"target": int64(3000), "protocol": int64(1)}},
-			"protocol must be a string",
+			"protocol: must be a string",
 		},
 		{
 			"mode_int_rejected",
 			[]any{map[string]any{"target": int64(3000), "mode": int64(1)}},
-			"mode must be a string",
+			"mode: must be a string",
 		},
 	}
 	for _, tc := range cases {
@@ -453,7 +453,7 @@ func TestPortsSpec_Validate_TypeMismatches(t *testing.T) {
 			}
 			joined := ""
 			for _, fe := range ve.Errors {
-				joined += fe.Localize(i18n.English()) + "\n"
+				joined += fe.LocString() + ": " + fe.Localize(i18n.English()) + "\n"
 			}
 			if !strings.Contains(joined, tc.wantMsg) {
 				t.Errorf("error messages do not contain %q:\n%s", tc.wantMsg, joined)
@@ -592,7 +592,7 @@ func TestPortsSpec_Validate(t *testing.T) {
 			name:    "target_out_of_range",
 			forward: []any{map[string]any{"target": int64(70000)}},
 			wantOK:  false,
-			wantMsg: "target must be in",
+			wantMsg: "target: must be in",
 		},
 		{
 			name:    "short_form_garbage",
@@ -641,7 +641,7 @@ func TestPortsSpec_Validate(t *testing.T) {
 			}
 			joined := ""
 			for _, fe := range ve.Errors {
-				joined += fe.Localize(i18n.English()) + "\n"
+				joined += fe.LocString() + ": " + fe.Localize(i18n.English()) + "\n"
 			}
 			if !strings.Contains(joined, tc.wantMsg) {
 				t.Errorf("error messages do not contain %q:\n%s", tc.wantMsg, joined)

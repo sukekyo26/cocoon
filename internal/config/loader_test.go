@@ -363,7 +363,7 @@ android-sdk = { ` + tc.extraExpr + ` }`)
 			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 			_, err := config.LoadWorkspace(tmp)
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "value contains unsafe character")
+			require.Contains(t, err.Error(), ": contains unsafe character")
 		})
 	}
 }
