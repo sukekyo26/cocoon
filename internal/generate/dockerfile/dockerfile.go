@@ -72,6 +72,7 @@ type templateData struct {
 	LocaleLanguage         string
 	RepoDir                string
 	LoginShellPath         string
+	LoginShell             string
 	RCFilePath             string
 	CustomShellRC          string
 	ShellCompletionInit    string
@@ -290,9 +291,11 @@ RUN {{ .FragmentChecks.PostUser }}{{ .ShellHistoryInit }}
 {{ . }}
 
 {{ end -}}
-# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l),
-# dropping the ENV PATH above. Put back the image's dirs that are missing;
-# root is left alone so it never runs from a dir the user can write.
+# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
+# su - starts zsh and fish with the PATH of /etc/login.defs, dropping the ENV
+# PATH above. Put back the image's dirs that are missing; root is left alone
+# so it never runs from a dir the user can write. zsh and fish do not read
+# /etc/profile, so their login files source the same file.
 USER root
 RUN <<'COCOON_PATH_BLOCK'
 set -eu
@@ -321,6 +324,18 @@ if [ "$(command -p id -u)" != 0 ]; then
 fi
 unset cocoon_image_path
 COCOON_PATH_SH
+{{- if eq .LoginShell "zsh" }}
+mkdir -p /etc/zsh
+printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" >>/etc/zsh/zprofile
+{{- else if eq .LoginShell "fish" }}
+mkdir -p /etc/fish/conf.d
+cat >/etc/fish/conf.d/cocoon-path.fish <<'COCOON_PATH_FISH'
+status is-login; or exit
+set -l p (env PATH=(string join : -- $PATH) /bin/sh -c '. /etc/profile.d/cocoon-path.sh; printf %s "$PATH"')
+and test -n "$p"
+and set -gx PATH (string split : -- $p)
+COCOON_PATH_FISH
+{{- end }}
 COCOON_PATH_BLOCK
 {{- with .PluginPathFile }}
 
@@ -422,6 +437,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		LocaleLanguage:         language,
 		RepoDir:                pickRepoDir(opts.RepoDir, cmp.Or(opts.WorkspaceRoot, ctx.ProjectDir)),
 		LoginShellPath:         ctx.LoginShellPath(),
+		LoginShell:             loginShell,
 		RCFilePath:             rcPath,
 		CustomShellRC:          customShellRC,
 		ShellCompletionInit:    buildShellCompletionInit(loginShell, rcPath),
