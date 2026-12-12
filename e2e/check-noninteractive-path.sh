@@ -29,9 +29,13 @@ path_of() { # <cmd...>: the PATH the command prints between the markers
 case "$shell" in
   fish) ref=$(path_of fish -l -i -c "$print_fish_path") ;;
   bash | zsh) ref=$(path_of "$shell" -lic "$print_path") ;;
-  *) echo "check-noninteractive-path: unknown shell '$shell'" >&2; exit 2 ;;
+  *)
+    echo "check-noninteractive-path: unknown shell '$shell'" >&2; exit 2
+    ;;
 esac
-[ -n "$ref" ] || { echo "check-noninteractive-path: $shell printed no PATH" >&2; exit 2; }
+[ -n "$ref" ] || {
+  echo "check-noninteractive-path: $shell printed no PATH" >&2; exit 2
+}
 
 check() { # <label> <PATH seen>
   local label=$1 seen=$2 d dirs missing=()
