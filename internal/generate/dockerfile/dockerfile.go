@@ -479,6 +479,7 @@ type fragmentChecks struct {
 	PreRoot, PreUser, PostRoot, PostUser string
 }
 
+//nolint:lll // the hints are single shell echo strings.
 func buildFragmentChecks(prePresent, postPresent bool, username string) fragmentChecks {
 	pre := fragmentCheck{
 		fragment: "pre_user_setup",
