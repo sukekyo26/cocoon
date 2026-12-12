@@ -17,6 +17,25 @@ set -eu
 
 COCOON_USER="${COCOON_USER:-developer}"
 COCOON_WORKSPACE="${COCOON_WORKSPACE:-/home/${COCOON_USER}/workspace}"
+shopt -s nullglob dotglob
+
+# mounts_under DIR sets mps to each mount point strictly under DIR, relative
+# to it; it fails when /proc/self/mountinfo cannot be read. The kernel
+# escapes only space, tab, newline and backslash, as \ooo (printf %b would
+# misread \0401). Tests stub cat to feed a fake mountinfo.
+mounts_under() {
+  local info f mp
+  mps=()
+  info="$(cat /proc/self/mountinfo)" || return 1
+  while read -r -a f; do
+    mp="${f[4]-}"
+    mp="${mp//\\040/ }"
+    mp="${mp//\\011/$'\t'}"
+    mp="${mp//\\012/$'\n'}"
+    mp="${mp//\\134/\\}"
+    case "$mp" in "$1"/*) mps+=("${mp#"$1"/}") ;; esac
+  done <<<"$info"
+}
 
 # Non-root re-entry: reached after setpriv re-execs this script as the
 # target user. A named volume hides the image's files once it is not empty,
@@ -25,13 +44,14 @@ COCOON_WORKSPACE="${COCOON_WORKSPACE:-/home/${COCOON_USER}/workspace}"
 # A failed copy warns instead of exiting: a container that never starts
 # cannot be entered to fix the cause. The stamp is then left stale so the
 # next start retries.
+# Mounts below a volume (a bind mount, another volume, a single file) are
+# left out of the copy, so it never writes into them; the stamp still lands.
 # LIMIT: files the old image had and the new one dropped stay in the volume
 # (they cannot be told apart from the user's files). Clean the volume if they
 # get in the way.
 # LIMIT: a command exec'd into the container while the copy runs can see a
 # half-written file. The copy runs once per build.
 if [ "$(id -u)" -ne 0 ]; then
-  shopt -s nullglob dotglob
   for stamp_file in "$HOME"/.image-sync/stamps/*; do
     name="${stamp_file##*/}"
     dst="$HOME/$name"
@@ -45,8 +65,10 @@ if [ "$(id -u)" -ne 0 ]; then
     fi
     # tar replaces a symlink in the volume instead of writing through it to
     # the link's target, and keeps the modes of files only the user may read.
-    if mkdir -p "$dst" &&
-      tar -C "$dst" --no-same-owner -xpf "$HOME/.image-sync/files/$name.tar" &&
+    if mounts_under "$dst" &&
+      mkdir -p "$dst" &&
+      tar -C "$dst" --no-same-owner --no-wildcards "${mps[@]/#/--exclude=./}" \
+        -xpf "$HOME/.image-sync/files/$name.tar" &&
       printf '%s\n' "$want" >"$dst/.cocoon-image-stamp"; then
       :
     else
@@ -109,6 +131,29 @@ if [ "$target_uid" != "$cur_uid" ] || [ "$target_gid" != "$cur_gid" ]; then
   done
   find "$user_home" "${prune[@]}" -exec chown -h "$target_uid:$target_gid" {} +
 fi
+
+# Docker creates a missing mount point's parents root-owned, also inside a
+# synced volume, where the user then could not extract the snapshot. Give
+# the user every dir on the way from the outermost mounts up to the volume.
+# A failure only warns: a container that never starts cannot be fixed.
+for stamp_file in "$user_home"/.image-sync/stamps/*; do
+  dst="$user_home/${stamp_file##*/}"
+  if ! mounts_under "$dst"; then
+    echo "docker-entrypoint.sh: could not read the mounts under $dst; the dirs Docker made for them stay root-owned." >&2
+    continue
+  fi
+  for rel in "${mps[@]}"; do
+    for q in "${mps[@]}"; do
+      case "$rel" in "$q"/*) continue 2 ;; esac
+    done
+    p="$rel"
+    while [ "${p%/*}" != "$p" ]; do
+      p="${p%/*}"
+      chown -h "$target_uid:$target_gid" "$dst/$p" ||
+        echo "docker-entrypoint.sh: could not chown $dst/$p; the image-sync copy may fail." >&2
+    done
+  done
+done
 
 # Docker socket group: when /var/run/docker.sock is bind-mounted, find or
 # create a group with the socket's GID and add the user to it. Resolved at
