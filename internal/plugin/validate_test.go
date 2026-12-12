@@ -95,10 +95,8 @@ func TestValidate_AptPackages(t *testing.T) {
 
 // TestValidate_BuildArgsRejectsReservedEnv covers the cases where a
 // plugin would silently shadow a framework-provided env variable by
-// declaring its name in install.build_args. Every entry of
-// reservedExtraVersionEnvs is exercised so adding a new reserved name
-// to that set automatically gets caught by this test if the validator
-// drift away.
+// declaring its name in install.build_args: every per-RUN name and the
+// names config.EnvKeyReserved keeps from the image's ENV.
 func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 	t.Parallel()
 	cases := []string{
@@ -111,6 +109,10 @@ func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 		"COCOON_INSTALL_METHOD",
 		"USERNAME",
 		"PATH",
+		"HOME",
+		"USER",
+		"COCOON_USER",
+		"COCOON_WORKSPACE",
 	}
 	for _, name := range cases {
 		name := name
@@ -155,6 +157,56 @@ version_capable = false
 	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 	_, err := plugin.Load(tmp)
 	require.Error(t, err)
+}
+
+// TestValidate_InstallEnvReservedKey pins that [install.env] refuses the
+// keys config.EnvKeyReserved keeps for cocoon and the container user, and
+// still takes names that only look like them.
+func TestValidate_InstallEnvReservedKey(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		key      string
+		reserved bool
+	}{
+		{"HOME", true},
+		{"USER", true},
+		{"USERNAME", true},
+		{"COCOON_USER", true},
+		{"COCOON_WORKSPACE", true},
+		{"COCOON_BIND_PATHS", true},
+		{"COCOON_", true},
+		{"PROTO_HOME", false},
+		{"HOMEBREW_PREFIX", false},
+		{"USER_CONFIG", false},
+		{"COCOON", false},
+		{"cocoon_user", false},
+		{"home", false},
+		{"MY_COCOON_X", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.key, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Env:           map[string]string{tc.key: "/opt/x"},
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if !tc.reserved {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, "err_pval_install_env_key_reserved", verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "env", tc.key}, verr.Errors[0].Loc)
+			require.Equal(t, []any{tc.key}, verr.Errors[0].Args)
+		})
+	}
 }
 
 func TestValidate_InstallEnvValueRejectsUnsafe(t *testing.T) {
@@ -756,6 +808,20 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			name: "env_reserved_checksum_amd64",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "CHECKSUM_AMD64", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_home",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "HOME", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_cocoon_prefix",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "COCOON_BIND_PATHS", Default: "35"},
 			},
 			wantSnippet: "collides with a cocoon-reserved variable",
 		},

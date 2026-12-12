@@ -143,7 +143,7 @@ func TestGenerate_ContainerEnvSeesCocoonEnv(t *testing.T) {
 }
 
 // TestGenerate_ReservedKeysCovered ties the generator's own ENV / ARG to
-// config.ContainerEnvKeyReserved: every reserved key the Dockerfile sets is
+// config.EnvKeyReserved: every reserved key the Dockerfile sets is
 // either checked after the fragments (USERNAME) or set after post_plugins
 // (COCOON_*), and HOME / USER are never set, since the generator relies on
 // the passwd values.
@@ -161,7 +161,7 @@ func TestGenerate_ReservedKeysCovered(t *testing.T) {
 	seen := 0
 	for _, m := range regexp.MustCompile(`(?m)^(ENV|ARG) ([A-Za-z_][A-Za-z0-9_]*)`).FindAllStringSubmatchIndex(df, -1) {
 		k := df[m[4]:m[5]]
-		if !config.ContainerEnvKeyReserved(k) {
+		if !config.EnvKeyReserved(k) {
 			continue
 		}
 		seen++

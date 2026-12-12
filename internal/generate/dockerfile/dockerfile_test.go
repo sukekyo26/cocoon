@@ -1789,7 +1789,7 @@ func TestGenerate_ContainerEnvReservesLaterArgs(t *testing.T) {
 	for _, m := range args {
 		name := m[1]
 		used := regexp.MustCompile(`\$\{?` + name + `\b`).MatchString(after)
-		if used && !config.ContainerEnvKeyReserved(name) {
+		if used && !config.EnvKeyReserved(name) {
 			t.Errorf("ARG %s is read after [container.env] but is not a reserved key", name)
 		}
 	}
