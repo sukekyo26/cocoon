@@ -165,6 +165,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   version now reaches the container on the first start after the rebuild,
   without `manage.sh clean volumes`.
 
+- Fix the copy of the image's files into `~/.local` (and into the volumes a
+  plugin lists in `[install].refresh_volumes`) writing into the mounts below
+  it: a `[[mounts]]` bind mount (a directory on the host), a `[home_files]`
+  file or a `[volumes]` volume. Without a UID/GID remap, the copy also failed
+  with a warning on every start when Docker had created the mount's parent
+  directories owned by root. The copy now leaves every mount below the volume
+  as it is, so such a volume no longer receives the image's new files after a
+  rebuild, and the parent directories belong to the user.
+
 - Fix `docker compose up` of a cocoon project started from inside another
   cocoon container using the outer container's service name for
   `container_name` and the volume names, which made the start fail on a
