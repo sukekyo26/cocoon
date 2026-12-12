@@ -252,7 +252,9 @@ else
   # No user checksum: verify against the checksum the upstream publishes with
   # the release (a "<asset>.sha256" / ".sha256sum" sidecar, a "checksums.txt" /
   # "SHA256SUMS", or a field in a release JSON); see docs/plugins.md.
-  # Replace the URL below to match your upstream's layout.
+  # Replace the URL below to match your upstream's layout. If the upstream ships
+  # no fetchable checksum and you make this branch warn and skip instead,
+  # remove upstream_checksum from plugin.toml.
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
     "https://example.com/{{ .ID }}-${DOWNLOAD_ARCH}.tar.gz.sha256" -o /tmp/{{ .ID }}.sum
   expected="$(cut -d ' ' -f1 /tmp/{{ .ID }}.sum)"
