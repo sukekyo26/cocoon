@@ -154,8 +154,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   find `bun`, `proto` or `go`. The image now adds
   `/etc/profile.d/cocoon-path.sh`, which puts back the image's `PATH`
   directories that are missing for the container user (root is left as is).
-  With zsh or fish as the login shell, a plugin's `PATH` directory also no
-  longer appears twice in an interactive shell.
+  With zsh or fish as the login shell, `su - <user>` also gets them back
+  (zsh and fish do not read `/etc/profile`, so their login files source the
+  same file), and a plugin's `PATH` directory no longer appears twice in an
+  interactive shell.
 
 - Fix `bun`, `proto` and `nerd-fonts` staying at the old version after you
   change their version in `cocoon.toml` and rebuild the image: their named

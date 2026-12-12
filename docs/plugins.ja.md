@@ -150,8 +150,9 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 - **対話シェル**: rc ファイルが、ディレクトリを前に置くファイルを読む。
   VS Code の端末では、プラグインのツールが先に見つかる。fish は `fish -c`
   でも rc ファイルを読むので、そこでも前に来る。bash と sh のログインシェル
-  （`bash -lc`）でも前に来る。Debian の `/etc/profile` が外したイメージの
-  ディレクトリを、`/etc/profile.d/cocoon-path.sh` が前に戻すため。
+  （`bash -lc`）と、`su - <user>`（どのログインシェルでも）でも前に来る。
+  Debian の `/etc/profile` や `su -` が外したイメージのディレクトリを、
+  `/etc/profile.d/cocoon-path.sh` が前に戻すため。
 - **ビルド中の install スクリプト**: 各 `install.<name>.sh` の RUN には、
   それより前に入ったプラグインのディレクトリを `PATH` の前に置いて渡す。
   `install_user.sh` には全部のプラグインの分を渡す。前に入ったプラグインの
