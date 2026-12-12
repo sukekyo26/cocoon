@@ -153,7 +153,7 @@ func TestGenerate_DeepMountChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	if !strings.Contains(got, `"../../..:/home/${USERNAME}/workspace:cached"`) {
+	if !strings.Contains(got, `"../../..:/home/dev/workspace:cached"`) {
 		t.Errorf("expected grandparent bind mount in:\n%s", got)
 	}
 	if strings.Contains(got, "working_dir") {

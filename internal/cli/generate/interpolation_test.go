@@ -11,9 +11,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// hostInterpolationVars are the variables the compose file deliberately
-// reads from the host shell instead of .env (certs / home_files mount roots).
-var hostInterpolationVars = []string{"HOME"}
+// allowedInterpolationVars are the only variables the compose file may read
+// through interpolation: HOME (host mount roots for certs / home_files) and
+// COMPOSE_PROJECT_NAME (volume names follow the compose project name). Every
+// other value cocoon knows at gen time is written as a literal.
+var allowedInterpolationVars = []string{"COMPOSE_PROJECT_NAME", "HOME"}
 
 var (
 	interpolationRe = regexp.MustCompile(`\$(\$|\{([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))`)
@@ -62,10 +64,11 @@ func TestInterpolationNames(t *testing.T) {
 	}
 }
 
-// TestGen_InterpolatedVarsAreNotPassedIntoContainer guards #264: compose lets
-// a shell variable win over .env, so a name the compose file interpolates
-// must never be one cocoon exports inside the container, or a cocoon project
-// started from inside another cocoon container picks up the outer value.
+// TestGen_InterpolatedVarsAreNotPassedIntoContainer guards #264:
+// compose lets a shell variable win over .env, so the compose file may only
+// interpolate the allowed names, and none of them may be one cocoon exports
+// inside the container, or a cocoon project started from inside another
+// cocoon container picks up the outer value.
 func TestGen_InterpolatedVarsAreNotPassedIntoContainer(t *testing.T) {
 	t.Parallel()
 
@@ -74,6 +77,13 @@ func TestGen_InterpolatedVarsAreNotPassedIntoContainer(t *testing.T) {
 	ws := tomlBase("svc-interp", "alice", []string{"bun"}) + `
 [volumes]
 my-data = "/home/${USERNAME}/.my-tool"
+
+[[mounts]]
+source = "${HOME}/.ssh"
+target = "/home/${USERNAME}/.ssh"
+
+[home_files]
+files = [".gitconfig"]
 
 [certificates]
 enable = true
@@ -94,13 +104,6 @@ enable = true
 		return string(b)
 	}
 	composeBody := read("docker-compose.yml")
-
-	envKeys := map[string]bool{}
-	for line := range strings.SplitSeq(read(".env"), "\n") {
-		if k, _, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(line, "#") {
-			envKeys[k] = true
-		}
-	}
 
 	exported := map[string]string{}
 	var compose struct {
@@ -127,12 +130,14 @@ enable = true
 	if len(names) == 0 {
 		t.Fatalf("no interpolated variables found in docker-compose.yml:\n%s", composeBody)
 	}
-	if !slices.Contains(names, "HOME") {
-		t.Errorf("expected ${HOME} from [certificates] in docker-compose.yml:\n%s", composeBody)
+	for _, want := range allowedInterpolationVars {
+		if !slices.Contains(names, want) {
+			t.Errorf("expected ${%s} in docker-compose.yml:\n%s", want, composeBody)
+		}
 	}
 	for _, n := range names {
-		if !envKeys[n] && !slices.Contains(hostInterpolationVars, n) {
-			t.Errorf("docker-compose.yml interpolates ${%s}, which is neither a .env key nor an allowed host variable", n)
+		if !slices.Contains(allowedInterpolationVars, n) {
+			t.Errorf("docker-compose.yml interpolates ${%s}; cocoon must write the gen-time value instead (only %v may stay)", n, allowedInterpolationVars)
 		}
 		if where, ok := exported[n]; ok {
 			t.Errorf("docker-compose.yml interpolates ${%s}, which is also passed into the container (%s); a shell inside a cocoon container would override it", n, where)

@@ -197,6 +197,34 @@ func TestWorkspaceContext_PopulatedAccessors(t *testing.T) {
 	}
 }
 
+func TestWorkspaceContext_ExpandUsername(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"placeholder", "/home/${USERNAME}/a", "/home/alice/a"},
+		{"twice", "/home/${USERNAME}/${USERNAME}", "/home/alice/alice"},
+		{"compose_escape_kept", "/home/$${USERNAME}/a", "/home/$${USERNAME}/a"},
+		{"escape_then_placeholder", "/home/$$${USERNAME}/a", "/home/$$alice/a"},
+		{"escaped_and_plain", "/$${USERNAME}/${USERNAME}", "/$${USERNAME}/alice"},
+		{"bare_form_kept", "/home/$USERNAME/a", "/home/$USERNAME/a"},
+		{"default_form_kept", "/home/${USERNAME:-x}/a", "/home/${USERNAME:-x}/a"},
+		{"none", "/data", "/data"},
+		{"empty", "", ""},
+	}
+	c := &generate.WorkspaceContext{WS: &config.Workspace{Container: config.ContainerSpec{Username: "alice"}}}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := c.ExpandUsername(tc.in); got != tc.want {
+				t.Errorf("ExpandUsername(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestWorkspaceContext_ResolveLocale(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
