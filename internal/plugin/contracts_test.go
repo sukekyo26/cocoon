@@ -3,6 +3,7 @@ package plugin_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -454,9 +455,8 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, versionCapable: true,
 			mustContain: []string{
 				"uv", "PATH", "tlsv1.2", "retry 3", "astral.sh/uv",
-				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
 			},
-			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
+			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`, `"$RC_FILE"`},
 		},
 		{
 			id:           "zig", // metadata.name not asserted (kept loose to mirror old test).
@@ -680,6 +680,29 @@ func TestInstallersLeaveRCToPlugin(t *testing.T) {
 				t.Errorf("%s: %d installer call(s) piped to a bare bash", tc.id, got)
 			}
 		})
+	}
+}
+
+// TestInstallScriptsLeavePATHToInstallEnv pins that no catalog script adds to
+// PATH from the rc file: Debian's skel ~/.bashrc returns early in a
+// non-interactive shell, so only [install.env] reaches bash -lc and scripts.
+func TestInstallScriptsLeavePATHToInstallEnv(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	scripts, err := filepath.Glob(filepath.Join(pluginsDir, "*", "install*.sh"))
+	require.NoError(t, err)
+	require.NotEmpty(t, scripts)
+	rcPath := regexp.MustCompile(`export PATH=|set -gx PATH\b|fish_add_path\b`)
+	for _, s := range scripts {
+		b, err := os.ReadFile(s)
+		require.NoError(t, err)
+		for i, line := range strings.Split(string(b), "\n") {
+			if rcPath.MatchString(line) {
+				rel, err := filepath.Rel(pluginsDir, s)
+				require.NoError(t, err)
+				t.Errorf("%s:%d writes PATH for the rc file; declare it in [install.env]: %s", rel, i+1, strings.TrimSpace(line))
+			}
+		}
 	}
 }
 

@@ -120,7 +120,7 @@ install snippet が出ないだけ。
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | `install.<name>.sh` の前に apt-get install されるパッケージ。`cocoon.toml` の `[apt].packages` と同じ検証を受ける。イメージによって名前が違うパッケージは `"a \| b"` と書ける（[`[apt]`](configuration.ja.md#apt) 参照） |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | true なら `install.<name>.sh` を root で実行、false なら非特権ユーザー |
 | `[install]`  | `build_args`      | list of strings    | `[]`  |   | プラグインが消費するビルド時変数名群。ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (`install.<name>.sh` / `install_user.sh` のうち先に走る方の直前) 出力し、両 hook の per-RUN env prefix に `<name>="${<name>}"` を載せる。これにより `install.<name>.sh` も `install_user.sh` も `$<name>` を通常の環境変数として読める。ARG のスコープは stage 全体なので、宣言は 1 回で両 RUN をカバーする。`^[A-Z_][A-Z0-9_]*$` に一致し、cocoon 予約 env 名 (`PIN` / `CHECKSUM_AMD64` / `CHECKSUM_ARM64` / `RC_FILE` / `RC_SYNTAX` / `LOGIN_SHELL` / `COCOON_INSTALL_METHOD` / `USERNAME`) と衝突しないこと — `build_args` ペアは framework value の後に RUN プレフィックスへ追加されるため、衝突すると silent shadow になる |
-| `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可 |
+| `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可。ツールのディレクトリを `PATH` に足すのは `$RC_FILE` ではなくここ: 非対話シェル（`bash -lc`、スクリプト）は rc ファイルを読まず、cocoon はログインシェルでもイメージの `PATH` を保つ |
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | `/home/${USERNAME}/<dir>` 形式のユーザー所有パス。各エントリは `mkdir -p` + `chown` され、永続化のため docker named volume として宣言される。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、プラグインのツールを置くボリュームは `refresh_volumes` にも書く |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | イメージが変わった後の最初のコンテナ起動で、イメージのファイルをボリュームへ写す `volumes` の項 (`~/.local` は常に写す)。利用者がボリュームに足したファイルは残り、何も消さない。イメージが持つファイルは上書きする。ツールそのものを置くボリューム (bun の `~/.bun`) を挙げる。コンテナの中でツールが自分で更新するボリューム (rust の `~/.rustup`) や、利用者が入れるパッケージを置くボリューム (node の `~/.npm-global`) は、上書きすると 2 つの版のファイルが混ざるので挙げない。各項は `volumes` にもあり、`^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$` に一致し、`.`・`..`・`.image-sync` でないこと |
 | `[install]`  | `default_method`  | string             | —     | ✓ | 設定ファイルの `[plugins.methods]` で指定が無いときに採用される method 名。`[install.methods]` のキー名と一致する必要がある。`[install.methods]` 必須化のためこのフィールドも必須 (method 1 つだけのプラグインも 1 エントリ宣言する) |
@@ -154,7 +154,7 @@ strict unmarshal: 未知のトップレベルフィールドや既知セクシ�
 | 状況 | 選択 |
 |---|---|
 | `requires_root = false`、rc 編集なし | `install.<name>.sh` のみ |
-| `requires_root = false`、rc 編集あり | `install.<name>.sh` のみ — 中で `$RC_FILE` に書く |
+| `requires_root = false`、rc 編集あり（`PATH` は除く。`[install.env]` に書く） | `install.<name>.sh` のみ — 中で `$RC_FILE` に書く |
 | `requires_root = true`、`apt-get` / `/usr/local/bin` のみ | `install.<name>.sh` のみ |
 | `requires_root = true`、rc 編集 / `~/.config/<tool>` 書込 / `<tool> init` | `install.<name>.sh` **と** `install_user.sh` |
 

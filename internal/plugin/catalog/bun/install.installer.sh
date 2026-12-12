@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # The upstream installer edits the rc file itself unless bun is already on
-# PATH, so put it there: the lines below stay the only ones. SHELL is what
+# PATH, so put it there: PATH comes from [install.env] alone. SHELL is what
 # its `bun completions` step reads to pick the shell.
 if [ -n "$PIN" ]; then
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
@@ -22,11 +22,7 @@ fi
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
   # shellcheck disable=SC2016
   echo 'set -gx BUN_INSTALL $HOME/.bun' >>"$RC_FILE"
-  # shellcheck disable=SC2016
-  echo 'set -gx PATH $BUN_INSTALL/bin $PATH' >>"$RC_FILE"
 else
   # shellcheck disable=SC2016
   echo 'export BUN_INSTALL="$HOME/.bun"' >>"$RC_FILE"
-  # shellcheck disable=SC2016
-  echo 'export PATH="$BUN_INSTALL/bin:$PATH"' >>"$RC_FILE"
 fi
