@@ -367,12 +367,15 @@ fi
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
-# Files only their owner may read in a synced volume, for the image-sync
-# check after the sudo checks below.
+# Files only their owner may read in a synced volume, and a volume mounted
+# below it, for the image-sync check after the sudo checks below.
 cat >>cocoon.toml <<'EOF_DOCKERFILE'
 
 [dockerfile]
-post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f"""
+post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f && echo image >~/.local/share/cocoon-e2e/nested/img"""
+
+[volumes]
+cocoon-e2e-nested = "/home/${USERNAME}/.local/share/cocoon-e2e/nested"
 EOF_DOCKERFILE
 "$COCOON" gen
 
@@ -751,15 +754,16 @@ esac
 # rebuild: make the ~/.local volume look like an older image's (stale stamp,
 # a file missing) and restart. The entrypoint must extract the root-owned
 # snapshot as the remapped user, keep the owner-only modes, warn about
-# nothing, and record the image's stamp.
+# nothing, and record the image's stamp. The volume mounted below ~/.local
+# had its image file swapped for a marker; the copy must leave it as it is.
 docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
-  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec'
+  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested/img && touch ~/.local/share/cocoon-e2e/nested/marker'
 docker compose -f .devcontainer/docker-compose.yml restart dev
 sync_state=""
-sync_want="700 $host_uid 600 $host_uid "
+sync_want="700 $host_uid 600 $host_uid nested-untouched "
 for _ in $(seq 1 30); do
   sync_state="$(docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
-    sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && cd ~/.local/share/cocoon-e2e && stat -c "%a %u" sec sec/f' 2>/dev/null | tr '\n' ' ' || true)"
+    sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && cd ~/.local/share/cocoon-e2e && stat -c "%a %u" sec sec/f && test ! -e nested/img && test -e nested/marker && echo nested-untouched' 2>/dev/null | tr '\n' ' ' || true)"
   [ "$sync_state" = "$sync_want" ] && break
   sleep 1
 done
