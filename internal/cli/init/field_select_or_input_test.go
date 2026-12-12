@@ -769,3 +769,58 @@ func TestSelectOrInputField_RunAccessiblePath(t *testing.T) {
 		t.Errorf("accessible prompt header missing from stdout: %q", out)
 	}
 }
+
+// TestSelectOrInputField_SpaceTypedOnInputRow pins that a space key press
+// (Code KeySpace, Text " ", String() "space") reaches the input row as text
+// rather than being taken for navigation or submit.
+func TestSelectOrInputField_SpaceTypedOnInputRow(t *testing.T) {
+	t.Parallel()
+	var target string
+	f := newTestField([]string{"A", "B"}, &target)
+	f.cursor = len(f.suggestions)
+	f.Focus()
+	for _, k := range []tea.KeyPressMsg{runeKey("a"), {Code: tea.KeySpace, Text: " "}, runeKey("b")} {
+		f, _ = sendKey(t, f, k)
+	}
+	if got := f.input.Value(); got != "a b" {
+		t.Errorf("input value = %q, want %q", got, "a b")
+	}
+}
+
+// TestSelectOrInputField_Paste pins where a paste lands: into the input row
+// when it is active, and nowhere when the cursor sits on a suggestion.
+func TestSelectOrInputField_Paste(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		onInput    bool
+		wantValue  string
+		wantCursor int
+	}{
+		{"on_input_row", true, "1.2.3", 2},
+		{"on_suggestion_row", false, "", 0},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var target string
+			f := newTestField([]string{"A", "B"}, &target)
+			if tc.onInput {
+				f.cursor = len(f.suggestions)
+			}
+			f.Focus()
+			m, _ := f.Update(tea.PasteMsg{Content: "1.2.3"})
+			got, ok := m.(*selectOrInputField)
+			if !ok {
+				t.Fatalf("Update returned %T, want *selectOrInputField", m)
+			}
+			if v := got.input.Value(); v != tc.wantValue {
+				t.Errorf("input value = %q, want %q", v, tc.wantValue)
+			}
+			if got.cursor != tc.wantCursor {
+				t.Errorf("cursor = %d, want %d", got.cursor, tc.wantCursor)
+			}
+		})
+	}
+}

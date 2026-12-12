@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
@@ -478,5 +479,20 @@ func TestPromptForMissing_RunsAllThreeOrchestrators(t *testing.T) {
 	const want = 14
 	if *calls != want {
 		t.Errorf("calls = %d, want %d (identity 5 + workspace 8 + plugins 1)", *calls, want)
+	}
+}
+
+// TestKeyMapWithoutPrevHelp_CtrlCAborts pins that the keymap runSingleFieldForm
+// installs still binds ctrl+c to Quit, so huh.Form aborts (and Run returns
+// huh.ErrUserAborted) when the user presses it.
+func TestKeyMapWithoutPrevHelp_CtrlCAborts(t *testing.T) {
+	t.Parallel()
+	var target string
+	f := newSelectOrInputField("k", &target, []string{"A", "B"}, "Other")
+	form := huh.NewForm(huh.NewGroup(f)).WithKeyMap(keyMapWithoutPrevHelp())
+	form.Init()
+	form.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	if form.State != huh.StateAborted {
+		t.Fatalf("form.State = %v after ctrl+c, want StateAborted", form.State)
 	}
 }
