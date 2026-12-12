@@ -6,29 +6,31 @@ labels: ["enhancement", "plugin"]
 ---
 
 ## Summary
-<!-- Which tool should be added -->
+<!-- Required. Which tool should be added. -->
 
 
 ## Tool info
+<!-- Required. -->
 - Project URL:
 - Releases URL:
 - License:
 - Architectures: <!-- e.g. amd64, arm64 -->
 
 ## Official install method
-<!-- installer / binary / apt / archive — with the exact URL or steps -->
+<!-- Required. installer / binary / apt / archive — with the exact URL or steps. -->
 
 
 ## Use case
-<!-- What development workflow benefits from shipping this plugin -->
+<!-- Optional. What development workflow benefits from shipping this plugin. -->
 
 
 ## Relation to existing plugins
-<!-- Note any conflicts (e.g. plugins that install the same binary into /usr/local/bin, or overlap with a base image runtime) -->
+<!-- Optional. Note any conflicts (e.g. plugins that install the same binary into /usr/local/bin, or overlap with a base image runtime). -->
 
 
 ## version_capable
-<!-- Does the project publish versioned releases with SHA256 checksums for its release assets? -->
+<!-- Optional. Does the project publish versioned releases with SHA256 checksums for its release assets? -->
 
 
-## Additional context
+## Related
+<!-- Optional. Related issues and PRs, and where it came up (a PR, a work ID). -->
