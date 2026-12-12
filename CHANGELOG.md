@@ -22,6 +22,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   locked version, and `cocoon lock --check` reports the lock as out of date
   until then. See [`docs/plugins.md`](docs/plugins.md).
 
+- Add `[version].upstream_checksum` to `plugin.toml`: a plugin whose checksum
+  `cocoon lock` cannot record, but whose install script verifies the download
+  against the checksum the upstream publishes and fails without one, sets
+  `upstream_checksum = true`. `cocoon gen` then prints an info note instead of
+  the unverified-download warning. `cocoon plugin scaffold` writes it for the
+  binary and archive templates. A `plugin.toml` that sets it is rejected by
+  older cocoon versions. See [`docs/plugins.md`](docs/plugins.md).
+
 - Add `[container.env]` to `cocoon.toml`: environment variables written into
   the image as a Dockerfile `ENV`, so non-interactive shells, `docker exec`
   and root see them too (`[container.shell.env]` only reaches the shell rc
@@ -55,6 +63,18 @@ adheres to [Semantic Versioning](https://semver.org/).
   `sudo -u <user> bash -i`, no longer has these plugins' directories on `PATH`:
   `~/.bun/bin`, `~/.proto/shims`, `~/.proto/bin` and `~/.local/bin` (with
   `mise` enabled, `mise activate` still adds `~/.local/bin`).
+
+- **BREAKING**: Change the `android-studio` plugin to stop the build when it
+  cannot verify the download, instead of installing it unverified. Without
+  `checksum_amd64`, the install step takes the SHA-256 from the
+  https://developer.android.com/studio table, which lists only the current
+  release: a pinned older release, or an unpinned build when the table cannot
+  be read, now fails before the download. To keep building an older pin, set
+  `checksum_amd64` in `[plugins.options].android-studio`; the error shows a
+  `curl … | sha256sum` command for the value. That hashes the file the server
+  sends now, unchecked against any published value, and only lets later builds
+  notice if the file changes. Pin the version before setting the checksum:
+  without a pin, the next release no longer matches.
 
 ### Fixed
 
@@ -124,6 +144,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `flutter`, which install on amd64 only, no longer ask for `checksum_arm64`.
   A copy of a built-in plugin under `~/.cocoon/plugins/` or
   `.cocoon/plugins/` keeps the old warning until you add `arches` to its
+  `plugin.toml`.
+
+- Fix `cocoon gen` warning that a pinned `flutter`, `zig` or `android-studio`
+  without a checksum, or a plugin made with `cocoon plugin scaffold`, downloads
+  WITHOUT verification: their install steps verify against the checksum the
+  upstream publishes for the release. `cocoon gen` now prints an info note
+  instead (`INFO: 'flutter' is pinned to "3.44.1" without a recorded checksum;
+  when building for amd64 the install step verifies the download against the
+  checksum the upstream publishes for this release, …`). A scaffolded plugin
+  keeps the warning until you add `upstream_checksum = true` to its
   `plugin.toml`.
 
 - Fix validation errors in `plugin.toml` and `cocoon.toml` that named the

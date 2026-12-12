@@ -138,6 +138,7 @@ of the install phase and the named-volume declaration in
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | Declare a user-overridable subcomponent version. `<key>` matches `^[a-z][a-z0-9_]*$`; `env` is the variable name passed to the install script (`^[A-Z_][A-Z0-9_]*$`, must not collide with reserved env names or `build_args`); `default` is used when `[plugins.options].<id>` does not set the key. See "Subcomponent versions" below. |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | If true, the install script accepts `$PIN` for version pinning (see "Versioned plugins" below). |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | Integrity mechanism: `"checksum"` (the install script verifies `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64`) or `"pgp"` (the script verifies a bundled signature in-script and takes no per-workspace checksum). Only meaningful when `version_capable = true`. |
+| `[version]`  | `upstream_checksum` | bool             | `false` |   | Set to `true` when `cocoon lock` cannot record the plugin's checksum (no `[version.source]`, or `checksum.type = "none"`) but the install script, given an empty `$CHECKSUM_<arch>`, verifies the download against the checksum the upstream publishes for the release and fails if it cannot get one (`flutter`, `zig`, `android-studio`, and plugins from `cocoon plugin scaffold`'s binary and archive templates). `cocoon gen` then prints an info note instead of the unverified-download warning. Rejected when `[version.source.checksum]` resolves a checksum, with `verify = "pgp"`, or without `version_capable = true`. Older cocoon versions reject a `plugin.toml` that sets it. |
 
 Strict unmarshal: unknown top-level fields and unknown keys inside
 known sections are rejected loud. If you see `unknown field "foo"`
@@ -314,6 +315,18 @@ A versioned plugin agrees to:
     set `checksum_amd64` / `checksum_arm64` **by hand in `[plugins.options]`**
     for a verified build — `cocoon lock` cannot record one, since the upstream
     publishes none.
+    `cocoon lock` also cannot record a checksum the upstream does publish
+    when the plugin has no `[version.source]` or the resolver cannot read
+    the upstream's format. If such a plugin's script still verifies against
+    the upstream value and fails without one, declare
+    `upstream_checksum = true` in `[version]`: `cocoon gen` then prints an
+    info note rather than the unverified-download warning. To record the
+    value, copy the one the upstream lists into `[plugins.options]` —
+    `flutter`: the `sha256` of the release in
+    `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`;
+    `zig`: the `shasum` of the release and architecture in
+    `https://ziglang.org/download/index.json`; `android-studio`: the SHA-256
+    in the download table at https://developer.android.com/studio.
     The fetched-checksum path defends against CDN/mirror corruption and
     accidental swaps; on its own it is not proof against a fully
     compromised upstream — record a checksum with `cocoon lock`, or prefer
@@ -457,8 +470,14 @@ Use these embedded plugins as templates when writing your own:
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` URL on the
   [archive page](https://developer.android.com/studio/archive)). The
   SHA-256 comes from `checksum_amd64` in `[plugins.options].android-studio`,
-  else from the /studio download table when the pin is the current release;
-  an older pin without `checksum_amd64` installs unverified with a warning.
+  else from the /studio download table when the pin is the current release.
+  With neither, the build fails before the download: the table lists only
+  the current release, so a pin without `checksum_amd64` stops building once
+  a newer release ships, and an unpinned build stops if the table cannot be
+  read. The error suggests `curl -fsSL <tarball URL> | sha256sum`; that hashes
+  the file the server sends now, unchecked against any published value, and
+  only lets later builds notice if the file changes. Pin a version before
+  setting `checksum_amd64`: without a pin, the next release no longer matches.
   Launch it with `android-studio`. The plugin does not forward the display:
   bind-mount your host's X11 / Wayland socket with `[[mounts]]` and set
   `DISPLAY` / `WAYLAND_DISPLAY` in `[env]` for your environment. No CJK fonts

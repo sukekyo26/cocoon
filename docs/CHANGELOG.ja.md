@@ -20,6 +20,12 @@ cocoon の主要な変更を記録します。フォーマットは
   checksum を lock 済みの版で取り、それまで `cocoon lock --check` は lock が古いと報告する。
   [`docs/plugins.ja.md`](plugins.ja.md) を参照。
 
+- `plugin.toml` に `[version].upstream_checksum` を追加。`cocoon lock` が checksum を記録
+  できないが、install スクリプトが上流の公開する checksum でダウンロードを検証し、取れなければ
+  失敗するプラグインは `upstream_checksum = true` を書く。`cocoon gen` は検証なしの警告の
+  代わりに情報を 1 行出す。`cocoon plugin scaffold` は binary と archive の雛形でこれを書く。
+  設定した `plugin.toml` は古い cocoon では拒否される。[`docs/plugins.ja.md`](plugins.ja.md) を参照。
+
 - `cocoon.toml` に `[container.env]` を追加。イメージに Dockerfile の `ENV` として書く
   環境変数で、非対話のシェル・`docker exec`・root にも見える
   (`[container.shell.env]` はシェルの rc ファイルにしか届かない)。ビルドで展開できない値
@@ -47,6 +53,16 @@ cocoon の主要な変更を記録します。フォーマットは
   環境を作り直して始めた対話シェルでは、これらのプラグインのディレクトリ (`~/.bun/bin`・
   `~/.proto/shims`・`~/.proto/bin`・`~/.local/bin`) が `PATH` に入らなくなった
   (`mise` を有効にしていれば、`~/.local/bin` は `mise activate` が足す)。
+
+- **BREAKING**: `android-studio` プラグインを、ダウンロードを検証できなければ、検証なしで
+  入れる代わりにビルドを止めるよう変更。`checksum_amd64` が無いとき、install ステップは
+  https://developer.android.com/studio の表から SHA-256 を取るが、表は現行リリースしか
+  載せない。そのため古いリリースへの pin や、表を読めないときの pin なしのビルドは、
+  ダウンロードの前に失敗するようになった。古い pin のままビルドするには
+  `[plugins.options].android-studio` に `checksum_amd64` を設定する。値はエラーが示す
+  `curl … | sha256sum` で得られるが、これは今サーバーが返したファイルのハッシュで、上流が
+  公開した値と照らしたものではない。後のビルドでファイルが変わったことに気付けるだけである。
+  checksum は版を pin してから設定する (pin なしでは次のリリースで合わなくなる)。
 
 ### 修正
 
@@ -106,6 +122,14 @@ cocoon の主要な変更を記録します。フォーマットは
   設定」) ようになり、amd64 にだけ入る `android-studio` と `flutter` では `checksum_arm64` を
   求めなくなった。`~/.cocoon/plugins/` や `.cocoon/plugins/` に写した組み込みプラグインは、
   その `plugin.toml` に `arches` を足すまで、前の警告のまま。
+
+- checksum なしで固定した `flutter`・`zig`・`android-studio` や、`cocoon plugin scaffold` で
+  作ったプラグインについて、`cocoon gen` が「検証なしでダウンロードする」と警告する不具合を
+  修正。これらの install ステップは、リリースについて上流が公開する checksum で検証する。
+  `cocoon gen` は代わりに情報を 1 行出す (`情報: 'flutter' は "3.44.1" へ pin されていますが
+  checksum が記録されていません。amd64 向けにビルドする場合、install ステップはこのリリース
+  について upstream が公開する checksum でダウンロードを検証し、…`)。scaffold で作った
+  プラグインは、その `plugin.toml` に `upstream_checksum = true` を足すまで前の警告のまま。
 
 - `plugin.toml` と `cocoon.toml` の検証のエラーが、項目の名前を 2 回言う不具合を修正。
   `install.volumes: volumes に重複したエントリが含まれています` は
