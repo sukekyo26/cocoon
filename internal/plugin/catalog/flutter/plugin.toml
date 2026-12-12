@@ -40,6 +40,9 @@ PATH = "/usr/local/flutter/bin:/usr/local/flutter/bin/cache/dart-sdk/bin:$PUB_CA
 
 [version]
 version_capable = true
+# The install script verifies against the sha256 that releases_linux.json lists
+# for the release when no checksum_amd64 is set, and fails if it lists none.
+upstream_checksum = true
 
 # No [version.source]: Flutter's releases_linux.json exposes the stable release
 # as a commit hash, and the human version (e.g. "3.44.1") lives in a releases[]

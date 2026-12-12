@@ -16,6 +16,9 @@ description = "Multi-file Zig toolchain tarball from ziglang.org index.json"
 
 [version]
 version_capable = true
+# The install script verifies against the shasum that index.json lists for the
+# release when no checksum_<arch> is set, and fails if it lists none.
+upstream_checksum = true
 
 # No [version.source]: install.archive.sh treats $PIN as an index.json *key*
 # ("master" or a tagged version like "0.14.0"), but the only machine-readable

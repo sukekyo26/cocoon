@@ -18,6 +18,8 @@ const (
 	// Plugin version pins (internal/generate/dockerfile).
 	PinNoChecksum = "warn_pin_no_checksum"
 	PinNoVerify   = "warn_pin_no_verify"
+	// PinUpstreamChecksum is info-level: the install step still verifies.
+	PinUpstreamChecksum = "info_pin_upstream_checksum"
 
 	// Locale (internal/generate).
 	TZOverride = "warn_tz_override"
@@ -45,7 +47,7 @@ func Codes() []string {
 	return []string{
 		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace,
 		AptRedundant, DockerfileVerbatim,
-		PinNoChecksum, PinNoVerify,
+		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
 		TZOverride,
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,

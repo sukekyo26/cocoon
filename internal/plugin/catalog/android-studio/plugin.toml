@@ -48,3 +48,7 @@ description = "Android Studio Linux tarball from dl.google.com/android/studio/id
 
 [version]
 version_capable = true
+# The install script verifies against the SHA-256 the /studio download table
+# lists (current release only) when no checksum_amd64 is set, and fails if it
+# lists none.
+upstream_checksum = true

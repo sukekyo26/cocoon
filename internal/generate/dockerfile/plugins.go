@@ -761,12 +761,13 @@ func checkExtraOverrideArrays(
 // checksum-verified plugin whose effective override lacks the checksum of an
 // architecture the plugin installs on ([plugin.Plugin.ChecksumArches]). No-op
 // when warnings is nil or every such checksum is present. The message depends
-// on whether the source can auto-resolve a checksum: an auto-resolvable
-// plugin's install step still verifies the download against the
-// upstream-published checksum (so running `cocoon lock` records it), whereas a
-// plugin whose upstream publishes none downloads WITHOUT verification on the
-// missing architectures until the user records a manual checksum in
-// [plugins.options]; that message names those architectures.
+// on how the install step behaves without one: an auto-resolvable plugin's
+// install step verifies against the upstream-published checksum (so running
+// `cocoon lock` records it); a plugin declaring upstream_checksum = true
+// verifies the same way but cocoon lock cannot record it (an info note);
+// any other plugin downloads WITHOUT verification until the user records a
+// manual checksum in [plugins.options]. The last two name the missing
+// architectures.
 func warnMissingChecksum(
 	warnings *warn.Sink, id string, override config.PluginVersionOverride, p *plugin.Plugin,
 ) {
@@ -788,7 +789,12 @@ func warnMissingChecksum(
 		warnings.Warn(warn.PinNoChecksum, id, override.Pin)
 		return
 	}
-	warnings.Warn(warn.PinNoVerify, id, override.Pin, strings.Join(missing, "/"), strings.Join(keys, "/"), id)
+	args := []any{id, override.Pin, strings.Join(missing, "/"), strings.Join(keys, "/"), id}
+	if p.Version.VerifiesUpstreamChecksum() {
+		warnings.Info(warn.PinUpstreamChecksum, args...)
+		return
+	}
+	warnings.Warn(warn.PinNoVerify, args...)
 }
 
 // userDirsBlockTmpl omits the trailing `USER ${USERNAME}`: the caller

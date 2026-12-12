@@ -121,6 +121,20 @@ type Version struct {
 	VersionCapable bool           `toml:"version_capable"`
 	Verify         string         `toml:"verify,omitempty"`
 	Source         *VersionSource `toml:"source,omitempty"`
+	// UpstreamChecksum is set by a plugin whose [version.source] cannot
+	// resolve a checksum but whose install script, when $CHECKSUM_<arch> is
+	// empty, verifies the download against the checksum the upstream
+	// publishes for the release and fails if it cannot get one. A pointer so
+	// validation can tell an explicit false from an absent key.
+	// LIMIT: one flag per plugin, not per method. Split it per method if a
+	// plugin ever mixes a self-verifying method with a skipping one.
+	UpstreamChecksum *bool `toml:"upstream_checksum,omitempty"`
+}
+
+// VerifiesUpstreamChecksum reports whether the plugin declared
+// upstream_checksum = true.
+func (v Version) VerifiesUpstreamChecksum() bool {
+	return v.UpstreamChecksum != nil && *v.UpstreamChecksum
 }
 
 // VerifiesByChecksum reports whether the plugin's install script verifies

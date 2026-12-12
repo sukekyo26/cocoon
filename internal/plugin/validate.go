@@ -104,6 +104,16 @@ func (v *Version) validate(a *config.Accumulator) {
 		}
 		v.Source.validate(a.At("source"), v.Verify)
 	}
+	if v.UpstreamChecksum != nil {
+		switch {
+		case !v.VersionCapable:
+			a.AddCode("err_pval_upstream_checksum_needs_capable", nil, "upstream_checksum")
+		case v.Verify == VerifyPGP:
+			a.AddCode("err_pval_upstream_checksum_for_pgp", nil, "upstream_checksum")
+		case v.Source.ResolvesChecksum():
+			a.AddCode("err_pval_upstream_checksum_with_source", nil, "upstream_checksum")
+		}
+	}
 }
 
 func (s *VersionSource) validate(a *config.Accumulator, verify string) {

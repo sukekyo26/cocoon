@@ -456,6 +456,13 @@ codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 A plugin that declares `[metadata].arches` needs only the checksums of those
 architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`).
 
+`flutter`, `zig` and `android-studio` also take a hand-recorded checksum, but
+they do not need one to verify: without it, the install step checks the
+download against the checksum the upstream lists for the release, and
+`cocoon gen` prints an info note. Record it to keep the build working once the
+upstream stops listing that release (see `upstream_checksum` in the
+[plugin authoring guide](plugins.md)).
+
 A `checksum_*` value must be 64 lowercase hex characters. Setting one for a
 plugin whose checksum `cocoon lock` *can* resolve is rejected (the lock value
 would silently win), as is setting one for a `verify = "pgp"` plugin (which

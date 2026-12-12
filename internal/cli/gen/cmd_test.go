@@ -982,24 +982,32 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 	}
 }
 
-// TestGen_PinNoVerifyFollowsDeclaredArches runs `cocoon gen` on each embedded
-// amd64-only plugin, pinned through cocoon.lock. With checksum_amd64 set the
-// unverified-download warning must not appear; without any checksum it must,
-// naming amd64 only.
-func TestGen_PinNoVerifyFollowsDeclaredArches(t *testing.T) {
+// TestGen_PinChecksumNoticeFollowsDeclaredArches runs `cocoon gen` on embedded
+// plugins pinned through cocoon.lock whose checksum `cocoon lock` cannot
+// record. The amd64-only android-studio and flutter declare
+// upstream_checksum = true: without a checksum they get an info note naming
+// amd64 only and no unverified-download warning; with checksum_amd64 set,
+// nothing. shfmt verifies nothing on its own, so it keeps the warning, naming
+// both architectures.
+func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 	const (
 		studioPin  = "2026.1.4.8-quail4-patch1"
 		flutterPin = "3.44.1"
-		warnAmd64  = "when building for amd64 the install step downloads it WITHOUT verification. Set checksum_amd64 in"
+		shfmtPin   = "3.12.0"
+		infoAmd64  = "when building for amd64 the install step verifies the download against the checksum the upstream publishes"
+		warnBoth   = "when building for amd64/arm64 the install step downloads it WITHOUT verification. Set checksum_amd64/checksum_arm64 in"
+		unverified = "WITHOUT verification"
 	)
 	amd64Sum := " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n"
 	cases := []struct {
-		name, id, pin, options, want string // want "" = no unverified-download warning
+		name, id, pin, options string
+		want, notWant          []string
 	}{
-		{"android-studio/checksum_amd64_set", "android-studio", studioPin, "\n[plugins.options]\nandroid-studio" + amd64Sum, ""},
-		{"android-studio/no_checksum", "android-studio", studioPin, "", warnAmd64},
-		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, ""},
-		{"flutter/no_checksum", "flutter", flutterPin, "", warnAmd64},
+		{"android-studio/checksum_amd64_set", "android-studio", studioPin, "\n[plugins.options]\nandroid-studio" + amd64Sum, nil, []string{"INFO:", unverified}},
+		{"android-studio/no_checksum", "android-studio", studioPin, "", []string{"INFO: 'android-studio'", infoAmd64}, []string{unverified, "arm64"}},
+		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, nil, []string{"INFO:", unverified}},
+		{"flutter/no_checksum", "flutter", flutterPin, "", []string{"INFO: 'flutter'", infoAmd64}, []string{unverified, "arm64"}},
+		{"shfmt/no_checksum", "shfmt", shfmtPin, "", []string{"WARNING: 'shfmt'", warnBoth}, []string{"INFO:"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1030,14 +1038,15 @@ func TestGen_PinNoVerifyFollowsDeclaredArches(t *testing.T) {
 				t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
 			}
 			out := stdout.String() + stderr.String()
-			if tc.want == "" {
-				if strings.Contains(out, "WITHOUT verification") {
-					t.Errorf("unexpected unverified-download warning:\n%s", out)
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output missing %q\n--- got ---\n%s", w, out)
 				}
-				return
 			}
-			if !strings.Contains(out, tc.want) {
-				t.Errorf("output missing %q\n--- got ---\n%s", tc.want, out)
+			for _, w := range tc.notWant {
+				if strings.Contains(out, w) {
+					t.Errorf("output must not contain %q\n--- got ---\n%s", w, out)
+				}
 			}
 		})
 	}
