@@ -34,4 +34,3 @@ cocoon は `cocoon.toml` から `.devcontainer/` を生成する Go CLI です�
 - ユーザー向け挙動を変えたら `CHANGELOG.md` と `docs/CHANGELOG.ja.md` を同期する。
 - `docs/<topic>.md` と `docs/<topic>.ja.md` は同じ内容に保つ。
 - ドキュメントにプラグイン数などの変動しやすい件数をハードコードしない。
-- issue（範囲の外の記録を含む）は `.github/ISSUE_TEMPLATE/` の種類に合うテンプレートで書く。`gh issue create` の `--body-file` には front matter の下の本文を写して渡し、全部の節を埋める（当たらない節や分からない所は `None`。確かめていないことは Verified / not verified に書く）。写すときにテンプレートの `<!-- -->` のコメントは消す。題と本文は英語で書く。`--body-file` ではテンプレートの `labels` と題の接頭辞が付かないので、`--label` と題で自分で付ける。
