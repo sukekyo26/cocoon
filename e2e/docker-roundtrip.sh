@@ -382,8 +382,8 @@ echo "::endgroup::"
 # The generated tree must land under .devcontainer/ exclusively; any
 # leakage back into config/ or to the project root is a regression.
 # The .env file is critical for compose interpolation
-# (COMPOSE_PROJECT_NAME / CONTAINER_SERVICE_NAME / USERNAME / IMAGE /
-# IMAGE_VERSION); without it `docker compose build` fails with
+# (COMPOSE_PROJECT_NAME / USERNAME / IMAGE / IMAGE_VERSION); without it
+# `docker compose build` fails with
 # `failed to parse stage name ":": invalid reference format`.
 test -f .devcontainer/Dockerfile
 test -f .devcontainer/docker-compose.yml

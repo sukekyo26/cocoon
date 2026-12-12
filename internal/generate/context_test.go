@@ -315,12 +315,13 @@ func TestWorkspaceContext_BuildEnvironment(t *testing.T) {
 	t.Run("inserts_TZ_when_locale_set", func(t *testing.T) {
 		t.Parallel()
 		ws := &config.Workspace{
-			Locale: &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
-			Env:    map[string]string{"FOO": "bar"},
+			Container: config.ContainerSpec{ServiceName: "svc"},
+			Locale:    &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
+			Env:       map[string]string{"FOO": "bar"},
 		}
 		c := &generate.WorkspaceContext{WS: ws}
 		got := c.BuildEnvironment()
-		if got[0] != "CONTAINER_SERVICE_NAME=${CONTAINER_SERVICE_NAME}" {
+		if got[0] != "CONTAINER_SERVICE_NAME=svc" {
 			t.Errorf("got[0] = %q", got[0])
 		}
 		joined := strings.Join(got, ",")

@@ -46,6 +46,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   version now reaches the container on the first start after the rebuild,
   without `manage.sh clean volumes`.
 
+- Fix `docker compose up` of a cocoon project started from inside another
+  cocoon container using the outer container's service name for
+  `container_name` and the volume names, which made the start fail on a
+  container name clash. The generated `docker-compose.yml` now writes the
+  service name itself instead of `${CONTAINER_SERVICE_NAME}`; the variable
+  inside the container and `.devcontainer/.env` are unchanged. Run
+  `cocoon gen` to pick it up.
+
 ## [0.20.0] - 2026-10-07
 
 ### Added
