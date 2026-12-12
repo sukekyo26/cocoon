@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -422,4 +423,30 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 	require.Equal(t, "35.0.0", entry.Extra["build_tools"])
 	_, err = runLockCmd(t, "--check")
 	require.NoError(t, err)
+}
+
+// TestLock_FetchesOnlyDeclaredArches pins that `cocoon lock` resolves the
+// checksum only for the architectures a plugin declares in
+// [metadata].arches: an amd64-only plugin locks without its arm64 sidecar
+// being fetched (the stub has none, so fetching it would fail the lock).
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_FetchesOnlyDeclaredArches(t *testing.T) {
+	amd64Only := strings.Replace(demoPluginTOML, "default = false\n", "default = false\narches = [\"amd64\"]\n", 1)
+	amd64Only = strings.Replace(amd64Only, "arm64 = \"arm64\"\n", "", 1)
+	require.NotEqual(t, demoPluginTOML, amd64Only)
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": amd64Only})
+	f := demoFetcher()
+	delete(f.bodies, "https://dl.acme.test/demo-1.2.3-arm64.bin.sha256")
+	swapFetcher(t, f)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("demo")
+	require.True(t, ok)
+	require.Equal(t, hexA, entry.ChecksumAMD64)
+	require.Empty(t, entry.ChecksumARM64)
 }

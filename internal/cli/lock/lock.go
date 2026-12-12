@@ -121,7 +121,7 @@ func buildLock(
 			Source:   wctx.Plugins[s.id].Version.Source,
 			Version:  s.override.Pin, // concrete for "=x.y.z", "" for "latest"
 			IsLatest: s.requested == config.VersionSpecLatest,
-			Arches:   []string{"amd64", "arm64"},
+			Arches:   wctx.Plugins[s.id].ChecksumArches(),
 		})
 		if err != nil {
 			// Sourceless "latest" never reaches here: requestedSpecs skips it.

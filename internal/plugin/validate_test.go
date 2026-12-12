@@ -921,3 +921,76 @@ func TestValidate_RefreshVolumes(t *testing.T) {
 		})
 	}
 }
+
+// TestValidate_MetadataArches pins which [metadata].arches values plugin.Load
+// accepts. The TOML is decoded for real so an absent key (accepted, every
+// architecture) stays distinct from a written empty list (rejected).
+func TestValidate_MetadataArches(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		line  string // the arches line, "" = key absent
+		codes []string
+	}{
+		{name: "absent"},
+		{name: "amd64", line: `arches = ["amd64"]`},
+		{name: "arm64", line: `arches = ["arm64"]`},
+		{name: "both-any-order", line: `arches = ["arm64", "amd64"]`},
+		{name: "empty", line: `arches = []`, codes: []string{"err_pval_arches_empty"}},
+		{name: "x86_64", line: `arches = ["x86_64"]`, codes: []string{"err_pval_arches_value"}},
+		{name: "upper-case", line: `arches = ["AMD64"]`, codes: []string{"err_pval_arches_value"}},
+		{name: "arm", line: `arches = ["arm"]`, codes: []string{"err_pval_arches_value"}},
+		{name: "blank", line: `arches = [""]`, codes: []string{"err_pval_arches_value"}},
+		{name: "duplicate", line: `arches = ["amd64", "amd64"]`, codes: []string{"err_pval_duplicate_entries"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			tmp := dir + "/plugin.toml"
+			body := "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" + tc.line + `
+[install]
+requires_root = false
+default_method = "binary"
+[install.methods.binary]
+description = "x"
+[version]
+version_capable = false
+`
+			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+			require.NoError(t, os.WriteFile(dir+"/install.binary.sh", nil, 0o600))
+			_, err := plugin.Load(tmp)
+			if tc.codes == nil {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			got := make([]string, 0, len(verr.Errors))
+			for _, e := range verr.Errors {
+				got = append(got, e.Code)
+				require.Equal(t, []string{"metadata", "arches"}, e.Loc[:2])
+			}
+			require.Equal(t, tc.codes, got)
+		})
+	}
+}
+
+// TestChecksumArches pins that an undeclared [metadata].arches means every
+// architecture and a declared one comes back in amd64, arm64 order.
+func TestChecksumArches(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		arches []string
+		want   []string
+	}{
+		{nil, []string{"amd64", "arm64"}},
+		{[]string{"amd64"}, []string{"amd64"}},
+		{[]string{"arm64"}, []string{"arm64"}},
+		{[]string{"arm64", "amd64"}, []string{"amd64", "arm64"}},
+	}
+	for _, tc := range cases {
+		p := &plugin.Plugin{Metadata: plugin.Metadata{Arches: tc.arches}}
+		require.Equal(t, tc.want, p.ChecksumArches(), "arches %v", tc.arches)
+	}
+}

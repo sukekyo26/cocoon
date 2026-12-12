@@ -981,3 +981,59 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 		t.Errorf("warning should name deps.lock;\nout:\n%s", out)
 	}
 }
+
+// TestGen_PinNoVerifyFollowsDeclaredArches runs `cocoon gen` on the embedded
+// amd64-only android-studio plugin, pinned through cocoon.lock. With
+// checksum_amd64 set the unverified-download warning must not appear; without
+// any checksum it must, naming amd64 only.
+func TestGen_PinNoVerifyFollowsDeclaredArches(t *testing.T) {
+	const pin = "2026.1.4.8-quail4-patch1"
+	cases := []struct {
+		name    string
+		options string
+		want    string // "" = no unverified-download warning
+	}{
+		{"checksum_amd64_set", "\n[plugins.options]\nandroid-studio = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n", ""},
+		{"no_checksum", "", "when building for amd64 the install step downloads it WITHOUT verification. Set checksum_amd64 in"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv/t.Chdir block parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["android-studio=`+pin+`"]`) + tc.options
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = 'android-studio'\nrequested = '=" + pin +
+				"'\nversion = '" + pin + "'\n"
+			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
+				t.Fatalf("write cocoon.lock: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+			}
+			out := stdout.String() + stderr.String()
+			if tc.want == "" {
+				if strings.Contains(out, "WITHOUT verification") {
+					t.Errorf("unexpected unverified-download warning:\n%s", out)
+				}
+				return
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("output missing %q\n--- got ---\n%s", tc.want, out)
+			}
+		})
+	}
+}

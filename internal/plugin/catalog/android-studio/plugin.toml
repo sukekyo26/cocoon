@@ -3,6 +3,8 @@ name = "Android Studio"
 description = "Android Studio IDE (Linux x86_64 only). Large: ~1.5 GB download, ~3.5 GB installed"
 url = "https://developer.android.com/studio"
 default = false
+# The install script exits on any other architecture.
+arches = ["amd64"]
 
 [apt]
 packages = [

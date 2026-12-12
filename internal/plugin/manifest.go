@@ -3,6 +3,8 @@
 // generators.
 package plugin
 
+import "slices"
+
 // Plugin mirrors the plugin.toml manifest under plugins/<id>/plugin.toml.
 type Plugin struct {
 	Metadata Metadata `toml:"metadata"`
@@ -18,6 +20,35 @@ type Metadata struct {
 	URL         string   `toml:"url"`
 	Default     bool     `toml:"default"`
 	Conflicts   []string `toml:"conflicts,omitempty"`
+	// Arches lists the architectures the plugin installs on. Nil (the key
+	// absent) means every architecture in [AllArches].
+	Arches []string `toml:"arches,omitempty"`
+}
+
+// Architecture names a plugin can declare in [metadata].arches, also the
+// order [Plugin.ChecksumArches] returns them in.
+const (
+	ArchAMD64 = "amd64"
+	ArchARM64 = "arm64"
+)
+
+// AllArches returns every architecture cocoon builds for.
+func AllArches() []string { return []string{ArchAMD64, ArchARM64} }
+
+// ChecksumArches returns the architectures whose $CHECKSUM_<ARCH> the
+// plugin's install step verifies with: the declared [metadata].arches in
+// [AllArches] order, or every architecture when none are declared.
+func (p *Plugin) ChecksumArches() []string {
+	if p.Metadata.Arches == nil {
+		return AllArches()
+	}
+	out := make([]string, 0, len(p.Metadata.Arches))
+	for _, a := range AllArches() {
+		if slices.Contains(p.Metadata.Arches, a) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // Apt mirrors plugin.toml [apt].

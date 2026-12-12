@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -889,6 +890,77 @@ func TestValidateVersionOverrides_PinWithoutChecksumWarning(t *testing.T) {
 			if tc.wantCode != "" &&
 				!slices.ContainsFunc(sink.All(), func(w warn.Warning) bool { return w.Code == tc.wantCode }) {
 				t.Errorf("want warning code %q, got %v", tc.wantCode, sink.All())
+			}
+		})
+	}
+}
+
+// TestValidateVersionOverrides_PinNoVerifyNamesMissingArches pins that the
+// unverified-download warning asks only for the checksums of the
+// architectures the plugin declares in [metadata].arches, names just the
+// missing ones, and renders cleanly in every catalog.
+func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
+	t.Parallel()
+	sum := strings.Repeat("a", 64)
+	amd64Only := []string{plugin.ArchAMD64}
+	cases := []struct {
+		name     string
+		arches   []string
+		amd64    bool
+		arm64    bool
+		wantArgs []any // nil = no warning
+	}{
+		{"undeclared_none", nil, false, false, []any{"p", "1.0.0", "amd64/arm64", "checksum_amd64/checksum_arm64", "p"}},
+		{"undeclared_amd64_only", nil, true, false, []any{"p", "1.0.0", "arm64", "checksum_arm64", "p"}},
+		{"undeclared_arm64_only", nil, false, true, []any{"p", "1.0.0", "amd64", "checksum_amd64", "p"}},
+		{"undeclared_both", nil, true, true, nil},
+		{"amd64_only_plugin_amd64_set", amd64Only, true, false, nil},
+		{"amd64_only_plugin_none", amd64Only, false, false, []any{"p", "1.0.0", "amd64", "checksum_amd64", "p"}},
+		{"amd64_only_plugin_unused_arm64", amd64Only, false, true, []any{"p", "1.0.0", "amd64", "checksum_amd64", "p"}},
+		{"amd64_only_plugin_both", amd64Only, true, true, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			plugins := map[string]*plugin.Plugin{
+				"p": {
+					Metadata: plugin.Metadata{Name: "p", URL: "https://example.com/x", Arches: tc.arches},
+					Install: plugin.Install{
+						DefaultMethod: "archive",
+						Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+					},
+					Version: plugin.Version{VersionCapable: true},
+				},
+			}
+			ov := config.PluginVersionOverride{Pin: "1.0.0"}
+			if tc.amd64 {
+				ov.ChecksumAmd64 = &sum
+			}
+			if tc.arm64 {
+				ov.ChecksumArm64 = &sum
+			}
+			sink := warn.New()
+			if err := validateVersionOverrides(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, sink); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			got := sink.All()
+			if tc.wantArgs == nil {
+				if len(got) != 0 {
+					t.Fatalf("want no warning, got %v", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].Code != warn.PinNoVerify {
+				t.Fatalf("want one %s warning, got %v", warn.PinNoVerify, got)
+			}
+			if !slices.Equal(got[0].Args, tc.wantArgs) {
+				t.Errorf("args = %v, want %v", got[0].Args, tc.wantArgs)
+			}
+			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+				msg := i18n.New(lang).Msg(got[0].Code, got[0].Args...)
+				if strings.Contains(msg, "%!") || !strings.Contains(msg, tc.wantArgs[3].(string)) {
+					t.Errorf("%s message renders badly: %s", lang, msg)
+				}
 			}
 		})
 	}

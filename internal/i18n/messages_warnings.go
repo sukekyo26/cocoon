@@ -22,7 +22,7 @@ var warningsEN = map[string]string{
 
 	// Plugin version pins.
 	"warn_pin_no_checksum": "WARNING: '%s' is pinned to %q without a recorded checksum; the install step still verifies the download against the upstream-published checksum. Run `cocoon lock` to record it for reproducible builds.",
-	"warn_pin_no_verify":   "WARNING: '%s' is pinned to %q but its upstream publishes no checksum, so the install step downloads it WITHOUT verification. Set checksum_amd64/checksum_arm64 in [plugins.options].%s to verify.",
+	"warn_pin_no_verify":   "WARNING: '%s' is pinned to %q but its upstream publishes no checksum, so when building for %s the install step downloads it WITHOUT verification. Set %s in [plugins.options].%s to verify.",
 
 	// Locale.
 	"warn_tz_override": "WARNING: [env].TZ='%s' is overridden by [locale].timezone='%s'.",
@@ -56,7 +56,7 @@ var warningsJA = map[string]string{
 
 	// Plugin version pins.
 	"warn_pin_no_checksum": "警告: '%s' は checksum の記録なしに %q へ pin されています。install ステップは upstream が公開する checksum でダウンロードを検証します。再現可能ビルドのため `cocoon lock` で記録してください。",
-	"warn_pin_no_verify":   "警告: '%s' は %q へ pin されていますが upstream が checksum を公開していないため、install ステップは検証なしでダウンロードします。検証するには [plugins.options].%s に checksum_amd64/checksum_arm64 を設定してください。",
+	"warn_pin_no_verify":   "警告: '%s' は %q へ pin されていますが upstream が checksum を公開していないため、%s 向けにビルドする場合、install ステップは検証なしでダウンロードします。検証するには %s を [plugins.options].%s に設定してください。",
 
 	// Locale.
 	"warn_tz_override": "警告: [env].TZ='%s' は [locale].timezone='%s' によって上書きされます。",
