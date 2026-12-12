@@ -829,7 +829,7 @@ func validateContainerEnv(a *Accumulator, env map[string]string) {
 		bad := strings.IndexFunc(v, envUnsafeRune)
 		switch {
 		case !rxEnvKey.MatchString(k):
-			a.AddCode("err_field_map_key_pattern", []any{"container.env", k, rxEnvKey.String()}, k)
+			a.AddCode("err_field_map_key_pattern", []any{rxEnvKey.String()}, k)
 		case ContainerEnvKeyReserved(k):
 			a.AddCode("err_field_container_env_key_reserved", []any{k}, k)
 		case bad >= 0:

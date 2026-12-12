@@ -29,6 +29,12 @@ func TestValidationError_NamesLocationOnce(t *testing.T) {
 			wantJA: `env.BAD-KEY: キーがパターン "^[A-Za-z_][A-Za-z0-9_]*$" に一致しません`,
 		},
 		{
+			name:   "container env key pattern",
+			body:   pluginsTestWorkspace("[container.env]\n\"BAD-KEY\" = \"x\""),
+			wantEN: `container.env.BAD-KEY: key does not match pattern "^[A-Za-z_][A-Za-z0-9_]*$"`,
+			wantJA: `container.env.BAD-KEY: キーがパターン "^[A-Za-z_][A-Za-z0-9_]*$" に一致しません`,
+		},
+		{
 			name:   "skel path relative",
 			body:   pluginsTestWorkspace("[[container.skel]]\nsource = \"/abs\"\ntarget = \".x\""),
 			wantEN: "container.skel.0.source: must be relative (no leading /)",
