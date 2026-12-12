@@ -479,16 +479,23 @@ type fragmentChecks struct {
 	PreRoot, PreUser, PostRoot, PostUser string
 }
 
+//nolint:lll // the hints are single shell echo strings.
 func buildFragmentChecks(prePresent, postPresent bool, username string) fragmentChecks {
 	pre := fragmentCheck{
-		fragment:  "pre_user_setup",
-		present:   prePresent,
-		homeCause: "An ENV or ARG HOME in the base image changed it.",
+		fragment: "pre_user_setup",
+		present:  prePresent,
+		homeHint: "An ENV or ARG HOME in the base image changed it.",
+		userHint: "Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument.",
 	}
+	// Without the fragment, nothing cocoon generates between the user
+	// creation and this check sets HOME or USERNAME: plugin and
+	// [container.env] keys are refused by config.EnvKeyReserved.
+	const editedHint = "Nothing cocoon generates sets it after the user is created: look for an ENV or ARG %s above this step in .devcontainer/Dockerfile, and run cocoon gen to rewrite the file."
 	post := fragmentCheck{
-		fragment:  "post_plugins",
-		present:   postPresent,
-		homeCause: "An ENV HOME in a plugin's [install.env] changed it.",
+		fragment: "post_plugins",
+		present:  postPresent,
+		homeHint: fmt.Sprintf(editedHint, "HOME"),
+		userHint: fmt.Sprintf(editedHint, "USERNAME"),
 	}
 	return fragmentChecks{
 		PreRoot:  buildFragmentCheck(pre, "creating the user", username),
@@ -499,12 +506,13 @@ func buildFragmentChecks(prePresent, postPresent bool, username string) fragment
 }
 
 // fragmentCheck names a [dockerfile] fragment for buildFragmentCheck.
-// homeCause is what changed HOME when the fragment is absent, which depends
-// on where in the Dockerfile the check runs.
+// homeHint and userHint say what to do when the fragment is absent, which
+// depends on where in the Dockerfile the check runs.
 type fragmentCheck struct {
-	fragment  string
-	present   bool
-	homeCause string
+	fragment string
+	present  bool
+	homeHint string
+	userHint string
 }
 
 // buildFragmentCheck returns the commands, ending in a continuation, that
@@ -519,8 +527,8 @@ type fragmentCheck struct {
 //nolint:lll // shell RUN lines cannot be wrapped without changing semantics.
 func buildFragmentCheck(c fragmentCheck, step, username string) string {
 	where := "before " + step
-	homeHint := c.homeCause
-	userHint := "Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument."
+	homeHint := c.homeHint
+	userHint := c.userHint
 	if c.present {
 		where = "after [dockerfile]." + c.fragment + ", " + where
 		homeHint = `Do not set HOME there (ENV or ARG); write paths as /home/\${USERNAME}.`
