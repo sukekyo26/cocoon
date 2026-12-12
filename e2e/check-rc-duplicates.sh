@@ -93,11 +93,12 @@ base=$(for f in "${files[@]}"; do
 done)
 while IFS= read -r line; do
   [ -n "$line" ] || continue
-  n=$(awk -F'\t' -v l="$line" '$2 == l' <<<"$now" | wc -l)
-  b=$(awk -v l="$line" '$0 == l' <<<"$base" | wc -l)
+  # The line goes in through ENVIRON: awk -v would expand its backslashes.
+  n=$(L="$line" awk -F'\t' '$2 == ENVIRON["L"]' <<<"$now" | wc -l)
+  b=$(L="$line" awk '$0 == ENVIRON["L"]' <<<"$base" | wc -l)
   if [ "$n" -gt "$b" ]; then
     printf 'same line %d times (skel has %d): %s\n' "$n" "$b" "$line"
-    awk -F'\t' -v l="$line" '$2 == l { print "  at " $1 }' <<<"$now"
+    L="$line" awk -F'\t' '$2 == ENVIRON["L"] { print "  at " $1 }' <<<"$now"
     fail=1
   fi
 done < <(cut -f2 <<<"$now" | sort | uniq -d)

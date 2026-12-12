@@ -82,6 +82,12 @@ func TestCheckRCDuplicates(t *testing.T) {
 			wantOut:  []string{"same line 2 times (skel has 0): export FOO=1", "at ~/.bashrc:1", "at ~/.bashrc:3"},
 		},
 		{
+			name:     "line-with-backslashes-twice",
+			home:     map[string]string{".bashrc": `PS1='\[\033[01;32m\]\u\$ '` + "\n" + `PS1='\[\033[01;32m\]\u\$ '` + "\n"},
+			wantExit: 1,
+			wantOut:  []string{`same line 2 times (skel has 0): PS1='\[\033[01;32m\]\u\$ '`},
+		},
+		{
 			name:     "skel-line-added-again",
 			home:     map[string]string{".bashrc": ". /usr/share/bash-completion/bash_completion\n. /usr/share/bash-completion/bash_completion\n"},
 			skel:     map[string]string{".bashrc": ". /usr/share/bash-completion/bash_completion\n"},
