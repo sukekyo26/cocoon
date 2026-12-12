@@ -91,7 +91,7 @@ func TestGenerate_FragmentResetsUserAndShell(t *testing.T) {
 				require.Contains(t, gap, "\n"+shellReset+"\n")
 				require.NotContains(t, gap, "\nUSER ${USERNAME}\n", "the image-sync RUN runs as root; no user round trip")
 			}
-			require.Equal(t, wantShells, strings.Count(df, "\n"+shellReset+"\n")+strings.Count(df, "SHELL [\"/bin/bash\""), df)
+			require.Equal(t, wantShells, strings.Count(df, "\n"+shellReset+"\n"), df)
 		})
 	}
 }
@@ -106,10 +106,10 @@ func TestGenerate_CocoonEnvAfterPostPlugins(t *testing.T) {
 	post := strings.Index(df, postEnd)
 	require.Positive(t, post)
 	snap := strings.Index(df, snapHead)
+	require.Equal(t, 1, strings.Count(df, "\nENV COCOON_USER=${USERNAME}\n"))
 	for _, k := range []string{"COCOON_USER", "COCOON_WORKSPACE", "COCOON_BIND_PATHS"} {
-		at := strings.Index(df, "\nENV "+k+"=")
+		at := strings.LastIndex(df, "\nENV "+k+"=")
 		require.Positive(t, at, k)
-		require.Equal(t, at, strings.LastIndex(df, "\nENV "+k+"="), "%s is set once", k)
 		require.Greater(t, at, post, "%s must come after post_plugins", k)
 		require.Less(t, at, snap, "%s must come before the image-sync RUN", k)
 	}

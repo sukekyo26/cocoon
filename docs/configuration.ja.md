@@ -692,8 +692,19 @@ Dockerfile の所定フックポイントへ独自フラグメントを注入。
 
 | フィールド | 型 | 実行タイミング |
 |---|---|---|
-| `pre_user_setup` | string | `useradd` の前。 |
-| `post_plugins` | string | 各プラグインの `install.<category>.sh` の後。 |
+| `pre_user_setup` | string | `useradd` の前。ベースイメージのユーザーで走る。 |
+| `post_plugins` | string | 各プラグインの `install.<category>.sh` の後。コンテナのユーザーで走る。 |
+
+各フラグメントの後で、cocoon は自分の手順が頼るものを置き直します。フラグメントで置いた `USER`・`SHELL` は、そのフラグメントの中だけに効きます。
+
+- `pre_user_setup` の後：`USER root` と `SHELL ["/bin/sh", "-c"]`。そこで置いた `SHELL` は、後の手順と `post_plugins` に効きません。`post_plugins` でも使うなら、`post_plugins` の頭にも書いてください。
+- `post_plugins` の後：`SHELL ["/bin/sh", "-c"]`。
+
+置き直せない変更があります。これらを置くと、次の生成された手順が、フラグメントの名前を言う文でビルドを止めます。
+
+- `HOME`：`ENV`・`ARG` で置かないでください。パスは `/home/${USERNAME}/...` と書きます。
+- `USERNAME`：`ENV`・`ARG` で置かないでください。
+- `FROM`：新しい段を始めないでください。新しい段では `ARG USERNAME` が切れます。
 
 ```toml
 [dockerfile]

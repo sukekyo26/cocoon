@@ -76,11 +76,13 @@ type templateData struct {
 	ShellCompletionInit    string
 	ShellHistoryInit       string
 	DockerfilePreUserSetup string
+	PreUserSetupCheck      string
 	SkelCopies             string
 	CustomCertificates     string
 	PluginInstalls         string
 	ContainerEnv           string
 	DockerfilePostPlugins  string
+	PostPluginsCheck       string
 	CocoonWorkspace        string
 	CocoonBindPaths        string
 	ImageSyncDirs          string
@@ -167,6 +169,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 {{ with .DockerfilePreUserSetup -}}
 {{ . }}
+# Back to root and /bin/sh, whatever the fragment above left: the steps below
+# rely on both.
+USER root
+SHELL ["/bin/sh", "-c"]
 
 {{ end -}}
 {{ with .SkelCopies -}}
@@ -177,7 +183,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
 # host owner at container start. A base-image account already on 1000
 # (e.g. ubuntu:24.04 ships 'ubuntu') is removed first.
-RUN existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
+RUN {{ .PreUserSetupCheck }}existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
     if [ -n "$existing_user" ] && [ "$existing_user" != "${USERNAME}" ]; then \
         userdel -r "$existing_user" 2>/dev/null || true; \
     fi && \
@@ -198,12 +204,6 @@ WORKDIR /home/${USERNAME}
 ENV LANG={{ .LocaleLang }}
 ENV LANGUAGE={{ .LocaleLanguage }}
 ENV LC_ALL={{ .LocaleLang }}
-
-# Inputs read by docker-entrypoint.sh, which remaps the fixed-uid user above
-# to the host owner at container start.
-ENV COCOON_USER=${USERNAME}
-ENV COCOON_WORKSPACE="{{ .CocoonWorkspace }}"
-ENV COCOON_BIND_PATHS="{{ .CocoonBindPaths }}"
 
 # Ensure the active login shell's rc file exists before any later RUN
 # (plugin install scripts, cert env exports, completion init) appends to it
@@ -240,8 +240,18 @@ RUN mkdir -p "$HOME/.cocoon" && \
 {{ end -}}
 {{ with .DockerfilePostPlugins -}}
 {{ . }}
+# Back to /bin/sh, whatever the fragment above left; the RUN below sets its
+# own USER.
+SHELL ["/bin/sh", "-c"]
 
 {{ end -}}
+# Inputs read by docker-entrypoint.sh, which remaps the fixed-uid user to the
+# host owner at container start. Set after post_plugins so no fragment can
+# change them.
+ENV COCOON_USER=${USERNAME}
+ENV COCOON_WORKSPACE="{{ .CocoonWorkspace }}"
+ENV COCOON_BIND_PATHS="{{ .CocoonBindPaths }}"
+
 # Snapshot the image's files of each volume-backed dir below, with a stamp
 # naming this build; docker-entrypoint.sh extracts a snapshot into its named
 # volume when the volume's stamp differs. Runs as root after post_plugins so
@@ -254,7 +264,7 @@ RUN mkdir -p "$HOME/.cocoon" && \
 # who rewrites it after each copy. Only a missing dir is created: install -d
 # would also reset an existing one's mode.
 USER root
-RUN stamp="$(cat /proc/sys/kernel/random/uuid)" && \
+RUN {{ .PostPluginsCheck }}stamp="$(cat /proc/sys/kernel/random/uuid)" && \
     mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
     for d in {{ .ImageSyncDirs }}; do \
       dir="/home/${USERNAME}/$d"; \
@@ -380,6 +390,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	}
 
 	cocoonWorkspace, cocoonBindPaths := cocoonEntrypointPaths(ctx)
+	user := ctx.Username()
 
 	data := templateData{
 		Image:                  ctx.WS.Container.Image,
@@ -406,11 +417,13 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		ShellCompletionInit:    buildShellCompletionInit(loginShell, rcPath),
 		ShellHistoryInit:       buildShellHistoryInit(loginShell, rcPath),
 		DockerfilePreUserSetup: preUser,
+		PreUserSetupCheck:      buildFragmentCheck("pre_user_setup", preUser != "", "creating the user", user),
 		SkelCopies:             buildSkelCopies(ctx),
 		CustomCertificates:     certInstallEnv,
 		PluginInstalls:         pluginInstalls,
 		ContainerEnv:           buildContainerEnv(ctx.WS.Container.Env),
 		DockerfilePostPlugins:  postPlugins,
+		PostPluginsCheck:       buildFragmentCheck("post_plugins", postPlugins != "", "the image-sync snapshot", user),
 		CocoonWorkspace:        cocoonWorkspace,
 		CocoonBindPaths:        cocoonBindPaths,
 		ImageSyncDirs:          strings.Join(collectImageSyncDirs(opts.Plugins, enabled), " "),
@@ -423,6 +436,31 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		return "", fmt.Errorf("dockerfile: %w", err)
 	}
 	return out, nil
+}
+
+// buildFragmentCheck returns the commands, ending in a continuation, that
+// open the first RUN after a [dockerfile] fragment and fail the build when
+// HOME is not the passwd home of the RUN's user or USERNAME is not the
+// configured name. The generated steps and plugin scripts rely on both, and
+// neither can be put back after an ENV, ARG or FROM in a fragment. The
+// message names the fragment only when there is one: with none, the cause is
+// the base image, a plugin or a build without the compose build argument.
+//
+//nolint:lll // shell RUN lines cannot be wrapped without changing semantics.
+func buildFragmentCheck(fragment string, present bool, step, username string) string {
+	where := "before " + step
+	homeHint := "An ENV or ARG HOME in the base image or a plugin changed it; remove it."
+	userHint := "Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument."
+	if present {
+		where = "after [dockerfile]." + fragment
+		homeHint = `Do not set HOME there (ENV or ARG); write paths as /home/\${USERNAME}.`
+		userHint = "Remove any ENV or ARG USERNAME and any FROM from [dockerfile]." + fragment +
+			", and build with docker compose -f .devcontainer/docker-compose.yml build."
+	}
+	return `home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
+    if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' ` + where + `, not '$home_want' (the passwd home). ` + homeHint + `" >&2; exit 1; fi && \
+    if [ "${USERNAME}" != "` + username + `" ]; then echo "cocoon: USERNAME is '${USERNAME}' ` + where + `, not '` + username + `'. ` + userHint + `" >&2; exit 1; fi && \
+    `
 }
 
 // buildSudoPasswordSetup returns the RUN block that rewrites the sudoers entry
