@@ -23,6 +23,7 @@ packages = [
 [install]
 requires_root = false
 volumes = ["/home/${USERNAME}/.proto"]
+refresh_volumes = ["/home/${USERNAME}/.proto"]
 default_method = "installer"
 
 [install.methods.installer]
