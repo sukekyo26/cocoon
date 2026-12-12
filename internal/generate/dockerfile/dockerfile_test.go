@@ -1526,21 +1526,22 @@ func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 	for name, body := range map[string]string{
 		"install": `for a; do last=$a; done; mkdir -p "$last"`,
 		"chown":   "",
+		"getent":  `echo "u:x:0:0::/check/home:/bin/sh"`,
 	} {
 		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
 	}
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
-	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=dev"}
+	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=testuser", "HOME=/check/home"}
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 
 	log := readFile(t, logPath)
-	require.Contains(t, log, "install -d -o dev -g dev "+filepath.Join(home, ".local")+"\n")
-	require.NotContains(t, log, "install -d -o dev -g dev "+filepath.Join(home, ".bun"), "an existing dir must be left alone")
+	require.Contains(t, log, "install -d -o testuser -g testuser "+filepath.Join(home, ".local")+"\n")
+	require.NotContains(t, log, "install -d -o testuser -g testuser "+filepath.Join(home, ".bun"), "an existing dir must be left alone")
 	for _, d := range []string{".local", ".bun"} {
 		stamp := filepath.Join(home, d, ".cocoon-image-stamp")
-		require.Contains(t, log, "chown dev:dev "+stamp+"\n")
+		require.Contains(t, log, "chown testuser:testuser "+stamp+"\n")
 		want := readFile(t, filepath.Join(home, ".image-sync", "stamps", d))
 		require.NotEmpty(t, strings.TrimSpace(want))
 		require.Equal(t, want, readFile(t, stamp))
