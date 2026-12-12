@@ -54,6 +54,13 @@ type scaffoldData struct {
 	WithUserHook   bool
 }
 
+// UpstreamChecksum reports whether the generated install script verifies
+// against the upstream-published checksum when none is set: the binary and
+// archive templates do, once they take a $PIN.
+func (d scaffoldData) UpstreamChecksum() bool {
+	return d.VersionCapable && (d.Template == tmplBinary || d.Template == tmplArchive)
+}
+
 // installScriptName returns the catalog-conforming file name for the
 // install script of the chosen template (e.g. "install.binary.sh"). Kept
 // as a helper so scaffold.go has a single source of truth for the
@@ -86,6 +93,12 @@ description = "{{ .MethodDesc }}"
 
 [version]
 version_capable = {{ .VersionCapable }}
+{{- if .UpstreamChecksum }}
+# The install script verifies against the upstream-published checksum when no
+# checksum is set, and fails if it cannot get one. Remove this line if it skips
+# verification instead, or once [version.source] lets `+"`cocoon lock`"+` record it.
+upstream_checksum = true
+{{- end }}
 `, nil)
 
 var installInstallerTmpl = tmplx.MustParse("install.installer.sh", `#!/usr/bin/env bash
@@ -162,8 +175,8 @@ else
   # No user checksum: verify against the checksum the upstream publishes with
   # the release. Replace the URL + asset name to match your upstream's layout
   # (a "<asset>.sha256" sidecar, a "checksums.txt", or "SHA256SUMS"); see
-  # docs/plugins.md. Fall back to a loud "WARNING: ... skipped" only if the
-  # upstream ships no fetchable checksum.
+  # docs/plugins.md. If the upstream ships no fetchable checksum and you make
+  # this branch warn and skip instead, remove upstream_checksum from plugin.toml.
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
     "https://github.com/OWNER/REPO/releases/download/v${VERSION}/checksums.txt" -o /tmp/{{ .ID }}.sums
   # awk field compare (literal, not a regex; strip the binary-mode '*' marker
