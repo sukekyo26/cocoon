@@ -87,7 +87,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if opts.check {
 		return checkLock(log, cat, lockPath, existing, requested)
 	}
-	lock, err := buildLock(ctx, wctx, requested, existing, opts.upgrade, log, cat)
+	lock, err := buildLock(ctx, requested, existing, opts.upgrade, log, cat)
 	if err != nil {
 		return err
 	}

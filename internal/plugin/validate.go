@@ -209,6 +209,27 @@ func (m *Metadata) validate(a *config.Accumulator) {
 	if config.HasDuplicates(m.Conflicts) {
 		a.AddCode("err_pval_duplicate_entries", []any{"metadata.conflicts"}, "conflicts")
 	}
+	m.validateArches(a)
+}
+
+// validateArches checks [metadata].arches. An absent key (nil) is valid and
+// means every architecture; a written but empty list is a mistake.
+func (m *Metadata) validateArches(a *config.Accumulator) {
+	if m.Arches == nil {
+		return
+	}
+	if len(m.Arches) == 0 {
+		a.AddCode("err_pval_arches_empty", nil, "arches")
+		return
+	}
+	for _, arch := range m.Arches {
+		if !slices.Contains(AllArches(), arch) {
+			a.AddCode("err_pval_arches_value", []any{arch, ArchAMD64, ArchARM64}, "arches")
+		}
+	}
+	if config.HasDuplicates(m.Arches) {
+		a.AddCode("err_pval_duplicate_entries", []any{"metadata.arches"}, "arches")
+	}
 }
 
 func (i *Install) validate(a *config.Accumulator) {

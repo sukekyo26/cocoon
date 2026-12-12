@@ -2,7 +2,9 @@ package plugin_test
 
 import (
 	"io/fs"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -90,6 +92,27 @@ func TestE2EExcludeNoDuplicates(t *testing.T) {
 		for _, id := range readE2EIDList(t, path) {
 			require.Falsef(t, seen[id], "duplicate id %q in %s", id, path)
 			seen[id] = true
+		}
+	}
+}
+
+// TestArm64ExcludeCoversAmd64OnlyPlugins guards that every catalog plugin
+// whose [metadata].arches leaves out arm64 is also in arm64-exclude.txt, so
+// the two places that say "amd64 only" cannot drift. The reverse does not
+// hold: some listed plugins support arm64 but are excluded for other reasons.
+func TestArm64ExcludeCoversAmd64OnlyPlugins(t *testing.T) {
+	t.Parallel()
+	catalogFS, err := plugin.CatalogFS()
+	require.NoError(t, err)
+	ids := slices.Sorted(maps.Keys(catalogIDs(t)))
+	plugins, err := plugin.LoadEnabledFromFS(catalogFS, ids, nil, "")
+	require.NoError(t, err)
+	require.Len(t, plugins, len(ids))
+	excluded := readE2EIDList(t, arm64ExcludePath)
+	for _, id := range ids {
+		if !slices.Contains(plugins[id].ChecksumArches(), plugin.ArchARM64) {
+			require.Containsf(t, excluded, id,
+				"%s declares no arm64 in [metadata].arches; add it to %s", id, arm64ExcludePath)
 		}
 	}
 }

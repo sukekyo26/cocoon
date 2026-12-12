@@ -101,7 +101,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 		version = stripPrefix(req.Version, req.Source.Latest.StripPrefix)
 	}
 	res := Resolved{Version: version} //nolint:exhaustruct // checksums filled below
-	if req.Source == nil || req.Source.Checksum.Type == "" || req.Source.Checksum.Type == plugin.ChecksumNone {
+	if !req.Source.ResolvesChecksum() {
 		return res, nil
 	}
 	for _, arch := range req.Arches {

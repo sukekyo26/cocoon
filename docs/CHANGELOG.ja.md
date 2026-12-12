@@ -13,6 +13,13 @@ cocoon の主要な変更を記録します。フォーマットは
   イメージのファイルをそのボリュームへ写す。ボリュームに自分で足したファイルは残る。
   [`docs/plugins.ja.md`](plugins.ja.md) を参照。
 
+- `plugin.toml` に `[metadata].arches` を追加。一部のアーキテクチャにだけ入る
+  プラグインはそれを挙げ (`arches = ["amd64"]`)、`cocoon gen` と `cocoon lock` は
+  そのアーキテクチャの checksum だけを求める。書かなければ、今までどおり `amd64` と
+  `arm64` の両方に対応する。`arches` にアーキテクチャを足すと、`cocoon lock` は欠けた
+  checksum を lock 済みの版で取り、それまで `cocoon lock --check` は lock が古いと報告する。
+  [`docs/plugins.ja.md`](plugins.ja.md) を参照。
+
 ### 変更
 
 - `~/.local` にイメージのファイルを届ける方法を変更。コンテナは、起動のたびではなく、
@@ -76,6 +83,13 @@ cocoon の主要な変更を記録します。フォーマットは
   生成物はこれらを値そのもので書く。ホスト側の値 (`source`・`[env]`・サイドカーのほかの項目) は
   今までどおり Docker Compose が補間し、プロジェクト名も `COMPOSE_PROJECT_NAME` に従う。
   `.devcontainer/.env` は変わらない。`cocoon gen` で反映される。
+
+- 固定したプラグインに `checksum_amd64` / `checksum_arm64` の片方だけを設定すると、
+  `cocoon gen` が「検証なしでダウンロードする」と警告する不具合を修正。警告は checksum の
+  欠けたアーキテクチャを名指しする (「arm64 向けにビルドする場合 … checksum_arm64 を
+  設定」) ようになり、amd64 にだけ入る `android-studio` と `flutter` では `checksum_arm64` を
+  求めなくなった。`~/.cocoon/plugins/` や `.cocoon/plugins/` に写した組み込みプラグインは、
+  その `plugin.toml` に `arches` を足すまで、前の警告のまま。
 
 ## [0.20.0] - 2026-10-07
 
