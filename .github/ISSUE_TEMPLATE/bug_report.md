@@ -12,7 +12,8 @@ labels: ["bug"]
 ## Impact
 <!-- Optional — agents: required.
      Who hits it and under which settings, how bad it is, and any workaround.
-     Severity: blocker (you cannot use cocoon or the container it generates at all) / major (a feature is broken, but a workaround exists) / minor (cosmetic, or only in rare setups). -->
+     Severity: blocker (you cannot use cocoon or the container it generates at all) / major (a feature is broken, but a workaround exists) / minor (cosmetic, or only in rare setups).
+     If more than one level applies, pick the more severe one. -->
 - Who / when:
 - Severity:
 - Workaround:
