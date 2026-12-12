@@ -16,9 +16,6 @@ default_method = "archive"
 [install.methods.archive]
 description = "Multi-file Node.js distribution tarball from nodejs.org"
 
-[install.env]
-NPM_CONFIG_PREFIX = "/home/${USERNAME}/.npm-global"
-
 [version]
 version_capable = true
 

@@ -764,6 +764,27 @@ func TestInstallScriptsLeavePATHToInstallPath(t *testing.T) {
 	}
 }
 
+// TestCatalogInstallEnvLeavesNPMPrefixToUser pins that no catalog plugin
+// sets npm's prefix in [install.env]: that becomes a Dockerfile ENV, which
+// root sees too, so root's `npm install -g` would write root-owned files
+// into the user's ~/.npm-global (lair#89). node puts it in ~/.npmrc instead.
+func TestCatalogInstallEnvLeavesNPMPrefixToUser(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	entries, err := filepath.Glob(filepath.Join(pluginsDir, "*", "plugin.toml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
+	for _, e := range entries {
+		p, err := plugin.Load(e)
+		require.NoError(t, err, e)
+		for k := range p.Install.Env {
+			if strings.EqualFold(k, "NPM_CONFIG_PREFIX") {
+				t.Errorf("%s: [install.env] sets %s; write prefix= to the user's ~/.npmrc in install_user.sh", e, k)
+			}
+		}
+	}
+}
+
 // TestCatalogRefreshVolumes pins which catalog plugins refresh a volume from
 // the image. Only plugins whose tool binary lives in the volume belong here;
 // self-updating trees (rust's toolchains) or user package dirs (node's
