@@ -749,9 +749,11 @@ cat >>"$HOME/.bashrc" <<'COCOON_RC'
 COCOON_RC
 COCOON_RC_BLOCK
 
-# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l),
-# dropping the ENV PATH above. Put back the image's dirs that are missing;
-# root is left alone so it never runs from a dir the user can write.
+# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
+# su - starts zsh and fish with the PATH of /etc/login.defs, dropping the ENV
+# PATH above. Put back the image's dirs that are missing; root is left alone
+# so it never runs from a dir the user can write. zsh and fish do not read
+# /etc/profile, so their login files source the same file.
 USER root
 RUN <<'COCOON_PATH_BLOCK'
 set -eu

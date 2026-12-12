@@ -609,6 +609,9 @@ fi
 login_path_rc=0
 docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" \
   -s "$LOGIN_SHELL" <"$script_dir/check-login-path.sh" || login_path_rc=$?
+# su - resets PATH for every login shell, so check it too, from root.
+docker run --rm -i -u root --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" dev <"$script_dir/check-login-path.sh" || login_path_rc=$?
 if [ "$login_path_rc" -ne 0 ]; then
   echo "::error::login PATH check failed (exit ${login_path_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
   exit 1

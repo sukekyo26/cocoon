@@ -158,9 +158,10 @@ directories itself, each one once:
 - **Interactive shells**: the rc file sources a file that puts the
   directories in front, so the plugins' tools win in the VS Code terminal.
   fish reads its rc file for `fish -c` too, so there they are in front as
-  well. bash and sh login shells (`bash -lc`) also get them in front,
-  because `/etc/profile.d/cocoon-path.sh` puts back the image's
-  directories that Debian's `/etc/profile` drops.
+  well. bash and sh login shells (`bash -lc`) and `su - <user>` (with any
+  login shell) also get them in front, because
+  `/etc/profile.d/cocoon-path.sh` puts back the image's directories that
+  Debian's `/etc/profile` or `su -` drops.
 - **Install scripts during the build**: each `install.<name>.sh` RUN gets
   the directories of the plugins installed before it in front of `PATH`,
   and `install_user.sh` gets every plugin's, so a script can call an
