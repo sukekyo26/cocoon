@@ -30,7 +30,7 @@ name: Plugin E2E
 #
 # Each amd64 leg also runs the build-free Trivy gates (`just trivy-static`)
 # over the .devcontainer/ it generated. `trivy image` is not run here —
-# Base-image CVEs are e2e.yml's job — and plugin install scripts are
+# base-image CVEs are e2e.yml's job — and plugin install scripts are
 # inlined verbatim into the Dockerfile as quoted heredocs, so scanning that
 # one file covers the plugin completely.
 #
@@ -116,8 +116,9 @@ jobs:
               # job always reports. Build the plugins whose own catalog/<id>/
               # files changed (still on disk — a deleted plugin must not be
               # built). If none changed but the harness every build runs
-              # through did (docker-roundtrip.sh, the shared data files, or
-              # this workflow), smoke one representative plugin ('go'): a
+              # through did (docker-roundtrip.sh, check-rc-duplicates.sh, the
+              # shared data files, or this workflow), smoke one
+              # representative plugin ('go'): a
               # harness regression breaks ALL plugin builds — or silently
               # false-greens them — which is too costly to discover only on
               # the weekly run. If nothing relevant changed, select nothing
