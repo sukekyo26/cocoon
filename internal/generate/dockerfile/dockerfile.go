@@ -82,6 +82,7 @@ type templateData struct {
 	DockerfilePostPlugins  string
 	CocoonWorkspace        string
 	CocoonBindPaths        string
+	ImageSyncDirs          string
 	WorkspaceDir           string
 	SudoPasswordSetup      string
 }
@@ -236,11 +237,18 @@ RUN mkdir -p "$HOME/.cocoon" && \
 {{ . }}
 
 {{ end -}}
-# Backup image-installed files for volume-mount resilience
-RUN if [ -d ~/.local ]; then cp -a ~/.local ~/.image-local; else mkdir -p ~/.image-local; fi
-
-# create volume mount directories for permission
-RUN mkdir -p ~/.local
+# Snapshot the image's files of each volume-backed dir below, with a stamp
+# naming this build; docker-entrypoint.sh copies a snapshot into its named
+# volume when the volume's stamp differs. Runs before the shell history
+# setup so no history file lands in a snapshot.
+RUN stamp="$(cat /proc/sys/kernel/random/uuid)" && \
+    mkdir -p "$HOME/.image-sync/files" "$HOME/.image-sync/stamps" && \
+    for d in {{ .ImageSyncDirs }}; do \
+      mkdir -p "$HOME/$d" && \
+      cp -a "$HOME/$d" "$HOME/.image-sync/files/$d" && \
+      printf '%s\n' "$stamp" >"$HOME/.image-sync/stamps/$d" && \
+      printf '%s\n' "$stamp" >"$HOME/$d/.cocoon-image-stamp" || exit 1; \
+    done
 
 # Setup persistent shell history
 {{ .ShellHistoryInit }}
@@ -251,7 +259,8 @@ RUN mkdir -p ~/.local
 {{ end -}}
 # Entrypoint: runs as root to remap UID/GID to the host owner, then drops
 # privileges to ${USERNAME} and re-execs itself. The unprivileged re-entry
-# syncs image files into the volume-mounted ~/.local before exec'ing CMD.
+# copies the ~/.image-sync snapshots into their volumes once per image build
+# before exec'ing CMD.
 USER root
 COPY .devcontainer/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
@@ -355,6 +364,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		DockerfilePostPlugins:  postPlugins,
 		CocoonWorkspace:        cocoonWorkspace,
 		CocoonBindPaths:        cocoonBindPaths,
+		ImageSyncDirs:          strings.Join(collectImageSyncDirs(opts.Plugins, enabled), " "),
 		WorkspaceDir:           ctx.WS.Workspace.DirOrDefault(),
 		SudoPasswordSetup:      buildSudoPasswordSetup(ctx),
 	}

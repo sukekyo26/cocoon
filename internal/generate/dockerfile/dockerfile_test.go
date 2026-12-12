@@ -1451,3 +1451,36 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 		t.Errorf("nopasswd Dockerfile must not emit the secret mount or chpasswd\n--- got ---\n%s", nopw)
 	}
 }
+
+// TestGenerate_ImageSyncDirs pins which dirs the snapshot RUN covers: ~/.local
+// plus the refresh_volumes of enabled plugins only, and that the RUN precedes
+// the shell history setup (a history file in a snapshot would overwrite the
+// user's history whenever the image changes).
+//
+//nolint:paralleltest // mutates the shared fixture per case
+func TestGenerate_ImageSyncDirs(t *testing.T) {
+	cases := []struct {
+		name   string
+		enable []string
+		want   string
+	}{
+		{name: "bun-and-rust", enable: []string{"bun", "rust"}, want: "for d in .local .bun; do"},
+		{name: "rust-only", enable: []string{"rust"}, want: "for d in .local; do"},
+		{name: "all-three", enable: []string{"nerd-fonts", "bun", "proto"}, want: "for d in .local .fonts .bun .proto; do"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := generateFixture(t, func(ws *config.Workspace) {
+				ws.Plugins.Enable = tc.enable
+				ws.Plugins.Versions = nil
+				ws.Plugins.OptionsRaw = nil
+			}, nil, warn.New())
+			require.Equal(t, 1, strings.Count(got, "for d in "), got)
+			require.Contains(t, got, tc.want)
+			syncAt := strings.Index(got, tc.want)
+			historyAt := strings.Index(got, "# Setup persistent shell history")
+			require.Positive(t, historyAt)
+			require.Less(t, syncAt, historyAt)
+		})
+	}
+}

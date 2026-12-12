@@ -38,29 +38,63 @@ type entrypointRun struct {
 // the setpriv stub so `command -v setpriv` fails.
 func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entrypointRun {
 	t.Helper()
+	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: ""})
+}
+
+// runEntrypointAsUser runs the unprivileged re-entry (bare `id -u` reports
+// 1000) with HOME=home, so the image-sync loop copies real files.
+func runEntrypointAsUser(t *testing.T, home string) entrypointRun {
+	t.Helper()
+	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home})
+}
+
+type entrypointOpts struct {
+	env         map[string]string
+	omitSetpriv bool
+	asUser      bool
+	home        string
+}
+
+func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
+	t.Helper()
 	bashPath, err := exec.LookPath("bash")
 	if err != nil {
 		t.Skip("bash not on PATH")
 	}
-	cutPath, err := exec.LookPath("cut")
-	if err != nil {
-		t.Skip("cut not on PATH")
+	realBin := map[string]string{}
+	for _, name := range []string{"cut", "cp", "mkdir"} {
+		p, lookErr := exec.LookPath(name)
+		if lookErr != nil {
+			t.Skip(name + " not on PATH")
+		}
+		realBin[name] = p
+	}
+	bareUID := "0"
+	if o.asUser {
+		bareUID = "1000"
+	}
+	home := o.home
+	if home == "" {
+		home = "/home/developer"
 	}
 
 	stubDir := t.TempDir()
 	logPath := filepath.Join(t.TempDir(), "calls.log")
 
 	// bodies run after the per-stub log line. id reports root for the bare
-	// `id -u` (so the script takes the root path) and 1000 for the user
-	// lookups; getent yields a passwd line so $user_home resolves; cut
-	// delegates to the real binary so `getent | cut` works under PATH=stubDir.
+	// `id -u` (so the script takes the root path) unless asUser, and 1000 for
+	// the user lookups; getent yields a passwd line so $user_home resolves;
+	// cut, cp and mkdir delegate to the real binaries so `getent | cut` and
+	// the image-sync copy work under PATH=stubDir.
 	bodies := map[string]string{
-		"id": "if [ \"$1\" = \"-u\" ] && [ -z \"$2\" ]; then echo 0; exit 0; fi\n" +
+		"id": "if [ \"$1\" = \"-u\" ] && [ -z \"$2\" ]; then echo " + bareUID + "; exit 0; fi\n" +
 			"if [ \"$1\" = \"-u\" ]; then echo 1000; exit 0; fi\n" +
 			"if [ \"$1\" = \"-g\" ]; then echo 1000; exit 0; fi\necho 0",
 		"getent":   "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::/home/developer:/bin/bash\"; fi",
 		"stat":     "echo 1000",
-		"cut":      "exec " + cutPath + " \"$@\"",
+		"cut":      "exec " + realBin["cut"] + " \"$@\"",
+		"cp":       "exec " + realBin["cp"] + " \"$@\"",
+		"mkdir":    "exec " + realBin["mkdir"] + " \"$@\"",
 		"usermod":  "",
 		"groupmod": "",
 		"groupadd": "",
@@ -69,7 +103,7 @@ func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entryp
 		"setpriv":  "",
 	}
 	for name, body := range bodies {
-		if name == "setpriv" && omitSetpriv {
+		if name == "setpriv" && o.omitSetpriv {
 			continue
 		}
 		script := "#!/bin/sh\nprintf '%s\\t%s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n"
@@ -91,9 +125,9 @@ func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entryp
 	cmd.Env = []string{
 		"PATH=" + stubDir,
 		"STUB_LOG=" + logPath,
-		"HOME=/home/developer",
+		"HOME=" + home,
 	}
-	for k, v := range env {
+	for k, v := range o.env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
 	var stderr strings.Builder
@@ -216,6 +250,9 @@ func TestEntrypoint_ChownSweepPrunesBindPaths(t *testing.T) {
 	if !logHasArgs(r.log, "find", "-path /foo -prune -o -path /bar -prune -o") {
 		t.Errorf("find prune expression not built from COCOON_BIND_PATHS\nlog:\n%s", r.log)
 	}
+	if !logHasArgs(r.log, "find", "-path /home/developer/.image-sync -prune -o") {
+		t.Errorf("chown sweep does not prune ~/.image-sync\nlog:\n%s", r.log)
+	}
 }
 
 // TestEntrypoint_SetprivMissingFailsClosed pins the fail-closed guard: if
@@ -230,5 +267,193 @@ func TestEntrypoint_SetprivMissingFailsClosed(t *testing.T) {
 	}
 	if !strings.Contains(r.stderr, "setpriv not found") {
 		t.Errorf("stderr = %q, want a 'setpriv not found' message", r.stderr)
+	}
+}
+
+// writeTree creates each path (relative to root) with its content.
+func writeTree(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for rel, body := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p) //nolint:gosec // test-owned temp path
+	if err != nil {
+		t.Fatalf("read %s: %v", p, err)
+	}
+	return string(b)
+}
+
+// TestEntrypoint_ImageSync pins the unprivileged re-entry's refresh of
+// named volumes from the ~/.image-sync snapshots: copy only when the volume's
+// stamp differs, overwrite image files, keep the user's own files, and write
+// the stamp after the copy.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSync(t *testing.T) {
+	cases := []struct {
+		name      string
+		files     map[string]string
+		wantFiles map[string]string
+	}{
+		{
+			name: "stamp-differs-copies-and-keeps-user-files",
+			files: map[string]string{
+				".image-sync/files/.bun/bin/bun": "new",
+				".image-sync/stamps/.bun":        "s2\n",
+				".bun/bin/bun":                   "old",
+				".bun/install/global/pkg":        "mine",
+				".bun/.cocoon-image-stamp":       "s1\n",
+			},
+			wantFiles: map[string]string{
+				".bun/bin/bun":             "new",
+				".bun/install/global/pkg":  "mine",
+				".bun/.cocoon-image-stamp": "s2\n",
+			},
+		},
+		{
+			name: "stamp-matches-copies-nothing",
+			files: map[string]string{
+				".image-sync/files/.bun/bin/bun": "new",
+				".image-sync/stamps/.bun":        "s2\n",
+				".bun/bin/bun":                   "upgraded-by-user",
+				".bun/.cocoon-image-stamp":       "s2\n",
+			},
+			wantFiles: map[string]string{".bun/bin/bun": "upgraded-by-user"},
+		},
+		{
+			name: "volume-without-stamp-copies",
+			files: map[string]string{
+				".image-sync/files/.local/bin/tool": "new",
+				".image-sync/stamps/.local":         "s2\n",
+				".local/bin/tool":                   "old",
+			},
+			wantFiles: map[string]string{
+				".local/bin/tool":            "new",
+				".local/.cocoon-image-stamp": "s2\n",
+			},
+		},
+		{
+			name: "name-without-leading-dot",
+			files: map[string]string{
+				".image-sync/files/go/bin/tool": "new",
+				".image-sync/stamps/go":         "s2\n",
+			},
+			wantFiles: map[string]string{
+				"go/bin/tool":            "new",
+				"go/.cocoon-image-stamp": "s2\n",
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			writeTree(t, home, tc.files)
+			r := runEntrypointAsUser(t, home)
+			if r.exitCode != 0 || r.stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+			}
+			for rel, want := range tc.wantFiles {
+				if got := readFile(t, filepath.Join(home, rel)); got != want {
+					t.Errorf("%s = %q, want %q", rel, got, want)
+				}
+			}
+		})
+	}
+}
+
+// TestEntrypoint_ImageSyncAbsentIsNoop pins that an image without
+// ~/.image-sync starts normally and copies nothing.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncAbsentIsNoop(t *testing.T) {
+	r := runEntrypointAsUser(t, t.TempDir())
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+	}
+	if logHasCmd(r.log, "cp") {
+		t.Errorf("cp ran without ~/.image-sync\nlog:\n%s", r.log)
+	}
+}
+
+// TestEntrypoint_ImageSyncReplacesSymlink pins --remove-destination: a
+// symlink in the volume is replaced by the image file, and the link's target
+// outside the volume is left untouched.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncReplacesSymlink(t *testing.T) {
+	home := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside")
+	writeTree(t, home, map[string]string{
+		".image-sync/files/.proto/bin/proto": "new",
+		".image-sync/stamps/.proto":          "s2\n",
+	})
+	writeTree(t, filepath.Dir(outside), map[string]string{"outside": "keep"})
+	if err := os.MkdirAll(filepath.Join(home, ".proto", "bin"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(home, ".proto", "bin", "proto")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	r := runEntrypointAsUser(t, home)
+	if r.exitCode != 0 {
+		t.Fatalf("exit = %d, stderr = %q", r.exitCode, r.stderr)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink != 0 {
+		t.Errorf("volume entry is still a symlink (err %v)", err)
+	}
+	if got := readFile(t, link); got != "new" {
+		t.Errorf("volume file = %q, want %q", got, "new")
+	}
+	if got := readFile(t, outside); got != "keep" {
+		t.Errorf("symlink target was overwritten: %q", got)
+	}
+}
+
+// TestEntrypoint_ImageSyncFailureWarnsAndStarts pins that a failed copy does
+// not stop the container: it warns with the next step, leaves that volume's
+// stamp stale so the next start retries, and still refreshes other volumes.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncFailureWarnsAndStarts(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads files regardless of mode")
+	}
+	home := t.TempDir()
+	writeTree(t, home, map[string]string{
+		".image-sync/files/.bun/bin/bun": "new",
+		".image-sync/stamps/.bun":        "s2\n",
+		".bun/.cocoon-image-stamp":       "s1\n",
+		".image-sync/files/.fonts/a.ttf": "font",
+		".image-sync/stamps/.fonts":      "s2\n",
+	})
+	unreadable := filepath.Join(home, ".image-sync", "files", ".bun", "bin", "bun")
+	if err := os.Chmod(unreadable, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	r := runEntrypointAsUser(t, home)
+	if r.exitCode != 0 {
+		t.Fatalf("exit = %d, want 0 (a failed copy must not stop the container)\nstderr: %s", r.exitCode, r.stderr)
+	}
+	for _, want := range []string{"could not refresh ~/.bun", "restart the container", "manage.sh clean volumes"} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr missing %q:\n%s", want, r.stderr)
+		}
+	}
+	if got := readFile(t, filepath.Join(home, ".bun", ".cocoon-image-stamp")); got != "s1\n" {
+		t.Errorf("stamp after a failed copy = %q, want the old %q", got, "s1\n")
+	}
+	if got := readFile(t, filepath.Join(home, ".fonts", "a.ttf")); got != "font" {
+		t.Errorf("other volume not refreshed after one failed: %q", got)
 	}
 }

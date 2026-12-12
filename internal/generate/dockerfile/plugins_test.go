@@ -1118,3 +1118,21 @@ func TestValidateVersionOverrides_DeclaredExtraKeyOK(t *testing.T) {
 		t.Fatalf("validateVersionOverrides: %v", err)
 	}
 }
+
+// TestCollectImageSyncDirs pins ~/.local first, enabled order, dedup across
+// plugins naming the same volume, and that a missing plugin is skipped.
+func TestCollectImageSyncDirs(t *testing.T) {
+	t.Parallel()
+	plugins := map[string]*plugin.Plugin{
+		"a": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x", "/home/${USERNAME}/go"}}},
+		"b": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x"}}},
+		"c": {Install: plugin.Install{Volumes: []string{"/home/${USERNAME}/.c"}}},
+	}
+	got := collectImageSyncDirs(plugins, []string{"b", "missing", "a", "c"})
+	if want := []string{".local", ".x", "go"}; !slices.Equal(got, want) {
+		t.Errorf("collectImageSyncDirs = %v, want %v", got, want)
+	}
+	if got := collectImageSyncDirs(nil, nil); !slices.Equal(got, []string{".local"}) {
+		t.Errorf("collectImageSyncDirs(nil, nil) = %v, want [.local]", got)
+	}
+}
