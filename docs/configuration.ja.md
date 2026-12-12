@@ -409,6 +409,9 @@ checksum を公開していないため（`codex` / `shellcheck` / `shfmt` / `aw
 codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 ```
 
+`[metadata].arches` を宣言したプラグインは、そのアーキテクチャの checksum だけで
+よい（`android-studio = { checksum_amd64 = "<64-hex>" }`）。
+
 `checksum_*` の値は 64 桁の小文字 16 進数。`cocoon lock` が checksum を解決
 **できる** プラグインに設定すると拒否されます（lock 値が黙って優先されるため）。
 `verify = "pgp"` プラグイン（スクリプト内で署名検証）や、install method が

@@ -163,7 +163,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | `id` | Plugin id. |
 | `requested` | The config file constraint that produced the entry (`"latest"` or `"=x.y.z"`). |
 | `version` | The concrete resolved version. |
-| `checksum_amd64` / `checksum_arm64` | Per-arch SHA256 of the downloaded artifact. Omitted for plugins that publish no fetchable per-arch hash (e.g. `verify = "pgp"` or `| bash` installers). |
+| `checksum_amd64` / `checksum_arm64` | Per-arch SHA256 of the downloaded artifact. Omitted for plugins that publish no fetchable per-arch hash (e.g. `verify = "pgp"` or `| bash` installers), and for an architecture the plugin leaves out of `[metadata].arches`. |
 | `extra` | Frozen subcomponent selectors, when the plugin has them (e.g. android-sdk's `api_level`). |
 
 ### Flags

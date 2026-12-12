@@ -163,7 +163,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | `id` | プラグイン id。 |
 | `requested` | エントリを生んだ設定ファイルの制約 (`"latest"` または `"=x.y.z"`)。 |
 | `version` | 解決された具体的なバージョン。 |
-| `checksum_amd64` / `checksum_arm64` | ダウンロードしたアーティファクトの arch ごとの SHA256。fetch 可能な arch ごとの hash を公開しないプラグイン (例: `verify = "pgp"` や `| bash` インストーラ) では省略。 |
+| `checksum_amd64` / `checksum_arm64` | ダウンロードしたアーティファクトの arch ごとの SHA256。fetch 可能な arch ごとの hash を公開しないプラグイン (例: `verify = "pgp"` や `| bash` インストーラ) では省略。プラグインが `[metadata].arches` に挙げていないアーキテクチャの分も省略。 |
 | `extra` | プラグインが持つ場合の subcomponent セレクタの凍結値 (例: android-sdk の `api_level`)。 |
 
 ### フラグ

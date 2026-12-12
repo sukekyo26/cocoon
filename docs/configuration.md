@@ -415,6 +415,9 @@ may record a verified-build checksum here by hand:
 codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 ```
 
+A plugin that declares `[metadata].arches` needs only the checksums of those
+architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`).
+
 A `checksum_*` value must be 64 lowercase hex characters. Setting one for a
 plugin whose checksum `cocoon lock` *can* resolve is rejected (the lock value
 would silently win), as is setting one for a `verify = "pgp"` plugin (which
