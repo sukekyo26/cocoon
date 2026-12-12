@@ -28,8 +28,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   `bun`, `proto`, `uv` and `mise` plugins now work this way. If you write your
   own plugin, do the same (see [`docs/plugins.md`](docs/plugins.md)). As a
   result, an interactive shell started with a reset environment, such as
-  `sudo -u <user> bash -i`, no longer has the `bun` and `proto` directories on
-  `PATH`.
+  `sudo -u <user> bash -i`, no longer has these plugins' directories on `PATH`:
+  `~/.bun/bin`, `~/.proto/shims`, `~/.proto/bin` and `~/.local/bin` (with
+  `mise` enabled, `mise activate` still adds `~/.local/bin`).
 
 ### Fixed
 

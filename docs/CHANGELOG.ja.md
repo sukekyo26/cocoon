@@ -25,7 +25,9 @@ cocoon の主要な変更を記録します。フォーマットは
   `PATH` に足し、ログインシェルの rc ファイルには書かない。`bun`・`proto`・`uv`・`mise` の
   プラグインをこの形にした。自分でプラグインを書くときも同じようにする
   ([`docs/plugins.ja.md`](plugins.ja.md) を参照)。このため、`sudo -u <user> bash -i` のように
-  環境を作り直して始めた対話シェルでは、`bun` と `proto` のディレクトリが `PATH` に入らなくなった。
+  環境を作り直して始めた対話シェルでは、これらのプラグインのディレクトリ (`~/.bun/bin`・
+  `~/.proto/shims`・`~/.proto/bin`・`~/.local/bin`) が `PATH` に入らなくなった
+  (`mise` を有効にしていれば、`~/.local/bin` は `mise activate` が足す)。
 
 ### 修正
 
