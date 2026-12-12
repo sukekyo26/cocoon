@@ -88,8 +88,8 @@ SESSION_MANAGER_PGP_KEY
 # successful listing that lacks the expected fingerprint reaches the mismatch
 # branch, so it stays distinguishable from a gpg crash (which aborts via set -e).
 fpr_listing="$(gpg --batch --with-colons --fingerprint)"
-if ! printf '%s\n' "$fpr_listing" |
-  grep -q '^fpr:::::::::7959637124CE093AD501D47A2C4D4AFF6F6757EE:'; then
+if ! grep -q '^fpr:::::::::7959637124CE093AD501D47A2C4D4AFF6F6757EE:' \
+  <<<"$fpr_listing"; then
   echo "ERROR: bundled Session Manager plugin signing key did not yield the expected fingerprint" >&2
   echo "       (want 7959637124CE093AD501D47A2C4D4AFF6F6757EE)" >&2
   exit 1
