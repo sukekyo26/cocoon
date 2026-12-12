@@ -7,12 +7,14 @@
 #   RC_SYNTAX : "posix" (bash/zsh) or "fish"
 set -euo pipefail
 
+# UV_NO_MODIFY_PATH: the installer would otherwise add its own
+# `. "$HOME/.local/bin/env"` to every shell's rc, duplicating the lines below.
 if [ -n "$PIN" ]; then
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    "https://astral.sh/uv/${PIN}/install.sh" | bash
+    "https://astral.sh/uv/${PIN}/install.sh" | UV_NO_MODIFY_PATH=1 bash
 else
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://astral.sh/uv/install.sh | bash
+    https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 bash
 fi
 
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then

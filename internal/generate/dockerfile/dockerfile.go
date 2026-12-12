@@ -486,16 +486,23 @@ func dropSeen(pkgs []string, seen map[string]struct{}) []string {
 	return out
 }
 
-// buildShellCompletionInit wires shell completion into the rc-file. Empty
+// bashCompletionLoaded matches a non-comment line of a bash rc file that
+// already sources bash-completion, as the Debian and Ubuntu skel .bashrc does.
+const bashCompletionLoaded = `^[^#]*(^|[;&|[:space:]])(\.|source)[[:space:]]+"?` +
+	`(/usr/share/bash-completion/bash_completion|/etc/bash_completion)("|;|[[:space:]]|$)`
+
+// buildShellCompletionInit wires shell completion into the rc-file. For bash
+// it appends only when the rc file does not load bash-completion yet. Empty
 // for fish (its native completions auto-load).
 func buildShellCompletionInit(shell, rcFile string) string {
 	switch shell {
 	case "bash":
 		rc := `"$HOME/` + rcFile + `"`
-		return "# Enable bash completion\n" +
-			"RUN echo 'if [ -f /usr/share/bash-completion/bash_completion ]; then' >> " + rc + " && \\\n" +
+		return "# Enable bash completion unless the rc file (e.g. the skel copy) already does\n" +
+			"RUN grep -Eq '" + bashCompletionLoaded + "' " + rc + " || { \\\n" +
+			"    echo 'if [ -f /usr/share/bash-completion/bash_completion ]; then' >> " + rc + " && \\\n" +
 			"    echo '  . /usr/share/bash-completion/bash_completion' >> " + rc + " && \\\n" +
-			"    echo 'fi' >> " + rc
+			"    echo 'fi' >> " + rc + "; }"
 	case "zsh":
 		rc := `"$HOME/` + rcFile + `"`
 		return "# Enable zsh completion + autosuggestions\n" +
