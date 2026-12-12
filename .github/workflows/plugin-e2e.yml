@@ -128,8 +128,9 @@ jobs:
               for id in "${changed[@]}"; do
                 [ -d "$catalog/$id" ] && plugins+=("$id")
               done
-              if printf '%s\n' "$diff" | grep -qE \
-                '^(e2e/docker-roundtrip\.sh|e2e/arm64-exclude\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$'; then
+              if grep -qE \
+                '^(e2e/docker-roundtrip\.sh|e2e/arm64-exclude\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
+                <<<"$diff"; then
                 harness_changed=1
               fi
               ;;
