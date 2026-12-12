@@ -2,7 +2,9 @@
 package initcli
 
 import (
+	"io/fs"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -38,6 +40,46 @@ func TestImagePathFixApplies_MatchesLanguageImagesOnly(t *testing.T) {
 	}
 }
 
+// TestImagePathFixSkel_OnlyNodeSeedsNpmrc pins that the node fix, and only
+// it, seeds ~/.npmrc with npm's prefix, and that turning the fix off drops
+// the file: the prefix must not ride an env var (lair#91).
+func TestImagePathFixSkel_OnlyNodeSeedsNpmrc(t *testing.T) {
+	t.Parallel()
+	want := &pathFixSkel{Source: ".cocoon/skel/npmrc", Target: ".npmrc", Content: "prefix=${HOME}/.npm-global\n"}
+	for image := range imagePathFixes {
+		got := imagePathFixSkelFor(image, true)
+		switch {
+		case image == "node":
+			if got == nil || *got != *want {
+				t.Errorf("node skel = %+v, want %+v", got, want)
+			}
+		case got != nil:
+			t.Errorf("%s skel = %+v, want nil", image, got)
+		}
+	}
+	if got := imagePathFixSkelFor("node", false); got != nil {
+		t.Errorf("node skel with the fix off = %+v, want nil", got)
+	}
+}
+
+// TestNpmrcPrefixLineMatchesNodePlugin keeps the two writers of ~/.npmrc on
+// the same line: the node image's skel file and the node plugin's
+// install_user.sh.
+func TestNpmrcPrefixLineMatchesNodePlugin(t *testing.T) {
+	t.Parallel()
+	catalogFS, err := plugin.CatalogFS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := fs.ReadFile(catalogFS, "node/install_user.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "'" + npmrcPrefixLine + "'"; !strings.Contains(string(body), want) {
+		t.Errorf("node/install_user.sh does not write %s\n--- got ---\n%s", want, body)
+	}
+}
+
 // TestImagePathFixFor_KeyShape pins the per-image schema (which env
 // keys, which Command). Catches accidental key renames (e.g.
 // CARGO_INSTALL_ROOT → CARGO_HOME) and command-name drift in the
@@ -49,7 +91,7 @@ func TestImagePathFixFor_KeyShape(t *testing.T) {
 		wantKeys []string
 		wantCmd  string
 	}{
-		{"node", []string{"NPM_CONFIG_PREFIX", "PATH"}, "npm install -g <pkg>"},
+		{"node", []string{"PATH"}, "npm install -g <pkg>"},
 		{"python", []string{"PATH"}, "pip install --user <pkg>"},
 		{"golang", []string{"PATH"}, "go install <pkg>@latest"},
 		{"rust", []string{"CARGO_INSTALL_ROOT", "PATH"}, "cargo install <pkg>"},

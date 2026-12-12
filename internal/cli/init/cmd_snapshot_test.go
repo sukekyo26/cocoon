@@ -147,9 +147,9 @@ func TestRunInit_Snapshot(t *testing.T) {
 			},
 		},
 		{
-			// node image with the default-on path fix pins the two-entry
-			// shape (NPM_CONFIG_PREFIX + PATH) and the auto-comment that
-			// explains why the block exists.
+			// node image with the default-on path fix pins the PATH entry,
+			// the [[container.skel]] entry that seeds ~/.npmrc with npm's
+			// prefix, and the auto-comments that explain why they exist.
 			name:   "image-path-fix-node",
 			golden: "image-path-fix-node.cocoon.toml",
 			args: []string{

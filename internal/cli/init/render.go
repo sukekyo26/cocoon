@@ -179,6 +179,14 @@ func writeImagePathFixEnv(sb *strings.Builder, cat *i18n.Catalog, s containerSpe
 	sb.WriteString("[container.env]\n")
 	fmt.Fprintf(sb, "PATH = %q\n", fix.ContainerEnvPath)
 	sb.WriteByte('\n')
+	if fix.Skel != nil {
+		sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_skel", fix.Skel.Source, fix.Skel.Target, fix.Command))
+		sb.WriteByte('\n')
+		sb.WriteString("[[container.skel]]\n")
+		fmt.Fprintf(sb, "source = %q\n", fix.Skel.Source)
+		fmt.Fprintf(sb, "target = %q\n", fix.Skel.Target)
+		sb.WriteByte('\n')
+	}
 }
 
 // imagePathFixVolumesActive reports whether the trailing [volumes] section

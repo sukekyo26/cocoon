@@ -301,8 +301,9 @@ func TestRenderWorkspaceToml_DockerSocketTemplatePresent(t *testing.T) {
 
 // TestRenderWorkspaceToml_ImagePathFix_PerImage pins the auto-comment +
 // [container.shell.env] block emitted for every language image cocoon
-// gates the prompt on. Catches accidental key renames (NPM_CONFIG_PREFIX,
-// CARGO_INSTALL_ROOT) and value drift before the snapshot test would.
+// gates the prompt on. Catches accidental key renames (CARGO_INSTALL_ROOT),
+// npm's prefix moving back into the env, and value drift before the
+// snapshot test would.
 func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -319,9 +320,14 @@ func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 				"on the node image.",
 				"for `npm install -g <pkg>`",
 				"[container.shell.env]\n" +
-					"NPM_CONFIG_PREFIX = \"$HOME/.npm-global\"\n" +
 					"PATH = \"$HOME/.npm-global/bin:$PATH\"\n",
+				"[[container.skel]]\n" +
+					"source = \".cocoon/skel/npmrc\"\n" +
+					"target = \".npmrc\"\n",
 			},
+			// The [container.shell] comment quotes NPM_CONFIG_PREFIX as an
+			// example; only a key at the start of a line is an entry.
+			wantAbsent: []string{"\nNPM_CONFIG_PREFIX = "},
 		},
 		{
 			image: "python",
@@ -402,14 +408,12 @@ func TestRenderWorkspaceToml_ImagePathFix_OffEmitsNothing(t *testing.T) {
 		Shell: "bash", MountRoot: ".", Devcontainer: true,
 		ImagePathFix: false,
 	}, cat)
-	// "NPM_CONFIG_PREFIX" alone, and "[container.shell.env]" alone, both
-	// appear inside the [container.shell] header comment block (the
-	// inline-vs-subsection coexistence warning quotes both). Guard
-	// against the load-bearing signals only: the bare section header on
-	// its own line (no `#` prefix) and the actual value we would emit.
+	// "[container.shell.env]" and "[[container.skel]]" alone also appear
+	// in commented templates. Guard against the load-bearing signals only:
+	// the bare section headers on their own line (no `#` prefix).
 	for _, banned := range []string{
 		"\n[container.shell.env]\n",
-		`NPM_CONFIG_PREFIX = "$HOME/.npm-global"`,
+		"\n[[container.skel]]\n",
 		"Added by `cocoon init`",
 	} {
 		if strings.Contains(got, banned) {

@@ -163,7 +163,7 @@ to drive non-interactively from CI.`,
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted " +
 		"(e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt",
-	"flag_init_force_usage": "overwrite an existing cocoon.toml",
+	"flag_init_force_usage": "overwrite an existing cocoon.toml (and a skel file the image path fix writes, e.g. .cocoon/skel/npmrc)",
 
 	// cocoon gen
 	"cmd_gen_short": "Generate .devcontainer/ artifacts from your config file",
@@ -423,7 +423,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]。数値レンジ (N-M) と tcp|udp 可" +
 		"（例: 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp）。ports プロンプトをスキップ",
-	"flag_init_force_usage": "既存の cocoon.toml を上書き",
+	"flag_init_force_usage": "既存の cocoon.toml（とイメージの補正が書く skel のファイル。例: .cocoon/skel/npmrc）を上書き",
 
 	// cocoon gen
 	"cmd_gen_short": "設定ファイルから .devcontainer/ の成果物を生成",
