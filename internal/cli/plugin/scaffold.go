@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/charmbracelet/huh"
+	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -105,7 +105,7 @@ type prompter interface {
 	Run(groups []*huh.Group) error
 }
 
-// huhPrompter is the charmbracelet/huh backed prompter.
+// huhPrompter is the huh-backed prompter.
 type huhPrompter struct{}
 
 // Run short-circuits to nil on empty groups so callers can pass an
