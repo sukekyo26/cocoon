@@ -85,7 +85,7 @@ sequenceDiagram
 .devcontainer/
 ├── Dockerfile               # コンテナビルド定義。プラグイン install スクリプトを heredoc で埋め込み
 ├── docker-compose.yml       # dev コンテナ + サイドカー用の compose ファイル
-├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、イメージ焼き込み済 ~/.local を named volume へ同期
+├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、~/.local と指定されたプラグインのボリュームをイメージから更新
 ├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME, IMAGE, IMAGE_VERSION (ホスト非依存)
 ├── .gitignore               # [container.sudo] password モードのときのみ。.env.local を無視
 └── devcontainer.json        # [workspace] devcontainer = true のときのみ
@@ -93,7 +93,7 @@ sequenceDiagram
 
 `[container.sudo]` の password モードは `cocoon init` が `cocoon.toml` 以外に書き込む唯一のケースです。`cocoon init --sudo password`（対話）は gitignore 対象の `SUDO_PASSWORD` シークレットを `.devcontainer/.env.local` に seed し、対応する無視ルールを `.devcontainer/.gitignore` に upsert します（既存ルールとファイルの権限は保持）。シークレットはビルド時に Docker build secret として消費され、コミットされず、`cocoon gen` でも再生成されません。
 
-`docker-entrypoint.sh` はコンテナ起動毎に root で動きます。まずコンテナユーザーの UID/GID をバインドマウントされたワークスペースのホスト側所有者に合わせて再マッピングし (これが生成された `.devcontainer/` をホスト非依存にしている)、次に `setpriv` でそのユーザーへ権限を落として自身を再実行します。非特権ユーザーとして再入したパスで `~/.image-local/` → `~/.local/` をコピーし (`~/.local/` の named volume がイメージ焼き込みバイナリを rebuild 後に隠すのを防ぐ)、コマンドを `exec` します。
+`docker-entrypoint.sh` はコンテナ起動毎に root で動きます。まずコンテナユーザーの UID/GID をバインドマウントされたワークスペースのホスト側所有者に合わせて再マッピングし (これが生成された `.devcontainer/` をホスト非依存にしている)、次に `setpriv` でそのユーザーへ権限を落として自身を再実行します。非特権ユーザーとして再入したパスで、コマンドを `exec` する前に名前付きボリュームをイメージから更新します。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、そのままでは作り直した後もボリュームが新しいファイルを隠すためです。ビルド時に Dockerfile が `~/.local` と、有効なプラグインの `[install].refresh_volumes` を `~/.image-sync/files/<dir>/` へ写し、そのビルドを表す印を `~/.image-sync/stamps/<dir>` とディレクトリ自身 (`.cocoon-image-stamp`) に書きます。起動時、印が違うボリュームにだけ写しを `cp -a --remove-destination` してから新しい印を書くので、写すのはイメージのビルドごとに 1 回です。利用者が足したファイルは残り、何も消しません。写しに失敗しても警告を出して起動し、印を古いままにして次の起動でやり直します。UID/GID 再マッピングの chown は、読むだけの `~/.image-sync` を飛ばします。
 
 ## マウント戦略
 
