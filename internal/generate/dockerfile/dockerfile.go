@@ -2,6 +2,7 @@
 package dockerfile
 
 import (
+	"cmp"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -87,6 +88,9 @@ type templateData struct {
 	ImageSyncDirs          string
 	WorkspaceDir           string
 	SudoPasswordSetup      string
+	PluginPathRCLine       string
+	PluginPathFile         string
+	PluginPathScript       string
 }
 
 //nolint:lll // Dockerfile RUN/echo lines cannot be wrapped without changing semantics.
@@ -217,6 +221,9 @@ ENV LC_ALL={{ .LocaleLang }}
 # via >> "$RC_FILE". fish in particular keeps its config under
 # ~/.config/fish/, a path useradd does not pre-create.
 RUN {{ .FragmentChecks.PreUser }}mkdir -p "$(dirname "$HOME/{{ .RCFilePath }}")" && touch "$HOME/{{ .RCFilePath }}"
+{{- with .PluginPathRCLine }} && \
+    printf '%s\n' '{{ . }}' >>"$HOME/{{ $.RCFilePath }}"
+{{- end }}
 
 # Seed ~/.cocoon with placeholder rc files so the cocoon named volume
 # (mounted at /home/${USERNAME}/.cocoon at runtime) inherits these comment
@@ -315,6 +322,14 @@ fi
 unset cocoon_image_path
 COCOON_PATH_SH
 COCOON_PATH_BLOCK
+{{- with .PluginPathFile }}
+
+# The plugins' PATH dirs, in front in interactive shells: the rc line written
+# next to the rc touch above sources this file. Written last so toggling a
+# plugin rebuilds this layer only, not every plugin install.
+RUN mkdir -p /etc/cocoon && cat >{{ . }} <<'COCOON_PLUGIN_PATH'
+{{ $.PluginPathScript }}COCOON_PLUGIN_PATH
+{{- end }}
 
 # Entrypoint: runs as root to remap UID/GID to the host owner, then drops
 # privileges to ${USERNAME} and re-execs itself. The unprivileged re-entry
@@ -335,11 +350,6 @@ WORKDIR /home/${USERNAME}/{{ .WorkspaceDir }}
 
 // Generate produces Dockerfile contents.
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
-	root := opts.WorkspaceRoot
-	if root == "" {
-		root = ctx.ProjectDir
-	}
-
 	customVols := ctx.CustomVolumes()
 	customVolPaths := make([]string, 0, len(customVols))
 	for _, k := range slices.Sorted(maps.Keys(customVols)) {
@@ -390,6 +400,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	}
 
 	cocoonWorkspace, cocoonBindPaths := cocoonEntrypointPaths(ctx)
+	pathRCLine, pathFile, pathScript := pluginPathRC(ctx, opts.Plugins, enabled)
 
 	data := templateData{
 		Image:                  ctx.WS.Container.Image,
@@ -409,7 +420,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		LocaleSedScript:        localeSed,
 		LocaleLang:             lang,
 		LocaleLanguage:         language,
-		RepoDir:                pickRepoDir(opts.RepoDir, root),
+		RepoDir:                pickRepoDir(opts.RepoDir, cmp.Or(opts.WorkspaceRoot, ctx.ProjectDir)),
 		LoginShellPath:         ctx.LoginShellPath(),
 		RCFilePath:             rcPath,
 		CustomShellRC:          customShellRC,
@@ -427,6 +438,9 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		ImageSyncDirs:          strings.Join(collectImageSyncDirs(opts.Plugins, enabled), " "),
 		WorkspaceDir:           ctx.WS.Workspace.DirOrDefault(),
 		SudoPasswordSetup:      buildSudoPasswordSetup(ctx),
+		PluginPathRCLine:       pathRCLine,
+		PluginPathFile:         pathFile,
+		PluginPathScript:       pathScript,
 	}
 
 	out, err := tmplx.Render(tmpl, data)
@@ -1074,3 +1088,16 @@ ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 ENV CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`
+
+// pluginPathRC is pluginPathScript over the enabled plugins' dirs with
+// ${USERNAME} replaced by the user name, as the rc runs after that build
+// ARG is gone.
+func pluginPathRC(
+	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string,
+) (rcLine, file, script string) {
+	dirs := pluginPathDirs(plugins, pluginInstallOrder(plugins, enabled))
+	for i, d := range dirs {
+		dirs[i] = ctx.ExpandUsername(d)
+	}
+	return pluginPathScript(dirs, ctx.RCSyntax())
+}

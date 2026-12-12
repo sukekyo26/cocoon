@@ -22,6 +22,7 @@ packages = [
 
 [install]
 requires_root = false
+path = ["/home/${USERNAME}/.proto/shims", "/home/${USERNAME}/.proto/bin"]
 volumes = ["/home/${USERNAME}/.proto"]
 refresh_volumes = ["/home/${USERNAME}/.proto"]
 default_method = "installer"
@@ -31,7 +32,6 @@ description = "Upstream moonrepo.dev installer script piped to bash"
 
 [install.env]
 PROTO_HOME = "/home/${USERNAME}/.proto"
-PATH = "$PROTO_HOME/shims:$PROTO_HOME/bin:$PATH"
 
 [version]
 version_capable = true

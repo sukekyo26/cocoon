@@ -122,6 +122,7 @@ func TestRenderInstallRun_InlineHeredoc(t *testing.T) {
 					rcSyntax:   "posix",
 					loginShell: "bash",
 				},
+				"",
 			)
 			if err != nil {
 				t.Fatalf("renderInstallRun: %v", err)

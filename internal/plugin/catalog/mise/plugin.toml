@@ -6,6 +6,7 @@ default = false
 
 [install]
 requires_root = false
+path = ["/home/${USERNAME}/.local/bin", "/home/${USERNAME}/.mise/shims"]
 volumes = ["/home/${USERNAME}/.mise"]
 default_method = "installer"
 
@@ -14,7 +15,6 @@ description = "Upstream mise.run installer script piped to sh"
 
 [install.env]
 MISE_DATA_DIR = "/home/${USERNAME}/.mise"
-PATH = "/home/${USERNAME}/.local/bin:$PATH"
 
 [version]
 version_capable = true

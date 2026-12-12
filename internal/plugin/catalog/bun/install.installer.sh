@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # The upstream installer edits the rc file itself unless bun is already on
-# PATH, so put it there: PATH comes from [install.env] alone. SHELL is what
+# PATH, so put it there: PATH comes from [install].path alone. SHELL is what
 # its `bun completions` step reads to pick the shell.
 if [ -n "$PIN" ]; then
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \

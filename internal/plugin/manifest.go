@@ -72,7 +72,10 @@ type Install struct {
 	RequiresRoot bool              `toml:"requires_root"`
 	BuildArgs    []string          `toml:"build_args,omitempty"`
 	Env          map[string]string `toml:"env,omitempty"`
-	Volumes      []string          `toml:"volumes,omitempty"`
+	// Path lists the directories the plugin adds to PATH. cocoon owns their
+	// order: behind the image's PATH in ENV, in front in interactive shells.
+	Path    []string `toml:"path,omitempty"`
+	Volumes []string `toml:"volumes,omitempty"`
 	// RefreshVolumes names the Volumes entries whose image-provided files
 	// docker-entrypoint.sh copies into the named volume once per image build.
 	RefreshVolumes []string                    `toml:"refresh_volumes,omitempty"`

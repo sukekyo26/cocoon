@@ -174,7 +174,7 @@ bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` �
 - `[container.shell.env]` は、対話シェル（VS Code の端末、`docker exec -it … bash`）で前に足します。自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
 - `[container.env]` は、イメージの `PATH` の後ろに足します。スクリプト・`bash -c`・`postCreateCommand`・`docker exec` でも、自分で入れたツールが見つかります。root にも見えるので後ろに足し、root の `PATH` ではシステムのディレクトリが先に残ります。これらのシェルでは、同じ名前のコマンドはイメージのものが先に見つかります。
 
-そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。入れ先の変数（`NPM_CONFIG_PREFIX`・`CARGO_INSTALL_ROOT`）は `[container.shell.env]` だけに置くので、root の `npm install -g`・`cargo install` は今までどおりイメージのディレクトリに書きます。そのため、非対話の `npm install -g` は root 所有の `/usr/local` に書こうとします。対話シェルから実行するか、`--prefix ~/.npm-global` を付けてください。
+そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じディレクトリを足すプラグイン（uv・mise・rtk・claude-code・copilot-cli は `~/.local/bin` を足します）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。入れ先の変数（`NPM_CONFIG_PREFIX`・`CARGO_INSTALL_ROOT`）は `[container.shell.env]` だけに置くので、root の `npm install -g`・`cargo install` は今までどおりイメージのディレクトリに書きます。そのため、非対話の `npm install -g` は root 所有の `/usr/local` に書こうとします。対話シェルから実行するか、`--prefix ~/.npm-global` を付けてください。
 
 対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも image 依存の自動設定のため `--image` の指定が必須）。
 
@@ -213,6 +213,8 @@ TOOL_HOME = "/opt/tool"
 - `$PATH` / `${PATH}` を含まない `PATH`：イメージの `PATH` を置き換えてしまい、後のビルドの手順とエントリポイントがコマンドを見つけられません。`"$PATH:<dir>"` と書いてください。
 
 **root にも見えます。** コンテナのユーザーが書けるディレクトリは後ろに足してください（`"$PATH:<dir>"`）。前に足すと root の `PATH` でシステムのディレクトリより前に来て、ユーザーが置いたファイルが、root にとってシステムのコマンドの代わりに走りえます。
+
+プラグインのディレクトリも同じ線です。イメージの `PATH` の後ろに足し、対話シェル・bash と sh のログインシェル・fish（`fish -c` も）では前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先に見つかります。たとえば、言語のイメージの `node` が proto や mise で入れた `node` より、apt の `java` が mise の `java` より先です。プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼ぶか、ここでそのディレクトリを前に足してください（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`。上の root の注意を承知のうえで）。システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
 
 **環境変数の表の使い分け：**
 
@@ -699,7 +701,7 @@ Dockerfile の所定フックポイントへ独自フラグメントを注入。
 | フィールド | 型 | 実行タイミング |
 |---|---|---|
 | `pre_user_setup` | string | `useradd` の前。ベースイメージのユーザーで走る。 |
-| `post_plugins` | string | 各プラグインの `install.<category>.sh` の後。コンテナのユーザーで走る。 |
+| `post_plugins` | string | 各プラグインの `install.<category>.sh` の後。コンテナのユーザーで走る。ここではプラグインのディレクトリはイメージの `PATH` の後ろにあるので、イメージに同じ名前のコマンドがあるときは、プラグインのツールをフルパスで呼ぶ。 |
 
 各フラグメントの後で、cocoon は自分の手順が頼るものを置き直します。フラグメントで置いた `USER`・`SHELL`・`COCOON_*` の変数は、そのフラグメントの中だけに効きます。
 

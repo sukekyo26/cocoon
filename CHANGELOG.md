@@ -55,14 +55,30 @@ adheres to [Semantic Versioning](https://semver.org/).
   `TERM=dumb`, the line-by-line prompts now keep colour escape codes in their
   titles even when `NO_COLOR` is set.
 
-- Change where plugins put their `PATH`: a plugin adds its directory to `PATH`
-  in `[install.env]` only, and no longer in the login shell's rc file. The
-  `bun`, `proto`, `uv` and `mise` plugins now work this way. If you write your
-  own plugin, do the same (see [`docs/plugins.md`](docs/plugins.md)). As a
-  result, an interactive shell started with a reset environment, such as
-  `sudo -u <user> bash -i`, no longer has these plugins' directories on `PATH`:
-  `~/.bun/bin`, `~/.proto/shims`, `~/.proto/bin` and `~/.local/bin` (with
-  `mise` enabled, `mise activate` still adds `~/.local/bin`).
+- **BREAKING**: Change how a plugin adds to `PATH`: it lists its directories
+  in the new `[install].path`, and cocoon places them. `PATH` in
+  `[install.env]` is rejected with the line to write instead, naming the
+  plugin's file. To move a plugin, split the old value at `:`, drop `$PATH`,
+  and write each variable out (`$GOPATH/bin` becomes
+  `/home/${USERNAME}/go/bin`; `${USERNAME}` is the only variable allowed).
+  A directory you appended (`"$PATH:/x"`) is now also put in front in
+  interactive shells. Install scripts keep finding the earlier plugins'
+  tools by name during the build, and no plugin writes `PATH` lines into the
+  login shell's rc file any more. See
+  [`docs/plugins.md`](docs/plugins.md#plugin-directories-on-path).
+
+- Change where the plugins' directories sit in `PATH`: the image's `PATH`
+  now ends with them, after the system directories. Interactive shells (the
+  VS Code terminal, `bash -i`), bash and sh login shells (`bash -lc`) and
+  fish (`fish -c` too) put them in front. Where the image
+  also has a command of the same name, `bash -c`, `sh -c`, `docker exec`,
+  zsh's `-c` / `-lc` and `[dockerfile].post_plugins` now run the image's: for
+  example a language image's `node` or `python` over the one proto, mise or
+  uv installed, or an apt `java`, `git` or `cmake` over mise's or proto's.
+  Run such a command from an interactive or login shell (`bash -lc`), call it
+  by its full path, or prepend its directory in `[container.env]` (see
+  [`docs/configuration.md`](docs/configuration.md#containerenv) for the
+  caveat for root).
 
 - Change the `[dockerfile]` fragments so that a `USER` or `SHELL` set in one
   applies only inside it: cocoon puts back `USER root` and
@@ -88,6 +104,20 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix root running a user-writable plugin directory before the system
+  directories: with a plugin enabled, a bare `docker exec` and root's
+  `bash -c` searched `~/.local/bin`, `~/.cargo/bin` and the like before
+  `/usr/bin`, so a file the container user put there ran in place of a system
+  command for root.
+- Fix the image's `PATH` listing the same plugin directory more than once
+  (`~/.local/bin` three times with `uv`, `mise` and `rtk`).
+- Fix tools installed with `mise use` not being found outside interactive
+  shells: `bash -c`, `bash -lc` and `docker exec` now find them through
+  mise's shims.
+- Fix the error for a project or user plugin's `plugin.toml` naming only
+  `<id>/plugin.toml`: it now names the file in `.cocoon/plugins/` or
+  `~/.cocoon/plugins/` that needs the change.
+
 - Fix tools installed with the language images' user-local PATH fix (`npm
   install -g`, `pip install --user`, `go install`, `cargo install`,
   `deno install`) being found only in interactive shells: `cocoon init` now
@@ -108,8 +138,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   plugin resolution).
 
 - Fix the generated Dockerfile writing the same setting twice into the login
-  shell's rc file: the `bun` and `uv` installers no longer add their own PATH
-  lines next to the plugin's, the `rust` plugin leaves the
+  shell's rc file: the `bun` and `uv` installers no longer add PATH lines to
+  it, the `rust` plugin leaves the
   `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
   the bash completion block is added only when `~/.bashrc` does not load
   bash-completion already (the Debian and Ubuntu default `.bashrc` does).

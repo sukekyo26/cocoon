@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"maps"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,10 +12,13 @@ import (
 )
 
 var (
-	rxEnvKey              = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	rxBuildArg            = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
-	rxPluginVolume        = regexp.MustCompile(`^/home/\$\{USERNAME\}/[^/]+$`)
-	rxRefreshVolume       = regexp.MustCompile(`^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$`)
+	rxEnvKey        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	rxBuildArg      = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+	rxPluginVolume  = regexp.MustCompile(`^/home/\$\{USERNAME\}/[^/]+$`)
+	rxRefreshVolume = regexp.MustCompile(`^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$`)
+	// An [install].path entry is spliced into ENV, a RUN env prefix and the
+	// generated rc files; this alphabet needs no quoting in any of them.
+	rxPluginPath          = regexp.MustCompile(`^(/([A-Za-z0-9._+-]|\$\{USERNAME\})+)+$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -66,6 +70,7 @@ var reservedExtraVersionEnvs = map[string]struct{}{
 	"LOGIN_SHELL":           {},
 	"COCOON_INSTALL_METHOD": {},
 	"USERNAME":              {},
+	"PATH":                  {},
 }
 
 // Validate returns a *config.ValidationError on failure so the CLI's error
@@ -251,7 +256,11 @@ func (i *Install) validate(a *config.Accumulator) {
 		// and inject a new directive.
 		config.CheckMapValues(a.At("env"), i.Env, "\n\r\"",
 			"a newline or double-quote would let the value escape the generated Dockerfile ENV line")
+		if v, ok := i.Env["PATH"]; ok {
+			a.AddCode("err_pval_env_path", []any{pathMigration(v, i.Env)}, "env", "PATH")
+		}
 	}
+	i.validatePath(a)
 	if config.HasDuplicates(i.BuildArgs) {
 		a.AddCode("err_pval_duplicate_entries", nil, "build_args")
 	}
@@ -283,6 +292,44 @@ func (i *Install) validate(a *config.Accumulator) {
 	i.validateRefreshVolumes(a)
 	i.validateMethods(a)
 	i.validateExtraVersions(a)
+}
+
+// validatePath keeps [install].path entries absolute, free of any variable
+// but ${USERNAME} (rc files read them at runtime, where only the generator's
+// substitution exists) and free of "." / ".." segments that would defeat
+// the generator's exact-match dedupe.
+func (i *Install) validatePath(a *config.Accumulator) {
+	if config.HasDuplicates(i.Path) {
+		a.AddCode("err_pval_duplicate_entries", nil, "path")
+	}
+	for idx, p := range i.Path {
+		if !rxPluginPath.MatchString(p) || slices.ContainsFunc(strings.Split(p, "/"), isDotSegment) {
+			a.AddCode("err_pval_path_pattern", []any{p, rxPluginPath.String()}, "path", fmt.Sprintf("%d", idx))
+		}
+	}
+}
+
+func isDotSegment(s string) bool { return s == "." || s == ".." }
+
+// pathMigration renders the [install].path line that replaces an
+// [install.env] PATH value: its dirs minus $PATH, with the plugin's own
+// env variables substituted so the author sees absolute paths where they
+// can be had. Unknown variables stay as written for the author to resolve.
+func pathMigration(value string, env map[string]string) string {
+	var dirs []string
+	for _, d := range strings.Split(value, ":") {
+		if d == "" || d == "$PATH" || d == "${PATH}" {
+			continue
+		}
+		d = os.Expand(d, func(k string) string {
+			if v, ok := env[k]; ok && k != "PATH" {
+				return v
+			}
+			return "${" + k + "}"
+		})
+		dirs = append(dirs, fmt.Sprintf("%q", d))
+	}
+	return "path = [" + strings.Join(dirs, ", ") + "]"
 }
 
 // refreshVolumeReservedNames are home entries a refresh volume must not be:

@@ -46,13 +46,24 @@ cocoon の主要な変更を記録します。フォーマットは
   `NO_COLOR` のときは色だけを消し、太字と反転は残る。`TERM=dumb` の 1 行ずつの入力では、
   `NO_COLOR` を付けても題に色のエスケープが残るようになった。
 
-- プラグインが `PATH` を足す場所を変更。プラグインは自分のディレクトリを `[install.env]` だけで
-  `PATH` に足し、ログインシェルの rc ファイルには書かない。`bun`・`proto`・`uv`・`mise` の
-  プラグインをこの形にした。自分でプラグインを書くときも同じようにする
-  ([`docs/plugins.ja.md`](plugins.ja.md) を参照)。このため、`sudo -u <user> bash -i` のように
-  環境を作り直して始めた対話シェルでは、これらのプラグインのディレクトリ (`~/.bun/bin`・
-  `~/.proto/shims`・`~/.proto/bin`・`~/.local/bin`) が `PATH` に入らなくなった
-  (`mise` を有効にしていれば、`~/.local/bin` は `mise activate` が足す)。
+- **BREAKING**: プラグインが `PATH` に足す方法を変更。プラグインは新しい `[install].path` に
+  ディレクトリを並べ、置く場所は cocoon が決める。`[install.env]` の `PATH` は拒み、
+  代わりに書く行を、そのプラグインのファイルの名前と一緒に示す。移すときは、今の値を `:` で
+  切って `$PATH` を除き、変数を書き下す (`$GOPATH/bin` は `/home/${USERNAME}/go/bin`。
+  使える変数は `${USERNAME}` だけ)。後ろに足していたディレクトリ (`"$PATH:/x"`) も、
+  対話シェルでは前に置かれる。ビルド中の install スクリプトは、今までどおり前に入った
+  プラグインのツールを名前で呼べる。ログインシェルの rc ファイルに `PATH` の行を書く
+  プラグインは無くなった。[`docs/plugins.ja.md`](plugins.ja.md#path-に入るプラグインのディレクトリ) を参照。
+
+- プラグインのディレクトリが `PATH` に入る位置を変更。イメージの `PATH` では、システムの
+  ディレクトリの後ろに足す。前に置くのは、対話シェル (VS Code の端末、`bash -i`)、bash と sh の
+  ログインシェル (`bash -lc`)、fish (`fish -c` も) にした。
+  イメージに同じ名前のコマンドがあると、`bash -c`・`sh -c`・`docker exec`・zsh の `-c` と `-lc`・
+  `[dockerfile].post_plugins` では、イメージのものが走るようになった。たとえば、言語の
+  イメージの `node` や `python` が proto・mise・uv で入れたものより、apt の `java`・`git`・
+  `cmake` が mise や proto のものより先になる。そのコマンドは、対話シェルかログインシェル
+  (`bash -lc`) から実行するか、フルパスで呼ぶか、`[container.env]` でディレクトリを前に
+  足す (root についての注意は [`docs/configuration.ja.md`](configuration.ja.md#containerenv) を参照)。
 
 - `[dockerfile]` のフラグメントで置いた `USER`・`SHELL` が、そのフラグメン
   トの中だけに効くように変更。cocoon は `pre_user_setup` の後に `USER root` と
@@ -76,6 +87,17 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
+  不具合を修正。プラグインを有効にすると、素の `docker exec` と root の `bash -c` は
+  `~/.local/bin`・`~/.cargo/bin` などを `/usr/bin` より先に探したので、コンテナのユーザーが
+  そこに置いたファイルが、root にとってシステムのコマンドの代わりに走りえた。
+- イメージの `PATH` に、同じプラグインのディレクトリが何度も入る不具合を修正
+  (`uv`・`mise`・`rtk` で `~/.local/bin` が 3 回)。
+- `mise use` で入れたツールが、対話シェルの外で見つからない不具合を修正。`bash -c`・
+  `bash -lc`・`docker exec` でも、mise の shims から見つかる。
+- project か user のプラグインの `plugin.toml` のエラーが、`<id>/plugin.toml` としか言わない
+  不具合を修正。直す必要のある `.cocoon/plugins/` か `~/.cocoon/plugins/` のファイルを示す。
+
 - 言語イメージの user-local の PATH 自動設定で入れたツール (`npm install -g`・
   `pip install --user`・`go install`・`cargo install`・`deno install`) が、
   対話シェルでしか見つからない不具合を修正。`cocoon init` は `[container.env]` にも、
@@ -94,7 +116,7 @@ cocoon の主要な変更を記録します。フォーマットは
   リリースバイナリは HTTPS 通信と JSON のデコード (リリース確認・プラグイン解決) でこの経路を通る。
 
 - 生成した Dockerfile が、ログインシェルの rc ファイルに同じ設定を 2 回書く不具合を修正。
-  `bun` と `uv` のインストーラーがプラグインの行と別に PATH の行を書かないようにし、
+  `bun` と `uv` のインストーラーが rc ファイルに PATH の行を書かないようにし、
   `rust` プラグインは `. "$HOME/.cargo/env"` の行を rustup に任せて 2 つ目を書かないようにした。
   bash 補完の節は、`~/.bashrc` がまだ bash-completion を読み込んでいないときだけ足す
   (Debian と Ubuntu の既定の `.bashrc` は読み込んでいる)。

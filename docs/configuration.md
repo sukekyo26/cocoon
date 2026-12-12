@@ -174,7 +174,7 @@ The bin dir goes on `PATH` in both tables, for different shells:
 - `[container.shell.env]` prepends it in the interactive shell (the VS Code terminal, `docker exec -it … bash`), so a tool you upgrade yourself (`npm install -g npm`) wins over the image's copy.
 - `[container.env]` appends it to the image `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find the tools you installed. It is appended because root sees it too: the system dirs stay first in root's `PATH`. In those shells the image's copy of a command wins over yours.
 
-The interactive shell therefore lists the dir twice, which is harmless. In a login shell (`bash -l`, `sh -l`, `su -`) the dir comes before the system dirs: `/etc/profile.d/cocoon-path.sh` puts the image's dirs back in front of the ones Debian's `/etc/profile` sets. The install prefixes (`NPM_CONFIG_PREFIX`, `CARGO_INSTALL_ROOT`) stay in `[container.shell.env]` only, so root's `npm install -g` and `cargo install` keep writing to the image's dirs. A non-interactive `npm install -g` therefore still writes to root-owned `/usr/local`; run it from the interactive shell or pass `--prefix ~/.npm-global`.
+The interactive shell therefore lists the dir twice, which is harmless. A plugin that adds the same dir (uv, mise, rtk, claude-code and copilot-cli add `~/.local/bin`) puts it in the image `PATH` and the interactive shell once more, as cocoon does not merge plugin dirs with these tables' values. In a login shell (`bash -l`, `sh -l`, `su -`) the dir comes before the system dirs: `/etc/profile.d/cocoon-path.sh` puts the image's dirs back in front of the ones Debian's `/etc/profile` sets. The install prefixes (`NPM_CONFIG_PREFIX`, `CARGO_INSTALL_ROOT`) stay in `[container.shell.env]` only, so root's `npm install -g` and `cargo install` keep writing to the image's dirs. A non-interactive `npm install -g` therefore still writes to root-owned `/usr/local`; run it from the interactive shell or pass `--prefix ~/.npm-global`.
 
 The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, and why `[container.env]` appends) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags require `--image` to be set, since the fix is image-specific).
 
@@ -213,6 +213,8 @@ The build expands `$VAR` / `${VAR}` from the image's earlier `ENV` and `ARG` (`$
 - A `PATH` without `$PATH` / `${PATH}`: it would replace the image `PATH`, so the later build steps and the entrypoint could not find their commands. Write `"$PATH:<dir>"`.
 
 **Root sees these too.** Append dirs the container user can write to (`"$PATH:<dir>"`); prepending one puts it before the system dirs in root's `PATH`, so a file the user drops there would run in place of a system command for root.
+
+Plugin dirs follow the same line: they are appended behind the image's `PATH` and put in front in interactive shells, bash and sh login shells and fish (`fish -c` too; see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)). In a non-interactive shell a command the image also has wins over the plugin's, for example a language image's `node` over the one proto or mise installed, or an apt `java` over mise's. To have the plugin's win there, run the command from an interactive or login shell (`bash -lc`), call it by its full path, or prepend its dir here (`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`) accepting the root caveat above. Root still runs a plugin's command whose name no system dir has (`adb`, `flutter`, `cargo`, `uv`, mise's shims) from a dir the user can write.
 
 **Which env table to use:**
 
@@ -723,7 +725,7 @@ Inject custom Dockerfile fragments at well-defined hook points. The injected con
 | Field | Type | When |
 |---|---|---|
 | `pre_user_setup` | string | Runs before `useradd`, as the base image's user. |
-| `post_plugins` | string | Runs after every plugin's `install.<category>.sh`, as the container user. |
+| `post_plugins` | string | Runs after every plugin's `install.<category>.sh`, as the container user. Plugin dirs are behind the image's `PATH` here: call a plugin's tool by its full path when the image has a command of the same name. |
 
 After each fragment, cocoon puts back what its own steps rely on, so a `USER`, `SHELL` or `COCOON_*` variable you set applies only inside that fragment:
 

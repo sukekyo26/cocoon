@@ -12,8 +12,9 @@ import (
 // runNonInteractivePathCheck runs e2e/check-noninteractive-path.sh with a
 // fake bash that prints loginPath for -lic and cPath otherwise, and a fake sh
 // that prints shPath, each between the script's markers. The image PATH is
-// the fakes' dir followed by imageDirs.
-func runNonInteractivePathCheck(t *testing.T, imageDirs, loginPath, cPath, shPath string) (int, string) {
+// the fakes' dir followed by imageDirs, and the base image PATH passed is the
+// fakes' dir followed by baseDirs ("" passes no base at all).
+func runNonInteractivePathCheck(t *testing.T, baseDirs, imageDirs, loginPath, cPath, shPath string) (int, string) {
 	t.Helper()
 	_, thisFile, _, ok := runtime.Caller(0)
 	if !ok {
@@ -36,7 +37,11 @@ func runNonInteractivePathCheck(t *testing.T, imageDirs, loginPath, cPath, shPat
 	for name, body := range map[string]string{"bash": bash, "sh": sh} {
 		writeFake(t, filepath.Join(fakes, name), body)
 	}
-	cmd := exec.CommandContext(t.Context(), bashPath, script, "bash") //nolint:gosec // repo-internal script
+	args := []string{script, "bash"}
+	if baseDirs != "" {
+		args = append(args, fakes+":"+baseDirs)
+	}
+	cmd := exec.CommandContext(t.Context(), bashPath, args...) //nolint:gosec // repo-internal script
 	cmd.Env = []string{"PATH=" + fakes + ":" + imageDirs}
 	cmd.Stdin = strings.NewReader("")
 	outB, err := combinedOutput(cmd)
@@ -61,24 +66,30 @@ func TestCheckNonInteractivePath(t *testing.T) {
 		before = npm + ":" + sys
 	)
 	cases := []struct {
-		name, image, login, c, sh string
-		want                      int
-		wantOut                   string
+		name, base, image, login, c, sh string
+		want                            int
+		wantOut                         string
 	}{
-		{"appended", after, npm + ":" + sys + ":/usr/games:" + npm, after, after, 0, ""},
-		{"no-home-dirs", sys, sys + ":/usr/games", sys, sys, 0, ""},
-		{"games-only-in-login", after, sys + ":/usr/local/games:" + npm, after, after, 0, ""},
-		{"bash-c-misses", after, before, sys, after, 1, "bash -c misses " + npm},
-		{"sh-c-misses", after, before, after, sys, 1, "sh -c misses " + npm},
-		{"exec-misses", sys, before, before, before, 1, "docker exec misses " + npm},
-		{"home-before-system", before, before, before, before, 1, "image PATH puts " + npm + " before /usr/local/sbin"},
-		{"home-after-system-only", "/usr/bin:" + npm + ":/opt/x", npm, npm, npm, 0, ""},
-		{"login-prints-nothing", after, "", after, after, 2, "printed no PATH"},
+		{"appended", sys, after, npm + ":" + sys + ":/usr/games:" + npm, after, after, 0, ""},
+		{"no-home-dirs", sys, sys, sys + ":/usr/games", sys, sys, 0, ""},
+		{"games-only-in-login", sys, after, sys + ":/usr/local/games:" + npm, after, after, 0, ""},
+		{"bash-c-misses", sys, after, before, sys, after, 1, "bash -c misses " + npm},
+		{"sh-c-misses", sys, after, before, after, sys, 1, "sh -c misses " + npm},
+		{"exec-misses", sys, sys, before, before, before, 1, "docker exec misses " + npm},
+		{"home-before-system", sys, before, before, before, before, 1, "does not start with the base image's"},
+		{
+			"user-local-dir-before-system", sys, "/usr/local/node/bin:" + sys, sys, "/usr/local/node/bin:" + sys,
+			"/usr/local/node/bin:" + sys, 1, "does not start with the base image's",
+		},
+		{"base-is-a-dir-prefix-only", sys, sys + "x:/opt", sys, sys + "x:/opt", sys + "x:/opt", 1, "does not start"},
+		{"other-base", "/usr/bin", "/usr/bin:" + npm + ":/opt/x", npm, npm, npm, 0, ""},
+		{"no-base", "", after, after, after, after, 2, "no base image PATH given"},
+		{"login-prints-nothing", sys, after, "", after, after, 2, "printed no PATH"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			code, out := runNonInteractivePathCheck(t, tc.image, tc.login, tc.c, tc.sh)
+			code, out := runNonInteractivePathCheck(t, tc.base, tc.image, tc.login, tc.c, tc.sh)
 			if code != tc.want {
 				t.Errorf("exit = %d, want %d\n%s", code, tc.want, out)
 			}

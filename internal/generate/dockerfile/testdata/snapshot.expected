@@ -136,7 +136,8 @@ ENV COCOON_BIND_PATHS="/home/testuser/workspace"
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell rc setup, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
     if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell rc setup, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
-    mkdir -p "$(dirname "$HOME/.bashrc")" && touch "$HOME/.bashrc"
+    mkdir -p "$(dirname "$HOME/.bashrc")" && touch "$HOME/.bashrc" && \
+    printf '%s\n' 'if [ -r /etc/cocoon/plugin-path.sh ]; then . /etc/cocoon/plugin-path.sh; fi' >>"$HOME/.bashrc"
 
 # Seed ~/.cocoon with placeholder rc files so the cocoon named volume
 # (mounted at /home/${USERNAME}/.cocoon at runtime) inherits these comment
@@ -349,11 +350,10 @@ tar -C /usr/local -xzf /tmp/go.tar.gz
 rm /tmp/go.tar.gz
 COCOON_PLUGIN_EOF
 ENV GOPATH="/home/${USERNAME}/go"
-ENV PATH="/usr/local/go/bin:$GOPATH/bin:$PATH"
 # Install lazygit
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install lazygit (https://github.com/jesseduffield/lazygit)
 #
@@ -422,7 +422,7 @@ USER ${USERNAME}
 # Install proto
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install proto (multi-language version manager) (https://github.com/moonrepo/proto)
 #
@@ -449,11 +449,10 @@ else
 fi
 COCOON_PLUGIN_EOF
 ENV PROTO_HOME="/home/${USERNAME}/.proto"
-ENV PATH="$PROTO_HOME/shims:$PROTO_HOME/bin:$PATH"
 # Install AWS CLI v2
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="archive" PIN="" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="archive" PIN="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install AWS CLI v2 (https://github.com/aws/aws-cli)
 #
@@ -551,7 +550,7 @@ COCOON_PLUGIN_EOF
 # Install AWS SAM CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install AWS SAM CLI (https://github.com/aws/aws-sam-cli)
 #
@@ -612,7 +611,7 @@ COCOON_PLUGIN_EOF
 # Install GitHub Copilot CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PIN="0.0.369" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PIN="0.0.369" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install GitHub Copilot CLI via the upstream gh.io installer.
 # Method category: installer — pipes https://gh.io/copilot-install through
@@ -639,11 +638,10 @@ else
     https://gh.io/copilot-install | PREFIX="$HOME/.local" bash
 fi
 COCOON_PLUGIN_EOF
-ENV PATH="/home/${USERNAME}/.local/bin:$PATH"
 # Install Claude Code
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Claude Code (https://github.com/anthropics/claude-code)
 set -euo pipefail
@@ -651,11 +649,10 @@ set -euo pipefail
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
   https://claude.ai/install.sh | bash
 COCOON_PLUGIN_EOF
-ENV PATH="/home/${USERNAME}/.local/bin:$PATH"
 # Install uv
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install uv (fast Python package and project manager) (https://github.com/astral-sh/uv)
 #
@@ -664,7 +661,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 set -euo pipefail
 
 # UV_NO_MODIFY_PATH: the installer would otherwise add its own
-# `. "$HOME/.local/bin/env"` to every shell's rc; PATH comes from [install.env].
+# `. "$HOME/.local/bin/env"` to every shell's rc; PATH comes from [install].path.
 if [ -n "$PIN" ]; then
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
     "https://astral.sh/uv/${PIN}/install.sh" | UV_NO_MODIFY_PATH=1 bash
@@ -673,11 +670,10 @@ else
     https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 bash
 fi
 COCOON_PLUGIN_EOF
-ENV PATH="/home/${USERNAME}/.local/bin:$PATH"
 # Install Rust
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Rust toolchain via rustup (https://github.com/rust-lang/rustup)
 #
@@ -689,7 +685,8 @@ set -euo pipefail
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
   https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --component clippy --component rustfmt
 COCOON_PLUGIN_EOF
-ENV PATH="/home/${USERNAME}/.cargo/bin:$PATH"
+# Plugin PATH dirs, behind the image's PATH (root never runs a user-writable dir first)
+ENV PATH="$PATH:/home/${USERNAME}/.cargo/bin:/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin"
 
 # Snapshot the image's files of each volume-backed dir below, with a stamp
 # naming this build; docker-entrypoint.sh extracts a snapshot into its named
@@ -769,6 +766,28 @@ fi
 unset cocoon_image_path
 COCOON_PATH_SH
 COCOON_PATH_BLOCK
+
+# The plugins' PATH dirs, in front in interactive shells: the rc line written
+# next to the rc touch above sources this file. Written last so toggling a
+# plugin rebuilds this layer only, not every plugin install.
+RUN mkdir -p /etc/cocoon && cat >/etc/cocoon/plugin-path.sh <<'COCOON_PLUGIN_PATH'
+cocoon_new='/home/testuser/.cargo/bin:/home/testuser/.local/bin:/home/testuser/.proto/shims:/home/testuser/.proto/bin:/usr/local/go/bin:/home/testuser/go/bin'
+cocoon_rest=${PATH-}
+while [ -n "$cocoon_rest" ]; do
+  cocoon_dir=${cocoon_rest%%:*}
+  case $cocoon_rest in
+    *:*) cocoon_rest=${cocoon_rest#*:} ;;
+    *) cocoon_rest= ;;
+  esac
+  case ":$cocoon_new:" in
+    *":$cocoon_dir:"*) ;;
+    *) [ -z "$cocoon_dir" ] || cocoon_new="$cocoon_new:$cocoon_dir" ;;
+  esac
+done
+PATH=$cocoon_new
+export PATH
+unset cocoon_new cocoon_rest cocoon_dir
+COCOON_PLUGIN_PATH
 
 # Entrypoint: runs as root to remap UID/GID to the host owner, then drops
 # privileges to ${USERNAME} and re-execs itself. The unprivileged re-entry
