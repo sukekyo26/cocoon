@@ -9,8 +9,9 @@ on:
   # develop pushes (too heavy); only this lightweight go gate runs there.
   push:
     branches: [develop]
+  # No branches filter: these checks are required on PRs into any base
+  # (develop, main and the parent branch of a feature split over several PRs).
   pull_request:
-    branches: [develop, main, "epic/**"]
   schedule:
     # Mon 06:00 UTC — same window as the other weekly canaries. This one
     # exists for govulncheck: the vulnerability database moves on its own

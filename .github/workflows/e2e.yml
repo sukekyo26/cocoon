@@ -50,8 +50,9 @@ on:
   # pull_request also fires on every push to an open PR (synchronize), so a
   # separate push trigger would build every image twice. develop / main get
   # no push run either: the pull_request run already gated the merge.
+  # No branches filter: these checks are required on PRs into any base
+  # (develop, main and the parent branch of a feature split over several PRs).
   pull_request:
-    branches: [develop, main, "epic/**"]
   workflow_dispatch:
 
 concurrency:
