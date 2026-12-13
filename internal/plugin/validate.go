@@ -54,6 +54,7 @@ var installRunEnvKeys = map[string]struct{}{
 	"RC_FILE":        {},
 	"RC_SYNTAX":      {},
 	"LOGIN_SHELL":    {},
+	"TAR_OPTIONS":    {},
 	"PATH":           {},
 }
 
