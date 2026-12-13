@@ -210,7 +210,7 @@ func formatPathFixPreview(fix imagePathFix) string {
 	sb.WriteString("  [container.shell.env]\n")
 	sb.WriteString(formatPathFixEntries(fix.Entries))
 	sb.WriteString("\n\n  [container.env]\n")
-	sb.WriteString(formatPathFixEntries([]pathFixEnvEntry{{Key: "PATH", Value: fix.ContainerEnvPath}}))
+	sb.WriteString(formatPathFixEntries(fix.ContainerEnv))
 	if fix.Skel != nil {
 		sb.WriteString("\n\n  [[container.skel]]\n")
 		fmt.Fprintf(&sb, "  source = %q\n  target = %q\n", fix.Skel.Source, fix.Skel.Target)

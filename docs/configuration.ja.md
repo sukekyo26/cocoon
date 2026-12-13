@@ -167,28 +167,30 @@ env     = { EDITOR = "vim", PAGER = "less -R" }
 
 #### 言語イメージ向け PATH 自動設定
 
-`cocoon init` は、言語ベースイメージを選んだとき `[container.shell.env]` と [`[container.env]`](#containerenv) への自動追加を提示します（既定 on）。これを入れないと、公式イメージは（a）user install を root 所有の `/usr/local/...` に書き込もうとして失敗する（`npm install -g` / `pip install` / `cargo install` が `EACCES`、python 3.11+ では PEP 668 もヒット）か、（b）書き込み可能な user ディレクトリに置くが `PATH` に無くて呼び出せない（`go install` → `$HOME/go/bin`、`deno install` → `$HOME/.deno/bin`、`pip install --user` → `$HOME/.local/bin`）。自動追加は、書き込み可能な `$HOME` 配下のプレフィックスをイメージに設定し（不足している場合）、対応する bin ディレクトリを `PATH` に通します。
+`cocoon init` は、言語ベースイメージを選んだとき `[container.shell.env]` と [`[container.env]`](#containerenv) への自動追加を提示します（既定 on）。これを入れないと、公式イメージは（a）user install を root 所有の `/usr/local/...` に書き込もうとして失敗する（`npm install -g` / `pip install` / `deno install -g` が `EACCES`、python 3.11+ では PEP 668 もヒット）か、（b）ユーザーのボリュームの外の共有の場所に入れ、コンテナを作り直すと消える（`go install` → `/go/bin`、`cargo install` → `/usr/local/cargo/bin`）か、（c）書き込み可能な user ディレクトリに置くが `PATH` に無くて呼び出せない（`pip install --user` → `$HOME/.local/bin`）。自動追加は、イメージが別の場所に入れるツールの入れ先をユーザーのホームの下に向け、対応する bin ディレクトリを `PATH` に通します。
 
 bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` に入ります。
 
 - `[container.shell.env]` は、対話シェル（VS Code の端末、`docker exec -it … bash`）で前に足します。自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
 - `[container.env]` は、イメージの `PATH` の後ろに足します。スクリプト・`bash -c`・`postCreateCommand`・`docker exec` でも、自分で入れたツールが見つかります。root にも見えるので後ろに足し、root の `PATH` ではシステムのディレクトリが先に残ります。これらのシェルでは、同じ名前のコマンドはイメージのものが先に見つかります。
 
-そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じディレクトリを足すプラグイン（uv・mise・rtk・claude-code・copilot-cli は `~/.local/bin` を足します）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。入れ先の変数 `CARGO_INSTALL_ROOT` は `[container.shell.env]` だけに置くので、root の `cargo install` は今までどおりイメージのディレクトリに書きます。
+そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じディレクトリを足すプラグイン（uv・mise・rtk・claude-code・copilot-cli は `~/.local/bin` を足します）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。
+
+`golang`・`rust`・`denoland/deno` では、`[container.env]` がツールの入れ先の変数（`GOPATH`・`CARGO_INSTALL_ROOT`・`DENO_INSTALL_ROOT`）も、名前付きボリュームが残すユーザーのホームの下のディレクトリにします。これで `go install`・`cargo install`・`deno install -g` は、スクリプトや `docker exec` を含むどのシェルからもそこに入り、作り直しても残ります。`$GOPATH` を読むスクリプトや Makefile も同じディレクトリを見ます。これらの変数は root にも見えます。root で入れると root の物がそこに残り、ユーザーが書くディレクトリが root の物になると、ユーザーの次の install は permission denied で失敗します（たとえば、ユーザーより先に root が `go install` すると `~/go/bin` が root の物になります）。これらのツールはユーザーで入れてください。直すには、コンテナの中で `sudo chown -R "$(id -un)": ~/go`（または `~/.cargo`・`~/.deno`）を実行します。`sudo` が無ければ、ホストから `docker exec -u root <container> chown -R <user>: /home/<user>/go` を実行します。
 
 npm の入れ先は環境変数にしません。`node` では、`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをユーザーの `~/.npmrc` に写す [`[[container.skel]]`](#containerskel) の項も書きます。これで `npm install -g` は、スクリプトや `docker exec` を含むどのシェルからも `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。`node` プラグインも同じ行を書きます。`.npmrc` をこの項と [`[home_files]`](#home_files) の両方に書くと、マウントがイメージのファイルを必ず隠すので、`cocoon gen` は止まります。ホストの `~/.npmrc` を共有するなら、ホストのファイルに `prefix=${HOME}/.npm-global` を足し（ホストの npm もそれを使うようになります）、`[[container.skel]]` の項と `.cocoon/skel/npmrc` を消してください。`node` プラグインを使うときは、共有したファイルがプラグインの行も隠すので、同じ行を足すか、`--prefix ~/.npm-global` を付けてください。npm は読むときに `${HOME}` を展開するので、`HOME` の無いプロセス（`env -u HOME`）では、入れ先が作業ディレクトリからの相対になります。
 
-対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも image 依存の自動設定のため `--image` の指定が必須）。
+対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由、入れ先の変数が root に及ぼすこと）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも image 依存の自動設定のため `--image` の指定が必須）。
 
 | `[container].image` | 自動追加される `[container.shell.env]` のエントリ | 自動追加される `[container.env]` のエントリ |
 |---|---|---|
 | `node` | `PATH = "$HOME/.npm-global/bin:$PATH"`（ほかに上の `~/.npmrc`） | `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"` |
 | `python` | `PATH = "$HOME/.local/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.local/bin"` |
-| `golang` | `PATH = "$HOME/go/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/go/bin"` |
-| `rust` | `CARGO_INSTALL_ROOT = "$HOME/.cargo"`、`PATH = "$HOME/.cargo/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
-| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.deno/bin"` |
+| `golang` | `PATH = "$HOME/go/bin:$PATH"` | `GOPATH = "/home/${USERNAME}/go"`、`PATH = "$PATH:/home/${USERNAME}/go/bin"` |
+| `rust` | `PATH = "$HOME/.cargo/bin:$PATH"` | `CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`、`PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
+| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` | `DENO_INSTALL_ROOT = "/home/${USERNAME}/.deno"`、`PATH = "$PATH:/home/${USERNAME}/.deno/bin"` |
 
-`ubuntu` / `debian` はプロンプトが出ません（修正すべき言語ランタイムを持っていないため）。`rust` は `CARGO_HOME` を上書きせず `CARGO_INSTALL_ROOT` のみを設定します。これにより rustup の状態と `cargo build` のレジストリキャッシュはイメージ既定の `/usr/local/cargo` に残り続け、影響を受けるのは `cargo install` の書き込み先だけになります。
+`ubuntu` / `debian` はプロンプトが出ません（修正すべき言語ランタイムを持っていないため）。`rust` は `CARGO_HOME` でなく `CARGO_INSTALL_ROOT` を設定します。rustup は `$CARGO_HOME/bin` で自分を更新するので、`CARGO_HOME` はイメージの `/usr/local/cargo` のままにし、rustup と `cargo build` のレジストリキャッシュもそこに残ります（ボリュームではないので、作り直すとキャッシュは空になります）。`~/.cargo` に入るのは `cargo install` の出力だけです。
 
 > **インライン `env = { ... }` と `[container.shell.env]` は併用できません。** TOML としては `[container.shell]` 配下の同一キー `env` に対する 2 重定義になるため、`cocoon gen` 時に `toml: key env should be a table, not a value` でパースが失敗します。自動追加されたサブセクションがある場合、追加 env はそのサブセクション内に書いてください（上のインライン形式のヒントを uncomment しないでください）。生成された設定ファイルでは、`[container.shell]` の env 例ブロック側と、自動追加されたサブセクション直上のコメント両方に同じ注意書きが入るので、どちらから編集を始めても制約が見えるようになっています。
 

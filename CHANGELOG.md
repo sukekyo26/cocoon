@@ -182,6 +182,20 @@ adheres to [Semantic Versioning](https://semver.org/).
   existing `cocoon.toml`, rerun `cocoon init --force` or add the entry; a
   `NPM_CONFIG_PREFIX` left in `[container.shell.env]` does no harm.
 
+- Fix `go install`, `cargo install` and `deno install -g` missing the user's
+  volume on the `golang`, `rust` and `denoland/deno` images with
+  `cocoon init`'s PATH fix: `go install` went to the image's `/go/bin` and
+  `cargo install` outside the interactive shell to `/usr/local/cargo/bin`,
+  both lost when the container was recreated, and `deno install -g` failed
+  with permission denied. `cocoon init` now sets `GOPATH`,
+  `CARGO_INSTALL_ROOT` or `DENO_INSTALL_ROOT` to the dir in the user's home
+  in `[container.env]`, so every shell installs there, and no longer writes
+  `CARGO_INSTALL_ROOT` into `[container.shell.env]`. Root sees these too: a
+  root install leaves root-owned files there, which can make the user's next
+  install fail (see
+  [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection)).
+  In an existing `cocoon.toml`, rerun `cocoon init --force` or add the line.
+
 - Fix root running a user-writable plugin directory before the system
   directories: with a plugin enabled, a bare `docker exec` and root's
   `bash -c` searched `~/.local/bin`, `~/.cargo/bin` and the like before

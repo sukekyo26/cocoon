@@ -675,6 +675,18 @@ if [ "$npm_prefix_rc" -ne 0 ]; then
   exit 1
 fi
 
+# The user's go install, cargo install and deno install land in the user's
+# home from sh -c and bash -c, the image's install-root variables name the
+# user's dirs, those dirs hold nothing of root's, and the image's rustup
+# updates. Each tool is skipped when the image does not have it.
+install_prefix_rc=0
+docker run --rm -i -u root --entrypoint bash "$image_name" \
+  -s dev <"$script_dir/check-install-prefix.sh" || install_prefix_rc=$?
+if [ "$install_prefix_rc" -ne 0 ]; then
+  echo "::error::install prefix check failed (exit ${install_prefix_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
 # What the root install RUNs put under /usr/local and /opt is root's: a tarball
 # unpacked keeping its owner would let the user (uid 1000, or the host's uid
 # after the remap) rewrite commands on root's PATH. The base image's own

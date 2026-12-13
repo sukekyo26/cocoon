@@ -1,9 +1,9 @@
 package initcli
 
 // pathFixEnvEntry is one `K = "V"` pair the auto-path-fix adds to
-// [container.shell.env]. Slice order is preserved as the cocoon.toml
-// emit order; shellrc.go sorts alphabetically at render time so runtime
-// order is independent of this list.
+// [container.shell.env] or [container.env]. Slice order is preserved as the
+// cocoon.toml emit order; shellrc.go and the Dockerfile ENV sort the keys at
+// render time so runtime order is independent of this list.
 type pathFixEnvEntry struct {
 	Key   string
 	Value string
@@ -49,17 +49,19 @@ type pathFixSkel struct {
 //
 // Entries go to [container.shell.env] for the interactive shell, where the
 // bin dir is prepended so a tool the user upgrades wins over the image's.
-// ContainerEnvPath goes to [container.env] (a Dockerfile ENV) so
-// non-interactive shells and docker exec find the same bin dir; it appends,
-// so root's PATH keeps the system dirs first. Skel carries an install
-// prefix that must reach the user's non-interactive shells but not root
-// (npm's, in ~/.npmrc); nil for images whose prefix needs no file.
+// ContainerEnv goes to [container.env] (a Dockerfile ENV), which every
+// process sees: PATH appends the same bin dir, so root's PATH keeps the
+// system dirs first, and an install-root key moves the image's shared
+// install dir (GOPATH=/go and the like) to the user's home so every shell
+// installs into the volume. Skel carries an install prefix that must reach
+// the user's non-interactive shells but not root (npm's, in ~/.npmrc); nil
+// for images whose prefix needs no file.
 type imagePathFix struct {
-	Entries          []pathFixEnvEntry
-	ContainerEnvPath string
-	Volumes          []pathFixVolume
-	Skel             *pathFixSkel
-	Command          string
+	Entries      []pathFixEnvEntry
+	ContainerEnv []pathFixEnvEntry
+	Volumes      []pathFixVolume
+	Skel         *pathFixSkel
+	Command      string
 }
 
 // imagePathFixes lists every base image whose official Docker variant
@@ -68,11 +70,12 @@ type imagePathFix struct {
 // gate can rely on map lookup. Images absent from this map (ubuntu,
 // debian) do not surface the prompt or the auto-comment.
 //
-// For rust, CARGO_INSTALL_ROOT is preferred over overriding CARGO_HOME so
-// rustup and `cargo build`'s registry cache stay on the image-default
-// /usr/local/cargo while only `cargo install` writes under $HOME. The
-// rust image keeps rustup state at /usr/local/rustup, so $HOME/.rustup is
-// not used — only $HOME/.cargo needs a named volume.
+// For rust, CARGO_INSTALL_ROOT is preferred over overriding CARGO_HOME:
+// rustup's self-update looks for $CARGO_HOME/bin/rustup, so the image's
+// /usr/local/cargo stays CARGO_HOME (with `cargo build`'s registry cache)
+// and only `cargo install` writes to the user's home. The rust image keeps
+// rustup state at /usr/local/rustup, so only $HOME/.cargo needs a named
+// volume.
 //
 // Python carries no Volumes: $HOME/.local/bin (the install target for
 // `pip install --user`) lives under $HOME/.local, which cocoon already
@@ -86,7 +89,9 @@ var imagePathFixes = map[string]imagePathFix{
 		Entries: []pathFixEnvEntry{
 			{Key: "PATH", Value: "$HOME/.npm-global/bin:$PATH"},
 		},
-		ContainerEnvPath: "$PATH:/home/${USERNAME}/.npm-global/bin",
+		ContainerEnv: []pathFixEnvEntry{
+			{Key: "PATH", Value: "$PATH:/home/${USERNAME}/.npm-global/bin"},
+		},
 		Volumes: []pathFixVolume{
 			{Name: "npm-global", Path: "/home/${USERNAME}/.npm-global"},
 			{Name: "npm", Path: "/home/${USERNAME}/.npm"},
@@ -102,7 +107,9 @@ var imagePathFixes = map[string]imagePathFix{
 		Entries: []pathFixEnvEntry{
 			{Key: "PATH", Value: "$HOME/.local/bin:$PATH"},
 		},
-		ContainerEnvPath: "$PATH:/home/${USERNAME}/.local/bin",
+		ContainerEnv: []pathFixEnvEntry{
+			{Key: "PATH", Value: "$PATH:/home/${USERNAME}/.local/bin"},
+		},
 		// Volumes intentionally nil: $HOME/.local is already covered by
 		// the reserved `local:` named volume, so no extra entry is needed.
 		Volumes: nil,
@@ -113,7 +120,10 @@ var imagePathFixes = map[string]imagePathFix{
 		Entries: []pathFixEnvEntry{
 			{Key: "PATH", Value: "$HOME/go/bin:$PATH"},
 		},
-		ContainerEnvPath: "$PATH:/home/${USERNAME}/go/bin",
+		ContainerEnv: []pathFixEnvEntry{
+			{Key: "GOPATH", Value: "/home/${USERNAME}/go"},
+			{Key: "PATH", Value: "$PATH:/home/${USERNAME}/go/bin"},
+		},
 		Volumes: []pathFixVolume{
 			{Name: "go", Path: "/home/${USERNAME}/go"},
 		},
@@ -122,10 +132,12 @@ var imagePathFixes = map[string]imagePathFix{
 	},
 	"rust": {
 		Entries: []pathFixEnvEntry{
-			{Key: "CARGO_INSTALL_ROOT", Value: "$HOME/.cargo"},
 			{Key: "PATH", Value: "$HOME/.cargo/bin:$PATH"},
 		},
-		ContainerEnvPath: "$PATH:/home/${USERNAME}/.cargo/bin",
+		ContainerEnv: []pathFixEnvEntry{
+			{Key: "CARGO_INSTALL_ROOT", Value: "/home/${USERNAME}/.cargo"},
+			{Key: "PATH", Value: "$PATH:/home/${USERNAME}/.cargo/bin"},
+		},
 		Volumes: []pathFixVolume{
 			{Name: "cargo", Path: "/home/${USERNAME}/.cargo"},
 		},
@@ -136,13 +148,29 @@ var imagePathFixes = map[string]imagePathFix{
 		Entries: []pathFixEnvEntry{
 			{Key: "PATH", Value: "$HOME/.deno/bin:$PATH"},
 		},
-		ContainerEnvPath: "$PATH:/home/${USERNAME}/.deno/bin",
+		ContainerEnv: []pathFixEnvEntry{
+			{Key: "DENO_INSTALL_ROOT", Value: "/home/${USERNAME}/.deno"},
+			{Key: "PATH", Value: "$PATH:/home/${USERNAME}/.deno/bin"},
+		},
 		Volumes: []pathFixVolume{
 			{Name: "deno", Path: "/home/${USERNAME}/.deno"},
 		},
 		Skel:    nil,
 		Command: "deno install <script>",
 	},
+}
+
+// installRoot returns the [container.env] entry that moves the image's
+// install dir to the user's home, or ok=false for an image whose fix only
+// extends PATH.
+func (f imagePathFix) installRoot() (pathFixEnvEntry, bool) {
+	for _, e := range f.ContainerEnv {
+		if e.Key != "PATH" {
+			return e, true
+		}
+	}
+	var none pathFixEnvEntry
+	return none, false
 }
 
 // imagePathFixApplies reports whether the prompt and auto-injection are

@@ -176,8 +176,15 @@ func writeImagePathFixEnv(sb *strings.Builder, cat *i18n.Catalog, s containerSpe
 	sb.WriteByte('\n')
 	sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_container_env"))
 	sb.WriteByte('\n')
+	if root, ok := fix.installRoot(); ok {
+		dir := strings.Replace(root.Value, "/home/${USERNAME}", "~", 1)
+		sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_install_root", root.Key, fix.Command, dir))
+		sb.WriteByte('\n')
+	}
 	sb.WriteString("[container.env]\n")
-	fmt.Fprintf(sb, "PATH = %q\n", fix.ContainerEnvPath)
+	for _, e := range fix.ContainerEnv {
+		fmt.Fprintf(sb, "%s = %q\n", e.Key, e.Value)
+	}
 	sb.WriteByte('\n')
 	if fix.Skel != nil {
 		sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_skel", fix.Skel.Source, fix.Skel.Target, fix.Command))
