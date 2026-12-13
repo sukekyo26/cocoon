@@ -92,6 +92,32 @@ os_version = "24.04"`,
 	}
 }
 
+// TestValidate_LegacyOsVersionOnlyListsImages covers os_version without os:
+// the migration snippet's image placeholder lists every supported image.
+func TestValidate_LegacyOsVersionOnlyListsImages(t *testing.T) {
+	t.Parallel()
+	body := strings.ReplaceAll(
+		minimalWorkspace(),
+		`image = "ubuntu"
+image_version = "24.04"`,
+		`os_version = "24.04"`,
+	)
+	err := loadWS(t, body)
+	var v *config.ValidationError
+	require.ErrorAs(t, err, &v)
+	var got *config.FieldError
+	for i := range v.Errors {
+		if v.Errors[i].Code == "err_field_os_version_migration" {
+			got = &v.Errors[i]
+			break
+		}
+	}
+	require.NotNilf(t, got, "no os migration error in: %v", v.Errors)
+	msg := got.Localize(i18n.English())
+	require.Contains(t, msg, `image = "<fill in: ubuntu | debian | node | python | golang | rust>"`)
+	require.Contains(t, msg, `image_version = "24.04"`)
+}
+
 // TestValidate_LegacyOsSuppressesImageErrors verifies that when the legacy
 // `os` / `os_version` fields are present (and image / image_version are
 // therefore missing), the migration error is the only container-image
