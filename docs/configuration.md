@@ -226,6 +226,8 @@ Plugin dirs follow the same line: they are appended behind the image's `PATH` an
 | `[container.env]` | Dockerfile `ENV` | every process (the build steps after it, and root too) | rejected — write `/home/${USERNAME}` | image-wide settings such as an appended `PATH` |
 | [`[container.shell.env]`](#containershell) | the login shell's rc file | interactive shells (bash, zsh), every fish shell | expanded | user-only settings: install prefixes, a prepended `PATH`, editor and pager |
 
+**`su -` and `sudo -i`.** Both start the user's login shell from a clean environment. At each start the entrypoint saves the container's environment, as `docker exec` sees it (`[env]`, `[container.env]`, the plugins' `[install.env]`, the locale and the base image's `ENV`), to `/run/cocoon/`, readable only by the container user. The user's login shell (bash, zsh or fish) sets them before it reads `~/.profile` or the rc files, also over a value PAM or `/etc/profile` gave (Ubuntu's `LANG`), so `su - <user>` and `sudo -i -u <user>` see the same values as `docker exec -u <user>`, and your own settings still win. Names the shell owns (`UID`, `PPID`) keep the shell's value. Root's login shell does not get them, and a container started as the user (Compose `user:`, `docker run --user`) skips the entrypoint's root step and saves nothing. The generated Compose file mounts a tmpfs on `/run/cocoon`; an image started without it (`docker run`) keeps the saved values, `[env]` secrets included, in the container's writable layer.
+
 ### `[container.hosts]`
 
 Extra `/etc/hosts` entries. Keys are hostnames (RFC 1123); values are IPv4 / IPv6 addresses or the literal `"host-gateway"` (resolves to the host machine).

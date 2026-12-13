@@ -32,9 +32,10 @@ import (
 // (`usermod -o -u`, `groupmod -o -g`) rather than bare command presence.
 
 type entrypointRun struct {
-	exitCode int
-	stderr   string
-	log      string
+	exitCode    int
+	stderr      string
+	log         string
+	loginEnvDir string
 }
 
 // runEntrypoint executes the embedded entrypoint with a stubbed PATH.
@@ -42,14 +43,14 @@ type entrypointRun struct {
 // the setpriv stub so `command -v setpriv` fails.
 func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false})
+	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: ""})
 }
 
 // runEntrypointAsUser runs the unprivileged re-entry (bare `id -u` reports
 // 1000) with HOME=home, so the image-sync loop copies real files.
 func runEntrypointAsUser(t *testing.T, home string) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false})
+	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: ""})
 }
 
 type entrypointOpts struct {
@@ -63,6 +64,9 @@ type entrypointOpts struct {
 	mounts     []string
 	mountinfo  string
 	chownFails bool
+	// loginEnvDir replaces /run/cocoon, where the root path saves the
+	// environment for login shells; empty means a new dir under t.TempDir().
+	loginEnvDir string
 }
 
 func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
@@ -72,7 +76,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		t.Skip("bash not on PATH")
 	}
 	realBin := map[string]string{}
-	for _, name := range []string{"cut", "tar", "mkdir", "cat"} {
+	for _, name := range []string{"cut", "tar", "mkdir", "cat", "mktemp", "mv", "rm", "chmod"} {
 		p, lookErr := exec.LookPath(name)
 		if lookErr != nil {
 			t.Skip(name + " not on PATH")
@@ -115,6 +119,10 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		"cut":      "exec " + realBin["cut"] + " \"$@\"",
 		"tar":      "exec " + realBin["tar"] + " \"$@\"",
 		"mkdir":    "exec " + realBin["mkdir"] + " \"$@\"",
+		"mktemp":   "exec " + realBin["mktemp"] + " \"$@\"",
+		"mv":       "exec " + realBin["mv"] + " \"$@\"",
+		"rm":       "exec " + realBin["rm"] + " \"$@\"",
+		"chmod":    "exec " + realBin["chmod"] + " \"$@\"",
 		"cat":      "exec " + realBin["cat"] + " '" + mountinfo + "'",
 		"usermod":  "",
 		"groupmod": "",
@@ -138,7 +146,16 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	}
 
 	scriptPath := filepath.Join(t.TempDir(), "docker-entrypoint.sh")
-	if writeErr := os.WriteFile(scriptPath, []byte(dockerfile.EntrypointScript()), 0o600); writeErr != nil {
+	loginEnvDir := o.loginEnvDir
+	if loginEnvDir == "" {
+		loginEnvDir = filepath.Join(t.TempDir(), "run-cocoon")
+	}
+	script := dockerfile.EntrypointScript()
+	if n := strings.Count(script, loginEnvDirLine); n != 1 {
+		t.Fatalf("%q appears %d times in the entrypoint, want 1; refusing to run it", loginEnvDirLine, n)
+	}
+	script = strings.Replace(script, loginEnvDirLine, "dir='"+loginEnvDir+"'\n", 1)
+	if writeErr := os.WriteFile(scriptPath, []byte(script), 0o600); writeErr != nil {
 		t.Fatalf("write entrypoint: %v", writeErr)
 	}
 
@@ -163,7 +180,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		exitCode = exitErr.ExitCode()
 	}
 	logBytes, _ := os.ReadFile(logPath) //nolint:errcheck // absent log => empty string is a valid assertion target
-	return entrypointRun{exitCode: exitCode, stderr: stderr.String(), log: string(logBytes)}
+	return entrypointRun{exitCode: exitCode, stderr: stderr.String(), log: string(logBytes), loginEnvDir: loginEnvDir}
 }
 
 // logHasArgs reports whether any logged invocation of cmd contains argSub.
@@ -705,7 +722,7 @@ func TestEntrypoint_ImageSyncSkipsMounts(t *testing.T) {
 			local + "/share/v\\0401",
 			home + "/.local2/y/z",
 		},
-		mountinfo: "", chownFails: false,
+		mountinfo: "", chownFails: false, loginEnvDir: "",
 	})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -750,7 +767,7 @@ func TestEntrypoint_ImageSyncMountinfoUnreadable(t *testing.T) {
 	packSnapshots(t, home)
 	r := runEntrypointWith(t, entrypointOpts{
 		env: nil, omitSetpriv: false, asUser: true, home: home,
-		mounts: nil, mountinfo: filepath.Join(t.TempDir(), "missing"), chownFails: false,
+		mounts: nil, mountinfo: filepath.Join(t.TempDir(), "missing"), chownFails: false, loginEnvDir: "",
 	})
 	if r.exitCode != 0 {
 		t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
@@ -795,13 +812,13 @@ func TestEntrypoint_ChownsMountParents(t *testing.T) {
 			local + "/share/x/hd/in/y",
 			home + "/.local2/y/z",
 		},
-		mountinfo: "", chownFails: false,
+		mountinfo: "", chownFails: false, loginEnvDir: "",
 	})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
 	}
 	want := []string{"-h 1000:1000 " + local + "/share/x", "-h 1000:1000 " + local + "/share"}
-	if got := logArgs(r.log, "chown"); !slices.Equal(got, want) {
+	if got := chownsOutside(r.log, r.loginEnvDir); !slices.Equal(got, want) {
 		t.Errorf("chown calls = %q, want %q", got, want)
 	}
 }
@@ -831,7 +848,7 @@ func TestEntrypoint_MountParentsFailureWarnsAndStarts(t *testing.T) {
 			r := runEntrypointWith(t, entrypointOpts{
 				env: nil, omitSetpriv: false, asUser: false, home: home,
 				mounts:    []string{home + "/.local", home + "/.local/share/hd"},
-				mountinfo: mountinfo, chownFails: tc.chownFails,
+				mountinfo: mountinfo, chownFails: tc.chownFails, loginEnvDir: "",
 			})
 			if r.exitCode != 0 {
 				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)

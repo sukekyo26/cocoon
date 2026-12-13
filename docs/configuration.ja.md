@@ -226,6 +226,8 @@ TOOL_HOME = "/opt/tool"
 | `[container.env]` | Dockerfile の `ENV` | 全部のプロセス（それより後のビルドの手順、root も） | 拒否（`/home/${USERNAME}` と書く） | イメージ全体の設定（後ろに足す `PATH` など） |
 | [`[container.shell.env]`](#containershell) | ログインシェルの rc ファイル | 対話シェル（bash・zsh）、fish は全部 | 展開される | ユーザーだけの設定（入れ先の変数、前に足す `PATH`、エディタやページャ） |
 
+**`su -` と `sudo -i`。** どちらも、ユーザーのログインシェルを空の環境から始めます。エントリポイントは起動のたびに、`docker exec` が見るのと同じコンテナの環境（`[env]`・`[container.env]`・プラグインの `[install.env]`・ロケール・元のイメージの `ENV`）を `/run/cocoon/` に書き残します。読めるのはコンテナのユーザーだけです。ユーザーのログインシェル（bash・zsh・fish）は、`~/.profile` や rc ファイルを読む前に、そこから値を入れます。PAM や `/etc/profile` が入れた値（Ubuntu の `LANG`）も上書きするので、`su - <user>` と `sudo -i -u <user>` でも `docker exec -u <user>` と同じ値が見え、自分の設定は後から勝ちます。シェル自身の名前（`UID`・`PPID`）は、シェルの値のままです。root のログインシェルには入れません。ユーザーとして起動したコンテナ（Compose の `user:`、`docker run --user`）は、エントリポイントの root の段を飛ばすので、何も書き残しません。生成する Compose のファイルは `/run/cocoon` に tmpfs を付けます。付けずに起動したイメージ（`docker run`）では、書き残した値（`[env]` の秘密も）がコンテナの書き込み層に残ります。
+
 ### `[container.hosts]`
 
 `/etc/hosts` の追加エントリ。キーはホスト名 (RFC 1123)、値は IPv4 / IPv6 アドレスまたはリテラル `"host-gateway"` (ホスト機を指す)。

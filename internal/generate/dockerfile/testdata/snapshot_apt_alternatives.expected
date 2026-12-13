@@ -777,8 +777,10 @@ COCOON_RC_BLOCK
 # Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
 # su - starts zsh and fish with the PATH of /etc/login.defs, dropping the ENV
 # PATH above. Put back the image's dirs that are missing; root is left alone
-# so it never runs from a dir the user can write. zsh and fish do not read
-# /etc/profile, so their login files source the same file.
+# so it never runs from a dir the user can write. su - and sudo -i also drop
+# the rest of the container's environment: cocoon-env.sh sets what the
+# entrypoint saved at start, again not for root. zsh and fish do not read
+# /etc/profile, so their login files source the same files.
 USER root
 RUN <<'COCOON_PATH_BLOCK'
 set -eu
@@ -807,6 +809,11 @@ if [ "$(command -p id -u)" != 0 ]; then
 fi
 unset cocoon_image_path
 COCOON_PATH_SH
+cat >/etc/profile.d/cocoon-env.sh <<'COCOON_ENV_SH'
+if [ "$(command -p id -u)" != 0 ] && [ -r /run/cocoon/login-env.sh ]; then
+  . /run/cocoon/login-env.sh
+fi
+COCOON_ENV_SH
 COCOON_PATH_BLOCK
 
 # The plugins' PATH dirs, in front in interactive shells: the rc line written

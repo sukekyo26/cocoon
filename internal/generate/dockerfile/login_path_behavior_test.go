@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +16,8 @@ const (
 	loginPathEnd    = "\nCOCOON_PATH_BLOCK\n"
 	loginPathTarget = "f=/etc/profile.d/cocoon-path.sh"
 	loginPathUID    = "command -p id -u"
+	loginEnvTarget  = "cat >/etc/profile.d/cocoon-env.sh"
+	loginEnvSaved   = "/run/cocoon/login-env.sh"
 )
 
 // loginPathScript returns the body of the RUN that writes
@@ -50,12 +53,14 @@ func TestGenerate_LoginPathRunAfterEveryEnvPath(t *testing.T) {
 }
 
 // writeLoginPathFile runs the generated RUN with the image PATH imagePath and
-// the uid check answering uid, writing the profile file under a temp dir.
+// the uid checks answering uid, writing the profile files under a temp dir.
+// It returns cocoon-path.sh; cocoon-env.sh sits next to it and reads the
+// saved environment from login-env.sh in the same dir.
 func writeLoginPathFile(t *testing.T, script, imagePath, uid string) string {
 	t.Helper()
-	for _, s := range []string{loginPathTarget, loginPathUID} {
-		if n := strings.Count(script, s); n != 1 {
-			t.Fatalf("%q appears %d times in the RUN, want 1; refusing to run it", s, n)
+	for s, want := range map[string]int{loginPathTarget: 1, loginPathUID: 2, loginEnvTarget: 1, loginEnvSaved: 2} {
+		if n := strings.Count(script, s); n != want {
+			t.Fatalf("%q appears %d times in the RUN, want %d; refusing to run it", s, n, want)
 		}
 	}
 	dir := t.TempDir()
@@ -76,7 +81,9 @@ func writeLoginPathFile(t *testing.T, script, imagePath, uid string) string {
 		}
 	}
 	script = strings.Replace(script, loginPathTarget, "f='"+f+"'", 1)
-	script = strings.Replace(script, loginPathUID, "echo "+uid, 1)
+	script = strings.ReplaceAll(script, loginPathUID, "echo "+uid)
+	script = strings.Replace(script, loginEnvTarget, "cat >'"+filepath.Join(dir, "cocoon-env.sh")+"'", 1)
+	script = strings.ReplaceAll(script, loginEnvSaved, filepath.Join(dir, "login-env.sh"))
 	sh, err := exec.LookPath("sh")
 	if err != nil {
 		t.Fatal(err)
@@ -173,6 +180,58 @@ func TestGenerate_LoginPathRestoresImagePath(t *testing.T) {
 			f := writeLoginPathFile(t, script, tc.image, tc.uid)
 			if got, want := sourceLoginPath(t, f, tc.incoming), "PATH="+tc.want+"\n"; got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
+
+// TestGenerate_LoginEnvLoader pins cocoon-env.sh: a user's login shell sets
+// the environment the entrypoint saved, over a value it already has; root's
+// does not, and a missing file is no error.
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_LoginEnvLoader(t *testing.T) {
+	script := loginPathScript(t, generateForDedup(t, "bash", nil, warn.New()))
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const saved = `export A='saved a'
+export B='saved b'
+`
+	cases := []struct {
+		name  string
+		uid   string
+		saved bool
+		want  string
+	}{
+		{name: "user", uid: "1000", saved: true, want: "A=saved a\nB=saved b\n"},
+		{name: "root", uid: "0", saved: true, want: "B=mine\n"},
+		{name: "no-saved-file", uid: "1000", saved: false, want: "B=mine\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := filepath.Dir(writeLoginPathFile(t, script, "/usr/bin:/bin", tc.uid))
+			if tc.saved {
+				if err := os.WriteFile(filepath.Join(dir, "login-env.sh"), []byte(saved), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c := exec.CommandContext(t.Context(), sh, "-c", `. "$1" && exec env`, "sh", filepath.Join(dir, "cocoon-env.sh")) //nolint:gosec // sources the generated file under t.TempDir
+			c.Env = []string{"PATH=/usr/bin:/bin", "B=mine"}
+			out, err := c.CombinedOutput()
+			if err != nil {
+				t.Fatalf("source: %v\n%s", err, out)
+			}
+			var lines []string
+			for line := range strings.Lines(string(out)) {
+				if strings.HasPrefix(line, "A=") || strings.HasPrefix(line, "B=") {
+					lines = append(lines, line)
+				}
+			}
+			slices.Sort(lines)
+			if got := strings.Join(lines, ""); got != tc.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tc.want)
 			}
 		})
 	}
