@@ -32,6 +32,11 @@ var ErrHeredocCollision = errors.New("dockerfile: plugin install script collides
 // can match the failure class with errors.Is without scraping the message.
 var ErrCRLFScript = errors.New("dockerfile: plugin install script has CRLF line endings")
 
+// ErrEnvKeyOrderMismatch is returned when the [install.env] keys read in
+// declaration order from plugin.toml differ from the decoded table, so an
+// ENV line would be dropped or doubled.
+var ErrEnvKeyOrderMismatch = errors.New("dockerfile: plugin [install.env] keys do not match the decoded table")
+
 // fileExistsInFS returns (false, nil) for missing entries / directories,
 // (false, err) for permission / I/O failures so the caller surfaces them
 // instead of silently dropping the plugin. fsys must be non-nil.
@@ -75,35 +80,6 @@ func readFileFromFS(fsys fs.FS, name string) ([]byte, error) {
 		return nil, fmt.Errorf("read %s: %w", name, err)
 	}
 	return data, nil
-}
-
-// readEnvKeyOrderBytes parses plugin.toml bytes and returns the key
-// declaration order of the [install.env] table. Order matters because
-// Dockerfile output mirrors Python's dict insertion order, but
-// go-toml/v2 decodes into Go maps which are unordered.
-func readEnvKeyOrderBytes(data []byte) []string {
-	var keys []string
-	inEnv := false
-	for _, raw := range strings.Split(string(data), "\n") {
-		line := strings.TrimSpace(raw)
-		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
-			inEnv = line == "[install.env]"
-			continue
-		}
-		if !inEnv || line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		eq := strings.Index(line, "=")
-		if eq < 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:eq])
-		key = strings.Trim(key, `"'`)
-		if key != "" {
-			keys = append(keys, key)
-		}
-	}
-	return keys
 }
 
 // pluginSnippets describes the install/install_user snippets generated for one
@@ -323,14 +299,36 @@ func renderEnvBlock(env map[string]string, pluginsFS fs.FS, id string) (string, 
 	if err != nil {
 		return "", err
 	}
-	keys := readEnvKeyOrderBytes(tomlBytes)
+	keys, err := plugin.EnvKeyOrder(tomlBytes)
+	if err != nil {
+		return "", fmt.Errorf("plugin %q: read [install.env] order: %w", id, err)
+	}
+	// Dropping or doubling a key here would silently change the image.
+	if !sameKeySet(keys, env) {
+		return "", fmt.Errorf("%w: plugin %q: plugin.toml declares [install.env] keys %q but decoding gave %q; "+
+			"declare each key once and write the table names in lower case ([install.env])",
+			ErrEnvKeyOrderMismatch, id, keys, slices.Sorted(maps.Keys(env)))
+	}
 	envLines := make([]string, 0, len(keys))
 	for _, k := range keys {
-		if v, ok := env[k]; ok {
-			envLines = append(envLines, fmt.Sprintf(`ENV %s="%s"`, k, v))
-		}
+		envLines = append(envLines, fmt.Sprintf(`ENV %s="%s"`, k, env[k]))
 	}
 	return strings.Join(envLines, "\n"), nil
+}
+
+// sameKeySet reports whether keys lists every key of env exactly once.
+func sameKeySet(keys []string, env map[string]string) bool {
+	if len(keys) != len(env) {
+		return false
+	}
+	seen := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		if _, ok := env[k]; !ok || seen[k] {
+			return false
+		}
+		seen[k] = true
+	}
+	return true
 }
 
 // collectAllUserDirs returns the dirs the user-dirs mkdir block must own:
