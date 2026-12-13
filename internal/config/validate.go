@@ -238,7 +238,7 @@ func (w *Workspace) Validate(path string) error {
 // path breaks, or "" when it keeps them all: absolute, one / between
 // segments (a single trailing / is fine), each segment of
 // rxContainerPathSegment, and no "." or ".." segment (the place it leads to
-// is not the one it reads as, and the mount overlap check compares paths).
+// is not the one it reads as).
 // The code's message takes the path as its one argument.
 func ContainerPathProblem(p string) string {
 	if !strings.HasPrefix(p, "/") {

@@ -58,8 +58,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   leads to, such as `/home/${USERNAME}/.cache`. A `[[mounts]].target` may now
   hold `+`.
   For your own plugins: an `[install].volumes` entry must be
-  `/home/${USERNAME}/<name>` with `<name>` of `[A-Za-z0-9._-]` other than `.`
-  and `..` (`[install].path` keeps its rule, now shared with these).
+  `/home/${USERNAME}/<name>` with `<name>` of `[A-Za-z0-9._-]` holding a character
+  other than `.` (`[install].path` keeps its rule, now shared with these).
   See [`docs/configuration.md`](docs/configuration.md#volumes).
 
 - Change how `~/.local` receives the image's files: the container copies them

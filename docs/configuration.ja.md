@@ -582,7 +582,7 @@ IPv6 バインドは `[::1]:80:80` のように指定可能。各数値要素は
 my-data = "/home/${USERNAME}/.my-tool"
 ```
 
-パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。`$${USERNAME}`（Compose のエスケープ）は書いたまま残る。
+パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。
 
 各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` はほかの値を拒む。`[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target も同じ決まり。
 

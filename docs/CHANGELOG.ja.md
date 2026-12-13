@@ -50,7 +50,7 @@ cocoon の主要な変更を記録します。フォーマットは
   これらを含むサイドカーのパス。行き先のパスをそのまま書く（例 `/home/${USERNAME}/.cache`）。
   `[[mounts]].target` に `+` を使えるようになった。
   自作のプラグインでは、`[install].volumes` の項は `/home/${USERNAME}/<名前>`（`<名前>` は
-  `[A-Za-z0-9._-]` で `.`・`..` 以外）にする（`[install].path` の決まりは変わらず、これらと共通になった）。
+  `[A-Za-z0-9._-]` で `.` 以外の文字を含む）にする（`[install].path` の決まりは変わらず、これらと共通になった）。
   [`docs/configuration.ja.md`](configuration.ja.md#volumes) を参照。
 
 - `~/.local` にイメージのファイルを届ける方法を変更。コンテナは、起動のたびではなく、

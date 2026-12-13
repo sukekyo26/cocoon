@@ -590,7 +590,7 @@ Named Docker volumes mapped under the container's home. Format: `<volume-name> =
 my-data = "/home/${USERNAME}/.my-tool"
 ```
 
-`cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it. `$${USERNAME}` (the Compose escape) is left as written.
+`cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it.
 
 Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow the same rule.
 

@@ -15,8 +15,9 @@ var (
 	rxEnvKey   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	rxBuildArg = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 	// rxHomeVolume: an [install].volumes entry is one dir below the home
-	// whose name also names the Docker volume (DeriveVolumeName), so no +.
-	rxHomeVolume          = regexp.MustCompile(`^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$`)
+	// whose name also names the Docker volume (DeriveVolumeName strips the
+	// leading dots), so no + and not dots only.
+	rxHomeVolume          = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
