@@ -168,17 +168,20 @@ func LoadEnabledFromFS(
 
 // missingPluginError tells apart an id no layer has from one whose project or
 // user directory lacks plugin.toml: such a directory still claims the id, so
-// it hides a built-in plugin of the same id.
+// it hides a user or built-in plugin of the same id below it.
 func missingPluginError(src fs.FS, id string) (code string, args []any) {
 	l, ok := src.(*LayeredFS)
 	if !ok {
 		return "err_field_plugins_enable_unknown_plugin", []any{id}
 	}
 	dir := l.PluginDir(id)
-	switch {
-	case dir == "":
+	if dir == "" {
 		return "err_field_plugins_enable_unknown_plugin", []any{id}
-	case l.EmbeddedHas(id):
+	}
+	switch hidden, hiddenDir := l.HiddenLayer(id); hidden {
+	case SourceUser:
+		return "err_field_plugins_enable_hides_user", []any{id, dir, hiddenDir}
+	case SourceEmbedded:
 		return "err_field_plugins_enable_hides_builtin", []any{id, dir}
 	default:
 		return "err_field_plugins_enable_no_plugin_toml", []any{id, dir}

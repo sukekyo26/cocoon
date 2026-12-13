@@ -72,7 +72,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   `[plugins].enable`; with a version (`"<id>=<version>"`) or a `cocoon.lock`
   entry, the same error replaces one that said the plugin was not enabled. A
   project or user directory without `plugin.toml` is named, and the error says
-  when it hides the built-in plugin of the same id.
+  when it hides a user or built-in plugin of the same id.
 
 - **BREAKING**: Change a plugin's `plugin.toml` to reject `HOME`, `USER`,
   `USERNAME` and any `COCOON_*` name in `[install.env]`,

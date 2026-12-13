@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -98,17 +99,27 @@ func (l *LayeredFS) PluginDir(id string) string {
 	return ""
 }
 
-// EmbeddedHas reports whether the embedded catalog has a directory for id,
-// even when a project or user directory of the same id hides it.
-func (l *LayeredFS) EmbeddedHas(id string) bool {
+// HiddenLayer returns the highest layer below the one that owns id whose
+// <id>/plugin.toml the owner's directory hides, and that plugin's directory on
+// disk ("" for the embedded catalog). name is "" when no lower layer has one.
+func (l *LayeredFS) HiddenLayer(id string) (name, dir string) {
+	below := false
 	for _, e := range l.layers {
-		if e.name != SourceEmbedded || e.fsys == nil {
+		if !below {
+			below = e.name == l.sources[id]
 			continue
 		}
-		st, err := fs.Stat(e.fsys, id)
-		return err == nil && st.IsDir()
+		if e.fsys == nil {
+			continue
+		}
+		if _, err := fs.Stat(e.fsys, path.Join(id, "plugin.toml")); err == nil {
+			if e.dir != "" {
+				dir = filepath.Join(e.dir, id)
+			}
+			return e.name, dir
+		}
 	}
-	return false
+	return "", ""
 }
 
 // Sources returns a copy of the id-to-source map covering every plugin id

@@ -554,7 +554,7 @@ Use these embedded plugins as templates when writing your own:
   `cocoon plugin list`, put your plugin in `.cocoon/plugins/<id>/` or
   `~/.cocoon/plugins/<id>/`, or remove the id from `[plugins].enable`. When
   the error says a directory "has no plugin.toml", that project or user
-  directory claims the id (and hides a built-in plugin of the same id): add
+  directory claims the id (and hides a user or built-in plugin of the same id): add
   `plugin.toml` there or remove the directory.
 - **A volume path is rejected** — `[install].volumes` entries must
   match `^/home/\$\{USERNAME\}/[^/]+$`: a single segment under

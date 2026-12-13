@@ -85,6 +85,9 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 				t.Fatalf("err = %v, want ErrFailure (a config error, exit 1)\nstdout:\n%s", err, stdout.String())
 			}
+			if prefix := filepath.Join(work, "workspace.toml") + ": plugins.enable."; !strings.HasPrefix(err.Error(), prefix) {
+				t.Errorf("err = %q, want it to start with %q", err.Error(), prefix)
+			}
 			if !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("err = %q, want it to contain %q", err.Error(), tc.want)
 			}
