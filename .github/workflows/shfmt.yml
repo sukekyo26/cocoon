@@ -2,7 +2,7 @@ name: shfmt
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, "epic/**"]
   workflow_dispatch:
   workflow_call:
 

@@ -10,7 +10,7 @@ on:
   push:
     branches: [develop]
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, "epic/**"]
   schedule:
     # Mon 06:00 UTC — same window as the other weekly canaries. This one
     # exists for govulncheck: the vulnerability database moves on its own

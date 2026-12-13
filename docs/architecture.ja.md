@@ -166,6 +166,6 @@ bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を sou
 | Plugin E2E | [`.github/workflows/plugin-e2e.yml`](../.github/workflows/plugin-e2e.yml) | PR（変更プラグイン）/ Mon 06:00 UTC（全部）/ `workflow_dispatch` | プラグイン単位の install RUN 検証。各カタログプラグインを debian 12 上で base+1プラグインの専用イメージ（`single` プリセット。実行時の round-trip はせず、rc とログインの `PATH` の検査のためにイメージを load して検査後に消す）として `amd64` + `arm64`・pinned/latest でビルドし、ログインシェルの rc ファイルに同じ設定が 2 回書かれていないかと、ログインシェルがイメージの `PATH` のディレクトリを落とさないかを検査する（bash。`amd64` の latest は zsh・fish でも）。`detect` ステップが PR では `internal/plugin/catalog/<id>/` に変更のあったプラグインだけを、cron では全カタログをビルド。`workflow_dispatch` は `plugin` 入力を受け取る |
 | Release | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | `VERSION` 変更を含む `main` への push | タグ作成 → 各プラットフォーム向けビルド → `SHA256SUMS` 付き `gh release` 公開 |
 
-`develop` と `main` は **E2E result** チェックを必須にしています。E2E ワークフローの最後のジョブで、全レーンが成功しない限り失敗するため、PR（と自動マージ）は E2E の全レーンを待ちます（通常は数分）。変更と関係のない理由（レジストリやネットワークの障害）でレーンが落ちたときは、失敗したジョブを再実行してください（`gh run rerun <run-id> --failed`、または実行ページの **Re-run failed jobs**）。E2E result も一緒に再実行されます。
+`develop`・`main`・`epic/*` のルールセットは repo-setup スキルの定義に従い、Go CI の全ジョブ・ShellCheck・shfmt・**E2E result** を必須チェックとして適用しています。そのため、これらを報告する 4 つのワークフローは 3 つ全部に向けた PR で走ります。E2E result は E2E ワークフローの最後のジョブで、全レーンが成功しない限り失敗するため、PR（と自動マージ）は E2E の全レーンを待ちます（通常は数分）。変更と関係のない理由（レジストリやネットワークの障害）でレーンが落ちたときは、失敗したジョブを再実行してください（`gh run rerun <run-id> --failed`、または実行ページの **Re-run failed jobs**）。E2E result も一緒に再実行されます。
 
 リリースは **VERSION ファイルのバンプ駆動**です。`main` 向け PR で `VERSION` を更新するとタグ作成とバイナリ公開がトリガーされます。

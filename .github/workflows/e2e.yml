@@ -19,9 +19,9 @@ name: E2E
 #     surface arm64-specific generator drift without exploding queue
 #     time on the PR critical path).
 #
-# The `E2E result` job is the required check on develop and main: it fails
-# unless every leg succeeded, so the rulesets need no change when a leg is
-# added or removed.
+# The `E2E result` job is the required check on develop, main and epic/*: it
+# fails unless every leg succeeded, so the rulesets need no change when a leg
+# is added or removed.
 #
 # The heavier counterpart — per-plugin install-RUN builds — lives in
 # .github/workflows/plugin-e2e.yml: it builds each changed plugin (amd64 +
@@ -51,7 +51,7 @@ on:
   # separate push trigger would build every image twice. develop / main get
   # no push run either: the pull_request run already gated the merge.
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, "epic/**"]
   workflow_dispatch:
 
 concurrency:
