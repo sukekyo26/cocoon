@@ -218,6 +218,8 @@ func checkSkelEntry(
 // existsIn reports whether the build context holds rel inside the skel source
 // (the Dockerfile's COPY reads it from there). A source that is a file has no
 // entries below it.
+// LIMIT: .dockerignore is not read, so a file it leaves out still counts as
+// copied. Read it if that gives a false error.
 func existsIn(buildDir, source, rel string) (bool, error) {
 	_, err := os.Lstat(filepath.Join(buildDir, filepath.FromSlash(source), filepath.FromSlash(rel)))
 	switch {
