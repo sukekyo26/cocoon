@@ -12,13 +12,12 @@ import (
 )
 
 var (
-	rxEnvKey        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	rxBuildArg      = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
-	rxPluginVolume  = regexp.MustCompile(`^/home/\$\{USERNAME\}/[^/]+$`)
-	rxRefreshVolume = regexp.MustCompile(`^/home/\$\{USERNAME\}/[A-Za-z0-9_.-]+$`)
-	// An [install].path entry is spliced into ENV, a RUN env prefix and the
-	// generated rc files; this alphabet needs no quoting in any of them.
-	rxPluginPath          = regexp.MustCompile(`^(/([A-Za-z0-9._+-]|\$\{USERNAME\})+)+$`)
+	rxEnvKey   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	rxBuildArg = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+	// rxHomeVolume: an [install].volumes entry is one dir below the home
+	// whose name also names the Docker volume (DeriveVolumeName strips the
+	// leading dots), so no + and not dots only.
+	rxHomeVolume          = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -295,8 +294,8 @@ func (i *Install) validate(a *config.Accumulator) {
 		a.AddCode("err_pval_duplicate_entries", nil, "volumes")
 	}
 	for idx, v := range i.Volumes {
-		if !rxPluginVolume.MatchString(v) {
-			a.AddCode("err_pval_volume_pattern", []any{rxPluginVolume.String()}, "volumes", fmt.Sprintf("%d", idx))
+		if config.ContainerPathProblem(v) != "" || !rxHomeVolume.MatchString(v) {
+			a.AddCode("err_pval_volume_pattern", []any{v}, "volumes", fmt.Sprintf("%d", idx))
 		}
 	}
 	i.validateRefreshVolumes(a)
@@ -304,22 +303,21 @@ func (i *Install) validate(a *config.Accumulator) {
 	i.validateExtraVersions(a)
 }
 
-// validatePath keeps [install].path entries absolute, free of any variable
-// but ${USERNAME} (rc files read them at runtime, where only the generator's
-// substitution exists) and free of "." / ".." segments that would defeat
-// the generator's exact-match dedupe.
+// validatePath keeps [install].path entries container paths
+// (config.ContainerPathProblem: ${USERNAME} is the only variable, as rc files
+// read them at runtime where only the generator's substitution exists)
+// without a trailing "/", which would defeat the generator's exact-match
+// dedupe as "." / ".." segments would.
 func (i *Install) validatePath(a *config.Accumulator) {
 	if config.HasDuplicates(i.Path) {
 		a.AddCode("err_pval_duplicate_entries", nil, "path")
 	}
 	for idx, p := range i.Path {
-		if !rxPluginPath.MatchString(p) || slices.ContainsFunc(strings.Split(p, "/"), isDotSegment) {
-			a.AddCode("err_pval_path_pattern", []any{p, rxPluginPath.String()}, "path", fmt.Sprintf("%d", idx))
+		if config.ContainerPathProblem(p) != "" || strings.HasSuffix(p, "/") {
+			a.AddCode("err_pval_path_pattern", []any{p}, "path", fmt.Sprintf("%d", idx))
 		}
 	}
 }
-
-func isDotSegment(s string) bool { return s == "." || s == ".." }
 
 // pathMigration renders the [install].path line that replaces an
 // [install.env] PATH value: its dirs minus $PATH, with the plugin's own
@@ -362,8 +360,8 @@ func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
 	for idx, v := range i.RefreshVolumes {
 		loc := fmt.Sprintf("%d", idx)
 		name := v[strings.LastIndex(v, "/")+1:]
-		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxRefreshVolume.MatchString(v) {
-			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxRefreshVolume.String()}, "refresh_volumes", loc)
+		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxHomeVolume.MatchString(v) {
+			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxHomeVolume.String()}, "refresh_volumes", loc)
 			continue
 		}
 		if !slices.Contains(i.Volumes, v) {

@@ -206,9 +206,6 @@ func TestWorkspaceContext_ExpandUsername(t *testing.T) {
 	}{
 		{"placeholder", "/home/${USERNAME}/a", "/home/alice/a"},
 		{"twice", "/home/${USERNAME}/${USERNAME}", "/home/alice/alice"},
-		{"compose_escape_kept", "/home/$${USERNAME}/a", "/home/$${USERNAME}/a"},
-		{"escape_then_placeholder", "/home/$$${USERNAME}/a", "/home/$$alice/a"},
-		{"escaped_and_plain", "/$${USERNAME}/${USERNAME}", "/$${USERNAME}/alice"},
 		{"bare_form_kept", "/home/$USERNAME/a", "/home/$USERNAME/a"},
 		{"default_form_kept", "/home/${USERNAME:-x}/a", "/home/${USERNAME:-x}/a"},
 		{"none", "/data", "/data"},

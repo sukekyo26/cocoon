@@ -582,7 +582,11 @@ IPv6 バインドは `[::1]:80:80` のように指定可能。各数値要素は
 my-data = "/home/${USERNAME}/.my-tool"
 ```
 
-パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。`$${USERNAME}`（Compose のエスケープ）は書いたまま残る。
+パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。
+
+各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` はほかの値を拒む。`[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target も同じ決まり。
+
+ボリュームをマウントするディレクトリは、ホームの外でもイメージがユーザーの物にする。システムのディレクトリ（`/etc`・`/home`）を指すと、そのディレクトリの持ち主が変わる。
 
 ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
 
@@ -607,7 +611,7 @@ DEBUG          = "1"
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `source` | string | yes | ホスト側パス。`~` 可。空文字列不可。 |
-| `target` | string | yes | コンテナ側パス。絶対パスで、`[A-Za-z0-9._/-]` と `${USERNAME}` プレースホルダのみ使用可。引用符・`:`・`$`・バッククオート・空白は不可 — target は生成 Dockerfile と docker-compose の volume spec へ無クオートで展開されるため。 |
+| `target` | string | yes | コンテナ側パス。[`[volumes]`](#volumes) の値と同じ決まり：絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可。 |
 | `readonly` | bool | no | デフォルト `false`。 |
 
 ```toml
@@ -744,7 +748,7 @@ RUN apt-get update && apt-get install -y my-extra-pkg
 | `image` | string | yes | OCI イメージ。空文字列不可。 |
 | `ports` | array | no | Compose のポート指定。 |
 | `env` | map | no | キーは `^[A-Za-z_][A-Za-z0-9_]*$`。 |
-| `volumes` | map | no | 値は絶対パス。予約キー `local` は不可。 |
+| `volumes` | map | no | 値はコンテナのパスで、[`[volumes]`](#volumes) の値と同じ決まり。予約キー `local` は不可。 |
 | `mounts` | array of tables | no | `[[mounts]]` と同形式。 |
 | `command` | string or array | no | イメージの CMD を上書き。 |
 | `depends_on` | array of strings | no | 他のサイドカー名のみ。自分自身やメインサービスは不可。 |

@@ -1001,6 +1001,63 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 	}
 }
 
+// TestValidate_InstallVolumes pins the [install].volumes shape: a container
+// path (config.ContainerPathProblem) one segment below the home whose name
+// can also name the Docker volume, so it is safe unquoted in the RUN and the
+// compose file.
+func TestValidate_InstallVolumes(t *testing.T) {
+	t.Parallel()
+	const h = "/home/${USERNAME}/"
+	cases := []struct {
+		name   string
+		volume string
+		ok     bool
+	}{
+		{name: "dot-name", volume: h + ".aws", ok: true},
+		{name: "plain", volume: h + "go", ok: true},
+		{name: "inner-dots", volume: h + "foo.stamp", ok: true},
+		{name: "space", volume: h + "a b"},
+		{name: "semicolon", volume: h + "x;y"},
+		{name: "dollar", volume: h + "$x"},
+		{name: "quote", volume: h + `a"b`},
+		{name: "colon", volume: h + "a:ro"},
+		{name: "plus", volume: h + "a+b"},
+		{name: "dot", volume: h + "."},
+		{name: "dotdot", volume: h + ".."},
+		{name: "dots-only", volume: h + "..."},
+		{name: "dash-after-dot", volume: h + ".-x", ok: true},
+		{name: "nested", volume: h + "a/b"},
+		{name: "trailing-slash", volume: h + "a/"},
+		{name: "home-itself", volume: h},
+		{name: "outside-home", volume: "/opt/a"},
+		{name: "relative", volume: ".aws"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Volumes:       []string{tc.volume},
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if tc.ok {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+			require.Equal(t, "err_pval_volume_pattern", verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "volumes", "0"}, verr.Errors[0].Loc)
+			require.Equal(t, []any{tc.volume}, verr.Errors[0].Args)
+		})
+	}
+}
+
 // TestValidate_RefreshVolumes pins that refresh_volumes is a subset of
 // volumes whose names are safe to splice into the generated Dockerfile RUN.
 func TestValidate_RefreshVolumes(t *testing.T) {
@@ -1021,6 +1078,7 @@ func TestValidate_RefreshVolumes(t *testing.T) {
 		{name: "trailing-slash", volumes: []string{h + ".bun"}, refresh: []string{h + ".bun/"}, code: "err_pval_refresh_volume_pattern"},
 		{name: "dotdot", volumes: []string{h + ".."}, refresh: []string{h + ".."}, code: "err_pval_refresh_volume_pattern"},
 		{name: "dot", volumes: []string{h + "."}, refresh: []string{h + "."}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dots-only", volumes: []string{h + "..."}, refresh: []string{h + "..."}, code: "err_pval_refresh_volume_pattern"},
 		{name: "image-sync", volumes: []string{h + ".image-sync"}, refresh: []string{h + ".image-sync"}, code: "err_pval_refresh_volume_pattern"},
 		{name: "space", volumes: []string{h + "my tools"}, refresh: []string{h + "my tools"}, code: "err_pval_refresh_volume_pattern"},
 		{name: "dollar", volumes: []string{h + "$x"}, refresh: []string{h + "$x"}, code: "err_pval_refresh_volume_pattern"},
@@ -1046,9 +1104,15 @@ func TestValidate_RefreshVolumes(t *testing.T) {
 			}
 			var verr *config.ValidationError
 			require.ErrorAs(t, err, &verr)
-			require.Len(t, verr.Errors, 1)
-			require.Equal(t, tc.code, verr.Errors[0].Code)
-			require.Equal(t, []string{"install", "refresh_volumes"}, verr.Errors[0].Loc[:2])
+			// A bad refresh entry is a bad volume too; only the refresh error is pinned here.
+			var refresh []config.FieldError
+			for _, e := range verr.Errors {
+				if e.Loc[1] == "refresh_volumes" {
+					refresh = append(refresh, e)
+				}
+			}
+			require.Len(t, refresh, 1, "%v", verr.Errors)
+			require.Equal(t, tc.code, refresh[0].Code)
 		})
 	}
 }
