@@ -8,7 +8,8 @@
 #     bash -s <dir>... <e2e/check-mount-parents.sh
 #
 # Args:  <dir>...  the dirs to check
-# Exit:  0 ok, 1 a check failed (printed), 2 could not check
+# Exit:  0 ok, 1 a check failed (printed), 2 could not check (also when the
+#        entrypoint left it running as root or not as HOST_UID:HOST_GID)
 set -uo pipefail
 
 [ "$#" -gt 0 ] || {
@@ -16,6 +17,10 @@ set -uo pipefail
   exit 2
 }
 want="$(id -u):$(id -g)" || exit 2
+if [ "$want" = "0:0" ] || [ "$want" != "${HOST_UID:-}:${HOST_GID:-}" ]; then
+  echo "check-mount-parents: running as $want, want HOST_UID:HOST_GID (${HOST_UID:-unset}:${HOST_GID:-unset}) and not root" >&2
+  exit 2
+fi
 rc=0
 for d in "$@"; do
   if ! got="$(stat -c %u:%g "$d")"; then
