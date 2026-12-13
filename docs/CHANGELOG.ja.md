@@ -130,8 +130,7 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 削除
 
-- **BREAKING**: `deno` プラグインとベースイメージ `denoland/deno` を削除。Deno のチームが
-  Cloudflare に合流し、ランタイムの開発が止まる見込みのため。`image = "denoland/deno"` は
+- **BREAKING**: `deno` プラグインとベースイメージ `denoland/deno` を削除。`image = "denoland/deno"` は
   `cocoon gen` と `cocoon init --image` で誤りになる。`[plugins].enable` に `deno` を残すと
   警告だけで Deno の無いイメージになるので、消すか、cocoon v0.20.0 の
   `internal/plugin/catalog/deno/` を `~/.cocoon/plugins/deno/` か `.cocoon/plugins/deno/` に

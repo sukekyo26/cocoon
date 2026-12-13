@@ -152,9 +152,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
-- **BREAKING**: Remove the `deno` plugin and the `denoland/deno` base image, as
-  Deno's runtime is expected to stop being developed after its team joined
-  Cloudflare. `image = "denoland/deno"` is now refused by `cocoon gen` and
+- **BREAKING**: Remove the `deno` plugin and the `denoland/deno` base image.
+  `image = "denoland/deno"` is now refused by `cocoon gen` and
   `cocoon init --image`. Leaving `deno` in `[plugins].enable` only warns and
   builds an image without Deno: remove it, or copy
   `internal/plugin/catalog/deno/` from cocoon v0.20.0 to
