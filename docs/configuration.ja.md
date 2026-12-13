@@ -584,6 +584,8 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。`$${USERNAME}`（Compose のエスケープ）は書いたまま残る。
 
+ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
+
 ---
 
 ## `[env]`

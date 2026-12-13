@@ -333,7 +333,8 @@ func sameKeySet(keys []string, env map[string]string) bool {
 
 // collectAllUserDirs returns the dirs the user-dirs mkdir block must own:
 // plugin [install].volumes (under /home/${USERNAME}/...) plus `extra`
-// (config-file [volumes] targets, which can point anywhere). Order
+// (userDirTargets: [volumes] targets, which can point anywhere, and the
+// parents of bind mounts under the home). Order
 // follows `enabled`. Missing plugin entries are skipped (warned elsewhere).
 func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []string) []string {
 	out := make([]string, 0)
@@ -895,9 +896,12 @@ func warnMissingChecksum(
 // userDirsBlockTmpl omits the trailing `USER ${USERNAME}`: the caller
 // emits it (or skips it when the next phase needs root) so the boundary
 // produces no redundant USER toggle.
+// LIMIT: a volume that already exists keeps the dirs Docker made in it for a
+// mount added later root-owned. Re-own them in the entrypoint if that gets
+// reported.
 var userDirsBlockTmpl = tmplx.MustParse(
 	"dockerfile-user-dirs",
-	`# Prepare volume mount directories with correct ownership
+	`# Prepare mount point directories and their parents with correct ownership
 USER root
 RUN mkdir -p {{ .Dirs }} && \
     chown ${USERNAME}:${USERNAME} {{ .Dirs }}`,

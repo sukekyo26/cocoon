@@ -136,6 +136,12 @@ cocoon の主要な変更を記録します。フォーマットは
   不具合を修正。install RUN は `TAR_OPTIONS=--no-same-owner` で走る。既にあるイメージは
   作り直すと直る。
 
+- ホームの下のマウント先 (`[[mounts]]` の target・`[home_files]` のファイル・`cocoon init` の
+  `~/workspace` のような入れ子のワークスペース・ユーザー名を直に書いた `[volumes]` のパス) までの
+  途中のディレクトリを Docker が root の物で作り、コンテナが uid 1000 のままのときやユーザーで
+  起動したときに、ユーザーが書けなかった不具合を修正。イメージがユーザーの物として作る。
+  イメージを作り直すと直る。
+
 - `cocoon init` の PATH 自動設定を入れた `node` イメージで、対話シェルの外 (スクリプト・
   `bash -c`・`docker exec`) の `npm install -g` が `EACCES` で失敗する不具合を修正。
   `cocoon init` は `.cocoon/skel/npmrc` と、npm の入れ先をユーザーの `~/.npmrc` に置く

@@ -27,7 +27,8 @@ name: Plugin E2E
 #     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh,
 #     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
 #     e2e/check-install-prefix.sh,
-#     e2e/check-root-owned.sh, e2e/check-login-env.sh, the shared data
+#     e2e/check-root-owned.sh, e2e/check-login-env.sh,
+#     e2e/check-mount-parents.sh, the shared data
 #     files, or this workflow), it
 #     smoke-builds one representative plugin ('helm', whose tarball is not
 #     root's, so check-root-owned.sh has something to catch) — a harness regression breaks ALL plugin
@@ -137,7 +138,8 @@ jobs:
               # check-npm-prefix.sh (npm images run it on every PR in
               # e2e.yml; here 'helm' proves it skips without npm),
               # check-install-prefix.sh (likewise for go, cargo and deno),
-              # check-root-owned.sh, check-login-env.sh, the shared data
+              # check-root-owned.sh, check-login-env.sh,
+              # check-mount-parents.sh, the shared data
               # files, or this
               # workflow), smoke one
               # representative plugin ('helm'; its tarball is not root's): a
@@ -155,7 +157,7 @@ jobs:
                 [ -d "$catalog/$id" ] && plugins+=("$id")
               done
               if grep -qE \
-                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
+                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/check-mount-parents\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
                 <<<"$diff"; then
                 harness_changed=1
               fi

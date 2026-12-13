@@ -401,6 +401,13 @@ if grep -q '^\[volumes\]$' cocoon.toml; then
 else
   printf '\n[volumes]\n%s\n' "$nested_volume" >>cocoon.toml
 fi
+# A bind mount whose parents the image does not have, for the mount-parent
+# check at the end. Its source's owner must survive the run.
+mount_src="$PWD/e2e-mount-src"
+mkdir -p "$mount_src"
+mount_src_owner="$(stat -c %u:%g "$mount_src")"
+# shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
+printf '\n[[mounts]]\nsource = "%s"\ntarget = "/home/${USERNAME}/.cocoon-e2e-m/a/b"\n' "$mount_src" >>cocoon.toml
 "$COCOON" gen
 
 # Surface the generated artifacts to the CI log so PR reviewers can read
@@ -894,5 +901,19 @@ test "$noremap_rc" -eq 0 && test "$noremap_out" = "stamp-match" ||
     printf '%s\n' "$noremap_out" >&2
     exit 1
   }
+
+# Mount parents without a uid remap: Docker makes a missing mount point's
+# parents root-owned, so the image must already have them as the user's.
+mount_rc=0
+docker compose -f .devcontainer/docker-compose.yml run --rm -T -e HOST_UID=1000 -e HOST_GID=1000 dev \
+  bash -s /home/dev/.cocoon-e2e-m /home/dev/.cocoon-e2e-m/a <"$script_dir/check-mount-parents.sh" || mount_rc=$?
+test "$mount_rc" -eq 0 || {
+  echo "check-mount-parents failed (rc=$mount_rc)" >&2
+  exit 1
+}
+test "$(stat -c %u:%g "$mount_src")" = "$mount_src_owner" || {
+  echo "the bind mount's source $mount_src changed owner from $mount_src_owner to $(stat -c %u:%g "$mount_src")" >&2
+  exit 1
+}
 
 # trap EXIT (installed after `up -d` above) runs `down -v` on exit.

@@ -8,6 +8,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1363,6 +1364,88 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 		}
 	}
 	t.Fatalf("ENV COCOON_BIND_PATHS not found in:\n%s", got)
+}
+
+// TestGenerate_MountParentsGivenToUser pins that the user-dirs RUN creates,
+// owned by the user, every dir Docker would otherwise make root-owned on the
+// way to a mount under the home (lair#101): the parents of bind mounts
+// ([[mounts]], [home_files], the nested workspace) and of [volumes] written
+// with the literal username. A bind target is left out unless it is the
+// parent of another mount; the home and paths outside it are left out.
+func TestGenerate_MountParentsGivenToUser(t *testing.T) {
+	t.Parallel()
+
+	root := repoRoot(t)
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.workspace.toml")
+	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
+	ws, err := config.LoadWorkspace(wsPath)
+	if err != nil {
+		t.Fatalf("load workspace: %v", err)
+	}
+	ws.Workspace.Dir = "w/x" // nested: the workspace is ~/w/x/snapshot-test
+	ws.Mounts = []config.Mount{
+		{Source: "/host/a", Target: "/home/${USERNAME}/.a/b/c"},
+		{Source: "/host/d", Target: "/home/${USERNAME}/.a/b/d"},                // same parent as above
+		{Source: "/host/n", Target: "/home/${USERNAME}/w/x/snapshot-test/m/n"}, // inside the workspace bind
+		{Source: "/host/g", Target: "/home/testuser/go/pkg/g"},                 // inside the go plugin's volume
+		{Source: "/host/o", Target: "/opt/x/y"},
+		{Source: "/host/h", Target: "/home/${USERNAME}"},
+	}
+	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".h/d/f"}}
+	ws.Volumes["lit"] = "/home/testuser/.l/sub"
+
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	if err != nil {
+		t.Fatalf("load plugins: %v", err)
+	}
+	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
+	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
+	})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	mkdirLine, chownLine := "", ""
+	lines := strings.Split(got, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, "RUN mkdir -p ") && i+1 < len(lines) &&
+			strings.Contains(lines[i+1], "chown ${USERNAME}:${USERNAME} ") {
+			mkdirLine, chownLine = line, lines[i+1]
+			break
+		}
+	}
+	if mkdirLine == "" {
+		t.Fatalf("user-dirs RUN not found in:\n%s", got)
+	}
+	dirs := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(mkdirLine, "RUN mkdir -p "), " && \\"))
+	chowned := strings.Fields(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(chownLine), "chown ${USERNAME}:${USERNAME}")))
+	if !slices.Equal(dirs, chowned) {
+		t.Errorf("mkdir and chown lists differ:\nmkdir: %v\nchown: %v", dirs, chowned)
+	}
+	if !slices.IsSorted(dirs) || len(slices.Compact(slices.Clone(dirs))) != len(dirs) {
+		t.Errorf("dirs not sorted and unique: %v", dirs)
+	}
+	const h = "/home/${USERNAME}"
+	for _, want := range []string{
+		h + "/.a", h + "/.a/b", // [[mounts]] parents, once for two mounts
+		h + "/.h", h + "/.h/d", // [home_files] parents
+		h + "/w", h + "/w/x", // nested workspace parents
+		h + "/w/x/snapshot-test", h + "/w/x/snapshot-test/m", // a bind target that is another mount's parent
+		h + "/go", h + "/go/pkg", // plugin volume and a mount's parent inside it
+		h + "/.l", h + "/.l/sub", // literal username normalized
+	} {
+		if !slices.Contains(dirs, want) {
+			t.Errorf("user-dirs RUN misses %s: %v", want, dirs)
+		}
+	}
+	for _, bad := range []string{
+		h + "/.a/b/c", h + "/.a/b/d", h + "/.h/d/f", h + "/w/x/snapshot-test/m/n", h + "/go/pkg/g",
+		h, "/home", "/opt", "/opt/x", "/home/testuser", "/home/testuser/.l", "/home/testuser/.l/sub",
+	} {
+		if slices.Contains(dirs, bad) {
+			t.Errorf("user-dirs RUN must not create %s: %v", bad, dirs)
+		}
+	}
 }
 
 // TestEntrypointScript pins the contract of the embedded entrypoint: a bash
