@@ -92,15 +92,19 @@ func TestFormatPathFixPreview(t *testing.T) {
 	t.Run("with volumes", func(t *testing.T) {
 		t.Parallel()
 		fix := imagePathFix{
-			Entries:          []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/go/bin:$PATH"}},
-			ContainerEnvPath: "$PATH:/home/${USERNAME}/go/bin",
-			Volumes:          []pathFixVolume{{Name: "go", Path: "/home/${USERNAME}/go"}},
-			Command:          "go install <pkg>@latest",
+			Entries: []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/go/bin:$PATH"}},
+			ContainerEnv: []pathFixEnvEntry{
+				{Key: "GOPATH", Value: "/home/${USERNAME}/go"},
+				{Key: "PATH", Value: "$PATH:/home/${USERNAME}/go/bin"},
+			},
+			Volumes: []pathFixVolume{{Name: "go", Path: "/home/${USERNAME}/go"}},
+			Command: "go install <pkg>@latest",
 		}
 		want := "  [container.shell.env]\n" +
 			`  PATH = "$HOME/go/bin:$PATH"` +
 			"\n\n  [container.env]\n" +
-			`  PATH = "$PATH:/home/${USERNAME}/go/bin"` +
+			`  GOPATH = "/home/${USERNAME}/go"` + "\n" +
+			`  PATH   = "$PATH:/home/${USERNAME}/go/bin"` +
 			"\n\n  [volumes]\n" +
 			`  go = "/home/${USERNAME}/go"`
 		if got := formatPathFixPreview(fix); got != want {
@@ -111,10 +115,10 @@ func TestFormatPathFixPreview(t *testing.T) {
 	t.Run("without volumes omits the [volumes] block", func(t *testing.T) {
 		t.Parallel()
 		fix := imagePathFix{
-			Entries:          []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/.local/bin:$PATH"}},
-			ContainerEnvPath: "$PATH:/home/${USERNAME}/.local/bin",
-			Volumes:          nil,
-			Command:          "pip install --user <pkg>",
+			Entries:      []pathFixEnvEntry{{Key: "PATH", Value: "$HOME/.local/bin:$PATH"}},
+			ContainerEnv: []pathFixEnvEntry{{Key: "PATH", Value: "$PATH:/home/${USERNAME}/.local/bin"}},
+			Volumes:      nil,
+			Command:      "pip install --user <pkg>",
 		}
 		got := formatPathFixPreview(fix)
 		want := "  [container.shell.env]\n" + `  PATH = "$HOME/.local/bin:$PATH"` +

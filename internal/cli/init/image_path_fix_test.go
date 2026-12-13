@@ -81,21 +81,23 @@ func TestNpmrcPrefixLineMatchesNodePlugin(t *testing.T) {
 }
 
 // TestImagePathFixFor_KeyShape pins the per-image schema (which env
-// keys, which Command). Catches accidental key renames (e.g.
-// CARGO_INSTALL_ROOT → CARGO_HOME) and command-name drift in the
+// keys in each table, which Command). Catches accidental key renames (e.g.
+// CARGO_INSTALL_ROOT → CARGO_HOME), an install root drifting back into the
+// interactive-only [container.shell.env], and command-name drift in the
 // auto-comment.
 func TestImagePathFixFor_KeyShape(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		image    string
-		wantKeys []string
-		wantCmd  string
+		image       string
+		wantKeys    []string
+		wantEnvKeys []string
+		wantCmd     string
 	}{
-		{"node", []string{"PATH"}, "npm install -g <pkg>"},
-		{"python", []string{"PATH"}, "pip install --user <pkg>"},
-		{"golang", []string{"PATH"}, "go install <pkg>@latest"},
-		{"rust", []string{"CARGO_INSTALL_ROOT", "PATH"}, "cargo install <pkg>"},
-		{"denoland/deno", []string{"PATH"}, "deno install <script>"},
+		{"node", []string{"PATH"}, []string{"PATH"}, "npm install -g <pkg>"},
+		{"python", []string{"PATH"}, []string{"PATH"}, "pip install --user <pkg>"},
+		{"golang", []string{"PATH"}, []string{"GOPATH", "PATH"}, "go install <pkg>@latest"},
+		{"rust", []string{"PATH"}, []string{"CARGO_INSTALL_ROOT", "PATH"}, "cargo install <pkg>"},
+		{"denoland/deno", []string{"PATH"}, []string{"DENO_INSTALL_ROOT", "PATH"}, "deno install <script>"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.image, func(t *testing.T) {
@@ -111,6 +113,13 @@ func TestImagePathFixFor_KeyShape(t *testing.T) {
 			if !equalStringSlices(gotKeys, tc.wantKeys) {
 				t.Errorf("Entry keys = %v, want %v (order matters — workspace.toml emit order)",
 					gotKeys, tc.wantKeys)
+			}
+			gotEnvKeys := make([]string, len(fix.ContainerEnv))
+			for i, e := range fix.ContainerEnv {
+				gotEnvKeys[i] = e.Key
+			}
+			if !equalStringSlices(gotEnvKeys, tc.wantEnvKeys) {
+				t.Errorf("ContainerEnv keys = %v, want %v", gotEnvKeys, tc.wantEnvKeys)
 			}
 		})
 	}
@@ -169,6 +178,47 @@ func endsWith(s, suffix string) bool {
 func startsWithHome(s string) bool {
 	const prefix = "$HOME"
 	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
+}
+
+// TestImagePathFix_ContainerEnvPointsIntoVolume pins the [container.env]
+// shape that makes every shell install into the volume: an install root is
+// a literal /home/${USERNAME}/ path (not empty, not $HOME, which the build
+// leaves empty), it is one of the fix's volumes, and PATH appends its bin
+// dir. An image without an install root still appends a /home/${USERNAME}/
+// bin dir to PATH.
+func TestImagePathFix_ContainerEnvPointsIntoVolume(t *testing.T) {
+	t.Parallel()
+	const home = "/home/${USERNAME}/"
+	for image, fix := range imagePathFixes {
+		t.Run(image, func(t *testing.T) {
+			t.Parallel()
+			env := map[string]string{}
+			for _, e := range fix.ContainerEnv {
+				env[e.Key] = e.Value
+			}
+			binDir, ok := strings.CutPrefix(env["PATH"], "$PATH:")
+			if !ok || !strings.HasPrefix(binDir, home) {
+				t.Fatalf("[container.env] PATH = %q, want \"$PATH:%s…\"", env["PATH"], home)
+			}
+			root, ok := fix.installRoot()
+			if !ok {
+				return
+			}
+			if !strings.HasPrefix(root.Value, home) {
+				t.Errorf("%s = %q, want a path under %s", root.Key, root.Value, home)
+			}
+			if binDir != root.Value+"/bin" {
+				t.Errorf("PATH appends %q, want %s/bin", binDir, root.Value)
+			}
+			inVolume := false
+			for _, v := range fix.Volumes {
+				inVolume = inVolume || v.Path == root.Value
+			}
+			if !inVolume {
+				t.Errorf("%s = %q is not one of the fix's volumes %v", root.Key, root.Value, fix.Volumes)
+			}
+		})
+	}
 }
 
 // TestImagePathFix_VolumeNamesDeriveFromPaths pins the contract that each

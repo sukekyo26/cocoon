@@ -118,7 +118,9 @@ default = "bash"
 PATH = "$HOME/.deno/bin:$PATH"
 
 # Added by `cocoon init` so scripts, `bash -c` and `docker exec` find the same tools; appended so root's PATH keeps the system dirs first (the interactive shell gets them first from [container.shell.env] above).
+# DENO_INSTALL_ROOT sends `deno install <script>` to the user's home from every shell. Root sees it too: run as root, it leaves root-owned files in ~/.deno, and the user's next install there fails with permission denied; fix that with `sudo chown -R "$USER": ~/.deno`.
 [container.env]
+DENO_INSTALL_ROOT = "/home/${USERNAME}/.deno"
 PATH = "$PATH:/home/${USERNAME}/.deno/bin"
 
 # [plugins] — enable cocoon plugins (run `cocoon plugin list` for the catalog).
