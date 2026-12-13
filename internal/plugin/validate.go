@@ -54,15 +54,16 @@ var installRunEnvKeys = map[string]struct{}{
 	"RC_FILE":        {},
 	"RC_SYNTAX":      {},
 	"LOGIN_SHELL":    {},
+	"TAR_OPTIONS":    {},
 	"PATH":           {},
 }
 
-// installRunEnvKeyReserved reports whether k cannot name an
+// InstallRunEnvKeyReserved reports whether k cannot name an
 // [install.extra_versions].<key>.env or an [install].build_args entry. Both
 // land in the install RUN's env after cocoon's own pairs, so a colliding name
 // would shadow the value cocoon set: the per-RUN names above, and every name
 // config.EnvKeyReserved keeps from the image's ENV.
-func installRunEnvKeyReserved(k string) bool {
+func InstallRunEnvKeyReserved(k string) bool {
 	_, ok := installRunEnvKeys[k]
 	return ok || config.EnvKeyReserved(k)
 }
@@ -278,7 +279,7 @@ func (i *Install) validate(a *config.Accumulator) {
 			a.AddCode("err_pval_build_arg_pattern", []any{rxBuildArg.String()}, "build_args", fmt.Sprintf("%d", idx))
 			continue
 		}
-		if installRunEnvKeyReserved(b) {
+		if InstallRunEnvKeyReserved(b) {
 			// install.build_args entries are appended to the RUN env prefix
 			// as `<NAME>="${<NAME>}"` after the framework-provided env
 			// pairs. A name colliding with a reserved variable would
@@ -441,7 +442,7 @@ func checkExtraVersionEnv(
 		a.AddCode("err_pval_env_pattern", []any{rxBuildArg.String()}, "extra_versions", k, "env")
 		return false
 	}
-	if installRunEnvKeyReserved(env) {
+	if InstallRunEnvKeyReserved(env) {
 		a.AddCode("err_pval_env_reserved", []any{env}, "extra_versions", k, "env")
 		return false
 	}

@@ -776,6 +776,44 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 	}
 }
 
+// TestBuildInstallEnvPairs_TarNoSameOwner pins that every install RUN tells GNU
+// tar not to keep the archive's owner, whatever the method or pin: a root RUN
+// would otherwise leave the tarball's uid (1000, 1001, ...) on what it unpacks.
+func TestBuildInstallEnvPairs_TarNoSameOwner(t *testing.T) {
+	t.Parallel()
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	override := config.PluginVersionOverride{Pin: "1.2.3"}
+	for _, method := range []string{"", "binary", "archive", "installer", "apt"} {
+		for _, versionCapable := range []bool{false, true} {
+			pairs := buildInstallEnvPairs(versionCapable, true, versionCapable, override, nil, nil, method, sh)
+			if !slices.Contains(pairs, `TAR_OPTIONS="--no-same-owner"`) {
+				t.Errorf("method=%q versionCapable=%v: no TAR_OPTIONS pair in %q", method, versionCapable, pairs)
+			}
+		}
+	}
+}
+
+// TestBuildInstallEnvPairs_FixedNamesReserved keeps plugin validation's
+// reserved names in step with the pairs cocoon itself puts in front of an
+// install RUN: a build_args / extra_versions name equal to one of them would
+// land after it and shadow it.
+func TestBuildInstallEnvPairs_FixedNamesReserved(t *testing.T) {
+	t.Parallel()
+	csum := "deadbeef"
+	override := config.PluginVersionOverride{Pin: "1.2.3", ChecksumAmd64: &csum, ChecksumArm64: &csum}
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	pairs := buildInstallEnvPairs(true, true, true, override, nil, nil, "binary", sh)
+	for _, p := range pairs {
+		name, _, ok := strings.Cut(p, "=")
+		if !ok {
+			t.Fatalf("pair %q has no =", p)
+		}
+		if !plugin.InstallRunEnvKeyReserved(name) {
+			t.Errorf("%s is set by cocoon but not reserved in plugin validation", name)
+		}
+	}
+}
+
 // TestValidateManualChecksums pins the [plugins.options] manual-checksum gate:
 // a hand-typed checksum is rejected for an installer / apt method plugin (whose
 // install script ignores $CHECKSUM_*), for a pgp plugin (the checksum vocabulary
