@@ -59,11 +59,13 @@ check_owner() {
   fi
 }
 
-# <tool> <bin dir> <name> <script>: run <script> as the user under sh -c and
-# bash -c, with $1 the command to install, and expect <bin dir>/<name>-<shell>
-# owned by the user and on the user's PATH.
+# <tool> <var> <bin dir> <name> <script>: run <script> as the user under sh -c
+# and bash -c, with $1 the command to install, and expect
+# <bin dir>/<name>-<shell> owned by the user, and first on the user's PATH
+# when the image sets <var> (an image that leaves it to the tool's default
+# may not put the dir on PATH).
 check_install() {
-  local tool="$1" bindir="$2" name="$3" src="$4"
+  local tool="$1" var="$2" bindir="$3" name="$4" src="$5"
   local label bin got
   for label in sh bash; do
     bin="$name-$label"
@@ -73,7 +75,9 @@ check_install() {
       fail=1
       continue
     }
-    got="$(as_user sh -c 'command -v "$1"' sh "$bin")"
+    got="$bindir/$bin"
+    [ -e "$got" ] || got="nowhere in $bindir"
+    [ -z "${!var+x}" ] || got="$(as_user sh -c 'command -v "$1"' sh "$bin")"
     if [ "$got" != "$bindir/$bin" ] || [ "$(stat -c %U "$bindir/$bin" 2>/dev/null)" != "$user" ]; then
       echo "check-install-prefix: $tool: $user's install ($label) is at '$got', want '$bindir/$bin' owned by $user" >&2
       fail=1
@@ -86,7 +90,7 @@ if has go; then
   check_owner go "$home/go"
   # shellcheck disable=SC2016 # expanded by the inner sh
   go_src='mkdir -p "$1" && cd "$1" && printf "module %s\n\ngo 1.21\n" "$1" >go.mod && printf "package main\n\nfunc main() {}\n" >main.go && GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=mod go install .'
-  check_install go "$home/go/bin" cocoon-go "$go_src"
+  check_install go GOPATH "$home/go/bin" cocoon-go "$go_src"
 else
   echo "check-install-prefix: no go in the image, skipped"
 fi
@@ -96,7 +100,7 @@ if has cargo; then
   check_owner cargo "$home/.cargo"
   # shellcheck disable=SC2016 # expanded by the inner sh
   cargo_src='cargo new -q --vcs none "$1" && cargo install -q --offline --path "$1"'
-  check_install cargo "$home/.cargo/bin" cocoon-cargo "$cargo_src"
+  check_install cargo CARGO_INSTALL_ROOT "$home/.cargo/bin" cocoon-cargo "$cargo_src"
   # The language image's rustup lives outside the user's home and updates
   # itself there (in $CARGO_HOME/bin); a rustup in the user's home (the rust
   # plugin) is not run, as its update would fetch a new toolchain.
@@ -116,7 +120,7 @@ if has deno; then
   check_var deno DENO_INSTALL_ROOT "$home/.deno"
   check_owner deno "$home/.deno"
   printf '%s\n' 'console.log("ok")' >"$work/check.ts" && chmod a+r "$work/check.ts" || exit 2
-  check_install deno "$home/.deno/bin" cocoon-deno "deno install -q -g -n \"\$1\" $work/check.ts"
+  check_install deno DENO_INSTALL_ROOT "$home/.deno/bin" cocoon-deno "deno install -q -g -n \"\$1\" $work/check.ts"
 else
   echo "check-install-prefix: no deno in the image, skipped"
 fi
