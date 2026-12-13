@@ -26,6 +26,8 @@ services:
       - "rustup:/home/testuser/.rustup"
       - "go:/home/testuser/go"
       - "deno:/home/testuser/.deno"
+    tmpfs:
+      - "/run/cocoon:mode=0711"
     ports:
       - "3000:3000"
     extra_hosts:

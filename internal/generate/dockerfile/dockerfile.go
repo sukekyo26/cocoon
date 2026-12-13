@@ -302,7 +302,7 @@ RUN {{ .FragmentChecks.PostUser }}{{ .ShellHistoryInit }}
 # su - starts zsh and fish with the PATH of /etc/login.defs, dropping the ENV
 # PATH above. Put back the image's dirs that are missing; root is left alone
 # so it never runs from a dir the user can write. su - and sudo -i also drop
-# the rest of the container's environment: cocoon-env.sh puts back what the
+# the rest of the container's environment: cocoon-env.sh sets what the
 # entrypoint saved at start, again not for root. zsh and fish do not read
 # /etc/profile, so their login files source the same files.
 USER root
@@ -354,7 +354,7 @@ status is-login; or exit
 test (command id -u) != 0; or exit
 test -r /run/cocoon/login-env.nul; or exit
 while read -lz name; and read -lz value
-    set -q $name; or set -gx $name $value
+    set -gx $name $value 2>/dev/null
 end </run/cocoon/login-env.nul
 COCOON_ENV_FISH
 {{- end }}

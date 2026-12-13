@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -78,9 +79,9 @@ func readNulPairs(t *testing.T, p string) map[string]string {
 
 // TestEntrypoint_LoginEnvSaved pins what the root path saves for login
 // shells: the container's environment read from /proc/self/environ (not
-// through cat, whose stub prints mountinfo), in a 0700 dir and 0600 files
-// owned by the uid/gid the user has after the remap, chowned only after
-// usermod, with the dir first taken back by root.
+// through cat, whose stub prints mountinfo), in 0600 files owned by the
+// uid/gid the user has after the remap, chowned only after usermod, in a dir
+// that stays root's with mode 0711.
 //
 //nolint:paralleltest // subprocess + PATH stubs
 func TestEntrypoint_LoginEnvSaved(t *testing.T) {
@@ -113,7 +114,7 @@ func TestEntrypoint_LoginEnvSaved(t *testing.T) {
 			if want := wantLoginEnv(tc.env); !maps.Equal(got, want) {
 				t.Errorf("login-env.nul = %q\nwant %q", got, want)
 			}
-			for p, mode := range map[string]os.FileMode{dir: 0o700, dir + "/login-env.sh": 0o600, dir + "/login-env.nul": 0o600} {
+			for p, mode := range map[string]os.FileMode{dir: 0o711, dir + "/login-env.sh": 0o600, dir + "/login-env.nul": 0o600} {
 				fi, err := os.Stat(p)
 				if err != nil {
 					t.Fatal(err)
@@ -130,11 +131,10 @@ func TestEntrypoint_LoginEnvSaved(t *testing.T) {
 				t.Errorf("temp files left: %q", left)
 			}
 			chowns := slices.DeleteFunc(logArgs(r.log, "chown"), func(a string) bool { return !strings.Contains(a, dir) })
-			if len(chowns) != 3 || chowns[0] != "-h 0:0 "+dir ||
+			if len(chowns) != 2 || chowns[0] != "-h 0:0 "+dir ||
 				!strings.HasPrefix(chowns[1], "-h "+tc.owner+" "+dir+"/.login-env.sh.") ||
-				!strings.Contains(chowns[1], " "+dir+"/.login-env.nul.") ||
-				chowns[2] != "-h "+tc.owner+" "+dir {
-				t.Errorf("chown calls on %s = %q, want root first, then the temp files and the dir to %s", dir, chowns, tc.owner)
+				!strings.Contains(chowns[1], " "+dir+"/.login-env.nul.") {
+				t.Errorf("chown calls on %s = %q, want the dir to root, then only the temp files to %s", dir, chowns, tc.owner)
 			}
 			if tc.env["HOST_UID"] != "" {
 				lines := strings.Split(r.log, "\n")
@@ -149,9 +149,9 @@ func TestEntrypoint_LoginEnvSaved(t *testing.T) {
 }
 
 // TestEntrypoint_LoginEnvRestored pins how a login shell reads the saved sh
-// file: a variable without a value gets the saved one as it was, one with a
-// value keeps it, and either way it is exported (bash's su - holds HOSTNAME
-// unexported). PATH, HOME and the session's own are not in the file.
+// file: every variable gets the saved value as it was and is exported, also
+// over a value the shell had (PAM's LANG on Ubuntu, bash's unexported
+// HOSTNAME). PATH, HOME and the session's own are not in the file.
 //
 //nolint:paralleltest // subprocess + PATH stubs
 func TestEntrypoint_LoginEnvRestored(t *testing.T) {
@@ -184,7 +184,7 @@ exec "$2" -0
 	}
 	for k, v := range map[string]string{
 		"QUOTE": loginEnvInput["QUOTE"], "NL": "a\nb", "TRAIL": "v \t", "EMPTY": "",
-		"ALREADY": "user", "NOEXP": "mine", "PATH": "/probe",
+		"ALREADY": "image", "NOEXP": "container", "PATH": "/probe",
 	} {
 		if g, ok := got[k]; !ok || g != v {
 			t.Errorf("%s = %q (set %v), want %q", k, g, ok, v)
@@ -197,15 +197,55 @@ exec "$2" -0
 	}
 }
 
-// TestEntrypoint_LoginEnvReclaimsDir pins that a dir left by the last start
-// (the user's, open to others) is taken back and its files replaced.
+// TestEntrypoint_LoginEnvSkipsShellOwned pins that a saved name the login
+// shell owns (bash's UID and PPID are readonly; zsh stops reading the file on
+// them) is left as the shell has it, with no error, and the lines
+// after it still run.
 //
 //nolint:paralleltest // subprocess + PATH stubs
-func TestEntrypoint_LoginEnvReclaimsDir(t *testing.T) {
+func TestEntrypoint_LoginEnvSkipsShellOwned(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash not on PATH")
+	}
+	r := runEntrypoint(t, map[string]string{"UID": "5", "PPID": "7", "ZZ_AFTER": "set"}, false)
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+	}
+	const probe = `. "$1"
+printf '%s %s\n' "$UID" "$ZZ_AFTER"
+`
+	c := exec.CommandContext(t.Context(), bash, "-c", probe, "bash", filepath.Join(r.loginEnvDir, "login-env.sh"))
+	c.Env = []string{"PATH=/probe"}
+	out, err := c.CombinedOutput()
+	if err != nil {
+		t.Fatalf("source: %v\n%s", err, out)
+	}
+	if want := strconv.Itoa(os.Getuid()) + " set\n"; string(out) != want {
+		t.Errorf("got %q, want %q (no error, the shell's UID, the later line run)", out, want)
+	}
+}
+
+// TestEntrypoint_LoginEnvIgnoresLeftovers pins that whatever the last start
+// (or the user) left in the dir is deleted, not written through: a symlink to
+// a dir or a file gets nothing, and the saved files are new regular files.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_LoginEnvIgnoresLeftovers(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "run-cocoon")
-	writeTree(t, dir, map[string]string{"login-env.sh": "stale\n", "login-env.nul": "stale"})
-	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // the stale mode under test
+	outside := t.TempDir()
+	writeTree(t, outside, map[string]string{"victim": "keep\n"})
+	writeTree(t, dir, map[string]string{"stray": "x"})
+	if err := os.Mkdir(filepath.Join(outside, "victim-dir"), 0o700); err != nil {
 		t.Fatal(err)
+	}
+	for name, target := range map[string]string{
+		"login-env.sh":  filepath.Join(outside, "victim-dir"),
+		"login-env.nul": filepath.Join(outside, "victim"),
+	} {
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	r := runEntrypointWith(t, entrypointOpts{
 		env: map[string]string{"FRESH": "1"}, omitSetpriv: false, asUser: false, home: "", mounts: nil,
@@ -214,15 +254,35 @@ func TestEntrypoint_LoginEnvReclaimsDir(t *testing.T) {
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
 	}
-	if got := readFile(t, filepath.Join(dir, "login-env.sh")); !strings.Contains(got, "FRESH='1'") || strings.Contains(got, "stale") {
-		t.Errorf("login-env.sh not replaced:\n%s", got)
+	if got := readFile(t, filepath.Join(outside, "victim")); got != "keep\n" {
+		t.Errorf("symlinked file rewritten: %q", got)
+	}
+	if left, err := os.ReadDir(filepath.Join(outside, "victim-dir")); err != nil || len(left) != 0 {
+		t.Errorf("symlinked dir got %v (err %v), want it empty", left, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			t.Errorf("%s is %v, want a regular file", e.Name(), e.Type())
+		}
+		names = append(names, e.Name())
+	}
+	if want := []string{"login-env.nul", "login-env.sh"}; !slices.Equal(names, want) {
+		t.Errorf("dir holds %q, want %q", names, want)
+	}
+	if got := readFile(t, filepath.Join(dir, "login-env.sh")); !strings.Contains(got, "export FRESH='1'\n") {
+		t.Errorf("login-env.sh:\n%s", got)
 	}
 	fi, err := os.Stat(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi.Mode().Perm() != 0o700 {
-		t.Errorf("dir mode = %o, want 700", fi.Mode().Perm())
+	if fi.Mode().Perm() != 0o711 {
+		t.Errorf("dir mode = %o, want 711", fi.Mode().Perm())
 	}
 }
 

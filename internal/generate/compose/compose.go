@@ -334,6 +334,9 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 		{Key: "build", Value: yamlx.Map(buildPairs...)},
 		{Key: "environment", Value: stringSeq(ctx.BuildEnvironment())},
 		{Key: "volumes", Value: yamlx.Seq(mounts...)},
+		// The entrypoint saves the environment, [env] secrets included, for
+		// login shells here; a tmpfs keeps it off the container's disk layer.
+		{Key: "tmpfs", Value: stringSeq([]string{"/run/cocoon:mode=0711"})},
 	}
 	if ports := ctx.ComposeForwardPorts(); len(ports) > 0 {
 		items := make([]*yaml.Node, 0, len(ports))

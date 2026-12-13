@@ -232,9 +232,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   environment variables other than `PATH` (the locale, `COCOON_*`, the
   plugins' `[install.env]` such as mise's `MISE_DATA_DIR`, `[container.env]`
   and `[env]`). The entrypoint now saves the environment `docker exec` sees
-  at each start to `/run/cocoon/`, readable only by the container user, and
-  the user's login shell (bash, zsh or fish) puts back each variable it has
-  no value for. Root's login shell does not get them. See
+  at each start to `/run/cocoon/` (a tmpfs in the generated Compose file),
+  readable only by the container user, and the user's login shell (bash, zsh
+  or fish) sets them before `~/.profile` and the rc files, also over
+  Ubuntu's `LANG` from PAM. Root's login shell does not get them. See
   [`docs/configuration.md`](docs/configuration.md#containerenv).
 
 - Fix `bun`, `proto` and `nerd-fonts` staying at the old version after you

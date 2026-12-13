@@ -197,8 +197,9 @@ cocoon の主要な変更を記録します。フォーマットは
 - `su - <user>` と `sudo -i -u <user>` で、`PATH` のほかのコンテナの環境変数 (ロケール、
   `COCOON_*`、mise の `MISE_DATA_DIR` などプラグインの `[install.env]`、`[container.env]`、
   `[env]`) が消える不具合を修正。エントリポイントが起動のたびに、`docker exec` が見るのと同じ環境を
-  `/run/cocoon/` に書き残し (読めるのはコンテナのユーザーだけ)、ユーザーのログインシェル
-  (bash・zsh・fish) が、値の無い変数をそこから戻す。root のログインシェルには戻さない。
+  `/run/cocoon/` (生成する Compose のファイルでは tmpfs) に書き残し (読めるのはコンテナのユーザーだけ)、
+  ユーザーのログインシェル (bash・zsh・fish) が、`~/.profile` や rc ファイルより前に、そこから値を入れる
+  (PAM が入れる Ubuntu の `LANG` も上書きする)。root のログインシェルには入れない。
   [`docs/configuration.ja.md`](configuration.ja.md#containerenv) を参照。
 
 - `cocoon.toml` で `bun`・`proto`・`nerd-fonts` の版を変えてイメージを作り直しても、

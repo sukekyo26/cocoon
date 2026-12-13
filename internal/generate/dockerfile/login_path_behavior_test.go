@@ -185,9 +185,9 @@ func TestGenerate_LoginPathRestoresImagePath(t *testing.T) {
 	}
 }
 
-// TestGenerate_LoginEnvLoader pins cocoon-env.sh: a user's login shell reads
-// the environment the entrypoint saved, keeping a value it already has;
-// root's does not, and a missing file is no error.
+// TestGenerate_LoginEnvLoader pins cocoon-env.sh: a user's login shell sets
+// the environment the entrypoint saved, over a value it already has; root's
+// does not, and a missing file is no error.
 //
 //nolint:paralleltest // generateFixture loads the shared snapshot fixture
 func TestGenerate_LoginEnvLoader(t *testing.T) {
@@ -196,8 +196,8 @@ func TestGenerate_LoginEnvLoader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const saved = `[ -n "${A+x}" ] || A='saved a'; export A
-[ -n "${B+x}" ] || B='saved b'; export B
+	const saved = `export A='saved a'
+export B='saved b'
 `
 	cases := []struct {
 		name  string
@@ -205,7 +205,7 @@ func TestGenerate_LoginEnvLoader(t *testing.T) {
 		saved bool
 		want  string
 	}{
-		{name: "user", uid: "1000", saved: true, want: "A=saved a\nB=mine\n"},
+		{name: "user", uid: "1000", saved: true, want: "A=saved a\nB=saved b\n"},
 		{name: "root", uid: "0", saved: true, want: "B=mine\n"},
 		{name: "no-saved-file", uid: "1000", saved: false, want: "B=mine\n"},
 	}
