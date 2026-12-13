@@ -11,6 +11,9 @@ const (
 	VolLabelPlugin     = "warn_vol_label_plugin"    // Ref
 	VolLabelWorkspace  = "warn_vol_label_workspace" // Ref
 
+	// The shell rc file hidden by a bind mount (internal/generate/compose).
+	RCHidden = "warn_rc_hidden"
+
 	// Dockerfile (internal/generate/dockerfile).
 	AptRedundant       = "warn_apt_redundant"
 	DockerfileVerbatim = "warn_dockerfile_verbatim"
@@ -46,6 +49,7 @@ const (
 func Codes() []string {
 	return []string{
 		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace,
+		RCHidden,
 		AptRedundant, DockerfileVerbatim,
 		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
 		TZOverride,

@@ -51,6 +51,9 @@ var reservedMountPaths = map[string]struct{}{
 	"/home/${USERNAME}/.image-sync": {},
 }
 
+// dockerSocketPath is where [container].docker_socket mounts the host socket.
+const dockerSocketPath = "/var/run/docker.sock"
+
 // Defaults applied to [container.resources] when the config file omits a
 // field.
 const (
@@ -74,7 +77,21 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	pluginVols := plugin.GetVolumes(enabled, opts.Plugins)
 	customVols := ctx.CustomVolumes()
 
-	mergedPlugin, mergedCustom, err := mergeVolumes(pluginVols, customVols, opts.Warnings)
+	entries := collectMounts(ctx, pluginVols)
+	replaced, errs := checkMountOverlaps(entries)
+	skelErrs, err := checkImageFiles(ctx, entries, opts.Warnings)
+	if err != nil {
+		return "", err
+	}
+	if errs = append(errs, skelErrs...); len(errs) > 0 {
+		return "", &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
+	}
+	pluginVols = slices.DeleteFunc(pluginVols, func(pv plugin.Volume) bool {
+		_, ok := replaced[ctx.ContainerPath(pv.MountPath)]
+		return ok
+	})
+
+	mergedPlugin, mergedCustom, err := mergeVolumes(pluginVols, customVols, ctx.ContainerPath, opts.Warnings)
 	if err != nil {
 		return "", err
 	}
@@ -124,14 +141,21 @@ type volSrc struct {
 }
 
 // mergeVolumes mirrors ComposeGenerator's de-duplication and conflict checks.
+// Paths are compared after norm (WorkspaceContext.ContainerPath), so two
+// spellings of one place merge.
 func mergeVolumes(
 	pluginVols []plugin.Volume,
 	customVols map[string]string,
+	norm func(string) string,
 	warnings *warn.Sink,
 ) (mergedPlugin []plugin.Volume, mergedCustom []volPair, err error) {
 	pathToSrc := map[string]volSrc{}
+	reserved := map[string]struct{}{}
+	for p := range reservedMountPaths {
+		reserved[norm(p)] = struct{}{}
+	}
 
-	mergedPlugin, err = mergePluginVolumes(pluginVols, pathToSrc)
+	mergedPlugin, err = mergePluginVolumes(pluginVols, pathToSrc, reserved, norm)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -141,7 +165,7 @@ func mergeVolumes(
 		pluginVolNames[pv.VolumeName] = struct{}{}
 	}
 
-	mergedCustom, err = mergeCustomVolumes(customVols, pluginVolNames, pathToSrc, warnings)
+	mergedCustom, err = mergeCustomVolumes(customVols, pluginVolNames, pathToSrc, reserved, norm, warnings)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -151,6 +175,8 @@ func mergeVolumes(
 func mergePluginVolumes(
 	pluginVols []plugin.Volume,
 	pathToSrc map[string]volSrc,
+	reserved map[string]struct{},
+	norm func(string) string,
 ) ([]plugin.Volume, error) {
 	// nameToPlugin tracks the first plugin that claimed a derived volume
 	// name. DeriveVolumeName uses the path's basename, so two plugins with
@@ -166,12 +192,13 @@ func mergePluginVolumes(
 				"%w: '%s' is reserved by cocoon (plugin '%s')",
 				ErrVolumeNameConflict, pv.VolumeName, pv.PluginName)
 		}
-		if _, reserved := reservedMountPaths[pv.MountPath]; reserved {
+		target := norm(pv.MountPath)
+		if _, isReserved := reserved[target]; isReserved {
 			return nil, fmt.Errorf(
 				"%w: plugin '%s' targets reserved mount path '%s'",
 				ErrVolumeNameConflict, pv.PluginName, pv.MountPath)
 		}
-		if _, dup := pathToSrc[pv.MountPath]; dup {
+		if _, dup := pathToSrc[target]; dup {
 			// Two plugins sharing a mount path dedup to one volume. This is
 			// harmless and unactionable for built-in plugins, so do it silently.
 			continue
@@ -183,7 +210,7 @@ func mergePluginVolumes(
 				ErrVolumeNameConflict, firstOwner, pv.PluginName, pv.VolumeName)
 		}
 		nameToPlugin[pv.VolumeName] = pv.PluginName
-		pathToSrc[pv.MountPath] = volSrc{label: warn.Reason(warn.VolLabelPlugin, pv.PluginName), volName: pv.VolumeName}
+		pathToSrc[target] = volSrc{label: warn.Reason(warn.VolLabelPlugin, pv.PluginName), volName: pv.VolumeName}
 		out = append(out, pv)
 	}
 	return out, nil
@@ -193,6 +220,8 @@ func mergeCustomVolumes(
 	customVols map[string]string,
 	pluginVolNames map[string]struct{},
 	pathToSrc map[string]volSrc,
+	reserved map[string]struct{},
+	norm func(string) string,
 	warnings *warn.Sink,
 ) ([]volPair, error) {
 	customNames := slices.Sorted(maps.Keys(customVols))
@@ -212,16 +241,17 @@ func mergeCustomVolumes(
 	out := make([]volPair, 0, len(customNames))
 	for _, name := range customNames {
 		path := customVols[name]
-		if _, reserved := reservedMountPaths[path]; reserved {
+		target := norm(path)
+		if _, isReserved := reserved[target]; isReserved {
 			return nil, fmt.Errorf(
 				"%w: your config file's [volumes].%s targets reserved mount path '%s'",
 				ErrVolumeNameConflict, name, path)
 		}
-		if existing, dup := pathToSrc[path]; dup {
+		if existing, dup := pathToSrc[target]; dup {
 			warnings.Warn(warn.VolumeDupWorkspace, path, existing.label, name, existing.volName)
 			continue
 		}
-		pathToSrc[path] = volSrc{label: warn.Reason(warn.VolLabelWorkspace, name), volName: name}
+		pathToSrc[target] = volSrc{label: warn.Reason(warn.VolLabelWorkspace, name), volName: name}
 		out = append(out, volPair{Name: name, Path: path})
 	}
 	return out, nil
@@ -248,11 +278,16 @@ type volPair struct {
 // hint v1 used to set in the override compose file; keeping it in the
 // generated output preserves that behaviour.
 func workspaceBindMount(ctx *generate.WorkspaceContext) string {
+	return ctx.WS.Workspace.HostMountPath() + ":" + workspaceTarget(ctx) + ":cached"
+}
+
+// workspaceTarget is the container path of the workspace bind mount.
+func workspaceTarget(ctx *generate.WorkspaceContext) string {
 	target := "/home/" + ctx.Username() + "/" + ctx.WS.Workspace.DirOrDefault()
 	if ctx.WS.Workspace.IsNestedMount() {
 		target += "/" + ctx.ServiceName()
 	}
-	return ctx.WS.Workspace.HostMountPath() + ":" + target + ":cached"
+	return target
 }
 
 func buildVolumeMounts(
@@ -272,7 +307,7 @@ func buildVolumeMounts(
 		yamlx.Quoted("cocoon:/home/"+ctx.Username()+"/.cocoon"),
 	)
 	if ctx.WS.Container.DockerSocketEnabled() {
-		mounts = append(mounts, yamlx.Quoted("/var/run/docker.sock:/var/run/docker.sock"))
+		mounts = append(mounts, yamlx.Quoted(dockerSocketPath+":"+dockerSocketPath))
 	}
 	for _, pv := range pluginVols {
 		mounts = append(mounts, yamlx.Quoted(pv.VolumeName+":"+ctx.ExpandUsername(pv.MountPath)))

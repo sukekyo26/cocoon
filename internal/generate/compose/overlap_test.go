@@ -360,7 +360,7 @@ func TestGenerate_MountsReplacePluginVolume(t *testing.T) {
 	if len(r.warns) != 0 {
 		t.Errorf("diagnostics = %+v, want none", r.warns)
 	}
-	if strings.Contains(r.out, "claude:") {
+	if strings.Contains(r.out, "\"claude:/home/u/.claude\"") || strings.Contains(r.out, "\n  claude:\n") {
 		t.Errorf("the replaced plugin volume is still in the compose file:\n%s", r.out)
 	}
 	if !strings.Contains(r.out, "\"~/.claude:/home/u/.claude\"") {
