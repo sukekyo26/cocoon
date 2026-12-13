@@ -118,7 +118,9 @@ default = "bash"
 PATH = "$HOME/go/bin:$PATH"
 
 # Added by `cocoon init` so scripts, `bash -c` and `docker exec` find the same tools; appended so root's PATH keeps the system dirs first (the interactive shell gets them first from [container.shell.env] above).
+# GOPATH sends `go install <pkg>@latest` to the user's home from every shell. Root sees it too: run as root, it leaves root-owned files in ~/go, and the user's next install there fails with permission denied; fix that with `sudo chown -R "$(id -un)": ~/go`.
 [container.env]
+GOPATH = "/home/${USERNAME}/go"
 PATH = "$PATH:/home/${USERNAME}/go/bin"
 
 # [plugins] — enable cocoon plugins (run `cocoon plugin list` for the catalog).

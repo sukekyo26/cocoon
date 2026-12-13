@@ -300,10 +300,10 @@ func TestRenderWorkspaceToml_DockerSocketTemplatePresent(t *testing.T) {
 }
 
 // TestRenderWorkspaceToml_ImagePathFix_PerImage pins the auto-comment +
-// [container.shell.env] block emitted for every language image cocoon
-// gates the prompt on. Catches accidental key renames (CARGO_INSTALL_ROOT),
-// npm's prefix moving back into the env, and value drift before the
-// snapshot test would.
+// env blocks emitted for every language image cocoon gates the prompt on.
+// Catches accidental key renames (CARGO_INSTALL_ROOT), an install root
+// moving back into the interactive-only [container.shell.env], npm's prefix
+// moving back into the env, and value drift before the snapshot test would.
 func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -345,6 +345,11 @@ func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 				"for `go install <pkg>@latest`",
 				"[container.shell.env]\n" +
 					"PATH = \"$HOME/go/bin:$PATH\"\n",
+				"# GOPATH sends `go install <pkg>@latest` to the user's home from every shell.",
+				"`sudo chown -R \"$(id -un)\": ~/go`",
+				"[container.env]\n" +
+					"GOPATH = \"/home/${USERNAME}/go\"\n" +
+					"PATH = \"$PATH:/home/${USERNAME}/go/bin\"\n",
 			},
 		},
 		{
@@ -353,13 +358,17 @@ func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 				"on the rust image.",
 				"for `cargo install <pkg>`",
 				"[container.shell.env]\n" +
-					"CARGO_INSTALL_ROOT = \"$HOME/.cargo\"\n" +
 					"PATH = \"$HOME/.cargo/bin:$PATH\"\n",
+				"[container.env]\n" +
+					"CARGO_INSTALL_ROOT = \"/home/${USERNAME}/.cargo\"\n" +
+					"PATH = \"$PATH:/home/${USERNAME}/.cargo/bin\"\n",
 			},
 			wantAbsent: []string{
-				// CARGO_HOME would clobber rustup state — the safe
-				// spelling stays CARGO_INSTALL_ROOT.
+				// rustup's self-update looks for $CARGO_HOME/bin/rustup, so
+				// CARGO_HOME stays the image's; the install root moves alone.
 				"CARGO_HOME =",
+				// The install root lives in [container.env] only.
+				"CARGO_INSTALL_ROOT = \"$HOME",
 			},
 		},
 		{
@@ -369,6 +378,9 @@ func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 				"for `deno install <script>`",
 				"[container.shell.env]\n" +
 					"PATH = \"$HOME/.deno/bin:$PATH\"\n",
+				"[container.env]\n" +
+					"DENO_INSTALL_ROOT = \"/home/${USERNAME}/.deno\"\n" +
+					"PATH = \"$PATH:/home/${USERNAME}/.deno/bin\"\n",
 			},
 		},
 	}
@@ -781,10 +793,11 @@ func TestRenderWorkspaceToml_ImagePathFix_Volumes_RoundTripParse(t *testing.T) {
 
 // TestRenderWorkspaceToml_ImagePathFix_BothEnvTables pins, for every image in
 // imagePathFixes, that the fix lands in two tables: [container.shell.env]
-// keeps the interactive-shell entries unchanged (PATH prepended, install
-// roots), and [container.env] appends the same bin dir to the image PATH so
-// non-interactive shells and docker exec find it. The rendered file must
-// load through the validator.
+// keeps the interactive-shell entries unchanged (PATH prepended), and
+// [container.env] holds the table's entries (the same bin dir appended to the
+// image PATH, and the install root) so non-interactive shells and docker exec
+// find and install the same tools. The rendered file must load through the
+// validator.
 func TestRenderWorkspaceToml_ImagePathFix_BothEnvTables(t *testing.T) {
 	t.Parallel()
 	cat := i18n.New(i18n.LangEN)
@@ -820,8 +833,12 @@ func TestRenderWorkspaceToml_ImagePathFix_BothEnvTables(t *testing.T) {
 			if !ok {
 				t.Fatalf("shell PATH %q does not prepend to $PATH", shellPath)
 			}
-			wantEnv := map[string]string{
-				"PATH": "$PATH:" + strings.Replace(dir, "$HOME", "/home/${USERNAME}", 1),
+			wantEnv := map[string]string{}
+			for _, e := range fix.ContainerEnv {
+				wantEnv[e.Key] = e.Value
+			}
+			if want := "$PATH:" + strings.Replace(dir, "$HOME", "/home/${USERNAME}", 1); wantEnv["PATH"] != want {
+				t.Errorf("[container.env] PATH = %q, want %q (the shell PATH's dir)", wantEnv["PATH"], want)
 			}
 			if !maps.Equal(ws.Container.Env, wantEnv) {
 				t.Errorf("[container.env] = %v, want %v", ws.Container.Env, wantEnv)

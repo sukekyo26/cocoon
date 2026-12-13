@@ -172,9 +172,9 @@ func TestRunInit_Snapshot(t *testing.T) {
 			},
 		},
 		{
-			// rust exercises CARGO_INSTALL_ROOT so the rustup-safe variant
-			// (which avoids overriding CARGO_HOME) cannot silently flip to
-			// the CARGO_HOME spelling on a future refactor.
+			// rust exercises CARGO_INSTALL_ROOT in [container.env] so the
+			// rustup-safe variant (which leaves CARGO_HOME to the image) cannot
+			// silently flip to the CARGO_HOME spelling on a future refactor.
 			name:   "image-path-fix-rust",
 			golden: "image-path-fix-rust.cocoon.toml",
 			args: []string{
