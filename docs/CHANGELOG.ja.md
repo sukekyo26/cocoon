@@ -51,6 +51,10 @@ cocoon の主要な変更を記録します。フォーマットは
   拒むように変更。`[container.env]` と同じく、これらは cocoon かコンテナのユーザーが決める。
   エラーはプラグインのファイルとキーを示す。変数を別の名前にする。
 
+- **BREAKING**: プラグインの `plugin.toml` の `[install].build_args`・
+  `[install.extra_versions].<key>.env` で、`TAR_OPTIONS` を拒むように変更。cocoon が
+  すべての install RUN でこれを設定するため。変数を別の名前にする。
+
 - **BREAKING**: プラグインが `PATH` に足す方法を変更。プラグインは新しい `[install].path` に
   ディレクトリを並べ、置く場所は cocoon が決める。`[install.env]` の `PATH` は拒み、
   代わりに書く行を、そのプラグインのファイルの名前と一緒に示す。移すときは、今の値を `:` で
@@ -118,6 +122,12 @@ cocoon の主要な変更を記録します。フォーマットは
   失敗する。[`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照。
 
 ### 修正
+
+- **セキュリティ**: プラグインが root で `/usr/local`・`/opt` に展開したファイル (`node`・
+  `helm`・`just`・`opentofu` などの tarball のインストール) が tarball の持ち主 (uid 1000 や
+  1001) のまま残り、コンテナのユーザーが root の `PATH` にあるコマンドを書き換えられた
+  不具合を修正。install RUN は `TAR_OPTIONS=--no-same-owner` で走る。既にあるイメージは
+  作り直すと直る。
 
 - `cocoon init` の PATH 自動設定を入れた `node` イメージで、対話シェルの外 (スクリプト・
   `bash -c`・`docker exec`) の `npm install -g` が `EACCES` で失敗する不具合を修正。
