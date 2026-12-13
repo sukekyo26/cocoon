@@ -1367,8 +1367,7 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 }
 
 // TestGenerate_BindPathsAreCleaned pins that COCOON_BIND_PATHS holds the
-// cleaned container path of a [[mounts]] target written with "./" and a
-// trailing "/", so the entrypoint's chown sweep prunes the mount it compares
+// cleaned container path of a [[mounts]] target written with a trailing "/", so the entrypoint's chown sweep prunes the mount it compares
 // against.
 func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 	t.Parallel()
@@ -1380,7 +1379,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load workspace: %v", err)
 	}
-	ws.Mounts = []config.Mount{{Source: "/host/x", Target: "/home/${USERNAME}/./.x/"}}
+	ws.Mounts = []config.Mount{{Source: "/host/x", Target: "/home/${USERNAME}/.x/"}}
 
 	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
 	if err != nil {

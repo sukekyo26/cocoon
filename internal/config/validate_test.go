@@ -1117,15 +1117,6 @@ func TestValidate_MountEmptySource(t *testing.T) {
 	require.Contains(t, err.Error(), "source must not be empty")
 }
 
-func TestValidate_MountRelativeTarget(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[mounts]]\nsource = \"./local/path\"\ntarget = \"relative/path\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "target must be an absolute path")
-}
-
 func TestValidate_MountAccepts(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
@@ -1140,28 +1131,89 @@ func TestValidate_MountTargetAcceptsUsernamePlaceholder(t *testing.T) {
 	require.NoError(t, loadWS(t, body))
 }
 
-func TestValidate_MountTargetRejectsUnsafeChars(t *testing.T) {
+// TestValidate_ContainerPaths runs one table of container paths through every
+// entry that writes one unquoted into the Dockerfile or the compose file, so
+// an entry that skips the shared check fails here.
+func TestValidate_ContainerPaths(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name   string
-		target string
+	entries := []struct {
+		name string
+		toml func(v string) string
+		loc  []string
 	}{
-		{"double-quote", `/etc/foo"bar`},
-		{"backtick", "/etc/foo`bar"},
-		{"bare-dollar", "/etc/$HOME/x"},
-		{"colon", "/etc/foo:bar"},
-		{"newline", "/etc/foo\nRUN echo pwned"},
-		{"space", "/etc/foo bar"},
+		{"volumes", func(v string) string { return "\n[volumes]\nv = " + v + "\n" },
+			[]string{"volumes", "v"}},
+		{"mounts", func(v string) string { return "\n[[mounts]]\nsource = \"./local\"\ntarget = " + v + "\n" },
+			[]string{"mounts", "0", "target"}},
+		{"sidecar-volumes", func(v string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[services.app.volumes]\nv = " + v + "\n"
+		}, []string{"services", "app", "volumes", "v"}},
+		{"sidecar-mounts", func(v string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[[services.app.mounts]]\nsource = \"./x\"\ntarget = " + v + "\n"
+		}, []string{"services", "app", "mounts", "0", "target"}},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			body := minimalWorkspace() +
-				"\n[[mounts]]\nsource = \"./local\"\ntarget = " + tomlString(tc.target) + "\n"
-			err := loadWS(t, body)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "target may contain only")
-		})
+	const (
+		abs   = "err_field_container_path_absolute"
+		empty = "err_field_container_path_empty_segment"
+		chars = "err_field_container_path_charset"
+		dot   = "err_field_container_path_dot_segment"
+	)
+	cases := []struct {
+		value string
+		code  string // "" = accepted
+	}{
+		{"/home/${USERNAME}/.my-tool", ""},
+		{"/opt/data", ""},
+		{"/etc", ""},
+		{"/var/lib/postgresql/data", ""},
+		{"/home/${USERNAME}/x/", ""},
+		{"/home/${USERNAME}x", ""},
+		{"/home/${USERNAME}/.a..b", ""},
+		{"/home/${USERNAME}/v+p", ""},
+		{"relative/dir", abs},
+		{"", abs},
+		{"~/x", abs},
+		{"$HOME/x", abs},
+		{"/", empty},
+		{"//x", empty},
+		{"/x//", empty},
+		{"/a//b", empty},
+		{"/home/${USERNAME}/a b", chars},
+		{"/x\ty", chars},
+		{"/x;y", chars},
+		{`/x"y`, chars},
+		{"/x'y", chars},
+		{"/x`y", chars},
+		{`/x\y`, chars},
+		{"/x*", chars},
+		{"/x\nRUN touch /tmp/p", chars},
+		{"/home/$HOME/d", chars},
+		{"/home/${HOME}/d", chars},
+		{"/home/${USERNAME:-dev}/d", chars},
+		{"/c:ro", chars},
+		{"/home/${USERNAME}/../srv", dot},
+		{"/home/./x", dot},
+		{"/x/.", dot},
+		{"/x/..", dot},
+		{"/x/./", dot},
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.value)))
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, e.loc, verr.Errors[0].Loc)
+				require.Equal(t, []any{tc.value}, verr.Errors[0].Args)
+			})
+		}
 	}
 }
 
