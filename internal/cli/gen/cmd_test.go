@@ -1148,3 +1148,78 @@ func TestGen_SharedChecksum(t *testing.T) {
 		})
 	}
 }
+
+// skelDirWorkspaceTOML seeds ~/.config/gh from a skel directory and also
+// shares ~/.config/gh/hosts.yml from the host.
+const skelDirWorkspaceTOML = minimalWorkspaceTOML + `
+[[container.skel]]
+source = "s/gh"
+target = ".config/gh"
+
+[home_files]
+files = [".config/gh/hosts.yml"]
+`
+
+// TestGen_OutputReadsSkelSourceFromBuildContext pins that gen looks for a
+// skel source's files in the build context, which --output moves away from
+// the config file's directory: the overlap is refused only when the output
+// directory holds the file.
+func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
+	cases := []struct {
+		name    string
+		fileIn  string // "out" or "config"
+		wantErr bool
+	}{
+		{name: "file-in-output-dir", fileIn: "out", wantErr: true},
+		{name: "file-only-beside-config", fileIn: "config", wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv blocks parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			outDir := filepath.Join(work, "out")
+			for _, d := range []string{home, outDir} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatalf("mkdir %s: %v", d, err)
+				}
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			wsPath := filepath.Join(work, "cocoon.toml")
+			if err := os.WriteFile(wsPath, []byte(skelDirWorkspaceTOML), 0o600); err != nil {
+				t.Fatalf("write config: %v", err)
+			}
+			src := filepath.Join(work, "s", "gh")
+			if tc.fileIn == "out" {
+				src = filepath.Join(outDir, "s", "gh")
+			}
+			if err := os.MkdirAll(src, 0o755); err != nil {
+				t.Fatalf("mkdir skel source: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "hosts.yml"), nil, 0o600); err != nil {
+				t.Fatalf("write skel file: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
+			err := cmd.Execute()
+			if !tc.wantErr {
+				if err != nil {
+					t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+				}
+				return
+			}
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("gen err = %v, want ErrFailure", err)
+			}
+			if !strings.Contains(err.Error(), "home_files.files.0") {
+				t.Errorf("gen err = %v, want it to name home_files.files.0", err)
+			}
+			if _, statErr := os.Stat(filepath.Join(outDir, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf("gen wrote .devcontainer/ before failing: %v", statErr)
+			}
+		})
+	}
+}

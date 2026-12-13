@@ -105,6 +105,7 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 		return "", nil, clihelpers.FailureWrap(lockErr, "")
 	}
 	ctx.Lock = lock // nil when absent
+	ctx.BuildContextDir = outDir
 	return outDir, ctx, nil
 }
 

@@ -178,7 +178,7 @@ The interactive shell therefore lists the dir twice, which is harmless. A plugin
 
 For `golang`, `rust` and `denoland/deno`, `[container.env]` also sets the tool's install root (`GOPATH`, `CARGO_INSTALL_ROOT`, `DENO_INSTALL_ROOT`) to a dir in the user's home that a named volume keeps. `go install`, `cargo install` and `deno install -g` then land there from every shell, scripts and `docker exec` included, and survive a rebuild; a script or Makefile that reads `$GOPATH` sees the same dir. Root sees these variables too: an install run as root writes root-owned files there, and the user's next install fails with permission denied once a dir it writes to is root's (for example, a root `go install` before the user's first one makes `~/go/bin` root's). Install these tools as the user; to repair, run `sudo chown -R "$(id -un)": ~/go` (or `~/.cargo`, `~/.deno`) in the container, or, without `sudo`, `docker exec -u root <container> chown -R <user>: /home/<user>/go` from the host.
 
-npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. Sharing the host's `~/.npmrc` through [`[home_files]`](#home_files) hides that file, and `npm install -g` fails with `EACCES`: add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
+npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` refuses `.npmrc` in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
 
 The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, why `[container.env]` appends, and what the install root does for root) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags require `--image` to be set, since the fix is image-specific).
 
@@ -338,6 +338,8 @@ Dotfiles seeded into the new user's home via `/etc/skel`. Repeatable.
 source = ".cocoon/skel/example.bashrc"
 target = ".bashrc"
 ```
+
+A bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or the workspace) at an entry's `target` or one of its parent directories always hides the file, so `cocoon gen` refuses it. So does a bind below a `source` directory over a file that directory holds. A named volume there is fine: it is seeded from the image when it is empty.
 
 ---
 
@@ -627,6 +629,8 @@ readonly = true
 
 `cocoon gen` replaces `${USERNAME}` in `target` with `[container].username`. `source` is a host path and is written as is: Docker Compose interpolates any `${…}` in it, like `[env]` values, from the host shell first and then `.devcontainer/.env`. With a different `USERNAME` in the host shell, `${USERNAME}` in `source` and in `target` can differ.
 
+Docker Compose keeps one mount per container path, so `cocoon gen` refuses a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. A mount inside another is fine, but a `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies, and `cocoon gen` warns when a bind hides the shell's rc file.
+
 ---
 
 ## `[certificates]`
@@ -709,6 +713,8 @@ Files persisted via per-file bind mounts. Each path is relative to `~/` (no lead
 [home_files]
 files = [".gitconfig", ".claude.json"]
 ```
+
+An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except that it cannot replace a plugin volume: a file cannot be mounted over the volume's directory, so share the directory with `[[mounts]]` instead.
 
 **How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). To avoid Docker auto-creating the bind source as an empty directory when the file is missing, two safeguards `touch` the file on the host with mode `0600`:
 

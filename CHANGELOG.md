@@ -152,6 +152,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix `cocoon gen` letting Docker Compose silently drop one of two mounts at
+  the same container path (`[[mounts]]`, `[home_files]`, `[volumes]`, the
+  workspace, the Docker socket and cocoon's own `~/.local` / `~/.cocoon`), and
+  a bind mount hide a `[[container.skel]]` file such as the `~/.npmrc` that
+  `cocoon init` writes for `node`. `cocoon gen` now refuses both and names the
+  two entries, and warns when a bind hides the shell's rc file. A `[[mounts]]`
+  entry at a plugin volume's path now replaces the volume.
+
 - **Security**: Fix files a plugin unpacks as root under `/usr/local` and
   `/opt` (`node`, `helm`, `just`, `opentofu` and the other tarball
   installs) keeping the tarball's owner (uid 1000 or 1001), which let the

@@ -663,15 +663,12 @@ func cocoonEntrypointPaths(ctx *generate.WorkspaceContext) (workspace string, bi
 	if ctx.WS.Workspace.IsNestedMount() {
 		workspace += "/" + ctx.ServiceName()
 	}
-	resolve := func(p string) string {
-		return strings.TrimRight(ctx.ExpandUsername(p), "/")
-	}
 	paths := []string{workspace}
 	for _, m := range ctx.HomeFileMounts() {
-		paths = append(paths, resolve(m.Target))
+		paths = append(paths, ctx.ContainerPath(m.Target))
 	}
 	for _, m := range ctx.Mounts() {
-		if t := resolve(m.Target); t == home || strings.HasPrefix(t, home+"/") {
+		if t := ctx.ContainerPath(m.Target); t == home || strings.HasPrefix(t, home+"/") {
 			paths = append(paths, t)
 		}
 	}

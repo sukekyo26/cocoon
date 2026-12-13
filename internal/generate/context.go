@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -32,6 +33,13 @@ type WorkspaceContext struct {
 	// the user invoked `cocoon gen` against. May be empty for older callers;
 	// envfile falls back to ServiceName in that case.
 	ProjectDir string
+	// ConfigPath is the config file the context was loaded from; it names the
+	// file in errors about its entries. May be empty for older callers.
+	ConfigPath string
+	// BuildContextDir is the docker build context: the directory the generated
+	// .devcontainer/ lands in (gen --output, else ProjectDir), which the
+	// Dockerfile's COPY lines read from. Empty skips checks that read it.
+	BuildContextDir string
 	// Plugins is iterated in WS.Plugins.Enable order so generators emit
 	// deterministic output.
 	Plugins map[string]*plugin.Plugin
@@ -91,6 +99,13 @@ func (c *WorkspaceContext) ExpandUsername(p string) string {
 		}
 		p = p[i+len(placeholder):]
 	}
+}
+
+// ContainerPath expands ${USERNAME} and cleans a container path the way
+// Docker Compose compares mount targets (trailing /, /./ and .. segments), so
+// two spellings of one place compare equal.
+func (c *WorkspaceContext) ContainerPath(p string) string {
+	return path.Clean(c.ExpandUsername(p))
 }
 
 // ComposeForwardPorts returns nil when [ports] is absent or empty.

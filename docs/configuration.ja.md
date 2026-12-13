@@ -178,7 +178,7 @@ bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` �
 
 `golang`・`rust`・`denoland/deno` では、`[container.env]` がツールの入れ先の変数（`GOPATH`・`CARGO_INSTALL_ROOT`・`DENO_INSTALL_ROOT`）も、名前付きボリュームが残すユーザーのホームの下のディレクトリにします。これで `go install`・`cargo install`・`deno install -g` は、スクリプトや `docker exec` を含むどのシェルからもそこに入り、作り直しても残ります。`$GOPATH` を読むスクリプトや Makefile も同じディレクトリを見ます。これらの変数は root にも見えます。root で入れると root の物がそこに残り、ユーザーが書くディレクトリが root の物になると、ユーザーの次の install は permission denied で失敗します（たとえば、ユーザーより先に root が `go install` すると `~/go/bin` が root の物になります）。これらのツールはユーザーで入れてください。直すには、コンテナの中で `sudo chown -R "$(id -un)": ~/go`（または `~/.cargo`・`~/.deno`）を実行します。`sudo` が無ければ、ホストから `docker exec -u root <container> chown -R <user>: /home/<user>/go` を実行します。
 
-npm の入れ先は環境変数にしません。`node` では、`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをユーザーの `~/.npmrc` に写す [`[[container.skel]]`](#containerskel) の項も書きます。これで `npm install -g` は、スクリプトや `docker exec` を含むどのシェルからも `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。`node` プラグインも同じ行を書きます。[`[home_files]`](#home_files) でホストの `~/.npmrc` を共有すると、このファイルが隠れ、`npm install -g` は `EACCES` で失敗します。ホストのファイルに `prefix=${HOME}/.npm-global` を足す（ホストの npm もそれを使うようになります）か、`--prefix ~/.npm-global` を付けてください。npm は読むときに `${HOME}` を展開するので、`HOME` の無いプロセス（`env -u HOME`）では、入れ先が作業ディレクトリからの相対になります。
+npm の入れ先は環境変数にしません。`node` では、`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをユーザーの `~/.npmrc` に写す [`[[container.skel]]`](#containerskel) の項も書きます。これで `npm install -g` は、スクリプトや `docker exec` を含むどのシェルからも `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。`node` プラグインも同じ行を書きます。`.npmrc` をこの項と [`[home_files]`](#home_files) の両方に書くと、マウントがイメージのファイルを必ず隠すので、`cocoon gen` は止まります。ホストの `~/.npmrc` を共有するなら、ホストのファイルに `prefix=${HOME}/.npm-global` を足し（ホストの npm もそれを使うようになります）、`[[container.skel]]` の項と `.cocoon/skel/npmrc` を消してください。`node` プラグインを使うときは、共有したファイルがプラグインの行も隠すので、同じ行を足すか、`--prefix ~/.npm-global` を付けてください。npm は読むときに `${HOME}` を展開するので、`HOME` の無いプロセス（`env -u HOME`）では、入れ先が作業ディレクトリからの相対になります。
 
 対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由、入れ先の変数が root に及ぼすこと）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも image 依存の自動設定のため `--image` の指定が必須）。
 
@@ -336,6 +336,8 @@ Dockerfile が `# syntax=` 行で有効化済み）。
 source = ".cocoon/skel/example.bashrc"
 target = ".bashrc"
 ```
+
+項の `target` かその親ディレクトリにバインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）があると、ファイルは必ず隠れるので、`cocoon gen` は止まります。`source` のディレクトリの下にバインドがあり、そのディレクトリにあるファイルに重なるときも同じです。名前つき volume は構いません。空のときにイメージから写されます。
 
 ---
 
@@ -619,6 +621,8 @@ readonly = true
 
 `target` の `${USERNAME}` は `cocoon gen` が `[container].username` に置き換える。`source` はホストのパスなのでそのまま書き、中の `${…}` は `[env]` の値と同じく Docker Compose がホストのシェル、次に `.devcontainer/.env` から補間する。ホストのシェルに別の `USERNAME` があると、`source` と `target` の `${USERNAME}` が別の値になりうる。
 
+Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` が止める。プラグインの volume と同じパスの `target` は、その volume の代わりになる。マウントの中のマウントは構わないが、ホーム全体（`/home/${USERNAME}`）の `target` はイメージのホームのファイルと image-sync の写しを隠し、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。
+
 ---
 
 ## `[certificates]`
@@ -685,6 +689,8 @@ cocoon の生成物 `.devcontainer/*` の **cert 配線** は、ワークスペ�
 [home_files]
 files = [".gitconfig", ".claude.json"]
 ```
+
+項は [`[[mounts]]`](#mounts) の `target` と同じ決まりに従います。ただしプラグインの volume の代わりにはなりません。volume のディレクトリにファイルは重ねられないので、ディレクトリは `[[mounts]]` で共有してください。
 
 **ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無い状態で `docker compose up` を走らせると Docker が bind source を空ディレクトリとして自動作成してしまうため、2 系統でファイル touch (mode `0600`) を行います:
 
