@@ -126,6 +126,15 @@ skipped` を出して続行するスクリプトでは書かない（既定 fals
 sidecar / shasums-file のプラグイン・`verify = "pgp"`・`version_capable = false` では
 書けない（false でも拒否）。`cocoon plugin scaffold` の binary / archive の雛形は true を出す。
 
+### `[version].shared_checksum` — どのアーキテクチャでも同じファイル
+
+install スクリプトがアーキテクチャによらず同じファイルを落とすなら（URL に arch が入らない。
+例: `android-sdk`・`nerd-fonts`）、`[version]` に `shared_checksum = true` を書く。`cocoon gen` が
+片方だけの checksum を `$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` の両方に入れるので、スクリプトは
+ほかと同じく自分のアーキの変数を読む。`${CHECKSUM_ARM64:-$CHECKSUM_AMD64}` のような読み替えは
+書かない（contracts_test が拒否する）。`verify = "pgp"`・`version_capable = false`・
+`[version.source]` が `${arch}` を使うプラグインでは書けない。
+
 ### `${version}` / `${arch}` テンプレート
 
 `url` / `asset_url` / `manifest_url` / `asset_name` では次を展開できる:

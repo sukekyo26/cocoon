@@ -1051,3 +1051,100 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 		})
 	}
 }
+
+// TestGen_SharedChecksum runs `cocoon gen` on plugins declaring
+// shared_checksum = true. android-sdk (no source) with one hand-typed checksum
+// gets no warning and the value on both CHECKSUM_* halves; with none it keeps
+// the unverified-download warning; two different values stop gen.
+// nerd-fonts (cocoon lock resolves its checksum) with two different
+// hand-typed values is reported as a hand-typed checksum cocoon lock owns,
+// not as a mismatch: that check runs first.
+func TestGen_SharedChecksum(t *testing.T) {
+	const sdkPin = "13114758"
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	cases := []struct {
+		name, id, pin, options string
+		wantErr                string // "" = gen succeeds
+		want, notWant          []string
+	}{
+		{
+			name: "android-sdk/amd64_only", id: "android-sdk", pin: sdkPin,
+			options: "android-sdk = { checksum_amd64 = \"" + a + "\" }",
+			want:    []string{`CHECKSUM_AMD64="` + a + `" CHECKSUM_ARM64="` + a + `"`},
+			notWant: []string{"WARNING:"},
+		},
+		{
+			name: "android-sdk/arm64_only", id: "android-sdk", pin: sdkPin,
+			options: "android-sdk = { checksum_arm64 = \"" + b + "\" }",
+			want:    []string{`CHECKSUM_AMD64="` + b + `" CHECKSUM_ARM64="` + b + `"`},
+			notWant: []string{"WARNING:"},
+		},
+		{
+			name: "android-sdk/none", id: "android-sdk", pin: sdkPin,
+			want: []string{"WARNING: 'android-sdk'", "amd64/arm64", `CHECKSUM_AMD64="" CHECKSUM_ARM64=""`},
+		},
+		{
+			name: "android-sdk/differ", id: "android-sdk", pin: sdkPin,
+			options: "android-sdk = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
+			wantErr: "checksum_amd64 and checksum_arm64 differ",
+		},
+		{
+			name: "nerd-fonts/differ_hand_typed", id: "nerd-fonts", pin: "3.5.1",
+			options: "nerd-fonts = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
+			wantErr: "resolves the checksum automatically",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv/t.Chdir block parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+tc.id+"="+tc.pin+`"]`)
+			if tc.options != "" {
+				ws += "\n[plugins.options]\n" + tc.options + "\n"
+			}
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want it to contain %q", err, tc.wantErr)
+				}
+				if strings.Contains(err.Error(), "differ") != strings.Contains(tc.wantErr, "differ") {
+					t.Fatalf("err = %v, reported by the wrong check", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+			}
+			dockerfile, rerr := os.ReadFile(filepath.Join(work, ".devcontainer", "Dockerfile"))
+			if rerr != nil {
+				t.Fatalf("read Dockerfile: %v", rerr)
+			}
+			out := stdout.String() + stderr.String() + string(dockerfile)
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output missing %q\n--- got ---\n%s", w, stdout.String()+stderr.String())
+				}
+			}
+			for _, w := range tc.notWant {
+				if strings.Contains(stdout.String()+stderr.String(), w) {
+					t.Errorf("output must not contain %q\n--- got ---\n%s", w, stdout.String()+stderr.String())
+				}
+			}
+		})
+	}
+}

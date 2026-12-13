@@ -1345,3 +1345,55 @@ func TestValidate_UpstreamChecksum(t *testing.T) {
 		})
 	}
 }
+
+// TestValidate_SharedChecksum pins where [version].shared_checksum may be
+// written: on a version-capable, checksum-verified plugin whose source, if
+// any, fetches one file for every architecture (no ${arch}).
+func TestValidate_SharedChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n"
+	const latest = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
+	const oneFile = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
+		"manifest_url = \"https://example.com/${version}/SHA256SUMS\"\nasset_name = \"x.tar.xz\"\n"
+	const perArch = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
+		"manifest_url = \"https://example.com/${version}/SHA256SUMS\"\nasset_name = \"x-${arch}.tar.xz\"\n" +
+		"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+	cases := []struct {
+		name     string
+		version  string
+		wantCode string // "" = accepted
+		wantSet  bool   // SharesChecksum when accepted
+	}{
+		{"absent", "version_capable = true\n", "", false},
+		{"true_sourceless", "version_capable = true\nshared_checksum = true\n", "", true},
+		{"true_one_file_source", "version_capable = true\nshared_checksum = true\n" + oneFile, "", true},
+		{"false_one_file_source", "version_capable = true\nshared_checksum = false\n" + oneFile, "", false},
+		{"true_arch_source", "version_capable = true\nshared_checksum = true\n" + perArch, "err_pval_shared_checksum_with_arch_source", false},
+		{"true_pgp", "version_capable = true\nverify = \"pgp\"\nshared_checksum = true\n", "err_pval_shared_checksum_for_pgp", false},
+		{"true_not_capable", "version_capable = false\nshared_checksum = true\n", "err_pval_shared_checksum_needs_capable", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path := dir + "/plugin.toml"
+			require.NoError(t, os.WriteFile(path, []byte(head+"[version]\n"+tc.version), 0o600))
+			require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
+			p, err := plugin.Load(path)
+			if tc.wantCode == "" {
+				require.NoError(t, err)
+				require.Equal(t, tc.wantSet, p.Version.SharesChecksum())
+				return
+			}
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, tc.wantCode, ve.Errors[0].Code)
+			require.Equal(t, "version.shared_checksum", ve.Errors[0].LocString())
+			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+				require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
+			}
+		})
+	}
+}

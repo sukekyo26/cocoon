@@ -452,7 +452,9 @@ codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 ```
 
 `[metadata].arches` を宣言したプラグインは、そのアーキテクチャの checksum だけで
-よい（`android-studio = { checksum_amd64 = "<64-hex>" }`）。
+よい（`android-studio = { checksum_amd64 = "<64-hex>" }`）。`shared_checksum` を宣言した
+プラグインは、どのアーキテクチャでも同じファイルを落とすので、checksum は 1 つでよい
+（`android-sdk = { checksum_amd64 = "<64-hex>" }`）。
 
 `flutter`・`zig`・`android-studio` も手書きの checksum を受け付けますが、検証に
 必須ではありません。無ければ install ステップはリリースについて上流が載せている

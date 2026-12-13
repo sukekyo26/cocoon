@@ -114,6 +114,16 @@ func (v *Version) validate(a *config.Accumulator) {
 			a.AddCode("err_pval_upstream_checksum_with_source", nil, "upstream_checksum")
 		}
 	}
+	if v.SharedChecksum != nil {
+		switch {
+		case !v.VersionCapable:
+			a.AddCode("err_pval_shared_checksum_needs_capable", nil, "shared_checksum")
+		case v.Verify == VerifyPGP:
+			a.AddCode("err_pval_shared_checksum_for_pgp", nil, "shared_checksum")
+		case v.Source != nil && v.Source.usesArch():
+			a.AddCode("err_pval_shared_checksum_with_arch_source", nil, "shared_checksum")
+		}
+	}
 }
 
 func (s *VersionSource) validate(a *config.Accumulator, verify string) {

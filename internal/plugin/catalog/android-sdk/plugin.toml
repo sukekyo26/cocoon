@@ -45,3 +45,5 @@ extra_packages = { env = "ANDROID_SDK_EXTRA_PACKAGES", default = "", list = true
 
 [version]
 version_capable = true
+# One zip for every architecture: one checksum verifies both.
+shared_checksum = true

@@ -1390,3 +1390,70 @@ func TestGeneratePluginInstalls_InlineEnvFromLoader(t *testing.T) {
 		t.Errorf("output missing %q\n--- got ---\n%s", want, out)
 	}
 }
+
+// TestShareChecksums pins that a plugin declaring shared_checksum = true gets
+// its lone checksum on both architectures, two different checksums are
+// rejected, a plugin without the declaration is untouched, and the input map
+// is not modified.
+func TestShareChecksums(t *testing.T) {
+	t.Parallel()
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	yes := true
+	shared := &plugin.Plugin{Version: plugin.Version{VersionCapable: true, SharedChecksum: &yes}} //nolint:exhaustruct // only Version matters
+	perArch := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}                      //nolint:exhaustruct // only Version matters
+	cases := []struct {
+		name                 string
+		plug                 *plugin.Plugin
+		amd64, arm64         *string
+		wantAmd64, wantArm64 *string
+		wantErr              bool
+	}{
+		{"shared_amd64_only", shared, &a, nil, &a, &a, false},
+		{"shared_arm64_only", shared, nil, &b, &b, &b, false},
+		{"shared_none", shared, nil, nil, nil, nil, false},
+		{"shared_same", shared, &a, &a, &a, &a, false},
+		{"shared_differ", shared, &a, &b, nil, nil, true},
+		{"per_arch_amd64_only", perArch, &a, nil, &a, nil, false},
+		{"per_arch_differ", perArch, &a, &b, &a, &b, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			in := map[string]config.PluginVersionOverride{"x": {Pin: "1", ChecksumAmd64: tc.amd64, ChecksumArm64: tc.arm64}}
+			got, err := shareChecksums(map[string]*plugin.Plugin{"x": tc.plug}, in)
+			if tc.wantErr {
+				if !errors.Is(err, ErrInvalidVersionOverride) {
+					t.Fatalf("err = %v, want errors.Is(.., ErrInvalidVersionOverride)", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("err = %v", err)
+			}
+			ov, ok := got["x"]
+			if !ok {
+				t.Fatal("override for x missing from the result")
+			}
+			if !samePtrValue(ov.ChecksumAmd64, tc.wantAmd64) || !samePtrValue(ov.ChecksumArm64, tc.wantArm64) {
+				t.Errorf("checksums = (%v, %v), want (%v, %v)", deref(ov.ChecksumAmd64), deref(ov.ChecksumArm64), deref(tc.wantAmd64), deref(tc.wantArm64))
+			}
+			if in["x"].ChecksumAmd64 != tc.amd64 || in["x"].ChecksumArm64 != tc.arm64 {
+				t.Error("shareChecksums modified its input map")
+			}
+		})
+	}
+}
+
+func samePtrValue(got, want *string) bool {
+	if got == nil || want == nil {
+		return got == want
+	}
+	return *got == *want
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "<nil>"
+	}
+	return *s
+}
