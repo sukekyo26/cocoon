@@ -28,8 +28,7 @@ cocoon の主要な変更を記録します。フォーマットは
 
 - `plugin.toml` に `[version].shared_checksum` を追加。install スクリプトがどのアーキテクチャ
   でも同じファイルを落とすプラグインは `shared_checksum = true` を書き、`cocoon gen` は
-  その 1 つの checksum を両方のアーキテクチャに渡す。`android-sdk` と `nerd-fonts` が書くので、
-  `android-sdk = { checksum_amd64 = "…" }` で arm64 のビルドが検証なしだと警告されなくなった。
+  その 1 つの checksum を両方のアーキテクチャに渡す。`android-sdk` と `nerd-fonts` が書く。
   このプラグインに違う 2 つの checksum を書くと `cocoon gen` は止まる。`verify = "pgp"`・
   `version_capable = true` でないとき・`[version.source]` が `${arch}` を使うときは拒否する。
   [`docs/plugins.ja.md`](plugins.ja.md) を参照。
@@ -223,7 +222,8 @@ cocoon の主要な変更を記録します。フォーマットは
   `cocoon gen` が「検証なしでダウンロードする」と警告する不具合を修正。警告は checksum の
   欠けたアーキテクチャを名指しする (「arm64 向けにビルドする場合 … checksum_arm64 を
   設定」) ようになり、amd64 にだけ入る `android-studio` と `flutter` では `checksum_arm64` を
-  求めなくなった。`~/.cocoon/plugins/` や `.cocoon/plugins/` に写した組み込みプラグインは、
+  求めなくなった。どのアーキテクチャでも同じファイルを落とす `android-sdk` と `nerd-fonts` は、
+  1 つの checksum で両方を検証するので警告しなくなった。`~/.cocoon/plugins/` や `.cocoon/plugins/` に写した組み込みプラグインは、
   その `plugin.toml` に `arches` を足すまで、前の警告のまま。
 
 - checksum なしで固定した `flutter`・`zig`・`android-studio` や、`cocoon plugin scaffold` で

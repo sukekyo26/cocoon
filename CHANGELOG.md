@@ -33,9 +33,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `[version].shared_checksum` to `plugin.toml`: a plugin whose install
   script downloads the same file on every architecture sets
   `shared_checksum = true`, and `cocoon gen` then passes its one checksum to
-  both architectures. `android-sdk` and `nerd-fonts` set it, so
-  `android-sdk = { checksum_amd64 = "…" }` no longer warns that arm64 builds
-  are unverified. Two different checksums for such a plugin stop `cocoon gen`.
+  both architectures. `android-sdk` and `nerd-fonts` set it. Two different checksums for such a plugin stop `cocoon gen`.
   It is rejected with `verify = "pgp"`, without `version_capable = true`, and
   when `[version.source]` uses `${arch}`. See [`docs/plugins.md`](docs/plugins.md).
 
@@ -265,6 +263,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   The warning now names the architectures whose checksum is missing ("when
   building for arm64 … Set checksum_arm64"), and `android-studio` and
   `flutter`, which install on amd64 only, no longer ask for `checksum_arm64`.
+  `android-sdk` and `nerd-fonts`, which download one file for every
+  architecture, no longer warn: one checksum verifies both.
   A copy of a built-in plugin under `~/.cocoon/plugins/` or
   `.cocoon/plugins/` keeps the old warning until you add `arches` to its
   `plugin.toml`.
