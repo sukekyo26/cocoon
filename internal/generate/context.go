@@ -81,24 +81,7 @@ func (c *WorkspaceContext) Username() string {
 // shell USERNAME cannot override it through compose interpolation.
 // Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
 func (c *WorkspaceContext) ExpandUsername(p string) string {
-	const placeholder = "${USERNAME}"
-	var b strings.Builder
-	for {
-		i := strings.Index(p, placeholder)
-		if i < 0 {
-			b.WriteString(p)
-			return b.String()
-		}
-		b.WriteString(p[:i])
-		// An odd run of `$` before it ends in compose's `$$` escape, which
-		// makes `${USERNAME}` literal text, so it must stay as written.
-		if dollars := i - len(strings.TrimRight(p[:i], "$")); dollars%2 == 1 {
-			b.WriteString(placeholder)
-		} else {
-			b.WriteString(c.Username())
-		}
-		p = p[i+len(placeholder):]
-	}
+	return strings.ReplaceAll(p, "${USERNAME}", c.Username())
 }
 
 // ContainerPath expands ${USERNAME} and cleans a container path the way
