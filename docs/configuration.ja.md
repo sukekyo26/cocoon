@@ -343,7 +343,7 @@ target = ".bashrc"
 
 | フィールド | 型 | バリデーション |
 |---|---|---|
-| `enable` | array of strings | 各要素は `"<id>"` か `"<id>=<version>"`。id は `^[a-z][a-z0-9-]*$`。id の重複不可。**配列の順序が install 順序**（保持される）。 |
+| `enable` | array of strings | 各要素は `"<id>"` か `"<id>=<version>"`。id は `^[a-z][a-z0-9-]*$`。id の重複不可。どのレイヤー（プロジェクトの `.cocoon/plugins/<id>/`・ユーザーの `~/.cocoon/plugins/<id>/`・組み込み）にも `plugin.toml` の無い id は、`cocoon gen` と `cocoon lock` が誤りで止まる。**配列の順序が install 順序**（保持される）。 |
 
 `enable` は有効化リストであると同時にバージョン pin リストでもあります — バージョンは
 id と同じ要素の `=` の後にインラインで書きます。各要素は次のいずれか:
