@@ -97,7 +97,14 @@ COPY .cocoon/skel/example.bashrc /etc/skel/.shell_skel_example
 # The container user is created with a FIXED uid/gid (1000) so the committed
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
 # host owner at container start. A base-image account already on 1000
-# (e.g. ubuntu:24.04 ships 'ubuntu') is removed first.
+# (e.g. ubuntu:24.04 ships 'ubuntu') is removed first. useradd -m leaves a
+# home that already exists (pre_user_setup wrote under it) owned by root and
+# without /etc/skel, so then the missing skel entries are copied in and the
+# whole home is given to the user, as the snapshot RUN below does for its dirs.
+# The home keeps the mode that step gave it. A symlinked home is
+# refused: the chown would follow it out of the home. A skel entry is skipped
+# when its parent in the home is not a directory or resolves outside the home
+# (a symlink pre_user_setup left there): what the user put there wins.
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before creating the user, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
     if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before creating the user, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
@@ -110,7 +117,18 @@ RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
         groupdel "$existing_group" 2>/dev/null || true; \
     fi && \
     groupadd -g 1000 ${USERNAME} && \
+    home="/home/${USERNAME}" && \
+    if [ -L "$home" ]; then echo "cocoon: $home is a symbolic link before the user is created, and giving the home to ${USERNAME} would follow it. Create $home as a directory, or leave it to useradd, in [dockerfile].pre_user_setup or the base image." >&2; exit 1; fi && \
+    home_existed="" && if [ -d "$home" ]; then home_existed=1; fi && \
     useradd -m -s /usr/bin/fish -u 1000 -g 1000 ${USERNAME} && \
+    if [ -n "$home_existed" ]; then \
+      dir="$home"; \
+      { [ ! -d /etc/skel ] || (cd /etc/skel && find . -mindepth 1 -exec sh -c 'd="$(readlink -f "$1")"; shift; for f; do p="$(readlink -f "$d/${f%/*}")"; case "$p/" in "$d"/*) ;; *) continue ;; esac; [ -d "$p" ] || continue; [ -e "$d/$f" ] || [ -L "$d/$f" ] || cp -a "$f" "$d/$f" || exit 1; done' sh "$dir" {} +); } && \
+      find "$dir/" -type f -links +1 \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) \
+        -exec sh -c 'for f; do cp -p "$f" "$f.cocoon-unlink" && mv -f "$f.cocoon-unlink" "$f" || exit 1; done' sh {} + && \
+      find "$dir/" \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) -exec chown -h "${USERNAME}:${USERNAME}" {} + && \
+      true; \
+    fi && \
     usermod -aG sudo ${USERNAME} && \
     echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} && \
     chmod 0440 /etc/sudoers.d/${USERNAME}

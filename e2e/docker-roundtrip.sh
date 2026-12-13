@@ -30,6 +30,10 @@
 #                   Every loaded image is checked with e2e/check-rc-duplicates.sh
 #                   and e2e/check-login-path.sh in this shell. zsh / fish builds read the bash cache scope
 #                   and write none, so they do not grow the GHA cache.
+#   PRE_HOME        non-empty: [dockerfile].pre_user_setup makes the user's home
+#                   before useradd does, and the home-owner check also looks
+#                   at what it made. Unset keeps the usual path (useradd
+#                   makes the home), which every other run builds.
 #
 # The presets differ in cost / coverage:
 #   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
@@ -378,6 +382,16 @@ post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec ~/.local/share/coco
 USER root
 RUN mkdir /home/${USERNAME}/.local/share/cocoon-e2e/rootdir && echo r >/home/${USERNAME}/.local/share/cocoon-e2e/rootdir/f"""
 EOF_DOCKERFILE
+# PRE_HOME: pre_user_setup makes the home before useradd does, with a root
+# ~/.local below a home already given to uid 1000 and a ~/.bashrc of its own,
+# for the home-owner check after the build. Other runs keep the usual path,
+# where useradd makes the home.
+if [ -n "${PRE_HOME:-}" ]; then
+  cat >>cocoon.toml <<'EOF_PRE_HOME'
+pre_user_setup = """USER root
+RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre /home/${USERNAME}/.local/bin && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
+EOF_PRE_HOME
+fi
 # Some images' init already writes [volumes] (golang's ~/go): add to it.
 # shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
 nested_volume='cocoon-e2e-nested = "/home/${USERNAME}/.local/share/cocoon-e2e/nested"'
@@ -665,6 +679,24 @@ docker run --rm -i -u root -v "$PWD/base-nonroot.txt:/tmp/base-nonroot:ro" --ent
   -s /tmp/base-nonroot <"$script_dir/check-root-owned.sh" || root_owned_rc=$?
 if [ "$root_owned_rc" -ne 0 ]; then
   echo "::error::root-owned check failed (exit ${root_owned_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# The home is the user's and has the skel files. With PRE_HOME, what
+# pre_user_setup made under it is the user's too and its ~/.bashrc was kept.
+home_owner_rc=0
+docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" --entrypoint sh "$image_name" -c '
+  h=/home/dev; rc=0; paths="$h"
+  [ -z "$PRE_HOME" ] || paths="$h $h/.local $h/.local/share $h/.local/share/cocoon-e2e-pre $h/.local/bin $h/.bashrc"
+  for p in $paths; do
+    o="$(stat -c %u:%g "$p")" || { rc=1; continue; }
+    [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
+  done
+  if [ -n "$PRE_HOME" ] && ! grep -qxF "# cocoon-e2e: pre_user_setup" "$h/.bashrc"; then echo "home-owner: ~/.bashrc from pre_user_setup was replaced" >&2; rc=1; fi
+  if [ -e /etc/skel/.profile ] && [ ! -e "$h/.profile" ]; then echo "home-owner: /etc/skel/.profile was not copied" >&2; rc=1; fi
+  exit "$rc"' || home_owner_rc=$?
+if [ "$home_owner_rc" -ne 0 ]; then
+  echo "::error::home-owner check failed (exit ${home_owner_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"
   exit 1
 fi
 
