@@ -46,16 +46,14 @@ else
   C_RST=''
 fi
 
-# Resolve the per-arch checksum. dl.google.com ships one linux command-line
-# tools zip for every arch (not that every release runs on arm64: see the
-# arm64 check below), so users typically pin the same SHA on both halves. When only one half is
-# set, fall back to the other rather than silently skipping verification: the
-# SHA the user supplied still validates this download.
+# dl.google.com ships one linux command-line tools zip for every arch (not that
+# every release runs on arm64: see the arm64 check below). plugin.toml declares
+# shared_checksum, so cocoon gen passes the same checksum on both halves.
 ARCH="$(dpkg --print-architecture)"
 case "$ARCH" in
-  amd64) CHECKSUM="${CHECKSUM_AMD64:-$CHECKSUM_ARM64}" ;;
-  arm64) CHECKSUM="${CHECKSUM_ARM64:-$CHECKSUM_AMD64}" ;;
-  *) CHECKSUM="${CHECKSUM_AMD64:-$CHECKSUM_ARM64}" ;;
+  amd64) CHECKSUM="$CHECKSUM_AMD64" ;;
+  arm64) CHECKSUM="$CHECKSUM_ARM64" ;;
+  *) CHECKSUM="$CHECKSUM_AMD64" ;;
 esac
 
 # The latest command-line tools hand sdkmanager to bin/android, an x86-64

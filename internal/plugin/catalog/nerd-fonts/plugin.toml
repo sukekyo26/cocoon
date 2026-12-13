@@ -18,6 +18,8 @@ description = "Multi-file font archive from the GitHub Release"
 
 [version]
 version_capable = true
+# Meslo.tar.xz is the same file on every architecture.
+shared_checksum = true
 
 [version.source.latest]
 type = "github-release"
