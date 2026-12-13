@@ -471,7 +471,7 @@ func hasAptRedundant(sink *warn.Sink, pkg string) bool {
 }
 
 // TestGenerate_FromLineForEachImage catches future SupportedImages drift
-// (new image, dropped image, renamed deno vendor namespace) that would
+// (new image, dropped image) that would
 // otherwise only surface as a `docker build` runtime error.
 //
 //nolint:paralleltest // mutates ws.Container in each iteration

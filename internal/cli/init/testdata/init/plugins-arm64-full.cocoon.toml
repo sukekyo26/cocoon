@@ -13,7 +13,7 @@ devcontainer = false
 # [container] — image identity.
 #   service_name: docker-compose `services:` <key>. Used by `docker compose exec <name>`.
 #   username / image / image_version: in-container account and FROM <image>:<image_version>.
-#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust, denoland/deno.
+#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust.
 [container]
 service_name = "dev"
 username = "dev"
@@ -132,7 +132,6 @@ enable = [
     "uv=0.5.7",
     "bun=1.3.3",
     "node=24.15.0",
-    "deno=2.7.14",
     "dart=3.12.0",
     "rust",
     "go=1.23.4",

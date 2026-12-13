@@ -23,7 +23,7 @@ func TestPluginsMultiSelect_BuildsForEveryExcludeID(t *testing.T) {
 	plugins := loadPluginsForTest(t)
 	cat := i18n.New(i18n.LangEN)
 
-	for _, excludeID := range []string{"", "rust", "go", "node", "deno"} {
+	for _, excludeID := range []string{"", "rust", "go", "node"} {
 		excludeID := excludeID
 		t.Run("exclude="+excludeID, func(t *testing.T) {
 			t.Parallel()

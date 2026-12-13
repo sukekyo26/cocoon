@@ -134,7 +134,7 @@ func TestValidate_DuplicatePlugins(t *testing.T) {
 	require.Contains(t, v.Error(), "duplicate")
 }
 
-// TestValidate_ImageWhitelist exercises validateImage across all seven
+// TestValidate_ImageWhitelist exercises validateImage across all
 // supported images and every entry in their per-image SupportedImageVersions
 // list. The point is two-fold: catch a future SupportedImageVersions edit
 // that desynchronises from validateImage's lookup, and catch a future
@@ -193,6 +193,12 @@ func TestValidate_ImageRejected(t *testing.T) {
 			name:        "unknown_image",
 			imageLine:   `image = "alpine"`,
 			versionLine: `image_version = "3.20"`,
+			mustContain: "image must be one of",
+		},
+		{
+			name:        "removed_image_denoland_deno",
+			imageLine:   `image = "denoland/deno"`,
+			versionLine: `image_version = "debian-2.8.2"`,
 			mustContain: "image must be one of",
 		},
 		{
@@ -256,7 +262,6 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 		{"golang", "1.99-bookworm"},   // hypothetical future minor
 		{"node", "27-bookworm-slim"},  // hypothetical future major
 		{"python", "3.15-slim-bookworm"},
-		{"denoland/deno", "debian-2.7.99"},
 		{"ubuntu", "27.04"},
 	}
 	for _, tc := range cases {
@@ -278,8 +283,7 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 // that rejects workspace.toml files combining a language-runtime base
 // image with the matching cocoon plugin. The conflict pairs come from
 // ImageProvidesPlugin (image="golang" ↔ plugin "go", image="rust" ↔
-// plugin "rust", image="node" ↔ plugin "node", image="denoland/deno" ↔
-// plugin "deno"); other combinations (image="python" + uv plugin,
+// plugin "rust", image="node" ↔ plugin "node"); other combinations (image="python" + uv plugin,
 // image="ubuntu" + go plugin) must remain accepted because they
 // coexist cleanly.
 func TestValidate_ImagePluginConflict(t *testing.T) {
@@ -312,13 +316,6 @@ func TestValidate_ImagePluginConflict(t *testing.T) {
 			enable:      `["node"]`,
 			wantErr:     true,
 			mustContain: `image = "node" already provides node`,
-		},
-		{
-			name:  "deno_image_plus_deno_plugin",
-			image: "denoland/deno", version: "debian-2.7.14",
-			enable:      `["deno"]`,
-			wantErr:     true,
-			mustContain: `image = "denoland/deno" already provides deno`,
 		},
 		{
 			name:  "ubuntu_image_plus_go_plugin_ok",

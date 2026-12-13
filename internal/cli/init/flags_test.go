@@ -392,7 +392,7 @@ func TestApplyImagePathFixFlags_RejectsNonApplicableImage(t *testing.T) {
 func TestApplyImagePathFixFlags_AcceptsLanguageImages(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	for _, image := range []string{"node", "python", "golang", "rust", "denoland/deno"} {
+	for _, image := range []string{"node", "python", "golang", "rust"} {
 		ans, err := applyFlags(&initFlags{Image: image, ImagePathFix: true}, plugins)
 		if err != nil {
 			t.Errorf("--image=%s --image-path-fix: %v", image, err)
@@ -429,7 +429,6 @@ func TestApplyDefaults_ImagePathFix_DefaultsOnForLanguageImages(t *testing.T) {
 		{"python", true},
 		{"golang", true},
 		{"rust", true},
-		{"denoland/deno", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.image, func(t *testing.T) {

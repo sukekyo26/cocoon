@@ -7,7 +7,7 @@ name: Plugin E2E
 # (e2e/check-login-path.sh), and non-interactive shells finding the plugin's
 # PATH dirs behind the base image's PATH (e2e/check-noninteractive-path.sh)
 # and npm's global prefix following the user (e2e/check-npm-prefix.sh)
-# and go, cargo and deno installing into the user's home
+# and go and cargo installing into the user's home
 # (e2e/check-install-prefix.sh)
 # and nothing a root install RUN unpacks keeping a non-root owner
 # (e2e/check-root-owned.sh) and su - / sudo -i seeing the docker exec
@@ -137,7 +137,7 @@ jobs:
               # check-login-path.sh, check-noninteractive-path.sh,
               # check-npm-prefix.sh (npm images run it on every PR in
               # e2e.yml; here 'helm' proves it skips without npm),
-              # check-install-prefix.sh (likewise for go, cargo and deno),
+              # check-install-prefix.sh (likewise for go and cargo),
               # check-root-owned.sh, check-login-env.sh,
               # check-mount-parents.sh, the shared data
               # files, or this

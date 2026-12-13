@@ -187,7 +187,7 @@ func TestValidateSudoPassword(t *testing.T) {
 func TestImagePathFixConfirm_BuildsForFixImages(t *testing.T) {
 	t.Parallel()
 	cat := i18n.New(i18n.LangEN)
-	for _, image := range []string{"node", "python", "golang", "rust", "denoland/deno"} {
+	for _, image := range []string{"node", "python", "golang", "rust"} {
 		image := image
 		t.Run(image, func(t *testing.T) {
 			t.Parallel()

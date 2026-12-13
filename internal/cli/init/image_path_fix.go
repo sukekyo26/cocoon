@@ -144,20 +144,6 @@ var imagePathFixes = map[string]imagePathFix{
 		Skel:    nil,
 		Command: "cargo install <pkg>",
 	},
-	"denoland/deno": {
-		Entries: []pathFixEnvEntry{
-			{Key: "PATH", Value: "$HOME/.deno/bin:$PATH"},
-		},
-		ContainerEnv: []pathFixEnvEntry{
-			{Key: "DENO_INSTALL_ROOT", Value: "/home/${USERNAME}/.deno"},
-			{Key: "PATH", Value: "$PATH:/home/${USERNAME}/.deno/bin"},
-		},
-		Volumes: []pathFixVolume{
-			{Name: "deno", Path: "/home/${USERNAME}/.deno"},
-		},
-		Skel:    nil,
-		Command: "deno install <script>",
-	},
 }
 
 // installRoot returns the [container.env] entry that moves the image's
