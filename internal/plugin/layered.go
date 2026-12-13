@@ -98,6 +98,19 @@ func (l *LayeredFS) PluginDir(id string) string {
 	return ""
 }
 
+// EmbeddedHas reports whether the embedded catalog has a directory for id,
+// even when a project or user directory of the same id hides it.
+func (l *LayeredFS) EmbeddedHas(id string) bool {
+	for _, e := range l.layers {
+		if e.name != SourceEmbedded || e.fsys == nil {
+			continue
+		}
+		st, err := fs.Stat(e.fsys, id)
+		return err == nil && st.IsDir()
+	}
+	return false
+}
+
 // Sources returns a copy of the id-to-source map covering every plugin id
 // visible through the layered view.
 func (l *LayeredFS) Sources() map[string]string {

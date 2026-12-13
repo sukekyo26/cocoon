@@ -521,7 +521,6 @@ func TestLock_SourcelessPinReusedWithoutChecksums(t *testing.T) {
 	require.Zero(t, f.calls)
 }
 
-
 // TestLock_StopsOnUnknownPlugin pins that cocoon lock and lock --check stop on
 // an enable entry no layer resolves, instead of writing or passing an empty lock.
 //

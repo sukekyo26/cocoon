@@ -109,7 +109,7 @@ func TestArm64ExcludeCoversAmd64OnlyPlugins(t *testing.T) {
 	catalogFS, err := plugin.CatalogFS()
 	require.NoError(t, err)
 	ids := slices.Sorted(maps.Keys(catalogIDs(t)))
-	plugins, err := plugin.LoadEnabledFromFS(catalogFS, ids, nil, "")
+	plugins, err := plugin.LoadEnabledFromFS(catalogFS, ids, "", "")
 	require.NoError(t, err)
 	require.Len(t, plugins, len(ids))
 	excluded := readE2EIDList(t, arm64ExcludePath)

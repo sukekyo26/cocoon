@@ -39,8 +39,7 @@ const (
 	PortReasonMissingTarget    = "warn_port_reason_missing_target"    // Ref
 	PortReasonNonIntegerTarget = "warn_port_reason_noninteger_target" // Ref
 
-	// Plugin loader / layering (internal/plugin).
-	PluginNotFound   = "warn_plugin_not_found"
+	// Plugin layering (internal/plugin).
 	PluginOverridden = "info_plugin_overridden"
 )
 
@@ -56,6 +55,6 @@ func Codes() []string {
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,
 		PortReasonLongUDP, PortReasonMissingTarget, PortReasonNonIntegerTarget,
-		PluginNotFound, PluginOverridden,
+		PluginOverridden,
 	}
 }

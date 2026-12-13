@@ -13,6 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -124,7 +125,7 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	layered := plugin.NewLayeredFS(makeEmbedded(), "", projectDir)
-	_, err := plugin.LoadEnabledFromFS(layered, []string{"foo"}, warn.New(), "")
+	_, err := plugin.LoadEnabledFromFS(layered, []string{"foo"}, "", "")
 	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "plugin.toml")) {
 		t.Fatalf("err = %v, want it to name %s", err, filepath.Join(dir, "plugin.toml"))
 	}
@@ -260,7 +261,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		// succeed end-to-end: validateMethodScripts walks the SAME
 		// LayeredFS, so all method scripts are visible at the winning
 		// layer and the loader accepts the plugin.
-		plugins, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, nil, "")
+		plugins, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, "", "")
 		if err != nil {
 			t.Fatalf("LoadEnabledFromFS: %v", err)
 		}
@@ -314,7 +315,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		// The validator aggregates multiple "does not exist" errors and
 		// renders the trailing ones as "(and N more)", so the assertion
 		// checks for the leading entry + the aggregation marker.
-		_, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, nil, "")
+		_, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, "", "")
 		if err == nil {
 			t.Fatal("LoadEnabledFromFS unexpectedly succeeded for cross-layer split")
 		}
@@ -560,5 +561,62 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("LogOverrides = %v, want %v", got, want)
+	}
+}
+
+// TestLoadEnabledFromFS_LayerDirWithoutPluginTOML pins the message for each way
+// an enabled id fails to resolve through the layers: a project or user
+// directory without plugin.toml hides a built-in plugin of the same id, one
+// with an id no built-in has only lacks plugin.toml, and an id no layer has is
+// unknown. A plugin only the project or user layer has still loads.
+func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		layer    string // "project" or "user"
+		id       string
+		withTOML bool
+		wantCode string // "" = loads
+	}{
+		{name: "project dir hides built-in", layer: "project", id: "alpha", wantCode: "err_field_plugins_enable_hides_builtin"},
+		{name: "user dir hides built-in", layer: "user", id: "alpha", wantCode: "err_field_plugins_enable_hides_builtin"},
+		{name: "project dir of unknown id", layer: "project", id: "zulu", wantCode: "err_field_plugins_enable_no_plugin_toml"},
+		{name: "user dir of unknown id", layer: "user", id: "zulu", wantCode: "err_field_plugins_enable_no_plugin_toml"},
+		{name: "no layer has it", id: "zulu", wantCode: "err_field_plugins_enable_unknown_plugin"},
+		{name: "project-only plugin loads", layer: "project", id: "sample", withTOML: true},
+		{name: "user-only plugin loads", layer: "user", id: "sample", withTOML: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			projectDir, userDir := t.TempDir(), t.TempDir()
+			layerDir := map[string]string{"project": projectDir, "user": userDir}[tc.layer]
+			if layerDir != "" {
+				if tc.withTOML {
+					writeSamplePlugin(t, layerDir, tc.id)
+				} else if err := os.MkdirAll(filepath.Join(layerDir, tc.id), 0o755); err != nil { //nolint:gosec
+					t.Fatal(err)
+				}
+			}
+			layered := plugin.NewLayeredFS(makeEmbedded(), userDir, projectDir)
+			out, err := plugin.LoadEnabledFromFS(layered, []string{tc.id}, "/work/cocoon.toml", "")
+			if tc.wantCode == "" {
+				if err != nil || out[tc.id] == nil {
+					t.Fatalf("out = %v, err = %v, want %s loaded", out, err, tc.id)
+				}
+				return
+			}
+			var ve *config.ValidationError
+			if !errors.As(err, &ve) || len(ve.Errors) != 1 {
+				t.Fatalf("err = %v, want one *config.ValidationError", err)
+			}
+			got := ve.Errors[0]
+			if got.Code != tc.wantCode || got.Args[0] != tc.id {
+				t.Errorf("FieldError = %+v, want code %s for %s", got, tc.wantCode, tc.id)
+			}
+			if layerDir != "" && (len(got.Args) != 2 || got.Args[1] != filepath.Join(layerDir, tc.id)) {
+				t.Errorf("args = %v, want the directory %s", got.Args, filepath.Join(layerDir, tc.id))
+			}
+		})
 	}
 }
