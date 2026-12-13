@@ -1223,7 +1223,8 @@ func TestGenerate_PreexistingHomeGivenToUser(t *testing.T) {
 		`if [ -d "$home" ]; then home_existed=1; fi`,
 		"useradd -m ",
 		`if [ -n "$home_existed" ]; then`,
-		`cp -a "$f" "$d/$f"`,
+		`case "$p/" in "$d"/*) ;; *) continue ;; esac; [ -d "$p" ] || continue;`,
+		`[ -e "$d/$f" ] || [ -L "$d/$f" ] || cp -a "$f" "$d/$f" || exit 1; done'`,
 		"-type f -links +1",
 		give,
 	}

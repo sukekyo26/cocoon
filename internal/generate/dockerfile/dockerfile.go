@@ -199,7 +199,9 @@ SHELL ["/bin/sh", "-c"]
 # without /etc/skel, so then the missing skel entries are copied in and the
 # whole home is given to the user, as the snapshot RUN below does for its dirs.
 # The home keeps the mode that step gave it. A symlinked home is
-# refused: the chown would follow it out of the home.
+# refused: the chown would follow it out of the home. A skel entry is skipped
+# when its parent in the home is not a directory or resolves outside the home
+# (a symlink pre_user_setup left there): what the user put there wins.
 RUN {{ .FragmentChecks.PreRoot }}existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
     if [ -n "$existing_user" ] && [ "$existing_user" != "${USERNAME}" ]; then \
         userdel -r "$existing_user" 2>/dev/null || true; \
@@ -215,7 +217,7 @@ RUN {{ .FragmentChecks.PreRoot }}existing_user="$(getent passwd 1000 | cut -d: -
     useradd -m -s {{ .LoginShellPath }} -u 1000 -g 1000 ${USERNAME} && \
     if [ -n "$home_existed" ]; then \
       dir="$home"; \
-      { [ ! -d /etc/skel ] || (cd /etc/skel && find . -mindepth 1 -exec sh -c 'd="$1"; shift; for f; do [ -e "$d/$f" ] || [ -L "$d/$f" ] || cp -a "$f" "$d/$f" || exit 1; done' sh "$dir" {} +); } && \
+      { [ ! -d /etc/skel ] || (cd /etc/skel && find . -mindepth 1 -exec sh -c 'd="$(readlink -f "$1")"; shift; for f; do p="$(readlink -f "$d/${f%/*}")"; case "$p/" in "$d"/*) ;; *) continue ;; esac; [ -d "$p" ] || continue; [ -e "$d/$f" ] || [ -L "$d/$f" ] || cp -a "$f" "$d/$f" || exit 1; done' sh "$dir" {} +); } && \
 {{ template "giveToUser" }}
       true; \
     fi && \
