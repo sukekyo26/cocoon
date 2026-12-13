@@ -19,6 +19,10 @@ name: E2E
 #     surface arm64-specific generator drift without exploding queue
 #     time on the PR critical path).
 #
+# The `E2E result` job is the required check on develop and main: it fails
+# unless every leg succeeded, so the rulesets need no change when a leg is
+# added or removed.
+#
 # The heavier counterpart — per-plugin install-RUN builds — lives in
 # .github/workflows/plugin-e2e.yml: it builds each changed plugin (amd64 +
 # arm64, build-only) on a PR and the whole catalog on a weekly cron, with a
@@ -194,3 +198,21 @@ jobs:
             just trivy-image "$image"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Stable required-check target: the matrix legs are named per image, so the
+  # rulesets point at this job. always() (not !cancelled()) so a cancelled run
+  # reports a failure instead of a skipped check, which would count as passing.
+  result:
+    name: E2E result
+    needs: docker-roundtrip
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate on every leg
+        env:
+          RESULT: ${{ needs.docker-roundtrip.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "E2E failed: docker-roundtrip=$RESULT" >&2
+            exit 1
+          fi
