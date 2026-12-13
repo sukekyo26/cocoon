@@ -302,7 +302,7 @@ $ cocoon plugin pin go 1.23.4 --write
 Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 ```
 
-`--write` は `[plugins].enable` 配列内の `<id>` 要素を upsert する — id が既に有効なら既存の `"<id>"` / `"<id>=..."` 要素を置換し、無ければ新しい要素を追加する — そして配列を canonical なマルチライン形式 (1 行 1 要素) で再出力する。ファイル内の他のコメント・空行は保持される。
+`--write` は `[plugins].enable` 配列内の `<id>` 要素を upsert する — id が既に有効なら既存の `"<id>"` / `"<id>=..."` 要素を置換し、無ければ新しい要素を追加する — ほかは変えない。配列のほかの要素・コメント・並び、ファイルの残りは元のまま残る。`--method` を付けると、`[plugins.methods]` の `<id>` キーも同じように置換・追加する。書き出す前に結果を TOML として読み直して確かめる。
 
 **フラグ:**
 
@@ -316,6 +316,7 @@ Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 - pin は `[version].version_capable = true` のプラグインでのみ意味を持つ。それ以外では要素のバージョンが `gen` 時に無視される。
 - checksum はここでは pin しない。checksum は `cocoon lock` が `cocoon.lock` に記録する。それまでは install スクリプトの fallback が上流のリリース公開 checksum とダウンロードを照合する。
 - `--write` は cwd から設定ファイルを発見できる必要がある。`--write` 無しなら id 検証用に LayeredFS を解決するだけなので、どこからでも動く。
+- `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー、`[[plugins]]`) のとき、`enable` に同じ id が 2 回あるとき、TOML として読めないときは、どのキーを何行目でどの形に書き直せばよいかを言って usage error で止まり、ファイルは変えない。
 - `--write` は設定ファイルに `[plugins.versions]` セクション (削除済みスキーマ) がまだ残っていると usage error で停止する。まず各 pin を `[plugins].enable` 配列へ移行し — `go = { pin = "1.23.4" }` のようなインラインテーブル pin を要素 `"go=1.23.4"` にして `[plugins.versions]` セクションを削除する — 再実行するか、設定ファイルを手動編集する。
 
 ### `cocoon plugin scaffold <id>`

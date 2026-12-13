@@ -125,6 +125,13 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, spec, method s
 		if errors.Is(uErr, plugin.ErrLegacyPluginVersions) {
 			return clihelpers.UsageErr("err_pin_legacy_versions", uErr, wsPath)
 		}
+		var pe *plugin.PinWriteError
+		if errors.As(uErr, &pe) {
+			if errors.Is(pe, plugin.ErrPinWriteVerify) {
+				return clihelpers.FailureErr("err_pin_write_refused", pe.Localize(cat), wsPath)
+			}
+			return clihelpers.UsageErr("err_pin_write_refused", pe.Localize(cat), wsPath)
+		}
 		return clihelpers.FailureWrap(uErr, "")
 	}
 	log := logx.New(stdout, stderr)
