@@ -144,6 +144,17 @@ cocoon の主要な変更を記録します。フォーマットは
   `cocoon init --force` をやり直すか、項を足す。`[container.shell.env]` に残った
   `NPM_CONFIG_PREFIX` に害は無い。
 
+- `cocoon init` の PATH 自動設定を入れた `golang`・`rust`・`denoland/deno` イメージで、
+  `go install`・`cargo install`・`deno install -g` がユーザーのボリュームに入らない不具合を
+  修正。`go install` はイメージの `/go/bin` に、対話シェルの外の `cargo install` は
+  `/usr/local/cargo/bin` に入り、どちらもコンテナを作り直すと消え、`deno install -g` は
+  permission denied で失敗していた。`cocoon init` は `[container.env]` に `GOPATH`・
+  `CARGO_INSTALL_ROOT`・`DENO_INSTALL_ROOT` をユーザーのホームの下のディレクトリで書き、
+  どのシェルからもそこに入るようにし、`[container.shell.env]` に `CARGO_INSTALL_ROOT` を
+  書かなくなった。これらは root にも見え、root で入れると root の物が残り、ユーザーの次の
+  install が失敗することがある ([`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照)。
+  既にある `cocoon.toml` では、`cocoon init --force` をやり直すか、行を足す。
+
 - root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
   不具合を修正。プラグインを有効にすると、素の `docker exec` と root の `bash -c` は
   `~/.local/bin`・`~/.cargo/bin` などを `/usr/bin` より先に探したので、コンテナのユーザーが
