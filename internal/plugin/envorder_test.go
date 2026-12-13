@@ -40,6 +40,8 @@ func TestEnvKeyOrder(t *testing.T) {
 			[]string{"B"},
 		},
 		{"array-table-resets", "[install.env]\nB = \"2\"\n[[x]]\nA = \"1\"\n", []string{"B"}},
+		{"array-table-named-install-env", "[[install.env]]\nA = \"1\"\n", nil},
+		{"env-table-outside-install", "[other.env]\nA = \"1\"\n[install.env]\nB = \"2\"\n", []string{"B"}},
 		{"no-env", "[install]\nrequires_root = true\n", nil},
 	}
 	for _, tc := range cases {
