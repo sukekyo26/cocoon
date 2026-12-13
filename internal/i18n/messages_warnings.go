@@ -44,7 +44,6 @@ var warningsEN = map[string]string{
 	"warn_port_reason_noninteger_target": "has a non-integer target %v",
 
 	// Plugin loader / layering.
-	"warn_plugin_not_found":  "WARNING: Plugin '%s' not found at %s",
 	"info_plugin_overridden": "INFO: plugin %s overridden by %s",
 }
 
@@ -82,6 +81,5 @@ var warningsJA = map[string]string{
 	"warn_port_reason_noninteger_target": "は整数でない target %v を持っています",
 
 	// Plugin loader / layering.
-	"warn_plugin_not_found":  "警告: プラグイン '%s' が %s に見つかりません",
 	"info_plugin_overridden": "情報: プラグイン %s は %s によって上書きされます",
 }

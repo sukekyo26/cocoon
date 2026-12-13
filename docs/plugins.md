@@ -549,6 +549,13 @@ Use these embedded plugins as templates when writing your own:
 - **`cocoon plugin show <id>` says "not found in any layer"** — the
   id isn't in the embedded catalog and there is no overlay for it.
   Double-check the directory name matches the id you're passing.
+- **`cocoon gen` / `cocoon lock` say "unknown plugin" for a `[plugins].enable`
+  entry** — no layer has a `plugin.toml` for that id. Check the spelling with
+  `cocoon plugin list`, put your plugin in `.cocoon/plugins/<id>/` or
+  `~/.cocoon/plugins/<id>/`, or remove the id from `[plugins].enable`. When
+  the error says a directory "has no plugin.toml", that project or user
+  directory claims the id (and hides a user or built-in plugin of the same id): add
+  `plugin.toml` there or remove the directory.
 - **A volume path is rejected** — `[install].volumes` entries must
   match `^/home/\$\{USERNAME\}/[^/]+$`: a single segment under
   `/home/${USERNAME}/`, no nested paths. Split nested paths into the

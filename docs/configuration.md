@@ -345,7 +345,7 @@ A bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or the work
 
 | Field | Type | Validation |
 |---|---|---|
-| `enable` | array of strings | Each element is `"<id>"` or `"<id>=<version>"`. The id must match `^[a-z][a-z0-9-]*$`. Duplicate ids rejected. **Array order is the install order** (preserved). |
+| `enable` | array of strings | Each element is `"<id>"` or `"<id>=<version>"`. The id must match `^[a-z][a-z0-9-]*$`. Duplicate ids rejected. An id that no layer (project `.cocoon/plugins/<id>/`, user `~/.cocoon/plugins/<id>/`, built-in) has a `plugin.toml` for stops `cocoon gen` and `cocoon lock`. **Array order is the install order** (preserved). |
 
 `enable` is both the activation list and the version-pin list — the version is
 spelled inline after `=`, on the same element as the id. Each element is one of:

@@ -9,9 +9,9 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/sukekyo26/cocoon/internal/config"
-	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
 // Load parses and validates a single plugin TOML file. The parameter is
@@ -121,25 +121,26 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir string
 // missing plugins via errors.Is.
 var ErrNilPluginsFS = errors.New("plugin: source fs is nil")
 
-// LoadEnabledFromFS uses pathPrefix purely to decorate the missing-plugin
-// warning (pass "" for embedded sources). Returns ErrNilPluginsFS so a nil
-// src surfaces as a clear config bug rather than a fs.Stat panic.
+// LoadEnabledFromFS loads every id in enabled (the [plugins].enable ids, in
+// order) from src. An id with no plugin.toml in src is an error, not a skip:
+// all such ids are returned together as a *config.ValidationError on
+// configPath at plugins.enable.<index>. pathPrefix only labels plugin.toml
+// errors (pass "" for the layered or embedded source). Returns ErrNilPluginsFS
+// so a nil src surfaces as a clear config bug rather than a fs.Stat panic.
 func LoadEnabledFromFS(
-	src fs.FS, enabled []string, warnings *warn.Sink, pathPrefix string,
+	src fs.FS, enabled []string, configPath, pathPrefix string,
 ) (map[string]*Plugin, error) {
 	if src == nil {
 		return nil, ErrNilPluginsFS
 	}
 	out := make(map[string]*Plugin, len(enabled))
-	for _, id := range enabled {
+	missing := config.NewAccumulator()
+	for i, id := range enabled {
 		rel := path.Join(id, "plugin.toml")
 		if _, err := fs.Stat(src, rel); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
-				where := rel
-				if pathPrefix != "" {
-					where = filepath.Join(pathPrefix, id, "plugin.toml")
-				}
-				warnings.Warn(warn.PluginNotFound, id, where)
+				code, args := missingPluginError(src, id)
+				missing.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
 				continue
 			}
 			return nil, fmt.Errorf("stat plugin %q: %w", id, err)
@@ -159,5 +160,30 @@ func LoadEnabledFromFS(
 		}
 		out[id] = p
 	}
+	if errs := missing.Errors(); len(errs) > 0 {
+		return nil, &config.ValidationError{Path: configPath, Errors: errs}
+	}
 	return out, nil
+}
+
+// missingPluginError tells apart an id no layer has from one whose project or
+// user directory lacks plugin.toml: such a directory still claims the id, so
+// it hides a user or built-in plugin of the same id below it.
+func missingPluginError(src fs.FS, id string) (code string, args []any) {
+	l, ok := src.(*LayeredFS)
+	if !ok {
+		return "err_field_plugins_enable_unknown_plugin", []any{id}
+	}
+	dir := l.PluginDir(id)
+	if dir == "" {
+		return "err_field_plugins_enable_unknown_plugin", []any{id}
+	}
+	switch hidden, hiddenDir := l.HiddenLayer(id); hidden {
+	case SourceUser:
+		return "err_field_plugins_enable_hides_user", []any{id, dir, hiddenDir}
+	case SourceEmbedded:
+		return "err_field_plugins_enable_hides_builtin", []any{id, dir}
+	default:
+		return "err_field_plugins_enable_no_plugin_toml", []any{id, dir}
+	}
 }

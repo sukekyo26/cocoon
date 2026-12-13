@@ -100,7 +100,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 			}
 
 			warns := warn.New()
-			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warns, pluginsDir)
+			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
@@ -179,7 +179,7 @@ func TestGenerate_CertificatesDisabled_NoAdditionalContexts(t *testing.T) {
 	ws.Certificates = nil
 
 	warns := warn.New()
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warns, pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
