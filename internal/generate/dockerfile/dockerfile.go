@@ -95,7 +95,10 @@ type templateData struct {
 }
 
 //nolint:lll // Dockerfile RUN/echo lines cannot be wrapped without changing semantics.
-var tmpl = tmplx.MustParse("dockerfile", `{{ define "cocoonEnv" -}}
+var tmpl = tmplx.MustParse("dockerfile", `{{ define "giveToUser" }}      find "$dir/" -type f -links +1 \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) \
+        -exec sh -c 'for f; do cp -p "$f" "$f.cocoon-unlink" && mv -f "$f.cocoon-unlink" "$f" || exit 1; done' sh {} + && \
+      find "$dir/" \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) -exec chown -h "${USERNAME}:${USERNAME}" {} + && \{{ end -}}
+{{ define "cocoonEnv" -}}
 ENV COCOON_USER=${USERNAME}
 ENV COCOON_WORKSPACE="{{ .CocoonWorkspace }}"
 ENV COCOON_BIND_PATHS="{{ .CocoonBindPaths }}"
@@ -191,7 +194,12 @@ SHELL ["/bin/sh", "-c"]
 # The container user is created with a FIXED uid/gid (1000) so the committed
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
 # host owner at container start. A base-image account already on 1000
-# (e.g. ubuntu:24.04 ships 'ubuntu') is removed first.
+# (e.g. ubuntu:24.04 ships 'ubuntu') is removed first. useradd -m leaves a
+# home that already exists (pre_user_setup wrote under it) owned by root and
+# without /etc/skel, so then the missing skel entries are copied in and the
+# whole home is given to the user, as the snapshot RUN below does for its dirs.
+# The home keeps the mode that step gave it. A symlinked home is
+# refused: the chown would follow it out of the home.
 RUN {{ .FragmentChecks.PreRoot }}existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
     if [ -n "$existing_user" ] && [ "$existing_user" != "${USERNAME}" ]; then \
         userdel -r "$existing_user" 2>/dev/null || true; \
@@ -201,7 +209,16 @@ RUN {{ .FragmentChecks.PreRoot }}existing_user="$(getent passwd 1000 | cut -d: -
         groupdel "$existing_group" 2>/dev/null || true; \
     fi && \
     groupadd -g 1000 ${USERNAME} && \
+    home="/home/${USERNAME}" && \
+    if [ -L "$home" ]; then echo "cocoon: $home is a symbolic link before the user is created, and giving the home to ${USERNAME} would follow it. Create $home as a directory, or leave it to useradd, in [dockerfile].pre_user_setup or the base image." >&2; exit 1; fi && \
+    home_existed="" && if [ -d "$home" ]; then home_existed=1; fi && \
     useradd -m -s {{ .LoginShellPath }} -u 1000 -g 1000 ${USERNAME} && \
+    if [ -n "$home_existed" ]; then \
+      dir="$home"; \
+      { [ ! -d /etc/skel ] || (cd /etc/skel && find . -mindepth 1 -exec sh -c 'd="$1"; shift; for f; do [ -e "$d/$f" ] || [ -L "$d/$f" ] || cp -a "$f" "$d/$f" || exit 1; done' sh "$dir" {} +); } && \
+{{ template "giveToUser" }}
+      true; \
+    fi && \
     usermod -aG sudo ${USERNAME} && \
     echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} && \
     chmod 0440 /etc/sudoers.d/${USERNAME}
@@ -281,9 +298,7 @@ RUN {{ .FragmentChecks.PostRoot }}stamp="$(cat /proc/sys/kernel/random/uuid)" &&
     for d in {{ .ImageSyncDirs }}; do \
       dir="/home/${USERNAME}/$d"; \
       { [ -d "$dir" ] || install -d -o "${USERNAME}" -g "${USERNAME}" "$dir"; } && \
-      find "$dir/" -type f -links +1 \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) \
-        -exec sh -c 'for f; do cp -p "$f" "$f.cocoon-unlink" && mv -f "$f.cocoon-unlink" "$f" || exit 1; done' sh {} + && \
-      find "$dir/" \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) -exec chown -h "${USERNAME}:${USERNAME}" {} + && \
+{{ template "giveToUser" }}
       tar --numeric-owner -C "$dir" -cf "/home/${USERNAME}/.image-sync/files/$d.tar" . && \
       printf '%s\n' "$stamp" >"$dir/.cocoon-image-stamp" && \
       chown "${USERNAME}:${USERNAME}" "$dir/.cocoon-image-stamp" && \

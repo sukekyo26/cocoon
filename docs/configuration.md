@@ -728,7 +728,7 @@ Inject custom Dockerfile fragments at well-defined hook points. The injected con
 
 | Field | Type | When |
 |---|---|---|
-| `pre_user_setup` | string | Runs before `useradd`, as the base image's user. |
+| `pre_user_setup` | string | Runs before `useradd`, as the base image's user. What it creates under `/home/<user>` becomes the user's, and the `/etc/skel` files it did not write are added; the home must not be a symbolic link. |
 | `post_plugins` | string | Runs after every plugin's `install.<category>.sh`, as the container user. Plugin dirs are behind the image's `PATH` here: call a plugin's tool by its full path when the image has a command of the same name. What a root step here creates in `~/.local` or a plugin's `[install].refresh_volumes` becomes the user's, with setuid and setgid bits and file capabilities dropped. |
 
 After each fragment, cocoon puts back what its own steps rely on, so a `USER`, `SHELL` or `COCOON_*` variable you set applies only inside that fragment:

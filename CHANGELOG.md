@@ -208,6 +208,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   `SHELL ["/bin/bash", "-o", "pipefail", "-c"]`) on an image without a uid 1000
   user, or a `USER` other than root.
 
+- Fix the image build failing with `Permission denied` when
+  `[dockerfile].pre_user_setup` creates something under the user's home
+  (for example `RUN mkdir -p /home/dev/.local/share`). useradd left that
+  home owned by root and without the `/etc/skel` files; the image now copies
+  in the missing skel files and gives everything under the home to the user,
+  keeping files the fragment wrote. A home that is a symbolic link stops the
+  build with a message.
+
 - Fix login shells on Debian-based images losing the plugins' `PATH`:
   Debian's `/etc/profile` resets `PATH`, so `bash -lc` and `sh -lc` did not
   find `bun`, `proto` or `go`. The image now adds
