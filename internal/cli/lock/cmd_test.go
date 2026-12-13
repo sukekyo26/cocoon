@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
@@ -540,17 +541,63 @@ func TestLock_StopsOnUnknownPlugin(t *testing.T) {
 	}
 }
 
-// TestLock_CheckIgnoresEntriesOfPluginsNotEnabled pins that a cocoon.lock entry
-// for a plugin no longer in [plugins].enable does not fail --check when nothing
-// is left to lock: cocoon gen ignores such entries.
+// TestLock_RelockClearsDrift pins that every stop on a drifted lock is cleared
+// by running cocoon lock: before it, gen, gen --locked and lock --check all stop;
+// after it, all three pass (a sourceless "latest" left unlocked still fails
+// gen --locked, which asks for a pin rather than cocoon lock).
 //
-//nolint:paralleltest // mutates cwd/HOME via seedProject.
-func TestLock_CheckIgnoresEntriesOfPluginsNotEnabled(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
-	lockPath := seedProject(t, "", nil)
-	stale := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = 'demo'\nrequested = '=1.2.3'\nversion = '1.2.3'\n"
-	require.NoError(t, os.WriteFile(lockPath, []byte(stale), 0o600))
-	out, err := runLockCmd(t, "--check")
-	require.NoError(t, err, "out=%s", out)
-	require.Contains(t, out, "nothing to lock")
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_RelockClearsDrift(t *testing.T) {
+	cases := []struct {
+		name, before, after  string
+		lockedStillFailsWith string
+	}{
+		{name: "pin_changed", before: `"demo"`, after: `"demo=1.2.3"`},
+		{name: "plugin_removed", before: `"demo", "demo2"`, after: `"demo"`},
+		{name: "no_lockable_plugin_left", before: `"demo"`, after: ""},
+		{name: "sourceless_unpinned", before: `"nosrc=1.0.0"`, after: `"nosrc"`, lockedStillFailsWith: `without a cocoon.lock entry: nosrc`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			plugins := map[string]string{"demo": demoPluginTOML, "demo2": demoPluginTOML, "nosrc": noSourcePluginTOML}
+			lockPath := seedProject(t, tc.before, plugins)
+			swapFetcher(t, demoFetcher())
+			_, err := runLockCmd(t)
+			require.NoError(t, err)
+
+			wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+			body, rerr := os.ReadFile(wsPath) //nolint:gosec // test path under t.TempDir
+			require.NoError(t, rerr)
+			mutated := strings.Replace(string(body), "enable = ["+tc.before+"]", "enable = ["+tc.after+"]", 1)
+			require.NotEqual(t, string(body), mutated)
+			require.NoError(t, os.WriteFile(wsPath, []byte(mutated), 0o600))
+
+			for _, args := range [][]string{nil, {"--locked"}} {
+				require.ErrorIs(t, runGenCmd(args...), clihelpers.ErrUsage, "gen %v before relock", args)
+			}
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage, "lock --check before relock")
+
+			_, err = runLockCmd(t)
+			require.NoError(t, err)
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err, "lock --check after relock")
+			require.NoError(t, runGenCmd(), "gen after relock")
+			err = runGenCmd("--locked")
+			if tc.lockedStillFailsWith == "" {
+				require.NoError(t, err, "gen --locked after relock")
+			} else {
+				require.ErrorIs(t, err, clihelpers.ErrUsage)
+				require.Contains(t, err.Error(), tc.lockedStillFailsWith)
+			}
+		})
+	}
+}
+
+func runGenCmd(args ...string) error {
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(args)
+	return cmd.Execute() //nolint:wrapcheck // test helper returns the command's error as-is
 }
