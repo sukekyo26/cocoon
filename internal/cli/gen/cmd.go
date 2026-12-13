@@ -97,14 +97,6 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 		// would double the "failure:" prefix (defensive-coding §3).
 		return "", nil, err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
-	// gen consumes the lock file (when present) for reproducible PIN/CHECKSUM_*;
-	// a malformed lock is a hard failure here (unlike `cocoon lock`, which
-	// overwrites it). The basename is configurable via [lockfile].name.
-	lock, lockErr := lockfile.Load(lockfile.PathFor(wsPath, ctx.WS))
-	if lockErr != nil && !lockfile.IsNotExist(lockErr) {
-		return "", nil, clihelpers.FailureWrap(lockErr, "")
-	}
-	ctx.Lock = lock // nil when absent
 	ctx.BuildContextDir = outDir
 	return outDir, ctx, nil
 }
@@ -116,7 +108,10 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 	if err != nil {
 		return err
 	}
-	if lockErr := enforceLocked(ctx, locked, log, cat); lockErr != nil {
+	if lockErr := applyLock(ctx, locked, log, cat); lockErr != nil {
+		// The loader's notices (e.g. a plugin overridden by a layer) explain
+		// a lock that no longer matches, as lock --check prints them.
+		clihelpers.DrainWarnings(log, cat, ctx.Warnings)
 		return lockErr
 	}
 	arts, err := generatecli.BuildArtifacts(ctx)
@@ -232,11 +227,21 @@ func printNextSteps(log *logx.Logger, cat *i18n.Catalog, devcontainer bool) {
 	log.Info(cat.Msg("gen_next_step_manage"))
 }
 
-// enforceLocked applies the cocoon.lock reproducibility policy: any enabled
-// plugin whose "latest" constraint has no lock entry resolves
-// non-reproducibly at build time. Without --locked each is a warning; with
-// --locked the set is a usage error pointing at `cocoon lock`.
-func enforceLocked(ctx *generate.WorkspaceContext, locked bool, log *logx.Logger, cat *i18n.Catalog) error {
+// applyLock loads cocoon.lock into ctx and applies the reproducibility policy.
+// A lock that is present must match the config file (the same check as
+// `cocoon lock --check`); --locked also requires the lock itself. Then any
+// enabled plugin whose "latest" constraint has no lock entry resolves
+// non-reproducibly at build time: a warning, or with --locked a usage error.
+func applyLock(ctx *generate.WorkspaceContext, locked bool, log *logx.Logger, cat *i18n.Catalog) error {
+	lockPath := lockfile.PathFor(ctx.ConfigPath, ctx.WS)
+	if err := generatecli.LoadLock(ctx, lockPath); err != nil {
+		return err //nolint:wrapcheck // LoadLock attaches the error class
+	}
+	if ctx.Lock != nil || locked {
+		if err := generatecli.CheckLock(ctx, lockPath); err != nil {
+			return err //nolint:wrapcheck // CheckLock attaches ErrUsage
+		}
+	}
 	unlocked := ctx.UnlockedLatestPlugins()
 	if len(unlocked) == 0 {
 		return nil
