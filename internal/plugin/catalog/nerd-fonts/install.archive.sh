@@ -5,8 +5,8 @@
 #   PIN              : Nerd Fonts version (without leading "v"); empty = latest
 #   CHECKSUM_AMD64   : sha256 of Meslo.tar.xz; empty = verify against the
 #                      release SHA-256.txt
-#   CHECKSUM_ARM64   : same artifact — Meslo.tar.xz is architecture-independent;
-#                      consulted as a fallback when CHECKSUM_AMD64 is empty
+#   CHECKSUM_ARM64   : same value — Meslo.tar.xz is architecture-independent
+#                      (plugin.toml declares shared_checksum)
 set -euo pipefail
 
 if [ -n "$PIN" ]; then
@@ -18,10 +18,10 @@ fi
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
   "${base}/Meslo.tar.xz" -o /tmp/Meslo.tar.xz
 
-# Meslo.tar.xz is architecture-independent, so checksum_amd64 and
-# checksum_arm64 are the same hash. Verify against whichever cocoon.lock
-# recorded rather than ignoring a checksum that was resolved.
-CHECKSUM="${CHECKSUM_AMD64:-$CHECKSUM_ARM64}"
+case "$(dpkg --print-architecture)" in
+  arm64) CHECKSUM="$CHECKSUM_ARM64" ;;
+  *) CHECKSUM="$CHECKSUM_AMD64" ;;
+esac
 if [ -n "$CHECKSUM" ]; then
   echo "${CHECKSUM}  /tmp/Meslo.tar.xz" | sha256sum -c -
 else

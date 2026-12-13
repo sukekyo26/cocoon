@@ -377,12 +377,17 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	for _, k := range slices.Sorted(maps.Keys(customVols)) {
 		customVolPaths = append(customVolPaths, customVols[k])
 	}
-	overrides := ctx.EffectivePluginVersions()
 	enabled := ctx.EnabledPlugins()
 
 	// Gate the [plugins.options] manual checksum hatch on the pre-lock base
-	// overrides, where a present checksum is necessarily user-typed.
+	// overrides, where a present checksum is necessarily user-typed. It runs
+	// before shareChecksums so a hand-typed checksum cocoon lock owns is
+	// reported as that, not as a mismatch.
 	if err := validateManualChecksums(opts.Plugins, ctx.PluginVersionOverrides(), ctx.PluginMethods()); err != nil {
+		return "", err
+	}
+	overrides, err := shareChecksums(opts.Plugins, ctx.EffectivePluginVersions())
+	if err != nil {
 		return "", err
 	}
 

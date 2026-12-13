@@ -132,12 +132,21 @@ type Version struct {
 	// LIMIT: one flag per plugin, not per method. Split it per method if a
 	// plugin ever mixes a self-verifying method with a skipping one.
 	UpstreamChecksum *bool `toml:"upstream_checksum,omitempty"`
+	// SharedChecksum is set by a plugin whose install script downloads the
+	// same file on every architecture, so one checksum verifies them all:
+	// cocoon gen copies a lone $CHECKSUM_<arch> into the other.
+	SharedChecksum *bool `toml:"shared_checksum,omitempty"`
 }
 
 // VerifiesUpstreamChecksum reports whether the plugin declared
 // upstream_checksum = true.
 func (v Version) VerifiesUpstreamChecksum() bool {
 	return v.UpstreamChecksum != nil && *v.UpstreamChecksum
+}
+
+// SharesChecksum reports whether the plugin declared shared_checksum = true.
+func (v Version) SharesChecksum() bool {
+	return v.SharedChecksum != nil && *v.SharedChecksum
 }
 
 // VerifiesByChecksum reports whether the plugin's install script verifies

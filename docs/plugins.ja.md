@@ -131,6 +131,7 @@ install snippet が出ないだけ。
 | `[version]`  | `version_capable` | bool               | —     | ✓ | true なら install スクリプトが `$PIN` を受け取りバージョン固定できる（後述の「バージョン対応プラグイン」を参照） |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | 整合性検証方式: `"checksum"`（install スクリプトが `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` を検証）または `"pgp"`（スクリプトが同梱署名鍵で in-script 検証し、workspace 側 checksum を取らない）。`version_capable = true` のときのみ意味を持つ |
 | `[version]`  | `upstream_checksum` | bool             | `false` |   | `cocoon lock` がプラグインの checksum を記録できない（`[version.source]` が無い、または `checksum.type = "none"`）が、install スクリプトが `$CHECKSUM_<arch>` が空のときにリリースについて上流が公開する checksum でダウンロードを検証し、取れなければ失敗する場合に `true` にする（`flutter`・`zig`・`android-studio`、`cocoon plugin scaffold` の binary・archive の雛形から作ったプラグイン）。`cocoon gen` は検証なしの警告の代わりに情報を 1 行出す。`[version.source.checksum]` が checksum を解決する場合、`verify = "pgp"` の場合、`version_capable = true` でない場合は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
+| `[version]`  | `shared_checksum` | bool             | `false` |   | install スクリプトがどのアーキテクチャでも同じファイルを落とし、1 つの checksum ですべてを検証できる場合に `true` にする（`android-sdk`・`nerd-fonts`）。`cocoon gen` は、片方だけの `checksum_amd64` か `checksum_arm64`（手書き、または `cocoon.lock` の値）を `$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` の両方に渡し、どちらも無いときだけ警告し、2 つが違えば止まる。スクリプトはほかのプラグインと同じく自分のアーキテクチャの変数を読む。`verify = "pgp"` の場合、`version_capable = true` でない場合、`[version.source]` が `${arch}` を使う場合（アーキテクチャごとに別のファイルを取る）は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
 
 strict unmarshal: 未知のトップレベルフィールドや既知セクション内の
 未知キーは loud に拒否される。`unknown field "foo"` を見たら
@@ -317,8 +318,8 @@ versioned プラグインは次の契約を守る:
   を選ぶ。
 - ダウンロードを検証する。方式は `[version].verify` で選ぶ:
   - `verify = "checksum"`（既定）— ユーザーが checksum を pin した場合
-    （amd64 なら `$CHECKSUM_AMD64`、arm64 なら `$CHECKSUM_ARM64`。アーキ
-    非依存アセットはどちらを参照してもよい）はそれで検証する。pin が無い
+    （amd64 なら `$CHECKSUM_AMD64`、arm64 なら `$CHECKSUM_ARM64`。
+    `shared_checksum = true` のプラグインは両方に同じ値が入る）はそれで検証する。pin が無い
     場合は、**上流がリリースと共に公開する checksum**（`.sha256` /
     `.sha256sum` サイドカー、`checksums.txt` / `SHA256SUMS` マニフェスト、
     または上流リリース JSON の `shasum` / `sha256` フィールド）をアーティ

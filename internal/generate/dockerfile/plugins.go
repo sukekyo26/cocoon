@@ -745,6 +745,38 @@ func validateManualChecksums(
 	return nil
 }
 
+// shareChecksums returns a copy of overrides in which every enabled plugin that
+// declares shared_checksum = true carries its one checksum on both
+// architectures, so the missing-checksum advisory and the CHECKSUM_* env read
+// the same value the install step verifies with. It fails with
+// ErrInvalidVersionOverride when such a plugin has two different checksums:
+// one file cannot match both. Plugins without the declaration are untouched.
+func shareChecksums(
+	plugins map[string]*plugin.Plugin,
+	overrides map[string]config.PluginVersionOverride,
+) (map[string]config.PluginVersionOverride, error) {
+	out := maps.Clone(overrides)
+	for _, id := range slices.Sorted(maps.Keys(out)) {
+		p, ok := plugins[id]
+		if !ok || !p.Version.SharesChecksum() {
+			continue
+		}
+		ov := out[id]
+		switch {
+		case ov.ChecksumAmd64 == nil:
+			ov.ChecksumAmd64 = ov.ChecksumArm64
+		case ov.ChecksumArm64 == nil:
+			ov.ChecksumArm64 = ov.ChecksumAmd64
+		case *ov.ChecksumAmd64 != *ov.ChecksumArm64:
+			return nil, fmt.Errorf("%w: '%s' downloads the same file on every architecture, but checksum_amd64 and"+
+				" checksum_arm64 differ; set one of them in [plugins.options].%s, or give both the same value",
+				ErrInvalidVersionOverride, id, id)
+		}
+		out[id] = ov
+	}
+	return out, nil
+}
+
 // methodVerifiesByChecksum reports whether the selected install method category
 // consumes the $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair. Only binary and
 // archive download a discrete asset and run `sha256sum -c`; installer (pipes an

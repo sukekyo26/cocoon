@@ -77,9 +77,11 @@ func TestPluginContracts(t *testing.T) {
 		// upstreamChecksum mirrors [version].upstream_checksum; checked against
 		// the install scripts below.
 		upstreamChecksum bool
-		firstVolume      string // empty = no volume to assert
-		mustContain      []string
-		mustNotContain   []string
+		// sharedChecksum mirrors [version].shared_checksum.
+		sharedChecksum bool
+		firstVolume    string // empty = no volume to assert
+		mustContain    []string
+		mustNotContain []string
 	}
 
 	noPlaceholders := []string{
@@ -102,7 +104,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id: "android-sdk", name: "Android SDK",
-			requiresRoot: true, versionCapable: true, firstVolume: "android",
+			requiresRoot: true, versionCapable: true, sharedChecksum: true, firstVolume: "android",
 			mustContain: []string{
 				"android-sdk", "dl.google.com/android/repository", "cmdline-tools",
 				"sdkmanager", "platform-tools", "sha256sum -c -",
@@ -309,7 +311,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id: "nerd-fonts", name: "Nerd Fonts",
-			requiresRoot: false, versionCapable: true, firstVolume: "fonts",
+			requiresRoot: false, versionCapable: true, sharedChecksum: true, firstVolume: "fonts",
 			mustContain: []string{
 				"Meslo", "retry 3", "fc-cache", "tlsv1.2", ".fonts", "sha256sum -c -", "PIN", "SHA-256.txt",
 			},
@@ -519,6 +521,9 @@ func TestPluginContracts(t *testing.T) {
 				t.Errorf("version.upstream_checksum = %v, want %v", p.Version.VerifiesUpstreamChecksum(), s.upstreamChecksum)
 			}
 			checkSkipMatchesUpstreamChecksum(t, filepath.Join(pluginsDir, s.id), p)
+			if p.Version.SharesChecksum() != s.sharedChecksum {
+				t.Errorf("version.shared_checksum = %v, want %v", p.Version.SharesChecksum(), s.sharedChecksum)
+			}
 			if s.firstVolume != "" {
 				vols := plugin.GetVolumes([]string{s.id}, map[string]*plugin.Plugin{s.id: p})
 				if len(vols) == 0 {
@@ -809,4 +814,30 @@ func TestCatalogRefreshVolumes(t *testing.T) {
 		"nerd-fonts": {"/home/${USERNAME}/.fonts"},
 	}
 	require.Equal(t, want, got)
+}
+
+// TestCatalogScriptsReadOwnArchChecksum pins that no catalog install script
+// falls back from one architecture's checksum to the other's
+// (${CHECKSUM_ARM64:-$CHECKSUM_AMD64}): a plugin whose file is the same on
+// every architecture declares shared_checksum instead, and cocoon gen passes
+// the value on both halves, so the advisory and the script cannot disagree.
+func TestCatalogScriptsReadOwnArchChecksum(t *testing.T) {
+	t.Parallel()
+	fallback := regexp.MustCompile(`\$\{CHECKSUM_(AMD64|ARM64):-\$\{?CHECKSUM_`)
+	scripts, err := filepath.Glob(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "*", "install*.sh"))
+	if err != nil {
+		t.Fatalf("glob: %v", err)
+	}
+	if len(scripts) == 0 {
+		t.Fatal("no catalog install scripts found")
+	}
+	for _, path := range scripts {
+		body, err := os.ReadFile(path) //nolint:gosec // catalog file
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		if loc := fallback.FindString(string(body)); loc != "" {
+			t.Errorf("%s: %q reads the other architecture's checksum; declare shared_checksum = true in plugin.toml instead", path, loc)
+		}
+	}
 }
