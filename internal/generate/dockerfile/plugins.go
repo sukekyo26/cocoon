@@ -597,6 +597,9 @@ func buildInstallEnvPairs(
 		fmt.Sprintf(`RC_FILE="%s"`, sh.rcFileAbs),
 		fmt.Sprintf(`RC_SYNTAX="%s"`, sh.rcSyntax),
 		fmt.Sprintf(`LOGIN_SHELL="%s"`, sh.loginShell),
+		// A root RUN's GNU tar keeps the archive's owner by default, leaving
+		// the tarball's uid (often the container user's) on what it unpacks.
+		`TAR_OPTIONS="--no-same-owner"`,
 	}
 	if method != "" {
 		pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
