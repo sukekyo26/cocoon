@@ -590,6 +590,8 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 `cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it. `$${USERNAME}` (the Compose escape) is left as written.
 
+The image creates the dirs on the way to each mount under the home (a volume, a `[[mounts]]` target, a `[home_files]` file, the workspace) owned by the user. A volume that already exists keeps the dirs Docker makes in it for a mount added later root-owned: recreate the volume (`.devcontainer/manage.sh clean volumes`, which deletes its data) or `chown` them with `docker exec -u root`.
+
 ---
 
 ## `[env]`

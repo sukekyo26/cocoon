@@ -1385,9 +1385,9 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	ws.Workspace.Dir = "w/x" // nested: the workspace is ~/w/x/snapshot-test
 	ws.Mounts = []config.Mount{
 		{Source: "/host/a", Target: "/home/${USERNAME}/.a/b/c"},
-		{Source: "/host/d", Target: "/home/${USERNAME}/.a/b/d"},            // same parent as above
+		{Source: "/host/d", Target: "/home/${USERNAME}/.a/b/d"},                // same parent as above
 		{Source: "/host/n", Target: "/home/${USERNAME}/w/x/snapshot-test/m/n"}, // inside the workspace bind
-		{Source: "/host/g", Target: "/home/testuser/go/pkg/g"},                // inside the go plugin's volume
+		{Source: "/host/g", Target: "/home/testuser/go/pkg/g"},                 // inside the go plugin's volume
 		{Source: "/host/o", Target: "/opt/x/y"},
 		{Source: "/host/h", Target: "/home/${USERNAME}"},
 	}

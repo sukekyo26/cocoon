@@ -158,6 +158,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   container user rewrite commands on root's `PATH`. Install RUNs now run
   with `TAR_OPTIONS=--no-same-owner`. Rebuild an existing image to apply it.
 
+- Fix the dirs Docker creates on the way to a mount under the home (a
+  `[[mounts]]` target, a `[home_files]` file, a nested workspace such as
+  `cocoon init`'s `~/workspace`, or a `[volumes]` path written with the
+  literal username) being owned by root, so the user could not write there
+  when the container keeps uid 1000 or starts as the user. The image now
+  creates them owned by the user. Rebuild the image to apply it.
+
 - Fix `npm install -g` failing with `EACCES` outside the interactive shell
   (scripts, `bash -c`, `docker exec`) on the `node` image with
   `cocoon init`'s PATH fix. `cocoon init` now writes `.cocoon/skel/npmrc`

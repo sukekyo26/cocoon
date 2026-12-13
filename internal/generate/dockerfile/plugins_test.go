@@ -63,7 +63,7 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 	if !strings.Contains(out, "USER ${USERNAME}") {
 		t.Errorf("output missing the closing USER ${USERNAME} switch:\n%s", out)
 	}
-	if !strings.Contains(out, "# Prepare volume mount directories with correct ownership") {
+	if !strings.Contains(out, "# Prepare mount point directories and their parents with correct ownership") {
 		t.Errorf("output missing user-dirs block:\n%s", out)
 	}
 	if !strings.Contains(out, "# Install Needs Root") {

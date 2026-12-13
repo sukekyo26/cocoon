@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -404,11 +405,7 @@ WORKDIR /home/${USERNAME}/{{ .WorkspaceDir }}
 
 // Generate produces Dockerfile contents.
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
-	customVols := ctx.CustomVolumes()
-	customVolPaths := make([]string, 0, len(customVols))
-	for _, k := range slices.Sorted(maps.Keys(customVols)) {
-		customVolPaths = append(customVolPaths, customVols[k])
-	}
+	cocoonWorkspace, bindPaths := cocoonEntrypointPaths(ctx)
 	enabled := ctx.EnabledPlugins()
 
 	// Gate the [plugins.options] manual checksum hatch on the pre-lock base
@@ -424,7 +421,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	}
 
 	pluginInstalls, err := generatePluginInstalls(
-		opts.Plugins, enabled, ctx.PluginsFS, customVolPaths, overrides, ctx.PluginMethods(), opts.Warnings,
+		opts.Plugins, enabled, ctx.PluginsFS, userDirTargets(ctx, bindPaths), overrides, ctx.PluginMethods(), opts.Warnings,
 		shellEnv{
 			rcFileAbs:  ctx.RCFileAbs(),
 			rcSyntax:   ctx.RCSyntax(),
@@ -458,7 +455,6 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		return "", fmt.Errorf("dockerfile: %w", err)
 	}
 
-	cocoonWorkspace, cocoonBindPaths := cocoonEntrypointPaths(ctx)
 	pathRCLine, pathFile, pathScript := pluginPathRC(ctx, opts.Plugins, enabled)
 
 	data := templateData{
@@ -494,7 +490,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		DockerfilePostPlugins:  postPlugins,
 		FragmentChecks:         buildFragmentChecks(preUser != "", postPlugins != "", ctx.Username()),
 		CocoonWorkspace:        cocoonWorkspace,
-		CocoonBindPaths:        cocoonBindPaths,
+		CocoonBindPaths:        strings.Join(bindPaths, ":"),
 		ImageSyncDirs:          strings.Join(collectImageSyncDirs(opts.Plugins, enabled), " "),
 		WorkspaceDir:           ctx.WS.Workspace.DirOrDefault(),
 		SudoPasswordSetup:      buildSudoPasswordSetup(ctx),
@@ -654,13 +650,13 @@ func pickRepoDir(override, root string) string {
 }
 
 // cocoonEntrypointPaths returns the resolved container workspace path and the
-// colon-joined set of bind-mount paths at or under the user's home. docker-entrypoint.sh
+// bind-mount paths at or under the user's home, the workspace first. docker-entrypoint.sh
 // stats the workspace to detect the host uid/gid, and must never chown a bind
 // mount (that rewrites ownership on the host). The nesting branch mirrors
 // compose.workspaceBindMount: only a cwd-only mount (IsNestedMount) nests the
 // workspace under <dir>/<service> (ctx.ServiceName()), so any parent mount
 // ("..", "../..", …) stays flat at <dir>.
-func cocoonEntrypointPaths(ctx *generate.WorkspaceContext) (workspace, bindPaths string) {
+func cocoonEntrypointPaths(ctx *generate.WorkspaceContext) (workspace string, bindPaths []string) {
 	user := ctx.Username()
 	home := "/home/" + user
 	workspace = home + "/" + ctx.WS.Workspace.DirOrDefault()
@@ -679,7 +675,33 @@ func cocoonEntrypointPaths(ctx *generate.WorkspaceContext) (workspace, bindPaths
 			paths = append(paths, t)
 		}
 	}
-	return workspace, strings.Join(paths, ":")
+	return workspace, paths
+}
+
+// userDirTargets returns the dirs the user-dirs RUN must own: the [volumes]
+// paths and the parent of each bind mount below the home. Docker creates a
+// mount point's missing parents root-owned, and without a uid remap nothing
+// re-owns them (lair#101). A literal /home/<user> is rewritten to
+// /home/${USERNAME} so expandUserDirs owns its whole chain too.
+func userDirTargets(ctx *generate.WorkspaceContext, bindPaths []string) []string {
+	home := "/home/" + ctx.Username()
+	toArg := func(p string) string {
+		if p == home || strings.HasPrefix(p, home+"/") {
+			return "/home/${USERNAME}" + p[len(home):]
+		}
+		return p
+	}
+	vols := ctx.CustomVolumes()
+	out := make([]string, 0, len(vols)+len(bindPaths))
+	for _, k := range slices.Sorted(maps.Keys(vols)) {
+		out = append(out, toArg(vols[k]))
+	}
+	for _, p := range bindPaths {
+		if dir := path.Dir(p); strings.HasPrefix(dir, home+"/") {
+			out = append(out, toArg(dir))
+		}
+	}
+	return out
 }
 
 // dropSeen returns pkgs with any entry already present in seen removed, and
