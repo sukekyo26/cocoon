@@ -400,6 +400,10 @@ func TestGenerate_AcceptsNestedAndDistinctMounts(t *testing.T) {
 			ws.Volumes = map[string]string{"vv": home(".v")}
 			ws.Container.Skel = []config.SkelEntry{{Source: "s/f", Target: ".v/f"}}
 		}},
+		{name: "skel-prefix-not-under-bind", setup: func(ws *config.Workspace) {
+			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".x")}}
+			ws.Container.Skel = []config.SkelEntry{{Source: "s/xy", Target: ".xy"}}
+		}},
 		{name: "skel-rc-not-a-mount", setup: func(ws *config.Workspace) {
 			ws.Container.Skel = []config.SkelEntry{{Source: "s/bashrc", Target: ".bashrc"}}
 		}},
@@ -471,6 +475,9 @@ func TestGenerate_WarnsRCHiddenByBind(t *testing.T) {
 			ws.Container.Shell = shell("fish")
 			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".config")}}
 		}},
+		{name: "prefix-not-parent", want: false, setup: func(ws *config.Workspace) {
+			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".bash")}}
+		}},
 		{name: "other-shell-rc", want: false, setup: func(ws *config.Workspace) {
 			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".zshrc"}}
 		}},
@@ -517,6 +524,19 @@ func TestGenerate_VolumePathsCompareExpanded(t *testing.T) {
 		}
 		if strings.Contains(r.out, "mine:") {
 			t.Errorf("the merged [volumes] entry is still emitted:\n%s", r.out)
+		}
+	})
+	t.Run("plugin-trailing-slash", func(t *testing.T) {
+		t.Parallel()
+		ws := overlapWS()
+		ws.Plugins.Enable = []string{"claude"}
+		ws.Volumes = map[string]string{"mine": home(".claude/")}
+		r := runOverlap(t, ws, "")
+		if r.err != nil {
+			t.Fatalf("Generate() error = %v, want nil", r.err)
+		}
+		if len(r.warns) != 1 || r.warns[0].Code != warn.VolumeDupWorkspace {
+			t.Errorf("diagnostics = %+v, want one %s", r.warns, warn.VolumeDupWorkspace)
 		}
 	})
 	t.Run("reserved", func(t *testing.T) {
