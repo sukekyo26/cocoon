@@ -32,6 +32,12 @@ if ! found="$(find "${dirs[@]}" -xdev ! -uid 0 \
 fi
 [ -n "$found" ] || exit 0
 added="$(grep -vxF -f "$base" <<<"$found")"
+grep_rc=$?
+# 1 is "every entry is the base image's own"; 2 and up is grep failing.
+if [ "$grep_rc" -ge 2 ]; then
+  echo "check-root-owned: grep failed (exit $grep_rc) on '$base'" >&2
+  exit 2
+fi
 [ -n "$added" ] || exit 0
 
 echo "check-root-owned: $(wc -l <<<"$added") entries under ${dirs[*]} are not root's (first 20):" >&2
