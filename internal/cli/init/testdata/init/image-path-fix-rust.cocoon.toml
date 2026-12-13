@@ -118,7 +118,7 @@ default = "bash"
 PATH = "$HOME/.cargo/bin:$PATH"
 
 # Added by `cocoon init` so scripts, `bash -c` and `docker exec` find the same tools; appended so root's PATH keeps the system dirs first (the interactive shell gets them first from [container.shell.env] above).
-# CARGO_INSTALL_ROOT sends `cargo install <pkg>` to the user's home from every shell. Root sees it too: run as root, it leaves root-owned files in ~/.cargo, and the user's next install there fails with permission denied; fix that with `sudo chown -R "$USER": ~/.cargo`.
+# CARGO_INSTALL_ROOT sends `cargo install <pkg>` to the user's home from every shell. Root sees it too: run as root, it leaves root-owned files in ~/.cargo, and the user's next install there fails with permission denied; fix that with `sudo chown -R "$(id -un)": ~/.cargo`.
 [container.env]
 CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"
 PATH = "$PATH:/home/${USERNAME}/.cargo/bin"

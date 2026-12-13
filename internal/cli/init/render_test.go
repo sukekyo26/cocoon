@@ -346,7 +346,7 @@ func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 				"[container.shell.env]\n" +
 					"PATH = \"$HOME/go/bin:$PATH\"\n",
 				"# GOPATH sends `go install <pkg>@latest` to the user's home from every shell.",
-				"`sudo chown -R \"$USER\": ~/go`",
+				"`sudo chown -R \"$(id -un)\": ~/go`",
 				"[container.env]\n" +
 					"GOPATH = \"/home/${USERNAME}/go\"\n" +
 					"PATH = \"$PATH:/home/${USERNAME}/go/bin\"\n",
