@@ -51,6 +51,8 @@ mounts_under() {
 # get in the way.
 # LIMIT: a command exec'd into the container while the copy runs can see a
 # half-written file. The copy runs once per build.
+# LIMIT: a container started as the user (compose user:, docker run --user)
+# skips the root path, so su - and sudo -i get no saved environment.
 if [ "$(id -u)" -ne 0 ]; then
   for stamp_file in "$HOME"/.image-sync/stamps/*; do
     name="${stamp_file##*/}"
@@ -169,6 +171,40 @@ if [ -S /var/run/docker.sock ]; then
     fi
     usermod -aG "$sock_group" "$COCOON_USER"
   fi
+fi
+
+# su - and sudo -i start the user's login shell from a clean environment;
+# /etc/profile.d/cocoon-env.sh (zsh: zprofile, fish: conf.d) puts back what
+# this saves: the container's environment as docker exec sees it, read with a
+# redirect so it is this shell's own. PATH has its own file and the rest left
+# out describe the session. The files hold [env] secrets, so only the user
+# may read them, as it may read its own processes' environment; the dir is
+# taken back from the last start's user while root writes in it.
+write_login_env() (
+  umask 077
+  dir=/run/cocoon
+  owner="$target_uid:$target_gid"
+  mkdir -p "$dir" && chown -h 0:0 "$dir" && chmod 0700 "$dir" || exit
+  sh_tmp="$(mktemp "$dir/.login-env.sh.XXXXXX")" || exit
+  nul_tmp="$(mktemp "$dir/.login-env.nul.XXXXXX")" || exit
+  trap 'rm -f "$sh_tmp" "$nul_tmp"' EXIT
+  q="'"
+  while IFS= read -r -d '' kv; do
+    n="${kv%%=*}"
+    v="${kv#*=}"
+    [[ $n =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    case "$n" in PATH | HOME | USER | LOGNAME | SHELL | PWD | OLDPWD | SHLVL | TERM | MAIL | _) continue ;; esac
+    # shellcheck disable=SC2016 # expanded by the login shell that reads it
+    printf '[ -n "${%s+x}" ] || %s=%s; export %s\n' "$n" "$n" "$q${v//$q/$q\\$q$q}$q" "$n" >&3 &&
+      printf '%s\0%s\0' "$n" "$v" >&4 || exit
+  done </proc/self/environ 3>"$sh_tmp" 4>"$nul_tmp" &&
+    chown -h "$owner" "$sh_tmp" "$nul_tmp" &&
+    mv -f "$sh_tmp" "$dir/login-env.sh" &&
+    mv -f "$nul_tmp" "$dir/login-env.nul" &&
+    chown -h "$owner" "$dir"
+)
+if ! write_login_env; then
+  echo "docker-entrypoint.sh: could not save the container's environment for login shells; su - and sudo -i start without it." >&2
 fi
 
 # Drop privileges and re-exec this script as the unprivileged user.

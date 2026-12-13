@@ -218,6 +218,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   same file), and a plugin's `PATH` directory no longer appears twice in an
   interactive shell.
 
+- Fix `su - <user>` and `sudo -i -u <user>` losing the container's
+  environment variables other than `PATH` (the locale, `COCOON_*`, the
+  plugins' `[install.env]` such as mise's `MISE_DATA_DIR`, `[container.env]`
+  and `[env]`). The entrypoint now saves the environment `docker exec` sees
+  at each start to `/run/cocoon/`, readable only by the container user, and
+  the user's login shell (bash, zsh or fish) puts back each variable it has
+  no value for. Root's login shell does not get them. See
+  [`docs/configuration.md`](docs/configuration.md#containerenv).
+
 - Fix `bun`, `proto` and `nerd-fonts` staying at the old version after you
   change their version in `cocoon.toml` and rebuild the image: their named
   volume used to hide the new files until you deleted the volume. The new

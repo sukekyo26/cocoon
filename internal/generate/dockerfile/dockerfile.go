@@ -301,8 +301,10 @@ RUN {{ .FragmentChecks.PostUser }}{{ .ShellHistoryInit }}
 # Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
 # su - starts zsh and fish with the PATH of /etc/login.defs, dropping the ENV
 # PATH above. Put back the image's dirs that are missing; root is left alone
-# so it never runs from a dir the user can write. zsh and fish do not read
-# /etc/profile, so their login files source the same file.
+# so it never runs from a dir the user can write. su - and sudo -i also drop
+# the rest of the container's environment: cocoon-env.sh puts back what the
+# entrypoint saved at start, again not for root. zsh and fish do not read
+# /etc/profile, so their login files source the same files.
 USER root
 RUN <<'COCOON_PATH_BLOCK'
 set -eu
@@ -331,9 +333,14 @@ if [ "$(command -p id -u)" != 0 ]; then
 fi
 unset cocoon_image_path
 COCOON_PATH_SH
+cat >/etc/profile.d/cocoon-env.sh <<'COCOON_ENV_SH'
+if [ "$(command -p id -u)" != 0 ] && [ -r /run/cocoon/login-env.sh ]; then
+  . /run/cocoon/login-env.sh
+fi
+COCOON_ENV_SH
 {{- if eq .LoginShell "zsh" }}
 mkdir -p /etc/zsh
-printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" >>/etc/zsh/zprofile
+printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" "emulate sh -c '. /etc/profile.d/cocoon-env.sh'" >>/etc/zsh/zprofile
 {{- else if eq .LoginShell "fish" }}
 mkdir -p /etc/fish/conf.d
 cat >/etc/fish/conf.d/cocoon-path.fish <<'COCOON_PATH_FISH'
@@ -342,6 +349,14 @@ set -l p (env PATH=(string join : -- $PATH) /bin/sh -c '. /etc/profile.d/cocoon-
 and test -n "$p"
 and set -gx PATH (string split : -- $p)
 COCOON_PATH_FISH
+cat >/etc/fish/conf.d/cocoon-env.fish <<'COCOON_ENV_FISH'
+status is-login; or exit
+test (command id -u) != 0; or exit
+test -r /run/cocoon/login-env.nul; or exit
+while read -lz name; and read -lz value
+    set -q $name; or set -gx $name $value
+end </run/cocoon/login-env.nul
+COCOON_ENV_FISH
 {{- end }}
 COCOON_PATH_BLOCK
 {{- with .PluginPathFile }}
