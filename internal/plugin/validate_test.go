@@ -106,6 +106,7 @@ func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 		"RC_FILE",
 		"RC_SYNTAX",
 		"LOGIN_SHELL",
+		"TAR_OPTIONS",
 		"COCOON_INSTALL_METHOD",
 		"USERNAME",
 		"PATH",
@@ -135,6 +136,38 @@ version_capable = false
 			_, err := plugin.Load(tmp)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "collides with a cocoon-reserved variable")
+		})
+	}
+}
+
+// TestValidate_BuildArgsAcceptsNearReservedEnv keeps the reserved-name check
+// an exact match: names that only share a prefix with a reserved one load.
+func TestValidate_BuildArgsAcceptsNearReservedEnv(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"TAR_OPTS", "TAR_OPTIONS_EXTRA", "PIN_VERSION"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			require.NoError(t, os.WriteFile(dir+"/install.binary.sh", []byte("#!/bin/sh\n"), 0o600))
+			tmp := dir + "/plugin.toml"
+			body := `
+[metadata]
+name = "x"
+description = "y"
+url = "https://example.com/x"
+default = false
+[install]
+requires_root = false
+build_args = ["` + name + `"]
+default_method = "binary"
+[install.methods.binary]
+description = "x"
+[version]
+version_capable = false
+`
+			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+			_, err := plugin.Load(tmp)
+			require.NoError(t, err)
 		})
 	}
 }
@@ -808,6 +841,13 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			name: "env_reserved_checksum_amd64",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "CHECKSUM_AMD64", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_tar_options",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "TAR_OPTIONS", Default: "35"},
 			},
 			wantSnippet: "collides with a cocoon-reserved variable",
 		},
