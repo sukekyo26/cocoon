@@ -26,6 +26,14 @@ cocoon の主要な変更を記録します。フォーマットは
   代わりに情報を 1 行出す。`cocoon plugin scaffold` は binary と archive の雛形でこれを書く。
   設定した `plugin.toml` は古い cocoon では拒否される。[`docs/plugins.ja.md`](plugins.ja.md) を参照。
 
+- `plugin.toml` に `[version].shared_checksum` を追加。install スクリプトがどのアーキテクチャ
+  でも同じファイルを落とすプラグインは `shared_checksum = true` を書き、`cocoon gen` は
+  その 1 つの checksum を両方のアーキテクチャに渡す。`android-sdk` と `nerd-fonts` が書くので、
+  `android-sdk = { checksum_amd64 = "…" }` で arm64 のビルドが検証なしだと警告されなくなった。
+  このプラグインに違う 2 つの checksum を書くと `cocoon gen` は止まる。`verify = "pgp"`・
+  `version_capable = true` でないとき・`[version.source]` が `${arch}` を使うときは拒否する。
+  [`docs/plugins.ja.md`](plugins.ja.md) を参照。
+
 - `cocoon.toml` に `[container.env]` を追加。イメージに Dockerfile の `ENV` として書く
   環境変数で、非対話のシェル・`docker exec`・root にも見える
   (`[container.shell.env]` はシェルの rc ファイルにしか届かない)。ビルドで展開できない値

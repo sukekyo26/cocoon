@@ -458,7 +458,9 @@ codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 ```
 
 A plugin that declares `[metadata].arches` needs only the checksums of those
-architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`).
+architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`). A plugin that
+declares `shared_checksum` downloads one file for every architecture and needs
+one checksum (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
 
 `flutter`, `zig` and `android-studio` also take a hand-recorded checksum, but
 they do not need one to verify: without it, the install step checks the

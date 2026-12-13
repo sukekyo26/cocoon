@@ -30,6 +30,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   binary and archive templates. A `plugin.toml` that sets it is rejected by
   older cocoon versions. See [`docs/plugins.md`](docs/plugins.md).
 
+- Add `[version].shared_checksum` to `plugin.toml`: a plugin whose install
+  script downloads the same file on every architecture sets
+  `shared_checksum = true`, and `cocoon gen` then passes its one checksum to
+  both architectures. `android-sdk` and `nerd-fonts` set it, so
+  `android-sdk = { checksum_amd64 = "…" }` no longer warns that arm64 builds
+  are unverified. Two different checksums for such a plugin stop `cocoon gen`.
+  It is rejected with `verify = "pgp"`, without `version_capable = true`, and
+  when `[version.source]` uses `${arch}`. See [`docs/plugins.md`](docs/plugins.md).
+
 - Add `[container.env]` to `cocoon.toml`: environment variables written into
   the image as a Dockerfile `ENV`, so non-interactive shells, `docker exec`
   and root see them too (`[container.shell.env]` only reaches the shell rc
