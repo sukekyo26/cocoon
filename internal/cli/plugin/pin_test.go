@@ -585,3 +585,25 @@ func TestPin_WriteRefusesInvalidTOML(t *testing.T) {
 		t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
 	}
 }
+
+// The refusal names the line and the form to write in the user's language:
+// the whole sentence comes from the catalog, not only its frame.
+//
+//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
+func TestPin_WriteRefusalIsLocalized(t *testing.T) {
+	home := withIsolatedHome(t)
+	t.Setenv("WORKSPACE_LANG", "ja")
+	seedMethodPlugin(t, home)
+	dir := t.TempDir()
+	seedWorkspace(t, dir, "[plugins]\nenable = [\"multi-method\"]\nmethods = { multi-method = \"official\" }\n")
+	t.Chdir(dir)
+
+	_, _, err := runPinCmd(t, "multi-method", "1.2.3", "--method", "binary", "--write")
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	want := "3 行目が [plugins].methods をインラインの表で書いています。中身を [plugins.methods] の見出しの下に"
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("err should contain %q: %v", want, err)
+	}
+}

@@ -170,6 +170,28 @@ func TestUpsertPinEnableForms(t *testing.T) {
 		{name: "refuse_table_defined_twice", seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins]\nenable = [\"jq\"]\n", wantErr: plugin.ErrPinInvalidTOML},
 		{name: "refuse_bom", seed: "\xef\xbb\xbf[plugins]\nenable = [\"lazygit\"]\n", wantErr: plugin.ErrPinInvalidTOML},
 		{name: "refuse_legacy_versions_inline", seed: "[plugins]\nenable = [\"go\"]\nversions = { go = \"=1.22.5\" }\n", wantErr: plugin.ErrLegacyPluginVersions},
+		{
+			name: "upper_case_name_from_deeper_header",
+			seed: "[Plugins.options.x]\na = \"1\"\n",
+			want: "[Plugins.options.x]\na = \"1\"\n\n[Plugins]\nenable = [\n    \"lazygit=0.44.1\",\n]\n",
+		},
+		{
+			name: "deeper_methods_header_untouched_without_method",
+			seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.Methods.x]\na = \"1\"\n",
+			want: "[plugins]\nenable = [\"lazygit=0.44.1\"]\n\n[plugins.Methods.x]\na = \"1\"\n",
+		},
+		{
+			name:    "refuse_two_spellings_in_deeper_headers",
+			seed:    "[Plugins.options.a]\nx = \"1\"\n\n[plugins.options.b]\nx = \"1\"\n",
+			wantErr: plugin.ErrPinUnsupportedForm,
+		},
+		{
+			// LIMIT in verifyPinEdit: nan never equals itself, so the read-back
+			// refuses the file. Pins that the read-back runs on every write.
+			name:    "read_back_refuses_nan",
+			seed:    "[plugins]\nenable = [\"lazygit\"]\n\n[x]\nf = nan\n",
+			wantErr: plugin.ErrPinWriteVerify,
+		},
 		{name: "refuse_legacy_versions_dotted", seed: "[plugins]\nenable = [\"go\"]\nversions.go = \"=1.22.5\"\n", wantErr: plugin.ErrLegacyPluginVersions},
 	})
 }
@@ -203,6 +225,17 @@ func TestUpsertPinMethodForms(t *testing.T) {
 			seed: "[Plugins]\nenable = [\"lazygit\"]\n",
 			want: "[Plugins]\nenable = [\"lazygit=0.44.1\"]\n\n[Plugins.methods]\nlazygit = \"binary\"\n",
 		},
+		{
+			name: "upper_case_methods_header_only", method: "binary",
+			seed: "[Plugins.methods]\njq = \"binary\"\n",
+			want: "[Plugins.methods]\njq = \"binary\"\nlazygit = \"binary\"\n\n[Plugins]\nenable = [\n    \"lazygit=0.44.1\",\n]\n",
+		},
+		{
+			name: "upper_case_options_header_only", method: "binary",
+			seed: "[Plugins.options.x]\na = \"1\"\n",
+			want: "[Plugins.options.x]\na = \"1\"\n\n[Plugins]\nenable = [\n    \"lazygit=0.44.1\",\n]\n\n[Plugins.methods]\nlazygit = \"binary\"\n",
+		},
+		{name: "refuse_deeper_methods_header", method: "binary", seed: enable + "[plugins.Methods.x]\na = \"1\"\n", wantErr: plugin.ErrPinUnsupportedForm},
 		{name: "refuse_inline", method: "binary", seed: "[plugins]\nenable = [\"lazygit\"]\nmethods = { lazygit = \"binary\" }\n", wantErr: plugin.ErrPinUnsupportedForm},
 		{name: "refuse_dotted", method: "binary", seed: "[plugins]\nenable = [\"lazygit\"]\nmethods.lazygit = \"binary\"\n", wantErr: plugin.ErrPinUnsupportedForm},
 		{name: "refuse_dotted_other_id", method: "binary", seed: "[plugins]\nenable = [\"lazygit\"]\nmethods.jq = \"binary\"\n", wantErr: plugin.ErrPinUnsupportedForm},
