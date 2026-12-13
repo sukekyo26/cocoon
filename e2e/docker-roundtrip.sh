@@ -385,11 +385,12 @@ EOF_DOCKERFILE
 # PRE_HOME: pre_user_setup makes the home before useradd does, with a root
 # ~/.local below a home already given to uid 1000 and a ~/.bashrc of its own,
 # for the home-owner check after the build. Other runs keep the usual path,
-# where useradd makes the home.
+# where useradd makes the home. Not ~/.local/bin or ~/bin: Ubuntu's skel
+# .profile puts them on the login PATH only, failing check-noninteractive-path.
 if [ -n "${PRE_HOME:-}" ]; then
   cat >>cocoon.toml <<'EOF_PRE_HOME'
 pre_user_setup = """USER root
-RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre /home/${USERNAME}/.local/bin && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
+RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
 EOF_PRE_HOME
 fi
 # Some images' init already writes [volumes] (golang's ~/go): add to it.
@@ -687,7 +688,7 @@ fi
 home_owner_rc=0
 docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" --entrypoint sh "$image_name" -c '
   h=/home/dev; rc=0; paths="$h"
-  [ -z "$PRE_HOME" ] || paths="$h $h/.local $h/.local/share $h/.local/share/cocoon-e2e-pre $h/.local/bin $h/.bashrc"
+  [ -z "$PRE_HOME" ] || paths="$h $h/.local $h/.local/share $h/.local/share/cocoon-e2e-pre $h/.bashrc"
   for p in $paths; do
     o="$(stat -c %u:%g "$p")" || { rc=1; continue; }
     [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
