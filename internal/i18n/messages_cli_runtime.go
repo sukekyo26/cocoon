@@ -30,6 +30,7 @@ var cliRuntimeEN = map[string]string{
 
 	// plugin pin.
 	"plugin_pin_updated_enable":          "Updated %s: [plugins].enable %q",
+	"plugin_pin_run_lock":                "Run `cocoon lock` next: cocoon gen stops until %s records this pin.",
 	"plugin_pin_updated_method":          "Updated %s: [plugins.methods] %s = %q",
 	"plugin_pin_snippet_enable_header":   "# Add (or update) this entry in the [plugins].enable array in your config file:",
 	"plugin_pin_snippet_header":          "# Add the following to your config file:",
@@ -63,6 +64,7 @@ var cliRuntimeJA = map[string]string{
 
 	// plugin pin.
 	"plugin_pin_updated_enable":          "%s を更新しました: [plugins].enable %q",
+	"plugin_pin_run_lock":                "続けて `cocoon lock` を実行してください。%s がこの pin を記録するまで cocoon gen は止まります。",
 	"plugin_pin_updated_method":          "%s を更新しました: [plugins.methods] %s = %q",
 	"plugin_pin_snippet_enable_header":   "# 設定ファイルの [plugins].enable 配列に次のエントリを追加（または更新）してください:",
 	"plugin_pin_snippet_header":          "# 設定ファイルに次を追加してください:",

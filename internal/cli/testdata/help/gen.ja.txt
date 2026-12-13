@@ -7,6 +7,10 @@ cocoon gen — .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 生成済み Dockerfile に直接埋め込まれるため、ビルドにプロジェクトツリー外の
 外部コンテキストは不要です。
 
+cocoon.lock があるときは、設定ファイルと一致していなければなりません
+（cocoon lock --check と同じ検査）。一致しなければ gen は止まり、何も書きません。
+cocoon lock を走らせてから gen し直してください。
+
 生成後はコンテナを自分で起動してください:
 
   docker compose -f .devcontainer/docker-compose.yml up -d
@@ -23,7 +27,7 @@ cocoon gen — .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 
 フラグ:
   -h, --help               gen のヘルプを表示
-      --locked             lock ファイルのエントリ無しで "latest" を使うプラグインがあれば失敗（再現性 CI 用）
+      --locked             lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）
       --output string      生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ）
       --workspace string   設定ファイルのパス（既定: cwd から探索）
 

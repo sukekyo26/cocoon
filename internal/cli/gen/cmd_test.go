@@ -11,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/generate/compose"
+	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
 
 // pinEnglish forces the i18n catalog to English for assertion stability.
@@ -214,8 +215,8 @@ func TestGen_RejectsMaliciousLockVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected gen to reject a lock with an unsafe version")
 	}
-	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Errorf("expected ErrFailure, got %v", err)
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Errorf("expected ErrUsage (a malformed lock), got %v", err)
 	}
 	if !strings.Contains(err.Error(), "unsafe character") {
 		t.Errorf("error should explain the unsafe version, got %q", err.Error())
@@ -898,11 +899,12 @@ image = "ubuntu"
 image_version = "24.04"
 
 [plugins]
-enable = ["go"]
+enable = ["zig"]
 `
 
 // TestGen_LockedFailsOnUnlockedLatest pins the --locked reproducibility gate:
-// an enabled version_capable plugin on "latest" with no cocoon.lock is a usage
+// an enabled plugin on "latest" that cocoon lock cannot freeze (zig has no
+// [version.source], so nothing is lockable and no lock is required) is a usage
 // error under --locked, and a warning (but success) without it.
 func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	work := t.TempDir()
@@ -917,13 +919,13 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 		t.Fatalf("write workspace.toml: %v", err)
 	}
 
-	// --locked: go is on "latest" with no cocoon.lock → usage error naming it.
+	// --locked: zig is on "latest" with no cocoon.lock entry → usage error naming it.
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs([]string{"--locked"})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
 		t.Fatalf("gen --locked err = %v, want ErrUsage", err)
-	} else if !strings.Contains(err.Error(), "go") {
+	} else if !strings.Contains(err.Error(), "zig") {
 		t.Errorf("err should name the unlocked plugin: %v", err)
 	}
 
@@ -1025,7 +1027,8 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
 				t.Fatalf("write workspace.toml: %v", err)
 			}
-			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = '" + tc.id + "'\nrequested = '=" + tc.pin +
+			hash := lockfile.ComputeInputsHash(map[string]string{tc.id: "=" + tc.pin})
+			lock := "lock_version = 1\ninputs_hash = '" + hash + "'\n\n[[plugins]]\nid = '" + tc.id + "'\nrequested = '=" + tc.pin +
 				"'\nversion = '" + tc.pin + "'\n"
 			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
 				t.Fatalf("write cocoon.lock: %v", err)

@@ -177,6 +177,10 @@ artifacts under .devcontainer/. Plugin install scripts are inlined into
 the generated Dockerfile, so the build needs no external context
 beyond the project tree.
 
+When a cocoon.lock is present, it must match the config file (the same
+check as cocoon lock --check); otherwise gen stops and writes nothing.
+Run cocoon lock, then gen again.
+
 After generation, start the container yourself:
 
   docker compose -f .devcontainer/docker-compose.yml up -d
@@ -184,7 +188,7 @@ After generation, start the container yourself:
 …or open the project in VS Code and pick "Reopen in Container".`,
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory)",
-	"flag_gen_locked_usage":    `fail if any plugin uses "latest" without a lock-file entry (reproducible CI)`,
+	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -436,6 +440,10 @@ CI など非対話実行では --yes に加えて --service-name / --username
 生成済み Dockerfile に直接埋め込まれるため、ビルドにプロジェクトツリー外の
 外部コンテキストは不要です。
 
+cocoon.lock があるときは、設定ファイルと一致していなければなりません
+（cocoon lock --check と同じ検査）。一致しなければ gen は止まり、何も書きません。
+cocoon lock を走らせてから gen し直してください。
+
 生成後はコンテナを自分で起動してください:
 
   docker compose -f .devcontainer/docker-compose.yml up -d
@@ -443,7 +451,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ）",
-	"flag_gen_locked_usage":    `lock ファイルのエントリ無しで "latest" を使うプラグインがあれば失敗（再現性 CI 用）`,
+	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",

@@ -499,9 +499,11 @@ Optional. Overrides the lock file's name. `cocoon lock` writes it and
 name = "deps.lock"
 ```
 
-Omit the section to keep the default `cocoon.lock`. The name is metadata only —
-it is not part of the lock's `inputs_hash`, so renaming it does not trip
-`cocoon lock --check` or `cocoon gen --locked`.
+Omit the section to keep the default `cocoon.lock`. The name is not part of the
+lock's `inputs_hash`, so changing it does not make the lock out of date for
+`cocoon gen` or `cocoon lock --check`. Rename the file along with it: otherwise
+`cocoon gen` finds no lock and builds without it, and `cocoon gen --locked` and
+`cocoon lock --check` stop because the lock is missing.
 
 ---
 

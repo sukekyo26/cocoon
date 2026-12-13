@@ -90,7 +90,7 @@ cocoon init --yes \
 
 ## `cocoon gen`
 
-設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは生成 Dockerfile 内に直接埋め込まれるため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。
+設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは生成 Dockerfile 内に直接埋め込まれるため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。lock は設定ファイルと一致していなければならない — [`cocoon lock --check`](#cocoon-lock) と同じ検査。一致しないとき (前回の `cocoon lock` の後に pin・有効なプラグイン・`[plugins.options]` の値を変えた) や lock が壊れているとき、`cocoon gen` は同じ文・終了コード 2 で止まり、何も書かない。`cocoon lock` を走らせ直してから `cocoon gen` する。lock ファイルが無ければ `cocoon gen` は今までどおり動く。
 
 ### フラグ
 
@@ -98,7 +98,7 @@ cocoon init --yes \
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
 | `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: 設定ファイルのディレクトリ)。 |
-| `--locked` | bool | 有効なプラグインが `cocoon.lock` エントリ無しで `"latest"` を使っていれば失敗 (再現性 CI 用)。付けない場合、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
+| `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、有効なプラグインが `cocoon.lock` エントリ無しで `"latest"` を使うとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
 
 ### 例
 
@@ -152,11 +152,12 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 - `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
 - 再実行はべき等。`--upgrade` を渡さない限り、既に lock 済みのエントリは **ネットワークなし** で再利用される。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。
+- lock が記録する設定を変えたら、`cocoon lock` を走らせ直してから `cocoon gen` する: バージョン pin (手で、または [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で)、`[plugins].enable` へのプラグインの追加・削除、`[plugins.options]` の値。それまで `cocoon gen` は lock が一致しないので止まる。プラグインを外すだけ・`[plugins.options]` だけの変更はネットワーク不要 (記録済みの版を再利用する)。新しい版や新しく足したプラグインはネットワーク越しに解決する。
 - lock ファイル名は既定で `cocoon.lock`。設定ファイルの [`[lockfile].name`](configuration.ja.md#lockfile) で別の basename にできる（`cocoon lock` / `cocoon gen` 両方が従う）。
 
 ### `cocoon.lock`
 
-生成・コミットされる TOML ファイル。machine-owned なので **手で編集しない** — 代わりに `cocoon lock` を再実行する。トップレベルに `lock_version` (lock フォーマットのバージョン) と `inputs_hash` (有効プラグインとその制約のダイジェスト。`--check` と `cocoon gen --locked` が設定ファイルとのドリフト検出に使う) を持ち、続いて解決済みプラグインごとに 1 つの `[[plugins]]` エントリを持つ:
+生成・コミットされる TOML ファイル。machine-owned なので **手で編集しない** — 代わりに `cocoon lock` を再実行する。トップレベルに `lock_version` (lock フォーマットのバージョン) と `inputs_hash` (有効プラグインとその制約のダイジェスト。`cocoon gen` と `cocoon lock --check` が設定ファイルとのドリフト検出に使う) を持ち、続いて解決済みプラグインごとに 1 つの `[[plugins]]` エントリを持つ:
 
 | フィールド | 意味 |
 |---|---|
@@ -171,7 +172,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` 記録が一致しない、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (上流が checksum を公開するプラグインのとき)、のいずれか。`--check` を付けない `cocoon lock` は、欠けた checksum を lock 済みの版で取り直す。CI 向け。 |
+| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (上流が checksum を公開するプラグインのとき)、のいずれか。`--check` を付けない `cocoon lock` は、欠けた checksum を lock 済みの版で取り直す。CI 向け。 |
 | `--upgrade` | bool | `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は触らない。 |
 
 ### source なしプラグイン
@@ -301,6 +302,8 @@ $ cocoon plugin pin go 1.23.4
 $ cocoon plugin pin go 1.23.4 --write
 Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 ```
+
+プロジェクトに `cocoon.lock` があれば、続けて `cocoon lock` を走らせる。lock が新しい pin を記録するまで `cocoon gen` は止まる。
 
 `--write` は `[plugins].enable` 配列内の `<id>` 要素を upsert する — id が既に有効なら既存の `"<id>"` / `"<id>=..."` 要素を置換し、無ければ新しい要素を追加する — ほかは変えない。配列のほかの要素・コメント・並び、ファイルの残りは元のまま残る。`--method` を付けると、`[plugins.methods]` の `<id>` キーも同じように置換・追加する。書き出す前に結果を TOML として読み直して確かめる。
 

@@ -69,7 +69,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if err != nil {
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
-	requested, skipped := requestedSpecs(wctx)
+	requested, skipped := wctx.LockSpecs()
 	lockPath := lockfile.PathFor(wsPath, wctx.WS)
 	log := logx.New(stdout, stderr)
 	cat := i18n.New(i18n.Detect())
@@ -80,13 +80,10 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 		// gen's UnlockedLatestPlugins so it is not duplicated here.
 		log.Info(cat.Msg("lock_skipped_sourceless_latest", id, id))
 	}
-	existing, err := loadExistingLock(lockPath, opts.check, log, cat)
-	if err != nil {
-		return err
-	}
 	if opts.check {
-		return checkLock(log, cat, lockPath, existing, requested)
+		return checkLock(wctx, log, cat, lockPath, len(requested))
 	}
+	existing := loadExistingLock(lockPath, log, cat)
 	lock, err := buildLock(ctx, requested, existing, opts.upgrade, log, cat)
 	if err != nil {
 		return err
@@ -99,22 +96,19 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 }
 
 // loadExistingLock returns the current lock for reuse, with "no lock yet" as a
-// nil, non-error state. A malformed existing lock is fatal for --check (the lock
-// is broken and CI must catch it) but recoverable for a write: `cocoon lock`
-// owns and fully rewrites the file, so it warns and regenerates from scratch
-// (nil) rather than refusing to run over a corrupt file.
-func loadExistingLock(path string, check bool, log *logx.Logger, cat *i18n.Catalog) (*lockfile.Lock, error) {
+// nil, non-error state. `cocoon lock` owns and fully rewrites the file, so a
+// malformed existing lock warns and regenerates from scratch (nil) rather than
+// refusing to run over a corrupt file.
+func loadExistingLock(path string, log *logx.Logger, cat *i18n.Catalog) *lockfile.Lock {
 	l, err := lockfile.Load(path)
 	switch {
 	case err == nil:
-		return l, nil
+		return l
 	case lockfile.IsNotExist(err):
-		return nil, nil //nolint:nilnil // "no lock yet" is a valid, non-error state.
-	case check:
-		return nil, clihelpers.UsageErr("err_lockcmd_malformed_check", path, err)
+		return nil
 	default:
 		log.Warn(cat.Msg("lock_ignoring_malformed", path, err))
-		return nil, nil //nolint:nilnil // malformed-and-regenerating is a valid write-path state.
+		return nil
 	}
 }
 
