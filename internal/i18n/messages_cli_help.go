@@ -184,7 +184,7 @@ After generation, start the container yourself:
 …or open the project in VS Code and pick "Reopen in Container".`,
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory)",
-	"flag_gen_locked_usage":    `fail if any plugin uses "latest" without a lock-file entry (reproducible CI)`,
+	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -443,7 +443,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ）",
-	"flag_gen_locked_usage":    `lock ファイルのエントリ無しで "latest" を使うプラグインがあれば失敗（再現性 CI 用）`,
+	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",

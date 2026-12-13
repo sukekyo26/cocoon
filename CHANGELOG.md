@@ -90,6 +90,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   project or user directory without `plugin.toml` is named, and the error says
   when it hides a user or built-in plugin of the same id.
 
+- **BREAKING**: Change `cocoon gen` to stop, and write nothing, when
+  `cocoon.lock` no longer matches the config file, instead of building with the
+  lock's recorded version, checksums and `[plugins.options]` values. It applies
+  the same check as `cocoon lock --check`: a version pin, a plugin added to or
+  removed from `[plugins].enable`, or a `[plugins.options]` value changed since
+  the last `cocoon lock`. `cocoon gen`, `cocoon gen --locked` and
+  `cocoon lock --check` now stop with the same message and exit code 2, for a
+  malformed lock too. Run `cocoon lock`, then `cocoon gen`. `cocoon gen --locked`
+  also stops when there is no `cocoon.lock` and a plugin can be locked, and
+  `cocoon gen workspace` no longer reads the lock.
+
 - **BREAKING**: Change a plugin's `plugin.toml` to reject `HOME`, `USER`,
   `USERNAME` and any `COCOON_*` name in `[install.env]`,
   `[install].build_args` and `[install.extra_versions].<key>.env`, as

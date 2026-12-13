@@ -90,7 +90,7 @@ cocoon init --yes \
 
 ## `cocoon gen`
 
-Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts are inlined directly into the generated Dockerfile, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible.
+Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts are inlined directly into the generated Dockerfile, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible. The lock must match the config file — the same check as [`cocoon lock --check`](#cocoon-lock): when it does not (a pin, an enabled plugin or a `[plugins.options]` value changed since the last `cocoon lock`), or the lock is malformed, `cocoon gen` stops with the same message and exit code 2 and writes nothing. Re-run `cocoon lock`, then `cocoon gen`. Without a lock file, `cocoon gen` runs as before.
 
 ### Flags
 
@@ -98,7 +98,7 @@ Read the config file, resolve the layered plugin catalog (project ∪ user ∪ e
 |---|---|---|
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
 | `--output <dir>` | string | Project root to write artifacts under (default: directory of the config file). |
-| `--locked` | bool | Fail if any enabled plugin uses `"latest"` without a `cocoon.lock` entry (reproducible CI). Without it, such plugins warn and fall back to resolving the latest version at build time. |
+| `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when any enabled plugin uses `"latest"` without a `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
 
 ### Examples
 
@@ -151,6 +151,7 @@ See [`[code_workspace]` in `configuration.md`](configuration.md#code_workspace) 
 Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin to a concrete version (plus per-arch SHA256 checksums) over the network, and write `cocoon.lock` at the workspace root (next to the config file). `cocoon gen` then consumes `cocoon.lock` offline so the generated `.devcontainer/` is reproducible — same plugin versions, same checksums, no network call at generation time.
 
 - A `"latest"` constraint is frozen to the newest release. An `"=x.y.z"` exact pin keeps its version and gains recorded per-arch checksums.
+- Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, or a `[plugins.options]` value. Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network.
 - The lock file is named `cocoon.lock` by default; set [`[lockfile].name`](configuration.md#lockfile) in the config file to use a different basename (both `cocoon lock` and `cocoon gen` honor it).
 - Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed. `--upgrade` re-resolves `"latest"` constraints to the current newest release; exact pins never change.
 
@@ -171,7 +172,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | Flag | Type | Description |
 |---|---|---|
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
-| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` no longer matches, or an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose upstream publishes checksums). Plain `cocoon lock` fetches such a missing checksum at the locked version. For CI. |
+| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, or an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose upstream publishes checksums). Plain `cocoon lock` fetches such a missing checksum at the locked version. For CI. |
 | `--upgrade` | bool | Re-resolve `"latest"` constraints to the current newest release. Exact pins are untouched. |
 
 ### Sourceless plugins
@@ -301,6 +302,8 @@ $ cocoon plugin pin go 1.23.4
 $ cocoon plugin pin go 1.23.4 --write
 Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 ```
+
+If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops until the lock records the new pin.
 
 `--write` upserts the `<id>` element in the `[plugins].enable` array — replacing the existing `"<id>"` / `"<id>=..."` element if the id is already enabled, or appending a new one — and changes nothing else: the array's other elements, comments and layout, and the rest of the file, stay as they were. With `--method`, it replaces or adds the `<id>` key under `[plugins.methods]` the same way. The result is read back as TOML before it is written.
 

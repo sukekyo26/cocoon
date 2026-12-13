@@ -75,6 +75,14 @@ cocoon の主要な変更を記録します。フォーマットは
   `plugin.toml` の無いプロジェクトかユーザーのディレクトリは名指しし、同じ id のユーザーか
   組み込みのプラグインを隠しているときはそう言う。
 
+- **BREAKING**: `cocoon.lock` が設定ファイルと一致しないとき、`cocoon gen` が lock に記録した版・
+  checksum・`[plugins.options]` の値で作らず、止まって何も書かないように変更。`cocoon lock --check`
+  と同じ検査で、前回の `cocoon lock` の後にバージョン pin・`[plugins].enable` へのプラグインの
+  追加と削除・`[plugins.options]` の値を変えたときに当たる。`cocoon gen`・`cocoon gen --locked`・
+  `cocoon lock --check` は、壊れた lock でも、同じ文・終了コード 2 で止まる。`cocoon lock` を
+  走らせてから `cocoon gen` する。`cocoon gen --locked` は、`cocoon.lock` が無く lock できる
+  プラグインがあるときにも止まる。`cocoon gen workspace` は lock を読まなくなった。
+
 - **BREAKING**: プラグインの `plugin.toml` の `[install.env]`・`[install].build_args`・
   `[install.extra_versions].<key>.env` で、`HOME`・`USER`・`USERNAME` と `COCOON_*` の名前を
   拒むように変更。`[container.env]` と同じく、これらは cocoon かコンテナのユーザーが決める。
