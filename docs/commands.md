@@ -302,7 +302,7 @@ $ cocoon plugin pin go 1.23.4 --write
 Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 ```
 
-`--write` upserts the `<id>` element in the `[plugins].enable` array — replacing the existing `"<id>"` / `"<id>=..."` element if the id is already enabled, or appending a new one — and re-emits the array in canonical multi-line style (one element per line). Comments and blank lines elsewhere in the file are preserved.
+`--write` upserts the `<id>` element in the `[plugins].enable` array — replacing the existing `"<id>"` / `"<id>=..."` element if the id is already enabled, or appending a new one — and changes nothing else: the array's other elements, comments and layout, and the rest of the file, stay as they were. With `--method`, it replaces or adds the `<id>` key under `[plugins.methods]` the same way. The result is read back as TOML before it is written.
 
 **Flags:**
 
@@ -316,6 +316,7 @@ Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 - A pin only makes sense for plugins whose `[version].version_capable = true`. The element's version is ignored at `gen` time for non-version-capable plugins.
 - Checksums are not pinned here. They are recorded in `cocoon.lock` by `cocoon lock`; until then the install script's fallback verifies each download against the checksum the upstream publishes with the release.
 - `--write` requires a discoverable config file from cwd; without `--write`, the command works from anywhere because it only resolves the layered FS for id validation.
+- `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, dotted keys such as `plugins.enable = …`, `[[plugins]]`), lists an id twice in `enable`, or is not valid TOML, `--write` refuses with a usage error that names the key, the line and the form to write instead, and leaves the file unchanged.
 - `--write` refuses with a usage error if the config file still contains a `[plugins.versions]` section (the removed schema). Migrate each pin into the `[plugins].enable` array first — turn an inline-table pin like `go = { pin = "1.23.4" }` into the element `"go=1.23.4"` and delete the `[plugins.versions]` section — then re-run, or edit the config file manually.
 
 ### `cocoon plugin scaffold <id>`

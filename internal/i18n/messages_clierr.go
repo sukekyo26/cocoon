@@ -510,7 +510,7 @@ var cliErrJA = map[string]string{
 	"err_pin_not_in_layer":                         "プラグイン %q はどのレイヤーにも存在しません (cocoon plugin list で確認してください)",
 	"err_pin_not_version_capable":                  "プラグイン %q は version_capable ではないため pin できません (\"%s=<version>\" の enable エントリは cocoon gen で拒否されます)",
 	"err_pin_write_needs_workspace":                "--write には探索可能な設定ファイル (cocoon.toml または workspace.toml) が必要です (cocoon プロジェクト内で実行してください)",
-	"err_pin_write_refused":                        "%v (in %s)。ファイルは変更していません",
+	"err_pin_write_refused":                        "%v（%s）。ファイルは変更していません",
 	"err_plugincmd_scaffold_too_many_args":         "scaffold は位置引数 <id> を最大 1 つまで受け付けますが、%d 個指定されました",
 	"err_plugincmd_unknown_subcommand":             "不明なサブコマンド %q です",
 	"err_pluginlist_invalid_source":                "--source は %q / %q / %q のいずれかを指定してください",

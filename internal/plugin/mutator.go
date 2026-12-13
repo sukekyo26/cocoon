@@ -94,7 +94,8 @@ func upsertPinBytes(src []byte, id, entry, method string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := doc.check(method != "", id); err != nil {
+	err = doc.check(method != "", id)
+	if err != nil {
 		return nil, err
 	}
 	out, err := doc.upsertEnable(id, entry)
@@ -119,10 +120,6 @@ func invalidTOMLError(err error) error {
 	if errors.As(err, &derr) {
 		row, col := derr.Position()
 		return fmt.Errorf("%w (line %d, column %d): %w", ErrPinInvalidTOML, row, col, err)
-	}
-	var perr *unstable.ParserError
-	if errors.As(err, &perr) {
-		return fmt.Errorf("%w: %w", ErrPinInvalidTOML, err)
 	}
 	return fmt.Errorf("%w: %w", ErrPinInvalidTOML, err)
 }
@@ -163,7 +160,7 @@ func (kv keyValue) path() []string {
 }
 
 func scanDoc(src []byte) (*tomlDoc, error) {
-	doc := &tomlDoc{src: src}
+	doc := &tomlDoc{src: src, tables: nil, kvs: nil}
 	var p unstable.Parser
 	p.Reset(src)
 	var cur []string
@@ -182,7 +179,7 @@ func scanDoc(src []byte) (*tomlDoc, error) {
 			kv := keyValue{
 				table: cur, tableIdx: curIdx, key: key,
 				start: int(e.Raw.Offset), end: int(e.Raw.Offset + e.Raw.Length),
-				keyEnd: end, kind: v.Kind,
+				keyEnd: end, kind: v.Kind, str: "", elems: nil,
 			}
 			switch v.Kind {
 			case unstable.String:
@@ -247,11 +244,12 @@ func (d *tomlDoc) headerLine(t tableHeader) int {
 }
 
 func unsupported(format string, args ...any) error {
-	return fmt.Errorf("%w: "+format, append([]any{ErrPinUnsupportedForm}, args...)...)
+	return fmt.Errorf("%w: %s", ErrPinUnsupportedForm, fmt.Sprintf(format, args...))
 }
 
 const (
 	fixPlugins = "write it as a [plugins] table header with enable = [ … ] under it"
+	fixEnable  = "write enable = [ … ] under the [plugins] header"
 	fixMethods = `move its entries under a [plugins.methods] table header, one <id> = "<method>" per line`
 )
 
@@ -266,17 +264,8 @@ func (d *tomlDoc) check(withMethods bool, id string) error {
 	if err := d.checkSpellings(withMethods); err != nil {
 		return err
 	}
-	for _, t := range d.tables {
-		switch {
-		case t.array && hasPrefixFold(t.path, "plugins") && len(t.path) == 1:
-			return unsupported("line %d writes [plugins] as an array of tables ([[plugins]]); %s", d.headerLine(t), fixPlugins)
-		case hasPrefixFold(t.path, "plugins", "enable"):
-			return unsupported("line %d writes [plugins].enable as a table header; write enable = [ … ] under the [plugins] header", d.headerLine(t))
-		case withMethods && t.array && eqFold(t.path, "plugins", "methods"):
-			return unsupported("line %d writes [plugins.methods] as an array of tables ([[plugins.methods]]); %s", d.headerLine(t), fixMethods)
-		case withMethods && hasPrefixFold(t.path, "plugins", "methods") && len(t.path) > 2:
-			return unsupported("line %d writes a table below [plugins.methods]; %s", d.headerLine(t), fixMethods)
-		}
+	if err := d.checkTables(withMethods); err != nil {
+		return err
 	}
 	for _, kv := range d.kvs {
 		if err := d.checkKV(kv, withMethods, id); err != nil {
@@ -284,6 +273,23 @@ func (d *tomlDoc) check(withMethods bool, id string) error {
 		}
 	}
 	return d.checkEnableElems()
+}
+
+func (d *tomlDoc) checkTables(withMethods bool) error {
+	for _, t := range d.tables {
+		ln := d.headerLine(t)
+		switch {
+		case t.array && hasPrefixFold(t.path, "plugins") && len(t.path) == 1:
+			return unsupported("line %d writes [plugins] as an array of tables ([[plugins]]); %s", ln, fixPlugins)
+		case hasPrefixFold(t.path, "plugins", "enable"):
+			return unsupported("line %d writes [plugins].enable as a table header; %s", ln, fixEnable)
+		case withMethods && t.array && eqFold(t.path, "plugins", "methods"):
+			return unsupported("line %d writes [plugins.methods] as an array of tables; %s", ln, fixMethods)
+		case withMethods && hasPrefixFold(t.path, "plugins", "methods") && len(t.path) > 2:
+			return unsupported("line %d writes a table below [plugins.methods]; %s", ln, fixMethods)
+		}
+	}
+	return nil
 }
 
 func (d *tomlDoc) checkLegacy() error {
@@ -308,7 +314,7 @@ func (d *tomlDoc) checkSpellings(withMethods bool) error {
 	if withMethods {
 		names = append(names, []string{"plugins", "methods"})
 	}
-	var paths [][]string
+	paths := make([][]string, 0, len(d.tables)+len(d.kvs))
 	for _, t := range d.tables {
 		paths = append(paths, t.path)
 	}
@@ -344,16 +350,18 @@ func (d *tomlDoc) checkKV(kv keyValue, withMethods bool, id string) error {
 		return unsupported("line %d writes [plugins] as %s; %s", ln, formOf(kv, 1), fixPlugins)
 	case hasPrefixFold(full, "plugins", "enable"):
 		if !eqFold(kv.table, "plugins") || len(kv.key) != 1 {
-			return unsupported("line %d writes [plugins].enable as a dotted key; write enable = [ … ] under the [plugins] header", ln)
+			return unsupported("line %d writes [plugins].enable as a dotted key; %s", ln, fixEnable)
 		}
 		if kv.kind != unstable.Array {
-			return unsupported(`line %d writes [plugins].enable as a %s; write it as an array of strings, such as enable = ["go=1.23.4"]`, ln, kindName(kv.kind))
+			return unsupported("line %d writes [plugins].enable as a %s; write it as an array of strings, such as %s",
+				ln, kindName(kv.kind), `enable = ["go=1.23.4"]`)
 		}
 	case withMethods && hasPrefixFold(full, "plugins", "methods") && !eqFold(kv.table, "plugins", "methods"):
 		return unsupported("line %d writes [plugins].methods as %s; %s", ln, formOf(kv, 2), fixMethods)
 	case withMethods && eqFold(kv.table, "plugins", "methods") && kv.key[0] == id:
 		if len(kv.key) != 1 || kv.kind != unstable.String {
-			return unsupported(`line %d sets [plugins.methods] %s to something other than a string; write it as %s = "<method>"`, ln, id, id)
+			return unsupported("line %d sets [plugins.methods] %s to something other than a string; write it as %s = %q",
+				ln, id, id, "<method>")
 		}
 	}
 	return nil
@@ -367,11 +375,16 @@ func (d *tomlDoc) checkEnableElems() error {
 	lines := map[string]int{}
 	for _, e := range kv.elems {
 		if e.kind != unstable.String {
-			return unsupported(`line %d has a %s in [plugins].enable; write every element as a string, such as "go=1.23.4"`, d.line(e.start), kindName(e.kind))
+			return unsupported("line %d has a %s in [plugins].enable; write every element as a string, such as %q",
+				d.line(e.start), kindName(e.kind), "go=1.23.4")
 		}
 		eid := enableEntryID(e.str)
 		if first, ok := lines[eid]; ok {
-			return unsupported("[plugins].enable lists %s more than once (lines %d and %d); keep one element for it", eid, first, d.line(e.start))
+			where := fmt.Sprintf("lines %d and %d", first, d.line(e.start))
+			if first == d.line(e.start) {
+				where = fmt.Sprintf("line %d", first)
+			}
+			return unsupported("[plugins].enable lists %s more than once (%s); keep one element for it", eid, where)
 		}
 		lines[eid] = d.line(e.start)
 	}
@@ -609,7 +622,7 @@ func fileEOL(src []byte) string {
 // [plugins].enable's id element and, when method != "", [plugins.methods]
 // <id> changed. before is modified.
 //
-// LIMIT: a NaN anywhere in the file never compares equal under reflect.DeepEqual, so such a file always fails here; compare NaNs as equal if a config ever needs one.
+// LIMIT: a NaN anywhere never DeepEquals itself, so such a file always fails; compare NaNs as equal if needed.
 func verifyPinEdit(before map[string]any, out []byte, id, entry, method string) error {
 	var after map[string]any
 	if err := toml.Unmarshal(out, &after); err != nil {
@@ -617,7 +630,10 @@ func verifyPinEdit(before map[string]any, out []byte, id, entry, method string) 
 	}
 	plugins := childTable(before, "plugins")
 	enKey := foldKey(plugins, "enable")
-	list, _ := plugins[enKey].([]any)
+	var list []any
+	if l, ok := plugins[enKey].([]any); ok {
+		list = l
+	}
 	replaced := false
 	for i, e := range list {
 		if s, ok := e.(string); ok && enableEntryID(s) == id {
@@ -634,7 +650,8 @@ func verifyPinEdit(before map[string]any, out []byte, id, entry, method string) 
 		childTable(plugins, "methods")[id] = method
 	}
 	if !reflect.DeepEqual(after, before) {
-		return fmt.Errorf("%w: values other than [plugins].enable %q and [plugins.methods] %s changed", ErrPinWriteVerify, entry, id)
+		return fmt.Errorf("%w: values other than [plugins].enable %q and [plugins.methods] %s changed",
+			ErrPinWriteVerify, entry, id)
 	}
 	return nil
 }

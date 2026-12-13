@@ -130,6 +130,15 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- `[plugins]`・`[plugins.methods]` をインラインの表やドット付きのキーで書いたとき、
+  見出しに空白や引用があるとき、`enable` の配列にコメント・`'リテラル'`・
+  `"""複数行"""` の文字列があるときに、`cocoon plugin pin --write` が成功を報告しながら、
+  読めない、または有効になるプラグインが変わった `cocoon.toml` を書いていたのを修正。
+  pin した要素と `[plugins.methods]` のキーだけを置換・追加し、コメントと並びは残し、
+  書く前に結果を読み直す。書き換えられない形、`enable` に 2 回ある id、TOML として
+  読めないファイルは、行と書き直す形を言って止め、ファイルは変えない。
+  [`docs/commands.ja.md`](commands.ja.md) を参照。
+
 - 同じコンテナのパスへの 2 つのマウント（`[[mounts]]`・`[home_files]`・`[volumes]`・
   作業ディレクトリ・Docker のソケット・cocoon 自身の `~/.local`・`~/.cocoon`）の片方を
   Docker Compose が黙って捨てること、またバインドマウントが `[[container.skel]]` の

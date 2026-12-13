@@ -152,6 +152,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix `cocoon plugin pin --write` reporting success while writing a
+  `cocoon.toml` that no longer parses, or that enables a different set of
+  plugins, when `[plugins]` or `[plugins.methods]` was written as an inline
+  table or with dotted keys, a header had spaces or quotes, or the `enable`
+  array held a comment, a `'literal'` or a `"""multi-line"""` string. It now
+  replaces or adds only the pinned element and the `[plugins.methods]` key,
+  keeping comments and layout, and reads the result back before writing.
+  Forms it cannot edit, an id listed twice in `enable`, and files that are not
+  valid TOML are refused with the line and the form to write instead, and the
+  file is left unchanged. See [`docs/commands.md`](docs/commands.md).
+
 - Fix `cocoon gen` letting Docker Compose silently drop one of two mounts at
   the same container path (`[[mounts]]`, `[home_files]`, `[volumes]`, the
   workspace, the Docker socket and cocoon's own `~/.local` / `~/.cocoon`), and

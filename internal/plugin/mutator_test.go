@@ -96,8 +96,8 @@ func TestUpsertPinRejectsEmptyArgs(t *testing.T) {
 }
 
 // Whitespace-only "blank" lines (e.g. "  " or "\t") after the enable array
-// must round-trip verbatim through the replace path. The renderLines re-emit
-// must preserve the exact blank-line whitespace, not normalize it to empty.
+// must round-trip verbatim through the replace path, not be normalized to
+// empty.
 func TestUpsertPinReplacePreservesWhitespaceBlankLines(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "ws.toml")
@@ -141,7 +141,7 @@ func TestUpsertPinPreservesTrailingBlankLines(t *testing.T) {
 }
 
 // A workspace.toml that came in without a trailing newline must come back
-// without one. Regression guard for the renderLines newline convention.
+// without one.
 func TestUpsertPinPreservesNoTrailingNewline(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "ws.toml")
