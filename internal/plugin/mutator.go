@@ -18,6 +18,23 @@ var ErrPinLineEmptyID = errors.New("UpsertPinAndMethod: empty id")
 // ErrPinLineEmptyRef is returned by UpsertPinAndMethod when called with an empty spec.
 var ErrPinLineEmptyRef = errors.New("UpsertPinAndMethod: empty spec")
 
+// ErrPinInvalidTOML is returned when the config file does not decode as TOML
+// (syntax errors, a table or key defined twice, a byte order mark). The file
+// is not modified.
+var ErrPinInvalidTOML = errors.New("the config file is not valid TOML")
+
+// ErrPinUnsupportedForm is returned when the config file writes [plugins],
+// its enable array or [plugins.methods] in a form --write does not rewrite.
+// The error text names the key, the line and the form to rewrite it to; the
+// file is not modified.
+var ErrPinUnsupportedForm = errors.New("cannot rewrite the config file")
+
+// ErrPinWriteVerify is returned when the rewritten file does not read back as
+// the original with only the pinned values changed. It marks a bug in the
+// mutator, not in the user's file; nothing is written.
+var ErrPinWriteVerify = errors.New(
+	"cocoon could not rewrite the config file safely and left it unchanged; edit it by hand and report this as a bug")
+
 // sectionHeaderRE matches a TOML table header: `[name.space]` with optional
 // surrounding whitespace and a trailing comment.
 var sectionHeaderRE = regexp.MustCompile(`^\s*\[([A-Za-z0-9_.-]+)\]\s*(#.*)?$`)
