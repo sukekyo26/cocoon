@@ -335,15 +335,6 @@ func TestPluginContracts(t *testing.T) {
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
 		{
-			id: "deno", name: "Deno",
-			requiresRoot: true, versionCapable: true, firstVolume: "deno",
-			mustContain: []string{
-				"deno", "DENO_ARCH", "github.com/denoland/deno", "sha256sum -c -", ".sha256sum",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "unzip",
-			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), "api.github.com", "| jq "),
-		},
-		{
 			id: "opentofu", name: "OpenTofu",
 			requiresRoot: true, versionCapable: true, verify: "pgp",
 			mustContain: []string{

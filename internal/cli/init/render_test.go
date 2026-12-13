@@ -371,18 +371,6 @@ func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 				"CARGO_INSTALL_ROOT = \"$HOME",
 			},
 		},
-		{
-			image: "denoland/deno",
-			wantContains: []string{
-				"on the denoland/deno image.",
-				"for `deno install <script>`",
-				"[container.shell.env]\n" +
-					"PATH = \"$HOME/.deno/bin:$PATH\"\n",
-				"[container.env]\n" +
-					"DENO_INSTALL_ROOT = \"/home/${USERNAME}/.deno\"\n" +
-					"PATH = \"$PATH:/home/${USERNAME}/.deno/bin\"\n",
-			},
-		},
 	}
 	cat := i18n.New(i18n.LangEN)
 	for _, tc := range cases {
@@ -567,13 +555,6 @@ func TestRenderWorkspaceToml_ImagePathFix_VolumesPerImage(t *testing.T) {
 				`rustup = "/home/${USERNAME}/.rustup"`,
 			},
 		},
-		{
-			image: "denoland/deno",
-			wantContains: []string{
-				"[volumes]\n" +
-					"deno = \"/home/${USERNAME}/.deno\"\n",
-			},
-		},
 	}
 	cat := i18n.New(i18n.LangEN)
 	for _, tc := range cases {
@@ -756,12 +737,6 @@ func TestRenderWorkspaceToml_ImagePathFix_Volumes_RoundTripParse(t *testing.T) {
 		{
 			image:   "python",
 			wantVol: nil,
-		},
-		{
-			image: "denoland/deno",
-			wantVol: map[string]string{
-				"deno": "/home/${USERNAME}/.deno",
-			},
 		},
 	}
 	cat := i18n.New(i18n.LangEN)

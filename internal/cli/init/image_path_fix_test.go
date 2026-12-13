@@ -13,18 +13,17 @@ import (
 )
 
 // TestImagePathFixApplies_MatchesLanguageImagesOnly pins that the gate
-// covers exactly the language base images (node, python, golang, rust,
-// denoland/deno) and nothing else in SupportedImages.
+// covers exactly the language base images (node, python, golang, rust)
+// and nothing else in SupportedImages.
 func TestImagePathFixApplies_MatchesLanguageImagesOnly(t *testing.T) {
 	t.Parallel()
 	wantApply := map[string]bool{
-		"ubuntu":        false,
-		"debian":        false,
-		"node":          true,
-		"python":        true,
-		"golang":        true,
-		"rust":          true,
-		"denoland/deno": true,
+		"ubuntu": false,
+		"debian": false,
+		"node":   true,
+		"python": true,
+		"golang": true,
+		"rust":   true,
 	}
 	for image, want := range wantApply {
 		if got := imagePathFixApplies(image); got != want {
@@ -97,7 +96,6 @@ func TestImagePathFixFor_KeyShape(t *testing.T) {
 		{"python", []string{"PATH"}, []string{"PATH"}, "pip install --user <pkg>"},
 		{"golang", []string{"PATH"}, []string{"GOPATH", "PATH"}, "go install <pkg>@latest"},
 		{"rust", []string{"PATH"}, []string{"CARGO_INSTALL_ROOT", "PATH"}, "cargo install <pkg>"},
-		{"denoland/deno", []string{"PATH"}, []string{"DENO_INSTALL_ROOT", "PATH"}, "deno install <script>"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.image, func(t *testing.T) {
@@ -132,7 +130,7 @@ func TestImagePathFixFor_KeyShape(t *testing.T) {
 // in user shells unchanged.
 func TestImagePathFixFor_ValuesUseHomeAndPATHReferences(t *testing.T) {
 	t.Parallel()
-	for _, image := range []string{"node", "python", "golang", "rust", "denoland/deno"} {
+	for _, image := range []string{"node", "python", "golang", "rust"} {
 		fix := imagePathFixFor(image)
 		for _, e := range fix.Entries {
 			if e.Key == "PATH" {
@@ -268,16 +266,15 @@ func TestImagePathFix_VolumePathsAreContainerAbsolute(t *testing.T) {
 // python is intentionally absent from this map: it has no Volumes
 // because $HOME/.local is already covered by the reserved `local:`
 // named volume, and no `python` plugin exists in the catalog (python is
-// apt-installed). denoland/deno → deno, golang → go, etc.
+// apt-installed). golang → go, etc.
 func TestImagePathFix_VolumesMatchPluginCatalog(t *testing.T) {
 	t.Parallel()
 	// imageToPluginID maps each image-path-fix image to the catalog plugin
 	// id that ships the same language toolchain. python is omitted by design.
 	imageToPluginID := map[string]string{
-		"node":          "node",
-		"golang":        "go",
-		"rust":          "rust",
-		"denoland/deno": "deno",
+		"node":   "node",
+		"golang": "go",
+		"rust":   "rust",
 	}
 	src, err := plugin.CatalogFS()
 	if err != nil {

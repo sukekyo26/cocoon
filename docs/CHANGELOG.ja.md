@@ -128,6 +128,14 @@ cocoon の主要な変更を記録します。フォーマットは
   ホストのファイルに `prefix=` の行を足すまで、ユーザーの `npm install -g` は `EACCES` で
   失敗する。[`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照。
 
+### 削除
+
+- **BREAKING**: `deno` プラグインとベースイメージ `denoland/deno` を削除。`image = "denoland/deno"` は
+  `cocoon gen` と `cocoon init --image` で誤りになる。`[plugins].enable` に `deno` を残すと
+  警告だけで Deno の無いイメージになるので、消すか、cocoon v0.20.0 の
+  `internal/plugin/catalog/deno/` を `~/.cocoon/plugins/deno/` か `.cocoon/plugins/deno/` に
+  写し（[`docs/plugins.ja.md`](plugins.ja.md)）、別のベースイメージと一緒に使う。
+
 ### 修正
 
 - `[plugins]`・`[plugins.methods]` をインラインの表やドット付きのキーで書いたとき、
@@ -167,12 +175,12 @@ cocoon の主要な変更を記録します。フォーマットは
   `cocoon init --force` をやり直すか、項を足す。`[container.shell.env]` に残った
   `NPM_CONFIG_PREFIX` に害は無い。
 
-- `cocoon init` の PATH 自動設定を入れた `golang`・`rust`・`denoland/deno` イメージで、
-  `go install`・`cargo install`・`deno install -g` がユーザーのボリュームに入らない不具合を
+- `cocoon init` の PATH 自動設定を入れた `golang`・`rust` イメージで、
+  `go install`・`cargo install` がユーザーのボリュームに入らない不具合を
   修正。`go install` はイメージの `/go/bin` に、対話シェルの外の `cargo install` は
-  `/usr/local/cargo/bin` に入り、どちらもコンテナを作り直すと消え、`deno install -g` は
-  permission denied で失敗していた。`cocoon init` は `[container.env]` に `GOPATH`・
-  `CARGO_INSTALL_ROOT`・`DENO_INSTALL_ROOT` をユーザーのホームの下のディレクトリで書き、
+  `/usr/local/cargo/bin` に入り、どちらもコンテナを作り直すと消えていた。
+  `cocoon init` は `[container.env]` に `GOPATH`・`CARGO_INSTALL_ROOT` を
+  ユーザーのホームの下のディレクトリで書き、
   どのシェルからもそこに入るようにし、`[container.shell.env]` に `CARGO_INSTALL_ROOT` を
   書かなくなった。これらは root にも見え、root で入れると root の物が残り、ユーザーの次の
   install が失敗することがある ([`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照)。
@@ -194,7 +202,7 @@ cocoon の主要な変更を記録します。フォーマットは
   `[install.ENV]` の両方に書くなど、同じキーを 2 度書くと、`cocoon gen` はそのキーを挙げて止まる。
 
 - 言語イメージの user-local の PATH 自動設定で入れたツール (`npm install -g`・
-  `pip install --user`・`go install`・`cargo install`・`deno install`) が、
+  `pip install --user`・`go install`・`cargo install`) が、
   対話シェルでしか見つからない不具合を修正。`cocoon init` は `[container.env]` にも、
   bin ディレクトリをイメージの `PATH` の後ろに足す行を書くようにした。スクリプト・
   `bash -c`・`postCreateCommand`・`docker exec` でも見つかる。対話シェルでは今までどおり

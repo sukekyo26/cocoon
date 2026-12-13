@@ -11,8 +11,8 @@
 #   COCOON          absolute path to the cocoon binary
 #   PRESET          one of: minimal | single | amd64-full | arm64-full
 #   PLUGIN          (single preset only) the one catalog plugin id to build
-#   IMAGE           base image id (e.g. ubuntu, debian, denoland/deno)
-#   IMAGE_VERSION   image tag (e.g. 26.04, debian-2.8.2)
+#   IMAGE           base image id (e.g. ubuntu, debian, node)
+#   IMAGE_VERSION   image tag (e.g. 26.04, 26-bookworm-slim)
 #
 # Optional env:
 #   SUDO_MODE       sudo posture to exercise, mirroring `cocoon init --sudo`:
@@ -152,7 +152,6 @@ pin_entries=(
   codex=0.135.0
   copilot-cli=1.0.47
   dart=3.12.0
-  deno=2.7.14
   docker-buildx=0.24.0
   flutter=3.44.0
   gitleaks=8.30.1
@@ -509,8 +508,7 @@ esac
 #     base FROM layer differs entirely between images AND between
 #     architectures of the same image (amd64 ubuntu vs arm64 ubuntu both
 #     run in the push matrix), so a shared scope would have ~0% hit
-#     rate while paying the write contention. `${IMAGE//\//-}` slugifies
-#     "denoland/deno" -> "denoland-deno" so the scope is a flat string.
+#     rate while paying the write contention.
 #   - amd64-full / arm64-full: per-preset (`e2e-<preset>`). Both ride on
 #     debian 12 and benefit from sharing the apt prelude across runs
 #     of the same preset; the preset name already encodes the arch.
@@ -523,7 +521,7 @@ esac
 #     do not thrash one shared scope; the two pin modes of the same plugin
 #     in one job share the base+apt prelude via the local buildkit cache.
 case "$PRESET" in
-  minimal) cache_scope="e2e-minimal-${arch}-${IMAGE//\//-}" ;;
+  minimal) cache_scope="e2e-minimal-${arch}-${IMAGE}" ;;
   single) cache_scope="e2e-single-${PLUGIN}-${arch}-${PIN_MODE}" ;;
   *) cache_scope="e2e-${PRESET}-${PIN_MODE}" ;;
 esac
@@ -675,7 +673,7 @@ if [ "$npm_prefix_rc" -ne 0 ]; then
   exit 1
 fi
 
-# The user's go install, cargo install and deno install land in the user's
+# The user's go install and cargo install land in the user's
 # home from sh -c and bash -c, the image's install-root variables name the
 # user's dirs, those dirs hold nothing of root's, and the image's rustup
 # updates. Each tool is skipped when the image does not have it.

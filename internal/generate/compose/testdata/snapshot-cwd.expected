@@ -25,7 +25,7 @@ services:
       - "cargo:/home/testuser/.cargo"
       - "rustup:/home/testuser/.rustup"
       - "go:/home/testuser/go"
-      - "deno:/home/testuser/.deno"
+      - "bun:/home/testuser/.bun"
     tmpfs:
       - "/run/cocoon:mode=0711"
     ports:
@@ -81,5 +81,5 @@ volumes:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_rustup"
   go:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_go"
-  deno:
-    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_deno"
+  bun:
+    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_bun"

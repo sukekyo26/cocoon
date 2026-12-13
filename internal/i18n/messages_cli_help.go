@@ -149,9 +149,9 @@ to drive non-interactively from CI.`,
 	"flag_init_no_certificates_usage": "skip the [certificates] section (default off)",
 	"flag_init_sudo_usage":            "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (build secret); none: no_new_privileges = true (disables sudo)",
 	"flag_init_image_path_fix_usage": "force the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust|denoland/deno; default on for those)",
+		"(requires --image=node|python|golang|rust; default on for those)",
 	"flag_init_no_image_path_fix_usage": "skip the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust|denoland/deno)",
+		"(requires --image=node|python|golang|rust)",
 	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
 	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
@@ -409,9 +409,9 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_no_certificates_usage": "[certificates] セクションをスキップ（既定 off）",
 	"flag_init_sudo_usage":            "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（build secret）/ none: no_new_privileges = true（sudo 無効化）",
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定を強制有効化" +
-		"（--image=node|python|golang|rust|denoland/deno が必須。それらは既定 on）",
+		"（--image=node|python|golang|rust が必須。それらは既定 on）",
 	"flag_init_no_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定をスキップ" +
-		"（--image=node|python|golang|rust|denoland/deno が必須）",
+		"（--image=node|python|golang|rust が必須）",
 	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
 	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +

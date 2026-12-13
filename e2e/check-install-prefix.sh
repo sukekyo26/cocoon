@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Fail when go install, cargo install or deno install as the container user
+# Fail when go install or cargo install as the container user
 # does not land under the user's home from a non-interactive sh -c and
 # bash -c (which, like docker exec, read no rc file), when the image sets an install-root
-# variable (GOPATH, CARGO_INSTALL_ROOT, DENO_INSTALL_ROOT) to anything but the
+# variable (GOPATH, CARGO_INSTALL_ROOT) to anything but the
 # user's dir, when a volume-backed dir of these tools already holds a
 # root-owned entry in the built image, or when the user's rustup update
 # fails with the image's rustup. Installs local sources only (no registry).
@@ -114,15 +114,6 @@ if has cargo; then
   fi
 else
   echo "check-install-prefix: no cargo in the image, skipped"
-fi
-
-if has deno; then
-  check_var deno DENO_INSTALL_ROOT "$home/.deno"
-  check_owner deno "$home/.deno"
-  printf '%s\n' 'console.log("ok")' >"$work/check.ts" && chmod a+r "$work/check.ts" || exit 2
-  check_install deno DENO_INSTALL_ROOT "$home/.deno/bin" cocoon-deno "deno install -q -g -n \"\$1\" $work/check.ts"
-else
-  echo "check-install-prefix: no deno in the image, skipped"
 fi
 
 exit "$fail"
