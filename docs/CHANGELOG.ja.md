@@ -82,6 +82,7 @@ cocoon の主要な変更を記録します。フォーマットは
   `cocoon lock --check` は、壊れた lock でも、同じ文・終了コード 2 で止まる。`cocoon lock` を
   走らせてから `cocoon gen` する。`cocoon gen --locked` は、`cocoon.lock` が無く lock できる
   プラグインがあるときにも止まる。`cocoon gen workspace` は lock を読まなくなった。
+  `cocoon plugin pin --write` は、プロジェクトに lock があれば続けて `cocoon lock` を走らせるよう言う。
 
 - **BREAKING**: プラグインの `plugin.toml` の `[install.env]`・`[install].build_args`・
   `[install.extra_versions].<key>.env` で、`HOME`・`USER`・`USERNAME` と `COCOON_*` の名前を

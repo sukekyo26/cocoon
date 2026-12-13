@@ -99,7 +99,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   `cocoon lock --check` now stop with the same message and exit code 2, for a
   malformed lock too. Run `cocoon lock`, then `cocoon gen`. `cocoon gen --locked`
   also stops when there is no `cocoon.lock` and a plugin can be locked, and
-  `cocoon gen workspace` no longer reads the lock.
+  `cocoon gen workspace` no longer reads the lock. `cocoon plugin pin --write`
+  now says to run `cocoon lock` next when the project has a lock.
 
 - **BREAKING**: Change a plugin's `plugin.toml` to reject `HOME`, `USER`,
   `USERNAME` and any `COCOON_*` name in `[install.env]`,
