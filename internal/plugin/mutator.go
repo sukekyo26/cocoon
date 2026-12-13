@@ -121,7 +121,9 @@ func invalidTOMLError(err error) error {
 	var derr *toml.DecodeError
 	if errors.As(err, &derr) {
 		row, col := derr.Position()
-		return &PinWriteError{Err: ErrPinInvalidTOML, Code: "err_pin_invalid_toml", Args: []any{row, col, derr.Error()}, Fix: ""}
+		return &PinWriteError{
+			Err: ErrPinInvalidTOML, Code: "err_pin_invalid_toml", Args: []any{row, col, derr.Error()}, Fix: "",
+		}
 	}
 	return &PinWriteError{Err: ErrPinInvalidTOML, Code: "err_pin_invalid_toml_nopos", Args: []any{err.Error()}, Fix: ""}
 }
