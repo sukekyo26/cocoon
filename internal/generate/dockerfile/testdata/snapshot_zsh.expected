@@ -168,7 +168,7 @@ RUN mkdir -p /home/${USERNAME}/.aws /home/${USERNAME}/.cargo /home/${USERNAME}/.
 # Install Docker CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Docker CLI (client only, to use host Docker daemon via socket mount)
 # https://github.com/docker/cli
@@ -211,7 +211,7 @@ COCOON_PLUGIN_EOF
 # Install GitHub CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install GitHub CLI (https://github.com/cli/cli)
 set -euo pipefail
@@ -234,7 +234,7 @@ COCOON_PLUGIN_EOF
 # Install Zig
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="archive" PIN="0.14.0" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="0.14.0" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Zig (required for cargo-lambda cross-compilation) (https://github.com/ziglang/zig)
 #
@@ -299,7 +299,7 @@ COCOON_PLUGIN_EOF
 # Install Go
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="archive" PIN="1.26.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="1.26.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Go (https://github.com/golang/go)
 #
@@ -352,7 +352,7 @@ ENV GOPATH="/home/${USERNAME}/go"
 # Install lazygit
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install lazygit (https://github.com/jesseduffield/lazygit)
 #
@@ -421,7 +421,7 @@ USER ${USERNAME}
 # Install proto
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install proto (multi-language version manager) (https://github.com/moonrepo/proto)
 #
@@ -451,7 +451,7 @@ ENV PROTO_HOME="/home/${USERNAME}/.proto"
 # Install AWS CLI v2
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="archive" PIN="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install AWS CLI v2 (https://github.com/aws/aws-cli)
 #
@@ -549,7 +549,7 @@ COCOON_PLUGIN_EOF
 # Install AWS SAM CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install AWS SAM CLI (https://github.com/aws/aws-sam-cli)
 #
@@ -610,7 +610,7 @@ COCOON_PLUGIN_EOF
 # Install GitHub Copilot CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="installer" PIN="0.0.369" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.0.369" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install GitHub Copilot CLI via the upstream gh.io installer.
 # Method category: installer — pipes https://gh.io/copilot-install through
@@ -640,7 +640,7 @@ COCOON_PLUGIN_EOF
 # Install Claude Code
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Claude Code (https://github.com/anthropics/claude-code)
 set -euo pipefail
@@ -651,7 +651,7 @@ COCOON_PLUGIN_EOF
 # Install uv
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install uv (fast Python package and project manager) (https://github.com/astral-sh/uv)
 #
@@ -672,7 +672,7 @@ COCOON_PLUGIN_EOF
 # Install Rust
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.zshrc" RC_SYNTAX="posix" LOGIN_SHELL="zsh" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Rust toolchain via rustup (https://github.com/rust-lang/rustup)
 #

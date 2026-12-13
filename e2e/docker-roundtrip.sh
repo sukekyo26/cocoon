@@ -653,6 +653,21 @@ if [ "$npm_prefix_rc" -ne 0 ]; then
   exit 1
 fi
 
+# What the root install RUNs put under /usr/local and /opt is root's: a tarball
+# unpacked keeping its owner would let the user (uid 1000, or the host's uid
+# after the remap) rewrite commands on root's PATH. The base image's own
+# entries are left out.
+docker run --rm -u root --entrypoint sh "${IMAGE}:${IMAGE_VERSION}" -c \
+  'for d in /usr/local /opt; do [ -d "$d" ] && find "$d" -xdev ! -uid 0 -print; done; true' \
+  >base-nonroot.txt
+root_owned_rc=0
+docker run --rm -i -u root -v "$PWD/base-nonroot.txt:/tmp/base-nonroot:ro" --entrypoint bash "$image_name" \
+  -s /tmp/base-nonroot <"$script_dir/check-root-owned.sh" || root_owned_rc=$?
+if [ "$root_owned_rc" -ne 0 ]; then
+  echo "::error::root-owned check failed (exit ${root_owned_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
 # su - and sudo -i start the user's login shell from a clean environment; it
 # must get back what docker exec gives, in every login shell, and root's must
 # not. The entrypoint saves that environment at start, so run it, remapping

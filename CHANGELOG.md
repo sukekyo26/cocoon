@@ -68,6 +68,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   `[container.env]` already does: cocoon and the container user set these.
   The error names the plugin's file and key; give the variable another name.
 
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `TAR_OPTIONS` in
+  `[install].build_args` and `[install.extra_versions].<key>.env`: cocoon now
+  sets it in every install RUN. Give the variable another name.
+
 - **BREAKING**: Change how a plugin adds to `PATH`: it lists its directories
   in the new `[install].path`, and cocoon places them. `PATH` in
   `[install.env]` is rejected with the line to write instead, naming the
@@ -147,6 +151,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection).
 
 ### Fixed
+
+- **Security**: Fix files a plugin unpacks as root under `/usr/local` and
+  `/opt` (`node`, `helm`, `just`, `opentofu` and the other tarball
+  installs) keeping the tarball's owner (uid 1000 or 1001), which let the
+  container user rewrite commands on root's `PATH`. Install RUNs now run
+  with `TAR_OPTIONS=--no-same-owner`. Rebuild an existing image to apply it.
 
 - Fix `npm install -g` failing with `EACCES` outside the interactive shell
   (scripts, `bash -c`, `docker exec`) on the `node` image with
