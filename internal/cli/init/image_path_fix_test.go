@@ -9,7 +9,6 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
-	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
 // TestImagePathFixApplies_MatchesLanguageImagesOnly pins that the gate
@@ -284,7 +283,7 @@ func TestImagePathFix_VolumesMatchPluginCatalog(t *testing.T) {
 	for _, id := range imageToPluginID {
 		ids = append(ids, id)
 	}
-	plugins, err := plugin.LoadEnabledFromFS(src, ids, warn.New(), "")
+	plugins, err := plugin.LoadEnabledFromFS(src, ids, "", "")
 	if err != nil {
 		t.Fatalf("plugin.LoadEnabledFromFS: %v", err)
 	}

@@ -4,14 +4,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
-	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
 func TestLoad_Sample(t *testing.T) {
@@ -62,53 +61,51 @@ version_capable = false
 	}
 }
 
-func TestLoadEnabledFromFS_WarnsOnMissingPlugin(t *testing.T) {
+// writeSamplePlugin copies testdata/plugin_sample.toml and its install
+// script into dir/<id>/, a plugin the loader accepts.
+func writeSamplePlugin(t *testing.T, dir, id string) {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("testdata", "plugin_sample.toml"))
+	require.NoError(t, err)
+	scriptBody, err := os.ReadFile(filepath.Join("testdata", "install.installer.sh"))
+	require.NoError(t, err)
+	pluginDir := filepath.Join(dir, id)
+	require.NoError(t, os.MkdirAll(pluginDir, 0o755))
+	//nolint:gosec // pluginDir is built from t.TempDir + a literal id.
+	require.NoError(t, os.WriteFile(filepath.Join(pluginDir, "plugin.toml"), body, 0o600))
+	//nolint:gosec // pluginDir is built from t.TempDir + a literal id.
+	require.NoError(t, os.WriteFile(filepath.Join(pluginDir, "install.installer.sh"), scriptBody, 0o600))
+}
+
+// TestLoadEnabledFromFS_MissingPluginsAreOneConfigError pins that every enabled
+// id without a plugin.toml is reported, in enable order, as one
+// *config.ValidationError on the config path at plugins.enable.<index>.
+func TestLoadEnabledFromFS_MissingPluginsAreOneConfigError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	sink := warn.New()
-	out, err := plugin.LoadEnabledFromFS(os.DirFS(dir), []string{"nonexistent"}, sink, dir)
-	require.NoError(t, err)
-	require.Empty(t, out)
-	found := slices.ContainsFunc(sink.All(), func(w warn.Warning) bool {
-		return w.Code == warn.PluginNotFound && len(w.Args) > 0 && w.Args[0] == "nonexistent"
-	})
-	if !found {
-		t.Errorf("expected PluginNotFound warning for 'nonexistent', got %v", sink.All())
-	}
+	writeSamplePlugin(t, dir, "sample")
+	const configPath = "/work/cocoon.toml"
+
+	out, err := plugin.LoadEnabledFromFS(os.DirFS(dir), []string{"sample", "nosuch", "nada"}, configPath, dir)
+	var ve *config.ValidationError
+	require.ErrorAs(t, err, &ve)
+	require.Nil(t, out)
+	require.Equal(t, configPath, ve.Path)
+	require.Equal(t, []config.FieldError{
+		{Loc: []string{"plugins", "enable", "1"}, Code: "err_field_plugins_enable_unknown_plugin", Args: []any{"nosuch"}},
+		{Loc: []string{"plugins", "enable", "2"}, Code: "err_field_plugins_enable_unknown_plugin", Args: []any{"nada"}},
+	}, ve.Errors)
 }
 
 func TestLoadEnabledFromFS_LoadsExistingPlugin(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	// Copy the sample plugin into the temp dir under id "sample". The
-	// loader's validateMethodScripts requires install.<method>.sh for
-	// every declared method, so the install.installer.sh stub has to
-	// land in the temp plugin dir too.
-	src := filepath.Join("testdata", "plugin_sample.toml")
-	body, err := os.ReadFile(src)
-	require.NoError(t, err)
-	pluginDir := filepath.Join(dir, "sample")
-	require.NoError(t, os.MkdirAll(pluginDir, 0o755))
-	//nolint:gosec // pluginDir is built from t.TempDir + literal "sample".
-	require.NoError(t, os.WriteFile(filepath.Join(pluginDir, "plugin.toml"), body, 0o600))
-	scriptSrc := filepath.Join("testdata", "install.installer.sh")
-	scriptBody, err := os.ReadFile(scriptSrc)
-	require.NoError(t, err)
-	//nolint:gosec // pluginDir is built from t.TempDir + literal "sample".
-	require.NoError(t, os.WriteFile(filepath.Join(pluginDir, "install.installer.sh"), scriptBody, 0o600))
+	writeSamplePlugin(t, dir, "sample")
 
-	out, err := plugin.LoadEnabledFromFS(os.DirFS(dir), []string{"sample", "ghost"}, warn.New(), dir)
+	out, err := plugin.LoadEnabledFromFS(os.DirFS(dir), []string{"sample"}, "", dir)
 	require.NoError(t, err)
 	require.Len(t, out, 1)
 	require.Contains(t, out, "sample")
-}
-
-func TestLoadEnabledFromFS_NilWarnings(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	// nil warnings writer must not panic; missing plugins still skip.
-	_, err := plugin.LoadEnabledFromFS(os.DirFS(dir), []string{"missing"}, nil, dir)
-	require.NoError(t, err)
 }
 
 // TestLoadEnabledFromFS_NilSrcReturnsSentinel pins the contract
@@ -129,7 +126,7 @@ func TestLoadEnabledFromFS_NilSrcReturnsSentinel(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			out, err := plugin.LoadEnabledFromFS(nil, tc.enabled, nil, "")
+			out, err := plugin.LoadEnabledFromFS(nil, tc.enabled, "", "")
 			if !errors.Is(err, plugin.ErrNilPluginsFS) {
 				t.Fatalf("err = %v, want errors.Is(.., ErrNilPluginsFS)", err)
 			}

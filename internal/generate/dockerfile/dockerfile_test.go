@@ -66,7 +66,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 				ws.Apt.Packages = tc.aptPackages
 			}
 
-			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
@@ -306,7 +306,7 @@ func generateFixture(
 		mutWS(ws)
 	}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -504,7 +504,7 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 				delete(ws.Plugins.Versions, conflict)
 			}
 
-			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
@@ -632,7 +632,7 @@ func generateDebianWithMirrorURL(t *testing.T, mirrorURL string) string {
 	ws.Container.ImageVersion = "12"
 	ws.Apt.Mirror.URL = mirrorURL
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -775,7 +775,7 @@ func generateWithMirrorURLAndSources(t *testing.T, mirrorURL string, sources []c
 		ws.Apt.Sources = sources
 	}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -921,7 +921,7 @@ func generateWithCertificatesDisabled(t *testing.T) string {
 	ws.Apt.Sources = nil
 	ws.Certificates = nil
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -982,7 +982,7 @@ func generateInStagingRootWithProxy(t *testing.T, root, mirrorURL, httpProxy str
 		ws.Apt.Proxy = &config.AptProxy{HTTP: &http}
 	}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1163,7 +1163,7 @@ func generateFromSnapshotFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("load workspace: %v", err)
 	}
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1265,7 +1265,7 @@ func TestGenerate_WorkspaceDirOverride(t *testing.T) {
 	}
 	ws.Workspace.Dir = "work/myapp"
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1309,7 +1309,7 @@ func TestGenerate_DeepMountWorkspaceFlat(t *testing.T) {
 	}
 	ws.Workspace.MountRoot = "../.."
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1344,7 +1344,7 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 	}
 	ws.Mounts = []config.Mount{{Source: "/host/x", Target: "/home/${USERNAME}"}}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1381,7 +1381,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 	}
 	ws.Mounts = []config.Mount{{Source: "/host/x", Target: "/home/${USERNAME}/.x/"}}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1434,7 +1434,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".h/d/f"}}
 	ws.Volumes["lit"] = "/home/testuser/.l/sub"
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1559,7 +1559,7 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 			m := mode
 			ws.Container.Sudo = &config.SudoSpec{Mode: &m}
 		}
-		plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+		plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 		if err != nil {
 			t.Fatalf("load plugins: %v", err)
 		}

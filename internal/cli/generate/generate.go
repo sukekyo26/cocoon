@@ -31,9 +31,10 @@ type Artifact struct {
 }
 
 // LoadContext returns a WorkspaceContext ready for BuildArtifacts after
-// running plugin conflict checks. pluginsPathHint decorates "plugin not
-// found" warnings; pass "" when the source has no on-disk anchor. Non-fatal
-// diagnostics are collected into sink for the caller to drain and localize.
+// running plugin conflict checks. pluginsPathHint labels plugin.toml errors;
+// pass "" when the source has no on-disk anchor. An enabled plugin no layer
+// resolves is a config error on wsPath. Non-fatal diagnostics are collected
+// into sink for the caller to drain and localize.
 func LoadContext(
 	wsPath string,
 	pluginsFS fs.FS,
@@ -44,7 +45,7 @@ func LoadContext(
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	plugins, err := plugin.LoadEnabledFromFS(pluginsFS, ws.Plugins.Enable, sink, pluginsPathHint)
+	plugins, err := plugin.LoadEnabledFromFS(pluginsFS, ws.Plugins.Enable, wsPath, pluginsPathHint)
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}

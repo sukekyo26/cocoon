@@ -65,6 +65,16 @@ cocoon の主要な変更を記録します。フォーマットは
   `NO_COLOR` のときは色だけを消し、太字と反転は残る。`TERM=dumb` の 1 行ずつの入力では、
   `NO_COLOR` を付けても題に色のエスケープが残るようになった。
 
+- **BREAKING**: `[plugins].enable` にどのレイヤーでも解決できないプラグインがあるとき、
+  `cocoon gen` と `cocoon lock` が警告でなく誤りで止まり、何も書かないように変更。今まで
+  そのプラグインの無いイメージを作っていた設定は失敗する。プロジェクト
+  (`.cocoon/plugins/<id>/`)・ユーザー (`~/.cocoon/plugins/<id>/`)・組み込みのどれにも無い id
+  では、`cocoon plugin list` で綴りを確かめるか、自作のプラグインをそのどちらかに置くか、
+  `[plugins].enable` から外すよう言う。版を付けた (`"<id>=<version>"`) ときや `cocoon.lock` に
+  項があるときも、「有効なプラグインでない」と言っていた誤りの代わりに同じ誤りを出す。
+  `plugin.toml` の無いプロジェクトかユーザーのディレクトリは名指しし、同じ id のユーザーか
+  組み込みのプラグインを隠しているときはそう言う。
+
 - **BREAKING**: プラグインの `plugin.toml` の `[install.env]`・`[install].build_args`・
   `[install.extra_versions].<key>.env` で、`HOME`・`USER`・`USERNAME` と `COCOON_*` の名前を
   拒むように変更。`[container.env]` と同じく、これらは cocoon かコンテナのユーザーが決める。

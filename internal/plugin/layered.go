@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -96,6 +97,29 @@ func (l *LayeredFS) PluginDir(id string) string {
 		}
 	}
 	return ""
+}
+
+// HiddenLayer returns the highest layer below the one that owns id whose
+// <id>/plugin.toml the owner's directory hides, and that plugin's directory on
+// disk ("" for the embedded catalog). name is "" when no lower layer has one.
+func (l *LayeredFS) HiddenLayer(id string) (name, dir string) {
+	below := false
+	for _, e := range l.layers {
+		if !below {
+			below = e.name == l.sources[id]
+			continue
+		}
+		if e.fsys == nil {
+			continue
+		}
+		if _, err := fs.Stat(e.fsys, path.Join(id, "plugin.toml")); err == nil {
+			if e.dir != "" {
+				dir = filepath.Join(e.dir, id)
+			}
+			return e.name, dir
+		}
+	}
+	return "", ""
 }
 
 // Sources returns a copy of the id-to-source map covering every plugin id

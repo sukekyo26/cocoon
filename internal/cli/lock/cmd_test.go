@@ -520,3 +520,37 @@ func TestLock_SourcelessPinReusedWithoutChecksums(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, f.calls)
 }
+
+// TestLock_StopsOnUnknownPlugin pins that cocoon lock and lock --check stop on
+// an enable entry no layer resolves, instead of writing or passing an empty lock.
+//
+//nolint:paralleltest // mutates cwd/HOME via seedProject.
+func TestLock_StopsOnUnknownPlugin(t *testing.T) {
+	for _, args := range [][]string{nil, {"--check"}} {
+		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			lockPath := seedProject(t, `"nosuch=1.0.0"`, nil)
+			out, err := runLockCmd(t, args...)
+			require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+			require.NotErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), `plugins.enable.0: unknown plugin "nosuch"`)
+			_, statErr := os.Stat(lockPath)
+			require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+		})
+	}
+}
+
+// TestLock_CheckIgnoresEntriesOfPluginsNotEnabled pins that a cocoon.lock entry
+// for a plugin no longer in [plugins].enable does not fail --check when nothing
+// is left to lock: cocoon gen ignores such entries.
+//
+//nolint:paralleltest // mutates cwd/HOME via seedProject.
+func TestLock_CheckIgnoresEntriesOfPluginsNotEnabled(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "en")
+	lockPath := seedProject(t, "", nil)
+	stale := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = 'demo'\nrequested = '=1.2.3'\nversion = '1.2.3'\n"
+	require.NoError(t, os.WriteFile(lockPath, []byte(stale), 0o600))
+	out, err := runLockCmd(t, "--check")
+	require.NoError(t, err, "out=%s", out)
+	require.Contains(t, out, "nothing to lock")
+}

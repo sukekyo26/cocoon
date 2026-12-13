@@ -78,6 +78,18 @@ adheres to [Semantic Versioning](https://semver.org/).
   `TERM=dumb`, the line-by-line prompts now keep colour escape codes in their
   titles even when `NO_COLOR` is set.
 
+- **BREAKING**: Change `cocoon gen` and `cocoon lock` to stop with an error,
+  instead of a warning, when `[plugins].enable` names a plugin that no layer
+  resolves, and to write nothing. A configuration that used to build an image
+  without that plugin now fails. For an id that no project
+  (`.cocoon/plugins/<id>/`), user (`~/.cocoon/plugins/<id>/`) or built-in
+  plugin has, the error says to check the spelling with `cocoon plugin list`,
+  put your own plugin in one of those directories, or remove the id from
+  `[plugins].enable`; with a version (`"<id>=<version>"`) or a `cocoon.lock`
+  entry, the same error replaces one that said the plugin was not enabled. A
+  project or user directory without `plugin.toml` is named, and the error says
+  when it hides a user or built-in plugin of the same id.
+
 - **BREAKING**: Change a plugin's `plugin.toml` to reject `HOME`, `USER`,
   `USERNAME` and any `COCOON_*` name in `[install.env]`,
   `[install].build_args` and `[install.extra_versions].<key>.env`, as

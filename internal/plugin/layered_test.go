@@ -13,6 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -124,7 +125,7 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	layered := plugin.NewLayeredFS(makeEmbedded(), "", projectDir)
-	_, err := plugin.LoadEnabledFromFS(layered, []string{"foo"}, warn.New(), "")
+	_, err := plugin.LoadEnabledFromFS(layered, []string{"foo"}, "", "")
 	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "plugin.toml")) {
 		t.Fatalf("err = %v, want it to name %s", err, filepath.Join(dir, "plugin.toml"))
 	}
@@ -260,7 +261,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		// succeed end-to-end: validateMethodScripts walks the SAME
 		// LayeredFS, so all method scripts are visible at the winning
 		// layer and the loader accepts the plugin.
-		plugins, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, nil, "")
+		plugins, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, "", "")
 		if err != nil {
 			t.Fatalf("LoadEnabledFromFS: %v", err)
 		}
@@ -314,7 +315,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		// The validator aggregates multiple "does not exist" errors and
 		// renders the trailing ones as "(and N more)", so the assertion
 		// checks for the leading entry + the aggregation marker.
-		_, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, nil, "")
+		_, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, "", "")
 		if err == nil {
 			t.Fatal("LoadEnabledFromFS unexpectedly succeeded for cross-layer split")
 		}
@@ -560,5 +561,78 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("LogOverrides = %v, want %v", got, want)
+	}
+}
+
+// TestLoadEnabledFromFS_LayerDirWithoutPluginTOML pins the message for each way
+// an enabled id fails to resolve through the layers: a project or user
+// directory without plugin.toml names the highest lower layer whose plugin it
+// hides (user, then built-in), or only says plugin.toml is missing when no lower
+// layer has one; an id no layer has is unknown. A plugin only the project or
+// user layer has still loads.
+func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
+	t.Parallel()
+	const (
+		hidesUser    = "err_field_plugins_enable_hides_user"
+		hidesBuiltin = "err_field_plugins_enable_hides_builtin"
+		noTOML       = "err_field_plugins_enable_no_plugin_toml"
+	)
+	cases := []struct {
+		name      string
+		id        string // alpha is built in, zulu is not
+		project   string // "" none, "empty" dir without plugin.toml, "plugin" a loadable plugin
+		user      string
+		wantCode  string // "" = loads
+		wantOwner string // layer of the directory the error names
+		wantHides string // layer whose plugin directory the error names; "" when none
+	}{
+		{name: "project empty, user has it", id: "zulu", project: "empty", user: "plugin", wantCode: hidesUser, wantOwner: "project", wantHides: "user"},
+		{name: "project empty, built-in has it", id: "alpha", project: "empty", wantCode: hidesBuiltin, wantOwner: "project"},
+		{name: "project empty, user and built-in have it", id: "alpha", project: "empty", user: "plugin", wantCode: hidesUser, wantOwner: "project", wantHides: "user"},
+		{name: "project empty, no lower layer has it", id: "zulu", project: "empty", wantCode: noTOML, wantOwner: "project"},
+		{name: "project and user empty, built-in has it", id: "alpha", project: "empty", user: "empty", wantCode: hidesBuiltin, wantOwner: "project"},
+		{name: "user empty, built-in has it", id: "alpha", user: "empty", wantCode: hidesBuiltin, wantOwner: "user"},
+		{name: "user empty, no built-in", id: "zulu", user: "empty", wantCode: noTOML, wantOwner: "user"},
+		{name: "no layer has it", id: "zulu", wantCode: "err_field_plugins_enable_unknown_plugin"},
+		{name: "project-only plugin loads", id: "zulu", project: "plugin"},
+		{name: "user-only plugin loads", id: "zulu", user: "plugin"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dirs := map[string]string{"project": t.TempDir(), "user": t.TempDir()}
+			for layer, kind := range map[string]string{"project": tc.project, "user": tc.user} {
+				switch kind {
+				case "plugin":
+					writeSamplePlugin(t, dirs[layer], tc.id)
+				case "empty":
+					if err := os.MkdirAll(filepath.Join(dirs[layer], tc.id), 0o755); err != nil { //nolint:gosec
+						t.Fatal(err)
+					}
+				}
+			}
+			layered := plugin.NewLayeredFS(makeEmbedded(), dirs["user"], dirs["project"])
+			out, err := plugin.LoadEnabledFromFS(layered, []string{tc.id}, "/work/cocoon.toml", "")
+			if tc.wantCode == "" {
+				if err != nil || out[tc.id] == nil {
+					t.Fatalf("out = %v, err = %v, want %s loaded", out, err, tc.id)
+				}
+				return
+			}
+			var ve *config.ValidationError
+			if !errors.As(err, &ve) || len(ve.Errors) != 1 {
+				t.Fatalf("err = %v, want one *config.ValidationError", err)
+			}
+			want := []any{tc.id}
+			if tc.wantOwner != "" {
+				want = append(want, filepath.Join(dirs[tc.wantOwner], tc.id))
+			}
+			if tc.wantHides != "" {
+				want = append(want, filepath.Join(dirs[tc.wantHides], tc.id))
+			}
+			if got := ve.Errors[0]; got.Code != tc.wantCode || !slices.Equal(got.Args, want) {
+				t.Errorf("FieldError = %s %v, want %s %v", got.Code, got.Args, tc.wantCode, want)
+			}
+		})
 	}
 }

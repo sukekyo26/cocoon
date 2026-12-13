@@ -510,6 +510,12 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 - **`cocoon plugin show <id>` で "not found in any layer"** —
   embedded catalog にも overlay にもその id が無い。ディレクトリ名と
   渡している id が一致しているか確認する。
+- **`cocoon gen` / `cocoon lock` が `[plugins].enable` の項に "unknown plugin" と言う** —
+  どのレイヤーにもその id の `plugin.toml` が無い。`cocoon plugin list` で綴りを確かめるか、
+  プラグインを `.cocoon/plugins/<id>/` か `~/.cocoon/plugins/<id>/` に置くか、
+  `[plugins].enable` から外す。誤りがディレクトリに "plugin.toml が無い" と言うときは、
+  そのプロジェクトかユーザーのディレクトリが id を取っている（同じ id のユーザーか組み込みのプラグインも隠す）:
+  そこに `plugin.toml` を置くか、ディレクトリを消す。
 - **volume パスが拒否される** — `[install].volumes` のエントリは
   `^/home/\$\{USERNAME\}/[^/]+$` に一致する必要がある。
   `/home/${USERNAME}/` 直下の単一セグメントのみ可で、ネストパスは不可。
