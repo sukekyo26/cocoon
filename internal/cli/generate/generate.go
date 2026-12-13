@@ -55,12 +55,14 @@ func LoadContext(
 	// `cocoon lock`) are not blocked by a malformed existing lock; `cocoon gen`
 	// loads + attaches it via loadGenContext.
 	return &generate.WorkspaceContext{
-		WS:         ws,
-		PluginsFS:  pluginsFS,
-		ProjectDir: filepath.Dir(wsPath),
-		Plugins:    plugins,
-		Lock:       nil,
-		Warnings:   sink,
+		WS:              ws,
+		PluginsFS:       pluginsFS,
+		ProjectDir:      filepath.Dir(wsPath),
+		ConfigPath:      wsPath,
+		BuildContextDir: filepath.Dir(wsPath),
+		Plugins:         plugins,
+		Lock:            nil,
+		Warnings:        sink,
 	}, nil
 }
 
