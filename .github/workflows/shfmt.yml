@@ -1,8 +1,9 @@
 name: shfmt
 
 on:
+  # No branches filter: these checks are required on PRs into any base
+  # (develop, main and the parent branch of a feature split over several PRs).
   pull_request:
-    branches: [develop, main]
   workflow_dispatch:
   workflow_call:
 
