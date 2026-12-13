@@ -448,6 +448,57 @@ func TestEntrypoint_ImageSyncAbsentIsNoop(t *testing.T) {
 	}
 }
 
+// TestEntrypoint_ImageSyncFutureMtimeIsQuiet pins that a snapshot whose
+// mtimes are ahead of the clock (built on a machine whose clock is ahead)
+// extracts without tar's "time stamp in the future" warning, and still
+// keeps the snapshot's modes and mtimes, overwrites image files and keeps
+// the user's files.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncFutureMtimeIsQuiet(t *testing.T) {
+	home := t.TempDir()
+	writeTree(t, home, map[string]string{
+		".image-sync/files/.bun/bin/bun": "new",
+		".image-sync/files/.bun/secret":  "image",
+		".image-sync/stamps/.bun":        "s2\n",
+		".bun/bin/bun":                   "old",
+		".bun/mine":                      "mine",
+		".bun/.cocoon-image-stamp":       "s1\n",
+	})
+	snap := filepath.Join(home, ".image-sync", "files", ".bun")
+	if err := os.Chmod(filepath.Join(snap, "bin", "bun"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(snap, "bin"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(time.Hour).Truncate(time.Second)
+	for _, rel := range []string{"bin/bun", "secret", "bin", "."} {
+		if err := os.Chtimes(filepath.Join(snap, rel), future, future); err != nil {
+			t.Fatal(err)
+		}
+	}
+	packSnapshots(t, home)
+	r := runEntrypointAsUser(t, home)
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+	}
+	for rel, want := range map[string]string{".bun/bin/bun": "new", ".bun/secret": "image", ".bun/mine": "mine"} {
+		if got := readFile(t, filepath.Join(home, rel)); got != want {
+			t.Errorf("%s = %q, want %q", rel, got, want)
+		}
+	}
+	for rel, perm := range map[string]fs.FileMode{".bun/bin/bun": 0o755, ".bun/secret": 0o600, ".bun/bin": 0o700} {
+		fi, err := os.Stat(filepath.Join(home, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fi.Mode().Perm() != perm || !fi.ModTime().Equal(future) {
+			t.Errorf("%s: mode %v mtime %v, want %v %v (the snapshot's)", rel, fi.Mode().Perm(), fi.ModTime(), perm, future)
+		}
+	}
+}
+
 // TestEntrypoint_ImageSyncReplacesSymlink pins that a symlink in the volume
 // is replaced by the image file, and the link's target outside the volume is
 // left untouched.

@@ -67,9 +67,12 @@ if [ "$(id -u)" -ne 0 ]; then
     fi
     # tar replaces a symlink in the volume instead of writing through it to
     # the link's target, and keeps the modes of files only the user may read.
+    # The snapshot keeps the build machine's mtimes; where this clock is behind
+    # it, tar would warn once per file that the time is in the future.
     if mounts_under "$dst" &&
       mkdir -p "$dst" &&
-      tar -C "$dst" --no-same-owner --no-wildcards "${mps[@]/#/--exclude=./}" \
+      tar -C "$dst" --no-same-owner --no-wildcards --warning=no-timestamp \
+        "${mps[@]/#/--exclude=./}" \
         -xpf "$HOME/.image-sync/files/$name.tar" &&
       printf '%s\n' "$want" >"$dst/.cocoon-image-stamp"; then
       :
