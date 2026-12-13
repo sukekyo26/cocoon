@@ -8,7 +8,9 @@ name: Plugin E2E
 # PATH dirs behind the base image's PATH (e2e/check-noninteractive-path.sh)
 # and npm's global prefix following the user (e2e/check-npm-prefix.sh)
 # and nothing a root install RUN unpacks keeping a non-root owner
-# (e2e/check-root-owned.sh) are the checks. Each image is loaded only
+# (e2e/check-root-owned.sh) and su - / sudo -i seeing the docker exec
+# environment in the image's login shell (e2e/check-login-env.sh) are the
+# checks. Each image is loaded only
 # for those checks and removed after them, so only one small image is on the
 # runner at a time — no all-plugins-in-one-image disk exhaustion like the
 # old amd64-full job. Entrypoint / identity / --sudo behaviour is plugin-independent and
@@ -22,7 +24,8 @@ name: Plugin E2E
 #     harness every build runs through did (e2e/docker-roundtrip.sh,
 #     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh,
 #     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
-#     e2e/check-root-owned.sh, the shared data files, or this workflow), it
+#     e2e/check-root-owned.sh, e2e/check-login-env.sh, the shared data
+#     files, or this workflow), it
 #     smoke-builds one representative plugin ('helm', whose tarball is not
 #     root's, so check-root-owned.sh has something to catch) — a harness regression breaks ALL plugin
 #     builds, too costly to find only on the weekly run. If nothing relevant

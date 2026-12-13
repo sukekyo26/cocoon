@@ -732,6 +732,11 @@ test "$host_gid" = "$container_gid" ||
     exit 1
   }
 
+# The same login environment check through Compose, which mounts a tmpfs on
+# /run/cocoon so the saved [env] values never reach the container's disk.
+docker compose -f .devcontainer/docker-compose.yml exec -T -u root dev \
+  bash -s dev tmpfs <"$script_dir/check-login-env.sh"
+
 # Runtime proof of the requested sudo posture. The UID/GID poll above already
 # proves the hardened modes do NOT break the root-phase entrypoint remap (the
 # whole worry behind keeping them opt-in); these checks prove the posture took

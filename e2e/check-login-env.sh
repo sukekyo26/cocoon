@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Fail when a login shell that su - or sudo -i starts for <user> lacks a
 # variable of the environment docker exec gives, or has it with another value;
-# when root's su - gets the container's variables; or when the files the
-# entrypoint saved them to are not <user>'s own, mode 0600 in a 0700 dir.
-# Run as root by docker exec, in a container the entrypoint started:
+# when root's su - (with each login shell the image has) gets the container's
+# variables; or when the files the entrypoint saved them to are not <user>'s
+# own, mode 0600, in a dir root keeps at 0711. Run as root by docker exec, in
+# a container the entrypoint started:
 #
-#   docker exec -i -u root <container> bash -s <user> < e2e/check-login-env.sh
+#   docker exec -i -u root <container> bash -s <user> [tmpfs] < e2e/check-login-env.sh
 #
-# Args:  <user>  the container user
+# Args:  <user>   the container user
+#        tmpfs    (optional) also require /run/cocoon to be a tmpfs, as the
+#                 generated compose file mounts it
 # Exit:  0 ok, 1 a check failed (printed), 2 could not check
 set -uo pipefail
 
 user="${1:-}"
+want_tmpfs="${2:-}"
 [ -n "$user" ] || {
   echo "check-login-env: no user given" >&2
   exit 2
@@ -19,23 +23,27 @@ user="${1:-}"
 uid="$(id -u "$user")" && gid="$(id -g "$user")" || exit 2
 fail=0
 
-# The entrypoint saves the environment before it drops to the user.
+# The entrypoint moves login-env.nul into place last, after the chown.
 for _ in $(seq 1 30); do
-  [ "$(stat -c %u /proc/1)" = "$uid" ] && break
+  [ -e /run/cocoon/login-env.nul ] && break
   sleep 1
 done
-[ "$(stat -c %u /proc/1)" = "$uid" ] || {
-  echo "check-login-env: the entrypoint did not drop to $user" >&2
+[ -e /run/cocoon/login-env.nul ] || {
+  echo "check-login-env: the entrypoint saved no environment in 30s" >&2
   exit 2
 }
 
-for f in /run/cocoon:700 /run/cocoon/login-env.sh:600 /run/cocoon/login-env.nul:600; do
-  got="$(stat -c '%u:%g %a' "${f%:*}")" || exit 2
-  if [ "$got" != "$uid:$gid ${f##*:}" ]; then
-    echo "check-login-env: ${f%:*} is '$got', want '$uid:$gid ${f##*:}'" >&2
+for f in "/run/cocoon:0:0 711" "/run/cocoon/login-env.sh:$uid:$gid 600" "/run/cocoon/login-env.nul:$uid:$gid 600"; do
+  got="$(stat -c '%u:%g %a' "${f%%:*}")" || exit 2
+  if [ "$got" != "${f#*:}" ]; then
+    echo "check-login-env: ${f%%:*} is '$got', want '${f#*:}'" >&2
     fail=1
   fi
 done
+if [ -n "$want_tmpfs" ] && [ "$(stat -f -c %T /run/cocoon)" != tmpfs ]; then
+  echo "check-login-env: /run/cocoon is $(stat -f -c %T /run/cocoon), want tmpfs" >&2
+  fail=1
+fi
 
 # docker exec gives this shell the container's environment; the login shell
 # sets these itself.
@@ -90,9 +98,16 @@ if command -v sudo >/dev/null; then
   check "sudo -i -u $user" sudo_i
 fi
 
-su - -c 'env -0' </dev/null >"$out" || exit 2
-if grep -qz '^COCOON_USER=' "$out"; then
-  echo "check-login-env: root's su - has COCOON_USER" >&2
-  fail=1
-fi
+for sh in bash zsh fish; do
+  sh_path="$(command -v "$sh")" || continue
+  su - -s "$sh_path" -c 'env -0' </dev/null >"$out" || {
+    echo "check-login-env: root's su - -s $sh_path failed" >&2
+    fail=1
+    continue
+  }
+  if grep -qz '^COCOON_USER=' "$out"; then
+    echo "check-login-env: root's su - -s $sh_path has COCOON_USER" >&2
+    fail=1
+  fi
+done
 exit "$fail"
