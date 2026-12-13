@@ -1252,6 +1252,107 @@ func TestCollectImageSyncDirs(t *testing.T) {
 	}
 }
 
+// TestRenderEnvBlock_Forms pins that every TOML form of [install.env]
+// renders the same ENV lines in declaration order (sukekyo26/lair#110).
+func TestRenderEnvBlock_Forms(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{"B": "2", "A": "1"}
+	want := "ENV B=\"2\"\nENV A=\"1\""
+	cases := []struct{ name, toml string }{
+		{"header", "[install]\nrequires_root = true\n\n[install.env]\nB = \"2\"\nA = \"1\"\n"},
+		{"header-trailing-comment", "[install.env] # note\nB = \"2\"\nA = \"1\"\n"},
+		{"inline", "[install]\nenv = { B = \"2\", A = \"1\" }\n"},
+		{"dotted", "[install]\nenv.B = \"2\"\nenv.A = \"1\"\n"},
+		{"upper-case-header", "[INSTALL.ENV]\nB = \"2\"\nA = \"1\"\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{"p/plugin.toml": {Data: []byte(tc.toml)}}
+			got, err := renderEnvBlock(env, fsys, "p")
+			if err != nil {
+				t.Fatalf("renderEnvBlock: %v", err)
+			}
+			if got != want {
+				t.Errorf("renderEnvBlock =\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
+// TestRenderEnvBlock_MismatchFails pins that a key the declaration order
+// and the decoded table disagree on stops generation instead of being
+// dropped or doubled.
+func TestRenderEnvBlock_MismatchFails(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		toml string
+		env  map[string]string
+	}{
+		{"decoded-key-not-declared", "[install.env]\nA = \"1\"\n", map[string]string{"A": "1", "B": "2"}},
+		{"declared-key-not-decoded", "[install.env]\nA = \"1\"\nB = \"2\"\n", map[string]string{"A": "1"}},
+		{"same-count-different-key", "[install.env]\nA = \"1\"\n", map[string]string{"B": "2"}},
+		// The decoder merges case-variant tables and keeps the last value.
+		{"same-key-in-case-variant-tables", "[install.env]\nA = \"1\"\n[install.ENV]\nA = \"2\"\n", map[string]string{"A": "2"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{"p/plugin.toml": {Data: []byte(tc.toml)}}
+			_, err := renderEnvBlock(tc.env, fsys, "p")
+			if !errors.Is(err, ErrEnvKeyOrderMismatch) {
+				t.Fatalf("err = %v, want ErrEnvKeyOrderMismatch", err)
+			}
+			for _, want := range []string{`plugin "p"`, "declare each key once", "[install.env]"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("err = %q, want it to contain %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestGeneratePluginInstalls_InlineEnvFromLoader runs a plugin.toml with an
+// inline [install.env] through the real loader, so the env map comes from
+// decoding rather than a literal.
+func TestGeneratePluginInstalls_InlineEnvFromLoader(t *testing.T) {
+	t.Parallel()
+	pluginsDir := t.TempDir()
+	dir := filepath.Join(pluginsDir, "inl")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	body := "[metadata]\nname = \"Inline\"\ndescription = \"d\"\nurl = \"https://example.com\"\n\n" +
+		"[install]\nrequires_root = true\ndefault_method = \"binary\"\nenv = { INL_B = \"2\", INL_A = \"1\" }\n\n" +
+		"[install.methods.binary]\ndescription = \"b\"\n\n[version]\nversion_capable = false\n"
+	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write plugin.toml: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "install.binary.sh"), []byte("echo hi\n"), 0o600); err != nil {
+		t.Fatalf("write install.binary.sh: %v", err)
+	}
+	p, err := plugin.Load(filepath.Join(dir, "plugin.toml"))
+	if err != nil {
+		t.Fatalf("plugin.Load: %v", err)
+	}
+
+	out, err := generatePluginInstalls(
+		map[string]*plugin.Plugin{"inl": p}, []string{"inl"}, os.DirFS(pluginsDir), nil,
+		map[string]config.PluginVersionOverride{},
+		nil,
+		warn.New(),
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+	)
+	if err != nil {
+		t.Fatalf("generatePluginInstalls: %v", err)
+	}
+	want := "ENV INL_B=\"2\"\nENV INL_A=\"1\""
+	if !strings.Contains(out, want) {
+		t.Errorf("output missing %q\n--- got ---\n%s", want, out)
+	}
+}
+
 // TestShareChecksums pins that a plugin declaring shared_checksum = true gets
 // its lone checksum on both architectures, two different checksums are
 // rejected, a plugin without the declaration is untouched, and the input map

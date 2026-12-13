@@ -170,6 +170,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Fix the error for a project or user plugin's `plugin.toml` naming only
   `<id>/plugin.toml`: it now names the file in `.cocoon/plugins/` or
   `~/.cocoon/plugins/` that needs the change.
+- Fix a plugin's `[install.env]` written as an inline table
+  (`env = { … }`), as dotted keys (`env.X = …`) or with a comment after the
+  `[install.env]` header producing no `ENV` line in the Dockerfile. Every TOML
+  form now gives the same `ENV` lines in the order written. `cocoon gen` stops
+  with an error naming the key when the same key is declared twice, such as
+  under both `[install.env]` and `[install.ENV]`.
 
 - Fix tools installed with the language images' user-local PATH fix (`npm
   install -g`, `pip install --user`, `go install`, `cargo install`,
