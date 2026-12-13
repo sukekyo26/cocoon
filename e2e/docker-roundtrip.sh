@@ -653,6 +653,20 @@ if [ "$npm_prefix_rc" -ne 0 ]; then
   exit 1
 fi
 
+# su - and sudo -i start the user's login shell from a clean environment; it
+# must get back what docker exec gives, in every login shell, and root's must
+# not. The entrypoint saves that environment at start, so run it, remapping
+# the user to another uid to check the saved files' owner.
+login_env_rc=0
+login_env_ctr="$(docker run -d --hostname cocoon-e2e -e HOST_UID=4242 -e HOST_GID=4343 \
+  -e "COCOON_E2E_VALUE=it's \"x\" \$HOME "$'\t' -e COCOON_E2E_EMPTY= "$image_name" sleep infinity)"
+docker exec -i -u root "$login_env_ctr" bash -s dev <"$script_dir/check-login-env.sh" || login_env_rc=$?
+docker rm -f "$login_env_ctr" >/dev/null
+if [ "$login_env_rc" -ne 0 ]; then
+  echo "::error::login environment check failed (exit ${login_env_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
 # BUILD_ONLY (single preset): the install RUN succeeded and the rc and login
 # PATH checks passed, which is the whole verification. The round-trip below exercises
 # plugin-independent entrypoint / UID-remap / no-new-privileges behaviour
