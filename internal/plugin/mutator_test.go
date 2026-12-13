@@ -18,8 +18,8 @@ func upsertPin(path, id, spec string) error {
 
 // TestUpsertPin pins the enable-array upsert across the shapes that matter:
 // creating [plugins] from nothing, replacing a bare id, replacing a pinned
-// id, appending a new id, and leaving surrounding sections untouched. The
-// array is always re-emitted in cocoon's canonical multi-line style.
+// id, appending a new id, and leaving surrounding sections untouched. Only
+// the element changes; the array keeps its layout.
 func TestUpsertPin(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -37,7 +37,7 @@ func TestUpsertPin(t *testing.T) {
 			name: "replace_bare_id",
 			seed: "[plugins]\nenable = [\"go\"]\n",
 			id:   "go", spec: "=1.23.4",
-			want: "[plugins]\nenable = [\n    \"go=1.23.4\",\n]\n",
+			want: "[plugins]\nenable = [\"go=1.23.4\"]\n",
 		},
 		{
 			name: "replace_pinned_id",
@@ -134,7 +134,7 @@ func TestUpsertPinPreservesTrailingBlankLines(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	want := "[plugins]\nenable = [\n    \"go=1.23.4\",\n]\n\n\n"
+	want := "[plugins]\nenable = [\"go=1.23.4\"]\n\n\n"
 	if string(got) != want {
 		t.Errorf("trailing blank lines were not preserved\n--- got ---\n%q\n--- want ---\n%q", got, want)
 	}

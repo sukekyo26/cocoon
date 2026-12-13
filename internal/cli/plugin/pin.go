@@ -122,8 +122,11 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, spec, method s
 		return clihelpers.UsageErr("err_pin_write_needs_workspace")
 	}
 	if uErr := plugin.UpsertPinAndMethod(wsPath, id, spec, method); uErr != nil {
-		if errors.Is(uErr, plugin.ErrLegacyPluginVersions) {
+		switch {
+		case errors.Is(uErr, plugin.ErrLegacyPluginVersions):
 			return clihelpers.UsageErr("err_pin_legacy_versions", uErr, wsPath)
+		case errors.Is(uErr, plugin.ErrPinUnsupportedForm), errors.Is(uErr, plugin.ErrPinInvalidTOML):
+			return clihelpers.UsageErr("err_pin_write_refused", uErr, wsPath)
 		}
 		return clihelpers.FailureWrap(uErr, "")
 	}

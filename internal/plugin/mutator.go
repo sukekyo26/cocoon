@@ -1,13 +1,15 @@
 package plugin
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
+	"reflect"
 	"strings"
+
+	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 
 	"github.com/sukekyo26/cocoon/internal/fsx"
 )
@@ -35,39 +37,29 @@ var ErrPinUnsupportedForm = errors.New("cannot rewrite the config file")
 var ErrPinWriteVerify = errors.New(
 	"cocoon could not rewrite the config file safely and left it unchanged; edit it by hand and report this as a bug")
 
-// sectionHeaderRE matches a TOML table header: `[name.space]` with optional
-// surrounding whitespace and a trailing comment.
-var sectionHeaderRE = regexp.MustCompile(`^\s*\[([A-Za-z0-9_.-]+)\]\s*(#.*)?$`)
-
-// rxEnableLine matches the start of the `[plugins].enable` array assignment.
-var rxEnableLine = regexp.MustCompile(`^\s*enable\s*=\s*\[`)
-
-// rxQuotedElem matches a TOML basic-string array element so the enable array's
-// entries can be extracted regardless of single- or multi-line layout.
-var rxQuotedElem = regexp.MustCompile(`"([^"]*)"`)
-
 // ErrLegacyPluginVersions is returned when the config file still carries a
-// `[plugins.versions]` section. cocoon now pins versions inline in the enable
-// array, so the mutator refuses rather than leave a stale section cocoon gen
-// would reject.
+// [plugins.versions] table, in any TOML form. cocoon now pins versions inline
+// in the enable array, so the mutator refuses rather than leave a stale table
+// cocoon gen would reject.
 var ErrLegacyPluginVersions = errors.New(
 	"the config file has a [plugins.versions] section; cocoon now pins versions in the enable array " +
 		`(enable = [ "go=1.23.4" ]) and puts extra knobs in [plugins.options]. ` +
 		"Migrate it before invoking --write")
 
-// UpsertPinAndMethod atomically upserts id's [plugins].enable entry
-// (`<id>=<version>` or `<id>=latest`) and, when method != "", the
-// [plugins.methods] `<id> = "<method>"` line. Both upserts share a single
-// read-modify-write cycle so a transient I/O failure cannot leave
-// the config file half-updated (writing the version and method in two separate
-// passes would be non-transactional). Pass method = "" to upsert the version
-// alone.
+// UpsertPinAndMethod atomically upserts id's [plugins].enable element
+// (<id>=<version> or <id>=latest) and, when method != "", the
+// [plugins.methods] <id> = "<method>" key, in one read-modify-write cycle so
+// a failure never leaves the pin without its method. Pass method = "" to
+// upsert the version alone.
 //
 // spec is the normalised version constraint ("=<version>" or "latest").
-// Returns ErrLegacyPluginVersions when the file carries the removed
-// [plugins.versions] section; the file is not modified in that case. The
-// enable array is re-emitted in cocoon's canonical multi-line style, so inline
-// comments inside the array are not preserved.
+// Only the element and the key are replaced or added: comments, order and
+// layout elsewhere in the file are kept. [plugins] and [plugins.methods] must
+// each be written as a table header ([plugins], [plugins.methods]); any
+// other form returns ErrPinUnsupportedForm, a file that is not valid TOML
+// returns ErrPinInvalidTOML, and a [plugins.versions] table returns
+// ErrLegacyPluginVersions. The result is read back before it is written
+// (ErrPinWriteVerify). In every error case the file is not modified.
 func UpsertPinAndMethod(path, id, spec, method string) error {
 	if id == "" {
 		return ErrPinLineEmptyID
@@ -75,7 +67,6 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	if spec == "" {
 		return ErrPinLineEmptyRef
 	}
-	// method == "" is the "pin only" path; do not reject it.
 	info, err := os.Stat(path)
 	if err != nil {
 		return fmt.Errorf("stat %s: %w", path, err)
@@ -84,15 +75,9 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	out, err := upsertEnableEntry(body, id, FormatEnableEntry(id, spec))
+	out, err := upsertPinBytes(body, id, FormatEnableEntry(id, spec), method)
 	if err != nil {
 		return err
-	}
-	if method != "" {
-		out, err = upsertMethodLineBytes(out, id, method)
-		if err != nil {
-			return err
-		}
 	}
 	if err := fsx.AtomicWriteFile(path, out, info.Mode().Perm()); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
@@ -100,61 +85,579 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	return nil
 }
 
-// upsertEnableEntry inserts or replaces the enable-array element for id (the
-// pre-formatted `<id>` / `<id>=<spec>` string) inside [plugins].enable.
-func upsertEnableEntry(input []byte, id, entry string) ([]byte, error) {
-	hadTrailingNewline := bytes.HasSuffix(input, []byte("\n"))
-	lines := splitToLines(input)
-	if hasLegacyVersionsSection(lines) {
-		return nil, ErrLegacyPluginVersions
+func upsertPinBytes(src []byte, id, entry, method string) ([]byte, error) {
+	var before map[string]any
+	if err := toml.Unmarshal(src, &before); err != nil {
+		return nil, invalidTOMLError(err)
 	}
-	secStart, secEnd := findSection(lines, "plugins")
-	if secStart < 0 {
-		return renderLines(appendEnableSection(lines, entry), hadTrailingNewline)
+	doc, err := scanDoc(src)
+	if err != nil {
+		return nil, err
 	}
-	arrStart, arrEnd, elems, ok := enableArrayIn(lines, secStart, secEnd)
-	if !ok {
-		// [plugins] exists without an enable array: insert one after the header.
-		inserted := insertLinesAt(lines, secStart+1, formatEnableArray([]string{entry}))
-		return renderLines(inserted, hadTrailingNewline)
+	if err := doc.check(method != "", id); err != nil {
+		return nil, err
 	}
-	elems = upsertElem(elems, id, entry)
-	out := replaceLineRange(lines, arrStart, arrEnd, formatEnableArray(elems))
-	return renderLines(out, hadTrailingNewline)
+	out, err := doc.upsertEnable(id, entry)
+	if err != nil {
+		return nil, err
+	}
+	if method != "" {
+		doc, err = scanDoc(out)
+		if err != nil {
+			return nil, err
+		}
+		out = doc.upsertMethod(id, method)
+	}
+	if err := verifyPinEdit(before, out, id, entry, method); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-// enableArrayIn locates the `enable = [ … ]` array inside the [secStart,
-// secEnd) [plugins] section. It returns the [arrStart, arrEnd] line span and
-// the parsed string elements; ok is false when the section has no enable key.
-func enableArrayIn(lines []string, secStart, secEnd int) (arrStart, arrEnd int, elems []string, ok bool) {
-	for i := secStart + 1; i < secEnd; i++ {
-		if !rxEnableLine.MatchString(lines[i]) {
+func invalidTOMLError(err error) error {
+	var derr *toml.DecodeError
+	if errors.As(err, &derr) {
+		row, col := derr.Position()
+		return fmt.Errorf("%w (line %d, column %d): %w", ErrPinInvalidTOML, row, col, err)
+	}
+	var perr *unstable.ParserError
+	if errors.As(err, &perr) {
+		return fmt.Errorf("%w: %w", ErrPinInvalidTOML, err)
+	}
+	return fmt.Errorf("%w: %w", ErrPinInvalidTOML, err)
+}
+
+// tomlDoc is the part of a parsed config file the mutator needs: every table
+// header and key/value with its full key path and byte offsets in src.
+type tomlDoc struct {
+	src    []byte
+	tables []tableHeader
+	kvs    []keyValue
+}
+
+type tableHeader struct {
+	path   []string
+	array  bool
+	keyEnd int // offset just past the header's last key
+}
+
+type keyValue struct {
+	table      []string // path of the header above it; nil at the root
+	tableIdx   int      // index into tomlDoc.tables; -1 at the root
+	key        []string
+	start, end int // the whole key = value, without a trailing comment
+	keyEnd     int
+	kind       unstable.Kind
+	str        string
+	elems      []arrayElem
+}
+
+type arrayElem struct {
+	kind       unstable.Kind
+	start, end int
+	str        string
+}
+
+func (kv keyValue) path() []string {
+	return append(append([]string(nil), kv.table...), kv.key...)
+}
+
+func scanDoc(src []byte) (*tomlDoc, error) {
+	doc := &tomlDoc{src: src}
+	var p unstable.Parser
+	p.Reset(src)
+	var cur []string
+	curIdx := -1
+	for p.NextExpression() {
+		e := p.Expression()
+		switch e.Kind {
+		case unstable.Table, unstable.ArrayTable:
+			path, end := keyPath(e.Key())
+			doc.tables = append(doc.tables, tableHeader{path: path, array: e.Kind == unstable.ArrayTable, keyEnd: end})
+			cur = path
+			curIdx = len(doc.tables) - 1
+		case unstable.KeyValue:
+			key, end := keyPath(e.Key())
+			v := e.Value()
+			kv := keyValue{
+				table: cur, tableIdx: curIdx, key: key,
+				start: int(e.Raw.Offset), end: int(e.Raw.Offset + e.Raw.Length),
+				keyEnd: end, kind: v.Kind,
+			}
+			switch v.Kind {
+			case unstable.String:
+				kv.str = string(v.Data)
+			case unstable.Array:
+				for it := v.Children(); it.Next(); {
+					n := it.Node()
+					kv.elems = append(kv.elems, arrayElem{
+						kind: n.Kind, start: int(n.Raw.Offset), end: int(n.Raw.Offset + n.Raw.Length), str: string(n.Data),
+					})
+				}
+			default:
+			}
+			doc.kvs = append(doc.kvs, kv)
+		default:
+		}
+	}
+	if err := p.Error(); err != nil {
+		return nil, invalidTOMLError(err)
+	}
+	return doc, nil
+}
+
+// keyPath returns the parts of a (possibly dotted) key and the offset just
+// past its last part.
+func keyPath(it unstable.Iterator) ([]string, int) {
+	var parts []string
+	end := 0
+	for it.Next() {
+		n := it.Node()
+		parts = append(parts, string(n.Data))
+		end = int(n.Raw.Offset + n.Raw.Length)
+	}
+	return parts, end
+}
+
+// Table and key names are matched case-insensitively, as the decoder matches
+// them to the config struct's fields; ids inside [plugins.methods] are map
+// keys and match exactly.
+func hasPrefixFold(path []string, prefix ...string) bool {
+	if len(path) < len(prefix) {
+		return false
+	}
+	for i, p := range prefix {
+		if !strings.EqualFold(path[i], p) {
+			return false
+		}
+	}
+	return true
+}
+
+func eqFold(path []string, want ...string) bool {
+	return len(path) == len(want) && hasPrefixFold(path, want...)
+}
+
+func (d *tomlDoc) line(off int) int {
+	return bytes.Count(d.src[:off], []byte("\n")) + 1
+}
+
+func (d *tomlDoc) headerLine(t tableHeader) int {
+	return d.line(t.keyEnd)
+}
+
+func unsupported(format string, args ...any) error {
+	return fmt.Errorf("%w: "+format, append([]any{ErrPinUnsupportedForm}, args...)...)
+}
+
+const (
+	fixPlugins = "write it as a [plugins] table header with enable = [ … ] under it"
+	fixMethods = `move its entries under a [plugins.methods] table header, one <id> = "<method>" per line`
+)
+
+// check refuses every layout other than: [plugins] written once as a table
+// header (or absent), enable a single array of strings under it with each id
+// once, and, when withMethods, [plugins.methods] written once as a table
+// header (or absent) whose <id> key, if present, is a string.
+func (d *tomlDoc) check(withMethods bool, id string) error {
+	if err := d.checkLegacy(); err != nil {
+		return err
+	}
+	if err := d.checkSpellings(withMethods); err != nil {
+		return err
+	}
+	for _, t := range d.tables {
+		switch {
+		case t.array && hasPrefixFold(t.path, "plugins") && len(t.path) == 1:
+			return unsupported("line %d writes [plugins] as an array of tables ([[plugins]]); %s", d.headerLine(t), fixPlugins)
+		case hasPrefixFold(t.path, "plugins", "enable"):
+			return unsupported("line %d writes [plugins].enable as a table header; write enable = [ … ] under the [plugins] header", d.headerLine(t))
+		case withMethods && t.array && eqFold(t.path, "plugins", "methods"):
+			return unsupported("line %d writes [plugins.methods] as an array of tables ([[plugins.methods]]); %s", d.headerLine(t), fixMethods)
+		case withMethods && hasPrefixFold(t.path, "plugins", "methods") && len(t.path) > 2:
+			return unsupported("line %d writes a table below [plugins.methods]; %s", d.headerLine(t), fixMethods)
+		}
+	}
+	for _, kv := range d.kvs {
+		if err := d.checkKV(kv, withMethods, id); err != nil {
+			return err
+		}
+	}
+	return d.checkEnableElems()
+}
+
+func (d *tomlDoc) checkLegacy() error {
+	for _, t := range d.tables {
+		if hasPrefixFold(t.path, "plugins", "versions") {
+			return ErrLegacyPluginVersions
+		}
+	}
+	for _, kv := range d.kvs {
+		if hasPrefixFold(kv.path(), "plugins", "versions") {
+			return ErrLegacyPluginVersions
+		}
+	}
+	return nil
+}
+
+// checkSpellings refuses two spellings of the same name ([Plugins] and
+// [plugins]): TOML keeps them apart, but the decoder folds them onto one
+// field and keeps only the later one.
+func (d *tomlDoc) checkSpellings(withMethods bool) error {
+	names := [][]string{{"plugins"}, {"plugins", "enable"}}
+	if withMethods {
+		names = append(names, []string{"plugins", "methods"})
+	}
+	var paths [][]string
+	for _, t := range d.tables {
+		paths = append(paths, t.path)
+	}
+	for _, kv := range d.kvs {
+		paths = append(paths, kv.path())
+	}
+	for _, name := range names {
+		seen := map[string]bool{}
+		var spellings []string
+		for _, p := range paths {
+			if !hasPrefixFold(p, name...) {
+				continue
+			}
+			s := strings.Join(p[:len(name)], ".")
+			if !seen[s] {
+				seen[s] = true
+				spellings = append(spellings, s)
+			}
+		}
+		if len(spellings) > 1 {
+			return unsupported("the file writes %s under more than one spelling (%s); keep one, in lower case",
+				strings.Join(name, "."), strings.Join(spellings, ", "))
+		}
+	}
+	return nil
+}
+
+func (d *tomlDoc) checkKV(kv keyValue, withMethods bool, id string) error {
+	full := kv.path()
+	ln := d.line(kv.start)
+	switch {
+	case len(kv.table) == 0 && hasPrefixFold(full, "plugins"):
+		return unsupported("line %d writes [plugins] as %s; %s", ln, formOf(kv, 1), fixPlugins)
+	case hasPrefixFold(full, "plugins", "enable"):
+		if !eqFold(kv.table, "plugins") || len(kv.key) != 1 {
+			return unsupported("line %d writes [plugins].enable as a dotted key; write enable = [ … ] under the [plugins] header", ln)
+		}
+		if kv.kind != unstable.Array {
+			return unsupported(`line %d writes [plugins].enable as a %s; write it as an array of strings, such as enable = ["go=1.23.4"]`, ln, kindName(kv.kind))
+		}
+	case withMethods && hasPrefixFold(full, "plugins", "methods") && !eqFold(kv.table, "plugins", "methods"):
+		return unsupported("line %d writes [plugins].methods as %s; %s", ln, formOf(kv, 2), fixMethods)
+	case withMethods && eqFold(kv.table, "plugins", "methods") && kv.key[0] == id:
+		if len(kv.key) != 1 || kv.kind != unstable.String {
+			return unsupported(`line %d sets [plugins.methods] %s to something other than a string; write it as %s = "<method>"`, ln, id, id)
+		}
+	}
+	return nil
+}
+
+func (d *tomlDoc) checkEnableElems() error {
+	kv := d.enableKV()
+	if kv == nil {
+		return nil
+	}
+	lines := map[string]int{}
+	for _, e := range kv.elems {
+		if e.kind != unstable.String {
+			return unsupported(`line %d has a %s in [plugins].enable; write every element as a string, such as "go=1.23.4"`, d.line(e.start), kindName(e.kind))
+		}
+		eid := enableEntryID(e.str)
+		if first, ok := lines[eid]; ok {
+			return unsupported("[plugins].enable lists %s more than once (lines %d and %d); keep one element for it", eid, first, d.line(e.start))
+		}
+		lines[eid] = d.line(e.start)
+	}
+	return nil
+}
+
+// formOf names how kv writes the table at depth n of its path: as an inline
+// table when its value is one and its path stops at or above that table,
+// else as a dotted key.
+func formOf(kv keyValue, n int) string {
+	if kv.kind == unstable.InlineTable && len(kv.path()) <= n {
+		return "an inline table"
+	}
+	return "a dotted key"
+}
+
+func kindName(k unstable.Kind) string {
+	switch k {
+	case unstable.String:
+		return "string"
+	case unstable.InlineTable:
+		return "inline table"
+	case unstable.Array:
+		return "array"
+	default:
+		return strings.ToLower(k.String())
+	}
+}
+
+func (d *tomlDoc) pluginsHeader() int {
+	for i, t := range d.tables {
+		if !t.array && eqFold(t.path, "plugins") {
+			return i
+		}
+	}
+	return -1
+}
+
+func (d *tomlDoc) enableKV() *keyValue {
+	for i := range d.kvs {
+		if eqFold(d.kvs[i].table, "plugins") && eqFold(d.kvs[i].key, "enable") {
+			return &d.kvs[i]
+		}
+	}
+	return nil
+}
+
+// pluginsName is the spelling the file uses for [plugins], so added headers
+// ([Plugins.methods]) name the same table.
+func (d *tomlDoc) pluginsName() string {
+	if i := d.pluginsHeader(); i >= 0 {
+		return d.tables[i].path[0]
+	}
+	return "plugins"
+}
+
+func (d *tomlDoc) upsertEnable(id, entry string) ([]byte, error) {
+	lit := fmt.Sprintf("%q", entry)
+	kv := d.enableKV()
+	switch {
+	case kv != nil:
+		for _, e := range kv.elems {
+			if enableEntryID(e.str) == id {
+				return splice(d.src, e.start, e.end, lit), nil
+			}
+		}
+		if len(kv.elems) == 0 {
+			open, err := d.openBracket(*kv)
+			if err != nil {
+				return nil, err
+			}
+			return splice(d.src, open+1, open+1, lit), nil
+		}
+		return d.appendElem(kv.elems[len(kv.elems)-1], lit), nil
+	case d.pluginsHeader() >= 0:
+		return insertLinesAfter(d.src, d.tables[d.pluginsHeader()].keyEnd, formatEnableArray([]string{entry})), nil
+	default:
+		return appendSection(d.src, append([]string{"[plugins]"}, formatEnableArray([]string{entry})...)), nil
+	}
+}
+
+// openBracket finds the "[" of kv's array value: the parser gives arrays no
+// byte range, so it is the first byte after the key, "=" and blanks.
+func (d *tomlDoc) openBracket(kv keyValue) (int, error) {
+	i := kv.keyEnd
+	for i < kv.end && (d.src[i] == ' ' || d.src[i] == '\t' || d.src[i] == '=') {
+		i++
+	}
+	if i >= kv.end || d.src[i] != '[' {
+		return 0, fmt.Errorf("%w: no [ after enable at byte %d", ErrPinWriteVerify, kv.keyEnd)
+	}
+	return i, nil
+}
+
+// appendElem adds lit after the array's last element. After the element come
+// only blanks, comments, an optional comma and "]". When nothing but a
+// comment follows the comma on its line, lit goes on a line of its own with
+// the last element's indent; otherwise it follows the comma on the same line.
+func (d *tomlDoc) appendElem(last arrayElem, lit string) []byte {
+	src := d.src
+	j := skipTrivia(src, last.end)
+	p := j + 1
+	if src[j] != ',' {
+		src = splice(src, last.end, last.end, ",")
+		p = last.end + 1
+	}
+	k := p
+	for k < len(src) && (src[k] == ' ' || src[k] == '\t') {
+		k++
+	}
+	if k < len(src) && src[k] == '#' {
+		for k < len(src) && src[k] != '\n' && src[k] != '\r' {
+			k++
+		}
+	}
+	if k < len(src) && (src[k] == '\n' || src[k] == '\r') {
+		next := k + 1
+		eol := "\n"
+		if src[k] == '\r' {
+			next = k + 2
+			eol = "\r\n"
+		}
+		return splice(src, next, next, indentOf(src, last.start)+lit+","+eol)
+	}
+	return splice(src, p, p, " "+lit)
+}
+
+// skipTrivia returns the index of the first byte at or after i that is not a
+// blank, a line break or part of a comment.
+func skipTrivia(src []byte, i int) int {
+	for i < len(src) {
+		switch src[i] {
+		case ' ', '\t', '\r', '\n':
+			i++
+		case '#':
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+		default:
+			return i
+		}
+	}
+	return i
+}
+
+func indentOf(src []byte, off int) string {
+	start := bytes.LastIndexByte(src[:off], '\n') + 1
+	end := start
+	for end < off && (src[end] == ' ' || src[end] == '\t') {
+		end++
+	}
+	return string(src[start:end])
+}
+
+func (d *tomlDoc) upsertMethod(id, method string) []byte {
+	line := strings.TrimSuffix(FormatMethodLine(id, method), "\n")
+	hdr := -1
+	for i, t := range d.tables {
+		if !t.array && eqFold(t.path, "plugins", "methods") {
+			hdr = i
+			break
+		}
+	}
+	if hdr < 0 {
+		return appendSection(d.src, []string{"[" + d.pluginsName() + ".methods]", line})
+	}
+	after := d.tables[hdr].keyEnd
+	for _, kv := range d.kvs {
+		if kv.tableIdx != hdr {
 			continue
 		}
-		arrStart = i
-		arrEnd = i
-		for arrEnd+1 < secEnd && !strings.Contains(lines[arrEnd], "]") {
-			arrEnd++
+		if len(kv.key) == 1 && kv.key[0] == id {
+			return splice(d.src, kv.start, kv.end, line)
 		}
-		span := strings.Join(lines[arrStart:arrEnd+1], "\n")
-		for _, m := range rxQuotedElem.FindAllStringSubmatch(span, -1) {
-			elems = append(elems, m[1])
-		}
-		return arrStart, arrEnd, elems, true
+		after = kv.end
 	}
-	return 0, 0, nil, false
+	return insertLinesAfter(d.src, after, []string{line})
 }
 
-// upsertElem replaces the element whose id (text before the first "=") matches
-// id, or appends entry when no element matches.
-func upsertElem(elems []string, id, entry string) []string {
-	for i, e := range elems {
-		if enableEntryID(e) == id {
-			elems[i] = entry
-			return elems
+func splice(src []byte, start, end int, ins string) []byte {
+	out := make([]byte, 0, len(src)-(end-start)+len(ins))
+	out = append(out, src[:start]...)
+	out = append(out, ins...)
+	return append(out, src[end:]...)
+}
+
+// insertLinesAfter inserts lines after the line holding offset off, using
+// that line's line break. At an end of file without one, it adds a line
+// break first and leaves the file still without a final one.
+func insertLinesAfter(src []byte, off int, lines []string) []byte {
+	i := bytes.IndexByte(src[off:], '\n')
+	if i < 0 {
+		eol := fileEOL(src)
+		return splice(src, len(src), len(src), eol+strings.Join(lines, eol))
+	}
+	at := off + i + 1
+	eol := "\n"
+	if at >= 2 && src[at-2] == '\r' {
+		eol = "\r\n"
+	}
+	return splice(src, at, at, strings.Join(lines, eol)+eol)
+}
+
+// appendSection appends lines as a new table at end of file, after one blank
+// line when the file ends with content, keeping the file's final line break
+// (or its absence).
+func appendSection(src []byte, lines []string) []byte {
+	eol := fileEOL(src)
+	hadEOL := bytes.HasSuffix(src, []byte("\n"))
+	body := strings.TrimSuffix(strings.TrimSuffix(string(src), "\n"), "\r")
+	var b strings.Builder
+	if body != "" {
+		b.WriteString(body)
+		b.WriteString(eol)
+		last := body[strings.LastIndexByte(body, '\n')+1:]
+		if strings.TrimSpace(last) != "" {
+			b.WriteString(eol)
 		}
 	}
-	return append(elems, entry)
+	b.WriteString(strings.Join(lines, eol))
+	if hadEOL {
+		b.WriteString(eol)
+	}
+	return []byte(b.String())
+}
+
+func fileEOL(src []byte) string {
+	if i := bytes.IndexByte(src, '\n'); i > 0 && src[i-1] == '\r' {
+		return "\r\n"
+	}
+	return "\n"
+}
+
+// verifyPinEdit decodes out and checks it equals before with only
+// [plugins].enable's id element and, when method != "", [plugins.methods]
+// <id> changed. before is modified.
+//
+// LIMIT: a NaN anywhere in the file never compares equal under reflect.DeepEqual, so such a file always fails here; compare NaNs as equal if a config ever needs one.
+func verifyPinEdit(before map[string]any, out []byte, id, entry, method string) error {
+	var after map[string]any
+	if err := toml.Unmarshal(out, &after); err != nil {
+		return fmt.Errorf("%w: %w", ErrPinWriteVerify, err)
+	}
+	plugins := childTable(before, "plugins")
+	enKey := foldKey(plugins, "enable")
+	list, _ := plugins[enKey].([]any)
+	replaced := false
+	for i, e := range list {
+		if s, ok := e.(string); ok && enableEntryID(s) == id {
+			list[i] = entry
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		list = append(list, entry)
+	}
+	plugins[enKey] = list
+	if method != "" {
+		childTable(plugins, "methods")[id] = method
+	}
+	if !reflect.DeepEqual(after, before) {
+		return fmt.Errorf("%w: values other than [plugins].enable %q and [plugins.methods] %s changed", ErrPinWriteVerify, entry, id)
+	}
+	return nil
+}
+
+// childTable returns m's table under name (matched case-insensitively),
+// creating it when absent.
+func childTable(m map[string]any, name string) map[string]any {
+	k := foldKey(m, name)
+	t, ok := m[k].(map[string]any)
+	if !ok {
+		t = map[string]any{}
+		m[k] = t
+	}
+	return t
+}
+
+func foldKey(m map[string]any, name string) string {
+	for k := range m {
+		if strings.EqualFold(k, name) {
+			return k
+		}
+	}
+	return name
 }
 
 // enableEntryID returns the plugin id of one enable-array element (everything
@@ -167,169 +670,13 @@ func enableEntryID(e string) string {
 	return e
 }
 
-// formatEnableArray renders the canonical multi-line enable array; an empty
-// element list collapses to `enable = []`.
+// formatEnableArray renders the canonical multi-line enable array used when
+// the file has none.
 func formatEnableArray(elems []string) []string {
-	if len(elems) == 0 {
-		return []string{"enable = []"}
-	}
 	out := make([]string, 0, len(elems)+2)
 	out = append(out, "enable = [")
 	for _, e := range elems {
 		out = append(out, fmt.Sprintf("    %q,", e))
 	}
-	out = append(out, "]")
-	return out
-}
-
-// appendEnableSection appends a fresh `[plugins]` section with a one-element
-// enable array at end-of-file, guaranteeing at least one blank line of
-// separation from the previous non-blank line.
-func appendEnableSection(lines []string, entry string) []string {
-	if len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) != "" {
-		lines = append(lines, "")
-	}
-	lines = append(lines, "[plugins]")
-	return append(lines, formatEnableArray([]string{entry})...)
-}
-
-// hasLegacyVersionsSection detects a `[plugins.versions]` header (or a
-// `[plugins.versions.<id>]` subsection), the removed format cocoon emitted
-// before folding versions into the enable array.
-func hasLegacyVersionsSection(lines []string) bool {
-	for _, ln := range lines {
-		m := sectionHeaderRE.FindStringSubmatch(ln)
-		if m == nil {
-			continue
-		}
-		if m[1] == "plugins.versions" || strings.HasPrefix(m[1], "plugins.versions.") {
-			return true
-		}
-	}
-	return false
-}
-
-func upsertMethodLineBytes(input []byte, id, method string) ([]byte, error) {
-	hadTrailingNewline := bytes.HasSuffix(input, []byte("\n"))
-	lines := splitToLines(input)
-	newLine := strings.TrimSuffix(FormatMethodLine(id, method), "\n")
-	updated := upsertIDLineInSection(lines, "plugins.methods", id, newLine)
-	return renderLines(updated, hadTrailingNewline)
-}
-
-// splitToLines splits input on newlines and treats a single empty trailing
-// element as "no content" so callers can append a fresh section without
-// inheriting a phantom blank first line.
-func splitToLines(input []byte) []string {
-	raw := strings.TrimSuffix(string(input), "\n")
-	lines := strings.Split(raw, "\n")
-	if len(lines) == 1 && lines[0] == "" {
-		return nil
-	}
-	return lines
-}
-
-// upsertIDLineInSection inserts or replaces `<id> = ...` inside the named
-// TOML section. The returned slice may share storage with lines.
-func upsertIDLineInSection(lines []string, section, id, newLine string) []string {
-	sectionStart, sectionEnd := findSection(lines, section)
-	if sectionStart < 0 {
-		return appendNewSection(lines, section, newLine)
-	}
-	idAssignRE := regexp.MustCompile(`^\s*` + regexp.QuoteMeta(id) + `\s*=`)
-	for i := sectionStart + 1; i < sectionEnd; i++ {
-		if idAssignRE.MatchString(lines[i]) {
-			lines[i] = newLine
-			return lines
-		}
-	}
-	// Section exists, <id> is new — append at the last non-blank position
-	// within the section so the new line sits adjacent to existing entries
-	// instead of orphaned after the section's trailing blank lines.
-	insertAt := sectionEnd
-	for insertAt > sectionStart+1 && strings.TrimSpace(lines[insertAt-1]) == "" {
-		insertAt--
-	}
-	return insertLinesAt(lines, insertAt, []string{newLine})
-}
-
-// insertLinesAt returns lines with ins spliced in at index at.
-func insertLinesAt(lines []string, at int, ins []string) []string {
-	out := make([]string, 0, len(lines)+len(ins))
-	out = append(out, lines[:at]...)
-	out = append(out, ins...)
-	out = append(out, lines[at:]...)
-	return out
-}
-
-// replaceLineRange returns lines with the inclusive [start, end] span replaced
-// by repl.
-func replaceLineRange(lines []string, start, end int, repl []string) []string {
-	out := make([]string, 0, len(lines)-(end-start+1)+len(repl))
-	out = append(out, lines[:start]...)
-	out = append(out, repl...)
-	out = append(out, lines[end+1:]...)
-	return out
-}
-
-// findSection returns the [start, end) line indices of the named TOML
-// section. start is the header line; end is the next section header or
-// len(lines) when the section runs to EOF. Returns (-1, len(lines)) when
-// no matching header is present.
-func findSection(lines []string, name string) (start, end int) {
-	start = -1
-	end = len(lines)
-	for i, ln := range lines {
-		m := sectionHeaderRE.FindStringSubmatch(ln)
-		if m == nil {
-			continue
-		}
-		if start < 0 {
-			if m[1] == name {
-				start = i
-			}
-			continue
-		}
-		end = i
-		return start, end
-	}
-	return start, end
-}
-
-// appendNewSection appends a fresh `[<name>]` section (header + one body
-// line) at end-of-file. Guarantees at least one blank line of separation
-// from the previous non-blank line: when the file already ends in one or
-// more blank lines those are preserved verbatim (so the resulting
-// separation may be >1), and when it ends with content a single blank
-// line is inserted.
-func appendNewSection(lines []string, name, bodyLine string) []string {
-	if len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) != "" {
-		lines = append(lines, "")
-	}
-	lines = append(lines, "["+name+"]")
-	lines = append(lines, bodyLine)
-	return lines
-}
-
-// renderLines joins lines back into a byte slice, restoring the trailing
-// newline convention of the source: every line gets a separator newline, and
-// the final newline is appended only when the source file had one.
-func renderLines(lines []string, hadTrailingNewline bool) ([]byte, error) {
-	var out bytes.Buffer
-	w := bufio.NewWriter(&out)
-	for i, ln := range lines {
-		if _, err := w.WriteString(ln); err != nil {
-			return nil, fmt.Errorf("write line: %w", err)
-		}
-		isLast := i == len(lines)-1
-		if !isLast || hadTrailingNewline {
-			if _, err := w.WriteString("\n"); err != nil {
-				return nil, fmt.Errorf("write newline: %w", err)
-			}
-		}
-	}
-	if err := w.Flush(); err != nil {
-		return nil, fmt.Errorf("flush: %w", err)
-	}
-	return out.Bytes(), nil
+	return append(out, "]")
 }
