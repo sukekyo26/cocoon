@@ -186,6 +186,13 @@ cocoon の主要な変更を記録します。フォーマットは
   `pipefail` 付きの `SHELL` (例: `SHELL ["/bin/bash", "-o", "pipefail", "-c"]`)
   を置くか、root 以外の `USER` を置くと、イメージのビルドが落ちていたのを修正。
 
+- `[dockerfile].pre_user_setup` がユーザーのホームの下に何かを作ると
+  (例: `RUN mkdir -p /home/dev/.local/share`)、イメージのビルドが
+  `Permission denied` で落ちていたのを修正。useradd がそのホームを root の物のまま、
+  `/etc/skel` のファイルも写さずに残していました。今はイメージが、足りない skel の
+  ファイルを写し、ホームの下の全部をユーザーに渡します。フラグメントが書いたファイルは
+  そのまま残ります。ホームがシンボリックリンクのときは、文でビルドを止めます。
+
 - Debian 系のイメージのログインシェルで、プラグインの `PATH` が消える不具合を修正。
   Debian の `/etc/profile` が `PATH` を作り直すため、`bash -lc` と `sh -lc` が `bun`・`proto`・`go`
   を見つけなかった。イメージに `/etc/profile.d/cocoon-path.sh` を置き、コンテナのユーザーには、

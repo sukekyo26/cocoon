@@ -1202,6 +1202,48 @@ func TestGenerate_HostIndependentImage(t *testing.T) {
 	}
 }
 
+// TestGenerate_PreexistingHomeGivenToUser pins the user-creating RUN's
+// handling of a home that pre_user_setup already made: the symlink refusal and
+// the "did it exist" probe run before useradd (which would otherwise create
+// the home), and the skel fill and the hand-over run after it, through the
+// same give-to-user lines the image-sync snapshot RUN uses.
+func TestGenerate_PreexistingHomeGivenToUser(t *testing.T) {
+	t.Parallel()
+
+	got := generateFromSnapshotFixture(t)
+	start := strings.Index(got, "groupadd -g 1000 ${USERNAME}")
+	end := strings.Index(got, "usermod -aG sudo")
+	if start < 0 || end < start {
+		t.Fatalf("user-creating RUN not found:\n%s", got)
+	}
+	run := got[start:end]
+	give := "      find \"$dir/\" \\( ! -user \"${USERNAME}\" -o ! -group \"${USERNAME}\" \\) -exec chown -h \"${USERNAME}:${USERNAME}\" {} + && \\\n"
+	order := []string{
+		`if [ -L "$home" ]; then echo "cocoon: $home is a symbolic link`,
+		`if [ -d "$home" ]; then home_existed=1; fi`,
+		"useradd -m ",
+		`if [ -n "$home_existed" ]; then`,
+		`case "$p/" in "$d"/*) ;; *) continue ;; esac; [ -d "$p" ] || continue;`,
+		`[ -e "$d/$f" ] || [ -L "$d/$f" ] || cp -a "$f" "$d/$f" || exit 1; done'`,
+		"-type f -links +1",
+		give,
+	}
+	at := 0
+	for _, want := range order {
+		i := strings.Index(run[at:], want)
+		if i < 0 {
+			t.Fatalf("expected %q after offset %d in the user-creating RUN:\n%s", want, at, run)
+		}
+		at += i + len(want)
+	}
+	if strings.Contains(run, "cp -rn") || strings.Contains(run, "cp -n") {
+		t.Errorf("skel fill must not rely on cp -n:\n%s", run)
+	}
+	if n := strings.Count(got, give); n != 2 {
+		t.Errorf("give-to-user lines appear %d times, want 2 (user RUN and snapshot RUN):\n%s", n, got)
+	}
+}
+
 // TestGenerate_WorkspaceDirOverride pins that [workspace].dir flows into
 // the Dockerfile's WORKDIR line and the entrypoint's COCOON_WORKSPACE /
 // COCOON_BIND_PATHS env vars. Multi-segment dirs (e.g. "work/myapp") must

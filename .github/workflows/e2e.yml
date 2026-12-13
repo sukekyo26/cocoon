@@ -116,11 +116,16 @@ jobs:
           #               and the seeded password authenticates at runtime.
           # The other entries leave SUDO_MODE unset for the default posture, so
           # all three paths get a real Docker round-trip.
+          # pre-home: the sudo=none leg also builds with a pre_user_setup that
+          # makes the home before useradd (PRE_HOME in docker-roundtrip.sh),
+          # on ubuntu so the removal of its uid-1000 account runs too; the
+          # other legs keep the usual path where useradd makes the home.
           - label: amd64 / ubuntu / sudo=none
             runs-on: ubuntu-latest
             image: ubuntu
             image-version: "26.04"
             sudo-mode: none
+            pre-home: "1"
           - label: amd64 / ubuntu / sudo=password
             runs-on: ubuntu-latest
             image: ubuntu
@@ -154,6 +159,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
           IMAGE_VERSION: ${{ matrix.image-version }}
           SUDO_MODE: ${{ matrix.sudo-mode }}
+          PRE_HOME: ${{ matrix.pre-home }}
         run: bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
 
       # Build-free Trivy gates on the tree `cocoon gen` just wrote. The script
