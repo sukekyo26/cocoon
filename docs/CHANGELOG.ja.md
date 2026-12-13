@@ -130,6 +130,14 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- 同じコンテナのパスへの 2 つのマウント（`[[mounts]]`・`[home_files]`・`[volumes]`・
+  作業ディレクトリ・Docker のソケット・cocoon 自身の `~/.local`・`~/.cocoon`）の片方を
+  Docker Compose が黙って捨てること、またバインドマウントが `[[container.skel]]` の
+  ファイル（`cocoon init` が `node` 向けに書く `~/.npmrc` など）を隠すことを、
+  `cocoon gen` が見逃していたのを修正。どちらも 2 つの項を挙げて止め、バインドが
+  シェルの rc ファイルを隠すときは警告する。プラグインの volume と同じパスの
+  `[[mounts]]` の項は、その volume の代わりになる。
+
 - **セキュリティ**: プラグインが root で `/usr/local`・`/opt` に展開したファイル (`node`・
   `helm`・`just`・`opentofu` などの tarball のインストール) が tarball の持ち主 (uid 1000 や
   1001) のまま残り、コンテナのユーザーが root の `PATH` にあるコマンドを書き換えられた
