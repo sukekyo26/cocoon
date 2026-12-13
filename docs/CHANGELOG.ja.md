@@ -147,6 +147,10 @@ cocoon の主要な変更を記録します。フォーマットは
   `bash -lc`・`docker exec` でも、mise の shims から見つかる。
 - project か user のプラグインの `plugin.toml` のエラーが、`<id>/plugin.toml` としか言わない
   不具合を修正。直す必要のある `.cocoon/plugins/` か `~/.cocoon/plugins/` のファイルを示す。
+- プラグインの `[install.env]` をインライン (`env = { … }`)・ドット付きのキー (`env.X = …`)・
+  見出しの後ろにコメントを付けた `[install.env]` で書くと、Dockerfile に `ENV` の行が出ない
+  不具合を修正。TOML のどの書き方でも、同じ `ENV` の行が書いた順で出る。`[install.env]` と
+  `[install.ENV]` の両方に書くなど、同じキーを 2 度書くと、`cocoon gen` はそのキーを挙げて止まる。
 
 - 言語イメージの user-local の PATH 自動設定で入れたツール (`npm install -g`・
   `pip install --user`・`go install`・`cargo install`・`deno install`) が、
