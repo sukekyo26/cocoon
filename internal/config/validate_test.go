@@ -1141,10 +1141,14 @@ func TestValidate_ContainerPaths(t *testing.T) {
 		toml func(v string) string
 		loc  []string
 	}{
-		{"volumes", func(v string) string { return "\n[volumes]\nv = " + v + "\n" },
-			[]string{"volumes", "v"}},
-		{"mounts", func(v string) string { return "\n[[mounts]]\nsource = \"./local\"\ntarget = " + v + "\n" },
-			[]string{"mounts", "0", "target"}},
+		{
+			"volumes", func(v string) string { return "\n[volumes]\nv = " + v + "\n" },
+			[]string{"volumes", "v"},
+		},
+		{
+			"mounts", func(v string) string { return "\n[[mounts]]\nsource = \"./local\"\ntarget = " + v + "\n" },
+			[]string{"mounts", "0", "target"},
+		},
 		{"sidecar-volumes", func(v string) string {
 			return "\n[services.app]\nimage = \"nginx\"\n[services.app.volumes]\nv = " + v + "\n"
 		}, []string{"services", "app", "volumes", "v"}},

@@ -46,6 +46,22 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **BREAKING**: Change `cocoon gen` to check every container path in
+  `cocoon.toml` by one rule: `[volumes]` values, `[[mounts]].target`, and a
+  sidecar's `volumes` values and `mounts` targets must be absolute, with
+  segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only and no
+  empty, `.` or `..` segment (one trailing `/` is fine). Values that passed
+  before now stop `cocoon gen` with the key and the value: a relative path,
+  whitespace, `;`, `$`, `:` or a quote in a `[volumes]` value (which changed
+  the generated `RUN` line or the compose volume spec), a `.` or `..` segment
+  in any of them, and a sidecar path with any of these. Write the path it
+  leads to, such as `/home/${USERNAME}/.cache`. A `[[mounts]].target` may now
+  hold `+`.
+  For your own plugins: an `[install].volumes` entry must be
+  `/home/${USERNAME}/<name>` with `<name>` of `[A-Za-z0-9._-]` other than `.`
+  and `..` (`[install].path` keeps its rule, now shared with these).
+  See [`docs/configuration.md`](docs/configuration.md#volumes).
+
 - Change how `~/.local` receives the image's files: the container copies them
   into the `~/.local` volume only on the first start after the image changes,
   not on every start, so a file you changed there (for example a self-updated

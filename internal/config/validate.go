@@ -38,13 +38,11 @@ var (
 	rxHomeFilesSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	rxLang             = regexp.MustCompile(`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`)
 	rxAbsolutePath     = regexp.MustCompile(`^/`)
-	// rxMountTarget: a [[mounts]].target is interpolated unquoted into the
-	// generated Dockerfile `ENV COCOON_BIND_PATHS="..."` line and into the
-	// docker-compose `source:target` volume spec. A quote, backtick, `$`,
-	// `:`, whitespace, or newline would break out of either context, so the
-	// container target is restricted to a path of POSIX portable filename
-	// chars plus the literal `${USERNAME}` placeholder. Whitelist > blacklist.
-	rxMountTarget = regexp.MustCompile(`^(?:/(?:\$\{USERNAME\}|[A-Za-z0-9._-])+)+/?$`)
+	// rxContainerPathSegment: a container path goes unquoted into the
+	// generated Dockerfile RUN and ENV lines and the docker-compose volume
+	// spec, where a quote, backtick, `$`, `:`, `;`, whitespace or newline
+	// changes its meaning. Whitelist > blacklist.
+	rxContainerPathSegment = regexp.MustCompile(`^(?:\$\{USERNAME\}|[A-Za-z0-9._+-])+$`)
 	// rxHostname matches an RFC 1123-style hostname: dot-joined labels,
 	// each label 1+ alnum chars (hyphen allowed inside but not at the
 	// start/end). Underscores and consecutive dots (a..b) are rejected.
@@ -236,6 +234,35 @@ func (w *Workspace) Validate(path string) error {
 	return &ValidationError{Path: path, Errors: errs}
 }
 
+// ContainerPathProblem returns the error code of the first rule a container
+// path breaks, or "" when it keeps them all: absolute, one / between
+// segments (a single trailing / is fine), each segment of
+// rxContainerPathSegment, and no "." or ".." segment (the place it leads to
+// is not the one it reads as, and the mount overlap check compares paths).
+// The code's message takes the path as its one argument.
+func ContainerPathProblem(p string) string {
+	if !strings.HasPrefix(p, "/") {
+		return "err_field_container_path_absolute"
+	}
+	for _, seg := range strings.Split(strings.TrimSuffix(p[1:], "/"), "/") {
+		switch {
+		case seg == "":
+			return "err_field_container_path_empty_segment"
+		case !rxContainerPathSegment.MatchString(seg):
+			return "err_field_container_path_charset"
+		case seg == "." || seg == "..":
+			return "err_field_container_path_dot_segment"
+		}
+	}
+	return ""
+}
+
+func checkContainerPath(a *Accumulator, p string, seg ...string) {
+	if code := ContainerPathProblem(p); code != "" {
+		a.AddCode(code, []any{p}, seg...)
+	}
+}
+
 func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Workspace != nil {
 		w.Workspace.validate(a.At("workspace"))
@@ -259,6 +286,9 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	}
 	if w.Certificates != nil {
 		w.Certificates.validate(a.At("certificates"))
+	}
+	for _, k := range slices.Sorted(maps.Keys(w.Volumes)) {
+		checkContainerPath(a.At("volumes"), w.Volumes[k], k)
 	}
 	for i, m := range w.Mounts {
 		m.validate(a.At("mounts", fmt.Sprintf("%d", i)))
@@ -1093,11 +1123,7 @@ func (m *Mount) validate(a *Accumulator) {
 	if m.Source == "" {
 		a.AddCode("err_field_source_empty", nil, "source")
 	}
-	if !rxAbsolutePath.MatchString(m.Target) {
-		a.AddCode("err_field_target_absolute", nil, "target")
-	} else if !rxMountTarget.MatchString(m.Target) {
-		a.AddCode("err_field_mount_target_charset", nil, "target")
-	}
+	checkContainerPath(a, m.Target, "target")
 }
 
 // rxHomeFilesSegmentPath guards the shell-character whitelist. Empty / `..`
@@ -1189,10 +1215,8 @@ func (w *Workspace) validateServices(a *Accumulator) {
 		if _, hasLocal := spec.Volumes["local"]; hasLocal {
 			scope.AddCode("err_field_volume_reserved_local", []any{name}, "volumes")
 		}
-		for k, v := range spec.Volumes {
-			if !rxAbsolutePath.MatchString(v) {
-				scope.AddCode("err_field_volume_target_absolute", nil, "volumes", k)
-			}
+		for _, k := range slices.Sorted(maps.Keys(spec.Volumes)) {
+			checkContainerPath(scope, spec.Volumes[k], "volumes", k)
 		}
 		for i, m := range spec.Mounts {
 			m.validate(scope.At("mounts", fmt.Sprintf("%d", i)))
@@ -1216,9 +1240,7 @@ func (sm *SidecarMount) validate(a *Accumulator) {
 	if sm.Source == "" {
 		a.AddCode("err_field_source_empty", nil, "source")
 	}
-	if !rxAbsolutePath.MatchString(sm.Target) {
-		a.AddCode("err_field_target_absolute", nil, "target")
-	}
+	checkContainerPath(a, sm.Target, "target")
 }
 
 // CheckMapKeys records a FieldError for every key of m that fails rx.

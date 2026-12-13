@@ -66,8 +66,6 @@ func newEntry(target string, kind mountKind, loc []string, pluginName string) mo
 
 // collectMounts lists every runtime mount of the main service in the order
 // buildVolumeMounts emits them, before any volume merge.
-// LIMIT: a [volumes] value is not validated (lair#18); one with more than a
-// path (e.g. ":nocopy") cannot be compared and is matched as written.
 func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) []mountEntry {
 	out := []mountEntry{newEntry(ctx.ContainerPath(workspaceTarget(ctx)), kindWorkspace, []string{"workspace", "dir"}, "")}
 	for _, p := range slices.Sorted(maps.Keys(reservedMountPaths)) {

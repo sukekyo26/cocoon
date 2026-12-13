@@ -592,6 +592,10 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 `cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it. `$${USERNAME}` (the Compose escape) is left as written.
 
+Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow the same rule.
+
+The image makes the dir a volume is mounted on owned by the user, outside the home too: a value that names a system dir (`/etc`, `/home`) changes that dir's owner.
+
 The image creates the dirs on the way to each mount under the home (a volume, a `[[mounts]]` target, a `[home_files]` file, the workspace) owned by the user. A volume that already exists keeps the dirs Docker makes in it for a mount added later root-owned: recreate the volume (`.devcontainer/manage.sh clean volumes`, which deletes its data) or `chown` them with `docker exec -u root`.
 
 ---
@@ -615,7 +619,7 @@ Extra bind mounts from host to container. Repeatable.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `source` | string | yes | Host path. May include `~`. Must not be empty. |
-| `target` | string | yes | Container path. Must be absolute; only `[A-Za-z0-9._/-]` and the `${USERNAME}` placeholder are allowed. Quotes, `:`, `$`, backticks, and whitespace are rejected because the target is interpolated unquoted into the generated Dockerfile and the docker-compose volume spec. |
+| `target` | string | yes | Container path, by the rule of the [`[volumes]`](#volumes) values: absolute, segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only, no empty, `.` or `..` segment. |
 | `readonly` | bool | no | Default `false`. |
 
 ```toml
@@ -768,7 +772,7 @@ Sidecar services on the same Compose network (e.g. postgres, redis). Each `<name
 | `image` | string | yes | OCI image. Must not be empty. |
 | `ports` | array | no | Compose port specifications. |
 | `env` | map | no | Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. |
-| `volumes` | map | no | Values must be absolute paths. The reserved key `local` is rejected. |
+| `volumes` | map | no | Values are container paths, by the rule of the [`[volumes]`](#volumes) values. The reserved key `local` is rejected. |
 | `mounts` | array of tables | no | Same shape as `[[mounts]]`. |
 | `command` | string or array | no | Override the image's CMD. |
 | `depends_on` | array of strings | no | Other sidecar names. May not reference itself or the main service. |
