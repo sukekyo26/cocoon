@@ -227,6 +227,9 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 			}
 			var msgs []string
 			for _, args := range [][]string{{"gen"}, {"gen", "--locked"}, {"lock", "--check"}} {
+				if err := os.RemoveAll(filepath.Join(proj, ".devcontainer")); err != nil {
+					t.Fatal(err)
+				}
 				err := runDriftCmd(args...)
 				name := strings.Join(args, " ")
 				passes := tc.want == "" || (tc.genPasses && name == "gen")

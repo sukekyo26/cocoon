@@ -571,6 +571,7 @@ func TestLock_RelockClearsDrift(t *testing.T) {
 			require.NoError(t, rerr)
 			mutated := strings.Replace(string(body), "enable = ["+tc.before+"]", "enable = ["+tc.after+"]", 1)
 			require.NotEqual(t, string(body), mutated)
+			//nolint:gosec // test path under t.TempDir
 			require.NoError(t, os.WriteFile(wsPath, []byte(mutated), 0o600))
 
 			for _, args := range [][]string{nil, {"--locked"}} {
