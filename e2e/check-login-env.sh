@@ -20,18 +20,19 @@ want_tmpfs="${2:-}"
   echo "check-login-env: no user given" >&2
   exit 2
 }
-uid="$(id -u "$user")" && gid="$(id -g "$user")" || exit 2
 fail=0
 
-# The entrypoint moves login-env.nul into place last, after the chown.
-for _ in $(seq 1 30); do
+# The entrypoint moves login-env.nul into place last, after the uid remap
+# and the chown.
+for _ in $(seq 1 120); do
   [ -e /run/cocoon/login-env.nul ] && break
   sleep 1
 done
 [ -e /run/cocoon/login-env.nul ] || {
-  echo "check-login-env: the entrypoint saved no environment in 30s" >&2
+  echo "check-login-env: the entrypoint saved no environment in 120s" >&2
   exit 2
 }
+uid="$(id -u "$user")" && gid="$(id -g "$user")" || exit 2
 
 for f in "/run/cocoon:0:0 711" "/run/cocoon/login-env.sh:$uid:$gid 600" "/run/cocoon/login-env.nul:$uid:$gid 600"; do
   got="$(stat -c '%u:%g %a' "${f%%:*}")" || exit 2
