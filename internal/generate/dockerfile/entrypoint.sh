@@ -199,6 +199,8 @@ write_login_env() (
     sv="$q${v//$q/$q\\$q$q}$q"
     # A name the login shell owns (zsh's UID or PPID, bash's SHELLOPTS) would
     # stop zsh reading the file, so each line tries it in a subshell first.
+    # LIMIT: one fork per variable at each login; with hundreds of variables
+    # login slows down. Rework (a name list, say) if that gets reported.
     printf '(export %s=%s) 2>/dev/null && export %s=%s\n' "$n" "$sv" "$n" "$sv" >&3 &&
       printf '%s\0%s\0' "$n" "$v" >&4 || exit
   done </proc/self/environ 3>"$sh_tmp" 4>"$nul_tmp" &&
