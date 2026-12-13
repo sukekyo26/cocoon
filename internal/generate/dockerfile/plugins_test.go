@@ -1292,6 +1292,7 @@ func TestRenderEnvBlock_MismatchFails(t *testing.T) {
 	}{
 		{"decoded-key-not-declared", "[install.env]\nA = \"1\"\n", map[string]string{"A": "1", "B": "2"}},
 		{"declared-key-not-decoded", "[install.env]\nA = \"1\"\nB = \"2\"\n", map[string]string{"A": "1"}},
+		{"same-count-different-key", "[install.env]\nA = \"1\"\n", map[string]string{"B": "2"}},
 		// The decoder merges case-variant tables and keeps the last value.
 		{"same-key-in-case-variant-tables", "[install.env]\nA = \"1\"\n[install.ENV]\nA = \"2\"\n", map[string]string{"A": "2"}},
 	}
