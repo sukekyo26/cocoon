@@ -150,6 +150,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   fails with `EACCES` until the host file has the `prefix=` line. See
   [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection).
 
+### Removed
+
+- **BREAKING**: Remove the `deno` plugin and the `denoland/deno` base image, as
+  Deno's runtime is expected to stop being developed after its team joined
+  Cloudflare. `image = "denoland/deno"` is now refused by `cocoon gen` and
+  `cocoon init --image`. Leaving `deno` in `[plugins].enable` only warns and
+  builds an image without Deno: remove it, or copy
+  `internal/plugin/catalog/deno/` from cocoon v0.20.0 to
+  `~/.cocoon/plugins/deno/` or `.cocoon/plugins/deno/` (see
+  [`docs/plugins.md`](docs/plugins.md)) and use it with another base image.
+
 ### Fixed
 
 - Fix `cocoon gen` letting Docker Compose silently drop one of two mounts at
@@ -182,13 +193,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   existing `cocoon.toml`, rerun `cocoon init --force` or add the entry; a
   `NPM_CONFIG_PREFIX` left in `[container.shell.env]` does no harm.
 
-- Fix `go install`, `cargo install` and `deno install -g` missing the user's
-  volume on the `golang`, `rust` and `denoland/deno` images with
+- Fix `go install` and `cargo install` missing the user's
+  volume on the `golang` and `rust` images with
   `cocoon init`'s PATH fix: `go install` went to the image's `/go/bin` and
   `cargo install` outside the interactive shell to `/usr/local/cargo/bin`,
-  both lost when the container was recreated, and `deno install -g` failed
-  with permission denied. `cocoon init` now sets `GOPATH`,
-  `CARGO_INSTALL_ROOT` or `DENO_INSTALL_ROOT` to the dir in the user's home
+  both lost when the container was recreated. `cocoon init` now sets `GOPATH`
+  or `CARGO_INSTALL_ROOT` to the dir in the user's home
   in `[container.env]`, so every shell installs there, and no longer writes
   `CARGO_INSTALL_ROOT` into `[container.shell.env]`. Root sees these too: a
   root install leaves root-owned files there, which can make the user's next
@@ -217,8 +227,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   under both `[install.env]` and `[install.ENV]`.
 
 - Fix tools installed with the language images' user-local PATH fix (`npm
-  install -g`, `pip install --user`, `go install`, `cargo install`,
-  `deno install`) being found only in interactive shells: `cocoon init` now
+  install -g`, `pip install --user`, `go install`, `cargo install`)
+  being found only in interactive shells: `cocoon init` now
   also writes `[container.env]` with the bin dir appended to the image
   `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find
   them. Interactive shells keep the bin dir first as before. To apply it to

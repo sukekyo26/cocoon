@@ -95,9 +95,9 @@ docker compose -f .devcontainer/docker-compose.yml up -d # or VS Code → "Reope
 ## What `cocoon init` asks you
 
 1. **Service name** and **username** for the container
-2. **Base image** — `ubuntu` / `debian` / `node` / `python` / `golang` / `rust` / `denoland/deno` (DockerHub canonical names)
+2. **Base image** — `ubuntu` / `debian` / `node` / `python` / `golang` / `rust` (DockerHub canonical names)
 3. **Image version** — pick a curated suggestion or type any Docker tag directly
-4. **User-local install prefix / PATH** (language images only) — auto-injects `[container.shell.env]` and `[container.env]` so `npm install -g` / `pip` / `go install` / `cargo install` / `deno install` work without `sudo`; defaults to yes for `node` / `python` / `golang` / `rust` / `denoland/deno`. See [`docs/configuration.md#language-image-path-auto-injection`](docs/configuration.md#language-image-path-auto-injection).
+4. **User-local install prefix / PATH** (language images only) — auto-injects `[container.shell.env]` and `[container.env]` so `npm install -g` / `pip` / `go install` / `cargo install` work without `sudo`; defaults to yes for `node` / `python` / `golang` / `rust`. See [`docs/configuration.md#language-image-path-auto-injection`](docs/configuration.md#language-image-path-auto-injection).
 5. **Login shell** — `bash`, `zsh`, or `fish`
 6. **Alias bundles** — `git`, `ls`, `docker` shortcut sets (multi-select)
 7. **Mount range** — cwd only, or its parent (for fat workspaces where sibling repos must be visible)

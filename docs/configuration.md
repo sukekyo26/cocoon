@@ -83,7 +83,7 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 |---|---|---|---|
 | `service_name` | string | `^[a-z][a-z0-9_-]*$` | Compose `services:` key. Used as `docker compose exec <service_name>`. |
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | Linux user created inside the container. |
-| `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` \| `denoland/deno` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) and `denoland/deno` (vendor namespace) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
+| `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
 | `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`, `debian-2.8.2`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
 | `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. Default `false`. |
 | `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`) or numeric GID | Supplementary groups the container user joins (Compose `group_add:`). Required because the user runs as a numeric `UID:GID`, so groups baked into the image's `/etc/group` are not applied at runtime. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. |
@@ -101,11 +101,10 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 | `python` | `3.14-slim-bookworm`, `3.14-slim-trixie` | `FROM python:<v>` |
 | `golang` | `1.26-bookworm`, `1.26-trixie` | `FROM golang:<v>` |
 | `rust` | `1.96-bookworm`, `1.96-trixie` | `FROM rust:<v>` |
-| `denoland/deno` | `debian-2.8.2` | `FROM denoland/deno:<v>` |
 
 `cocoon init` exposes these as **Tab-completion suggestions** on the version input — press Tab to cycle through them or type any other tag directly. `--image-version <tag>` accepts the same set on the non-interactive path. Validation only enforces the tag format (no slash, no colon); whether the tag actually exists in the upstream registry is left to `docker pull` at build time.
 
-Every supported image is apt-based, so the existing plugin catalog works the same across all of them. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the other six are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. apt-mirror rewriting branches on this in `aptMirrorOriginHosts` (see `internal/generate/dockerfile/dockerfile.go`).
+Every supported image is apt-based, so the existing plugin catalog works the same across all of them. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the others are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. apt-mirror rewriting branches on this in `aptMirrorOriginHosts` (see `internal/generate/dockerfile/dockerfile.go`).
 
 **Image vs plugin (mutually exclusive pairs):** picking a language-runtime image that overlaps with an existing cocoon plugin is rejected at validation time, because the plugin would either overwrite the base layer (go) or shadow it on `$PATH` (rust). Either drop the plugin from `[plugins].enable`, or switch back to `image = "ubuntu" / "debian"` and pin the version inline in the `enable` array (e.g. `"go=1.23.4"`).
 
@@ -114,7 +113,7 @@ Every supported image is apt-based, so the existing plugin catalog works the sam
 | `golang` | `go` | **rejected** — base already provides Go |
 | `rust` | `rust` | **rejected** — base already provides Rust |
 | `python` | `uv` | accepted — uv adds a binary, leaves Python alone |
-| `node`, `denoland/deno`, `python` | (no matching plugin) | n/a |
+| `node`, `python` | (no matching plugin) | n/a |
 
 ```toml
 [container]
@@ -167,7 +166,7 @@ env     = { EDITOR = "vim", PAGER = "less -R" }
 
 #### Language-image PATH auto-injection
 
-`cocoon init` offers — and defaults on for — an auto-injection into `[container.shell.env]` and [`[container.env]`](#containerenv) when you pick a language base image. Without it, the official image's package managers either (a) write user installs to root-owned `/usr/local/...` directories (`npm install -g`, `pip install`, `deno install -g`, failing with `EACCES` and — on python 3.11+ — PEP 668), (b) write them to a shared dir outside the user's volumes (`go install` → `/go/bin`, `cargo install` → `/usr/local/cargo/bin`), so they are gone when the container is recreated, or (c) place binaries in a writable user dir that is not on `PATH` (`pip install --user` → `$HOME/.local/bin`). The injection points each tool at a dir in the user's home when the image sends it elsewhere and extends `PATH` so the bin dir is reachable.
+`cocoon init` offers — and defaults on for — an auto-injection into `[container.shell.env]` and [`[container.env]`](#containerenv) when you pick a language base image. Without it, the official image's package managers either (a) write user installs to root-owned `/usr/local/...` directories (`npm install -g`, `pip install`, failing with `EACCES` and — on python 3.11+ — PEP 668), (b) write them to a shared dir outside the user's volumes (`go install` → `/go/bin`, `cargo install` → `/usr/local/cargo/bin`), so they are gone when the container is recreated, or (c) place binaries in a writable user dir that is not on `PATH` (`pip install --user` → `$HOME/.local/bin`). The injection points each tool at a dir in the user's home when the image sends it elsewhere and extends `PATH` so the bin dir is reachable.
 
 The bin dir goes on `PATH` in both tables, for different shells:
 
@@ -176,7 +175,7 @@ The bin dir goes on `PATH` in both tables, for different shells:
 
 The interactive shell therefore lists the dir twice, which is harmless. A plugin that adds the same dir (uv, mise, rtk, claude-code and copilot-cli add `~/.local/bin`) puts it in the image `PATH` and the interactive shell once more, as cocoon does not merge plugin dirs with these tables' values. In a login shell (`bash -l`, `sh -l`, `su -`) the dir comes before the system dirs: `/etc/profile.d/cocoon-path.sh` puts the image's dirs back in front of the ones Debian's `/etc/profile` sets.
 
-For `golang`, `rust` and `denoland/deno`, `[container.env]` also sets the tool's install root (`GOPATH`, `CARGO_INSTALL_ROOT`, `DENO_INSTALL_ROOT`) to a dir in the user's home that a named volume keeps. `go install`, `cargo install` and `deno install -g` then land there from every shell, scripts and `docker exec` included, and survive a rebuild; a script or Makefile that reads `$GOPATH` sees the same dir. Root sees these variables too: an install run as root writes root-owned files there, and the user's next install fails with permission denied once a dir it writes to is root's (for example, a root `go install` before the user's first one makes `~/go/bin` root's). Install these tools as the user; to repair, run `sudo chown -R "$(id -un)": ~/go` (or `~/.cargo`, `~/.deno`) in the container, or, without `sudo`, `docker exec -u root <container> chown -R <user>: /home/<user>/go` from the host.
+For `golang` and `rust`, `[container.env]` also sets the tool's install root (`GOPATH`, `CARGO_INSTALL_ROOT`) to a dir in the user's home that a named volume keeps. `go install` and `cargo install` then land there from every shell, scripts and `docker exec` included, and survive a rebuild; a script or Makefile that reads `$GOPATH` sees the same dir. Root sees these variables too: an install run as root writes root-owned files there, and the user's next install fails with permission denied once a dir it writes to is root's (for example, a root `go install` before the user's first one makes `~/go/bin` root's). Install these tools as the user; to repair, run `sudo chown -R "$(id -un)": ~/go` (or `~/.cargo`) in the container, or, without `sudo`, `docker exec -u root <container> chown -R <user>: /home/<user>/go` from the host.
 
 npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` refuses `.npmrc` in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
 
@@ -188,13 +187,12 @@ The interactive prompt previews the exact keys / values before asking, and the g
 | `python` | `PATH = "$HOME/.local/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.local/bin"` |
 | `golang` | `PATH = "$HOME/go/bin:$PATH"` | `GOPATH = "/home/${USERNAME}/go"`, `PATH = "$PATH:/home/${USERNAME}/go/bin"` |
 | `rust` | `PATH = "$HOME/.cargo/bin:$PATH"` | `CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`, `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
-| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` | `DENO_INSTALL_ROOT = "/home/${USERNAME}/.deno"`, `PATH = "$PATH:/home/${USERNAME}/.deno/bin"` |
 
 `ubuntu` and `debian` do not surface the prompt — they have no language runtime to fix up. `rust` sets `CARGO_INSTALL_ROOT` rather than `CARGO_HOME`: rustup updates itself in `$CARGO_HOME/bin`, so `CARGO_HOME` stays the image's `/usr/local/cargo`, with rustup and `cargo build`'s registry cache (not in a volume, so a rebuild empties the cache). Only `cargo install`'s output goes to `~/.cargo`.
 
 > **Inline `env = { ... }` and `[container.shell.env]` cannot coexist.** TOML treats them as conflicting definitions of the same `env` key under `[container.shell]` and the parser will reject the file at `cocoon gen` time (`toml: key env should be a table, not a value`). Once the auto-injected subsection is present, append further env keys *inside* that subsection rather than uncommenting the inline-form hint above. The generated config file carries the same warning in two places (the `[container.shell]` env example block and the auto-comment above the auto-injected subsection) so the constraint stays visible whichever block you edit first.
 
-Enabling the matching cocoon plugin (`node` / `go` / `rust` / `deno`) for the same image is already rejected as a conflict, so the auto-injection only ever pairs with images you are using *without* the cocoon plugin overlay.
+Enabling the matching cocoon plugin (`node` / `go` / `rust`) for the same image is already rejected as a conflict, so the auto-injection only ever pairs with images you are using *without* the cocoon plugin overlay.
 
 ### `[container.env]`
 
