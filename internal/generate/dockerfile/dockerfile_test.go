@@ -1366,6 +1366,47 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 	t.Fatalf("ENV COCOON_BIND_PATHS not found in:\n%s", got)
 }
 
+// TestGenerate_BindPathsAreCleaned pins that COCOON_BIND_PATHS holds the
+// cleaned container path of a [[mounts]] target written with "./" and a
+// trailing "/", so the entrypoint's chown sweep prunes the mount it compares
+// against.
+func TestGenerate_BindPathsAreCleaned(t *testing.T) {
+	t.Parallel()
+
+	root := repoRoot(t)
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
+	ws, err := config.LoadWorkspace(wsPath)
+	if err != nil {
+		t.Fatalf("load workspace: %v", err)
+	}
+	ws.Mounts = []config.Mount{{Source: "/host/x", Target: "/home/${USERNAME}/./.x/"}}
+
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	if err != nil {
+		t.Fatalf("load plugins: %v", err)
+	}
+	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
+	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
+	})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if strings.HasPrefix(line, "ENV COCOON_BIND_PATHS=") {
+			if !strings.Contains(line, "/home/testuser/.x\"") && !strings.Contains(line, "/home/testuser/.x:") {
+				t.Errorf("cleaned mount path missing from COCOON_BIND_PATHS: %s", line)
+			}
+			if strings.Contains(line, "/./") {
+				t.Errorf("COCOON_BIND_PATHS keeps an uncleaned path: %s", line)
+			}
+			return
+		}
+	}
+	t.Fatalf("ENV COCOON_BIND_PATHS not found in:\n%s", got)
+}
+
 // TestGenerate_MountParentsGivenToUser pins that the user-dirs RUN creates,
 // owned by the user, every dir Docker would otherwise make root-owned on the
 // way to a mount under the home (lair#101): the parents of bind mounts
