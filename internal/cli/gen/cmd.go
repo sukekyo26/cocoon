@@ -109,6 +109,9 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 		return err
 	}
 	if lockErr := applyLock(ctx, locked, log, cat); lockErr != nil {
+		// The loader's notices (e.g. a plugin overridden by a layer) explain
+		// a lock that no longer matches, as lock --check prints them.
+		clihelpers.DrainWarnings(log, cat, ctx.Warnings)
 		return lockErr
 	}
 	arts, err := generatecli.BuildArtifacts(ctx)

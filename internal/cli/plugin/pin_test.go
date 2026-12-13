@@ -607,3 +607,39 @@ func TestPin_WriteRefusalIsLocalized(t *testing.T) {
 		t.Errorf("err should contain %q: %v", want, err)
 	}
 }
+
+// TestPin_WriteTellsToRelockWhenLockExists pins that pin --write asks for
+// cocoon lock when the project has a lock file (cocoon gen stops until the lock
+// records the new pin) and stays quiet without one.
+//
+//nolint:paralleltest // t.Chdir mutates process cwd.
+func TestPin_WriteTellsToRelockWhenLockExists(t *testing.T) {
+	const ws = "[container]\nservice_name = \"dev\"\nusername = \"dev\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n\n" +
+		"[plugins]\nenable = [\"go\"]\n"
+	const hint = "Run `cocoon lock` next"
+	for _, withLock := range []bool{true, false} {
+		name := "no_lock"
+		if withLock {
+			name = "with_lock"
+		}
+		t.Run(name, func(t *testing.T) {
+			withIsolatedHome(t)
+			t.Setenv("WORKSPACE_LANG", "en")
+			dir := t.TempDir()
+			seedWorkspace(t, dir, ws)
+			if withLock {
+				if err := os.WriteFile(filepath.Join(dir, "cocoon.lock"), []byte("lock_version = 1\ninputs_hash = 'x'\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Chdir(dir)
+			stdout, stderr, err := runPinCmd(t, "go", "1.23.4", "--write")
+			if err != nil {
+				t.Fatalf("pin --write: err=%v stderr=%s", err, stderr)
+			}
+			if got := strings.Contains(stdout+stderr, hint); got != withLock {
+				t.Errorf("hint shown = %v, want %v\nstdout:\n%s", got, withLock, stdout)
+			}
+		})
+	}
+}

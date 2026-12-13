@@ -14,6 +14,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/logx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
@@ -138,6 +139,14 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, spec, method s
 	log.Success(cat.Msg("plugin_pin_updated_enable", wsPath, plugin.FormatEnableEntry(id, spec)))
 	if method != "" {
 		log.Success(cat.Msg("plugin_pin_updated_method", wsPath, id, method))
+	}
+	// A best-effort hint: a config that no longer loads is reported by the
+	// next gen, so it only skips the hint here.
+	if ws, wsErr := config.LoadWorkspace(wsPath); wsErr == nil {
+		lockPath := lockfile.PathFor(wsPath, ws)
+		if _, statErr := os.Stat(lockPath); statErr == nil {
+			log.Info(cat.Msg("plugin_pin_run_lock", lockPath))
+		}
 	}
 	return nil
 }

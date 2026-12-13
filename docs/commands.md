@@ -157,7 +157,7 @@ Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin 
 
 ### `cocoon.lock`
 
-A generated, committed TOML file — machine-owned, so do **not** hand-edit it; re-run `cocoon lock` instead. It carries a top-level `lock_version` (lock-format version) and `inputs_hash` (a digest of the enabled plugins and their constraints, used by `--check` and `cocoon gen --locked` to detect drift from the config file), then one `[[plugins]]` entry per resolved plugin:
+A generated, committed TOML file — machine-owned, so do **not** hand-edit it; re-run `cocoon lock` instead. It carries a top-level `lock_version` (lock-format version) and `inputs_hash` (a digest of the enabled plugins and their constraints, used by `cocoon gen` and `cocoon lock --check` to detect drift from the config file), then one `[[plugins]]` entry per resolved plugin:
 
 | Field | Meaning |
 |---|---|

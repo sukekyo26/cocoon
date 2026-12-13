@@ -8,6 +8,10 @@ artifacts under .devcontainer/. Plugin install scripts are inlined into
 the generated Dockerfile, so the build needs no external context
 beyond the project tree.
 
+When a cocoon.lock is present, it must match the config file (the same
+check as cocoon lock --check); otherwise gen stops and writes nothing.
+Run cocoon lock, then gen again.
+
 After generation, start the container yourself:
 
   docker compose -f .devcontainer/docker-compose.yml up -d

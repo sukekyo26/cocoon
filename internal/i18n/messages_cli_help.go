@@ -177,6 +177,10 @@ artifacts under .devcontainer/. Plugin install scripts are inlined into
 the generated Dockerfile, so the build needs no external context
 beyond the project tree.
 
+When a cocoon.lock is present, it must match the config file (the same
+check as cocoon lock --check); otherwise gen stops and writes nothing.
+Run cocoon lock, then gen again.
+
 After generation, start the container yourself:
 
   docker compose -f .devcontainer/docker-compose.yml up -d
@@ -435,6 +439,10 @@ CI など非対話実行では --yes に加えて --service-name / --username
 生成物を .devcontainer/ 配下に書き出します。プラグインの install スクリプトは
 生成済み Dockerfile に直接埋め込まれるため、ビルドにプロジェクトツリー外の
 外部コンテキストは不要です。
+
+cocoon.lock があるときは、設定ファイルと一致していなければなりません
+（cocoon lock --check と同じ検査）。一致しなければ gen は止まり、何も書きません。
+cocoon lock を走らせてから gen し直してください。
 
 生成後はコンテナを自分で起動してください:
 

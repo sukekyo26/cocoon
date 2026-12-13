@@ -157,7 +157,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ### `cocoon.lock`
 
-生成・コミットされる TOML ファイル。machine-owned なので **手で編集しない** — 代わりに `cocoon lock` を再実行する。トップレベルに `lock_version` (lock フォーマットのバージョン) と `inputs_hash` (有効プラグインとその制約のダイジェスト。`--check` と `cocoon gen --locked` が設定ファイルとのドリフト検出に使う) を持ち、続いて解決済みプラグインごとに 1 つの `[[plugins]]` エントリを持つ:
+生成・コミットされる TOML ファイル。machine-owned なので **手で編集しない** — 代わりに `cocoon lock` を再実行する。トップレベルに `lock_version` (lock フォーマットのバージョン) と `inputs_hash` (有効プラグインとその制約のダイジェスト。`cocoon gen` と `cocoon lock --check` が設定ファイルとのドリフト検出に使う) を持ち、続いて解決済みプラグインごとに 1 つの `[[plugins]]` エントリを持つ:
 
 | フィールド | 意味 |
 |---|---|

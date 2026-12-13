@@ -157,6 +157,7 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 		raw                 string         // written verbatim instead of lock
 		want                string         // "" means all three pass
 		genPasses           bool           // plain gen passes while the other two stop
+		noRelock            bool           // the message asks for an upgrade, not cocoon lock
 	}{
 		{name: "in_sync", enable: `"demo=1.2.3"`, lock: synced},
 		{name: "pin_to_other_pin", enable: `"demo=2.0.0"`, lock: synced, want: `entry for "demo" requests "=1.2.3" but the config file asks "=2.0.0"`},
@@ -209,7 +210,11 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 			}(),
 			want: "is out of date",
 		},
-		{name: "unsupported_lock_version", enable: `"demo=1.2.3"`, raw: "lock_version = 99\ninputs_hash = 'x'\n", want: "is malformed"},
+		{
+			name: "newer_lock_version", enable: `"demo=1.2.3"`, raw: "lock_version = 99\ninputs_hash = 'x'\n",
+			want: "was written by a newer cocoon", noRelock: true,
+		},
+		{name: "no_lock_version", enable: `"demo=1.2.3"`, raw: "inputs_hash = 'x'\n", want: "missing lock_version); run `cocoon lock` to regenerate it"},
 		{name: "broken_toml", enable: `"demo=1.2.3"`, raw: "garbage =\n", want: "is malformed"},
 		{name: "lock_missing", enable: `"demo=1.2.3"`, want: "cocoon.lock is missing", genPasses: true},
 	}
@@ -242,8 +247,11 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 				if !errors.Is(err, clihelpers.ErrUsage) {
 					t.Fatalf("%s: err = %v, want ErrUsage", name, err)
 				}
-				if !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "cocoon lock") {
-					t.Errorf("%s: err = %q, want it to contain %q and name cocoon lock", name, err.Error(), tc.want)
+				if !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("%s: err = %q, want it to contain %q", name, err.Error(), tc.want)
+				}
+				if n := strings.Count(err.Error(), "cocoon lock"); n != map[bool]int{true: 0, false: 1}[tc.noRelock] {
+					t.Errorf("%s: err = %q names cocoon lock %d times", name, err.Error(), n)
 				}
 				msgs = append(msgs, err.Error())
 				if strings.HasPrefix(name, "gen") {
@@ -280,6 +288,28 @@ func TestLockDrift_InSyncLockBakesLockedVersion(t *testing.T) {
 	for _, want := range []string{`PIN="1.2.3"`, `CHECKSUM_AMD64="` + driftHexA + `"`, `CHECKSUM_ARM64="` + driftHexB + `"`} {
 		if !strings.Contains(string(df), want) {
 			t.Errorf("Dockerfile missing %s", want)
+		}
+	}
+}
+
+// TestLockDrift_GenPrintsLoaderNoticesBeforeStopping pins that gen, like
+// lock --check, prints the loader's notices (a plugin overridden by the project
+// layer explains why the lock no longer matches) before it stops.
+//
+//nolint:paralleltest // t.Setenv/t.Chdir.
+func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
+	proj := seedDriftProject(t, `"novc"`, "")
+	if err := lockfile.Save(filepath.Join(proj, "cocoon.lock"), driftLock(driftEntry("novc", "=1.0.0", "1.0.0"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"gen"}, {"lock", "--check"}} {
+		var stdout, stderr bytes.Buffer
+		err := cli.New("dev", &stdout, &stderr).Execute(args)
+		if !errors.Is(err, clihelpers.ErrUsage) {
+			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
+		}
+		if out := stdout.String() + stderr.String(); !strings.Contains(out, "plugin novc overridden by project") {
+			t.Errorf("%v: output lacks the override notice:\n%s", args, out)
 		}
 	}
 }

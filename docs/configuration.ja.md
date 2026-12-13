@@ -491,9 +491,11 @@ override 値はインラインバージョンと同じ文字制約に従いま�
 name = "deps.lock"
 ```
 
-セクションを省略すればデフォルトの `cocoon.lock` のまま。名前はメタデータで
-lock の `inputs_hash` には含まれないため、リネームしても `cocoon lock --check` /
-`cocoon gen --locked` の drift 判定には影響しません。
+セクションを省略すればデフォルトの `cocoon.lock` のまま。名前は lock の
+`inputs_hash` に含まれないため、変えても `cocoon gen` / `cocoon lock --check` に対して
+lock が古くはなりません。ファイルも同じ名前に変えてください: 変えないと `cocoon gen` は
+lock を見つけられず lock 無しで作り、`cocoon gen --locked` と `cocoon lock --check` は
+lock が無いとして止まります。
 
 ---
 
