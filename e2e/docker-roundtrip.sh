@@ -370,10 +370,14 @@ fi
   "${extra[@]}"
 # Files only their owner may read in a synced volume, a volume mounted below
 # it, and a dir a root step makes in it, for the image-sync checks after the
-# sudo checks below.
+# sudo checks below. pre_user_setup makes the home before useradd does: a root
+# ~/.local below a home already given to uid 1000, and a ~/.bashrc of its own,
+# for the home-owner check after the build.
 cat >>cocoon.toml <<'EOF_DOCKERFILE'
 
 [dockerfile]
+pre_user_setup = """USER root
+RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre /home/${USERNAME}/.local/bin && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
 post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f && echo image >~/.local/share/cocoon-e2e/nested/img
 USER root
 RUN mkdir /home/${USERNAME}/.local/share/cocoon-e2e/rootdir && echo r >/home/${USERNAME}/.local/share/cocoon-e2e/rootdir/f"""
@@ -665,6 +669,23 @@ docker run --rm -i -u root -v "$PWD/base-nonroot.txt:/tmp/base-nonroot:ro" --ent
   -s /tmp/base-nonroot <"$script_dir/check-root-owned.sh" || root_owned_rc=$?
 if [ "$root_owned_rc" -ne 0 ]; then
   echo "::error::root-owned check failed (exit ${root_owned_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# What pre_user_setup made under the home before useradd is the user's, its
+# ~/.bashrc was kept, and the skel files it did not write were filled in.
+home_owner_rc=0
+docker run --rm -u root --entrypoint sh "$image_name" -c '
+  h=/home/dev; rc=0
+  for p in "$h" "$h/.local" "$h/.local/share" "$h/.local/share/cocoon-e2e-pre" "$h/.local/bin" "$h/.bashrc"; do
+    o="$(stat -c %u:%g "$p")" || { rc=1; continue; }
+    [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
+  done
+  grep -qxF "# cocoon-e2e: pre_user_setup" "$h/.bashrc" || { echo "home-owner: ~/.bashrc from pre_user_setup was replaced" >&2; rc=1; }
+  if [ -e /etc/skel/.profile ] && [ ! -e "$h/.profile" ]; then echo "home-owner: /etc/skel/.profile was not copied" >&2; rc=1; fi
+  exit "$rc"' || home_owner_rc=$?
+if [ "$home_owner_rc" -ne 0 ]; then
+  echo "::error::home-owner check failed (exit ${home_owner_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"
   exit 1
 fi
 
