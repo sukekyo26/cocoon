@@ -24,12 +24,12 @@ done
 
 # LIMIT: the trees a plugin hands to the user on purpose are listed by hand
 # (flutter, android-sdk); add one when another plugin chowns its install dir.
-found="$(find "${dirs[@]}" -xdev ! -uid 0 \
+if ! found="$(find "${dirs[@]}" -xdev ! -uid 0 \
   ! -path /usr/local/flutter ! -path '/usr/local/flutter/*' \
-  ! -path /usr/local/android-sdk ! -path '/usr/local/android-sdk/*' -print)" || {
+  ! -path /usr/local/android-sdk ! -path '/usr/local/android-sdk/*' -print)"; then
   echo "check-root-owned: find failed" >&2
   exit 2
-}
+fi
 [ -n "$found" ] || exit 0
 added="$(grep -vxF -f "$base" <<<"$found")"
 [ -n "$added" ] || exit 0
