@@ -66,6 +66,20 @@ cocoon の主要な変更を記録します。フォーマットは
   前のイメージの `~/.config/fish/config.fish` も読み、古い値が勝つので、そのファイルを
   消してください。
 
+- `[plugins].enable` に無い id の `[plugins.methods]` のキーを、`cocoon gen`・
+  `cocoon lock` が何も言わずに通す不具合を修正。`[plugins].enable` に無い
+  `[plugins.methods]`・`[plugins.options]` のキーで、`cocoon gen`・`cocoon lock`・
+  `cocoon lock --check` が項目（`plugins.methods.<id>`・`plugins.options.<id>`）を
+  名指す同じ文で、使っている言語で止まる。前は `[plugins.options]` だけが
+  `cocoon gen` でだけ、英語の文で止まっていた。
+
+- `[volumes]` の値がホームそのものかその上のディレクトリ（`/home/${USERNAME}`・
+  `/home`）でも `cocoon gen` が通していた不具合を修正。Docker は名前付きボリュームが
+  空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの
+  シェルの rc・`[[container.skel]]` のファイル・`~/.local` とプラグインのディレクトリの
+  更新が届かなかった。`cocoon gen` がその項を名指して止まる。残したいディレクトリ
+  だけを書いてください（例: `/home/${USERNAME}/.my-tool`）。
+
 ## [0.20.1] - 2026-12-14
 
 ### 追加

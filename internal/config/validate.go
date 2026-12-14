@@ -954,20 +954,31 @@ func (p *PluginsSpec) validate(a *Accumulator) {
 	if HasDuplicates(p.Enable) {
 		a.AddCode("err_field_plugins_enable_duplicate_entries", nil, "enable")
 	}
-	// Enable entries (id + optional "=<version>"/"latest" constraint) and the
-	// [plugins.options] table are parsed and validated in materializePlugins
-	// before validate runs; by the time we get here Enable holds clean ids and
-	// checksums live in cocoon.lock, not the config file.
-	// Sort plugin ids so ValidationError.Error()'s "first error"
-	// summary stays stable across runs (map iteration is randomised).
-	methodIDs := slices.Sorted(maps.Keys(p.Methods))
-	for _, id := range methodIDs {
+	// Enable entries and the [plugins.options] table are parsed in
+	// materializePlugins before validate runs, so Enable holds clean ids here.
+	// This is the one place [plugins.methods] and [plugins.options] keys are
+	// checked against those ids. Ids are sorted so ValidationError.Error()'s
+	// "first error" summary stays stable (map iteration is randomised).
+	enabled := make(map[string]struct{}, len(p.Enable))
+	for _, id := range p.Enable {
+		enabled[id] = struct{}{}
+	}
+	for _, id := range slices.Sorted(maps.Keys(p.Methods)) {
 		method := p.Methods[id]
 		if !rxPluginID.MatchString(id) {
 			a.AddCode("err_field_plugin_id_pattern", []any{rxPluginID.String()}, "methods", id)
+		} else if _, ok := enabled[id]; !ok {
+			a.AddCode("err_field_plugins_not_enabled", []any{id}, "methods", id)
 		}
 		if !rxPluginMethod.MatchString(method) {
 			a.AddCode("err_field_plugin_method_pattern", []any{rxPluginMethod.String()}, "methods", id)
+		}
+	}
+	// Versions is seeded from enable and [plugins.options], so a key missing
+	// from Enable can only come from [plugins.options].
+	for _, id := range slices.Sorted(maps.Keys(p.Versions)) {
+		if _, ok := enabled[id]; !ok {
+			a.AddCode("err_field_plugins_not_enabled", []any{id}, "options", id)
 		}
 	}
 }

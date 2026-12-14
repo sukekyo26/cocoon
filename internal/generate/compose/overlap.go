@@ -151,6 +151,22 @@ func fieldError(loc []string, code string, args ...any) *config.FieldError {
 	return &config.FieldError{Loc: loc, Code: code, Args: args, Message: ""}
 }
 
+// checkVolumesCoverHome refuses a [volumes] entry at or above the home: a named
+// volume takes the image's files only while it is empty, so after the first
+// start a rebuilt image no longer reaches the rc, the skel files or the
+// ~/.image-sync snapshots (and so ~/.local). Plugin volumes are always below the
+// home (plugin validation), and binds there are only warned about.
+func checkVolumesCoverHome(ctx *generate.WorkspaceContext, entries []mountEntry) []config.FieldError {
+	home := "/home/" + ctx.Username()
+	var errs []config.FieldError
+	for _, e := range entries {
+		if e.kind == kindVolume && under(home, e.target) {
+			errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_home", e.target))
+		}
+	}
+	return errs
+}
+
 // checkImageFiles finds image files a bind mount hides: a [[container.skel]]
 // file at or below a bind is an error, a bind below a skel directory is one
 // when the build context holds that file in the skel source, and the shell's

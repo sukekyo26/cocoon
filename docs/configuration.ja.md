@@ -393,8 +393,10 @@ checksum を一切持ちません。
 
 ### `[plugins.methods]`
 
-`[install.methods]` を複数宣言するプラグインの install method を選びます。各値は
-method 名で、ここに無いプラグインは `default_method` を使います。
+`[install.methods]` を複数宣言するプラグインの install method を選びます。各キーは
+`[plugins].enable` にあるプラグイン id、各値は method 名で、ここに無いプラグインは
+`default_method` を使います。`[plugins].enable` に無いキーがあると `cocoon gen` と
+`cocoon lock` は止まります。
 
 ```toml
 [plugins.methods]
@@ -423,8 +425,9 @@ enable = [
 android-sdk = { api_level = "36", build_tools = "36.0.0" }
 ```
 
-各値はインラインテーブル。プラグインが `[install.extra_versions]` で宣言した
-キーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に
+各キーは `[plugins].enable` にあるプラグイン id（無いキーがあると `cocoon gen` と
+`cocoon lock` は止まります）、各値はインラインテーブル。プラグインが
+`[install.extra_versions]` で宣言したキーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に
 黙ってフォールバックせず `cocoon gen` が拒否します。予約キー `version` と `pin`
 はここでは **拒否** されます（主バージョンは `enable` 配列に属する）。
 
@@ -598,7 +601,9 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` はほかの値を拒む。`[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target も同じ決まり。
 
-ボリュームをマウントするディレクトリは、ホームの外でもイメージがユーザーの物にする。システムのディレクトリ（`/etc`・`/home`）を指すと、そのディレクトリの持ち主が変わる。
+ボリュームをマウントするディレクトリは、ホームの外でもイメージがユーザーの物にする。システムのディレクトリ（`/etc` など）を指すと、そのディレクトリの持ち主が変わる。
+
+ホームそのものか、その上のディレクトリ（`/home/${USERNAME}`・`/home`）の値は `cocoon gen` が拒む。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージがホームに届かない。シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身が、最初のイメージのまま残る。残したいディレクトリだけを書く（例: `/home/${USERNAME}/.my-tool`）。
 
 ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
 

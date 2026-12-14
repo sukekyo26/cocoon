@@ -398,8 +398,9 @@ checksum.
 ### `[plugins.methods]`
 
 Pick the install method for plugins that declare more than one
-`[install.methods]` entry. Each value is the method name; plugins absent here
-use their `default_method`.
+`[install.methods]` entry. Each key is a plugin id in `[plugins].enable` and
+each value is the method name; plugins absent here use their `default_method`.
+A key missing from `[plugins].enable` stops `cocoon gen` and `cocoon lock`.
 
 ```toml
 [plugins.methods]
@@ -428,8 +429,9 @@ enable = [
 android-sdk = { api_level = "36", build_tools = "36.0.0" }
 ```
 
-Each value is an inline table. Only keys the plugin declares under
-`[install.extra_versions]` are accepted — an unknown key (a typo, or a
+Each key is a plugin id in `[plugins].enable` (a key missing from it stops
+`cocoon gen` and `cocoon lock`), and each value is an inline table. Only keys
+the plugin declares under `[install.extra_versions]` are accepted — an unknown key (a typo, or a
 declaration removed upstream) is rejected by `cocoon gen` instead of silently
 falling back to the default. The reserved `version` and `pin` keys are
 **rejected** here (the main version belongs in the `enable` array).
@@ -607,7 +609,9 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow the same rule.
 
-The image makes the dir a volume is mounted on owned by the user, outside the home too: a value that names a system dir (`/etc`, `/home`) changes that dir's owner.
+The image makes the dir a volume is mounted on owned by the user, outside the home too: a value that names a system dir (such as `/etc`) changes that dir's owner.
+
+`cocoon gen` refuses a value that is the home itself or a dir above it (`/home/${USERNAME}`, `/home`). Docker fills a named volume from the image only while the volume is empty, so after the first start a rebuilt image would no longer reach the home: the shell's rc file, the [`[[container.skel]]`](#containerskel) files and the image-sync copies into `~/.local` and plugin volumes would stay as the first image left them. Name only the dirs to keep, such as `/home/${USERNAME}/.my-tool`.
 
 The image creates the dirs on the way to each mount under the home (a volume, a `[[mounts]]` target, a `[home_files]` file, the workspace) owned by the user. A volume that already exists keeps the dirs Docker makes in it for a mount added later root-owned: recreate the volume (`.devcontainer/manage.sh clean volumes`, which deletes its data) or `chown` them with `docker exec -u root`.
 

@@ -170,6 +170,39 @@ func TestGen_RejectsSkelPathDollar(t *testing.T) {
 	}
 }
 
+// TestGen_RejectsOptionsNotEnabled pins that a [plugins.options] key missing
+// from [plugins].enable stops cocoon gen at config validation, naming the
+// entry, before anything under .devcontainer/ is written.
+func TestGen_RejectsOptionsNotEnabled(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[plugins.options.nosuch]\nfoo = \"x\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	if !strings.Contains(err.Error(), `plugins.options.nosuch: plugin "nosuch" is not in [plugins].enable`) {
+		t.Errorf("error does not name the entry: %q", err.Error())
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+	}
+}
+
 // TestGen_GenerateFailureHasSinglePrefix pins that a generator-stage failure
 // surfaces with a single artifact prefix ("compose: …"), not the doubled
 // "compose: compose: …" that resulted when BuildArtifacts re-wrapped an
@@ -1257,5 +1290,37 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 				t.Errorf("gen wrote .devcontainer/ before failing: %v", statErr)
 			}
 		})
+	}
+}
+
+// TestGen_RejectsVolumeOverHome pins that a [volumes] value covering the home
+// stops gen before any file is written, naming the entry.
+func TestGen_RejectsVolumeOverHome(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[volumes]\nhome = \"/home/${USERNAME}\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "volumes.home: /home/alice covers the whole home") {
+		t.Errorf("error does not name the entry and value: %q", err.Error())
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
 	}
 }
