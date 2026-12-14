@@ -135,6 +135,18 @@ rm -rf /tmp/android-out /tmp/android-cmdline-tools.zip
 
 SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
 
+# commandline-tools 24.0+ hand sdkmanager to the Android CLI, which downloads
+# itself (~275MB) into ANDROID_USER_HOME (default ~/.android) and sends usage
+# metrics unless run with --no-metrics (DO_NOT_TRACK does not stop it).
+# sdkmanager runs $ANDROID_CLI_BIN when set; the Java-only releases read
+# neither variable. Keep both in a scratch home that never reaches the image.
+CLI_HOME="$(mktemp -d)"
+trap 'rm -rf "$CLI_HOME"' EXIT
+printf '#!/bin/sh\nexec %s --no-metrics "$@"\n' \
+  "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android" >"$CLI_HOME/android-no-metrics"
+chmod +x "$CLI_HOME/android-no-metrics"
+export ANDROID_USER_HOME="$CLI_HOME" ANDROID_CLI_BIN="$CLI_HOME/android-no-metrics"
+
 # Accept all SDK licences non-interactively. `yes` exits with SIGPIPE once
 # sdkmanager closes stdin; `|| true` keeps the pipeline non-fatal under
 # `set -euo pipefail`. sdkmanager itself surfaces real failures via the next
@@ -179,6 +191,16 @@ for pkg in "${PACKAGES[@]}"; do
 done
 if [ "${#MISSING[@]}" -gt 0 ]; then
   sdk_install_failed "sdkmanager exited 0 but did not install: ${MISSING[*]}"
+fi
+
+# The Android CLI makes cli/analytics only when it records metrics, so its
+# presence means --no-metrics did not reach it.
+if [ -e "$CLI_HOME/cli/analytics" ]; then
+  echo "ERROR: the Android CLI recorded usage metrics during this build." >&2
+  echo "       The sdkmanager of this command-line tools release does not run \$ANDROID_CLI_BIN," >&2
+  echo "       so android-sdk could not pass --no-metrics to the Android CLI." >&2
+  echo "       Pin a Java-only release in the enable array: \"android-sdk=14742923\" (command-line tools 20.0)." >&2
+  exit 1
 fi
 
 # The emulator is a native binary whose runtime deps the SDK does not carry:

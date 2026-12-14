@@ -345,6 +345,15 @@ cocoon の主要な変更を記録します。フォーマットは
   `api_level`・`build_tools`・`extra_packages` の各パッケージが入ったかを確かめ、入らなかった
   id を挙げて止まるようになった。
 
+- command-line tools 24.0 以降で、`android-sdk` プラグインがイメージのビルド中に root の
+  `~/.android` に約 275MB の Android CLI のファイルを残し、Android CLI の利用状況を送信する
+  不具合を修正。install ステップは Android CLI を `--no-metrics` と、終わりに消す一時の
+  ホームで動かし、それでも Android CLI が利用状況を記録したらビルドを止めるようになった。
+  コンテナの中で `sdkmanager` を使うと、今までどおり Android CLI を `~/.android` に
+  ダウンロードし、利用状況を送信する。送信しないときは、代わりに
+  `android --no-metrics sdk install <package>` を使う。
+  [`docs/configuration.ja.md`](configuration.ja.md#pluginsoptions) を参照。
+
 - `plugin.toml` と `cocoon.toml` の検証のエラーが、項目の名前を 2 回言う不具合を修正。
   `install.volumes: volumes に重複したエントリが含まれています` は
   `install.volumes: 重複したエントリが含まれています` に、
