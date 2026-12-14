@@ -214,7 +214,8 @@ func IsNotExist(err error) bool {
 }
 
 // PathFor returns the lock file path for ws: the configured (or default)
-// basename joined to wsPath's directory. Both `cocoon lock` and `cocoon gen`
+// basename joined to wsPath's directory: beside the config file, not the
+// project root, so a .cocoon/cocoon.toml locks into .cocoon/. Both `cocoon lock` and `cocoon gen`
 // call it so the write and read paths resolve identically. ws must be the
 // parsed workspace (callers always have one by this point); NameOrDefault is
 // nil-safe on a missing [lockfile] section.

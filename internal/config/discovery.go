@@ -6,7 +6,58 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
+
+const dotCocoonDir = ".cocoon"
+
+// ErrTwoConfigs marks a directory holding a config file both directly and
+// under .cocoon/: cocoon cannot tell which one the user means.
+var ErrTwoConfigs = errors.New("config file both in the directory and in .cocoon/")
+
+// twoConfigsError is ErrTwoConfigs with both paths, rendered in the active
+// language at the CLI boundary (i18n.Localizer).
+type twoConfigsError struct{ root, dot string }
+
+func (e *twoConfigsError) Error() string { return e.Localize(i18n.English()) }
+func (e *twoConfigsError) Localize(c *i18n.Catalog) string {
+	return c.Msg("err_config_root_and_dot_cocoon", e.root, e.dot)
+}
+func (*twoConfigsError) Unwrap() error { return ErrTwoConfigs }
+
+// CheckSingleConfig returns an ErrTwoConfigs error when dir holds a config
+// file both directly (cocoon.toml / workspace.toml) and under .cocoon/, and
+// otherwise the one found first in Discover's order ("" when none).
+func CheckSingleConfig(dir string) (string, error) {
+	root, err := firstCandidate(dir, DefaultConfigFileName, LegacyConfigFileName)
+	if err != nil {
+		return "", err
+	}
+	dot, err := firstCandidate(dir,
+		filepath.Join(dotCocoonDir, DefaultConfigFileName),
+		filepath.Join(dotCocoonDir, LegacyConfigFileName))
+	if err != nil {
+		return "", err
+	}
+	if root != "" && dot != "" {
+		return "", &twoConfigsError{root: root, dot: dot}
+	}
+	if root != "" {
+		return root, nil
+	}
+	return dot, nil
+}
+
+func firstCandidate(dir string, rels ...string) (string, error) {
+	for _, rel := range rels {
+		p, err := candidateAt(dir, rel)
+		if err != nil || p != "" {
+			return p, err
+		}
+	}
+	return "", nil
+}
 
 // Discover returns the absolute path to the closest config file reachable
 // from cwd, walking parent directories until a stop boundary. cocoon.toml is
@@ -20,6 +71,12 @@ import (
 //  2. <dir>/workspace.toml
 //  3. <dir>/.cocoon/cocoon.toml
 //  4. <dir>/.cocoon/workspace.toml
+//
+// A directory holding one of 1-2 and one of 3-4 is an ErrTwoConfigs error
+// (CheckSingleConfig). A directory named .cocoon is skipped whole (no
+// candidates, no .git marker), so from inside <root>/.cocoon the walk reaches
+// <root> and sees the same files. ProjectRoot maps a config file found under
+// .cocoon/ to that same <root>.
 //
 // Walking stops at the first of:
 //
@@ -39,31 +96,12 @@ func Discover(cwd string) (string, error) {
 	}
 	home, _ := os.UserHomeDir() //nolint:errcheck // empty home just disables the boundary; not fatal
 
-	rels := []string{
-		DefaultConfigFileName,
-		LegacyConfigFileName,
-		filepath.Join(".cocoon", DefaultConfigFileName),
-		filepath.Join(".cocoon", LegacyConfigFileName),
-	}
 	for dir := abs; ; {
-		for _, rel := range rels {
-			path, err := candidateAt(dir, rel)
-			if err != nil {
-				return "", err
+		if filepath.Base(dir) != dotCocoonDir {
+			path, stop, err := probeDir(dir, home)
+			if err != nil || path != "" || stop {
+				return path, err
 			}
-			if path != "" {
-				return path, nil
-			}
-		}
-		marker, err := hasGitMarker(dir)
-		if err != nil {
-			return "", err
-		}
-		if marker {
-			return "", nil
-		}
-		if home != "" && dir == home {
-			return "", nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -71,6 +109,32 @@ func Discover(cwd string) (string, error) {
 		}
 		dir = parent
 	}
+}
+
+// probeDir returns dir's config file (CheckSingleConfig) and reports whether
+// the walk stops at dir (a .git marker or $HOME) when none is found.
+func probeDir(dir, home string) (path string, stop bool, err error) {
+	p, err := CheckSingleConfig(dir)
+	if err != nil || p != "" {
+		return p, false, err
+	}
+	marker, err := hasGitMarker(dir)
+	if err != nil {
+		return "", false, err
+	}
+	return "", marker || (home != "" && dir == home), nil
+}
+
+// ProjectRoot returns the project root for the config file at cfgPath: the
+// parent of its directory when that directory is named .cocoon, else its
+// directory. gen, gen workspace, lock and the plugin commands all derive the
+// root from here; cocoon.lock alone stays beside the config file.
+func ProjectRoot(cfgPath string) string {
+	dir := filepath.Dir(cfgPath)
+	if filepath.Base(dir) == dotCocoonDir {
+		return filepath.Dir(dir)
+	}
+	return dir
 }
 
 // candidateAt returns the absolute path joining dir and rel when the entry

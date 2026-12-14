@@ -62,9 +62,9 @@ func LoadContext(
 	ctx := &generate.WorkspaceContext{
 		WS:              ws,
 		PluginsFS:       pluginsFS,
-		ProjectDir:      filepath.Dir(wsPath),
+		ProjectDir:      config.ProjectRoot(wsPath),
 		ConfigPath:      wsPath,
-		BuildContextDir: filepath.Dir(wsPath),
+		BuildContextDir: config.ProjectRoot(wsPath),
 		Plugins:         plugins,
 		Lock:            nil,
 		Warnings:        sink,

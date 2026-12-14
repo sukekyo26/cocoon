@@ -1,8 +1,10 @@
 package config_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -42,22 +44,95 @@ func TestDiscover_FallsBackToDotCocoon(t *testing.T) {
 	}
 }
 
-func TestDiscover_PrefersRootOverDotCocoon(t *testing.T) {
+// TestDiscover_DotCocoonLayouts pins the .cocoon rules: a directory with a
+// config file both directly and under .cocoon/ is ErrTwoConfigs wherever the
+// walk starts (a directory named .cocoon is skipped, so cwd inside it sees the
+// same files); one alone is returned; a closer directory still wins.
+func TestDiscover_DotCocoonLayouts(t *testing.T) {
 	t.Parallel()
-
-	dir := t.TempDir()
-	mustWrite(t, filepath.Join(dir, "workspace.toml"), "root")
-	if err := os.MkdirAll(filepath.Join(dir, ".cocoon"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
+	cases := []struct {
+		name    string
+		files   []string // relative to root; a trailing "/" makes a directory
+		cwd     string
+		want    string // relative to root; "" = not found
+		wantErr bool
+	}{
+		{name: ".cocoon only, cwd root", files: []string{".cocoon/cocoon.toml"}, cwd: ".", want: ".cocoon/cocoon.toml"},
+		{name: ".cocoon only, cwd .cocoon", files: []string{".cocoon/cocoon.toml"}, cwd: ".cocoon", want: ".cocoon/cocoon.toml"},
+		{name: ".cocoon workspace.toml only, cwd .cocoon", files: []string{".cocoon/workspace.toml"}, cwd: ".cocoon", want: ".cocoon/workspace.toml"},
+		{name: "both, cwd root", files: []string{"cocoon.toml", ".cocoon/cocoon.toml"}, cwd: ".", wantErr: true},
+		{name: "both, cwd sub", files: []string{"cocoon.toml", ".cocoon/cocoon.toml", "sub/"}, cwd: "sub", wantErr: true},
+		{name: "both, cwd .cocoon", files: []string{"cocoon.toml", ".cocoon/cocoon.toml"}, cwd: ".cocoon", wantErr: true},
+		{name: "both, cwd .cocoon/plugins", files: []string{"cocoon.toml", ".cocoon/cocoon.toml", ".cocoon/plugins/"}, cwd: ".cocoon/plugins", wantErr: true},
+		{name: "root cocoon.toml and .cocoon workspace.toml", files: []string{"cocoon.toml", ".cocoon/workspace.toml"}, cwd: ".", wantErr: true},
+		{name: "root workspace.toml and .cocoon cocoon.toml", files: []string{"workspace.toml", ".cocoon/cocoon.toml"}, cwd: ".", wantErr: true},
+		{name: "closer directory wins over both in parent", files: []string{"cocoon.toml", ".cocoon/cocoon.toml", "sub/cocoon.toml"}, cwd: "sub", want: "sub/cocoon.toml"},
+		{name: "git marker inside .cocoon", files: []string{"cocoon.toml", ".cocoon/.git/"}, cwd: ".cocoon", want: "cocoon.toml"},
+		{name: "nested .cocoon/.cocoon is never a candidate", files: []string{".git/", ".cocoon/.cocoon/cocoon.toml"}, cwd: ".cocoon/.cocoon", want: ""},
 	}
-	mustWrite(t, filepath.Join(dir, ".cocoon", "workspace.toml"), "fallback")
-
-	got, err := config.Discover(dir)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			for _, f := range tc.files {
+				p := filepath.Join(root, filepath.FromSlash(f))
+				if strings.HasSuffix(f, "/") {
+					if err := os.MkdirAll(p, 0o755); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				mustWrite(t, p, "")
+			}
+			got, err := config.Discover(filepath.Join(root, filepath.FromSlash(tc.cwd)))
+			if tc.wantErr {
+				if !errors.Is(err, config.ErrTwoConfigs) {
+					t.Fatalf("err = %v (got %q), want ErrTwoConfigs", err, got)
+				}
+				for _, f := range tc.files[:2] {
+					if !strings.Contains(err.Error(), filepath.Join(root, filepath.FromSlash(f))) {
+						t.Errorf("err = %q, want it to name %s", err.Error(), f)
+					}
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			want := ""
+			if tc.want != "" {
+				want = filepath.Join(root, filepath.FromSlash(tc.want))
+			}
+			if got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
 	}
-	if got != filepath.Join(dir, "workspace.toml") {
-		t.Fatalf("got %q, want root workspace.toml", got)
+}
+
+// TestProjectRoot pins the root rule: the parent of a directory named exactly
+// .cocoon, else the config file's directory.
+func TestProjectRoot(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"/r/cocoon.toml":             "/r",
+		"/r/workspace.toml":          "/r",
+		"/r/.cocoon/cocoon.toml":     "/r",
+		"/r/.cocoon/workspace.toml":  "/r",
+		"/r/.cocoon/sub/cocoon.toml": "/r/.cocoon/sub",
+		"/r/.cocoonx/cocoon.toml":    "/r/.cocoonx",
+		"/r/x.cocoon/cocoon.toml":    "/r/x.cocoon",
+		"/x/.cocoon/.cocoon/c.toml":  "/x/.cocoon",
+		"/.cocoon/cocoon.toml":       "/",
+	}
+	for in, want := range cases {
+		in, want := filepath.FromSlash(in), filepath.FromSlash(want)
+		if got := config.ProjectRoot(in); got != want {
+			t.Errorf("ProjectRoot(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

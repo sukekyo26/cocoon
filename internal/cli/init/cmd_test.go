@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
 )
@@ -995,5 +996,109 @@ func TestRunInit_NpmrcSkelOtherContentForceOverwrites(t *testing.T) {
 	}
 	if string(body) != npmrcPrefixLine+"\n" {
 		t.Errorf("--force left skel file = %q", body)
+	}
+}
+
+func writeFileT(t *testing.T, p, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readFileT(t *testing.T, p string) string {
+	t.Helper()
+	body, err := os.ReadFile(p) //nolint:gosec // under t.TempDir
+	if err != nil {
+		t.Fatalf("read %s: %v", p, err)
+	}
+	return string(body)
+}
+
+// TestRunInit_DotCocoonConfig pins init against <cwd>/.cocoon/cocoon.toml: it
+// counts as an existing config (refused without --force), --force rewrites it
+// in place without adding <cwd>/cocoon.toml, and with a config in both places
+// --force stops with ErrTwoConfigs and changes neither.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_DotCocoonConfig(t *testing.T) {
+	args := []string{"--yes", "--service-name", "newapp", "--username", "dev"}
+	cases := []struct {
+		name    string
+		root    bool // seed <cwd>/cocoon.toml too
+		force   bool
+		wantErr error
+		wantDot string // content of .cocoon/cocoon.toml after; "" = rewritten by init
+	}{
+		{name: "refused without force", wantErr: clihelpers.ErrUsage, wantDot: "# dot\n"},
+		{name: "force rewrites it", force: true},
+		{name: "force with both stops", root: true, force: true, wantErr: config.ErrTwoConfigs, wantDot: "# dot\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pinEnglish(t)
+			work := t.TempDir()
+			t.Chdir(work)
+			dot := filepath.Join(work, ".cocoon", "cocoon.toml")
+			writeFileT(t, dot, "# dot\n")
+			if tc.root {
+				writeFileT(t, filepath.Join(work, "cocoon.toml"), "# root\n")
+			}
+			cmd := NewCommand(io.Discard, io.Discard)
+			a := args
+			if tc.force {
+				a = append([]string{"--force"}, args...)
+			}
+			cmd.SetArgs(a)
+			err := cmd.Execute()
+			if tc.wantErr == nil && err != nil || tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			}
+			got := readFileT(t, dot)
+			if tc.wantDot != "" && got != tc.wantDot {
+				t.Errorf(".cocoon/cocoon.toml = %q, want it unchanged", got)
+			}
+			if tc.wantDot == "" && !strings.Contains(got, `service_name = "newapp"`) {
+				t.Errorf(".cocoon/cocoon.toml not rewritten:\n%s", got)
+			}
+			rootBody, rootErr := os.ReadFile(filepath.Join(work, "cocoon.toml")) //nolint:gosec // under t.TempDir
+			switch {
+			case tc.root && string(rootBody) != "# root\n":
+				t.Errorf("cocoon.toml changed: %q", rootBody)
+			case !tc.root && !os.IsNotExist(rootErr):
+				t.Errorf("cocoon.toml written beside .cocoon/cocoon.toml (err = %v)", rootErr)
+			}
+		})
+	}
+}
+
+// TestRunInit_InDotCocoonWritesSkelUnderRoot pins that init run inside a
+// directory named .cocoon writes the config there and the skel file relative
+// to the project root (<root>/.cocoon/skel/npmrc, where gen's build context
+// reads it), not under .cocoon/.cocoon/.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_InDotCocoonWritesSkelUnderRoot(t *testing.T) {
+	pinEnglish(t)
+	root := t.TempDir()
+	dotDir := filepath.Join(root, ".cocoon")
+	if err := os.MkdirAll(dotDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	t.Chdir(dotDir)
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{"--yes", "--service-name", "app", "--username", "dev", "--image", "node", "--image-version", "22"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if body := readFileT(t, filepath.Join(dotDir, "cocoon.toml")); !strings.Contains(body, `source = ".cocoon/skel/npmrc"`) {
+		t.Fatalf("cocoon.toml lacks the skel entry:\n%s", body)
+	}
+	readFileT(t, filepath.Join(root, ".cocoon", "skel", "npmrc"))
+	if _, err := os.Stat(filepath.Join(dotDir, ".cocoon")); !os.IsNotExist(err) {
+		t.Errorf(".cocoon/.cocoon exists (err = %v)", err)
 	}
 }

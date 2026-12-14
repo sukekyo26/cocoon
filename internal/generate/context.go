@@ -28,7 +28,7 @@ type WorkspaceContext struct {
 	// PluginsFS lets generators read install scripts directly so the catalog
 	// can be embedded, on-disk, or LayeredFS-merged transparently.
 	PluginsFS fs.FS
-	// ProjectDir holds the directory containing the discovered config file.
+	// ProjectDir holds the project root (config.ProjectRoot of the config file).
 	// envfile derives COMPOSE_PROJECT_NAME from its name as docker compose
 	// does, and fails when nothing of the name fits a project name.
 	ProjectDir string

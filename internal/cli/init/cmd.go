@@ -79,14 +79,11 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	if err != nil {
 		return clihelpers.FailureWrap(err, "")
 	}
-	// Guard only against overwriting an existing cocoon.toml. A bare
-	// workspace.toml is intentionally NOT checked: it is a supported fallback
-	// name and may belong to a different tool, so creating cocoon.toml beside
-	// it is legitimate and silent (cocoon.toml wins discovery).
-	target := filepath.Join(cwd, config.DefaultConfigFileName)
-	if _, statErr := os.Stat(target); statErr == nil && !flags.Force {
-		return clihelpers.UsageErr("err_initcmd_workspace_exists", target)
+	target, err := initTarget(cwd, flags.Force)
+	if err != nil {
+		return err
 	}
+	root := config.ProjectRoot(target)
 
 	plugins, err := loadEmbeddedPlugins()
 	if err != nil {
@@ -98,7 +95,7 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 		return err
 	}
 
-	skel, err := skelFileToWrite(cwd, imagePathFixSkelFor(ans.Image, ans.ImagePathFix), flags.Force)
+	skel, err := skelFileToWrite(root, imagePathFixSkelFor(ans.Image, ans.ImagePathFix), flags.Force)
 	if err != nil {
 		return err
 	}
@@ -125,10 +122,10 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 		Ports:          ans.Ports,
 	}, cat)
 	log := logx.New(stdout, stderr)
-	if err := writeInitFiles(log, cat, cwd, target, content, skel); err != nil {
+	if err := writeInitFiles(log, cat, root, target, content, skel); err != nil {
 		return err
 	}
-	if err := seedSudoPasswordIfRequested(cwd, ans, log, cat); err != nil {
+	if err := seedSudoPasswordIfRequested(root, ans, log, cat); err != nil {
 		return err
 	}
 	printNextSteps(log, cat, ans.Devcontainer)
@@ -136,15 +133,50 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	return nil
 }
 
+// initTarget returns the config file init writes: an existing
+// <cwd>/cocoon.toml or <cwd>/.cocoon/cocoon.toml, else <cwd>/cocoon.toml. An
+// existing one is a usage error unless force, which overwrites it in place;
+// with both present force stops with config.ErrTwoConfigs instead of picking
+// one. A bare workspace.toml is intentionally NOT checked: it is a supported
+// fallback name and may belong to a different tool, so creating cocoon.toml
+// beside it is legitimate (cocoon.toml wins discovery).
+func initTarget(cwd string, force bool) (string, error) {
+	var found []string
+	for _, rel := range []string{
+		config.DefaultConfigFileName,
+		filepath.Join(".cocoon", config.DefaultConfigFileName),
+	} {
+		p := filepath.Join(cwd, rel)
+		_, err := os.Stat(p)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue
+		case err != nil:
+			return "", clihelpers.FailureWrap(err, "")
+		case !force:
+			return "", clihelpers.UsageErr("err_initcmd_workspace_exists", p)
+		}
+		found = append(found, p)
+	}
+	switch len(found) {
+	case 0:
+		return filepath.Join(cwd, config.DefaultConfigFileName), nil
+	case 1:
+		return found[0], nil
+	}
+	_, err := config.CheckSingleConfig(cwd)
+	return "", clihelpers.FailureWrap(err, "")
+}
+
 // skelFileToWrite returns skel when runInit must write it, nil when skel is
 // nil or the file already holds its content. A file with other content is a
 // usage error unless force; runInit checks this before writing cocoon.toml,
 // so a refusal leaves no cocoon.toml behind.
-func skelFileToWrite(cwd string, skel *pathFixSkel, force bool) (*pathFixSkel, error) {
+func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, error) {
 	if skel == nil {
 		return nil, nil //nolint:nilnil // nil skel: nothing to write.
 	}
-	p := filepath.Join(cwd, filepath.FromSlash(skel.Source))
+	p := filepath.Join(root, filepath.FromSlash(skel.Source))
 	got, err := os.ReadFile(p) //nolint:gosec // fixed path under the workspace.
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -163,9 +195,9 @@ func skelFileToWrite(cwd string, skel *pathFixSkel, force bool) (*pathFixSkel, e
 // file goes first: if cocoon.toml then fails, a rerun finds the same skel
 // content and passes, while the reverse order would leave a cocoon.toml the
 // rerun refuses without --force.
-func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, cwd, target, content string, skel *pathFixSkel) error {
+func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content string, skel *pathFixSkel) error {
 	if skel != nil {
-		p := filepath.Join(cwd, filepath.FromSlash(skel.Source))
+		p := filepath.Join(root, filepath.FromSlash(skel.Source))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // workspace dir, user-readable.
 			return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", p)
 		}
@@ -184,11 +216,11 @@ func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, cwd, target, content st
 // seedSudoPasswordIfRequested seeds .env.local only when password sudo was
 // chosen interactively (a password was collected). `--yes --sudo password`
 // sets the mode but collects no password, so it leaves the file to the user.
-func seedSudoPasswordIfRequested(cwd string, ans initAnswers, log *logx.Logger, cat *i18n.Catalog) error {
+func seedSudoPasswordIfRequested(root string, ans initAnswers, log *logx.Logger, cat *i18n.Catalog) error {
 	if ans.Sudo != config.SudoModePassword || ans.SudoPassword == "" {
 		return nil
 	}
-	return seedSudoPasswordEnvLocal(cwd, ans.SudoPassword, log, cat)
+	return seedSudoPasswordEnvLocal(root, ans.SudoPassword, log, cat)
 }
 
 // seedSudoPasswordEnvLocal writes the interactively-entered sudo password into
@@ -196,8 +228,8 @@ func seedSudoPasswordIfRequested(cwd string, ans initAnswers, log *logx.Logger, 
 // matching .gitignore so the secret is excluded from git from the moment it is
 // created. .env.local is NEVER overwritten (it is the user's secret); the
 // .gitignore is upserted (existing rules preserved), not rewritten.
-func seedSudoPasswordEnvLocal(cwd, password string, log *logx.Logger, cat *i18n.Catalog) error {
-	devDir := filepath.Join(cwd, ".devcontainer")
+func seedSudoPasswordEnvLocal(root, password string, log *logx.Logger, cat *i18n.Catalog) error {
+	devDir := filepath.Join(root, ".devcontainer")
 	if err := os.MkdirAll(devDir, 0o755); err != nil {
 		return clihelpers.FailureWrap(err, "")
 	}

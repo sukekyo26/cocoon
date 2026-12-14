@@ -510,3 +510,26 @@ func repoRoot(t *testing.T) string {
 	}
 	return filepath.Clean(filepath.Join(wd, "..", "..", ".."))
 }
+
+// TestLoadContext_DotCocoonRoot pins that a config in <root>/.cocoon/ loads
+// with ProjectDir and BuildContextDir at <root> (the path cocoon lock takes).
+func TestLoadContext_DotCocoonRoot(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	wsPath := filepath.Join(root, ".cocoon", "cocoon.toml")
+	if err := os.MkdirAll(filepath.Dir(wsPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "[container]\nservice_name = \"dev\"\nusername = \"dev\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n"
+	if err := os.WriteFile(wsPath, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plugins := t.TempDir()
+	ctx, err := generatecli.LoadContext(wsPath, os.DirFS(plugins), plugins, warn.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ctx.ProjectDir != root || ctx.BuildContextDir != root {
+		t.Errorf("ProjectDir = %q, BuildContextDir = %q, want both %q", ctx.ProjectDir, ctx.BuildContextDir, root)
+	}
+}
