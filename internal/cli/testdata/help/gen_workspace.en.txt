@@ -3,7 +3,7 @@ cocoon gen workspace — generate a VS Code .code-workspace file
 Reads [code_workspace] from your config file and writes <name>.code-workspace
 at the project root (not under .devcontainer/). Folder paths are "~"-expanded
 and relativized against the directory the .code-workspace file is written to
-(the config file's directory by default, or --output when set), so an entry
+(the project root by default, or --output when set), so an entry
 like "~/.claude" resolves to a relative path that VS Code can traverse from
 that location.
 
@@ -25,5 +25,5 @@ Flags:
       --folder stringArray   extra folder, appended after [code_workspace].folders; pass "<path>=<name>" to override the auto-derived name
   -h, --help                 help for workspace
       --name string          output file basename without extension (default: [code_workspace].name or project directory basename)
-      --output string        project root to write under (default: the config file's directory)
+      --output string        project root to write under (default: the config file's directory, or its parent when that is .cocoon)
       --workspace string     path to the config file (default: discovered from cwd)

@@ -187,7 +187,7 @@ After generation, start the container yourself:
 
 …or open the project in VS Code and pick "Reopen in Container".`,
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory)",
+	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
 
 	// cocoon lock
@@ -214,7 +214,7 @@ passed.`,
 Reads [code_workspace] from your config file and writes <name>.code-workspace
 at the project root (not under .devcontainer/). Folder paths are "~"-expanded
 and relativized against the directory the .code-workspace file is written to
-(the config file's directory by default, or --output when set), so an entry
+(the project root by default, or --output when set), so an entry
 like "~/.claude" resolves to a relative path that VS Code can traverse from
 that location.
 
@@ -229,7 +229,7 @@ Examples:
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_workspace_output_usage":    "project root to write under (default: the config file's directory)",
+	"flag_gen_workspace_output_usage":    "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_workspace_name_usage": "output file basename without extension " +
 		"(default: [code_workspace].name or project directory basename)",
 	"flag_gen_workspace_folder_usage": `extra folder, appended after [code_workspace].folders; ` +
@@ -450,7 +450,7 @@ cocoon lock を走らせてから gen し直してください。
 
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ）",
+	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
 
 	// cocoon lock
@@ -475,7 +475,7 @@ exact バージョンへの pin が必要です。再実行はべき等で、既
 設定ファイルの [code_workspace] を読み取り、<name>.code-workspace を
 プロジェクトルート（.devcontainer/ 配下ではない）に書き出します。
 folders[].path は "~" 展開され、.code-workspace の書き出し先ディレクトリ
-（既定で設定ファイルのあるディレクトリ、--output 指定時はそのディレクトリ）を
+（既定でプロジェクトルート、--output 指定時はそのディレクトリ）を
 基準に相対化されるため、"~/.claude" のようなエントリは VS Code が
 その場所から辿れる相対パスに解決されます。
 
@@ -490,7 +490,7 @@ folders[].path は "~" 展開され、.code-workspace の書き出し先ディ�
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_workspace_output_usage":    "出力先（既定: 設定ファイルのあるディレクトリ）",
+	"flag_gen_workspace_output_usage":    "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_workspace_name_usage": "出力ファイルの basename（拡張子なし）" +
 		"（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）",
 	"flag_gen_workspace_folder_usage": `[code_workspace].folders の後ろに追加するフォルダ。` +

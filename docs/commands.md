@@ -97,7 +97,7 @@ Read the config file, resolve the layered plugin catalog (project ∪ user ∪ e
 | Flag | Type | Description |
 |---|---|---|
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
-| `--output <dir>` | string | Project root to write artifacts under (default: directory of the config file). |
+| `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). |
 | `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when any enabled plugin uses `"latest"` without a `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
 
 ### Examples
@@ -116,7 +116,7 @@ The generated `Dockerfile` / `docker-compose.yml` / `devcontainer.json` carry ce
 
 ### `cocoon gen workspace`
 
-Generate a VS Code `.code-workspace` file from the `[code_workspace]` section of the config file. By default the file is written next to the config file (**not** under `.devcontainer/`), so VS Code can open it with `code <name>.code-workspace` and treat it as the project's entry point. Pass `--output <dir>` to redirect the file elsewhere — folder paths are always relativized against the directory the file is actually written to, so VS Code resolves them correctly from that location. Paths in `folders[]` are `~`-expanded as well, which is what lets entries like `"~/.claude"` resolve to a path VS Code can traverse upward.
+Generate a VS Code `.code-workspace` file from the `[code_workspace]` section of the config file. By default the file is written in the project root (**not** under `.devcontainer/`), so VS Code can open it with `code <name>.code-workspace` and treat it as the project's entry point. Pass `--output <dir>` to redirect the file elsewhere — folder paths are always relativized against the directory the file is actually written to, so VS Code resolves them correctly from that location. Paths in `folders[]` are `~`-expanded as well, which is what lets entries like `"~/.claude"` resolve to a path VS Code can traverse upward.
 
 `cocoon gen` itself does **not** emit this file — the subcommand is opt-in.
 
@@ -125,7 +125,7 @@ Generate a VS Code `.code-workspace` file from the `[code_workspace]` section of
 | Flag | Type | Description |
 |---|---|---|
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
-| `--output <dir>` | string | Project root to write the `.code-workspace` under (default: directory of the config file). |
+| `--output <dir>` | string | Project root to write the `.code-workspace` under (default: the project root). |
 | `--name <basename>` | string | Output file basename without `.code-workspace` (default: `[code_workspace].name` or project directory basename). Validated as a single path segment. |
 | `--folder <path>[=<name>]` | repeatable | Append a folder after `[code_workspace].folders`. Supports `~` expansion. Pass `=<name>` to override the auto-derived display name. |
 
@@ -148,7 +148,7 @@ See [`[code_workspace]` in `configuration.md`](configuration.md#code_workspace) 
 
 ## `cocoon lock`
 
-Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin to a concrete version (plus per-arch SHA256 checksums) over the network, and write `cocoon.lock` at the workspace root (next to the config file). `cocoon gen` then consumes `cocoon.lock` offline so the generated `.devcontainer/` is reproducible — same plugin versions, same checksums, no network call at generation time.
+Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin to a concrete version (plus per-arch SHA256 checksums) over the network, and write `cocoon.lock` next to the config file. `cocoon gen` then consumes `cocoon.lock` offline so the generated `.devcontainer/` is reproducible — same plugin versions, same checksums, no network call at generation time.
 
 - A `"latest"` constraint is frozen to the newest release. An `"=x.y.z"` exact pin keeps its version and gains recorded per-arch checksums.
 - Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, a `[plugins.options]` value, or where a plugin fetches its checksums (`[version.source.checksum]` or `[version.source.arch]` in its `plugin.toml`, including a new cocoon whose built-in plugin changed them). Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network, and a changed checksum source is fetched again at the locked version.

@@ -97,7 +97,7 @@ cocoon init --yes \
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: 設定ファイルのディレクトリ)。 |
+| `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: プロジェクトルート — 設定ファイルのディレクトリ。それが `.cocoon` なら 1 つ上)。 |
 | `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、有効なプラグインが `cocoon.lock` エントリ無しで `"latest"` を使うとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
 
 ### 例
@@ -116,7 +116,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 
 ### `cocoon gen workspace`
 
-設定ファイルの `[code_workspace]` セクションから VS Code `.code-workspace` ファイルを生成します。出力先は既定で設定ファイルと同階層 (`.devcontainer/` 配下ではない) なので、`code <name>.code-workspace` で開いてプロジェクトのエントリポイントとして扱えます。`--output <dir>` で出力先を切り替えた場合、folder path は **実際に書き出されるディレクトリ** 起点で相対化されるため、移動先からでも VS Code がパスを正しく解決します。`~` 展開にも対応するので、`"~/.claude"` のようなエントリが VS Code 側で上方向に辿れる相対パスへ解決されます。
+設定ファイルの `[code_workspace]` セクションから VS Code `.code-workspace` ファイルを生成します。出力先は既定でプロジェクトルート (`.devcontainer/` 配下ではない) なので、`code <name>.code-workspace` で開いてプロジェクトのエントリポイントとして扱えます。`--output <dir>` で出力先を切り替えた場合、folder path は **実際に書き出されるディレクトリ** 起点で相対化されるため、移動先からでも VS Code がパスを正しく解決します。`~` 展開にも対応するので、`"~/.claude"` のようなエントリが VS Code 側で上方向に辿れる相対パスへ解決されます。
 
 `cocoon gen` 本体はこのファイルを生成しません。サブコマンドは opt-in です。
 
@@ -125,7 +125,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--output <dir>` | string | `.code-workspace` を書き出すプロジェクトルート (デフォルト: 設定ファイルのディレクトリ)。 |
+| `--output <dir>` | string | `.code-workspace` を書き出すプロジェクトルート (デフォルト: プロジェクトルート)。 |
 | `--name <basename>` | string | 出力ファイル名 (拡張子 `.code-workspace` を除く)。デフォルト: `[code_workspace].name` またはプロジェクトディレクトリの basename。単一のパスセグメントとしてバリデーションされます。 |
 | `--folder <path>[=<name>]` | 反復可 | `[code_workspace].folders` の後ろにフォルダを追加。`~` 展開対応。`=<name>` で自動導出された display name を上書き可能。 |
 
@@ -148,7 +148,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ## `cocoon lock`
 
-有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を workspace ルート (設定ファイルと同階層) に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
+有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を設定ファイルの隣に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
 
 - `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
 - 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。
