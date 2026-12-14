@@ -58,6 +58,18 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- シェルが `COMPOSE_PROJECT_NAME` を export していると、cocoon が打つよう案内する
+  コマンドが別のプロジェクトを起動・ビルドしていたのを修正。docker compose は
+  シェルの名前を `.devcontainer/.env` より先に取る。`.devcontainer/manage.sh` に
+  `up`（コンテナを起動する。いつもバックグラウンド）と `build`（キャッシュを使って
+  イメージをビルドする）を足し、ほかのコマンドと同じく `.env` のプロジェクト名を
+  渡す。`cocoon init` と `cocoon gen` の次の手順、README、生成する Dockerfile の
+  `USERNAME` の検査、`cocoon init` が書く `[volumes]` のコメントは、
+  `docker compose` でなく `manage.sh up`・`manage.sh build`・
+  `manage.sh clean volumes` を案内する。VS Code の「Reopen in Container」も
+  自分の環境の `COMPOSE_PROJECT_NAME` を先に使い、cocoon からは変えられないので、
+  避け方を README に書いた。
+
 - `cocoon gen` が、Docker Compose の断るディレクトリ名（`my.app`・`my app`・
   `café` のような `.`・空白・ASCII 以外の文字を含む名前）をそのまま
   `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` に書き、`docker compose` と
