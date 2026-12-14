@@ -678,9 +678,7 @@ func validateVersionOverrides(
 		override := overrides[id]
 		p, ok := plugins[id]
 		if !ok {
-			return fmt.Errorf("%w: the config file sets a version or [plugins.options] for '%s', but it is not an "+
-				"enabled plugin (add it to [plugins].enable, or remove the entry)",
-				ErrInvalidVersionOverride, id)
+			continue // config validation rejects an id missing from [plugins].enable
 		}
 		if !p.Version.VersionCapable {
 			return fmt.Errorf("%w: '%s' has version_capable = false and cannot be pinned"+
@@ -728,7 +726,7 @@ func validateManualChecksums(
 		}
 		p, ok := plugins[id]
 		if !ok {
-			continue // not-enabled is reported by validateVersionOverrides
+			continue // config validation rejects an id missing from [plugins].enable
 		}
 		if method, err := plugin.ResolveMethod(p, id, methods); err == nil && !methodVerifiesByChecksum(method) {
 			return fmt.Errorf("%w: [plugins.options.%s] sets a checksum, but the %q install method does not"+

@@ -398,8 +398,9 @@ checksum.
 ### `[plugins.methods]`
 
 Pick the install method for plugins that declare more than one
-`[install.methods]` entry. Each value is the method name; plugins absent here
-use their `default_method`.
+`[install.methods]` entry. Each key is a plugin id in `[plugins].enable` and
+each value is the method name; plugins absent here use their `default_method`.
+A key missing from `[plugins].enable` stops `cocoon gen` and `cocoon lock`.
 
 ```toml
 [plugins.methods]
@@ -428,7 +429,8 @@ enable = [
 android-sdk = { api_level = "36", build_tools = "36.0.0" }
 ```
 
-Each value is an inline table. Only keys the plugin declares under
+Each key is a plugin id in `[plugins].enable` (a key missing from it stops
+`cocoon gen` and `cocoon lock`), and each value is an inline table. Only keys the plugin declares under
 `[install.extra_versions]` are accepted — an unknown key (a typo, or a
 declaration removed upstream) is rejected by `cocoon gen` instead of silently
 falling back to the default. The reserved `version` and `pin` keys are

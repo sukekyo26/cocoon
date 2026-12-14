@@ -640,3 +640,19 @@ func TestLock_NotDirectoryProjectPlugin(t *testing.T) {
 	require.ErrorContains(t, err, pluginDir+" is not a directory")
 	require.NoFileExists(t, lockPath)
 }
+
+// TestLock_RejectsMethodsNotEnabled pins that cocoon lock stops on a
+// [plugins.methods] key missing from [plugins].enable and writes no lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_RejectsMethodsNotEnabled(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "en")
+	proj := seedProjectExtra(t, "", "\n[plugins.methods]\nnosuch = \"binary\"\n", nil)
+	for _, args := range [][]string{nil, {"--check"}} {
+		out, err := runLockCmd(t, args...)
+		require.ErrorIs(t, err, clihelpers.ErrFailure, "args=%v out=%s", args, out)
+		require.Contains(t, err.Error(), `plugins.methods.nosuch: plugin "nosuch" is not in [plugins].enable`)
+	}
+	_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+	require.ErrorIs(t, statErr, os.ErrNotExist)
+}
