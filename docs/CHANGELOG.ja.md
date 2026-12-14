@@ -61,6 +61,17 @@ cocoon の主要な変更を記録します。フォーマットは
   名指す同じ文で、使っている言語で止まる。前は `[plugins.options]` だけが
   `cocoon gen` でだけ、英語の文で止まっていた。
 
+- 有効なプラグインが受け取らない `[plugins]` の設定を、`cocoon lock`・`cocoon lock --check`
+  が通し、`cocoon gen` は項目を名指さない英語だけの文で止まっていた不具合を修正。
+  プラグインが宣言していない `[plugins.methods]` の method、宣言していない
+  `[plugins.options]` のキーや単一値のキーへの配列、そのプラグインでは使えない
+  手書きの checksum、version_capable でないプラグインの pin や `[plugins.options]`
+  の表で、3 つとも項目（`plugins.methods.<id>`・`plugins.options.<id>.<key>`・
+  `plugins.enable.<番号>`）とプラグインが宣言しているものを言う同じ文で、使っている
+  言語で止まる。前は `cocoon lock` が宣言の無い `[plugins.options]` のキーを lock に
+  記録し、lock があると `cocoon gen`・`cocoon lock --check` はキーを名指さずに
+  lock が古いと言っていた（exit 2）。今は exit 1 で止まる。
+
 - `[volumes]` の値がホームそのものかその上のディレクトリ（`/home/${USERNAME}`・
   `/home`）でも `cocoon gen` が通していた不具合を修正。Docker は名前付きボリュームが
   空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの

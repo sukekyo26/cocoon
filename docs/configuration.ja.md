@@ -395,8 +395,8 @@ checksum を一切持ちません。
 
 `[install.methods]` を複数宣言するプラグインの install method を選びます。各キーは
 `[plugins].enable` にあるプラグイン id、各値は method 名で、ここに無いプラグインは
-`default_method` を使います。`[plugins].enable` に無いキーがあると `cocoon gen` と
-`cocoon lock` は止まります。
+`default_method` を使います。`[plugins].enable` に無いキーや、プラグインが
+`[install.methods]` に宣言していない method があると `cocoon gen` と `cocoon lock` は止まります。
 
 ```toml
 [plugins.methods]
@@ -428,7 +428,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0" }
 各キーは `[plugins].enable` にあるプラグイン id（無いキーがあると `cocoon gen` と
 `cocoon lock` は止まります）、各値はインラインテーブル。プラグインが
 `[install.extra_versions]` で宣言したキーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に
-黙ってフォールバックせず `cocoon gen` が拒否します。予約キー `version` と `pin`
+黙ってフォールバックせず `cocoon gen` と `cocoon lock` が止まります。予約キー `version` と `pin`
 はここでは **拒否** されます（主バージョンは `enable` 配列に属する）。
 
 プラグインが **list** として宣言したつまみは、単一の値ではなく文字列の配列を
