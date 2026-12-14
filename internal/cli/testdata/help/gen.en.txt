@@ -14,7 +14,7 @@ Run cocoon lock, then gen again.
 
 After generation, start the container yourself:
 
-  docker compose -f .devcontainer/docker-compose.yml up -d
+  ./.devcontainer/manage.sh up
 
 …or open the project in VS Code and pick "Reopen in Container".
 

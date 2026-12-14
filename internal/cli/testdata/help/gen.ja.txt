@@ -13,7 +13,7 @@ cocoon lock を走らせてから gen し直してください。
 
 生成後はコンテナを自分で起動してください:
 
-  docker compose -f .devcontainer/docker-compose.yml up -d
+  ./.devcontainer/manage.sh up
 
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。
 

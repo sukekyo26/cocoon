@@ -525,7 +525,7 @@ func buildFragmentChecks(prePresent, postPresent bool, username string) fragment
 		fragment: "pre_user_setup",
 		present:  prePresent,
 		homeHint: "An ENV or ARG HOME in the base image changed it.",
-		userHint: "Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument.",
+		userHint: "Build with ./.devcontainer/manage.sh build, which passes USERNAME as a build argument.",
 	}
 	// Without the fragment, nothing cocoon generates between the user
 	// creation and this check sets HOME or USERNAME: plugin and
@@ -573,7 +573,7 @@ func buildFragmentCheck(c fragmentCheck, step, username string) string {
 		where = "after [dockerfile]." + c.fragment + ", " + where
 		homeHint = `Do not set HOME there (ENV or ARG); write paths as /home/\${USERNAME}.`
 		userHint = "Remove any ENV or ARG USERNAME and any FROM from [dockerfile]." + c.fragment +
-			", and build with docker compose -f .devcontainer/docker-compose.yml build."
+			", and build with ./.devcontainer/manage.sh build."
 	}
 	return `home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' ` + where + `, not '$home_want' (the passwd home). ` + homeHint + `" >&2; exit 1; fi && \
