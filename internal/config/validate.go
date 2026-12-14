@@ -973,7 +973,7 @@ func (p *PluginsSpec) validate(a *Accumulator) {
 }
 
 func (p *PortsSpec) validate(a *Accumulator) {
-	validatePortsForward(a, p.Forward)
+	validateComposePorts(a.At("forward"), p.Forward)
 }
 
 func (s *AptSpec) validate(a *Accumulator) {
@@ -1230,6 +1230,9 @@ func (w *Workspace) validateServices(a *Accumulator) {
 		for i, m := range spec.Mounts {
 			m.validate(scope.At("mounts", fmt.Sprintf("%d", i)))
 		}
+		validateComposePorts(scope.At("ports"), spec.Ports)
+		validateSidecarCommand(scope.At("command"), spec.Command)
+		validateHealthcheckValue(scope.At("healthcheck"), map[string]any(spec.Healthcheck))
 		if spec.Restart != nil && !validRestart(*spec.Restart) {
 			scope.AddCode("err_field_restart_invalid", []any{*spec.Restart}, "restart")
 		}
@@ -1242,6 +1245,42 @@ func (w *Workspace) validateServices(a *Accumulator) {
 		if spec.SecurityOpt != nil {
 			spec.SecurityOpt.validate(scope.At("security_opt"))
 		}
+	}
+}
+
+// validateSidecarCommand accepts what docs promise for [services.<name>].command:
+// a string, or an array of strings (empty included: Compose reads [] as "drop
+// the image's CMD").
+func validateSidecarCommand(a *Accumulator, v any) {
+	switch x := v.(type) {
+	case nil, string:
+	case []any:
+		for i, e := range x {
+			if _, ok := e.(string); !ok {
+				a.AddCode("err_field_command_item_type", []any{e}, fmt.Sprintf("%d", i))
+			}
+		}
+	default:
+		a.AddCode("err_field_command_type", []any{v})
+	}
+}
+
+// validateHealthcheckValue walks a [services.<name>.healthcheck] value and
+// rejects what has no YAML counterpart (TOML dates and times), which the
+// generator would otherwise stringify. Key semantics are left to Compose.
+func validateHealthcheckValue(a *Accumulator, v any) {
+	switch x := v.(type) {
+	case string, bool, int64, float64:
+	case []any:
+		for i, e := range x {
+			validateHealthcheckValue(a.At(fmt.Sprintf("%d", i)), e)
+		}
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			validateHealthcheckValue(a.At(k), x[k])
+		}
+	default:
+		a.AddCode("err_field_healthcheck_value_type", []any{v})
 	}
 }
 

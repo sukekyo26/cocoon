@@ -1,12 +1,14 @@
 package generatecli_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
@@ -49,6 +51,22 @@ func TestRun_Variants(t *testing.T) {
 	}
 
 	cases := []tc{
+		{
+			name: "sidecar_array_command_and_table_port",
+			workspace: tomlBase("svc-side", "alice", nil) + `
+[services.db]
+image = "redis:7"
+command = ["redis-server", "--appendonly", "yes"]
+ports = [{ target = 6379, host_ip = "127.0.0.1" }, "6380:6380"]
+`,
+			assert: []expect{
+				{path: ".devcontainer/docker-compose.yml", mustContain: []string{
+					"    command:\n      - \"redis-server\"\n      - \"--appendonly\"\n      - \"yes\"\n",
+					"      - target: 6379\n        host_ip: \"127.0.0.1\"\n",
+					`      - "6380:6380"`,
+				}, mustNotContain: []string{"[redis-server", "map["}},
+			},
+		},
 		{
 			name: "all_artifacts_no_plugins",
 			workspace: tomlBase("svc-all", "alice", nil) + `
@@ -415,6 +433,41 @@ func TestRun_BadTOMLFailsBeforeWriting(t *testing.T) {
 		if _, statErr := os.Stat(filepath.Join(work, name)); statErr == nil {
 			t.Errorf("%s should not have been written", name)
 		}
+	}
+}
+
+// TestRun_SidecarValueTypeFailsBeforeWriting pins that a sidecar value of a
+// type docs do not promise stops gen before any file is written, instead of
+// reaching docker-compose.yml as a %v string.
+func TestRun_SidecarValueTypeFailsBeforeWriting(t *testing.T) {
+	t.Parallel()
+
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	for _, line := range []string{
+		`command = { a = "b" }`,
+		`ports = [6379]`,
+		`healthcheck = { interval = 10:00:00 }`,
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Parallel()
+			work := t.TempDir()
+			wsPath := filepath.Join(work, "workspace.toml")
+			body := tomlBase("svc-side", "alice", nil) + "\n[services.db]\nimage = \"redis:7\"\n" + line + "\n"
+			if err := os.WriteFile(wsPath, []byte(body), 0o600); err != nil {
+				t.Fatalf("write: %v", err)
+			}
+			err := runPipeline(t, wsPath, pluginsDir, work)
+			var ve *config.ValidationError
+			if !errors.As(err, &ve) {
+				t.Fatalf("err = %v, want *config.ValidationError", err)
+			}
+			if !strings.Contains(err.Error(), "services.db.") {
+				t.Errorf("err = %v, want it to name services.db.<field>", err)
+			}
+			if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); statErr == nil {
+				t.Error(".devcontainer should not have been written")
+			}
+		})
 	}
 }
 
