@@ -1675,14 +1675,22 @@ func TestGenerate_WarnsRefreshVolumeMounted(t *testing.T) {
 		wantArgs []any // nil: no warning
 		wantDirs string
 	}{
-		{name: "at-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun",
-			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do"},
-		{name: "at-bun-literal-user-trailing-slash", enable: []string{"bun"}, target: "/home/testuser/.bun/",
-			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do"},
-		{name: "inside-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun/inside",
-			wantDirs: "for d in .local .bun; do"},
-		{name: "not-refreshed", enable: []string{"claude-code"}, target: "/home/${USERNAME}/.claude",
-			wantDirs: "for d in .local; do"},
+		{
+			name: "at-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun",
+			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do",
+		},
+		{
+			name: "at-bun-literal-user-trailing-slash", enable: []string{"bun"}, target: "/home/testuser/.bun/",
+			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do",
+		},
+		{
+			name: "inside-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun/inside",
+			wantDirs: "for d in .local .bun; do",
+		},
+		{
+			name: "not-refreshed", enable: []string{"claude-code"}, target: "/home/${USERNAME}/.claude",
+			wantDirs: "for d in .local; do",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

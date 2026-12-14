@@ -392,7 +392,9 @@ type ReplacedRefreshDir struct {
 // replaces the plugin volume there (compose), so the image-sync copy must
 // skip it, or it would overwrite the host's files, and the plugin's files
 // from the image are not in the container. In `enabled` order.
-func ReplacedRefreshDirs(ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string) []ReplacedRefreshDir {
+func ReplacedRefreshDirs(
+	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string,
+) []ReplacedRefreshDir {
 	var out []ReplacedRefreshDir
 	for _, id := range enabled {
 		p, ok := plugins[id]
