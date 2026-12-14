@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1888,7 +1889,7 @@ func TestValidate_ContainerEnv(t *testing.T) {
 		codeTilde      = "err_field_container_env_value_tilde"
 		codeUnsafe     = "err_field_map_value_unsafe_char"
 		codeReplace    = "err_field_container_env_path_replaces"
-		codeReserved   = "err_field_container_env_key_reserved"
+		codeReserved   = "err_field_env_key_reserved"
 		codeKey        = "err_field_map_key_pattern"
 		codeBrace      = "err_field_container_env_value_brace"
 	)
@@ -1935,6 +1936,8 @@ func TestValidate_ContainerEnv(t *testing.T) {
 		{name: "key-username", key: "USERNAME", value: "other", code: codeReserved},
 		{name: "key-user", key: "USER", value: "x", code: codeReserved},
 		{name: "key-cocoon", key: "COCOON_X", value: "x", code: codeReserved},
+		{name: "key-service-name", key: "CONTAINER_SERVICE_NAME", value: "x", code: codeReserved},
+		{name: "key-compose", key: "COMPOSE_PROJECT_NAME", value: "x", code: "err_field_env_key_compose"},
 		{name: "key-digit", key: "1BAD", value: "x", code: codeKey},
 		{name: "key-dash", key: "BAD-KEY", value: "x", code: codeKey},
 	}
@@ -1992,6 +1995,117 @@ func TestValidate_ContainerEnvMessagesLocalized(t *testing.T) {
 			msg := fe.Localize(cat)
 			require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
 			require.NotEmpty(t, msg)
+		}
+	}
+}
+
+// TestValidate_ContainerEnvKeyNames pins that every table that becomes the
+// container's environment refuses the names cocoon or the container user set
+// and the COMPOSE_* names docker compose reads, by prefix and case-sensitively,
+// and that sidecar env, another container's, is left alone.
+func TestValidate_ContainerEnvKeyNames(t *testing.T) {
+	t.Parallel()
+	const (
+		reserved = "err_field_env_key_reserved"
+		compose  = "err_field_env_key_compose"
+		shape    = "err_field_map_key_pattern"
+	)
+	tables := []struct {
+		header string
+		name   string
+		loc    []string
+	}{
+		{"[env]", "[env]", []string{"env"}},
+		{"[container.env]", "[container.env]", []string{"container", "env"}},
+		{"[container.shell.env]", "[container.shell.env]", []string{"container", "shell", "env"}},
+	}
+	cases := []struct {
+		key, code string
+	}{
+		{"COMPOSE_PROJECT_NAME", compose},
+		{"COMPOSE_MENU", compose},
+		{"COMPOSE_", compose},
+		{"HOME", reserved},
+		{"USER", reserved},
+		{"USERNAME", reserved},
+		{"COCOON_USER", reserved},
+		{"CONTAINER_SERVICE_NAME", reserved},
+		{"COMPOSE", ""},
+		{"XCOMPOSE_A", ""},
+		{"CONTAINER_SERVICE_NAME_X", ""},
+		{"DOCKER_HOST", ""},
+		{"IMAGE", ""},
+		{"HOST_UID", ""},
+		{"COMPOSE_-X", shape},
+	}
+	for _, tb := range tables {
+		for _, tc := range cases {
+			t.Run(tb.name+"/"+tc.key, func(t *testing.T) {
+				t.Parallel()
+				body := minimalWorkspace() + "\n" + tb.header + "\n" + tomlQuote(tc.key) + " = \"1\"\n"
+				err := loadWS(t, body)
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, append(slices.Clone(tb.loc), tc.key), verr.Errors[0].Loc)
+				if tc.code != shape {
+					require.Equal(t, []any{tc.key, tb.name}, verr.Errors[0].Args)
+				}
+			})
+		}
+	}
+	// Lower case passes [env] (docker compose reads only upper case); the
+	// shell table refuses it for its shape alone.
+	require.NoError(t, loadWS(t, minimalWorkspace()+"\n[env]\ncompose_project_name = \"x\"\n"))
+}
+
+// TestValidate_ContainerEnvKeyOrder pins one error per key in sorted key order,
+// so the first-error summary is the same on every run.
+func TestValidate_ContainerEnvKeyOrder(t *testing.T) {
+	t.Parallel()
+	for _, header := range []string{"[env]", "[container.shell.env]"} {
+		body := minimalWorkspace() + "\n" + header + "\nHOME = \"/x\"\nCOMPOSE_FILE = \"x\"\nCOCOON_X = \"x\"\nA_B = \"x\"\n"
+		for range 5 {
+			var verr *config.ValidationError
+			require.ErrorAs(t, loadWS(t, body), &verr)
+			keys := make([]string, 0, len(verr.Errors))
+			for _, fe := range verr.Errors {
+				keys = append(keys, fe.Loc[len(fe.Loc)-1])
+			}
+			require.Equal(t, []string{"COCOON_X", "COMPOSE_FILE", "HOME"}, keys, header)
+		}
+	}
+}
+
+// TestValidate_SidecarEnvKeepsComposeNames pins that a sidecar's env, which
+// goes into another image's container, may set COMPOSE_* and HOME.
+func TestValidate_SidecarEnvKeepsComposeNames(t *testing.T) {
+	t.Parallel()
+	body := minimalWorkspace() + "\n[services.db]\nimage = \"postgres:16\"\n[services.db.env]\nCOMPOSE_PROJECT_NAME = \"z\"\nHOME = \"/z\"\n"
+	require.NoError(t, loadWS(t, body))
+}
+
+// TestValidate_EnvKeyMessagesLocalized pins that the env key codes render
+// from both catalogs, with the table's name, instead of the key.
+func TestValidate_EnvKeyMessagesLocalized(t *testing.T) {
+	t.Parallel()
+	for _, header := range []string{"[env]", "[container.env]", "[container.shell.env]"} {
+		var verr *config.ValidationError
+		require.ErrorAs(t, loadWS(t, minimalWorkspace()+"\n"+header+"\nHOME = \"/x\"\nCOMPOSE_X = \"x\"\n"), &verr)
+		require.Len(t, verr.Errors, 2)
+		for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+			cat := i18n.New(lang)
+			for _, fe := range verr.Errors {
+				msg := fe.Localize(cat)
+				require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
+				require.Contains(t, msg, header, "%s: %s", lang, fe.Code)
+				require.Contains(t, msg, fe.Loc[len(fe.Loc)-1], "%s: %s", lang, fe.Code)
+			}
 		}
 	}
 }
