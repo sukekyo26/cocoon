@@ -52,7 +52,9 @@ cocoon の主要な変更を記録します。フォーマットは
   `target`・`published`・`host_ip`・`protocol`・`mode` の表）になり、形の誤った
   文字列や整数で `cocoon gen` が項目を名指して止まる（`"6379"` か
   `{ target = 6379 }` と書く。`"127.0.0.1::6379"` は
-  `{ target = 6379, host_ip = "127.0.0.1" }` と書く）。文字列でも文字列の配列でも
+  `{ target = 6379, host_ip = "127.0.0.1" }` と書く）。このため、`[ports].forward` と
+  同じく、サイドカーの port に整数（`6379`）や Compose の変数（`"${PORT}:6379"`）は
+  書けなくなる。文字列でも文字列の配列でも
   ない `command` と、`healthcheck` の TOML の日付・時刻でも止まる。
 
 - `~/.config` がボリューム（`starship`・`github-cli`・`android-studio` のプラグイン、

@@ -55,7 +55,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   `published`, `host_ip`, `protocol`, `mode`), so `cocoon gen` stops with the
   entry named on a malformed string or on an integer (write `"6379"` or
   `{ target = 6379 }`; for `"127.0.0.1::6379"`, write
-  `{ target = 6379, host_ip = "127.0.0.1" }`). It also stops on a `command`
+  `{ target = 6379, host_ip = "127.0.0.1" }`). A sidecar port can therefore no
+  longer be an integer (`6379`) or hold a Compose variable (`"${PORT}:6379"`),
+  as in `[ports].forward`. It also stops on a `command`
   that is neither a string nor an array of strings, and on a TOML date or time
   in `healthcheck`.
 
