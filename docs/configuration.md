@@ -61,7 +61,7 @@ Generation-wide knobs. All fields optional; defaults apply when omitted.
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `mount_root` | string | `"."` | `"."` mounts cwd as the project; a chain of `".."` segments mounts an ancestor that many levels up (`".."` = parent so sibling repos are visible, `"../.."` = grandparent, …). Only `"."` or a pure `".."` chain is accepted. |
-| `dir` | string | `"workspace"` | In-container workdir parent under `/home/<user>/`. Slashes allowed for nested paths (e.g. `"work/myproject"`). Useful when a tool like AWS SAM expects a specific in-container path. Allowed chars: `[A-Za-z0-9._-]` per segment; no leading/trailing slash, no `.` or `..` segments. |
+| `dir` | string | `"workspace"` | In-container workdir parent under `/home/<user>/`. Slashes allowed for nested paths (e.g. `"work/myproject"`). Useful when a tool like AWS SAM expects a specific in-container path. Allowed chars: `[A-Za-z0-9._+-]` per segment; no leading/trailing slash, no empty, `.` or `..` segments. |
 | `devcontainer` | bool | `true` | Emit `.devcontainer/devcontainer.json` for VS Code Reopen-in-Container. |
 
 ```toml
@@ -328,8 +328,10 @@ Dotfiles seeded into the new user's home via `/etc/skel`. Repeatable.
 
 | Field | Type | Validation |
 |---|---|---|
-| `source` | string | Workspace-root-relative; no leading `/`, no `..`, no whitespace. |
-| `target` | string | `/etc/skel`-relative; same rules. |
+| `source` | string | Workspace-root-relative; each segment made only of `[A-Za-z0-9._+-]`, with no leading `/` or `-` and no empty, `.` or `..` segment. |
+| `target` | string | `/etc/skel`-relative; same rules, and no trailing `/`. |
+
+Both paths go unquoted into the generated Dockerfile `COPY` line, where `$`, wildcards (`*`, `?`) and quotes change what is copied, so `cocoon gen` refuses any character outside that set. To seed a file whose name has one, put it in a directory and name the directory as `source`: the names inside it are not checked.
 
 ```toml
 [[container.skel]]
@@ -594,6 +596,8 @@ IPv6 binds are also accepted as `[::1]:80:80`. Each numeric component must be in
 
 Named Docker volumes mapped under the container's home. Format: `<volume-name> = <path inside container>`.
 
+A volume name is made of `[A-Za-z0-9._-]` and does not start with `.`: it goes bare in front of the docker-compose volume spec, where a leading `.` makes it a host path. A sidecar's `volumes` key may start with `.`, as its volume is named `<sidecar>_<key>`.
+
 ```toml
 [volumes]
 my-data = "/home/${USERNAME}/.my-tool"
@@ -627,7 +631,7 @@ Extra bind mounts from host to container. Repeatable.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `source` | string | yes | Host path. May include `~`. Must not be empty. |
+| `source` | string | yes | Host path, starting with `/`, `.`, `~` or `$` (Docker Compose reads any other value as a volume name). No `:` outside `${…}`, which Docker Compose reads as the end of the host path. Docker Compose expands `${…}` before it reads the path, so a `:` or a start that the expansion brings in is not checked. |
 | `target` | string | yes | Container path, by the rule of the [`[volumes]`](#volumes) values: absolute, segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only, no empty, `.` or `..` segment. |
 | `readonly` | bool | no | Default `false`. |
 
@@ -718,7 +722,7 @@ team; opted-out workspaces share cert-free artifacts.
 
 ## `[home_files]`
 
-Files persisted via per-file bind mounts. Each path is relative to `~/` (no leading `/`, no `~`, no `..`). Per-segment characters are restricted to `[A-Za-z0-9._-]` because the path is interpolated verbatim into the generated `initializeCommand` shell snippet — anything with shell-special meaning (`$`, backticks, `;`, `&`, `|`, `<`, `>`, `*`, `?`, `!`, quotes, backslashes, whitespace) is rejected so a repo-provided config file cannot inject commands into the host shell. Use this to share host-side configs like `~/.gitconfig` into the container.
+Files persisted via per-file bind mounts. Each path is relative to `~/` (no leading or trailing `/`, no `~`, no empty, `.` or `..` segment). Per-segment characters are restricted to `[A-Za-z0-9._+-]` because the path is interpolated verbatim into the generated `initializeCommand` shell snippet — anything with shell-special meaning (`$`, backticks, `;`, `&`, `|`, `<`, `>`, `*`, `?`, `!`, quotes, backslashes, whitespace) is rejected so a repo-provided config file cannot inject commands into the host shell. Use this to share host-side configs like `~/.gitconfig` into the container.
 
 ```toml
 [home_files]
@@ -781,8 +785,8 @@ Sidecar services on the same Compose network (e.g. postgres, redis). Each `<name
 | `image` | string | yes | OCI image. Must not be empty. |
 | `ports` | array | no | Compose port specifications. |
 | `env` | map | no | Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. |
-| `volumes` | map | no | Values are container paths, by the rule of the [`[volumes]`](#volumes) values. The reserved key `local` is rejected. |
-| `mounts` | array of tables | no | Same shape as `[[mounts]]`. |
+| `volumes` | map | no | Keys are made of `[A-Za-z0-9._-]`. Values are container paths, by the rule of the [`[volumes]`](#volumes) values. The reserved key `local` is rejected. |
+| `mounts` | array of tables | no | Same shape and rules as `[[mounts]]`. |
 | `command` | string or array | no | Override the image's CMD. |
 | `depends_on` | array of strings | no | Other sidecar names. May not reference itself or the main service. |
 | `healthcheck` | table | no | Forwarded to Compose. |
