@@ -641,11 +641,14 @@ fi
 # with the user's HOME does not read it.
 if [ "$LOGIN_SHELL" = fish ]; then
   fish_vol="cocoon-e2e-fishcfg-$$"
-  docker run --rm -u root -v "$fish_vol:/c" --entrypoint sh "$image_name" -c \
-    'mkdir -p /c/fish && echo "# config.fish of an older image" >/c/fish/config.fish && chown -R "$(id -u dev):$(id -g dev)" /c'
   fish_rc_rc=0
-  docker run --rm -i -u dev -e HOME=/home/dev -v "$fish_vol:/home/dev/.config" --entrypoint bash "$image_name" \
-    -s user <"$script_dir/check-fish-rc-volume.sh" || fish_rc_rc=$?
+  docker run --rm -u root -v "$fish_vol:/c" --entrypoint sh "$image_name" -c \
+    'mkdir -p /c/fish && echo "# config.fish of an older image" >/c/fish/config.fish && chown -R "$(id -u dev):$(id -g dev)" /c' ||
+    fish_rc_rc=$?
+  if [ "$fish_rc_rc" -eq 0 ]; then
+    docker run --rm -i -u dev -e HOME=/home/dev -v "$fish_vol:/home/dev/.config" --entrypoint bash "$image_name" \
+      -s user <"$script_dir/check-fish-rc-volume.sh" || fish_rc_rc=$?
+  fi
   docker volume rm -f "$fish_vol" >/dev/null
   docker run --rm -i -u root -e HOME=/home/dev --entrypoint bash "$image_name" \
     -s root <"$script_dir/check-fish-rc-volume.sh" || fish_rc_rc=$?
