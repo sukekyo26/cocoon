@@ -601,15 +601,9 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。
 
-各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` はほかの値を拒む。`[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target も同じ決まり。
+各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` はほかの値を拒む。`[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target もこのパスの決まりに従う（下のホームの決まりは当たらない）。
 
-ボリュームをマウントするディレクトリは、ホームの外でもイメージがユーザーの物にする。`cocoon gen` が通すシステムのディレクトリ（`/tmp`・`/root` など）を指すと、そのディレクトリの持ち主が変わる。
-
-ホームそのものか、その上のディレクトリ（`/home/${USERNAME}`・`/home`）の値は `cocoon gen` が拒む。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージがホームに届かない。シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身が、最初のイメージのまま残る。残したいディレクトリだけを書く（例: `/home/${USERNAME}/.my-tool`）。
-
-`/etc`・`/usr` かその中（`/etc/cocoon`・`/usr/local/bin`）の値と、多くのベースイメージで `/usr` の中を指す `/bin`・`/sbin`・`/lib`・`/lib64` の値も `cocoon gen` が拒む。そこにはイメージのビルドが、パッケージ・ユーザー・cocoon の設定（entrypoint、`PATH` とログインのファイル）を書く。同じ理由で、作り直したイメージの中身がそこに届かなくなる。ボリュームにはデータのディレクトリだけを書く（例: `/var/lib/docker`、ホームの中のディレクトリ）。
-
-`/var/lib/dpkg` か、その上（`/var`・`/var/lib`）かその中の値も `cocoon gen` が拒む。そこに apt が入れたパッケージの記録があるので、最初の起動の後は、作り直したイメージが足したパッケージのファイルはあっても記録に無く、apt と dpkg は入っていないと扱う。`/var` の中のほかのディレクトリ（`/var/lib/docker`・`/var/log` など）は通る。
+値はホームより下のディレクトリ（`/home/${USERNAME}/…`、または実のユーザー名で書いた同じパス）でなければならない。ホームそのもの（`/home/${USERNAME}`）、その上（`/home`）、ホームの外（`/var/lib/docker`・`/opt/data`・`/tmp`）の値は `cocoon gen` と `cocoon lock` が拒む。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの中身がボリュームの所に届かない。ホームの中では、シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身。ホームの外では、パッケージ、apt の記録、cocoon の設定。ホームの外の場所を残したいなら、[`[[mounts]]`](#mounts) の bind mount で書く。
 
 ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
 
@@ -634,7 +628,7 @@ DEBUG          = "1"
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `source` | string | yes | ホスト側パス。`/`・`.`・`~`・`$` のどれかで始める（ほかの値は Docker Compose が volume の名前と読む）。`${…}` の外の `:` は不可（Docker Compose がホストのパスの終わりと読む）。Docker Compose は `${…}` を展開してからパスを読むので、展開で入る `:` や先頭は検査されない。 |
-| `target` | string | yes | コンテナ側パス。[`[volumes]`](#volumes) の値と同じ決まり：絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可。 |
+| `target` | string | yes | コンテナ側パス。[`[volumes]`](#volumes) の値と同じパスの決まり：絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可。ホームの外でもよい。 |
 | `readonly` | bool | no | デフォルト `false`。 |
 
 ```toml
@@ -771,7 +765,7 @@ RUN apt-get update && apt-get install -y my-extra-pkg
 | `image` | string | yes | OCI イメージ。空文字列不可。 |
 | `ports` | array | no | [`[ports].forward`](#ports) と同じ形と決まり：短い形の文字列か、long form の表。 |
 | `env` | map | no | キーは `^[A-Za-z_][A-Za-z0-9_]*$`。 |
-| `volumes` | map | no | キーは `[A-Za-z0-9._-]` からなる。値はコンテナのパスで、[`[volumes]`](#volumes) の値と同じ決まり。予約キー `local` は不可。 |
+| `volumes` | map | no | キーは `[A-Za-z0-9._-]` からなる。値はコンテナのパスで、[`[volumes]`](#volumes) の値と同じパスの決まり（絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可）。ホームの外（`/var/lib/postgresql/data` など）でもよい。予約キー `local` は不可。 |
 | `mounts` | array of tables | no | `[[mounts]]` と同形式・同じ決まり。 |
 | `command` | string or array of strings | no | イメージの CMD を上書き。配列は Compose にリストで渡る。`[]` か `""` でイメージの CMD を消す。 |
 | `depends_on` | array of strings | no | 他のサイドカー名のみ。自分自身やメインサービスは不可。 |

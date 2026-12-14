@@ -332,8 +332,8 @@ func sameKeySet(keys []string, env map[string]string) bool {
 
 // collectAllUserDirs returns the dirs the user-dirs mkdir block must own:
 // plugin [install].volumes (under /home/${USERNAME}/...) plus `extra`
-// (userDirTargets: [volumes] targets, which can point anywhere, and the
-// parents of bind mounts under the home). Order
+// (userDirTargets: [volumes] targets and the parents of bind mounts, all
+// below the home). Order
 // follows `enabled`. Missing plugin entries are skipped (warned elsewhere).
 func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []string) []string {
 	out := make([]string, 0)
@@ -788,20 +788,15 @@ func generateUserDirsBlock(userDirs []string) (string, error) {
 }
 
 // expandUserDirs emits every intermediate dir under /home/${USERNAME}/ so
-// `chown` covers the full chain. Returns sorted, deduplicated.
+// `chown` covers the full chain. Every entry is below that home (plugin
+// [install].volumes and userDirTargets). Returns sorted, deduplicated.
 func expandUserDirs(userDirs []string) []string {
 	const home = "/home/${USERNAME}"
-	homePrefix := home + "/"
 	all := map[string]struct{}{}
 	for _, d := range userDirs {
-		if strings.HasPrefix(d, homePrefix) {
-			rel := d[len(homePrefix):]
-			parts := strings.Split(rel, "/")
-			for i := range parts {
-				all[home+"/"+strings.Join(parts[:i+1], "/")] = struct{}{}
-			}
-		} else {
-			all[d] = struct{}{}
+		parts := strings.Split(strings.TrimPrefix(d, home+"/"), "/")
+		for i := range parts {
+			all[home+"/"+strings.Join(parts[:i+1], "/")] = struct{}{}
 		}
 	}
 	return slices.Sorted(maps.Keys(all))

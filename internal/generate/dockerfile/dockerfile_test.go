@@ -1410,7 +1410,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 // owned by the user, every dir Docker would otherwise make root-owned on the
 // way to a mount under the home (lair#101): the parents of bind mounts
 // ([[mounts]], [home_files], the nested workspace) and of [volumes] written
-// with the literal username. A bind target is left out unless it is the
+// with the literal username or a trailing /. A bind target is left out unless it is the
 // parent of another mount; the home and paths outside it are left out.
 func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	t.Parallel()
@@ -1433,6 +1433,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	}
 	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".h/d/f"}}
 	ws.Volumes["lit"] = "/home/testuser/.l/sub"
+	ws.Volumes["slash"] = "/home/${USERNAME}/.s/t/"
 
 	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
@@ -1473,6 +1474,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 		h + "/w/x/snapshot-test", h + "/w/x/snapshot-test/m", // a bind target that is another mount's parent
 		h + "/go", h + "/go/pkg", // plugin volume and a mount's parent inside it
 		h + "/.l", h + "/.l/sub", // literal username normalized
+		h + "/.s", h + "/.s/t", // trailing / dropped
 	} {
 		if !slices.Contains(dirs, want) {
 			t.Errorf("user-dirs RUN misses %s: %v", want, dirs)
@@ -1481,6 +1483,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	for _, bad := range []string{
 		h + "/.a/b/c", h + "/.a/b/d", h + "/.h/d/f", h + "/w/x/snapshot-test/m/n", h + "/go/pkg/g",
 		h, "/home", "/opt", "/opt/x", "/home/testuser", "/home/testuser/.l", "/home/testuser/.l/sub",
+		h + "/.s/t/",
 	} {
 		if slices.Contains(dirs, bad) {
 			t.Errorf("user-dirs RUN must not create %s: %v", bad, dirs)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -215,6 +216,36 @@ func (w *Workspace) Validate(path string) error {
 	return &ValidationError{Path: path, Errors: errs}
 }
 
+// validateVolumes checks each [volumes] value: a container path below the
+// home, as a named volume takes the image's files only while it is empty. A
+// path error or an invalid username (already reported) skips the home check.
+func (w *Workspace) validateVolumes(a *Accumulator) {
+	user := w.Container.Username
+	userOK := rxUsername.MatchString(user)
+	for _, k := range slices.Sorted(maps.Keys(w.Volumes)) {
+		v := w.Volumes[k]
+		if code := ContainerPathProblem(v); code != "" {
+			a.AddCode(code, []any{v}, k)
+			continue
+		}
+		if userOK && !BelowHome(v, user) {
+			a.AddCode("err_field_volume_outside_home", []any{v, user}, k)
+		}
+	}
+}
+
+// ExpandUsername replaces the ${USERNAME} placeholder of a container path with
+// user. Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
+func ExpandUsername(p, user string) string {
+	return strings.ReplaceAll(p, "${USERNAME}", user)
+}
+
+// BelowHome reports whether container path p, with ${USERNAME} expanded to
+// user and cleaned, is a dir below /home/<user> (not the home itself).
+func BelowHome(p, user string) bool {
+	return strings.HasPrefix(path.Clean(ExpandUsername(p, user)), "/home/"+user+"/")
+}
+
 // ContainerPathProblem returns the error code of the first rule a container
 // path breaks, or "" when it keeps them all: absolute, one / between
 // segments (a single trailing / is fine), each segment of
@@ -314,9 +345,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 		w.Certificates.validate(a.At("certificates"))
 	}
 	CheckMapKeys(a.At("volumes"), w.Volumes, rxVolumeKey)
-	for _, k := range slices.Sorted(maps.Keys(w.Volumes)) {
-		checkContainerPath(a.At("volumes"), w.Volumes[k], k)
-	}
+	w.validateVolumes(a.At("volumes"))
 	for i, m := range w.Mounts {
 		m.validate(a.At("mounts", fmt.Sprintf("%d", i)))
 	}

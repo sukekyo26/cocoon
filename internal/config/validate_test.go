@@ -1090,21 +1090,30 @@ func TestValidate_ContainerPaths(t *testing.T) {
 		{"/x/..", dot},
 		{"/x/./", dot},
 	}
+	// [volumes] takes only dirs below the home, so these valid paths are its
+	// one error there (TestValidate_VolumeBelowHome).
+	outsideHome := map[string]bool{
+		"/opt/data": true, "/etc": true, "/var/lib/postgresql/data": true, "/home/${USERNAME}x": true,
+	}
 	for _, e := range entries {
 		for _, tc := range cases {
 			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
 				t.Parallel()
 				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.value)))
-				if tc.code == "" {
+				code, args := tc.code, []any{tc.value}
+				if code == "" && e.name == "volumes" && outsideHome[tc.value] {
+					code, args = "err_field_volume_outside_home", []any{tc.value, "developer"}
+				}
+				if code == "" {
 					require.NoError(t, err)
 					return
 				}
 				var verr *config.ValidationError
 				require.ErrorAs(t, err, &verr)
 				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
-				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, code, verr.Errors[0].Code)
 				require.Equal(t, e.loc, verr.Errors[0].Loc)
-				require.Equal(t, []any{tc.value}, verr.Errors[0].Args)
+				require.Equal(t, args, verr.Errors[0].Args)
 			})
 		}
 	}
@@ -1211,7 +1220,7 @@ func TestValidate_VolumeKeys(t *testing.T) {
 		dotStart bool // a leading . is accepted
 	}{
 		{"main", func(k string) string {
-			return "\n[volumes]\n" + k + " = \"/data\"\n"
+			return "\n[volumes]\n" + k + " = \"/home/${USERNAME}/data\"\n"
 		}, func(k string) []string { return []string{"volumes", k} }, false},
 		{"sidecar", func(k string) string {
 			return "\n[services.app]\nimage = \"nginx\"\n[services.app.volumes]\n" + k + " = \"/data\"\n"
@@ -1984,5 +1993,103 @@ func TestValidate_ContainerEnvMessagesLocalized(t *testing.T) {
 			require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
 			require.NotEmpty(t, msg)
 		}
+	}
+}
+
+// TestBelowHome pins the home rule of a container path: ${USERNAME} expanded,
+// cleaned, then a dir below /home/<user> compared by whole segments.
+func TestBelowHome(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		p    string
+		want bool
+	}{
+		{"/home/u/x", true},
+		{"/home/${USERNAME}/x", true},
+		{"/home/${USERNAME}/a/b/c/", true},
+		{"/home/u", false},
+		{"/home/u/", false},
+		{"/home/${USERNAME}", false},
+		{"/home", false},
+		{"/home/ux", false},
+		{"/home/${USERNAME}x", false},
+		{"/home/other/x", false},
+		{"/homex/u/x", false},
+		{"/opt/data", false},
+	}
+	for _, tc := range cases {
+		require.Equal(t, tc.want, config.BelowHome(tc.p, "u"), tc.p)
+	}
+}
+
+// TestValidate_VolumeBelowHome pins that a [volumes] value must be a dir below
+// the home, written with ${USERNAME} or the literal user name, and that a
+// path error is the only error of a value (no home error on top).
+func TestValidate_VolumeBelowHome(t *testing.T) {
+	t.Parallel()
+	const outside = "err_field_volume_outside_home"
+	cases := []struct {
+		value, code string // "" = accepted
+	}{
+		{"/home/${USERNAME}/.my-tool", ""},
+		{"/home/alice/x", ""},
+		{"/home/${USERNAME}/a/b/c", ""},
+		{"/home/${USERNAME}/.my-tool/", ""},
+		{"/home/${USERNAME}", outside},
+		{"/home/${USERNAME}/", outside},
+		{"/home/alice", outside},
+		{"/home", outside},
+		{"/home/bob/x", outside},
+		{"/home/${USERNAME}x", outside},
+		{"/home/alicex/y", outside},
+		{"/homex/alice/x", outside},
+		{"/var/lib/docker", outside},
+		{"/opt/data", outside},
+		{"/data", outside},
+		{"/tmp", outside},
+		{"/root", outside},
+		{"/etc", outside},
+		{"/", "err_field_container_path_empty_segment"},
+		{"/home/$USERNAME/x", "err_field_container_path_charset"},
+		{"/home/${USERNAME}/../srv", "err_field_container_path_dot_segment"},
+		{"relative/dir", "err_field_container_path_absolute"},
+	}
+	ws := strings.ReplaceAll(minimalWorkspace(), `username = "developer"`, `username = "alice"`)
+	for _, tc := range cases {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, ws+"\n[volumes]\nv = "+tomlString(tc.value)+"\n")
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"volumes", "v"}, verr.Errors[0].Loc)
+			want := []any{tc.value}
+			if tc.code == outside {
+				want = append(want, "alice")
+			}
+			require.Equal(t, want, verr.Errors[0].Args)
+		})
+	}
+}
+
+// TestValidate_VolumeHomeCheckSkipsBadUsername pins that an empty or invalid
+// username reports only the username error: the home it would name is wrong.
+func TestValidate_VolumeHomeCheckSkipsBadUsername(t *testing.T) {
+	t.Parallel()
+	for _, user := range []string{"", "Bad"} {
+		t.Run("username="+user, func(t *testing.T) {
+			t.Parallel()
+			ws := strings.ReplaceAll(minimalWorkspace(), `username = "developer"`, `username = "`+user+`"`)
+			err := loadWS(t, ws+"\n[volumes]\nv = \"/home/${USERNAME}/.tool\"\n")
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+			require.Equal(t, "err_field_username_pattern", verr.Errors[0].Code)
+		})
 	}
 }

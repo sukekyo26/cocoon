@@ -153,55 +153,6 @@ func fieldError(loc []string, code string, args ...any) *config.FieldError {
 	return &config.FieldError{Loc: loc, Code: code, Args: args, Message: ""}
 }
 
-// imageSystemDirs are where the image build writes outside the home: apt
-// packages, the user account and cocoon's setup (the entrypoint, PATH and login
-// files, sudoers, certificates). /bin, /sbin, /lib and /lib64 lead into /usr on
-// merged-usr base images. TestImageSystemDirsCoverDockerfileWrites keeps the
-// generated Dockerfile's paths inside them.
-// LIMIT: a plugin install that writes elsewhere (android-studio's /opt) is not
-// named in its manifest, so a volume there is not checked. Add the dir here if
-// one turns up.
-var imageSystemDirs = []string{"/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64"}
-
-// dpkgDir is apt's record of the installed packages. A volume at, above or in
-// it keeps the first image's record, so the packages a rebuilt image adds are
-// on disk but unknown to apt and dpkg. /var around it also holds data dirs
-// (/var/lib/docker), so only this dir and the ones above it are refused.
-const dpkgDir = "/var/lib/dpkg"
-
-// checkVolumesCoverImage refuses a [volumes] entry over what the image build
-// writes: a named volume takes the image's files only while it is empty, so
-// after the first start a rebuilt image no longer reaches what is below it.
-// At or above the home that is the rc, the skel files and the ~/.image-sync
-// snapshots (and so ~/.local); at or in a system dir, the packages and cocoon's
-// setup; at, above or in /var/lib/dpkg, apt's record of the packages. Plugin
-// volumes are always below the home (plugin validation), and binds are left as
-// they are: they hide the image from the first start.
-func checkVolumesCoverImage(ctx *generate.WorkspaceContext, entries []mountEntry) []config.FieldError {
-	home := "/home/" + ctx.Username()
-	var errs []config.FieldError
-	for _, e := range entries {
-		if e.kind != kindVolume {
-			continue
-		}
-		if under(home, e.target) {
-			errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_home", e.target))
-			continue
-		}
-		if under(dpkgDir, e.target) || under(e.target, dpkgDir) {
-			errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_dpkg", e.target))
-			continue
-		}
-		for _, d := range imageSystemDirs {
-			if under(e.target, d) {
-				errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_system", e.target, d))
-				break
-			}
-		}
-	}
-	return errs
-}
-
 // checkImageFiles finds image files a mount hides: a [[container.skel]] file
 // at or below a bind is an error, a bind below a skel directory is one when
 // the build context holds that file in the skel source, and the shell's rc
