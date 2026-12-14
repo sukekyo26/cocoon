@@ -13,8 +13,8 @@ import (
 )
 
 // TestLockDrift_UserOverride pins which drifts carry the user-layer plugin's
-// directory: only the kinds a layer can cause (an entry missing, left over or
-// without a checksum), and only when the user layer owns the plugin — not the
+// directory: only the kinds a layer can cause (an entry missing, left over,
+// without a checksum or locked from another checksum source), and only when the user layer owns the plugin — not the
 // project layer (which wins over the user layer and is committed) nor the
 // embedded catalog.
 func TestLockDrift_UserOverride(t *testing.T) {
@@ -25,13 +25,18 @@ func TestLockDrift_UserOverride(t *testing.T) {
 		Source:         &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: "sidecar"}}, //nolint:exhaustruct // checksum only
 	}}
 	entry := func(id, requested string, extra map[string]string) lockfile.LockPlugin {
-		return lockfile.LockPlugin{ID: id, Requested: requested, Version: "1", ChecksumAMD64: "x", ChecksumARM64: "y", Extra: extra}
+		return lockfile.LockPlugin{
+			ID: id, Requested: requested, Version: "1", ChecksumAMD64: "x", ChecksumARM64: "y",
+			ChecksumSourceHash: sourced.Version.Source.ChecksumSourceHash(), Extra: extra,
+		}
 	}
 	lock := func(hashOf map[string]string, entries ...lockfile.LockPlugin) *lockfile.Lock {
 		return &lockfile.Lock{LockVersion: 1, InputsHash: lockfile.ComputeInputsHash(hashOf), Plugins: entries}
 	}
 	noChecksum := entry("p", "latest", nil)
 	noChecksum.ChecksumARM64 = ""
+	otherSource := entry("p", "latest", nil)
+	otherSource.ChecksumSourceHash = "old"
 	kinds := []struct {
 		name     string
 		plugin   *plugin.Plugin
@@ -43,6 +48,7 @@ func TestLockDrift_UserOverride(t *testing.T) {
 		{name: "left_over", plugin: sourceless, lock: lock(map[string]string{"p": "latest"}, entry("p", "latest", nil)), code: "err_lock_out_of_date", layered: true},
 		{name: "no_entry", plugin: sourced, lock: lock(map[string]string{}), code: "err_lock_no_entry", layered: true},
 		{name: "missing_checksum", plugin: sourced, lock: lock(map[string]string{"p": "latest"}, noChecksum), code: "err_lock_missing_checksum", layered: true},
+		{name: "checksum_source_changed", plugin: sourced, lock: lock(map[string]string{"p": "latest"}, otherSource), code: "err_lock_checksum_source_changed", layered: true},
 		{
 			name: "requested_mismatch", plugin: sourced, override: config.PluginVersionOverride{Spec: "=2.0.0", Pin: "2.0.0"}, //nolint:exhaustruct // pin only
 			lock: lock(map[string]string{"p": "latest"}, entry("p", "latest", nil)), code: "err_lock_requested_mismatch",

@@ -25,6 +25,14 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- プラグインが今宣言する所（`[version.source.checksum]` か `[version.source.arch]`
+  が変わった、または checksum を取らなくなった）と違う所から取った checksum を持つ
+  `cocoon.lock` を、`cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が
+  通していたのを修正。古い checksum を Dockerfile に入れ、`cocoon lock` もそれを
+  残していた。今は止まり、`cocoon lock` が lock 済みの版で checksum を取り直す。
+  lock の各エントリに `checksum_source_hash` が増えるので、今の `cocoon.lock` には
+  `cocoon lock` を 1 度走らせて足す。
+
 - `docs/configuration.ja.md` と `cocoon init` が書く `cocoon.toml` の `[services.<name>]`
   の例を修正。サイドカーの変数を無いキー `environment` で書いていたため、写すと
   `cocoon gen` が止まっていた。キーは `env`。

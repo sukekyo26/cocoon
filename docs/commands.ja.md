@@ -90,7 +90,7 @@ cocoon init --yes \
 
 ## `cocoon gen`
 
-設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは生成 Dockerfile 内に直接埋め込まれるため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。lock は設定ファイルと一致していなければならない — [`cocoon lock --check`](#cocoon-lock) と同じ検査。一致しないとき (前回の `cocoon lock` の後に pin・有効なプラグイン・`[plugins.options]` の値を変えた) や lock が壊れているとき、`cocoon gen` は同じ文・終了コード 2 で止まり、何も書かない。`cocoon lock` を走らせ直してから `cocoon gen` する。lock ファイルが無ければ `cocoon gen` は今までどおり動く。
+設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは生成 Dockerfile 内に直接埋め込まれるため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。lock は設定ファイルと一致していなければならない — [`cocoon lock --check`](#cocoon-lock) と同じ検査。一致しないとき (前回の `cocoon lock` の後に pin・有効なプラグイン・`[plugins.options]` の値・プラグインの checksum の取り先を変えた) や lock が壊れているとき、`cocoon gen` は同じ文・終了コード 2 で止まり、何も書かない。`cocoon lock` を走らせ直してから `cocoon gen` する。lock ファイルが無ければ `cocoon gen` は今までどおり動く。
 
 ### フラグ
 
@@ -151,9 +151,9 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を workspace ルート (設定ファイルと同階層) に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
 
 - `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
-- 再実行はべき等。`--upgrade` を渡さない限り、既に lock 済みのエントリは **ネットワークなし** で再利用される。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。
-- lock が記録する設定を変えたら、`cocoon lock` を走らせ直してから `cocoon gen` する: バージョン pin (手で、または [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で)、`[plugins].enable` へのプラグインの追加・削除、`[plugins.options]` の値。それまで `cocoon gen` は lock が一致しないので止まる。プラグインを外すだけ・`[plugins.options]` だけの変更はネットワーク不要 (記録済みの版を再利用する)。新しい版や新しく足したプラグインはネットワーク越しに解決する。
-- `~/.cocoon/plugins/<id>/` (user 層) の上書きはコミットされないが、そのプラグインを lock できるかと、要る checksum を決めるため、コミットした lock が上書きの無いマシンでは古くなることがある。ずれにそういうプラグインが関わるとき、`cocoon gen`・`cocoon lock --check`・`cocoon lock` がその上書きを名指す。lock を共有するには、上書きをコミットされる project 層 (`.cocoon/plugins/<id>/`) に移す。
+- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。
+- lock が記録する設定を変えたら、`cocoon lock` を走らせ直してから `cocoon gen` する: バージョン pin (手で、または [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で)、`[plugins].enable` へのプラグインの追加・削除、`[plugins.options]` の値、プラグインの checksum の取り先 (その `plugin.toml` の `[version.source.checksum]` か `[version.source.arch]`。組み込みのプラグインがそれを変えた新しい cocoon に上げたときも)。それまで `cocoon gen` は lock が一致しないので止まる。プラグインを外すだけ・`[plugins.options]` だけの変更はネットワーク不要 (記録済みの版を再利用する)。新しい版や新しく足したプラグインはネットワーク越しに解決し、取り先が変わったものは lock 済みの版で checksum を取り直す。
+- `~/.cocoon/plugins/<id>/` (user 層) の上書きはコミットされないが、そのプラグインを lock できるか、要る checksum、その取り先を決めるため、コミットした lock が上書きの無いマシンでは古くなることがある。ずれにそういうプラグインが関わるとき、`cocoon gen`・`cocoon lock --check`・`cocoon lock` がその上書きを名指す。lock を共有するには、上書きをコミットされる project 層 (`.cocoon/plugins/<id>/`) に移す。
 - lock ファイル名は既定で `cocoon.lock`。設定ファイルの [`[lockfile].name`](configuration.ja.md#lockfile) で別の basename にできる（`cocoon lock` / `cocoon gen` 両方が従う）。
 
 ### `cocoon.lock`
@@ -166,6 +166,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | `requested` | エントリを生んだ設定ファイルの制約 (`"latest"` または `"=x.y.z"`)。 |
 | `version` | 解決された具体的なバージョン。 |
 | `checksum_amd64` / `checksum_arm64` | ダウンロードしたアーティファクトの arch ごとの SHA256。fetch 可能な arch ごとの hash を公開しないプラグイン (例: `verify = "pgp"` や `| bash` インストーラ) では省略。プラグインが `[metadata].arches` に挙げていないアーキテクチャの分も省略。 |
+| `checksum_source_hash` | checksum を取った取り先 (プラグインの `[version.source.checksum]` と `[version.source.arch]`) のダイジェスト。今のプラグインが別の取り先を宣言していれば、エントリは古い。checksum を取らないプラグインでは省略。 |
 | `extra` | プラグインが持つ場合の subcomponent セレクタの凍結値 (例: android-sdk の `api_level`)。 |
 
 ### フラグ
@@ -173,7 +174,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (上流が checksum を公開するプラグインのとき)、のいずれか。`--check` を付けない `cocoon lock` は、欠けた checksum を lock 済みの版で取り直す。CI 向け。 |
+| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (上流が checksum を公開するプラグインのとき)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。 |
 | `--upgrade` | bool | `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は触らない。 |
 
 ### source なしプラグイン

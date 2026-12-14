@@ -25,6 +25,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix `cocoon gen`, `cocoon gen --locked` and `cocoon lock --check` passing a
+  `cocoon.lock` whose checksums were fetched from another place than the
+  plugin now declares (`[version.source.checksum]` or `[version.source.arch]`
+  changed, or the plugin stopped fetching checksums): they baked the old
+  checksums into the Dockerfile, and `cocoon lock` kept them. They now stop,
+  and `cocoon lock` fetches the checksums again at the locked version. Each
+  lock entry records a new `checksum_source_hash`; run `cocoon lock` once to
+  add it to an existing `cocoon.lock`.
+
 - Fix the `[services.<name>]` example in `docs/configuration.md` and in the
   `cocoon.toml` that `cocoon init` writes: it set the sidecar's variables with
   `environment`, which is not a key, so `cocoon gen` stopped on the copied

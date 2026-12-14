@@ -683,3 +683,120 @@ func TestLock_RejectsUndeclaredPluginSettings(t *testing.T) {
 		})
 	}
 }
+
+// failingFetcher fails the test on any GET: the path under test must not touch
+// the network.
+type failingFetcher struct{ t *testing.T }
+
+func (f failingFetcher) Get(_ context.Context, url string) ([]byte, error) {
+	f.t.Errorf("unexpected network call: %s", url)
+	return nil, fmt.Errorf("failingFetcher: %s", url)
+}
+
+// rewriteDemoPlugin replaces old with next in the project-layer demo plugin.toml.
+func rewriteDemoPlugin(t *testing.T, lockPath, old, next string) {
+	t.Helper()
+	path := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo", "plugin.toml")
+	body, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+	require.NoError(t, err)
+	mutated := strings.Replace(string(body), old, next, 1)
+	require.NotEqual(t, string(body), mutated)
+	//nolint:gosec // test path under t.TempDir
+	require.NoError(t, os.WriteFile(path, []byte(mutated), 0o600))
+}
+
+// TestLock_ChecksumSourceChangeRefetchesAtLockedVersion pins that after the
+// plugin's checksum source changes, gen --locked and lock --check stop, and
+// cocoon lock fetches the checksums from the new source at the locked version
+// (not a newer "latest"); the lock it writes then passes lock --check.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_ChecksumSourceChangeRefetchesAtLockedVersion(t *testing.T) {
+	for _, enable := range []string{`"demo=1.2.3"`, `"demo"`} {
+		t.Run(enable, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			lockPath := seedProject(t, enable, map[string]string{"demo": demoPluginTOML})
+			swapFetcher(t, demoFetcher())
+			_, err := runLockCmd(t)
+			require.NoError(t, err)
+
+			rewriteDemoPlugin(t, lockPath, "demo-${version}-${arch}.bin", "demo-${version}-${arch}.tar.gz")
+			// Upstream has meanwhile released 1.3.0, whose sidecars are not stubbed.
+			f := &countingFetcher{bodies: map[string]string{
+				"https://api.github.com/repos/acme/demo/releases/latest": `{"tag_name":"1.3.0"}`,
+				"https://dl.acme.test/demo-1.2.3-amd64.tar.gz.sha256":    hexB,
+				"https://dl.acme.test/demo-1.2.3-arm64.tar.gz.sha256":    hexA,
+			}}
+			swapFetcher(t, f)
+
+			require.ErrorIs(t, runGenCmd("--locked"), clihelpers.ErrUsage)
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), `entry for "demo" was locked from another checksum source`)
+
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			entry, ok := l.Find("demo")
+			require.True(t, ok)
+			require.Equal(t, "1.2.3", entry.Version)
+			require.Equal(t, hexB, entry.ChecksumAMD64)
+			require.Equal(t, hexA, entry.ChecksumARM64)
+			require.Len(t, entry.ChecksumSourceHash, 64)
+			require.Equal(t, 2, f.calls, "only the two new sidecars are fetched")
+
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+			require.NoError(t, runGenCmd("--locked"))
+		})
+	}
+}
+
+// TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork pins that when the
+// plugin stops fetching checksums ([version.source.checksum] type = "none"),
+// the entry's old checksums are stale, also when the entry records no source
+// digest, and cocoon lock rewrites it at the locked version with no checksum
+// and no network call.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
+	for _, tc := range []struct{ enable, digest string }{
+		{`"demo=1.2.3"`, "kept"}, {`"demo"`, "kept"}, {`"demo=1.2.3"`, "absent"},
+	} {
+		t.Run(tc.enable+"/"+tc.digest, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			lockPath := seedProject(t, tc.enable, map[string]string{"demo": demoPluginTOML})
+			swapFetcher(t, demoFetcher())
+			_, err := runLockCmd(t)
+			require.NoError(t, err)
+			if tc.digest == "absent" {
+				l, lerr := lockfile.Load(lockPath)
+				require.NoError(t, lerr)
+				l.Plugins[0].ChecksumSourceHash = ""
+				require.NoError(t, lockfile.Save(lockPath, l))
+			}
+
+			rewriteDemoPlugin(t, lockPath, `type = "sidecar"`, `type = "none"`)
+			swapFetcher(t, failingFetcher{t: t})
+
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), `entry for "demo" was locked from another checksum source`)
+
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			entry, ok := l.Find("demo")
+			require.True(t, ok)
+			require.Equal(t, "1.2.3", entry.Version)
+			require.Empty(t, entry.ChecksumAMD64)
+			require.Empty(t, entry.ChecksumARM64)
+			require.Empty(t, entry.ChecksumSourceHash)
+
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+		})
+	}
+}

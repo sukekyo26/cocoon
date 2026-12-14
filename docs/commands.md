@@ -90,7 +90,7 @@ cocoon init --yes \
 
 ## `cocoon gen`
 
-Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts are inlined directly into the generated Dockerfile, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible. The lock must match the config file — the same check as [`cocoon lock --check`](#cocoon-lock): when it does not (a pin, an enabled plugin or a `[plugins.options]` value changed since the last `cocoon lock`), or the lock is malformed, `cocoon gen` stops with the same message and exit code 2 and writes nothing. Re-run `cocoon lock`, then `cocoon gen`. Without a lock file, `cocoon gen` runs as before.
+Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts are inlined directly into the generated Dockerfile, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible. The lock must match the config file — the same check as [`cocoon lock --check`](#cocoon-lock): when it does not (a pin, an enabled plugin, a `[plugins.options]` value or where a plugin fetches its checksums changed since the last `cocoon lock`), or the lock is malformed, `cocoon gen` stops with the same message and exit code 2 and writes nothing. Re-run `cocoon lock`, then `cocoon gen`. Without a lock file, `cocoon gen` runs as before.
 
 ### Flags
 
@@ -151,10 +151,10 @@ See [`[code_workspace]` in `configuration.md`](configuration.md#code_workspace) 
 Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin to a concrete version (plus per-arch SHA256 checksums) over the network, and write `cocoon.lock` at the workspace root (next to the config file). `cocoon gen` then consumes `cocoon.lock` offline so the generated `.devcontainer/` is reproducible — same plugin versions, same checksums, no network call at generation time.
 
 - A `"latest"` constraint is frozen to the newest release. An `"=x.y.z"` exact pin keeps its version and gains recorded per-arch checksums.
-- Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, or a `[plugins.options]` value. Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network.
-- A plugin overridden in `~/.cocoon/plugins/<id>/` (the user layer) is not committed, yet it decides whether that plugin can be locked and which checksums it needs, so a committed lock can go stale on machines without the override. When a drift involves such a plugin, `cocoon gen`, `cocoon lock --check` and `cocoon lock` name it; to share one lock, move the override to the project layer (`.cocoon/plugins/<id>/`), which is committed.
+- Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, a `[plugins.options]` value, or where a plugin fetches its checksums (`[version.source.checksum]` or `[version.source.arch]` in its `plugin.toml`, including a new cocoon whose built-in plugin changed them). Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network, and a changed checksum source is fetched again at the locked version.
+- A plugin overridden in `~/.cocoon/plugins/<id>/` (the user layer) is not committed, yet it decides whether that plugin can be locked, which checksums it needs and where they are fetched from, so a committed lock can go stale on machines without the override. When a drift involves such a plugin, `cocoon gen`, `cocoon lock --check` and `cocoon lock` name it; to share one lock, move the override to the project layer (`.cocoon/plugins/<id>/`), which is committed.
 - The lock file is named `cocoon.lock` by default; set [`[lockfile].name`](configuration.md#lockfile) in the config file to use a different basename (both `cocoon lock` and `cocoon gen` honor it).
-- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed. `--upgrade` re-resolves `"latest"` constraints to the current newest release; exact pins never change.
+- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version). `--upgrade` re-resolves `"latest"` constraints to the current newest release; exact pins never change.
 
 ### `cocoon.lock`
 
@@ -166,6 +166,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | `requested` | The config file constraint that produced the entry (`"latest"` or `"=x.y.z"`). |
 | `version` | The concrete resolved version. |
 | `checksum_amd64` / `checksum_arm64` | Per-arch SHA256 of the downloaded artifact. Omitted for plugins that publish no fetchable per-arch hash (e.g. `verify = "pgp"` or `| bash` installers), and for an architecture the plugin leaves out of `[metadata].arches`. |
+| `checksum_source_hash` | A digest of where the checksums were fetched from (the plugin's `[version.source.checksum]` and `[version.source.arch]`). When the plugin now declares another source, the entry is stale. Omitted when the plugin fetches no checksum. |
 | `extra` | Frozen subcomponent selectors, when the plugin has them (e.g. android-sdk's `api_level`). |
 
 ### Flags
@@ -173,7 +174,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | Flag | Type | Description |
 |---|---|---|
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
-| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, or an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose upstream publishes checksums). Plain `cocoon lock` fetches such a missing checksum at the locked version. For CI. |
+| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose upstream publishes checksums), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. |
 | `--upgrade` | bool | Re-resolve `"latest"` constraints to the current newest release. Exact pins are untouched. |
 
 ### Sourceless plugins

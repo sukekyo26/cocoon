@@ -74,14 +74,17 @@ type Lock struct {
 // LockPlugin is one plugin's resolved entry. Requested is the workspace
 // constraint that produced it ("latest" or "=1.2.3"); Version is the
 // concrete resolved version. Checksums are empty for pgp / installer-only
-// plugins. Extra carries frozen subcomponent selectors (android-sdk).
+// plugins. ChecksumSourceHash is the plugin's VersionSource.ChecksumSourceHash
+// the checksums were fetched with ("" when it fetches none). Extra carries
+// frozen subcomponent selectors (android-sdk).
 type LockPlugin struct {
-	ID            string            `toml:"id"`
-	Requested     string            `toml:"requested"`
-	Version       string            `toml:"version"`
-	ChecksumAMD64 string            `toml:"checksum_amd64,omitempty"`
-	ChecksumARM64 string            `toml:"checksum_arm64,omitempty"`
-	Extra         map[string]string `toml:"extra,omitempty"`
+	ID                 string            `toml:"id"`
+	Requested          string            `toml:"requested"`
+	Version            string            `toml:"version"`
+	ChecksumAMD64      string            `toml:"checksum_amd64,omitempty"`
+	ChecksumARM64      string            `toml:"checksum_arm64,omitempty"`
+	ChecksumSourceHash string            `toml:"checksum_source_hash,omitempty"`
+	Extra              map[string]string `toml:"extra,omitempty"`
 }
 
 // Find returns the entry for id, or (zero, false) when absent.

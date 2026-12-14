@@ -11,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
+	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
 const (
@@ -90,7 +91,19 @@ description = "binary download"
 func driftEntry(id, requested, version string) lockfile.LockPlugin {
 	return lockfile.LockPlugin{ //nolint:exhaustruct // no extra
 		ID: id, Requested: requested, Version: version, ChecksumAMD64: driftHexA, ChecksumARM64: driftHexB,
+		ChecksumSourceHash: driftSourceHash(),
 	}
+}
+
+// driftSourceHash is the checksum source digest of driftSourcedTOML.
+func driftSourceHash() string {
+	src := &plugin.VersionSource{ //nolint:exhaustruct // latest does not enter the digest
+		Checksum: plugin.ChecksumSpec{ //nolint:exhaustruct // sidecar fields only
+			Type: "sidecar", AssetURL: "https://dl.acme.test/demo-${version}-${arch}.bin", Suffix: ".sha256",
+		},
+		Arch: map[string]string{"amd64": "amd64", "arm64": "arm64"},
+	}
+	return src.ChecksumSourceHash()
 }
 
 // driftLock is a lock whose inputs_hash matches its own entries, as
@@ -200,6 +213,15 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 				return driftLock(e)
 			}(),
 			want: `entry for "demo" has no checksum for arm64`,
+		},
+		{
+			name: "checksum_source_changed", enable: `"demo=1.2.3"`,
+			lock: func() *lockfile.Lock {
+				e := driftEntry("demo", "=1.2.3", "1.2.3")
+				e.ChecksumSourceHash = "old"
+				return driftLock(e)
+			}(),
+			want: `entry for "demo" was locked from another checksum source`,
 		},
 		{
 			name: "inputs_hash_tampered", enable: `"demo=1.2.3"`,
