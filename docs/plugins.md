@@ -162,7 +162,11 @@ directories itself, each one once:
 - **The image (`ENV PATH`)**: behind the image's own `PATH`, in one line
   after the plugin installs. Root and non-interactive shells (`bash -c`,
   `docker exec`, scripts) find the plugins' tools, but a command the
-  image also has (from the base image or apt) wins there.
+  image also has (from the base image or apt) wins there. Some of these
+  directories are the user's (`/home/${USERNAME}/…`, and the trees
+  flutter and android-sdk hand to the user), so root runs a plugin's
+  command by name from a directory the user can write. Root's login
+  shells (`bash -l`, `su -`, `sudo -i`) and `sudo` do not get them.
 - **Interactive shells**: the rc file sources a file that puts the
   directories in front, so the plugins' tools win in the VS Code terminal.
   fish reads its rc file for `fish -c` too, so there they are in front as
