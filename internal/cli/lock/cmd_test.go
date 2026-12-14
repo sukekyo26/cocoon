@@ -297,10 +297,6 @@ func TestLock_MalformedExistingLock(t *testing.T) {
 	require.NoError(t, err, "after regeneration --check passes")
 }
 
-// TestLock_SourcelessLatestIsSkipped pins that a sourceless version_capable
-// plugin requesting "latest" is skipped (not a usage error): the lock is
-// written with no entry for it and a skip notice is logged.
-//
 // TestLock_MalformedExistingLockInJapanese pins that the decode error inside
 // the malformed-lock messages is rendered in the user's language, line window
 // included, for both the --check error and the write warning.
@@ -326,6 +322,10 @@ func TestLock_MalformedExistingLockInJapanese(t *testing.T) {
 	require.Contains(t, out, window)
 }
 
+// TestLock_SourcelessLatestIsSkipped pins that a sourceless version_capable
+// plugin requesting "latest" is skipped (not a usage error): the lock is
+// written with no entry for it and a skip notice is logged.
+//
 //nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_SourcelessLatestIsSkipped(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en") // pin locale for the English "cannot be locked" assertion
