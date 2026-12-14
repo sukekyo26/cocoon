@@ -80,10 +80,8 @@ type WorkspaceSpec struct {
 	// Dir overrides the in-container workdir parent directory under
 	// /home/<user>/. Empty falls back to "workspace". Multi-segment paths
 	// (e.g. "work/myproject") are accepted so callers can match a host
-	// path layout that tools like AWS SAM expect. Validation lives in
-	// rxWorkspaceDir plus a per-segment check; together they reject
-	// absolute paths, "." and ".." segments, and any non-portable filename
-	// character.
+	// path layout that tools like AWS SAM expect. Validated by
+	// RelPathProblem.
 	Dir string `toml:"dir,omitempty"`
 
 	// DevContainer toggles emission of .devcontainer/devcontainer.json.
@@ -556,8 +554,8 @@ type Mount struct {
 }
 
 // HomeFilesSpec declares single files under $HOME to persist across container
-// rebuilds. Per-segment characters are restricted to [A-Za-z0-9._-] because
-// the path flows verbatim into the generated initializeCommand shell snippet
+// rebuilds. Each path keeps RelPathProblem's rule (segments of [A-Za-z0-9._+-])
+// because it flows verbatim into the generated initializeCommand shell snippet
 // (run under /bin/sh), so anything shell-special — $, backticks, ; & | < > * ? !,
 // quotes, backslashes, whitespace — would let a repo-provided config file
 // inject commands into the host shell. `cocoon gen` and the generated

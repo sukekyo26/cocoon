@@ -519,60 +519,12 @@ func TestValidate_HomeFilesValid(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestValidate_HomeFilesRejectsAbsolute(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"/etc/passwd\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "no leading /")
-}
-
-func TestValidate_HomeFilesRejectsTilde(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"~/.claude.json\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "~")
-}
-
-func TestValidate_HomeFilesRejectsDotDot(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"../escape\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "../")
-}
-
-func TestValidate_HomeFilesRejectsDotDotSegment(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\".cfg/../escape\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "`..`")
-}
-
 func TestValidate_HomeFilesRejectsTrailingSlash(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() + "\n[home_files]\nfiles = [\".config/\"]\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "files only")
-}
-
-func TestValidate_HomeFilesRejectsEmpty(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not be empty")
-}
-
-func TestValidate_HomeFilesRejectsColon(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\".cache/foo:bar.json\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "`:`")
 }
 
 func TestValidate_HomeFilesRejectsDuplicate(t *testing.T) {
@@ -626,7 +578,7 @@ func TestValidate_HomeFilesRejectsShellMetacharacters(t *testing.T) {
 				tomlQuote(tc.entry) + "]\n"
 			err := loadWS(t, body)
 			require.Error(t, err, "entry %q should be rejected", tc.entry)
-			require.Contains(t, err.Error(), "[A-Za-z0-9._/-]+")
+			require.Contains(t, err.Error(), "[A-Za-z0-9._+-]")
 		})
 	}
 }
@@ -795,15 +747,6 @@ func TestValidate_ContainerSkelAcceptsValid(t *testing.T) {
 	require.NoError(t, loadWS(t, body))
 }
 
-func TestValidate_ContainerSkelRejectsAbsoluteSource(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"/etc/passwd\"\ntarget = \".passwd\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "no leading /")
-}
-
 func TestValidate_ContainerSkelRejectsTrailingSlashTarget(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
@@ -813,31 +756,13 @@ func TestValidate_ContainerSkelRejectsTrailingSlashTarget(t *testing.T) {
 	require.Contains(t, err.Error(), "files only")
 }
 
-func TestValidate_ContainerSkelRejectsDotDot(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a/../b\"\ntarget = \".x\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "`..`")
-}
-
 func TestValidate_ContainerSkelRejectsLeadingDash(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"-from=builder/x\"\ntarget = \".x\"\n"
+		"\n[[container.skel]]\nsource = \"-x\"\ntarget = \".x\"\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "Dockerfile flag")
-}
-
-func TestValidate_ContainerSkelRejectsWhitespace(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a b\"\ntarget = \".x\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "whitespace or control")
 }
 
 func TestValidate_ContainerHostsRejectsUnderscore(t *testing.T) {
@@ -1029,42 +954,6 @@ func TestValidate_AptSourcesRejectsEmptyComponents(t *testing.T) {
 	require.Contains(t, err.Error(), "components must not be empty")
 }
 
-func TestValidate_SkelEmptySource(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not be empty")
-}
-
-func TestValidate_SkelTilde(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"~/foo\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not start with ~")
-}
-
-func TestValidate_SkelColon(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a:b\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not contain `:`")
-}
-
-func TestValidate_SkelWhitespace(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a b\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "whitespace")
-}
-
 func TestValidate_LocaleInvalid(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
@@ -1216,6 +1105,208 @@ func TestValidate_ContainerPaths(t *testing.T) {
 				require.Equal(t, tc.code, verr.Errors[0].Code)
 				require.Equal(t, e.loc, verr.Errors[0].Loc)
 				require.Equal(t, []any{tc.value}, verr.Errors[0].Args)
+			})
+		}
+	}
+}
+
+// TestValidate_RelPaths runs one table of relative paths through every entry
+// whose path goes unquoted into a generated file, so an entry that skips the
+// shared RelPathProblem check fails here.
+func TestValidate_RelPaths(t *testing.T) {
+	t.Parallel()
+	entries := []struct {
+		name    string
+		toml    func(v string) string
+		loc     []string
+		emptyOK bool // "" means "use the default" for this entry
+	}{
+		{"skel-source", func(v string) string {
+			return "\n[[container.skel]]\nsource = " + v + "\ntarget = \".x\"\n"
+		}, []string{"container", "skel", "0", "source"}, false},
+		{"skel-target", func(v string) string {
+			return "\n[[container.skel]]\nsource = \"dot\"\ntarget = " + v + "\n"
+		}, []string{"container", "skel", "0", "target"}, false},
+		{"home-files", func(v string) string {
+			return "\n[home_files]\nfiles = [" + v + "]\n"
+		}, []string{"home_files", "files", "0"}, false},
+		{"workspace-dir", func(v string) string {
+			return "\n[workspace]\ndir = " + v + "\n"
+		}, []string{"workspace", "dir"}, true},
+	}
+	const (
+		empty    = "err_field_rel_path_empty"
+		abs      = "err_field_rel_path_absolute"
+		emptySeg = "err_field_rel_path_empty_segment"
+		chars    = "err_field_rel_path_charset"
+		dot      = "err_field_rel_path_dot_segment"
+	)
+	cases := []struct {
+		value string
+		code  string // "" = accepted
+	}{
+		{".config/tool.toml", ""},
+		{"a", ""},
+		{".cocoon/skel/c++rc", ""},
+		{".a..b", ""},
+		{"x-y_z.1", ""},
+		{"", empty},
+		{"/abs", abs},
+		{"a//b", emptySeg},
+		{"dot/$HOME", chars},
+		{"${USERNAME}/x", chars},
+		{"x*", chars},
+		{"x?", chars},
+		{"[x]", chars},
+		{`a"b`, chars},
+		{`a\b`, chars},
+		{"~/x", chars},
+		{"a~b", chars},
+		{"a:b", chars},
+		{"a b", chars},
+		{"a\nb", chars},
+		{"a#b", chars},
+		{"a@b", chars},
+		{"a,b", chars},
+		{"a=b", chars},
+		{"a%b", chars},
+		{"a!b", chars},
+		{"a&b", chars},
+		{"(x)", chars},
+		{"é", chars},
+		{"a/./b", dot},
+		{".", dot},
+		{"..", dot},
+		{"a/..", dot},
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.value)))
+				if tc.code == "" || (tc.value == "" && e.emptyOK) {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, e.loc, verr.Errors[0].Loc)
+				require.Equal(t, []any{tc.value}, verr.Errors[0].Args)
+			})
+		}
+	}
+}
+
+// TestValidate_VolumeKeys pins the [volumes] key rule: a key goes bare in
+// front of the compose short volume syntax, where a leading . reads as a host
+// path, while a sidecar key follows "<sidecar>_" and may start with a dot.
+func TestValidate_VolumeKeys(t *testing.T) {
+	t.Parallel()
+	entries := []struct {
+		name     string
+		toml     func(k string) string
+		loc      func(k string) []string
+		dotStart bool // a leading . is accepted
+	}{
+		{"main", func(k string) string {
+			return "\n[volumes]\n" + k + " = \"/data\"\n"
+		}, func(k string) []string { return []string{"volumes", k} }, false},
+		{"sidecar", func(k string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[services.app.volumes]\n" + k + " = \"/data\"\n"
+		}, func(k string) []string { return []string{"services", "app", "volumes", k} }, true},
+	}
+	cases := []struct {
+		key      string
+		ok       bool
+		dotStart bool
+	}{
+		{"my-data", true, false},
+		{"9data", true, false},
+		{"a.b-c_d", true, false},
+		{"_y", true, false},
+		{"-x", true, false},
+		{".x", false, true},
+		{"..x", false, true},
+		{"a b", false, false},
+		{"a:b", false, false},
+		{"a$X", false, false},
+		{"~x", false, false},
+		{"a/b", false, false},
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.key, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.key)))
+				if tc.ok || (tc.dotStart && e.dotStart) {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, "err_field_map_key_pattern", verr.Errors[0].Code)
+				require.Equal(t, e.loc(tc.key), verr.Errors[0].Loc)
+			})
+		}
+	}
+}
+
+// TestValidate_MountSources pins the bind source rule shared by [[mounts]]
+// and sidecar mounts: a : ends the host path in the compose short syntax, and
+// a source that does not start like a path reads as a volume name.
+func TestValidate_MountSources(t *testing.T) {
+	t.Parallel()
+	entries := []struct {
+		name string
+		toml func(v string) string
+		loc  []string
+	}{
+		{"mounts", func(v string) string {
+			return "\n[[mounts]]\nsource = " + v + "\ntarget = \"/m\"\n"
+		}, []string{"mounts", "0", "source"}},
+		{"sidecar-mounts", func(v string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[[services.app.mounts]]\nsource = " + v + "\ntarget = \"/m\"\n"
+		}, []string{"services", "app", "mounts", "0", "source"}},
+	}
+	const (
+		colon   = "err_field_mount_source_colon"
+		notPath = "err_field_mount_source_not_path"
+	)
+	cases := []struct {
+		value string
+		code  string // "" = accepted
+		args  []any
+	}{
+		{"~/.ssh", "", nil},
+		{"./x", "", nil},
+		{"../x", "", nil},
+		{"/abs/x", "", nil},
+		{"$HOME/x", "", nil},
+		{"${HOME}/x", "", nil},
+		{"", "err_field_source_empty", nil},
+		{"./a:b", colon, []any{"./a:b"}},
+		{`C:\x`, colon, []any{`C:\x`}},
+		{"data", notPath, []any{"data", "data"}},
+		{"cocoon", notPath, []any{"cocoon", "cocoon"}},
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.value)))
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, e.loc, verr.Errors[0].Loc)
+				require.Equal(t, tc.args, verr.Errors[0].Args)
 			})
 		}
 	}
