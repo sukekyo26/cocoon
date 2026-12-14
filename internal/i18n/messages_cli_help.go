@@ -194,8 +194,8 @@ After generation, start the container yourself:
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
 	"cmd_lock_long": `cocoon lock — resolve each enabled version_capable plugin's constraint to a
 concrete version (and per-arch SHA256 checksums) over the network, and write
-the lock file (cocoon.lock by default; override via [lockfile].name) at the
-workspace root. ` + "`cocoon gen`" + ` then consumes the lock
+the lock file (cocoon.lock by default; override via [lockfile].name) next to
+the config file. ` + "`cocoon gen`" + ` then consumes the lock
 offline so the generated .devcontainer/ is reproducible.
 
 A "latest" constraint is frozen to the newest release; an "=x.y.z" pin keeps
@@ -456,7 +456,7 @@ cocoon lock を走らせてから gen し直してください。
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",
 	"cmd_lock_long": `cocoon lock — 有効な version_capable プラグインの制約を、ネットワーク越しに
-具体バージョン（と arch ごとの SHA256 checksum）へ解決し、workspace ルートに
+具体バージョン（と arch ごとの SHA256 checksum）へ解決し、設定ファイルの隣に
 lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を書き出します。` + "`cocoon gen`" + ` はこの lock をオフラインで消費し、
 生成される .devcontainer/ を再現可能にします。
 
