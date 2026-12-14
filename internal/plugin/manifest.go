@@ -3,7 +3,12 @@
 // generators.
 package plugin
 
-import "slices"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"slices"
+)
 
 // Plugin mirrors the plugin.toml manifest under plugins/<id>/plugin.toml.
 type Plugin struct {
@@ -179,6 +184,29 @@ type VersionSource struct {
 // checksum kind means it cannot, so a manual checksum is permitted.
 func (s *VersionSource) ResolvesChecksum() bool {
 	return s != nil && s.Checksum.Type != "" && s.Checksum.Type != ChecksumNone
+}
+
+// ChecksumSourceHash returns the SHA256 of where `cocoon lock` fetches the
+// checksums from ([version.source.checksum] and [version.source.arch]), or ""
+// when the source resolves no checksum. cocoon.lock records it per entry, so an
+// entry whose source changed since it was locked is stale. The digest is taken
+// over a fixed JSON shape (empty values left out), not over the structs, so a
+// field added to or renamed in them does not change every lock.
+func (s *VersionSource) ChecksumSourceHash() string {
+	if !s.ResolvesChecksum() {
+		return ""
+	}
+	key := struct {
+		Type        string            `json:"type"`
+		AssetURL    string            `json:"asset_url,omitempty"`
+		Suffix      string            `json:"suffix,omitempty"`
+		ManifestURL string            `json:"manifest_url,omitempty"`
+		AssetName   string            `json:"asset_name,omitempty"`
+		Arch        map[string]string `json:"arch,omitempty"`
+	}{s.Checksum.Type, s.Checksum.AssetURL, s.Checksum.Suffix, s.Checksum.ManifestURL, s.Checksum.AssetName, s.Arch}
+	data, _ := json.Marshal(key) //nolint:errcheck,errchkjson // strings and a string map always marshal
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // Latest-discovery kinds for [version.source.latest].type.

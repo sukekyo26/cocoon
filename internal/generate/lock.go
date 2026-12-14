@@ -50,8 +50,8 @@ type LockDrift struct {
 	Code string
 	Args []any
 	// UserOverride is the directory of the user-layer plugin the drift is about
-	// when it is a kind a layer can cause (an entry missing, left over or without
-	// a checksum); "" otherwise. The user layer is not committed, so another
+	// when it is a kind a layer can cause (an entry missing, left over, without a
+	// checksum or locked from another checksum source); "" otherwise. The user layer is not committed, so another
 	// machine may lock that plugin differently.
 	UserOverride string
 }
@@ -102,6 +102,11 @@ func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 				UserOverride: c.UserOverrideDir(s.ID),
 			}
 		}
+		if ChecksumSourceChanged(entry, s.Plugin) {
+			return &LockDrift{
+				Code: "err_lock_checksum_source_changed", Args: []any{lockPath, s.ID}, UserOverride: c.UserOverrideDir(s.ID),
+			}
+		}
 	}
 	for _, e := range c.Lock.Plugins {
 		if _, ok := requested[e.ID]; !ok {
@@ -112,6 +117,13 @@ func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 		return &LockDrift{Code: "err_lock_out_of_date", Args: []any{lockPath}, UserOverride: ""}
 	}
 	return nil
+}
+
+// ChecksumSourceChanged reports whether the entry's checksums were fetched from
+// another source than p declares now, including when p fetches none any more
+// (its hash is "" while the entry recorded one): the entry is then stale.
+func ChecksumSourceChanged(entry lockfile.LockPlugin, p *plugin.Plugin) bool {
+	return entry.ChecksumSourceHash != p.Version.Source.ChecksumSourceHash()
 }
 
 // MissingChecksumArches returns the architectures in p.ChecksumArches() whose

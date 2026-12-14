@@ -55,7 +55,7 @@ func buildLock(
 			Arches:   s.Plugin.ChecksumArches(),
 		}
 		if reused, ok := reuseEntry(existing, s, upgrade); ok {
-			if len(generate.MissingChecksumArches(reused, s.Plugin)) == 0 {
+			if len(generate.MissingChecksumArches(reused, s.Plugin)) == 0 && !generate.ChecksumSourceChanged(reused, s.Plugin) {
 				// The pinned version + checksums are still valid, but the
 				// [plugins.options] knobs (Extra) are not network-resolved — refresh
 				// them from the current workspace so a changed option is reflected in
@@ -66,7 +66,8 @@ func buildLock(
 				continue
 			}
 			// The plugin now declares an architecture the entry has no checksum
-			// for: fetch the checksums again at the locked version, not a newer one.
+			// for, or fetches its checksums from another source (or none): fetch
+			// them again at the locked version, not a newer one.
 			req.Version, req.IsLatest = reused.Version, false
 		}
 		res, err := resolver.Resolve(ctx, req)
@@ -108,7 +109,9 @@ func toLockPlugin(s generate.LockSpec, res resolve.Resolved) lockfile.LockPlugin
 		Version:       res.Version,
 		ChecksumAMD64: derefOr(res.ChecksumAMD64),
 		ChecksumARM64: derefOr(res.ChecksumARM64),
-		Extra:         s.Override.Extra,
+		// The source the checksums were just fetched with.
+		ChecksumSourceHash: s.Plugin.Version.Source.ChecksumSourceHash(),
+		Extra:              s.Override.Extra,
 	}
 }
 
