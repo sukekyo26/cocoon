@@ -610,7 +610,7 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 `cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it.
 
-Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow the same rule.
+Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow this path rule too, but not the home rule below.
 
 A value must be a dir below the home (`/home/${USERNAME}/…`, or the same path with the literal user name). `cocoon gen` and `cocoon lock` refuse the home itself (`/home/${USERNAME}`), a dir above it (`/home`) and any place outside it (`/var/lib/docker`, `/opt/data`, `/tmp`). Docker fills a named volume from the image only while the volume is empty, so after the first start a rebuilt image would no longer reach what the volume covers: in the home, the shell's rc file, the [`[[container.skel]]`](#containerskel) files and the image-sync copies into `~/.local` and plugin volumes; outside it, the packages, apt's records and cocoon's setup. To keep a place outside the home, use a bind mount in [`[[mounts]]`](#mounts).
 
@@ -637,7 +637,7 @@ Extra bind mounts from host to container. Repeatable.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `source` | string | yes | Host path, starting with `/`, `.`, `~` or `$` (Docker Compose reads any other value as a volume name). No `:` outside `${…}`, which Docker Compose reads as the end of the host path. Docker Compose expands `${…}` before it reads the path, so a `:` or a start that the expansion brings in is not checked. |
-| `target` | string | yes | Container path, by the rule of the [`[volumes]`](#volumes) values: absolute, segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only, no empty, `.` or `..` segment. |
+| `target` | string | yes | Container path, by the path rule of the [`[volumes]`](#volumes) values: absolute, segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only, no empty, `.` or `..` segment. It may be outside the home. |
 | `readonly` | bool | no | Default `false`. |
 
 ```toml
@@ -790,7 +790,7 @@ Sidecar services on the same Compose network (e.g. postgres, redis). Each `<name
 | `image` | string | yes | OCI image. Must not be empty. |
 | `ports` | array | no | Same forms and rules as [`[ports].forward`](#ports): short-form strings or long-form tables. |
 | `env` | map | no | Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. |
-| `volumes` | map | no | Keys are made of `[A-Za-z0-9._-]`. Values are container paths, by the rule of the [`[volumes]`](#volumes) values. The reserved key `local` is rejected. |
+| `volumes` | map | no | Keys are made of `[A-Za-z0-9._-]`. Values are container paths, by the path rule of the [`[volumes]`](#volumes) values (absolute, segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only, no empty, `.` or `..` segment); they may be outside the home, such as `/var/lib/postgresql/data`. The reserved key `local` is rejected. |
 | `mounts` | array of tables | no | Same shape and rules as `[[mounts]]`. |
 | `command` | string or array of strings | no | Override the image's CMD. An array is passed to Compose as a list; `[]` or `""` drops the image's CMD. |
 | `depends_on` | array of strings | no | Other sidecar names. May not reference itself or the main service. |
