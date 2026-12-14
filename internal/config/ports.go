@@ -19,8 +19,8 @@ import (
 // errors.Is and surface their own usage prefix without double-wrapping.
 var ErrPortShortForm = errors.New("invalid port short form")
 
-// PortShortFormPattern is the ECMA-262 regex used in workspace.schema.json
-// for `[ports].forward` short-form strings:
+// PortShortFormPattern is the ECMA-262 regex for Compose short-form port
+// strings in `[ports].forward` and `[services.<name>].ports`:
 //
 //	[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]
 //
@@ -77,14 +77,15 @@ type ComposePort struct {
 
 func (p ComposePort) IsLong() bool { return p.Long != nil }
 
-// ComposePortEntries trusts that PortsSpec.validate has already run; it
-// only normalizes the raw decoded shapes.
-func ComposePortEntries(forward []any) []ComposePort {
-	if len(forward) == 0 {
+// ComposePortEntries normalizes a ports list ([ports].forward or
+// [services.<name>].ports) and trusts that validateComposePorts has already
+// run on it (PortsSpec.validate / validateServices).
+func ComposePortEntries(ports []any) []ComposePort {
+	if len(ports) == 0 {
 		return nil
 	}
-	out := make([]ComposePort, 0, len(forward))
-	for _, raw := range forward {
+	out := make([]ComposePort, 0, len(ports))
+	for _, raw := range ports {
 		switch v := raw.(type) {
 		case string:
 			out = append(out, ComposePort{Short: v, Long: nil})
