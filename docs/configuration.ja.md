@@ -343,7 +343,7 @@ target = ".bashrc"
 
 項の `target` かその親ディレクトリにバインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）があると、ファイルは必ず隠れるので、`cocoon gen` は止まります。`source` のディレクトリの下にバインドがあり、そのディレクトリにあるファイルに重なるときも同じです。
 
-そこが名前付きボリューム（[`[volumes]`](#volumes) の項、starship の `~/.config` のようなプラグインのボリューム、`~/.cocoon`）なら、ファイルが届くのは最初の起動だけです。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、ファイルを変えても、ボリュームを消すまで（`.devcontainer/manage.sh clean volumes`。中のデータも消えます）コンテナに届きません。`cocoon gen` が警告します。`~/.local` と、cocoon がイメージから写し直すプラグインのボリュームの下なら、作り直すたびに届きます。ただし、その中に別の名前付きボリュームを重ねてそこに入るときは届きません（`cocoon gen` がそれも警告します）。作り直すたびに届けたいときは、`target` をボリュームの外に置いてください。
+そこが名前付きボリューム（[`[volumes]`](#volumes) の項、starship の `~/.config` のようなプラグインのボリューム、`~/.cocoon`）なら、ファイルが届くのは最初の起動だけです。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、ファイルを変えても、ボリュームを消すまで（`.devcontainer/manage.sh clean volumes`。中のデータも消えます）コンテナに届きません。`cocoon gen` が警告します。`~/.local` と、cocoon がイメージから写し直すプラグインのボリュームの下なら、作り直すたびに届きます。作り直すたびに届けたいときは、`target` をボリュームの外に置いてください。
 
 ---
 
@@ -608,6 +608,8 @@ my-data = "/home/${USERNAME}/.my-tool"
 各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` はほかの値を拒む。`[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target もこのパスの決まりに従う（下のホームの決まりは当たらない）。
 
 値はホームより下のディレクトリ（`/home/${USERNAME}/…`、または実のユーザー名で書いた同じパス）でなければならない。ホームそのもの（`/home/${USERNAME}`）、その上（`/home`）、ホームの外（`/var/lib/docker`・`/opt/data`・`/tmp`）の値は `cocoon gen` と `cocoon lock` が拒む。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの中身がボリュームの所に届かない。ホームの中では、シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身。ホームの外では、パッケージ、apt の記録、cocoon の設定。ホームの外の場所を残したいなら、[`[[mounts]]`](#mounts) の bind mount で書く。
+
+値は、cocoon とプラグインが持つ場所とも重ならないようにする。cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効なプラグインのボリューム（starship なら `~/.config/foo`）の中の値は、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が拒む。そこはもうボリュームで作り直しても残るので書かなくてよく、外のボリュームへのイメージからの写しもそこを飛ばすため。そのボリュームの中の bind mount（ワークスペース・`[[mounts]]` の target）の上の値は通る。値をいちばん近くで囲むマウントで決める。別に分けたいなら `/home/${USERNAME}/.my-tool` のように外に書く。`~/.local`・`~/.cocoon`・`~/.image-sync` そのものと `~/.image-sync` の中、ワークスペースそのもの、シェルの rc ファイル（`~/.bashrc`・`~/.zshrc`・`~/.cocoonrc.fish`）も拒む。rc はファイルで、ファイルの場所にボリュームは置けず、コンテナが起動しないため。rc はホームで cocoon が必ず書くただ 1 つのファイルで、イメージにあるほかのファイル（`~/.profile`）の場所なら、Docker が起動で止める。プラグインのボリュームと同じ値（starship なら `~/.config`）は、警告を出してそのボリュームにまとめる。
 
 ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
 

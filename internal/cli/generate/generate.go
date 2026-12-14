@@ -58,7 +58,7 @@ func LoadContext(
 	// Lock is left nil here so callers that overwrite cocoon.lock (e.g.
 	// `cocoon lock`) are not blocked by a malformed existing lock; `cocoon gen`
 	// loads + attaches it via loadGenContext.
-	return &generate.WorkspaceContext{
+	ctx := &generate.WorkspaceContext{
 		WS:              ws,
 		PluginsFS:       pluginsFS,
 		ProjectDir:      filepath.Dir(wsPath),
@@ -67,7 +67,11 @@ func LoadContext(
 		Plugins:         plugins,
 		Lock:            nil,
 		Warnings:        sink,
-	}, nil
+	}
+	if verr := compose.CheckVolumePlaces(ctx); verr != nil {
+		return nil, clihelpers.FailureWrap(verr, "")
+	}
+	return ctx, nil
 }
 
 // LoadWorkspaceContext assembles the layered plugin FS (embedded < user <

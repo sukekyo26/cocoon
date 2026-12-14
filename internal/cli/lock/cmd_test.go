@@ -542,21 +542,42 @@ func TestLock_StopsOnUnknownPlugin(t *testing.T) {
 }
 
 // TestLock_StopsOnVolumeOutsideHome pins that lock and lock --check stop on a
-// [volumes] value not below the home, as gen does, without writing the lock.
+// [volumes] value not below the home, or inside a volume of cocoon's or of an
+// enabled plugin, as gen does, without writing the lock.
 //
 //nolint:paralleltest // mutates cwd/HOME.
 func TestLock_StopsOnVolumeOutsideHome(t *testing.T) {
+	cases := []struct{ name, value, enable, want string }{
+		{name: "outside", value: "/opt/data", want: "volumes.data: /opt/data is not below the home /home/dev"},
+		{name: "inside-local", value: "/home/${USERNAME}/.local/share", want: "volumes.data: /home/${USERNAME}/.local/share is inside ~/.local, a volume of cocoon's"},
+		{name: "inside-plugin", value: "/home/${USERNAME}/.bun/install/cache", enable: `"bun"`, want: "volumes.data: /home/${USERNAME}/.bun/install/cache is inside ~/.bun, the volume of plugin"},
+	}
 	for _, args := range [][]string{nil, {"--check"}} {
-		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
-			t.Setenv("WORKSPACE_LANG", "en")
-			proj := seedProjectExtra(t, "", "\n[volumes]\ndata = \"/opt/data\"\n", nil)
-			out, err := runLockCmd(t, args...)
-			require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
-			require.NotErrorIs(t, err, clihelpers.ErrUsage)
-			require.Contains(t, err.Error(), "volumes.data: /opt/data is not below the home /home/dev")
-			_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
-			require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
-		})
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"lock"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				t.Setenv("WORKSPACE_LANG", "en")
+				proj := seedProjectExtra(t, tc.enable, "\n[volumes]\ndata = \""+tc.value+"\"\n", nil)
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+				require.NotErrorIs(t, err, clihelpers.ErrUsage)
+				require.Contains(t, err.Error(), tc.want)
+				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+			})
+		}
+	}
+}
+
+// TestLock_PassesWithHomeFilesAndInsideWorkspace pins that the [volumes] check
+// lock now runs leaves alone what only gen looked at before: [home_files]
+// entries and a volume inside the workspace.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_PassesWithHomeFilesAndInsideWorkspace(t *testing.T) {
+	seedProjectExtra(t, "", "\n[home_files]\nfiles = [\".gitconfig\"]\n\n[volumes]\nnm = \"/home/${USERNAME}/workspace/dev/node_modules\"\n", nil)
+	for _, args := range [][]string{nil, {"--check"}} {
+		out, err := runLockCmd(t, args...)
+		require.NoError(t, err, "lock %v: out=%s", args, out)
 	}
 }
 

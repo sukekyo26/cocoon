@@ -371,8 +371,8 @@ fi
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
-# Files only their owner may read in a synced volume, a volume mounted below
-# it, and a dir a root step makes in it, for the image-sync checks after the
+# Files only their owner may read in a synced volume, a file a bind mount
+# below it hides, and a dir a root step makes in it, for the image-sync checks after the
 # sudo checks below.
 cat >>cocoon.toml <<'EOF_DOCKERFILE'
 
@@ -392,14 +392,12 @@ pre_user_setup = """USER root
 RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
 EOF_PRE_HOME
 fi
-# Some images' init already writes [volumes] (golang's ~/go): add to it.
+# A bind mount below ~/.local for the image-sync check at the end: the copy
+# into the ~/.local volume must leave what is mounted below it as it is.
+nested_src="$PWD/e2e-nested-src"
+mkdir -p "$nested_src"
 # shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
-nested_volume='cocoon-e2e-nested = "/home/${USERNAME}/.local/share/cocoon-e2e/nested"'
-if grep -q '^\[volumes\]$' cocoon.toml; then
-  sed -i "/^\[volumes\]$/a $nested_volume" cocoon.toml
-else
-  printf '\n[volumes]\n%s\n' "$nested_volume" >>cocoon.toml
-fi
+printf '\n[[mounts]]\nsource = "%s"\ntarget = "/home/${USERNAME}/.local/share/cocoon-e2e/nested"\n' "$nested_src" >>cocoon.toml
 # A bind mount whose parents the image does not have, for the mount-parent
 # check at the end. Its source's owner must survive the run.
 mount_src="$PWD/e2e-mount-src"
@@ -893,10 +891,10 @@ esac
 # rebuild: make the ~/.local volume look like an older image's (stale stamp,
 # a file missing) and restart. The entrypoint must extract the root-owned
 # snapshot as the remapped user, keep the owner-only modes, warn about
-# nothing, and record the image's stamp. The volume mounted below ~/.local
-# had its image file swapped for a marker; the copy must leave it as it is.
+# nothing, and record the image's stamp. The bind mount below ~/.local hides
+# the image's nested/img and holds a marker; the copy must write nothing there.
 docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
-  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested/img && touch ~/.local/share/cocoon-e2e/nested/marker'
+  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec && touch ~/.local/share/cocoon-e2e/nested/marker'
 docker compose -f .devcontainer/docker-compose.yml restart dev
 sync_state=""
 sync_want="700 $host_uid 600 $host_uid nested-untouched "

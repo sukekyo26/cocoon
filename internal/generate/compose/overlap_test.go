@@ -538,15 +538,6 @@ func TestGenerate_VolumePathsCompareExpanded(t *testing.T) {
 			t.Errorf("diagnostics = %+v, want one %s", r.warns, warn.VolumeDupWorkspace)
 		}
 	})
-	t.Run("reserved", func(t *testing.T) {
-		t.Parallel()
-		ws := overlapWS()
-		ws.Volumes = map[string]string{"loc": "/home/u/.local"}
-		r := runOverlap(t, ws, "")
-		if errs := fieldErrors(t, r.err); !hasFieldError(errs, "err_mount_reserved", "volumes.loc") {
-			t.Fatalf("errors = %+v, want err_mount_reserved at volumes.loc", errs)
-		}
-	})
 }
 
 // TestGenerate_WarnsSkelInVolume pins the warning for a skel file that a
@@ -556,7 +547,7 @@ func TestGenerate_VolumePathsCompareExpanded(t *testing.T) {
 func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 	t.Parallel()
 	buildDir := t.TempDir()
-	for _, d := range []string{"cfg/foo", "sh/x", "bunsrc/cache"} {
+	for _, d := range []string{"cfg/foo"} {
 		if err := os.MkdirAll(filepath.Join(buildDir, "s", d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -596,9 +587,9 @@ func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 		{name: "cocoon-volume", want: &want{warn.VolLabelCocoon, "cocoon", "/home/u/.cocoon", "~/.cocoon/x", 0}, setup: func(ws *config.Workspace) {
 			ws.Container.Skel = skel(".cocoon/x")
 		}},
-		{name: "volume-in-local", want: &want{warn.VolLabelWorkspace, "x", "/home/u/.local/share/x", "~/.local/share/x/b", 0}, setup: func(ws *config.Workspace) {
-			ws.Volumes = map[string]string{"x": home(".local/share/x")}
-			ws.Container.Skel = skel(".local/share/x/b")
+		{name: "deepest-volume", want: &want{warn.VolLabelWorkspace, "y", "/home/u/.a/y", "~/.a/y/b", 0}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"x": home(".a"), "y": home(".a/y")}
+			ws.Container.Skel = skel(".a/y/b")
 		}},
 		{name: "refresh-path-without-plugin", want: &want{warn.VolLabelWorkspace, "b", "/home/u/.bun", "~/.bun/x", 0}, setup: func(ws *config.Workspace) {
 			ws.Volumes = map[string]string{"b": home(".bun")}
@@ -607,15 +598,6 @@ func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 		{name: "volume-below-skel-dir", want: &want{warn.VolLabelWorkspace, "f", "/home/u/.config2/foo", "~/.config2/foo", 0}, setup: func(ws *config.Workspace) {
 			ws.Volumes = map[string]string{"f": home(".config2/foo")}
 			ws.Container.Skel = []config.SkelEntry{{Source: "s/cfg", Target: ".config2"}}
-		}},
-		{name: "volume-below-skel-dir-in-local", want: &want{warn.VolLabelWorkspace, "lx", "/home/u/.local/share/x", "~/.local/share/x", 0}, setup: func(ws *config.Workspace) {
-			ws.Volumes = map[string]string{"lx": home(".local/share/x")}
-			ws.Container.Skel = []config.SkelEntry{{Source: "s/sh", Target: ".local/share"}}
-		}},
-		{name: "volume-below-skel-dir-in-refresh-plugin", want: &want{warn.VolLabelWorkspace, "bc", "/home/u/.bun/cache", "~/.bun/cache", 0}, setup: func(ws *config.Workspace) {
-			ws.Plugins.Enable = []string{"bun"}
-			ws.Volumes = map[string]string{"bc": home(".bun/cache")}
-			ws.Container.Skel = []config.SkelEntry{{Source: "s/bunsrc", Target: ".bun"}}
 		}},
 		{name: "volume-below-skel-dir-not-in-source", setup: func(ws *config.Workspace) {
 			ws.Volumes = map[string]string{"f": home(".config2/bar")}

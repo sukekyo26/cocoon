@@ -8,6 +8,14 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- `[volumes]` の値が cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効な
+  プラグインのボリューム（starship なら `~/.config/foo`）の中、`~/.image-sync`
+  そのものかその中、シェルの rc ファイルのとき、拒むよう変更。`~/.local` の下の
+  値は今まで何も言わずに通していた。ボリュームの中はもう残るので、項を消すか
+  `/home/${USERNAME}/.my-tool` のように外に書く。これらの値と、`~/.local`・
+  `~/.cocoon`・`~/.image-sync`・ワークスペースそのものでは、`cocoon gen` と同じく
+  `cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` も止まる。
+
 - `~/.cocoon/plugins/` の上書きのせいで `cocoon.lock` が一致しなくなり
   `cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が止まるとき、
   また `cocoon lock` がそのプラグインをスキップするとき、その上書きを名指すよう
