@@ -667,20 +667,16 @@ func cocoonEntrypointPaths(ctx *generate.WorkspaceContext) (workspace string, bi
 // userDirTargets returns the dirs the user-dirs RUN must own: the [volumes]
 // paths and the parent of each bind mount below the home. Docker creates a
 // mount point's missing parents root-owned, and without a uid remap nothing
-// re-owns them (lair#101). A literal /home/<user> is rewritten to
-// /home/${USERNAME} so expandUserDirs owns its whole chain too.
+// re-owns them (lair#101). Each path is written as /home/${USERNAME}/… so
+// expandUserDirs owns its whole chain too; config validation keeps [volumes]
+// below the home.
 func userDirTargets(ctx *generate.WorkspaceContext, bindPaths []string) []string {
 	home := "/home/" + ctx.Username()
-	toArg := func(p string) string {
-		if p == home || strings.HasPrefix(p, home+"/") {
-			return "/home/${USERNAME}" + p[len(home):]
-		}
-		return p
-	}
+	toArg := func(p string) string { return "/home/${USERNAME}" + p[len(home):] }
 	vols := ctx.CustomVolumes()
 	out := make([]string, 0, len(vols)+len(bindPaths))
 	for _, k := range slices.Sorted(maps.Keys(vols)) {
-		out = append(out, toArg(vols[k]))
+		out = append(out, toArg(ctx.ContainerPath(vols[k])))
 	}
 	for _, p := range bindPaths {
 		if dir := path.Dir(p); strings.HasPrefix(dir, home+"/") {
