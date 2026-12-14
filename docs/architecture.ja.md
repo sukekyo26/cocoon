@@ -124,7 +124,7 @@ sequenceDiagram
 
 ## シェル注入
 
-`[container.shell] env` と `aliases` は、イメージビルド時に Dockerfile heredoc でコンテナ内の rc ファイル (`~/.bashrc` / `~/.zshrc` / `~/.config/fish/config.fish`) に直接追記されます。`bash` / `zsh` / `fish` の構文差 (`alias k='v'` 対 `alias k 'v'`、`export K=V` 対 `set -gx K V`) はジェネレータが自動翻訳します。
+`[container.shell] env` と `aliases` は、イメージビルド時に Dockerfile heredoc でコンテナ内の rc ファイル (`~/.bashrc` / `~/.zshrc` / `~/.cocoonrc.fish`) に直接追記されます。どの rc ファイルもホーム直下でボリュームの外にあるので、作り直すと届きます。fish は `~/.cocoonrc.fish` を自分では読まないので、`/etc/fish/config.fish` が root 以外のユーザーのときに `~/.config/fish/config.fish` より前に読みます。`bash` / `zsh` / `fish` の構文差 (`alias k='v'` 対 `alias k 'v'`、`export K=V` 対 `set -gx K V`) はジェネレータが自動翻訳します。
 
 同じ heredoc の末尾に、`cocoon` named volume にある永続シェル設定を source する 1 行も常時追加されます。これによりユーザーごとの編集がコンテナリビルドを跨いでも残ります:
 

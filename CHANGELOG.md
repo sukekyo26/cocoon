@@ -47,6 +47,15 @@ adheres to [Semantic Versioning](https://semver.org/).
     does not start with `/`, `.`, `~` or `$` (Docker Compose mounted a volume
     of that name).
 
+- Fix fish not picking up a rebuilt image's shell setup when `~/.config` is a
+  volume (the `starship`, `github-cli` and `android-studio` plugins, or a
+  `[volumes]` entry): `[container.shell]` aliases and env and the plugins' rc
+  lines stayed as the first image wrote them. cocoon now writes the fish rc to
+  `~/.cocoonrc.fish`, outside every volume, and `/etc/fish/config.fish` reads
+  it for the user. In a container whose `~/.config` volume already exists,
+  fish still reads the older image's `~/.config/fish/config.fish` after the
+  new rc, so its old values win: delete that file.
+
 ## [0.20.1] - 2026-12-14
 
 ### Added

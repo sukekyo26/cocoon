@@ -124,7 +124,7 @@ The image seeds `~/.cocoon/.shellrc{,.fish}` with comment-only placeholders; on 
 
 ## Shell injection
 
-`[container.shell] env` and `aliases` are written directly into the container's rc file (`~/.bashrc`, `~/.zshrc`, or `~/.config/fish/config.fish`) at image build time using a Dockerfile heredoc. `bash` / `zsh` / `fish` syntax differences (`alias k='v'` vs `alias k 'v'`, `export K=V` vs `set -gx K V`) are handled automatically.
+`[container.shell] env` and `aliases` are written directly into the container's rc file (`~/.bashrc`, `~/.zshrc`, or `~/.cocoonrc.fish`) at image build time using a Dockerfile heredoc. Each rc file sits directly in the home, outside every volume, so a rebuild reaches it; fish does not read `~/.cocoonrc.fish` itself, so `/etc/fish/config.fish` sources it for every user but root, before `~/.config/fish/config.fish`. `bash` / `zsh` / `fish` syntax differences (`alias k='v'` vs `alias k 'v'`, `export K=V` vs `set -gx K V`) are handled automatically.
 
 The same heredoc also appends a final line that sources the user's persistent shellrc from the `cocoon` named volume (see "Persistent state volumes" above), so per-user edits survive container rebuilds without the user having to wire it up:
 

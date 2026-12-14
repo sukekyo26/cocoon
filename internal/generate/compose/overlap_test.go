@@ -464,7 +464,11 @@ func TestGenerate_WarnsRCHiddenByBind(t *testing.T) {
 			ws.Container.Shell = shell("zsh")
 			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".zshrc")}}
 		}},
-		{name: "fish-parent-bind", want: true, setup: func(ws *config.Workspace) {
+		{name: "fish-home_files", want: true, setup: func(ws *config.Workspace) {
+			ws.Container.Shell = shell("fish")
+			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".cocoonrc.fish"}}
+		}},
+		{name: "fish-config-bind", want: false, setup: func(ws *config.Workspace) {
 			ws.Container.Shell = shell("fish")
 			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".config")}}
 		}},

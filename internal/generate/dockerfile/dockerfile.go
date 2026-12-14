@@ -239,8 +239,7 @@ ENV LC_ALL={{ .LocaleLang }}
 {{ template "cocoonEnv" . }}
 # Ensure the active login shell's rc file exists before any later RUN
 # (plugin install scripts, cert env exports, completion init) appends to it
-# via >> "$RC_FILE". fish in particular keeps its config under
-# ~/.config/fish/, a path useradd does not pre-create.
+# via >> "$RC_FILE". It sits directly in $HOME, outside every volume.
 RUN {{ .FragmentChecks.PreUser }}mkdir -p "$(dirname "$HOME/{{ .RCFilePath }}")" && touch "$HOME/{{ .RCFilePath }}"
 {{- with .PluginPathRCLine }} && \
     printf '%s\n' '{{ . }}' >>"$HOME/{{ $.RCFilePath }}"
@@ -361,6 +360,9 @@ mkdir -p /etc/zsh
 printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" "emulate sh -c '. /etc/profile.d/cocoon-env.sh'" >>/etc/zsh/zprofile
 {{- else if eq .LoginShell "fish" }}
 mkdir -p /etc/fish/conf.d
+# fish reads only ~/.config/fish for the user, which a volume may hide, so it
+# reads the rc from here. Not as root: root must not source a user's file.
+printf '%s\n' 'test (command id -u) != 0; and test -f "$HOME/{{ .RCFilePath }}"; and source "$HOME/{{ .RCFilePath }}"' >>/etc/fish/config.fish
 cat >/etc/fish/conf.d/cocoon-path.fish <<'COCOON_PATH_FISH'
 status is-login; or exit
 set -l p (env PATH=(string join : -- $PATH) /bin/sh -c '. /etc/profile.d/cocoon-path.sh; printf %s "$PATH"')

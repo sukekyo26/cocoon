@@ -87,7 +87,7 @@ var messagesEN_init = map[string]string{
 		"#   username / image / image_version: in-container account and FROM <image>:<image_version>.\n" +
 		"#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust.",
 	"init_toml_section_container_shell": "# [container.shell] — login shell + per-shell rc injection.\n" +
-		"#   default: bash | zsh | fish. The generator picks ~/.bashrc / ~/.zshrc / ~/.config/fish/config.fish.\n" +
+		"#   default: bash | zsh | fish. The generator picks ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish.\n" +
 		"#   aliases / env: appended to the rc file inside the image at build time.\n" +
 		"#   bash & zsh use POSIX syntax (alias k='v', export K=V); fish translation is automatic.\n" +
 		"#   env values are expanded by the target shell when the rc is sourced, so $HOME / $PATH work\n" +
@@ -259,7 +259,7 @@ var messagesJA_init = map[string]string{
 		"#   username / image / image_version: コンテナ内ユーザー名と FROM <image>:<image_version>。\n" +
 		"#   image 候補 (DockerHub 正式名称): ubuntu, debian, node, python, golang, rust。",
 	"init_toml_section_container_shell": "# [container.shell] — ログインシェル + シェル別 rc 注入。\n" +
-		"#   default: bash | zsh | fish。生成系が ~/.bashrc / ~/.zshrc / ~/.config/fish/config.fish を選ぶ。\n" +
+		"#   default: bash | zsh | fish。生成系が ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish を選ぶ。\n" +
 		"#   aliases / env: イメージビルド時に rc ファイルへ追記される。\n" +
 		"#   bash と zsh は POSIX 記法 (alias k='v', export K=V)、fish は自動翻訳。\n" +
 		"#   env の値は rc を source する時にシェルが展開する。$HOME / $PATH をそのまま書ける\n" +

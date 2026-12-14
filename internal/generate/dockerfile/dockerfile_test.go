@@ -1959,3 +1959,36 @@ func TestGenerate_ContainerEnvReservesLaterArgs(t *testing.T) {
 		}
 	}
 }
+
+// TestGenerate_FishReadsRCFromSysconf pins the /etc/fish/config.fish line that
+// makes fish read the image's rc outside ~/.config: written once, for fish
+// only, naming the same file the plugins' RC_FILE appends to, and skipped for
+// root so root never sources a file the user can write.
+func TestGenerate_FishReadsRCFromSysconf(t *testing.T) {
+	t.Parallel()
+	const sysconf = ">>/etc/fish/config.fish"
+	for _, shell := range []string{"bash", "zsh", "fish"} {
+		t.Run(shell, func(t *testing.T) {
+			t.Parallel()
+			got := generateForDedup(t, shell, nil, warn.New())
+			n := strings.Count(got, sysconf)
+			if shell != "fish" {
+				if n != 0 {
+					t.Errorf("%s writes %d lines to /etc/fish/config.fish, want none", shell, n)
+				}
+				return
+			}
+			if n != 1 {
+				t.Fatalf("fish writes %d lines to /etc/fish/config.fish, want 1", n)
+			}
+			rc := `RC_FILE="$HOME/.cocoonrc.fish"`
+			if !strings.Contains(got, rc) {
+				t.Errorf("missing %s", rc)
+			}
+			line := `printf '%s\n' 'test (command id -u) != 0; and test -f "$HOME/.cocoonrc.fish"; and source "$HOME/.cocoonrc.fish"' ` + sysconf
+			if !strings.Contains(got, line) {
+				t.Errorf("missing the sysconf line\n  %s", line)
+			}
+		})
+	}
+}
