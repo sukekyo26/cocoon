@@ -119,8 +119,9 @@ func commandNode(v any) *yaml.Node {
 	case []any:
 		items := make([]*yaml.Node, 0, len(x))
 		for _, e := range x {
-			s, _ := e.(string)
-			items = append(items, yamlx.Quoted(s))
+			if s, ok := e.(string); ok {
+				items = append(items, yamlx.Quoted(s))
+			}
 		}
 		return yamlx.Seq(items...)
 	default:

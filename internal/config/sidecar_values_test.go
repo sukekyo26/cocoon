@@ -1,7 +1,6 @@
 package config_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -72,7 +71,7 @@ func TestValidate_SidecarValueTypes(t *testing.T) {
 				return
 			}
 			var ve *config.ValidationError
-			require.True(t, errors.As(err, &ve), "err = %v, want *config.ValidationError", err)
+			require.ErrorAs(t, err, &ve)
 			require.Len(t, ve.Errors, 1, "errors = %+v", ve.Errors)
 			require.Equal(t, tc.wantLoc, strings.Join(ve.Errors[0].Loc, "."))
 			require.Equal(t, tc.wantCode, ve.Errors[0].Code)
