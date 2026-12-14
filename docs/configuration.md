@@ -287,11 +287,11 @@ drop = ["AUDIT_WRITE"]
 > remapping is unaffected — the entrypoint performs it as root before dropping
 > privileges — so only post-startup manual `sudo` stops working. When you do
 > need root in a hardened container, get it from the host with
-> `docker exec -u root -it <container> bash -l` (an in-container process has no
-> such path without the docker socket). Use the login shell: root's non-login
-> `PATH` ends with the plugins' directories, some of which the user can write
-> (see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)),
-> while `bash -l`, `su -` and `sudo` leave them out.
+> `docker exec -u root -it <container> su -` (an in-container process has no
+> such path without the docker socket). Go through `su -`: root's `PATH` in
+> `docker exec` ends with the plugins' directories, some of which the user can
+> write (see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)).
+> `su -`, `sudo -i` and `sudo` leave them out; `bash -l` keeps them on Ubuntu.
 
 ### `[container.sudo]`
 

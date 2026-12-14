@@ -4,7 +4,7 @@ name: Plugin E2E
 # own base+1-plugin image on debian 12: the plugin's install RUN running to
 # completion, no setting written twice into the login shell's rc files
 # (e2e/check-rc-duplicates.sh), login shells keeping the image's PATH and
-# root's leaving out the dirs root does not own (e2e/check-login-path.sh), and non-interactive shells finding the plugin's
+# su - root and sudo leaving out the dirs root does not own (e2e/check-login-path.sh), and non-interactive shells finding the plugin's
 # PATH dirs behind the base image's PATH (e2e/check-noninteractive-path.sh)
 # and npm's global prefix following the user (e2e/check-npm-prefix.sh)
 # and go and cargo installing into the user's home

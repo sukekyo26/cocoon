@@ -165,8 +165,9 @@ directories itself, each one once:
   image also has (from the base image or apt) wins there. Some of these
   directories are the user's (`/home/${USERNAME}/…`, and the trees
   flutter and android-sdk hand to the user), so root runs a plugin's
-  command by name from a directory the user can write. Root's login
-  shells (`bash -l`, `su -`, `sudo -i`) and `sudo` do not get them.
+  command by name from a directory the user can write. `su -`,
+  `sudo -i` and `sudo` do not give them to root (`bash -l` keeps them
+  on Ubuntu).
 - **Interactive shells**: the rc file sources a file that puts the
   directories in front, so the plugins' tools win in the VS Code terminal.
   fish reads its rc file for `fish -c` too, so there they are in front as

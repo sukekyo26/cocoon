@@ -8,15 +8,16 @@
 #
 #   docker run --rm -i -u root --entrypoint bash <image> -s <shell> <user> < e2e/check-login-path.sh
 #
-# or, as root with --root, to check the other way: root's login shells,
-# su - root and sudo must not put back a dir root does not own (a plugin's
-# dir the user can write sits behind root's non-login PATH only):
+# or, as root with root-mode in place of <shell>, to check the other way: su - root, sudo and
+# sudo -i must not put back a dir root does not own (a plugin's dir the user
+# can write sits behind root's non-login PATH only). Not root's bash -l:
+# Ubuntu's /etc/profile keeps the PATH it was given.
 #
-#   docker run --rm -i -u root --entrypoint bash <image> -s <shell> --root < e2e/check-login-path.sh
+#   docker run --rm -i -u root --entrypoint bash <image> -s root-mode < e2e/check-login-path.sh
 #
-# Args:  <shell>   bash | zsh | fish (the image's login shell)
-#        <user>    (optional) check `su - <user> -c` only; --root: root's own
-# Exit:  0 ok, 1 a dir dropped or (--root) a dir not root's (printed),
+# Args:  <shell>   bash | zsh | fish (the image's login shell), or root-mode
+#        <user>    (optional) check `su - <user> -c` only
+# Exit:  0 ok, 1 a dir dropped or (root-mode) a dir not root's (printed),
 #        2 could not check
 #
 # The PATH this script starts with is the image's ENV PATH. Debian's
@@ -69,22 +70,11 @@ check_root() { # <label> <PATH seen>
 }
 
 # shellcheck disable=SC2016 # expanded by the checked shell, not here
-if [ "$su_user" = --root ]; then
+if [ "$shell" = root-mode ]; then
   [ "$(id -u)" = 0 ] || {
-    echo "check-login-path: --root must run as root" >&2
+    echo "check-login-path: root-mode must run as root" >&2
     exit 2
   }
-  case "$shell" in
-    fish) seen=$(fish -l -c 'string join : $PATH' </dev/null) || exit 2 ;;
-    bash | zsh) seen=$("$shell" -lc 'printf %s "$PATH"' </dev/null) || exit 2 ;;
-    *)
-      echo "check-login-path: unknown shell '$shell'" >&2
-      exit 2
-      ;;
-  esac
-  check_root "root $shell -l" "$seen"
-  seen=$(sh -lc 'printf %s "$PATH"' </dev/null) || exit 2
-  check_root "root sh -lc" "$seen"
   seen=$(su - root -c 'printf %s "$PATH"' </dev/null) || exit 2
   check_root "su - root -c" "$seen"
   if command -v sudo >/dev/null; then
