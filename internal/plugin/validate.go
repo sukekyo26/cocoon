@@ -61,7 +61,7 @@ var installRunEnvKeys = map[string]struct{}{
 // [install.extra_versions].<key>.env or an [install].build_args entry. Both
 // land in the install RUN's env after cocoon's own pairs, so a colliding name
 // would shadow the value cocoon set: the per-RUN names above, and every name
-// config.EnvKeyReserved keeps from the image's ENV.
+// config.EnvKeyReserved keeps for cocoon and the container user.
 func InstallRunEnvKeyReserved(k string) bool {
 	_, ok := installRunEnvKeys[k]
 	return ok || config.EnvKeyReserved(k)

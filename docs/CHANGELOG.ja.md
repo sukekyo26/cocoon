@@ -17,7 +17,9 @@ cocoon の主要な変更を記録します。フォーマットは
   このコンテナのプロジェクト名になり、その `manage.sh clean` がこのコンテナを
   止めて消していた。`[env]` の `COCOON_USER` ではコンテナが起動しなかった。
   `COMPOSE_*` を 1 つのコマンドにだけ渡すときは、コマンドの前に付ける。
-  サイドカーの `[services.<name>.env]` は変わらない。
+  サイドカーの `[services.<name>.env]` は変わらない。プラグインの
+  `[install].build_args` と `[install.extra_versions]` の env の名前も、cocoon が
+  決めるほかの名前と同じく `CONTAINER_SERVICE_NAME` を拒む。
 
 - 生成する compose の 2 つのボリュームのキーか Docker のボリュームの名前が同じとき
   （`[volumes]` のキーが `local`・`cocoon`・プラグインのボリューム・サイドカーの

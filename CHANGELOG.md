@@ -18,7 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   project name, and its `manage.sh clean` stopped and removed this container.
   `COCOON_USER` in `[env]` kept the container from starting. To set a
   `COMPOSE_*` name for one command, put it before the command. Sidecar
-  `[services.<name>.env]` is unchanged.
+  `[services.<name>.env]` is unchanged. A plugin's `[install].build_args` and
+  `[install.extra_versions]` env names now refuse `CONTAINER_SERVICE_NAME`
+  too, as they refuse the other names cocoon sets.
 
 - Stop `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, as
   `cocoon gen` does, on two volumes of the generated compose with one key or

@@ -96,7 +96,7 @@ func TestValidate_AptPackages(t *testing.T) {
 // TestValidate_BuildArgsRejectsReservedEnv covers the cases where a
 // plugin would silently shadow a framework-provided env variable by
 // declaring its name in install.build_args: every per-RUN name and the
-// names config.EnvKeyReserved keeps from the image's ENV.
+// names config.EnvKeyReserved keeps for cocoon and the container user.
 func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 	t.Parallel()
 	cases := []string{
@@ -114,6 +114,7 @@ func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 		"USER",
 		"COCOON_USER",
 		"COCOON_WORKSPACE",
+		"CONTAINER_SERVICE_NAME",
 	}
 	for _, name := range cases {
 		name := name
@@ -914,6 +915,13 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			name: "env_reserved_home",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "HOME", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_container_service_name",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "CONTAINER_SERVICE_NAME", Default: "35"},
 			},
 			wantSnippet: "collides with a cocoon-reserved variable",
 		},
