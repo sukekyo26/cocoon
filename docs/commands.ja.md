@@ -316,7 +316,7 @@ Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 
 **落とし穴:**
 
-- pin は `[version].version_capable = true` のプラグインでのみ意味を持つ。それ以外では要素のバージョンが `gen` 時に無視される。
+- pin は `[version].version_capable = true` のプラグインでのみ意味を持つ。それ以外のプラグインでは、その要素で `cocoon gen` と `cocoon lock` が止まる。
 - checksum はここでは pin しない。checksum は `cocoon lock` が `cocoon.lock` に記録する。それまでは install スクリプトの fallback が上流のリリース公開 checksum とダウンロードを照合する。
 - `--write` は cwd から設定ファイルを発見できる必要がある。`--write` 無しなら id 検証用に LayeredFS を解決するだけなので、どこからでも動く。
 - `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー、`[[plugins]]`) のとき、`enable` に同じ id が 2 回あるとき、TOML として読めないときは、どのキーを何行目でどの形に書き直せばよいかを言って usage error で止まり、ファイルは変えない。

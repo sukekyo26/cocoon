@@ -78,6 +78,20 @@ adheres to [Semantic Versioning](https://semver.org/).
   in your language. Before, `[plugins.options]` stopped only `cocoon gen`,
   with an English-only message.
 
+- Fix `cocoon lock` and `cocoon lock --check` accepting `[plugins]` settings
+  the enabled plugin does not take, and `cocoon gen` stopping on them with an
+  English-only message that did not name the entry. A `[plugins.methods]`
+  method the plugin does not declare, a `[plugins.options]` key it does not
+  declare or an array on a single-value key, a hand-typed checksum the plugin
+  cannot use, a pin or a `[plugins.options]` table on a plugin that is not
+  version_capable now stop `cocoon gen`, `cocoon gen workspace`, `cocoon lock`
+  and `cocoon lock --check` with the same message naming the entry
+  (`plugins.methods.<id>`, `plugins.options.<id>.<key>`,
+  `plugins.enable.<index>`) and what the plugin declares, in your language.
+  Before, `cocoon lock` recorded an undeclared `[plugins.options]` key in the
+  lock, and with a lock in place `cocoon gen` and `cocoon lock --check` said
+  the lock was stale (exit 2) instead of naming the key; they now exit 1.
+
 - Fix `cocoon gen` accepting a `[volumes]` value that is the home or a dir
   above it (`/home/${USERNAME}`, `/home`). Docker fills a named volume from
   the image only while it is empty, so after the first start a rebuilt image

@@ -203,6 +203,53 @@ func TestGen_RejectsOptionsNotEnabled(t *testing.T) {
 	}
 }
 
+// TestGen_RejectsUndeclaredPluginSettings pins that a [plugins.methods] value
+// or a [plugins.options] key the enabled plugin does not declare stops cocoon
+// gen with the entry's location, before the cocoon.lock drift check (whose
+// "stale [plugins.options]" message would send the user to cocoon lock) and
+// before anything under .devcontainer/ is written.
+func TestGen_RejectsUndeclaredPluginSettings(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{"method", "\n[plugins.methods]\ngo = \"nosuch\"\n", `plugins.methods.go: plugin "go" declares no install method "nosuch"`},
+		{"option", "\n[plugins.options.go]\nfoo = \"1\"\n", `plugins.options.go.foo: plugin "go" declares no options`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`) + tc.extra
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = 'go'\nrequested = 'latest'\nversion = '1.27.5'\n"
+			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
+				t.Fatalf("write cocoon.lock: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("expected ErrFailure, got %v", err)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error does not name the entry: %q", err.Error())
+			}
+			if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+			}
+		})
+	}
+}
+
 // TestGen_GenerateFailureHasSinglePrefix pins that a generator-stage failure
 // surfaces with a single artifact prefix ("compose: …"), not the doubled
 // "compose: compose: …" that resulted when BuildArtifacts re-wrapped an
@@ -1160,7 +1207,7 @@ func TestGen_SharedChecksum(t *testing.T) {
 		{
 			name: "nerd-fonts/differ_hand_typed", id: "nerd-fonts", pin: "3.5.1",
 			options: "nerd-fonts = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
-			wantErr: "resolves the checksum automatically",
+			wantErr: "cocoon lock records the checksum of plugin \"nerd-fonts\" automatically",
 		},
 	}
 	for _, tc := range cases {
@@ -1191,7 +1238,7 @@ func TestGen_SharedChecksum(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("err = %v, want it to contain %q", err, tc.wantErr)
 				}
-				if strings.Contains(err.Error(), "differ") != strings.Contains(tc.wantErr, "differ") {
+				if strings.Contains(err.Error(), "arm64 differ") != strings.Contains(tc.wantErr, "arm64 differ") {
 					t.Fatalf("err = %v, reported by the wrong check", err)
 				}
 				return

@@ -31,15 +31,9 @@ var entrypointScript string
 // EntrypointScript is written next to the Dockerfile with mode 0o755.
 func EntrypointScript() string { return entrypointScript }
 
-// ErrInvalidVersionOverride is returned when the enable array pins a plugin
-// that does not allow pinning, or [plugins.options] does not fit the plugin.
+// ErrInvalidVersionOverride is returned when a plugin that downloads one file
+// for every architecture is given two different checksums.
 var ErrInvalidVersionOverride = errors.New("dockerfile: invalid version override")
-
-// ErrUnknownExtraVersion is returned when [plugins.options].<id> sets an
-// extra key that the plugin's plugin.toml does not declare under
-// [install.extra_versions]. Surfaced as a sentinel so callers and tests can
-// match the typo-detection failure class with errors.Is.
-var ErrUnknownExtraVersion = errors.New("dockerfile: unknown extra version key")
 
 // Options carries inputs Generate needs beyond ctx.
 type Options struct {
@@ -410,13 +404,6 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	cocoonWorkspace, bindPaths := cocoonEntrypointPaths(ctx)
 	enabled := ctx.EnabledPlugins()
 
-	// Gate the [plugins.options] manual checksum hatch on the pre-lock base
-	// overrides, where a present checksum is necessarily user-typed. It runs
-	// before shareChecksums so a hand-typed checksum cocoon lock owns is
-	// reported as that, not as a mismatch.
-	if err := validateManualChecksums(opts.Plugins, ctx.PluginVersionOverrides(), ctx.PluginMethods()); err != nil {
-		return "", err
-	}
 	overrides, err := shareChecksums(opts.Plugins, ctx.EffectivePluginVersions())
 	if err != nil {
 		return "", err

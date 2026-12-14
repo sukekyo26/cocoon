@@ -52,6 +52,9 @@ func LoadContext(
 	if cerr := plugin.CheckConflicts(plugins); cerr != nil {
 		return nil, clihelpers.FailureWrap(cerr, "")
 	}
+	if serr := plugin.CheckSettings(ws.Plugins, plugins, wsPath); serr != nil {
+		return nil, clihelpers.FailureWrap(serr, "")
+	}
 	// Lock is left nil here so callers that overwrite cocoon.lock (e.g.
 	// `cocoon lock`) are not blocked by a malformed existing lock; `cocoon gen`
 	// loads + attaches it via loadGenContext.
