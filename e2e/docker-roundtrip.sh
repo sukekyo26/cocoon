@@ -700,6 +700,14 @@ if [ "$root_owned_rc" -ne 0 ]; then
   exit 1
 fi
 
+# The root install RUNs leave nothing in root's ~/.android: the Android CLI
+# that android-sdk's sdkmanager runs would otherwise keep ~275MB there.
+if docker run --rm -u root --entrypoint sh "$image_name" -c 'test -e /root/.android'; then
+  echo "::error::/root/.android is in the image: plugin=${PLUGIN:-$PRESET} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
+  docker run --rm -u root --entrypoint sh "$image_name" -c 'du -sh /root/.android; ls -A /root/.android'
+  exit 1
+fi
+
 # The home is the user's and has the skel files. With PRE_HOME, what
 # pre_user_setup made under it is the user's too and its ~/.bashrc was kept.
 home_owner_rc=0
