@@ -46,7 +46,7 @@ docker compose -f .devcontainer/docker-compose.yml up -d
 
 ### 掃除とリビルド
 
-Docker は未使用のイメージ・ボリューム・ビルドキャッシュを溜め込み、ディスクを圧迫します。`.devcontainer/manage.sh` は **このプロジェクトの** リソースだけを掃除・リビルドします — スクリプトが生成された compose ファイルに対して `docker compose` を駆動するため、スコープは自動です。
+Docker は未使用のイメージ・ボリューム・ビルドキャッシュを溜め込み、ディスクを圧迫します。`.devcontainer/manage.sh` は **このプロジェクトの** リソースだけを掃除・リビルドします — スクリプトが生成された compose ファイルと `.devcontainer/.env` のプロジェクト名で `docker compose` を駆動するため（シェルが別の `COMPOSE_PROJECT_NAME` を export していても）、スコープは自動です。
 
 ```bash
 ./.devcontainer/manage.sh clean             # コンテナ + ネットワーク + ボリューム + ビルド済みイメージ

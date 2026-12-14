@@ -59,6 +59,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   warns that the plugin's files from the image are not in the container: keep
   them in the host dir, or choose another target.
 
+- Fix `.devcontainer/manage.sh` acting on another project when the shell
+  exports `COMPOSE_PROJECT_NAME`: `clean` removed that project's containers
+  while its prompt named this one. Every command now passes the project name
+  from `.devcontainer/.env` to `docker compose -p`, and stops before calling
+  Docker when that name is missing, set twice, or not a valid compose project
+  name (quoted, with a comment, CRLF): re-run `cocoon gen` to rewrite the file.
+
 - Fix the image build failing with `groupadd: group 'ubuntu' already exists`
   when `username` is the name of the base image's own uid 1000 account
   (`ubuntu` on ubuntu:24.04, `node` on the node images): that account and
