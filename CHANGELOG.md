@@ -84,7 +84,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   method the plugin does not declare, a `[plugins.options]` key it does not
   declare or an array on a single-value key, a hand-typed checksum the plugin
   cannot use, a pin or a `[plugins.options]` table on a plugin that is not
-  version_capable now stop all three with the same message naming the entry
+  version_capable now stop `cocoon gen`, `cocoon gen workspace`, `cocoon lock`
+  and `cocoon lock --check` with the same message naming the entry
   (`plugins.methods.<id>`, `plugins.options.<id>.<key>`,
   `plugins.enable.<index>`) and what the plugin declares, in your language.
   Before, `cocoon lock` recorded an undeclared `[plugins.options]` key in the

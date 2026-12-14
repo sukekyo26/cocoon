@@ -78,9 +78,9 @@ cocoon の主要な変更を記録します。フォーマットは
   プラグインが宣言していない `[plugins.methods]` の method、宣言していない
   `[plugins.options]` のキーや単一値のキーへの配列、そのプラグインでは使えない
   手書きの checksum、version_capable でないプラグインの pin や `[plugins.options]`
-  の表で、3 つとも項目（`plugins.methods.<id>`・`plugins.options.<id>.<key>`・
-  `plugins.enable.<番号>`）とプラグインが宣言しているものを言う同じ文で、使っている
-  言語で止まる。前は `cocoon lock` が宣言の無い `[plugins.options]` のキーを lock に
+  の表で、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check`
+  が項目（`plugins.methods.<id>`・`plugins.options.<id>.<key>`・`plugins.enable.<番号>`）
+  とプラグインが宣言しているものを言う同じ文で、使っている言語で止まる。前は `cocoon lock` が宣言の無い `[plugins.options]` のキーを lock に
   記録し、lock があると `cocoon gen`・`cocoon lock --check` はキーを名指さずに
   lock が古いと言っていた（exit 2）。今は exit 1 で止まる。
 
