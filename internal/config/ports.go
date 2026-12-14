@@ -19,8 +19,8 @@ import (
 // errors.Is and surface their own usage prefix without double-wrapping.
 var ErrPortShortForm = errors.New("invalid port short form")
 
-// PortShortFormPattern is the ECMA-262 regex used in workspace.schema.json
-// for `[ports].forward` short-form strings:
+// PortShortFormPattern is the ECMA-262 regex for Compose short-form port
+// strings in `[ports].forward` and `[services.<name>].ports`:
 //
 //	[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]
 //
@@ -77,14 +77,15 @@ type ComposePort struct {
 
 func (p ComposePort) IsLong() bool { return p.Long != nil }
 
-// ComposePortEntries trusts that PortsSpec.validate has already run; it
-// only normalizes the raw decoded shapes.
-func ComposePortEntries(forward []any) []ComposePort {
-	if len(forward) == 0 {
+// ComposePortEntries normalizes a ports list ([ports].forward or
+// [services.<name>].ports) and trusts that validateComposePorts has already
+// run on it (PortsSpec.validate / validateServices).
+func ComposePortEntries(ports []any) []ComposePort {
+	if len(ports) == 0 {
 		return nil
 	}
-	out := make([]ComposePort, 0, len(forward))
-	for _, raw := range forward {
+	out := make([]ComposePort, 0, len(ports))
+	for _, raw := range ports {
 		switch v := raw.(type) {
 		case string:
 			out = append(out, ComposePort{Short: v, Long: nil})
@@ -217,26 +218,23 @@ func LongFormKeyOrder() []string {
 	return append([]string{}, longFormKeyOrder...)
 }
 
-// validatePortsForward keeps the per-entry parsing alongside the normalizer.
-func validatePortsForward(a *Accumulator, forward []any) {
-	for i, raw := range forward {
+// validateComposePorts checks a Compose ports list ([ports].forward and
+// [services.<name>].ports); a is scoped to the list, so each failure is located
+// at <list>.<index>[.<key>].
+func validateComposePorts(a *Accumulator, ports []any) {
+	for i, raw := range ports {
 		idx := strconv.Itoa(i)
 		switch v := raw.(type) {
 		case string:
 			if code, args, ok := shortFormReason(v); !ok {
-				a.AddCode(code, args, "forward", idx)
+				a.AddCode(code, args, idx)
 			}
 		case map[string]any:
 			validateLongForm(a, v, idx)
 		case int, int64, float64:
-			a.AddCode(
-				"err_portfld_int_form_removed",
-				nil,
-				"forward", idx,
-			)
+			a.AddCode("err_portfld_int_form_removed", nil, idx)
 		default:
-			a.AddCode("err_portfld_must_be_string_or_table", []any{raw},
-				"forward", idx)
+			a.AddCode("err_portfld_must_be_string_or_table", []any{raw}, idx)
 		}
 	}
 }
@@ -268,7 +266,7 @@ func (e *portShortFormError) Localize(c *i18n.Catalog) string { return c.Msg(e.c
 func (*portShortFormError) Unwrap() error                     { return ErrPortShortForm }
 
 // shortFormReason returns ("", nil, true) on accept and (code, args, false) on
-// reject. Shared by ValidateShortForm and validatePortsForward so the same rule
+// reject. Shared by ValidateShortForm and validateComposePorts so the same rule
 // drives both the localized validation error and the init prompt.
 func shortFormReason(s string) (code string, args []any, ok bool) {
 	m := rxPortShortForm.FindStringSubmatch(s)
@@ -301,7 +299,7 @@ func validateLongForm(a *Accumulator, m map[string]any, idx string) {
 		return
 	}
 	if _, present := m["target"]; !present {
-		a.AddCode("err_portfld_target_required", nil, "forward", idx, "target")
+		a.AddCode("err_portfld_target_required", nil, idx, "target")
 	}
 	validateLongFormPortFields(a, m, idx)
 	validateLongFormStringField(a, m, idx, "host_ip", validateHostIP)
@@ -314,7 +312,7 @@ func rejectUnknownLongFormKeys(a *Accumulator, m map[string]any, idx string) boo
 		if _, ok := allowedLongFormKeys[k]; !ok {
 			a.AddCode("err_portfld_unknown_key",
 				[]any{k, strings.Join(longFormKeyOrder, ", ")},
-				"forward", idx)
+				idx)
 			return true
 		}
 	}
@@ -333,12 +331,12 @@ func validateLongFormPortFields(a *Accumulator, m map[string]any, idx string) {
 func validateIntPortField(a *Accumulator, v any, idx, key string) {
 	n, parsed := intField(v)
 	if !parsed {
-		a.AddCode("err_portfld_must_be_integer", nil, "forward", idx, key)
+		a.AddCode("err_portfld_must_be_integer", nil, idx, key)
 		return
 	}
 	if n < portMin || n > portMax {
 		a.AddCode("err_portfld_must_be_in_range", []any{portMin, portMax},
-			"forward", idx, key)
+			idx, key)
 	}
 }
 
@@ -352,13 +350,13 @@ func validateLongFormPublished(a *Accumulator, v any, idx string) {
 	}
 	s, ok := v.(string)
 	if !ok {
-		a.AddCode("err_portfld_published_int_or_string", nil, "forward", idx, "published")
+		a.AddCode("err_portfld_published_int_or_string", nil, idx, "published")
 		return
 	}
 	if !rxLongFormPublishedString.MatchString(s) {
 		a.AddCode("err_portfld_published_string_form",
 			[]any{s},
-			"forward", idx, "published")
+			idx, "published")
 		return
 	}
 	for _, part := range strings.Split(s, "-") {
@@ -366,7 +364,7 @@ func validateLongFormPublished(a *Accumulator, v any, idx string) {
 		if err != nil || n < portMin || n > portMax {
 			a.AddCode("err_portfld_published_port_range",
 				[]any{portMin, portMax, part},
-				"forward", idx, "published")
+				idx, "published")
 			return
 		}
 	}
@@ -383,12 +381,12 @@ func validateLongFormStringField(
 ) {
 	if v, ok := stringField(m, name); ok {
 		if code, args := check(v); code != "" {
-			a.AddCode(code, args, "forward", idx, name)
+			a.AddCode(code, args, idx, name)
 		}
 		return
 	}
 	if _, present := m[name]; present {
-		a.AddCode("err_portfld_long_form_value_string", nil, "forward", idx, name)
+		a.AddCode("err_portfld_long_form_value_string", nil, idx, name)
 	}
 }
 

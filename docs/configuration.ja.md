@@ -763,13 +763,13 @@ RUN apt-get update && apt-get install -y my-extra-pkg
 | フィールド | 型 | 必須 | 備考 |
 |---|---|---|---|
 | `image` | string | yes | OCI イメージ。空文字列不可。 |
-| `ports` | array | no | Compose のポート指定。 |
+| `ports` | array | no | [`[ports].forward`](#ports) と同じ形と決まり：短い形の文字列か、long form の表。 |
 | `env` | map | no | キーは `^[A-Za-z_][A-Za-z0-9_]*$`。 |
 | `volumes` | map | no | キーは `[A-Za-z0-9._-]` からなる。値はコンテナのパスで、[`[volumes]`](#volumes) の値と同じ決まり。予約キー `local` は不可。 |
 | `mounts` | array of tables | no | `[[mounts]]` と同形式・同じ決まり。 |
-| `command` | string or array | no | イメージの CMD を上書き。 |
+| `command` | string or array of strings | no | イメージの CMD を上書き。配列は Compose にリストで渡る。`[]` か `""` でイメージの CMD を消す。 |
 | `depends_on` | array of strings | no | 他のサイドカー名のみ。自分自身やメインサービスは不可。 |
-| `healthcheck` | table | no | Compose にそのまま転送。 |
+| `healthcheck` | table | no | Compose にそのまま転送。値は文字列・数・真偽値・配列・テーブル。TOML の日付・時刻は断る。 |
 | `restart` | string | no | `no` / `always` / `on-failure` / `unless-stopped` のいずれか。 |
 | `privileged` | bool | no | Compose `privileged:`。ホストデバイスやカーネル機能を注入するイメージ向け (例: `/dev/binder` を要する Android エミュレータ)。 |
 | `devices` | `[]string` | no | `HOST:CONTAINER[:rwm]`、両パス絶対。`[container].devices` と同形式。 |

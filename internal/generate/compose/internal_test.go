@@ -9,30 +9,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/generate"
 )
 
-func TestScalarString(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		in   any
-		want string
-	}{
-		{"string_passthrough", "hello", "hello"},
-		{"int64", int64(42), "42"},
-		{"int", 7, "7"},
-		{"float_via_fmt", 1.5, "1.5"},
-		{"nil_via_fmt", nil, "<nil>"},
-	}
-	for _, c := range cases {
-		c := c
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			if got := scalarString(c.in); got != c.want {
-				t.Errorf("scalarString(%v) = %q, want %q", c.in, got, c.want)
-			}
-		})
-	}
-}
-
 func TestAnyNode_BoolFloatSlice(t *testing.T) {
 	t.Parallel()
 	t.Run("bool_true", func(t *testing.T) {

@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/compose"
@@ -37,7 +40,7 @@ func TestGenerate_WithSidecars(t *testing.T) {
 			},
 			"cache": {
 				Image:     "redis:7-alpine",
-				Ports:     []any{6379},
+				Ports:     []any{"6379"},
 				DependsOn: []string{"db"},
 			},
 			"emu": {
@@ -79,6 +82,74 @@ func TestGenerate_WithSidecars(t *testing.T) {
 		if !strings.Contains(got, sub) {
 			t.Errorf("missing %q in:\n%s", sub, got)
 		}
+	}
+}
+
+// TestGenerate_SidecarCommandAndPortsShapes pins that a sidecar's command and
+// ports reach docker-compose.yml in the shape they were written: an array
+// command as a sequence, a table port as a long-syntax mapping, strings as
+// strings (not Go's %v rendering of a slice or map).
+func TestGenerate_SidecarCommandAndPortsShapes(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name        string
+		command     any
+		ports       []any
+		wantCommand any
+		wantPorts   []any
+	}{
+		{
+			name:        "array command and table ports",
+			command:     []any{"redis-server", "--appendonly", "yes"},
+			ports:       []any{map[string]any{"target": int64(6379), "host_ip": "127.0.0.1"}, "6380:6380"},
+			wantCommand: []any{"redis-server", "--appendonly", "yes"},
+			wantPorts:   []any{map[string]any{"target": 6379, "host_ip": "127.0.0.1"}, "6380:6380"},
+		},
+		{
+			name:        "string command",
+			command:     "redis-server --appendonly yes",
+			ports:       []any{map[string]any{"target": int64(80), "published": "8000-8010", "protocol": "udp"}},
+			wantCommand: "redis-server --appendonly yes",
+			wantPorts:   []any{map[string]any{"target": 80, "published": "8000-8010", "protocol": "udp"}},
+		},
+		{
+			name:        "empty array command",
+			command:     []any{},
+			wantCommand: []any{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := &config.Workspace{
+				Container: config.ContainerSpec{
+					ServiceName: "dev", Username: "dev", Image: "ubuntu", ImageVersion: "24.04",
+				},
+				Plugins: config.PluginsSpec{Enable: []string{}},
+				Services: map[string]config.SidecarService{
+					"db": {Image: "redis:7", Command: tc.command, Ports: tc.ports},
+				},
+			}
+			ctx := &generate.WorkspaceContext{
+				WS: ws, PluginsFS: nil, Plugins: map[string]*plugin.Plugin{}, Warnings: warn.New(),
+			}
+			got, err := compose.Generate(ctx, compose.Options{
+				Plugins: map[string]*plugin.Plugin{}, Warnings: warn.New(),
+			})
+			require.NoError(t, err)
+			var doc struct {
+				Services map[string]map[string]any `yaml:"services"`
+			}
+			require.NoError(t, yaml.Unmarshal([]byte(got), &doc))
+			db, ok := doc.Services["db"]
+			require.True(t, ok, "no db service in:\n%s", got)
+			require.Equal(t, tc.wantCommand, db["command"])
+			if tc.wantPorts == nil {
+				require.NotContains(t, db, "ports")
+				return
+			}
+			require.Equal(t, tc.wantPorts, db["ports"])
+		})
 	}
 }
 
