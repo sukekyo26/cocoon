@@ -371,8 +371,8 @@ fi
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
-# Files only their owner may read in a synced volume, a volume mounted below
-# it, and a dir a root step makes in it, for the image-sync checks after the
+# Files only their owner may read in a synced volume, a file a bind mount
+# below it hides, and a dir a root step makes in it, for the image-sync checks after the
 # sudo checks below.
 cat >>cocoon.toml <<'EOF_DOCKERFILE'
 
@@ -891,10 +891,10 @@ esac
 # rebuild: make the ~/.local volume look like an older image's (stale stamp,
 # a file missing) and restart. The entrypoint must extract the root-owned
 # snapshot as the remapped user, keep the owner-only modes, warn about
-# nothing, and record the image's stamp. The bind mount below ~/.local holds
-# a marker instead of the image's file; the copy must leave it as it is.
+# nothing, and record the image's stamp. The bind mount below ~/.local hides
+# the image's nested/img and holds a marker; the copy must write nothing there.
 docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
-  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested/img && touch ~/.local/share/cocoon-e2e/nested/marker'
+  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec && touch ~/.local/share/cocoon-e2e/nested/marker'
 docker compose -f .devcontainer/docker-compose.yml restart dev
 sync_state=""
 sync_want="700 $host_uid 600 $host_uid nested-untouched "
