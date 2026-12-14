@@ -33,6 +33,13 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- `username` をベースイメージの uid 1000 のアカウントと同じ名前にすると
+  (ubuntu:24.04 の `ubuntu`、node のイメージの `node`)、イメージのビルドが
+  `groupadd: group 'ubuntu' already exists` で失敗していたのを修正。その
+  アカウントとホームを先に消し、ほかの名前と同じに `[[container.skel]]` の
+  ファイルからホームを作る。イメージが別の id で使う名前
+  (`root`・`daemon`・`users`) では、別の `username` を選ぶよう言ってビルドが止まる。
+
 - `rtk` プラグインの `binary` の method が、rtk 1.0.0 以降（`latest` を含む）で
   `~/.local/bin` に `rtk` と並べて `LICENSE`・`LICENSE-ENGINE` を置いていたのを
   修正。今は `rtk` だけを展開する。前に置かれたファイルは `~/.local` のボリュームに
