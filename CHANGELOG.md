@@ -118,6 +118,22 @@ adheres to [Semantic Versioning](https://semver.org/).
   gen` now warns with the entry and the volume; `~/.local` and the plugin
   volumes refreshed from the image are not warned about.
 
+- Fix `cocoon gen` writing a docker-compose.yml whose top-level volumes clash:
+  a `[volumes]` key or a plugin's volume equal to a sidecar's
+  `<sidecar>_<key>` (or two sidecars', such as `a`'s `b_c` and `a_b`'s `c`)
+  gave one key twice and docker compose could not read the file, and a sidecar
+  volume whose Docker name equals one of the main service's (sidecar `app_db`'s
+  `a` and `[volumes]` `db_a` with `service_name = "app"`) silently shared
+  one volume. `cocoon gen` now stops with the entry and the other volume. The
+  errors for a `[volumes]` key cocoon uses itself (`local`, `cocoon`), a
+  `[volumes]` key equal to a plugin's volume, two plugins with one volume name,
+  and a volume on `~/.local`, `~/.cocoon` or `~/.image-sync` now name the
+  entry and come in the user's language. A `[volumes]` entry at a plugin
+  volume's place now merges into it with a warning even when its key is the
+  volume name of that or another enabled plugin (`[volumes] aws =
+  "/home/${USERNAME}/.gcloud"` with `aws-cli` and `gcloud` enabled); this
+  was an error before.
+
 ## [0.20.1] - 2026-12-14
 
 ### Added

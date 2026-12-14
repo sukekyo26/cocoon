@@ -1,8 +1,9 @@
 package plugin
 
-// Volume holds a single (PluginName, VolumeName, MountPath) tuple derived
-// from `[install].volumes` of a plugin.
+// Volume holds a single (PluginID, PluginName, VolumeName, MountPath) tuple
+// derived from `[install].volumes` of a plugin.
 type Volume struct {
+	PluginID   string // the id in [plugins].enable
 	PluginName string
 	VolumeName string
 	MountPath  string
@@ -24,6 +25,7 @@ func GetVolumes(enabled []string, plugins map[string]*Plugin) []Volume {
 		}
 		for _, path := range p.Install.Volumes {
 			out = append(out, Volume{
+				PluginID:   id,
 				PluginName: name,
 				VolumeName: DeriveVolumeName(path),
 				MountPath:  path,
