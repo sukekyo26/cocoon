@@ -546,3 +546,43 @@ func TestGenerate_VolumePathsCompareExpanded(t *testing.T) {
 		}
 	})
 }
+
+// TestGenerate_RejectsVolumeOverHome pins that a [volumes] value at or above
+// the home is an error: a named volume takes the image's files only while it
+// is empty, so the rc, skel files and ~/.image-sync would stay old. Values are
+// compared expanded and by whole path segments.
+func TestGenerate_RejectsVolumeOverHome(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, value string
+		refused     bool
+	}{
+		{name: "home", value: "/home/" + dollarUser, refused: true},
+		{name: "home-trailing-slash", value: "/home/" + dollarUser + "/", refused: true},
+		{name: "home-literal", value: "/home/u", refused: true},
+		{name: "above-home", value: "/home", refused: true},
+		{name: "dir-in-home", value: home(".my-tool")},
+		{name: "plugin-dir-in-home", value: home(".config")},
+		{name: "prefix-not-parent", value: "/home/ux"},
+		{name: "other-home", value: "/home/other"},
+		{name: "outside-home", value: "/opt/data"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			ws.Volumes = map[string]string{"data": tc.value}
+			r := runOverlap(t, ws, "")
+			if !tc.refused {
+				if r.err != nil {
+					t.Fatalf("Generate() error = %v, want nil", r.err)
+				}
+				return
+			}
+			errs := fieldErrors(t, r.err)
+			if !hasFieldError(errs, "err_mount_volume_covers_home", "volumes.data") {
+				t.Errorf("errors = %+v, want err_mount_volume_covers_home at volumes.data", errs)
+			}
+		})
+	}
+}

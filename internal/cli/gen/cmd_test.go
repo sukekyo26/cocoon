@@ -1259,3 +1259,35 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 		})
 	}
 }
+
+// TestGen_RejectsVolumeOverHome pins that a [volumes] value covering the home
+// stops gen before any file is written, naming the entry.
+func TestGen_RejectsVolumeOverHome(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[volumes]\nhome = \"/home/${USERNAME}\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "volumes.home: /home/alice covers the whole home") {
+		t.Errorf("error does not name the entry and value: %q", err.Error())
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+	}
+}
