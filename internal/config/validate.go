@@ -1110,18 +1110,65 @@ func (m *Mount) validate(a *Accumulator) {
 
 // validateMount checks a bind mount that goes into the compose short syntax
 // "<source>:<target>": a : in source ends the host path early, and a source
-// that does not start like a path (/, ., ~, or a $ the docs let compose
-// expand) is read as a volume name.
+// that does not start like a path (/, ., ~, or a ${…} / $NAME the docs let
+// compose expand) is read as a volume name. Compose expands before it splits,
+// so a : or a start that an expansion brings in is left to the user.
 func validateMount(a *Accumulator, source, target string) {
 	switch {
 	case source == "":
 		a.AddCode("err_field_source_empty", nil, "source")
-	case strings.Contains(source, ":"):
+	case colonOutsideInterpolation(source):
 		a.AddCode("err_field_mount_source_colon", []any{source}, "source")
-	case !strings.ContainsAny(source[:1], "/.~$"):
+	case !strings.ContainsAny(source[:1], "/.~$") || strings.HasPrefix(source, "$$"):
 		a.AddCode("err_field_mount_source_not_path", []any{source, source}, "source")
 	}
 	checkContainerPath(a, target, "target")
+}
+
+// colonOutsideInterpolation reports a : that docker compose keeps literally:
+// one outside ${…} (nested braces counted) and $NAME. $$ is a literal $, and
+// an unclosed ${ is literal text to its end.
+func colonOutsideInterpolation(s string) bool {
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == ':':
+			return true
+		case s[i] != '$' || i+1 == len(s):
+		case s[i+1] == '$':
+			i++
+		case s[i+1] == '{':
+			if end := closingBrace(s, i+2); end >= 0 {
+				i = end
+			}
+		default:
+			for i+1 < len(s) && isEnvNameByte(s[i+1]) {
+				i++
+			}
+		}
+	}
+	return false
+}
+
+// closingBrace returns the index of the } that closes a ${ whose body starts
+// at from, or -1 when it is not closed.
+func closingBrace(s string, from int) int {
+	depth := 1
+	for j := from; j < len(s); j++ {
+		switch {
+		case s[j] == '{' && s[j-1] == '$':
+			depth++
+		case s[j] == '}':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		}
+	}
+	return -1
+}
+
+func isEnvNameByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }
 
 func (h *HomeFilesSpec) validate(a *Accumulator) {

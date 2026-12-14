@@ -1286,6 +1286,17 @@ func TestValidate_MountSources(t *testing.T) {
 		{"/abs/x", "", nil},
 		{"$HOME/x", "", nil},
 		{"${HOME}/x", "", nil},
+		{"${HOME:?x}/a", "", nil},
+		{"${HOME:?HOME must be set on the host}/a", "", nil},
+		{"${D:-./d}", "", nil},
+		{"${D:-${E:-./a}}/x", "", nil},
+		{"${D:-./a:b}", "", nil}, // a : the expansion brings in is left to the user
+		{"$HOME:x", colon, []any{"$HOME:x"}},
+		{"${HOME:?x}/a:b", colon, []any{"${HOME:?x}/a:b"}},
+		{"${HOME:?x", colon, []any{"${HOME:?x"}},
+		{"$${D}:x", colon, []any{"$${D}:x"}},
+		{"./$${D:x}", colon, []any{"./$${D:x}"}}, // $$ is a literal $, so no ${…} here
+		{"$$HOME/x", notPath, []any{"$$HOME/x", "$$HOME/x"}},
 		{"", "err_field_source_empty", nil},
 		{"./a:b", colon, []any{"./a:b"}},
 		{`C:\x`, colon, []any{`C:\x`}},

@@ -622,7 +622,7 @@ DEBUG          = "1"
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `source` | string | yes | ホスト側パス。`/`・`.`・`~`・`$` のどれかで始める（ほかの値は Docker Compose が volume の名前と読む）。`:` は不可（Docker Compose がホストのパスの終わりと読む）。 |
+| `source` | string | yes | ホスト側パス。`/`・`.`・`~`・`$` のどれかで始める（ほかの値は Docker Compose が volume の名前と読む）。`${…}` の外の `:` は不可（Docker Compose がホストのパスの終わりと読む）。Docker Compose は `${…}` を展開してからパスを読むので、展開で入る `:` や先頭は検査されない。 |
 | `target` | string | yes | コンテナ側パス。[`[volumes]`](#volumes) の値と同じ決まり：絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可。 |
 | `readonly` | bool | no | デフォルト `false`。 |
 

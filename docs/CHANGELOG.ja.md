@@ -28,7 +28,7 @@ cocoon の主要な変更を記録します。フォーマットは
   - `.` で始まる `[volumes]` のキー（Docker Compose が volume でなくホストの
     パス `.devcontainer/<キー>` をマウントしていた）と、空白・`:`・`$` を含む
     キー。サイドカーの `volumes` のキーの同じ文字も。
-  - `[[mounts]]`・サイドカーの `mounts` の `source` の `:`（Docker Compose が
+  - `[[mounts]]`・サイドカーの `mounts` の `source` の、`${…}` の外の `:`（Docker Compose が
     残りをコンテナのパスと読んでいた）と、`/`・`.`・`~`・`$` のどれでも
     始まらない `source`（Docker Compose がその名前の volume をマウントしていた）。
 

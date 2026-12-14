@@ -631,7 +631,7 @@ Extra bind mounts from host to container. Repeatable.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `source` | string | yes | Host path, starting with `/`, `.`, `~` or `$` (Docker Compose reads any other value as a volume name). No `:`, which Docker Compose reads as the end of the host path. |
+| `source` | string | yes | Host path, starting with `/`, `.`, `~` or `$` (Docker Compose reads any other value as a volume name). No `:` outside `${…}`, which Docker Compose reads as the end of the host path. Docker Compose expands `${…}` before it reads the path, so a `:` or a start that the expansion brings in is not checked. |
 | `target` | string | yes | Container path, by the rule of the [`[volumes]`](#volumes) values: absolute, segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only, no empty, `.` or `..` segment. |
 | `readonly` | bool | no | Default `false`. |
 

@@ -28,9 +28,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   - a `[volumes]` key that starts with `.` (Docker Compose mounted the host
     path `.devcontainer/<key>` instead of a volume) or holds a space, `:` or
     `$`, and the same characters in a sidecar's `volumes` key;
-  - a `:` in a `[[mounts]]` or sidecar `mounts` `source` (Docker Compose
-    took the rest as the container path), and a `source` that does not start
-    with `/`, `.`, `~` or `$` (Docker Compose mounted a volume of that name).
+  - a `:` outside `${…}` in a `[[mounts]]` or sidecar `mounts` `source`
+    (Docker Compose took the rest as the container path), and a `source` that
+    does not start with `/`, `.`, `~` or `$` (Docker Compose mounted a volume
+    of that name).
 
 ## [0.20.1] - 2026-12-14
 
