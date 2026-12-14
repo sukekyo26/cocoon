@@ -163,13 +163,20 @@ func fieldError(loc []string, code string, args ...any) *config.FieldError {
 // one turns up.
 var imageSystemDirs = []string{"/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64"}
 
+// dpkgDir is apt's record of the installed packages. A volume at, above or in
+// it keeps the first image's record, so the packages a rebuilt image adds are
+// on disk but unknown to apt and dpkg. /var around it also holds data dirs
+// (/var/lib/docker), so only this dir and the ones above it are refused.
+const dpkgDir = "/var/lib/dpkg"
+
 // checkVolumesCoverImage refuses a [volumes] entry over what the image build
 // writes: a named volume takes the image's files only while it is empty, so
 // after the first start a rebuilt image no longer reaches what is below it.
 // At or above the home that is the rc, the skel files and the ~/.image-sync
 // snapshots (and so ~/.local); at or in a system dir, the packages and cocoon's
-// setup. Plugin volumes are always below the home (plugin validation), and
-// binds are left as they are: they hide the image from the first start.
+// setup; at, above or in /var/lib/dpkg, apt's record of the packages. Plugin
+// volumes are always below the home (plugin validation), and binds are left as
+// they are: they hide the image from the first start.
 func checkVolumesCoverImage(ctx *generate.WorkspaceContext, entries []mountEntry) []config.FieldError {
 	home := "/home/" + ctx.Username()
 	var errs []config.FieldError
@@ -179,6 +186,10 @@ func checkVolumesCoverImage(ctx *generate.WorkspaceContext, entries []mountEntry
 		}
 		if under(home, e.target) {
 			errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_home", e.target))
+			continue
+		}
+		if under(dpkgDir, e.target) || under(e.target, dpkgDir) {
+			errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_dpkg", e.target))
 			continue
 		}
 		for _, d := range imageSystemDirs {

@@ -112,7 +112,10 @@ cocoon の主要な変更を記録します。フォーマットは
 - `[volumes]` の値が `/etc`・`/usr` かその中（と `/bin`・`/sbin`・`/lib`・`/lib64`）でも
   `cocoon gen` が通していた不具合を修正。最初の起動の後は、ビルドがそこに書く物
   （パッケージ・ユーザー・cocoon の entrypoint、`PATH` とログインのファイル）が、
-  作り直したイメージから届かなかった。`cocoon gen` がその項を名指して止まる。
+  作り直したイメージから届かなかった。`/var/lib/dpkg` か、その上（`/var`・`/var/lib`）
+  かその中も同じで、作り直したイメージが足したパッケージのファイルはあっても apt の
+  記録に無かった。`cocoon gen` がその項を名指して止まる。`/var` の中のほかの
+  ディレクトリ（`/var/lib/docker` など）は今までどおり通る。
 
 - `[[container.skel]]` のファイルが名前付きボリューム（`[volumes]` の項、starship の
   `~/.config` のようなプラグインのボリューム、`~/.cocoon`）の中に入っても、`cocoon gen`

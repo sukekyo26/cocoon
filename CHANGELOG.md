@@ -122,8 +122,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Fix `cocoon gen` accepting a `[volumes]` value that is `/etc` or `/usr` or
   inside them (and `/bin`, `/sbin`, `/lib`, `/lib64`). After the first start
   a rebuilt image no longer reached what the build writes there: packages, the
-  user account and cocoon's entrypoint, `PATH` and login files. `cocoon gen`
-  now stops with the entry named.
+  user account and cocoon's entrypoint, `PATH` and login files. The same goes
+  for `/var/lib/dpkg`, a dir above it (`/var`, `/var/lib`) or inside it: the
+  packages a rebuilt image added were on disk but missing from apt's record.
+  `cocoon gen` now stops with the entry named; other dirs in `/var`, such as
+  `/var/lib/docker`, are still fine.
 
 - Fix `cocoon gen` saying nothing when a `[[container.skel]]` file lands in a
   named volume (a `[volumes]` entry, a plugin's volume such as starship's
