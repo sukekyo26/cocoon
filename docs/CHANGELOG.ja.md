@@ -8,6 +8,14 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- `cocoon gen` が読めない設定ファイル（未知のテーブルとキー、型の誤った値、
+  廃止した最上位の `[shell]` と `[plugins.versions]`、TOML として読めない文）では、
+  `cocoon plugin pin --write` も gen と同じく止まるよう変更。gen と同じ誤りを出して
+  exit 1 で終わり、ファイルは変えない。今までは最初の 3 つでファイルを書き換え、
+  `[plugins.versions]` と TOML として読めない文では独自の誤りを exit 2 で出していた。
+  空の `username` のように gen の検査が断る値は今までどおり通すので、誤った pin は
+  `--write` で直せる。
+
 - `[env]`・`[container.env]`・`[container.shell.env]`・プラグインの
   `[install.env]` で、`COMPOSE_*` の名前と `CONTAINER_SERVICE_NAME`、
   （もう断っていた `[container.env]`・`[install.env]` のほかでも）`HOME`・`USER`・`USERNAME`・
