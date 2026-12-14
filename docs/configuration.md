@@ -612,11 +612,13 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow the same rule.
 
-The image makes the dir a volume is mounted on owned by the user, outside the home too: a value that names a system dir `cocoon gen` accepts (such as `/var`, `/tmp` or `/root`) changes that dir's owner.
+The image makes the dir a volume is mounted on owned by the user, outside the home too: a value that names a system dir `cocoon gen` accepts (such as `/tmp` or `/root`) changes that dir's owner.
 
 `cocoon gen` refuses a value that is the home itself or a dir above it (`/home/${USERNAME}`, `/home`). Docker fills a named volume from the image only while the volume is empty, so after the first start a rebuilt image would no longer reach the home: the shell's rc file, the [`[[container.skel]]`](#containerskel) files and the image-sync copies into `~/.local` and plugin volumes would stay as the first image left them. Name only the dirs to keep, such as `/home/${USERNAME}/.my-tool`.
 
 `cocoon gen` also refuses a value that is `/etc` or `/usr` or inside them (`/etc/cocoon`, `/usr/local/bin`), and `/bin`, `/sbin`, `/lib` and `/lib64`, which lead into `/usr` on most base images. The image build writes there: packages, the user account and cocoon's setup (the entrypoint, the `PATH` and login files). For the same reason, a rebuilt image would no longer reach them. Keep volumes to data dirs, such as `/var/lib/docker` or a dir in the home.
+
+`cocoon gen` also refuses `/var/lib/dpkg`, a dir above it (`/var`, `/var/lib`) or inside it. apt records the installed packages there, so after the first start the packages a rebuilt image adds would be on disk but missing from that record, and apt and dpkg would treat them as not installed. Other dirs in `/var`, such as `/var/lib/docker` or `/var/log`, are fine.
 
 The image creates the dirs on the way to each mount under the home (a volume, a `[[mounts]]` target, a `[home_files]` file, the workspace) owned by the user. A volume that already exists keeps the dirs Docker makes in it for a mount added later root-owned: recreate the volume (`.devcontainer/manage.sh clean volumes`, which deletes its data) or `chown` them with `docker exec -u root`.
 
