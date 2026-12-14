@@ -458,7 +458,7 @@ type PluginsSpec struct {
 // it is nil when no extra keys are set. ExtraArrays is the subset of those
 // keys the config file wrote as a TOML array: the array is already joined
 // into Extra here, but the plugin manifest is not available at load time, so
-// the generator uses this set to reject an array on a knob the plugin did not
+// plugin.CheckSettings uses this set to reject an array on a knob the plugin did not
 // declare with list = true.
 type PluginVersionOverride struct {
 	Spec          string

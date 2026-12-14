@@ -371,8 +371,8 @@ enable = [
 `cocoon plugin pin <id> <ref> --write` がこの要素を upsert する。
 フラグ詳細は `docs/commands.ja.md` 参照。
 
-`version_capable = false` のプラグインは pin できない。`cocoon gen` は
-そのプラグインの `<id>=<version>` 要素を拒否し、`cocoon plugin pin`
+`version_capable = false` のプラグインは pin できない。`cocoon gen` と
+`cocoon lock` はそのプラグインの `<id>=<version>` 要素で止まり、`cocoon plugin pin`
 もエントリを出力しない。
 
 ### サブコンポーネントバージョン（`[install.extra_versions]`）
@@ -434,10 +434,10 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 ```
 
 `[install.extra_versions]` で宣言されていないキーが書かれていると
-`cocoon gen` は `ErrUnknownExtraVersion` で拒否する（typo
+`cocoon gen` と `cocoon lock` はそのキー（`plugins.options.<id>.<key>`）を名指して止まる（typo
 （例: `api_levle = "..."`）が default に落ちないようにするため）。
-`list = true` で宣言されていないキーに配列を書いた場合も同様に拒否される
-（`ErrInvalidVersionOverride`）。複数トークンに連結された値が黙って通ることはない。
+`list = true` で宣言されていないキーに配列を書いた場合も同様に止まる。
+複数トークンに連結された値が黙って通ることはない。
 `cocoon plugin pin <id> <ref> --write` は `enable` 配列のバージョン pin
 のみを書き換え、プラグインの `[plugins.options]` エントリには触らない。
 

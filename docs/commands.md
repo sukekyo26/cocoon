@@ -316,7 +316,7 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 
 **Gotchas:**
 
-- A pin only makes sense for plugins whose `[version].version_capable = true`. The element's version is ignored at `gen` time for non-version-capable plugins.
+- A pin only makes sense for plugins whose `[version].version_capable = true`. For any other plugin, such an element stops `cocoon gen` and `cocoon lock`.
 - Checksums are not pinned here. They are recorded in `cocoon.lock` by `cocoon lock`; until then the install script's fallback verifies each download against the checksum the upstream publishes with the release.
 - `--write` requires a discoverable config file from cwd; without `--write`, the command works from anywhere because it only resolves the layered FS for id validation.
 - `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, dotted keys such as `plugins.enable = …`, `[[plugins]]`), lists an id twice in `enable`, or is not valid TOML, `--write` refuses with a usage error that names the key, the line and the form to write instead, and leaves the file unchanged.

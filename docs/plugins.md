@@ -396,8 +396,8 @@ enable = [
 See `docs/commands.md` for the full flag list.
 
 A plugin where `version_capable = false` cannot be pinned: `cocoon gen`
-rejects an `<id>=<version>` element for it, and `cocoon plugin pin`
-refuses to emit one.
+and `cocoon lock` stop on an `<id>=<version>` element for it, and
+`cocoon plugin pin` refuses to emit one.
 
 ### Subcomponent versions (`[install.extra_versions]`)
 
@@ -463,12 +463,11 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 ```
 
 Keys that are **not** declared under the plugin's
-`[install.extra_versions]` are rejected by `cocoon gen` with
-`ErrUnknownExtraVersion` so a typo (`api_levle = "..."`) does not
-silently fall through to the default. An array written for a key the
-plugin did **not** declare with `list = true` is rejected the same way
-(`ErrInvalidVersionOverride`), rather than silently joining into a
-multi-token value. `cocoon plugin pin <id> <ref>
+`[install.extra_versions]` stop `cocoon gen` and `cocoon lock`, naming
+the key (`plugins.options.<id>.<key>`), so a typo (`api_levle = "..."`)
+does not silently fall through to the default. An array written for a key
+the plugin did **not** declare with `list = true` stops them the same way,
+rather than silently joining into a multi-token value. `cocoon plugin pin <id> <ref>
 --write` rewrites only the version pin in the `enable` array — it leaves
 the plugin's `[plugins.options]` entry untouched.
 
