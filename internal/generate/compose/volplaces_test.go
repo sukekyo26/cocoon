@@ -1,0 +1,97 @@
+package compose_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/generate"
+	"github.com/sukekyo26/cocoon/internal/generate/compose"
+)
+
+// TestCheckVolumePlaces pins which [volumes] values CheckVolumePlaces refuses:
+// inside a volume of cocoon's or of an enabled plugin, at or inside
+// ~/.image-sync, at a reserved place, the workspace or the shell's rc file.
+// A value at a plugin volume, above or inside the workspace, or clear of them
+// all passes.
+func TestCheckVolumePlaces(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, value, code, arg string
+		plugins                []string
+		shell, mountRoot, dir  string
+	}{
+		{name: "local", value: home(".local"), code: "err_mount_reserved"},
+		{name: "cocoon", value: home(".cocoon"), code: "err_mount_reserved"},
+		{name: "image-sync", value: home(".image-sync"), code: "err_mount_reserved"},
+		{name: "image-sync-files", value: home(".image-sync/files"), code: "err_mount_reserved"},
+		{name: "inside-local", value: home(".local/share"), code: "err_volume_inside_cocoon_volume", arg: "~/.local"},
+		{name: "inside-cocoon", value: home(".cocoon/x"), code: "err_volume_inside_cocoon_volume", arg: "~/.cocoon"},
+		{name: "inside-local-literal-user-slash", value: "/home/u/.local/share/", code: "err_volume_inside_cocoon_volume", arg: "~/.local"},
+		{name: "localx", value: home(".localx")},
+		{name: "local2-below", value: home(".local2/x")},
+		{name: "inside-refresh-plugin", value: home(".bun/install/cache"), plugins: []string{"bun"}, code: "err_volume_inside_plugin_volume", arg: "~/.bun"},
+		{name: "inside-plugin", value: home(".config/foo"), plugins: []string{"gh"}, code: "err_volume_inside_plugin_volume", arg: "~/.config"},
+		{name: "inside-disabled-plugin", value: home(".config/foo")},
+		{name: "at-refresh-plugin", value: home(".bun"), plugins: []string{"bun"}},
+		{name: "at-plugin", value: home(".config"), plugins: []string{"gh"}},
+		{name: "rc-bash", value: home(".bashrc"), code: "err_volume_rc_file", arg: "~/.bashrc"},
+		{name: "rc-zsh", value: home(".zshrc"), shell: "zsh", code: "err_volume_rc_file", arg: "~/.zshrc"},
+		{name: "rc-fish", value: home(".cocoonrc.fish"), shell: "fish", code: "err_volume_rc_file", arg: "~/.cocoonrc.fish"},
+		{name: "other-shell-rc-bash", value: home(".zshrc")},
+		{name: "other-shell-rc-fish", value: home(".bashrc"), shell: "fish"},
+		{name: "workspace-nested", value: home("workspace/dev"), code: "err_mount_same_target", arg: "workspace.dir"},
+		{name: "workspace-parent-mount", value: home("workspace"), mountRoot: "..", code: "err_mount_same_target", arg: "workspace.dir"},
+		{name: "above-workspace-nested", value: home("workspace")},
+		{name: "above-workspace-dir", value: home("src"), dir: "src/app"},
+		{name: "inside-workspace", value: home("workspace/dev/node_modules")},
+		{name: "own-dir", value: home(".my-tool")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			ws.Plugins.Enable = tc.plugins
+			ws.Volumes = map[string]string{"data": tc.value}
+			if tc.shell != "" {
+				ws.Container.Shell = &config.ContainerShellSpec{Default: &tc.shell}
+			}
+			if tc.mountRoot != "" || tc.dir != "" {
+				ws.Workspace = &config.WorkspaceSpec{MountRoot: tc.mountRoot, Dir: tc.dir}
+			}
+			ctx := &generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}
+			err := compose.CheckVolumePlaces(ctx)
+			if tc.code == "" {
+				if err != nil {
+					t.Fatalf("CheckVolumePlaces() = %v, want nil", err)
+				}
+				return
+			}
+			errs := fieldErrors(t, err)
+			if len(errs) != 1 || errs[0].Code != tc.code || strings.Join(errs[0].Loc, ".") != "volumes.data" {
+				t.Fatalf("errors = %+v, want one %s at volumes.data", errs, tc.code)
+			}
+			if errs[0].Args[0] != tc.value {
+				t.Errorf("first arg = %v, want the value as written %q", errs[0].Args[0], tc.value)
+			}
+			if tc.arg != "" && errs[0].Args[1] != tc.arg {
+				t.Errorf("second arg = %v, want %q", errs[0].Args[1], tc.arg)
+			}
+			if tc.code == "err_volume_inside_plugin_volume" && errs[0].Args[2] != tc.plugins[0] {
+				t.Errorf("plugin arg = %v, want the id %q", errs[0].Args[2], tc.plugins[0])
+			}
+		})
+	}
+}
+
+// TestCheckVolumePlaces_ReportsEachValue pins one error per refused value, in
+// name order, so the CLI summary counts them like other config errors.
+func TestCheckVolumePlaces_ReportsEachValue(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.Volumes = map[string]string{"b": home(".local/x"), "a": home(".bashrc"), "ok": home(".my-tool")}
+	errs := fieldErrors(t, compose.CheckVolumePlaces(&generate.WorkspaceContext{WS: ws, ConfigPath: "cocoon.toml"}))
+	if len(errs) != 2 || strings.Join(errs[0].Loc, ".") != "volumes.a" || strings.Join(errs[1].Loc, ".") != "volumes.b" {
+		t.Fatalf("errors = %+v, want volumes.a then volumes.b", errs)
+	}
+}

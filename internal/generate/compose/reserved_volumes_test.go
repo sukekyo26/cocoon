@@ -33,37 +33,6 @@ func TestGenerate_RejectsReservedCustomVolume(t *testing.T) {
 	}
 }
 
-func TestGenerate_RejectsCustomVolumeOnReservedMountPath(t *testing.T) {
-	t.Parallel()
-	// A volume with an allowed name but pointing at a path cocoon
-	// already mounts unconditionally would otherwise emit two compose
-	// volume entries for the same target — docker compose v2 fails or
-	// silently overrides one of them. Reject at gen time instead.
-	for _, path := range []string{
-		"/home/${USERNAME}/.local",
-		"/home/${USERNAME}/.cocoon",
-		"/home/${USERNAME}/.image-sync",
-	} {
-		ws := &config.Workspace{
-			Container: config.ContainerSpec{
-				ServiceName:  "dev",
-				Username:     "u",
-				Image:        "ubuntu",
-				ImageVersion: "26.04",
-			},
-			Volumes: map[string]string{
-				"my_state": path,
-			},
-		}
-		ctx := &generate.WorkspaceContext{WS: ws, ConfigPath: "cocoon.toml"}
-		warns := warn.New()
-		_, err := compose.Generate(ctx, compose.Options{Warnings: warns})
-		if errs := fieldErrors(t, err); !hasFieldError(errs, "err_mount_reserved", "volumes.my_state") {
-			t.Errorf("custom volume target %q: errors = %+v, want err_mount_reserved at volumes.my_state", path, errs)
-		}
-	}
-}
-
 func TestGenerate_RejectsPluginsWithCollidingDerivedVolumeNames(t *testing.T) {
 	t.Parallel()
 	// DeriveVolumeName takes the path basename and trims a leading dot,

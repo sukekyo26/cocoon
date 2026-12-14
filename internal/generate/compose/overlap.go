@@ -36,10 +36,11 @@ const (
 
 // mountEntry is one runtime mount (or reserved place) of the main service.
 type mountEntry struct {
-	target string // WorkspaceContext.ContainerPath of the mount target
-	kind   mountKind
-	loc    []string // config key; nil for reserved places and plugin volumes
-	plugin string   // plugin name of a kindPluginVolume
+	target   string // WorkspaceContext.ContainerPath of the mount target
+	kind     mountKind
+	loc      []string // config key; nil for reserved places and plugin volumes
+	plugin   string   // plugin name of a kindPluginVolume
+	pluginID string   // plugin id of a kindPluginVolume, as [plugins].enable names it
 }
 
 func (e mountEntry) key() string { return strings.Join(e.loc, ".") }
@@ -63,7 +64,7 @@ func under(p, base string) bool {
 }
 
 func newEntry(target string, kind mountKind, loc []string, pluginName string) mountEntry {
-	return mountEntry{target: target, kind: kind, loc: loc, plugin: pluginName}
+	return mountEntry{target: target, kind: kind, loc: loc, plugin: pluginName, pluginID: ""}
 }
 
 // collectMounts lists every runtime mount of the main service in the order
@@ -77,7 +78,9 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 		out = append(out, newEntry(dockerSocketPath, kindDockerSocket, []string{"container", "docker_socket"}, ""))
 	}
 	for _, pv := range pluginVols {
-		out = append(out, newEntry(ctx.ContainerPath(pv.MountPath), kindPluginVolume, nil, pv.PluginName))
+		e := newEntry(ctx.ContainerPath(pv.MountPath), kindPluginVolume, nil, pv.PluginName)
+		e.pluginID = pv.PluginID
+		out = append(out, e)
 	}
 	vols := ctx.CustomVolumes()
 	for _, name := range slices.Sorted(maps.Keys(vols)) {
@@ -91,6 +94,62 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 		out = append(out, newEntry(ctx.ContainerPath(m.Target), kindHomeFile, loc, ""))
 	}
 	return out
+}
+
+// CheckVolumePlaces refuses a [volumes] value inside a volume of cocoon's
+// (~/.local, ~/.cocoon) or of an enabled plugin, at or inside ~/.image-sync,
+// at a reserved place or the workspace, or at the shell's rc file (a volume
+// cannot sit on a file). A value at a plugin volume is left to the volume
+// merge. Every command that loads a workspace calls it (cli/generate
+// LoadContext), so they stop on the same values.
+func CheckVolumePlaces(ctx *generate.WorkspaceContext) error {
+	home := "/home/" + ctx.Username()
+	rc := path.Clean(home + "/" + ctx.RCFilePath())
+	entries := collectMounts(ctx, plugin.GetVolumes(ctx.EnabledPlugins(), ctx.Plugins))
+	var errs []config.FieldError
+	for _, v := range entries {
+		if v.kind != kindVolume {
+			continue
+		}
+		written := ctx.CustomVolumes()[v.loc[1]]
+		if e := volumePlaceError(v, written, home, rc, entries); e != nil {
+			errs = append(errs, *e)
+		}
+	}
+	if len(errs) > 0 {
+		return &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
+	}
+	return nil
+}
+
+// volumePlaceError returns the first rule [volumes] entry v breaks, or nil.
+func volumePlaceError(v mountEntry, written, home, rc string, entries []mountEntry) *config.FieldError {
+	if v.target == rc {
+		return fieldError(v.loc, "err_volume_rc_file", written, "~"+strings.TrimPrefix(rc, home))
+	}
+	for _, e := range entries {
+		inside := v.target != e.target && under(v.target, e.target)
+		switch e.kind {
+		case kindReserved:
+			if inside && e.target != home+"/.image-sync" {
+				return fieldError(v.loc, "err_volume_inside_cocoon_volume", written, "~"+strings.TrimPrefix(e.target, home))
+			}
+			if inside || v.target == e.target {
+				return fieldError(v.loc, "err_mount_reserved", written)
+			}
+		case kindPluginVolume:
+			if inside {
+				place := "~" + strings.TrimPrefix(e.target, home)
+				return fieldError(v.loc, "err_volume_inside_plugin_volume", written, place, e.pluginID)
+			}
+		case kindWorkspace:
+			if v.target == e.target {
+				return fieldError(v.loc, "err_mount_same_target", written, e.key())
+			}
+		case kindDockerSocket, kindVolume, kindMount, kindHomeFile:
+		}
+	}
+	return nil
 }
 
 // checkMountOverlaps applies the one-source-per-place rule to mounts with the
