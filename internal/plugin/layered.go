@@ -52,7 +52,8 @@ type layeredEntry struct {
 
 // NewLayeredFS returns a LayeredFS overlaying project (highest) > user >
 // embedded. userDir / projectDir may be empty or refer to non-existent
-// directories; those layers are skipped.
+// directories; those layers are skipped. A layer owns each id whose entry is a
+// directory or a symlink that resolves to one, wherever the link points.
 func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
 	var layers []layeredEntry
 	if dir, ok := dirFSIfPresent(projectDir); ok {
@@ -70,7 +71,7 @@ func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
 			continue
 		}
 		for _, e := range ents {
-			if !e.IsDir() {
+			if !e.IsDir() && !isLinkToDir(l.fsys, e) {
 				continue
 			}
 			if _, claimed := sources[e.Name()]; claimed {
@@ -221,6 +222,16 @@ func (l *LayeredFS) readRoot() ([]fs.DirEntry, error) {
 		out = append(out, fs.FileInfoToDirEntry(info))
 	}
 	return out, nil
+}
+
+// isLinkToDir stats through the layer's fs.FS, which follows the link. A
+// broken link, a link loop or a link to a file is not a plugin directory.
+func isLinkToDir(fsys fs.FS, e fs.DirEntry) bool {
+	if e.Type()&fs.ModeSymlink == 0 {
+		return false
+	}
+	info, err := fs.Stat(fsys, e.Name())
+	return err == nil && info.IsDir()
 }
 
 func dirFSIfPresent(dir string) (fs.FS, bool) {

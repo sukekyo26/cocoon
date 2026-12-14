@@ -636,3 +636,93 @@ func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
 		})
 	}
 }
+
+// TestNewLayeredFS_SymlinkedPluginDir pins that a project or user layer owns an
+// id whose entry is a symlink resolving to a directory (even outside the layer,
+// or through another link), and that an entry resolving to anything else is
+// skipped like a regular file, without an error or a hang.
+func TestNewLayeredFS_SymlinkedPluginDir(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		id    string // alpha is built in, zulu is not
+		layer string // "project" or "user"
+		make  func(t *testing.T, layerDir, outside, id string)
+		want  string // owning layer; "" when no layer has it
+	}{
+		{name: "project link outside the layer hides built-in", id: "alpha", layer: "project", make: linkToPlugin, want: plugin.SourceProject},
+		{name: "project link to a new id", id: "zulu", layer: "project", make: linkToPlugin, want: plugin.SourceProject},
+		{name: "user link to a new id", id: "zulu", layer: "user", make: linkToPlugin, want: plugin.SourceUser},
+		{name: "user link hides built-in", id: "alpha", layer: "user", make: linkToPlugin, want: plugin.SourceUser},
+		{name: "link to a link to a directory", id: "zulu", layer: "project", make: linkToLinkToPlugin, want: plugin.SourceProject},
+		{name: "regular file", id: "alpha", layer: "project", make: regularFile, want: plugin.SourceEmbedded},
+		{name: "broken link", id: "alpha", layer: "project", make: brokenLink, want: plugin.SourceEmbedded},
+		{name: "link to a file", id: "alpha", layer: "project", make: linkToFile, want: plugin.SourceEmbedded},
+		{name: "link to itself", id: "zulu", layer: "project", make: selfLink, want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dirs := map[string]string{"project": t.TempDir(), "user": t.TempDir()}
+			tc.make(t, dirs[tc.layer], t.TempDir(), tc.id)
+			layered := plugin.NewLayeredFS(makeEmbedded(), dirs["user"], dirs["project"])
+			if got := layered.Source(tc.id); got != tc.want {
+				t.Fatalf("Source(%q) = %q, want %q", tc.id, got, tc.want)
+			}
+			if tc.want != plugin.SourceProject && tc.want != plugin.SourceUser {
+				return
+			}
+			if got, want := layered.PluginDir(tc.id), filepath.Join(dirs[tc.layer], tc.id); got != want {
+				t.Errorf("PluginDir(%q) = %q, want %q", tc.id, got, want)
+			}
+			out, err := plugin.LoadEnabledFromFS(layered, []string{tc.id}, "/work/cocoon.toml", "")
+			if err != nil || out[tc.id] == nil {
+				t.Fatalf("LoadEnabledFromFS: out = %v, err = %v, want %s loaded through the link", out, err, tc.id)
+			}
+		})
+	}
+}
+
+func symlink(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// linkToPlugin writes a loadable plugin outside the layer and links layerDir/<id> to it.
+func linkToPlugin(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	writeSamplePlugin(t, outside, id)
+	symlink(t, filepath.Join(outside, id), filepath.Join(layerDir, id))
+}
+
+func linkToLinkToPlugin(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	writeSamplePlugin(t, outside, id)
+	symlink(t, filepath.Join(outside, id), filepath.Join(outside, "hop"))
+	symlink(t, filepath.Join(outside, "hop"), filepath.Join(layerDir, id))
+}
+
+func regularFile(t *testing.T, layerDir, _, id string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(layerDir, id), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func brokenLink(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	symlink(t, filepath.Join(outside, "nowhere"), filepath.Join(layerDir, id))
+}
+
+func linkToFile(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	regularFile(t, outside, "", "afile")
+	symlink(t, filepath.Join(outside, "afile"), filepath.Join(layerDir, id))
+}
+
+func selfLink(t *testing.T, layerDir, _, id string) {
+	t.Helper()
+	symlink(t, id, filepath.Join(layerDir, id))
+}

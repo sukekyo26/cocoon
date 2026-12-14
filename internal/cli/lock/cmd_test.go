@@ -602,3 +602,24 @@ func runGenCmd(args ...string) error {
 	cmd.SetArgs(args)
 	return cmd.Execute() //nolint:wrapcheck // test helper returns the command's error as-is
 }
+
+// TestLock_SymlinkedProjectPlugin pins that cocoon lock resolves a project
+// plugin directory placed as a symlink to a directory outside the layer.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_SymlinkedProjectPlugin(t *testing.T) {
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+	pluginDir := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo")
+	target := filepath.Join(t.TempDir(), "demo")
+	require.NoError(t, os.Rename(pluginDir, target))
+	require.NoError(t, os.Symlink(target, pluginDir))
+	swapFetcher(t, demoFetcher())
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("demo")
+	require.True(t, ok, "the linked plugin must be locked")
+	require.Equal(t, "1.2.3", entry.Version)
+}
