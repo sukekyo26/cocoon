@@ -443,3 +443,74 @@ func TestLoadWorkspace_LegacyPluginVersionsRejected(t *testing.T) {
 		})
 	}
 }
+
+// TestLoadWorkspace_PluginTablesNotEnabled pins that a [plugins.methods] or
+// [plugins.options] key must be an id in [plugins].enable, compared by id (not
+// the raw "<id>=<version>" entry), and that one entry yields one error.
+func TestLoadWorkspace_PluginTablesNotEnabled(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		plugins  string
+		wantLocs []string
+		wantCode string
+	}{
+		{
+			"methods_not_enabled", "[plugins]\nenable = []\n[plugins.methods]\nnosuch = \"binary\"",
+			[]string{"plugins.methods.nosuch"},
+			"err_field_plugins_not_enabled",
+		},
+		{
+			"options_not_enabled", "[plugins]\nenable = []\n[plugins.options]\nnosuch = { foo = \"x\" }",
+			[]string{"plugins.options.nosuch"},
+			"err_field_plugins_not_enabled",
+		},
+		{
+			"options_empty_table_not_enabled", "[plugins]\nenable = [\"go\"]\n[plugins.options.nosuch]",
+			[]string{"plugins.options.nosuch"},
+			"err_field_plugins_not_enabled",
+		},
+		{
+			"both_tables", "[plugins]\nenable = []\n[plugins.methods]\nfoo = \"binary\"\n[plugins.options.bar]\nx = \"1\"",
+			[]string{"plugins.methods.foo", "plugins.options.bar"},
+			"err_field_plugins_not_enabled",
+		},
+		{
+			"methods_bad_id_reports_pattern_only", "[plugins]\nenable = [\"go\"]\n[plugins.methods]\nGo = \"archive\"",
+			[]string{"plugins.methods.Go"},
+			"err_field_plugin_id_pattern",
+		},
+		{
+			"options_bad_id_not_enabled", "[plugins]\nenable = [\"go\"]\n[plugins.options.Go]\nx = \"1\"",
+			[]string{"plugins.options.Go"},
+			"err_field_plugins_not_enabled",
+		},
+		{
+			"enabled_exact_pin", "[plugins]\nenable = [\"go=1.23.4\"]\n[plugins.methods]\ngo = \"archive\"\n[plugins.options.go]\nx = \"1\"",
+			nil, "",
+		},
+		{"enabled_latest", "[plugins]\nenable = [\"go=latest\"]\n[plugins.methods]\ngo = \"archive\"", nil, ""},
+		{"enabled_bare", "[plugins]\nenable = [\"go\"]\n[plugins.options.go]\nx = \"1\"", nil, ""},
+		{"empty_tables", "[plugins]\nenable = []\n[plugins.methods]\n[plugins.options]", nil, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tmp := t.TempDir() + "/ws.toml"
+			require.NoError(t, os.WriteFile(tmp, []byte(pluginsTestWorkspace(tc.plugins)), 0o600))
+			_, err := config.LoadWorkspace(tmp)
+			if tc.wantLocs == nil {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			locs := make([]string, 0, len(verr.Errors))
+			for _, fe := range verr.Errors {
+				locs = append(locs, fe.LocString())
+				require.Equal(t, tc.wantCode, fe.Code, "at %s", fe.LocString())
+			}
+			require.Equal(t, tc.wantLocs, locs)
+		})
+	}
+}

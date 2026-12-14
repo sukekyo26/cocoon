@@ -31,8 +31,8 @@ var entrypointScript string
 // EntrypointScript is written next to the Dockerfile with mode 0o755.
 func EntrypointScript() string { return entrypointScript }
 
-// ErrInvalidVersionOverride is returned when the enable array pins an unknown
-// plugin or one whose install method does not allow pinning.
+// ErrInvalidVersionOverride is returned when the enable array pins a plugin
+// that does not allow pinning, or [plugins.options] does not fit the plugin.
 var ErrInvalidVersionOverride = errors.New("dockerfile: invalid version override")
 
 // ErrUnknownExtraVersion is returned when [plugins.options].<id> sets an
