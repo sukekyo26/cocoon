@@ -12,9 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   `workspace.toml`) and in `.cocoon/`: `cocoon gen`, `cocoon lock` and the
   `cocoon plugin` commands name both files and exit 1, writing nothing. The
   one in the directory used to win silently. `--workspace` naming one of them
-  still works. `cocoon init` now also counts `.cocoon/cocoon.toml` as an
-  existing config: it refuses without `--force`, `--force` rewrites that file
-  in place, and with both present `--force` stops the same way.
+  still works. `cocoon init` now also counts `.cocoon/cocoon.toml` and
+  `.cocoon/workspace.toml` as an existing config: it refuses without
+  `--force`, `--force` rewrites that file in place, and with config files in
+  both places it stops the same way, with or without `--force`. Run inside a
+  directory named `.cocoon`, init checks and writes for its parent's project.
 
 - Stop `cocoon plugin pin --write`, as `cocoon gen` does, on a config file
   gen cannot read: unknown tables and keys, values of the wrong type, the

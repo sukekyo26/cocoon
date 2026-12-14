@@ -4,6 +4,7 @@ package initcli
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1042,60 +1043,147 @@ func readFileT(t *testing.T, p string) string {
 	return string(body)
 }
 
-// TestRunInit_DotCocoonConfig pins init against <cwd>/.cocoon/cocoon.toml: it
-// counts as an existing config (refused without --force), --force rewrites it
-// in place without adding <cwd>/cocoon.toml, and with a config in both places
-// --force stops with ErrTwoConfigs and changes neither.
+// TestRunInit_ConfigTable pins init's decision for every pairing of a root
+// config (none / cocoon.toml / workspace.toml) and a .cocoon/ one, with and
+// without --force, from the root and from inside .cocoon/: where it writes,
+// "already exists" (usage), ErrTwoConfigs, or a non-file target. Seeded files
+// stay unchanged unless rewritten, no other config file appears, and nothing
+// (not even the skel) is written on a refusal, so Discover never ends up with
+// two config files after init.
 //
 //nolint:paralleltest // t.Chdir
-func TestRunInit_DotCocoonConfig(t *testing.T) {
-	args := []string{"--yes", "--service-name", "newapp", "--username", "dev"}
+func TestRunInit_ConfigTable(t *testing.T) {
+	const (
+		rc = "cocoon.toml"
+		rw = "workspace.toml"
+		dc = ".cocoon/cocoon.toml"
+		dw = ".cocoon/workspace.toml"
+	)
+	type want struct {
+		write, exists, notFile string
+		two                    bool
+	}
 	cases := []struct {
-		name    string
-		root    bool // seed <cwd>/cocoon.toml too
-		force   bool
-		wantErr error
-		wantDot string // content of .cocoon/cocoon.toml after; "" = rewritten by init
+		name  string
+		seed  []string // config files; a trailing "/" seeds a directory
+		cwd   string
+		force bool
+		want  want
 	}{
-		{name: "refused without force", wantErr: clihelpers.ErrUsage, wantDot: "# dot\n"},
-		{name: "force rewrites it", force: true},
-		{name: "force with both stops", root: true, force: true, wantErr: config.ErrTwoConfigs, wantDot: "# dot\n"},
+		{name: "none", want: want{write: rc}},
+		{name: "none force", force: true, want: want{write: rc}},
+		{name: "root cocoon", seed: []string{rc}, want: want{exists: rc}},
+		{name: "root cocoon force", seed: []string{rc}, force: true, want: want{write: rc}},
+		{name: "root workspace", seed: []string{rw}, want: want{write: rc}},
+		{name: "root workspace force", seed: []string{rw}, force: true, want: want{write: rc}},
+		{name: "dot cocoon", seed: []string{dc}, want: want{exists: dc}},
+		{name: "dot cocoon force", seed: []string{dc}, force: true, want: want{write: dc}},
+		{name: "dot workspace", seed: []string{dw}, want: want{exists: dw}},
+		{name: "dot workspace force", seed: []string{dw}, force: true, want: want{write: dw}},
+		{name: "root cocoon + dot cocoon", seed: []string{rc, dc}, want: want{two: true}},
+		{name: "root cocoon + dot cocoon force", seed: []string{rc, dc}, force: true, want: want{two: true}},
+		{name: "root cocoon + dot workspace force", seed: []string{rc, dw}, force: true, want: want{two: true}},
+		{name: "root workspace + dot cocoon", seed: []string{rw, dc}, want: want{two: true}},
+		{name: "root workspace + dot workspace force", seed: []string{rw, dw}, force: true, want: want{two: true}},
+		{name: "in .cocoon: none", cwd: ".cocoon", want: want{write: dc}},
+		{name: "in .cocoon: root cocoon", seed: []string{rc}, cwd: ".cocoon", want: want{exists: rc}},
+		{name: "in .cocoon: root cocoon force", seed: []string{rc}, cwd: ".cocoon", force: true, want: want{write: rc}},
+		{name: "in .cocoon: root workspace", seed: []string{rw}, cwd: ".cocoon", want: want{exists: rw}},
+		{name: "in .cocoon: root workspace force", seed: []string{rw}, cwd: ".cocoon", force: true, want: want{write: rw}},
+		{name: "in .cocoon: dot cocoon force", seed: []string{dc}, cwd: ".cocoon", force: true, want: want{write: dc}},
+		{name: "in .cocoon: both force", seed: []string{rc, dc}, cwd: ".cocoon", force: true, want: want{two: true}},
+		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{write: rc}},
+		{name: "in .cocoon: dot cocoon is a directory", seed: []string{dc + "/"}, cwd: ".cocoon", force: true, want: want{notFile: dc}},
+		{name: "root cocoon is a directory", seed: []string{rc + "/"}, force: true, want: want{notFile: rc}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			pinEnglish(t)
-			work := t.TempDir()
-			t.Chdir(work)
-			dot := filepath.Join(work, ".cocoon", "cocoon.toml")
-			writeFileT(t, dot, "# dot\n")
-			if tc.root {
-				writeFileT(t, filepath.Join(work, "cocoon.toml"), "# root\n")
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+				t.Fatal(err)
+			}
+			seeded := map[string]bool{}
+			for _, s := range tc.seed {
+				if strings.HasSuffix(s, "/") {
+					if err := os.MkdirAll(filepath.Join(root, s), 0o755); err != nil { //nolint:gosec // under t.TempDir
+						t.Fatal(err)
+					}
+					continue
+				}
+				writeFileT(t, filepath.Join(root, s), "# seed\n")
+				seeded[s] = true
+			}
+			t.Chdir(filepath.Join(root, tc.cwd))
+			args := []string{"--yes", "--service-name", "newapp", "--username", "dev", "--image", "node", "--image-version", "22"}
+			if tc.force {
+				args = append(args, "--force")
 			}
 			cmd := NewCommand(io.Discard, io.Discard)
-			a := args
-			if tc.force {
-				a = append([]string{"--force"}, args...)
-			}
-			cmd.SetArgs(a)
+			cmd.SetArgs(args)
 			err := cmd.Execute()
-			if tc.wantErr == nil && err != nil || tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
-				t.Fatalf("err = %v, want %v", err, tc.wantErr)
-			}
-			got := readFileT(t, dot)
-			if tc.wantDot != "" && got != tc.wantDot {
-				t.Errorf(".cocoon/cocoon.toml = %q, want it unchanged", got)
-			}
-			if tc.wantDot == "" && !strings.Contains(got, `service_name = "newapp"`) {
-				t.Errorf(".cocoon/cocoon.toml not rewritten:\n%s", got)
-			}
-			rootBody, rootErr := os.ReadFile(filepath.Join(work, "cocoon.toml")) //nolint:gosec // under t.TempDir
 			switch {
-			case tc.root && string(rootBody) != "# root\n":
-				t.Errorf("cocoon.toml changed: %q", rootBody)
-			case !tc.root && !os.IsNotExist(rootErr):
-				t.Errorf("cocoon.toml written beside .cocoon/cocoon.toml (err = %v)", rootErr)
+			case tc.want.write != "":
+				if err != nil {
+					t.Fatalf("init: %v", err)
+				}
+			case tc.want.exists != "":
+				if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), filepath.Join(root, tc.want.exists)) {
+					t.Fatalf("err = %v, want ErrUsage naming %s", err, tc.want.exists)
+				}
+			case tc.want.notFile != "":
+				if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "not a regular file") {
+					t.Fatalf("err = %v, want ErrUsage: not a regular file", err)
+				}
+			case tc.want.two:
+				if !errors.Is(err, config.ErrTwoConfigs) || !errors.Is(err, clihelpers.ErrFailure) {
+					t.Fatalf("err = %v, want ErrTwoConfigs as ErrFailure", err)
+				}
+			}
+			for _, rel := range []string{rc, rw, dc, dw} {
+				p := filepath.Join(root, rel)
+				body, readErr := os.ReadFile(p) //nolint:gosec // under t.TempDir
+				switch {
+				case rel == tc.want.write:
+					if !strings.Contains(string(body), `service_name = "newapp"`) {
+						t.Errorf("%s not written: %q (%v)", rel, body, readErr)
+					}
+				case seeded[rel]:
+					if string(body) != "# seed\n" {
+						t.Errorf("%s changed: %q (%v)", rel, body, readErr)
+					}
+				case os.IsNotExist(readErr):
+				default:
+					var pe *fs.PathError
+					if !errors.As(readErr, &pe) { // a seeded directory reads as an error
+						t.Errorf("%s created: %q", rel, body)
+					}
+				}
+			}
+			_, skelErr := os.Stat(filepath.Join(root, ".cocoon", "skel", "npmrc"))
+			if wrote := tc.want.write != ""; wrote == os.IsNotExist(skelErr) {
+				t.Errorf("skel written = %v, want %v", !os.IsNotExist(skelErr), wrote)
 			}
 		})
+	}
+}
+
+// TestSeedSudoPasswordIfRequested_DotCocoonRoot pins that .env.local goes to
+// <root>/.devcontainer for a config file in <root>/.cocoon/, as gen reads it.
+//
+//nolint:paralleltest // shares the process-wide catalog detection with init tests.
+func TestSeedSudoPasswordIfRequested_DotCocoonRoot(t *testing.T) {
+	root := t.TempDir()
+	ans := initAnswers{Sudo: config.SudoModePassword, SudoPassword: "pw"}
+	cfg := filepath.Join(root, ".cocoon", "cocoon.toml")
+	if err := seedSudoPasswordIfRequested(cfg, ans, logx.New(io.Discard, io.Discard), i18n.New(i18n.LangEN)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFileT(t, filepath.Join(root, ".devcontainer", ".env.local")); !strings.Contains(got, "=pw") {
+		t.Errorf(".env.local = %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".cocoon", ".devcontainer")); !os.IsNotExist(err) {
+		t.Errorf(".cocoon/.devcontainer exists (err = %v)", err)
 	}
 }
 

@@ -26,7 +26,7 @@ Reference for every command exposed by the `cocoon` binary.
 
 ## `cocoon init`
 
-Generate `cocoon.toml` in the current directory.
+Generate `cocoon.toml` in the current directory. An existing config file of the project (`cocoon.toml` here, or `cocoon.toml` / `workspace.toml` in `.cocoon/`) is refused unless `--force`, which rewrites that file in place; with config files both here and in `.cocoon/`, init stops. Run in a directory named `.cocoon`, the project root is its parent, and files init writes besides the config (the image path fix's skel file, `.devcontainer/.env.local`) go under the project root.
 
 ### Flags
 
@@ -38,7 +38,7 @@ Generate `cocoon.toml` in the current directory.
 | `--image <id>` | string | Base image (DockerHub canonical name): `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
 | `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
 | `--shell <id>` | string | Container login shell: `bash` \| `zsh` \| `fish`. |
-| `--mount-root <path>` | string | Mount range: `"."` (cwd) or `".."` (parent). |
+| `--mount-root <path>` | string | Mount range: `"."` (the project root) or `".."` (parent). |
 | `--devcontainer` | bool | Force-enable `.devcontainer/devcontainer.json` output. |
 | `--no-devcontainer` | bool | Skip `.devcontainer/devcontainer.json`. |
 | `--certificates` | bool | Force-enable `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`). |
@@ -49,7 +49,7 @@ Generate `cocoon.toml` in the current directory.
 | `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); no checksums. |
 | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
 | `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Skips the prompt. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
-| `--force` | bool | Overwrite an existing `cocoon.toml`, and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
+| `--force` | bool | Overwrite the existing config file in place (`cocoon.toml`, or `.cocoon/cocoon.toml` / `.cocoon/workspace.toml`), and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
 
 ### Interactive flow
 

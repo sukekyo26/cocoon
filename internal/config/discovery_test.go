@@ -300,3 +300,32 @@ func mustWrite(t *testing.T, path, body string) {
 		t.Fatalf("write %s: %v", path, err)
 	}
 }
+
+// TestDiscover_UnreadableDotCocoonSaysWhatToFix pins the error when .cocoon/
+// cannot be searched: it names the probed path once and the directory whose
+// permissions to fix, instead of a doubled "stat X: stat X: ...".
+func TestDiscover_UnreadableDotCocoonSaysWhatToFix(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root bypasses directory permission bits")
+	}
+	t.Parallel()
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "cocoon.toml"), "")
+	dot := filepath.Join(root, ".cocoon")
+	if err := os.MkdirAll(dot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dot, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dot, 0o755) }) //nolint:errcheck // best-effort cleanup
+	_, err := config.Discover(root)
+	if err == nil {
+		t.Fatal("want an error for an unreadable .cocoon")
+	}
+	probed := filepath.Join(dot, "cocoon.toml")
+	msg := err.Error()
+	if strings.Count(msg, probed) != 1 || !strings.Contains(msg, "fix the permissions of "+dot) {
+		t.Errorf("err = %q, want %s named once and the fix for %s", msg, probed, dot)
+	}
+}

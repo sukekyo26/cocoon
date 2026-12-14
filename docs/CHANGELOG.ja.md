@@ -12,8 +12,10 @@ cocoon の主要な変更を記録します。フォーマットは
   設定ファイルがあるときは止まるよう変更。`cocoon gen`・`cocoon lock`・
   `cocoon plugin` の各コマンドは両方のファイルを示して exit 1 で終わり、何も書かない。
   今までは直下の方が黙って使われていた。`--workspace` で片方を指せば今までどおり動く。
-  `cocoon init` も `.cocoon/cocoon.toml` を既存の設定として扱う：`--force` 無しでは
-  断り、`--force` ではそのファイルを書き直し、両方あるときは `--force` でも同じく止まる。
+  `cocoon init` も `.cocoon/cocoon.toml` と `.cocoon/workspace.toml` を既存の設定として
+  扱う：`--force` 無しでは断り、`--force` ではそのファイルを書き直し、両方にあるときは
+  `--force` の有無に関わらず同じく止まる。`.cocoon` という名前のディレクトリで実行すると、
+  その親のプロジェクトとして確かめて書く。
 
 - `cocoon gen` が読めない設定ファイル（未知のテーブルとキー、型の誤った値、
   廃止した最上位の `[shell]` と `[plugins.versions]`、TOML として読めない文）では、

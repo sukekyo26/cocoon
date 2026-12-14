@@ -26,7 +26,7 @@
 
 ## `cocoon init`
 
-カレントディレクトリに設定ファイルを生成。
+カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここの `cocoon.toml` か、`.cocoon/` の `cocoon.toml`・`workspace.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
 
 ### フラグ
 
@@ -38,7 +38,7 @@
 | `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
 | `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理 (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
 | `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh` \| `fish`。 |
-| `--mount-root <path>` | string | マウント範囲: `"."` (cwd) または `".."` (親)。 |
+| `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート) または `".."` (親)。 |
 | `--devcontainer` | bool | `.devcontainer/devcontainer.json` 出力を強制有効化。 |
 | `--no-devcontainer` | bool | `.devcontainer/devcontainer.json` をスキップ。 |
 | `--certificates` | bool | `[certificates] enable = true` を強制有効化（`~/.cocoon/certs/` の自動取り込み）。 |
@@ -49,7 +49,7 @@
 | `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。checksum なし。 |
 | `--alias-bundles <ids>` | string | カンマ区切りエイリアスバンドル ID (例: `git,ls`)。 |
 | `--ports <values>` | string | カンマ区切りの docker-compose short-form ポートマッピング (例: `3000:3000,5432:5432`)。`[ports].forward` で扱う全形式を受理: コンテナ単独 `3000`、範囲 `3000-3005:3000-3005`、IPv4/IPv6 バインド `127.0.0.1:8001:8001` / `[::1]:80:80`、プロトコル `6060:6060/udp`。プロンプトをスキップ。空 / 未指定の場合はアクティブな `[ports]` ブロックを書かない（コメント雛形のみ残り、後から有効化できる）。 |
-| `--force` | bool | 既存設定ファイルと、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）を上書き。 |
+| `--force` | bool | 既存の設定ファイル（`cocoon.toml` か `.cocoon/cocoon.toml`・`.cocoon/workspace.toml`）をその場で上書きし、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）も上書き。 |
 
 ### 対話フロー
 

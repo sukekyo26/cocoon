@@ -125,7 +125,7 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	if err := writeInitFiles(log, cat, root, target, content, skel); err != nil {
 		return err
 	}
-	if err := seedSudoPasswordIfRequested(root, ans, log, cat); err != nil {
+	if err := seedSudoPasswordIfRequested(target, ans, log, cat); err != nil {
 		return err
 	}
 	printNextSteps(log, cat, ans.Devcontainer)
@@ -133,39 +133,43 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	return nil
 }
 
-// initTarget returns the config file init writes: an existing
-// <cwd>/cocoon.toml or <cwd>/.cocoon/cocoon.toml, else <cwd>/cocoon.toml. An
-// existing one is a usage error unless force, which overwrites it in place;
-// with both present force stops with config.ErrTwoConfigs instead of picking
-// one. A bare workspace.toml is intentionally NOT checked: it is a supported
-// fallback name and may belong to a different tool, so creating cocoon.toml
-// beside it is legitimate (cocoon.toml wins discovery).
+// initTarget returns the config file init writes, <cwd>/cocoon.toml unless
+// one already exists for the same project root (config.ProjectRoot, so cwd
+// may be <root>/.cocoon). It follows config.CheckSingleConfig, so a config
+// file both in <root> and in <root>/.cocoon stops init (with or without
+// force) and init never leaves such a pair behind. An existing one is a usage
+// error unless force, which overwrites it in place. A <root>/workspace.toml
+// is not counted when the target is <root>/cocoon.toml: written beside it,
+// cocoon.toml wins discovery (it may belong to another tool).
 func initTarget(cwd string, force bool) (string, error) {
-	var found []string
-	for _, rel := range []string{
-		config.DefaultConfigFileName,
-		filepath.Join(".cocoon", config.DefaultConfigFileName),
-	} {
-		p := filepath.Join(cwd, rel)
-		_, err := os.Stat(p)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			continue
-		case err != nil:
-			return "", clihelpers.FailureWrap(err, "")
-		case !force:
-			return "", clihelpers.UsageErr("err_initcmd_workspace_exists", p)
+	target := filepath.Join(cwd, config.DefaultConfigFileName)
+	root := config.ProjectRoot(target)
+	found, err := config.CheckSingleConfig(root)
+	if err != nil {
+		return "", clihelpers.FailureWrap(err, "")
+	}
+	inRoot := target == filepath.Join(root, config.DefaultConfigFileName)
+	if inRoot && found == filepath.Join(root, config.LegacyConfigFileName) {
+		found = ""
+	}
+	if found != "" {
+		if !force {
+			return "", clihelpers.UsageErr("err_initcmd_workspace_exists", found)
 		}
-		found = append(found, p)
+		return found, nil
 	}
-	switch len(found) {
-	case 0:
-		return filepath.Join(cwd, config.DefaultConfigFileName), nil
-	case 1:
-		return found[0], nil
+	// CheckSingleConfig counts regular files only; refuse a directory (or
+	// other non-file) at the target before anything is written.
+	info, err := os.Stat(target)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return target, nil
+	case err != nil:
+		return "", clihelpers.FailureWrap(err, "")
+	case !info.Mode().IsRegular():
+		return "", clihelpers.UsageErr("err_initcmd_config_not_file", target)
 	}
-	_, err := config.CheckSingleConfig(cwd)
-	return "", clihelpers.FailureWrap(err, "")
+	return target, nil
 }
 
 // skelFileToWrite returns skel when runInit must write it, nil when skel is
@@ -216,11 +220,11 @@ func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content s
 // seedSudoPasswordIfRequested seeds .env.local only when password sudo was
 // chosen interactively (a password was collected). `--yes --sudo password`
 // sets the mode but collects no password, so it leaves the file to the user.
-func seedSudoPasswordIfRequested(root string, ans initAnswers, log *logx.Logger, cat *i18n.Catalog) error {
+func seedSudoPasswordIfRequested(cfgPath string, ans initAnswers, log *logx.Logger, cat *i18n.Catalog) error {
 	if ans.Sudo != config.SudoModePassword || ans.SudoPassword == "" {
 		return nil
 	}
-	return seedSudoPasswordEnvLocal(root, ans.SudoPassword, log, cat)
+	return seedSudoPasswordEnvLocal(config.ProjectRoot(cfgPath), ans.SudoPassword, log, cat)
 }
 
 // seedSudoPasswordEnvLocal writes the interactively-entered sudo password into

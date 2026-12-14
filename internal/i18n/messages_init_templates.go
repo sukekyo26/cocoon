@@ -52,7 +52,7 @@ var messagesEN_initTemplates = map[string]string{
 		"# [container.sudo]\n" +
 		"# mode = \"password\"",
 	"init_toml_template_container_skel": "# [[container.skel]] — seed dotfiles into the new user's home (via /etc/skel).\n" +
-		"#   source: relative to the workspace root (build context); target: relative to /etc/skel.\n" +
+		"#   source: relative to the project root (build context); target: relative to /etc/skel.\n" +
 		"# [[container.skel]]\n" +
 		"# source = \".cocoon/skel/example.bashrc\"\n" +
 		"# target = \".bashrc\"",
@@ -231,7 +231,7 @@ var messagesJA_initTemplates = map[string]string{
 		"# [container.sudo]\n" +
 		"# mode = \"password\"",
 	"init_toml_template_container_skel": "# [[container.skel]] — 新規ユーザーのホームに dotfiles を配置 (/etc/skel 経由)。\n" +
-		"#   source はワークスペースルート相対 (build context)、target は /etc/skel 相対。\n" +
+		"#   source はプロジェクトルート相対 (build context)、target は /etc/skel 相対。\n" +
 		"# [[container.skel]]\n" +
 		"# source = \".cocoon/skel/example.bashrc\"\n" +
 		"# target = \".bashrc\"",

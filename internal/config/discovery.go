@@ -49,6 +49,34 @@ func CheckSingleConfig(dir string) (string, error) {
 	return dot, nil
 }
 
+// unreadableError is a stat failure other than "not found" on a path
+// discovery probes, rendered with the directory whose permissions to fix.
+type unreadableError struct {
+	path string
+	err  error
+}
+
+func (e *unreadableError) Error() string { return e.Localize(i18n.English()) }
+func (e *unreadableError) Localize(c *i18n.Catalog) string {
+	return c.Msg("err_config_path_unreadable", e.path, e.err, filepath.Dir(e.path))
+}
+func (e *unreadableError) Unwrap() error { return e.err }
+
+// statProbe is os.Stat for a path discovery probes: an absent entry is
+// fs.ErrNotExist as is, any other failure an *unreadableError naming the
+// path once (the inner *fs.PathError is unwrapped).
+func statProbe(p string) (fs.FileInfo, error) {
+	info, err := os.Stat(p)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return info, err //nolint:wrapcheck // fs.ErrNotExist is the documented "absent" signal.
+	}
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	return nil, &unreadableError{path: p, err: err}
+}
+
 func firstCandidate(dir string, rels ...string) (string, error) {
 	for _, rel := range rels {
 		p, err := candidateAt(dir, rel)
@@ -143,12 +171,12 @@ func ProjectRoot(cfgPath string) string {
 // returned so Discover surfaces it instead of silently skipping the directory.
 func candidateAt(dir, rel string) (string, error) {
 	p := filepath.Join(dir, rel)
-	info, err := os.Stat(p)
+	info, err := statProbe(p)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", nil
 		}
-		return "", fmt.Errorf("stat %s: %w", p, err)
+		return "", err
 	}
 	if info.IsDir() {
 		return "", nil
@@ -161,11 +189,11 @@ func candidateAt(dir, rel string) (string, error) {
 // fs.ErrNotExist is returned rather than masked as "no marker".
 func hasGitMarker(dir string) (bool, error) {
 	p := filepath.Join(dir, ".git")
-	if _, err := os.Stat(p); err != nil {
+	if _, err := statProbe(p); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return false, nil
 		}
-		return false, fmt.Errorf("stat %s: %w", p, err)
+		return false, err
 	}
 	return true, nil
 }

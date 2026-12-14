@@ -2,7 +2,7 @@
 # Edit freely; re-run `cocoon gen` to regenerate .devcontainer/.
 
 # [workspace] — generation-wide knobs.
-#   mount_root: how much of your filesystem to expose. "." = cwd only, ".." = parent (siblings visible), "../.." = further ancestors.
+#   mount_root: how much of your filesystem to expose. "." = the project root only, ".." = parent (siblings visible), "../.." = further ancestors.
 #   dir: in-container workdir parent under /home/<user>/. Default "workspace"; slashes allowed for nested paths.
 #   devcontainer: emit .devcontainer/devcontainer.json for VS Code Reopen-in-Container.
 [workspace]
@@ -82,7 +82,7 @@ image_version = "22.04"
 # mode = "password"
 
 # [[container.skel]] — seed dotfiles into the new user's home (via /etc/skel).
-#   source: relative to the workspace root (build context); target: relative to /etc/skel.
+#   source: relative to the project root (build context); target: relative to /etc/skel.
 # [[container.skel]]
 # source = ".cocoon/skel/example.bashrc"
 # target = ".bashrc"
