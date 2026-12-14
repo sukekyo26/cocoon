@@ -12,6 +12,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
@@ -1056,12 +1057,41 @@ func TestCollectImageSyncDirs(t *testing.T) {
 		"b": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x"}}},
 		"c": {Install: plugin.Install{Volumes: []string{"/home/${USERNAME}/.c"}}},
 	}
-	got := ImageSyncDirs(plugins, []string{"b", "missing", "a", "c"})
+	noMounts := &generate.WorkspaceContext{}
+	got := ImageSyncDirs(noMounts, plugins, []string{"b", "missing", "a", "c"})
 	if want := []string{".local", ".x", "go"}; !slices.Equal(got, want) {
 		t.Errorf("ImageSyncDirs = %v, want %v", got, want)
 	}
-	if got := ImageSyncDirs(nil, nil); !slices.Equal(got, []string{".local"}) {
+	if got := ImageSyncDirs(noMounts, nil, nil); !slices.Equal(got, []string{".local"}) {
 		t.Errorf("ImageSyncDirs(nil, nil) = %v, want [.local]", got)
+	}
+}
+
+// TestImageSyncDirsSkipsReplaced pins that a refresh_volumes dir a [[mounts]]
+// target names (spelled with a trailing /) is left out and reported once,
+// while a mount inside a refresh dir and one at a plugin volume that is not
+// refreshed change nothing.
+func TestImageSyncDirsSkipsReplaced(t *testing.T) {
+	t.Parallel()
+	plugins := map[string]*plugin.Plugin{
+		"a": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x", "/home/${USERNAME}/go"}}},
+		"b": {Install: plugin.Install{Volumes: []string{"/home/${USERNAME}/.c"}}},
+	}
+	ctx := &generate.WorkspaceContext{WS: &config.Workspace{
+		Container: config.ContainerSpec{Username: "dev"},
+		Mounts: []config.Mount{
+			{Source: "/h/sub", Target: "/home/dev/go/sub"},
+			{Source: "/h/x", Target: "/home/${USERNAME}/.x/"},
+			{Source: "/h/c", Target: "/home/dev/.c"},
+		},
+	}}
+	enabled := []string{"a", "b"}
+	if got, want := ImageSyncDirs(ctx, plugins, enabled), []string{".local", "go"}; !slices.Equal(got, want) {
+		t.Errorf("ImageSyncDirs = %v, want %v", got, want)
+	}
+	want := []ReplacedRefreshDir{{PluginID: "a", Dir: ".x", Mount: 1}}
+	if got := ReplacedRefreshDirs(ctx, plugins, enabled); !slices.Equal(got, want) {
+		t.Errorf("ReplacedRefreshDirs = %v, want %v", got, want)
 	}
 }
 

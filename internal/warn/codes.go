@@ -19,6 +19,10 @@ const (
 	// (internal/generate/compose).
 	SkelInVolume = "warn_skel_in_volume"
 
+	// A [[mounts]] entry at a plugin's refresh_volumes dir
+	// (internal/generate/dockerfile).
+	RefreshVolumeMounted = "warn_refresh_volume_mounted"
+
 	// Dockerfile (internal/generate/dockerfile).
 	AptRedundant       = "warn_apt_redundant"
 	DockerfileVerbatim = "warn_dockerfile_verbatim"
@@ -53,7 +57,7 @@ const (
 func Codes() []string {
 	return []string{
 		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace, VolLabelCocoon,
-		RCHidden, SkelInVolume,
+		RCHidden, SkelInVolume, RefreshVolumeMounted,
 		AptRedundant, DockerfileVerbatim,
 		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
 		TZOverride,
