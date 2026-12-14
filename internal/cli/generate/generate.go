@@ -68,7 +68,7 @@ func LoadContext(
 		Lock:            nil,
 		Warnings:        sink,
 	}
-	if verr := compose.CheckVolumePlaces(ctx); verr != nil {
+	if verr := compose.CheckMounts(ctx); verr != nil {
 		return nil, clihelpers.FailureWrap(verr, "")
 	}
 	return ctx, nil

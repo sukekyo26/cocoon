@@ -1408,6 +1408,66 @@ func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
 	}
 }
 
+// TestGen_RejectsMountOverlap pins that two mounts at one place, or a mount at
+// a place cocoon keeps, stop gen and gen workspace (which never renders the
+// compose file) with one error, before any file is written.
+func TestGen_RejectsMountOverlap(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{
+			name:  "mounts-reserved",
+			extra: "\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.local\"\n",
+			want:  "mounts.0.target: /home/alice/.local is a place cocoon mounts itself",
+		},
+		{
+			name:  "home_files-mounts",
+			extra: "\n[home_files]\nfiles = [\".gitconfig\"]\n\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.gitconfig\"\n",
+			want:  "home_files.files.0: /home/alice/.gitconfig is also mounted by mounts.0.target. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+		{
+			name:  "volumes-workspace",
+			extra: "\n[volumes]\ndata = \"/home/${USERNAME}/workspace/demo\"\n",
+			want:  "volumes.data: /home/alice/workspace/demo is also mounted by workspace.dir. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+	}
+	for _, args := range [][]string{nil, {"workspace"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"gen"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				work := t.TempDir()
+				home := filepath.Join(work, "home")
+				if err := os.MkdirAll(home, 0o755); err != nil {
+					t.Fatalf("mkdir home: %v", err)
+				}
+				t.Setenv("HOME", home)
+				pinEnglish(t)
+				t.Chdir(work)
+				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+					t.Fatalf("write workspace.toml: %v", err)
+				}
+
+				var stdout, stderr bytes.Buffer
+				cmd := gencli.NewCommand(&stdout, &stderr)
+				cmd.SetArgs(args)
+				err := cmd.Execute()
+				if !errors.Is(err, clihelpers.ErrFailure) {
+					t.Fatalf("expected ErrFailure, got %v", err)
+				}
+				if !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "more)") {
+					t.Errorf("error = %q, want only %q", err.Error(), tc.want)
+				}
+				entries, readErr := os.ReadDir(work)
+				if readErr != nil {
+					t.Fatalf("read work dir: %v", readErr)
+				}
+				for _, e := range entries {
+					if e.Name() != "home" && e.Name() != "workspace.toml" {
+						t.Errorf("%s written despite the error", e.Name())
+					}
+				}
+			})
+		}
+	}
+}
+
 // TestGen_WarnsSkelInVolume pins that a skel file in a [volumes] dir is a
 // warning on stderr, and gen still writes the files.
 func TestGen_WarnsSkelInVolume(t *testing.T) {

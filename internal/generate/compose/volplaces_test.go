@@ -9,15 +9,17 @@ import (
 	"github.com/sukekyo26/cocoon/internal/generate/compose"
 )
 
-// TestCheckVolumePlaces pins which [volumes] values CheckVolumePlaces refuses:
+// TestCheckMounts pins which [volumes] values CheckMounts refuses:
 // inside a volume of cocoon's or of an enabled plugin, at or inside
-// ~/.image-sync, at a reserved place, the workspace or the shell's rc file.
+// ~/.image-sync, at a reserved place, the workspace or the shell's rc file
+// (the workspace one comes from the overlap check, with the value resolved).
 // A value at a plugin volume, above or inside the workspace, or clear of them
 // all passes, and so does a value whose deepest outer mount is a bind.
-func TestCheckVolumePlaces(t *testing.T) {
+func TestCheckMounts(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name, value, code, arg string
+		shown                  string // the value the error shows, when not the value as written
 		plugins, mounts        []string
 		shell, mountRoot, dir  string
 	}{
@@ -40,8 +42,8 @@ func TestCheckVolumePlaces(t *testing.T) {
 		{name: "rc-fish", value: home(".cocoonrc.fish"), shell: "fish", code: "err_volume_rc_file", arg: "~/.cocoonrc.fish"},
 		{name: "other-shell-rc-bash", value: home(".zshrc")},
 		{name: "other-shell-rc-fish", value: home(".bashrc"), shell: "fish"},
-		{name: "workspace-nested", value: home("workspace/dev"), code: "err_mount_same_target", arg: "workspace.dir"},
-		{name: "workspace-parent-mount", value: home("workspace"), mountRoot: "..", code: "err_mount_same_target", arg: "workspace.dir"},
+		{name: "workspace-nested", value: home("workspace/dev"), shown: "/home/u/workspace/dev", code: "err_mount_same_target", arg: "workspace.dir"},
+		{name: "workspace-parent-mount", value: home("workspace"), shown: "/home/u/workspace", mountRoot: "..", code: "err_mount_same_target", arg: "workspace.dir"},
 		{name: "above-workspace-nested", value: home("workspace")},
 		{name: "above-workspace-dir", value: home("src"), dir: "src/app"},
 		{name: "inside-workspace", value: home("workspace/dev/node_modules")},
@@ -69,10 +71,10 @@ func TestCheckVolumePlaces(t *testing.T) {
 				ws.Workspace = &config.WorkspaceSpec{MountRoot: tc.mountRoot, Dir: tc.dir}
 			}
 			ctx := &generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}
-			err := compose.CheckVolumePlaces(ctx)
+			err := compose.CheckMounts(ctx)
 			if tc.code == "" {
 				if err != nil {
-					t.Fatalf("CheckVolumePlaces() = %v, want nil", err)
+					t.Fatalf("CheckMounts() = %v, want nil", err)
 				}
 				return
 			}
@@ -80,8 +82,12 @@ func TestCheckVolumePlaces(t *testing.T) {
 			if len(errs) != 1 || errs[0].Code != tc.code || strings.Join(errs[0].Loc, ".") != "volumes.data" {
 				t.Fatalf("errors = %+v, want one %s at volumes.data", errs, tc.code)
 			}
-			if errs[0].Args[0] != tc.value {
-				t.Errorf("first arg = %v, want the value as written %q", errs[0].Args[0], tc.value)
+			shown := tc.value
+			if tc.shown != "" {
+				shown = tc.shown
+			}
+			if errs[0].Args[0] != shown {
+				t.Errorf("first arg = %v, want %q", errs[0].Args[0], shown)
 			}
 			if tc.arg != "" && errs[0].Args[1] != tc.arg {
 				t.Errorf("second arg = %v, want %q", errs[0].Args[1], tc.arg)
@@ -93,13 +99,13 @@ func TestCheckVolumePlaces(t *testing.T) {
 	}
 }
 
-// TestCheckVolumePlaces_ReportsEachValue pins one error per refused value, in
+// TestCheckMounts_ReportsEachValue pins one error per refused value, in
 // name order, so the CLI summary counts them like other config errors.
-func TestCheckVolumePlaces_ReportsEachValue(t *testing.T) {
+func TestCheckMounts_ReportsEachValue(t *testing.T) {
 	t.Parallel()
 	ws := overlapWS()
 	ws.Volumes = map[string]string{"b": home(".local/x"), "a": home(".bashrc"), "ok": home(".my-tool")}
-	errs := fieldErrors(t, compose.CheckVolumePlaces(&generate.WorkspaceContext{WS: ws, ConfigPath: "cocoon.toml"}))
+	errs := fieldErrors(t, compose.CheckMounts(&generate.WorkspaceContext{WS: ws, ConfigPath: "cocoon.toml"}))
 	if len(errs) != 2 || strings.Join(errs[0].Loc, ".") != "volumes.a" || strings.Join(errs[1].Loc, ".") != "volumes.b" {
 		t.Fatalf("errors = %+v, want volumes.a then volumes.b", errs)
 	}
