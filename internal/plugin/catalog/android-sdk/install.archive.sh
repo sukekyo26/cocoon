@@ -138,8 +138,9 @@ SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
 # commandline-tools 24.0+ hand sdkmanager to the Android CLI, which downloads
 # itself (~275MB) into ANDROID_USER_HOME (default ~/.android) and sends usage
 # metrics unless run with --no-metrics (DO_NOT_TRACK does not stop it).
-# sdkmanager runs $ANDROID_CLI_BIN when set; the Java-only releases read
-# neither variable. Keep both in a scratch home that never reaches the image.
+# sdkmanager runs $ANDROID_CLI_BIN when set. The Java-only releases ignore
+# ANDROID_CLI_BIN and write their repository cache to ANDROID_USER_HOME. Keep
+# both in a scratch home that never reaches the image.
 CLI_HOME="$(mktemp -d)"
 trap 'rm -rf "$CLI_HOME"' EXIT
 printf '#!/bin/sh\nexec %s --no-metrics "$@"\n' \
