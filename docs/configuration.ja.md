@@ -61,7 +61,7 @@
 | フィールド | 型 | デフォルト | 説明 |
 |---|---|---|---|
 | `mount_root` | string | `"."` | `"."` は cwd をプロジェクトとしてマウント。`".."` を連結すると、その段数だけ上の祖先をマウントする（`".."` = 親で兄弟リポも見える、`"../.."` = 2 段上、…）。受け付けるのは `"."` か `".."` のみの連結だけ。 |
-| `dir` | string | `"workspace"` | コンテナ内 workdir の親ディレクトリ (`/home/<user>/` 配下)。スラッシュで多段階層も可 (例: `"work/myproject"`)。AWS SAM などコンテナ内パスをホスト構成に合わせたいツール向け。許容文字はセグメントごとに `[A-Za-z0-9._-]`。先頭/末尾スラッシュ・`.`/`..` セグメント禁止。 |
+| `dir` | string | `"workspace"` | コンテナ内 workdir の親ディレクトリ (`/home/<user>/` 配下)。スラッシュで多段階層も可 (例: `"work/myproject"`)。AWS SAM などコンテナ内パスをホスト構成に合わせたいツール向け。許容文字はセグメントごとに `[A-Za-z0-9._+-]`。先頭/末尾スラッシュ・空の段・`.`/`..` セグメント禁止。 |
 | `devcontainer` | bool | `true` | VS Code Reopen-in-Container 用の `.devcontainer/devcontainer.json` を生成。 |
 
 ```toml
@@ -326,8 +326,10 @@ Dockerfile が `# syntax=` 行で有効化済み）。
 
 | フィールド | 型 | バリデーション |
 |---|---|---|
-| `source` | string | ワークスペースルート相対。先頭 `/` 不可、`..` セグメント不可、空白文字不可。 |
-| `target` | string | `/etc/skel` 相対。同上。 |
+| `source` | string | ワークスペースルート相対。各段は `[A-Za-z0-9._+-]` だけ。先頭の `/`・`-` と、空の段・`.`・`..` の段は不可。 |
+| `target` | string | `/etc/skel` 相対。同上、末尾の `/` も不可。 |
+
+どちらのパスも生成される Dockerfile の `COPY` の行に引用なしで入り、`$`・ワイルドカード（`*`・`?`）・引用符は写る物を変えるので、`cocoon gen` はほかの文字を拒む。そういう文字を名前に持つファイルを配るには、ディレクトリに入れてそのディレクトリを `source` に書く。中の名前は検査されない。
 
 ```toml
 [[container.skel]]
@@ -585,6 +587,8 @@ IPv6 バインドは `[::1]:80:80` のように指定可能。各数値要素は
 
 コンテナホーム配下にマウントする named Docker ボリューム。書式: `<ボリューム名> = <コンテナ内パス>`。
 
+ボリューム名は `[A-Za-z0-9._-]` からなり、`.` で始めない。名前は docker-compose の volume 指定の先頭にそのまま入り、`.` で始まるとホストのパスと読まれるため。サイドカーの `volumes` のキーは、ボリュームが `<サイドカー名>_<キー>` の名前になるので `.` で始めてよい。
+
 ```toml
 [volumes]
 my-data = "/home/${USERNAME}/.my-tool"
@@ -618,7 +622,7 @@ DEBUG          = "1"
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `source` | string | yes | ホスト側パス。`~` 可。空文字列不可。 |
+| `source` | string | yes | ホスト側パス。`/`・`.`・`~`・`$` のどれかで始める（ほかの値は Docker Compose が volume の名前と読む）。`:` は不可（Docker Compose がホストのパスの終わりと読む）。 |
 | `target` | string | yes | コンテナ側パス。[`[volumes]`](#volumes) の値と同じ決まり：絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可。 |
 | `readonly` | bool | no | デフォルト `false`。 |
 
@@ -693,7 +697,7 @@ cocoon の生成物 `.devcontainer/*` の **cert 配線** は、ワークスペ�
 
 ## `[home_files]`
 
-ファイル単位 bind mount による永続化。各パスは `~/` 相対 (先頭 `/` 不可、`~` 不可、`..` 不可)。各セグメントの文字集合は `[A-Za-z0-9._-]` に限定されます — 生成される `initializeCommand` のシェルスニペットに verbatim 埋め込まれるため、シェル特殊文字 (`$`、バッククォート、`;`、`&`、`|`、`<`、`>`、`*`、`?`、`!`、引用符、バックスラッシュ、空白) は repo 提供の設定ファイルからホストシェルへコマンド注入される経路を塞ぐ目的で reject されます。ホスト側の `~/.gitconfig` 等をコンテナ内で共有する用途。
+ファイル単位 bind mount による永続化。各パスは `~/` 相対 (先頭・末尾の `/` 不可、`~` 不可、空の段・`.`・`..` 不可)。各セグメントの文字集合は `[A-Za-z0-9._+-]` に限定されます — 生成される `initializeCommand` のシェルスニペットに verbatim 埋め込まれるため、シェル特殊文字 (`$`、バッククォート、`;`、`&`、`|`、`<`、`>`、`*`、`?`、`!`、引用符、バックスラッシュ、空白) は repo 提供の設定ファイルからホストシェルへコマンド注入される経路を塞ぐ目的で reject されます。ホスト側の `~/.gitconfig` 等をコンテナ内で共有する用途。
 
 ```toml
 [home_files]
@@ -756,8 +760,8 @@ RUN apt-get update && apt-get install -y my-extra-pkg
 | `image` | string | yes | OCI イメージ。空文字列不可。 |
 | `ports` | array | no | Compose のポート指定。 |
 | `env` | map | no | キーは `^[A-Za-z_][A-Za-z0-9_]*$`。 |
-| `volumes` | map | no | 値はコンテナのパスで、[`[volumes]`](#volumes) の値と同じ決まり。予約キー `local` は不可。 |
-| `mounts` | array of tables | no | `[[mounts]]` と同形式。 |
+| `volumes` | map | no | キーは `[A-Za-z0-9._-]` からなる。値はコンテナのパスで、[`[volumes]`](#volumes) の値と同じ決まり。予約キー `local` は不可。 |
+| `mounts` | array of tables | no | `[[mounts]]` と同形式・同じ決まり。 |
 | `command` | string or array | no | イメージの CMD を上書き。 |
 | `depends_on` | array of strings | no | 他のサイドカー名のみ。自分自身やメインサービスは不可。 |
 | `healthcheck` | table | no | Compose にそのまま転送。 |
