@@ -36,7 +36,8 @@
 | user     | `~/.cocoon/plugins/<id>/`                        | embedded に勝つ。ディスク上に存在 |
 | embedded | `internal/plugin/catalog/<id>/` (cocoon ソースリポジトリ内、`go:embed` でバイナリにコンパイル) | バイナリに同梱。**単体バイナリでインストールしたユーザーのディスクには存在しない** |
 
-同 id のディレクトリは **マージされない** — 最高優先度の層がそのまま勝つ。
+project・user のプラグインのディレクトリは、ディスク上のどこかのディレクトリへの
+シンボリックリンクでもよい。同 id のディレクトリは **マージされない** — 最高優先度の層がそのまま勝つ。
 どの層が勝っているかは `cocoon plugin list` の `SOURCE` 列、
 あるいは `cocoon plugin show <id>` で確認できる。
 

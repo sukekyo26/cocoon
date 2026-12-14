@@ -139,7 +139,7 @@ func LoadEnabledFromFS(
 		rel := path.Join(id, "plugin.toml")
 		if _, err := fs.Stat(src, rel); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
-				code, args := missingPluginError(src, id)
+				code, args := MissingPluginError(src, id)
 				missing.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
 				continue
 			}
@@ -166,10 +166,11 @@ func LoadEnabledFromFS(
 	return out, nil
 }
 
-// missingPluginError tells apart an id no layer has from one whose project or
-// user directory lacks plugin.toml: such a directory still claims the id, so
-// it hides a user or built-in plugin of the same id below it.
-func missingPluginError(src fs.FS, id string) (code string, args []any) {
+// MissingPluginError returns the i18n code and args for an id whose plugin.toml
+// src lacks. It tells apart an id no layer has from one whose project or user
+// directory lacks plugin.toml: such a directory still claims the id, so it
+// hides a user or built-in plugin of the same id below it.
+func MissingPluginError(src fs.FS, id string) (code string, args []any) {
 	l, ok := src.(*LayeredFS)
 	if !ok {
 		return "err_field_plugins_enable_unknown_plugin", []any{id}
