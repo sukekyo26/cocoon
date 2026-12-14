@@ -60,6 +60,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix `cocoon gen` writing the project directory's name as
+  `COMPOSE_PROJECT_NAME` in `.devcontainer/.env` even when Docker Compose
+  refuses it (a `.`, a space or a non-ASCII letter, as in `my.app`, `my app`
+  or `café`), so `docker compose` and `manage.sh` stopped with `invalid
+  project name`. The name is now made as Docker Compose makes one from a
+  directory name: lowercased, with every character other than `a-z`, `0-9`,
+  `_` and `-` dropped and a leading `-` or `_` dropped (`my.app` gives
+  `myapp`). A name that already worked is unchanged. When nothing is left
+  (a name of only Japanese letters, `...`), `cocoon gen` stops before
+  writing and asks to rename the directory.
+
 - Fix the errors for a config file, `plugin.toml` or `cocoon.lock` that does
   not decode being in English in a Japanese environment: an unknown key or
   table, a name in the wrong case, a syntax error, and the hints to move

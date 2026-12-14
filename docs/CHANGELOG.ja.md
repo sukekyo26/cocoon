@@ -58,6 +58,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- `cocoon gen` が、Docker Compose の断るディレクトリ名（`my.app`・`my app`・
+  `café` のような `.`・空白・ASCII 以外の文字を含む名前）をそのまま
+  `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` に書き、`docker compose` と
+  `manage.sh` が `invalid project name` で止まっていたのを修正。名前は、
+  Docker Compose がディレクトリ名から名前を作るときと同じく、小文字にし、
+  `a-z`・`0-9`・`_`・`-` のほかの文字と頭の `-`・`_` を落として作る
+  （`my.app` は `myapp`）。今まで動いていた名前は変わらない。何も残らない
+  とき（日本語だけの名前、`...` など）は、`cocoon gen` が何も書かずに止まり、
+  ディレクトリ名を変えるよう伝える。
+
 - 設定ファイル・`plugin.toml`・`cocoon.lock` を読めないときの誤りが、日本語の
   環境でも英語で出ていたのを修正。未知のキーやテーブル、大文字・小文字の誤り、
   構文の誤り、`[plugins.versions]` と最上位の `[shell]` の移し替えの案内を、
