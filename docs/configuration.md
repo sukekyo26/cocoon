@@ -450,6 +450,13 @@ each one must be a single token: an empty or whitespace-containing element is
 rejected. An array written for a key the plugin declares as a single value
 (`api_level = ["36", "37"]`) is rejected too.
 
+From command-line tools 24.0, `sdkmanager` runs the Android CLI. When you run
+`sdkmanager` in the container, the Android CLI downloads itself (about 275MB)
+into `~/.android` on its first run and sends usage metrics. To install
+packages without sending them, run
+`android --no-metrics sdk install <package>` instead. The image build passes
+`--no-metrics` itself and leaves nothing in root's `~/.android`.
+
 **Manual checksums (escape hatch).** Per-arch checksums normally live in
 `cocoon.lock`, recorded automatically by `cocoon lock`. A few plugins' upstreams
 publish no machine-readable checksum (`codex`, `shellcheck`, `shfmt`,

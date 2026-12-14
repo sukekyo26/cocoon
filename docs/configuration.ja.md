@@ -444,6 +444,12 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 プラグインが単一値として宣言しているキーに配列を書いた場合
 （`api_level = ["36", "37"]`）も拒否されます。
 
+command-line tools 24.0 以降の `sdkmanager` は Android CLI を呼びます。
+コンテナの中で `sdkmanager` を使うと、Android CLI が初回に自身（約 275MB）を
+`~/.android` にダウンロードし、利用状況を送信します。送信せずにパッケージを
+入れるには、代わりに `android --no-metrics sdk install <package>` を使います。
+イメージのビルドは自分で `--no-metrics` を渡し、root の `~/.android` に何も残しません。
+
 **手動 checksum（エスケープハッチ）。** per-arch checksum は通常 `cocoon.lock` に
 あり、`cocoon lock` が自動記録します。ただし一部のプラグインは上流が機械可読な
 checksum を公開していないため（`codex` / `shellcheck` / `shfmt` / `aws-sam-cli`）、
