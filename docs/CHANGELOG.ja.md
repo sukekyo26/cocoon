@@ -8,6 +8,12 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- `~/.cocoon/plugins/` の上書きのせいで `cocoon.lock` が一致しなくなり
+  `cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が止まるとき、
+  また `cocoon lock` がそのプラグインをスキップするとき、その上書きを名指すよう
+  変更。user 層はコミットされないので、上書きがあるとコミットした lock がほかの
+  マシンで古くなることがある。lock を共有するには `.cocoon/plugins/` に移す。
+
 - `[[container.skel]]` の `source`・`target` のパスの決まりを変更。各段に使える
   のは英数字と `.`・`_`・`+`・`-` だけになり、`@`・`,`・`=`・`%`・`#`・`!`・`&`・
   `(`・途中の `~`・非 ASCII の文字を含む名前を `cocoon gen` が拒む。そういう
