@@ -169,6 +169,13 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- シンボリックリンクで置いた project・user のプラグインのディレクトリ
+  （ディレクトリを指す `.cocoon/plugins/<id>`・`~/.cocoon/plugins/<id>`）を、
+  `cocoon gen`・`cocoon lock`・`cocoon plugin list`／`show`／`pin` がその層の
+  プラグインとして読むよう修正。今までは飛ばされ、同じ id の組み込みが黙って使われていた。
+  `plugin.toml` の無いディレクトリへの `cocoon plugin show`・`pin`・`list` は、
+  `cocoon gen` と同じく、そのディレクトリと次の手を言うようになった。
+
 - `[plugins]`・`[plugins.methods]` をインラインの表やドット付きのキーで書いたとき、
   見出しに空白や引用があるとき、`enable` の配列にコメント・`'リテラル'`・
   `"""複数行"""` の文字列があるときに、`cocoon plugin pin --write` が成功を報告しながら、
