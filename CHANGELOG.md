@@ -8,6 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Name the plugin overridden in `~/.cocoon/plugins/` when `cocoon gen`,
+  `cocoon gen --locked` or `cocoon lock --check` stops on a `cocoon.lock` that
+  no longer matches because of it, and when `cocoon lock` skips it. The user
+  layer is not committed, so such an override can make the committed lock stale
+  on other machines; move it to `.cocoon/plugins/` to share one lock.
+
 - Change the path rule of `[[container.skel]]` `source` and `target`: each
   segment may hold only letters, digits, `.`, `_`, `+` and `-`, so `cocoon gen`
   now refuses names with `@`, `,`, `=`, `%`, `#`, `!`, `&`, `(`, a `~` inside,

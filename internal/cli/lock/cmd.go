@@ -79,6 +79,10 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 		// Info (stdout, no green check). The reproducibility warning is left to
 		// gen's UnlockedLatestPlugins so it is not duplicated here.
 		log.Info(cat.Msg("lock_skipped_sourceless_latest", id, id))
+		// lock --check names the override in its drift error instead.
+		if dir := wctx.UserOverrideDir(id); dir != "" && !opts.check {
+			log.Info(cat.Msg(generatecli.UserOverrideHintKey, generatecli.UserOverrideHintArgs(wctx, id, dir)...))
+		}
 	}
 	if opts.check {
 		return checkLock(wctx, log, cat, lockPath, len(requested))
