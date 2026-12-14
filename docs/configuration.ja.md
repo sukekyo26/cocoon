@@ -337,7 +337,9 @@ source = ".cocoon/skel/example.bashrc"
 target = ".bashrc"
 ```
 
-項の `target` かその親ディレクトリにバインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）があると、ファイルは必ず隠れるので、`cocoon gen` は止まります。`source` のディレクトリの下にバインドがあり、そのディレクトリにあるファイルに重なるときも同じです。名前つき volume は構いません。空のときにイメージから写されます。
+項の `target` かその親ディレクトリにバインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）があると、ファイルは必ず隠れるので、`cocoon gen` は止まります。`source` のディレクトリの下にバインドがあり、そのディレクトリにあるファイルに重なるときも同じです。
+
+そこが名前付きボリューム（[`[volumes]`](#volumes) の項、starship の `~/.config` のようなプラグインのボリューム、`~/.cocoon`）なら、ファイルが届くのは最初の起動だけです。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、ファイルを変えても、ボリュームを消すまで（`.devcontainer/manage.sh clean volumes`。中のデータも消えます）コンテナに届きません。`cocoon gen` が警告します。`~/.local` と、cocoon がイメージから写し直すプラグインのボリュームの下なら、作り直すたびに届きます。作り直すたびに届けたいときは、`target` をボリュームの外に置いてください。
 
 ---
 
@@ -601,9 +603,11 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` はほかの値を拒む。`[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target も同じ決まり。
 
-ボリュームをマウントするディレクトリは、ホームの外でもイメージがユーザーの物にする。システムのディレクトリ（`/etc` など）を指すと、そのディレクトリの持ち主が変わる。
+ボリュームをマウントするディレクトリは、ホームの外（`/var/lib/docker` など）でもイメージがユーザーの物にする。
 
 ホームそのものか、その上のディレクトリ（`/home/${USERNAME}`・`/home`）の値は `cocoon gen` が拒む。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージがホームに届かない。シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身が、最初のイメージのまま残る。残したいディレクトリだけを書く（例: `/home/${USERNAME}/.my-tool`）。
+
+`/etc`・`/usr` かその中（`/etc/cocoon`・`/usr/local/bin`）の値と、多くのベースイメージで `/usr` の中を指す `/bin`・`/sbin`・`/lib`・`/lib64` の値も `cocoon gen` が拒む。そこにはイメージのビルドが、パッケージ・ユーザー・cocoon の設定（entrypoint、`PATH` とログインのファイル）を書く。同じ理由で、作り直したイメージの中身がそこに届かなくなる。ボリュームにはデータのディレクトリだけを書く（例: `/var/lib/docker`、ホームの中のディレクトリ）。
 
 ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
 

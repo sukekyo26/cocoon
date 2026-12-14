@@ -99,6 +99,19 @@ adheres to [Semantic Versioning](https://semver.org/).
   refreshed `~/.local` and plugin dirs. `cocoon gen` now stops with the entry
   named: list only the dirs to keep, such as `/home/${USERNAME}/.my-tool`.
 
+- Fix `cocoon gen` accepting a `[volumes]` value that is `/etc` or `/usr` or
+  inside them (and `/bin`, `/sbin`, `/lib`, `/lib64`). After the first start
+  a rebuilt image no longer reached what the build writes there: packages, the
+  user account and cocoon's entrypoint, `PATH` and login files. `cocoon gen`
+  now stops with the entry named.
+
+- Fix `cocoon gen` saying nothing when a `[[container.skel]]` file lands in a
+  named volume (a `[volumes]` entry, a plugin's volume such as starship's
+  `~/.config`, or `~/.cocoon`). The volume takes the file only on the first
+  start, so a changed file did not reach the container after a rebuild. `cocoon
+  gen` now warns with the entry and the volume; `~/.local` and the plugin
+  volumes refreshed from the image are not warned about.
+
 ## [0.20.1] - 2026-12-14
 
 ### Added
