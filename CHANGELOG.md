@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Stop `cocoon plugin pin --write`, as `cocoon gen` does, on a config file
+  gen cannot read: unknown tables and keys, values of the wrong type, the
+  removed top-level `[shell]` and `[plugins.versions]`, or text that is not
+  valid TOML. It now gives gen's error and exits 1, and leaves the file
+  unchanged. It used to rewrite the file on the first three, and on
+  `[plugins.versions]` and invalid TOML it gave its own error with exit 2.
+  Values gen's checks refuse, such as an empty `username`, still pass, so
+  `--write` can still fix a bad pin.
+
 - Refuse `COMPOSE_*` names, `CONTAINER_SERVICE_NAME`, and (outside
   `[container.env]` and `[install.env]`, which already refused them) `HOME`, `USER`,
   `USERNAME` and `COCOON_*` in `[env]`, `[container.env]`,
