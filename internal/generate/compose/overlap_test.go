@@ -67,6 +67,10 @@ func runOverlap(t *testing.T, ws *config.Workspace, buildDir string) overlapResu
 		ConfigPath:      "cocoon.toml",
 		BuildContextDir: buildDir,
 	}
+	// gen runs CheckMounts (cli/generate LoadContext) before Generate.
+	if err := compose.CheckMounts(ctx); err != nil {
+		return overlapResult{out: "", err: err, warns: nil}
+	}
 	sink := warn.New()
 	out, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: sink})
 	return overlapResult{out: out, err: err, warns: sink.All()}
@@ -109,10 +113,10 @@ func argsContain(errs []config.FieldError, code, want string) bool {
 	return false
 }
 
-// TestGenerate_RejectsOverlappingMounts pins the rule that two runtime mounts
-// with one target are an error naming both entries; Docker Compose would keep
-// only the later one and silently drop the other.
-func TestGenerate_RejectsOverlappingMounts(t *testing.T) {
+// TestCheckMounts_RejectsOverlappingMounts pins the rule that two runtime
+// mounts with one target are an error naming both entries; Docker Compose
+// would keep only the later one and silently drop the other.
+func TestCheckMounts_RejectsOverlappingMounts(t *testing.T) {
 	t.Parallel()
 	on := true
 	cases := []struct {
@@ -221,8 +225,7 @@ func TestGenerate_RejectsOverlappingMounts(t *testing.T) {
 			t.Parallel()
 			ws := overlapWS()
 			tc.setup(ws)
-			r := runOverlap(t, ws, "")
-			errs := fieldErrors(t, r.err)
+			errs := fieldErrors(t, compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}))
 			if !hasFieldError(errs, tc.code, tc.loc) {
 				t.Fatalf("errors = %+v, want code %s at %s", errs, tc.code, tc.loc)
 			}

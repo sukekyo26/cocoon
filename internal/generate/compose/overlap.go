@@ -96,13 +96,14 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 	return out
 }
 
-// CheckVolumePlaces refuses a [volumes] value inside a volume of cocoon's
-// (~/.local, ~/.cocoon) or of an enabled plugin, at or inside ~/.image-sync,
-// at a reserved place or the workspace, or at the shell's rc file (a volume
-// cannot sit on a file). A value at a plugin volume is left to the volume
-// merge. Every command that loads a workspace calls it (cli/generate
+// CheckMounts refuses the mount places the config alone decides: a [volumes]
+// value inside a volume of cocoon's (~/.local, ~/.cocoon) or of an enabled
+// plugin, at or inside ~/.image-sync, at a reserved place, or at the shell's
+// rc file (a volume cannot sit on a file), and two mounts with one target
+// (checkMountOverlaps). A [volumes] value at a plugin volume is left to the
+// volume merge. Every command that loads a workspace calls it (cli/generate
 // LoadContext), so they stop on the same values.
-func CheckVolumePlaces(ctx *generate.WorkspaceContext) error {
+func CheckMounts(ctx *generate.WorkspaceContext) error {
 	home := "/home/" + ctx.Username()
 	rc := path.Clean(home + "/" + ctx.RCFilePath())
 	entries := collectMounts(ctx, plugin.GetVolumes(ctx.EnabledPlugins(), ctx.Plugins))
@@ -116,6 +117,7 @@ func CheckVolumePlaces(ctx *generate.WorkspaceContext) error {
 			errs = append(errs, *e)
 		}
 	}
+	errs = append(errs, checkMountOverlaps(entries)...)
 	if len(errs) > 0 {
 		return &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
 	}
@@ -129,11 +131,8 @@ func volumePlaceError(v mountEntry, written, home, rc string, entries []mountEnt
 	}
 	imageSync := home + "/.image-sync"
 	for _, e := range entries {
-		switch {
-		case e.kind == kindReserved && (v.target == e.target || e.target == imageSync && under(v.target, imageSync)):
+		if e.kind == kindReserved && (v.target == e.target || e.target == imageSync && under(v.target, imageSync)) {
 			return fieldError(v.loc, "err_mount_reserved", written)
-		case e.kind == kindWorkspace && v.target == e.target:
-			return fieldError(v.loc, "err_mount_same_target", written, e.key())
 		}
 	}
 	holder := innermostHolder(v, entries)
@@ -173,9 +172,9 @@ func innermostHolder(v mountEntry, entries []mountEntry) *mountEntry {
 // checkMountOverlaps applies the one-source-per-place rule to mounts with the
 // same target: an error naming both entries, except that volume-only overlaps
 // are left to the volume merge and a [[mounts]] entry replaces a plugin volume
-// (whose target is returned in replaced).
-func checkMountOverlaps(entries []mountEntry) (replaced map[string]struct{}, errs []config.FieldError) {
-	replaced = map[string]struct{}{}
+// (replacedPluginVolumes).
+func checkMountOverlaps(entries []mountEntry) []config.FieldError {
+	var errs []config.FieldError
 	seen := map[string]struct{}{}
 	add := func(e config.FieldError) {
 		k := e.Code + "\x00" + strings.Join(e.Loc, ".")
@@ -189,18 +188,35 @@ func checkMountOverlaps(entries []mountEntry) (replaced map[string]struct{}, err
 			if a.target != b.target || (a.isVolumeLike() && b.isVolumeLike()) {
 				continue
 			}
-			if e := overlapError(a, b, replaced); e != nil {
+			if e := overlapError(a, b); e != nil {
 				add(*e)
 			}
 		}
 	}
-	return replaced, errs
+	return errs
+}
+
+// replacedPluginVolumes returns the targets of the plugin volumes a [[mounts]]
+// entry at the same path replaces.
+func replacedPluginVolumes(entries []mountEntry) map[string]struct{} {
+	out := map[string]struct{}{}
+	for _, pv := range entries {
+		if pv.kind != kindPluginVolume {
+			continue
+		}
+		for _, m := range entries {
+			if m.kind == kindMount && m.target == pv.target {
+				out[pv.target] = struct{}{}
+			}
+		}
+	}
+	return out
 }
 
 // overlapError judges one pair of mounts with the same target; a is the one
 // emitted first. It returns nil when the pair is allowed (a [[mounts]] entry
-// replacing a plugin volume, recorded in replaced).
-func overlapError(a, b mountEntry, replaced map[string]struct{}) *config.FieldError {
+// replacing a plugin volume).
+func overlapError(a, b mountEntry) *config.FieldError {
 	pv, other := a, b
 	if b.kind == kindPluginVolume {
 		pv, other = b, a
@@ -208,7 +224,6 @@ func overlapError(a, b mountEntry, replaced map[string]struct{}) *config.FieldEr
 	if pv.kind == kindPluginVolume {
 		switch other.kind {
 		case kindMount:
-			replaced[pv.target] = struct{}{}
 			return nil
 		case kindHomeFile:
 			return fieldError(other.loc, "err_mount_home_file_plugin_volume", other.target, pv.plugin)

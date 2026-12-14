@@ -568,6 +568,45 @@ func TestLock_StopsOnVolumeOutsideHome(t *testing.T) {
 	}
 }
 
+// TestLock_StopsOnMountOverlap pins that lock and lock --check stop, as gen
+// does, on two mounts at one place or a mount at a place cocoon keeps, with
+// one error and without writing the lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnMountOverlap(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{
+			name:  "mounts-reserved",
+			extra: "\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.local\"\n",
+			want:  "mounts.0.target: /home/dev/.local is a place cocoon mounts itself",
+		},
+		{
+			name:  "home_files-mounts",
+			extra: "\n[home_files]\nfiles = [\".gitconfig\"]\n\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.gitconfig\"\n",
+			want:  "home_files.files.0: /home/dev/.gitconfig is also mounted by mounts.0.target. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+		{
+			name:  "volumes-workspace",
+			extra: "\n[volumes]\ndata = \"/home/${USERNAME}/workspace/dev\"\n",
+			want:  "volumes.data: /home/dev/workspace/dev is also mounted by workspace.dir. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+	}
+	for _, args := range [][]string{nil, {"--check"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"lock"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				t.Setenv("WORKSPACE_LANG", "en")
+				proj := seedProjectExtra(t, "", tc.extra, nil)
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+				require.Contains(t, err.Error(), tc.want)
+				require.NotContains(t, err.Error(), "more)")
+				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+			})
+		}
+	}
+}
+
 // TestLock_PassesWithHomeFilesAndInsideWorkspace pins that the [volumes] check
 // lock now runs leaves alone what only gen looked at before: [home_files]
 // entries and a volume inside the workspace.

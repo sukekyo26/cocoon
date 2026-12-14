@@ -646,7 +646,7 @@ readonly = true
 
 `target` の `${USERNAME}` は `cocoon gen` が `[container].username` に置き換える。`source` はホストのパスなのでそのまま書き、中の `${…}` は `[env]` の値と同じく Docker Compose がホストのシェル、次に `.devcontainer/.env` から補間する。ホストのシェルに別の `USERNAME` があると、`source` と `target` の `${USERNAME}` が別の値になりうる。
 
-Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` が止める。プラグインの volume と同じパスの `target` は、その volume の代わりになる。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync の写しはそこを飛ばすのでホストのファイルはそのままで、イメージにあるそのプラグインのファイル（道具そのもの）がコンテナに無いことを `cocoon gen` が警告する。マウントの中のマウントは構わないが、ホーム全体（`/home/${USERNAME}`）の `target` はイメージのホームのファイルと image-sync の写しを隠し、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。
+Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` と `cocoon lock` が止める。プラグインの volume と同じパスの `target` は、その volume の代わりになる。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync の写しはそこを飛ばすのでホストのファイルはそのままで、イメージにあるそのプラグインのファイル（道具そのもの）がコンテナに無いことを `cocoon gen` が警告する。マウントの中のマウントは構わないが、ホーム全体（`/home/${USERNAME}`）の `target` はイメージのホームのファイルと image-sync の写しを隠し、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。
 
 ---
 

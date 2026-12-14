@@ -8,6 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Stop `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, as
+  `cocoon gen` does, on a `[[mounts]]` target, a `[home_files]` entry or the
+  workspace at a place another mount uses (`[container].docker_socket`
+  included) or at `~/.local`, `~/.cocoon` or `~/.image-sync`. They used to
+  pass these.
+
 - Refuse a `[volumes]` value inside a volume of cocoon's (`~/.local`,
   `~/.cocoon`) or of an enabled plugin (`~/.config/foo` with starship), at or
   inside `~/.image-sync`, or at the shell's rc file. A value below `~/.local`

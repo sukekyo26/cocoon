@@ -56,21 +56,23 @@ type Options struct {
 	Warnings *warn.Sink
 }
 
-// Generate renders docker-compose.yml from ctx and opts. ctx is expected to
-// have passed CheckVolumePlaces (cli/generate LoadContext runs it).
+// Generate renders docker-compose.yml from ctx and opts. ctx must have passed
+// CheckMounts (cli/generate LoadContext runs it): Generate does not judge the
+// mount places or overlaps again, so a ctx that skipped it can emit two mounts
+// at one path.
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	enabled := ctx.EnabledPlugins()
 	pluginVols := plugin.GetVolumes(enabled, opts.Plugins)
 	customVols := ctx.CustomVolumes()
 
 	entries := collectMounts(ctx, pluginVols)
-	replaced, errs := checkMountOverlaps(entries)
+	replaced := replacedPluginVolumes(entries)
 	synced := imageSyncTargets(ctx, opts.Plugins, enabled)
-	skelErrs, err := checkImageFiles(ctx, entries, synced, opts.Warnings)
+	errs, err := checkImageFiles(ctx, entries, synced, opts.Warnings)
 	if err != nil {
 		return "", err
 	}
-	if errs = append(errs, skelErrs...); len(errs) > 0 {
+	if len(errs) > 0 {
 		return "", &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
 	}
 	pluginVols = slices.DeleteFunc(pluginVols, func(pv plugin.Volume) bool {
