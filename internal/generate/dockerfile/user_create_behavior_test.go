@@ -1,0 +1,168 @@
+package dockerfile_test
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The user-creating RUN starts by clearing the base image's accounts and
+// groups that hold ${USERNAME} or id 1000. These tests cut that part out of
+// the generated Dockerfile and run it under sh with a stubbed PATH: getent
+// answers from the given passwd / group lines, userdel / groupdel only log.
+// That the real commands remove the account is checked by building images.
+
+type userClearRun struct {
+	exitCode int
+	stderr   string
+	log      string
+	reached  bool
+}
+
+func runUserClear(t *testing.T, username, passwd, group string) userClearRun {
+	t.Helper()
+	got := generateFromSnapshotFixture(t)
+	start := strings.Index(got, "getent passwd \"${USERNAME}\" 1000")
+	end := strings.Index(got, "    groupadd -g 1000 ${USERNAME}")
+	if start < 0 || end < start {
+		t.Fatalf("account-clearing part of the user-creating RUN not found:\n%s", got)
+	}
+	script := got[start:end] + "    echo REACHED-GROUPADD\n"
+
+	dir := t.TempDir()
+	stubDir := filepath.Join(dir, "bin")
+	if err := os.Mkdir(stubDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sortPath, err := exec.LookPath("sort")
+	if err != nil {
+		t.Skipf("sort not found: %v", err)
+	}
+	shPath, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skipf("sh not found: %v", err)
+	}
+	passwdPath := filepath.Join(dir, "passwd")
+	groupPath := filepath.Join(dir, "group")
+	logPath := filepath.Join(dir, "log")
+	for path, body := range map[string]string{passwdPath: passwd, groupPath: group} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// getent DB KEY...: print the lines whose name or id is a KEY, as glibc's does.
+	getent := "#!/bin/sh\ndb=$1; shift\nif [ \"$db\" = passwd ]; then f=" + passwdPath + "; else f=" + groupPath + "; fi\n" +
+		"for key; do while IFS=: read -r n p i rest; do\n" +
+		"  if [ \"$n\" = \"$key\" ] || [ \"$i\" = \"$key\" ]; then echo \"$n:$p:$i:$rest\"; fi\n" +
+		"done < \"$f\"; done\n"
+	stubs := map[string]string{
+		"getent":   getent,
+		"sort":     "#!/bin/sh\nexec " + sortPath + " \"$@\"\n",
+		"userdel":  "#!/bin/sh\nprintf 'userdel %s\\n' \"$*\" >> " + logPath + "\n",
+		"groupdel": "#!/bin/sh\nprintf 'groupdel %s\\n' \"$*\" >> " + logPath + "\n",
+	}
+	for name, body := range stubs {
+		if err := os.WriteFile(filepath.Join(stubDir, name), []byte(body), 0o700); err != nil { //nolint:gosec // test stub must be executable
+			t.Fatal(err)
+		}
+	}
+
+	cmd := exec.CommandContext(t.Context(), shPath, "-c", script)
+	cmd.Env = []string{"PATH=" + stubDir, "USERNAME=" + username}
+	var stdout, stderr strings.Builder
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	run := userClearRun{exitCode: 0, stderr: "", log: "", reached: false}
+	if err := cmd.Run(); err != nil {
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) {
+			t.Fatalf("run: %v", err)
+		}
+		run.exitCode = exitErr.ExitCode()
+	}
+	logBytes, err := os.ReadFile(logPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	run.log = string(logBytes)
+	run.stderr = stderr.String()
+	run.reached = strings.Contains(stdout.String(), "REACHED-GROUPADD")
+	return run
+}
+
+const (
+	sysPasswd = "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n"
+	sysGroup  = "root:x:0:\ndaemon:x:1:\nsudo:x:27:\nusers:x:100:\nnogroup:x:65534:\n"
+)
+
+func TestUserCreate_ClearsBaseImageAccountsOnID1000(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		username string
+		passwd   string
+		group    string
+		wantLog  string
+	}{
+		{"same name keeps its home", "ubuntu", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
+			"userdel ubuntu\ngroupdel ubuntu\n"},
+		{"other name loses its home", "dev", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
+			"userdel -r ubuntu\ngroupdel ubuntu\n"},
+		{"other name whose home is the user's keeps it", "dev", sysPasswd + "foo:x:1000:100::/home/dev:/bin/sh\n", sysGroup,
+			"userdel foo\n"},
+		{"other-named group", "dev", sysPasswd, sysGroup + "foo:x:1000:\n", "groupdel foo\n"},
+		{"same-named group is removed once", "dev", sysPasswd, sysGroup + "dev:x:1000:\n", "groupdel dev\n"},
+		{"nothing to clear", "dev", sysPasswd, sysGroup, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			run := runUserClear(t, tc.username, tc.passwd, tc.group)
+			if run.exitCode != 0 || !run.reached {
+				t.Fatalf("exit %d, reached groupadd %v, stderr:\n%s", run.exitCode, run.reached, run.stderr)
+			}
+			if run.log != tc.wantLog {
+				t.Errorf("log = %q, want %q", run.log, tc.wantLog)
+			}
+		})
+	}
+}
+
+func TestUserCreate_StopsOnNameHeldByAnotherID(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		username string
+		passwd   string
+		group    string
+		wantErr  string
+	}{
+		{"system user", "daemon", sysPasswd, sysGroup, "already has a user 'daemon' (uid 1)"},
+		{"root", "root", sysPasswd, sysGroup, "already has a user 'root' (uid 0)"},
+		{"user on a high id", "nobody", sysPasswd, sysGroup, "already has a user 'nobody' (uid 65534)"},
+		{"same name on another regular id", "dev", sysPasswd + "dev:x:1001:1001::/home/dev:/bin/sh\n", sysGroup, "already has a user 'dev' (uid 1001)"},
+		{"system group only", "users", sysPasswd, sysGroup, "already has a group 'users' (gid 100)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			run := runUserClear(t, tc.username, tc.passwd, tc.group)
+			if run.exitCode == 0 || run.reached {
+				t.Fatalf("exit %d, reached groupadd %v; want the RUN to stop before groupadd", run.exitCode, run.reached)
+			}
+			for _, want := range []string{tc.wantErr, "Set another username in [container] of cocoon.toml"} {
+				if !strings.Contains(run.stderr, want) {
+					t.Errorf("stderr lacks %q:\n%s", want, run.stderr)
+				}
+			}
+			if strings.Contains(run.log, " "+tc.username+"\n") {
+				t.Errorf("removed %s, which is not on id 1000:\n%s", tc.username, run.log)
+			}
+		})
+	}
+}
