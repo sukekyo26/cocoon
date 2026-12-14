@@ -341,7 +341,7 @@ target = ".bashrc"
 
 A bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or the workspace) at an entry's `target` or one of its parent directories always hides the file, so `cocoon gen` refuses it. So does a bind below a `source` directory over a file that directory holds.
 
-A named volume there (a [`[volumes]`](#volumes) entry, a plugin's volume such as starship's `~/.config`, or `~/.cocoon`) gets the file only on the first start: Docker fills a named volume from the image only while the volume is empty, so a changed file reaches the container only once the volume is removed (`.devcontainer/manage.sh clean volumes`, which deletes its data). `cocoon gen` warns about it. Below `~/.local` and the plugin volumes cocoon refreshes from the image, a rebuild brings the file each time. To have every rebuild bring it, put the `target` outside the volume.
+A named volume there (a [`[volumes]`](#volumes) entry, a plugin's volume such as starship's `~/.config`, or `~/.cocoon`) gets the file only on the first start: Docker fills a named volume from the image only while the volume is empty, so a changed file reaches the container only once the volume is removed (`.devcontainer/manage.sh clean volumes`, which deletes its data). `cocoon gen` warns about it. Below `~/.local` and the plugin volumes cocoon refreshes from the image, a rebuild brings the file each time, unless another named volume inside them holds it (`cocoon gen` warns about that one too). To have every rebuild bring it, put the `target` outside the volume.
 
 ---
 
@@ -612,7 +612,7 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow the same rule.
 
-The image makes the dir a volume is mounted on owned by the user, outside the home too (such as `/var/lib/docker`).
+The image makes the dir a volume is mounted on owned by the user, outside the home too: a value that names a system dir `cocoon gen` accepts (such as `/var`, `/tmp` or `/root`) changes that dir's owner.
 
 `cocoon gen` refuses a value that is the home itself or a dir above it (`/home/${USERNAME}`, `/home`). Docker fills a named volume from the image only while the volume is empty, so after the first start a rebuilt image would no longer reach the home: the shell's rc file, the [`[[container.skel]]`](#containerskel) files and the image-sync copies into `~/.local` and plugin volumes would stay as the first image left them. Name only the dirs to keep, such as `/home/${USERNAME}/.my-tool`.
 

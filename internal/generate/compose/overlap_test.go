@@ -645,8 +645,10 @@ func TestGenerate_RejectsVolumeOverSystemDir(t *testing.T) {
 func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 	t.Parallel()
 	buildDir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(buildDir, "s", "cfg", "foo"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, d := range []string{"cfg/foo", "sh/x", "bunsrc/cache"} {
+		if err := os.MkdirAll(filepath.Join(buildDir, "s", d), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	type want struct {
 		label, labelArg, path, seeded string
@@ -694,6 +696,15 @@ func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 		{name: "volume-below-skel-dir", want: &want{warn.VolLabelWorkspace, "f", "/home/u/.config2/foo", "~/.config2/foo", 0}, setup: func(ws *config.Workspace) {
 			ws.Volumes = map[string]string{"f": home(".config2/foo")}
 			ws.Container.Skel = []config.SkelEntry{{Source: "s/cfg", Target: ".config2"}}
+		}},
+		{name: "volume-below-skel-dir-in-local", want: &want{warn.VolLabelWorkspace, "lx", "/home/u/.local/share/x", "~/.local/share/x", 0}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"lx": home(".local/share/x")}
+			ws.Container.Skel = []config.SkelEntry{{Source: "s/sh", Target: ".local/share"}}
+		}},
+		{name: "volume-below-skel-dir-in-refresh-plugin", want: &want{warn.VolLabelWorkspace, "bc", "/home/u/.bun/cache", "~/.bun/cache", 0}, setup: func(ws *config.Workspace) {
+			ws.Plugins.Enable = []string{"bun"}
+			ws.Volumes = map[string]string{"bc": home(".bun/cache")}
+			ws.Container.Skel = []config.SkelEntry{{Source: "s/bunsrc", Target: ".bun"}}
 		}},
 		{name: "volume-below-skel-dir-not-in-source", setup: func(ws *config.Workspace) {
 			ws.Volumes = map[string]string{"f": home(".config2/bar")}

@@ -268,8 +268,8 @@ func checkSkelEntry(
 // entrypoint does not refresh from the image: the volume takes it only while
 // empty, so a changed file stops reaching the container after the first start.
 // The deepest volume over the target decides, as the refresh of a volume skips
-// the mounts below it. A volume below a skel directory warns when the build
-// context holds that path in the skel source.
+// the mounts below it. A volume below a skel directory, refreshed one or not
+// above it, warns when the build context holds that path in the skel source.
 func checkSkelVolume(
 	ctx *generate.WorkspaceContext, home string, i int, s config.SkelEntry,
 	vols []mountEntry, synced map[string]struct{}, warnings *warn.Sink,
@@ -284,8 +284,8 @@ func checkSkelVolume(
 	if deepest != nil {
 		if _, ok := synced[deepest.target]; !ok {
 			warnSkelVolume(warnings, *deepest, i, "~"+strings.TrimPrefix(target, home))
+			return nil
 		}
-		return nil
 	}
 	if ctx.BuildContextDir == "" {
 		return nil
