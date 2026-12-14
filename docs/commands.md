@@ -152,6 +152,7 @@ Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin 
 
 - A `"latest"` constraint is frozen to the newest release. An `"=x.y.z"` exact pin keeps its version and gains recorded per-arch checksums.
 - Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, or a `[plugins.options]` value. Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network.
+- A plugin overridden in `~/.cocoon/plugins/<id>/` (the user layer) is not committed, yet it decides whether that plugin can be locked and which checksums it needs, so a committed lock can go stale on machines without the override. When a drift involves such a plugin, `cocoon gen`, `cocoon lock --check` and `cocoon lock` name it; to share one lock, move the override to the project layer (`.cocoon/plugins/<id>/`), which is committed.
 - The lock file is named `cocoon.lock` by default; set [`[lockfile].name`](configuration.md#lockfile) in the config file to use a different basename (both `cocoon lock` and `cocoon gen` honor it).
 - Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed. `--upgrade` re-resolves `"latest"` constraints to the current newest release; exact pins never change.
 

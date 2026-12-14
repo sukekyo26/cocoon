@@ -3,10 +3,12 @@ package generatecli
 import (
 	"errors"
 	"io/fs"
+	"path/filepath"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
+	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
 // LoadLock reads cocoon.lock at lockPath into ctx.Lock, leaving it nil when the
@@ -36,9 +38,27 @@ func LoadLock(ctx *generate.WorkspaceContext, lockPath string) error {
 
 // CheckLock returns a usage error for the first way ctx.Lock does not match the
 // config file (generate.WorkspaceContext.LockDrift), or nil when it matches.
+// When the drift is about a user-layer plugin, a second line names it.
 func CheckLock(ctx *generate.WorkspaceContext, lockPath string) error {
-	if d := ctx.LockDrift(lockPath); d != nil {
+	d := ctx.LockDrift(lockPath)
+	switch {
+	case d == nil:
+		return nil
+	case d.UserOverride != "":
+		return clihelpers.UsageErr("err_lock_drift_user_override",
+			clihelpers.L(d.Code, d.Args...),
+			clihelpers.L(UserOverrideHintKey, UserOverrideHintArgs(ctx, filepath.Base(d.UserOverride), d.UserOverride)...))
+	default:
 		return clihelpers.UsageErr(d.Code, d.Args...)
 	}
-	return nil
+}
+
+// UserOverrideHintKey is the message naming a user-layer plugin that can make
+// cocoon.lock differ by machine; UserOverrideHintArgs fills it.
+const UserOverrideHintKey = "lock_user_override_hint"
+
+// UserOverrideHintArgs returns the plugin id, its user-layer directory and the
+// project-layer directory to move it to, for UserOverrideHintKey.
+func UserOverrideHintArgs(ctx *generate.WorkspaceContext, id, dir string) []any {
+	return []any{id, dir, filepath.Join(plugin.ProjectPluginsDir(ctx.ConfigPath), id)}
 }
