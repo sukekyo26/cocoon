@@ -150,9 +150,10 @@ of the install phase and the named-volume declaration in
 | `[version]`  | `shared_checksum` | bool             | `false` |   | Set to `true` when the install script downloads the same file on every architecture (`android-sdk`, `nerd-fonts`), so one checksum verifies them all. `cocoon gen` then passes a lone `checksum_amd64` or `checksum_arm64` (hand-typed or from `cocoon.lock`) as both `$CHECKSUM_AMD64` and `$CHECKSUM_ARM64`, warns only when neither is set, and stops when the two differ. The script reads its own architecture's variable, like any other plugin. Rejected with `verify = "pgp"`, without `version_capable = true`, or when `[version.source]` uses `${arch}` (it fetches a different file per architecture). Older cocoon versions reject a `plugin.toml` that sets it. |
 
 Strict unmarshal: unknown top-level fields and unknown keys inside
-known sections are rejected loud. If you see `unknown field "foo"`
-when loading a plugin, something in `plugin.toml` was renamed or
-removed — check this page for the current schema.
+known sections are rejected loud. If loading a plugin prints
+`unknown fields:` with `unknown field` under a key, something in
+`plugin.toml` was renamed or removed — check this page for the current
+schema.
 
 ### Plugin directories on `PATH`
 
@@ -544,7 +545,7 @@ Use these embedded plugins as templates when writing your own:
 
 ## Troubleshooting
 
-- **`unknown field "<x>"` from `cocoon plugin show` / `gen`** — your
+- **`unknown field` under a key from `cocoon plugin show` / `gen`** — your
   `plugin.toml` carries a field that was renamed or removed. Cross
   reference the "`plugin.toml` schema" section above for the current
   schema. Common offenders are old fields that were dropped during

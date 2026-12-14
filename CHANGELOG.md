@@ -58,6 +58,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix the errors for a config file, `plugin.toml` or `cocoon.lock` that does
+  not decode being in English in a Japanese environment: an unknown key or
+  table, a name in the wrong case, a syntax error, and the hints to move
+  `[plugins.versions]` and a top-level `[shell]` are now translated, with the
+  same line window. `cocoon plugin pin --write` now gives the same
+  `[plugins.versions]` hint as `cocoon gen`.
+
 - Stop the image-sync copy from overwriting the host's files when a `[[mounts]]`
   entry targets a plugin's `refresh_volumes` dir (`~/.bun` with bun). The bind
   replaces the plugin's volume there, so the copy now skips it, and `cocoon gen`

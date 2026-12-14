@@ -56,6 +56,12 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- 設定ファイル・`plugin.toml`・`cocoon.lock` を読めないときの誤りが、日本語の
+  環境でも英語で出ていたのを修正。未知のキーやテーブル、大文字・小文字の誤り、
+  構文の誤り、`[plugins.versions]` と最上位の `[shell]` の移し替えの案内を、
+  同じ行の窓のまま日本語で出す。`cocoon plugin pin --write` の
+  `[plugins.versions]` の案内も `cocoon gen` と同じ文にした。
+
 - `[[mounts]]` の `target` がプラグインの `refresh_volumes` の場所（bun なら
   `~/.bun`）のとき、image-sync の写しがホストのファイルを上書きしていたのを修正。
   そこはバインドがプラグインのボリュームの代わりになるので、写しはそこを飛ばし、

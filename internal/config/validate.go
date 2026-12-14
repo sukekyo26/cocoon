@@ -184,7 +184,7 @@ func (a *Accumulator) At(seg ...string) *Accumulator {
 // language at the CLI boundary (config.ValidationError.Localize).
 func (a *Accumulator) AddCode(code string, args []any, seg ...string) {
 	a.ensure()
-	*a.errs = append(*a.errs, FieldError{Loc: a.loc(seg), Code: code, Args: args, Message: ""})
+	*a.errs = append(*a.errs, FieldError{Loc: a.loc(seg), Code: code, Args: args})
 }
 
 // loc builds the absolute location path base+seg.

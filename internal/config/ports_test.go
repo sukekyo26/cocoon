@@ -468,7 +468,7 @@ func TestPortsSpec_Validate(t *testing.T) {
 		name    string
 		forward []any
 		wantOK  bool
-		// wantMsg is a substring of any FieldError.Message when wantOK is false.
+		// wantMsg is a substring of any FieldError's English text when wantOK is false.
 		wantMsg string
 	}{
 		{

@@ -140,8 +140,10 @@ install snippet が出ないだけ。
 | `[version]`  | `shared_checksum` | bool             | `false` |   | install スクリプトがどのアーキテクチャでも同じファイルを落とし、1 つの checksum ですべてを検証できる場合に `true` にする（`android-sdk`・`nerd-fonts`）。`cocoon gen` は、片方だけの `checksum_amd64` か `checksum_arm64`（手書き、または `cocoon.lock` の値）を `$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` の両方に渡し、どちらも無いときだけ警告し、2 つが違えば止まる。スクリプトはほかのプラグインと同じく自分のアーキテクチャの変数を読む。`verify = "pgp"` の場合、`version_capable = true` でない場合、`[version.source]` が `${arch}` を使う場合（アーキテクチャごとに別のファイルを取る）は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
 
 strict unmarshal: 未知のトップレベルフィールドや既知セクション内の
-未知キーは loud に拒否される。`unknown field "foo"` を見たら
-`plugin.toml` 内で改名・削除されたフィールドが残っている合図 —
+未知キーは loud に拒否される。プラグインの読み込みで
+`使えないキーまたはテーブルがあります` と、キーの下に
+`このキーは使えません` が出たら、`plugin.toml` 内で改名・削除された
+フィールドが残っている合図 —
 このページの最新スキーマと照合する。
 
 ### `PATH` に入るプラグインのディレクトリ
@@ -508,7 +510,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 
 ## トラブルシューティング
 
-- **`cocoon plugin show` / `gen` で `unknown field "<x>"`** —
+- **`cocoon plugin show` / `gen` でキーの下に `このキーは使えません`** —
   `plugin.toml` に改名・削除されたフィールドが残っている。前述の
   「`plugin.toml` スキーマ」と照合する。
 - **`ErrHeredocCollision: plugin "x" contains the literal

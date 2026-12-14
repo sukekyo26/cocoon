@@ -10,6 +10,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	plugincli "github.com/sukekyo26/cocoon/internal/cli/plugin"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
 // runPinCmd is the pin-flavored peer of runCmd that scopes args to the pin
@@ -180,8 +181,18 @@ go = "=1.22.5"
 	if !errors.Is(err, clihelpers.ErrUsage) {
 		t.Fatalf("err = %v, want ErrUsage", err)
 	}
-	if !strings.Contains(err.Error(), "[plugins.versions]") {
-		t.Errorf("err should mention the removed [plugins.versions] section: %v\nstderr: %s", err, stderr)
+	// The same migration text as cocoon gen gives for the file, then the path.
+	if want := "See CHANGELOG.md for the migration diff. (in " + path + ")"; !strings.HasPrefix(err.Error(), "[plugins.versions] was removed;") ||
+		!strings.HasSuffix(err.Error(), want) {
+		t.Errorf("err = %q, want gen's [plugins.versions] migration text ending in %q\nstderr: %s", err, want, stderr)
+	}
+	var loc i18n.Localizer
+	if !errors.As(err, &loc) {
+		t.Fatalf("err = %T, want an i18n.Localizer", err)
+	}
+	if ja := loc.Localize(i18n.New(i18n.LangJA)); !strings.HasPrefix(ja, "[plugins.versions] は廃止されました。") ||
+		!strings.HasSuffix(ja, "(ファイル: "+path+")") {
+		t.Errorf("ja = %q, want the Japanese migration text and the path", ja)
 	}
 	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
 	if rerr != nil {
