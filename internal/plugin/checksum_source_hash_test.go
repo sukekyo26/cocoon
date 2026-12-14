@@ -13,8 +13,8 @@ import (
 
 func sidecarSource() *plugin.VersionSource {
 	return &plugin.VersionSource{
-		Latest: plugin.LatestSpec{Type: "text", URL: "https://example.test/VERSION"}, //nolint:exhaustruct // text kind
-		Checksum: plugin.ChecksumSpec{ //nolint:exhaustruct // sidecar kind
+		Latest: plugin.LatestSpec{Type: "text", URL: "https://example.test/VERSION"},
+		Checksum: plugin.ChecksumSpec{
 			Type: "sidecar", AssetURL: "https://dl.example.test/x-${version}-${arch}.tgz", Suffix: ".sha256",
 		},
 		Arch: map[string]string{"amd64": "amd64", "arm64": "arm64"},
@@ -42,7 +42,7 @@ func TestChecksumSourceHash_ChangesWithWhereChecksumsComeFrom(t *testing.T) {
 		{name: "arch_token", mutate: func(s *plugin.VersionSource) { s.Arch["arm64"] = "arm64v8" }, changes: true},
 		{name: "arch_dropped", mutate: func(s *plugin.VersionSource) { delete(s.Arch, "arm64") }, changes: true},
 		{name: "latest_url", mutate: func(s *plugin.VersionSource) { s.Latest.URL += "?m=text" }},
-		{name: "latest_type", mutate: func(s *plugin.VersionSource) { s.Latest = plugin.LatestSpec{Type: "github-release", Repo: "a/b"} }}, //nolint:exhaustruct // github kind
+		{name: "latest_type", mutate: func(s *plugin.VersionSource) { s.Latest = plugin.LatestSpec{Type: "github-release", Repo: "a/b"} }},
 		{name: "strip_prefix", mutate: func(s *plugin.VersionSource) { s.Latest.StripPrefix = "v" }},
 	}
 	for _, tc := range cases {
@@ -67,9 +67,9 @@ func TestChecksumSourceHash_EmptyWhenNoChecksum(t *testing.T) {
 	var none *plugin.VersionSource
 	require.Empty(t, none.ChecksumSourceHash(), "nil source")
 	s := sidecarSource()
-	s.Checksum = plugin.ChecksumSpec{Type: plugin.ChecksumNone} //nolint:exhaustruct // none kind
+	s.Checksum = plugin.ChecksumSpec{Type: plugin.ChecksumNone}
 	require.Empty(t, s.ChecksumSourceHash(), "type none")
-	s.Checksum = plugin.ChecksumSpec{} //nolint:exhaustruct // no checksum table
+	s.Checksum = plugin.ChecksumSpec{}
 	require.Empty(t, s.ChecksumSourceHash(), "no checksum table")
 }
 

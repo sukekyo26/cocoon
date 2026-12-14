@@ -19,10 +19,10 @@ import (
 // embedded catalog.
 func TestLockDrift_UserOverride(t *testing.T) {
 	t.Parallel()
-	sourceless := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}} //nolint:exhaustruct // partial fixture
-	sourced := &plugin.Plugin{Version: plugin.Version{                          //nolint:exhaustruct // partial fixture
+	sourceless := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
+	sourced := &plugin.Plugin{Version: plugin.Version{
 		VersionCapable: true,
-		Source:         &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: "sidecar"}}, //nolint:exhaustruct // checksum only
+		Source:         &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: "sidecar"}},
 	}}
 	entry := func(id, requested string, extra map[string]string) lockfile.LockPlugin {
 		return lockfile.LockPlugin{
@@ -50,11 +50,11 @@ func TestLockDrift_UserOverride(t *testing.T) {
 		{name: "missing_checksum", plugin: sourced, lock: lock(map[string]string{"p": "latest"}, noChecksum), code: "err_lock_missing_checksum", layered: true},
 		{name: "checksum_source_changed", plugin: sourced, lock: lock(map[string]string{"p": "latest"}, otherSource), code: "err_lock_checksum_source_changed", layered: true},
 		{
-			name: "requested_mismatch", plugin: sourced, override: config.PluginVersionOverride{Spec: "=2.0.0", Pin: "2.0.0"}, //nolint:exhaustruct // pin only
+			name: "requested_mismatch", plugin: sourced, override: config.PluginVersionOverride{Spec: "=2.0.0", Pin: "2.0.0"},
 			lock: lock(map[string]string{"p": "latest"}, entry("p", "latest", nil)), code: "err_lock_requested_mismatch",
 		},
 		{
-			name: "stale_options", plugin: sourced, override: config.PluginVersionOverride{Extra: map[string]string{"k": "2"}}, //nolint:exhaustruct // extra only
+			name: "stale_options", plugin: sourced, override: config.PluginVersionOverride{Extra: map[string]string{"k": "2"}},
 			lock: lock(map[string]string{"p": "latest"}, entry("p", "latest", map[string]string{"k": "1"})), code: "err_lock_stale_options",
 		},
 	}
@@ -69,16 +69,16 @@ func TestLockDrift_UserOverride(t *testing.T) {
 				if layer == plugin.SourceProject {
 					writePluginTOML(t, projectDir)
 				}
-				embedded := fstest.MapFS{"p/plugin.toml": &fstest.MapFile{Data: []byte("# embedded\n")}} //nolint:exhaustruct // data only
+				embedded := fstest.MapFS{"p/plugin.toml": &fstest.MapFile{Data: []byte("# embedded\n")}}
 				layered, err := plugin.NewLayeredFS(embedded, userDir, projectDir)
 				if err != nil {
 					t.Fatal(err)
 				}
-				ws := &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+				ws := &config.Workspace{Plugins: config.PluginsSpec{
 					Enable:   []string{"p"},
 					Versions: map[string]config.PluginVersionOverride{"p": k.override},
 				}}
-				c := &generate.WorkspaceContext{WS: ws, PluginsFS: layered, Plugins: map[string]*plugin.Plugin{"p": k.plugin}, Lock: k.lock} //nolint:exhaustruct // partial fixture
+				c := &generate.WorkspaceContext{WS: ws, PluginsFS: layered, Plugins: map[string]*plugin.Plugin{"p": k.plugin}, Lock: k.lock}
 				d := c.LockDrift("cocoon.lock")
 				if d == nil || d.Code != k.code {
 					t.Fatalf("LockDrift = %+v, want code %s", d, k.code)

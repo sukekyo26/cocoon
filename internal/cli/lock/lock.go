@@ -90,14 +90,14 @@ func buildLock(
 // floating "latest" is reused unless --upgrade asks to refresh it.
 func reuseEntry(existing *lockfile.Lock, s generate.LockSpec, upgrade bool) (lockfile.LockPlugin, bool) {
 	if existing == nil {
-		return lockfile.LockPlugin{}, false //nolint:exhaustruct // not-found
+		return lockfile.LockPlugin{}, false //nolint:exhaustruct_v5 // not-found
 	}
 	entry, ok := existing.Find(s.ID)
 	if !ok || entry.Requested != s.Requested {
-		return lockfile.LockPlugin{}, false //nolint:exhaustruct // not-found
+		return lockfile.LockPlugin{}, false //nolint:exhaustruct_v5 // not-found
 	}
 	if upgrade && s.Requested == config.VersionSpecLatest {
-		return lockfile.LockPlugin{}, false //nolint:exhaustruct // forced refresh
+		return lockfile.LockPlugin{}, false //nolint:exhaustruct_v5 // forced refresh
 	}
 	return entry, true
 }

@@ -503,13 +503,13 @@ func TestWorkspaceContext_DevicesIPCGpus(t *testing.T) {
 // the override even when the workspace asked for "latest".
 func TestEffectivePluginVersions_OverlaysLock(t *testing.T) {
 	t.Parallel()
-	c := &generate.WorkspaceContext{ //nolint:exhaustruct // partial fixture
-		WS: &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+	c := &generate.WorkspaceContext{
+		WS: &config.Workspace{Plugins: config.PluginsSpec{
 			Enable:   []string{"go"},
-			Versions: map[string]config.PluginVersionOverride{"go": {Spec: "latest"}}, //nolint:exhaustruct // latest
+			Versions: map[string]config.PluginVersionOverride{"go": {Spec: "latest"}},
 		}},
-		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{ //nolint:exhaustruct // partial fixture
-			{ID: "go", Requested: "latest", Version: "1.23.4", ChecksumAMD64: "a1b2"}, //nolint:exhaustruct // no arm/extra
+		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{
+			{ID: "go", Requested: "latest", Version: "1.23.4", ChecksumAMD64: "a1b2"},
 		}},
 	}
 	eff := c.EffectivePluginVersions()
@@ -529,14 +529,14 @@ func TestEffectivePluginVersions_OverlaysLock(t *testing.T) {
 func TestEffectivePluginVersions_LockEmptyChecksumKeepsManual(t *testing.T) {
 	t.Parallel()
 	manual := "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
-	c := &generate.WorkspaceContext{ //nolint:exhaustruct // partial fixture
-		WS: &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+	c := &generate.WorkspaceContext{
+		WS: &config.Workspace{Plugins: config.PluginsSpec{
 			Enable: []string{"codex"},
-			Versions: map[string]config.PluginVersionOverride{ //nolint:exhaustruct // no arm/extra
+			Versions: map[string]config.PluginVersionOverride{
 				"codex": {Spec: "=0.5.0", Pin: "0.5.0", ChecksumAmd64: &manual},
 			},
 		}},
-		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{ //nolint:exhaustruct // partial fixture
+		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{
 			{ID: "codex", Requested: "=0.5.0", Version: "0.5.0"}, // empty checksums
 		}},
 	}
@@ -553,14 +553,14 @@ func TestEffectivePluginVersions_LockEmptyChecksumKeepsManual(t *testing.T) {
 func TestEffectivePluginVersions_LockExtraIsAuthoritative(t *testing.T) {
 	t.Parallel()
 	// Lock recorded no Extra → the workspace knob must NOT leak through.
-	empty := &generate.WorkspaceContext{ //nolint:exhaustruct // partial fixture
-		WS: &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+	empty := &generate.WorkspaceContext{
+		WS: &config.Workspace{Plugins: config.PluginsSpec{
 			Enable: []string{"android-sdk"},
-			Versions: map[string]config.PluginVersionOverride{ //nolint:exhaustruct // no checksum
+			Versions: map[string]config.PluginVersionOverride{
 				"android-sdk": {Spec: "=11076708", Pin: "11076708", Extra: map[string]string{"build_tools": "35.0.0"}},
 			},
 		}},
-		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{ //nolint:exhaustruct // partial fixture
+		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{
 			{ID: "android-sdk", Requested: "=11076708", Version: "11076708"}, // no Extra recorded
 		}},
 	}
@@ -569,14 +569,14 @@ func TestEffectivePluginVersions_LockExtraIsAuthoritative(t *testing.T) {
 	}
 
 	// Lock recorded Extra → those values win.
-	locked := &generate.WorkspaceContext{ //nolint:exhaustruct // partial fixture
-		WS: &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+	locked := &generate.WorkspaceContext{
+		WS: &config.Workspace{Plugins: config.PluginsSpec{
 			Enable: []string{"android-sdk"},
-			Versions: map[string]config.PluginVersionOverride{ //nolint:exhaustruct // no checksum
+			Versions: map[string]config.PluginVersionOverride{
 				"android-sdk": {Spec: "=11076708", Pin: "11076708", Extra: map[string]string{"build_tools": "35.0.0"}},
 			},
 		}},
-		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{ //nolint:exhaustruct // partial fixture
+		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{
 			{ID: "android-sdk", Requested: "=11076708", Version: "11076708", Extra: map[string]string{"build_tools": "34.0.0"}},
 		}},
 	}
@@ -589,9 +589,9 @@ func TestEffectivePluginVersions_LockExtraIsAuthoritative(t *testing.T) {
 // effective overrides equal the workspace overrides unchanged.
 func TestEffectivePluginVersions_NoLockEqualsBase(t *testing.T) {
 	t.Parallel()
-	c := &generate.WorkspaceContext{ //nolint:exhaustruct // partial fixture
-		WS: &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
-			Versions: map[string]config.PluginVersionOverride{"go": {Spec: "=1.22.0", Pin: "1.22.0"}}, //nolint:exhaustruct // no checksum
+	c := &generate.WorkspaceContext{
+		WS: &config.Workspace{Plugins: config.PluginsSpec{
+			Versions: map[string]config.PluginVersionOverride{"go": {Spec: "=1.22.0", Pin: "1.22.0"}},
 		}},
 	}
 	if c.EffectivePluginVersions()["go"].Pin != "1.22.0" {
@@ -604,16 +604,16 @@ func TestEffectivePluginVersions_NoLockEqualsBase(t *testing.T) {
 // pins and non-version_capable plugins are excluded; a locked latest is too.
 func TestUnlockedLatestPlugins(t *testing.T) {
 	t.Parallel()
-	vc := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}     //nolint:exhaustruct // partial fixture
-	nonVC := &plugin.Plugin{Version: plugin.Version{VersionCapable: false}} //nolint:exhaustruct // partial fixture
-	c := &generate.WorkspaceContext{                                        //nolint:exhaustruct // partial fixture
-		WS: &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+	vc := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
+	nonVC := &plugin.Plugin{Version: plugin.Version{VersionCapable: false}}
+	c := &generate.WorkspaceContext{
+		WS: &config.Workspace{Plugins: config.PluginsSpec{
 			Enable:   []string{"go", "node", "exact", "novc"},
-			Versions: map[string]config.PluginVersionOverride{"exact": {Spec: "=1.0.0", Pin: "1.0.0"}}, //nolint:exhaustruct // no checksum
+			Versions: map[string]config.PluginVersionOverride{"exact": {Spec: "=1.0.0", Pin: "1.0.0"}},
 		}},
 		Plugins: map[string]*plugin.Plugin{"go": vc, "node": vc, "exact": vc, "novc": nonVC},
-		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{ //nolint:exhaustruct // partial fixture
-			{ID: "go", Requested: "latest", Version: "1.23.4"}, //nolint:exhaustruct // no checksum
+		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{
+			{ID: "go", Requested: "latest", Version: "1.23.4"},
 		}},
 	}
 	got := c.UnlockedLatestPlugins()
