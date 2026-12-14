@@ -755,18 +755,27 @@ func TestLock_ChecksumSourceChangeRefetchesAtLockedVersion(t *testing.T) {
 
 // TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork pins that when the
 // plugin stops fetching checksums ([version.source.checksum] type = "none"),
-// the entry's old checksums are stale, and cocoon lock rewrites it at the locked
-// version with no checksum and no network call.
+// the entry's old checksums are stale, also when the entry records no source
+// digest, and cocoon lock rewrites it at the locked version with no checksum
+// and no network call.
 //
 //nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
-	for _, enable := range []string{`"demo=1.2.3"`, `"demo"`} {
-		t.Run(enable, func(t *testing.T) {
+	for _, tc := range []struct{ enable, digest string }{
+		{`"demo=1.2.3"`, "kept"}, {`"demo"`, "kept"}, {`"demo=1.2.3"`, "absent"},
+	} {
+		t.Run(tc.enable+"/"+tc.digest, func(t *testing.T) {
 			t.Setenv("WORKSPACE_LANG", "en")
-			lockPath := seedProject(t, enable, map[string]string{"demo": demoPluginTOML})
+			lockPath := seedProject(t, tc.enable, map[string]string{"demo": demoPluginTOML})
 			swapFetcher(t, demoFetcher())
 			_, err := runLockCmd(t)
 			require.NoError(t, err)
+			if tc.digest == "absent" {
+				l, lerr := lockfile.Load(lockPath)
+				require.NoError(t, lerr)
+				l.Plugins[0].ChecksumSourceHash = ""
+				require.NoError(t, lockfile.Save(lockPath, l))
+			}
 
 			rewriteDemoPlugin(t, lockPath, `type = "sidecar"`, `type = "none"`)
 			swapFetcher(t, failingFetcher{t: t})

@@ -115,6 +115,7 @@ func TestLockDrift_ChecksumSource(t *testing.T) {
 		{name: "none_to_sidecar", plugin: sidecar, entry: entry("=1.0.0", "", "c"), wantCode: "err_lock_checksum_source_changed"},
 		{name: "sidecar_to_none", plugin: none, entry: entry("=1.0.0", cur, "c"), wantCode: "err_lock_checksum_source_changed"},
 		{name: "none_both", plugin: none, entry: entry("=1.0.0", "", "")},
+		{name: "no_hash_checksum_none", plugin: none, entry: entry("=1.0.0", "", "c"), wantCode: "err_lock_checksum_source_changed"},
 		{name: "requested_first", plugin: sidecar, entry: entry("latest", "old", "c"), wantCode: "err_lock_requested_mismatch"},
 	}
 	for _, tc := range cases {
