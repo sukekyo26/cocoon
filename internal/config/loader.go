@@ -149,7 +149,7 @@ func enableIDError(entry, id, spec string) (string, []any) {
 // that each value must pass before reaching the Dockerfile RUN-prefix
 // `<ENV>="..."` pair) and an optional manual checksum_amd64 / checksum_arm64
 // into the override's checksum fields (validated as 64 lowercase hex chars;
-// the generator gates whether the plugin may carry a manual checksum). The
+// plugin.CheckSettings gates whether the plugin may carry one). The
 // main version belongs in the enable array, so a "version" key here is a
 // migration error and "pin" is rejected. Ids and keys are iterated in sorted
 // order for deterministic error sequencing.
@@ -212,7 +212,7 @@ func materializeOptionEntry(a *Accumulator, id string, tbl map[string]any, ov *P
 // extra_packages) without inventing its own separator. Every element must be a
 // single whitespace-free token, because the install script splits the env value
 // back apart on whitespace. Whether the plugin actually declared the key as a
-// list is checked by the generator, which is the first stage holding the
+// list is checked by plugin.CheckSettings, the first stage holding the
 // manifest.
 func optionScalar(a *Accumulator, id, k string, v any) (value string, isArray, ok bool) {
 	switch val := v.(type) {

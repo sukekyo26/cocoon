@@ -98,3 +98,33 @@ func TestResolveMethod_NilPluginIsSentinel(t *testing.T) {
 	require.ErrorIs(t, err, plugin.ErrNilPlugin)
 	require.Contains(t, err.Error(), `"x"`)
 }
+
+// TestMethodVerifiesByChecksum pins which install method categories consume the
+// $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair: only binary and archive download a
+// discrete asset and run sha256sum -c. installer and apt verify by other means;
+// an empty (legacy single-install.sh) or custom category defaults to
+// checksum-capable so existing plugins keep their warning + build args.
+func TestMethodVerifiesByChecksum(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		method string
+		want   bool
+	}{
+		{"binary", "binary", true},
+		{"archive", "archive", true},
+		{"installer", "installer", false},
+		{"apt", "apt", false},
+		{"empty_legacy", "", true},
+		{"custom_category", "custom", true},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := plugin.MethodVerifiesByChecksum(tc.method); got != tc.want {
+				t.Errorf("plugin.MethodVerifiesByChecksum(%q) = %v, want %v", tc.method, got, tc.want)
+			}
+		})
+	}
+}

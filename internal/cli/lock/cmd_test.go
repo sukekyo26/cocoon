@@ -656,3 +656,30 @@ func TestLock_RejectsMethodsNotEnabled(t *testing.T) {
 	_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
 	require.ErrorIs(t, statErr, os.ErrNotExist)
 }
+
+// TestLock_RejectsUndeclaredPluginSettings pins that cocoon lock and lock
+// --check stop on a [plugins.methods] value or a [plugins.options] key the
+// enabled plugin does not declare, with the entry's location, and write no
+// lock (lock used to record the undeclared key).
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_RejectsUndeclaredPluginSettings(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{"method", "\n[plugins.methods]\ndemo = \"nosuch\"\n", `plugins.methods.demo: plugin "demo" declares no install method "nosuch"; use one of: binary`},
+		{"option", "\n[plugins.options.demo]\nfoo = \"1\"\n", `plugins.options.demo.foo: plugin "demo" declares no options`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			proj := seedProjectExtra(t, `"demo"`, tc.extra, map[string]string{"demo": demoPluginTOML})
+			swapFetcher(t, demoFetcher())
+			for _, args := range [][]string{nil, {"--check"}} {
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "args=%v out=%s", args, out)
+				require.Contains(t, err.Error(), tc.want, "args=%v", args)
+			}
+			_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+			require.ErrorIs(t, statErr, os.ErrNotExist)
+		})
+	}
+}
