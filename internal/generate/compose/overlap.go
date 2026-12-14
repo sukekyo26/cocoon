@@ -15,6 +15,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
+	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -50,7 +51,8 @@ func (e mountEntry) isVolumeLike() bool {
 }
 
 // hidesImageFiles reports a bind mount that covers what the image has at and
-// below its target. Volumes are not: an empty one is seeded from the image.
+// below its target from the first start. A named volume takes the image's
+// files while it is empty, so it hides only later changes (checkSkelVolume).
 func (e mountEntry) hidesImageFiles() bool {
 	return e.kind == kindWorkspace || e.kind == kindMount || e.kind == kindHomeFile
 }
@@ -151,36 +153,64 @@ func fieldError(loc []string, code string, args ...any) *config.FieldError {
 	return &config.FieldError{Loc: loc, Code: code, Args: args, Message: ""}
 }
 
-// checkVolumesCoverHome refuses a [volumes] entry at or above the home: a named
-// volume takes the image's files only while it is empty, so after the first
-// start a rebuilt image no longer reaches the rc, the skel files or the
-// ~/.image-sync snapshots (and so ~/.local). Plugin volumes are always below the
-// home (plugin validation), and binds there are only warned about.
-func checkVolumesCoverHome(ctx *generate.WorkspaceContext, entries []mountEntry) []config.FieldError {
+// imageSystemDirs are where the image build writes outside the home: apt
+// packages, the user account and cocoon's setup (the entrypoint, PATH and login
+// files, sudoers, certificates). /bin, /sbin, /lib and /lib64 lead into /usr on
+// merged-usr base images. TestImageSystemDirsCoverDockerfileWrites keeps the
+// generated Dockerfile's paths inside them.
+// LIMIT: a plugin install that writes elsewhere (android-studio's /opt) is not
+// named in its manifest, so a volume there is not checked. Add the dir here if
+// one turns up.
+var imageSystemDirs = []string{"/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64"}
+
+// checkVolumesCoverImage refuses a [volumes] entry over what the image build
+// writes: a named volume takes the image's files only while it is empty, so
+// after the first start a rebuilt image no longer reaches what is below it.
+// At or above the home that is the rc, the skel files and the ~/.image-sync
+// snapshots (and so ~/.local); at or in a system dir, the packages and cocoon's
+// setup. Plugin volumes are always below the home (plugin validation), and
+// binds are left as they are: they hide the image from the first start.
+func checkVolumesCoverImage(ctx *generate.WorkspaceContext, entries []mountEntry) []config.FieldError {
 	home := "/home/" + ctx.Username()
 	var errs []config.FieldError
 	for _, e := range entries {
-		if e.kind == kindVolume && under(home, e.target) {
+		if e.kind != kindVolume {
+			continue
+		}
+		if under(home, e.target) {
 			errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_home", e.target))
+			continue
+		}
+		for _, d := range imageSystemDirs {
+			if under(e.target, d) {
+				errs = append(errs, *fieldError(e.loc, "err_mount_volume_covers_system", e.target, d))
+				break
+			}
 		}
 	}
 	return errs
 }
 
-// checkImageFiles finds image files a bind mount hides: a [[container.skel]]
-// file at or below a bind is an error, a bind below a skel directory is one
-// when the build context holds that file in the skel source, and the shell's
-// rc file at or below a bind is a warning.
+// checkImageFiles finds image files a mount hides: a [[container.skel]] file
+// at or below a bind is an error, a bind below a skel directory is one when
+// the build context holds that file in the skel source, and the shell's rc
+// file at or below a bind is a warning. A skel file in a named volume that is
+// not refreshed from the image is a warning (checkSkelVolume).
 func checkImageFiles(
-	ctx *generate.WorkspaceContext, entries []mountEntry, warnings *warn.Sink,
+	ctx *generate.WorkspaceContext, entries []mountEntry, synced map[string]struct{}, warnings *warn.Sink,
 ) ([]config.FieldError, error) {
-	var binds []mountEntry
+	home := "/home/" + ctx.Username()
+	var binds, vols []mountEntry
 	for _, e := range entries {
-		if e.hidesImageFiles() {
+		switch {
+		case e.hidesImageFiles():
 			binds = append(binds, e)
+		case e.kind == kindVolume, e.kind == kindPluginVolume,
+			e.kind == kindReserved && e.target != home+"/.image-sync":
+			vols = append(vols, e)
+		case e.kind == kindDockerSocket, e.kind == kindReserved:
 		}
 	}
-	home := "/home/" + ctx.Username()
 	var errs []config.FieldError
 	for i, s := range ctx.SkelEntries() {
 		found, err := checkSkelEntry(ctx, home, i, s, binds)
@@ -188,6 +218,11 @@ func checkImageFiles(
 			return nil, err
 		}
 		errs = append(errs, found...)
+		if len(found) == 0 {
+			if err := checkSkelVolume(ctx, home, i, s, vols, synced, warnings); err != nil {
+				return nil, err
+			}
+		}
 	}
 	rc := path.Clean(home + "/" + ctx.RCFilePath())
 	for _, b := range binds {
@@ -227,6 +262,72 @@ func checkSkelEntry(
 		}
 	}
 	return errs, nil
+}
+
+// checkSkelVolume warns when skel entry i seeds a file into a named volume the
+// entrypoint does not refresh from the image: the volume takes it only while
+// empty, so a changed file stops reaching the container after the first start.
+// The deepest volume over the target decides, as the refresh of a volume skips
+// the mounts below it. A volume below a skel directory, refreshed one or not
+// above it, warns when the build context holds that path in the skel source.
+func checkSkelVolume(
+	ctx *generate.WorkspaceContext, home string, i int, s config.SkelEntry,
+	vols []mountEntry, synced map[string]struct{}, warnings *warn.Sink,
+) error {
+	target := path.Clean(home + "/" + s.Target)
+	var deepest *mountEntry
+	for j, v := range vols {
+		if under(target, v.target) && (deepest == nil || len(v.target) > len(deepest.target)) {
+			deepest = &vols[j]
+		}
+	}
+	if deepest != nil {
+		if _, ok := synced[deepest.target]; !ok {
+			warnSkelVolume(warnings, *deepest, i, "~"+strings.TrimPrefix(target, home))
+			return nil
+		}
+	}
+	if ctx.BuildContextDir == "" {
+		return nil
+	}
+	for _, v := range vols {
+		if _, ok := synced[v.target]; ok || !under(v.target, target) {
+			continue
+		}
+		inSource, err := existsIn(ctx.BuildContextDir, s.Source, strings.TrimPrefix(v.target, target+"/"))
+		if err != nil {
+			return err
+		}
+		if inSource {
+			warnSkelVolume(warnings, v, i, "~"+strings.TrimPrefix(v.target, home))
+			return nil
+		}
+	}
+	return nil
+}
+
+func warnSkelVolume(warnings *warn.Sink, v mountEntry, i int, seeded string) {
+	var label warn.Ref
+	switch v.kind {
+	case kindPluginVolume:
+		label = warn.Reason(warn.VolLabelPlugin, v.plugin)
+	case kindVolume:
+		label = warn.Reason(warn.VolLabelWorkspace, v.loc[1])
+	default:
+		label = warn.Reason(warn.VolLabelCocoon, strings.TrimPrefix(path.Base(v.target), "."))
+	}
+	warnings.Warn(warn.SkelInVolume, label, v.target, i, seeded)
+}
+
+// imageSyncTargets returns the container paths of the dirs the entrypoint
+// refreshes from the image after each build (~/.local and the plugins'
+// refresh_volumes).
+func imageSyncTargets(home string, plugins map[string]*plugin.Plugin, enabled []string) map[string]struct{} {
+	out := map[string]struct{}{}
+	for _, d := range dockerfile.ImageSyncDirs(plugins, enabled) {
+		out[home+"/"+d] = struct{}{}
+	}
+	return out
 }
 
 // existsIn reports whether the build context holds rel inside the skel source
