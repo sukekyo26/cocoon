@@ -3,6 +3,7 @@ package initcli
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,6 +98,11 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 		return err
 	}
 
+	skel, err := skelFileToWrite(cwd, imagePathFixSkelFor(ans.Image, ans.ImagePathFix), flags.Force)
+	if err != nil {
+		return err
+	}
+
 	pkgs := aptcategories.ExpandAptCategories(ans.AptCategories)
 	aliases := aliasbundles.ExpandAliasBundles(ans.AliasBundles)
 	content := renderWorkspaceToml(containerSpec{
@@ -118,17 +124,60 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 		PluginMethods:  ans.PluginMethods,
 		Ports:          ans.Ports,
 	}, cat)
-	if err := os.WriteFile(target, []byte(content), 0o644); err != nil { //nolint:gosec // cocoon.toml is user-readable.
-		return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", target)
-	}
-
 	log := logx.New(stdout, stderr)
-	log.Success(cat.Msg("init_wrote", target))
+	if err := writeInitFiles(log, cat, cwd, target, content, skel); err != nil {
+		return err
+	}
 	if err := seedSudoPasswordIfRequested(cwd, ans, log, cat); err != nil {
 		return err
 	}
 	printNextSteps(log, cat, ans.Devcontainer)
 	_ = cmd // reserved for future ctx-aware flows
+	return nil
+}
+
+// skelFileToWrite returns skel when runInit must write it, nil when skel is
+// nil or the file already holds its content. A file with other content is a
+// usage error unless force; runInit checks this before writing cocoon.toml,
+// so a refusal leaves no cocoon.toml behind.
+func skelFileToWrite(cwd string, skel *pathFixSkel, force bool) (*pathFixSkel, error) {
+	if skel == nil {
+		return nil, nil //nolint:nilnil // nil skel: nothing to write.
+	}
+	p := filepath.Join(cwd, filepath.FromSlash(skel.Source))
+	got, err := os.ReadFile(p) //nolint:gosec // fixed path under the workspace.
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return skel, nil
+	case err != nil:
+		return nil, clihelpers.FailureWrap(err, "")
+	case string(got) == skel.Content:
+		return nil, nil //nolint:nilnil // same content: nothing to write.
+	case !force:
+		return nil, clihelpers.UsageErr("err_initcmd_skel_exists", p)
+	}
+	return skel, nil
+}
+
+// writeInitFiles writes skel (when non-nil) and then cocoon.toml. The skel
+// file goes first: if cocoon.toml then fails, a rerun finds the same skel
+// content and passes, while the reverse order would leave a cocoon.toml the
+// rerun refuses without --force.
+func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, cwd, target, content string, skel *pathFixSkel) error {
+	if skel != nil {
+		p := filepath.Join(cwd, filepath.FromSlash(skel.Source))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // workspace dir, user-readable.
+			return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", p)
+		}
+		if err := fsx.AtomicWriteFile(p, []byte(skel.Content), 0o644); err != nil {
+			return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", p)
+		}
+		log.Success(cat.Msg("init_wrote", p))
+	}
+	if err := os.WriteFile(target, []byte(content), 0o644); err != nil { //nolint:gosec // cocoon.toml is user-readable.
+		return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", target)
+	}
+	log.Success(cat.Msg("init_wrote", target))
 	return nil
 }
 

@@ -95,9 +95,9 @@ docker compose -f .devcontainer/docker-compose.yml up -d # または VS Code で
 ## `cocoon init` で聞かれること
 
 1. コンテナの **サービス名** と **ユーザー名**
-2. **ベースイメージ** — `ubuntu` / `debian` / `node` / `python` / `golang` / `rust` / `denoland/deno` (DockerHub 正式名称)
+2. **ベースイメージ** — `ubuntu` / `debian` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
 3. **イメージバージョン** — 推奨候補からの選択、または任意の Docker タグを直接入力
-4. **user-local インストール先 / PATH の自動設定** (言語イメージ選択時のみ) — `[container.shell.env]` に追加して `npm install -g` / `pip` / `go install` / `cargo install` / `deno install` を `sudo` なしで動かす。`node` / `python` / `golang` / `rust` / `denoland/deno` で既定 on。詳細は [`docs/configuration.ja.md#言語イメージ向け-path-自動設定`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照
+4. **user-local インストール先 / PATH の自動設定** (言語イメージ選択時のみ) — `[container.shell.env]` と `[container.env]` に追加して `npm install -g` / `pip` / `go install` / `cargo install` を `sudo` なしで動かす。`node` / `python` / `golang` / `rust` で既定 on。詳細は [`docs/configuration.ja.md#言語イメージ向け-path-自動設定`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照
 5. **ログインシェル** — `bash` / `zsh` / `fish`
 6. **エイリアスバンドル** — `git` / `ls` / `docker` のショートカット集 (複数選択)
 7. **マウント範囲** — cwd のみ、または親ディレクトリ (兄弟リポジトリも見える fat ワークスペース向け)
@@ -140,11 +140,11 @@ cocoon はコンテナ内の `~/.cocoon/` に named Docker volume をマウン�
 
 ## 開発
 
-`just ci` が push 前のシングルゲートです (Go fmt / vet / lint / test / vuln / mod-verify + `shellcheck` + `shfmt-check`)。任意で pre-commit 連携を入れると、その高速サブセット (`shellcheck` / `shfmt` / `golangci-lint fmt --diff` / `go vet` / `golangci-lint run` / `go mod verify` / `go mod tidy` ドリフト検査) が `git commit` ごとに走ります。重いゲート (test / coverage / govulncheck / cross-compile) は引き続き `just ci` 側に残します。
+`just ci` が push 前のシングルゲートです (Go fmt / vet / lint / test / vuln / mod-verify / mod-tidy-check + `shellcheck` + `shfmt-check`)。任意で pre-commit 連携を入れると、その高速サブセット (`shellcheck` / `shfmt` / `golangci-lint fmt --diff` / `go vet` / `golangci-lint run` / `go mod verify` / `go mod tidy` ドリフト検査) が `git commit` ごとに走ります。重いゲート (test / coverage / govulncheck / cross-compile) は引き続き `just ci` 側に残します。
 
 ```bash
 pip install pre-commit  # または `brew install pre-commit`
 pre-commit install      # `git commit` ごとにフックが起動
 ```
 
-`$PATH` 上に必要なもの: `shellcheck` / `shfmt` / `go` / `golangci-lint`。macOS: `brew install shellcheck shfmt golangci-lint`。Linux / WSL: `apt-get install shellcheck` + `shfmt` を <https://github.com/mvdan/sh/releases> からダウンロード + `golangci-lint` は <https://golangci-lint.run/welcome/install/> を参照。
+`$PATH` 上に必要なもの: `shellcheck` / `go` / `golangci-lint`（固定版は `just setup` で入る）。macOS: `brew install shellcheck`。Linux / WSL: `apt-get install shellcheck`。`shfmt` と `govulncheck` は `go.mod` の tool として固定し、`go tool` で動かします。

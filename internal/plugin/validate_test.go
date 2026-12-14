@@ -2,11 +2,13 @@ package plugin_test
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -93,10 +95,8 @@ func TestValidate_AptPackages(t *testing.T) {
 
 // TestValidate_BuildArgsRejectsReservedEnv covers the cases where a
 // plugin would silently shadow a framework-provided env variable by
-// declaring its name in install.build_args. Every entry of
-// reservedExtraVersionEnvs is exercised so adding a new reserved name
-// to that set automatically gets caught by this test if the validator
-// drift away.
+// declaring its name in install.build_args: every per-RUN name and the
+// names config.EnvKeyReserved keeps from the image's ENV.
 func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 	t.Parallel()
 	cases := []string{
@@ -106,8 +106,14 @@ func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 		"RC_FILE",
 		"RC_SYNTAX",
 		"LOGIN_SHELL",
+		"TAR_OPTIONS",
 		"COCOON_INSTALL_METHOD",
 		"USERNAME",
+		"PATH",
+		"HOME",
+		"USER",
+		"COCOON_USER",
+		"COCOON_WORKSPACE",
 	}
 	for _, name := range cases {
 		name := name
@@ -134,6 +140,38 @@ version_capable = false
 	}
 }
 
+// TestValidate_BuildArgsAcceptsNearReservedEnv keeps the reserved-name check
+// an exact match: names that only share a prefix with a reserved one load.
+func TestValidate_BuildArgsAcceptsNearReservedEnv(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"TAR_OPTS", "TAR_OPTIONS_EXTRA", "PIN_VERSION"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			require.NoError(t, os.WriteFile(dir+"/install.binary.sh", []byte("#!/bin/sh\n"), 0o600))
+			tmp := dir + "/plugin.toml"
+			body := `
+[metadata]
+name = "x"
+description = "y"
+url = "https://example.com/x"
+default = false
+[install]
+requires_root = false
+build_args = ["` + name + `"]
+default_method = "binary"
+[install.methods.binary]
+description = "x"
+[version]
+version_capable = false
+`
+			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+			_, err := plugin.Load(tmp)
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestValidate_InstallEnvKey(t *testing.T) {
 	t.Parallel()
 	tmp := t.TempDir() + "/plugin.toml"
@@ -152,6 +190,56 @@ version_capable = false
 	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 	_, err := plugin.Load(tmp)
 	require.Error(t, err)
+}
+
+// TestValidate_InstallEnvReservedKey pins that [install.env] refuses the
+// keys config.EnvKeyReserved keeps for cocoon and the container user, and
+// still takes names that only look like them.
+func TestValidate_InstallEnvReservedKey(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		key      string
+		reserved bool
+	}{
+		{"HOME", true},
+		{"USER", true},
+		{"USERNAME", true},
+		{"COCOON_USER", true},
+		{"COCOON_WORKSPACE", true},
+		{"COCOON_BIND_PATHS", true},
+		{"COCOON_", true},
+		{"PROTO_HOME", false},
+		{"HOMEBREW_PREFIX", false},
+		{"USER_CONFIG", false},
+		{"COCOON", false},
+		{"cocoon_user", false},
+		{"home", false},
+		{"MY_COCOON_X", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.key, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Env:           map[string]string{tc.key: "/opt/x"},
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if !tc.reserved {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, "err_pval_install_env_key_reserved", verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "env", tc.key}, verr.Errors[0].Loc)
+			require.Equal(t, []any{tc.key}, verr.Errors[0].Args)
+		})
+	}
 }
 
 func TestValidate_InstallEnvValueRejectsUnsafe(t *testing.T) {
@@ -191,7 +279,7 @@ func TestValidate_InstallEnvValueAcceptsExpansion(t *testing.T) {
 		Install: plugin.Install{
 			DefaultMethod: "binary",
 			Methods:       map[string]plugin.InstallMethod{"binary": {Description: "Direct binary"}},
-			Env:           map[string]string{"PATH": "/usr/local/go/bin:$PATH"},
+			Env:           map[string]string{"GOPATH": "/home/${USERNAME}/go", "GOBIN": "$GOPATH/bin"},
 		},
 	}
 	require.NoError(t, p.Validate("test/plugin.toml"))
@@ -213,7 +301,7 @@ version_capable = false
 	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 	_, err := plugin.Load(tmp)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "url must not be empty")
+	require.Contains(t, err.Error(), "url: must not be empty")
 }
 
 func TestValidate_URLBadShape(t *testing.T) {
@@ -247,7 +335,7 @@ version_capable = false
 			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 			_, err := plugin.Load(tmp)
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "url must start with https://")
+			require.Contains(t, err.Error(), "url: must start with https://")
 		})
 	}
 }
@@ -475,7 +563,7 @@ func TestValidate_VersionSourceRejected(t *testing.T) {
 			name:           "unknown_placeholder_in_asset_name",
 			versionCapable: true,
 			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SHA", AssetName: "tool-${foo}-${arch}.tar.gz"}},
-			wantContains:   "asset_name has unknown placeholder ${foo}",
+			wantContains:   "asset_name: has unknown placeholder ${foo}",
 		},
 	}
 	for _, tc := range cases {
@@ -559,7 +647,7 @@ func TestValidate_MethodsEmptyDescription(t *testing.T) {
 	}
 	err := p.Validate("test/plugin.toml")
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "description must not be empty")
+	require.Contains(t, err.Error(), "description: must not be empty")
 }
 
 // TestValidate_DefaultMethodWithoutMethods pins that default_method
@@ -702,6 +790,28 @@ func TestValidate_ExtraVersionsAccepted(t *testing.T) {
 	require.NoError(t, p.Validate("test/plugin.toml"))
 }
 
+// TestValidate_ExtraVersionsAcceptsNearReservedEnv keeps the reserved-name
+// check on an extra_versions env an exact match, as for build_args.
+func TestValidate_ExtraVersionsAcceptsNearReservedEnv(t *testing.T) {
+	t.Parallel()
+	for _, env := range []string{"TAR_OPTS", "TAR_OPTIONS_EXTRA"} {
+		t.Run(env, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					DefaultMethod: "archive",
+					Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+					ExtraVersions: map[string]plugin.ExtraVersionSpec{
+						"api_level": {Env: env, Default: "35"},
+					},
+				},
+			}
+			require.NoError(t, p.Validate("test/plugin.toml"))
+		})
+	}
+}
+
 // TestValidate_ExtraVersionsRejects sweeps the rejection cases for
 // [install.extra_versions]: bad key shape, bad env shape, empty env,
 // reserved env collision, build_args collision, and duplicate env
@@ -733,7 +843,7 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "", Default: "35"},
 			},
-			wantSnippet: "env must not be empty",
+			wantSnippet: "env: must not be empty",
 		},
 		{
 			name: "env_lowercase",
@@ -753,6 +863,27 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			name: "env_reserved_checksum_amd64",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "CHECKSUM_AMD64", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_tar_options",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "TAR_OPTIONS", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_home",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "HOME", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_cocoon_prefix",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "COCOON_BIND_PATHS", Default: "35"},
 			},
 			wantSnippet: "collides with a cocoon-reserved variable",
 		},
@@ -805,49 +936,49 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: `36" rm -rf / "`},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_backslash",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: `36\nfoo`},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_newline",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "36\nfoo"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_cr",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "36\rfoo"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_dollar",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "$HOME/sdk"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_command_substitution",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "$(date)"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 		{
 			name: "default_contains_backtick",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "`whoami`"},
 			},
-			wantSnippet: "default contains unsafe character",
+			wantSnippet: "default: contains unsafe character",
 		},
 	}
 	for _, tc := range cases {
@@ -866,6 +997,467 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			err := p.Validate("test/plugin.toml")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), tc.wantSnippet)
+		})
+	}
+}
+
+// TestValidate_InstallVolumes pins the [install].volumes shape: a container
+// path (config.ContainerPathProblem) one segment below the home whose name
+// can also name the Docker volume, so it is safe unquoted in the RUN and the
+// compose file.
+func TestValidate_InstallVolumes(t *testing.T) {
+	t.Parallel()
+	const h = "/home/${USERNAME}/"
+	cases := []struct {
+		name   string
+		volume string
+		ok     bool
+	}{
+		{name: "dot-name", volume: h + ".aws", ok: true},
+		{name: "plain", volume: h + "go", ok: true},
+		{name: "inner-dots", volume: h + "foo.stamp", ok: true},
+		{name: "space", volume: h + "a b"},
+		{name: "semicolon", volume: h + "x;y"},
+		{name: "dollar", volume: h + "$x"},
+		{name: "quote", volume: h + `a"b`},
+		{name: "colon", volume: h + "a:ro"},
+		{name: "plus", volume: h + "a+b"},
+		{name: "dot", volume: h + "."},
+		{name: "dotdot", volume: h + ".."},
+		{name: "dots-only", volume: h + "..."},
+		{name: "dash-after-dot", volume: h + ".-x", ok: true},
+		{name: "nested", volume: h + "a/b"},
+		{name: "trailing-slash", volume: h + "a/"},
+		{name: "home-itself", volume: h},
+		{name: "outside-home", volume: "/opt/a"},
+		{name: "relative", volume: ".aws"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Volumes:       []string{tc.volume},
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if tc.ok {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+			require.Equal(t, "err_pval_volume_pattern", verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "volumes", "0"}, verr.Errors[0].Loc)
+			require.Equal(t, []any{tc.volume}, verr.Errors[0].Args)
+		})
+	}
+}
+
+// TestValidate_RefreshVolumes pins that refresh_volumes is a subset of
+// volumes whose names are safe to splice into the generated Dockerfile RUN.
+func TestValidate_RefreshVolumes(t *testing.T) {
+	t.Parallel()
+	const h = "/home/${USERNAME}/"
+	cases := []struct {
+		name    string
+		volumes []string
+		refresh []string
+		code    string // "" = accepted
+	}{
+		{name: "declared", volumes: []string{h + ".bun"}, refresh: []string{h + ".bun"}},
+		{name: "omitted", volumes: []string{h + ".bun"}},
+		{name: "empty", volumes: []string{h + ".bun"}, refresh: []string{}},
+		{name: "no-leading-dot", volumes: []string{h + "go"}, refresh: []string{h + "go"}},
+		{name: "stamp-suffix", volumes: []string{h + "foo.stamp"}, refresh: []string{h + "foo.stamp"}},
+		{name: "not-in-volumes", volumes: []string{h + ".bun"}, refresh: []string{h + ".local"}, code: "err_pval_refresh_volume_not_declared"},
+		{name: "trailing-slash", volumes: []string{h + ".bun"}, refresh: []string{h + ".bun/"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dotdot", volumes: []string{h + ".."}, refresh: []string{h + ".."}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dot", volumes: []string{h + "."}, refresh: []string{h + "."}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dots-only", volumes: []string{h + "..."}, refresh: []string{h + "..."}, code: "err_pval_refresh_volume_pattern"},
+		{name: "image-sync", volumes: []string{h + ".image-sync"}, refresh: []string{h + ".image-sync"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "space", volumes: []string{h + "my tools"}, refresh: []string{h + "my tools"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "dollar", volumes: []string{h + "$x"}, refresh: []string{h + "$x"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "outside-home", volumes: []string{h + ".bun"}, refresh: []string{"/opt/.bun"}, code: "err_pval_refresh_volume_pattern"},
+		{name: "duplicate", volumes: []string{h + ".bun"}, refresh: []string{h + ".bun", h + ".bun"}, code: "err_pval_duplicate_entries"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Volumes:        tc.volumes,
+					RefreshVolumes: tc.refresh,
+					DefaultMethod:  "binary",
+					Methods:        map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			// A bad refresh entry is a bad volume too; only the refresh error is pinned here.
+			var refresh []config.FieldError
+			for _, e := range verr.Errors {
+				if e.Loc[1] == "refresh_volumes" {
+					refresh = append(refresh, e)
+				}
+			}
+			require.Len(t, refresh, 1, "%v", verr.Errors)
+			require.Equal(t, tc.code, refresh[0].Code)
+		})
+	}
+}
+
+// TestValidate_InstallPath pins the [install].path alphabet: absolute dirs
+// of [A-Za-z0-9._+-] and ${USERNAME}, which need no quoting in ENV, a RUN
+// env prefix or the generated rc files. One case per character class.
+func TestValidate_InstallPath(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		path []string
+		code string // "" = accepted
+	}{
+		{name: "system", path: []string{"/usr/local/go/bin"}},
+		{name: "username", path: []string{"/home/${USERNAME}/.local/bin"}},
+		{name: "nested", path: []string{"/usr/local/flutter/bin/cache/dart-sdk/bin"}},
+		{name: "punct", path: []string{"/opt/a+b/x-1.2_3"}},
+		{name: "two", path: []string{"/a", "/b"}},
+		{name: "empty", path: []string{""}, code: "err_pval_path_pattern"},
+		{name: "relative", path: []string{"bin"}, code: "err_pval_path_pattern"},
+		{name: "tilde", path: []string{"~/.local/bin"}, code: "err_pval_path_pattern"},
+		{name: "home-var", path: []string{"$HOME/.local/bin"}, code: "err_pval_path_pattern"},
+		{name: "home-braced", path: []string{"${HOME}/bin"}, code: "err_pval_path_pattern"},
+		{name: "other-var", path: []string{"$GOPATH/bin"}, code: "err_pval_path_pattern"},
+		{name: "path-var", path: []string{"$PATH"}, code: "err_pval_path_pattern"},
+		{name: "username-bare", path: []string{"/home/$USERNAME/bin"}, code: "err_pval_path_pattern"},
+		{name: "username-default", path: []string{"/home/${USERNAME:-dev}/bin"}, code: "err_pval_path_pattern"},
+		{name: "colon", path: []string{"/a:/b"}, code: "err_pval_path_pattern"},
+		{name: "single-quote", path: []string{"/opt/it's"}, code: "err_pval_path_pattern"},
+		{name: "double-quote", path: []string{`/opt/"x"`}, code: "err_pval_path_pattern"},
+		{name: "backquote", path: []string{"/opt/`id`"}, code: "err_pval_path_pattern"},
+		{name: "backslash", path: []string{`/opt/a\b`}, code: "err_pval_path_pattern"},
+		{name: "space", path: []string{"/opt/my tools"}, code: "err_pval_path_pattern"},
+		{name: "glob", path: []string{"/opt/*"}, code: "err_pval_path_pattern"},
+		{name: "newline", path: []string{"/opt/a\nENV X=1"}, code: "err_pval_path_pattern"},
+		{name: "double-slash", path: []string{"/opt//bin"}, code: "err_pval_path_pattern"},
+		{name: "trailing-slash", path: []string{"/opt/bin/"}, code: "err_pval_path_pattern"},
+		{name: "dot", path: []string{"/opt/./bin"}, code: "err_pval_path_pattern"},
+		{name: "dotdot", path: []string{"/opt/../bin"}, code: "err_pval_path_pattern"},
+		{name: "duplicate", path: []string{"/a", "/a"}, code: "err_pval_duplicate_entries"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Path:          tc.path,
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "path"}, verr.Errors[0].Loc[:2])
+		})
+	}
+}
+
+// TestValidate_InstallEnvPATHRejected pins that [install.env] PATH is refused
+// with the [install].path line to write instead: $PATH dropped, the plugin's
+// own env variables substituted, unknown ones left for the author.
+func TestValidate_InstallEnvPATHRejected(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{
+			name: "prepend",
+			env:  map[string]string{"PATH": "/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH"},
+			want: `path = ["/usr/local/go/bin", "/home/${USERNAME}/go/bin"]`,
+		},
+		{
+			name: "append-braced",
+			env:  map[string]string{"PATH": "${PATH}:/opt/x/bin"},
+			want: `path = ["/opt/x/bin"]`,
+		},
+		{
+			name: "own-var",
+			env:  map[string]string{"BUN_INSTALL": "/home/${USERNAME}/.bun", "PATH": "$BUN_INSTALL/bin:$PATH"},
+			want: `path = ["/home/${USERNAME}/.bun/bin"]`,
+		},
+		{
+			name: "unknown-var",
+			env:  map[string]string{"PATH": "$HOME/.x/bin:$PATH"},
+			want: `path = ["${HOME}/.x/bin"]`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					Env:           tc.env,
+					DefaultMethod: "binary",
+					Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+				},
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, p.Validate("test/plugin.toml"), &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, "err_pval_env_path", verr.Errors[0].Code)
+			require.Equal(t, []string{"install", "env", "PATH"}, verr.Errors[0].Loc)
+			require.Equal(t, []any{tc.want}, verr.Errors[0].Args)
+		})
+	}
+}
+
+// TestValidate_MetadataArches pins which [metadata].arches values plugin.Load
+// accepts. The TOML is decoded for real so an absent key (accepted, every
+// architecture) stays distinct from a written empty list (rejected).
+func TestValidate_MetadataArches(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		line  string // the arches line, "" = key absent
+		codes []string
+	}{
+		{name: "absent"},
+		{name: "amd64", line: `arches = ["amd64"]`},
+		{name: "arm64", line: `arches = ["arm64"]`},
+		{name: "both-any-order", line: `arches = ["arm64", "amd64"]`},
+		{name: "empty", line: `arches = []`, codes: []string{"err_pval_arches_empty"}},
+		{name: "x86_64", line: `arches = ["x86_64"]`, codes: []string{"err_pval_arches_value"}},
+		{name: "upper-case", line: `arches = ["AMD64"]`, codes: []string{"err_pval_arches_value"}},
+		{name: "arm", line: `arches = ["arm"]`, codes: []string{"err_pval_arches_value"}},
+		{name: "blank", line: `arches = [""]`, codes: []string{"err_pval_arches_value"}},
+		{name: "duplicate", line: `arches = ["amd64", "amd64"]`, codes: []string{"err_pval_duplicate_entries"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			tmp := dir + "/plugin.toml"
+			body := "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" + tc.line + `
+[install]
+requires_root = false
+default_method = "binary"
+[install.methods.binary]
+description = "x"
+[version]
+version_capable = false
+`
+			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+			require.NoError(t, os.WriteFile(dir+"/install.binary.sh", nil, 0o600))
+			_, err := plugin.Load(tmp)
+			if tc.codes == nil {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			got := make([]string, 0, len(verr.Errors))
+			for _, e := range verr.Errors {
+				got = append(got, e.Code)
+				require.Equal(t, []string{"metadata", "arches"}, e.Loc[:2])
+			}
+			require.Equal(t, tc.codes, got)
+		})
+	}
+}
+
+// TestChecksumArches pins that an undeclared [metadata].arches means every
+// architecture and a declared one comes back in amd64, arm64 order.
+func TestChecksumArches(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		arches []string
+		want   []string
+	}{
+		{nil, []string{"amd64", "arm64"}},
+		{[]string{"amd64"}, []string{"amd64"}},
+		{[]string{"arm64"}, []string{"arm64"}},
+		{[]string{"arm64", "amd64"}, []string{"amd64", "arm64"}},
+	}
+	for _, tc := range cases {
+		p := &plugin.Plugin{Metadata: plugin.Metadata{Arches: tc.arches}}
+		require.Equal(t, tc.want, p.ChecksumArches(), "arches %v", tc.arches)
+	}
+}
+
+// TestValidate_ErrorNamesLocationOnce pins that plugin.toml field errors name
+// the field once, through the Accumulator's location, in both catalogs.
+func TestValidate_ErrorNamesLocationOnce(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\n"
+	const tail = "default = false\n[install]\nrequires_root = false\n"
+	cases := []struct {
+		name   string
+		body   string
+		wantEN string
+		wantJA string
+	}{
+		{
+			name:   "duplicate entries",
+			body:   head + "url = \"https://example.com/x\"\n" + tail + "volumes = [\"/home/${USERNAME}/a\", \"/home/${USERNAME}/a\"]\n[version]\nversion_capable = false\n",
+			wantEN: "install.volumes: contains duplicate entries",
+			wantJA: "install.volumes: 重複したエントリが含まれています",
+		},
+		{
+			name:   "field required",
+			body:   head + tail + "[version]\nversion_capable = false\n",
+			wantEN: "metadata.url: must not be empty",
+			wantJA: "metadata.url: 空にすることはできません",
+		},
+		{
+			name:   "field https",
+			body:   head + "url = \"http://example.com/x\"\n" + tail + "[version]\nversion_capable = false\n",
+			wantEN: "metadata.url: must start with https:// and contain no whitespace",
+			wantJA: "metadata.url: https:// で始まり空白を含まない必要があります",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tmp := t.TempDir() + "/plugin.toml"
+			require.NoError(t, os.WriteFile(tmp, []byte(tc.body), 0o600))
+			_, err := plugin.Load(tmp)
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			for _, c := range []struct {
+				cat  *i18n.Catalog
+				want string
+			}{{i18n.New(i18n.LangEN), tc.wantEN}, {i18n.New(i18n.LangJA), tc.wantJA}} {
+				got := strings.TrimPrefix(ve.Localize(c.cat), tmp+": ")
+				require.NotContains(t, got, "%!")
+				require.Equal(t, c.want, got)
+			}
+		})
+	}
+}
+
+// TestValidate_UpstreamChecksum pins where [version].upstream_checksum may be
+// written: only on a version-capable, checksum-verified plugin whose source
+// cannot resolve a checksum. An explicit false is judged like true, since the
+// key itself is what is misplaced.
+func TestValidate_UpstreamChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n"
+	const latest = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
+	const sidecar = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
+		"manifest_url = \"https://example.com/${version}/SHA256SUMS\"\nasset_name = \"x-${version}.tar.gz\"\n"
+	const typeNone = latest + "[version.source.checksum]\ntype = \"none\"\n"
+	cases := []struct {
+		name     string
+		version  string
+		wantCode string // "" = accepted
+		wantSet  bool   // VerifiesUpstreamChecksum when accepted
+	}{
+		{"absent", "version_capable = true\n", "", false},
+		{"true_sourceless", "version_capable = true\nupstream_checksum = true\n", "", true},
+		{"false_sourceless", "version_capable = true\nupstream_checksum = false\n", "", false},
+		{"true_type_none", "version_capable = true\nupstream_checksum = true\n" + typeNone, "", true},
+		{"true_resolvable_source", "version_capable = true\nupstream_checksum = true\n" + sidecar, "err_pval_upstream_checksum_with_source", false},
+		{"false_resolvable_source", "version_capable = true\nupstream_checksum = false\n" + sidecar, "err_pval_upstream_checksum_with_source", false},
+		{"true_pgp", "version_capable = true\nverify = \"pgp\"\nupstream_checksum = true\n", "err_pval_upstream_checksum_for_pgp", false},
+		{"false_pgp", "version_capable = true\nverify = \"pgp\"\nupstream_checksum = false\n", "err_pval_upstream_checksum_for_pgp", false},
+		{"true_not_capable", "version_capable = false\nupstream_checksum = true\n", "err_pval_upstream_checksum_needs_capable", false},
+		{"false_not_capable", "version_capable = false\nupstream_checksum = false\n", "err_pval_upstream_checksum_needs_capable", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path := dir + "/plugin.toml"
+			require.NoError(t, os.WriteFile(path, []byte(head+"[version]\n"+tc.version), 0o600))
+			require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
+			p, err := plugin.Load(path)
+			if tc.wantCode == "" {
+				require.NoError(t, err)
+				require.Equal(t, tc.wantSet, p.Version.VerifiesUpstreamChecksum())
+				return
+			}
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, tc.wantCode, ve.Errors[0].Code)
+			require.Equal(t, "version.upstream_checksum", ve.Errors[0].LocString())
+			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+				require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
+			}
+		})
+	}
+}
+
+// TestValidate_SharedChecksum pins where [version].shared_checksum may be
+// written: on a version-capable, checksum-verified plugin whose source, if
+// any, fetches one file for every architecture (no ${arch}).
+func TestValidate_SharedChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n"
+	const latest = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
+	const oneFile = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
+		"manifest_url = \"https://example.com/${version}/SHA256SUMS\"\nasset_name = \"x.tar.xz\"\n"
+	const perArch = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
+		"manifest_url = \"https://example.com/${version}/SHA256SUMS\"\nasset_name = \"x-${arch}.tar.xz\"\n" +
+		"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+	cases := []struct {
+		name     string
+		version  string
+		wantCode string // "" = accepted
+		wantSet  bool   // SharesChecksum when accepted
+	}{
+		{"absent", "version_capable = true\n", "", false},
+		{"true_sourceless", "version_capable = true\nshared_checksum = true\n", "", true},
+		{"true_one_file_source", "version_capable = true\nshared_checksum = true\n" + oneFile, "", true},
+		{"false_one_file_source", "version_capable = true\nshared_checksum = false\n" + oneFile, "", false},
+		{"true_arch_source", "version_capable = true\nshared_checksum = true\n" + perArch, "err_pval_shared_checksum_with_arch_source", false},
+		{"true_pgp", "version_capable = true\nverify = \"pgp\"\nshared_checksum = true\n", "err_pval_shared_checksum_for_pgp", false},
+		{"true_not_capable", "version_capable = false\nshared_checksum = true\n", "err_pval_shared_checksum_needs_capable", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path := dir + "/plugin.toml"
+			require.NoError(t, os.WriteFile(path, []byte(head+"[version]\n"+tc.version), 0o600))
+			require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
+			p, err := plugin.Load(path)
+			if tc.wantCode == "" {
+				require.NoError(t, err)
+				require.Equal(t, tc.wantSet, p.Version.SharesChecksum())
+				return
+			}
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, tc.wantCode, ve.Errors[0].Code)
+			require.Equal(t, "version.shared_checksum", ve.Errors[0].LocString())
+			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+				require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
+			}
 		})
 	}
 }

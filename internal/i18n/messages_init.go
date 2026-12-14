@@ -21,7 +21,7 @@ var messagesEN_init = map[string]string{
 	"init_err_username_fmt":             "must start with a lowercase letter or _; only lowercase letters, digits, _ and - allowed",
 	"init_err_required":                 "required — please enter a value",
 	"init_prompt_image":                 "Base image",
-	"init_desc_image":                   "Container base image (DockerHub canonical name). Pick ubuntu/debian for plain Linux, or a language-runtime image (node, python, golang, rust, denoland/deno) to skip an apt install step. Picking golang or rust disables the matching cocoon plugin to prevent double-install.",
+	"init_desc_image":                   "Container base image (DockerHub canonical name). Pick ubuntu/debian for plain Linux, or a language-runtime image (node, python, golang, rust) to skip an apt install step. Picking golang or rust disables the matching cocoon plugin to prevent double-install.",
 	"init_prompt_image_version":         "%s version",
 	"init_desc_image_version":           "Pulled as FROM %s:<version> in the generated Dockerfile.",
 	"init_prompt_image_version_static":  "Image version",
@@ -85,7 +85,7 @@ var messagesEN_init = map[string]string{
 	"init_toml_section_container": "# [container] — image identity.\n" +
 		"#   service_name: docker-compose `services:` <key>. Used by `docker compose exec <name>`.\n" +
 		"#   username / image / image_version: in-container account and FROM <image>:<image_version>.\n" +
-		"#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust, denoland/deno.",
+		"#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust.",
 	"init_toml_section_container_shell": "# [container.shell] — login shell + per-shell rc injection.\n" +
 		"#   default: bash | zsh | fish. The generator picks ~/.bashrc / ~/.zshrc / ~/.config/fish/config.fish.\n" +
 		"#   aliases / env: appended to the rc file inside the image at build time.\n" +
@@ -109,6 +109,9 @@ var messagesEN_init = map[string]string{
 		"#   - PAGER=less / less -R needs the `utilities` apt category (less is not in cocoon's minimal base).",
 	"init_toml_comment_image_path_fix_added":           "# Added by `cocoon init` so the container user can install user-local tools on the %s image.",
 	"init_toml_comment_image_path_fix_removal":         "# Removing this restores the default-image failure for `%s` (permission denied on root-owned prefixes, or the installed binary not being on PATH).",
+	"init_toml_comment_image_path_fix_container_env":   "# Added by `cocoon init` so scripts, `bash -c` and `docker exec` find the same tools; appended so root's PATH keeps the system dirs first (the interactive shell gets them first from [container.shell.env] above).",
+	"init_toml_comment_image_path_fix_install_root":    "# %s sends `%s` to the user's home from every shell. Root sees it too: run as root, it leaves root-owned files in %[3]s, and the user's next install there fails with permission denied; fix that with `sudo chown -R \"$(id -un)\": %[3]s`.",
+	"init_toml_comment_image_path_fix_skel":            "# Added by `cocoon init`: %s (written beside this file) becomes the container user's ~/%s, so `%s` works from scripts, `bash -c` and `docker exec` too; root keeps the image's own setting.",
 	"init_toml_comment_image_path_fix_coexist":         "# Append extra env keys under this subsection — the inline `env = { ... }` form under [container.shell] cannot coexist (TOML rejects two definitions of the same key).",
 	"init_toml_comment_image_path_fix_volumes_added":   "# Added by `cocoon init` so the %s image persists `%s` results across `docker compose down && up --build`.",
 	"init_toml_comment_image_path_fix_volumes_removal": "# Removing a line below loses `%s` results on the next container recreation; to delete the volume itself, run e.g. `docker compose down -v` or `docker volume rm <name>`.",
@@ -190,7 +193,7 @@ var messagesJA_init = map[string]string{
 	"init_err_username_fmt":             "英小文字または _ で始め、英小文字・数字・_・- のみ使用可です",
 	"init_err_required":                 "必須項目です。値を入力してください",
 	"init_prompt_image":                 "ベースイメージ",
-	"init_desc_image":                   "コンテナのベースイメージ (DockerHub の正式名称)。Linux のみなら ubuntu/debian を、言語ランタイム入りなら node / python / golang / rust / denoland/deno を選ぶと apt 1 ステップ省ける。golang / rust を選んだ場合は同名の cocoon プラグインが無効化される（二重インストール回避）。",
+	"init_desc_image":                   "コンテナのベースイメージ (DockerHub の正式名称)。Linux のみなら ubuntu/debian を、言語ランタイム入りなら node / python / golang / rust を選ぶと apt 1 ステップ省ける。golang / rust を選んだ場合は同名の cocoon プラグインが無効化される（二重インストール回避）。",
 	"init_prompt_image_version":         "%s のバージョン",
 	"init_desc_image_version":           "生成される Dockerfile の FROM %s:<version> に展開されます。",
 	"init_prompt_image_version_static":  "イメージのバージョン",
@@ -254,7 +257,7 @@ var messagesJA_init = map[string]string{
 	"init_toml_section_container": "# [container] — イメージの素性。\n" +
 		"#   service_name: docker-compose の `services:` <キー>。`docker compose exec <名前>` で使う。\n" +
 		"#   username / image / image_version: コンテナ内ユーザー名と FROM <image>:<image_version>。\n" +
-		"#   image 候補 (DockerHub 正式名称): ubuntu, debian, node, python, golang, rust, denoland/deno。",
+		"#   image 候補 (DockerHub 正式名称): ubuntu, debian, node, python, golang, rust。",
 	"init_toml_section_container_shell": "# [container.shell] — ログインシェル + シェル別 rc 注入。\n" +
 		"#   default: bash | zsh | fish。生成系が ~/.bashrc / ~/.zshrc / ~/.config/fish/config.fish を選ぶ。\n" +
 		"#   aliases / env: イメージビルド時に rc ファイルへ追記される。\n" +
@@ -277,6 +280,9 @@ var messagesJA_init = map[string]string{
 		"#   - PAGER=less / less -R は apt カテゴリ `utilities` が前提（less は cocoon の最小ベースに含まれない）。",
 	"init_toml_comment_image_path_fix_added":           "# %s イメージで user-local ツールを入れられるよう `cocoon init` が追加。",
 	"init_toml_comment_image_path_fix_removal":         "# 削除すると `%s` がデフォルトイメージの失敗（root 所有プレフィックスへの書き込み拒否、または PATH に無いバイナリ）に戻ります。",
+	"init_toml_comment_image_path_fix_container_env":   "# スクリプト・`bash -c`・`docker exec` でも同じツールが見つかるよう `cocoon init` が追加。root の PATH でシステムのディレクトリが先に残るよう後ろに足す（対話シェルでは上の [container.shell.env] で先頭に来る）。",
+	"init_toml_comment_image_path_fix_install_root":    "# %s で、どのシェルからでも `%s` がユーザーのホームに入る。root にも効く：root で実行すると %[3]s に root の物が残り、ユーザーの次の install が permission denied になる。直すには `sudo chown -R \"$(id -un)\": %[3]s`。",
+	"init_toml_comment_image_path_fix_skel":            "# `cocoon init` が追加。%s（このファイルの隣に書いた）がコンテナのユーザーの ~/%s になり、スクリプト・`bash -c`・`docker exec` でも `%s` が動く。root はイメージの設定のまま。",
 	"init_toml_comment_image_path_fix_coexist":         "# 追加 env はこのサブセクション内に書く（[container.shell] のインライン `env = { ... }` 形式とは併用不可。TOML が同一キーの二重定義を拒否するため）。",
 	"init_toml_comment_image_path_fix_volumes_added":   "# `cocoon init` が追加。%s イメージで `docker compose down && up --build` を跨いでも `%s` の結果が消えないようにする。",
 	"init_toml_comment_image_path_fix_volumes_removal": "# 行を削除すると、コンテナ再生成時に `%s` の結果が失われる（named volume 自体を消すには `docker compose down -v` または `docker volume rm <name>` 等）。",

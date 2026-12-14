@@ -100,7 +100,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 			}
 
 			warns := warn.New()
-			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warns, pluginsDir)
+			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
@@ -153,7 +153,7 @@ func TestGenerate_DeepMountChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	if !strings.Contains(got, `"../../..:/home/${USERNAME}/workspace:cached"`) {
+	if !strings.Contains(got, `"../../..:/home/dev/workspace:cached"`) {
 		t.Errorf("expected grandparent bind mount in:\n%s", got)
 	}
 	if strings.Contains(got, "working_dir") {
@@ -179,7 +179,7 @@ func TestGenerate_CertificatesDisabled_NoAdditionalContexts(t *testing.T) {
 	ws.Certificates = nil
 
 	warns := warn.New()
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warns, pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}

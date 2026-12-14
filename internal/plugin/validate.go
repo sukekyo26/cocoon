@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"maps"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,9 +12,12 @@ import (
 )
 
 var (
-	rxEnvKey              = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	rxBuildArg            = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
-	rxPluginVolume        = regexp.MustCompile(`^/home/\$\{USERNAME\}/[^/]+$`)
+	rxEnvKey   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	rxBuildArg = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+	// rxHomeVolume: an [install].volumes entry is one dir below the home
+	// whose name also names the Docker volume (DeriveVolumeName strips the
+	// leading dots), so no + and not dots only.
+	rxHomeVolume          = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -36,35 +40,31 @@ var reservedExtraVersionKeys = map[string]struct{}{
 	"checksum_arm64": {},
 }
 
-// reservedExtraVersionEnvs lists env variable names cocoon supplies to
-// every install script. A plugin's [install.extra_versions].<key>.env
-// — and any name in [install].build_args — must not collide with
-// these: otherwise the user-overridable value would silently shadow
-// (or be shadowed by) the framework-provided value, with no fail-fast
-// at decode time.
-//
-// The set has two sources cocoon must keep in lockstep:
-//
-//   - Per-RUN env injected by buildInstallEnvPairs in
-//     internal/generate/dockerfile/plugins.go: PIN, CHECKSUM_AMD64,
-//     CHECKSUM_ARM64, RC_FILE, RC_SYNTAX, LOGIN_SHELL,
-//     COCOON_INSTALL_METHOD.
-//   - Image-wide ARG/ENV emitted by the Dockerfile generator outside
-//     buildInstallEnvPairs: USERNAME. It is still off-limits because
-//     a colliding extra_versions.env / build_args entry would create
-//     `USERNAME="${USERNAME}"` in the RUN prefix and reduce to a
-//     redundant no-op (or, worse, mislead readers about its source).
+// installRunEnvKeys lists the env names buildInstallEnvPairs in
+// internal/generate/dockerfile/plugins.go puts in front of every install
+// RUN, plus PATH, which cocoon orders from [install].path. Keep it in
+// lockstep with buildInstallEnvPairs.
 //
 //nolint:gochecknoglobals // pin-down table for validation.
-var reservedExtraVersionEnvs = map[string]struct{}{
-	"PIN":                   {},
-	"CHECKSUM_AMD64":        {},
-	"CHECKSUM_ARM64":        {},
-	"RC_FILE":               {},
-	"RC_SYNTAX":             {},
-	"LOGIN_SHELL":           {},
-	"COCOON_INSTALL_METHOD": {},
-	"USERNAME":              {},
+var installRunEnvKeys = map[string]struct{}{
+	"PIN":            {},
+	"CHECKSUM_AMD64": {},
+	"CHECKSUM_ARM64": {},
+	"RC_FILE":        {},
+	"RC_SYNTAX":      {},
+	"LOGIN_SHELL":    {},
+	"TAR_OPTIONS":    {},
+	"PATH":           {},
+}
+
+// InstallRunEnvKeyReserved reports whether k cannot name an
+// [install.extra_versions].<key>.env or an [install].build_args entry. Both
+// land in the install RUN's env after cocoon's own pairs, so a colliding name
+// would shadow the value cocoon set: the per-RUN names above, and every name
+// config.EnvKeyReserved keeps from the image's ENV.
+func InstallRunEnvKeyReserved(k string) bool {
+	_, ok := installRunEnvKeys[k]
+	return ok || config.EnvKeyReserved(k)
 }
 
 // Validate returns a *config.ValidationError on failure so the CLI's error
@@ -102,6 +102,26 @@ func (v *Version) validate(a *config.Accumulator) {
 			a.AddCode("err_pval_source_needs_capable", nil, "source")
 		}
 		v.Source.validate(a.At("source"), v.Verify)
+	}
+	if v.UpstreamChecksum != nil {
+		switch {
+		case !v.VersionCapable:
+			a.AddCode("err_pval_upstream_checksum_needs_capable", nil, "upstream_checksum")
+		case v.Verify == VerifyPGP:
+			a.AddCode("err_pval_upstream_checksum_for_pgp", nil, "upstream_checksum")
+		case v.Source.ResolvesChecksum():
+			a.AddCode("err_pval_upstream_checksum_with_source", nil, "upstream_checksum")
+		}
+	}
+	if v.SharedChecksum != nil {
+		switch {
+		case !v.VersionCapable:
+			a.AddCode("err_pval_shared_checksum_needs_capable", nil, "shared_checksum")
+		case v.Verify == VerifyPGP:
+			a.AddCode("err_pval_shared_checksum_for_pgp", nil, "shared_checksum")
+		case v.Source != nil && v.Source.usesArch():
+			a.AddCode("err_pval_shared_checksum_with_arch_source", nil, "shared_checksum")
+		}
 	}
 }
 
@@ -172,7 +192,7 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 func validateTemplatePlaceholders(a *config.Accumulator, raw, field string) {
 	for _, ph := range rxTemplatePlaceholder.FindAllString(raw, -1) {
 		if ph != "${version}" && ph != "${arch}" {
-			a.AddCode("err_pval_unknown_placeholder", []any{field, ph}, field)
+			a.AddCode("err_pval_unknown_placeholder", []any{ph}, field)
 		}
 	}
 }
@@ -183,52 +203,82 @@ func validateTemplatePlaceholders(a *config.Accumulator, raw, field string) {
 // third-party plugin.toml supplies. Untrusted-input gate per defensive-coding §5.
 func validateSourceURL(a *config.Accumulator, raw, field string) {
 	if raw == "" {
-		a.AddCode("err_pval_field_required", []any{field}, field)
+		a.AddCode("err_pval_field_required", nil, field)
 		return
 	}
 	validateTemplatePlaceholders(a, raw, field)
 	stripped := rxTemplatePlaceholder.ReplaceAllString(raw, "x")
 	if !rxPluginURL.MatchString(stripped) {
-		a.AddCode("err_pval_field_https", []any{field}, field)
+		a.AddCode("err_pval_field_https", nil, field)
 	}
 }
 
 func (m *Metadata) validate(a *config.Accumulator) {
 	if m.Name == "" {
-		a.AddCode("err_pval_field_required", []any{"name"}, "name")
+		a.AddCode("err_pval_field_required", nil, "name")
 	}
 	if m.Description == "" {
-		a.AddCode("err_pval_field_required", []any{"description"}, "description")
+		a.AddCode("err_pval_field_required", nil, "description")
 	}
 	if m.URL == "" {
-		a.AddCode("err_pval_field_required", []any{"url"}, "url")
+		a.AddCode("err_pval_field_required", nil, "url")
 	} else if !rxPluginURL.MatchString(m.URL) {
-		a.AddCode("err_pval_field_https", []any{"url"}, "url")
+		a.AddCode("err_pval_field_https", nil, "url")
 	}
 	if config.HasDuplicates(m.Conflicts) {
-		a.AddCode("err_pval_duplicate_entries", []any{"metadata.conflicts"}, "conflicts")
+		a.AddCode("err_pval_duplicate_entries", nil, "conflicts")
+	}
+	m.validateArches(a)
+}
+
+// validateArches checks [metadata].arches. An absent key (nil) is valid and
+// means every architecture; a written but empty list is a mistake.
+func (m *Metadata) validateArches(a *config.Accumulator) {
+	if m.Arches == nil {
+		return
+	}
+	if len(m.Arches) == 0 {
+		a.AddCode("err_pval_arches_empty", nil, "arches")
+		return
+	}
+	for _, arch := range m.Arches {
+		if !slices.Contains(AllArches(), arch) {
+			a.AddCode("err_pval_arches_value", []any{arch, ArchAMD64, ArchARM64}, "arches")
+		}
+	}
+	if config.HasDuplicates(m.Arches) {
+		a.AddCode("err_pval_duplicate_entries", nil, "arches")
 	}
 }
 
 func (i *Install) validate(a *config.Accumulator) {
 	if i.Env != nil {
-		config.CheckMapKeys(a.At("env"), i.Env, rxEnvKey, "install.env")
+		config.CheckMapKeys(a.At("env"), i.Env, rxEnvKey)
+		for _, k := range slices.Sorted(maps.Keys(i.Env)) {
+			if config.EnvKeyReserved(k) {
+				a.AddCode("err_pval_install_env_key_reserved", []any{k}, "env", k)
+			}
+		}
 		// Values are interpolated unquoted into a Dockerfile `ENV K="v"` line
 		// (dockerfile/plugins.go). $ stays legal so earlier ENV/ARG vars
 		// expand, but a newline or double-quote would break out of the line
 		// and inject a new directive.
 		config.CheckMapValues(a.At("env"), i.Env, "\n\r\"",
 			"a newline or double-quote would let the value escape the generated Dockerfile ENV line")
+		if v, ok := i.Env["PATH"]; ok {
+			a.AddCode("err_pval_env_path", []any{pathMigration(v, i.Env)}, "env", "PATH")
+		}
 	}
+	i.validatePath(a)
 	if config.HasDuplicates(i.BuildArgs) {
-		a.AddCode("err_pval_duplicate_entries", []any{"install.build_args"}, "build_args")
+		a.AddCode("err_pval_duplicate_entries", nil, "build_args")
 	}
 	for idx, b := range i.BuildArgs {
 		if !rxBuildArg.MatchString(b) {
 			a.AddCode("err_pval_build_arg_pattern", []any{rxBuildArg.String()}, "build_args", fmt.Sprintf("%d", idx))
 			continue
 		}
-		if _, reserved := reservedExtraVersionEnvs[b]; reserved {
+		if InstallRunEnvKeyReserved(b) {
 			// install.build_args entries are appended to the RUN env prefix
 			// as `<NAME>="${<NAME>}"` after the framework-provided env
 			// pairs. A name colliding with a reserved variable would
@@ -241,15 +291,83 @@ func (i *Install) validate(a *config.Accumulator) {
 		}
 	}
 	if config.HasDuplicates(i.Volumes) {
-		a.AddCode("err_pval_duplicate_entries", []any{"install.volumes"}, "volumes")
+		a.AddCode("err_pval_duplicate_entries", nil, "volumes")
 	}
 	for idx, v := range i.Volumes {
-		if !rxPluginVolume.MatchString(v) {
-			a.AddCode("err_pval_volume_pattern", []any{rxPluginVolume.String()}, "volumes", fmt.Sprintf("%d", idx))
+		if config.ContainerPathProblem(v) != "" || !rxHomeVolume.MatchString(v) {
+			a.AddCode("err_pval_volume_pattern", []any{v}, "volumes", fmt.Sprintf("%d", idx))
 		}
 	}
+	i.validateRefreshVolumes(a)
 	i.validateMethods(a)
 	i.validateExtraVersions(a)
+}
+
+// validatePath keeps [install].path entries container paths
+// (config.ContainerPathProblem: ${USERNAME} is the only variable, as rc files
+// read them at runtime where only the generator's substitution exists)
+// without a trailing "/", which would defeat the generator's exact-match
+// dedupe as "." / ".." segments would.
+func (i *Install) validatePath(a *config.Accumulator) {
+	if config.HasDuplicates(i.Path) {
+		a.AddCode("err_pval_duplicate_entries", nil, "path")
+	}
+	for idx, p := range i.Path {
+		if config.ContainerPathProblem(p) != "" || strings.HasSuffix(p, "/") {
+			a.AddCode("err_pval_path_pattern", []any{p}, "path", fmt.Sprintf("%d", idx))
+		}
+	}
+}
+
+// pathMigration renders the [install].path line that replaces an
+// [install.env] PATH value: its dirs minus $PATH, with the plugin's own
+// env variables substituted so the author sees absolute paths where they
+// can be had. Unknown variables stay as written for the author to resolve.
+func pathMigration(value string, env map[string]string) string {
+	var dirs []string
+	for _, d := range strings.Split(value, ":") {
+		if d == "" || d == "$PATH" || d == "${PATH}" {
+			continue
+		}
+		d = os.Expand(d, func(k string) string {
+			if v, ok := env[k]; ok && k != "PATH" {
+				return v
+			}
+			return "${" + k + "}"
+		})
+		dirs = append(dirs, fmt.Sprintf("%q", d))
+	}
+	return "path = [" + strings.Join(dirs, ", ") + "]"
+}
+
+// refreshVolumeReservedNames are home entries a refresh volume must not be:
+// "." and ".." escape the home dir in the generated snapshot paths, and
+// .image-sync is where the image keeps the snapshots the entrypoint extracts.
+//
+//nolint:gochecknoglobals // pin-down table for validation.
+var refreshVolumeReservedNames = map[string]struct{}{
+	".":           {},
+	"..":          {},
+	".image-sync": {},
+}
+
+// validateRefreshVolumes keeps refresh_volumes a subset of volumes whose
+// names are safe to splice unquoted into the generated Dockerfile RUN.
+func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
+	if config.HasDuplicates(i.RefreshVolumes) {
+		a.AddCode("err_pval_duplicate_entries", nil, "refresh_volumes")
+	}
+	for idx, v := range i.RefreshVolumes {
+		loc := fmt.Sprintf("%d", idx)
+		name := v[strings.LastIndex(v, "/")+1:]
+		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxHomeVolume.MatchString(v) {
+			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxHomeVolume.String()}, "refresh_volumes", loc)
+			continue
+		}
+		if !slices.Contains(i.Volumes, v) {
+			a.AddCode("err_pval_refresh_volume_not_declared", []any{v}, "refresh_volumes", loc)
+		}
+	}
 }
 
 func (i *Install) validateExtraVersions(a *config.Accumulator) {
@@ -316,13 +434,13 @@ func checkExtraVersionEnv(
 ) bool {
 	switch {
 	case env == "":
-		a.AddCode("err_pval_field_required", []any{"env"}, "extra_versions", k, "env")
+		a.AddCode("err_pval_field_required", nil, "extra_versions", k, "env")
 		return false
 	case !rxBuildArg.MatchString(env):
 		a.AddCode("err_pval_env_pattern", []any{rxBuildArg.String()}, "extra_versions", k, "env")
 		return false
 	}
-	if _, reserved := reservedExtraVersionEnvs[env]; reserved {
+	if InstallRunEnvKeyReserved(env) {
 		a.AddCode("err_pval_env_reserved", []any{env}, "extra_versions", k, "env")
 		return false
 	}
@@ -350,7 +468,7 @@ func checkExtraVersionDefault(a *config.Accumulator, k string, spec ExtraVersion
 		return
 	}
 	if bad, r := config.UnsafeExtraVersionRune(def); bad {
-		a.AddCode("err_field_extra_version_unsafe", []any{"default", r}, "extra_versions", k, "default")
+		a.AddCode("err_field_extra_version_unsafe", []any{r}, "extra_versions", k, "default")
 	}
 }
 
@@ -375,7 +493,7 @@ func (i *Install) validateMethods(a *config.Accumulator) {
 			a.AddCode("err_pval_method_name_pattern", []any{rxMethodName.String()}, "methods", name)
 		}
 		if m.Description == "" {
-			a.AddCode("err_pval_field_required", []any{"description"}, "methods", name, "description")
+			a.AddCode("err_pval_field_required", nil, "methods", name, "description")
 		}
 	}
 }

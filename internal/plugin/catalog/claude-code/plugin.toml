@@ -11,14 +11,13 @@ packages = ["bubblewrap", "socat"]
 
 [install]
 requires_root = false
+path = ["/home/${USERNAME}/.local/bin"]
 volumes = ["/home/${USERNAME}/.claude"]
 default_method = "installer"
 
 [install.methods.installer]
 description = "Upstream claude.ai installer script piped to bash"
 
-[install.env]
-PATH = "/home/${USERNAME}/.local/bin:$PATH"
 
 [version]
 version_capable = false

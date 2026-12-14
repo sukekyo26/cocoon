@@ -2,6 +2,7 @@ package dockerfile //nolint:testpackage // exercises unexported generatePluginIn
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -61,7 +63,7 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 	if !strings.Contains(out, "USER ${USERNAME}") {
 		t.Errorf("output missing the closing USER ${USERNAME} switch:\n%s", out)
 	}
-	if !strings.Contains(out, "# Prepare volume mount directories with correct ownership") {
+	if !strings.Contains(out, "# Prepare mount point directories and their parents with correct ownership") {
 		t.Errorf("output missing user-dirs block:\n%s", out)
 	}
 	if !strings.Contains(out, "# Install Needs Root") {
@@ -120,6 +122,7 @@ func TestRenderInstallRun_InlineHeredoc(t *testing.T) {
 					rcSyntax:   "posix",
 					loginShell: "bash",
 				},
+				"",
 			)
 			if err != nil {
 				t.Fatalf("renderInstallRun: %v", err)
@@ -773,6 +776,44 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 	}
 }
 
+// TestBuildInstallEnvPairs_TarNoSameOwner pins that every install RUN tells GNU
+// tar not to keep the archive's owner, whatever the method or pin: a root RUN
+// would otherwise leave the tarball's uid (1000, 1001, ...) on what it unpacks.
+func TestBuildInstallEnvPairs_TarNoSameOwner(t *testing.T) {
+	t.Parallel()
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	override := config.PluginVersionOverride{Pin: "1.2.3"}
+	for _, method := range []string{"", "binary", "archive", "installer", "apt"} {
+		for _, versionCapable := range []bool{false, true} {
+			pairs := buildInstallEnvPairs(versionCapable, true, versionCapable, override, nil, nil, method, sh)
+			if !slices.Contains(pairs, `TAR_OPTIONS="--no-same-owner"`) {
+				t.Errorf("method=%q versionCapable=%v: no TAR_OPTIONS pair in %q", method, versionCapable, pairs)
+			}
+		}
+	}
+}
+
+// TestBuildInstallEnvPairs_FixedNamesReserved keeps plugin validation's
+// reserved names in step with the pairs cocoon itself puts in front of an
+// install RUN: a build_args / extra_versions name equal to one of them would
+// land after it and shadow it.
+func TestBuildInstallEnvPairs_FixedNamesReserved(t *testing.T) {
+	t.Parallel()
+	csum := "deadbeef"
+	override := config.PluginVersionOverride{Pin: "1.2.3", ChecksumAmd64: &csum, ChecksumArm64: &csum}
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	pairs := buildInstallEnvPairs(true, true, true, override, nil, nil, "binary", sh)
+	for _, p := range pairs {
+		name, _, ok := strings.Cut(p, "=")
+		if !ok {
+			t.Fatalf("pair %q has no =", p)
+		}
+		if !plugin.InstallRunEnvKeyReserved(name) {
+			t.Errorf("%s is set by cocoon but not reserved in plugin validation", name)
+		}
+	}
+}
+
 // TestValidateManualChecksums pins the [plugins.options] manual-checksum gate:
 // a hand-typed checksum is rejected for an installer / apt method plugin (whose
 // install script ignores $CHECKSUM_*), for a pgp plugin (the checksum vocabulary
@@ -891,6 +932,118 @@ func TestValidateVersionOverrides_PinWithoutChecksumWarning(t *testing.T) {
 				t.Errorf("want warning code %q, got %v", tc.wantCode, sink.All())
 			}
 		})
+	}
+}
+
+// TestValidateVersionOverrides_PinNoVerifyNamesMissingArches pins the advisory
+// for a pin whose checksum `cocoon lock` cannot record: it asks only for the
+// checksums of the architectures the plugin declares in [metadata].arches,
+// names just the missing ones, and renders cleanly in every catalog. A plugin
+// declaring upstream_checksum = true gets an info note instead of the
+// unverified-download warning, with or without a checksum-type-none source.
+func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
+	t.Parallel()
+	sum := strings.Repeat("a", 64)
+	amd64Only := []string{plugin.ArchAMD64}
+	yes, no := true, false
+	noneSource := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
+	modes := []struct {
+		name      string
+		source    *plugin.VersionSource
+		upstream  *bool
+		wantLevel warn.Level
+		wantCode  string
+	}{
+		{"sourceless", nil, nil, warn.LevelWarn, warn.PinNoVerify},
+		{"sourceless_upstream_false", nil, &no, warn.LevelWarn, warn.PinNoVerify},
+		{"type_none", noneSource, nil, warn.LevelWarn, warn.PinNoVerify},
+		{"sourceless_upstream", nil, &yes, warn.LevelInfo, warn.PinUpstreamChecksum},
+		{"type_none_upstream", noneSource, &yes, warn.LevelInfo, warn.PinUpstreamChecksum},
+	}
+	cases := []struct {
+		name     string
+		arches   []string
+		amd64    bool
+		arm64    bool
+		wantArgs []any // nil = nothing emitted
+	}{
+		{"undeclared_none", nil, false, false, []any{"p", "1.0.0", "amd64/arm64", "checksum_amd64/checksum_arm64", "p"}},
+		{"undeclared_amd64_only", nil, true, false, []any{"p", "1.0.0", "arm64", "checksum_arm64", "p"}},
+		{"undeclared_arm64_only", nil, false, true, []any{"p", "1.0.0", "amd64", "checksum_amd64", "p"}},
+		{"undeclared_both", nil, true, true, nil},
+		{"amd64_only_plugin_amd64_set", amd64Only, true, false, nil},
+		{"amd64_only_plugin_none", amd64Only, false, false, []any{"p", "1.0.0", "amd64", "checksum_amd64", "p"}},
+		{"amd64_only_plugin_unused_arm64", amd64Only, false, true, []any{"p", "1.0.0", "amd64", "checksum_amd64", "p"}},
+		{"amd64_only_plugin_both", amd64Only, true, true, nil},
+	}
+	for _, m := range modes {
+		for _, tc := range cases {
+			t.Run(m.name+"/"+tc.name, func(t *testing.T) {
+				t.Parallel()
+				plugins := map[string]*plugin.Plugin{
+					"p": {
+						Metadata: plugin.Metadata{Name: "p", URL: "https://example.com/x", Arches: tc.arches},
+						Install: plugin.Install{
+							DefaultMethod: "archive",
+							Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+						},
+						Version: plugin.Version{VersionCapable: true, Source: m.source, UpstreamChecksum: m.upstream},
+					},
+				}
+				ov := config.PluginVersionOverride{Pin: "1.0.0"}
+				if tc.amd64 {
+					ov.ChecksumAmd64 = &sum
+				}
+				if tc.arm64 {
+					ov.ChecksumArm64 = &sum
+				}
+				sink := warn.New()
+				if err := validateVersionOverrides(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, sink); err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				got := sink.All()
+				if tc.wantArgs == nil {
+					if len(got) != 0 {
+						t.Fatalf("want nothing emitted, got %v", got)
+					}
+					return
+				}
+				if len(got) != 1 || got[0].Code != m.wantCode || got[0].Level != m.wantLevel {
+					t.Fatalf("want one %s (level %d), got %v", m.wantCode, m.wantLevel, got)
+				}
+				if !slices.Equal(got[0].Args, tc.wantArgs) {
+					t.Errorf("args = %v, want %v", got[0].Args, tc.wantArgs)
+				}
+				arches, keys := tc.wantArgs[2], tc.wantArgs[3]
+				want := map[i18n.Lang]string{
+					i18n.LangEN: fmt.Sprintf("WARNING: 'p' is pinned to \"1.0.0\" but its upstream publishes no checksum,"+
+						" so when building for %s the install step downloads it WITHOUT verification."+
+						" Set %s in [plugins.options].p to verify.", arches, keys),
+					i18n.LangJA: fmt.Sprintf("警告: 'p' は \"1.0.0\" へ pin されていますが upstream が checksum を公開していないため、"+
+						"%s 向けにビルドする場合、install ステップは検証なしでダウンロードします。"+
+						"検証するには %s を [plugins.options].p に設定してください。", arches, keys),
+				}
+				if m.wantCode == warn.PinUpstreamChecksum {
+					want = map[i18n.Lang]string{
+						i18n.LangEN: fmt.Sprintf("INFO: 'p' is pinned to \"1.0.0\" without a recorded checksum;"+
+							" when building for %s the install step verifies the download against the checksum the"+
+							" upstream publishes for this release, and fails if the upstream no longer lists one."+
+							" Set %s in [plugins.options].p to record it, so the build keeps working if the upstream drops it.",
+							arches, keys),
+						i18n.LangJA: fmt.Sprintf("情報: 'p' は \"1.0.0\" へ pin されていますが checksum が記録されていません。"+
+							"%s 向けにビルドする場合、install ステップはこのリリースについて upstream が公開する checksum で"+
+							"ダウンロードを検証し、upstream が載せなくなっていれば失敗します。"+
+							"upstream が値を載せなくなってもビルドできるように記録するには、%s を [plugins.options].p に設定してください。",
+							arches, keys),
+					}
+				}
+				for lang, w := range want {
+					if msg := i18n.New(lang).Msg(got[0].Code, got[0].Args...); msg != w {
+						t.Errorf("%s message:\n got %s\nwant %s", lang, msg, w)
+					}
+				}
+			})
+		}
 	}
 }
 
@@ -1117,4 +1270,190 @@ func TestValidateVersionOverrides_DeclaredExtraKeyOK(t *testing.T) {
 	if err := validateVersionOverrides(plugins, overrides, nil, warn.New()); err != nil {
 		t.Fatalf("validateVersionOverrides: %v", err)
 	}
+}
+
+// TestCollectImageSyncDirs pins ~/.local first, enabled order, dedup across
+// plugins naming the same volume, and that a missing plugin is skipped.
+func TestCollectImageSyncDirs(t *testing.T) {
+	t.Parallel()
+	plugins := map[string]*plugin.Plugin{
+		"a": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x", "/home/${USERNAME}/go"}}},
+		"b": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x"}}},
+		"c": {Install: plugin.Install{Volumes: []string{"/home/${USERNAME}/.c"}}},
+	}
+	got := collectImageSyncDirs(plugins, []string{"b", "missing", "a", "c"})
+	if want := []string{".local", ".x", "go"}; !slices.Equal(got, want) {
+		t.Errorf("collectImageSyncDirs = %v, want %v", got, want)
+	}
+	if got := collectImageSyncDirs(nil, nil); !slices.Equal(got, []string{".local"}) {
+		t.Errorf("collectImageSyncDirs(nil, nil) = %v, want [.local]", got)
+	}
+}
+
+// TestRenderEnvBlock_Forms pins that every TOML form of [install.env]
+// renders the same ENV lines in declaration order (sukekyo26/lair#110).
+func TestRenderEnvBlock_Forms(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{"B": "2", "A": "1"}
+	want := "ENV B=\"2\"\nENV A=\"1\""
+	cases := []struct{ name, toml string }{
+		{"header", "[install]\nrequires_root = true\n\n[install.env]\nB = \"2\"\nA = \"1\"\n"},
+		{"header-trailing-comment", "[install.env] # note\nB = \"2\"\nA = \"1\"\n"},
+		{"inline", "[install]\nenv = { B = \"2\", A = \"1\" }\n"},
+		{"dotted", "[install]\nenv.B = \"2\"\nenv.A = \"1\"\n"},
+		{"upper-case-header", "[INSTALL.ENV]\nB = \"2\"\nA = \"1\"\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{"p/plugin.toml": {Data: []byte(tc.toml)}}
+			got, err := renderEnvBlock(env, fsys, "p")
+			if err != nil {
+				t.Fatalf("renderEnvBlock: %v", err)
+			}
+			if got != want {
+				t.Errorf("renderEnvBlock =\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
+// TestRenderEnvBlock_MismatchFails pins that a key the declaration order
+// and the decoded table disagree on stops generation instead of being
+// dropped or doubled.
+func TestRenderEnvBlock_MismatchFails(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		toml string
+		env  map[string]string
+	}{
+		{"decoded-key-not-declared", "[install.env]\nA = \"1\"\n", map[string]string{"A": "1", "B": "2"}},
+		{"declared-key-not-decoded", "[install.env]\nA = \"1\"\nB = \"2\"\n", map[string]string{"A": "1"}},
+		{"same-count-different-key", "[install.env]\nA = \"1\"\n", map[string]string{"B": "2"}},
+		// The decoder merges case-variant tables and keeps the last value.
+		{"same-key-in-case-variant-tables", "[install.env]\nA = \"1\"\n[install.ENV]\nA = \"2\"\n", map[string]string{"A": "2"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{"p/plugin.toml": {Data: []byte(tc.toml)}}
+			_, err := renderEnvBlock(tc.env, fsys, "p")
+			if !errors.Is(err, ErrEnvKeyOrderMismatch) {
+				t.Fatalf("err = %v, want ErrEnvKeyOrderMismatch", err)
+			}
+			for _, want := range []string{`plugin "p"`, "declare each key once", "[install.env]"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("err = %q, want it to contain %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestGeneratePluginInstalls_InlineEnvFromLoader runs a plugin.toml with an
+// inline [install.env] through the real loader, so the env map comes from
+// decoding rather than a literal.
+func TestGeneratePluginInstalls_InlineEnvFromLoader(t *testing.T) {
+	t.Parallel()
+	pluginsDir := t.TempDir()
+	dir := filepath.Join(pluginsDir, "inl")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	body := "[metadata]\nname = \"Inline\"\ndescription = \"d\"\nurl = \"https://example.com\"\n\n" +
+		"[install]\nrequires_root = true\ndefault_method = \"binary\"\nenv = { INL_B = \"2\", INL_A = \"1\" }\n\n" +
+		"[install.methods.binary]\ndescription = \"b\"\n\n[version]\nversion_capable = false\n"
+	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write plugin.toml: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "install.binary.sh"), []byte("echo hi\n"), 0o600); err != nil {
+		t.Fatalf("write install.binary.sh: %v", err)
+	}
+	p, err := plugin.Load(filepath.Join(dir, "plugin.toml"))
+	if err != nil {
+		t.Fatalf("plugin.Load: %v", err)
+	}
+
+	out, err := generatePluginInstalls(
+		map[string]*plugin.Plugin{"inl": p}, []string{"inl"}, os.DirFS(pluginsDir), nil,
+		map[string]config.PluginVersionOverride{},
+		nil,
+		warn.New(),
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+	)
+	if err != nil {
+		t.Fatalf("generatePluginInstalls: %v", err)
+	}
+	want := "ENV INL_B=\"2\"\nENV INL_A=\"1\""
+	if !strings.Contains(out, want) {
+		t.Errorf("output missing %q\n--- got ---\n%s", want, out)
+	}
+}
+
+// TestShareChecksums pins that a plugin declaring shared_checksum = true gets
+// its lone checksum on both architectures, two different checksums are
+// rejected, a plugin without the declaration is untouched, and the input map
+// is not modified.
+func TestShareChecksums(t *testing.T) {
+	t.Parallel()
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	yes := true
+	shared := &plugin.Plugin{Version: plugin.Version{VersionCapable: true, SharedChecksum: &yes}} //nolint:exhaustruct // only Version matters
+	perArch := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}                      //nolint:exhaustruct // only Version matters
+	cases := []struct {
+		name                 string
+		plug                 *plugin.Plugin
+		amd64, arm64         *string
+		wantAmd64, wantArm64 *string
+		wantErr              bool
+	}{
+		{"shared_amd64_only", shared, &a, nil, &a, &a, false},
+		{"shared_arm64_only", shared, nil, &b, &b, &b, false},
+		{"shared_none", shared, nil, nil, nil, nil, false},
+		{"shared_same", shared, &a, &a, &a, &a, false},
+		{"shared_differ", shared, &a, &b, nil, nil, true},
+		{"per_arch_amd64_only", perArch, &a, nil, &a, nil, false},
+		{"per_arch_differ", perArch, &a, &b, &a, &b, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			in := map[string]config.PluginVersionOverride{"x": {Pin: "1", ChecksumAmd64: tc.amd64, ChecksumArm64: tc.arm64}}
+			got, err := shareChecksums(map[string]*plugin.Plugin{"x": tc.plug}, in)
+			if tc.wantErr {
+				if !errors.Is(err, ErrInvalidVersionOverride) {
+					t.Fatalf("err = %v, want errors.Is(.., ErrInvalidVersionOverride)", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("err = %v", err)
+			}
+			ov, ok := got["x"]
+			if !ok {
+				t.Fatal("override for x missing from the result")
+			}
+			if !samePtrValue(ov.ChecksumAmd64, tc.wantAmd64) || !samePtrValue(ov.ChecksumArm64, tc.wantArm64) {
+				t.Errorf("checksums = (%v, %v), want (%v, %v)", deref(ov.ChecksumAmd64), deref(ov.ChecksumArm64), deref(tc.wantAmd64), deref(tc.wantArm64))
+			}
+			if in["x"].ChecksumAmd64 != tc.amd64 || in["x"].ChecksumArm64 != tc.arm64 {
+				t.Error("shareChecksums modified its input map")
+			}
+		})
+	}
+}
+
+func samePtrValue(got, want *string) bool {
+	if got == nil || want == nil {
+		return got == want
+	}
+	return *got == *want
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "<nil>"
+	}
+	return *s
 }

@@ -117,18 +117,18 @@ image_version = "24.04"
 func TestLoadWorkspace_EnableArrayConstraints(t *testing.T) {
 	t.Parallel()
 	body := pluginsTestWorkspace(`[plugins]
-enable = ["go=1.23.4", "node=latest", "deno=*", "docker-cli"]`)
+enable = ["go=1.23.4", "node=latest", "bun=*", "docker-cli"]`)
 	tmp := t.TempDir() + "/ws.toml"
 	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 	ws, err := config.LoadWorkspace(tmp)
 	require.NoError(t, err)
 
-	require.Equal(t, []string{"go", "node", "deno", "docker-cli"}, ws.Plugins.Enable)
+	require.Equal(t, []string{"go", "node", "bun", "docker-cli"}, ws.Plugins.Enable)
 
 	require.Equal(t, "=1.23.4", ws.Plugins.Versions["go"].Spec)
 	require.Equal(t, "1.23.4", ws.Plugins.Versions["go"].Pin)
 	require.Equal(t, "latest", ws.Plugins.Versions["node"].Spec)
-	require.Equal(t, "latest", ws.Plugins.Versions["deno"].Spec)
+	require.Equal(t, "latest", ws.Plugins.Versions["bun"].Spec)
 	// A bare id leaves no Versions entry (zero override → "latest" downstream).
 	_, hasDocker := ws.Plugins.Versions["docker-cli"]
 	require.False(t, hasDocker)
@@ -363,7 +363,7 @@ android-sdk = { ` + tc.extraExpr + ` }`)
 			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 			_, err := config.LoadWorkspace(tmp)
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "value contains unsafe character")
+			require.Contains(t, err.Error(), ": contains unsafe character")
 		})
 	}
 }

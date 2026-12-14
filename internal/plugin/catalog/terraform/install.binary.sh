@@ -176,8 +176,8 @@ HASHICORP_PGP_KEY
 # successful listing that lacks the expected fingerprint reaches the mismatch
 # branch, so it stays distinguishable from a gpg crash (which aborts via set -e).
 fpr_listing="$(gpg --batch --with-colons --fingerprint)"
-if ! printf '%s\n' "$fpr_listing" |
-  grep -q '^fpr:::::::::C874011F0AB405110D02105534365D9472D7468F:'; then
+if ! grep -q '^fpr:::::::::C874011F0AB405110D02105534365D9472D7468F:' \
+  <<<"$fpr_listing"; then
   echo "ERROR: bundled HashiCorp signing key did not yield the expected fingerprint" >&2
   echo "       (want C874011F0AB405110D02105534365D9472D7468F)" >&2
   exit 1

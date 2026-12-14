@@ -77,10 +77,11 @@ cocoon plugin scaffold my-tool \
 `docs/plugins.ja.md` §4 / §6 / §7 を参照しながら次を埋める:
 
 - `[apt].packages` — 必要な OS パッケージ
-- `[install.env]` — `ENV` として出力したい変数
+- `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
+- `[install].path` — `PATH` に足すディレクトリ。絶対パスと `${USERNAME}` だけ（`$GOPATH/bin` ではなく `/home/${USERNAME}/go/bin`）。並びは cocoon が決める
 - `[install.build_args]` — Dockerfile の `ARG` 経由で受けたいビルド時変数名（catalog では現在未使用; 自作プラグイン向けの機構）
 - `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup
-- 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理
+- 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install].path` に書く）
 
 ## `[version.source]` — `cocoon lock` 対応の宣言
 
@@ -113,6 +114,26 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `sidecar` | `asset_url` | `suffix`（既定 `.sha256`） | `asset_url + suffix` を取得。body は素の hash 1 個 |
 | `shasums-file` | `manifest_url`, `asset_name` | — | `manifest_url`（`SHA256SUMS` 等）を取得し、`asset_name` に一致する行の hash を取る |
 | `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または hash 非公開の `\| bash` インストーラ）。checksum は記録されない |
+
+### `[version].upstream_checksum` — lock が記録できない上流の checksum
+
+source が無い、または `checksum.type = "none"` で `cocoon lock` が checksum を記録できない
+のに、install スクリプトが `$CHECKSUM_<arch>` が空のとき上流の公開値（release JSON の
+`sha256` 等）で検証し、取れなければ `exit 1` するなら、`[version]` に
+`upstream_checksum = true` を書く（例: `flutter`・`zig`・`android-studio`）。`cocoon gen` は
+「検証なし」の警告ではなく情報を 1 行出す。逆に、公開値が無くて `WARNING: … verification
+skipped` を出して続行するスクリプトでは書かない（既定 false）。`[version.source.checksum]` が
+sidecar / shasums-file のプラグイン・`verify = "pgp"`・`version_capable = false` では
+書けない（false でも拒否）。`cocoon plugin scaffold` の binary / archive の雛形は true を出す。
+
+### `[version].shared_checksum` — どのアーキテクチャでも同じファイル
+
+install スクリプトがアーキテクチャによらず同じファイルを落とすなら（URL に arch が入らない。
+例: `android-sdk`・`nerd-fonts`）、`[version]` に `shared_checksum = true` を書く。`cocoon gen` が
+片方だけの checksum を `$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` の両方に入れるので、スクリプトは
+ほかと同じく自分のアーキの変数を読む。`${CHECKSUM_ARM64:-$CHECKSUM_AMD64}` のような読み替えは
+書かない（contracts_test が拒否する）。`verify = "pgp"`・`version_capable = false`・
+`[version.source]` が `${arch}` を使うプラグインでは書けない。
 
 ### `${version}` / `${arch}` テンプレート
 
@@ -191,7 +212,8 @@ type = "none"
 ```
 
 source なし（`[version.source]` を持てない上流）の参考: `aws-cli`（バージョン無し
-ダウンロード alias）/ `android-sdk`（HTML スクレイプのビルド番号）/ `flutter`
+ダウンロード alias）/ `android-sdk`（ビルド番号は SDK リポジトリの XML にあるが、
+`[version.source]` に XML を読む型が無い）/ `flutter`
 （コミットハッシュをキーとするリリース）/ `zig`（`master` のみ）。これらは `cocoon lock`
 で `"latest"` がスキップされ（gen で installer が最新を解決、非再現）、install スクリプトは
 空 `$PIN` で最新を解決すること。再現可能にしたいなら `[plugins].enable` 配列にインライン
@@ -205,7 +227,7 @@ source なし（`[version.source]` を持てない上流）の参考: `aws-cli`�
 |:---|:---|:---|
 | `binary`    | `internal/plugin/catalog/kubectl/`     | `dl.k8s.io` 直 download、ARCH 切替、`sha256sum -c -` 検証 |
 | `binary`    | `internal/plugin/catalog/starship/`    | tar から単一抽出 + `install_user.sh` で rc 編集 |
-| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install \| bash` + `[install.env]` で PATH 出力 |
+| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install \| bash` + `[install].path` で PATH |
 | `installer` | `internal/plugin/catalog/proto/`       | `moonrepo.dev/install/proto.sh` + `PROTO_HOME` |
 | `apt`       | `internal/plugin/catalog/docker-cli/`  | サードパーティ apt repo 追加（keyring + `sources.list.d`）からの install |
 | `apt`       | `internal/plugin/catalog/google-chrome/` | `.deb` を `apt-get install` |
@@ -224,8 +246,9 @@ vendor ドメインが落ちる環境向けの「代替経路」設計の参考�
 - **契約テスト spec 行（必須）** — `internal/plugin/contracts_test.go` の
   `TestPluginContracts` の `specs` スライスに 1 行追加する。無いと
   `plugin "<id>" has no contract spec in TestPluginContracts` で `just ci` が失敗する。
-  `requiresRoot` / `versionCapable` / `verify` / `firstVolume` を `plugin.toml` と一致
-  させ、`mustContain` で install スクリプトの要点（上流ドメイン・`sha256sum -c -`・
+  `requiresRoot` / `versionCapable` / `verify` / `upstreamChecksum` / `firstVolume` を
+  `plugin.toml` と一致させ（`upstreamChecksum` は lock が checksum を記録できないプラグインで
+  スクリプトの `verification skipped` の有無と照らされる）、`mustContain` で install スクリプトの要点（上流ドメイン・`sha256sum -c -`・
   `tlsv1.2`・`dpkg --print-architecture` 等）を pin、`mustNotContain` で
   `noPlaceholders` / `noApiNoJq` を否定する。
 - **e2e** — プラグインは `e2e/docker-roundtrip.sh` が catalog から自動検出して全
@@ -243,8 +266,10 @@ vendor ドメインが落ちる環境向けの「代替経路」設計の参考�
   入れる。**この追記を怠ってもカタログとリストがドリフトするだけで `just ci` は落ちない**
   ので忘れやすい — 必ず手動で追記する。
 - **arm64 非対応** — amd64 をハードコード／fail-fast するプラグインは
-  `e2e/arm64-exclude.txt` に `<id>` を追加する（`TestE2EExcludeIDsExist` が実在 id を
-  ガード）。追加漏れは arm64 で壊れたまま素通りする。
+  `plugin.toml` の `[metadata]` に `arches = ["amd64"]` を書き（`cocoon gen` が
+  `checksum_arm64` を求めなくなる）、`e2e/arm64-exclude.txt` に `<id>` を追加する
+  （`TestE2EExcludeIDsExist` が実在 id を、`TestArm64ExcludeCoversAmd64OnlyPlugins` が
+  arches との食い違いをガード）。追加漏れは arm64 で壊れたまま素通りする。
 - **CI に重すぎるプラグイン** — 数 GB 級のダウンロードなどで自動の plugin-e2e に
   載せないプラグインは `e2e/plugin-e2e-exclude.txt` に `<id>` を追加する（PR・週次・
   plugin 未指定の dispatch から外れる。同じテストが実在 id をガード）。動作確認は

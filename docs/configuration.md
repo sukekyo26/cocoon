@@ -26,6 +26,7 @@ It then ascends to the parent directory and repeats, stopping at a `.git` bounda
 | `[container]` | **required** | Image identity (service name, username, OS / version) |
 | `[container.resources]` | optional | Compose resource limits |
 | `[container.shell]` | optional | Login shell + per-shell rc injection |
+| `[container.env]` | optional | Image environment variables (Dockerfile `ENV`) |
 | `[container.hosts]` | optional | Extra `/etc/hosts` entries |
 | `[container.dns]` | optional | Custom DNS resolvers and search domains |
 | `[container.sysctls]` | optional | Kernel parameters |
@@ -82,8 +83,8 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 |---|---|---|---|
 | `service_name` | string | `^[a-z][a-z0-9_-]*$` | Compose `services:` key. Used as `docker compose exec <service_name>`. |
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | Linux user created inside the container. |
-| `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` \| `denoland/deno` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) and `denoland/deno` (vendor namespace) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
-| `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`, `debian-2.8.2`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
+| `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
+| `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
 | `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. Default `false`. |
 | `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`) or numeric GID | Supplementary groups the container user joins (Compose `group_add:`). Required because the user runs as a numeric `UID:GID`, so groups baked into the image's `/etc/group` are not applied at runtime. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. |
 | `devices` | `[]string` | `HOST:CONTAINER[:rwm]`; both paths absolute | Host devices mapped into the container (Compose `devices:`), e.g. `/dev/dri` for GPU rendering. CDI device syntax is not supported. |
@@ -100,11 +101,10 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 | `python` | `3.14-slim-bookworm`, `3.14-slim-trixie` | `FROM python:<v>` |
 | `golang` | `1.26-bookworm`, `1.26-trixie` | `FROM golang:<v>` |
 | `rust` | `1.96-bookworm`, `1.96-trixie` | `FROM rust:<v>` |
-| `denoland/deno` | `debian-2.8.2` | `FROM denoland/deno:<v>` |
 
 `cocoon init` exposes these as **Tab-completion suggestions** on the version input — press Tab to cycle through them or type any other tag directly. `--image-version <tag>` accepts the same set on the non-interactive path. Validation only enforces the tag format (no slash, no colon); whether the tag actually exists in the upstream registry is left to `docker pull` at build time.
 
-Every supported image is apt-based, so the existing plugin catalog works the same across all of them. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the other six are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. apt-mirror rewriting branches on this in `aptMirrorOriginHosts` (see `internal/generate/dockerfile/dockerfile.go`).
+Every supported image is apt-based, so the existing plugin catalog works the same across all of them. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the others are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. apt-mirror rewriting branches on this in `aptMirrorOriginHosts` (see `internal/generate/dockerfile/dockerfile.go`).
 
 **Image vs plugin (mutually exclusive pairs):** picking a language-runtime image that overlaps with an existing cocoon plugin is rejected at validation time, because the plugin would either overwrite the base layer (go) or shadow it on `$PATH` (rust). Either drop the plugin from `[plugins].enable`, or switch back to `image = "ubuntu" / "debian"` and pin the version inline in the `enable` array (e.g. `"go=1.23.4"`).
 
@@ -113,7 +113,7 @@ Every supported image is apt-based, so the existing plugin catalog works the sam
 | `golang` | `go` | **rejected** — base already provides Go |
 | `rust` | `rust` | **rejected** — base already provides Rust |
 | `python` | `uv` | accepted — uv adds a binary, leaves Python alone |
-| `node`, `denoland/deno`, `python` | (no matching plugin) | n/a |
+| `node`, `python` | (no matching plugin) | n/a |
 
 ```toml
 [container]
@@ -166,23 +166,67 @@ env     = { EDITOR = "vim", PAGER = "less -R" }
 
 #### Language-image PATH auto-injection
 
-`cocoon init` offers — and defaults on for — an auto-injection into `[container.shell.env]` when you pick a language base image. Without it, the official image's package managers either (a) write user installs to root-owned `/usr/local/...` directories (`npm install -g`, `pip install`, `cargo install`, failing with `EACCES` and — on python 3.11+ — PEP 668), or (b) place binaries in a writable user dir that is not on `PATH` (`go install` → `$HOME/go/bin`, `deno install` → `$HOME/.deno/bin`, `pip install --user` → `$HOME/.local/bin`). The injection points each tool at a writable `$HOME` prefix when the image lacks one and extends `PATH` so the bin dir is reachable.
+`cocoon init` offers — and defaults on for — an auto-injection into `[container.shell.env]` and [`[container.env]`](#containerenv) when you pick a language base image. Without it, the official image's package managers either (a) write user installs to root-owned `/usr/local/...` directories (`npm install -g`, `pip install`, failing with `EACCES` and — on python 3.11+ — PEP 668), (b) write them to a shared dir outside the user's volumes (`go install` → `/go/bin`, `cargo install` → `/usr/local/cargo/bin`), so they are gone when the container is recreated, or (c) place binaries in a writable user dir that is not on `PATH` (`pip install --user` → `$HOME/.local/bin`). The injection points each tool at a dir in the user's home when the image sends it elsewhere and extends `PATH` so the bin dir is reachable.
 
-The interactive prompt previews the exact keys / values before asking, and the generated block is preceded by three self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form) so the auto-added section reads correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags require `--image` to be set, since the fix is image-specific).
+The bin dir goes on `PATH` in both tables, for different shells:
 
-| `[container].image` | `[container.shell.env]` entries auto-added |
-|---|---|
-| `node` | `NPM_CONFIG_PREFIX = "$HOME/.npm-global"`, `PATH = "$HOME/.npm-global/bin:$PATH"` |
-| `python` | `PATH = "$HOME/.local/bin:$PATH"` |
-| `golang` | `PATH = "$HOME/go/bin:$PATH"` |
-| `rust` | `CARGO_INSTALL_ROOT = "$HOME/.cargo"`, `PATH = "$HOME/.cargo/bin:$PATH"` |
-| `denoland/deno` | `PATH = "$HOME/.deno/bin:$PATH"` |
+- `[container.shell.env]` prepends it in the interactive shell (the VS Code terminal, `docker exec -it … bash`), so a tool you upgrade yourself (`npm install -g npm`) wins over the image's copy.
+- `[container.env]` appends it to the image `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find the tools you installed. It is appended because root sees it too: the system dirs stay first in root's `PATH`. In those shells the image's copy of a command wins over yours.
 
-`ubuntu` and `debian` do not surface the prompt — they have no language runtime to fix up. `rust` uses `CARGO_INSTALL_ROOT` rather than overriding `CARGO_HOME` so rustup state and `cargo build`'s registry cache continue to live under the image-default `/usr/local/cargo`; only `cargo install`'s output is redirected under `$HOME`.
+The interactive shell therefore lists the dir twice, which is harmless. A plugin that adds the same dir (uv, mise, rtk, claude-code and copilot-cli add `~/.local/bin`) puts it in the image `PATH` and the interactive shell once more, as cocoon does not merge plugin dirs with these tables' values. In a login shell (`bash -l`, `sh -l`, `su -`) the dir comes before the system dirs: `/etc/profile.d/cocoon-path.sh` puts the image's dirs back in front of the ones Debian's `/etc/profile` sets.
+
+For `golang` and `rust`, `[container.env]` also sets the tool's install root (`GOPATH`, `CARGO_INSTALL_ROOT`) to a dir in the user's home that a named volume keeps. `go install` and `cargo install` then land there from every shell, scripts and `docker exec` included, and survive a rebuild; a script or Makefile that reads `$GOPATH` sees the same dir. Root sees these variables too: an install run as root writes root-owned files there, and the user's next install fails with permission denied once a dir it writes to is root's (for example, a root `go install` before the user's first one makes `~/go/bin` root's). Install these tools as the user; to repair, run `sudo chown -R "$(id -un)": ~/go` (or `~/.cargo`) in the container, or, without `sudo`, `docker exec -u root <container> chown -R <user>: /home/<user>/go` from the host.
+
+npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` refuses `.npmrc` in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
+
+The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, why `[container.env]` appends, and what the install root does for root) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags require `--image` to be set, since the fix is image-specific).
+
+| `[container].image` | `[container.shell.env]` entries auto-added | `[container.env]` entries auto-added |
+|---|---|---|
+| `node` | `PATH = "$HOME/.npm-global/bin:$PATH"` (plus the `~/.npmrc` above) | `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"` |
+| `python` | `PATH = "$HOME/.local/bin:$PATH"` | `PATH = "$PATH:/home/${USERNAME}/.local/bin"` |
+| `golang` | `PATH = "$HOME/go/bin:$PATH"` | `GOPATH = "/home/${USERNAME}/go"`, `PATH = "$PATH:/home/${USERNAME}/go/bin"` |
+| `rust` | `PATH = "$HOME/.cargo/bin:$PATH"` | `CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`, `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
+
+`ubuntu` and `debian` do not surface the prompt — they have no language runtime to fix up. `rust` sets `CARGO_INSTALL_ROOT` rather than `CARGO_HOME`: rustup updates itself in `$CARGO_HOME/bin`, so `CARGO_HOME` stays the image's `/usr/local/cargo`, with rustup and `cargo build`'s registry cache (not in a volume, so a rebuild empties the cache). Only `cargo install`'s output goes to `~/.cargo`.
 
 > **Inline `env = { ... }` and `[container.shell.env]` cannot coexist.** TOML treats them as conflicting definitions of the same `env` key under `[container.shell]` and the parser will reject the file at `cocoon gen` time (`toml: key env should be a table, not a value`). Once the auto-injected subsection is present, append further env keys *inside* that subsection rather than uncommenting the inline-form hint above. The generated config file carries the same warning in two places (the `[container.shell]` env example block and the auto-comment above the auto-injected subsection) so the constraint stays visible whichever block you edit first.
 
-Enabling the matching cocoon plugin (`node` / `go` / `rust` / `deno`) for the same image is already rejected as a conflict, so the auto-injection only ever pairs with images you are using *without* the cocoon plugin overlay.
+Enabling the matching cocoon plugin (`node` / `go` / `rust`) for the same image is already rejected as a conflict, so the auto-injection only ever pairs with images you are using *without* the cocoon plugin overlay.
+
+### `[container.env]`
+
+Environment variables baked into the image as one Dockerfile `ENV` (keys sorted), written after the plugin installs. Every process in the container sees them — non-interactive shells, `docker exec`, and root included.
+
+```toml
+[container.env]
+PATH = "$PATH:/home/${USERNAME}/tools/bin"
+TOOL_HOME = "/opt/tool"
+```
+
+The build expands `$VAR` / `${VAR}` from the image's earlier `ENV` and `ARG` (`$PATH`, `${USERNAME}`) and runs nothing, so these are rejected with a hint:
+
+- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; `HOME`, `USER`, `USERNAME` and `COCOON_*` (`USERNAME` is the build argument that the later `USER`, `WORKDIR` and `RUN` steps read).
+- `$HOME` / `$USER` (also `${HOME}`, `${USER}`): empty during the build. Write `/home/${USERNAME}` / `${USERNAME}`. Longer names such as `$HOMEBREW_PREFIX` and `$USERNAME` are fine.
+- `$(cmd)` and backticks: not run; the text would stay literal.
+- `~` at the start or after a `:`: not expanded.
+- `${...}` other than `${NAME}`, `${NAME:-word}` and `${NAME:+word}`, or one without its closing `}`: the build fails on it.
+- `"`, `\`, and control characters other than tab (newline, carriage return, NUL, …): they would break the quoted `ENV` line or the build.
+- A `PATH` without `$PATH` / `${PATH}`: it would replace the image `PATH`, so the later build steps and the entrypoint could not find their commands. Write `"$PATH:<dir>"`.
+
+**Root sees these too.** Append dirs the container user can write to (`"$PATH:<dir>"`); prepending one puts it before the system dirs in root's `PATH`, so a file the user drops there would run in place of a system command for root.
+
+Plugin dirs follow the same line: they are appended behind the image's `PATH` and put in front in interactive shells, bash and sh login shells and fish (`fish -c` too; see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)). In a non-interactive shell a command the image also has wins over the plugin's, for example a language image's `node` over the one proto or mise installed, or an apt `java` over mise's. To have the plugin's win there, run the command from an interactive or login shell (`bash -lc`), call it by its full path, or prepend its dir here (`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`) accepting the root caveat above. Root still runs a plugin's command whose name no system dir has (`adb`, `flutter`, `cargo`, `uv`, mise's shims) from a dir the user can write.
+
+**Which env table to use:**
+
+| Table | Set in | Seen by | `$HOME` | Use for |
+|---|---|---|---|---|
+| [`[env]`](#env) | Compose `environment:` | every process, at run time | the host's (`$VAR` / `${VAR}` take the host's value at `cocoon gen`) | secrets and host values |
+| `[container.env]` | Dockerfile `ENV` | every process (the build steps after it, and root too) | rejected — write `/home/${USERNAME}` | image-wide settings such as an appended `PATH` |
+| [`[container.shell.env]`](#containershell) | the login shell's rc file | interactive shells (bash, zsh), every fish shell | expanded | user-only settings: install prefixes, a prepended `PATH`, editor and pager |
+
+**`su -` and `sudo -i`.** Both start the user's login shell from a clean environment. At each start the entrypoint saves the container's environment, as `docker exec` sees it (`[env]`, `[container.env]`, the plugins' `[install.env]`, the locale and the base image's `ENV`), to `/run/cocoon/`, readable only by the container user. The user's login shell (bash, zsh or fish) sets them before it reads `~/.profile` or the rc files, also over a value PAM or `/etc/profile` gave (Ubuntu's `LANG`), so `su - <user>` and `sudo -i -u <user>` see the same values as `docker exec -u <user>`, and your own settings still win. Names the shell owns (`UID`, `PPID`) keep the shell's value. Root's login shell does not get them, and a container started as the user (Compose `user:`, `docker run --user`) skips the entrypoint's root step and saves nothing. The generated Compose file mounts a tmpfs on `/run/cocoon`; an image started without it (`docker run`) keeps the saved values, `[env]` secrets included, in the container's writable layer.
 
 ### `[container.hosts]`
 
@@ -293,13 +337,15 @@ source = ".cocoon/skel/example.bashrc"
 target = ".bashrc"
 ```
 
+A bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or the workspace) at an entry's `target` or one of its parent directories always hides the file, so `cocoon gen` refuses it. So does a bind below a `source` directory over a file that directory holds. A named volume there is fine: it is seeded from the image when it is empty.
+
 ---
 
 ## `[plugins]` (required)
 
 | Field | Type | Validation |
 |---|---|---|
-| `enable` | array of strings | Each element is `"<id>"` or `"<id>=<version>"`. The id must match `^[a-z][a-z0-9-]*$`. Duplicate ids rejected. **Array order is the install order** (preserved). |
+| `enable` | array of strings | Each element is `"<id>"` or `"<id>=<version>"`. The id must match `^[a-z][a-z0-9-]*$`. Duplicate ids rejected. An id that no layer (project `.cocoon/plugins/<id>/`, user `~/.cocoon/plugins/<id>/`, built-in) has a `plugin.toml` for stops `cocoon gen` and `cocoon lock`. **Array order is the install order** (preserved). |
 
 `enable` is both the activation list and the version-pin list — the version is
 spelled inline after `=`, on the same element as the id. Each element is one of:
@@ -404,6 +450,13 @@ each one must be a single token: an empty or whitespace-containing element is
 rejected. An array written for a key the plugin declares as a single value
 (`api_level = ["36", "37"]`) is rejected too.
 
+From command-line tools 24.0, `sdkmanager` runs the Android CLI. When you run
+`sdkmanager` in the container, the Android CLI downloads itself (about 275MB)
+into `~/.android` on its first run and sends usage metrics. To install
+packages without sending them, run
+`android --no-metrics sdk install <package>` instead. The image build passes
+`--no-metrics` itself and leaves nothing in root's `~/.android`.
+
 **Manual checksums (escape hatch).** Per-arch checksums normally live in
 `cocoon.lock`, recorded automatically by `cocoon lock`. A few plugins' upstreams
 publish no machine-readable checksum (`codex`, `shellcheck`, `shfmt`,
@@ -414,6 +467,18 @@ may record a verified-build checksum here by hand:
 [plugins.options]
 codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 ```
+
+A plugin that declares `[metadata].arches` needs only the checksums of those
+architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`). A plugin that
+declares `shared_checksum` downloads one file for every architecture and needs
+one checksum (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
+
+`flutter`, `zig` and `android-studio` also take a hand-recorded checksum, but
+they do not need one to verify: without it, the install step checks the
+download against the checksum the upstream lists for the release, and
+`cocoon gen` prints an info note. Record it to keep the build working once the
+upstream stops listing that release (see `upstream_checksum` in the
+[plugin authoring guide](plugins.md)).
 
 A `checksum_*` value must be 64 lowercase hex characters. Setting one for a
 plugin whose checksum `cocoon lock` *can* resolve is rejected (the lock value
@@ -441,9 +506,11 @@ Optional. Overrides the lock file's name. `cocoon lock` writes it and
 name = "deps.lock"
 ```
 
-Omit the section to keep the default `cocoon.lock`. The name is metadata only —
-it is not part of the lock's `inputs_hash`, so renaming it does not trip
-`cocoon lock --check` or `cocoon gen --locked`.
+Omit the section to keep the default `cocoon.lock`. The name is not part of the
+lock's `inputs_hash`, so changing it does not make the lock out of date for
+`cocoon gen` or `cocoon lock --check`. Rename the file along with it: otherwise
+`cocoon gen` finds no lock and builds without it, and `cocoon gen --locked` and
+`cocoon lock --check` stop because the lock is missing.
 
 ---
 
@@ -532,11 +599,19 @@ Named Docker volumes mapped under the container's home. Format: `<volume-name> =
 my-data = "/home/${USERNAME}/.my-tool"
 ```
 
+`cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it.
+
+Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow the same rule.
+
+The image makes the dir a volume is mounted on owned by the user, outside the home too: a value that names a system dir (`/etc`, `/home`) changes that dir's owner.
+
+The image creates the dirs on the way to each mount under the home (a volume, a `[[mounts]]` target, a `[home_files]` file, the workspace) owned by the user. A volume that already exists keeps the dirs Docker makes in it for a mount added later root-owned: recreate the volume (`.devcontainer/manage.sh clean volumes`, which deletes its data) or `chown` them with `docker exec -u root`.
+
 ---
 
 ## `[env]`
 
-Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references which resolve against the host's environment at `cocoon gen` time.
+Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references which resolve against the host's environment at `cocoon gen` time. For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the three env tables.
 
 ```toml
 [env]
@@ -553,7 +628,7 @@ Extra bind mounts from host to container. Repeatable.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `source` | string | yes | Host path. May include `~`. Must not be empty. |
-| `target` | string | yes | Container path. Must be absolute; only `[A-Za-z0-9._/-]` and the `${USERNAME}` placeholder are allowed. Quotes, `:`, `$`, backticks, and whitespace are rejected because the target is interpolated unquoted into the generated Dockerfile and the docker-compose volume spec. |
+| `target` | string | yes | Container path, by the rule of the [`[volumes]`](#volumes) values: absolute, segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only, no empty, `.` or `..` segment. |
 | `readonly` | bool | no | Default `false`. |
 
 ```toml
@@ -562,6 +637,10 @@ source   = "~/.ssh"
 target   = "/home/${USERNAME}/.ssh"
 readonly = true
 ```
+
+`cocoon gen` replaces `${USERNAME}` in `target` with `[container].username`. `source` is a host path and is written as is: Docker Compose interpolates any `${…}` in it, like `[env]` values, from the host shell first and then `.devcontainer/.env`. With a different `USERNAME` in the host shell, `${USERNAME}` in `source` and in `target` can differ.
+
+Docker Compose keeps one mount per container path, so `cocoon gen` refuses a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. A mount inside another is fine, but a `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies, and `cocoon gen` warns when a bind hides the shell's rc file.
 
 ---
 
@@ -646,6 +725,8 @@ Files persisted via per-file bind mounts. Each path is relative to `~/` (no lead
 files = [".gitconfig", ".claude.json"]
 ```
 
+An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except that it cannot replace a plugin volume: a file cannot be mounted over the volume's directory, so share the directory with `[[mounts]]` instead.
+
 **How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). To avoid Docker auto-creating the bind source as an empty directory when the file is missing, two safeguards `touch` the file on the host with mode `0600`:
 
 - `cocoon gen` itself touches each entry under `~/` (idempotent — existing files are left untouched, existing directories are surfaced as an error pointing at `rm -rf <path>` for recovery, symlinks are trusted as-is).
@@ -670,8 +751,17 @@ Inject custom Dockerfile fragments at well-defined hook points. The injected con
 
 | Field | Type | When |
 |---|---|---|
-| `pre_user_setup` | string | Runs before `useradd`. |
-| `post_plugins` | string | Runs after every plugin's `install.<category>.sh`. |
+| `pre_user_setup` | string | Runs before `useradd`, as the base image's user. What it creates under `/home/<user>` becomes the user's, and the `/etc/skel` files it did not write are added; the home must not be a symbolic link. A home it creates keeps the mode it gave it (useradd would use the image's default, for example 750 on ubuntu:24.04). |
+| `post_plugins` | string | Runs after every plugin's `install.<category>.sh`, as the container user. Plugin dirs are behind the image's `PATH` here: call a plugin's tool by its full path when the image has a command of the same name. What a root step here creates in `~/.local` or a plugin's `[install].refresh_volumes` becomes the user's, with setuid and setgid bits and file capabilities dropped. |
+
+After each fragment, cocoon puts back what its own steps rely on, so a `USER`, `SHELL` or `COCOON_*` variable you set applies only inside that fragment:
+
+- After `pre_user_setup`: `USER root` and `SHELL ["/bin/sh", "-c"]`. A `SHELL` set there no longer reaches the later steps or `post_plugins`; repeat it at the top of `post_plugins` if you need it there.
+- After `post_plugins`: `SHELL ["/bin/sh", "-c"]` and the `COCOON_*` variables the container's entrypoint reads.
+
+`HOME` and `USERNAME` cannot be put back. Do not set them with `ENV` or `ARG` in a fragment (write paths as `/home/${USERNAME}/...`); if a fragment changes them, the next generated step stops the build with a message naming the fragment.
+
+Starting a new stage with `FROM` in a fragment is not supported. It usually stops the build with the same message, because the new stage drops `ARG USERNAME`.
 
 ```toml
 [dockerfile]
@@ -691,7 +781,7 @@ Sidecar services on the same Compose network (e.g. postgres, redis). Each `<name
 | `image` | string | yes | OCI image. Must not be empty. |
 | `ports` | array | no | Compose port specifications. |
 | `env` | map | no | Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. |
-| `volumes` | map | no | Values must be absolute paths. The reserved key `local` is rejected. |
+| `volumes` | map | no | Values are container paths, by the rule of the [`[volumes]`](#volumes) values. The reserved key `local` is rejected. |
 | `mounts` | array of tables | no | Same shape as `[[mounts]]`. |
 | `command` | string or array | no | Override the image's CMD. |
 | `depends_on` | array of strings | no | Other sidecar names. May not reference itself or the main service. |

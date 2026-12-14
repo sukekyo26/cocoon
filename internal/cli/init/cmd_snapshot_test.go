@@ -81,15 +81,15 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins",
 				"docker-cli,docker-buildx,aws-cli,aws-sam-cli,session-manager-plugin,azure-cli,gcloud,github-cli,gitleaks,claude-code,copilot-cli,codex," +
-					"proto,mise,uv,bun,node,deno,dart,flutter,zig,rust,go,golangci-lint,lazygit,starship," +
+					"proto,mise,uv,bun,node,dart,flutter,zig,rust,go,golangci-lint,lazygit,starship," +
 					"nerd-fonts,google-chrome,terraform,opentofu," +
 					"kubectl,helm,shellcheck,shfmt,just,cocoon,rtk,android-studio",
 				"--plugin-versions",
-				"android-studio=2026.1.4.8-quail4-patch1,aws-cli=2.34.48,aws-sam-cli=1.160.1,session-manager-plugin=1.2.814.0,bun=1.3.3,cocoon=0.7.4,codex=0.135.0,copilot-cli=1.0.47,dart=3.12.0,deno=2.7.14," +
+				"android-studio=2026.1.4.8-quail4-patch1,aws-cli=2.34.48,aws-sam-cli=1.160.1,session-manager-plugin=1.2.814.0,bun=1.3.3,cocoon=0.7.4,codex=0.135.0,copilot-cli=1.0.47,dart=3.12.0," +
 					"docker-buildx=0.24.0,flutter=3.44.0,gitleaks=8.30.1,go=1.23.4,golangci-lint=2.12.2,helm=3.16.0,just=1.51.0," +
 					"kubectl=1.31.0,lazygit=0.44.1,mise=2025.12.0,nerd-fonts=3.4.0,node=24.15.0," +
 					"opentofu=1.9.0,proto=0.46.1,shellcheck=0.10.0,shfmt=3.10.0,starship=1.21.1," +
-					"terraform=1.10.5,uv=0.5.7,zig=0.13.0,rtk=0.42.4",
+					"terraform=1.10.5,uv=0.5.7,zig=0.13.0,rtk=1.3.0",
 				// Mirrors the e2e amd64-full preset's --plugin-methods so the
 				// snapshot stays in lockstep with what the real Docker
 				// round-trip generates. arm64-full intentionally omits this
@@ -108,13 +108,13 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins",
 				"docker-cli,docker-buildx,aws-cli,aws-sam-cli,session-manager-plugin,azure-cli,gcloud,github-cli,gitleaks,claude-code,copilot-cli,codex," +
-					"proto,mise,uv,bun,node,deno,dart,rust,go,golangci-lint,nerd-fonts,terraform,opentofu," +
+					"proto,mise,uv,bun,node,dart,rust,go,golangci-lint,nerd-fonts,terraform,opentofu," +
 					"kubectl,helm,shellcheck,shfmt,just,cocoon,rtk",
 				"--plugin-versions",
-				"aws-cli=2.34.48,aws-sam-cli=1.160.1,session-manager-plugin=1.2.814.0,bun=1.3.3,cocoon=0.7.4,codex=0.135.0,copilot-cli=1.0.47,dart=3.12.0,deno=2.7.14," +
+				"aws-cli=2.34.48,aws-sam-cli=1.160.1,session-manager-plugin=1.2.814.0,bun=1.3.3,cocoon=0.7.4,codex=0.135.0,copilot-cli=1.0.47,dart=3.12.0," +
 					"docker-buildx=0.24.0,gitleaks=8.30.1,go=1.23.4,golangci-lint=2.12.2,helm=3.16.0,just=1.51.0,kubectl=1.31.0,mise=2025.12.0," +
 					"nerd-fonts=3.4.0,node=24.15.0,opentofu=1.9.0,proto=0.46.1,shellcheck=0.10.0," +
-					"shfmt=3.10.0,terraform=1.10.5,uv=0.5.7,rtk=0.42.4",
+					"shfmt=3.10.0,terraform=1.10.5,uv=0.5.7,rtk=1.3.0",
 			},
 		},
 		{
@@ -147,9 +147,9 @@ func TestRunInit_Snapshot(t *testing.T) {
 			},
 		},
 		{
-			// node image with the default-on path fix pins the two-entry
-			// shape (NPM_CONFIG_PREFIX + PATH) and the auto-comment that
-			// explains why the block exists.
+			// node image with the default-on path fix pins the PATH entry,
+			// the [[container.skel]] entry that seeds ~/.npmrc with npm's
+			// prefix, and the auto-comments that explain why they exist.
 			name:   "image-path-fix-node",
 			golden: "image-path-fix-node.cocoon.toml",
 			args: []string{
@@ -172,27 +172,14 @@ func TestRunInit_Snapshot(t *testing.T) {
 			},
 		},
 		{
-			// rust exercises CARGO_INSTALL_ROOT so the rustup-safe variant
-			// (which avoids overriding CARGO_HOME) cannot silently flip to
-			// the CARGO_HOME spelling on a future refactor.
+			// rust exercises CARGO_INSTALL_ROOT in [container.env] so the
+			// rustup-safe variant (which leaves CARGO_HOME to the image) cannot
+			// silently flip to the CARGO_HOME spelling on a future refactor.
 			name:   "image-path-fix-rust",
 			golden: "image-path-fix-rust.cocoon.toml",
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "rust", "--image-version", "1.93-bookworm",
-				"--mount-root", ".", "--no-devcontainer",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
-			},
-		},
-		{
-			// deno pins the single-volume shape (only $HOME/.deno) plus its
-			// [container.shell.env] entry, so a regression that drops either
-			// surface stays caught.
-			name:   "image-path-fix-deno",
-			golden: "image-path-fix-deno.cocoon.toml",
-			args: []string{
-				"--yes", "--service-name", "dev", "--username", "dev",
-				"--image", "denoland/deno", "--image-version", "debian-2.7.14",
 				"--mount-root", ".", "--no-devcontainer",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},

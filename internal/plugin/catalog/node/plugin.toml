@@ -9,15 +9,12 @@ packages = ["xz-utils"]
 
 [install]
 requires_root = true
+path = ["/usr/local/node/bin", "/home/${USERNAME}/.npm-global/bin"]
 volumes = ["/home/${USERNAME}/.npm", "/home/${USERNAME}/.npm-global"]
 default_method = "archive"
 
 [install.methods.archive]
 description = "Multi-file Node.js distribution tarball from nodejs.org"
-
-[install.env]
-NPM_CONFIG_PREFIX = "/home/${USERNAME}/.npm-global"
-PATH = "/usr/local/node/bin:/home/${USERNAME}/.npm-global/bin:$PATH"
 
 [version]
 version_capable = true

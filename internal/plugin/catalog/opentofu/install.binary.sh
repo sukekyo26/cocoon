@@ -105,8 +105,8 @@ OPENTOFU_PGP_KEY
 # successful listing that lacks the expected fingerprint reaches the mismatch
 # branch, so it stays distinguishable from a gpg crash (which aborts via set -e).
 fpr_listing="$(gpg --batch --with-colons --fingerprint)"
-if ! printf '%s\n' "$fpr_listing" |
-  grep -q '^fpr:::::::::E3E6E43D84CB852EADB0051D0C0AF313E5FD9F80:'; then
+if ! grep -q '^fpr:::::::::E3E6E43D84CB852EADB0051D0C0AF313E5FD9F80:' \
+  <<<"$fpr_listing"; then
   echo "ERROR: bundled OpenTofu signing key did not yield the expected fingerprint" >&2
   echo "       (want E3E6E43D84CB852EADB0051D0C0AF313E5FD9F80)" >&2
   exit 1

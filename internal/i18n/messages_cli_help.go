@@ -149,9 +149,9 @@ to drive non-interactively from CI.`,
 	"flag_init_no_certificates_usage": "skip the [certificates] section (default off)",
 	"flag_init_sudo_usage":            "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (build secret); none: no_new_privileges = true (disables sudo)",
 	"flag_init_image_path_fix_usage": "force the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust|denoland/deno; default on for those)",
+		"(requires --image=node|python|golang|rust; default on for those)",
 	"flag_init_no_image_path_fix_usage": "skip the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust|denoland/deno)",
+		"(requires --image=node|python|golang|rust)",
 	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
 	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
@@ -163,7 +163,7 @@ to drive non-interactively from CI.`,
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted " +
 		"(e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt",
-	"flag_init_force_usage": "overwrite an existing cocoon.toml",
+	"flag_init_force_usage": "overwrite an existing cocoon.toml (and a skel file the image path fix writes, e.g. .cocoon/skel/npmrc)",
 
 	// cocoon gen
 	"cmd_gen_short": "Generate .devcontainer/ artifacts from your config file",
@@ -177,6 +177,10 @@ artifacts under .devcontainer/. Plugin install scripts are inlined into
 the generated Dockerfile, so the build needs no external context
 beyond the project tree.
 
+When a cocoon.lock is present, it must match the config file (the same
+check as cocoon lock --check); otherwise gen stops and writes nothing.
+Run cocoon lock, then gen again.
+
 After generation, start the container yourself:
 
   docker compose -f .devcontainer/docker-compose.yml up -d
@@ -184,7 +188,7 @@ After generation, start the container yourself:
 …or open the project in VS Code and pick "Reopen in Container".`,
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory)",
-	"flag_gen_locked_usage":    `fail if any plugin uses "latest" without a lock-file entry (reproducible CI)`,
+	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -409,9 +413,9 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_no_certificates_usage": "[certificates] セクションをスキップ（既定 off）",
 	"flag_init_sudo_usage":            "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（build secret）/ none: no_new_privileges = true（sudo 無効化）",
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定を強制有効化" +
-		"（--image=node|python|golang|rust|denoland/deno が必須。それらは既定 on）",
+		"（--image=node|python|golang|rust が必須。それらは既定 on）",
 	"flag_init_no_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定をスキップ" +
-		"（--image=node|python|golang|rust|denoland/deno が必須）",
+		"（--image=node|python|golang|rust が必須）",
 	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
 	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
@@ -423,7 +427,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]。数値レンジ (N-M) と tcp|udp 可" +
 		"（例: 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp）。ports プロンプトをスキップ",
-	"flag_init_force_usage": "既存の cocoon.toml を上書き",
+	"flag_init_force_usage": "既存の cocoon.toml（とイメージの補正が書く skel のファイル。例: .cocoon/skel/npmrc）を上書き",
 
 	// cocoon gen
 	"cmd_gen_short": "設定ファイルから .devcontainer/ の成果物を生成",
@@ -436,6 +440,10 @@ CI など非対話実行では --yes に加えて --service-name / --username
 生成済み Dockerfile に直接埋め込まれるため、ビルドにプロジェクトツリー外の
 外部コンテキストは不要です。
 
+cocoon.lock があるときは、設定ファイルと一致していなければなりません
+（cocoon lock --check と同じ検査）。一致しなければ gen は止まり、何も書きません。
+cocoon lock を走らせてから gen し直してください。
+
 生成後はコンテナを自分で起動してください:
 
   docker compose -f .devcontainer/docker-compose.yml up -d
@@ -443,7 +451,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ）",
-	"flag_gen_locked_usage":    `lock ファイルのエントリ無しで "latest" を使うプラグインがあれば失敗（再現性 CI 用）`,
+	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",

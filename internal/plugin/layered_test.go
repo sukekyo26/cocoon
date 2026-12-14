@@ -13,6 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -83,6 +84,50 @@ func TestNewLayeredFS_PriorityOrder(t *testing.T) {
 		if got := layered.Source(id); got != src {
 			t.Errorf("Source(%q) = %q, want %q", id, got, src)
 		}
+	}
+}
+
+// TestLayeredFS_PluginDir pins that PluginDir names the winning layer's
+// directory on disk, and "" for the embedded catalog and unknown ids.
+func TestLayeredFS_PluginDir(t *testing.T) {
+	t.Parallel()
+	userDir := writeUserOverlay(t)
+	projectDir := writeProjectOverlay(t)
+	layered := plugin.NewLayeredFS(makeEmbedded(), userDir, projectDir)
+	want := map[string]string{
+		"alpha": filepath.Join(projectDir, "alpha"),
+		"bravo": filepath.Join(userDir, "bravo"),
+		"delta": filepath.Join(userDir, "delta"),
+		"nope":  "",
+	}
+	for id, dir := range want {
+		if got := layered.PluginDir(id); got != dir {
+			t.Errorf("PluginDir(%q) = %q, want %q", id, got, dir)
+		}
+	}
+	if got := plugin.NewLayeredFS(makeEmbedded(), "", "").PluginDir("alpha"); got != "" {
+		t.Errorf("PluginDir(embedded alpha) = %q, want \"\"", got)
+	}
+}
+
+// TestLoadEnabledFromFS_LabelNamesLayerFile pins that a project plugin's
+// validation error names its file on disk, the one its author must edit.
+func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
+	t.Parallel()
+	projectDir := t.TempDir()
+	dir := filepath.Join(projectDir, "foo")
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec
+		t.Fatal(err)
+	}
+	body := "[metadata]\nname = \"foo\"\ndescription = \"x\"\nurl = \"https://example.com\"\n" +
+		"[install]\nrequires_root = false\n[install.env]\nPATH = \"/opt/foo/bin:$PATH\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	layered := plugin.NewLayeredFS(makeEmbedded(), "", projectDir)
+	_, err := plugin.LoadEnabledFromFS(layered, []string{"foo"}, "", "")
+	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "plugin.toml")) {
+		t.Fatalf("err = %v, want it to name %s", err, filepath.Join(dir, "plugin.toml"))
 	}
 }
 
@@ -216,7 +261,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		// succeed end-to-end: validateMethodScripts walks the SAME
 		// LayeredFS, so all method scripts are visible at the winning
 		// layer and the loader accepts the plugin.
-		plugins, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, nil, "")
+		plugins, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, "", "")
 		if err != nil {
 			t.Fatalf("LoadEnabledFromFS: %v", err)
 		}
@@ -270,7 +315,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		// The validator aggregates multiple "does not exist" errors and
 		// renders the trailing ones as "(and N more)", so the assertion
 		// checks for the leading entry + the aggregation marker.
-		_, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, nil, "")
+		_, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, "", "")
 		if err == nil {
 			t.Fatal("LoadEnabledFromFS unexpectedly succeeded for cross-layer split")
 		}
@@ -517,4 +562,167 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("LogOverrides = %v, want %v", got, want)
 	}
+}
+
+// TestLoadEnabledFromFS_LayerDirWithoutPluginTOML pins the message for each way
+// an enabled id fails to resolve through the layers: a project or user
+// directory without plugin.toml names the highest lower layer whose plugin it
+// hides (user, then built-in), or only says plugin.toml is missing when no lower
+// layer has one; an id no layer has is unknown. A plugin only the project or
+// user layer has still loads.
+func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
+	t.Parallel()
+	const (
+		hidesUser    = "err_field_plugins_enable_hides_user"
+		hidesBuiltin = "err_field_plugins_enable_hides_builtin"
+		noTOML       = "err_field_plugins_enable_no_plugin_toml"
+	)
+	cases := []struct {
+		name      string
+		id        string // alpha is built in, zulu is not
+		project   string // "" none, "empty" dir without plugin.toml, "plugin" a loadable plugin
+		user      string
+		wantCode  string // "" = loads
+		wantOwner string // layer of the directory the error names
+		wantHides string // layer whose plugin directory the error names; "" when none
+	}{
+		{name: "project empty, user has it", id: "zulu", project: "empty", user: "plugin", wantCode: hidesUser, wantOwner: "project", wantHides: "user"},
+		{name: "project empty, built-in has it", id: "alpha", project: "empty", wantCode: hidesBuiltin, wantOwner: "project"},
+		{name: "project empty, user and built-in have it", id: "alpha", project: "empty", user: "plugin", wantCode: hidesUser, wantOwner: "project", wantHides: "user"},
+		{name: "project empty, no lower layer has it", id: "zulu", project: "empty", wantCode: noTOML, wantOwner: "project"},
+		{name: "project and user empty, built-in has it", id: "alpha", project: "empty", user: "empty", wantCode: hidesBuiltin, wantOwner: "project"},
+		{name: "user empty, built-in has it", id: "alpha", user: "empty", wantCode: hidesBuiltin, wantOwner: "user"},
+		{name: "user empty, no built-in", id: "zulu", user: "empty", wantCode: noTOML, wantOwner: "user"},
+		{name: "no layer has it", id: "zulu", wantCode: "err_field_plugins_enable_unknown_plugin"},
+		{name: "project-only plugin loads", id: "zulu", project: "plugin"},
+		{name: "user-only plugin loads", id: "zulu", user: "plugin"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dirs := map[string]string{"project": t.TempDir(), "user": t.TempDir()}
+			for layer, kind := range map[string]string{"project": tc.project, "user": tc.user} {
+				switch kind {
+				case "plugin":
+					writeSamplePlugin(t, dirs[layer], tc.id)
+				case "empty":
+					if err := os.MkdirAll(filepath.Join(dirs[layer], tc.id), 0o755); err != nil { //nolint:gosec
+						t.Fatal(err)
+					}
+				}
+			}
+			layered := plugin.NewLayeredFS(makeEmbedded(), dirs["user"], dirs["project"])
+			out, err := plugin.LoadEnabledFromFS(layered, []string{tc.id}, "/work/cocoon.toml", "")
+			if tc.wantCode == "" {
+				if err != nil || out[tc.id] == nil {
+					t.Fatalf("out = %v, err = %v, want %s loaded", out, err, tc.id)
+				}
+				return
+			}
+			var ve *config.ValidationError
+			if !errors.As(err, &ve) || len(ve.Errors) != 1 {
+				t.Fatalf("err = %v, want one *config.ValidationError", err)
+			}
+			want := []any{tc.id}
+			if tc.wantOwner != "" {
+				want = append(want, filepath.Join(dirs[tc.wantOwner], tc.id))
+			}
+			if tc.wantHides != "" {
+				want = append(want, filepath.Join(dirs[tc.wantHides], tc.id))
+			}
+			if got := ve.Errors[0]; got.Code != tc.wantCode || !slices.Equal(got.Args, want) {
+				t.Errorf("FieldError = %s %v, want %s %v", got.Code, got.Args, tc.wantCode, want)
+			}
+		})
+	}
+}
+
+// TestNewLayeredFS_SymlinkedPluginDir pins that a project or user layer owns an
+// id whose entry is a symlink resolving to a directory (even outside the layer,
+// or through another link), and that an entry resolving to anything else is
+// skipped like a regular file, without an error or a hang.
+func TestNewLayeredFS_SymlinkedPluginDir(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		id    string // alpha is built in, zulu is not
+		layer string // "project" or "user"
+		make  func(t *testing.T, layerDir, outside, id string)
+		want  string // owning layer; "" when no layer has it
+	}{
+		{name: "project link outside the layer hides built-in", id: "alpha", layer: "project", make: linkToPlugin, want: plugin.SourceProject},
+		{name: "project link to a new id", id: "zulu", layer: "project", make: linkToPlugin, want: plugin.SourceProject},
+		{name: "user link to a new id", id: "zulu", layer: "user", make: linkToPlugin, want: plugin.SourceUser},
+		{name: "user link hides built-in", id: "alpha", layer: "user", make: linkToPlugin, want: plugin.SourceUser},
+		{name: "link to a link to a directory", id: "zulu", layer: "project", make: linkToLinkToPlugin, want: plugin.SourceProject},
+		{name: "regular file", id: "alpha", layer: "project", make: regularFile, want: plugin.SourceEmbedded},
+		{name: "broken link", id: "alpha", layer: "project", make: brokenLink, want: plugin.SourceEmbedded},
+		{name: "link to a file", id: "alpha", layer: "project", make: linkToFile, want: plugin.SourceEmbedded},
+		{name: "link to itself", id: "zulu", layer: "project", make: selfLink, want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dirs := map[string]string{"project": t.TempDir(), "user": t.TempDir()}
+			tc.make(t, dirs[tc.layer], t.TempDir(), tc.id)
+			layered := plugin.NewLayeredFS(makeEmbedded(), dirs["user"], dirs["project"])
+			if got := layered.Source(tc.id); got != tc.want {
+				t.Fatalf("Source(%q) = %q, want %q", tc.id, got, tc.want)
+			}
+			if tc.want != plugin.SourceProject && tc.want != plugin.SourceUser {
+				return
+			}
+			if got, want := layered.PluginDir(tc.id), filepath.Join(dirs[tc.layer], tc.id); got != want {
+				t.Errorf("PluginDir(%q) = %q, want %q", tc.id, got, want)
+			}
+			out, err := plugin.LoadEnabledFromFS(layered, []string{tc.id}, "/work/cocoon.toml", "")
+			if err != nil || out[tc.id] == nil {
+				t.Fatalf("LoadEnabledFromFS: out = %v, err = %v, want %s loaded through the link", out, err, tc.id)
+			}
+		})
+	}
+}
+
+func symlink(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// linkToPlugin writes a loadable plugin outside the layer and links layerDir/<id> to it.
+func linkToPlugin(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	writeSamplePlugin(t, outside, id)
+	symlink(t, filepath.Join(outside, id), filepath.Join(layerDir, id))
+}
+
+func linkToLinkToPlugin(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	writeSamplePlugin(t, outside, id)
+	symlink(t, filepath.Join(outside, id), filepath.Join(outside, "hop"))
+	symlink(t, filepath.Join(outside, "hop"), filepath.Join(layerDir, id))
+}
+
+func regularFile(t *testing.T, layerDir, _, id string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(layerDir, id), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func brokenLink(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	symlink(t, filepath.Join(outside, "nowhere"), filepath.Join(layerDir, id))
+}
+
+func linkToFile(t *testing.T, layerDir, outside, id string) {
+	t.Helper()
+	regularFile(t, outside, "", "afile")
+	symlink(t, filepath.Join(outside, "afile"), filepath.Join(layerDir, id))
+}
+
+func selfLink(t *testing.T, layerDir, _, id string) {
+	t.Helper()
+	symlink(t, id, filepath.Join(layerDir, id))
 }

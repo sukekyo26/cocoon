@@ -32,6 +32,11 @@ var ErrHeredocCollision = errors.New("dockerfile: plugin install script collides
 // can match the failure class with errors.Is without scraping the message.
 var ErrCRLFScript = errors.New("dockerfile: plugin install script has CRLF line endings")
 
+// ErrEnvKeyOrderMismatch is returned when the [install.env] keys read in
+// declaration order from plugin.toml differ from the decoded table, so an
+// ENV line would be dropped or doubled.
+var ErrEnvKeyOrderMismatch = errors.New("dockerfile: plugin [install.env] keys do not match the decoded table")
+
 // fileExistsInFS returns (false, nil) for missing entries / directories,
 // (false, err) for permission / I/O failures so the caller surfaces them
 // instead of silently dropping the plugin. fsys must be non-nil.
@@ -75,35 +80,6 @@ func readFileFromFS(fsys fs.FS, name string) ([]byte, error) {
 		return nil, fmt.Errorf("read %s: %w", name, err)
 	}
 	return data, nil
-}
-
-// readEnvKeyOrderBytes parses plugin.toml bytes and returns the key
-// declaration order of the [install.env] table. Order matters because
-// Dockerfile output mirrors Python's dict insertion order, but
-// go-toml/v2 decodes into Go maps which are unordered.
-func readEnvKeyOrderBytes(data []byte) []string {
-	var keys []string
-	inEnv := false
-	for _, raw := range strings.Split(string(data), "\n") {
-		line := strings.TrimSpace(raw)
-		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
-			inEnv = line == "[install.env]"
-			continue
-		}
-		if !inEnv || line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		eq := strings.Index(line, "=")
-		if eq < 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:eq])
-		key = strings.Trim(key, `"'`)
-		if key != "" {
-			keys = append(keys, key)
-		}
-	}
-	return keys
 }
 
 // pluginSnippets describes the install/install_user snippets generated for one
@@ -150,6 +126,7 @@ func buildPluginSnippets(
 	overrides map[string]config.PluginVersionOverride,
 	methods map[string]string,
 	sh shellEnv,
+	buildPath runPath,
 ) (pluginSnippets, bool, error) {
 	install := p.Install
 	override, hasOverride := resolveOverride(id, p.Version.VersionCapable, overrides)
@@ -199,6 +176,7 @@ func buildPluginSnippets(
 		extraVersions:  install.ExtraVersions,
 		method:         method,
 		sh:             sh,
+		buildPath:      buildPath,
 	}
 
 	out := pluginSnippets{install: "", userInstall: "", requiresRoot: install.RequiresRoot}
@@ -240,6 +218,17 @@ type runSpec struct {
 	extraVersions  map[string]plugin.ExtraVersionSpec
 	method         string
 	sh             shellEnv
+	buildPath      runPath
+}
+
+// runPath is the PATH prefix of a plugin's install RUNs: the [install].path
+// dirs of the plugins whose RUNs come before (install), or of every plugin
+// (user, as install_user.sh runs after all installs). It keeps the build
+// seeing what the per-plugin `ENV PATH` lines used to give it, while the
+// image's ENV puts the dirs behind the image's PATH.
+type runPath struct {
+	install string
+	user    string
 }
 
 func resolveOverride(
@@ -269,7 +258,8 @@ func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (stri
 			return "", err
 		}
 		snippet, err := renderInstallRun(rs.id, "# Install "+rs.comment, rs.argLines, body,
-			rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh)
+			rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
+			rs.buildPath.install)
 		if err != nil {
 			return "", err
 		}
@@ -297,7 +287,8 @@ func renderUserInstallSnippet(rs runSpec, userPath string, argLines []string) (s
 		return "", err
 	}
 	return renderInstallRun(rs.id, "# Configure "+rs.comment+" (user)", argLines, body,
-		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh)
+		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
+		rs.buildPath.user)
 }
 
 func renderEnvBlock(env map[string]string, pluginsFS fs.FS, id string) (string, error) {
@@ -308,19 +299,42 @@ func renderEnvBlock(env map[string]string, pluginsFS fs.FS, id string) (string, 
 	if err != nil {
 		return "", err
 	}
-	keys := readEnvKeyOrderBytes(tomlBytes)
+	keys, err := plugin.EnvKeyOrder(tomlBytes)
+	if err != nil {
+		return "", fmt.Errorf("plugin %q: read [install.env] order: %w", id, err)
+	}
+	// Dropping or doubling a key here would silently change the image.
+	if !sameKeySet(keys, env) {
+		return "", fmt.Errorf("%w: plugin %q: plugin.toml declares [install.env] keys %q but decoding gave %q; "+
+			"declare each key once and write the table names in lower case ([install.env])",
+			ErrEnvKeyOrderMismatch, id, keys, slices.Sorted(maps.Keys(env)))
+	}
 	envLines := make([]string, 0, len(keys))
 	for _, k := range keys {
-		if v, ok := env[k]; ok {
-			envLines = append(envLines, fmt.Sprintf(`ENV %s="%s"`, k, v))
-		}
+		envLines = append(envLines, fmt.Sprintf(`ENV %s="%s"`, k, env[k]))
 	}
 	return strings.Join(envLines, "\n"), nil
 }
 
+// sameKeySet reports whether keys lists every key of env exactly once.
+func sameKeySet(keys []string, env map[string]string) bool {
+	if len(keys) != len(env) {
+		return false
+	}
+	seen := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		if _, ok := env[k]; !ok || seen[k] {
+			return false
+		}
+		seen[k] = true
+	}
+	return true
+}
+
 // collectAllUserDirs returns the dirs the user-dirs mkdir block must own:
 // plugin [install].volumes (under /home/${USERNAME}/...) plus `extra`
-// (config-file [volumes] targets, which can point anywhere). Order
+// (userDirTargets: [volumes] targets, which can point anywhere, and the
+// parents of bind mounts under the home). Order
 // follows `enabled`. Missing plugin entries are skipped (warned elsewhere).
 func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []string) []string {
 	out := make([]string, 0)
@@ -332,6 +346,32 @@ func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []stri
 		out = append(out, p.Install.Volumes...)
 	}
 	out = append(out, extra...)
+	return out
+}
+
+// collectImageSyncDirs returns the home-relative dirs whose image files the
+// entrypoint refreshes into their named volumes: ~/.local first, then each
+// enabled plugin's [install].refresh_volumes in `enabled` order, deduplicated.
+// plugin validation restricts these names to [A-Za-z0-9_.-], so they are
+// safe to splice unquoted into the Dockerfile RUN.
+// LIMIT: each snapshot duplicates its dir in the image (bun ~100M, nerd-fonts
+// ~200M). Move the files instead if image size becomes a problem; that needs
+// the move inside each install RUN.
+func collectImageSyncDirs(plugins map[string]*plugin.Plugin, enabled []string) []string {
+	const homePrefix = "/home/${USERNAME}/"
+	out := []string{".local"}
+	for _, id := range enabled {
+		p, ok := plugins[id]
+		if !ok {
+			continue
+		}
+		for _, v := range p.Install.RefreshVolumes {
+			name := strings.TrimPrefix(v, homePrefix)
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
 	return out
 }
 
@@ -348,12 +388,18 @@ func collectPluginSnippets(
 	sh shellEnv,
 ) (snippetGroups, error) {
 	g := snippetGroups{root: nil, nonRoot: nil, userPost: nil}
+	order := pluginInstallOrder(plugins, enabled)
+	userPath := strings.Join(pluginPathDirs(plugins, order), ":")
 	for _, id := range enabled {
 		p, ok := plugins[id]
 		if !ok {
 			continue
 		}
-		snips, emit, err := buildPluginSnippets(id, p, pluginsFS, overrides, methods, sh)
+		buildPath := runPath{
+			install: strings.Join(pluginPathDirs(plugins, order[:slices.Index(order, id)]), ":"),
+			user:    userPath,
+		}
+		snips, emit, err := buildPluginSnippets(id, p, pluginsFS, overrides, methods, sh, buildPath)
 		if err != nil {
 			return snippetGroups{root: nil, nonRoot: nil, userPost: nil}, err
 		}
@@ -432,7 +478,44 @@ func generatePluginInstalls(
 	}
 	parts = append(parts, g.nonRoot...)
 	parts = append(parts, g.userPost...)
+	if dirs := pluginPathDirs(plugins, pluginInstallOrder(plugins, enabled)); len(dirs) > 0 {
+		parts = append(parts, "# Plugin PATH dirs, behind the image's PATH (root never runs a user-writable dir first)\n"+
+			`ENV PATH="$PATH:`+strings.Join(dirs, ":")+`"`)
+	}
 	return strings.Join(parts, "\n"), nil
+}
+
+// pluginInstallOrder returns the loaded plugins of enabled in the order
+// generatePluginInstalls emits their install RUNs: root-requiring first,
+// then the rest, each in enabled order.
+func pluginInstallOrder(plugins map[string]*plugin.Plugin, enabled []string) []string {
+	var root, user []string
+	for _, id := range enabled {
+		p, ok := plugins[id]
+		switch {
+		case !ok:
+		case p.Install.RequiresRoot:
+			root = append(root, id)
+		default:
+			user = append(user, id)
+		}
+	}
+	return append(root, user...)
+}
+
+// pluginPathDirs lists the [install].path dirs of ids (in install order),
+// each once: the later plugin's dirs first, as when every plugin prepended
+// its own, and a plugin's dirs in the order it wrote them.
+func pluginPathDirs(plugins map[string]*plugin.Plugin, ids []string) []string {
+	var out []string
+	for i := len(ids) - 1; i >= 0; i-- {
+		for _, d := range plugins[ids[i]].Install.Path {
+			if !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
 }
 
 type installRunData struct {
@@ -475,11 +558,15 @@ func renderInstallRun(
 	extraVersions map[string]plugin.ExtraVersionSpec,
 	method string,
 	sh shellEnv,
+	pathBefore string,
 ) (string, error) {
 	envPairs := buildInstallEnvPairs(
 		versionCapable, checksumVerify, hasOverride, override,
 		buildArgs, extraVersions, method, sh,
 	)
+	if pathBefore != "" {
+		envPairs = append(envPairs, `PATH="`+pathBefore+`:$PATH"`)
+	}
 	body := string(scriptBody)
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
@@ -511,6 +598,9 @@ func buildInstallEnvPairs(
 		fmt.Sprintf(`RC_FILE="%s"`, sh.rcFileAbs),
 		fmt.Sprintf(`RC_SYNTAX="%s"`, sh.rcSyntax),
 		fmt.Sprintf(`LOGIN_SHELL="%s"`, sh.loginShell),
+		// A root RUN's GNU tar keeps the archive's owner by default, leaving
+		// the tarball's uid (often the container user's) on what it unpacks.
+		`TAR_OPTIONS="--no-same-owner"`,
 	}
 	if method != "" {
 		pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
@@ -610,7 +700,7 @@ func validateVersionOverrides(
 		if override.Pin != "" && p.Version.VerifiesByChecksum() {
 			method, err := plugin.ResolveMethod(p, id, methods)
 			if err == nil && methodVerifiesByChecksum(method) {
-				warnMissingChecksum(warnings, id, override, p.Version.Source)
+				warnMissingChecksum(warnings, id, override, p)
 			}
 		}
 	}
@@ -650,7 +740,7 @@ func validateManualChecksums(
 				" verifies downloads in-script (not against a per-arch checksum); remove the checksum",
 				ErrInvalidVersionOverride, id, p.Version.Verify)
 		}
-		if autoResolvesChecksum(p.Version.Source) {
+		if p.Version.Source.ResolvesChecksum() {
 			return fmt.Errorf("%w: [plugins.options.%s] sets a manual checksum, but `cocoon lock` resolves the"+
 				" checksum automatically; remove it from [plugins.options] and run `cocoon lock`",
 				ErrInvalidVersionOverride, id)
@@ -659,11 +749,36 @@ func validateManualChecksums(
 	return nil
 }
 
-// autoResolvesChecksum reports whether cocoon lock can fetch a per-arch
-// checksum for the plugin (a sidecar / shasums-file source). A nil source or a
-// "none" checksum kind means it cannot, so a manual checksum is permitted.
-func autoResolvesChecksum(src *plugin.VersionSource) bool {
-	return src != nil && src.Checksum.Type != "" && src.Checksum.Type != plugin.ChecksumNone
+// shareChecksums returns a copy of overrides in which every enabled plugin that
+// declares shared_checksum = true carries its one checksum on both
+// architectures, so the missing-checksum advisory and the CHECKSUM_* env read
+// the same value the install step verifies with. It fails with
+// ErrInvalidVersionOverride when such a plugin has two different checksums:
+// one file cannot match both. Plugins without the declaration are untouched.
+func shareChecksums(
+	plugins map[string]*plugin.Plugin,
+	overrides map[string]config.PluginVersionOverride,
+) (map[string]config.PluginVersionOverride, error) {
+	out := maps.Clone(overrides)
+	for _, id := range slices.Sorted(maps.Keys(out)) {
+		p, ok := plugins[id]
+		if !ok || !p.Version.SharesChecksum() {
+			continue
+		}
+		ov := out[id]
+		switch {
+		case ov.ChecksumAmd64 == nil:
+			ov.ChecksumAmd64 = ov.ChecksumArm64
+		case ov.ChecksumArm64 == nil:
+			ov.ChecksumArm64 = ov.ChecksumAmd64
+		case *ov.ChecksumAmd64 != *ov.ChecksumArm64:
+			return nil, fmt.Errorf("%w: '%s' downloads the same file on every architecture, but checksum_amd64 and"+
+				" checksum_arm64 differ; set one of them in [plugins.options].%s, or give both the same value",
+				ErrInvalidVersionOverride, id, id)
+		}
+		out[id] = ov
+	}
+	return out, nil
 }
 
 // methodVerifiesByChecksum reports whether the selected install method category
@@ -739,32 +854,54 @@ func checkExtraOverrideArrays(
 }
 
 // warnMissingChecksum emits the "pin without recorded checksum" advisory for a
-// checksum-verified plugin whose effective override carries no checksum. No-op
-// when warnings is nil or both checksums are present. The message depends on
-// whether the source can auto-resolve a checksum: an auto-resolvable plugin's
-// install step still verifies the download against the upstream-published
-// checksum (so running `cocoon lock` records it), whereas a plugin whose
-// upstream publishes none downloads WITHOUT verification until the user records
-// a manual checksum in [plugins.options].
+// checksum-verified plugin whose effective override lacks the checksum of an
+// architecture the plugin installs on ([plugin.Plugin.ChecksumArches]). No-op
+// when warnings is nil or every such checksum is present. The message depends
+// on how the install step behaves without one: an auto-resolvable plugin's
+// install step verifies against the upstream-published checksum (so running
+// `cocoon lock` records it); a plugin declaring upstream_checksum = true
+// verifies the same way but cocoon lock cannot record it (an info note);
+// any other plugin downloads WITHOUT verification until the user records a
+// manual checksum in [plugins.options]. The last two name the missing
+// architectures.
 func warnMissingChecksum(
-	warnings *warn.Sink, id string, override config.PluginVersionOverride, src *plugin.VersionSource,
+	warnings *warn.Sink, id string, override config.PluginVersionOverride, p *plugin.Plugin,
 ) {
-	if override.ChecksumAmd64 != nil && override.ChecksumArm64 != nil {
+	present := map[string]bool{
+		plugin.ArchAMD64: override.ChecksumAmd64 != nil,
+		plugin.ArchARM64: override.ChecksumArm64 != nil,
+	}
+	var missing, keys []string
+	for _, arch := range p.ChecksumArches() {
+		if !present[arch] {
+			missing = append(missing, arch)
+			keys = append(keys, "checksum_"+arch)
+		}
+	}
+	if len(missing) == 0 {
 		return
 	}
-	if autoResolvesChecksum(src) {
+	if p.Version.Source.ResolvesChecksum() {
 		warnings.Warn(warn.PinNoChecksum, id, override.Pin)
 		return
 	}
-	warnings.Warn(warn.PinNoVerify, id, override.Pin, id)
+	args := []any{id, override.Pin, strings.Join(missing, "/"), strings.Join(keys, "/"), id}
+	if p.Version.VerifiesUpstreamChecksum() {
+		warnings.Info(warn.PinUpstreamChecksum, args...)
+		return
+	}
+	warnings.Warn(warn.PinNoVerify, args...)
 }
 
 // userDirsBlockTmpl omits the trailing `USER ${USERNAME}`: the caller
 // emits it (or skips it when the next phase needs root) so the boundary
 // produces no redundant USER toggle.
+// LIMIT: a volume that already exists keeps the dirs Docker made in it for a
+// mount added later root-owned. Re-own them in the entrypoint if that gets
+// reported.
 var userDirsBlockTmpl = tmplx.MustParse(
 	"dockerfile-user-dirs",
-	`# Prepare volume mount directories with correct ownership
+	`# Prepare mount point directories and their parents with correct ownership
 USER root
 RUN mkdir -p {{ .Dirs }} && \
     chown ${USERNAME}:${USERNAME} {{ .Dirs }}`,
@@ -804,3 +941,48 @@ func expandUserDirs(userDirs []string) []string {
 	}
 	return slices.Sorted(maps.Keys(all))
 }
+
+// pluginPathScript renders the file the login shell's rc sources to put the
+// plugins' PATH dirs in front, and the rc line that sources it. The rc line
+// never changes with the plugin set, so toggling a plugin rebuilds only the
+// late RUN that writes the file. The script rebuilds PATH as dirs + the rest
+// minus dirs, so a nested shell reading the rc again leaves PATH unchanged.
+// dirs must already be expanded (no ${USERNAME}): rc files run after the
+// build, where that ARG no longer exists. zsh does not word-split, so the
+// POSIX script walks PATH with parameter expansion instead of IFS.
+func pluginPathScript(dirs []string, rcSyntax string) (rcLine, file, script string) {
+	if len(dirs) == 0 {
+		return "", "", ""
+	}
+	if rcSyntax == "fish" {
+		file = "/etc/cocoon/plugin-path.fish"
+		return "test -r " + file + "; and source " + file, file,
+			"set -l cocoon_new " + strings.Join(dirs, " ") + "\n" + pluginPathFishBody
+	}
+	file = "/etc/cocoon/plugin-path.sh"
+	return "if [ -r " + file + " ]; then . " + file + "; fi", file,
+		"cocoon_new='" + strings.Join(dirs, ":") + "'\n" + pluginPathShBody
+}
+
+const pluginPathShBody = `cocoon_rest=${PATH-}
+while [ -n "$cocoon_rest" ]; do
+  cocoon_dir=${cocoon_rest%%:*}
+  case $cocoon_rest in
+    *:*) cocoon_rest=${cocoon_rest#*:} ;;
+    *) cocoon_rest= ;;
+  esac
+  case ":$cocoon_new:" in
+    *":$cocoon_dir:"*) ;;
+    *) [ -z "$cocoon_dir" ] || cocoon_new="$cocoon_new:$cocoon_dir" ;;
+  esac
+done
+PATH=$cocoon_new
+export PATH
+unset cocoon_new cocoon_rest cocoon_dir
+`
+
+const pluginPathFishBody = `for cocoon_dir in $PATH
+    contains -- $cocoon_dir $cocoon_new; or set -a cocoon_new $cocoon_dir
+end
+set -gx PATH $cocoon_new
+`

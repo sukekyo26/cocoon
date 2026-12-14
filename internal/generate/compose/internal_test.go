@@ -123,55 +123,55 @@ func TestWorkspaceBindMount(t *testing.T) {
 			name:    "workspace_section_omitted_defaults_to_cwd_mount",
 			wsSpec:  nil,
 			svcName: "dev",
-			want:    "..:/home/${USERNAME}/workspace/dev:cached",
+			want:    "..:/home/u/workspace/dev:cached",
 		},
 		{
 			name:    "explicit_dot_mounts_project_under_named_subdir",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: "."},
 			svcName: "myproj",
-			want:    "..:/home/${USERNAME}/workspace/myproj:cached",
+			want:    "..:/home/u/workspace/myproj:cached",
 		},
 		{
 			name:    "double_dot_mounts_parent_so_sibling_repos_are_visible",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: ".."},
 			svcName: "dev",
-			want:    "../..:/home/${USERNAME}/workspace:cached",
+			want:    "../..:/home/u/workspace:cached",
 		},
 		{
 			name:    "empty_mount_root_falls_back_to_default",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: ""},
 			svcName: "dev",
-			want:    "..:/home/${USERNAME}/workspace/dev:cached",
+			want:    "..:/home/u/workspace/dev:cached",
 		},
 		{
 			name:    "dir_override_cwd_mount",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: ".", Dir: "myapp"},
 			svcName: "svc",
-			want:    "..:/home/${USERNAME}/myapp/svc:cached",
+			want:    "..:/home/u/myapp/svc:cached",
 		},
 		{
 			name:    "dir_nested_cwd_mount",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: ".", Dir: "work/myapp"},
 			svcName: "svc",
-			want:    "..:/home/${USERNAME}/work/myapp/svc:cached",
+			want:    "..:/home/u/work/myapp/svc:cached",
 		},
 		{
 			name:    "dir_override_parent_mount",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: "..", Dir: "myapp"},
 			svcName: "dev",
-			want:    "../..:/home/${USERNAME}/myapp:cached",
+			want:    "../..:/home/u/myapp:cached",
 		},
 		{
 			name:    "chain_mounts_grandparent_flat",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: "../.."},
 			svcName: "dev",
-			want:    "../../..:/home/${USERNAME}/workspace:cached",
+			want:    "../../..:/home/u/workspace:cached",
 		},
 		{
 			name:    "deep_chain_with_dir_override",
 			wsSpec:  &config.WorkspaceSpec{MountRoot: "../../..", Dir: "myapp"},
 			svcName: "dev",
-			want:    "../../../..:/home/${USERNAME}/myapp:cached",
+			want:    "../../../..:/home/u/myapp:cached",
 		},
 	}
 
@@ -181,7 +181,7 @@ func TestWorkspaceBindMount(t *testing.T) {
 			t.Parallel()
 			ws := &config.Workspace{
 				Workspace: tc.wsSpec,
-				Container: config.ContainerSpec{ServiceName: tc.svcName},
+				Container: config.ContainerSpec{ServiceName: tc.svcName, Username: "u"},
 			}
 			ctx := &generate.WorkspaceContext{WS: ws}
 			if got := workspaceBindMount(ctx); got != tc.want {

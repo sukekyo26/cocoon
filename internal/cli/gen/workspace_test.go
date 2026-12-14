@@ -467,3 +467,29 @@ func TestGenWorkspaceErrorSentinels(t *testing.T) {
 	_ = codeworkspace.ErrInvalidFolderPath
 	_ = codeworkspace.ErrMissingHomeDir
 }
+
+// TestGenWorkspace_IgnoresLockFile pins that cocoon gen workspace does not read
+// cocoon.lock (it does not use it), so even a lock this cocoon cannot read does
+// not stop it.
+func TestGenWorkspace_IgnoresLockFile(t *testing.T) {
+	// No t.Parallel(): t.Setenv/t.Chdir block parallel execution.
+	work := t.TempDir()
+	t.Setenv("HOME", filepath.Join(work, "home"))
+	pinEnglish(t)
+	t.Chdir(work)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte("lock_version = 99\ninputs_hash = 'x'\n"), 0o600); err != nil {
+		t.Fatalf("write cocoon.lock: %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs([]string{"workspace"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen workspace: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(work, "ws-stack.code-workspace")); err != nil {
+		t.Errorf("ws-stack.code-workspace not written: %v", err)
+	}
+}

@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/huh"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
@@ -30,8 +31,8 @@ func newTestField(suggestions []string, target *string) *selectOrInputField {
 }
 
 // runeKey builds a printable-key message ("k", "j", "g", "G", free text).
-func runeKey(s string) tea.KeyMsg {
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+func runeKey(s string) tea.KeyPressMsg {
+	return tea.KeyPressMsg{Code: []rune(s)[0], Text: s}
 }
 
 // cmdKind classifies a tea.Cmd from the submit path: "nil", "next"
@@ -54,7 +55,7 @@ func cmdKind(cmd tea.Cmd) string {
 }
 
 // sendKey feeds one key through Update and type-asserts the model back.
-func sendKey(t *testing.T, f *selectOrInputField, msg tea.KeyMsg) (*selectOrInputField, tea.Cmd) {
+func sendKey(t *testing.T, f *selectOrInputField, msg tea.KeyPressMsg) (*selectOrInputField, tea.Cmd) {
 	t.Helper()
 	m, cmd := f.Update(msg)
 	got, ok := m.(*selectOrInputField)
@@ -227,7 +228,7 @@ func TestSelectOrInputField_Init(t *testing.T) {
 	}
 }
 
-// TestSelectOrInputField_UpdateNonKeyMsg checks a non-KeyMsg leaves the
+// TestSelectOrInputField_UpdateNonKeyMsg checks a non-key message leaves the
 // model intact whether the cursor sits on a suggestion or the input row.
 func TestSelectOrInputField_UpdateNonKeyMsg(t *testing.T) {
 	t.Parallel()
@@ -255,7 +256,7 @@ func TestSelectOrInputField_UpdateNonKeyMsg(t *testing.T) {
 	}
 }
 
-// TestSelectOrInputField_UpdateClearsError pins that every KeyMsg clears a
+// TestSelectOrInputField_UpdateClearsError pins that every key press clears a
 // stale validation error before dispatch.
 func TestSelectOrInputField_UpdateClearsError(t *testing.T) {
 	t.Parallel()
@@ -266,7 +267,7 @@ func TestSelectOrInputField_UpdateClearsError(t *testing.T) {
 	// pre-dispatch f.err = nil without triggering nav or submit.
 	f, _ = sendKey(t, f, runeKey("z"))
 	if f.Error() != nil {
-		t.Errorf("Update should clear err on a KeyMsg; got %v", f.Error())
+		t.Errorf("Update should clear err on a key press; got %v", f.Error())
 	}
 }
 
@@ -280,20 +281,20 @@ func TestSelectOrInputField_HandleNav(t *testing.T) {
 		name           string
 		startCursor    int
 		focusInput     bool
-		key            tea.KeyMsg
+		key            tea.KeyPressMsg
 		wantCursor     int
 		wantInputFocus bool
 		wantCmdNil     bool
 	}{
-		{"up_from_input_row", 2, true, tea.KeyMsg{Type: tea.KeyUp}, 1, false, true},
-		{"up_clamps_at_top", 0, false, tea.KeyMsg{Type: tea.KeyUp}, 0, false, true},
+		{"up_from_input_row", 2, true, tea.KeyPressMsg{Code: tea.KeyUp}, 1, false, true},
+		{"up_clamps_at_top", 0, false, tea.KeyPressMsg{Code: tea.KeyUp}, 0, false, true},
 		{"up_k_rune", 1, false, runeKey("k"), 0, false, true},
-		{"down_into_input_row", 1, false, tea.KeyMsg{Type: tea.KeyDown}, 2, true, false},
-		{"down_clamps_on_input_row", 2, true, tea.KeyMsg{Type: tea.KeyDown}, 2, true, true},
+		{"down_into_input_row", 1, false, tea.KeyPressMsg{Code: tea.KeyDown}, 2, true, false},
+		{"down_clamps_on_input_row", 2, true, tea.KeyPressMsg{Code: tea.KeyDown}, 2, true, true},
 		{"down_j_rune", 0, false, runeKey("j"), 1, false, true},
-		{"gototop_from_input_row", 2, true, tea.KeyMsg{Type: tea.KeyHome}, 0, false, true},
+		{"gototop_from_input_row", 2, true, tea.KeyPressMsg{Code: tea.KeyHome}, 0, false, true},
 		{"gototop_g_rune", 1, false, runeKey("g"), 0, false, true},
-		{"gotobottom_to_input_row", 0, false, tea.KeyMsg{Type: tea.KeyEnd}, 2, true, false},
+		{"gotobottom_to_input_row", 0, false, tea.KeyPressMsg{Code: tea.KeyEnd}, 2, true, false},
 		{"gotobottom_G_rune", 1, false, runeKey("G"), 2, true, false},
 	}
 	for _, tc := range cases {
@@ -356,13 +357,13 @@ func TestSelectOrInputField_HandleSubmit(t *testing.T) {
 	cases := []struct {
 		name        string
 		startCursor int
-		key         tea.KeyMsg
+		key         tea.KeyPressMsg
 		wantKind    string
 		wantTarget  string
 	}{
-		{"tab_commits_suggestion", 1, tea.KeyMsg{Type: tea.KeyTab}, "next", "B"},
-		{"enter_commits_suggestion", 0, tea.KeyMsg{Type: tea.KeyEnter}, "next", "A"},
-		{"shift_tab_goes_prev", 0, tea.KeyMsg{Type: tea.KeyShiftTab}, "prev", ""},
+		{"tab_commits_suggestion", 1, tea.KeyPressMsg{Code: tea.KeyTab}, "next", "B"},
+		{"enter_commits_suggestion", 0, tea.KeyPressMsg{Code: tea.KeyEnter}, "next", "A"},
+		{"shift_tab_goes_prev", 0, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}, "prev", ""},
 	}
 	for _, tc := range cases {
 		tc := tc
@@ -506,7 +507,9 @@ func TestSelectOrInputField_View(t *testing.T) {
 			var target string
 			f := newTestField([]string{"alpha", "beta"}, &target)
 			tc.setup(f)
-			view := f.View()
+			// lipgloss v2 always emits SGR and underlines rune by rune, so
+			// match against the plain text.
+			view := ansi.Strip(f.View())
 			for _, w := range tc.want {
 				if !strings.Contains(view, w) {
 					t.Errorf("View() missing %q\n--- view ---\n%s", w, view)
@@ -646,18 +649,9 @@ func TestSelectOrInputField_WithSetters(t *testing.T) {
 		t.Parallel()
 		var target string
 		f := newSelectOrInputField("k", &target, []string{"A"}, "Other")
-		f.WithTheme(huh.ThemeBase())
+		f.WithTheme(huh.ThemeFunc(huh.ThemeBase))
 		if f.theme == nil {
 			t.Error("WithTheme should set the theme")
-		}
-	})
-	t.Run("with_accessible", func(t *testing.T) {
-		t.Parallel()
-		var target string
-		f := newSelectOrInputField("k", &target, []string{"A"}, "Other")
-		f.WithAccessible(true)
-		if !f.access {
-			t.Error("WithAccessible(true) should set access = true")
 		}
 	})
 	t.Run("with_keymap_extracts_select", func(t *testing.T) {
@@ -667,7 +661,7 @@ func TestSelectOrInputField_WithSetters(t *testing.T) {
 		f.WithKeyMap(huh.NewDefaultKeyMap())
 		// With the Select profile installed, enter must reach commit; an
 		// empty keymap would leave the keystroke inert.
-		_, cmd := sendKey(t, f, tea.KeyMsg{Type: tea.KeyEnter})
+		_, cmd := sendKey(t, f, tea.KeyPressMsg{Code: tea.KeyEnter})
 		if got := cmdKind(cmd); got != "next" {
 			t.Errorf("after WithKeyMap, enter cmd kind = %q, want next", got)
 		}
@@ -699,14 +693,14 @@ func TestSelectOrInputField_NoKeymapInert(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
-		key  tea.KeyMsg
+		key  tea.KeyPressMsg
 	}{
-		{"up", tea.KeyMsg{Type: tea.KeyUp}},
-		{"down", tea.KeyMsg{Type: tea.KeyDown}},
-		{"home", tea.KeyMsg{Type: tea.KeyHome}},
-		{"end", tea.KeyMsg{Type: tea.KeyEnd}},
-		{"enter", tea.KeyMsg{Type: tea.KeyEnter}},
-		{"shift_tab", tea.KeyMsg{Type: tea.KeyShiftTab}},
+		{"up", tea.KeyPressMsg{Code: tea.KeyUp}},
+		{"down", tea.KeyPressMsg{Code: tea.KeyDown}},
+		{"home", tea.KeyPressMsg{Code: tea.KeyHome}},
+		{"end", tea.KeyPressMsg{Code: tea.KeyEnd}},
+		{"enter", tea.KeyPressMsg{Code: tea.KeyEnter}},
+		{"shift_tab", tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}},
 	}
 	for _, tc := range cases {
 		tc := tc
@@ -747,10 +741,10 @@ func TestSelectOrInputField_RunAccessibleEOFBeforeAnswer(t *testing.T) {
 	}
 }
 
-// TestSelectOrInputField_RunAccessiblePath drives Run() down its accessible
-// branch (f.access == true) — the only branch reachable without a tty, since
-// the GUI branch blocks on huh.Form.Run(). A verbatim tag answer must commit
-// to the target.
+// TestSelectOrInputField_RunAccessiblePath drives Run() down huh's accessible
+// branch (TERM=dumb) — the only branch reachable without a tty, since the GUI
+// branch blocks on huh.Form.Run(). A verbatim tag answer must commit to the
+// target.
 //
 //nolint:paralleltest // redirects process-global os.Stdin / os.Stdout.
 func TestSelectOrInputField_RunAccessiblePath(t *testing.T) {
@@ -758,7 +752,7 @@ func TestSelectOrInputField_RunAccessiblePath(t *testing.T) {
 	var target string
 	f := newSelectOrInputField("image_version", &target, []string{"26.04", "24.04"}, "Other").
 		Validate(func(string) error { return nil })
-	f.WithAccessible(true)
+	t.Setenv("TERM", "dumb") // huh.NewForm switches to accessible mode
 
 	withScriptedStdin(t, "26.04\n")
 	readStdout := captureStdout(t)
@@ -773,5 +767,60 @@ func TestSelectOrInputField_RunAccessiblePath(t *testing.T) {
 	}
 	if !strings.Contains(out, "Choose by number or type a tag:") {
 		t.Errorf("accessible prompt header missing from stdout: %q", out)
+	}
+}
+
+// TestSelectOrInputField_SpaceTypedOnInputRow pins that a space key press
+// (Code KeySpace, Text " ", String() "space") reaches the input row as text
+// rather than being taken for navigation or submit.
+func TestSelectOrInputField_SpaceTypedOnInputRow(t *testing.T) {
+	t.Parallel()
+	var target string
+	f := newTestField([]string{"A", "B"}, &target)
+	f.cursor = len(f.suggestions)
+	f.Focus()
+	for _, k := range []tea.KeyPressMsg{runeKey("a"), {Code: tea.KeySpace, Text: " "}, runeKey("b")} {
+		f, _ = sendKey(t, f, k)
+	}
+	if got := f.input.Value(); got != "a b" {
+		t.Errorf("input value = %q, want %q", got, "a b")
+	}
+}
+
+// TestSelectOrInputField_Paste pins where a paste lands: into the input row
+// when it is active, and nowhere when the cursor sits on a suggestion.
+func TestSelectOrInputField_Paste(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		onInput    bool
+		wantValue  string
+		wantCursor int
+	}{
+		{"on_input_row", true, "1.2.3", 2},
+		{"on_suggestion_row", false, "", 0},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var target string
+			f := newTestField([]string{"A", "B"}, &target)
+			if tc.onInput {
+				f.cursor = len(f.suggestions)
+			}
+			f.Focus()
+			m, _ := f.Update(tea.PasteMsg{Content: "1.2.3"})
+			got, ok := m.(*selectOrInputField)
+			if !ok {
+				t.Fatalf("Update returned %T, want *selectOrInputField", m)
+			}
+			if v := got.input.Value(); v != tc.wantValue {
+				t.Errorf("input value = %q, want %q", v, tc.wantValue)
+			}
+			if got.cursor != tc.wantCursor {
+				t.Errorf("cursor = %d, want %d", got.cursor, tc.wantCursor)
+			}
+		})
 	}
 }

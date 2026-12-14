@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/huh"
+	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
 	"github.com/sukekyo26/cocoon/internal/aptcategories"
@@ -184,9 +184,10 @@ func validateSudoPassword(cat *i18n.Catalog, s string) error {
 
 // imagePathFixConfirm builds the prompt that asks whether to auto-inject
 // the user-local install prefix / PATH for a language base image. The
-// description spells out the exact entries (both [container.shell.env]
-// and, when applicable, the matching [volumes] block that persists install
-// destinations across rebuilds) so a no answer is informed, not accidental.
+// description spells out the exact entries ([container.shell.env],
+// [container.env] and, when applicable, the matching [volumes] block that
+// persists install destinations across rebuilds) so a no answer is
+// informed, not accidental.
 func imagePathFixConfirm(cat *i18n.Catalog, image string, target *bool) *huh.Confirm {
 	fix := imagePathFixFor(image)
 	return huh.NewConfirm().
@@ -199,8 +200,8 @@ func imagePathFixConfirm(cat *i18n.Catalog, image string, target *bool) *huh.Con
 }
 
 // formatPathFixPreview renders the full set of TOML changes the user is
-// about to accept — section headers, env entries, and (when present)
-// named-volume entries — so the prompt mirrors the structure that lands
+// about to accept — section headers, both env tables, and (when present)
+// the skel entry with its file's content and named-volume entries — so the prompt mirrors the structure that lands
 // in cocoon.toml. Python carries no Volumes (its install target is
 // already covered by the reserved `local:` named volume), so the
 // [volumes] block is omitted for that image.
@@ -208,6 +209,13 @@ func formatPathFixPreview(fix imagePathFix) string {
 	var sb strings.Builder
 	sb.WriteString("  [container.shell.env]\n")
 	sb.WriteString(formatPathFixEntries(fix.Entries))
+	sb.WriteString("\n\n  [container.env]\n")
+	sb.WriteString(formatPathFixEntries(fix.ContainerEnv))
+	if fix.Skel != nil {
+		sb.WriteString("\n\n  [[container.skel]]\n")
+		fmt.Fprintf(&sb, "  source = %q\n  target = %q\n", fix.Skel.Source, fix.Skel.Target)
+		fmt.Fprintf(&sb, "  # %s: %s", fix.Skel.Source, strings.TrimSuffix(fix.Skel.Content, "\n"))
+	}
 	if len(fix.Volumes) > 0 {
 		sb.WriteString("\n\n  [volumes]\n")
 		sb.WriteString(formatPathFixVolumes(fix.Volumes))

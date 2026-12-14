@@ -11,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/generate/compose"
+	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
 
 // pinEnglish forces the i18n catalog to English for assertion stability.
@@ -214,8 +215,8 @@ func TestGen_RejectsMaliciousLockVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected gen to reject a lock with an unsafe version")
 	}
-	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Errorf("expected ErrFailure, got %v", err)
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Errorf("expected ErrUsage (a malformed lock), got %v", err)
 	}
 	if !strings.Contains(err.Error(), "unsafe character") {
 		t.Errorf("error should explain the unsafe version, got %q", err.Error())
@@ -898,11 +899,12 @@ image = "ubuntu"
 image_version = "24.04"
 
 [plugins]
-enable = ["go"]
+enable = ["zig"]
 `
 
 // TestGen_LockedFailsOnUnlockedLatest pins the --locked reproducibility gate:
-// an enabled version_capable plugin on "latest" with no cocoon.lock is a usage
+// an enabled plugin on "latest" that cocoon lock cannot freeze (zig has no
+// [version.source], so nothing is lockable and no lock is required) is a usage
 // error under --locked, and a warning (but success) without it.
 func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	work := t.TempDir()
@@ -917,13 +919,13 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 		t.Fatalf("write workspace.toml: %v", err)
 	}
 
-	// --locked: go is on "latest" with no cocoon.lock → usage error naming it.
+	// --locked: zig is on "latest" with no cocoon.lock entry → usage error naming it.
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs([]string{"--locked"})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
 		t.Fatalf("gen --locked err = %v, want ErrUsage", err)
-	} else if !strings.Contains(err.Error(), "go") {
+	} else if !strings.Contains(err.Error(), "zig") {
 		t.Errorf("err should name the unlocked plugin: %v", err)
 	}
 
@@ -979,5 +981,248 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 	}
 	if out := stdout.String() + stderr.String(); !strings.Contains(out, "deps.lock") {
 		t.Errorf("warning should name deps.lock;\nout:\n%s", out)
+	}
+}
+
+// TestGen_PinChecksumNoticeFollowsDeclaredArches runs `cocoon gen` on embedded
+// plugins pinned through cocoon.lock whose checksum `cocoon lock` cannot
+// record. The amd64-only android-studio and flutter declare
+// upstream_checksum = true: without a checksum they get an info note naming
+// amd64 only and no unverified-download warning; with checksum_amd64 set,
+// nothing. shfmt verifies nothing on its own, so it keeps the warning, naming
+// both architectures.
+func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
+	const (
+		studioPin  = "2026.1.4.8-quail4-patch1"
+		flutterPin = "3.44.1"
+		shfmtPin   = "3.12.0"
+		infoAmd64  = "when building for amd64 the install step verifies the download against the checksum the upstream publishes"
+		warnBoth   = "when building for amd64/arm64 the install step downloads it WITHOUT verification. Set checksum_amd64/checksum_arm64 in"
+		unverified = "WITHOUT verification"
+	)
+	amd64Sum := " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n"
+	cases := []struct {
+		name, id, pin, options string
+		want, notWant          []string
+	}{
+		{"android-studio/checksum_amd64_set", "android-studio", studioPin, "\n[plugins.options]\nandroid-studio" + amd64Sum, nil, []string{"INFO:", unverified}},
+		{"android-studio/no_checksum", "android-studio", studioPin, "", []string{"INFO: 'android-studio'", infoAmd64}, []string{unverified, "arm64"}},
+		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, nil, []string{"INFO:", unverified}},
+		{"flutter/no_checksum", "flutter", flutterPin, "", []string{"INFO: 'flutter'", infoAmd64}, []string{unverified, "arm64"}},
+		{"shfmt/no_checksum", "shfmt", shfmtPin, "", []string{"WARNING: 'shfmt'", warnBoth}, []string{"INFO:"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv/t.Chdir block parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+tc.id+"="+tc.pin+`"]`) + tc.options
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+			hash := lockfile.ComputeInputsHash(map[string]string{tc.id: "=" + tc.pin})
+			lock := "lock_version = 1\ninputs_hash = '" + hash + "'\n\n[[plugins]]\nid = '" + tc.id + "'\nrequested = '=" + tc.pin +
+				"'\nversion = '" + tc.pin + "'\n"
+			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
+				t.Fatalf("write cocoon.lock: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+			}
+			out := stdout.String() + stderr.String()
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output missing %q\n--- got ---\n%s", w, out)
+				}
+			}
+			for _, w := range tc.notWant {
+				if strings.Contains(out, w) {
+					t.Errorf("output must not contain %q\n--- got ---\n%s", w, out)
+				}
+			}
+		})
+	}
+}
+
+// TestGen_SharedChecksum runs `cocoon gen` on plugins declaring
+// shared_checksum = true. android-sdk (no source) with one hand-typed checksum
+// gets no warning and the value on both CHECKSUM_* halves; with none it keeps
+// the unverified-download warning; two different values stop gen.
+// nerd-fonts (cocoon lock resolves its checksum) with two different
+// hand-typed values is reported as a hand-typed checksum cocoon lock owns,
+// not as a mismatch: that check runs first.
+func TestGen_SharedChecksum(t *testing.T) {
+	const sdkPin = "13114758"
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	cases := []struct {
+		name, id, pin, options string
+		wantErr                string // "" = gen succeeds
+		want, notWant          []string
+	}{
+		{
+			name: "android-sdk/amd64_only", id: "android-sdk", pin: sdkPin,
+			options: "android-sdk = { checksum_amd64 = \"" + a + "\" }",
+			want:    []string{`CHECKSUM_AMD64="` + a + `" CHECKSUM_ARM64="` + a + `"`},
+			notWant: []string{"WARNING:"},
+		},
+		{
+			name: "android-sdk/arm64_only", id: "android-sdk", pin: sdkPin,
+			options: "android-sdk = { checksum_arm64 = \"" + b + "\" }",
+			want:    []string{`CHECKSUM_AMD64="` + b + `" CHECKSUM_ARM64="` + b + `"`},
+			notWant: []string{"WARNING:"},
+		},
+		{
+			name: "android-sdk/none", id: "android-sdk", pin: sdkPin,
+			want: []string{"WARNING: 'android-sdk'", "amd64/arm64", `CHECKSUM_AMD64="" CHECKSUM_ARM64=""`},
+		},
+		{
+			name: "android-sdk/differ", id: "android-sdk", pin: sdkPin,
+			options: "android-sdk = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
+			wantErr: "checksum_amd64 and checksum_arm64 differ",
+		},
+		{
+			name: "nerd-fonts/differ_hand_typed", id: "nerd-fonts", pin: "3.5.1",
+			options: "nerd-fonts = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
+			wantErr: "resolves the checksum automatically",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv/t.Chdir block parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+tc.id+"="+tc.pin+`"]`)
+			if tc.options != "" {
+				ws += "\n[plugins.options]\n" + tc.options + "\n"
+			}
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want it to contain %q", err, tc.wantErr)
+				}
+				if strings.Contains(err.Error(), "differ") != strings.Contains(tc.wantErr, "differ") {
+					t.Fatalf("err = %v, reported by the wrong check", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+			}
+			dockerfile, rerr := os.ReadFile(filepath.Join(work, ".devcontainer", "Dockerfile"))
+			if rerr != nil {
+				t.Fatalf("read Dockerfile: %v", rerr)
+			}
+			out := stdout.String() + stderr.String() + string(dockerfile)
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output missing %q\n--- got ---\n%s", w, stdout.String()+stderr.String())
+				}
+			}
+			for _, w := range tc.notWant {
+				if strings.Contains(stdout.String()+stderr.String(), w) {
+					t.Errorf("output must not contain %q\n--- got ---\n%s", w, stdout.String()+stderr.String())
+				}
+			}
+		})
+	}
+}
+
+// skelDirWorkspaceTOML seeds ~/.config/gh from a skel directory and also
+// shares ~/.config/gh/hosts.yml from the host.
+const skelDirWorkspaceTOML = minimalWorkspaceTOML + `
+[[container.skel]]
+source = "s/gh"
+target = ".config/gh"
+
+[home_files]
+files = [".config/gh/hosts.yml"]
+`
+
+// TestGen_OutputReadsSkelSourceFromBuildContext pins that gen looks for a
+// skel source's files in the build context, which --output moves away from
+// the config file's directory: the overlap is refused only when the output
+// directory holds the file.
+func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
+	cases := []struct {
+		name    string
+		fileIn  string // "out" or "config"
+		wantErr bool
+	}{
+		{name: "file-in-output-dir", fileIn: "out", wantErr: true},
+		{name: "file-only-beside-config", fileIn: "config", wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv blocks parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			outDir := filepath.Join(work, "out")
+			for _, d := range []string{home, outDir} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatalf("mkdir %s: %v", d, err)
+				}
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			wsPath := filepath.Join(work, "cocoon.toml")
+			if err := os.WriteFile(wsPath, []byte(skelDirWorkspaceTOML), 0o600); err != nil {
+				t.Fatalf("write config: %v", err)
+			}
+			src := filepath.Join(work, "s", "gh")
+			if tc.fileIn == "out" {
+				src = filepath.Join(outDir, "s", "gh")
+			}
+			if err := os.MkdirAll(src, 0o755); err != nil {
+				t.Fatalf("mkdir skel source: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "hosts.yml"), nil, 0o600); err != nil {
+				t.Fatalf("write skel file: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
+			err := cmd.Execute()
+			if !tc.wantErr {
+				if err != nil {
+					t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+				}
+				return
+			}
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("gen err = %v, want ErrFailure", err)
+			}
+			if !strings.Contains(err.Error(), "home_files.files.0") {
+				t.Errorf("gen err = %v, want it to name home_files.files.0", err)
+			}
+			if _, statErr := os.Stat(filepath.Join(outDir, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf("gen wrote .devcontainer/ before failing: %v", statErr)
+			}
+		})
 	}
 }

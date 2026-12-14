@@ -69,7 +69,7 @@ fi
 
 # The release tarball is a single self-contained ELF binary at the
 # archive root (no leading directory), so a straight `tar -xzf` into
-# ~/.local/bin lands the launcher directly on PATH (install.env adds
+# ~/.local/bin lands the launcher directly on PATH ([install].path adds
 # ~/.local/bin to PATH). NB: do NOT add --strip-components=1 — that
 # would silently skip the file because there is no leading path
 # component to strip.

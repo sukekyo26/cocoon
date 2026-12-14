@@ -1,10 +1,9 @@
 name: shfmt
 
 on:
-  push:
-    branches: ["feature/*", "fix/*", "refactor/*"]
+  # No branches filter: these checks are required on PRs into any base
+  # (develop, main and the parent branch of a feature split over several PRs).
   pull_request:
-    branches: [develop, main]
   workflow_dispatch:
   workflow_call:
 
@@ -15,24 +14,19 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  SHFMT_VERSION: v3.10.0
-
 jobs:
   shfmt:
     name: shfmt (-i 2 -ci -d)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install shfmt
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          curl -fsSL --proto '=https' --tlsv1.2 \
-            "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64" \
-            -o "$HOME/.local/bin/shfmt"
-          chmod +x "$HOME/.local/bin/shfmt"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/shfmt" --version
-      - name: shfmt -d
-        run: |
-          shfmt -i 2 -ci -d $(find . -type f -name '*.sh' -not -path './.git/*' -not -path './bin/*')
+      # shfmt runs through `go tool`, pinned in go.mod.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: just
+      - run: just shfmt-check

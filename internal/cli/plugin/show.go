@@ -76,6 +76,9 @@ func runShow(stdout, stderr io.Writer, id string) error {
 	if len(p.Install.BuildArgs) > 0 {
 		row("build_args:   ", strings.Join(p.Install.BuildArgs, ", "))
 	}
+	if len(p.Install.Path) > 0 {
+		row("path:         ", strings.Join(p.Install.Path, ", "))
+	}
 	if len(p.Install.Volumes) > 0 {
 		row("volumes:      ", strings.Join(p.Install.Volumes, ", "))
 	}

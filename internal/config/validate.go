@@ -18,6 +18,14 @@ var (
 	rxEnvKey       = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	rxShellEnvKey  = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 	rxAliasKey     = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*$`)
+	// [container.env] values: $HOME / $USER are empty while the image
+	// builds; ~ is never expanded by ENV; a PATH must keep $PATH.
+	rxEnvRuntimeVar = regexp.MustCompile(`\$\{?(?:HOME|USER)\b`)
+	rxEnvTilde      = regexp.MustCompile(`(?:^|:)~`)
+	rxEnvPathRef    = regexp.MustCompile(`\$\{?PATH\b`)
+	// The ${...} forms the Dockerfile ENV documents; anything else (an
+	// unclosed brace, ${1}, ${X#y}) fails the build with "unsupported modifier".
+	rxEnvBraceRef = regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*(?::[-+][^}]*)?\}`)
 	// rxHomeFilesSegment: each path segment of a [home_files].files entry
 	// must consist only of POSIX portable filename chars (letters,
 	// digits, dot, hyphen, underscore). home_files paths flow into the
@@ -30,13 +38,11 @@ var (
 	rxHomeFilesSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	rxLang             = regexp.MustCompile(`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`)
 	rxAbsolutePath     = regexp.MustCompile(`^/`)
-	// rxMountTarget: a [[mounts]].target is interpolated unquoted into the
-	// generated Dockerfile `ENV COCOON_BIND_PATHS="..."` line and into the
-	// docker-compose `source:target` volume spec. A quote, backtick, `$`,
-	// `:`, whitespace, or newline would break out of either context, so the
-	// container target is restricted to a path of POSIX portable filename
-	// chars plus the literal `${USERNAME}` placeholder. Whitelist > blacklist.
-	rxMountTarget = regexp.MustCompile(`^(?:/(?:\$\{USERNAME\}|[A-Za-z0-9._-])+)+/?$`)
+	// rxContainerPathSegment: a container path goes unquoted into the
+	// generated Dockerfile RUN and ENV lines and the docker-compose volume
+	// spec, where a quote, backtick, `$`, `:`, `;`, whitespace or newline
+	// changes its meaning. Whitelist > blacklist.
+	rxContainerPathSegment = regexp.MustCompile(`^(?:\$\{USERNAME\}|[A-Za-z0-9._+-])+$`)
 	// rxHostname matches an RFC 1123-style hostname: dot-joined labels,
 	// each label 1+ alnum chars (hyphen allowed inside but not at the
 	// start/end). Underscores and consecutive dots (a..b) are rejected.
@@ -228,6 +234,35 @@ func (w *Workspace) Validate(path string) error {
 	return &ValidationError{Path: path, Errors: errs}
 }
 
+// ContainerPathProblem returns the error code of the first rule a container
+// path breaks, or "" when it keeps them all: absolute, one / between
+// segments (a single trailing / is fine), each segment of
+// rxContainerPathSegment, and no "." or ".." segment (the place it leads to
+// is not the one it reads as).
+// The code's message takes the path as its one argument.
+func ContainerPathProblem(p string) string {
+	if !strings.HasPrefix(p, "/") {
+		return "err_field_container_path_absolute"
+	}
+	for _, seg := range strings.Split(strings.TrimSuffix(p[1:], "/"), "/") {
+		switch {
+		case seg == "":
+			return "err_field_container_path_empty_segment"
+		case !rxContainerPathSegment.MatchString(seg):
+			return "err_field_container_path_charset"
+		case seg == "." || seg == "..":
+			return "err_field_container_path_dot_segment"
+		}
+	}
+	return ""
+}
+
+func checkContainerPath(a *Accumulator, p string, seg ...string) {
+	if code := ContainerPathProblem(p); code != "" {
+		a.AddCode(code, []any{p}, seg...)
+	}
+}
+
 func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Workspace != nil {
 		w.Workspace.validate(a.At("workspace"))
@@ -242,7 +277,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Ports != nil {
 		w.Ports.validate(a.At("ports"))
 	}
-	CheckMapKeys(a.At("env"), w.Env, rxEnvKey, "env")
+	CheckMapKeys(a.At("env"), w.Env, rxEnvKey)
 	if w.Apt != nil {
 		w.Apt.validate(a.At("apt"))
 	}
@@ -251,6 +286,9 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	}
 	if w.Certificates != nil {
 		w.Certificates.validate(a.At("certificates"))
+	}
+	for _, k := range slices.Sorted(maps.Keys(w.Volumes)) {
+		checkContainerPath(a.At("volumes"), w.Volumes[k], k)
 	}
 	for i, m := range w.Mounts {
 		m.validate(a.At("mounts", fmt.Sprintf("%d", i)))
@@ -357,7 +395,7 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 		// user fill in the missing half themselves.
 		legacyOs := c.DeprecatedOs
 		if legacyOs == "" {
-			legacyOs = "<fill in: ubuntu | debian | node | python | golang | rust | denoland/deno>"
+			legacyOs = "<fill in: " + strings.Join(SupportedImages, " | ") + ">"
 		}
 		legacyVersion := c.DeprecatedOsVersion
 		if legacyVersion == "" {
@@ -374,6 +412,7 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 	if c.Shell != nil {
 		c.Shell.validate(a.At("shell"))
 	}
+	validateContainerEnv(a.At("env"), c.Env)
 	validateExtraHosts(a.At("hosts"), c.Hosts)
 	if c.DNS != nil {
 		c.DNS.validate(a.At("dns"))
@@ -490,11 +529,11 @@ func validateSkel(a *Accumulator, entries []SkelEntry) {
 	seenTgt := map[string]int{}
 	for i, e := range entries {
 		idx := fmt.Sprintf("%d", i)
-		checkSkelPath(a.At(idx, "source"), e.Source, "source")
+		checkSkelPath(a.At(idx, "source"), e.Source)
 		if strings.HasSuffix(e.Target, "/") {
 			a.AddCode("err_field_skel_target_trailing_slash", nil, idx, "target")
 		} else {
-			checkSkelPath(a.At(idx, "target"), e.Target, "target")
+			checkSkelPath(a.At(idx, "target"), e.Target)
 		}
 		if prev, dup := seenSrc[e.Source]; dup && e.Source != "" {
 			a.AddCode("err_field_skel_source_duplicates", []any{prev}, idx, "source")
@@ -578,28 +617,28 @@ func (w *Workspace) validatePasswordSudoVsNoNewPrivileges(a *Accumulator) {
 	}
 }
 
-func checkSkelPath(a *Accumulator, p, label string) {
+func checkSkelPath(a *Accumulator, p string) {
 	switch {
 	case p == "":
-		a.AddCode("err_field_skel_path_empty", []any{label})
+		a.AddCode("err_field_skel_path_empty", nil)
 	case strings.HasPrefix(p, "/"):
-		a.AddCode("err_field_skel_path_relative", []any{label})
+		a.AddCode("err_field_skel_path_relative", nil)
 	case strings.HasPrefix(p, "~"):
-		a.AddCode("err_field_skel_path_tilde", []any{label})
+		a.AddCode("err_field_skel_path_tilde", nil)
 	case strings.HasPrefix(p, "-"):
-		a.AddCode("err_field_skel_path_dash", []any{label})
+		a.AddCode("err_field_skel_path_dash", nil)
 	case strings.Contains(p, ":"):
-		a.AddCode("err_field_skel_path_colon", []any{label})
+		a.AddCode("err_field_skel_path_colon", nil)
 	case containsWhitespaceOrCtrl(p):
-		a.AddCode("err_field_skel_path_whitespace", []any{label})
+		a.AddCode("err_field_skel_path_whitespace", nil)
 	default:
 		for _, seg := range strings.Split(p, "/") {
 			if seg == ".." {
-				a.AddCode("err_field_skel_path_dotdot_segments", []any{label})
+				a.AddCode("err_field_skel_path_dotdot_segments", nil)
 				return
 			}
 			if seg == "" {
-				a.AddCode("err_field_skel_path_empty_segments", []any{label})
+				a.AddCode("err_field_skel_path_empty_segments", nil)
 				return
 			}
 		}
@@ -790,8 +829,8 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 			a.AddCode("err_field_shell_default_oneof", []any{strings.Join(SupportedShells, `", "`)}, "default")
 		}
 	}
-	CheckMapKeys(a.At("aliases"), s.Aliases, rxAliasKey, "container.shell.aliases")
-	CheckMapKeys(a.At("env"), s.Env, rxShellEnvKey, "container.shell.env")
+	CheckMapKeys(a.At("aliases"), s.Aliases, rxAliasKey)
+	CheckMapKeys(a.At("env"), s.Env, rxShellEnvKey)
 	// Values flow verbatim into the Dockerfile heredoc that writes the shell
 	// rc (shellrc.RenderDockerfileBlock). $ / backtick stay legal so $HOME and
 	// $(cmd) expand, but an embedded newline would let the value forge a
@@ -799,6 +838,67 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 	const shellValueHazard = "a newline would let the value escape the Dockerfile heredoc that writes the shell rc"
 	CheckMapValues(a.At("aliases"), s.Aliases, "\n\r", shellValueHazard)
 	CheckMapValues(a.At("env"), s.Env, "\n\r", shellValueHazard)
+}
+
+// EnvKeyReserved reports whether k cannot be a key of an env table that
+// becomes a Dockerfile ENV ([container.env] and a plugin's [install.env]):
+// HOME and USER belong to the container user, and COCOON_* and USERNAME are
+// set by cocoon. USERNAME is the Dockerfile ARG that the USER, WORKDIR and
+// RUN steps after those ENV lines read, and an ENV of the same name would
+// win over it.
+func EnvKeyReserved(k string) bool {
+	return k == "HOME" || k == "USER" || k == "USERNAME" || strings.HasPrefix(k, "COCOON_")
+}
+
+// validateContainerEnv checks [container.env], whose values land quoted in a
+// Dockerfile ENV: the build expands $VAR / ${VAR} from earlier ENV and ARG
+// only, and runs no command. One error per key, keys in sorted order.
+func validateContainerEnv(a *Accumulator, env map[string]string) {
+	const hazard = "the value is written inside a double-quoted Dockerfile ENV, and the build rejects control characters"
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		v := env[k]
+		bad := strings.IndexFunc(v, envUnsafeRune)
+		switch {
+		case !rxEnvKey.MatchString(k):
+			a.AddCode("err_field_map_key_pattern", []any{rxEnvKey.String()}, k)
+		case EnvKeyReserved(k):
+			a.AddCode("err_field_container_env_key_reserved", []any{k}, k)
+		case bad >= 0:
+			a.AddCode("err_field_map_value_unsafe_char", []any{rune(v[bad]), hazard}, k)
+		case rxEnvRuntimeVar.MatchString(v):
+			a.AddCode("err_field_container_env_value_runtime_var", []any{rxEnvRuntimeVar.FindString(v)}, k)
+		case strings.Contains(v, "$(") || strings.Contains(v, "`"):
+			a.AddCode("err_field_container_env_value_command", nil, k)
+		case rxEnvTilde.MatchString(v):
+			a.AddCode("err_field_container_env_value_tilde", nil, k)
+		case !envBraceRefsWellFormed(v):
+			a.AddCode("err_field_container_env_value_brace", nil, k)
+		case k == "PATH" && !rxEnvPathRef.MatchString(v):
+			a.AddCode("err_field_container_env_path_replaces", nil, k)
+		}
+	}
+}
+
+// envUnsafeRune matches what would break the quoted ENV line or the build:
+// quote, backslash, DEL and every C0 control character except tab.
+func envUnsafeRune(r rune) bool {
+	return r == '"' || r == '\\' || r == 0x7f || (r < 0x20 && r != '\t')
+}
+
+// envBraceRefsWellFormed reports whether every "${" in v starts a
+// ${NAME}, ${NAME:-word} or ${NAME:+word}.
+func envBraceRefsWellFormed(v string) bool {
+	for i := strings.Index(v, "${"); i >= 0; {
+		if !rxEnvBraceRef.MatchString(v[i:]) {
+			return false
+		}
+		next := strings.Index(v[i+2:], "${")
+		if next < 0 {
+			break
+		}
+		i += 2 + next
+	}
+	return true
 }
 
 // VersionSpecLatest is the canonical floating enable-array version constraint.
@@ -1023,11 +1123,7 @@ func (m *Mount) validate(a *Accumulator) {
 	if m.Source == "" {
 		a.AddCode("err_field_source_empty", nil, "source")
 	}
-	if !rxAbsolutePath.MatchString(m.Target) {
-		a.AddCode("err_field_target_absolute", nil, "target")
-	} else if !rxMountTarget.MatchString(m.Target) {
-		a.AddCode("err_field_mount_target_charset", nil, "target")
-	}
+	checkContainerPath(a, m.Target, "target")
 }
 
 // rxHomeFilesSegmentPath guards the shell-character whitelist. Empty / `..`
@@ -1099,7 +1195,7 @@ func (w *Workspace) validateServices(a *Accumulator) {
 			scope.AddCode("err_field_image_empty", nil, "image")
 		}
 		if spec.Env != nil {
-			CheckMapKeys(scope.At("env"), spec.Env, rxEnvKey, "services.env")
+			CheckMapKeys(scope.At("env"), spec.Env, rxEnvKey)
 		}
 		if HasDuplicates(spec.DependsOn) {
 			scope.AddCode("err_field_depends_on_duplicate_entries", nil, "depends_on")
@@ -1119,10 +1215,8 @@ func (w *Workspace) validateServices(a *Accumulator) {
 		if _, hasLocal := spec.Volumes["local"]; hasLocal {
 			scope.AddCode("err_field_volume_reserved_local", []any{name}, "volumes")
 		}
-		for k, v := range spec.Volumes {
-			if !rxAbsolutePath.MatchString(v) {
-				scope.AddCode("err_field_volume_target_absolute", nil, "volumes", k)
-			}
+		for _, k := range slices.Sorted(maps.Keys(spec.Volumes)) {
+			checkContainerPath(scope, spec.Volumes[k], "volumes", k)
 		}
 		for i, m := range spec.Mounts {
 			m.validate(scope.At("mounts", fmt.Sprintf("%d", i)))
@@ -1146,16 +1240,14 @@ func (sm *SidecarMount) validate(a *Accumulator) {
 	if sm.Source == "" {
 		a.AddCode("err_field_source_empty", nil, "source")
 	}
-	if !rxAbsolutePath.MatchString(sm.Target) {
-		a.AddCode("err_field_target_absolute", nil, "target")
-	}
+	checkContainerPath(a, sm.Target, "target")
 }
 
 // CheckMapKeys records a FieldError for every key of m that fails rx.
-func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp, label string) {
+func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp) {
 	for k := range m {
 		if !rx.MatchString(k) {
-			a.AddCode("err_field_map_key_pattern", []any{label, k, rx.String()}, k)
+			a.AddCode("err_field_map_key_pattern", []any{rx.String()}, k)
 		}
 	}
 }

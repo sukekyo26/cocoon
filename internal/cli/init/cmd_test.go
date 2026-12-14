@@ -864,3 +864,136 @@ func TestRunInit_PortsFlagRejectsInvalid(t *testing.T) {
 		})
 	}
 }
+
+func nodeInitArgs(extra ...string) []string {
+	return append([]string{
+		"--yes", "--service-name", "svc", "--username", "dev",
+		"--image", "node", "--image-version", "22-bookworm-slim",
+		"--mount-root", ".", "--no-devcontainer",
+	}, extra...)
+}
+
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NodeImageWritesNpmrcSkel(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs(nodeInitArgs())
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(work, ".cocoon", "skel", "npmrc"))
+	if err != nil {
+		t.Fatalf("read skel file: %v", err)
+	}
+	if string(body) != "prefix=${HOME}/.npm-global\n" {
+		t.Errorf("skel file = %q", body)
+	}
+	toml, err := os.ReadFile(filepath.Join(work, "cocoon.toml"))
+	if err != nil {
+		t.Fatalf("read cocoon.toml: %v", err)
+	}
+	if !strings.Contains(string(toml), "[[container.skel]]\nsource = \".cocoon/skel/npmrc\"\ntarget = \".npmrc\"\n") {
+		t.Errorf("cocoon.toml lacks the skel entry\n%s", toml)
+	}
+}
+
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NoImagePathFixWritesNoNpmrcSkel(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs(nodeInitArgs("--no-image-path-fix"))
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(work, ".cocoon")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf(".cocoon should not exist with --no-image-path-fix, stat err = %v", err)
+	}
+}
+
+func writeSkelFixture(t *testing.T, work, content string) string {
+	t.Helper()
+	p := filepath.Join(work, ".cocoon", "skel", "npmrc")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NpmrcSkelSameContentIsKept(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	p := writeSkelFixture(t, work, npmrcPrefixLine+"\n")
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs(nodeInitArgs())
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init must accept a skel file with the same content: %v", err)
+	}
+	info, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 0o600 is the fixture's mode; a rewrite would make it 0o644.
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("same-content skel file was rewritten (mode %v)", info.Mode().Perm())
+	}
+}
+
+// A skel file with other content stops init before cocoon.toml is written,
+// so the rerun with --force is not refused for the cocoon.toml init made.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NpmrcSkelOtherContentRefusedBeforeCocoonToml(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	p := writeSkelFixture(t, work, "registry=https://example.invalid/\n")
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs(nodeInitArgs())
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	var locErr *clihelpers.LocError
+	if !errors.As(err, &locErr) || !strings.Contains(locErr.Localize(i18n.New(i18n.LangEN)), "--force") {
+		t.Errorf("error does not name --force: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(work, "cocoon.toml")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("cocoon.toml must not be written when the skel file is refused, stat err = %v", statErr)
+	}
+	body, readErr := os.ReadFile(p)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(body) != "registry=https://example.invalid/\n" {
+		t.Errorf("refused skel file was changed: %q", body)
+	}
+}
+
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NpmrcSkelOtherContentForceOverwrites(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	p := writeSkelFixture(t, work, "registry=https://example.invalid/\n")
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs(nodeInitArgs("--force"))
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init --force: %v", err)
+	}
+	body, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != npmrcPrefixLine+"\n" {
+		t.Errorf("--force left skel file = %q", body)
+	}
+}

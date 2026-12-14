@@ -5,22 +5,9 @@
 #   PIN            : "<version>-<codename>" (e.g. "2026.1.4.8-quail4-patch1");
 #                    empty = latest (scraped from https://developer.android.com/studio)
 #   CHECKSUM_AMD64 : sha256 of the Linux tarball; empty = use the SHA-256 the
-#                    /studio page lists when it offers the same file, else warn
+#                    /studio page lists when it offers the same file, else fail
 #   CHECKSUM_ARM64 : unused (Android Studio for Linux is x86_64 only)
 set -euo pipefail
-
-# Yellow WARNING when stderr is a TTY (and NO_COLOR is unset) or
-# FORCE_COLOR is set. NO_COLOR wins per no-color.org.
-if [ -n "${NO_COLOR:-}" ]; then
-  C_YEL=''
-  C_RST=''
-elif [ -n "${FORCE_COLOR:-}" ] || [ -t 2 ]; then
-  C_YEL=$'\033[33m'
-  C_RST=$'\033[0m'
-else
-  C_YEL=''
-  C_RST=''
-fi
 
 ARCH="$(dpkg --print-architecture)"
 if [ "$ARCH" != "amd64" ]; then
@@ -39,7 +26,7 @@ STUDIO_HTML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --
 # needed to build the URL (the version-only name 404s). The version has no
 # "-", so the first "-" of the pin separates the two.
 if [ -n "$PIN" ]; then
-  if ! printf '%s' "$PIN" | grep -qE '^[0-9.]+-[a-z0-9-]+$'; then
+  if ! grep -qE '^[0-9.]+-[a-z0-9-]+$' <<<"$PIN"; then
     echo "ERROR: android-studio pin \"${PIN}\" is not <version>-<codename>." >&2
     echo "       Pin as \"android-studio=2026.1.4.8-quail4-patch1\": the version and codename" >&2
     echo "       are the two parts of .../ide-zips/<version>/android-studio-<codename>-linux.tar.gz" >&2
@@ -65,28 +52,39 @@ TARBALL="android-studio-${CODENAME}-linux.tar.gz"
 
 # Checksum precedence: the user's checksum_amd64, else the SHA-256 the /studio
 # download table lists for this exact file name (only the current release).
+# With neither, stop before the ~1.5 GB download rather than install unverified.
 CHECKSUM="${CHECKSUM_AMD64:-}"
 if [ -z "$CHECKSUM" ]; then
   CHECKSUM=$(printf '%s' "$STUDIO_HTML" |
     grep -oE ">${TARBALL//./\\.}</button>[[:space:]]*</td>[[:space:]]*<td>[^<]*</td>[[:space:]]*<td>[0-9a-f]{64}</td>" |
     head -n 1 | grep -oE '[0-9a-f]{64}') || true
 fi
-
-curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-  "https://dl.google.com/android/studio/ide-zips/${VERSION}/${TARBALL}" \
-  -o /tmp/android-studio.tar.gz
-
-if [ -n "$CHECKSUM" ]; then
-  echo "${CHECKSUM}  /tmp/android-studio.tar.gz" | sha256sum -c -
-else
+URL="https://dl.google.com/android/studio/ide-zips/${VERSION}/${TARBALL}"
+if [ -z "$CHECKSUM" ]; then
   if [ -z "$STUDIO_HTML" ]; then
     REASON="could not fetch https://developer.android.com/studio"
   else
     REASON="https://developer.android.com/studio lists no SHA-256 for ${TARBALL}: not the current release, or the page layout changed"
   fi
-  printf '%sWARNING: SHA256 verification skipped for Android Studio %s (%s; set checksum_amd64 in [plugins.options].android-studio)%s\n' \
-    "$C_YEL" "$VERSION" "$REASON" "$C_RST" >&2
+  echo "ERROR: cannot verify Android Studio ${VERSION} (${REASON})." >&2
+  if [ -z "$PIN" ]; then
+    echo "       Pin a version first (\"android-studio=${VERSION}-${CODENAME}\"), then set checksum_amd64" >&2
+    echo "       in [plugins.options].android-studio; a checksum without a pin stops matching" >&2
+    echo "       at the next release." >&2
+  else
+    echo "       Set checksum_amd64 in [plugins.options].android-studio. The /studio table lists" >&2
+    echo "       only the current release, so a pin without checksum_amd64 stops building once" >&2
+    echo "       a newer release ships." >&2
+  fi
+  echo "       To get a value: curl -fsSL ${URL} | sha256sum" >&2
+  echo "       That hashes the file the server sends now, unchecked against any published" >&2
+  echo "       value; it only lets later builds notice if the file changes." >&2
+  exit 1
 fi
+
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  "$URL" -o /tmp/android-studio.tar.gz
+echo "${CHECKSUM}  /tmp/android-studio.tar.gz" | sha256sum -c -
 
 rm -rf /opt/android-studio
 tar -xzf /tmp/android-studio.tar.gz -C /opt

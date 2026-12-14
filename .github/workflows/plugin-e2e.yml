@@ -1,21 +1,37 @@
 name: Plugin E2E
 
 # Per-plugin install-RUN verification. Every catalog plugin builds in its
-# own base+1-plugin image on debian 12, build-only: the plugin's install
-# RUN running to completion IS the check, so nothing is loaded into the
-# docker daemon or executed. That keeps each image tiny and sidesteps the
-# all-plugins-in-one-image disk exhaustion that sank the old amd64-full
-# job. Entrypoint / identity / --sudo behaviour is plugin-independent and
+# own base+1-plugin image on debian 12: the plugin's install RUN running to
+# completion, no setting written twice into the login shell's rc files
+# (e2e/check-rc-duplicates.sh), login shells keeping the image's PATH
+# (e2e/check-login-path.sh), and non-interactive shells finding the plugin's
+# PATH dirs behind the base image's PATH (e2e/check-noninteractive-path.sh)
+# and npm's global prefix following the user (e2e/check-npm-prefix.sh)
+# and go and cargo installing into the user's home
+# (e2e/check-install-prefix.sh)
+# and nothing a root install RUN unpacks keeping a non-root owner
+# (e2e/check-root-owned.sh) and su - / sudo -i seeing the docker exec
+# environment in the image's login shell (e2e/check-login-env.sh) are the
+# checks. Each image is loaded only
+# for those checks and removed after them, so only one small image is on the
+# runner at a time — no all-plugins-in-one-image disk exhaustion like the
+# old amd64-full job. Entrypoint / identity / --sudo behaviour is plugin-independent and
 # already covered by the minimal preset in e2e.yml across every base image.
 #
 # One matrix, three triggers, gated by a change-detection step (detect):
 #   - pull_request: runs on EVERY PR (no paths filter) so the stable
-#     `result` job always reports and can be a required check. detect keeps
-#     the work small — it builds only the plugins whose
+#     `Plugin E2E result` job, which the rulesets require, always
+#     reports. detect keeps the work small — it builds only the plugins whose
 #     internal/plugin/catalog/<id>/ files changed. If none changed but the
-#     harness every build runs through did (e2e/docker-roundtrip.sh, the
-#     shared data files, or this workflow), it smoke-builds one
-#     representative plugin ('go') — a harness regression breaks ALL plugin
+#     harness every build runs through did (e2e/docker-roundtrip.sh,
+#     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh,
+#     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
+#     e2e/check-install-prefix.sh,
+#     e2e/check-root-owned.sh, e2e/check-login-env.sh,
+#     e2e/check-mount-parents.sh, the shared data
+#     files, or this workflow), it
+#     smoke-builds one representative plugin ('helm', whose tarball is not
+#     root's, so check-root-owned.sh has something to catch) — a harness regression breaks ALL plugin
 #     builds, too costly to find only on the weekly run. If nothing relevant
 #     changed it selects nothing, so build is skipped and the PR pays only
 #     the detect step. (Generator changes under internal/generate/ are not
@@ -28,20 +44,25 @@ name: Plugin E2E
 # workflow_dispatch plugin builds them, for one-off verification.
 #
 # Each amd64 leg also runs the build-free Trivy gates (`just trivy-static`)
-# over the .devcontainer/ it generated. `trivy image` is impossible here —
-# build-only means no image is ever loaded — but plugin install scripts are
+# over the .devcontainer/ it generated. `trivy image` is not run here —
+# base-image CVEs are e2e.yml's job — and plugin install scripts are
 # inlined verbatim into the Dockerfile as quoted heredocs, so scanning that
-# one file covers the plugin completely. Base-image CVEs are e2e.yml's job.
+# one file covers the plugin completely.
 #
 # Each selected plugin builds twice: PIN_MODE=pinned (reproducible
 # baseline) and PIN_MODE=latest (floats to upstream LATEST to catch
 # packaging drift — a moved URL, a removed checksum manifest — before
-# users do). arm64 entries are skipped for plugins in e2e/arm64-exclude.txt
-# (install.sh hard-codes amd64 or fails fast on arm64).
+# users do). On amd64 the latest build also runs with zsh and fish as the
+# login shell, since installers write a different rc file per shell; one
+# mode is enough as the installer script is fetched fresh either way. arm64 entries are skipped for plugins in e2e/arm64-exclude.txt
+# (install.sh hard-codes amd64 or fails fast on arm64), and build only the
+# pinned version for plugins in e2e/arm64-pin-only.txt (latest does not
+# install on arm64).
 
 on:
-  # No paths filter: a required check must report on every PR, so the
-  # workflow always runs and `detect` decides what (if anything) to build.
+  # No paths filter: the required Plugin E2E result check must report on
+  # every PR, so the workflow always runs and `detect` decides what (if
+  # anything) to build.
   pull_request:
   schedule:
     # Mon 06:00 UTC — aligned with install-sh-e2e.yml so the weekly
@@ -109,12 +130,20 @@ jobs:
               fi
               ;;
             pull_request)
-              # Runs on every PR (no paths filter) so the required `result`
-              # job always reports. Build the plugins whose own catalog/<id>/
+              # Runs on every PR (no paths filter) so the required Plugin E2E
+              # result job always reports. Build the plugins whose own catalog/<id>/
               # files changed (still on disk — a deleted plugin must not be
               # built). If none changed but the harness every build runs
-              # through did (docker-roundtrip.sh, the shared data files, or
-              # this workflow), smoke one representative plugin ('go'): a
+              # through did (docker-roundtrip.sh, check-rc-duplicates.sh,
+              # check-login-path.sh, check-noninteractive-path.sh,
+              # check-npm-prefix.sh (npm images run it on every PR in
+              # e2e.yml; here 'helm' proves it skips without npm),
+              # check-install-prefix.sh (likewise for go and cargo),
+              # check-root-owned.sh, check-login-env.sh,
+              # check-mount-parents.sh, the shared data
+              # files, or this
+              # workflow), smoke one
+              # representative plugin ('helm'; its tarball is not root's): a
               # harness regression breaks ALL plugin builds — or silently
               # false-greens them — which is too costly to discover only on
               # the weekly run. If nothing relevant changed, select nothing
@@ -128,8 +157,9 @@ jobs:
               for id in "${changed[@]}"; do
                 [ -d "$catalog/$id" ] && plugins+=("$id")
               done
-              if printf '%s\n' "$diff" | grep -qE \
-                '^(e2e/docker-roundtrip\.sh|e2e/arm64-exclude\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$'; then
+              if grep -qE \
+                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/check-mount-parents\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
+                <<<"$diff"; then
                 harness_changed=1
               fi
               ;;
@@ -162,9 +192,9 @@ jobs:
             plugins=("${kept[@]}")
           fi
           # Smoke after the exclusion, so a PR touching only an excluded
-          # plugin plus the harness still builds 'go'.
+          # plugin plus the harness still builds 'helm'.
           if [ "${#plugins[@]}" -eq 0 ] && [ -n "$harness_changed" ]; then
-            plugins=(go)
+            plugins=(helm)
           fi
 
           # arm64-unsafe plugins (install.sh amd64-only / fails fast on
@@ -208,14 +238,16 @@ jobs:
     if: needs.detect.outputs.any == 'true'
     name: ${{ matrix.plugin }} / ${{ matrix.arch }}
     runs-on: ${{ matrix.runs-on }}
-    timeout-minutes: 30
+    # amd64 builds 4 images in one job (pinned bash, latest bash/zsh/fish);
+    # flutter on a cold cache is expected to take about 27 minutes.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.detect.outputs.include) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -223,49 +255,67 @@ jobs:
       # Exposes ACTIONS_RUNTIME_TOKEN / ACTIONS_CACHE_URL / ACTIONS_RESULTS_URL
       # as plain env vars so the raw `docker buildx bake` invocation in the
       # script can talk to the GHA cache backend.
-      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
       # trivy has no version pin of its own: install-action resolves an
       # omitted version from its own release, so the SHA above pins both.
-      - uses: taiki-e/install-action@7623a79cdfecb99d681017af368ca353d9f49bb5 # v2.87.19
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
         with:
           tool: just,trivy
       - name: Build cocoon binary
         run: just build
-      - name: Build ${{ matrix.plugin }} on debian 12 (pinned + latest)
+      - name: Build ${{ matrix.plugin }} on debian 12 (pinned + latest, rc check)
         env:
           COCOON: ${{ github.workspace }}/bin/cocoon
           PRESET: single
           PLUGIN: ${{ matrix.plugin }}
           IMAGE: debian
           IMAGE_VERSION: "12"
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          # Two builds in one job: the latest build reuses the pinned
-          # build's base+apt layers from the local buildkit cache, so the
-          # second pass only re-runs the plugin's own install RUN.
-          for mode in pinned latest; do
-            echo "::group::${PLUGIN} (${mode})"
-            PIN_MODE="$mode" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
+          # The latest build reuses the pinned build's base+apt layers from
+          # the local buildkit cache, so it only re-runs the plugin's own
+          # install RUN. zsh / fish change the apt layer, so they rebuild it.
+          runs=("pinned bash" "latest bash")
+          if [ "$ARCH" = amd64 ]; then
+            runs+=("latest zsh" "latest fish")
+          else
+            # Plugins whose latest does not install on arm64 build only their
+            # pin there (e2e/arm64-pin-only.txt, guarded by
+            # internal/plugin/e2e_exclude_test.go).
+            while read -r line || [ -n "$line" ]; do
+              case "$line" in '' | '#'*) continue ;; esac
+              if [ "$line" = "$PLUGIN" ]; then
+                runs=("pinned bash")
+              fi
+            done <"$GITHUB_WORKSPACE/e2e/arm64-pin-only.txt"
+          fi
+          for run in "${runs[@]}"; do
+            read -r mode shell <<<"$run"
+            echo "::group::${PLUGIN} (${mode}, ${shell})"
+            PIN_MODE="$mode" LOGIN_SHELL="$shell" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
             echo "::endgroup::"
           done
 
-      # Build-free Trivy gates. The single preset forces BUILD_ONLY
-      # (e2e/docker-roundtrip.sh) so no image is ever loaded and `trivy image`
-      # is impossible here — but the plugin's install script is inlined
-      # verbatim into the generated Dockerfile as a quoted heredoc, so the
-      # misconfig and secret scans cover this plugin completely from that one
-      # file. The loop above leaves the `latest` generation on disk; pinned
-      # and latest differ only in version strings, so one scan is enough.
+      # Build-free Trivy gates. The single preset removes each image right
+      # after its rc check, so `trivy image` is not run here — but the
+      # plugin's install script is inlined verbatim into the generated
+      # Dockerfile as a quoted heredoc, so the misconfig and secret scans
+      # cover this plugin completely from that one file. The loop above
+      # leaves its last (latest) generation on disk; the runs differ only in
+      # version strings and the login shell, so one scan is enough.
       # amd64 only: generation is host-independent, so the arm64 leg would
       # produce a byte-identical Dockerfile.
       - name: Trivy misconfig + secret (gating)
         if: matrix.arch == 'amd64'
         run: just trivy-static
 
-  # Stable required-check target: matrix job names vary per run, so branch
-  # protection points at this job instead of individual {plugin}/{arch}
-  # legs. Fails if detect or any build leg failed.
+  # Stable required-check target: matrix job names vary per run, so the
+  # rulesets on develop, main and epic/* require this job instead.
+  # always() so a cancelled run reports a failure instead of a skipped
+  # check, which would count as passing.
   result:
+    name: Plugin E2E result
     needs: [detect, build]
     if: always()
     runs-on: ubuntu-latest
@@ -273,6 +323,7 @@ jobs:
       - name: Gate on detect + build results
         env:
           DETECT_RESULT: ${{ needs.detect.result }}
+          ANY: ${{ needs.detect.outputs.any }}
           BUILD_RESULT: ${{ needs.build.result }}
         run: |
           set -euo pipefail
@@ -280,13 +331,13 @@ jobs:
             echo "plugin-e2e failed: detect=$DETECT_RESULT" >&2
             exit 1
           fi
-          # build is 'skipped' when detect selected nothing — an unrelated
-          # PR that touched no plugin dir and no harness file. That is
-          # expected and benign; only an actual build failure should gate.
-          case "$BUILD_RESULT" in
-            success | skipped) echo "plugin-e2e OK (build=$BUILD_RESULT)" ;;
+          # build is skipped only when detect selected nothing (a PR that
+          # touched no plugin dir and no harness file); any other pairing
+          # means the selected builds did not all succeed.
+          case "$ANY:$BUILD_RESULT" in
+            true:success | false:skipped) echo "plugin-e2e OK (build=$BUILD_RESULT)" ;;
             *)
-              echo "plugin-e2e failed: build=$BUILD_RESULT" >&2
+              echo "plugin-e2e failed: any=$ANY build=$BUILD_RESULT" >&2
               exit 1
               ;;
           esac

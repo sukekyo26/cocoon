@@ -158,15 +158,19 @@ type ContainerSpec struct {
 	DeprecatedOs        string `toml:"os,omitempty" jsonschema:"-"`
 	DeprecatedOsVersion string `toml:"os_version,omitempty" jsonschema:"-"`
 
-	Resources    *Resources          `toml:"resources,omitempty"`
-	Shell        *ContainerShellSpec `toml:"shell,omitempty"`
-	Hosts        map[string]string   `toml:"hosts,omitempty"`
-	DNS          *DNSSpec            `toml:"dns,omitempty"`
-	Sysctls      map[string]any      `toml:"sysctls,omitempty"`
-	Capabilities *CapabilitiesSpec   `toml:"capabilities,omitempty"`
-	SecurityOpt  *SecurityOptSpec    `toml:"security_opt,omitempty"`
-	Sudo         *SudoSpec           `toml:"sudo,omitempty"`
-	Skel         []SkelEntry         `toml:"skel,omitempty"`
+	Resources *Resources          `toml:"resources,omitempty"`
+	Shell     *ContainerShellSpec `toml:"shell,omitempty"`
+	// Env becomes one Dockerfile ENV, seen by every process in the image
+	// (root and docker exec included), unlike Shell.Env which only the
+	// interactive shell rc reads.
+	Env          map[string]string `toml:"env,omitempty"`
+	Hosts        map[string]string `toml:"hosts,omitempty"`
+	DNS          *DNSSpec          `toml:"dns,omitempty"`
+	Sysctls      map[string]any    `toml:"sysctls,omitempty"`
+	Capabilities *CapabilitiesSpec `toml:"capabilities,omitempty"`
+	SecurityOpt  *SecurityOptSpec  `toml:"security_opt,omitempty"`
+	Sudo         *SudoSpec         `toml:"sudo,omitempty"`
+	Skel         []SkelEntry       `toml:"skel,omitempty"`
 
 	// GroupAdd lists supplementary groups (name or numeric GID) the container
 	// user joins, emitted as Compose `group_add:`. Needed because the user runs
@@ -209,18 +213,16 @@ func (c *ContainerSpec) DockerSocketEnabled() bool {
 //   - Language-runtime official images: "node" / "python" / "golang" / "rust"
 //     — library/ namespace. The runtime is pre-installed; cocoon plugins
 //     add tools around it.
-//   - Vendor-published runtime: "denoland/deno" — vendor namespace,
-//     spelled out so the FROM line is unambiguous.
 //
 // Every image is apt-based so the cocoon plugin catalog works the same
 // way across all of them. ubuntu pulls its own archive (archive.ubuntu.com);
-// the other six are Debian-based variants and pull from
+// the others are Debian-based variants and pull from
 // deb.debian.org. apt-mirror rewriting keys off this distinction via the
 // ImageOSFamily classification — see aptMirrorOriginHosts in
 // internal/generate/dockerfile/dockerfile.go.
 //
 //nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
-var SupportedImages = []string{"ubuntu", "debian", "node", "python", "golang", "rust", "denoland/deno"}
+var SupportedImages = []string{"ubuntu", "debian", "node", "python", "golang", "rust"}
 
 // SupportedShells is the closed set of login shells `cocoon init` can pick
 // and that [container.shell].default validates against. The Dockerfile and
@@ -245,11 +247,10 @@ var SupportedImageVersions = map[string][]string{
 	"debian": {"12", "13"}, // 12 (bookworm) is the cocoon default base image; 13 (trixie) selectable.
 	"ubuntu": {"26.04", "24.04", "22.04"},
 	// node lists both the current and the LTS major line, hence four entries.
-	"node":          {"26-bookworm-slim", "26-trixie-slim", "24-bookworm-slim", "24-trixie-slim"},
-	"python":        {"3.14-slim-bookworm", "3.14-slim-trixie"},
-	"golang":        {"1.26-bookworm", "1.26-trixie"},
-	"rust":          {"1.96-bookworm", "1.96-trixie"},
-	"denoland/deno": {"debian-2.8.2"}, // deno ships a single debian variant (no bookworm/trixie split).
+	"node":   {"26-bookworm-slim", "26-trixie-slim", "24-bookworm-slim", "24-trixie-slim"},
+	"python": {"3.14-slim-bookworm", "3.14-slim-trixie"},
+	"golang": {"1.26-bookworm", "1.26-trixie"},
+	"rust":   {"1.96-bookworm", "1.96-trixie"},
 }
 
 // ImageProvidesPlugin marks images that already pre-install a language
@@ -264,25 +265,21 @@ var SupportedImageVersions = map[string][]string{
 //   - "golang" → "go": the go plugin runs `tar -C /usr/local -xzf go.tar.gz`
 //     which directly overwrites the /usr/local/go directory the golang
 //     base image ships, making the base layer dead weight.
-//   - "rust" → "rust": the rust plugin's PATH = "$HOME/.cargo/bin:$PATH"
-//     prepends the user-local cargo dir ahead of the base image's
-//     /usr/local/cargo/bin, so the base toolchain is shadowed and never
-//     used.
-//   - "node" → "node": the node plugin extracts the official tarball into
-//     /usr/local/node and prepends /usr/local/node/bin to PATH, so the
-//     base image's /usr/local/bin/node is shadowed and never used.
-//   - "denoland/deno" → "deno": the deno plugin unzips the binary directly
-//     over /usr/local/bin/deno, overwriting the one the base image ships.
+//   - "rust" → "rust": the rust plugin installs a second toolchain under
+//     ~/.cargo next to the base image's /usr/local/cargo, and which one runs
+//     depends on the shell (interactive shells put the plugin's first).
+//   - "node" → "node": the node plugin extracts a second node into
+//     /usr/local/node next to the base image's /usr/local/bin/node, with
+//     the same split by shell.
 //
 // Other supported images (ubuntu, debian, python) have no matching plugin
 // in the catalog and therefore no conflict to declare here.
 //
 //nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var ImageProvidesPlugin = map[string]string{
-	"golang":        "go",
-	"rust":          "rust",
-	"node":          "node",
-	"denoland/deno": "deno",
+	"golang": "go",
+	"rust":   "rust",
+	"node":   "node",
 }
 
 // ImageOSFamily classifies each SupportedImages entry by underlying distro
@@ -305,13 +302,12 @@ var ImageProvidesPlugin = map[string]string{
 //
 //nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var ImageOSFamily = map[string]string{
-	"ubuntu":        "ubuntu",
-	"debian":        "debian",
-	"node":          "debian",
-	"python":        "debian",
-	"golang":        "debian",
-	"rust":          "debian",
-	"denoland/deno": "debian",
+	"ubuntu": "ubuntu",
+	"debian": "debian",
+	"node":   "debian",
+	"python": "debian",
+	"golang": "debian",
+	"rust":   "debian",
 }
 
 // SkelEntry seeds a file from the build context into /etc/skel so useradd -m

@@ -3,9 +3,12 @@ package plugin_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
@@ -71,6 +74,11 @@ func TestPluginContracts(t *testing.T) {
 		requiresRoot   bool
 		versionCapable bool
 		verify         string // [version].verify; empty = checksum default
+		// upstreamChecksum mirrors [version].upstream_checksum; checked against
+		// the install scripts below.
+		upstreamChecksum bool
+		// sharedChecksum mirrors [version].shared_checksum.
+		sharedChecksum bool
 		firstVolume    string // empty = no volume to assert
 		mustContain    []string
 		mustNotContain []string
@@ -84,19 +92,19 @@ func TestPluginContracts(t *testing.T) {
 	specs := []spec{
 		{
 			id: "android-studio", name: "Android Studio",
-			requiresRoot: true, versionCapable: true, firstVolume: "config",
+			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "config",
 			mustContain: []string{
 				"developer.android.com/studio", "dl.google.com/android/studio/ide-zips",
 				"-linux.tar.gz", "sha256sum -c -", "CHECKSUM_AMD64",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "x86_64 only",
 				"/opt/android-studio", "/usr/local/bin/android-studio",
-				"rm -f /tmp/android-studio.tar.gz", "PIN",
+				"rm -f /tmp/android-studio.tar.gz", "PIN", "cannot verify Android Studio",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
 		{
 			id: "android-sdk", name: "Android SDK",
-			requiresRoot: true, versionCapable: true, firstVolume: "android",
+			requiresRoot: true, versionCapable: true, sharedChecksum: true, firstVolume: "android",
 			mustContain: []string{
 				"android-sdk", "dl.google.com/android/repository", "cmdline-tools",
 				"sdkmanager", "platform-tools", "sha256sum -c -",
@@ -106,8 +114,13 @@ func TestPluginContracts(t *testing.T) {
 				"ANDROID_SDK_EXTRA_PACKAGES", "libpulse0", "libxkbfile1",
 				"--licenses", "yes",
 				"PIN",
+				// latest comes from the stable cmdline-tools;latest package of the
+				// SDK repository XML, not from the /studio HTML.
+				"repository2-3.xml", "cmdline-tools;latest", "channel-0",
+				// 24.0+ exits 0 for an unknown package id; each id must land as a dir.
+				"${pkg//;//}", "exited 0 but did not install",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{"developer.android.com/studio"}, noPlaceholders...), noApiNoJq...),
 		},
 		{
 			id: "aws-cli", name: "AWS CLI v2",
@@ -119,7 +132,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "bun", name: "bun",
 			requiresRoot: false, versionCapable: true, firstVolume: "bun",
 			mustContain: []string{
-				"bun", "BUN_INSTALL", "PATH", "tlsv1.2", "retry 3",
+				"bun", "BUN_INSTALL", `/home/${USERNAME}/.bun/bin`, "tlsv1.2", "retry 3",
 				"bun.sh/install", "bun.com/install",
 				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
 			},
@@ -194,10 +207,12 @@ func TestPluginContracts(t *testing.T) {
 				// binary method (install.binary.sh)
 				"github.com/rtk-ai/rtk", "sha256sum -c -", "checksums.txt",
 				"dpkg --print-architecture",
+				// arm64 takes the static build; the glibc one needs glibc 2.39
+				"aarch64-unknown-linux-musl",
 				// method-aware fail-fast
 				`COCOON_INSTALL_METHOD`,
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{"aarch64-unknown-linux-gnu"}, noPlaceholders...), noApiNoJq...),
 		},
 		{
 			id: "docker-cli", name: "Docker CLI",
@@ -241,7 +256,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id: "flutter", name: "Flutter",
-			requiresRoot: true, versionCapable: true, firstVolume: "pub-cache",
+			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "pub-cache",
 			mustContain: []string{
 				"flutter_infra_release", "FLUTTER_ROOT", "sha256sum -c -",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
@@ -289,14 +304,14 @@ func TestPluginContracts(t *testing.T) {
 			id: "mise", name: "mise",
 			requiresRoot: false, versionCapable: true, firstVolume: "mise",
 			mustContain: []string{
-				"mise", "PATH", "tlsv1.2", "retry 3", "mise.run",
+				"mise", `/home/${USERNAME}/.mise/shims`, "tlsv1.2", "retry 3", "mise.run",
 				"MISE_VERSION", "MISE_DATA_DIR", `"$RC_FILE"`, "LOGIN_SHELL", "mise activate",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
 		{
 			id: "nerd-fonts", name: "Nerd Fonts",
-			requiresRoot: false, versionCapable: true, firstVolume: "fonts",
+			requiresRoot: false, versionCapable: true, sharedChecksum: true, firstVolume: "fonts",
 			mustContain: []string{
 				"Meslo", "retry 3", "fc-cache", "tlsv1.2", ".fonts", "sha256sum -c -", "PIN", "SHA-256.txt",
 			},
@@ -320,15 +335,6 @@ func TestPluginContracts(t *testing.T) {
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
 		{
-			id: "deno", name: "Deno",
-			requiresRoot: true, versionCapable: true, firstVolume: "deno",
-			mustContain: []string{
-				"deno", "DENO_ARCH", "github.com/denoland/deno", "sha256sum -c -", ".sha256sum",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "unzip",
-			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), "api.github.com", "| jq "),
-		},
-		{
 			id: "opentofu", name: "OpenTofu",
 			requiresRoot: true, versionCapable: true, verify: "pgp",
 			mustContain: []string{
@@ -344,7 +350,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "proto", name: "proto",
 			requiresRoot: false, versionCapable: true, firstVolume: "proto",
 			mustContain: []string{
-				"proto", "PROTO_HOME", "PATH",
+				"proto", "PROTO_HOME", `/home/${USERNAME}/.proto/shims`,
 				"tlsv1.2", "retry 3", "moonrepo.dev/install/proto.sh",
 				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
 			},
@@ -354,10 +360,10 @@ func TestPluginContracts(t *testing.T) {
 			id: "rust", name: "Rust",
 			requiresRoot: false, firstVolume: "cargo",
 			mustContain: []string{
-				"rustup", "retry 3", "PATH", "tlsv1.2",
-				`"$RC_FILE"`, "RC_SYNTAX", "env.fish",
+				"rustup", "retry 3", `/home/${USERNAME}/.cargo/bin`, "tlsv1.2",
 			},
-			mustNotContain: []string{`>> ~/.bashrc`},
+			// rustup writes the rc lines itself; a second copy here duplicates them.
+			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "env.fish", "--no-modify-path"},
 		},
 		{
 			id: "kubectl", name: "kubectl",
@@ -451,14 +457,13 @@ func TestPluginContracts(t *testing.T) {
 			id: "uv", name: "uv",
 			requiresRoot: false, versionCapable: true,
 			mustContain: []string{
-				"uv", "PATH", "tlsv1.2", "retry 3", "astral.sh/uv",
-				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
+				"uv", `/home/${USERNAME}/.local/bin`, "tlsv1.2", "retry 3", "astral.sh/uv",
 			},
-			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
+			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`, `"$RC_FILE"`},
 		},
 		{
 			id:           "zig", // metadata.name not asserted (kept loose to mirror old test).
-			requiresRoot: true, versionCapable: true,
+			requiresRoot: true, versionCapable: true, upstreamChecksum: true,
 			mustContain:    []string{"ziglang.org", "retry 3", "sha256sum -c -", ".shasum"},
 			mustNotContain: noPlaceholders,
 		},
@@ -503,6 +508,13 @@ func TestPluginContracts(t *testing.T) {
 			if p.Version.Verify != s.verify {
 				t.Errorf("version.verify = %q, want %q", p.Version.Verify, s.verify)
 			}
+			if p.Version.VerifiesUpstreamChecksum() != s.upstreamChecksum {
+				t.Errorf("version.upstream_checksum = %v, want %v", p.Version.VerifiesUpstreamChecksum(), s.upstreamChecksum)
+			}
+			checkSkipMatchesUpstreamChecksum(t, filepath.Join(pluginsDir, s.id), p)
+			if p.Version.SharesChecksum() != s.sharedChecksum {
+				t.Errorf("version.shared_checksum = %v, want %v", p.Version.SharesChecksum(), s.sharedChecksum)
+			}
 			if s.firstVolume != "" {
 				vols := plugin.GetVolumes([]string{s.id}, map[string]*plugin.Plugin{s.id: p})
 				if len(vols) == 0 {
@@ -516,8 +528,8 @@ func TestPluginContracts(t *testing.T) {
 			content := installScriptCorpus(t, filepath.Join(pluginsDir, s.id), s.id)
 			// Some plugins also ship install_user.sh; concatenate so contract
 			// substrings can live in either file. (plugin.toml is already
-			// folded in by installScriptCorpus so [install.env]-scoped names
-			// like "PATH" / "GOPATH" match.)
+			// folded in by installScriptCorpus so [install.env] names like
+			// "GOPATH" and [install].path dirs match.)
 			if extra, err := os.ReadFile(filepath.Join(pluginsDir, s.id, "install_user.sh")); err == nil {
 				content += "\n" + string(extra)
 			}
@@ -533,6 +545,49 @@ func TestPluginContracts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkSkipMatchesUpstreamChecksum pins [version].upstream_checksum to the
+// install scripts of a plugin whose checksum `cocoon lock` cannot record: a
+// checksum-verified script that may run without $CHECKSUM_<arch> carries the
+// "verification skipped" warning exactly when the plugin does not declare
+// upstream_checksum = true.
+// LIMIT: a text match. A script that skips verification without that warning
+// passes; the per-plugin upstreamChecksum column makes the call explicit.
+func checkSkipMatchesUpstreamChecksum(t *testing.T, dir string, p *plugin.Plugin) {
+	t.Helper()
+	if !p.Version.VersionCapable || !p.Version.VerifiesByChecksum() || p.Version.Source.ResolvesChecksum() {
+		return
+	}
+	for name := range p.Install.Methods {
+		if name == "installer" || name == "apt" {
+			continue
+		}
+		body, err := os.ReadFile(filepath.Join(dir, "install."+name+".sh")) //nolint:gosec // catalog file
+		if err != nil {
+			t.Fatalf("read install.%s.sh: %v", name, err)
+		}
+		skips := strings.Contains(string(body), "verification skipped")
+		if skips == p.Version.VerifiesUpstreamChecksum() {
+			t.Errorf("install.%s.sh: has \"verification skipped\" = %v, but upstream_checksum = %v",
+				name, skips, p.Version.VerifiesUpstreamChecksum())
+		}
+	}
+}
+
+// TestAndroidStudioFailsClosedBeforeDownload pins that the install script
+// stops on a missing checksum before the ~1.5 GB download, not after it.
+func TestAndroidStudioFailsClosedBeforeDownload(t *testing.T) {
+	t.Parallel()
+	body, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "android-studio", "install.archive.sh"))
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	stop := strings.Index(string(body), "cannot verify Android Studio")
+	download := strings.Index(string(body), "-o /tmp/android-studio.tar.gz")
+	if stop < 0 || download < 0 || stop > download {
+		t.Errorf("the fail-closed exit (at %d) must come before the download (at %d)", stop, download)
 	}
 }
 
@@ -649,4 +704,131 @@ func repoRoot(t *testing.T) string {
 		t.Fatalf("getwd: %v", err)
 	}
 	return filepath.Clean(filepath.Join(wd, "..", ".."))
+}
+
+// TestInstallersLeaveRCToPlugin pins that each upstream installer which would
+// edit the rc file itself is run so it does not, on every branch (PIN set or
+// not): the plugin's own rc lines must stay the only ones.
+func TestInstallersLeaveRCToPlugin(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	cases := []struct {
+		id, pipe string
+		want     int
+	}{
+		{"bun", `| PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL" bash`, 2},
+		{"uv", `| UV_NO_MODIFY_PATH=1 bash`, 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
+			t.Parallel()
+			b, err := os.ReadFile(filepath.Join(pluginsDir, tc.id, "install.installer.sh"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Count(string(b), tc.pipe); got != tc.want {
+				t.Errorf("%s: %q appears %d times, want %d (one per installer call)", tc.id, tc.pipe, got, tc.want)
+			}
+			if got := strings.Count(string(b), "| bash"); got != 0 {
+				t.Errorf("%s: %d installer call(s) piped to a bare bash", tc.id, got)
+			}
+		})
+	}
+}
+
+// TestInstallScriptsLeavePATHToInstallPath pins that no catalog script adds to
+// PATH from the rc file: cocoon owns the order of [install].path dirs (ENV
+// behind the image's PATH, the rc in front), and a script's own rc line
+// would add a second copy outside that order.
+func TestInstallScriptsLeavePATHToInstallPath(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	scripts, err := filepath.Glob(filepath.Join(pluginsDir, "*", "install*.sh"))
+	require.NoError(t, err)
+	require.NotEmpty(t, scripts)
+	rcPath := regexp.MustCompile(`export PATH=|set -gx PATH\b|fish_add_path\b`)
+	for _, s := range scripts {
+		b, err := os.ReadFile(s)
+		require.NoError(t, err)
+		for i, line := range strings.Split(string(b), "\n") {
+			if rcPath.MatchString(line) {
+				rel, err := filepath.Rel(pluginsDir, s)
+				require.NoError(t, err)
+				t.Errorf("%s:%d writes PATH for the rc file; declare it in [install].path: %s", rel, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
+}
+
+// TestCatalogInstallEnvLeavesNPMPrefixToUser pins that no catalog plugin
+// sets npm's prefix in [install.env]: that becomes a Dockerfile ENV, which
+// root sees too, so root's `npm install -g` would write root-owned files
+// into the user's ~/.npm-global (lair#89). node puts it in ~/.npmrc instead.
+func TestCatalogInstallEnvLeavesNPMPrefixToUser(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	entries, err := filepath.Glob(filepath.Join(pluginsDir, "*", "plugin.toml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
+	for _, e := range entries {
+		p, err := plugin.Load(e)
+		require.NoError(t, err, e)
+		for k := range p.Install.Env {
+			if strings.EqualFold(k, "NPM_CONFIG_PREFIX") {
+				t.Errorf("%s: [install.env] sets %s; write prefix= to the user's ~/.npmrc in install_user.sh", e, k)
+			}
+		}
+	}
+}
+
+// TestCatalogRefreshVolumes pins which catalog plugins refresh a volume from
+// the image. Only plugins whose tool binary lives in the volume belong here;
+// self-updating trees (rust's toolchains) or user package dirs (node's
+// ~/.npm-global) would mix files of two versions if overwritten.
+func TestCatalogRefreshVolumes(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	entries, err := filepath.Glob(filepath.Join(pluginsDir, "*", "plugin.toml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
+	got := map[string][]string{}
+	for _, e := range entries {
+		p, err := plugin.Load(e)
+		require.NoError(t, err, e)
+		if len(p.Install.RefreshVolumes) > 0 {
+			got[filepath.Base(filepath.Dir(e))] = p.Install.RefreshVolumes
+		}
+	}
+	want := map[string][]string{
+		"bun":        {"/home/${USERNAME}/.bun"},
+		"proto":      {"/home/${USERNAME}/.proto"},
+		"nerd-fonts": {"/home/${USERNAME}/.fonts"},
+	}
+	require.Equal(t, want, got)
+}
+
+// TestCatalogScriptsReadOwnArchChecksum pins that no catalog install script
+// falls back from one architecture's checksum to the other's
+// (${CHECKSUM_ARM64:-$CHECKSUM_AMD64}): a plugin whose file is the same on
+// every architecture declares shared_checksum instead, and cocoon gen passes
+// the value on both halves, so the advisory and the script cannot disagree.
+func TestCatalogScriptsReadOwnArchChecksum(t *testing.T) {
+	t.Parallel()
+	fallback := regexp.MustCompile(`\$\{CHECKSUM_(AMD64|ARM64):-\$\{?CHECKSUM_`)
+	scripts, err := filepath.Glob(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "*", "install*.sh"))
+	if err != nil {
+		t.Fatalf("glob: %v", err)
+	}
+	if len(scripts) == 0 {
+		t.Fatal("no catalog install scripts found")
+	}
+	for _, path := range scripts {
+		body, err := os.ReadFile(path) //nolint:gosec // catalog file
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		if loc := fallback.FindString(string(body)); loc != "" {
+			t.Errorf("%s: %q reads the other architecture's checksum; declare shared_checksum = true in plugin.toml instead", path, loc)
+		}
+	}
 }

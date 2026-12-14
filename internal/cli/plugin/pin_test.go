@@ -526,3 +526,120 @@ func TestPin_MethodMismatchedNameListsDeclared(t *testing.T) {
 		t.Errorf("err should list declared methods, got: %v", err)
 	}
 }
+
+// --write --method on a cocoon.toml whose [plugins].methods is an inline
+// table must refuse with ErrUsage, say which key and line to rewrite, and
+// leave the file byte-for-byte unchanged (lair#111: it used to append a
+// second [plugins.methods] and report success).
+//
+//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
+func TestPin_WriteRefusesInlineMethods(t *testing.T) {
+	home := withIsolatedHome(t)
+	seedMethodPlugin(t, home)
+	dir := t.TempDir()
+	original := "[plugins]\nenable = [\"multi-method\"]\nmethods = { multi-method = \"official\" }\n"
+	path := seedWorkspace(t, dir, original)
+	t.Chdir(dir)
+
+	_, _, err := runPinCmd(t, "multi-method", "1.2.3", "--method", "binary", "--write")
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	for _, want := range []string{"[plugins.methods]", "line 3"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err should mention %q: %v", want, err)
+		}
+	}
+	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	if rerr != nil {
+		t.Fatalf("read: %v", rerr)
+	}
+	if string(got) != original {
+		t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
+	}
+}
+
+// --write on a file that is not valid TOML must refuse with ErrUsage and
+// leave it unchanged instead of editing it line by line.
+//
+//nolint:paralleltest // t.Chdir mutates process cwd.
+func TestPin_WriteRefusesInvalidTOML(t *testing.T) {
+	withIsolatedHome(t)
+	dir := t.TempDir()
+	original := "[plugins]\nenable = [\"go\"\n"
+	path := seedWorkspace(t, dir, original)
+	t.Chdir(dir)
+
+	_, _, err := runPinCmd(t, "go", "1.23.4", "--write")
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	if !strings.Contains(err.Error(), "not valid TOML") {
+		t.Errorf("err should say the file is not valid TOML: %v", err)
+	}
+	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	if rerr != nil {
+		t.Fatalf("read: %v", rerr)
+	}
+	if string(got) != original {
+		t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
+	}
+}
+
+// The refusal names the line and the form to write in the user's language:
+// the whole sentence comes from the catalog, not only its frame.
+//
+//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
+func TestPin_WriteRefusalIsLocalized(t *testing.T) {
+	home := withIsolatedHome(t)
+	t.Setenv("WORKSPACE_LANG", "ja")
+	seedMethodPlugin(t, home)
+	dir := t.TempDir()
+	seedWorkspace(t, dir, "[plugins]\nenable = [\"multi-method\"]\nmethods = { multi-method = \"official\" }\n")
+	t.Chdir(dir)
+
+	_, _, err := runPinCmd(t, "multi-method", "1.2.3", "--method", "binary", "--write")
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	want := "3 行目が [plugins].methods をインラインの表で書いています。中身を [plugins.methods] の見出しの下に"
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("err should contain %q: %v", want, err)
+	}
+}
+
+// TestPin_WriteTellsToRelockWhenLockExists pins that pin --write asks for
+// cocoon lock when the project has a lock file (cocoon gen stops until the lock
+// records the new pin) and stays quiet without one.
+//
+//nolint:paralleltest // t.Chdir mutates process cwd.
+func TestPin_WriteTellsToRelockWhenLockExists(t *testing.T) {
+	const ws = "[container]\nservice_name = \"dev\"\nusername = \"dev\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n\n" +
+		"[plugins]\nenable = [\"go\"]\n"
+	const hint = "Run `cocoon lock` next"
+	for _, withLock := range []bool{true, false} {
+		name := "no_lock"
+		if withLock {
+			name = "with_lock"
+		}
+		t.Run(name, func(t *testing.T) {
+			withIsolatedHome(t)
+			t.Setenv("WORKSPACE_LANG", "en")
+			dir := t.TempDir()
+			seedWorkspace(t, dir, ws)
+			if withLock {
+				if err := os.WriteFile(filepath.Join(dir, "cocoon.lock"), []byte("lock_version = 1\ninputs_hash = 'x'\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Chdir(dir)
+			stdout, stderr, err := runPinCmd(t, "go", "1.23.4", "--write")
+			if err != nil {
+				t.Fatalf("pin --write: err=%v stderr=%s", err, stderr)
+			}
+			if got := strings.Contains(stdout+stderr, hint); got != withLock {
+				t.Errorf("hint shown = %v, want %v\nstdout:\n%s", got, withLock, stdout)
+			}
+		})
+	}
+}

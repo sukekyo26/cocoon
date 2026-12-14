@@ -92,6 +92,32 @@ os_version = "24.04"`,
 	}
 }
 
+// TestValidate_LegacyOsVersionOnlyListsImages covers os_version without os:
+// the migration snippet's image placeholder lists every supported image.
+func TestValidate_LegacyOsVersionOnlyListsImages(t *testing.T) {
+	t.Parallel()
+	body := strings.ReplaceAll(
+		minimalWorkspace(),
+		`image = "ubuntu"
+image_version = "24.04"`,
+		`os_version = "24.04"`,
+	)
+	err := loadWS(t, body)
+	var v *config.ValidationError
+	require.ErrorAs(t, err, &v)
+	var got *config.FieldError
+	for i := range v.Errors {
+		if v.Errors[i].Code == "err_field_os_version_migration" {
+			got = &v.Errors[i]
+			break
+		}
+	}
+	require.NotNilf(t, got, "no os migration error in: %v", v.Errors)
+	msg := got.Localize(i18n.English())
+	require.Contains(t, msg, `image = "<fill in: ubuntu | debian | node | python | golang | rust>"`)
+	require.Contains(t, msg, `image_version = "24.04"`)
+}
+
 // TestValidate_LegacyOsSuppressesImageErrors verifies that when the legacy
 // `os` / `os_version` fields are present (and image / image_version are
 // therefore missing), the migration error is the only container-image
@@ -134,7 +160,7 @@ func TestValidate_DuplicatePlugins(t *testing.T) {
 	require.Contains(t, v.Error(), "duplicate")
 }
 
-// TestValidate_ImageWhitelist exercises validateImage across all seven
+// TestValidate_ImageWhitelist exercises validateImage across all
 // supported images and every entry in their per-image SupportedImageVersions
 // list. The point is two-fold: catch a future SupportedImageVersions edit
 // that desynchronises from validateImage's lookup, and catch a future
@@ -193,6 +219,12 @@ func TestValidate_ImageRejected(t *testing.T) {
 			name:        "unknown_image",
 			imageLine:   `image = "alpine"`,
 			versionLine: `image_version = "3.20"`,
+			mustContain: "image must be one of",
+		},
+		{
+			name:        "removed_image_denoland_deno",
+			imageLine:   `image = "denoland/deno"`,
+			versionLine: `image_version = "debian-2.8.2"`,
 			mustContain: "image must be one of",
 		},
 		{
@@ -256,7 +288,6 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 		{"golang", "1.99-bookworm"},   // hypothetical future minor
 		{"node", "27-bookworm-slim"},  // hypothetical future major
 		{"python", "3.15-slim-bookworm"},
-		{"denoland/deno", "debian-2.7.99"},
 		{"ubuntu", "27.04"},
 	}
 	for _, tc := range cases {
@@ -278,8 +309,7 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 // that rejects workspace.toml files combining a language-runtime base
 // image with the matching cocoon plugin. The conflict pairs come from
 // ImageProvidesPlugin (image="golang" ↔ plugin "go", image="rust" ↔
-// plugin "rust", image="node" ↔ plugin "node", image="denoland/deno" ↔
-// plugin "deno"); other combinations (image="python" + uv plugin,
+// plugin "rust", image="node" ↔ plugin "node"); other combinations (image="python" + uv plugin,
 // image="ubuntu" + go plugin) must remain accepted because they
 // coexist cleanly.
 func TestValidate_ImagePluginConflict(t *testing.T) {
@@ -312,13 +342,6 @@ func TestValidate_ImagePluginConflict(t *testing.T) {
 			enable:      `["node"]`,
 			wantErr:     true,
 			mustContain: `image = "node" already provides node`,
-		},
-		{
-			name:  "deno_image_plus_deno_plugin",
-			image: "denoland/deno", version: "debian-2.7.14",
-			enable:      `["deno"]`,
-			wantErr:     true,
-			mustContain: `image = "denoland/deno" already provides deno`,
 		},
 		{
 			name:  "ubuntu_image_plus_go_plugin_ok",
@@ -734,14 +757,14 @@ func TestValidate_ContainerCapabilitiesRejectsAddDropConflict(t *testing.T) {
 
 func TestValidate_ContainerCapabilitiesRejectsEntrypointRequiredDrop(t *testing.T) {
 	t.Parallel()
-	for _, cap := range []string{
+	for _, capName := range []string{
 		"ALL", "CHOWN", "SETUID", "SETGID",
 		"CAP_CHOWN", "CAP_SETUID", "CAP_SETGID",
 	} {
-		t.Run(cap, func(t *testing.T) {
+		t.Run(capName, func(t *testing.T) {
 			t.Parallel()
 			body := minimalWorkspace() +
-				"\n[container.capabilities]\ndrop = [\"" + cap + "\"]\n"
+				"\n[container.capabilities]\ndrop = [\"" + capName + "\"]\n"
 			err := loadWS(t, body)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot be dropped")
@@ -1094,15 +1117,6 @@ func TestValidate_MountEmptySource(t *testing.T) {
 	require.Contains(t, err.Error(), "source must not be empty")
 }
 
-func TestValidate_MountRelativeTarget(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[mounts]]\nsource = \"./local/path\"\ntarget = \"relative/path\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "target must be an absolute path")
-}
-
 func TestValidate_MountAccepts(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
@@ -1117,28 +1131,93 @@ func TestValidate_MountTargetAcceptsUsernamePlaceholder(t *testing.T) {
 	require.NoError(t, loadWS(t, body))
 }
 
-func TestValidate_MountTargetRejectsUnsafeChars(t *testing.T) {
+// TestValidate_ContainerPaths runs one table of container paths through every
+// entry that writes one unquoted into the Dockerfile or the compose file, so
+// an entry that skips the shared check fails here.
+func TestValidate_ContainerPaths(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name   string
-		target string
+	entries := []struct {
+		name string
+		toml func(v string) string
+		loc  []string
 	}{
-		{"double-quote", `/etc/foo"bar`},
-		{"backtick", "/etc/foo`bar"},
-		{"bare-dollar", "/etc/$HOME/x"},
-		{"colon", "/etc/foo:bar"},
-		{"newline", "/etc/foo\nRUN echo pwned"},
-		{"space", "/etc/foo bar"},
+		{
+			"volumes", func(v string) string { return "\n[volumes]\nv = " + v + "\n" },
+			[]string{"volumes", "v"},
+		},
+		{
+			"mounts", func(v string) string { return "\n[[mounts]]\nsource = \"./local\"\ntarget = " + v + "\n" },
+			[]string{"mounts", "0", "target"},
+		},
+		{"sidecar-volumes", func(v string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[services.app.volumes]\nv = " + v + "\n"
+		}, []string{"services", "app", "volumes", "v"}},
+		{"sidecar-mounts", func(v string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[[services.app.mounts]]\nsource = \"./x\"\ntarget = " + v + "\n"
+		}, []string{"services", "app", "mounts", "0", "target"}},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			body := minimalWorkspace() +
-				"\n[[mounts]]\nsource = \"./local\"\ntarget = " + tomlString(tc.target) + "\n"
-			err := loadWS(t, body)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "target may contain only")
-		})
+	const (
+		abs   = "err_field_container_path_absolute"
+		empty = "err_field_container_path_empty_segment"
+		chars = "err_field_container_path_charset"
+		dot   = "err_field_container_path_dot_segment"
+	)
+	cases := []struct {
+		value string
+		code  string // "" = accepted
+	}{
+		{"/home/${USERNAME}/.my-tool", ""},
+		{"/opt/data", ""},
+		{"/etc", ""},
+		{"/var/lib/postgresql/data", ""},
+		{"/home/${USERNAME}/x/", ""},
+		{"/home/${USERNAME}x", ""},
+		{"/home/${USERNAME}/.a..b", ""},
+		{"/home/${USERNAME}/v+p", ""},
+		{"relative/dir", abs},
+		{"", abs},
+		{"~/x", abs},
+		{"$HOME/x", abs},
+		{"/", empty},
+		{"//x", empty},
+		{"/x//", empty},
+		{"/a//b", empty},
+		{"/home/${USERNAME}/a b", chars},
+		{"/x\ty", chars},
+		{"/x;y", chars},
+		{`/x"y`, chars},
+		{"/x'y", chars},
+		{"/x`y", chars},
+		{`/x\y`, chars},
+		{"/x*", chars},
+		{"/x\nRUN touch /tmp/p", chars},
+		{"/home/$HOME/d", chars},
+		{"/home/${HOME}/d", chars},
+		{"/home/${USERNAME:-dev}/d", chars},
+		{"/c:ro", chars},
+		{"/home/${USERNAME}/../srv", dot},
+		{"/home/./x", dot},
+		{"/x/.", dot},
+		{"/x/..", dot},
+		{"/x/./", dot},
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.value)))
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, e.loc, verr.Errors[0].Loc)
+				require.Equal(t, []any{tc.value}, verr.Errors[0].Args)
+			})
+		}
 	}
 }
 
@@ -1684,4 +1763,124 @@ func TestValidate_PasswordSudoVsNoNewPrivileges(t *testing.T) {
 		}
 	}
 	require.Truef(t, found, "expected a container.sudo.mode mutual-exclusion error, got: %v", v.Errors)
+}
+
+// TestValidate_ContainerEnv pins the [container.env] rules: values become a
+// Dockerfile ENV, so anything the build cannot expand (runtime-only variables,
+// command substitution, ~) or that would break the quoted ENV line is
+// rejected, and a PATH must keep the image's PATH.
+func TestValidate_ContainerEnv(t *testing.T) {
+	t.Parallel()
+	const (
+		codeRuntimeVar = "err_field_container_env_value_runtime_var"
+		codeCommand    = "err_field_container_env_value_command"
+		codeTilde      = "err_field_container_env_value_tilde"
+		codeUnsafe     = "err_field_map_value_unsafe_char"
+		codeReplace    = "err_field_container_env_path_replaces"
+		codeReserved   = "err_field_container_env_key_reserved"
+		codeKey        = "err_field_map_key_pattern"
+		codeBrace      = "err_field_container_env_value_brace"
+	)
+	// raw, when set, is the TOML literal of the value: strconv.Quote
+	// writes control chars as \xNN, which TOML rejects.
+	cases := []struct {
+		name, key, value, raw, code string
+	}{
+		{name: "append-path", key: "PATH", value: "$PATH:/home/${USERNAME}/bin"},
+		{name: "braced-path", key: "PATH", value: "${PATH}:/x"},
+		{name: "prepend-path", key: "PATH", value: "/opt/x/bin:$PATH"},
+		{name: "homebrew-prefix", key: "TOOL_DIR", value: "$HOMEBREW_PREFIX/bin"},
+		{name: "username", key: "TOOL_DIR", value: "/home/$USERNAME/x"},
+		{name: "braced-username", key: "TOOL_DIR", value: "/home/${USERNAME}/x"},
+		{name: "plain", key: "lower_case", value: "plain text"},
+		{name: "empty", key: "EMPTY", value: ""},
+		{name: "home", key: "TOOL_DIR", value: "$HOME/x", code: codeRuntimeVar},
+		{name: "braced-home", key: "TOOL_DIR", value: "${HOME}/x", code: codeRuntimeVar},
+		{name: "home-default", key: "TOOL_DIR", value: "${HOME:-/root}/x", code: codeRuntimeVar},
+		{name: "user", key: "TOOL_DIR", value: "/home/$USER/x", code: codeRuntimeVar},
+		{name: "braced-user", key: "TOOL_DIR", value: "/home/${USER}/x", code: codeRuntimeVar},
+		{name: "command", key: "UID_DIR", value: "/run/$(id -u)", code: codeCommand},
+		{name: "backtick", key: "UID_DIR", value: "/run/`id -u`", code: codeCommand},
+		{name: "leading-tilde", key: "TOOL_DIR", value: "~/x", code: codeTilde},
+		{name: "path-tilde", key: "PATH", value: "$PATH:~/bin", code: codeTilde},
+		{name: "quote", key: "TOOL_DIR", value: `a"b`, code: codeUnsafe},
+		{name: "backslash", key: "TOOL_DIR", value: `a\b`, code: codeUnsafe},
+		{name: "newline", key: "TOOL_DIR", value: "a\nRUN id", code: codeUnsafe},
+		{name: "carriage-return", key: "TOOL_DIR", value: "a\rb", code: codeUnsafe},
+		{name: "path-replaced", key: "PATH", value: "/home/${USERNAME}/bin", code: codeReplace},
+		{name: "path-lookalike", key: "PATH", value: "$PATHS:/x", code: codeReplace},
+		{name: "tab", key: "TOOL_DIR", raw: `"a\tb"`},
+		{name: "nul", key: "TOOL_DIR", raw: `"a\u0000b"`, code: codeUnsafe},
+		{name: "c0", key: "TOOL_DIR", raw: `"a\u0001b"`, code: codeUnsafe},
+		{name: "del", key: "TOOL_DIR", raw: `"a\u007fb"`, code: codeUnsafe},
+		{name: "default-modifier", key: "PATH", value: "${PATH:-/usr/bin}:/x"},
+		{name: "alt-modifier", key: "TOOL_FLAGS", value: "${TOOL_FLAGS:+$TOOL_FLAGS }-v"},
+		{name: "unclosed-brace", key: "PATH", value: "${PATH", code: codeBrace},
+		{name: "unclosed-modifier", key: "PATH", value: "$PATH:${X:-/a", code: codeBrace},
+		{name: "empty-brace", key: "TOOL_DIR", value: "${}/x", code: codeBrace},
+		{name: "digit-brace", key: "TOOL_DIR", value: "${1}/x", code: codeBrace},
+		{name: "other-modifier", key: "TOOL_DIR", value: "${X#pre}", code: codeBrace},
+		{name: "key-home", key: "HOME", value: "/x", code: codeReserved},
+		{name: "key-username", key: "USERNAME", value: "other", code: codeReserved},
+		{name: "key-user", key: "USER", value: "x", code: codeReserved},
+		{name: "key-cocoon", key: "COCOON_X", value: "x", code: codeReserved},
+		{name: "key-digit", key: "1BAD", value: "x", code: codeKey},
+		{name: "key-dash", key: "BAD-KEY", value: "x", code: codeKey},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			lit := tc.raw
+			if lit == "" {
+				lit = tomlQuote(tc.value)
+			}
+			body := minimalWorkspace() + "\n[container.env]\n" +
+				tomlQuote(tc.key) + " = " + lit + "\n"
+			err := loadWS(t, body)
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"container", "env", tc.key}, verr.Errors[0].Loc)
+		})
+	}
+}
+
+// TestValidate_ContainerEnvLoads pins that [container.env] decodes into
+// ContainerSpec.Env next to an unrelated [container.shell.env].
+func TestValidate_ContainerEnvLoads(t *testing.T) {
+	t.Parallel()
+	body := minimalWorkspace() +
+		"\n[container.shell.env]\nPATH = \"$HOME/bin:$PATH\"\n" +
+		"\n[container.env]\nPATH = \"$PATH:/home/${USERNAME}/bin\"\nB = \"2\"\n"
+	tmp := t.TempDir() + "/ws.toml"
+	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+	ws, err := config.LoadWorkspace(tmp)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"PATH": "$PATH:/home/${USERNAME}/bin", "B": "2"}, ws.Container.Env)
+	require.Equal(t, "$HOME/bin:$PATH", ws.Container.Shell.Env["PATH"])
+}
+
+// TestValidate_ContainerEnvMessagesLocalized pins that every [container.env]
+// code renders from both catalogs instead of falling back to the key.
+func TestValidate_ContainerEnvMessagesLocalized(t *testing.T) {
+	t.Parallel()
+	body := minimalWorkspace() + "\n[container.env]\n" +
+		"A = \"$HOME/x\"\nB = \"$(id)\"\nC = \"~/x\"\nD = \"${X\"\nHOME = \"/x\"\nPATH = \"/x\"\n"
+	err := loadWS(t, body)
+	var verr *config.ValidationError
+	require.ErrorAs(t, err, &verr)
+	require.Len(t, verr.Errors, 6)
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		cat := i18n.New(lang)
+		for _, fe := range verr.Errors {
+			msg := fe.Localize(cat)
+			require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
+			require.NotEmpty(t, msg)
+		}
+	}
 }

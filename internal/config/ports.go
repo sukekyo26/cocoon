@@ -333,11 +333,11 @@ func validateLongFormPortFields(a *Accumulator, m map[string]any, idx string) {
 func validateIntPortField(a *Accumulator, v any, idx, key string) {
 	n, parsed := intField(v)
 	if !parsed {
-		a.AddCode("err_portfld_must_be_integer", []any{key}, "forward", idx, key)
+		a.AddCode("err_portfld_must_be_integer", nil, "forward", idx, key)
 		return
 	}
 	if n < portMin || n > portMax {
-		a.AddCode("err_portfld_must_be_in_range", []any{key, portMin, portMax},
+		a.AddCode("err_portfld_must_be_in_range", []any{portMin, portMax},
 			"forward", idx, key)
 	}
 }
@@ -388,7 +388,7 @@ func validateLongFormStringField(
 		return
 	}
 	if _, present := m[name]; present {
-		a.AddCode("err_portfld_long_form_value_string", []any{name}, "forward", idx, name)
+		a.AddCode("err_portfld_long_form_value_string", nil, "forward", idx, name)
 	}
 }
 

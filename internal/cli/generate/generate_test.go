@@ -81,7 +81,7 @@ packages = []
 					"IMAGE=ubuntu", "IMAGE_VERSION=24.04",
 				}, mustNotContain: []string{"UID=", "GID=", "DOCKER_GID="}},
 				{path: ".devcontainer/docker-entrypoint.sh", mustContain: []string{
-					"#!/bin/bash", "$HOME/.image-local", "setpriv",
+					"#!/bin/bash", "$HOME\"/.image-sync/stamps/", "setpriv",
 				}},
 				{path: ".devcontainer/manage.sh", mustContain: []string{
 					"#!/usr/bin/env bash", "prune-cache",

@@ -58,7 +58,8 @@ func TestGenerate_DeduplicatesSharedPluginVolumePathSilently(t *testing.T) {
 	if n := strings.Count(got, "\n  "+wantVol+":\n"); n != 1 {
 		t.Errorf("volume definition %q appears %d time(s), want 1:\n%s", wantVol, n, got)
 	}
-	if n := strings.Count(got, wantVol+":"+sharedPath); n != 1 {
-		t.Errorf("mount %q appears %d time(s), want 1:\n%s", wantVol+":"+sharedPath, n, got)
+	wantMount := wantVol + ":/home/u/.config"
+	if n := strings.Count(got, wantMount); n != 1 {
+		t.Errorf("mount %q appears %d time(s), want 1:\n%s", wantMount, n, got)
 	}
 }

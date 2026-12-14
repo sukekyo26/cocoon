@@ -2,27 +2,27 @@
 package initcli
 
 import (
+	"io/fs"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
-	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
 // TestImagePathFixApplies_MatchesLanguageImagesOnly pins that the gate
-// covers exactly the language base images (node, python, golang, rust,
-// denoland/deno) and nothing else in SupportedImages.
+// covers exactly the language base images (node, python, golang, rust)
+// and nothing else in SupportedImages.
 func TestImagePathFixApplies_MatchesLanguageImagesOnly(t *testing.T) {
 	t.Parallel()
 	wantApply := map[string]bool{
-		"ubuntu":        false,
-		"debian":        false,
-		"node":          true,
-		"python":        true,
-		"golang":        true,
-		"rust":          true,
-		"denoland/deno": true,
+		"ubuntu": false,
+		"debian": false,
+		"node":   true,
+		"python": true,
+		"golang": true,
+		"rust":   true,
 	}
 	for image, want := range wantApply {
 		if got := imagePathFixApplies(image); got != want {
@@ -38,22 +38,63 @@ func TestImagePathFixApplies_MatchesLanguageImagesOnly(t *testing.T) {
 	}
 }
 
+// TestImagePathFixSkel_OnlyNodeSeedsNpmrc pins that the node fix, and only
+// it, seeds ~/.npmrc with npm's prefix, and that turning the fix off drops
+// the file: the prefix must not ride an env var (lair#91).
+func TestImagePathFixSkel_OnlyNodeSeedsNpmrc(t *testing.T) {
+	t.Parallel()
+	want := &pathFixSkel{Source: ".cocoon/skel/npmrc", Target: ".npmrc", Content: "prefix=${HOME}/.npm-global\n"}
+	for image := range imagePathFixes {
+		got := imagePathFixSkelFor(image, true)
+		switch {
+		case image == "node":
+			if got == nil || *got != *want {
+				t.Errorf("node skel = %+v, want %+v", got, want)
+			}
+		case got != nil:
+			t.Errorf("%s skel = %+v, want nil", image, got)
+		}
+	}
+	if got := imagePathFixSkelFor("node", false); got != nil {
+		t.Errorf("node skel with the fix off = %+v, want nil", got)
+	}
+}
+
+// TestNpmrcPrefixLineMatchesNodePlugin keeps the two writers of ~/.npmrc on
+// the same line: the node image's skel file and the node plugin's
+// install_user.sh.
+func TestNpmrcPrefixLineMatchesNodePlugin(t *testing.T) {
+	t.Parallel()
+	catalogFS, err := plugin.CatalogFS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := fs.ReadFile(catalogFS, "node/install_user.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "'" + npmrcPrefixLine + "'"; !strings.Contains(string(body), want) {
+		t.Errorf("node/install_user.sh does not write %s\n--- got ---\n%s", want, body)
+	}
+}
+
 // TestImagePathFixFor_KeyShape pins the per-image schema (which env
-// keys, which Command). Catches accidental key renames (e.g.
-// CARGO_INSTALL_ROOT → CARGO_HOME) and command-name drift in the
+// keys in each table, which Command). Catches accidental key renames (e.g.
+// CARGO_INSTALL_ROOT → CARGO_HOME), an install root drifting back into the
+// interactive-only [container.shell.env], and command-name drift in the
 // auto-comment.
 func TestImagePathFixFor_KeyShape(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		image    string
-		wantKeys []string
-		wantCmd  string
+		image       string
+		wantKeys    []string
+		wantEnvKeys []string
+		wantCmd     string
 	}{
-		{"node", []string{"NPM_CONFIG_PREFIX", "PATH"}, "npm install -g <pkg>"},
-		{"python", []string{"PATH"}, "pip install --user <pkg>"},
-		{"golang", []string{"PATH"}, "go install <pkg>@latest"},
-		{"rust", []string{"CARGO_INSTALL_ROOT", "PATH"}, "cargo install <pkg>"},
-		{"denoland/deno", []string{"PATH"}, "deno install <script>"},
+		{"node", []string{"PATH"}, []string{"PATH"}, "npm install -g <pkg>"},
+		{"python", []string{"PATH"}, []string{"PATH"}, "pip install --user <pkg>"},
+		{"golang", []string{"PATH"}, []string{"GOPATH", "PATH"}, "go install <pkg>@latest"},
+		{"rust", []string{"PATH"}, []string{"CARGO_INSTALL_ROOT", "PATH"}, "cargo install <pkg>"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.image, func(t *testing.T) {
@@ -70,6 +111,13 @@ func TestImagePathFixFor_KeyShape(t *testing.T) {
 				t.Errorf("Entry keys = %v, want %v (order matters — workspace.toml emit order)",
 					gotKeys, tc.wantKeys)
 			}
+			gotEnvKeys := make([]string, len(fix.ContainerEnv))
+			for i, e := range fix.ContainerEnv {
+				gotEnvKeys[i] = e.Key
+			}
+			if !equalStringSlices(gotEnvKeys, tc.wantEnvKeys) {
+				t.Errorf("ContainerEnv keys = %v, want %v", gotEnvKeys, tc.wantEnvKeys)
+			}
 		})
 	}
 }
@@ -81,7 +129,7 @@ func TestImagePathFixFor_KeyShape(t *testing.T) {
 // in user shells unchanged.
 func TestImagePathFixFor_ValuesUseHomeAndPATHReferences(t *testing.T) {
 	t.Parallel()
-	for _, image := range []string{"node", "python", "golang", "rust", "denoland/deno"} {
+	for _, image := range []string{"node", "python", "golang", "rust"} {
 		fix := imagePathFixFor(image)
 		for _, e := range fix.Entries {
 			if e.Key == "PATH" {
@@ -127,6 +175,47 @@ func endsWith(s, suffix string) bool {
 func startsWithHome(s string) bool {
 	const prefix = "$HOME"
 	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
+}
+
+// TestImagePathFix_ContainerEnvPointsIntoVolume pins the [container.env]
+// shape that makes every shell install into the volume: an install root is
+// a literal /home/${USERNAME}/ path (not empty, not $HOME, which the build
+// leaves empty), it is one of the fix's volumes, and PATH appends its bin
+// dir. An image without an install root still appends a /home/${USERNAME}/
+// bin dir to PATH.
+func TestImagePathFix_ContainerEnvPointsIntoVolume(t *testing.T) {
+	t.Parallel()
+	const home = "/home/${USERNAME}/"
+	for image, fix := range imagePathFixes {
+		t.Run(image, func(t *testing.T) {
+			t.Parallel()
+			env := map[string]string{}
+			for _, e := range fix.ContainerEnv {
+				env[e.Key] = e.Value
+			}
+			binDir, ok := strings.CutPrefix(env["PATH"], "$PATH:")
+			if !ok || !strings.HasPrefix(binDir, home) {
+				t.Fatalf("[container.env] PATH = %q, want \"$PATH:%s…\"", env["PATH"], home)
+			}
+			root, ok := fix.installRoot()
+			if !ok {
+				return
+			}
+			if !strings.HasPrefix(root.Value, home) {
+				t.Errorf("%s = %q, want a path under %s", root.Key, root.Value, home)
+			}
+			if binDir != root.Value+"/bin" {
+				t.Errorf("PATH appends %q, want %s/bin", binDir, root.Value)
+			}
+			inVolume := false
+			for _, v := range fix.Volumes {
+				inVolume = inVolume || v.Path == root.Value
+			}
+			if !inVolume {
+				t.Errorf("%s = %q is not one of the fix's volumes %v", root.Key, root.Value, fix.Volumes)
+			}
+		})
+	}
 }
 
 // TestImagePathFix_VolumeNamesDeriveFromPaths pins the contract that each
@@ -176,16 +265,15 @@ func TestImagePathFix_VolumePathsAreContainerAbsolute(t *testing.T) {
 // python is intentionally absent from this map: it has no Volumes
 // because $HOME/.local is already covered by the reserved `local:`
 // named volume, and no `python` plugin exists in the catalog (python is
-// apt-installed). denoland/deno → deno, golang → go, etc.
+// apt-installed). golang → go, etc.
 func TestImagePathFix_VolumesMatchPluginCatalog(t *testing.T) {
 	t.Parallel()
 	// imageToPluginID maps each image-path-fix image to the catalog plugin
 	// id that ships the same language toolchain. python is omitted by design.
 	imageToPluginID := map[string]string{
-		"node":          "node",
-		"golang":        "go",
-		"rust":          "rust",
-		"denoland/deno": "deno",
+		"node":   "node",
+		"golang": "go",
+		"rust":   "rust",
 	}
 	src, err := plugin.CatalogFS()
 	if err != nil {
@@ -195,7 +283,7 @@ func TestImagePathFix_VolumesMatchPluginCatalog(t *testing.T) {
 	for _, id := range imageToPluginID {
 		ids = append(ids, id)
 	}
-	plugins, err := plugin.LoadEnabledFromFS(src, ids, warn.New(), "")
+	plugins, err := plugin.LoadEnabledFromFS(src, ids, "", "")
 	if err != nil {
 		t.Fatalf("plugin.LoadEnabledFromFS: %v", err)
 	}

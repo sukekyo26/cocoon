@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/huh"
-	"github.com/charmbracelet/x/exp/teatest"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"github.com/charmbracelet/x/exp/teatest/v2"
 )
 
 // teatestTimeout bounds both WaitFor polling and final-model joins. -race CI
@@ -29,7 +29,20 @@ const teatestUnset = "\x00unset"
 // runes go through tm.Type instead; "g"/"G"/"j"/"k" are typed verbatim on the
 // input row but still drive nav on a suggestion row, so type them only once the
 // cursor has parked on the input row.
-func keyMsg(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t} }
+func keyMsg(code rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: code} }
+
+// teaModel adapts a huh.Model (View() string) to the tea.Model teatest/v2
+// drives (View() tea.View).
+type teaModel struct{ m huh.Model }
+
+func (w teaModel) Init() tea.Cmd { return w.m.Init() }
+
+func (w teaModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m, cmd := w.m.Update(msg)
+	return teaModel{m: m}, cmd
+}
+
+func (w teaModel) View() tea.View { return tea.NewView(w.m.View()) }
 
 // newTeatestField wires the field the way runSingleFieldForm does (huh's
 // default Select keymap + width), plus a pinned theme and Focus so the live
@@ -39,15 +52,17 @@ func keyMsg(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t} }
 func newTeatestField(suggestions []string, target *string) *selectOrInputField {
 	f := newSelectOrInputField("test_key", target, suggestions, "OTHER-LABEL")
 	f.WithKeyMap(huh.NewDefaultKeyMap())
-	f.WithTheme(huh.ThemeCharm())
+	f.WithTheme(huh.ThemeFunc(huh.ThemeCharm))
 	f.WithWidth(80)
 	f.Focus()
 	return f
 }
 
 // waitForText blocks until the program's cumulative output contains want.
-// teatest exposes a raw VT stream; lipgloss wraps SGR codes around ASCII
-// literals (not inside them), so bytes.Contains on the plain text matches.
+// teatest exposes a raw VT stream and bubbletea v2 writes only the cells that
+// changed, so want must be text drawn whole in one frame (the first list
+// draw, an error row): characters typed one key at a time can reach the
+// stream split by cursor moves.
 func waitForText(t *testing.T, tm *teatest.TestModel, want string) {
 	t.Helper()
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool {
@@ -151,7 +166,7 @@ func TestSelectOrInputField_Teatest(t *testing.T) {
 			target := ""
 			f := newTeatestField(suggestions, &target)
 			target = teatestUnset // only a real commit clears the sentinel
-			tm := teatest.NewTestModel(t, f, teatest.WithInitialTermSize(80, 24))
+			tm := teatest.NewTestModel(t, teaModel{m: f}, teatest.WithInitialTermSize(80, 24))
 			waitForText(t, tm, "alpha") // program is up and has drawn the list
 			tc.drive(tm)
 			quitAndWait(t, tm)
@@ -178,13 +193,12 @@ func TestSelectOrInputField_Teatest_ValidationRecovery(t *testing.T) {
 		}
 		return nil
 	})
-	tm := teatest.NewTestModel(t, f, teatest.WithInitialTermSize(80, 24))
+	tm := teatest.NewTestModel(t, teaModel{m: f}, teatest.WithInitialTermSize(80, 24))
 	waitForText(t, tm, "alpha")
 
-	tm.Send(keyMsg(tea.KeyEnd)) // input row
-	tm.Type("x/y")              // '/' triggers reject; no g/G/j/k to be stolen by nav
-	waitForText(t, tm, "x/y")
-	tm.Send(keyMsg(tea.KeyEnter)) // commit -> validate fails
+	tm.Send(keyMsg(tea.KeyEnd))   // input row
+	tm.Type("x/y")                // '/' triggers reject; no g/G/j/k to be stolen by nav
+	tm.Send(keyMsg(tea.KeyEnter)) // commit -> validate fails, which proves "x/y" reached the input
 	waitForText(t, tm, "✕")       // error row painted by the live View
 
 	tm.Send(keyMsg(tea.KeyHome))  // back to suggestion row 0 (Update clears f.err first)
@@ -212,7 +226,7 @@ func TestSelectOrInputField_Teatest_InForm(t *testing.T) {
 	form.SubmitCmd = tea.Quit
 	form.CancelCmd = tea.Interrupt
 
-	tm := teatest.NewTestModel(t, form, teatest.WithInitialTermSize(80, 24))
+	tm := teatest.NewTestModel(t, teaModel{m: form}, teatest.WithInitialTermSize(80, 24))
 	waitForText(t, tm, "alpha")
 	tm.Send(keyMsg(tea.KeyDown))  // select "beta"
 	tm.Send(keyMsg(tea.KeyEnter)) // commit -> NextField -> form completes -> SubmitCmd (tea.Quit)

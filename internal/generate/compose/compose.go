@@ -42,11 +42,17 @@ var reservedVolumeNames = map[string]struct{}{
 // under a different volume name — would collide with the unconditional
 // `local:`/`cocoon:` mounts emitted by buildVolumeMounts and break
 // `docker compose up`. We reject them at gen time so the user sees a clear
-// error rather than a runtime mount conflict.
+// error rather than a runtime mount conflict. ~/.image-sync holds the image
+// snapshots docker-entrypoint.sh copies into volumes; a volume there would
+// hide them and silently stop the refresh.
 var reservedMountPaths = map[string]struct{}{
-	"/home/${USERNAME}/.local":  {},
-	"/home/${USERNAME}/.cocoon": {},
+	"/home/${USERNAME}/.local":      {},
+	"/home/${USERNAME}/.cocoon":     {},
+	"/home/${USERNAME}/.image-sync": {},
 }
+
+// dockerSocketPath is where [container].docker_socket mounts the host socket.
+const dockerSocketPath = "/var/run/docker.sock"
 
 // Defaults applied to [container.resources] when the config file omits a
 // field.
@@ -71,19 +77,33 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	pluginVols := plugin.GetVolumes(enabled, opts.Plugins)
 	customVols := ctx.CustomVolumes()
 
-	mergedPlugin, mergedCustom, err := mergeVolumes(pluginVols, customVols, opts.Warnings)
+	entries := collectMounts(ctx, pluginVols)
+	replaced, errs := checkMountOverlaps(entries)
+	skelErrs, err := checkImageFiles(ctx, entries, opts.Warnings)
+	if err != nil {
+		return "", err
+	}
+	if errs = append(errs, skelErrs...); len(errs) > 0 {
+		return "", &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
+	}
+	pluginVols = slices.DeleteFunc(pluginVols, func(pv plugin.Volume) bool {
+		_, ok := replaced[ctx.ContainerPath(pv.MountPath)]
+		return ok
+	})
+
+	mergedPlugin, mergedCustom, err := mergeVolumes(pluginVols, customVols, ctx.ContainerPath, opts.Warnings)
 	if err != nil {
 		return "", err
 	}
 
 	mounts := buildVolumeMounts(ctx, mergedPlugin, mergedCustom, ctx.HomeFileMounts())
 	service := buildService(ctx, mounts)
-	volDefs := buildVolDefs(mergedPlugin, mergedCustom)
+	volDefs := buildVolDefs(ctx.ServiceName(), mergedPlugin, mergedCustom)
 
 	servicesContent := []yamlx.Pair{{Key: ctx.ServiceName(), Value: service}}
 	for _, sc := range ctx.SidecarNames() {
 		spec := ctx.Sidecars()[sc]
-		sidecarSvc, sidecarVols := buildSidecar(sc, spec)
+		sidecarSvc, sidecarVols := buildSidecar(ctx, sc, spec)
 		servicesContent = append(servicesContent, yamlx.Pair{Key: sc, Value: sidecarSvc})
 		volDefs = append(volDefs, sidecarVols...)
 	}
@@ -121,14 +141,21 @@ type volSrc struct {
 }
 
 // mergeVolumes mirrors ComposeGenerator's de-duplication and conflict checks.
+// Paths are compared after norm (WorkspaceContext.ContainerPath), so two
+// spellings of one place merge.
 func mergeVolumes(
 	pluginVols []plugin.Volume,
 	customVols map[string]string,
+	norm func(string) string,
 	warnings *warn.Sink,
 ) (mergedPlugin []plugin.Volume, mergedCustom []volPair, err error) {
 	pathToSrc := map[string]volSrc{}
+	reserved := map[string]struct{}{}
+	for p := range reservedMountPaths {
+		reserved[norm(p)] = struct{}{}
+	}
 
-	mergedPlugin, err = mergePluginVolumes(pluginVols, pathToSrc)
+	mergedPlugin, err = mergePluginVolumes(pluginVols, pathToSrc, reserved, norm)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -138,7 +165,7 @@ func mergeVolumes(
 		pluginVolNames[pv.VolumeName] = struct{}{}
 	}
 
-	mergedCustom, err = mergeCustomVolumes(customVols, pluginVolNames, pathToSrc, warnings)
+	mergedCustom, err = mergeCustomVolumes(customVols, pluginVolNames, pathToSrc, reserved, norm, warnings)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -148,6 +175,8 @@ func mergeVolumes(
 func mergePluginVolumes(
 	pluginVols []plugin.Volume,
 	pathToSrc map[string]volSrc,
+	reserved map[string]struct{},
+	norm func(string) string,
 ) ([]plugin.Volume, error) {
 	// nameToPlugin tracks the first plugin that claimed a derived volume
 	// name. DeriveVolumeName uses the path's basename, so two plugins with
@@ -163,12 +192,13 @@ func mergePluginVolumes(
 				"%w: '%s' is reserved by cocoon (plugin '%s')",
 				ErrVolumeNameConflict, pv.VolumeName, pv.PluginName)
 		}
-		if _, reserved := reservedMountPaths[pv.MountPath]; reserved {
+		target := norm(pv.MountPath)
+		if _, isReserved := reserved[target]; isReserved {
 			return nil, fmt.Errorf(
 				"%w: plugin '%s' targets reserved mount path '%s'",
 				ErrVolumeNameConflict, pv.PluginName, pv.MountPath)
 		}
-		if _, dup := pathToSrc[pv.MountPath]; dup {
+		if _, dup := pathToSrc[target]; dup {
 			// Two plugins sharing a mount path dedup to one volume. This is
 			// harmless and unactionable for built-in plugins, so do it silently.
 			continue
@@ -180,7 +210,7 @@ func mergePluginVolumes(
 				ErrVolumeNameConflict, firstOwner, pv.PluginName, pv.VolumeName)
 		}
 		nameToPlugin[pv.VolumeName] = pv.PluginName
-		pathToSrc[pv.MountPath] = volSrc{label: warn.Reason(warn.VolLabelPlugin, pv.PluginName), volName: pv.VolumeName}
+		pathToSrc[target] = volSrc{label: warn.Reason(warn.VolLabelPlugin, pv.PluginName), volName: pv.VolumeName}
 		out = append(out, pv)
 	}
 	return out, nil
@@ -190,6 +220,8 @@ func mergeCustomVolumes(
 	customVols map[string]string,
 	pluginVolNames map[string]struct{},
 	pathToSrc map[string]volSrc,
+	reserved map[string]struct{},
+	norm func(string) string,
 	warnings *warn.Sink,
 ) ([]volPair, error) {
 	customNames := slices.Sorted(maps.Keys(customVols))
@@ -209,16 +241,17 @@ func mergeCustomVolumes(
 	out := make([]volPair, 0, len(customNames))
 	for _, name := range customNames {
 		path := customVols[name]
-		if _, reserved := reservedMountPaths[path]; reserved {
+		target := norm(path)
+		if _, isReserved := reserved[target]; isReserved {
 			return nil, fmt.Errorf(
 				"%w: your config file's [volumes].%s targets reserved mount path '%s'",
 				ErrVolumeNameConflict, name, path)
 		}
-		if existing, dup := pathToSrc[path]; dup {
+		if existing, dup := pathToSrc[target]; dup {
 			warnings.Warn(warn.VolumeDupWorkspace, path, existing.label, name, existing.volName)
 			continue
 		}
-		pathToSrc[path] = volSrc{label: warn.Reason(warn.VolLabelWorkspace, name), volName: name}
+		pathToSrc[target] = volSrc{label: warn.Reason(warn.VolLabelWorkspace, name), volName: name}
 		out = append(out, volPair{Name: name, Path: path})
 	}
 	return out, nil
@@ -245,11 +278,16 @@ type volPair struct {
 // hint v1 used to set in the override compose file; keeping it in the
 // generated output preserves that behaviour.
 func workspaceBindMount(ctx *generate.WorkspaceContext) string {
-	target := "/home/${USERNAME}/" + ctx.WS.Workspace.DirOrDefault()
+	return ctx.WS.Workspace.HostMountPath() + ":" + workspaceTarget(ctx) + ":cached"
+}
+
+// workspaceTarget is the container path of the workspace bind mount.
+func workspaceTarget(ctx *generate.WorkspaceContext) string {
+	target := "/home/" + ctx.Username() + "/" + ctx.WS.Workspace.DirOrDefault()
 	if ctx.WS.Workspace.IsNestedMount() {
 		target += "/" + ctx.ServiceName()
 	}
-	return ctx.WS.Workspace.HostMountPath() + ":" + target + ":cached"
+	return target
 }
 
 func buildVolumeMounts(
@@ -265,27 +303,27 @@ func buildVolumeMounts(
 	)
 	mounts = append(mounts,
 		yamlx.Quoted(workspaceBindMount(ctx)),
-		yamlx.Quoted("local:/home/${USERNAME}/.local"),
-		yamlx.Quoted("cocoon:/home/${USERNAME}/.cocoon"),
+		yamlx.Quoted("local:/home/"+ctx.Username()+"/.local"),
+		yamlx.Quoted("cocoon:/home/"+ctx.Username()+"/.cocoon"),
 	)
 	if ctx.WS.Container.DockerSocketEnabled() {
-		mounts = append(mounts, yamlx.Quoted("/var/run/docker.sock:/var/run/docker.sock"))
+		mounts = append(mounts, yamlx.Quoted(dockerSocketPath+":"+dockerSocketPath))
 	}
 	for _, pv := range pluginVols {
-		mounts = append(mounts, yamlx.Quoted(pv.VolumeName+":"+pv.MountPath))
+		mounts = append(mounts, yamlx.Quoted(pv.VolumeName+":"+ctx.ExpandUsername(pv.MountPath)))
 	}
 	for _, cv := range customVols {
-		mounts = append(mounts, yamlx.Quoted(cv.Name+":"+cv.Path))
+		mounts = append(mounts, yamlx.Quoted(cv.Name+":"+ctx.ExpandUsername(cv.Path)))
 	}
 	for _, m := range ctx.Mounts() {
-		mount := m.Source + ":" + m.Target
+		mount := m.Source + ":" + ctx.ExpandUsername(m.Target)
 		if m.Readonly {
 			mount += ":ro"
 		}
 		mounts = append(mounts, yamlx.Quoted(mount))
 	}
 	for _, m := range homeFiles {
-		mounts = append(mounts, yamlx.Quoted(m.Source+":"+m.Target))
+		mounts = append(mounts, yamlx.Quoted(m.Source+":"+ctx.ExpandUsername(m.Target)))
 	}
 	return mounts
 }
@@ -319,16 +357,21 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 		})
 	}
 	buildPairs = append(buildPairs, yamlx.Pair{Key: "args", Value: yamlx.Seq(
-		yamlx.Quoted("IMAGE=${IMAGE}"),
-		yamlx.Quoted("IMAGE_VERSION=${IMAGE_VERSION}"),
-		yamlx.Quoted("USERNAME=${USERNAME}"),
+		yamlx.Quoted("IMAGE="+ctx.WS.Container.Image),
+		yamlx.Quoted("IMAGE_VERSION="+ctx.WS.Container.ImageVersion),
+		yamlx.Quoted("USERNAME="+ctx.Username()),
 	)})
 
 	pairs := []yamlx.Pair{
-		{Key: "container_name", Value: yamlx.Quoted("${CONTAINER_SERVICE_NAME}")},
+		// Literal, not ${CONTAINER_SERVICE_NAME}: that variable is exported in
+		// every cocoon container and would win over .env when nested (#264).
+		{Key: "container_name", Value: yamlx.Quoted(ctx.ServiceName())},
 		{Key: "build", Value: yamlx.Map(buildPairs...)},
 		{Key: "environment", Value: stringSeq(ctx.BuildEnvironment())},
 		{Key: "volumes", Value: yamlx.Seq(mounts...)},
+		// The entrypoint saves the environment, [env] secrets included, for
+		// login shells here; a tmpfs keeps it off the container's disk layer.
+		{Key: "tmpfs", Value: stringSeq([]string{"/run/cocoon:mode=0711"})},
 	}
 	if ports := ctx.ComposeForwardPorts(); len(ports) > 0 {
 		items := make([]*yaml.Node, 0, len(ports))
@@ -367,7 +410,7 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 		pairs = append(pairs, yamlx.Pair{
 			Key: "working_dir",
 			Value: yamlx.Quoted(
-				"/home/${USERNAME}/" + ctx.WS.Workspace.DirOrDefault() + "/" + ctx.ServiceName(),
+				"/home/" + ctx.Username() + "/" + ctx.WS.Workspace.DirOrDefault() + "/" + ctx.ServiceName(),
 			),
 		})
 	}
@@ -459,28 +502,29 @@ func applyResources(ctx *generate.WorkspaceContext) []yamlx.Pair {
 	return pairs
 }
 
-func buildVolDefs(plugin []plugin.Volume, custom []volPair) []yamlx.Pair {
+func buildVolDefs(service string, plugin []plugin.Volume, custom []volPair) []yamlx.Pair {
+	prefix := "${COMPOSE_PROJECT_NAME}_" + service + "_"
 	out := make([]yamlx.Pair, 0, 2+len(plugin)+len(custom))
 	out = append(out,
 		yamlx.Pair{
 			Key:   "local",
-			Value: namedVolume("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_local"),
+			Value: namedVolume(prefix + "local"),
 		},
 		yamlx.Pair{
 			Key:   "cocoon",
-			Value: namedVolume("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_cocoon"),
+			Value: namedVolume(prefix + "cocoon"),
 		},
 	)
 	for _, pv := range plugin {
 		out = append(out, yamlx.Pair{
 			Key:   pv.VolumeName,
-			Value: namedVolume(fmt.Sprintf("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_%s", pv.VolumeName)),
+			Value: namedVolume(prefix + pv.VolumeName),
 		})
 	}
 	for _, cv := range custom {
 		out = append(out, yamlx.Pair{
 			Key:   cv.Name,
-			Value: namedVolume(fmt.Sprintf("${COMPOSE_PROJECT_NAME}_${CONTAINER_SERVICE_NAME}_%s", cv.Name)),
+			Value: namedVolume(prefix + cv.Name),
 		})
 	}
 	return out

@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"sort"
 	"time"
@@ -44,20 +46,23 @@ type LayeredFS struct {
 type layeredEntry struct {
 	name string
 	fsys fs.FS
+	// dir is the layer's directory on disk; "" for the embedded catalog.
+	dir string
 }
 
 // NewLayeredFS returns a LayeredFS overlaying project (highest) > user >
 // embedded. userDir / projectDir may be empty or refer to non-existent
-// directories; those layers are skipped.
+// directories; those layers are skipped. A layer owns each id whose entry is a
+// directory or a symlink that resolves to one, wherever the link points.
 func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
 	var layers []layeredEntry
 	if dir, ok := dirFSIfPresent(projectDir); ok {
-		layers = append(layers, layeredEntry{name: SourceProject, fsys: dir})
+		layers = append(layers, layeredEntry{name: SourceProject, fsys: dir, dir: projectDir})
 	}
 	if dir, ok := dirFSIfPresent(userDir); ok {
-		layers = append(layers, layeredEntry{name: SourceUser, fsys: dir})
+		layers = append(layers, layeredEntry{name: SourceUser, fsys: dir, dir: userDir})
 	}
-	layers = append(layers, layeredEntry{name: SourceEmbedded, fsys: embedded})
+	layers = append(layers, layeredEntry{name: SourceEmbedded, fsys: embedded, dir: ""})
 
 	sources := make(map[string]string)
 	for _, l := range layers {
@@ -66,7 +71,7 @@ func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
 			continue
 		}
 		for _, e := range ents {
-			if !e.IsDir() {
+			if !e.IsDir() && !isLinkToDir(l.fsys, e) {
 				continue
 			}
 			if _, claimed := sources[e.Name()]; claimed {
@@ -82,6 +87,41 @@ func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
 // the id is not present in any layer. Layer names are [SourceProject],
 // [SourceUser], or [SourceEmbedded].
 func (l *LayeredFS) Source(id string) string { return l.sources[id] }
+
+// PluginDir returns the on-disk directory of the plugin id in the layer
+// that owns it, or "" when the embedded catalog owns it (or no layer does).
+func (l *LayeredFS) PluginDir(id string) string {
+	src := l.sources[id]
+	for _, e := range l.layers {
+		if e.name == src && e.dir != "" {
+			return filepath.Join(e.dir, id)
+		}
+	}
+	return ""
+}
+
+// HiddenLayer returns the highest layer below the one that owns id whose
+// <id>/plugin.toml the owner's directory hides, and that plugin's directory on
+// disk ("" for the embedded catalog). name is "" when no lower layer has one.
+func (l *LayeredFS) HiddenLayer(id string) (name, dir string) {
+	below := false
+	for _, e := range l.layers {
+		if !below {
+			below = e.name == l.sources[id]
+			continue
+		}
+		if e.fsys == nil {
+			continue
+		}
+		if _, err := fs.Stat(e.fsys, path.Join(id, "plugin.toml")); err == nil {
+			if e.dir != "" {
+				dir = filepath.Join(e.dir, id)
+			}
+			return e.name, dir
+		}
+	}
+	return "", ""
+}
 
 // Sources returns a copy of the id-to-source map covering every plugin id
 // visible through the layered view.
@@ -182,6 +222,16 @@ func (l *LayeredFS) readRoot() ([]fs.DirEntry, error) {
 		out = append(out, fs.FileInfoToDirEntry(info))
 	}
 	return out, nil
+}
+
+// isLinkToDir stats through the layer's fs.FS, which follows the link. A
+// broken link, a link loop or a link to a file is not a plugin directory.
+func isLinkToDir(fsys fs.FS, e fs.DirEntry) bool {
+	if e.Type()&fs.ModeSymlink == 0 {
+		return false
+	}
+	info, err := fs.Stat(fsys, e.Name())
+	return err == nil && info.IsDir()
 }
 
 func dirFSIfPresent(dir string) (fs.FS, bool) {

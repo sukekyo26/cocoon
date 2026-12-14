@@ -6,20 +6,24 @@ labels: ["enhancement"]
 ---
 
 ## Summary
-<!-- In 1–2 sentences, what do you want to add or change -->
+<!-- Required. What to add or change, in 1–2 sentences. -->
 
 
 ## Problem
-<!-- What is the pain point, and why does it matter -->
+<!-- Required. Who needs it, in which situation, and what they do today instead. -->
 
 
 ## Proposed solution
-<!-- Concrete API, CLI flags, or config shape -->
+<!-- Optional — agents: required. The CLI flags, config shape or behaviour. Several options? List them with trade-offs and say which you recommend and why. -->
 
 
 ## Alternatives
-<!-- Alternatives considered and why they were not picked -->
+<!-- Optional. Options considered and why they were not picked. -->
 
 
-## Additional context
-<!-- Related links, screenshots, reference implementations -->
+## Acceptance criteria
+<!-- Optional — agents: required. The behaviour that shows it is done, as a user or a test sees it. -->
+- [ ]
+
+## Related
+<!-- Optional. Related issues and PRs, and where it came up (a PR, a work ID). -->

@@ -1,6 +1,6 @@
 name: E2E
 
-# Real Docker round-trip on every push / PR: build the cocoon binary,
+# Real Docker round-trip on every PR: build the cocoon binary,
 # init a fresh project, generate .devcontainer/, then `docker buildx
 # bake` the image (via e2e/docker-roundtrip.sh, with GHA cache) and
 # `docker compose up -d` + `exec` into the running container so
@@ -19,6 +19,10 @@ name: E2E
 #     surface arm64-specific generator drift without exploding queue
 #     time on the PR critical path).
 #
+# The `E2E result` job is the required check on develop, main and epic/*: it
+# fails unless every leg succeeded, so the rulesets need no change when a leg
+# is added or removed.
+#
 # The heavier counterpart — per-plugin install-RUN builds — lives in
 # .github/workflows/plugin-e2e.yml: it builds each changed plugin (amd64 +
 # arm64, build-only) on a PR and the whole catalog on a weekly cron, with a
@@ -33,8 +37,8 @@ name: E2E
 # .trivyignore.yaml. Image CVEs are reported, never gated — they are upstream
 # base-image issues, so they land in the job summary as a delta signal for
 # SupportedImageVersions bumps instead of a red check. The plugin-side
-# counterpart lives in plugin-e2e.yml: that workflow cannot run `trivy image`
-# (its single preset forces BUILD_ONLY, so no image is ever loaded), but
+# counterpart lives in plugin-e2e.yml: that workflow does not run `trivy image`
+# (its single preset removes each image right after its rc check), but
 # plugin install scripts are inlined verbatim into the Dockerfile, so the
 # static gates cover every plugin there without a build.
 #
@@ -43,13 +47,12 @@ name: E2E
 # box.
 
 on:
-  # Push fires for in-progress branches (pre-PR feedback). develop / main
-  # are deliberately excluded so a merge does not double up with the
-  # pull_request run that already gated it.
-  push:
-    branches: ["feature/*", "fix/*", "refactor/*"]
+  # pull_request also fires on every push to an open PR (synchronize), so a
+  # separate push trigger would build every image twice. develop / main get
+  # no push run either: the pull_request run already gated the merge.
+  # No branches filter: these checks are required on PRs into any base
+  # (develop, main and the parent branch of a feature split over several PRs).
   pull_request:
-    branches: [develop, main]
   workflow_dispatch:
 
 concurrency:
@@ -101,11 +104,6 @@ jobs:
             image: rust
             image-version: "1.96-bookworm"
             scan-image: true
-          - label: amd64 / denoland/deno
-            runs-on: ubuntu-latest
-            image: denoland/deno
-            image-version: "debian-2.8.2"
-            scan-image: true
           - label: arm64 / ubuntu
             runs-on: ubuntu-24.04-arm
             image: ubuntu
@@ -118,11 +116,16 @@ jobs:
           #               and the seeded password authenticates at runtime.
           # The other entries leave SUDO_MODE unset for the default posture, so
           # all three paths get a real Docker round-trip.
+          # pre-home: the sudo=none leg also builds with a pre_user_setup that
+          # makes the home before useradd (PRE_HOME in docker-roundtrip.sh),
+          # on ubuntu so the removal of its uid-1000 account runs too; the
+          # other legs keep the usual path where useradd makes the home.
           - label: amd64 / ubuntu / sudo=none
             runs-on: ubuntu-latest
             image: ubuntu
             image-version: "26.04"
             sudo-mode: none
+            pre-home: "1"
           - label: amd64 / ubuntu / sudo=password
             runs-on: ubuntu-latest
             image: ubuntu
@@ -130,7 +133,7 @@ jobs:
             sudo-mode: password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -141,10 +144,10 @@ jobs:
       # docker/build-push-action and docker/bake-action inject these
       # automatically; a hand-written shell step does not, so we surface
       # them explicitly here.
-      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
       # trivy has no version pin of its own: install-action resolves an
       # omitted version from its own release, so the SHA above pins both.
-      - uses: taiki-e/install-action@7623a79cdfecb99d681017af368ca353d9f49bb5 # v2.87.19
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
         with:
           tool: just,trivy
       - name: Build cocoon binary
@@ -156,6 +159,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
           IMAGE_VERSION: ${{ matrix.image-version }}
           SUDO_MODE: ${{ matrix.sudo-mode }}
+          PRE_HOME: ${{ matrix.pre-home }}
         run: bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
 
       # Build-free Trivy gates on the tree `cocoon gen` just wrote. The script
@@ -195,3 +199,21 @@ jobs:
             just trivy-image "$image"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Stable required-check target: the matrix legs are named per image, so the
+  # rulesets point at this job. always() (not !cancelled()) so a cancelled run
+  # reports a failure instead of a skipped check, which would count as passing.
+  result:
+    name: E2E result
+    needs: docker-roundtrip
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate on every leg
+        env:
+          RESULT: ${{ needs.docker-roundtrip.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "E2E failed: docker-roundtrip=$RESULT" >&2
+            exit 1
+          fi

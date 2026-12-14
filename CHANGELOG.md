@@ -6,6 +6,441 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-14
+
+### Added
+
+- Add `[install].refresh_volumes` to `plugin.toml`: a plugin lists the
+  `[install].volumes` entries that hold its tool, and the container copies the
+  image's files into those volumes on the first start after the image changes.
+  Files you added to the volume are kept. See
+  [`docs/plugins.md`](docs/plugins.md).
+
+- Add `[metadata].arches` to `plugin.toml`: a plugin that installs only on
+  some architectures lists them (`arches = ["amd64"]`), and `cocoon gen` and
+  `cocoon lock` then ask for the checksums of those architectures only. Left
+  out, a plugin supports both `amd64` and `arm64`, as before. When you add an
+  architecture to `arches`, `cocoon lock` fetches its missing checksum at the
+  locked version, and `cocoon lock --check` reports the lock as out of date
+  until then. See [`docs/plugins.md`](docs/plugins.md).
+
+- Add `[version].upstream_checksum` to `plugin.toml`: a plugin whose checksum
+  `cocoon lock` cannot record, but whose install script verifies the download
+  against the checksum the upstream publishes and fails without one, sets
+  `upstream_checksum = true`. `cocoon gen` then prints an info note instead of
+  the unverified-download warning. `cocoon plugin scaffold` writes it for the
+  binary and archive templates. A `plugin.toml` that sets it is rejected by
+  older cocoon versions. See [`docs/plugins.md`](docs/plugins.md).
+
+- Add `[version].shared_checksum` to `plugin.toml`: a plugin whose install
+  script downloads the same file on every architecture sets
+  `shared_checksum = true`, and `cocoon gen` then passes its one checksum to
+  both architectures. `android-sdk` and `nerd-fonts` set it. Two different checksums for such a plugin stop `cocoon gen`.
+  It is rejected with `verify = "pgp"`, without `version_capable = true`, and
+  when `[version.source]` uses `${arch}`. See [`docs/plugins.md`](docs/plugins.md).
+
+- Add `[container.env]` to `cocoon.toml`: environment variables written into
+  the image as a Dockerfile `ENV`, so non-interactive shells, `docker exec`
+  and root see them too (`[container.shell.env]` only reaches the shell rc
+  file). Values that the build cannot expand (`$HOME`, `$USER`, `$(cmd)`,
+  `~`) and a `PATH` without `$PATH` are rejected with a hint. See
+  [`docs/configuration.md`](docs/configuration.md#containerenv).
+
+### Changed
+
+- **BREAKING**: Change `cocoon gen` to check every container path in
+  `cocoon.toml` by one rule: `[volumes]` values, `[[mounts]].target`, and a
+  sidecar's `volumes` values and `mounts` targets must be absolute, with
+  segments of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder only and no
+  empty, `.` or `..` segment (one trailing `/` is fine). Values that passed
+  before now stop `cocoon gen` with the key and the value: a relative path,
+  whitespace, `;`, `$`, `:` or a quote in a `[volumes]` value (which changed
+  the generated `RUN` line or the compose volume spec), a `.` or `..` segment
+  in any of them, and a sidecar path with any of these. Write the path it
+  leads to, such as `/home/${USERNAME}/.cache`. A `[[mounts]].target` may now
+  hold `+`.
+  For your own plugins: an `[install].volumes` entry must be
+  `/home/${USERNAME}/<name>` with `<name>` of `[A-Za-z0-9._-]` holding a character
+  other than `.` (`[install].path` keeps its rule, now shared with these).
+  See [`docs/configuration.md`](docs/configuration.md#volumes).
+
+- Change how `~/.local` receives the image's files: the container copies them
+  into the `~/.local` volume only on the first start after the image changes,
+  not on every start, so a file you changed there (for example a self-updated
+  tool) is no longer reset by a plain restart. A failed copy now prints a
+  warning with the next step to `docker logs` and the container still starts,
+  where it used to stop the container from starting.
+- Change the interactive prompts of `cocoon init` and `cocoon plugin scaffold`
+  to the v2 releases of the Charm libraries (huh, Bubble Tea, Bubbles, Lip
+  Gloss). The prompts no longer ask the terminal for its background colour and
+  always use the colours meant for a light background, so on a dark terminal
+  the titles and highlights look different. The Yes/No buttons of the
+  `cocoon plugin scaffold` confirm prompts now sit at the left. With
+  `NO_COLOR` set, bold and reverse video stay (only colours are dropped). With
+  `TERM=dumb`, the line-by-line prompts now keep colour escape codes in their
+  titles even when `NO_COLOR` is set.
+
+- **BREAKING**: Change `cocoon gen` and `cocoon lock` to stop with an error,
+  instead of a warning, when `[plugins].enable` names a plugin that no layer
+  resolves, and to write nothing. A configuration that used to build an image
+  without that plugin now fails. For an id that no project
+  (`.cocoon/plugins/<id>/`), user (`~/.cocoon/plugins/<id>/`) or built-in
+  plugin has, the error says to check the spelling with `cocoon plugin list`,
+  put your own plugin in one of those directories, or remove the id from
+  `[plugins].enable`; with a version (`"<id>=<version>"`) or a `cocoon.lock`
+  entry, the same error replaces one that said the plugin was not enabled. A
+  project or user directory without `plugin.toml` is named, and the error says
+  when it hides a user or built-in plugin of the same id.
+
+- **BREAKING**: Change `cocoon gen` to stop, and write nothing, when
+  `cocoon.lock` no longer matches the config file, instead of building with the
+  lock's recorded version, checksums and `[plugins.options]` values. It applies
+  the same check as `cocoon lock --check`: a version pin, a plugin added to or
+  removed from `[plugins].enable`, or a `[plugins.options]` value changed since
+  the last `cocoon lock`. `cocoon gen`, `cocoon gen --locked` and
+  `cocoon lock --check` now stop with the same message and exit code 2, for a
+  malformed lock too. Run `cocoon lock`, then `cocoon gen`. `cocoon gen --locked`
+  also stops when there is no `cocoon.lock` and a plugin can be locked, and
+  `cocoon gen workspace` no longer reads the lock. `cocoon plugin pin --write`
+  now says to run `cocoon lock` next when the project has a lock.
+
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `HOME`, `USER`,
+  `USERNAME` and any `COCOON_*` name in `[install.env]`,
+  `[install].build_args` and `[install.extra_versions].<key>.env`, as
+  `[container.env]` already does: cocoon and the container user set these.
+  The error names the plugin's file and key; give the variable another name.
+
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `TAR_OPTIONS` in
+  `[install].build_args` and `[install.extra_versions].<key>.env`: cocoon now
+  sets it in every install RUN. Give the variable another name.
+
+- **BREAKING**: Change how a plugin adds to `PATH`: it lists its directories
+  in the new `[install].path`, and cocoon places them. `PATH` in
+  `[install.env]` is rejected with the line to write instead, naming the
+  plugin's file. To move a plugin, split the old value at `:`, drop `$PATH`,
+  and write each variable out (`$GOPATH/bin` becomes
+  `/home/${USERNAME}/go/bin`; `${USERNAME}` is the only variable allowed).
+  A directory you appended (`"$PATH:/x"`) is now also put in front in
+  interactive shells. Install scripts keep finding the earlier plugins'
+  tools by name during the build, and no plugin writes `PATH` lines into the
+  login shell's rc file any more. See
+  [`docs/plugins.md`](docs/plugins.md#plugin-directories-on-path).
+
+- Change where the plugins' directories sit in `PATH`: the image's `PATH`
+  now ends with them, after the system directories. Interactive shells (the
+  VS Code terminal, `bash -i`), bash and sh login shells (`bash -lc`) and
+  fish (`fish -c` too) put them in front. Where the image
+  also has a command of the same name, `bash -c`, `sh -c`, `docker exec`,
+  zsh's `-c` / `-lc` and `[dockerfile].post_plugins` now run the image's: for
+  example a language image's `node` or `python` over the one proto, mise or
+  uv installed, or an apt `java`, `git` or `cmake` over mise's or proto's.
+  Run such a command from an interactive or login shell (`bash -lc`), call it
+  by its full path, or prepend its directory in `[container.env]` (see
+  [`docs/configuration.md`](docs/configuration.md#containerenv) for the
+  caveat for root).
+
+- Change the `[dockerfile]` fragments so that a `USER` or `SHELL` set in one
+  applies only inside it: cocoon puts back `USER root` and
+  `SHELL ["/bin/sh", "-c"]` after `pre_user_setup`, and
+  `SHELL ["/bin/sh", "-c"]` after `post_plugins`. A `SHELL` set in
+  `pre_user_setup` no longer reaches `post_plugins`; repeat it there if you
+  need it. A fragment that sets `HOME` or `USERNAME` (with `ENV` or `ARG`) now
+  stops the build with a message naming the fragment; starting a stage with
+  `FROM` in a fragment is not supported. See
+  [`docs/configuration.md`](docs/configuration.md#dockerfile).
+
+- **BREAKING**: Change the `android-studio` plugin to stop the build when it
+  cannot verify the download, instead of installing it unverified. Without
+  `checksum_amd64`, the install step takes the SHA-256 from the
+  https://developer.android.com/studio table, which lists only the current
+  release: a pinned older release, or an unpinned build when the table cannot
+  be read, now fails before the download. To keep building an older pin, set
+  `checksum_amd64` in `[plugins.options].android-studio`; the error shows a
+  `curl … | sha256sum` command for the value. That hashes the file the server
+  sends now, unchecked against any published value, and only lets later builds
+  notice if the file changes. Pin the version before setting the checksum:
+  without a pin, the next release no longer matches.
+
+- Change the `android-sdk` plugin to stop an unpinned build on arm64 before
+  any download and ask for a pin: the latest command-line tools' `sdkmanager`
+  runs `bin/android`, an x86-64 binary, so they cannot install on arm64. Pin a
+  Java-only release in `[plugins].enable`, such as `"android-sdk=14742923"`
+  (20.0). When a pinned release fails at `sdkmanager` on arm64 and ships
+  `bin/android`, the error now says so.
+
+- **BREAKING**: Change the `rtk` plugin to install the static (musl) build on
+  arm64, as it does on amd64. The glibc build it installed before needs glibc
+  2.39, so it did not run on Debian 12 or Ubuntu 22.04. rtk publishes the
+  static arm64 build from 1.2.0, so on arm64 a version before 1.2.0 now stops
+  the build before the download, with both the `installer` and `binary`
+  methods, and `cocoon lock` stops on such a pin on any host, as the release
+  has no file to record a checksum for. `cocoon.lock` now records the static
+  build's checksum for arm64: a lock written before this change makes the
+  `binary` method stop on arm64 with a checksum mismatch, and a lock that holds
+  a version before 1.2.0 for `rtk` or `rtk=latest` makes the build stop as
+  above. For either, delete rtk's `[[plugins]]` entry in `cocoon.lock` and run
+  `cocoon lock`; replace a `checksum_arm64` you set in
+  `[plugins.options].rtk` with the static build's value.
+
+- **BREAKING**: Change the `node` plugin to set npm's global prefix in the
+  container user's `~/.npmrc` (`prefix=${HOME}/.npm-global`) instead of the
+  `NPM_CONFIG_PREFIX` image `ENV`. Root saw that `ENV` too, so root's
+  `npm install -g` wrote root-owned files into the user's `~/.npm-global`;
+  root's `npm install -g` now goes to `/usr/local/node`. The image no longer
+  has `NPM_CONFIG_PREFIX`. If you share the host's `~/.npmrc` through
+  `[home_files]`, it hides the image's file, and the user's `npm install -g`
+  fails with `EACCES` until the host file has the `prefix=` line. See
+  [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection).
+
+### Removed
+
+- **BREAKING**: Remove the `deno` plugin and the `denoland/deno` base image.
+  `image = "denoland/deno"` is now refused by `cocoon gen` and
+  `cocoon init --image`. Leaving `deno` in `[plugins].enable` stops `cocoon gen` and
+  `cocoon lock` with an error: remove it, or copy
+  `internal/plugin/catalog/deno/` from cocoon v0.20.0 to
+  `~/.cocoon/plugins/deno/` or `.cocoon/plugins/deno/` (see
+  [`docs/plugins.md`](docs/plugins.md)) and use it with another base image.
+
+### Fixed
+
+- A project or user plugin directory placed as a symlink
+  (`.cocoon/plugins/<id>` or `~/.cocoon/plugins/<id>` linking to a directory)
+  is now that layer's plugin in `cocoon gen`, `cocoon lock` and
+  `cocoon plugin list` / `show` / `pin`. Before, it was skipped, and a
+  built-in plugin of the same id was used without a word.
+  `cocoon plugin show`, `pin` and `list` on a plugin directory without
+  `plugin.toml` now name the directory and what to do, as `cocoon gen` does.
+
+- Fix the error for a project or user plugin's `plugin.toml` naming only
+  `<id>/plugin.toml`: it now names the file in `.cocoon/plugins/` or
+  `~/.cocoon/plugins/` that needs the change.
+
+- Fix validation errors in `plugin.toml` and `cocoon.toml` that named the
+  field twice. `install.volumes: volumes contains duplicate entries` now
+  reads `install.volumes: contains duplicate entries`, and
+  `ports.forward.0.target: target must be an integer` reads
+  `ports.forward.0.target: must be an integer`.
+
+- Fix a plugin's `[install.env]` written as an inline table
+  (`env = { … }`), as dotted keys (`env.X = …`) or with a comment after the
+  `[install.env]` header producing no `ENV` line in the Dockerfile. Every TOML
+  form now gives the same `ENV` lines in the order written. `cocoon gen` stops
+  with an error naming the key when the same key is declared twice, such as
+  under both `[install.env]` and `[install.ENV]`.
+
+- Fix `cocoon plugin pin --write` reporting success while writing a
+  `cocoon.toml` that no longer parses, or that enables a different set of
+  plugins, when `[plugins]` or `[plugins.methods]` was written as an inline
+  table or with dotted keys, a header had spaces or quotes, or the `enable`
+  array held a comment, a `'literal'` or a `"""multi-line"""` string. It now
+  replaces or adds only the pinned element and the `[plugins.methods]` key,
+  keeping comments and layout, and reads the result back before writing.
+  Forms it cannot edit, an id listed twice in `enable`, and files that are not
+  valid TOML are refused with the line and the form to write instead, and the
+  file is left unchanged. See [`docs/commands.md`](docs/commands.md).
+
+- Fix `cocoon gen` letting Docker Compose silently drop one of two mounts at
+  the same container path (`[[mounts]]`, `[home_files]`, `[volumes]`, the
+  workspace, the Docker socket and cocoon's own `~/.local` / `~/.cocoon`), and
+  a bind mount hide a `[[container.skel]]` file such as the `~/.npmrc` that
+  `cocoon init` writes for `node`. `cocoon gen` now refuses both and names the
+  two entries, and warns when a bind hides the shell's rc file. A `[[mounts]]`
+  entry at a plugin volume's path now replaces the volume.
+
+- Fix the dirs Docker creates on the way to a mount under the home (a
+  `[[mounts]]` target, a `[home_files]` file, a nested workspace such as
+  `cocoon init`'s `~/workspace`, or a `[volumes]` path written with the
+  literal username) being owned by root, so the user could not write there
+  when the container keeps uid 1000 or starts as the user. The image now
+  creates them owned by the user. Rebuild the image to apply it.
+
+- Fix `docker compose up` of a cocoon project started from inside another
+  cocoon container using the outer container's service name for
+  `container_name` and the volume names, which made the start fail on a
+  container name clash. The generated `docker-compose.yml` now writes the
+  service name itself instead of `${CONTAINER_SERVICE_NAME}`; the variable
+  inside the container and `.devcontainer/.env` are unchanged. Run
+  `cocoon gen` to pick it up.
+
+- Fix a `USERNAME`, `IMAGE` or `IMAGE_VERSION` exported in the host shell
+  overriding the values from `cocoon.toml`
+  in the generated `docker-compose.yml`: the build args, the workspace mount,
+  `working_dir` and every container path written with `${USERNAME}` (plugin
+  volumes, `[volumes]`, `[[mounts]].target`, `[home_files]`, sidecar volumes
+  and mount targets). The file now carries the values themselves. Host-side
+  values (`source`, `[env]`, other sidecar fields) are still interpolated by
+  Docker Compose, and the project name still follows
+  `COMPOSE_PROJECT_NAME`. `.devcontainer/.env` is unchanged. Run `cocoon gen`
+  to pick it up.
+
+- **Security**: Fix files a plugin unpacks as root under `/usr/local` and
+  `/opt` (`node`, `helm`, `just`, `opentofu` and the other tarball
+  installs) keeping the tarball's owner (uid 1000 or 1001), which let the
+  container user rewrite commands on root's `PATH`. Install RUNs now run
+  with `TAR_OPTIONS=--no-same-owner`. Rebuild an existing image to apply it.
+
+- Fix tools installed with the language images' user-local PATH fix (`npm
+  install -g`, `pip install --user`, `go install`, `cargo install`)
+  being found only in interactive shells: `cocoon init` now
+  also writes `[container.env]` with the bin dir appended to the image
+  `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find
+  them. Interactive shells keep the bin dir first as before. To apply it to
+  an existing `cocoon.toml`, add the one line for your image under
+  `[container.env]` (for `node`: `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`;
+  see the table in [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection))
+  and keep `[container.shell.env]` as it is.
+
+- Fix `npm install -g` failing with `EACCES` outside the interactive shell
+  (scripts, `bash -c`, `docker exec`) on the `node` image with
+  `cocoon init`'s PATH fix. `cocoon init` now writes `.cocoon/skel/npmrc`
+  and a `[[container.skel]]` entry that puts npm's prefix in the user's
+  `~/.npmrc`, and no longer writes `NPM_CONFIG_PREFIX` into
+  `[container.shell.env]`; `--force` also overwrites that file. In an
+  existing `cocoon.toml`, rerun `cocoon init --force` or add the entry; a
+  `NPM_CONFIG_PREFIX` left in `[container.shell.env]` does no harm.
+
+- Fix `go install` and `cargo install` missing the user's
+  volume on the `golang` and `rust` images with
+  `cocoon init`'s PATH fix: `go install` went to the image's `/go/bin` and
+  `cargo install` outside the interactive shell to `/usr/local/cargo/bin`,
+  both lost when the container was recreated. `cocoon init` now sets `GOPATH`
+  or `CARGO_INSTALL_ROOT` to the dir in the user's home
+  in `[container.env]`, so every shell installs there, and no longer writes
+  `CARGO_INSTALL_ROOT` into `[container.shell.env]`. Root sees these too: a
+  root install leaves root-owned files there, which can make the user's next
+  install fail (see
+  [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection)).
+  In an existing `cocoon.toml`, rerun `cocoon init --force` or add the line.
+
+- Fix root running a user-writable plugin directory before the system
+  directories: with a plugin enabled, a bare `docker exec` and root's
+  `bash -c` searched `~/.local/bin`, `~/.cargo/bin` and the like before
+  `/usr/bin`, so a file the container user put there ran in place of a system
+  command for root.
+
+- Fix the image's `PATH` listing the same plugin directory more than once
+  (`~/.local/bin` three times with `uv`, `mise` and `rtk`).
+
+- Fix login shells on Debian-based images losing the plugins' `PATH`:
+  Debian's `/etc/profile` resets `PATH`, so `bash -lc` and `sh -lc` did not
+  find `bun`, `proto` or `go`. The image now adds
+  `/etc/profile.d/cocoon-path.sh`, which puts back the image's `PATH`
+  directories that are missing for the container user (root is left as is).
+  With zsh or fish as the login shell, `su - <user>` also gets them back
+  (zsh and fish do not read `/etc/profile`, so their login files source the
+  same file), and a plugin's `PATH` directory no longer appears twice in an
+  interactive shell.
+
+- Fix tools installed with `mise use` not being found outside interactive
+  shells: `bash -c`, `bash -lc` and `docker exec` now find them through
+  mise's shims.
+
+- Fix the generated Dockerfile writing the same setting twice into the login
+  shell's rc file: the `bun` and `uv` installers no longer add PATH lines to
+  it, the `rust` plugin leaves the
+  `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
+  the bash completion block is added only when `~/.bashrc` does not load
+  bash-completion already (the Debian and Ubuntu default `.bashrc` does).
+
+- Fix `su - <user>` and `sudo -i -u <user>` losing the container's
+  environment variables other than `PATH` (the locale, `COCOON_*`, the
+  plugins' `[install.env]` such as mise's `MISE_DATA_DIR`, `[container.env]`
+  and `[env]`). The entrypoint now saves the environment `docker exec` sees
+  at each start to `/run/cocoon/` (a tmpfs in the generated Compose file),
+  readable only by the container user, and the user's login shell (bash, zsh
+  or fish) sets them before `~/.profile` and the rc files, also over
+  Ubuntu's `LANG` from PAM. Root's login shell does not get them. See
+  [`docs/configuration.md`](docs/configuration.md#containerenv).
+
+- Fix the image build failing when `[dockerfile].pre_user_setup` sets a
+  `SHELL` with `pipefail` (for example
+  `SHELL ["/bin/bash", "-o", "pipefail", "-c"]`) on an image without a uid 1000
+  user, or a `USER` other than root.
+
+- Fix the image build failing with `Permission denied` when
+  `[dockerfile].pre_user_setup` creates something under the user's home
+  (for example `RUN mkdir -p /home/dev/.local/share`). useradd left that
+  home owned by root and without the `/etc/skel` files; the image now copies
+  in the missing skel files and gives everything under the home to the user,
+  keeping files the fragment wrote. A home that is a symbolic link stops the
+  build with a message.
+
+- Fix `bun`, `proto` and `nerd-fonts` staying at the old version after you
+  change their version in `cocoon.toml` and rebuild the image: their named
+  volume used to hide the new files until you deleted the volume. The new
+  version now reaches the container on the first start after the rebuild,
+  without `manage.sh clean volumes`.
+
+- Fix the copy of the image's files into `~/.local` (and into the volumes a
+  plugin lists in `[install].refresh_volumes`) writing into the mounts below
+  it: a `[[mounts]]` bind mount (a directory on the host), a `[home_files]`
+  file or a `[volumes]` volume. Without a UID/GID remap, the copy also failed
+  when Docker had created the mount's parent
+  directories owned by root. The copy now leaves every mount below the volume
+  as it is, so such a volume no longer receives the image's new files after a
+  rebuild, and the parent directories belong to the user.
+
+- Fix a directory that a root step in `[dockerfile].post_plugins` or a
+  plugin that installs as root creates in `~/.local` (or in a volume a plugin
+  lists in `[install].refresh_volumes`) staying owned by root, so the user
+  could not write there. The build now gives the user every file and
+  directory in these directories before the copy is taken, so what you create
+  there as root belongs to the user, and the setuid and setgid bits and file
+  capabilities on such files are dropped. Without a UID/GID remap (a host UID
+  of 1000), a volume made before this change in that setup warns on every
+  start after a rebuild; recreate it with `.devcontainer/manage.sh clean
+  volumes` (this deletes the data in this project's volumes).
+
+- Fix `cocoon gen` warning that a pinned plugin downloads WITHOUT
+  verification when only one of `checksum_amd64` / `checksum_arm64` is set.
+  The warning now names the architectures whose checksum is missing ("when
+  building for arm64 … Set checksum_arm64"), and `android-studio` and
+  `flutter`, which install on amd64 only, no longer ask for `checksum_arm64`.
+  `android-sdk` and `nerd-fonts`, which download one file for every
+  architecture, no longer warn: one checksum verifies both.
+  A copy of a built-in plugin under `~/.cocoon/plugins/` or
+  `.cocoon/plugins/` keeps the old warning until you add `arches` to its
+  `plugin.toml`.
+
+- Fix `cocoon gen` warning that a pinned `flutter`, `zig` or `android-studio`
+  without a checksum, or a plugin made with `cocoon plugin scaffold`, downloads
+  WITHOUT verification: their install steps verify against the checksum the
+  upstream publishes for the release. `cocoon gen` now prints an info note
+  instead (`INFO: 'flutter' is pinned to "3.44.1" without a recorded checksum;
+  when building for amd64 the install step verifies the download against the
+  checksum the upstream publishes for this release, …`). A scaffolded plugin
+  keeps the warning until you add `upstream_checksum = true` to its
+  `plugin.toml`.
+
+- Fix the `android-sdk` plugin failing to build on `latest` with
+  `failed to resolve latest commandline-tools BUILD_NUMBER`: the download page
+  no longer shows the build number, so the install step now reads it from the
+  SDK repository XML (`repository2-3.xml`). The latest command-line tools
+  (24.0) print deprecation warnings for `sdkmanager` and `--licenses` and an
+  Android CLI metrics notice in the build log, and exit 0 for a package id
+  that does not exist. The install step now checks that each package from
+  `api_level`, `build_tools` and `extra_packages` was installed and stops with
+  the ids that were not.
+
+- Fix the `android-sdk` plugin leaving about 275MB of Android CLI files in
+  root's `~/.android` and sending Android CLI usage metrics during the image
+  build with command-line tools 24.0 and later. The install step now runs the
+  Android CLI with `--no-metrics` and a temporary home that it removes, and
+  stops the build if the Android CLI still records metrics. Running
+  `sdkmanager` in the container still downloads the Android CLI into
+  `~/.android` and sends usage metrics; to install packages without sending
+  them, run `android --no-metrics sdk install <package>` instead. See
+  [`docs/configuration.md`](docs/configuration.md#pluginsoptions).
+
+- **Security**: Build cocoon with Go 1.27.5 (was 1.27.1) to pick up the
+  `net/http`, `net/textproto`, `crypto/tls`, `crypto/x509` and `encoding/json`
+  fixes (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610,
+  GO-2026-6611, GO-2026-6613, GO-2026-6617, GO-2026-6809, GO-2026-6859,
+  GO-2026-7038, GO-2026-7049, GO-2026-7051, GO-2026-7052), which the release
+  binaries reach through their HTTPS calls and JSON decoding (release check,
+  plugin resolution).
+
 ## [0.20.0] - 2026-10-07
 
 ### Added
@@ -920,7 +1355,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/sukekyo26/cocoon/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/sukekyo26/cocoon/compare/v0.17.2...v0.18.0

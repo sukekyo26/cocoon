@@ -2,7 +2,8 @@
 # Real Docker round-trip for the cocoon generator. Run from a CI workflow
 # (.github/workflows/e2e.yml or plugin-e2e.yml) after `just build` has
 # produced bin/cocoon. Builds a fresh project, generates .devcontainer/,
-# `docker buildx bake`s the image with GHA cache, and (except in the
+# `docker buildx bake`s the image with GHA cache, checks that no setting is
+# written twice into the login shell's rc files, and (except in the
 # build-only single preset) execs into the running container so generation
 # / install-script drift breaks CI before it breaks users.
 #
@@ -10,8 +11,8 @@
 #   COCOON          absolute path to the cocoon binary
 #   PRESET          one of: minimal | single | amd64-full | arm64-full
 #   PLUGIN          (single preset only) the one catalog plugin id to build
-#   IMAGE           base image id (e.g. ubuntu, debian, denoland/deno)
-#   IMAGE_VERSION   image tag (e.g. 26.04, debian-2.8.2)
+#   IMAGE           base image id (e.g. ubuntu, debian, node)
+#   IMAGE_VERSION   image tag (e.g. 26.04, 26-bookworm-slim)
 #
 # Optional env:
 #   SUDO_MODE       sudo posture to exercise, mirroring `cocoon init --sudo`:
@@ -25,6 +26,14 @@
 #                     unset    -> default passwordless sudo posture.
 #                   The post-build / post-up checks assert the generated compose,
 #                   the live kernel flag, and sudo behaviour match the mode.
+#   LOGIN_SHELL     bash (default) | zsh | fish, passed to `cocoon init --shell`.
+#                   Every loaded image is checked with e2e/check-rc-duplicates.sh
+#                   and e2e/check-login-path.sh in this shell. zsh / fish builds read the bash cache scope
+#                   and write none, so they do not grow the GHA cache.
+#   PRE_HOME        non-empty: [dockerfile].pre_user_setup makes the user's home
+#                   before useradd does, and the home-owner check also looks
+#                   at what it made. Unset keeps the usual path (useradd
+#                   makes the home), which every other run builds.
 #
 # The presets differ in cost / coverage:
 #   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
@@ -32,9 +41,11 @@
 #     family) is exercised on every PR.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
 #     image on debian 12, build-only (BUILD_ONLY): the install RUN succeeding
-#     IS the check, so no image is loaded and the round-trip is skipped. This
-#     is the CI plugin canary — one job per catalog plugin so a failure names
-#     the culprit and no all-plugins image ever has to be loaded. Run per
+#     and the rc-file and login PATH checks below passing are the checks, so
+#     the round-trip is skipped and the image is removed right after the
+#     checks. This is the CI plugin canary — one job per catalog plugin so a
+#     failure names the culprit and no all-plugins image ever has to be
+#     loaded. Run per
 #     changed plugin on PRs and across the whole catalog on the weekly cron.
 #   - amd64-full / arm64-full — every catalog plugin enabled in ONE image,
 #     pinned to pin_entries below (un-pinned plugins float to LATEST). These
@@ -130,8 +141,10 @@ done <"$script_dir/apt-categories.txt"
 # pruned automatically (see pins_for), so this single list serves both
 # amd64-full and arm64-full. Bump an entry to roll a pinned version
 # (surfaces as a deliberate diff in the e2e logs).
+# android-studio stays unpinned: the upstream /studio table lists the SHA-256
+# of the current release only, so an older pin cannot be verified and stops the build.
 pin_entries=(
-  android-studio=2026.1.4.8-quail4-patch1
+  android-sdk=14742923
   aws-cli=2.34.48
   aws-sam-cli=1.160.1
   bun=1.3.3
@@ -139,7 +152,6 @@ pin_entries=(
   codex=0.135.0
   copilot-cli=1.0.47
   dart=3.12.0
-  deno=2.7.14
   docker-buildx=0.24.0
   flutter=3.44.0
   gitleaks=8.30.1
@@ -154,7 +166,7 @@ pin_entries=(
   node=24.15.0
   opentofu=1.9.0
   proto=0.46.1
-  rtk=0.42.4
+  rtk=1.3.0
   session-manager-plugin=1.2.814.0
   shellcheck=0.10.0
   shfmt=3.10.0
@@ -253,9 +265,9 @@ case "$PRESET" in
   single)
     # One plugin in its own base+1-plugin image. The drift canary
     # (.github/workflows/plugin-e2e.yml) runs this per catalog plugin so a
-    # failure names the culprit and the image stays small enough that the
-    # build-only path below never has to --load a multi-GB all-plugins
-    # image (the old amd64-full disk-exhaustion failure mode). A plugin's
+    # failure names the culprit and the image it --loads for the rc check
+    # stays small, never a multi-GB all-plugins image (the old amd64-full
+    # disk-exhaustion failure mode). A plugin's
     # own build deps come from its [apt] packages (installed because the
     # plugin is enabled, independent of --apt-categories), so single uses
     # cocoon's default-on categories — not every category — without losing
@@ -276,11 +288,12 @@ case "$PRESET" in
     plugins="$PLUGIN"
     pins="$(pins_for "$PLUGIN")"
     methods=""
-    # Plugin verification == build success. The runtime round-trip
-    # (compose up + exec) only asserts plugin-independent entrypoint /
-    # UID-remap / no-new-privileges properties, which the minimal preset
-    # and the --sudo none matrix already cover, so single skips it: build the
-    # install RUN, prove it succeeds, discard the image.
+    # Plugin verification == build success + the rc and login PATH checks.
+    # The runtime round-trip (compose up + exec) only asserts plugin-independent
+    # entrypoint / UID-remap / no-new-privileges properties, which the
+    # minimal preset and the --sudo none matrix already cover, so single
+    # skips it: build the install RUN, check the rc files and login PATH,
+    # discard the image.
     BUILD_ONLY=1
     ;;
   *)
@@ -298,6 +311,16 @@ extra=()
 [ -n "$plugins" ] && extra+=(--plugins "$plugins")
 [ -n "$pins" ] && extra+=(--plugin-versions "$pins")
 [ -n "$methods" ] && extra+=(--plugin-methods "$methods")
+LOGIN_SHELL="${LOGIN_SHELL:-bash}"
+case "$LOGIN_SHELL" in
+  bash | zsh | fish) ;;
+  *)
+    echo "unknown LOGIN_SHELL: $LOGIN_SHELL (bash | zsh | fish)" >&2
+    exit 1
+    ;;
+esac
+extra+=(--shell "$LOGIN_SHELL")
+
 # SUDO_MODE (e2e.yml matrix) selects the sudo posture via `cocoon init
 # --sudo <mode>`; unset leaves the default passwordless posture. ubuntu runs
 # the default, none, and password paths so each gets a Docker round-trip.
@@ -348,6 +371,42 @@ fi
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
+# Files only their owner may read in a synced volume, a volume mounted below
+# it, and a dir a root step makes in it, for the image-sync checks after the
+# sudo checks below.
+cat >>cocoon.toml <<'EOF_DOCKERFILE'
+
+[dockerfile]
+post_plugins = """RUN mkdir -p ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested && chmod 700 ~/.local/share/cocoon-e2e/sec && echo s >~/.local/share/cocoon-e2e/sec/f && chmod 600 ~/.local/share/cocoon-e2e/sec/f && echo image >~/.local/share/cocoon-e2e/nested/img
+USER root
+RUN mkdir /home/${USERNAME}/.local/share/cocoon-e2e/rootdir && echo r >/home/${USERNAME}/.local/share/cocoon-e2e/rootdir/f"""
+EOF_DOCKERFILE
+# PRE_HOME: pre_user_setup makes the home before useradd does, with a root
+# ~/.local below a home already given to uid 1000 and a ~/.bashrc of its own,
+# for the home-owner check after the build. Other runs keep the usual path,
+# where useradd makes the home. Not ~/.local/bin or ~/bin: Ubuntu's skel
+# .profile puts them on the login PATH only, failing check-noninteractive-path.
+if [ -n "${PRE_HOME:-}" ]; then
+  cat >>cocoon.toml <<'EOF_PRE_HOME'
+pre_user_setup = """USER root
+RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
+EOF_PRE_HOME
+fi
+# Some images' init already writes [volumes] (golang's ~/go): add to it.
+# shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
+nested_volume='cocoon-e2e-nested = "/home/${USERNAME}/.local/share/cocoon-e2e/nested"'
+if grep -q '^\[volumes\]$' cocoon.toml; then
+  sed -i "/^\[volumes\]$/a $nested_volume" cocoon.toml
+else
+  printf '\n[volumes]\n%s\n' "$nested_volume" >>cocoon.toml
+fi
+# A bind mount whose parents the image does not have, for the mount-parent
+# check at the end. Its source's owner must survive the run.
+mount_src="$PWD/e2e-mount-src"
+mkdir -p "$mount_src"
+mount_src_owner="$(stat -c %u:%g "$mount_src")"
+# shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
+printf '\n[[mounts]]\nsource = "%s"\ntarget = "/home/${USERNAME}/.cocoon-e2e-m/a/b"\n' "$mount_src" >>cocoon.toml
 "$COCOON" gen
 
 # Surface the generated artifacts to the CI log so PR reviewers can read
@@ -365,10 +424,8 @@ echo "::endgroup::"
 
 # The generated tree must land under .devcontainer/ exclusively; any
 # leakage back into config/ or to the project root is a regression.
-# The .env file is critical for compose interpolation
-# (COMPOSE_PROJECT_NAME / CONTAINER_SERVICE_NAME / USERNAME / IMAGE /
-# IMAGE_VERSION); without it `docker compose build` fails with
-# `failed to parse stage name ":": invalid reference format`.
+# The .env file sets the compose project name (COMPOSE_PROJECT_NAME, which
+# also prefixes the volume names) and the values manage.sh reads.
 test -f .devcontainer/Dockerfile
 test -f .devcontainer/docker-compose.yml
 test -f .devcontainer/docker-entrypoint.sh
@@ -451,21 +508,20 @@ esac
 #     base FROM layer differs entirely between images AND between
 #     architectures of the same image (amd64 ubuntu vs arm64 ubuntu both
 #     run in the push matrix), so a shared scope would have ~0% hit
-#     rate while paying the write contention. `${IMAGE//\//-}` slugifies
-#     "denoland/deno" -> "denoland-deno" so the scope is a flat string.
+#     rate while paying the write contention.
 #   - amd64-full / arm64-full: per-preset (`e2e-<preset>`). Both ride on
 #     debian 12 and benefit from sharing the apt prelude across runs
 #     of the same preset; the preset name already encodes the arch.
 # GHA cache backend further isolates by branch.
 # mode=max captures all layers (within the 10GB/repo limit).
-# For non-build-only presets the subsequent `compose up -d` reuses the
-# just-loaded image instead of rebuilding.
+# The rc check and, for non-build-only presets, the subsequent
+# `compose up -d` reuse the just-loaded image instead of rebuilding.
 #   - single: per-plugin + per-arch + per-pin-mode
 #     (`e2e-single-<plugin>-<arch>-<mode>`) so the 67 weekly plugin builds
 #     do not thrash one shared scope; the two pin modes of the same plugin
 #     in one job share the base+apt prelude via the local buildkit cache.
 case "$PRESET" in
-  minimal) cache_scope="e2e-minimal-${arch}-${IMAGE//\//-}" ;;
+  minimal) cache_scope="e2e-minimal-${arch}-${IMAGE}" ;;
   single) cache_scope="e2e-single-${PLUGIN}-${arch}-${PIN_MODE}" ;;
   *) cache_scope="e2e-${PRESET}-${PIN_MODE}" ;;
 esac
@@ -500,15 +556,17 @@ while IFS= read -r line || [ -n "$line" ]; do
   env_args+=("$line")
 done <.devcontainer/.env
 
-# BUILD_ONLY (single preset) verifies the install RUN without taking the
-# image into the docker daemon: type=cacheonly runs every stage but exports
-# nothing locally, so the all-plugins-image disk doubling that --load caused
-# never happens. Other presets --load so the compose round-trip below can
-# exec into the just-built image.
-if [ -n "${BUILD_ONLY:-}" ]; then
-  output_arg=(--set "*.output=type=cacheonly")
-else
-  output_arg=(--load)
+# Every preset --loads the image under the name compose expects, so the rc
+# check below and the compose round-trip run the same image. single loads
+# one base+1-plugin image at a time and removes it after the check.
+image_name="$(docker compose -f .devcontainer/docker-compose.yml config --images)"
+output_arg=(--load --set "*.tags=${image_name}")
+
+# zsh / fish builds read the bash scope (shared base layers) but never write
+# one: the repo's GHA cache is at its size limit.
+cache_to_arg=()
+if [ "$LOGIN_SHELL" = bash ]; then
+  cache_to_arg=(--set "*.cache-to=type=gha,scope=${cache_scope},mode=max")
 fi
 
 # Factor the bake so the password-mode negative case (a missing-secret build
@@ -523,7 +581,7 @@ run_bake() {
     --set "*.context=$PWD" \
     --set "*.dockerfile=$PWD/.devcontainer/Dockerfile" \
     --set "*.cache-from=type=gha,scope=${cache_scope}" \
-    --set "*.cache-to=type=gha,scope=${cache_scope},mode=max" \
+    "${cache_to_arg[@]}" \
     --set "*.platform=linux/${arch}" \
     dev
 }
@@ -562,13 +620,136 @@ fi
 
 run_bake "${output_arg[@]}"
 
-# BUILD_ONLY (single preset): the install RUN just succeeded, which is the
-# whole verification. The round-trip below exercises plugin-independent
-# entrypoint / UID-remap / no-new-privileges behaviour (covered by the
-# minimal and --sudo none presets) and needs a loaded image we deliberately
-# did not produce, so stop here.
+# No setting may be written twice into the rc files the login shell reads
+# (cocoon and an upstream installer, or cocoon and the skel .bashrc).
+rc_check_rc=0
+docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" <"$script_dir/check-rc-duplicates.sh" || rc_check_rc=$?
+if [ "$rc_check_rc" -ne 0 ]; then
+  echo "::error::rc-file check failed (exit ${rc_check_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
+  echo "::group::rc files of the image"
+  docker run --rm -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" -c \
+    'for f in .bashrc .profile .zshenv .zshrc .config/fish/config.fish .config/fish/conf.d/*.fish; do
+       [ -f "$f" ] && { echo "== ~/$f"; cat -n "$f"; }
+     done; true'
+  echo "::endgroup::"
+  exit 1
+fi
+
+# A login shell (bash -lc, sh -lc) must keep every directory of the image's
+# PATH; Debian's /etc/profile resets it.
+login_path_rc=0
+docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" <"$script_dir/check-login-path.sh" || login_path_rc=$?
+# su - resets PATH for every login shell, so check it too, from root.
+docker run --rm -i -u root --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" dev <"$script_dir/check-login-path.sh" || login_path_rc=$?
+if [ "$login_path_rc" -ne 0 ]; then
+  echo "::error::login PATH check failed (exit ${login_path_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# The plugins' PATH dirs and the language images' PATH fix ([container.env])
+# must reach non-interactive shells and docker exec, behind the base image's
+# PATH. bake runs on a docker-container builder that keeps the base image to
+# itself, so pull it here to read its PATH.
+base_path="$(docker run --rm --entrypoint printenv "${IMAGE}:${IMAGE_VERSION}" PATH)"
+echo "base image PATH: ${base_path}"
+noninteractive_path_rc=0
+docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" "$base_path" <"$script_dir/check-noninteractive-path.sh" || noninteractive_path_rc=$?
+if [ "$noninteractive_path_rc" -ne 0 ]; then
+  echo "::error::non-interactive PATH check failed (exit ${noninteractive_path_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# npm installs globally to the user's ~/.npm-global from every shell, and
+# root's npm never writes under the user's home. Skipped without npm.
+npm_prefix_rc=0
+docker run --rm -i -u root --entrypoint bash "$image_name" \
+  -s dev <"$script_dir/check-npm-prefix.sh" || npm_prefix_rc=$?
+if [ "$npm_prefix_rc" -ne 0 ]; then
+  echo "::error::npm prefix check failed (exit ${npm_prefix_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# The user's go install and cargo install land in the user's
+# home from sh -c and bash -c, the image's install-root variables name the
+# user's dirs, those dirs hold nothing of root's, and the image's rustup
+# updates. Each tool is skipped when the image does not have it.
+install_prefix_rc=0
+docker run --rm -i -u root --entrypoint bash "$image_name" \
+  -s dev <"$script_dir/check-install-prefix.sh" || install_prefix_rc=$?
+if [ "$install_prefix_rc" -ne 0 ]; then
+  echo "::error::install prefix check failed (exit ${install_prefix_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# What the root install RUNs put under /usr/local and /opt is root's: a tarball
+# unpacked keeping its owner would let the user (uid 1000, or the host's uid
+# after the remap) rewrite commands on root's PATH. The base image's own
+# entries are left out.
+docker run --rm -u root --entrypoint sh "${IMAGE}:${IMAGE_VERSION}" -c \
+  'for d in /usr/local /opt; do [ -d "$d" ] && find "$d" -xdev ! -uid 0 -print; done; true' \
+  >base-nonroot.txt
+root_owned_rc=0
+docker run --rm -i -u root -v "$PWD/base-nonroot.txt:/tmp/base-nonroot:ro" --entrypoint bash "$image_name" \
+  -s /tmp/base-nonroot <"$script_dir/check-root-owned.sh" || root_owned_rc=$?
+if [ "$root_owned_rc" -ne 0 ]; then
+  echo "::error::root-owned check failed (exit ${root_owned_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# The root install RUNs leave nothing in root's ~/.android: the Android CLI
+# that android-sdk's sdkmanager runs would otherwise keep ~275MB there.
+root_android_rc=0
+docker run --rm -u root --entrypoint sh "$image_name" -c 'test ! -e /root/.android' || root_android_rc=$?
+if [ "$root_android_rc" -ne 0 ]; then
+  echo "::error::root ~/.android check failed (exit ${root_android_rc}): plugin=${PLUGIN:-$PRESET} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
+  docker run --rm -u root --entrypoint sh "$image_name" -c 'du -sh /root/.android; ls -A /root/.android' || true
+  exit 1
+fi
+
+# The home is the user's and has the skel files. With PRE_HOME, what
+# pre_user_setup made under it is the user's too and its ~/.bashrc was kept.
+home_owner_rc=0
+docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" --entrypoint sh "$image_name" -c '
+  h=/home/dev; rc=0; paths="$h"
+  [ -z "$PRE_HOME" ] || paths="$h $h/.local $h/.local/share $h/.local/share/cocoon-e2e-pre $h/.bashrc"
+  for p in $paths; do
+    o="$(stat -c %u:%g "$p")" || { rc=1; continue; }
+    [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
+  done
+  if [ -n "$PRE_HOME" ] && ! grep -qxF "# cocoon-e2e: pre_user_setup" "$h/.bashrc"; then echo "home-owner: ~/.bashrc from pre_user_setup was replaced" >&2; rc=1; fi
+  if [ -e /etc/skel/.profile ] && [ ! -e "$h/.profile" ]; then echo "home-owner: /etc/skel/.profile was not copied" >&2; rc=1; fi
+  exit "$rc"' || home_owner_rc=$?
+if [ "$home_owner_rc" -ne 0 ]; then
+  echo "::error::home-owner check failed (exit ${home_owner_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# su - and sudo -i start the user's login shell from a clean environment; it
+# must get back what docker exec gives, in every login shell, and root's must
+# not. The entrypoint saves that environment at start, so run it, remapping
+# the user to another uid to check the saved files' owner.
+login_env_rc=0
+login_env_ctr="$(docker run -d --hostname cocoon-e2e -e HOST_UID=4242 -e HOST_GID=4343 \
+  -e "COCOON_E2E_VALUE=it's \"x\" \$HOME "$'\t' -e COCOON_E2E_EMPTY= "$image_name" sleep infinity)"
+docker exec -i -u root "$login_env_ctr" bash -s dev <"$script_dir/check-login-env.sh" || login_env_rc=$?
+docker rm -f "$login_env_ctr" >/dev/null
+if [ "$login_env_rc" -ne 0 ]; then
+  echo "::error::login environment check failed (exit ${login_env_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} image=${IMAGE}:${IMAGE_VERSION}"
+  exit 1
+fi
+
+# BUILD_ONLY (single preset): the install RUN succeeded and the rc and login
+# PATH checks passed, which is the whole verification. The round-trip below exercises
+# plugin-independent entrypoint / UID-remap / no-new-privileges behaviour
+# (covered by the minimal and --sudo none presets), so drop the image and
+# stop here.
 if [ -n "${BUILD_ONLY:-}" ]; then
-  echo "build-only: install RUN succeeded for plugin '${PLUGIN}' (${PIN_MODE}); skipping runtime round-trip"
+  docker image rm "$image_name" >/dev/null
+  echo "build-only: install RUN, rc and login PATH checks passed for plugin '${PLUGIN}' (${PIN_MODE}, ${LOGIN_SHELL}); skipping runtime round-trip"
   exit 0
 fi
 
@@ -610,6 +791,11 @@ test "$host_gid" = "$container_gid" ||
     echo "GID remap failed: host=$host_gid container=$container_gid" >&2
     exit 1
   }
+
+# The same login environment check through Compose, which mounts a tmpfs on
+# /run/cocoon so the saved [env] values never reach the container's disk.
+docker compose -f .devcontainer/docker-compose.yml exec -T -u root dev \
+  bash -s dev tmpfs <"$script_dir/check-login-env.sh"
 
 # Runtime proof of the requested sudo posture. The UID/GID poll above already
 # proves the hardened modes do NOT break the root-phase entrypoint remap (the
@@ -676,4 +862,66 @@ case "$SUDO_MODE" in
       }
     ;;
 esac
+
+# Image-sync copy on the first start after the image changes, without a
+# rebuild: make the ~/.local volume look like an older image's (stale stamp,
+# a file missing) and restart. The entrypoint must extract the root-owned
+# snapshot as the remapped user, keep the owner-only modes, warn about
+# nothing, and record the image's stamp. The volume mounted below ~/.local
+# had its image file swapped for a marker; the copy must leave it as it is.
+docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+  sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec ~/.local/share/cocoon-e2e/nested/img && touch ~/.local/share/cocoon-e2e/nested/marker'
+docker compose -f .devcontainer/docker-compose.yml restart dev
+sync_state=""
+sync_want="700 $host_uid 600 $host_uid nested-untouched "
+for _ in $(seq 1 30); do
+  sync_state="$(docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+    sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && cd ~/.local/share/cocoon-e2e && stat -c "%a %u" sec sec/f && test ! -e nested/img && test -e nested/marker && echo nested-untouched' 2>/dev/null | tr '\n' ' ' || true)"
+  [ "$sync_state" = "$sync_want" ] && break
+  sleep 1
+done
+test "$sync_state" = "$sync_want" ||
+  {
+    echo "image-sync copy failed: got '${sync_state}', want a stamp match and '${sync_want}'" >&2
+    docker compose -f .devcontainer/docker-compose.yml logs dev >&2 || true
+    exit 1
+  }
+sync_logs="$(docker compose -f .devcontainer/docker-compose.yml logs dev 2>&1)"
+if grep -q 'could not refresh' <<<"$sync_logs"; then
+  echo "image-sync copy printed a warning:" >&2
+  printf '%s\n' "$sync_logs" >&2
+  exit 1
+fi
+
+# Image-sync without a uid remap (a host uid of 1000, which the runner's uid
+# is not): a new volume holds the image's files as Docker copied them, with
+# the dir the root step made. After a stale stamp, the next start must copy
+# the snapshot over them without a warning.
+noremap_vol="cocoon-e2e-noremap-$$"
+trap 'docker compose -f .devcontainer/docker-compose.yml down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
+noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 "$image_name")
+"${noremap_run[@]}" sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp'
+noremap_rc=0
+noremap_out="$("${noremap_run[@]}" sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && echo stamp-match' 2>&1)" || noremap_rc=$?
+test "$noremap_rc" -eq 0 && test "$noremap_out" = "stamp-match" ||
+  {
+    echo "image-sync copy without a uid remap failed (rc=$noremap_rc), want only 'stamp-match':" >&2
+    printf '%s\n' "$noremap_out" >&2
+    exit 1
+  }
+
+# Mount parents without a uid remap: Docker makes a missing mount point's
+# parents root-owned, so the image must already have them as the user's.
+mount_rc=0
+docker compose -f .devcontainer/docker-compose.yml run --rm -T -e HOST_UID=1000 -e HOST_GID=1000 dev \
+  bash -s /home/dev/.cocoon-e2e-m /home/dev/.cocoon-e2e-m/a <"$script_dir/check-mount-parents.sh" || mount_rc=$?
+test "$mount_rc" -eq 0 || {
+  echo "check-mount-parents failed (rc=$mount_rc)" >&2
+  exit 1
+}
+test "$(stat -c %u:%g "$mount_src")" = "$mount_src_owner" || {
+  echo "the bind mount's source $mount_src changed owner from $mount_src_owner to $(stat -c %u:%g "$mount_src")" >&2
+  exit 1
+}
+
 # trap EXIT (installed after `up -d` above) runs `down -v` on exit.

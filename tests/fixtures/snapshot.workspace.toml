@@ -3,7 +3,7 @@
 
 [workspace]
 # The fixture predates the cocoon mount_root selector. Pin to ".." so
-# the existing snapshot expectations (`..:/home/${USERNAME}/workspace`)
+# the existing snapshot expectations (`..:/home/testuser/workspace`)
 # stay stable; new tests that want the cwd-mount form should use a
 # separate fixture with mount_root = ".".
 mount_root = ".."
@@ -77,7 +77,7 @@ enable = [
 forward = ["3000:3000"]
 
 [volumes]
-deno = "/home/${USERNAME}/.deno"
+bun = "/home/${USERNAME}/.bun"
 
 [certificates]
 enable = true

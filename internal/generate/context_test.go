@@ -197,6 +197,31 @@ func TestWorkspaceContext_PopulatedAccessors(t *testing.T) {
 	}
 }
 
+func TestWorkspaceContext_ExpandUsername(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"placeholder", "/home/${USERNAME}/a", "/home/alice/a"},
+		{"twice", "/home/${USERNAME}/${USERNAME}", "/home/alice/alice"},
+		{"bare_form_kept", "/home/$USERNAME/a", "/home/$USERNAME/a"},
+		{"default_form_kept", "/home/${USERNAME:-x}/a", "/home/${USERNAME:-x}/a"},
+		{"none", "/data", "/data"},
+		{"empty", "", ""},
+	}
+	c := &generate.WorkspaceContext{WS: &config.Workspace{Container: config.ContainerSpec{Username: "alice"}}}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := c.ExpandUsername(tc.in); got != tc.want {
+				t.Errorf("ExpandUsername(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestWorkspaceContext_ResolveLocale(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -315,12 +340,13 @@ func TestWorkspaceContext_BuildEnvironment(t *testing.T) {
 	t.Run("inserts_TZ_when_locale_set", func(t *testing.T) {
 		t.Parallel()
 		ws := &config.Workspace{
-			Locale: &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
-			Env:    map[string]string{"FOO": "bar"},
+			Container: config.ContainerSpec{ServiceName: "svc"},
+			Locale:    &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
+			Env:       map[string]string{"FOO": "bar"},
 		}
 		c := &generate.WorkspaceContext{WS: ws}
 		got := c.BuildEnvironment()
-		if got[0] != "CONTAINER_SERVICE_NAME=${CONTAINER_SERVICE_NAME}" {
+		if got[0] != "CONTAINER_SERVICE_NAME=svc" {
 			t.Errorf("got[0] = %q", got[0])
 		}
 		joined := strings.Join(got, ",")
@@ -556,31 +582,6 @@ func TestEffectivePluginVersions_LockExtraIsAuthoritative(t *testing.T) {
 	}
 	if got := locked.EffectivePluginVersions()["android-sdk"].Extra["build_tools"]; got != "34.0.0" {
 		t.Errorf("lock Extra should win, got build_tools=%q", got)
-	}
-}
-
-// TestEffectivePluginVersions_IgnoresStaleLockEntry pins that a cocoon.lock
-// entry for a plugin no longer in [plugins].enable is dropped from the effective
-// overrides, so a stale lock does not trip the generator's "not enabled" guard
-// (the user need not re-run `cocoon lock` after disabling a plugin to gen).
-func TestEffectivePluginVersions_IgnoresStaleLockEntry(t *testing.T) {
-	t.Parallel()
-	c := &generate.WorkspaceContext{ //nolint:exhaustruct // partial fixture
-		WS: &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
-			Enable:   []string{"go"},                                                  // "node" was removed from enable but lingers in the lock
-			Versions: map[string]config.PluginVersionOverride{"go": {Spec: "latest"}}, //nolint:exhaustruct // latest
-		}},
-		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{ //nolint:exhaustruct // partial fixture
-			{ID: "go", Requested: "latest", Version: "1.23.4"},
-			{ID: "node", Requested: "latest", Version: "22.0.0"}, // stale: not enabled
-		}},
-	}
-	eff := c.EffectivePluginVersions()
-	if _, ok := eff["node"]; ok {
-		t.Errorf("stale lock entry for a non-enabled plugin must not appear in effective overrides: %v", eff["node"])
-	}
-	if eff["go"].Pin != "1.23.4" {
-		t.Errorf("an enabled plugin must still receive its lock overlay; Pin=%q", eff["go"].Pin)
 	}
 }
 

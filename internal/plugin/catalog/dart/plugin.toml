@@ -9,6 +9,7 @@ packages = ["unzip"]
 
 [install]
 requires_root = true
+path = ["/usr/local/dart/bin", "/home/${USERNAME}/.pub-cache/bin"]
 volumes = ["/home/${USERNAME}/.pub-cache"]
 default_method = "archive"
 
@@ -17,7 +18,6 @@ description = "Multi-file Dart SDK zip from storage.googleapis.com/dart-archive"
 
 [install.env]
 PUB_CACHE = "/home/${USERNAME}/.pub-cache"
-PATH = "/usr/local/dart/bin:$PUB_CACHE/bin:$PATH"
 
 [version]
 version_capable = true

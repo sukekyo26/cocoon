@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -32,6 +33,13 @@ type WorkspaceContext struct {
 	// the user invoked `cocoon gen` against. May be empty for older callers;
 	// envfile falls back to ServiceName in that case.
 	ProjectDir string
+	// ConfigPath is the config file the context was loaded from; it names the
+	// file in errors about its entries. May be empty for older callers.
+	ConfigPath string
+	// BuildContextDir is the docker build context: the directory the generated
+	// .devcontainer/ lands in (gen --output, else ProjectDir), which the
+	// Dockerfile's COPY lines read from. Empty skips checks that read it.
+	BuildContextDir string
 	// Plugins is iterated in WS.Plugins.Enable order so generators emit
 	// deterministic output.
 	Plugins map[string]*plugin.Plugin
@@ -66,6 +74,21 @@ func (c *WorkspaceContext) Username() string {
 		return "developer"
 	}
 	return c.WS.Container.Username
+}
+
+// ExpandUsername replaces the `${USERNAME}` placeholder of a container path
+// with Username(), so the generated files carry the literal user name and a
+// shell USERNAME cannot override it through compose interpolation.
+// Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
+func (c *WorkspaceContext) ExpandUsername(p string) string {
+	return strings.ReplaceAll(p, "${USERNAME}", c.Username())
+}
+
+// ContainerPath expands ${USERNAME} and cleans a container path the way
+// Docker Compose compares mount targets (trailing /, /./ and .. segments), so
+// two spellings of one place compare equal.
+func (c *WorkspaceContext) ContainerPath(p string) string {
+	return path.Clean(c.ExpandUsername(p))
 }
 
 // ComposeForwardPorts returns nil when [ports] is absent or empty.
@@ -369,11 +392,13 @@ func (c *WorkspaceContext) UserEnv() map[string]string {
 	return c.WS.Env
 }
 
-// BuildEnvironment emits CONTAINER_SERVICE_NAME first, then TZ from
+// BuildEnvironment emits CONTAINER_SERVICE_NAME first (the literal service
+// name, never ${…}: compose lets a shell variable win over .env, and every
+// cocoon container exports this one), then TZ from
 // [locale].timezone (which overrides any [env].TZ with a stderr warning when
 // they differ), followed by remaining [env] entries in insertion order.
 func (c *WorkspaceContext) BuildEnvironment() []string {
-	out := []string{"CONTAINER_SERVICE_NAME=${CONTAINER_SERVICE_NAME}"}
+	out := []string{"CONTAINER_SERVICE_NAME=" + c.ServiceName()}
 	tz := c.LocaleTimezone()
 	envMap := c.UserEnv()
 	envOrder := c.envOrder()
@@ -541,30 +566,19 @@ func (c *WorkspaceContext) PluginVersionOverrides() map[string]config.PluginVers
 // generated Dockerfile's PIN / CHECKSUM_* env, with any cocoon.lock entry
 // overlaid on the workspace constraint: a locked plugin contributes its
 // resolved version and per-arch checksums, so even a "latest" constraint
-// bakes a concrete, verified version. Lock entries for plugins no longer in
-// [plugins].enable are ignored (a stale lock is harmless). Without a lock this
-// equals PluginVersionOverrides. Never returns nil.
+// bakes a concrete, verified version. Callers must first check the lock with
+// LockDrift: the overlay trusts every entry. Without a lock this equals
+// PluginVersionOverrides. Never returns nil.
 func (c *WorkspaceContext) EffectivePluginVersions() map[string]config.PluginVersionOverride {
 	base := c.PluginVersionOverrides()
 	if c.Lock == nil {
 		return base
-	}
-	enabledList := c.EnabledPlugins()
-	enabled := make(map[string]bool, len(enabledList))
-	for _, id := range enabledList {
-		enabled[id] = true
 	}
 	out := make(map[string]config.PluginVersionOverride, len(base)+len(c.Lock.Plugins))
 	for id, ov := range base {
 		out[id] = ov
 	}
 	for _, lp := range c.Lock.Plugins {
-		// A lock entry for a plugin no longer in [plugins].enable is stale and
-		// harmless — skip it so it cannot trip the generator's "not enabled"
-		// override guard (no need to re-run `cocoon lock` just to `cocoon gen`).
-		if !enabled[lp.ID] {
-			continue
-		}
 		ov := out[lp.ID]
 		ov.Pin = lp.Version
 		// Lock checksums are authoritative when present, but a none-type
@@ -576,11 +590,8 @@ func (c *WorkspaceContext) EffectivePluginVersions() map[string]config.PluginVer
 		if v := lp.ChecksumARM64; v != "" {
 			ov.ChecksumArm64 = &v
 		}
-		// Extra is overlaid unconditionally: unlike checksums (which a none-type
-		// source legitimately cannot record), the lock always captures the
-		// workspace's [plugins.options] knobs verbatim, so the lock is
-		// authoritative. An empty lock entry means there were none at lock time;
-		// a stale workspace change is caught by `cocoon lock --check`.
+		// Extra is overlaid unconditionally: LockDrift has already matched it
+		// against the workspace's [plugins.options] knobs.
 		ov.Extra = lp.Extra
 		out[lp.ID] = ov
 	}

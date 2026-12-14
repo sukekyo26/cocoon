@@ -16,13 +16,17 @@ var warningsEN = map[string]string{
 	"warn_vol_label_plugin":     "plugin '%s'",
 	"warn_vol_label_workspace":  "config volume '%s'",
 
+	// Mount overlaps.
+	"warn_rc_hidden": "WARNING: %s hides %s, so what cocoon and plugins wrote there (PATH, completion, history, loading ~/.cocoon/.shellrc) does not take effect.",
+
 	// Dockerfile.
 	"warn_apt_redundant":       "WARNING: [apt] packages contains '%s', which cocoon already installs as a base package. Remove it from [apt] packages in your config file to avoid redundant installs.",
 	"warn_dockerfile_verbatim": "WARNING: Custom Dockerfile instructions from [dockerfile].%s are being injected verbatim. You are responsible for their safety.",
 
 	// Plugin version pins.
-	"warn_pin_no_checksum": "WARNING: '%s' is pinned to %q without a recorded checksum; the install step still verifies the download against the upstream-published checksum. Run `cocoon lock` to record it for reproducible builds.",
-	"warn_pin_no_verify":   "WARNING: '%s' is pinned to %q but its upstream publishes no checksum, so the install step downloads it WITHOUT verification. Set checksum_amd64/checksum_arm64 in [plugins.options].%s to verify.",
+	"warn_pin_no_checksum":       "WARNING: '%s' is pinned to %q without a recorded checksum; the install step still verifies the download against the upstream-published checksum. Run `cocoon lock` to record it for reproducible builds.",
+	"info_pin_upstream_checksum": "INFO: '%s' is pinned to %q without a recorded checksum; when building for %s the install step verifies the download against the checksum the upstream publishes for this release, and fails if the upstream no longer lists one. Set %s in [plugins.options].%s to record it, so the build keeps working if the upstream drops it.",
+	"warn_pin_no_verify":         "WARNING: '%s' is pinned to %q but its upstream publishes no checksum, so when building for %s the install step downloads it WITHOUT verification. Set %s in [plugins.options].%s to verify.",
 
 	// Locale.
 	"warn_tz_override": "WARNING: [env].TZ='%s' is overridden by [locale].timezone='%s'.",
@@ -40,7 +44,6 @@ var warningsEN = map[string]string{
 	"warn_port_reason_noninteger_target": "has a non-integer target %v",
 
 	// Plugin loader / layering.
-	"warn_plugin_not_found":  "WARNING: Plugin '%s' not found at %s",
 	"info_plugin_overridden": "INFO: plugin %s overridden by %s",
 }
 
@@ -50,13 +53,17 @@ var warningsJA = map[string]string{
 	"warn_vol_label_plugin":     "プラグイン '%s'",
 	"warn_vol_label_workspace":  "設定ファイルの volume '%s'",
 
+	// Mount overlaps.
+	"warn_rc_hidden": "警告: %s が %s を隠すので、cocoon とプラグインがそこに書いた設定（PATH・補完・履歴、~/.cocoon/.shellrc の読み込み）が効きません。",
+
 	// Dockerfile.
 	"warn_apt_redundant":       "警告: [apt] packages に '%s' が含まれていますが、cocoon がベースパッケージとして既にインストールします。重複インストールを避けるため設定ファイルの [apt] packages から削除してください。",
 	"warn_dockerfile_verbatim": "警告: [dockerfile].%s のカスタム Dockerfile 命令はそのまま埋め込まれます。その安全性はあなたの責任です。",
 
 	// Plugin version pins.
-	"warn_pin_no_checksum": "警告: '%s' は checksum の記録なしに %q へ pin されています。install ステップは upstream が公開する checksum でダウンロードを検証します。再現可能ビルドのため `cocoon lock` で記録してください。",
-	"warn_pin_no_verify":   "警告: '%s' は %q へ pin されていますが upstream が checksum を公開していないため、install ステップは検証なしでダウンロードします。検証するには [plugins.options].%s に checksum_amd64/checksum_arm64 を設定してください。",
+	"warn_pin_no_checksum":       "警告: '%s' は checksum の記録なしに %q へ pin されています。install ステップは upstream が公開する checksum でダウンロードを検証します。再現可能ビルドのため `cocoon lock` で記録してください。",
+	"info_pin_upstream_checksum": "情報: '%s' は %q へ pin されていますが checksum が記録されていません。%s 向けにビルドする場合、install ステップはこのリリースについて upstream が公開する checksum でダウンロードを検証し、upstream が載せなくなっていれば失敗します。upstream が値を載せなくなってもビルドできるように記録するには、%s を [plugins.options].%s に設定してください。",
+	"warn_pin_no_verify":         "警告: '%s' は %q へ pin されていますが upstream が checksum を公開していないため、%s 向けにビルドする場合、install ステップは検証なしでダウンロードします。検証するには %s を [plugins.options].%s に設定してください。",
 
 	// Locale.
 	"warn_tz_override": "警告: [env].TZ='%s' は [locale].timezone='%s' によって上書きされます。",
@@ -74,6 +81,5 @@ var warningsJA = map[string]string{
 	"warn_port_reason_noninteger_target": "は整数でない target %v を持っています",
 
 	// Plugin loader / layering.
-	"warn_plugin_not_found":  "警告: プラグイン '%s' が %s に見つかりません",
 	"info_plugin_overridden": "情報: プラグイン %s は %s によって上書きされます",
 }

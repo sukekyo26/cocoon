@@ -40,7 +40,7 @@ var rxSha256 = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var (
 	// ErrUnsupportedVersion is returned by Load when the file's lock_version
 	// is newer than this cocoon understands.
-	ErrUnsupportedVersion = errors.New("lockfile: unsupported lock_version (upgrade cocoon)")
+	ErrUnsupportedVersion = errors.New("lockfile: unsupported lock_version")
 	// ErrBadChecksum is returned by Load when a recorded checksum is not 64
 	// lowercase hex chars.
 	ErrBadChecksum = errors.New("lockfile: checksum is not 64 lowercase hex chars")
@@ -57,7 +57,7 @@ var (
 	ErrUnsafeVersion = errors.New("lockfile: plugin version or extra value contains an unsafe character")
 	// ErrMissingVersion is returned by Load when the file has no lock_version
 	// (decoded as 0): a malformed or foreign lock that must be regenerated.
-	ErrMissingVersion = errors.New("lockfile: missing lock_version (regenerate with `cocoon lock`)")
+	ErrMissingVersion = errors.New("lockfile: missing lock_version")
 	// ErrDuplicatePlugin is returned by Load when two entries share a plugin
 	// id, which would make Find's first-match overlay ambiguous.
 	ErrDuplicatePlugin = errors.New("lockfile: duplicate plugin id")

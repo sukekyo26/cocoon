@@ -3,15 +3,17 @@ package plugincli
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/huh"
+	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
 func TestValidateNameInput(t *testing.T) {
@@ -321,5 +323,48 @@ func TestRenderAndWrite_WriteError(t *testing.T) {
 	}
 	if !cleaned {
 		t.Error("cleanup was not called on write error")
+	}
+}
+
+// TestRenderPluginTOML_LoadsAndDeclaresUpstreamChecksum pins that every
+// scaffolded plugin.toml passes plugin.Load, and that only the version-capable
+// binary and archive templates (whose install scripts verify against the
+// upstream checksum) declare upstream_checksum = true.
+func TestRenderPluginTOML_LoadsAndDeclaresUpstreamChecksum(t *testing.T) {
+	t.Parallel()
+	for _, tk := range []templateKind{tmplInstaller, tmplBinary, tmplApt, tmplArchive} {
+		for _, capable := range []bool{false, true} {
+			want := capable && (tk == tmplBinary || tk == tmplArchive)
+			t.Run(fmt.Sprintf("%s/capable=%t", tk, capable), func(t *testing.T) {
+				t.Parallel()
+				d := scaffoldData{
+					ID: "demo", Name: "Demo", Description: "Demo", URL: "https://example.com/demo",
+					VersionCapable: capable, Template: tk, MethodDesc: methodDescription(tk),
+				}
+				out, err := renderPluginTOML(d)
+				if err != nil {
+					t.Fatalf("render plugin.toml: %v", err)
+				}
+				script, err := renderInstallSh(d)
+				if err != nil {
+					t.Fatalf("render install script: %v", err)
+				}
+				dir := t.TempDir()
+				path := filepath.Join(dir, "plugin.toml")
+				if err = os.WriteFile(path, []byte(out), 0o600); err != nil {
+					t.Fatalf("write: %v", err)
+				}
+				if err = os.WriteFile(filepath.Join(dir, installScriptName(tk)), []byte(script), 0o600); err != nil {
+					t.Fatalf("write: %v", err)
+				}
+				p, err := plugin.Load(path)
+				if err != nil {
+					t.Fatalf("plugin.Load: %v\n%s", err, out)
+				}
+				if got := p.Version.VerifiesUpstreamChecksum(); got != want {
+					t.Errorf("VerifiesUpstreamChecksum = %t, want %t\n%s", got, want, out)
+				}
+			})
+		}
 	}
 }

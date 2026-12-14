@@ -82,6 +82,57 @@ func TestGenerate_WithSidecars(t *testing.T) {
 	}
 }
 
+// TestGenerate_SidecarPathsExpandUsername pins that a sidecar's container
+// paths carry the literal user name (a shell USERNAME must not override it)
+// while a host-side source is left to compose interpolation.
+func TestGenerate_SidecarPathsExpandUsername(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		spec    config.SidecarService
+		want    string
+		notWant string
+	}{
+		{
+			name:    "volume_path",
+			spec:    config.SidecarService{Image: "redis:7", Volumes: map[string]string{"data": "/home/${USERNAME}/data"}},
+			want:    `"side_data:/home/u/data"`,
+			notWant: ":/home/${USERNAME}/data",
+		},
+		{
+			name: "mount_target",
+			spec: config.SidecarService{Image: "redis:7", Mounts: []config.SidecarMount{
+				{Source: "${HOME}/${USERNAME}", Target: "/home/${USERNAME}/x"},
+			}},
+			want:    `"${HOME}/${USERNAME}:/home/u/x"`,
+			notWant: ":/home/${USERNAME}/x",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := &config.Workspace{
+				Container: config.ContainerSpec{
+					ServiceName: "dev", Username: "u", Image: "ubuntu", ImageVersion: "24.04",
+				},
+				Plugins:  config.PluginsSpec{Enable: []string{}},
+				Services: map[string]config.SidecarService{"side": tc.spec},
+			}
+			ctx := &generate.WorkspaceContext{WS: ws, Plugins: map[string]*plugin.Plugin{}, Warnings: warn.New()}
+			got, err := compose.Generate(ctx, compose.Options{Plugins: map[string]*plugin.Plugin{}, Warnings: warn.New()})
+			if err != nil {
+				t.Fatalf("Generate: %v", err)
+			}
+			if !strings.Contains(got, tc.want) {
+				t.Errorf("missing %s in:\n%s", tc.want, got)
+			}
+			if strings.Contains(got, tc.notWant) {
+				t.Errorf("unexpected %s in:\n%s", tc.notWant, got)
+			}
+		})
+	}
+}
+
 // TestGenerate_WithResources exercises applyResources which is partially
 // covered by the snapshot fixture but not for all field combinations.
 func TestGenerate_WithResources(t *testing.T) {

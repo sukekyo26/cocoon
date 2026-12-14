@@ -85,7 +85,7 @@ sequenceDiagram
 .devcontainer/
 ├── Dockerfile               # コンテナビルド定義。プラグイン install スクリプトを heredoc で埋め込み
 ├── docker-compose.yml       # dev コンテナ + サイドカー用の compose ファイル
-├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、イメージ焼き込み済 ~/.local を named volume へ同期
+├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、~/.local と指定されたプラグインのボリュームをイメージから更新
 ├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME, IMAGE, IMAGE_VERSION (ホスト非依存)
 ├── .gitignore               # [container.sudo] password モードのときのみ。.env.local を無視
 └── devcontainer.json        # [workspace] devcontainer = true のときのみ
@@ -93,7 +93,7 @@ sequenceDiagram
 
 `[container.sudo]` の password モードは `cocoon init` が `cocoon.toml` 以外に書き込む唯一のケースです。`cocoon init --sudo password`（対話）は gitignore 対象の `SUDO_PASSWORD` シークレットを `.devcontainer/.env.local` に seed し、対応する無視ルールを `.devcontainer/.gitignore` に upsert します（既存ルールとファイルの権限は保持）。シークレットはビルド時に Docker build secret として消費され、コミットされず、`cocoon gen` でも再生成されません。
 
-`docker-entrypoint.sh` はコンテナ起動毎に root で動きます。まずコンテナユーザーの UID/GID をバインドマウントされたワークスペースのホスト側所有者に合わせて再マッピングし (これが生成された `.devcontainer/` をホスト非依存にしている)、次に `setpriv` でそのユーザーへ権限を落として自身を再実行します。非特権ユーザーとして再入したパスで `~/.image-local/` → `~/.local/` をコピーし (`~/.local/` の named volume がイメージ焼き込みバイナリを rebuild 後に隠すのを防ぐ)、コマンドを `exec` します。
+`docker-entrypoint.sh` はコンテナ起動毎に root で動きます。まずコンテナユーザーの UID/GID をバインドマウントされたワークスペースのホスト側所有者に合わせて再マッピングし (これが生成された `.devcontainer/` をホスト非依存にしている)、次に `setpriv` でそのユーザーへ権限を落として自身を再実行します。非特権ユーザーとして再入したパスで、コマンドを `exec` する前に名前付きボリュームをイメージから更新します。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、そのままでは作り直した後もボリュームが新しいファイルを隠すためです。ビルド時に Dockerfile が `~/.local` と、有効なプラグインの `[install].refresh_volumes` を root でディレクトリごとに 1 つの tar `~/.image-sync/files/<dir>.tar` にし、そのビルドを表す印を `~/.image-sync/stamps/<dir>` とディレクトリ自身 (`.cocoon-image-stamp`) に書きます。起動時、印が違うボリュームにだけユーザーとして写しを展開し (`tar -xp`。ファイルの権限を保つ)、それから新しい印を書くので、写すのはイメージのビルドごとに 1 回です。利用者が足したファイルは残り、何も消しません。ボリュームの中の symlink は、その先に書かずに置き換えます。ボリュームの下のマウント (bind mount、別のボリューム、`[home_files]` のファイル) は `/proc/self/mountinfo` から読んで写しから除くので、その中には何も書かず、そのボリュームにはイメージの新しいファイルが入りません。Docker がそのマウントのために root の持ち物で作る、マウント先とボリュームの間のディレクトリは、権限を落とす前に root のパスがユーザーの持ち物にします。スナップショットを取る前に、ビルドはこれらのディレクトリの中でユーザーの持ち物でないファイルとディレクトリ (`[dockerfile].post_plugins` の root の段や、root で入れるプラグインが残しうる) をすべてユーザーの持ち物にするので、ユーザーがボリュームの中でそれを置き換えられます。そこに root で作ったものはユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちます。ハードリンクしたファイルは先に写しに置き換えるので、ディレクトリの外のファイルの持ち主は変わりません。写しに失敗しても警告を出して起動し、印を古いままにして次の起動でやり直します。写しは root が持ち主で、UID/GID 再マッピングの chown も飛ばすので、再マッピングで写しがコンテナの書き込み層へ複製されることはありません。
 
 ## マウント戦略
 
@@ -161,9 +161,11 @@ bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を sou
 
 | ワークフロー | ファイル | トリガー | 役割 |
 |---|---|---|---|
-| Go CI | [`.github/workflows/go-ci.yml`](../.github/workflows/go-ci.yml) | push / PR / `workflow_call` | `golangci-lint` + `go vet` + `go test` + `govulncheck` + クロスコンパイル |
-| E2E | [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) | push / PR | サポート対象 base image 全種に対して `minimal` プリセットの実 Docker ラウンドトリップ (`cocoon init` → `gen` → `docker buildx bake` → `docker compose up/exec`、teardown は `trap` 経由) |
-| Plugin E2E | [`.github/workflows/plugin-e2e.yml`](../.github/workflows/plugin-e2e.yml) | PR（変更プラグイン）/ Mon 06:00 UTC（全部）/ `workflow_dispatch` | プラグイン単位の install RUN 検証。各カタログプラグインを debian 12 上で base+1プラグインの専用イメージ（`single` プリセット・build-only）として `amd64` + `arm64`・pinned/latest でビルド。`detect` ステップが PR では `internal/plugin/catalog/<id>/` に変更のあったプラグインだけを、cron では全カタログをビルド。`workflow_dispatch` は `plugin` 入力を受け取る |
+| Go CI | [`.github/workflows/go-ci.yml`](../.github/workflows/go-ci.yml) | PR / `develop` への push / Mon 06:00 UTC / `workflow_call` | `golangci-lint` + `go vet` + `go test` + `govulncheck` + クロスコンパイル |
+| E2E | [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) | PR | サポート対象 base image 全種に対して `minimal` プリセットの実 Docker ラウンドトリップ (`cocoon init` → `gen` → `docker buildx bake` → rc ファイルに同じ設定が 2 回書かれていないかの検査（`e2e/check-rc-duplicates.sh`）とログインシェルがイメージの `PATH` を保つかの検査（`e2e/check-login-path.sh`）→ `docker compose up/exec`、teardown は `trap` 経由) |
+| Plugin E2E | [`.github/workflows/plugin-e2e.yml`](../.github/workflows/plugin-e2e.yml) | PR（変更プラグイン）/ Mon 06:00 UTC（全部）/ `workflow_dispatch` | プラグイン単位の install RUN 検証。各カタログプラグインを debian 12 上で base+1プラグインの専用イメージ（`single` プリセット。実行時の round-trip はせず、rc とログインの `PATH` の検査のためにイメージを load して検査後に消す）として `amd64` + `arm64`・pinned/latest でビルドし、ログインシェルの rc ファイルに同じ設定が 2 回書かれていないかと、ログインシェルがイメージの `PATH` のディレクトリを落とさないかを検査する（bash。`amd64` の latest は zsh・fish でも）。`detect` ステップが PR では `internal/plugin/catalog/<id>/` に変更のあったプラグインだけを、cron では全カタログをビルド。`workflow_dispatch` は `plugin` 入力を受け取る |
 | Release | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | `VERSION` 変更を含む `main` への push | タグ作成 → 各プラットフォーム向けビルド → `SHA256SUMS` 付き `gh release` 公開 |
+
+`develop`・`main`・`epic/*` のルールセットは、Go CI の全ジョブ・ShellCheck・shfmt・**E2E result**・**Plugin E2E result** を必須チェックにしています。そのため、これらを報告する 5 つのワークフローは、どのブランチに向けた PR でも走ります。E2E result は E2E ワークフローの最後のジョブで、全レーンが成功しない限り失敗するため、PR（と自動マージ）は E2E の全レーンを待ちます（通常は数分）。変更と関係のない理由（レジストリやネットワークの障害）でレーンが落ちたときは、失敗したジョブを再実行してください（`gh run rerun <run-id> --failed`、または実行ページの **Re-run failed jobs**）。E2E result も一緒に再実行されます。Plugin E2E result も同じく、PR が選んだプラグインのビルドが全部成功しない限り失敗します（プラグインにも Plugin E2E のハーネスにも触れない PR は、ビルドせずに通ります）。latest のビルドは上流のリリースに追従するため、PR と関係のない上流の変化で落ちることがあります。一時的なものなら失敗したジョブを再実行し、そうでなければ先にそのプラグインを直す PR を入れて、この PR に `develop` を取り込んでください。
 
 リリースは **VERSION ファイルのバンプ駆動**です。`main` 向け PR で `VERSION` を更新するとタグ作成とバイナリ公開がトリガーされます。

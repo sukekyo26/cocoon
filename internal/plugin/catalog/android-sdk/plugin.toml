@@ -20,6 +20,7 @@ packages = [
 
 [install]
 requires_root = true
+path = ["/usr/local/android-sdk/cmdline-tools/latest/bin", "/usr/local/android-sdk/platform-tools"]
 volumes = [
   "/home/${USERNAME}/.android",
   "/home/${USERNAME}/.gradle",
@@ -32,7 +33,6 @@ description = "Android command-line tools zip from dl.google.com/android/reposit
 [install.env]
 ANDROID_HOME = "/usr/local/android-sdk"
 ANDROID_SDK_ROOT = "/usr/local/android-sdk"
-PATH = "/usr/local/android-sdk/cmdline-tools/latest/bin:/usr/local/android-sdk/platform-tools:$PATH"
 
 [install.extra_versions]
 api_level = { env = "ANDROID_SDK_API_LEVEL", default = "35" }
@@ -45,3 +45,5 @@ extra_packages = { env = "ANDROID_SDK_EXTRA_PACKAGES", default = "", list = true
 
 [version]
 version_capable = true
+# One zip for every architecture: one checksum verifies both.
+shared_checksum = true

@@ -149,8 +149,8 @@ func writeShellSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) 
 	writeImagePathFixEnv(sb, cat, s)
 }
 
-// writeImagePathFixEnv emits the [container.shell.env] subsection that
-// pairs with the prompt's auto-injection. No-op when the toggle is off
+// writeImagePathFixEnv emits the [container.shell.env] and [container.env]
+// subsections that pair with the prompt's auto-injection. No-op when the toggle is off
 // or when the image has no fix entry, so subsequent runs of `cocoon init
 // --force` against a different image cleanly drop the previous block.
 //
@@ -174,6 +174,26 @@ func writeImagePathFixEnv(sb *strings.Builder, cat *i18n.Catalog, s containerSpe
 		fmt.Fprintf(sb, "%s = %q\n", e.Key, e.Value)
 	}
 	sb.WriteByte('\n')
+	sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_container_env"))
+	sb.WriteByte('\n')
+	if root, ok := fix.installRoot(); ok {
+		dir := strings.Replace(root.Value, "/home/${USERNAME}", "~", 1)
+		sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_install_root", root.Key, fix.Command, dir))
+		sb.WriteByte('\n')
+	}
+	sb.WriteString("[container.env]\n")
+	for _, e := range fix.ContainerEnv {
+		fmt.Fprintf(sb, "%s = %q\n", e.Key, e.Value)
+	}
+	sb.WriteByte('\n')
+	if fix.Skel != nil {
+		sb.WriteString(cat.Msg("init_toml_comment_image_path_fix_skel", fix.Skel.Source, fix.Skel.Target, fix.Command))
+		sb.WriteByte('\n')
+		sb.WriteString("[[container.skel]]\n")
+		fmt.Fprintf(sb, "source = %q\n", fix.Skel.Source)
+		fmt.Fprintf(sb, "target = %q\n", fix.Skel.Target)
+		sb.WriteByte('\n')
+	}
 }
 
 // imagePathFixVolumesActive reports whether the trailing [volumes] section

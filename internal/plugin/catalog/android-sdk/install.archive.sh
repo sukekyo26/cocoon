@@ -3,13 +3,14 @@
 #
 # Inputs (env):
 #   PIN                       : commandline-tools BUILD_NUMBER (e.g. "11076708"); empty = latest
-#                               (scraped from https://developer.android.com/studio)
+#                               (read from the stable cmdline-tools;latest package in
+#                               https://dl.google.com/android/repository/repository2-3.xml)
 #   CHECKSUM_AMD64            : sha256 of commandline-tools zip; falls back to
 #                               CHECKSUM_ARM64 when empty (verification is skipped only
 #                               when both are empty)
-#   CHECKSUM_ARM64            : same artifact — the zip is JVM-only / arch-agnostic,
-#                               so the same SHA pins both; consulted as a fallback
-#                               when CHECKSUM_AMD64 is empty
+#   CHECKSUM_ARM64            : same artifact — dl.google.com ships one linux zip for
+#                               every arch, so the same SHA pins both; consulted as a
+#                               fallback when CHECKSUM_AMD64 is empty
 #   ANDROID_SDK_API_LEVEL     : platform API level (e.g. "35"); supplied via [install.extra_versions]
 #   ANDROID_SDK_BUILD_TOOLS   : build-tools version (e.g. "35.0.0"); supplied via [install.extra_versions]
 #   ANDROID_SDK_EXTRA_PACKAGES: space-separated extra sdkmanager package ids (e.g.
@@ -45,38 +46,67 @@ else
   C_RST=''
 fi
 
-# Resolve the per-arch checksum. The Android command-line tools zip is JVM
-# bytecode plus shell wrappers — it is the same payload on amd64 and arm64,
-# so users typically pin the same SHA on both halves. When only one half is
-# set, fall back to the other rather than silently skipping verification: the
-# SHA the user supplied still validates this download.
+# dl.google.com ships one linux command-line tools zip for every arch (not that
+# every release runs on arm64: see the arm64 check below). plugin.toml declares
+# shared_checksum, so cocoon gen passes the same checksum on both halves.
 ARCH="$(dpkg --print-architecture)"
 case "$ARCH" in
-  amd64) CHECKSUM="${CHECKSUM_AMD64:-$CHECKSUM_ARM64}" ;;
-  arm64) CHECKSUM="${CHECKSUM_ARM64:-$CHECKSUM_AMD64}" ;;
-  *) CHECKSUM="${CHECKSUM_AMD64:-$CHECKSUM_ARM64}" ;;
+  amd64) CHECKSUM="$CHECKSUM_AMD64" ;;
+  arm64) CHECKSUM="$CHECKSUM_ARM64" ;;
+  *) CHECKSUM="$CHECKSUM_AMD64" ;;
 esac
 
-# Resolve the BUILD_NUMBER. Google does not publish a stable JSON / XML
-# manifest for commandline-tools, but the /studio page embeds the current
-# download URL with BUILD_NUMBER baked into the filename. Scrape it as the
+# The latest command-line tools hand sdkmanager to bin/android, an x86-64
+# binary, so latest cannot install on arm64. Stop before any download and ask
+# for a pin instead.
+if [ "$ARCH" = arm64 ] && [ -z "$PIN" ]; then
+  echo "ERROR: android-sdk cannot install the latest command-line tools on arm64." >&2
+  echo "       Their sdkmanager runs bin/android, an x86-64 binary that does not run on arm64." >&2
+  echo "       Pin a release whose sdkmanager is Java-only in the enable array:" >&2
+  echo "       \"android-sdk=14742923\" (command-line tools 20.0)." >&2
+  exit 1
+fi
+
+# Resolve the BUILD_NUMBER from the SDK repository XML that sdkmanager itself
+# reads: the stable (channel-0) cmdline-tools;latest package names its linux
+# archive commandlinetools-linux-<BUILD_NUMBER>_latest.zip. This is the
 # "upstream latest" the version_capable contract (docs/plugins.md) requires
-# when $PIN is empty. If the page shape changes and scraping fails, fail
-# loud rather than guessing a stale default.
+# when $PIN is empty. If it cannot be read, fail loud rather than guessing.
+# LIMIT: reads repository2-3.xml only; if Google stops updating it in favour of
+# a newer repository2-N.xml, latest goes stale silently. Switch to that one then.
 if [ -n "$PIN" ]; then
   BUILD_NUMBER="$PIN"
 else
-  STUDIO_HTML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://developer.android.com/studio)
-  BUILD_NUMBER=$(printf '%s' "$STUDIO_HTML" | tr -d '\n' |
-    grep -oE 'commandlinetools-linux-[0-9]+_latest\.zip' | head -n 1 |
-    sed -n 's/commandlinetools-linux-\([0-9]*\)_latest\.zip/\1/p') || true
-  if [ -z "$BUILD_NUMBER" ]; then
-    echo "ERROR: failed to resolve latest commandline-tools BUILD_NUMBER from https://developer.android.com/studio." >&2
-    echo "       Pin explicitly in the enable array: \"android-sdk=<BUILD_NUMBER>\"" >&2
-    echo "       (find the current BUILD_NUMBER under \"Command line tools only\" at the URL above)." >&2
-    exit 1
-  fi
+  REPO_XML_URL="https://dl.google.com/android/repository/repository2-3.xml"
+  REPO_XML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    "$REPO_XML_URL") || REPO_XML=""
+  # sed puts each element on its own line so the XML's own line breaks do not
+  # matter. awk reads to the end and prints in END: exiting early would SIGPIPE
+  # sed, and pipefail would then throw away a number already found and stop
+  # with the error below. Preview channels can carry the same path, so only
+  # the channel-0 package counts.
+  BUILD_NUMBER=$(printf '%s' "$REPO_XML" | sed 's/>/>\n/g' | awk '
+    /<remotePackage[^>]*path="cmdline-tools;latest"/ { inpkg = 1; stable = 0; zip = "" }
+    inpkg && /<channelRef[^>]*ref="channel-0"/ { stable = 1 }
+    inpkg && zip == "" && match($0, /commandlinetools-linux-[0-9]+_latest\.zip/) {
+      zip = substr($0, RSTART, RLENGTH)
+    }
+    inpkg && /<\/remotePackage>/ {
+      if (stable && zip != "" && found == "") found = zip
+      inpkg = 0
+    }
+    END { gsub(/[^0-9]/, "", found); print found }
+  ') || BUILD_NUMBER=""
+  case "$BUILD_NUMBER" in
+    '' | *[!0-9]*)
+      echo "ERROR: failed to resolve latest commandline-tools BUILD_NUMBER from ${REPO_XML_URL}." >&2
+      echo "       Pin explicitly in the enable array: \"android-sdk=<BUILD_NUMBER>\"" >&2
+      echo "       (the number is in the commandlinetools-linux-<BUILD_NUMBER>_latest.zip URL" >&2
+      echo "       of the stable cmdline-tools;latest package at the URL above)." >&2
+      exit 1
+      ;;
+  esac
+  echo "android-sdk: latest commandline-tools BUILD_NUMBER=${BUILD_NUMBER} (stable cmdline-tools;latest in ${REPO_XML_URL})"
 fi
 
 # Local mirror of [install.env].ANDROID_HOME. The Dockerfile emits the ENV
@@ -105,22 +135,72 @@ rm -rf /tmp/android-out /tmp/android-cmdline-tools.zip
 
 SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
 
+# commandline-tools 24.0+ hand sdkmanager to the Android CLI, which downloads
+# itself (~275MB) into ANDROID_USER_HOME (default ~/.android) and sends usage
+# metrics unless run with --no-metrics (DO_NOT_TRACK does not stop it).
+# sdkmanager runs $ANDROID_CLI_BIN when set. The Java-only releases ignore
+# ANDROID_CLI_BIN and write their repository cache to ANDROID_USER_HOME. Keep
+# both in a scratch home that never reaches the image.
+CLI_HOME="$(mktemp -d)"
+trap 'rm -rf "$CLI_HOME"' EXIT
+printf '#!/bin/sh\nexec %s --no-metrics "$@"\n' \
+  "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android" >"$CLI_HOME/android-no-metrics"
+chmod +x "$CLI_HOME/android-no-metrics"
+export ANDROID_USER_HOME="$CLI_HOME" ANDROID_CLI_BIN="$CLI_HOME/android-no-metrics"
+
 # Accept all SDK licences non-interactively. `yes` exits with SIGPIPE once
 # sdkmanager closes stdin; `|| true` keeps the pipeline non-fatal under
 # `set -euo pipefail`. sdkmanager itself surfaces real failures via the next
 # `sdkmanager` call's exit status.
 yes 2>/dev/null | "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" --licenses >/dev/null || true
 
-if ! "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" \
-  "platform-tools" \
-  "platforms;android-${ANDROID_SDK_API_LEVEL}" \
-  "build-tools;${ANDROID_SDK_BUILD_TOOLS}" \
-  "${EXTRA_PACKAGES[@]}"; then
-  echo "ERROR: sdkmanager failed to install the requested packages." >&2
+PACKAGES=(
+  "platform-tools"
+  "platforms;android-${ANDROID_SDK_API_LEVEL}"
+  "build-tools;${ANDROID_SDK_BUILD_TOOLS}"
+  "${EXTRA_PACKAGES[@]}"
+)
+
+sdk_install_failed() {
+  echo "ERROR: $1" >&2
+  if [ -n "${2:-}" ]; then
+    echo "       $2" >&2
+  fi
   echo "       api_level=\"${ANDROID_SDK_API_LEVEL}\", build_tools=\"${ANDROID_SDK_BUILD_TOOLS}\"," >&2
   echo "       extra_packages=\"${ANDROID_SDK_EXTRA_PACKAGES:-}\"" >&2
   echo "       Check those values in [plugins.options].android-sdk against the ids" >&2
   echo "       listed by \`sdkmanager --list\` (a typo in a package id fails here)." >&2
+  exit 1
+}
+
+if ! "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" "${PACKAGES[@]}"; then
+  ARM64_HINT=""
+  if [ "$ARCH" = arm64 ] && [ -e "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android" ]; then
+    ARM64_HINT="This release ships bin/android, an x86-64 binary sdkmanager may run, which does not run on arm64; pin a Java-only release such as \"android-sdk=14742923\"."
+  fi
+  sdk_install_failed "sdkmanager failed to install the requested packages." "$ARM64_HINT"
+fi
+
+# commandline-tools 24.0+ hands sdkmanager to the Android CLI, which exits 0
+# even for a package id it cannot find, so check that each id landed: an id
+# a;b;c installs under <root>/a/b/c. Entries starting with "-" are sdkmanager
+# options passed through extra_packages, not package ids.
+MISSING=()
+for pkg in "${PACKAGES[@]}"; do
+  case "$pkg" in -*) continue ;; esac
+  [ -d "${ANDROID_SDK_ROOT}/${pkg//;//}" ] || MISSING+=("$pkg")
+done
+if [ "${#MISSING[@]}" -gt 0 ]; then
+  sdk_install_failed "sdkmanager exited 0 but did not install: ${MISSING[*]}"
+fi
+
+# The Android CLI makes cli/analytics only when it records metrics, so its
+# presence means --no-metrics did not reach it.
+if [ -e "$CLI_HOME/cli/analytics" ]; then
+  echo "ERROR: the Android CLI recorded usage metrics during this build." >&2
+  echo "       The sdkmanager of this command-line tools release does not run \$ANDROID_CLI_BIN," >&2
+  echo "       so android-sdk could not pass --no-metrics to the Android CLI." >&2
+  echo "       Pin a Java-only release in the enable array: \"android-sdk=14742923\" (command-line tools 20.0)." >&2
   exit 1
 fi
 

@@ -41,7 +41,8 @@ Plugins are read from a layered filesystem that resolves
 | user     | `~/.cocoon/plugins/<id>/`                        | overrides embedded; on disk |
 | embedded | `internal/plugin/catalog/<id>/` (in the cocoon source repo, compiled into the binary via `go:embed`) | shipped inside the binary; **not present on a single-binary install** |
 
-Same-id directories are **not merged**: the highest-priority layer
+A project or user plugin directory may be a symlink to a directory
+anywhere on disk. Same-id directories are **not merged**: the highest-priority layer
 wins completely. Inspect what wins with `cocoon plugin list` (the
 `SOURCE` column shows the layer) and `cocoon plugin show <id>`.
 
@@ -126,21 +127,59 @@ of the install phase and the named-volume declaration in
 | `[metadata]` | `url`             | string             | —     | ✓ | Upstream project URL (`https://...`, no whitespace). Surfaced by `cocoon init`'s per-plugin version picker, `cocoon plugin show` (`url:` row), and `cocoon plugin list` (`URL` column). |
 | `[metadata]` | `default`         | bool               | `false` |   | If true, `cocoon init`'s default plugin set includes this id. |
 | `[metadata]` | `conflicts`       | list of strings    | `[]`  |   | Plugin ids that must not be enabled at the same time. |
+| `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | Architectures the plugin installs on: `amd64` and/or `arm64`, at least one, no duplicates. `cocoon gen` asks for (and `cocoon lock` fetches) the checksums of these architectures only. Set it when the install script fails on the others (`android-studio` and `flutter` declare `["amd64"]`), and add such a plugin to `e2e/arm64-exclude.txt`. Not the same as `[version.source.arch]`, which maps architecture names into URLs. |
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | Apt packages installed before the install scripts run. Validated like `cocoon.toml` `[apt].packages`; write `"a \| b"` for a package named differently per image (see [`[apt]`](configuration.md#apt)). |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | If true, the `install.<name>.sh` scripts run as root; otherwise as the unprivileged user. |
-| `[install]`  | `build_args`      | list of strings    | `[]`  |   | Names of build-time variables the plugin consumes. The generator emits matching `ARG <name>` lines once per plugin (next to whichever of the install scripts runs first) and threads `<name>="${<name>}"` into the per-RUN env prefix of every hook, so both `install.<name>.sh` and `install_user.sh` can read `$<name>` as a normal env var. ARG scope is stage-wide, so a single declaration covers both RUNs. Names match `^[A-Z_][A-Z0-9_]*$` and must not collide with cocoon-reserved env variables (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `COCOON_INSTALL_METHOD`, `USERNAME`) — the `build_args` pair is appended to the RUN prefix after the framework values and would silently shadow them. |
-| `[install]`  | `env`             | map<string,string> | `{}`  |   | `ENV` lines emitted after the install runs. Values can reference earlier `ENV`/`ARG` vars. |
-| `[install]`  | `volumes`         | list of strings    | `[]`  |   | Per-user paths under `/home/${USERNAME}/<dir>`; each one is `mkdir -p`'d, `chown`'d, and declared as a docker named volume so its contents persist across rebuilds. |
+| `[install]`  | `build_args`      | list of strings    | `[]`  |   | Names of build-time variables the plugin consumes. The generator emits matching `ARG <name>` lines once per plugin (next to whichever of the install scripts runs first) and threads `<name>="${<name>}"` into the per-RUN env prefix of every hook, so both `install.<name>.sh` and `install_user.sh` can read `$<name>` as a normal env var. ARG scope is stage-wide, so a single declaration covers both RUNs. Names match `^[A-Z_][A-Z0-9_]*$` and must not collide with cocoon-reserved env variables (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `TAR_OPTIONS`, `PATH`, `HOME`, `USER`, `USERNAME`, and any `COCOON_*` name) — the `build_args` pair is appended to the RUN prefix after the framework values and would silently shadow them. |
+| `[install]`  | `env`             | map<string,string> | `{}`  |   | `ENV` lines emitted after the install runs. Values can reference earlier `ENV`/`ARG` vars. `PATH` is rejected here: list the directories in `[install].path`. `HOME`, `USER`, `USERNAME` and any `COCOON_*` name are rejected too: cocoon and the container user set them, as in [`[container.env]`](configuration.md#containerenv). |
+| `[install]`  | `path`            | list of strings    | `[]`  |   | Directories the plugin adds to `PATH`, in the order to search them. Each is an absolute path of `A-Z a-z 0-9 . _ + -` and `${USERNAME}` (the only variable), with no empty, `.` or `..` segment and no trailing `/`. cocoon owns their order (see [Plugin directories on `PATH`](#plugin-directories-on-path)); list a tool's directory here, not in `$RC_FILE`. |
+| `[install]`  | `volumes`         | list of strings    | `[]`  |   | Per-user paths `/home/${USERNAME}/<name>`, where `<name>` is one segment of `A-Z a-z 0-9 . _ -` with a character other than `.` (it also names the Docker volume, which drops the leading dots and takes no `+`); each one is `mkdir -p`'d, `chown`'d, and declared as a docker named volume so its contents persist across rebuilds. Docker copies the image's files into a named volume only while the volume is empty, so a volume that holds the plugin's tool also needs `refresh_volumes`. |
+| `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | The `volumes` entries whose files from the image are copied into the volume on the first container start after the image changes (`~/.local` always is). Files the user added to the volume are kept and nothing is deleted; files the image provides are overwritten. List a volume that holds the tool itself (bun's `~/.bun`); leave out volumes a tool updates by itself inside the container (rust's `~/.rustup`) or that hold packages the user installs (node's `~/.npm-global`), where overwriting would mix files of two versions. Each entry must also be in `volumes` (and so follow its rule) and must not be `.image-sync`. What a root install creates in these volumes becomes the user's at build time, with setuid and setgid bits and file capabilities dropped. |
 | `[install]`  | `default_method`  | string             | —     | ✓ | Name of the method picked when the config file's `[plugins.methods]` does not pin one. Must be a key under `[install.methods]`. Required because `[install.methods]` is now mandatory (single-method plugins still declare one entry). |
 | `[install.methods.<name>]` | `description` | string | — | ✓ | One-line description shown in `cocoon init`'s method picker. `<name>` matches `^[a-z][a-z0-9_-]*$` and must have a matching `install.<name>.sh` file on disk. **At least one method entry is required** per plugin; the legacy `install.sh` shape is no longer supported. Pick `<name>` from the 4 category words (see "Method name categories"). |
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | Declare a user-overridable subcomponent version. `<key>` matches `^[a-z][a-z0-9_]*$`; `env` is the variable name passed to the install script (`^[A-Z_][A-Z0-9_]*$`, must not collide with reserved env names or `build_args`); `default` is used when `[plugins.options].<id>` does not set the key. See "Subcomponent versions" below. |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | If true, the install script accepts `$PIN` for version pinning (see "Versioned plugins" below). |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | Integrity mechanism: `"checksum"` (the install script verifies `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64`) or `"pgp"` (the script verifies a bundled signature in-script and takes no per-workspace checksum). Only meaningful when `version_capable = true`. |
+| `[version]`  | `upstream_checksum` | bool             | `false` |   | Set to `true` when `cocoon lock` cannot record the plugin's checksum (no `[version.source]`, or `checksum.type = "none"`) but the install script, given an empty `$CHECKSUM_<arch>`, verifies the download against the checksum the upstream publishes for the release and fails if it cannot get one (`flutter`, `zig`, `android-studio`, and plugins from `cocoon plugin scaffold`'s binary and archive templates). `cocoon gen` then prints an info note instead of the unverified-download warning. Rejected when `[version.source.checksum]` resolves a checksum, with `verify = "pgp"`, or without `version_capable = true`. Older cocoon versions reject a `plugin.toml` that sets it. |
+| `[version]`  | `shared_checksum` | bool             | `false` |   | Set to `true` when the install script downloads the same file on every architecture (`android-sdk`, `nerd-fonts`), so one checksum verifies them all. `cocoon gen` then passes a lone `checksum_amd64` or `checksum_arm64` (hand-typed or from `cocoon.lock`) as both `$CHECKSUM_AMD64` and `$CHECKSUM_ARM64`, warns only when neither is set, and stops when the two differ. The script reads its own architecture's variable, like any other plugin. Rejected with `verify = "pgp"`, without `version_capable = true`, or when `[version.source]` uses `${arch}` (it fetches a different file per architecture). Older cocoon versions reject a `plugin.toml` that sets it. |
 
 Strict unmarshal: unknown top-level fields and unknown keys inside
 known sections are rejected loud. If you see `unknown field "foo"`
 when loading a plugin, something in `plugin.toml` was renamed or
 removed — check this page for the current schema.
+
+### Plugin directories on `PATH`
+
+cocoon collects every enabled plugin's `[install].path` and places the
+directories itself, each one once:
+
+- **The image (`ENV PATH`)**: behind the image's own `PATH`, in one line
+  after the plugin installs. Root and non-interactive shells (`bash -c`,
+  `docker exec`, scripts) find the plugins' tools, but a command the
+  image also has (from the base image or apt) wins there.
+- **Interactive shells**: the rc file sources a file that puts the
+  directories in front, so the plugins' tools win in the VS Code terminal.
+  fish reads its rc file for `fish -c` too, so there they are in front as
+  well. bash and sh login shells (`bash -lc`) and `su - <user>` (with any
+  login shell) also get them in front, because
+  `/etc/profile.d/cocoon-path.sh` puts back the image's directories that
+  Debian's `/etc/profile` or `su -` drops.
+- **Install scripts during the build**: each `install.<name>.sh` RUN gets
+  the directories of the plugins installed before it in front of `PATH`,
+  and `install_user.sh` gets every plugin's, so a script can call an
+  earlier plugin's tool by name.
+
+Among plugins, the one installed later comes first (root-requiring plugins
+install before the others, each group in `[plugins].enable` order); within
+a plugin, the order written. Directories are compared as written, so
+spell a shared one (`/home/${USERNAME}/.local/bin`) the same way. A
+variable other than `${USERNAME}` is rejected because the rc side runs
+after the build, where only the user name is known: write `$GOPATH/bin`
+as `/home/${USERNAME}/go/bin`. For a versioned install directory, link it
+to a fixed name and list that.
+
+`[install.env]` `PATH` is rejected with the `[install].path` line to
+write instead.
 
 ## `install.<name>.sh` vs `install_user.sh`
 
@@ -163,7 +202,7 @@ second hook keeps that boundary explicit and obvious.
 | Situation | Pick |
 |---|---|
 | `requires_root = false`; no rc edit needed | `install.<name>.sh` only |
-| `requires_root = false`; rc edit needed | `install.<name>.sh` only — write to `$RC_FILE` from inside `install.<name>.sh` |
+| `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — write to `$RC_FILE` from inside `install.<name>.sh` |
 | `requires_root = true`; only `apt-get` / `/usr/local/bin` work | `install.<name>.sh` only |
 | `requires_root = true`; rc edit / `~/.config/<tool>` write / `<tool> init` | `install.<name>.sh` **and** `install_user.sh` |
 
@@ -273,12 +312,13 @@ bash's environment for that step is composed from two sources:
 | `RC_FILE`        | per-RUN env, always | Absolute path to the user's login-shell rc file (`/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `~/.config/fish/config.fish`). |
 | `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
 | `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
+| `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
 | `USERNAME`       | Dockerfile `ARG`, always | The unprivileged container user name (declared via `ARG USERNAME` near the top of the generated Dockerfile and promoted to env by BuildKit). |
 | `PIN`            | per-RUN env, only when `[version].version_capable = true` | Version string from the `<id>=<version>` element in the config file's `[plugins].enable` array (e.g. `"go=1.23.4"` → `PIN="1.23.4"`). Empty for an unpinned id or a `latest` element with no lock yet, meaning "use upstream latest". |
 | `CHECKSUM_AMD64` | per-RUN env, only when `version_capable = true` and `verify = "checksum"` | `sha256` of the amd64 artifact from `cocoon.lock`, or empty until you run `cocoon lock` (the script then verifies against the upstream-published checksum, warning only if the upstream ships none). Not passed to `verify = "pgp"` plugins. |
 | `CHECKSUM_ARM64` | same as above | `sha256` of the arm64 artifact. |
 | `<BUILD_ARG>`    | per-RUN env (also declared as `ARG`), only when listed in `[install].build_args` | The generator emits one `ARG <name>` line per plugin (next to whichever hook runs first) and threads `<name>="${<name>}"` into the per-RUN prefix of every hook. The Dockerfile substitutes the value on each prefix line at build time. No catalog plugin currently declares one; the mechanism is for custom plugins. |
-| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `COCOON_INSTALL_METHOD`, `USERNAME`) are off-limits for collision reasons. See "Subcomponent versions" below. |
+| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `TAR_OPTIONS`, `PATH`, `HOME`, `USER`, `USERNAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
 
 Nothing on the developer's host machine evaluates the script — bash
 runs the body inside the build environment, with the env composed as
@@ -299,8 +339,8 @@ A versioned plugin agrees to:
   right artifact.
 - Verify the download. The `[version].verify` field picks how:
   - `verify = "checksum"` (the default) — when the user pins a checksum
-    (`$CHECKSUM_AMD64` on amd64, `$CHECKSUM_ARM64` on arm64; an
-    architecture-independent artifact may consult either) the script
+    (`$CHECKSUM_AMD64` on amd64, `$CHECKSUM_ARM64` on arm64; a plugin
+    declaring `shared_checksum = true` gets the same value in both) the script
     verifies the artifact against it. When no checksum is pinned, the
     script verifies the artifact against the checksum the **upstream
     publishes with the release** — a `.sha256` / `.sha256sum` sidecar, a
@@ -312,6 +352,18 @@ A versioned plugin agrees to:
     set `checksum_amd64` / `checksum_arm64` **by hand in `[plugins.options]`**
     for a verified build — `cocoon lock` cannot record one, since the upstream
     publishes none.
+    `cocoon lock` also cannot record a checksum the upstream does publish
+    when the plugin has no `[version.source]` or the resolver cannot read
+    the upstream's format. If such a plugin's script still verifies against
+    the upstream value and fails without one, declare
+    `upstream_checksum = true` in `[version]`: `cocoon gen` then prints an
+    info note rather than the unverified-download warning. To record the
+    value, copy the one the upstream lists into `[plugins.options]` —
+    `flutter`: the `sha256` of the release in
+    `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`;
+    `zig`: the `shasum` of the release and architecture in
+    `https://ziglang.org/download/index.json`; `android-studio`: the SHA-256
+    in the download table at https://developer.android.com/studio.
     The fetched-checksum path defends against CDN/mirror corruption and
     accidental swaps; on its own it is not proof against a fully
     compromised upstream — record a checksum with `cocoon lock`, or prefer
@@ -447,6 +499,10 @@ Use these embedded plugins as templates when writing your own:
   default because the emulator (~800 MB) and a system image (~2.5 GB)
   have no place in a build-only image; listing `emulator` also pulls in
   the runtime libraries the emulator needs (`libpulse0`, `libxkbfile1`).
+  On arm64 it needs a pinned `commandline-tools` build: the latest releases'
+  `sdkmanager` runs `bin/android`, an x86-64 binary, so an unpinned arm64
+  build stops before the download and asks for a pin of a Java-only release
+  such as `"android-sdk=14742923"` (20.0).
 - **`android-studio`** — `archive` method for a multi-GB IDE (~1.5 GB
   download, ~3.5 GB installed under `/opt/android-studio`), x86_64 only.
   The tarball name carries a release codename, so the pin is
@@ -455,8 +511,14 @@ Use these embedded plugins as templates when writing your own:
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` URL on the
   [archive page](https://developer.android.com/studio/archive)). The
   SHA-256 comes from `checksum_amd64` in `[plugins.options].android-studio`,
-  else from the /studio download table when the pin is the current release;
-  an older pin without `checksum_amd64` installs unverified with a warning.
+  else from the /studio download table when the pin is the current release.
+  With neither, the build fails before the download: the table lists only
+  the current release, so a pin without `checksum_amd64` stops building once
+  a newer release ships, and an unpinned build stops if the table cannot be
+  read. The error suggests `curl -fsSL <tarball URL> | sha256sum`; that hashes
+  the file the server sends now, unchecked against any published value, and
+  only lets later builds notice if the file changes. Pin a version before
+  setting `checksum_amd64`: without a pin, the next release no longer matches.
   Launch it with `android-studio`. The plugin does not forward the display:
   bind-mount your host's X11 / Wayland socket with `[[mounts]]` and set
   `DISPLAY` / `WAYLAND_DISPLAY` in `[env]` for your environment. No CJK fonts
@@ -488,6 +550,13 @@ Use these embedded plugins as templates when writing your own:
 - **`cocoon plugin show <id>` says "not found in any layer"** — the
   id isn't in the embedded catalog and there is no overlay for it.
   Double-check the directory name matches the id you're passing.
+- **`cocoon gen` / `cocoon lock` say "unknown plugin" for a `[plugins].enable`
+  entry** — no layer has a `plugin.toml` for that id. Check the spelling with
+  `cocoon plugin list`, put your plugin in `.cocoon/plugins/<id>/` or
+  `~/.cocoon/plugins/<id>/`, or remove the id from `[plugins].enable`. When
+  the error says a directory "has no plugin.toml", that project or user
+  directory claims the id (and hides a user or built-in plugin of the same id): add
+  `plugin.toml` there or remove the directory.
 - **A volume path is rejected** — `[install].volumes` entries must
   match `^/home/\$\{USERNAME\}/[^/]+$`: a single segment under
   `/home/${USERNAME}/`, no nested paths. Split nested paths into the

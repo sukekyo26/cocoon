@@ -11,6 +11,9 @@ const (
 	VolLabelPlugin     = "warn_vol_label_plugin"    // Ref
 	VolLabelWorkspace  = "warn_vol_label_workspace" // Ref
 
+	// The shell rc file hidden by a bind mount (internal/generate/compose).
+	RCHidden = "warn_rc_hidden"
+
 	// Dockerfile (internal/generate/dockerfile).
 	AptRedundant       = "warn_apt_redundant"
 	DockerfileVerbatim = "warn_dockerfile_verbatim"
@@ -18,6 +21,8 @@ const (
 	// Plugin version pins (internal/generate/dockerfile).
 	PinNoChecksum = "warn_pin_no_checksum"
 	PinNoVerify   = "warn_pin_no_verify"
+	// PinUpstreamChecksum is info-level: the install step still verifies.
+	PinUpstreamChecksum = "info_pin_upstream_checksum"
 
 	// Locale (internal/generate).
 	TZOverride = "warn_tz_override"
@@ -34,8 +39,7 @@ const (
 	PortReasonMissingTarget    = "warn_port_reason_missing_target"    // Ref
 	PortReasonNonIntegerTarget = "warn_port_reason_noninteger_target" // Ref
 
-	// Plugin loader / layering (internal/plugin).
-	PluginNotFound   = "warn_plugin_not_found"
+	// Plugin layering (internal/plugin).
 	PluginOverridden = "info_plugin_overridden"
 )
 
@@ -44,12 +48,13 @@ const (
 func Codes() []string {
 	return []string{
 		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace,
+		RCHidden,
 		AptRedundant, DockerfileVerbatim,
-		PinNoChecksum, PinNoVerify,
+		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
 		TZOverride,
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,
 		PortReasonLongUDP, PortReasonMissingTarget, PortReasonNonIntegerTarget,
-		PluginNotFound, PluginOverridden,
+		PluginOverridden,
 	}
 }

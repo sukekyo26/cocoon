@@ -5,8 +5,10 @@ import (
 	"flag"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -64,7 +66,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 				ws.Apt.Packages = tc.aptPackages
 			}
 
-			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
@@ -304,7 +306,7 @@ func generateFixture(
 		mutWS(ws)
 	}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -469,7 +471,7 @@ func hasAptRedundant(sink *warn.Sink, pkg string) bool {
 }
 
 // TestGenerate_FromLineForEachImage catches future SupportedImages drift
-// (new image, dropped image, renamed deno vendor namespace) that would
+// (new image, dropped image) that would
 // otherwise only surface as a `docker build` runtime error.
 //
 //nolint:paralleltest // mutates ws.Container in each iteration
@@ -502,7 +504,7 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 				delete(ws.Plugins.Versions, conflict)
 			}
 
-			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+			plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
@@ -630,7 +632,7 @@ func generateDebianWithMirrorURL(t *testing.T, mirrorURL string) string {
 	ws.Container.ImageVersion = "12"
 	ws.Apt.Mirror.URL = mirrorURL
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -773,7 +775,7 @@ func generateWithMirrorURLAndSources(t *testing.T, mirrorURL string, sources []c
 		ws.Apt.Sources = sources
 	}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -919,7 +921,7 @@ func generateWithCertificatesDisabled(t *testing.T) string {
 	ws.Apt.Sources = nil
 	ws.Certificates = nil
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -980,7 +982,7 @@ func generateInStagingRootWithProxy(t *testing.T, root, mirrorURL, httpProxy str
 		ws.Apt.Proxy = &config.AptProxy{HTTP: &http}
 	}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1161,7 +1163,7 @@ func generateFromSnapshotFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("load workspace: %v", err)
 	}
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1201,6 +1203,48 @@ func TestGenerate_HostIndependentImage(t *testing.T) {
 	}
 }
 
+// TestGenerate_PreexistingHomeGivenToUser pins the user-creating RUN's
+// handling of a home that pre_user_setup already made: the symlink refusal and
+// the "did it exist" probe run before useradd (which would otherwise create
+// the home), and the skel fill and the hand-over run after it, through the
+// same give-to-user lines the image-sync snapshot RUN uses.
+func TestGenerate_PreexistingHomeGivenToUser(t *testing.T) {
+	t.Parallel()
+
+	got := generateFromSnapshotFixture(t)
+	start := strings.Index(got, "groupadd -g 1000 ${USERNAME}")
+	end := strings.Index(got, "usermod -aG sudo")
+	if start < 0 || end < start {
+		t.Fatalf("user-creating RUN not found:\n%s", got)
+	}
+	run := got[start:end]
+	give := "      find \"$dir/\" \\( ! -user \"${USERNAME}\" -o ! -group \"${USERNAME}\" \\) -exec chown -h \"${USERNAME}:${USERNAME}\" {} + && \\\n"
+	order := []string{
+		`if [ -L "$home" ]; then echo "cocoon: $home is a symbolic link`,
+		`if [ -d "$home" ]; then home_existed=1; fi`,
+		"useradd -m ",
+		`if [ -n "$home_existed" ]; then`,
+		`case "$p/" in "$d"/*) ;; *) continue ;; esac; [ -d "$p" ] || continue;`,
+		`[ -e "$d/$f" ] || [ -L "$d/$f" ] || cp -a "$f" "$d/$f" || exit 1; done'`,
+		"-type f -links +1",
+		give,
+	}
+	at := 0
+	for _, want := range order {
+		i := strings.Index(run[at:], want)
+		if i < 0 {
+			t.Fatalf("expected %q after offset %d in the user-creating RUN:\n%s", want, at, run)
+		}
+		at += i + len(want)
+	}
+	if strings.Contains(run, "cp -rn") || strings.Contains(run, "cp -n") {
+		t.Errorf("skel fill must not rely on cp -n:\n%s", run)
+	}
+	if n := strings.Count(got, give); n != 2 {
+		t.Errorf("give-to-user lines appear %d times, want 2 (user RUN and snapshot RUN):\n%s", n, got)
+	}
+}
+
 // TestGenerate_WorkspaceDirOverride pins that [workspace].dir flows into
 // the Dockerfile's WORKDIR line and the entrypoint's COCOON_WORKSPACE /
 // COCOON_BIND_PATHS env vars. Multi-segment dirs (e.g. "work/myapp") must
@@ -1221,7 +1265,7 @@ func TestGenerate_WorkspaceDirOverride(t *testing.T) {
 	}
 	ws.Workspace.Dir = "work/myapp"
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1265,7 +1309,7 @@ func TestGenerate_DeepMountWorkspaceFlat(t *testing.T) {
 	}
 	ws.Workspace.MountRoot = "../.."
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1300,7 +1344,7 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 	}
 	ws.Mounts = []config.Mount{{Source: "/host/x", Target: "/home/${USERNAME}"}}
 
-	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
@@ -1320,6 +1364,128 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 		}
 	}
 	t.Fatalf("ENV COCOON_BIND_PATHS not found in:\n%s", got)
+}
+
+// TestGenerate_BindPathsAreCleaned pins that COCOON_BIND_PATHS holds the
+// cleaned container path of a [[mounts]] target written with a trailing "/", so the entrypoint's chown sweep prunes the mount it compares
+// against.
+func TestGenerate_BindPathsAreCleaned(t *testing.T) {
+	t.Parallel()
+
+	root := repoRoot(t)
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
+	ws, err := config.LoadWorkspace(wsPath)
+	if err != nil {
+		t.Fatalf("load workspace: %v", err)
+	}
+	ws.Mounts = []config.Mount{{Source: "/host/x", Target: "/home/${USERNAME}/.x/"}}
+
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
+	if err != nil {
+		t.Fatalf("load plugins: %v", err)
+	}
+	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
+	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
+	})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if strings.HasPrefix(line, "ENV COCOON_BIND_PATHS=") {
+			if !strings.Contains(line, "/home/testuser/.x\"") && !strings.Contains(line, "/home/testuser/.x:") {
+				t.Errorf("cleaned mount path missing from COCOON_BIND_PATHS: %s", line)
+			}
+			if strings.Contains(line, "/./") {
+				t.Errorf("COCOON_BIND_PATHS keeps an uncleaned path: %s", line)
+			}
+			return
+		}
+	}
+	t.Fatalf("ENV COCOON_BIND_PATHS not found in:\n%s", got)
+}
+
+// TestGenerate_MountParentsGivenToUser pins that the user-dirs RUN creates,
+// owned by the user, every dir Docker would otherwise make root-owned on the
+// way to a mount under the home (lair#101): the parents of bind mounts
+// ([[mounts]], [home_files], the nested workspace) and of [volumes] written
+// with the literal username. A bind target is left out unless it is the
+// parent of another mount; the home and paths outside it are left out.
+func TestGenerate_MountParentsGivenToUser(t *testing.T) {
+	t.Parallel()
+
+	root := repoRoot(t)
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.workspace.toml")
+	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
+	ws, err := config.LoadWorkspace(wsPath)
+	if err != nil {
+		t.Fatalf("load workspace: %v", err)
+	}
+	ws.Workspace.Dir = "w/x" // nested: the workspace is ~/w/x/snapshot-test
+	ws.Mounts = []config.Mount{
+		{Source: "/host/a", Target: "/home/${USERNAME}/.a/b/c"},
+		{Source: "/host/d", Target: "/home/${USERNAME}/.a/b/d"},                // same parent as above
+		{Source: "/host/n", Target: "/home/${USERNAME}/w/x/snapshot-test/m/n"}, // inside the workspace bind
+		{Source: "/host/g", Target: "/home/testuser/go/pkg/g"},                 // inside the go plugin's volume
+		{Source: "/host/o", Target: "/opt/x/y"},
+		{Source: "/host/h", Target: "/home/${USERNAME}"},
+	}
+	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".h/d/f"}}
+	ws.Volumes["lit"] = "/home/testuser/.l/sub"
+
+	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
+	if err != nil {
+		t.Fatalf("load plugins: %v", err)
+	}
+	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
+	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
+	})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	mkdirLine, chownLine := "", ""
+	lines := strings.Split(got, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, "RUN mkdir -p ") && i+1 < len(lines) &&
+			strings.Contains(lines[i+1], "chown ${USERNAME}:${USERNAME} ") {
+			mkdirLine, chownLine = line, lines[i+1]
+			break
+		}
+	}
+	if mkdirLine == "" {
+		t.Fatalf("user-dirs RUN not found in:\n%s", got)
+	}
+	dirs := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(mkdirLine, "RUN mkdir -p "), " && \\"))
+	chowned := strings.Fields(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(chownLine), "chown ${USERNAME}:${USERNAME}")))
+	if !slices.Equal(dirs, chowned) {
+		t.Errorf("mkdir and chown lists differ:\nmkdir: %v\nchown: %v", dirs, chowned)
+	}
+	if !slices.IsSorted(dirs) || len(slices.Compact(slices.Clone(dirs))) != len(dirs) {
+		t.Errorf("dirs not sorted and unique: %v", dirs)
+	}
+	const h = "/home/${USERNAME}"
+	for _, want := range []string{
+		h + "/.a", h + "/.a/b", // [[mounts]] parents, once for two mounts
+		h + "/.h", h + "/.h/d", // [home_files] parents
+		h + "/w", h + "/w/x", // nested workspace parents
+		h + "/w/x/snapshot-test", h + "/w/x/snapshot-test/m", // a bind target that is another mount's parent
+		h + "/go", h + "/go/pkg", // plugin volume and a mount's parent inside it
+		h + "/.l", h + "/.l/sub", // literal username normalized
+	} {
+		if !slices.Contains(dirs, want) {
+			t.Errorf("user-dirs RUN misses %s: %v", want, dirs)
+		}
+	}
+	for _, bad := range []string{
+		h + "/.a/b/c", h + "/.a/b/d", h + "/.h/d/f", h + "/w/x/snapshot-test/m/n", h + "/go/pkg/g",
+		h, "/home", "/opt", "/opt/x", "/home/testuser", "/home/testuser/.l", "/home/testuser/.l/sub",
+	} {
+		if slices.Contains(dirs, bad) {
+			t.Errorf("user-dirs RUN must not create %s: %v", bad, dirs)
+		}
+	}
 }
 
 // TestEntrypointScript pins the contract of the embedded entrypoint: a bash
@@ -1393,7 +1559,7 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 			m := mode
 			ws.Container.Sudo = &config.SudoSpec{Mode: &m}
 		}
-		plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, warn.New(), pluginsDir)
+		plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 		if err != nil {
 			t.Fatalf("load plugins: %v", err)
 		}
@@ -1449,5 +1615,347 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 	nopw := gen("")
 	if strings.Contains(nopw, "sudo_password") || strings.Contains(nopw, "chpasswd") {
 		t.Errorf("nopasswd Dockerfile must not emit the secret mount or chpasswd\n--- got ---\n%s", nopw)
+	}
+}
+
+// TestGenerate_ImageSyncDirs pins which dirs the snapshot RUN covers: ~/.local
+// plus the refresh_volumes of enabled plugins only, and that the one RUN
+// runs as root (the snapshot must not follow a uid remap's usermod -u, and
+// the RUN must not depend on the USER post_plugins left) before the shell
+// history setup (a history file in a snapshot would overwrite the user's
+// history whenever the image changes).
+//
+//nolint:paralleltest // mutates the shared fixture per case
+func TestGenerate_ImageSyncDirs(t *testing.T) {
+	cases := []struct {
+		name   string
+		enable []string
+		want   string
+	}{
+		{name: "bun-and-rust", enable: []string{"bun", "rust"}, want: "for d in .local .bun; do"},
+		{name: "rust-only", enable: []string{"rust"}, want: "for d in .local; do"},
+		{name: "all-three", enable: []string{"nerd-fonts", "bun", "proto"}, want: "for d in .local .fonts .bun .proto; do"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := generateFixture(t, func(ws *config.Workspace) {
+				ws.Plugins.Enable = tc.enable
+				ws.Plugins.Versions = nil
+				ws.Plugins.OptionsRaw = nil
+			}, nil, warn.New())
+			require.Equal(t, 1, strings.Count(got, "for d in "), got)
+			require.Equal(t, 1, strings.Count(got, tc.want), got)
+			snapAt := strings.Index(got, tc.want)
+			runAt := strings.LastIndex(got[:snapAt], "\nRUN ")
+			require.True(t, strings.HasSuffix(got[:runAt+1], "\nUSER root\n"), "snapshot RUN must directly follow USER root")
+			historyAt := strings.Index(got, "# Setup persistent shell history")
+			require.Positive(t, historyAt)
+			userAt := strings.Index(got[snapAt:], "\nUSER ")
+			require.True(t, strings.HasPrefix(got[snapAt+userAt:], "\nUSER ${USERNAME}\n"), "must switch back to the user after the snapshot")
+			require.Less(t, snapAt+userAt, historyAt)
+			require.NotContains(t, got, `"$HOME/$d`, "no image-sync step may depend on the build's HOME")
+		})
+	}
+}
+
+// imageSyncRun returns the image-sync RUN of a generated Dockerfile as a
+// shell script, with /home/${USERNAME} pointed at home.
+func imageSyncRun(t *testing.T, got, home string) string {
+	t.Helper()
+	at := strings.Index(got, ".image-sync/stamps")
+	require.Positive(t, at, got)
+	start := strings.LastIndex(got[:at], "\nRUN ") + len("\nRUN ")
+	end := at + strings.Index(got[at:], "\nUSER ")
+	return strings.ReplaceAll(got[start:end], "/home/${USERNAME}", home)
+}
+
+// TestGenerate_ImageSyncSnapshotRun runs the generated snapshot RUN against a
+// temp home with install and chown stubbed (USERNAME must name a real user and
+// group, as find looks them up): a missing dir is created owned by
+// the user and an existing one is left alone; the snapshot is taken before
+// the stamp is written, so the stamp never rides a snapshot into a volume (a
+// partial copy would then skip the retry); the dir's stamp is handed to the
+// user, who rewrites it at start; and the image's stamp matches it.
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
+	got := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Username = "root"
+		ws.Plugins.Enable = []string{"bun"}
+		ws.Plugins.Versions = nil
+		ws.Plugins.OptionsRaw = nil
+	}, nil, warn.New())
+	home := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".bun", "bin"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".bun", "bin", "bun"), []byte("b"), 0o600))
+
+	stubDir := t.TempDir()
+	logPath := filepath.Join(t.TempDir(), "calls.log")
+	for name, body := range map[string]string{
+		"install": `for a; do last=$a; done; mkdir -p "$last"`,
+		"chown":   "",
+		"getent":  `echo "u:x:0:0::/check/home:/bin/sh"`,
+	} {
+		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
+		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
+	}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
+	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=root", "HOME=/check/home"}
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	log := readFile(t, logPath)
+	require.Contains(t, log, "install -d -o root -g root "+filepath.Join(home, ".local")+"\n")
+	require.NotContains(t, log, "install -d -o root -g root "+filepath.Join(home, ".bun"), "an existing dir must be left alone")
+	for _, d := range []string{".local", ".bun"} {
+		stamp := filepath.Join(home, d, ".cocoon-image-stamp")
+		require.Contains(t, log, "chown root:root "+stamp+"\n")
+		want := readFile(t, filepath.Join(home, ".image-sync", "stamps", d))
+		require.NotEmpty(t, strings.TrimSpace(want))
+		require.Equal(t, want, readFile(t, stamp))
+		list, listErr := exec.CommandContext(t.Context(), "tar", "-tf", filepath.Join(home, ".image-sync", "files", d+".tar")).CombinedOutput() //nolint:gosec // test-owned temp path
+		require.NoError(t, listErr, string(list))
+		require.NotContains(t, string(list), ".cocoon-image-stamp", "the stamp must not be in the snapshot")
+		if d == ".bun" {
+			require.Contains(t, string(list), "./bin/bun")
+		}
+	}
+}
+
+// runImageSyncOwnership runs the generated snapshot RUN for ~/.local against
+// home with chown and tar logging their calls (tar still runs), and returns
+// the paths chowned (the stamp's chown left out), whether every such chown
+// passed -h and came before the first tar.
+func runImageSyncOwnership(t *testing.T, home, username string) (chowned []string, allH, beforeTar bool) {
+	t.Helper()
+	got := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Username = username
+		ws.Plugins.Enable = nil
+		ws.Plugins.Versions = nil
+		ws.Plugins.OptionsRaw = nil
+	}, nil, warn.New())
+	tarPath, err := exec.LookPath("tar")
+	require.NoError(t, err)
+	stubDir := t.TempDir()
+	logPath := filepath.Join(t.TempDir(), "calls.log")
+	for name, body := range map[string]string{
+		"chown":  "",
+		"getent": `echo "u:x:0:0::/check/home:/bin/sh"`,
+		"tar":    "exec " + tarPath + ` "$@"`,
+	} {
+		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
+		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
+	}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
+	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=" + username, "HOME=/check/home"}
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	allH, beforeTar = true, true
+	sawTar := false
+	for _, line := range strings.Split(readFile(t, logPath), "\n") {
+		if strings.HasPrefix(line, "tar ") {
+			sawTar = true
+			continue
+		}
+		if !strings.HasPrefix(line, "chown ") || strings.HasSuffix(line, ".cocoon-image-stamp") {
+			continue
+		}
+		// {} + batches many paths into one call; the temp paths hold no spaces.
+		hasH := false
+		for _, arg := range strings.Fields(line)[1:] {
+			switch {
+			case strings.HasPrefix(arg, "-"):
+				hasH = hasH || strings.Contains(arg, "h")
+			case strings.HasPrefix(arg, "/"):
+				chowned = append(chowned, arg)
+			}
+		}
+		allH = allH && hasH
+		beforeTar = beforeTar && !sawTar
+	}
+	require.True(t, sawTar, "the RUN must take the snapshot")
+	return chowned, allH, beforeTar
+}
+
+// giveAway hands paths to uid 65534 when the test runs as root, so that they
+// are not owned by USERNAME=root; as any other user they already are not.
+func giveAway(t *testing.T, paths ...string) {
+	t.Helper()
+	if os.Geteuid() != 0 {
+		return
+	}
+	for _, p := range paths {
+		require.NoError(t, os.Lchown(p, 65534, 65534))
+	}
+}
+
+// TestGenerate_ImageSyncSnapshotRunOwnsEntries pins that the snapshot RUN
+// gives the user every entry of a synced dir that is not theirs before the
+// snapshot is taken, without following symlinks, and that it replaces a
+// hard-linked file by a copy first, so the chown cannot reach the link's
+// other name outside the dir. USERNAME=root makes the test's files "not the
+// user's".
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRunOwnsEntries(t *testing.T) {
+	home := t.TempDir()
+	local := filepath.Join(home, ".local")
+	outsideDir := t.TempDir()
+	outside := filepath.Join(outsideDir, "tool")
+	require.NoError(t, os.MkdirAll(filepath.Join(local, "share", "sub"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(local, "share", "sub", "f"), []byte("f"), 0o600))
+	require.NoError(t, os.WriteFile(outside, []byte("outside"), 0o755)) //nolint:gosec // an executable stands in for a tool in /usr
+	require.NoError(t, os.Link(outside, filepath.Join(local, "tool")))
+	require.NoError(t, os.Symlink(outsideDir, filepath.Join(local, "link")))
+	require.NoError(t, os.Link(filepath.Join(local, "link"), filepath.Join(local, "link2")))
+	giveAway(t, local, filepath.Join(local, "share"), filepath.Join(local, "share", "sub"),
+		filepath.Join(local, "share", "sub", "f"), outside, filepath.Join(local, "link"), outsideDir)
+	outsideInfo, err := os.Stat(outside)
+	require.NoError(t, err)
+
+	chowned, allH, beforeTar := runImageSyncOwnership(t, home, "root")
+
+	require.True(t, beforeTar, "the entries must be the user's before the snapshot is taken")
+	require.True(t, allH, "chown must not follow a symlink to its target")
+	for _, p := range []string{local + "/", local + "/share", local + "/share/sub", local + "/share/sub/f", local + "/tool", local + "/link", local + "/link2"} {
+		require.Contains(t, chowned, p)
+	}
+	require.NotContains(t, chowned, outsideDir, "a symlink in the dir must not be followed")
+	require.NotContains(t, chowned, outside)
+	for _, p := range chowned {
+		require.False(t, strings.HasPrefix(p, local+"/link/"), "find must not descend through a symlink: %s", p)
+	}
+
+	inside, err := os.Stat(filepath.Join(local, "tool"))
+	require.NoError(t, err)
+	require.False(t, os.SameFile(outsideInfo, inside), "a hard-linked file must be replaced by a copy before the chown")
+	require.Equal(t, "outside", readFile(t, filepath.Join(local, "tool")))
+	require.Equal(t, "outside", readFile(t, outside))
+	linkInfo, err := os.Lstat(filepath.Join(local, "link2"))
+	require.NoError(t, err)
+	require.Equal(t, os.ModeSymlink, linkInfo.Mode().Type(), "a hard-linked symlink must stay a symlink")
+}
+
+// TestGenerate_ImageSyncSnapshotRunFollowsSyncedDirSymlink pins that a synced
+// dir that is itself a symlink has its target's entries given to the user, as
+// the snapshot's tar -C follows it.
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRunFollowsSyncedDirSymlink(t *testing.T) {
+	home := t.TempDir()
+	target := filepath.Join(t.TempDir(), "real")
+	require.NoError(t, os.MkdirAll(target, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(target, "f"), []byte("f"), 0o600))
+	require.NoError(t, os.Symlink(target, filepath.Join(home, ".local")))
+	giveAway(t, target, filepath.Join(target, "f"))
+
+	chowned, _, _ := runImageSyncOwnership(t, home, "root")
+
+	require.Contains(t, chowned, filepath.Join(home, ".local", "f"))
+}
+
+// TestGenerate_ImageSyncSnapshotRunKeepsOwnedEntries pins that entries already
+// owned by the user are not chowned: a chown copies a file into the RUN's
+// layer, so chowning everything would duplicate the synced dirs in the image.
+//
+//nolint:paralleltest // subprocess
+func TestGenerate_ImageSyncSnapshotRunKeepsOwnedEntries(t *testing.T) {
+	me, err := user.Current()
+	require.NoError(t, err)
+	grp, err := user.LookupGroupId(me.Gid)
+	require.NoError(t, err)
+	if grp.Name != me.Username {
+		t.Skipf("USERNAME names both the owner and the group; %s's primary group is %s", me.Username, grp.Name)
+	}
+	home := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".local", "share"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".local", "share", "f"), []byte("f"), 0o600))
+
+	chowned, _, _ := runImageSyncOwnership(t, home, me.Username)
+
+	require.Empty(t, chowned)
+}
+
+// TestGenerate_ContainerEnv pins that [container.env] renders as one ENV
+// instruction with sorted keys, after the plugin installs (so a PATH append
+// lands behind the plugins' PATH) and before [dockerfile].post_plugins and
+// the cocoon-path RUN (which records the final image PATH).
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnv(t *testing.T) {
+	post := "RUN echo post-plugins-marker"
+	df := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{
+			"PATH":     "$PATH:/home/${USERNAME}/.npm-global/bin",
+			"A_TOOL":   "/opt/a",
+			"lower_ok": "x y",
+		}
+		ws.Dockerfile = &config.DockerfileSpec{PostPlugins: &post}
+	}, nil, warn.New())
+
+	want := "ENV A_TOOL=\"/opt/a\" \\\n" +
+		"    PATH=\"$PATH:/home/${USERNAME}/.npm-global/bin\" \\\n" +
+		"    lower_ok=\"x y\"\n"
+	at := strings.Index(df, want)
+	if at < 0 {
+		t.Fatalf("Dockerfile has no [container.env] ENV block %q", want)
+	}
+	if n := strings.Count(df, "/.npm-global/bin"); n != 1 {
+		t.Errorf("[container.env] value appears %d times, want 1", n)
+	}
+	if last := strings.LastIndex(df, "# Configure "); last > at {
+		t.Error("[container.env] must come after every plugin install")
+	}
+	if p := strings.Index(df, post); p < at {
+		t.Error("[container.env] must come before [dockerfile].post_plugins")
+	}
+	loginPathScript(t, df)
+}
+
+// TestGenerate_ContainerEnvEmpty pins that no ENV block is written without
+// [container.env].
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnvEmpty(t *testing.T) {
+	base := generateFixture(t, nil, nil, warn.New())
+	empty := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{}
+	}, nil, warn.New())
+	if base != empty {
+		t.Error("an empty [container.env] must render the same Dockerfile as none")
+	}
+}
+
+// TestGenerate_ContainerEnvReservesLaterArgs pins that every ARG the
+// Dockerfile still reads after the [container.env] ENV is a reserved
+// [container.env] key: an ENV wins over an ARG of the same name, so
+// `USERNAME = "other"` would change the later USER, WORKDIR and RUN steps.
+//
+//nolint:paralleltest // generateFixture loads the shared snapshot fixture
+func TestGenerate_ContainerEnvReservesLaterArgs(t *testing.T) {
+	const marker = "COCOON_TEST_MARKER"
+	df := generateFixture(t, func(ws *config.Workspace) {
+		ws.Container.Env = map[string]string{marker: "x"}
+	}, nil, warn.New())
+	at := strings.Index(df, marker+`="x"`)
+	if at < 0 {
+		t.Fatal("Dockerfile has no [container.env] ENV")
+	}
+	_, stage, ok := strings.Cut(df, "\nFROM ")
+	if !ok {
+		t.Fatal("Dockerfile has no FROM")
+	}
+	after := df[at:]
+	args := regexp.MustCompile(`(?m)^ARG ([A-Za-z_][A-Za-z0-9_]*)`).FindAllStringSubmatch(stage, -1)
+	if len(args) == 0 {
+		t.Fatal("no ARG after FROM; the check would prove nothing")
+	}
+	for _, m := range args {
+		name := m[1]
+		used := regexp.MustCompile(`\$\{?` + name + `\b`).MatchString(after)
+		if used && !config.EnvKeyReserved(name) {
+			t.Errorf("ARG %s is read after [container.env] but is not a reserved key", name)
+		}
 	}
 }

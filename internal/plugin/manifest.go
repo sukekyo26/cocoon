@@ -3,6 +3,8 @@
 // generators.
 package plugin
 
+import "slices"
+
 // Plugin mirrors the plugin.toml manifest under plugins/<id>/plugin.toml.
 type Plugin struct {
 	Metadata Metadata `toml:"metadata"`
@@ -18,6 +20,35 @@ type Metadata struct {
 	URL         string   `toml:"url"`
 	Default     bool     `toml:"default"`
 	Conflicts   []string `toml:"conflicts,omitempty"`
+	// Arches lists the architectures the plugin installs on. Nil (the key
+	// absent) means every architecture in [AllArches].
+	Arches []string `toml:"arches,omitempty"`
+}
+
+// Architecture names a plugin can declare in [metadata].arches, also the
+// order [Plugin.ChecksumArches] returns them in.
+const (
+	ArchAMD64 = "amd64"
+	ArchARM64 = "arm64"
+)
+
+// AllArches returns every architecture cocoon builds for.
+func AllArches() []string { return []string{ArchAMD64, ArchARM64} }
+
+// ChecksumArches returns the architectures whose $CHECKSUM_<ARCH> the
+// plugin's install step verifies with: the declared [metadata].arches in
+// [AllArches] order, or every architecture when none are declared.
+func (p *Plugin) ChecksumArches() []string {
+	if p.Metadata.Arches == nil {
+		return AllArches()
+	}
+	out := make([]string, 0, len(p.Metadata.Arches))
+	for _, a := range AllArches() {
+		if slices.Contains(p.Metadata.Arches, a) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // Apt mirrors plugin.toml [apt].
@@ -38,13 +69,19 @@ type Apt struct {
 // config file's [plugins.methods] map; absent overrides fall back
 // to DefaultMethod.
 type Install struct {
-	RequiresRoot  bool                        `toml:"requires_root"`
-	BuildArgs     []string                    `toml:"build_args,omitempty"`
-	Env           map[string]string           `toml:"env,omitempty"`
-	Volumes       []string                    `toml:"volumes,omitempty"`
-	DefaultMethod string                      `toml:"default_method,omitempty"`
-	Methods       map[string]InstallMethod    `toml:"methods,omitempty"`
-	ExtraVersions map[string]ExtraVersionSpec `toml:"extra_versions,omitempty"`
+	RequiresRoot bool              `toml:"requires_root"`
+	BuildArgs    []string          `toml:"build_args,omitempty"`
+	Env          map[string]string `toml:"env,omitempty"`
+	// Path lists the directories the plugin adds to PATH. cocoon owns their
+	// order: behind the image's PATH in ENV, in front in interactive shells.
+	Path    []string `toml:"path,omitempty"`
+	Volumes []string `toml:"volumes,omitempty"`
+	// RefreshVolumes names the Volumes entries whose image-provided files
+	// docker-entrypoint.sh copies into the named volume once per image build.
+	RefreshVolumes []string                    `toml:"refresh_volumes,omitempty"`
+	DefaultMethod  string                      `toml:"default_method,omitempty"`
+	Methods        map[string]InstallMethod    `toml:"methods,omitempty"`
+	ExtraVersions  map[string]ExtraVersionSpec `toml:"extra_versions,omitempty"`
 }
 
 // InstallMethod mirrors plugin.toml [install.methods.<name>]. The
@@ -87,6 +124,29 @@ type Version struct {
 	VersionCapable bool           `toml:"version_capable"`
 	Verify         string         `toml:"verify,omitempty"`
 	Source         *VersionSource `toml:"source,omitempty"`
+	// UpstreamChecksum is set by a plugin whose [version.source] cannot
+	// resolve a checksum but whose install script, when $CHECKSUM_<arch> is
+	// empty, verifies the download against the checksum the upstream
+	// publishes for the release and fails if it cannot get one. A pointer so
+	// validation can tell an explicit false from an absent key.
+	// LIMIT: one flag per plugin, not per method. Split it per method if a
+	// plugin ever mixes a self-verifying method with a skipping one.
+	UpstreamChecksum *bool `toml:"upstream_checksum,omitempty"`
+	// SharedChecksum is set by a plugin whose install script downloads the
+	// same file on every architecture, so one checksum verifies them all:
+	// cocoon gen copies a lone $CHECKSUM_<arch> into the other.
+	SharedChecksum *bool `toml:"shared_checksum,omitempty"`
+}
+
+// VerifiesUpstreamChecksum reports whether the plugin declared
+// upstream_checksum = true.
+func (v Version) VerifiesUpstreamChecksum() bool {
+	return v.UpstreamChecksum != nil && *v.UpstreamChecksum
+}
+
+// SharesChecksum reports whether the plugin declared shared_checksum = true.
+func (v Version) SharesChecksum() bool {
+	return v.SharedChecksum != nil && *v.SharedChecksum
 }
 
 // VerifiesByChecksum reports whether the plugin's install script verifies
@@ -112,6 +172,13 @@ type VersionSource struct {
 	Latest   LatestSpec        `toml:"latest"`
 	Checksum ChecksumSpec      `toml:"checksum"`
 	Arch     map[string]string `toml:"arch,omitempty"`
+}
+
+// ResolvesChecksum reports whether `cocoon lock` can fetch a per-arch checksum
+// for the plugin (a sidecar / shasums-file source). A nil source or a "none"
+// checksum kind means it cannot, so a manual checksum is permitted.
+func (s *VersionSource) ResolvesChecksum() bool {
+	return s != nil && s.Checksum.Type != "" && s.Checksum.Type != ChecksumNone
 }
 
 // Latest-discovery kinds for [version.source.latest].type.

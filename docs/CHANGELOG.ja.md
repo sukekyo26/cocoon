@@ -6,6 +6,373 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-14
+
+### 追加
+
+- `plugin.toml` に `[install].refresh_volumes` を追加。プラグインはツールを置く
+  `[install].volumes` の項を挙げ、コンテナはイメージが変わった後の最初の起動で、
+  イメージのファイルをそのボリュームへ写す。ボリュームに自分で足したファイルは残る。
+  [`docs/plugins.ja.md`](plugins.ja.md) を参照。
+
+- `plugin.toml` に `[metadata].arches` を追加。一部のアーキテクチャにだけ入る
+  プラグインはそれを挙げ (`arches = ["amd64"]`)、`cocoon gen` と `cocoon lock` は
+  そのアーキテクチャの checksum だけを求める。書かなければ、今までどおり `amd64` と
+  `arm64` の両方に対応する。`arches` にアーキテクチャを足すと、`cocoon lock` は欠けた
+  checksum を lock 済みの版で取り、それまで `cocoon lock --check` は lock が古いと報告する。
+  [`docs/plugins.ja.md`](plugins.ja.md) を参照。
+
+- `plugin.toml` に `[version].upstream_checksum` を追加。`cocoon lock` が checksum を記録
+  できないが、install スクリプトが上流の公開する checksum でダウンロードを検証し、取れなければ
+  失敗するプラグインは `upstream_checksum = true` を書く。`cocoon gen` は検証なしの警告の
+  代わりに情報を 1 行出す。`cocoon plugin scaffold` は binary と archive の雛形でこれを書く。
+  設定した `plugin.toml` は古い cocoon では拒否される。[`docs/plugins.ja.md`](plugins.ja.md) を参照。
+
+- `plugin.toml` に `[version].shared_checksum` を追加。install スクリプトがどのアーキテクチャ
+  でも同じファイルを落とすプラグインは `shared_checksum = true` を書き、`cocoon gen` は
+  その 1 つの checksum を両方のアーキテクチャに渡す。`android-sdk` と `nerd-fonts` が書く。
+  このプラグインに違う 2 つの checksum を書くと `cocoon gen` は止まる。`verify = "pgp"`・
+  `version_capable = true` でないとき・`[version.source]` が `${arch}` を使うときは拒否する。
+  [`docs/plugins.ja.md`](plugins.ja.md) を参照。
+
+- `cocoon.toml` に `[container.env]` を追加。イメージに Dockerfile の `ENV` として書く
+  環境変数で、非対話のシェル・`docker exec`・root にも見える
+  (`[container.shell.env]` はシェルの rc ファイルにしか届かない)。ビルドで展開できない値
+  (`$HOME`・`$USER`・`$(cmd)`・`~`) と、`$PATH` を含まない `PATH` は案内付きで拒否する。
+  [`docs/configuration.ja.md`](configuration.ja.md#containerenv) を参照。
+
+### 変更
+
+- **BREAKING**: `cocoon gen` が `cocoon.toml` のコンテナのパスを 1 つの決まりで検査するように変更。
+  `[volumes]` の値、`[[mounts]].target`、サイドカーの `volumes` の値と `mounts` の target は、
+  絶対パスで、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..`
+  の段は不可（末尾の `/` 1 つは可）。これまで通っていた次の値は、キーと値を示して
+  `cocoon gen` が止まる：`[volumes]` の値の相対パス・空白・`;`・`$`・`:`・引用符
+  （生成される `RUN` の行や compose の volume 指定を変えていた）、どれかの `.`・`..` の段、
+  これらを含むサイドカーのパス。行き先のパスをそのまま書く（例 `/home/${USERNAME}/.cache`）。
+  `[[mounts]].target` に `+` を使えるようになった。
+  自作のプラグインでは、`[install].volumes` の項は `/home/${USERNAME}/<名前>`（`<名前>` は
+  `[A-Za-z0-9._-]` で `.` 以外の文字を含む）にする（`[install].path` の決まりは変わらず、これらと共通になった）。
+  [`docs/configuration.ja.md`](configuration.ja.md#volumes) を参照。
+
+- `~/.local` にイメージのファイルを届ける方法を変更。コンテナは、起動のたびではなく、
+  イメージが変わった後の最初の起動だけ `~/.local` のボリュームへ写すので、
+  そこで変えたファイル (自分で更新したツールなど) が、起動し直すだけでは戻らなくなった。
+  写しに失敗すると、これまではコンテナが起動しなかったが、`docker logs` に次にすることを
+  添えた警告を出して起動するようにした。
+- `cocoon init` と `cocoon plugin scaffold` の対話の入力を、Charm のライブラリ
+  (huh・Bubble Tea・Bubbles・Lip Gloss) の v2 に変更。端末に背景色を問い合わせなくなり、
+  いつも明るい背景向けの色で描くので、暗い背景の端末では題や選んだ行の色が変わる。
+  `cocoon plugin scaffold` の確認の Yes/No のボタンは左に寄る。
+  `NO_COLOR` のときは色だけを消し、太字と反転は残る。`TERM=dumb` の 1 行ずつの入力では、
+  `NO_COLOR` を付けても題に色のエスケープが残るようになった。
+
+- **BREAKING**: `[plugins].enable` にどのレイヤーでも解決できないプラグインがあるとき、
+  `cocoon gen` と `cocoon lock` が警告でなく誤りで止まり、何も書かないように変更。今まで
+  そのプラグインの無いイメージを作っていた設定は失敗する。プロジェクト
+  (`.cocoon/plugins/<id>/`)・ユーザー (`~/.cocoon/plugins/<id>/`)・組み込みのどれにも無い id
+  では、`cocoon plugin list` で綴りを確かめるか、自作のプラグインをそのどちらかに置くか、
+  `[plugins].enable` から外すよう言う。版を付けた (`"<id>=<version>"`) ときや `cocoon.lock` に
+  項があるときも、「有効なプラグインでない」と言っていた誤りの代わりに同じ誤りを出す。
+  `plugin.toml` の無いプロジェクトかユーザーのディレクトリは名指しし、同じ id のユーザーか
+  組み込みのプラグインを隠しているときはそう言う。
+
+- **BREAKING**: `cocoon.lock` が設定ファイルと一致しないとき、`cocoon gen` が lock に記録した版・
+  checksum・`[plugins.options]` の値で作らず、止まって何も書かないように変更。`cocoon lock --check`
+  と同じ検査で、前回の `cocoon lock` の後にバージョン pin・`[plugins].enable` へのプラグインの
+  追加と削除・`[plugins.options]` の値を変えたときに当たる。`cocoon gen`・`cocoon gen --locked`・
+  `cocoon lock --check` は、壊れた lock でも、同じ文・終了コード 2 で止まる。`cocoon lock` を
+  走らせてから `cocoon gen` する。`cocoon gen --locked` は、`cocoon.lock` が無く lock できる
+  プラグインがあるときにも止まる。`cocoon gen workspace` は lock を読まなくなった。
+  `cocoon plugin pin --write` は、プロジェクトに lock があれば続けて `cocoon lock` を走らせるよう言う。
+
+- **BREAKING**: プラグインの `plugin.toml` の `[install.env]`・`[install].build_args`・
+  `[install.extra_versions].<key>.env` で、`HOME`・`USER`・`USERNAME` と `COCOON_*` の名前を
+  拒むように変更。`[container.env]` と同じく、これらは cocoon かコンテナのユーザーが決める。
+  エラーはプラグインのファイルとキーを示す。変数を別の名前にする。
+
+- **BREAKING**: プラグインの `plugin.toml` の `[install].build_args`・
+  `[install.extra_versions].<key>.env` で、`TAR_OPTIONS` を拒むように変更。cocoon が
+  すべての install RUN でこれを設定するため。変数を別の名前にする。
+
+- **BREAKING**: プラグインが `PATH` に足す方法を変更。プラグインは新しい `[install].path` に
+  ディレクトリを並べ、置く場所は cocoon が決める。`[install.env]` の `PATH` は拒み、
+  代わりに書く行を、そのプラグインのファイルの名前と一緒に示す。移すときは、今の値を `:` で
+  切って `$PATH` を除き、変数を書き下す (`$GOPATH/bin` は `/home/${USERNAME}/go/bin`。
+  使える変数は `${USERNAME}` だけ)。後ろに足していたディレクトリ (`"$PATH:/x"`) も、
+  対話シェルでは前に置かれる。ビルド中の install スクリプトは、今までどおり前に入った
+  プラグインのツールを名前で呼べる。ログインシェルの rc ファイルに `PATH` の行を書く
+  プラグインは無くなった。[`docs/plugins.ja.md`](plugins.ja.md#path-に入るプラグインのディレクトリ) を参照。
+
+- プラグインのディレクトリが `PATH` に入る位置を変更。イメージの `PATH` では、システムの
+  ディレクトリの後ろに足す。前に置くのは、対話シェル (VS Code の端末、`bash -i`)、bash と sh の
+  ログインシェル (`bash -lc`)、fish (`fish -c` も) にした。
+  イメージに同じ名前のコマンドがあると、`bash -c`・`sh -c`・`docker exec`・zsh の `-c` と `-lc`・
+  `[dockerfile].post_plugins` では、イメージのものが走るようになった。たとえば、言語の
+  イメージの `node` や `python` が proto・mise・uv で入れたものより、apt の `java`・`git`・
+  `cmake` が mise や proto のものより先になる。そのコマンドは、対話シェルかログインシェル
+  (`bash -lc`) から実行するか、フルパスで呼ぶか、`[container.env]` でディレクトリを前に
+  足す (root についての注意は [`docs/configuration.ja.md`](configuration.ja.md#containerenv) を参照)。
+
+- `[dockerfile]` のフラグメントで置いた `USER`・`SHELL` が、そのフラグメン
+  トの中だけに効くように変更。cocoon は `pre_user_setup` の後に `USER root` と
+  `SHELL ["/bin/sh", "-c"]` を、`post_plugins` の後に
+  `SHELL ["/bin/sh", "-c"]` を置き直します。`pre_user_setup` で置いた `SHELL`
+  は `post_plugins` に効かなくなるので、要るなら `post_plugins` にも書いてく
+  ださい。`HOME`・`USERNAME` を (`ENV`・`ARG` で) 置くフラグメントは、フラグメ
+  ントの名前を言う文でビルドを止めるようになりました。フラグメントで `FROM` に
+  より段を始めることは支えていません。
+  [`docs/configuration.ja.md`](configuration.ja.md#dockerfile) を参照。
+
+- **BREAKING**: `android-studio` プラグインを、ダウンロードを検証できなければ、検証なしで
+  入れる代わりにビルドを止めるよう変更。`checksum_amd64` が無いとき、install ステップは
+  https://developer.android.com/studio の表から SHA-256 を取るが、表は現行リリースしか
+  載せない。そのため古いリリースへの pin や、表を読めないときの pin なしのビルドは、
+  ダウンロードの前に失敗するようになった。古い pin のままビルドするには
+  `[plugins.options].android-studio` に `checksum_amd64` を設定する。値はエラーが示す
+  `curl … | sha256sum` で得られるが、これは今サーバーが返したファイルのハッシュで、上流が
+  公開した値と照らしたものではない。後のビルドでファイルが変わったことに気付けるだけである。
+  checksum は版を pin してから設定する (pin なしでは次のリリースで合わなくなる)。
+
+- `android-sdk` プラグインを、arm64 で pin が無いとき、ダウンロードの前に止めて pin を
+  求めるよう変更。最新の command-line tools の `sdkmanager` は x86-64 のバイナリ
+  `bin/android` を動かすため、arm64 には入らない。`[plugins].enable` で Java だけの
+  リリース (例 `"android-sdk=14742923"`、20.0) を pin する。pin したリリースが arm64 で
+  `sdkmanager` で失敗し、`bin/android` を含むときは、エラーがそのことを言うようになった。
+
+- **BREAKING**: `rtk` プラグインを、arm64 でも amd64 と同じ静的リンク (musl) のビルドを
+  入れるよう変更。これまで入れていた glibc のビルドは glibc 2.39 が要るため、Debian 12 と
+  Ubuntu 22.04 では動かなかった。rtk が arm64 の静的リンクのビルドを出すのは 1.2.0 からなので、
+  arm64 で 1.2.0 より前の版は、`installer`・`binary` のどちらの method でもダウンロードの
+  前にビルドを止めるようになった。リリースに checksum を記録するファイルが無いため、
+  `cocoon lock` もそのような pin ではホストによらず止まる。`cocoon.lock` は arm64 に静的
+  リンクのビルドの checksum を記録するようになった。この変更より前に書いた lock では
+  `binary` の method が arm64 で checksum の不一致で止まり、`rtk` や `rtk=latest` に
+  1.2.0 より前の版を記録した lock では上のとおりビルドが止まる。どちらも、`cocoon.lock` の
+  rtk の `[[plugins]]` を消して `cocoon lock` を実行する。`[plugins.options].rtk` に
+  `checksum_arm64` を設定しているなら、静的リンクのビルドの値に替える。
+
+- **BREAKING**: `node` プラグインが、npm のグローバルの入れ先を、イメージの `ENV` の
+  `NPM_CONFIG_PREFIX` でなく、コンテナのユーザーの `~/.npmrc`
+  (`prefix=${HOME}/.npm-global`) で決めるよう変更。root にもその `ENV` が見えたので、root の
+  `npm install -g` がユーザーの `~/.npm-global` に root の持ち物を書いていた。root の
+  `npm install -g` は `/usr/local/node` に入るようになった。イメージに `NPM_CONFIG_PREFIX` は
+  無くなる。`[home_files]` でホストの `~/.npmrc` を共有していると、イメージのファイルが隠れ、
+  ホストのファイルに `prefix=` の行を足すまで、ユーザーの `npm install -g` は `EACCES` で
+  失敗する。[`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照。
+
+### 削除
+
+- **BREAKING**: `deno` プラグインとベースイメージ `denoland/deno` を削除。`image = "denoland/deno"` は
+  `cocoon gen` と `cocoon init --image` で誤りになる。`[plugins].enable` に `deno` を残すと
+  `cocoon gen` と `cocoon lock` が誤りで止まるので、消すか、cocoon v0.20.0 の
+  `internal/plugin/catalog/deno/` を `~/.cocoon/plugins/deno/` か `.cocoon/plugins/deno/` に
+  写し（[`docs/plugins.ja.md`](plugins.ja.md)）、別のベースイメージと一緒に使う。
+
+### 修正
+
+- シンボリックリンクで置いた project・user のプラグインのディレクトリ
+  （ディレクトリを指す `.cocoon/plugins/<id>`・`~/.cocoon/plugins/<id>`）を、
+  `cocoon gen`・`cocoon lock`・`cocoon plugin list`／`show`／`pin` がその層の
+  プラグインとして読むよう修正。今までは飛ばされ、同じ id の組み込みが黙って使われていた。
+  `plugin.toml` の無いディレクトリへの `cocoon plugin show`・`pin`・`list` は、
+  `cocoon gen` と同じく、そのディレクトリと次の手を言うようになった。
+
+- project か user のプラグインの `plugin.toml` のエラーが、`<id>/plugin.toml` としか言わない
+  不具合を修正。直す必要のある `.cocoon/plugins/` か `~/.cocoon/plugins/` のファイルを示す。
+
+- `plugin.toml` と `cocoon.toml` の検証のエラーが、項目の名前を 2 回言う不具合を修正。
+  `install.volumes: volumes に重複したエントリが含まれています` は
+  `install.volumes: 重複したエントリが含まれています` に、
+  `ports.forward.0.target: target は整数である必要があります` は
+  `ports.forward.0.target: 整数である必要があります` になった。
+
+- プラグインの `[install.env]` をインライン (`env = { … }`)・ドット付きのキー (`env.X = …`)・
+  見出しの後ろにコメントを付けた `[install.env]` で書くと、Dockerfile に `ENV` の行が出ない
+  不具合を修正。TOML のどの書き方でも、同じ `ENV` の行が書いた順で出る。`[install.env]` と
+  `[install.ENV]` の両方に書くなど、同じキーを 2 度書くと、`cocoon gen` はそのキーを挙げて止まる。
+
+- `[plugins]`・`[plugins.methods]` をインラインの表やドット付きのキーで書いたとき、
+  見出しに空白や引用があるとき、`enable` の配列にコメント・`'リテラル'`・
+  `"""複数行"""` の文字列があるときに、`cocoon plugin pin --write` が成功を報告しながら、
+  読めない、または有効になるプラグインが変わった `cocoon.toml` を書いていたのを修正。
+  pin した要素と `[plugins.methods]` のキーだけを置換・追加し、コメントと並びは残し、
+  書く前に結果を読み直す。書き換えられない形、`enable` に 2 回ある id、TOML として
+  読めないファイルは、行と書き直す形を言って止め、ファイルは変えない。
+  [`docs/commands.ja.md`](commands.ja.md) を参照。
+
+- 同じコンテナのパスへの 2 つのマウント（`[[mounts]]`・`[home_files]`・`[volumes]`・
+  作業ディレクトリ・Docker のソケット・cocoon 自身の `~/.local`・`~/.cocoon`）の片方を
+  Docker Compose が黙って捨てること、またバインドマウントが `[[container.skel]]` の
+  ファイル（`cocoon init` が `node` 向けに書く `~/.npmrc` など）を隠すことを、
+  `cocoon gen` が見逃していたのを修正。どちらも 2 つの項を挙げて止め、バインドが
+  シェルの rc ファイルを隠すときは警告する。プラグインの volume と同じパスの
+  `[[mounts]]` の項は、その volume の代わりになる。
+
+- ホームの下のマウント先 (`[[mounts]]` の target・`[home_files]` のファイル・`cocoon init` の
+  `~/workspace` のような入れ子のワークスペース・ユーザー名を直に書いた `[volumes]` のパス) までの
+  途中のディレクトリを Docker が root の物で作り、コンテナが uid 1000 のままのときやユーザーで
+  起動したときに、ユーザーが書けなかった不具合を修正。イメージがユーザーの物として作る。
+  イメージを作り直すと直る。
+
+- cocoon コンテナの中で別の cocoon プロジェクトを `docker compose up` すると、
+  `container_name` とボリューム名に外側のコンテナの service 名が入り、
+  コンテナ名の衝突で起動できない不具合を修正。生成する `docker-compose.yml` は、
+  `${CONTAINER_SERVICE_NAME}` でなく service 名そのものを書く。
+  コンテナの中の環境変数と `.devcontainer/.env` は変わらない。`cocoon gen` で反映される。
+
+- ホストのシェルが `USERNAME`・`IMAGE`・`IMAGE_VERSION` を持っていると、
+  生成した `docker-compose.yml` で
+  `cocoon.toml` の値より優先される不具合を修正。対象は build args、ワークスペースのマウント、
+  `working_dir`、`${USERNAME}` で書いたコンテナの中のパス (プラグインのボリューム、`[volumes]`、
+  `[[mounts]].target`、`[home_files]`、サイドカーのボリュームとマウント先)。
+  生成物はこれらを値そのもので書く。ホスト側の値 (`source`・`[env]`・サイドカーのほかの項目) は
+  今までどおり Docker Compose が補間し、プロジェクト名も `COMPOSE_PROJECT_NAME` に従う。
+  `.devcontainer/.env` は変わらない。`cocoon gen` で反映される。
+
+- **セキュリティ**: プラグインが root で `/usr/local`・`/opt` に展開したファイル (`node`・
+  `helm`・`just`・`opentofu` などの tarball のインストール) が tarball の持ち主 (uid 1000 や
+  1001) のまま残り、コンテナのユーザーが root の `PATH` にあるコマンドを書き換えられた
+  不具合を修正。install RUN は `TAR_OPTIONS=--no-same-owner` で走る。既にあるイメージは
+  作り直すと直る。
+
+- 言語イメージの user-local の PATH 自動設定で入れたツール (`npm install -g`・
+  `pip install --user`・`go install`・`cargo install`) が、
+  対話シェルでしか見つからない不具合を修正。`cocoon init` は `[container.env]` にも、
+  bin ディレクトリをイメージの `PATH` の後ろに足す行を書くようにした。スクリプト・
+  `bash -c`・`postCreateCommand`・`docker exec` でも見つかる。対話シェルでは今までどおり
+  bin ディレクトリが先頭に来る。既存の `cocoon.toml` に当てるには、イメージに合う 1 行を
+  `[container.env]` に足す (`node` なら `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`。
+  [`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) の表を参照)。
+  `[container.shell.env]` はそのまま残す。
+
+- `cocoon init` の PATH 自動設定を入れた `node` イメージで、対話シェルの外 (スクリプト・
+  `bash -c`・`docker exec`) の `npm install -g` が `EACCES` で失敗する不具合を修正。
+  `cocoon init` は `.cocoon/skel/npmrc` と、npm の入れ先をユーザーの `~/.npmrc` に置く
+  `[[container.skel]]` の項を書くようにし、`[container.shell.env]` に `NPM_CONFIG_PREFIX` を
+  書かなくなった。`--force` はこのファイルも上書きする。既にある `cocoon.toml` では、
+  `cocoon init --force` をやり直すか、項を足す。`[container.shell.env]` に残った
+  `NPM_CONFIG_PREFIX` に害は無い。
+
+- `cocoon init` の PATH 自動設定を入れた `golang`・`rust` イメージで、
+  `go install`・`cargo install` がユーザーのボリュームに入らない不具合を
+  修正。`go install` はイメージの `/go/bin` に、対話シェルの外の `cargo install` は
+  `/usr/local/cargo/bin` に入り、どちらもコンテナを作り直すと消えていた。
+  `cocoon init` は `[container.env]` に `GOPATH`・`CARGO_INSTALL_ROOT` を
+  ユーザーのホームの下のディレクトリで書き、
+  どのシェルからもそこに入るようにし、`[container.shell.env]` に `CARGO_INSTALL_ROOT` を
+  書かなくなった。これらは root にも見え、root で入れると root の物が残り、ユーザーの次の
+  install が失敗することがある ([`docs/configuration.ja.md`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照)。
+  既にある `cocoon.toml` では、`cocoon init --force` をやり直すか、行を足す。
+
+- root が、ユーザーの書けるプラグインのディレクトリを、システムのディレクトリより先に探す
+  不具合を修正。プラグインを有効にすると、素の `docker exec` と root の `bash -c` は
+  `~/.local/bin`・`~/.cargo/bin` などを `/usr/bin` より先に探したので、コンテナのユーザーが
+  そこに置いたファイルが、root にとってシステムのコマンドの代わりに走りえた。
+
+- イメージの `PATH` に、同じプラグインのディレクトリが何度も入る不具合を修正
+  (`uv`・`mise`・`rtk` で `~/.local/bin` が 3 回)。
+
+- Debian 系のイメージのログインシェルで、プラグインの `PATH` が消える不具合を修正。
+  Debian の `/etc/profile` が `PATH` を作り直すため、`bash -lc` と `sh -lc` が `bun`・`proto`・`go`
+  を見つけなかった。イメージに `/etc/profile.d/cocoon-path.sh` を置き、コンテナのユーザーには、
+  イメージの `PATH` のうち足りないディレクトリを戻す (root はそのまま)。
+  ログインシェルが zsh か fish のときは、`su - <user>` でも戻す (zsh と fish は `/etc/profile` を
+  読まないので、それぞれのログインの設定ファイルから同じファイルを読む)。対話シェルの `PATH` に
+  プラグインのディレクトリが 2 回入ることもなくなった。
+
+- `mise use` で入れたツールが、対話シェルの外で見つからない不具合を修正。`bash -c`・
+  `bash -lc`・`docker exec` でも、mise の shims から見つかる。
+
+- 生成した Dockerfile が、ログインシェルの rc ファイルに同じ設定を 2 回書く不具合を修正。
+  `bun` と `uv` のインストーラーが rc ファイルに PATH の行を書かないようにし、
+  `rust` プラグインは `. "$HOME/.cargo/env"` の行を rustup に任せて 2 つ目を書かないようにした。
+  bash 補完の節は、`~/.bashrc` がまだ bash-completion を読み込んでいないときだけ足す
+  (Debian と Ubuntu の既定の `.bashrc` は読み込んでいる)。
+
+- `su - <user>` と `sudo -i -u <user>` で、`PATH` のほかのコンテナの環境変数 (ロケール、
+  `COCOON_*`、mise の `MISE_DATA_DIR` などプラグインの `[install.env]`、`[container.env]`、
+  `[env]`) が消える不具合を修正。エントリポイントが起動のたびに、`docker exec` が見るのと同じ環境を
+  `/run/cocoon/` (生成する Compose のファイルでは tmpfs) に書き残し (読めるのはコンテナのユーザーだけ)、
+  ユーザーのログインシェル (bash・zsh・fish) が、`~/.profile` や rc ファイルより前に、そこから値を入れる
+  (PAM が入れる Ubuntu の `LANG` も上書きする)。root のログインシェルには入れない。
+  [`docs/configuration.ja.md`](configuration.ja.md#containerenv) を参照。
+
+- `[dockerfile].pre_user_setup` が、uid 1000 のユーザーの無いイメージで
+  `pipefail` 付きの `SHELL` (例: `SHELL ["/bin/bash", "-o", "pipefail", "-c"]`)
+  を置くか、root 以外の `USER` を置くと、イメージのビルドが落ちていたのを修正。
+
+- `[dockerfile].pre_user_setup` がユーザーのホームの下に何かを作ると
+  (例: `RUN mkdir -p /home/dev/.local/share`)、イメージのビルドが
+  `Permission denied` で落ちていたのを修正。useradd がそのホームを root の物のまま、
+  `/etc/skel` のファイルも写さずに残していました。今はイメージが、足りない skel の
+  ファイルを写し、ホームの下の全部をユーザーに渡します。フラグメントが書いたファイルは
+  そのまま残ります。ホームがシンボリックリンクのときは、文でビルドを止めます。
+
+- `cocoon.toml` で `bun`・`proto`・`nerd-fonts` の版を変えてイメージを作り直しても、
+  古い版のまま残る不具合を修正。名前付きボリュームが新しいファイルを隠し、
+  ボリュームを消すまで届かなかった。作り直した後の最初の起動で、
+  `manage.sh clean volumes` をしなくても新しい版が届く。
+
+- `~/.local` (とプラグインが `[install].refresh_volumes` に挙げたボリューム) へイメージの
+  ファイルを写すとき、その下のマウント (`[[mounts]]` の bind mount (ホストのディレクトリ)、
+  `[home_files]` のファイル、`[volumes]` のボリューム) の中にも書いていた不具合を修正。
+  UID/GID の再マッピングが無いと、Docker がマウント先の親ディレクトリを root の持ち物で
+  作ったときに、写しが失敗してもいた。写しはボリュームの下のマウントを
+  すべてそのままにするので、作り直した後も、そのようなボリュームにイメージの新しいファイルは
+  入らない。マウント先の親ディレクトリはユーザーの持ち物になる。
+
+- `[dockerfile].post_plugins` の root の段や root で入れるプラグインが `~/.local`
+  (とプラグインが `[install].refresh_volumes` に挙げたボリューム) の中に作った
+  ディレクトリが root の持ち物のままで、ユーザーが書けなかった不具合を修正。
+  ビルドが、写しを取る前にこれらのディレクトリの中のファイルとディレクトリをすべてユーザーの
+  持ち物にするので、そこに root で作ったものはユーザーの持ち物になり、そのファイルの
+  setuid・setgid のビットと file capability は落ちる。UID/GID の再マッピングが無いとき
+  (ホストの UID が 1000)、この形で、この変更の前に作ったボリュームは、作り直した後の起動の
+  たびに警告が出るので、`.devcontainer/manage.sh clean volumes` で作り直す
+  (このプロジェクトのボリュームのデータは消える)。
+
+- 固定したプラグインに `checksum_amd64` / `checksum_arm64` の片方だけを設定すると、
+  `cocoon gen` が「検証なしでダウンロードする」と警告する不具合を修正。警告は checksum の
+  欠けたアーキテクチャを名指しする (「arm64 向けにビルドする場合 … checksum_arm64 を
+  設定」) ようになり、amd64 にだけ入る `android-studio` と `flutter` では `checksum_arm64` を
+  求めなくなった。どのアーキテクチャでも同じファイルを落とす `android-sdk` と `nerd-fonts` は、
+  1 つの checksum で両方を検証するので警告しなくなった。`~/.cocoon/plugins/` や `.cocoon/plugins/` に写した組み込みプラグインは、
+  その `plugin.toml` に `arches` を足すまで、前の警告のまま。
+
+- checksum なしで固定した `flutter`・`zig`・`android-studio` や、`cocoon plugin scaffold` で
+  作ったプラグインについて、`cocoon gen` が「検証なしでダウンロードする」と警告する不具合を
+  修正。これらの install ステップは、リリースについて上流が公開する checksum で検証する。
+  `cocoon gen` は代わりに情報を 1 行出す (`情報: 'flutter' は "3.44.1" へ pin されていますが
+  checksum が記録されていません。amd64 向けにビルドする場合、install ステップはこのリリース
+  について upstream が公開する checksum でダウンロードを検証し、…`)。scaffold で作った
+  プラグインは、その `plugin.toml` に `upstream_checksum = true` を足すまで前の警告のまま。
+
+- `android-sdk` プラグインが `latest` で
+  `failed to resolve latest commandline-tools BUILD_NUMBER` と出てビルドに失敗する
+  不具合を修正。ダウンロードページがビルド番号を出さなくなったため、install ステップは
+  SDK リポジトリの XML (`repository2-3.xml`) から読むようになった。最新の command-line
+  tools (24.0) は、ビルドのログに `sdkmanager` と `--licenses` の非推奨の警告と Android CLI の
+  metrics の案内を出し、存在しないパッケージ id でも終了コード 0 を返す。install ステップは
+  `api_level`・`build_tools`・`extra_packages` の各パッケージが入ったかを確かめ、入らなかった
+  id を挙げて止まるようになった。
+
+- command-line tools 24.0 以降で、`android-sdk` プラグインがイメージのビルド中に root の
+  `~/.android` に約 275MB の Android CLI のファイルを残し、Android CLI の利用状況を送信する
+  不具合を修正。install ステップは Android CLI を `--no-metrics` と、終わりに消す一時の
+  ホームで動かし、それでも Android CLI が利用状況を記録したらビルドを止めるようになった。
+  コンテナの中で `sdkmanager` を使うと、今までどおり Android CLI を `~/.android` に
+  ダウンロードし、利用状況を送信する。送信しないときは、代わりに
+  `android --no-metrics sdk install <package>` を使う。
+  [`docs/configuration.ja.md`](configuration.ja.md#pluginsoptions) を参照。
+
+- **セキュリティ**: ビルドに使う Go を 1.27.1 から 1.27.5 に更新し、`net/http`・
+  `net/textproto`・`crypto/tls`・`crypto/x509`・`encoding/json` の修正
+  (GO-2026-6603、GO-2026-6605、GO-2026-6607、GO-2026-6608、GO-2026-6610、
+  GO-2026-6611、GO-2026-6613、GO-2026-6617、GO-2026-6809、GO-2026-6859、
+  GO-2026-7038、GO-2026-7049、GO-2026-7051、GO-2026-7052) を取り込んだ。
+  リリースバイナリは HTTPS 通信と JSON のデコード (リリース確認・プラグイン解決) でこの経路を通る。
+
 ## [0.20.0] - 2026-10-07
 
 ### 追加
@@ -905,7 +1272,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/sukekyo26/cocoon/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/sukekyo26/cocoon/compare/v0.17.2...v0.18.0

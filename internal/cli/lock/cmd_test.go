@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
@@ -422,4 +424,202 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 	require.Equal(t, "35.0.0", entry.Extra["build_tools"])
 	_, err = runLockCmd(t, "--check")
 	require.NoError(t, err)
+}
+
+// amd64OnlyDemoTOML is demoPluginTOML declaring arches = ["amd64"] and no
+// arm64 URL token, so locking it never needs the arm64 sidecar.
+func amd64OnlyDemoTOML(t *testing.T) string {
+	t.Helper()
+	out := strings.Replace(demoPluginTOML, "default = false\n", "default = false\narches = [\"amd64\"]\n", 1)
+	out = strings.Replace(out, "arm64 = \"arm64\"\n", "", 1)
+	require.NotEqual(t, demoPluginTOML, out)
+	return out
+}
+
+// TestLock_FetchesOnlyDeclaredArches pins that `cocoon lock` resolves the
+// checksum only for the architectures a plugin declares in
+// [metadata].arches: an amd64-only plugin locks without its arm64 sidecar
+// being fetched (the stub has none, so fetching it would fail the lock).
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_FetchesOnlyDeclaredArches(t *testing.T) {
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": amd64OnlyDemoTOML(t)})
+	f := demoFetcher()
+	delete(f.bodies, "https://dl.acme.test/demo-1.2.3-arm64.bin.sha256")
+	swapFetcher(t, f)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("demo")
+	require.True(t, ok)
+	require.Equal(t, hexA, entry.ChecksumAMD64)
+	require.Empty(t, entry.ChecksumARM64)
+}
+
+// TestLock_WidenedArchesRefetchAtLockedVersion pins that once a plugin adds
+// an architecture to [metadata].arches, `cocoon lock --check` reports the
+// entry without that checksum as stale, and `cocoon lock` fetches the missing
+// checksum at the locked version instead of reusing the entry or moving a
+// "latest" entry to a newer release.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_WidenedArchesRefetchAtLockedVersion(t *testing.T) {
+	for _, enable := range []string{`"demo=1.2.3"`, `"demo"`} {
+		t.Run(enable, func(t *testing.T) {
+			lockPath := seedProject(t, enable, map[string]string{"demo": amd64OnlyDemoTOML(t)})
+			f := demoFetcher()
+			delete(f.bodies, "https://dl.acme.test/demo-1.2.3-arm64.bin.sha256")
+			swapFetcher(t, f)
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+
+			// Widen to both architectures; upstream has meanwhile released 1.3.0,
+			// whose sidecars are not stubbed, so resolving "latest" would fail.
+			pluginToml := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo", "plugin.toml")
+			require.NoError(t, os.WriteFile(pluginToml, []byte(demoPluginTOML), 0o600))
+			f = demoFetcher()
+			f.bodies["https://api.github.com/repos/acme/demo/releases/latest"] = `{"tag_name":"1.3.0"}`
+			swapFetcher(t, f)
+
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), "arm64")
+
+			out, err = runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			entry, ok := l.Find("demo")
+			require.True(t, ok)
+			require.Equal(t, "1.2.3", entry.Version)
+			require.Equal(t, hexA, entry.ChecksumAMD64)
+			require.Equal(t, hexB, entry.ChecksumARM64)
+
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+		})
+	}
+}
+
+// TestLock_SourcelessPinReusedWithoutChecksums pins that an exact-pinned
+// plugin with no [version.source] is reused offline: its entry never carries
+// a checksum, which must not count as missing.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_SourcelessPinReusedWithoutChecksums(t *testing.T) {
+	seedProject(t, `"nosrc=2.0.0"`, map[string]string{"nosrc": noSourcePluginTOML})
+	f := &countingFetcher{bodies: map[string]string{}}
+	swapFetcher(t, f)
+	_, err := runLockCmd(t)
+	require.NoError(t, err)
+	_, err = runLockCmd(t)
+	require.NoError(t, err)
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+	require.Zero(t, f.calls)
+}
+
+// TestLock_StopsOnUnknownPlugin pins that cocoon lock and lock --check stop on
+// an enable entry no layer resolves, instead of writing or passing an empty lock.
+//
+//nolint:paralleltest // mutates cwd/HOME via seedProject.
+func TestLock_StopsOnUnknownPlugin(t *testing.T) {
+	for _, args := range [][]string{nil, {"--check"}} {
+		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			lockPath := seedProject(t, `"nosuch=1.0.0"`, nil)
+			out, err := runLockCmd(t, args...)
+			require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+			require.NotErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), `plugins.enable.0: unknown plugin "nosuch"`)
+			_, statErr := os.Stat(lockPath)
+			require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+		})
+	}
+}
+
+// TestLock_RelockClearsDrift pins that every stop on a drifted lock is cleared
+// by running cocoon lock: before it, gen, gen --locked and lock --check all stop;
+// after it, all three pass (a sourceless "latest" left unlocked still fails
+// gen --locked, which asks for a pin rather than cocoon lock).
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_RelockClearsDrift(t *testing.T) {
+	cases := []struct {
+		name, before, after  string
+		lockedStillFailsWith string
+	}{
+		{name: "pin_changed", before: `"demo"`, after: `"demo=1.2.3"`},
+		{name: "plugin_removed", before: `"demo", "demo2"`, after: `"demo"`},
+		{name: "no_lockable_plugin_left", before: `"demo"`, after: ""},
+		{name: "sourceless_unpinned", before: `"nosrc=1.0.0"`, after: `"nosrc"`, lockedStillFailsWith: `without a cocoon.lock entry: nosrc`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			plugins := map[string]string{"demo": demoPluginTOML, "demo2": demoPluginTOML, "nosrc": noSourcePluginTOML}
+			lockPath := seedProject(t, tc.before, plugins)
+			swapFetcher(t, demoFetcher())
+			_, err := runLockCmd(t)
+			require.NoError(t, err)
+
+			wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+			body, rerr := os.ReadFile(wsPath) //nolint:gosec // test path under t.TempDir
+			require.NoError(t, rerr)
+			mutated := strings.Replace(string(body), "enable = ["+tc.before+"]", "enable = ["+tc.after+"]", 1)
+			require.NotEqual(t, string(body), mutated)
+			//nolint:gosec // test path under t.TempDir
+			require.NoError(t, os.WriteFile(wsPath, []byte(mutated), 0o600))
+
+			for _, args := range [][]string{nil, {"--locked"}} {
+				require.ErrorIs(t, runGenCmd(args...), clihelpers.ErrUsage, "gen %v before relock", args)
+			}
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage, "lock --check before relock")
+
+			_, err = runLockCmd(t)
+			require.NoError(t, err)
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err, "lock --check after relock")
+			require.NoError(t, runGenCmd(), "gen after relock")
+			err = runGenCmd("--locked")
+			if tc.lockedStillFailsWith == "" {
+				require.NoError(t, err, "gen --locked after relock")
+			} else {
+				require.ErrorIs(t, err, clihelpers.ErrUsage)
+				require.Contains(t, err.Error(), tc.lockedStillFailsWith)
+			}
+		})
+	}
+}
+
+func runGenCmd(args ...string) error {
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(args)
+	return cmd.Execute() //nolint:wrapcheck // test helper returns the command's error as-is
+}
+
+// TestLock_SymlinkedProjectPlugin pins that cocoon lock resolves a project
+// plugin directory placed as a symlink to a directory outside the layer.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_SymlinkedProjectPlugin(t *testing.T) {
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+	pluginDir := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo")
+	target := filepath.Join(t.TempDir(), "demo")
+	require.NoError(t, os.Rename(pluginDir, target))
+	require.NoError(t, os.Symlink(target, pluginDir))
+	swapFetcher(t, demoFetcher())
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("demo")
+	require.True(t, ok, "the linked plugin must be locked")
+	require.Equal(t, "1.2.3", entry.Version)
 }
