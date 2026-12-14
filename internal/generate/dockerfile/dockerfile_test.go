@@ -1661,6 +1661,54 @@ func TestGenerate_ImageSyncDirs(t *testing.T) {
 	}
 }
 
+// TestGenerate_WarnsRefreshVolumeMounted pins the warning for a [[mounts]]
+// entry that replaces a plugin's refresh_volumes dir, and that the snapshot
+// RUN leaves that dir out: a mount inside the dir or at a plugin volume that
+// is not refreshed (claude-code's ~/.claude) warns nothing.
+//
+//nolint:paralleltest // mutates the shared fixture per case
+func TestGenerate_WarnsRefreshVolumeMounted(t *testing.T) {
+	cases := []struct {
+		name     string
+		enable   []string
+		target   string
+		wantArgs []any // nil: no warning
+		wantDirs string
+	}{
+		{name: "at-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun",
+			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do"},
+		{name: "at-bun-literal-user-trailing-slash", enable: []string{"bun"}, target: "/home/testuser/.bun/",
+			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do"},
+		{name: "inside-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun/inside",
+			wantDirs: "for d in .local .bun; do"},
+		{name: "not-refreshed", enable: []string{"claude-code"}, target: "/home/${USERNAME}/.claude",
+			wantDirs: "for d in .local; do"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sink := warn.New()
+			got := generateFixture(t, func(ws *config.Workspace) {
+				ws.Plugins.Enable = tc.enable
+				ws.Plugins.Versions = nil
+				ws.Plugins.OptionsRaw = nil
+				ws.Mounts = []config.Mount{{Source: "/host/dir", Target: tc.target}}
+			}, nil, sink)
+			var args [][]any
+			for _, w := range sink.All() {
+				if w.Code == warn.RefreshVolumeMounted {
+					args = append(args, w.Args)
+				}
+			}
+			if tc.wantArgs == nil {
+				require.Empty(t, args)
+			} else {
+				require.Equal(t, [][]any{tc.wantArgs}, args)
+			}
+			require.Contains(t, got, tc.wantDirs)
+		})
+	}
+}
+
 // imageSyncRun returns the image-sync RUN of a generated Dockerfile as a
 // shell script, with /home/${USERNAME} pointed at home.
 func imageSyncRun(t *testing.T, got, home string) string {

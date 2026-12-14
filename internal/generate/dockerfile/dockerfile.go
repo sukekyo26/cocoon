@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/aptbase"
@@ -417,6 +418,9 @@ WORKDIR /home/${USERNAME}/{{ .WorkspaceDir }}
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	cocoonWorkspace, bindPaths := cocoonEntrypointPaths(ctx)
 	enabled := ctx.EnabledPlugins()
+	for _, r := range ReplacedRefreshDirs(ctx, opts.Plugins, enabled) {
+		opts.Warnings.Warn(warn.RefreshVolumeMounted, "mounts."+strconv.Itoa(r.Mount)+".target", r.PluginID, "~/"+r.Dir)
+	}
 
 	overrides, err := shareChecksums(opts.Plugins, ctx.EffectivePluginVersions())
 	if err != nil {
@@ -494,7 +498,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		FragmentChecks:         buildFragmentChecks(preUser != "", postPlugins != "", ctx.Username()),
 		CocoonWorkspace:        cocoonWorkspace,
 		CocoonBindPaths:        strings.Join(bindPaths, ":"),
-		ImageSyncDirs:          strings.Join(ImageSyncDirs(opts.Plugins, enabled), " "),
+		ImageSyncDirs:          strings.Join(ImageSyncDirs(ctx, opts.Plugins, enabled), " "),
 		WorkspaceDir:           ctx.WS.Workspace.DirOrDefault(),
 		SudoPasswordSetup:      buildSudoPasswordSetup(ctx),
 		PluginPathRCLine:       pathRCLine,
