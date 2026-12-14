@@ -305,7 +305,7 @@ func renderEnvBlock(env map[string]string, pluginsFS fs.FS, id string) (string, 
 	// Dropping or doubling a key here would silently change the image.
 	if !sameKeySet(keys, env) {
 		return "", fmt.Errorf("%w: plugin %q: plugin.toml declares [install.env] keys %q but decoding gave %q; "+
-			"declare each key once and write the table names in lower case ([install.env])",
+			"declare each key once in [install.env]",
 			ErrEnvKeyOrderMismatch, id, keys, slices.Sorted(maps.Keys(env)))
 	}
 	envLines := make([]string, 0, len(keys))

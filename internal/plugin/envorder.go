@@ -2,16 +2,14 @@ package plugin
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/pelletier/go-toml/v2/unstable"
 )
 
 // EnvKeyOrder returns the keys of plugin.toml's [install.env] in declaration
 // order, whichever TOML form declares them: the [install.env] table, an inline
-// table, or dotted keys. Table names match case-insensitively, as the decoder
-// matches struct fields; key names are returned as written. A key declared
-// twice (e.g. under [install.env] and [install.ENV]) appears twice.
+// table, or dotted keys. Table names match exactly, as config.CheckNameCase
+// requires before decoding; key names are returned as written.
 func EnvKeyOrder(data []byte) ([]string, error) {
 	var keys []string
 	var visit func(prefix []string, kv *unstable.Node)
@@ -23,7 +21,7 @@ func EnvKeyOrder(data []byte) ([]string, error) {
 			}
 			return
 		}
-		if len(keyPath) == 3 && strings.EqualFold(keyPath[0], "install") && strings.EqualFold(keyPath[1], "env") {
+		if len(keyPath) == 3 && keyPath[0] == "install" && keyPath[1] == "env" {
 			keys = append(keys, keyPath[2])
 		}
 	}

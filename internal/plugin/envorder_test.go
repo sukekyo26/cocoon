@@ -27,10 +27,10 @@ func TestEnvKeyOrder(t *testing.T) {
 		{"dotted-top-level", "install.env.B = \"2\"\ninstall.env.A = \"1\"\n", ba},
 		{"nested-inline", "install = { env = { B = \"2\", A = \"1\" } }\n", ba},
 		{"crlf", "[install.env]\r\nB = \"2\"\r\nA = \"1\"\r\n", ba},
-		{"upper-case-header", "[INSTALL.ENV]\nB = \"2\"\nA = \"1\"\n", ba},
-		{"mixed-case-dotted", "[Install]\nEnv.B = \"2\"\nenv.A = \"1\"\n", ba},
+		{"upper-case-header-not-counted", "[INSTALL.ENV]\nB = \"2\"\nA = \"1\"\n", nil},
+		{"mixed-case-dotted-not-counted", "[Install]\nEnv.B = \"2\"\nenv.A = \"1\"\n", nil},
 		{"key-case-kept", "[install.env]\nb = \"2\"\nA = \"1\"\n", []string{"b", "A"}},
-		{"same-key-in-case-variant-tables", "[install.env]\nA = \"1\"\n[install.ENV]\nA = \"2\"\n", []string{"A", "A"}},
+		{"case-variant-table-not-counted", "[install.env]\nA = \"1\"\n[install.ENV]\nA = \"2\"\n", []string{"A"}},
 		{
 			"other-env-keys-ignored",
 			"[install.methods.binary]\nenv = \"z\"\n" +
