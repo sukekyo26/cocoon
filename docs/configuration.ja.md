@@ -151,7 +151,7 @@ Compose のリソース上限。未設定なら Docker のデフォルト (無�
 |---|---|---|---|
 | `default` | string | `"bash"` | `bash` / `zsh` / `fish` のいずれか。 |
 | `aliases` | inline table | — | エイリアスキーは `^[a-zA-Z_][a-zA-Z0-9_-]*$`。 |
-| `env` | inline table | — | 環境変数キーは `^[A-Z_][A-Z0-9_]*$` (大文字)。 |
+| `env` | inline table | — | 環境変数キーは `^[A-Z_][A-Z0-9_]*$` (大文字)。[`[env]`](#env) が断る名前は書けない。 |
 
 ```toml
 [container.shell]
@@ -206,7 +206,7 @@ TOOL_HOME = "/opt/tool"
 
 ビルドは、イメージのそれより前の `ENV` と `ARG`（`$PATH`、`${USERNAME}`）から `$VAR` / `${VAR}` を展開するだけで、コマンドは実行しません。そのため、次のものは案内付きで拒否します。
 
-- キー：`^[A-Za-z_][A-Za-z0-9_]*$` に合わないもの。`HOME`・`USER`・`USERNAME`・`COCOON_*`（`USERNAME` は、後の `USER`・`WORKDIR`・`RUN` が読むビルドの引数です）。
+- キー：`^[A-Za-z_][A-Za-z0-9_]*$` に合わないもの。[`[env]`](#env) が断る名前（`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*`・`COMPOSE_*`）（`USERNAME` は、後の `USER`・`WORKDIR`・`RUN` が読むビルドの引数です）。
 - `$HOME` / `$USER`（`${HOME}`・`${USER}` も）：ビルド中は空です。`/home/${USERNAME}` / `${USERNAME}` と書いてください。`$HOMEBREW_PREFIX` や `$USERNAME` のような長い名前は通ります。
 - `$(cmd)` とバッククォート：実行されず、文字のまま残ります。
 - 先頭か `:` の直後の `~`：展開されません。
@@ -618,6 +618,8 @@ my-data = "/home/${USERNAME}/.my-tool"
 ## `[env]`
 
 コンテナへ渡す環境変数。キーは `^[A-Za-z_][A-Za-z0-9_]*$`。値中の `${VAR}` は `cocoon gen` 実行時にホストの環境変数を解決します。イメージに焼き込む値（後ろに足す `PATH` など）は [`[container.env]`](#containerenv) を使ってください。[そこの表](#containerenv)で 3 つの環境変数の表を比べています。
+
+次の名前は、ここでも [`[container.env]`](#containerenv)・[`[container.shell.env]`](#containershell)・プラグインの `[install.env]` でも書けません。どれもコンテナの環境に入るためです。cocoon かコンテナのユーザーが決める `HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` と、`COMPOSE_*` の名前すべてです。Docker Compose は `COMPOSE_*` をプロジェクトの `.env` より先に環境から読むので、コンテナの中で走る `docker compose` はどれもその値を使い、そこで起動した別のプロジェクトも同じです。`COMPOSE_PROJECT_NAME` なら、そのプロジェクトはこのコンテナのプロジェクト名になり、その `manage.sh clean` はこのコンテナを止めて消します。1 つのコマンドにだけ渡すときは、コマンドの前に付けてください（`COMPOSE_PROJECT_NAME=x docker compose …`）。ほかの名前もそのようなプロジェクトに届きます。Docker Compose は、compose ファイルに残る `${…}`（`[env]` の値、`[[mounts]] source`）を、まずこのコンテナの環境から読みます。
 
 ```toml
 [env]

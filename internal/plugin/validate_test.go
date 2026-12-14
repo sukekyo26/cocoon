@@ -96,7 +96,7 @@ func TestValidate_AptPackages(t *testing.T) {
 // TestValidate_BuildArgsRejectsReservedEnv covers the cases where a
 // plugin would silently shadow a framework-provided env variable by
 // declaring its name in install.build_args: every per-RUN name and the
-// names config.EnvKeyReserved keeps from the image's ENV.
+// names config.EnvKeyReserved keeps for cocoon and the container user.
 func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 	t.Parallel()
 	cases := []string{
@@ -114,6 +114,7 @@ func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
 		"USER",
 		"COCOON_USER",
 		"COCOON_WORKSPACE",
+		"CONTAINER_SERVICE_NAME",
 	}
 	for _, name := range cases {
 		name := name
@@ -193,28 +194,40 @@ version_capable = false
 }
 
 // TestValidate_InstallEnvReservedKey pins that [install.env] refuses the
-// keys config.EnvKeyReserved keeps for cocoon and the container user, and
-// still takes names that only look like them.
+// keys config.EnvKeyReserved keeps for cocoon and the container user and the
+// COMPOSE_* names docker compose reads, and still takes names that only look
+// like them.
 func TestValidate_InstallEnvReservedKey(t *testing.T) {
 	t.Parallel()
+	const (
+		reserved = "err_field_env_key_reserved"
+		compose  = "err_field_env_key_compose"
+	)
 	cases := []struct {
-		key      string
-		reserved bool
+		key  string
+		code string
 	}{
-		{"HOME", true},
-		{"USER", true},
-		{"USERNAME", true},
-		{"COCOON_USER", true},
-		{"COCOON_WORKSPACE", true},
-		{"COCOON_BIND_PATHS", true},
-		{"COCOON_", true},
-		{"PROTO_HOME", false},
-		{"HOMEBREW_PREFIX", false},
-		{"USER_CONFIG", false},
-		{"COCOON", false},
-		{"cocoon_user", false},
-		{"home", false},
-		{"MY_COCOON_X", false},
+		{"HOME", reserved},
+		{"USER", reserved},
+		{"USERNAME", reserved},
+		{"CONTAINER_SERVICE_NAME", reserved},
+		{"COCOON_USER", reserved},
+		{"COCOON_WORKSPACE", reserved},
+		{"COCOON_BIND_PATHS", reserved},
+		{"COCOON_", reserved},
+		{"COMPOSE_PROJECT_NAME", compose},
+		{"COMPOSE_", compose},
+		{"COMPOSE", ""},
+		{"XCOMPOSE_A", ""},
+		{"compose_project_name", ""},
+		{"CONTAINER_SERVICE_NAME_X", ""},
+		{"PROTO_HOME", ""},
+		{"HOMEBREW_PREFIX", ""},
+		{"USER_CONFIG", ""},
+		{"COCOON", ""},
+		{"cocoon_user", ""},
+		{"home", ""},
+		{"MY_COCOON_X", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.key, func(t *testing.T) {
@@ -228,17 +241,42 @@ func TestValidate_InstallEnvReservedKey(t *testing.T) {
 				},
 			}
 			err := p.Validate("test/plugin.toml")
-			if !tc.reserved {
+			if tc.code == "" {
 				require.NoError(t, err)
 				return
 			}
 			var verr *config.ValidationError
 			require.ErrorAs(t, err, &verr)
 			require.Len(t, verr.Errors, 1)
-			require.Equal(t, "err_pval_install_env_key_reserved", verr.Errors[0].Code)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
 			require.Equal(t, []string{"install", "env", tc.key}, verr.Errors[0].Loc)
-			require.Equal(t, []any{tc.key}, verr.Errors[0].Args)
+			require.Equal(t, []any{tc.key, "[install.env]"}, verr.Errors[0].Args)
 		})
+	}
+}
+
+// TestValidate_InstallEnvKeyMessagesLocalized pins that the [install.env] key
+// errors render from both catalogs, naming the table, instead of the code.
+func TestValidate_InstallEnvKeyMessagesLocalized(t *testing.T) {
+	t.Parallel()
+	p := &plugin.Plugin{
+		Metadata: validMetadata(),
+		Install: plugin.Install{
+			Env:           map[string]string{"HOME": "/x", "COMPOSE_X": "1"},
+			DefaultMethod: "binary",
+			Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+		},
+	}
+	var verr *config.ValidationError
+	require.ErrorAs(t, p.Validate("test/plugin.toml"), &verr)
+	require.Len(t, verr.Errors, 2)
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		cat := i18n.New(lang)
+		for _, fe := range verr.Errors {
+			msg := fe.Localize(cat)
+			require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
+			require.Contains(t, msg, "[install.env]", "%s: %s", lang, fe.Code)
+		}
 	}
 }
 
@@ -877,6 +915,13 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			name: "env_reserved_home",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level": {Env: "HOME", Default: "35"},
+			},
+			wantSnippet: "collides with a cocoon-reserved variable",
+		},
+		{
+			name: "env_reserved_container_service_name",
+			extras: map[string]plugin.ExtraVersionSpec{
+				"api_level": {Env: "CONTAINER_SERVICE_NAME", Default: "35"},
 			},
 			wantSnippet: "collides with a cocoon-reserved variable",
 		},

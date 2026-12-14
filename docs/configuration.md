@@ -151,7 +151,7 @@ Login shell plus per-shell rc injection. Aliases / env are appended to the rc fi
 |---|---|---|---|
 | `default` | string | `"bash"` | One of `bash`, `zsh`, `fish`. |
 | `aliases` | inline table | — | Alias keys must match `^[a-zA-Z_][a-zA-Z0-9_-]*$`. |
-| `env` | inline table | — | Env keys must match `^[A-Z_][A-Z0-9_]*$` (uppercase). |
+| `env` | inline table | — | Env keys must match `^[A-Z_][A-Z0-9_]*$` (uppercase) and not be a name [`[env]`](#env) refuses. |
 
 ```toml
 [container.shell]
@@ -206,7 +206,7 @@ TOOL_HOME = "/opt/tool"
 
 The build expands `$VAR` / `${VAR}` from the image's earlier `ENV` and `ARG` (`$PATH`, `${USERNAME}`) and runs nothing, so these are rejected with a hint:
 
-- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; `HOME`, `USER`, `USERNAME` and `COCOON_*` (`USERNAME` is the build argument that the later `USER`, `WORKDIR` and `RUN` steps read).
+- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; the names [`[env]`](#env) refuses: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, `COCOON_*` and `COMPOSE_*` (`USERNAME` is also the build argument that the later `USER`, `WORKDIR` and `RUN` steps read).
 - `$HOME` / `$USER` (also `${HOME}`, `${USER}`): empty during the build. Write `/home/${USERNAME}` / `${USERNAME}`. Longer names such as `$HOMEBREW_PREFIX` and `$USERNAME` are fine.
 - `$(cmd)` and backticks: not run; the text would stay literal.
 - `~` at the start or after a `:`: not expanded.
@@ -626,6 +626,8 @@ The image creates the dirs on the way to each mount under the home (a volume, a 
 ## `[env]`
 
 Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references which resolve against the host's environment at `cocoon gen` time. For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the three env tables.
+
+Some names are refused here and in [`[container.env]`](#containerenv), [`[container.shell.env]`](#containershell) and a plugin's `[install.env]`, since each of them reaches the container's environment: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and `COCOON_*`, which cocoon or the container user set, and any `COMPOSE_*` name. Docker Compose reads `COMPOSE_*` from its environment ahead of a project's `.env`, so every `docker compose` run in the container would take the value, also for another project started there: with `COMPOSE_PROJECT_NAME`, that project takes this container's project name, and its `manage.sh clean` stops and removes this container. To set one for a single command, put it before the command (`COMPOSE_PROJECT_NAME=x docker compose …`). Other names reach such a project too: Docker Compose reads any `${…}` its compose file leaves (an `[env]` value, a `[[mounts]]` source) from this container's environment first.
 
 ```toml
 [env]
