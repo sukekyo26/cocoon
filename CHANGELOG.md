@@ -202,6 +202,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A project or user plugin directory placed as a symlink
+  (`.cocoon/plugins/<id>` or `~/.cocoon/plugins/<id>` linking to a directory)
+  is now that layer's plugin in `cocoon gen`, `cocoon lock` and
+  `cocoon plugin list` / `show` / `pin`. Before, it was skipped, and a
+  built-in plugin of the same id was used without a word.
+  `cocoon plugin show`, `pin` and `list` on a plugin directory without
+  `plugin.toml` now name the directory and what to do, as `cocoon gen` does.
+
 - Fix `cocoon plugin pin --write` reporting success while writing a
   `cocoon.toml` that no longer parses, or that enables a different set of
   plugins, when `[plugins]` or `[plugins.methods]` was written as an inline

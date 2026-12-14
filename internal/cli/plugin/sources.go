@@ -57,9 +57,14 @@ func projectPluginsDir() (string, error) {
 	return plugin.ProjectPluginsDir(wsPath), nil
 }
 
-// loadPluginFromLayer returns fs.ErrNotExist (wrapped) for unknown ids.
-func loadPluginFromLayer(layered fs.FS, id string) (*plugin.Plugin, error) {
+// loadPluginFromLayer returns fs.ErrNotExist (wrapped) for unknown ids, and the
+// same ErrFailure message gen gives when the id's directory lacks plugin.toml.
+func loadPluginFromLayer(layered *plugin.LayeredFS, id string) (*plugin.Plugin, error) {
 	body, err := fs.ReadFile(layered, id+"/plugin.toml")
+	if errors.Is(err, fs.ErrNotExist) && layered.PluginDir(id) != "" {
+		code, args := plugin.MissingPluginError(layered, id)
+		return nil, clihelpers.FailureErr(code, args...)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read %s/plugin.toml: %w", id, err)
 	}

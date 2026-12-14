@@ -125,3 +125,49 @@ func TestGen_UnknownPluginMessageIsLocalized(t *testing.T) {
 		t.Errorf("ja message = %q, want it to contain 不明なプラグイン \"nosuch\"", got)
 	}
 }
+
+// TestGen_SymlinkedProjectPlugin pins that gen builds from a project plugin
+// directory placed as a symlink to a directory outside the layer.
+//
+//nolint:paralleltest // t.Setenv / t.Chdir.
+func TestGen_SymlinkedProjectPlugin(t *testing.T) {
+	work := t.TempDir()
+	t.Setenv("HOME", filepath.Join(work, "home"))
+	pinEnglish(t)
+	t.Chdir(work)
+	ws := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["linked"]`, 1)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "linked")
+	if err := os.MkdirAll(target, 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"binary\"\n\n" +
+		"[install.methods.binary]\ndescription = \"x\"\n\n[version]\nversion_capable = false\n"
+	if err := os.WriteFile(filepath.Join(target, "plugin.toml"), []byte(toml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "install.binary.sh"), []byte("echo linked-plugin-marker\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(work, ".cocoon", "plugins"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(work, ".cocoon", "plugins", "linked")); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen: %v\n%s%s", err, stdout.String(), stderr.String())
+	}
+	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", "Dockerfile")) //nolint:gosec // under t.TempDir
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "echo linked-plugin-marker") {
+		t.Errorf("Dockerfile lacks the linked plugin's install script:\n%s", body)
+	}
+}
