@@ -15,8 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   what to do, and `cocoon plugin list` shows the reason on that id's row.
   Before, a built-in or user plugin of the same id was used without a word.
   `.cocoon/plugins` or `~/.cocoon/plugins` (or its parent `.cocoon`) that is a
-  file, a broken symlink or cannot be read now stops these commands too,
-  instead of being treated as absent. Names that are not plugin ids, such as
+  file, a broken symlink or cannot be read, or a parent directory on its path
+  that cannot be searched (such as `$HOME`), now stops these commands too and
+  names the path to fix, instead of being treated as absent. Names that are not plugin ids, such as
   `.DS_Store`, `README.md` or a `.git` directory, are ignored, and a `.git`
   directory no longer shows up in `cocoon plugin list` or as
   `plugin .git overridden by user` in `cocoon gen`.
