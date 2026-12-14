@@ -142,6 +142,7 @@ var cliErrEN = map[string]string{
 	"err_field_skel_path_dash":                     "must not start with `-` (would look like a Dockerfile flag in the COPY line)",
 	"err_mount_home_file_plugin_volume":            "%s is the directory of the volume of plugin '%s', and a [home_files] entry is a single file that cannot be mounted over a directory. To share the directory, use [[mounts]] (it then replaces the plugin's volume)",
 	"err_mount_reserved":                           "%s is a place cocoon mounts itself (~/.local, ~/.cocoon) or keeps the image snapshots in (~/.image-sync); choose another place",
+	"err_mount_reserved_plugin":                    "plugin '%s' puts a volume on %s, a place cocoon mounts itself (~/.local, ~/.cocoon) or keeps the image snapshots in (~/.image-sync): disable the plugin",
 	"err_mount_same_target":                        "%s is also mounted by %s. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
 	"err_mount_skel_dir_overlap":                   "%s is also written by [[container.skel]] entry [%d] (%s), and the mount hides that file: remove it from one of them",
 	"err_mount_skel_hidden":                        "%s is under the mount of %s (%s), which always hides it, so this entry has no effect. To keep the mount, delete this [[container.skel]] entry and put the file in the mounted host path; to keep the skel file, remove the mount",
@@ -341,6 +342,9 @@ var cliErrEN = map[string]string{
 	"err_selfupdate_sums_not_found":                "SHA256SUMS not found in %s",
 	"err_validation_failed":                        "validation failed: %s",
 	"err_validation_more":                          "(and %d more)",
+	"err_volume_key_clash":                         "the volume key %q is also used by %s. docker compose cannot read a file with one key twice: rename one of them",
+	"err_volume_key_clash_plugin":                  "plugin '%s' names its volume %q after the directory, and %s also uses that name. docker compose cannot read a file with one key twice: disable one of the two",
+	"err_volume_name_clash":                        "the Docker volume %q is also the volume of %s, so the two mounts would share one volume's contents: rename one of them",
 }
 
 var cliErrJA = map[string]string{
@@ -475,6 +479,7 @@ var cliErrJA = map[string]string{
 	"err_field_skel_path_dash":                     "`-` で始めないでください (COPY 行で Dockerfile のフラグと誤認されます)。",
 	"err_mount_home_file_plugin_volume":            "%s はプラグイン '%s' の volume のディレクトリです。[home_files] の項は 1 つのファイルで、ディレクトリには重ねられません。ディレクトリを共有するなら [[mounts]] を使ってください（プラグインの volume の代わりにマウントされます）",
 	"err_mount_reserved":                           "%s は cocoon が自分でマウントする場所（~/.local・~/.cocoon）か、イメージの写しを置く場所（~/.image-sync）です。別の場所にしてください",
+	"err_mount_reserved_plugin":                    "プラグイン '%s' は %s に volume を置きます。そこは cocoon が自分でマウントする場所（~/.local・~/.cocoon）か、イメージの写しを置く場所（~/.image-sync）です。プラグインを外してください",
 	"err_mount_same_target":                        "%s は %s と同じ場所にマウントされます。Docker Compose は 1 つの場所に 1 つのマウントだけを使い、もう一方を黙って捨てます。どちらかの項を消してください",
 	"err_mount_skel_dir_overlap":                   "%s には [[container.skel]] の項 [%d] も書きます（%s）。マウントがそのファイルを隠すので、どちらかから消してください",
 	"err_mount_skel_hidden":                        "%s は %s（%s）のマウントに必ず隠れるので、この項は効きません。マウントを残すなら [[container.skel]] のこの項を消し、ファイルはマウントするホストの場所に置いてください。skel のファイルを使うならマウントを消してください",
@@ -674,4 +679,7 @@ var cliErrJA = map[string]string{
 	"err_selfupdate_sums_not_found":                "SHA256SUMS が %s に見つかりませんでした",
 	"err_validation_failed":                        "検証に失敗しました: %s",
 	"err_validation_more":                          "(他 %d 件)",
+	"err_volume_key_clash":                         "ボリュームのキー %q は %s も使っています。同じキーが 2 つあると docker compose はファイルを読めません。どちらかの名前を変えてください",
+	"err_volume_key_clash_plugin":                  "プラグイン '%s' は volume をディレクトリから %q と名付けますが、その名前は %s も使っています。同じキーが 2 つあると docker compose はファイルを読めません。どちらかを外してください",
+	"err_volume_name_clash":                        "Docker のボリューム %q は %s のボリュームでもあり、2 つのマウントが 1 つのボリュームの中身を共有してしまいます。どちらかの名前を変えてください",
 }

@@ -13,8 +13,8 @@ import (
 )
 
 // buildSidecar mirrors ComposeGenerator._build_sidecar_services for one
-// service. It returns (sidecar service node, top-level volume entries).
-func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.SidecarService) (*yaml.Node, []yamlx.Pair) {
+// service. Its top-level volumes come from collectTopVolumes.
+func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.SidecarService) *yaml.Node {
 	pairs := []yamlx.Pair{
 		{Key: "image", Value: yamlx.Quoted(spec.Image)},
 		{Key: "init", Value: yamlx.Bool(true)},
@@ -35,7 +35,7 @@ func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.Sidec
 		pairs = append(pairs, yamlx.Pair{Key: "environment", Value: yamlx.Seq(items...)})
 	}
 
-	mounts, vols := buildSidecarVolumes(ctx, name, spec)
+	mounts := buildSidecarMounts(ctx, name, spec)
 	if len(mounts) > 0 {
 		pairs = append(pairs, yamlx.Pair{Key: "volumes", Value: yamlx.Seq(mounts...)})
 	}
@@ -56,7 +56,7 @@ func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.Sidec
 	if spec.Restart != nil {
 		pairs = append(pairs, yamlx.Pair{Key: "restart", Value: yamlx.Quoted(string(*spec.Restart))})
 	}
-	return yamlx.Map(pairs...), vols
+	return yamlx.Map(pairs...)
 }
 
 // sidecarRuntimePairs emits the optional privileged / capability / security /
@@ -85,20 +85,11 @@ func sidecarRuntimePairs(spec config.SidecarService) []yamlx.Pair {
 	return pairs
 }
 
-func buildSidecarVolumes(
-	ctx *generate.WorkspaceContext, name string, spec config.SidecarService,
-) ([]*yaml.Node, []yamlx.Pair) {
+func buildSidecarMounts(ctx *generate.WorkspaceContext, name string, spec config.SidecarService) []*yaml.Node {
 	keys := slices.Sorted(maps.Keys(spec.Volumes))
 	mounts := make([]*yaml.Node, 0, len(keys)+len(spec.Mounts))
-	vols := make([]yamlx.Pair, 0, len(keys))
 	for _, k := range keys {
-		path := ctx.ExpandUsername(spec.Volumes[k])
-		ns := name + "_" + k
-		mounts = append(mounts, yamlx.Quoted(ns+":"+path))
-		vols = append(vols, yamlx.Pair{
-			Key:   ns,
-			Value: namedVolume(fmt.Sprintf("${COMPOSE_PROJECT_NAME}_%s_%s", name, k)),
-		})
+		mounts = append(mounts, yamlx.Quoted(sidecarVolumeKey(name, k)+":"+ctx.ExpandUsername(spec.Volumes[k])))
 	}
 	for _, m := range spec.Mounts {
 		mount := m.Source + ":" + ctx.ExpandUsername(m.Target)
@@ -107,7 +98,7 @@ func buildSidecarVolumes(
 		}
 		mounts = append(mounts, yamlx.Quoted(mount))
 	}
-	return mounts, vols
+	return mounts
 }
 
 // commandNode renders a validated command: a string stays a string, an array

@@ -543,8 +543,8 @@ func TestGenerate_VolumePathsCompareExpanded(t *testing.T) {
 		ws := overlapWS()
 		ws.Volumes = map[string]string{"loc": "/home/u/.local"}
 		r := runOverlap(t, ws, "")
-		if !errors.Is(r.err, compose.ErrVolumeNameConflict) {
-			t.Fatalf("Generate() error = %v, want ErrVolumeNameConflict", r.err)
+		if errs := fieldErrors(t, r.err); !hasFieldError(errs, "err_mount_reserved", "volumes.loc") {
+			t.Fatalf("errors = %+v, want err_mount_reserved at volumes.loc", errs)
 		}
 	})
 }

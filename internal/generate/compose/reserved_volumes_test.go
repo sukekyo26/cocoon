@@ -1,7 +1,6 @@
 package compose_test
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -25,11 +24,11 @@ func TestGenerate_RejectsReservedCustomVolume(t *testing.T) {
 				name: "/home/u/some-path",
 			},
 		}
-		ctx := &generate.WorkspaceContext{WS: ws}
+		ctx := &generate.WorkspaceContext{WS: ws, ConfigPath: "cocoon.toml"}
 		warns := warn.New()
 		_, err := compose.Generate(ctx, compose.Options{Warnings: warns})
-		if !errors.Is(err, compose.ErrVolumeNameConflict) {
-			t.Errorf("custom volume %q: expected ErrVolumeNameConflict, got %v", name, err)
+		if errs := fieldErrors(t, err); !hasFieldError(errs, "err_volume_key_clash", "volumes."+name) {
+			t.Errorf("custom volume %q: errors = %+v, want err_volume_key_clash at volumes.%s", name, errs, name)
 		}
 	}
 }
@@ -56,11 +55,11 @@ func TestGenerate_RejectsCustomVolumeOnReservedMountPath(t *testing.T) {
 				"my_state": path,
 			},
 		}
-		ctx := &generate.WorkspaceContext{WS: ws}
+		ctx := &generate.WorkspaceContext{WS: ws, ConfigPath: "cocoon.toml"}
 		warns := warn.New()
 		_, err := compose.Generate(ctx, compose.Options{Warnings: warns})
-		if !errors.Is(err, compose.ErrVolumeNameConflict) {
-			t.Errorf("custom volume target %q: expected ErrVolumeNameConflict, got %v", path, err)
+		if errs := fieldErrors(t, err); !hasFieldError(errs, "err_mount_reserved", "volumes.my_state") {
+			t.Errorf("custom volume target %q: errors = %+v, want err_mount_reserved at volumes.my_state", path, errs)
 		}
 	}
 }
@@ -91,11 +90,11 @@ func TestGenerate_RejectsPluginsWithCollidingDerivedVolumeNames(t *testing.T) {
 			Install:  plugin.Install{Volumes: []string{"/home/${USERNAME}/.bar/cache"}},
 		},
 	}
-	ctx := &generate.WorkspaceContext{WS: ws, Plugins: plugins}
+	ctx := &generate.WorkspaceContext{WS: ws, Plugins: plugins, ConfigPath: "cocoon.toml"}
 	warns := warn.New()
 	_, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: warns})
-	if !errors.Is(err, compose.ErrVolumeNameConflict) {
-		t.Errorf("expected ErrVolumeNameConflict for duplicate derived names, got %v", err)
+	if errs := fieldErrors(t, err); !hasFieldError(errs, "err_volume_key_clash_plugin", "plugins.enable") {
+		t.Errorf("errors = %+v, want err_volume_key_clash_plugin at plugins.enable", errs)
 	}
 }
 
@@ -124,11 +123,11 @@ func TestGenerate_RejectsPluginVolumeOnReservedMountPath(t *testing.T) {
 				Install:  plugin.Install{Volumes: []string{path}},
 			},
 		}
-		ctx := &generate.WorkspaceContext{WS: ws, Plugins: plugins}
+		ctx := &generate.WorkspaceContext{WS: ws, Plugins: plugins, ConfigPath: "cocoon.toml"}
 		warns := warn.New()
 		_, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: warns})
-		if !errors.Is(err, compose.ErrVolumeNameConflict) {
-			t.Errorf("plugin volume target %q: expected ErrVolumeNameConflict, got %v", path, err)
+		if errs := fieldErrors(t, err); !hasFieldError(errs, "err_mount_reserved_plugin", "plugins.enable") {
+			t.Errorf("plugin volume target %q: errors = %+v, want err_mount_reserved_plugin at plugins.enable", path, errs)
 		}
 	}
 }

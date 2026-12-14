@@ -10,7 +10,8 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
-	"github.com/sukekyo26/cocoon/internal/generate/compose"
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
 
@@ -250,46 +251,61 @@ func TestGen_RejectsUndeclaredPluginSettings(t *testing.T) {
 	}
 }
 
-// TestGen_GenerateFailureHasSinglePrefix pins that a generator-stage failure
-// surfaces with a single artifact prefix ("compose: …"), not the doubled
-// "compose: compose: …" that resulted when BuildArtifacts re-wrapped an
-// already-prefixed error with an i18n key equal to the artifact name
-// (defensive-coding §3: wrap once per call chain). A reserved [volumes] name
-// passes config validation but collides inside compose.Generate, so the
-// failure originates in BuildArtifacts rather than LoadContext.
-func TestGen_GenerateFailureHasSinglePrefix(t *testing.T) {
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
+// TestGen_RejectsVolumeClash pins that two top-level compose volumes with
+// one key or one Docker name, or a [volumes] key cocoon uses itself, stop
+// cocoon gen with the entry's location in the user's language, before
+// anything under .devcontainer/ is written.
+func TestGen_RejectsVolumeClash(t *testing.T) {
+	cases := []struct{ name, lang, extra, want string }{
+		{
+			"sidecar-key-en", "en",
+			"\n[volumes]\ndb_a = \"/home/alice/a\"\n\n[services.db]\nimage = \"postgres\"\n[services.db.volumes]\na = \"/var/lib/a\"\n",
+			`services.db.volumes.a: the volume key "db_a" is also used by volumes.db_a.`,
+		},
+		{
+			"sidecar-name-ja", "ja",
+			"\n[volumes]\ndb_a = \"/home/alice/a\"\n\n[services.demo_db]\nimage = \"postgres\"\n[services.demo_db.volumes]\na = \"/var/lib/a\"\n",
+			`services.demo_db.volumes.a: Docker のボリューム "${COMPOSE_PROJECT_NAME}_demo_db_a" は volumes.db_a のボリュームでもあり`,
+		},
+		{
+			"reserved-ja", "ja",
+			"\n[volumes]\ncocoon = \"/home/alice/state\"\n",
+			`volumes.cocoon: ボリュームのキー "cocoon" は cocoon (~/.cocoon) も使っています。`,
+		},
 	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Setenv("WORKSPACE_LANG", tc.lang)
+			t.Chdir(work)
 
-	bad := minimalWorkspaceTOML + "\n[volumes]\ncocoon = \"/home/alice/state\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs(nil)
-	err := cmd.Execute()
-	if err == nil {
-		t.Fatal("expected an error for a reserved [volumes] name")
-	}
-	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Errorf("expected ErrFailure, got %v", err)
-	}
-	if !errors.Is(err, compose.ErrVolumeNameConflict) {
-		t.Errorf("expected ErrVolumeNameConflict, got %v", err)
-	}
-	if strings.Contains(err.Error(), "compose: compose:") {
-		t.Errorf("doubled artifact prefix in error: %q", err.Error())
-	}
-	if !strings.Contains(err.Error(), "compose:") {
-		t.Errorf("expected single \"compose:\" prefix in error: %q", err.Error())
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("expected ErrFailure, got %v", err)
+			}
+			var ve *config.ValidationError
+			if !errors.As(err, &ve) {
+				t.Fatalf("err = %v, want *config.ValidationError", err)
+			}
+			if msg := ve.Localize(i18n.New(i18n.Lang(tc.lang))); !strings.Contains(msg, tc.want) {
+				t.Errorf("error = %q, want it to contain %q", msg, tc.want)
+			}
+			if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+			}
+		})
 	}
 }
 

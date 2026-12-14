@@ -601,7 +601,7 @@ IPv6 binds are also accepted as `[::1]:80:80`. Each numeric component must be in
 
 Named Docker volumes mapped under the container's home. Format: `<volume-name> = <path inside container>`.
 
-A volume name is made of `[A-Za-z0-9._-]` and does not start with `.`: it goes bare in front of the docker-compose volume spec, where a leading `.` makes it a host path. A sidecar's `volumes` key may start with `.`, as its volume is named `<sidecar>_<key>`.
+A volume name is made of `[A-Za-z0-9._-]` and does not start with `.`: it goes bare in front of the docker-compose volume spec, where a leading `.` makes it a host path. A sidecar's `volumes` key may start with `.`, as its volume is named `<sidecar>_<key>`. Every volume of the generated compose needs its own name: a `[volumes]` key equal to a sidecar's `<sidecar>_<key>`, to a plugin's volume at another place, or to `local` or `cocoon` (cocoon's own) stops `cocoon gen`, and so does a sidecar volume whose Docker name `<sidecar>_<key>` equals `<service_name>_<name>` of the main service.
 
 ```toml
 [volumes]
