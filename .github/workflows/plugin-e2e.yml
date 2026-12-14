@@ -20,8 +20,8 @@ name: Plugin E2E
 #
 # One matrix, three triggers, gated by a change-detection step (detect):
 #   - pull_request: runs on EVERY PR (no paths filter) so the stable
-#     `result` job always reports and can be a required check. detect keeps
-#     the work small — it builds only the plugins whose
+#     `Plugin E2E result` job, which the rulesets require, always
+#     reports. detect keeps the work small — it builds only the plugins whose
 #     internal/plugin/catalog/<id>/ files changed. If none changed but the
 #     harness every build runs through did (e2e/docker-roundtrip.sh,
 #     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh,
@@ -60,8 +60,9 @@ name: Plugin E2E
 # install on arm64).
 
 on:
-  # No paths filter: a required check must report on every PR, so the
-  # workflow always runs and `detect` decides what (if anything) to build.
+  # No paths filter: the required Plugin E2E result check must report on
+  # every PR, so the workflow always runs and `detect` decides what (if
+  # anything) to build.
   pull_request:
   schedule:
     # Mon 06:00 UTC — aligned with install-sh-e2e.yml so the weekly
@@ -129,8 +130,8 @@ jobs:
               fi
               ;;
             pull_request)
-              # Runs on every PR (no paths filter) so the required `result`
-              # job always reports. Build the plugins whose own catalog/<id>/
+              # Runs on every PR (no paths filter) so the required Plugin E2E
+              # result job always reports. Build the plugins whose own catalog/<id>/
               # files changed (still on disk — a deleted plugin must not be
               # built). If none changed but the harness every build runs
               # through did (docker-roundtrip.sh, check-rc-duplicates.sh,
@@ -309,10 +310,12 @@ jobs:
         if: matrix.arch == 'amd64'
         run: just trivy-static
 
-  # Stable required-check target: matrix job names vary per run, so branch
-  # protection points at this job instead of individual {plugin}/{arch}
-  # legs. Fails if detect or any build leg failed.
+  # Stable required-check target: matrix job names vary per run, so the
+  # rulesets on develop, main and epic/* require this job instead.
+  # always() so a cancelled run reports a failure instead of a skipped
+  # check, which would count as passing.
   result:
+    name: Plugin E2E result
     needs: [detect, build]
     if: always()
     runs-on: ubuntu-latest
@@ -320,6 +323,7 @@ jobs:
       - name: Gate on detect + build results
         env:
           DETECT_RESULT: ${{ needs.detect.result }}
+          ANY: ${{ needs.detect.outputs.any }}
           BUILD_RESULT: ${{ needs.build.result }}
         run: |
           set -euo pipefail
@@ -327,13 +331,13 @@ jobs:
             echo "plugin-e2e failed: detect=$DETECT_RESULT" >&2
             exit 1
           fi
-          # build is 'skipped' when detect selected nothing — an unrelated
-          # PR that touched no plugin dir and no harness file. That is
-          # expected and benign; only an actual build failure should gate.
-          case "$BUILD_RESULT" in
-            success | skipped) echo "plugin-e2e OK (build=$BUILD_RESULT)" ;;
+          # build is skipped only when detect selected nothing (a PR that
+          # touched no plugin dir and no harness file); any other pairing
+          # means the selected builds did not all succeed.
+          case "$ANY:$BUILD_RESULT" in
+            true:success | false:skipped) echo "plugin-e2e OK (build=$BUILD_RESULT)" ;;
             *)
-              echo "plugin-e2e failed: build=$BUILD_RESULT" >&2
+              echo "plugin-e2e failed: any=$ANY build=$BUILD_RESULT" >&2
               exit 1
               ;;
           esac
