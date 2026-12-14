@@ -24,7 +24,7 @@ cocoon ならこうなります:
 ```bash
 cocoon init   # 「ベースイメージは？シェルは？欲しい CLI は？」に答える
 cocoon gen    # .devcontainer/ をフルで再生成
-docker compose -f .devcontainer/docker-compose.yml up -d
+./.devcontainer/manage.sh up
 ```
 
 真実の源は 30 行ほどの `cocoon.toml` です。`cocoon gen` はそこから `.devcontainer/` 全体を決定的に再生成します。設定を変えるときは `.devcontainer/` を手で編集せず、`cocoon.toml` を直して `cocoon gen` を再実行するだけです。生成物はホスト非依存なので、`cocoon.toml` だけをコミットしてホストごとに再生成してもよいですし、`.devcontainer/` を一度コミットしてチーム全員がそのままビルドしてもかまいません。
@@ -39,16 +39,20 @@ docker compose -f .devcontainer/docker-compose.yml up -d
 | `docker-compose.yml` | サービス + named volumes + ports + 任意のサイドカー |
 | `devcontainer.json` | VS Code Reopen-in-Container 用 (出力しない選択も可) |
 | `docker-entrypoint.sh` | コンテナ起動毎にユーザーをホスト UID/GID へ再マッピングし、イメージ焼き込みバイナリを named volume へ復元 |
-| `manage.sh` | プロジェクト単位の Docker クリーン / リビルド用ヘルパー（ホスト側で実行） |
+| `manage.sh` | プロジェクト単位の Docker 起動 / ビルド / クリーン用ヘルパー（ホスト側で実行） |
 | `.env` | `COMPOSE_PROJECT_NAME`、`CONTAINER_SERVICE_NAME`、`USERNAME`、IMAGE / IMAGE_VERSION — ホスト非依存・コミット可 |
 
 同じ生成物で `docker compose up`（CLI 経由）と VS Code の "Reopen in Container" の両方が動きます。
 
-### 掃除とリビルド
+> **Note**: VS Code の「Reopen in Container」は、`COMPOSE_PROJECT_NAME` を VS Code 自身の環境から、次にプロジェクトの根の `.env` から、`.devcontainer/.env` より先に取ります。どちらかにあると、コンテナが別のプロジェクトとして起動することがあります。シェルが `COMPOSE_PROJECT_NAME` を export している（VS Code がそこから受け継いでいることがあります）か、根の `.env` に書いてあるなら、unset するか消し、VS Code の窓を全部閉じてから起動し直してください。`manage.sh` はこの影響を受けません。
 
-Docker は未使用のイメージ・ボリューム・ビルドキャッシュを溜め込み、ディスクを圧迫します。`.devcontainer/manage.sh` は **このプロジェクトの** リソースだけを掃除・リビルドします — スクリプトが生成された compose ファイルと `.devcontainer/.env` のプロジェクト名で `docker compose` を駆動するため（シェルが別の `COMPOSE_PROJECT_NAME` を export していても）、スコープは自動です。
+### 起動・掃除・リビルド
+
+Docker は未使用のイメージ・ボリューム・ビルドキャッシュを溜め込み、ディスクを圧迫します。`.devcontainer/manage.sh` は **このプロジェクトの** リソースだけを起動・ビルド・掃除・リビルドします — スクリプトが生成された compose ファイルと `.devcontainer/.env` のプロジェクト名で `docker compose` を駆動するため（シェルが別の `COMPOSE_PROJECT_NAME` を export していても）、スコープは自動です。
 
 ```bash
+./.devcontainer/manage.sh up                # コンテナを起動（いつもバックグラウンド）。イメージが無ければビルドする
+./.devcontainer/manage.sh build             # ビルドキャッシュを使ってイメージをビルド
 ./.devcontainer/manage.sh clean             # コンテナ + ネットワーク + ボリューム + ビルド済みイメージ
 ./.devcontainer/manage.sh clean containers  # コンテナのみ（ネットワーク・ボリューム・イメージは残す）
 ./.devcontainer/manage.sh clean image       # コンテナ + ネットワーク + ビルド済みイメージ（ボリュームのデータは残す）
@@ -89,7 +93,7 @@ Pages ミラーは各リリースタグを `https://sukekyo26.github.io/cocoon/v
 cd ~/projects/my-api
 cocoon init                                              # 対話に答える
 cocoon gen                                               # .devcontainer/ を生成
-docker compose -f .devcontainer/docker-compose.yml up -d # または VS Code で「Reopen in Container」
+./.devcontainer/manage.sh up                             # または VS Code で「Reopen in Container」
 ```
 
 ## `cocoon init` で聞かれること

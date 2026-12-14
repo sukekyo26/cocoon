@@ -57,7 +57,7 @@ None
 <!-- Tick what you actually ran. Add a short note after the line for non-default cases. -->
 - [ ] `just ci` green locally (mandatory for any code change)
 - [ ] `just regen-snapshots` re-run and resulting `testdata/` committed (when generators, plugin mutators, `cocoon init` output, or help golden changed)
-- [ ] End-to-end round-trip verified: `cocoon init && cocoon gen && docker compose -f .devcontainer/docker-compose.yml up -d` (when generator output or plugin install scripts changed)
+- [ ] End-to-end round-trip verified: `cocoon init && cocoon gen && ./.devcontainer/manage.sh up` (when generator output or plugin install scripts changed)
 - [ ] Affected subcommands / plugins exercised manually — list them:
   -
 

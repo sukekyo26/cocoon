@@ -24,7 +24,7 @@ cocoon turns that into:
 ```bash
 cocoon init   # answer "Which base image? Which shell? Which CLIs?"
 cocoon gen    # .devcontainer/ is regenerated from scratch
-docker compose -f .devcontainer/docker-compose.yml up -d
+./.devcontainer/manage.sh up
 ```
 
 A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the whole `.devcontainer/` from it deterministically. To change anything, edit `cocoon.toml` and re-run `cocoon gen` — never hand-edit `.devcontainer/`. The generated artifacts are host-independent, so you can either keep `cocoon.toml` as the only checked-in file and regenerate per host, or commit `.devcontainer/` once and have every teammate build it as-is.
@@ -39,16 +39,20 @@ A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the wh
 | `docker-compose.yml` | Service + named volumes + ports + optional sidecars |
 | `devcontainer.json` | VS Code Reopen-in-Container support (skippable) |
 | `docker-entrypoint.sh` | Remaps the container user to the host UID/GID, then restores image-baked binaries, on each start |
-| `manage.sh` | Project-scoped Docker clean / rebuild helper (run on the host) |
+| `manage.sh` | Project-scoped Docker start / build / clean helper (run on the host) |
 | `.env` | `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME`, `USERNAME`, IMAGE / IMAGE_VERSION — host-independent, safe to commit |
 
 The same artifacts power both `docker compose up` from the CLI and VS Code's "Reopen in Container".
 
-### Cleaning up and rebuilding
+> **Note**: VS Code's "Reopen in Container" takes `COMPOSE_PROJECT_NAME` from VS Code's own environment, then from a `.env` at the project root, before `.devcontainer/.env`, so either can start the container as another project. If your shell exports `COMPOSE_PROJECT_NAME` (VS Code may have taken it from there) or the root `.env` sets it, unset it or remove it, quit every VS Code window, and start VS Code again. `manage.sh` is not affected.
 
-Docker accumulates unused images, volumes, and build cache that eat disk. `.devcontainer/manage.sh` cleans up or rebuilds **only this project's** resources — scoping is automatic because the script drives `docker compose` against the generated compose file with the project name from `.devcontainer/.env`, even when the shell exports another `COMPOSE_PROJECT_NAME`.
+### Starting, cleaning up and rebuilding
+
+Docker accumulates unused images, volumes, and build cache that eat disk. `.devcontainer/manage.sh` starts, builds, cleans up or rebuilds **only this project's** resources — scoping is automatic because the script drives `docker compose` against the generated compose file with the project name from `.devcontainer/.env`, even when the shell exports another `COMPOSE_PROJECT_NAME`.
 
 ```bash
+./.devcontainer/manage.sh up                # start the container (always detached), building the image if it is missing
+./.devcontainer/manage.sh build             # build the image, reusing the build cache
 ./.devcontainer/manage.sh clean             # containers + networks + volumes + built image
 ./.devcontainer/manage.sh clean containers  # containers only (networks, volumes, image kept)
 ./.devcontainer/manage.sh clean image       # containers + networks + built image (volume data kept)
@@ -89,7 +93,7 @@ The Pages mirror publishes every release tag at `https://sukekyo26.github.io/coc
 cd ~/projects/my-api
 cocoon init                                              # answer the prompts
 cocoon gen                                               # generate .devcontainer/
-docker compose -f .devcontainer/docker-compose.yml up -d # or VS Code → "Reopen in Container"
+./.devcontainer/manage.sh up                             # or VS Code → "Reopen in Container"
 ```
 
 ## What `cocoon init` asks you
