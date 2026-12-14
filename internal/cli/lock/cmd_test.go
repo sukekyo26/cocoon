@@ -623,3 +623,20 @@ func TestLock_SymlinkedProjectPlugin(t *testing.T) {
 	require.True(t, ok, "the linked plugin must be locked")
 	require.Equal(t, "1.2.3", entry.Version)
 }
+
+// TestLock_NotDirectoryProjectPlugin pins that cocoon lock stops, naming the
+// entry, when the enabled id's project entry is a file, and writes no lock.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_NotDirectoryProjectPlugin(t *testing.T) {
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+	pluginDir := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo")
+	require.NoError(t, os.RemoveAll(pluginDir))
+	require.NoError(t, os.WriteFile(pluginDir, []byte("x\n"), 0o600))
+	swapFetcher(t, demoFetcher())
+
+	out, err := runLockCmd(t)
+	require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+	require.ErrorContains(t, err, pluginDir+" is not a directory")
+	require.NoFileExists(t, lockPath)
+}
