@@ -112,21 +112,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   lock, and with a lock in place `cocoon gen` and `cocoon lock --check` said
   the lock was stale (exit 2) instead of naming the key; they now exit 1.
 
-- Fix `cocoon gen` accepting a `[volumes]` value that is the home or a dir
-  above it (`/home/${USERNAME}`, `/home`). Docker fills a named volume from
-  the image only while it is empty, so after the first start a rebuilt image
-  no longer reached the shell rc, the `[[container.skel]]` files or the
-  refreshed `~/.local` and plugin dirs. `cocoon gen` now stops with the entry
-  named: list only the dirs to keep, such as `/home/${USERNAME}/.my-tool`.
-
-- Fix `cocoon gen` accepting a `[volumes]` value that is `/etc` or `/usr` or
-  inside them (and `/bin`, `/sbin`, `/lib`, `/lib64`). After the first start
-  a rebuilt image no longer reached what the build writes there: packages, the
-  user account and cocoon's entrypoint, `PATH` and login files. The same goes
-  for `/var/lib/dpkg`, a dir above it (`/var`, `/var/lib`) or inside it: the
-  packages a rebuilt image added were on disk but missing from apt's record.
-  `cocoon gen` now stops with the entry named; other dirs in `/var`, such as
-  `/var/lib/docker`, are still fine.
+- Fix `cocoon gen` accepting a `[volumes]` value that is not below the home,
+  such as the home itself, `/home`, `/etc`, `/var/lib/dpkg` or `/var/lib/ucf`.
+  Docker fills a named volume from the image only while it is empty, so after
+  the first start a rebuilt image no longer reached what the volume covered:
+  the shell rc, the `[[container.skel]]` files and the refreshed `~/.local` and
+  plugin dirs in the home, and packages, apt's records and cocoon's setup
+  outside it. A `[volumes]` value must now be a dir below the home
+  (`/home/${USERNAME}/…`); `cocoon gen`, `cocoon gen workspace`, `cocoon lock`
+  and `cocoon lock --check` stop with the entry named on any other value, such
+  as `/var/lib/docker` or `/opt/data`. Keep a place outside the home with a bind
+  mount in `[[mounts]]`.
 
 - Fix `cocoon gen` saying nothing when a `[[container.skel]]` file lands in a
   named volume (a `[volumes]` entry, a plugin's volume such as starship's

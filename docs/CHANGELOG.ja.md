@@ -102,20 +102,16 @@ cocoon の主要な変更を記録します。フォーマットは
   記録し、lock があると `cocoon gen`・`cocoon lock --check` はキーを名指さずに
   lock が古いと言っていた（exit 2）。今は exit 1 で止まる。
 
-- `[volumes]` の値がホームそのものかその上のディレクトリ（`/home/${USERNAME}`・
-  `/home`）でも `cocoon gen` が通していた不具合を修正。Docker は名前付きボリュームが
-  空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの
-  シェルの rc・`[[container.skel]]` のファイル・`~/.local` とプラグインのディレクトリの
-  更新が届かなかった。`cocoon gen` がその項を名指して止まる。残したいディレクトリ
-  だけを書いてください（例: `/home/${USERNAME}/.my-tool`）。
-
-- `[volumes]` の値が `/etc`・`/usr` かその中（と `/bin`・`/sbin`・`/lib`・`/lib64`）でも
-  `cocoon gen` が通していた不具合を修正。最初の起動の後は、ビルドがそこに書く物
-  （パッケージ・ユーザー・cocoon の entrypoint、`PATH` とログインのファイル）が、
-  作り直したイメージから届かなかった。`/var/lib/dpkg` か、その上（`/var`・`/var/lib`）
-  かその中も同じで、作り直したイメージが足したパッケージのファイルはあっても apt の
-  記録に無かった。`cocoon gen` がその項を名指して止まる。`/var` の中のほかの
-  ディレクトリ（`/var/lib/docker` など）は今までどおり通る。
+- `[volumes]` の値がホームより下でなくても（ホームそのもの・`/home`・`/etc`・
+  `/var/lib/dpkg`・`/var/lib/ucf` など）`cocoon gen` が通していた不具合を修正。Docker は
+  名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、
+  作り直したイメージの中身がボリュームの所に届かなかった（ホームの中ではシェルの rc・
+  `[[container.skel]]` のファイル・`~/.local` とプラグインのディレクトリの更新、ホームの
+  外ではパッケージ・apt の記録・cocoon の設定）。`[volumes]` の値はホームより下の
+  ディレクトリ（`/home/${USERNAME}/…`）だけになり、ほかの値（`/var/lib/docker`・
+  `/opt/data` など）では `cocoon gen`・`cocoon gen workspace`・`cocoon lock`・
+  `cocoon lock --check` がその項を名指して止まる。ホームの外の場所は `[[mounts]]` の
+  bind mount で残してください。
 
 - `[[container.skel]]` のファイルが名前付きボリューム（`[volumes]` の項、starship の
   `~/.config` のようなプラグインのボリューム、`~/.cocoon`）の中に入っても、`cocoon gen`
