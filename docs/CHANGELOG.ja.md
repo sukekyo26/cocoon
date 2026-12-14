@@ -38,6 +38,12 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- `[[mounts]]` の `target` がプラグインの `refresh_volumes` の場所（bun なら
+  `~/.bun`）のとき、image-sync の写しがホストのファイルを上書きしていたのを修正。
+  そこはバインドがプラグインのボリュームの代わりになるので、写しはそこを飛ばし、
+  イメージにあるそのプラグインのファイルがコンテナに無いことを `cocoon gen` が
+  警告する。ホストのディレクトリに置くか、target を変える。
+
 - `username` をベースイメージの uid 1000 のアカウントと同じ名前にすると
   (ubuntu:24.04 の `ubuntu`、node のイメージの `node`)、イメージのビルドが
   `groupadd: group 'ubuntu' already exists` で失敗していたのを修正。その

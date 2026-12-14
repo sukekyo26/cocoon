@@ -67,7 +67,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 
 	entries := collectMounts(ctx, pluginVols)
 	replaced := replacedPluginVolumes(entries)
-	synced := imageSyncTargets("/home/"+ctx.Username(), opts.Plugins, enabled)
+	synced := imageSyncTargets(ctx, opts.Plugins, enabled)
 	errs, err := checkImageFiles(ctx, entries, synced, opts.Warnings)
 	if err != nil {
 		return "", err

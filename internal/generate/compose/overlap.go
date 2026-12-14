@@ -376,9 +376,12 @@ func warnSkelVolume(warnings *warn.Sink, v mountEntry, i int, seeded string) {
 // imageSyncTargets returns the container paths of the dirs the entrypoint
 // refreshes from the image after each build (~/.local and the plugins'
 // refresh_volumes).
-func imageSyncTargets(home string, plugins map[string]*plugin.Plugin, enabled []string) map[string]struct{} {
+func imageSyncTargets(
+	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string,
+) map[string]struct{} {
+	home := "/home/" + ctx.Username()
 	out := map[string]struct{}{}
-	for _, d := range dockerfile.ImageSyncDirs(plugins, enabled) {
+	for _, d := range dockerfile.ImageSyncDirs(ctx, plugins, enabled) {
 		out[home+"/"+d] = struct{}{}
 	}
 	return out

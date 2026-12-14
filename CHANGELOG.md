@@ -40,6 +40,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Stop the image-sync copy from overwriting the host's files when a `[[mounts]]`
+  entry targets a plugin's `refresh_volumes` dir (`~/.bun` with bun). The bind
+  replaces the plugin's volume there, so the copy now skips it, and `cocoon gen`
+  warns that the plugin's files from the image are not in the container: keep
+  them in the host dir, or choose another target.
+
 - Fix the image build failing with `groupadd: group 'ubuntu' already exists`
   when `username` is the name of the base image's own uid 1000 account
   (`ubuntu` on ubuntu:24.04, `node` on the node images): that account and

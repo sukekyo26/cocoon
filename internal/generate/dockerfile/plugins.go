@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/tmplx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
@@ -350,14 +351,15 @@ func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []stri
 
 // ImageSyncDirs returns the home-relative dirs whose image files the
 // entrypoint refreshes into their named volumes: ~/.local first, then each
-// enabled plugin's [install].refresh_volumes in `enabled` order, deduplicated.
+// enabled plugin's [install].refresh_volumes in `enabled` order, deduplicated,
+// leaving out those ReplacedRefreshDirs returns.
 // plugin validation restricts these names to [A-Za-z0-9_.-], so they are
 // safe to splice unquoted into the Dockerfile RUN.
 // LIMIT: each snapshot duplicates its dir in the image (bun ~100M, nerd-fonts
 // ~200M). Move the files instead if image size becomes a problem; that needs
 // the move inside each install RUN.
-func ImageSyncDirs(plugins map[string]*plugin.Plugin, enabled []string) []string {
-	const homePrefix = "/home/${USERNAME}/"
+func ImageSyncDirs(ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string) []string {
+	replaced := ReplacedRefreshDirs(ctx, plugins, enabled)
 	out := []string{".local"}
 	for _, id := range enabled {
 		p, ok := plugins[id]
@@ -365,9 +367,45 @@ func ImageSyncDirs(plugins map[string]*plugin.Plugin, enabled []string) []string
 			continue
 		}
 		for _, v := range p.Install.RefreshVolumes {
-			name := strings.TrimPrefix(v, homePrefix)
-			if !slices.Contains(out, name) {
+			name := strings.TrimPrefix(v, refreshHomePrefix)
+			isReplaced := slices.ContainsFunc(replaced, func(r ReplacedRefreshDir) bool { return r.Dir == name })
+			if !isReplaced && !slices.Contains(out, name) {
 				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
+const refreshHomePrefix = "/home/${USERNAME}/"
+
+// ReplacedRefreshDir is an enabled plugin's refresh_volumes dir that a
+// [[mounts]] entry targets.
+type ReplacedRefreshDir struct {
+	PluginID string
+	Dir      string // home-relative, as in ImageSyncDirs
+	Mount    int    // index in [[mounts]]
+}
+
+// ReplacedRefreshDirs returns the refresh_volumes dirs of enabled plugins that
+// a [[mounts]] entry targets, compared after ctx.ContainerPath. The bind
+// replaces the plugin volume there (compose), so the image-sync copy must
+// skip it, or it would overwrite the host's files, and the plugin's files
+// from the image are not in the container. In `enabled` order.
+func ReplacedRefreshDirs(
+	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string,
+) []ReplacedRefreshDir {
+	var out []ReplacedRefreshDir
+	for _, id := range enabled {
+		p, ok := plugins[id]
+		if !ok {
+			continue
+		}
+		for _, v := range p.Install.RefreshVolumes {
+			for i, m := range ctx.Mounts() {
+				if ctx.ContainerPath(m.Target) == ctx.ContainerPath(v) {
+					out = append(out, ReplacedRefreshDir{PluginID: id, Dir: strings.TrimPrefix(v, refreshHomePrefix), Mount: i})
+				}
 			}
 		}
 	}
