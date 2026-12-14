@@ -45,6 +45,16 @@ cocoon の主要な変更を記録します。フォーマットは
     残りをコンテナのパスと読んでいた）と、`/`・`.`・`~`・`$` のどれでも
     始まらない `source`（Docker Compose がその名前の volume をマウントしていた）。
 
+- サイドカーの配列の `command` と表の `ports` が、`docker-compose.yml` に 1 つの
+  文字列（`"[redis-server --appendonly yes]"`・`"map[target:80]"`）で出る不具合を
+  修正。配列の `command` は YAML の列に、表の port は long syntax の写像になる。
+  サイドカーの `ports` は `[ports].forward` と同じ決まり（短い形の文字列か、
+  `target`・`published`・`host_ip`・`protocol`・`mode` の表）になり、形の誤った
+  文字列や整数で `cocoon gen` が項目を名指して止まる（`"6379"` か
+  `{ target = 6379 }` と書く。`"127.0.0.1::6379"` は
+  `{ target = 6379, host_ip = "127.0.0.1" }` と書く）。文字列でも文字列の配列でも
+  ない `command` と、`healthcheck` の TOML の日付・時刻でも止まる。
+
 - `~/.config` がボリューム（`starship`・`github-cli`・`android-studio` のプラグイン、
   または `[volumes]` の項）のとき、fish に作り直したイメージのシェルの設定
   （`[container.shell]` の aliases・env とプラグインの rc の行）が届かず、最初の
