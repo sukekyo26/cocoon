@@ -144,8 +144,8 @@ func TestLogOverrides_SkipsNotDirectoryEntries(t *testing.T) {
 
 // TestNewLayeredFS_LayerDir pins when a project or user layer path counts as
 // absent (nothing there, with a directory as its nearest existing parent) and
-// that any other path that is not a readable directory is an ErrPluginLayer
-// naming the path to fix.
+// that any other path that is not a readable directory is a *LayerError
+// naming the path to fix: the layer, or the parent that hides it.
 func TestNewLayeredFS_LayerDir(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -153,8 +153,11 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 		// make prepares root; the layer is root/.cocoon/plugins.
 		make     func(t *testing.T, root string)
 		wantCode string // "" = no error
-		wantZulu bool   // the layer is read and owns zulu
-		chmod    bool   // relies on permissions (skipped as root)
+		// wantParent is the parent the error names, relative to root; "" when
+		// the error names only the layer.
+		wantParent string
+		wantZulu   bool // the layer is read and owns zulu
+		chmod      bool // relies on permissions (skipped as root)
 	}{
 		{name: "nothing there", make: func(*testing.T, string) {}},
 		{name: "parent link to a directory without plugins", make: func(t *testing.T, root string) {
@@ -184,16 +187,20 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 			mkdir(t, dir)
 			chmod(t, dir, 0)
 		}},
-		{name: "parent cannot be searched", wantCode: "err_plugin_layer_unreadable", chmod: true, make: func(t *testing.T, root string) {
+		{name: "parent cannot be searched", wantCode: "err_plugin_layer_parent_unreadable", wantParent: ".cocoon", chmod: true, make: func(t *testing.T, root string) {
 			t.Helper()
 			mkdir(t, filepath.Join(root, ".cocoon", "plugins"))
 			chmod(t, filepath.Join(root, ".cocoon"), 0)
 		}},
-		{name: "parent is a file", wantCode: "err_plugin_layer_parent_not_dir", make: func(t *testing.T, root string) {
+		{name: "nothing there, home cannot be searched", wantCode: "err_plugin_layer_parent_unreadable", wantParent: ".", chmod: true, make: func(t *testing.T, root string) {
+			t.Helper()
+			chmod(t, root, 0)
+		}},
+		{name: "parent is a file", wantCode: "err_plugin_layer_parent_not_dir", wantParent: ".cocoon", make: func(t *testing.T, root string) {
 			t.Helper()
 			regularFile(t, root, "", ".cocoon")
 		}},
-		{name: "parent is a broken link", wantCode: "err_plugin_layer_parent_broken_link", make: func(t *testing.T, root string) {
+		{name: "parent is a broken link", wantCode: "err_plugin_layer_parent_broken_link", wantParent: ".cocoon", make: func(t *testing.T, root string) {
 			t.Helper()
 			symlink(t, filepath.Join(root, "moved"), filepath.Join(root, ".cocoon"))
 		}},
@@ -223,15 +230,20 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 					return
 				}
 				var le *plugin.LayerError
-				if !errors.Is(err, plugin.ErrPluginLayer) || !errors.As(err, &le) || le.Code != tc.wantCode {
-					t.Fatalf("err = %v, want ErrPluginLayer with code %s", err, tc.wantCode)
+				if !errors.As(err, &le) || le.Code != tc.wantCode {
+					t.Fatalf("err = %v, want a *LayerError with code %s", err, tc.wantCode)
 				}
 				if le.Args[0] != dir {
 					t.Errorf("Args[0] = %v, want the layer %s", le.Args[0], dir)
 				}
-				parent := filepath.Join(root, ".cocoon")
-				if strings.Contains(tc.wantCode, "parent") && le.Args[2] != parent {
-					t.Errorf("Args[2] = %v, want the parent %s", le.Args[2], parent)
+				if tc.wantParent == "" {
+					if len(le.Args) != 2 {
+						t.Errorf("Args = %v, want only the layer and the reason", le.Args)
+					}
+					return
+				}
+				if parent := filepath.Join(root, tc.wantParent); len(le.Args) != 3 || le.Args[2] != parent {
+					t.Errorf("Args = %v, want the parent %s last", le.Args, parent)
 				}
 			})
 		}

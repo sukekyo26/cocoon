@@ -56,10 +56,6 @@ type notDirEntry struct {
 	broken bool
 }
 
-// ErrPluginLayer marks a project or user plugin layer directory that is there
-// but is not a readable directory. errors.Is matches it through *LayerError.
-var ErrPluginLayer = errors.New("plugin layer is not a readable directory")
-
 // LayerError says which layer directory cannot be read and what to do. Code is
 // an i18n catalog key rendered with Args.
 type LayerError struct {
@@ -68,8 +64,6 @@ type LayerError struct {
 }
 
 func (e *LayerError) Error() string { return e.Localize(i18n.English()) }
-
-func (*LayerError) Unwrap() error { return ErrPluginLayer }
 
 // Localize renders the message in cat's language.
 func (e *LayerError) Localize(cat *i18n.Catalog) string { return cat.Msg(e.Code, e.Args...) }
@@ -303,10 +297,7 @@ func layerDirFS(dir string) (fs.FS, error) {
 		return nil, nil //nolint:nilnil // no layer configured.
 	}
 	if _, err := os.Lstat(dir); err != nil {
-		if !isAbsent(err) {
-			return nil, &LayerError{Code: "err_plugin_layer_unreadable", Args: []any{dir, pathErrCause(err)}}
-		}
-		return nil, absentLayer(dir)
+		return nil, missingLayer(dir, err)
 	}
 	if code, arg := checkDir(dir); code != "" {
 		return nil, &LayerError{Code: "err_plugin_layer_" + code, Args: []any{dir, arg}}
@@ -314,22 +305,25 @@ func layerDirFS(dir string) (fs.FS, error) {
 	return os.DirFS(dir), nil
 }
 
-// absentLayer checks the nearest existing parent of a layer dir where nothing
-// is: a file or a broken link there would hide the layer without a word.
-func absentLayer(dir string) error {
-	for p := filepath.Dir(dir); ; p = filepath.Dir(p) {
-		_, err := os.Lstat(p)
-		if err != nil && isAbsent(err) {
-			if p == filepath.Dir(p) {
-				return nil
-			}
+// missingLayer explains a layer dir that Lstat cannot see (err) from its
+// nearest existing parent. The layer is absent (nil) only when nothing is there
+// and that parent is a directory; a parent that is a file or a broken link, or
+// that cannot be searched, would hide the layer without a word.
+func missingLayer(dir string, err error) error {
+	for p := dir; ; {
+		parent := filepath.Dir(p)
+		if parent == p {
+			return nil
+		}
+		if _, perr := os.Lstat(parent); perr != nil {
+			p, err = parent, perr
 			continue
 		}
-		if err != nil {
-			return &LayerError{Code: "err_plugin_layer_unreadable", Args: []any{dir, pathErrCause(err)}}
+		if !isAbsent(err) {
+			return &LayerError{Code: "err_plugin_layer_parent_unreadable", Args: []any{dir, pathErrCause(err), parent}}
 		}
-		if code, arg := checkDir(p); code != "" {
-			return &LayerError{Code: "err_plugin_layer_parent_" + code, Args: []any{dir, arg, p}}
+		if code, arg := checkDir(parent); code != "" {
+			return &LayerError{Code: "err_plugin_layer_parent_" + code, Args: []any{dir, arg, parent}}
 		}
 		return nil
 	}

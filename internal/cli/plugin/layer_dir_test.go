@@ -232,7 +232,7 @@ func TestPluginShow_LayerParentIsFile(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("err = %v, want ErrFailure\n%s", err, out)
 	}
-	if want := parent + " is not a directory, so the plugin directory " + filepath.Join(parent, "plugins"); !strings.Contains(err.Error(), want) {
+	if want := parent + " is not a directory, so the plugin layer directory " + filepath.Join(parent, "plugins"); !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %q, want %q", err.Error(), want)
 	}
 }
