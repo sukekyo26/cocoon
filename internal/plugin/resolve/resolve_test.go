@@ -43,8 +43,8 @@ func ptr(s string) *string { return &s }
 func TestResolve_GitHubReleasePlusShasums(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "casey/just", StripPrefix: ""},                                                                                                                    //nolint:exhaustruct // optional fields
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://github.com/casey/just/releases/download/${version}/SHA256SUMS", AssetName: "just-${version}-${arch}-unknown-linux-musl.tar.gz"}, //nolint:exhaustruct // optional fields
+		Latest:   plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "casey/just", StripPrefix: ""},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://github.com/casey/just/releases/download/${version}/SHA256SUMS", AssetName: "just-${version}-${arch}-unknown-linux-musl.tar.gz"},
 		Arch:     map[string]string{"amd64": "x86_64", "arm64": "aarch64"},
 	}
 	f := mapFetcher{
@@ -67,8 +67,8 @@ func TestResolve_GitHubReleasePlusShasums(t *testing.T) {
 func TestResolve_TextPlusSidecar(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://go.dev/VERSION?m=text", StripPrefix: "go"},                                          //nolint:exhaustruct // optional fields
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://dl.google.com/go/go${version}.linux-${arch}.tar.gz", Suffix: ".sha256"}, //nolint:exhaustruct // optional fields
+		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://go.dev/VERSION?m=text", StripPrefix: "go"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://dl.google.com/go/go${version}.linux-${arch}.tar.gz", Suffix: ".sha256"},
 		Arch:     map[string]string{"amd64": "amd64", "arm64": "arm64"},
 	}
 	f := mapFetcher{
@@ -91,8 +91,8 @@ func TestResolve_TextPlusSidecar(t *testing.T) {
 func TestResolve_JSONFieldNoChecksum(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://checkpoint-api.hashicorp.com/v1/check/terraform", Field: "current_version"}, //nolint:exhaustruct // optional fields
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},                                                                                            //nolint:exhaustruct // none has no fields
+		Latest:   plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://checkpoint-api.hashicorp.com/v1/check/terraform", Field: "current_version"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
 		Arch:     nil,
 	}
 	f := mapFetcher{
@@ -113,8 +113,8 @@ func TestResolve_JSONFieldNoChecksum(t *testing.T) {
 func TestResolve_TabLTS(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestTab, URL: "https://nodejs.org/dist/index.tab", LTSOnly: true}, //nolint:exhaustruct // optional fields
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},                                                     //nolint:exhaustruct // none
+		Latest:   plugin.LatestSpec{Type: plugin.LatestTab, URL: "https://nodejs.org/dist/index.tab", LTSOnly: true},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
 		Arch:     map[string]string{"amd64": "x64", "arm64": "arm64"},
 	}
 	// header + a non-LTS newest row + the first LTS row.
@@ -132,8 +132,8 @@ func TestResolve_TabLTS(t *testing.T) {
 func TestResolve_ExactPinFetchesChecksum(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://go.dev/VERSION?m=text", StripPrefix: "go"},                                          //nolint:exhaustruct // optional fields
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://dl.google.com/go/go${version}.linux-${arch}.tar.gz", Suffix: ".sha256"}, //nolint:exhaustruct // optional
+		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://go.dev/VERSION?m=text", StripPrefix: "go"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://dl.google.com/go/go${version}.linux-${arch}.tar.gz", Suffix: ".sha256"},
 		Arch:     map[string]string{"amd64": "amd64"},
 	}
 	// No latest stub: an exact pin must NOT call the latest endpoint.
@@ -158,8 +158,8 @@ func TestResolve_ExactPinFetchesChecksum(t *testing.T) {
 func TestResolve_ExactPinStripsPrefix(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://example.test/VERSION", StripPrefix: "v"},                                           //nolint:exhaustruct // optional fields
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://dl.k8s.io/release/v${version}/bin/${arch}/kubectl", Suffix: ".sha256"}, //nolint:exhaustruct // optional
+		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://example.test/VERSION", StripPrefix: "v"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://dl.k8s.io/release/v${version}/bin/${arch}/kubectl", Suffix: ".sha256"},
 		Arch:     map[string]string{"amd64": "amd64"},
 	}
 	// Only the single-prefix URL is stubbed: a double-prefix "vv1.30.0" request
@@ -191,12 +191,12 @@ func TestResolve_Errors(t *testing.T) {
 	goSrc := func(latest plugin.LatestSpec, checksum plugin.ChecksumSpec) *plugin.VersionSource {
 		return &plugin.VersionSource{Latest: latest, Checksum: checksum, Arch: map[string]string{"amd64": "amd64"}}
 	}
-	sidecar := plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/${version}-${arch}.tar.gz", Suffix: ".sha256"} //nolint:exhaustruct // optional
-	textLatest := plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/VERSION"}                                               //nolint:exhaustruct // optional
+	sidecar := plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/${version}-${arch}.tar.gz", Suffix: ".sha256"}
+	textLatest := plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/VERSION"}
 
 	t.Run("unknown_latest_type", func(t *testing.T) {
 		t.Parallel()
-		src := goSrc(plugin.LatestSpec{Type: "wat"}, plugin.ChecksumSpec{Type: plugin.ChecksumNone}) //nolint:exhaustruct // optional
+		src := goSrc(plugin.LatestSpec{Type: "wat"}, plugin.ChecksumSpec{Type: plugin.ChecksumNone})
 		_, err := resolve.New(mapFetcher{bodies: nil, errs: nil}).Resolve(context.Background(), resolve.Request{
 			ID: "p", Source: src, IsLatest: true, Arches: []string{"amd64"}, Version: "",
 		})
@@ -204,7 +204,7 @@ func TestResolve_Errors(t *testing.T) {
 	})
 	t.Run("unknown_checksum_type", func(t *testing.T) {
 		t.Parallel()
-		src := goSrc(textLatest, plugin.ChecksumSpec{Type: "wat"}) //nolint:exhaustruct // optional
+		src := goSrc(textLatest, plugin.ChecksumSpec{Type: "wat"})
 		f := mapFetcher{bodies: map[string]string{"https://x.test/VERSION": "1.0.0"}, errs: nil}
 		_, err := resolve.New(f).Resolve(context.Background(), resolve.Request{
 			ID: "p", Source: src, IsLatest: true, Arches: []string{"amd64"}, Version: "",
@@ -213,7 +213,7 @@ func TestResolve_Errors(t *testing.T) {
 	})
 	t.Run("checksum_not_found", func(t *testing.T) {
 		t.Parallel()
-		src := goSrc(textLatest, plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SHA", AssetName: "p-${version}.tgz"}) //nolint:exhaustruct // optional
+		src := goSrc(textLatest, plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SHA", AssetName: "p-${version}.tgz"})
 		f := mapFetcher{bodies: map[string]string{
 			"https://x.test/VERSION": "1.0.0",
 			"https://x.test/SHA":     shaA + "  some-other-file.tgz\n",
@@ -238,7 +238,7 @@ func TestResolve_Errors(t *testing.T) {
 	t.Run("transport_error", func(t *testing.T) {
 		t.Parallel()
 		boom := errors.New("connection refused")
-		src := goSrc(textLatest, plugin.ChecksumSpec{Type: plugin.ChecksumNone}) //nolint:exhaustruct // none
+		src := goSrc(textLatest, plugin.ChecksumSpec{Type: plugin.ChecksumNone})
 		f := mapFetcher{bodies: nil, errs: map[string]error{"https://x.test/VERSION": boom}}
 		_, err := resolve.New(f).Resolve(context.Background(), resolve.Request{
 			ID: "p", Source: src, IsLatest: true, Arches: []string{"amd64"}, Version: "",
@@ -247,7 +247,7 @@ func TestResolve_Errors(t *testing.T) {
 	})
 	t.Run("empty_version", func(t *testing.T) {
 		t.Parallel()
-		src := goSrc(textLatest, plugin.ChecksumSpec{Type: plugin.ChecksumNone}) //nolint:exhaustruct // none
+		src := goSrc(textLatest, plugin.ChecksumSpec{Type: plugin.ChecksumNone})
 		f := mapFetcher{bodies: map[string]string{"https://x.test/VERSION": "\n"}, errs: nil}
 		_, err := resolve.New(f).Resolve(context.Background(), resolve.Request{
 			ID: "p", Source: src, IsLatest: true, Arches: []string{"amd64"}, Version: "",
@@ -261,8 +261,8 @@ func TestResolve_Errors(t *testing.T) {
 func TestResolve_ShasumsBinaryMarker(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/VERSION"},                                                          //nolint:exhaustruct // optional
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SHASUMS", AssetName: "node-${version}-${arch}"}, //nolint:exhaustruct // optional
+		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/VERSION"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SHASUMS", AssetName: "node-${version}-${arch}"},
 		Arch:     map[string]string{"amd64": "x64"},
 	}
 	f := mapFetcher{bodies: map[string]string{
@@ -303,8 +303,8 @@ func TestHTTPFetcher(t *testing.T) {
 func TestResolve_TabNewestNonLTS(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestTab, URL: "https://x.test/index.tab"}, //nolint:exhaustruct // optional
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},                             //nolint:exhaustruct // none
+		Latest:   plugin.LatestSpec{Type: plugin.LatestTab, URL: "https://x.test/index.tab"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
 		Arch:     nil,
 	}
 	tab := "version\tlts\nv23.5.0\t-\nv22.15.0\tJod\n"
@@ -323,8 +323,8 @@ func TestResolve_DecodeAndFieldErrors(t *testing.T) {
 	t.Run("github_bad_json", func(t *testing.T) {
 		t.Parallel()
 		src := &plugin.VersionSource{
-			Latest:   plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "a/b"}, //nolint:exhaustruct // optional
-			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},                   //nolint:exhaustruct // none
+			Latest:   plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "a/b"},
+			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
 			Arch:     nil,
 		}
 		f := mapFetcher{bodies: map[string]string{"https://api.github.com/repos/a/b/releases/latest": "not-json"}, errs: nil}
@@ -336,8 +336,8 @@ func TestResolve_DecodeAndFieldErrors(t *testing.T) {
 	t.Run("jsonfield_absent", func(t *testing.T) {
 		t.Parallel()
 		src := &plugin.VersionSource{
-			Latest:   plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://x.test/v", Field: "nested.version"}, //nolint:exhaustruct // optional
-			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},                                                    //nolint:exhaustruct // none
+			Latest:   plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://x.test/v", Field: "nested.version"},
+			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
 			Arch:     nil,
 		}
 		f := mapFetcher{bodies: map[string]string{"https://x.test/v": `{"other":"1.0"}`}, errs: nil}

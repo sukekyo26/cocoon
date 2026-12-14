@@ -106,7 +106,7 @@ func parseEnableSpec(raw string) (PluginVersionOverride, error) {
 	t := strings.TrimSpace(raw)
 	switch {
 	case t == "":
-		return PluginVersionOverride{}, ErrVersionSpecEmpty //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, ErrVersionSpecEmpty
 	case t == VersionSpecLatest || t == "*" || hasRangeOperator(t) || strings.HasPrefix(t, "="):
 		return ParseVersionSpec(t)
 	default:

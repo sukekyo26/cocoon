@@ -36,9 +36,9 @@ func runPathAfter(t *testing.T, out, header string) string {
 
 func pathPlugin(name string, root bool, dirs ...string) *plugin.Plugin {
 	return &plugin.Plugin{
-		Metadata: plugin.Metadata{Name: name},                    //nolint:exhaustruct // unused metadata fields
-		Install:  plugin.Install{RequiresRoot: root, Path: dirs}, //nolint:exhaustruct // unused install fields
-	} //nolint:exhaustruct // Apt / Version not exercised
+		Metadata: plugin.Metadata{Name: name},
+		Install:  plugin.Install{RequiresRoot: root, Path: dirs},
+	}
 }
 
 // TestGeneratePluginInstalls_BuildPathMatchesInstallOrder pins the PATH each

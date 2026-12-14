@@ -93,7 +93,7 @@ func TestApplyPickedTemplate(t *testing.T) {
 	t.Parallel()
 	t.Run("non_empty_overwrites", func(t *testing.T) {
 		t.Parallel()
-		opts := &scaffoldOpts{template: tmplInstaller} //nolint:exhaustruct // only template matters
+		opts := &scaffoldOpts{template: tmplInstaller}
 		applyPickedTemplate(opts, string(tmplBinary))
 		if opts.template != tmplBinary {
 			t.Errorf("template = %q, want %q", opts.template, tmplBinary)
@@ -101,7 +101,7 @@ func TestApplyPickedTemplate(t *testing.T) {
 	})
 	t.Run("empty_preserves_existing", func(t *testing.T) {
 		t.Parallel()
-		opts := &scaffoldOpts{template: tmplApt} //nolint:exhaustruct // only template matters
+		opts := &scaffoldOpts{template: tmplApt}
 		applyPickedTemplate(opts, "")
 		if opts.template != tmplApt {
 			t.Errorf("template = %q, want %q (unchanged)", opts.template, tmplApt)
@@ -135,7 +135,7 @@ func TestPromptMissing_AllSetSkipsForm(t *testing.T) {
 		setTemplate:        true,
 		setWithInstallUser: true,
 		template:           tmplInstaller,
-	} //nolint:exhaustruct // remaining fields default; only setX flags matter
+	}
 	p := &fakePrompter{}
 	cat := i18n.New(i18n.Detect())
 	if err := promptMissing(opts, cat, p); err != nil {
@@ -151,7 +151,6 @@ func TestPromptMissing_AllSetSkipsForm(t *testing.T) {
 
 func TestPromptMissing_NoneSetBuildsAllGroups(t *testing.T) {
 	t.Parallel()
-	//nolint:exhaustruct // setX defaults all-false; promptMissing builds all 7 groups.
 	opts := &scaffoldOpts{template: tmplInstaller}
 	p := &fakePrompter{}
 	cat := i18n.New(i18n.Detect())
@@ -167,7 +166,6 @@ func TestPromptMissing_NoneSetBuildsAllGroups(t *testing.T) {
 
 func TestPromptMissing_PrompterErrorPropagates(t *testing.T) {
 	t.Parallel()
-	//nolint:exhaustruct // setX defaults all-false
 	opts := &scaffoldOpts{template: tmplInstaller}
 	want := errors.New("prompter exploded")
 	p := &fakePrompter{onRunErr: want}
@@ -180,7 +178,6 @@ func TestPromptMissing_PrompterErrorPropagates(t *testing.T) {
 
 func TestPromptMissing_CanceledPropagates(t *testing.T) {
 	t.Parallel()
-	//nolint:exhaustruct // setX defaults all-false
 	opts := &scaffoldOpts{template: tmplInstaller}
 	p := &fakePrompter{onRunErr: clihelpers.ErrCanceled}
 	cat := i18n.New(i18n.Detect())

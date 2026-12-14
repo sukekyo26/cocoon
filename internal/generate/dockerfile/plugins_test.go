@@ -36,11 +36,11 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"needs-root": {
-			Metadata: plugin.Metadata{Name: "Needs Root"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // unused install fields
+			Metadata: plugin.Metadata{Name: "Needs Root"},
+			Install: plugin.Install{
 				RequiresRoot: true,
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"needs-root"}
 	pluginsDir := t.TempDir()
@@ -170,15 +170,15 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"env-only": {
-			Metadata: plugin.Metadata{Name: "Env Only"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // Volumes / BuildArgs unused
+			Metadata: plugin.Metadata{Name: "Env Only"},
+			Install: plugin.Install{
 				Env: map[string]string{
 					"PATH":   "/opt/env-only/bin:$PATH",
 					"FOO":    "bar",
 					"PYPATH": "/opt/env-only/lib",
 				},
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"env-only"}
 	pluginsDir := t.TempDir()
@@ -227,12 +227,12 @@ func TestGeneratePluginInstalls_BuildArgsWithoutInstallSh(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"user-only-with-arg": {
-			Metadata: plugin.Metadata{Name: "User Only With Arg"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // Volumes / Env unused
+			Metadata: plugin.Metadata{Name: "User Only With Arg"},
+			Install: plugin.Install{
 				RequiresRoot: false,
 				BuildArgs:    []string{"MY_GID"},
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"user-only-with-arg"}
 	pluginsDir := t.TempDir()
@@ -281,12 +281,12 @@ func TestGeneratePluginInstalls_BuildArgsDeclaredOnce(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"both-hooks-with-arg": {
-			Metadata: plugin.Metadata{Name: "Both Hooks"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // Volumes / Env unused
+			Metadata: plugin.Metadata{Name: "Both Hooks"},
+			Install: plugin.Install{
 				RequiresRoot: true,
 				BuildArgs:    []string{"SOME_GID"},
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"both-hooks-with-arg"}
 	pluginsDir := t.TempDir()
@@ -353,9 +353,9 @@ func TestGeneratePluginInstalls_NilPluginsFSFailsFast(t *testing.T) {
 
 	loaded := map[string]*plugin.Plugin{
 		"loaded": {
-			Metadata: plugin.Metadata{Name: "Loaded"}, //nolint:exhaustruct // unused fields
-			Install:  plugin.Install{},                //nolint:exhaustruct // unused fields
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+			Metadata: plugin.Metadata{Name: "Loaded"},
+			Install:  plugin.Install{},
+		},
 	}
 	cases := []struct {
 		name      string
@@ -539,9 +539,9 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 
 			plugins := map[string]*plugin.Plugin{
 				"colliding": {
-					Metadata: plugin.Metadata{Name: "Colliding"}, //nolint:exhaustruct // unused
-					Install:  plugin.Install{},                   //nolint:exhaustruct // unused
-				}, //nolint:exhaustruct // Apt / Version unused
+					Metadata: plugin.Metadata{Name: "Colliding"},
+					Install:  plugin.Install{},
+				},
 			}
 			pluginsDir := t.TempDir()
 			seedPluginInstallBody(t, pluginsDir, "colliding", tc.body)
@@ -794,8 +794,8 @@ func TestBuildInstallEnvPairs_FixedNamesReserved(t *testing.T) {
 // WITHOUT verification and points at [plugins.options].
 func TestWarnMissingChecksums_PinWithoutChecksumWarning(t *testing.T) {
 	t.Parallel()
-	sidecar := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar}} //nolint:exhaustruct // only the kind matters here
-	noneSrc := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}    //nolint:exhaustruct // only the kind matters here
+	sidecar := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar}}
+	noneSrc := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
 	cases := []struct {
 		name     string
 		verify   string
@@ -1201,8 +1201,8 @@ func TestShareChecksums(t *testing.T) {
 	t.Parallel()
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	yes := true
-	shared := &plugin.Plugin{Version: plugin.Version{VersionCapable: true, SharedChecksum: &yes}} //nolint:exhaustruct // only Version matters
-	perArch := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}                      //nolint:exhaustruct // only Version matters
+	shared := &plugin.Plugin{Version: plugin.Version{VersionCapable: true, SharedChecksum: &yes}}
+	perArch := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
 	cases := []struct {
 		name                 string
 		plug                 *plugin.Plugin

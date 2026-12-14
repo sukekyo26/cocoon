@@ -89,7 +89,7 @@ description = "binary download"
 `
 
 func driftEntry(id, requested, version string) lockfile.LockPlugin {
-	return lockfile.LockPlugin{ //nolint:exhaustruct // no extra
+	return lockfile.LockPlugin{
 		ID: id, Requested: requested, Version: version, ChecksumAMD64: driftHexA, ChecksumARM64: driftHexB,
 		ChecksumSourceHash: driftSourceHash(),
 	}
@@ -97,8 +97,8 @@ func driftEntry(id, requested, version string) lockfile.LockPlugin {
 
 // driftSourceHash is the checksum source digest of driftSourcedTOML.
 func driftSourceHash() string {
-	src := &plugin.VersionSource{ //nolint:exhaustruct // latest does not enter the digest
-		Checksum: plugin.ChecksumSpec{ //nolint:exhaustruct // sidecar fields only
+	src := &plugin.VersionSource{
+		Checksum: plugin.ChecksumSpec{
 			Type: "sidecar", AssetURL: "https://dl.acme.test/demo-${version}-${arch}.bin", Suffix: ".sha256",
 		},
 		Arch: map[string]string{"amd64": "amd64", "arm64": "arm64"},

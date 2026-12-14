@@ -31,7 +31,7 @@ func New(stdout, stderr io.Writer) *Logger {
 // NewWithMode applies the given ColorMode to both sinks. Pass [ColorNever]
 // in tests that compare exact byte output.
 func NewWithMode(stdout, stderr io.Writer, mode ColorMode) *Logger {
-	l := &Logger{ //nolint:exhaustruct // ANSI fields below are conditionally populated.
+	l := &Logger{ //nolint:exhaustruct_v5 // ANSI fields below are conditionally populated.
 		stdout: stdout,
 		stderr: stderr,
 	}

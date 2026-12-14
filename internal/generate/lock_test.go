@@ -14,17 +14,17 @@ import (
 // enable order, before the whole-lock out-of-date one.
 func TestLockDrift(t *testing.T) {
 	t.Parallel()
-	vc := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}} //nolint:exhaustruct // sourceless: no checksum arches
+	vc := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
 	ws := func(enable ...string) *config.Workspace {
-		return &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+		return &config.Workspace{Plugins: config.PluginsSpec{
 			Enable: enable,
-			Versions: map[string]config.PluginVersionOverride{ //nolint:exhaustruct // pins only
+			Versions: map[string]config.PluginVersionOverride{
 				"a": {Spec: "=1.0.0", Pin: "1.0.0"}, "b": {Spec: "=2.0.0", Pin: "2.0.0"},
 			},
 		}}
 	}
 	entry := func(id, requested string) lockfile.LockPlugin {
-		return lockfile.LockPlugin{ID: id, Requested: requested, Version: "1"} //nolint:exhaustruct // no checksum
+		return lockfile.LockPlugin{ID: id, Requested: requested, Version: "1"}
 	}
 	lock := func(hashOf map[string]string, entries ...lockfile.LockPlugin) *lockfile.Lock {
 		return &lockfile.Lock{LockVersion: 1, InputsHash: lockfile.ComputeInputsHash(hashOf), Plugins: entries}
@@ -59,7 +59,7 @@ func TestLockDrift(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c := &generate.WorkspaceContext{WS: tc.ws, Plugins: map[string]*plugin.Plugin{"a": vc, "b": vc}, Lock: tc.lock} //nolint:exhaustruct // partial fixture
+			c := &generate.WorkspaceContext{WS: tc.ws, Plugins: map[string]*plugin.Plugin{"a": vc, "b": vc}, Lock: tc.lock}
 			d := c.LockDrift("cocoon.lock")
 			if tc.wantCode == "" {
 				if d != nil {
@@ -86,22 +86,22 @@ func TestLockDrift(t *testing.T) {
 func TestLockDrift_ChecksumSource(t *testing.T) {
 	t.Parallel()
 	src := func(kind string) *plugin.Plugin {
-		return &plugin.Plugin{Version: plugin.Version{ //nolint:exhaustruct // partial fixture
+		return &plugin.Plugin{Version: plugin.Version{
 			VersionCapable: true,
-			Source: &plugin.VersionSource{ //nolint:exhaustruct // checksum only
-				Checksum: plugin.ChecksumSpec{Type: kind, AssetURL: "https://x.test/${version}-${arch}", Suffix: ".sha256"}, //nolint:exhaustruct // sidecar
+			Source: &plugin.VersionSource{
+				Checksum: plugin.ChecksumSpec{Type: kind, AssetURL: "https://x.test/${version}-${arch}", Suffix: ".sha256"},
 			},
 		}}
 	}
 	sidecar, none := src("sidecar"), src("none")
 	entry := func(requested, hash, checksum string) lockfile.LockPlugin {
-		return lockfile.LockPlugin{ //nolint:exhaustruct // no extra
+		return lockfile.LockPlugin{
 			ID: "a", Requested: requested, Version: "1.0.0", ChecksumAMD64: checksum, ChecksumARM64: checksum, ChecksumSourceHash: hash,
 		}
 	}
-	ws := &config.Workspace{Plugins: config.PluginsSpec{ //nolint:exhaustruct // partial fixture
+	ws := &config.Workspace{Plugins: config.PluginsSpec{
 		Enable:   []string{"a"},
-		Versions: map[string]config.PluginVersionOverride{"a": {Spec: "=1.0.0", Pin: "1.0.0"}}, //nolint:exhaustruct // pin only
+		Versions: map[string]config.PluginVersionOverride{"a": {Spec: "=1.0.0", Pin: "1.0.0"}},
 	}}
 	cur := sidecar.Version.Source.ChecksumSourceHash()
 	cases := []struct {
@@ -124,7 +124,7 @@ func TestLockDrift_ChecksumSource(t *testing.T) {
 			l := &lockfile.Lock{
 				LockVersion: 1, InputsHash: lockfile.ComputeInputsHash(map[string]string{"a": "=1.0.0"}), Plugins: []lockfile.LockPlugin{tc.entry},
 			}
-			c := &generate.WorkspaceContext{WS: ws, Plugins: map[string]*plugin.Plugin{"a": tc.plugin}, Lock: l} //nolint:exhaustruct // partial fixture
+			c := &generate.WorkspaceContext{WS: ws, Plugins: map[string]*plugin.Plugin{"a": tc.plugin}, Lock: l}
 			d := c.LockDrift("cocoon.lock")
 			if tc.wantCode == "" {
 				if d != nil {
