@@ -157,10 +157,13 @@ func (c *WorkspaceContext) LoginShellAptPackages() []string {
 }
 
 // RCFilePath returns the rc-file path relative to $HOME (no leading "~").
+// Every shell's rc sits directly in $HOME: a plugin or [volumes] volume
+// (fish's ~/.config) would hide a rebuilt rc behind its first copy. fish does
+// not read ~/.cocoonrc.fish itself; /etc/fish/config.fish sources it.
 func (c *WorkspaceContext) RCFilePath() string {
 	switch c.LoginShell() {
 	case "fish":
-		return ".config/fish/config.fish"
+		return ".cocoonrc.fish"
 	case "zsh":
 		return ".zshrc"
 	default:
