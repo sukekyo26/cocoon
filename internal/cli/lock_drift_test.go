@@ -313,3 +313,46 @@ func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
 		}
 	}
 }
+
+// TestLockDrift_UserOverrideNamed pins that when a user-layer plugin makes the
+// lock drift (here: a sourceless "latest" the lock still records), gen,
+// gen --locked and lock --check name the override and the project-layer
+// directory to move it to, and that plain lock names it once next to its skip
+// line while lock --check names it only in the error.
+//
+//nolint:paralleltest // t.Setenv/t.Chdir.
+func TestLockDrift_UserOverrideNamed(t *testing.T) {
+	proj := seedDriftProject(t, `"uo"`, "")
+	userDir := filepath.Join(proj, "home", ".cocoon", "plugins", "uo")
+	writeDriftFile(t, filepath.Join(userDir, "plugin.toml"), driftSourcelessTOML)
+	writeDriftFile(t, filepath.Join(userDir, "install.binary.sh"), "#!/usr/bin/env bash\necho uo\n")
+	projectDir := filepath.Join(proj, ".cocoon", "plugins", "uo")
+	hint := `plugin "uo" is loaded from ` + userDir + " (the user layer, not committed)"
+	moveTo := "move the override to " + projectDir
+	lockPath := filepath.Join(proj, "cocoon.lock")
+	if err := lockfile.Save(lockPath, driftLock(driftEntry("uo", "latest", "1.0.0"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"gen"}, {"gen", "--locked"}, {"lock", "--check"}} {
+		var stdout, stderr bytes.Buffer
+		err := cli.New("dev", &stdout, &stderr).Execute(args)
+		if !errors.Is(err, clihelpers.ErrUsage) {
+			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "is out of date") || !strings.Contains(msg, hint) || !strings.Contains(msg, moveTo) {
+			t.Errorf("%v: err = %q, want the drift, %q and %q", args, msg, hint, moveTo)
+		}
+		if n := strings.Count(stdout.String()+stderr.String()+msg, hint); n != 1 {
+			t.Errorf("%v: the override is named %d times, want once", args, n)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if err := cli.New("dev", &stdout, &stderr).Execute([]string{"lock"}); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	out := stdout.String() + stderr.String()
+	if strings.Count(out, hint) != 1 || !strings.Contains(out, moveTo) {
+		t.Errorf("lock output names the override %d times, want once with %q:\n%s", strings.Count(out, hint), moveTo, out)
+	}
+}
