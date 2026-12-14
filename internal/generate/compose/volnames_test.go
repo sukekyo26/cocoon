@@ -1,9 +1,11 @@
 package compose_test
 
 import (
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -28,16 +30,24 @@ func volWS(service string, custom map[string]string, sidecars map[string]map[str
 	return ws
 }
 
+func volCtx(ws *config.Workspace, plugins map[string]*plugin.Plugin) *generate.WorkspaceContext {
+	ws.Plugins.Enable = slices.Sorted(maps.Keys(plugins))
+	return &generate.WorkspaceContext{WS: ws, Plugins: plugins, ConfigPath: "cocoon.toml", Warnings: warn.New()}
+}
+
 func runVolumes(t *testing.T, ws *config.Workspace, plugins map[string]*plugin.Plugin) (string, []warn.Warning, error) {
 	t.Helper()
-	for id := range plugins {
-		ws.Plugins.Enable = append(ws.Plugins.Enable, id)
-	}
-	slices.Sort(ws.Plugins.Enable)
-	ctx := &generate.WorkspaceContext{WS: ws, Plugins: plugins, ConfigPath: "cocoon.toml"}
-	sink := warn.New()
-	out, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: sink})
-	return out, sink.All(), err
+	ctx := volCtx(ws, plugins)
+	out, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: ctx.Warnings})
+	return out, ctx.Warnings.All(), err
+}
+
+// checkVolumes runs CheckMounts and returns what it put in ctx.Warnings.
+func checkVolumes(t *testing.T, ws *config.Workspace, plugins map[string]*plugin.Plugin) ([]warn.Warning, error) {
+	t.Helper()
+	ctx := volCtx(ws, plugins)
+	err := compose.CheckMounts(ctx)
+	return ctx.Warnings.All(), err
 }
 
 // volPlugin returns one plugin "p" with the given volume paths.
@@ -114,13 +124,16 @@ func TestGenerate_RejectsTopVolumeClash(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, _, err := runVolumes(t, tc.ws, tc.plugins)
-			errs := fieldErrors(t, err)
-			if len(errs) != 1 || !hasFieldError(errs, tc.code, tc.loc) {
-				t.Fatalf("errors = %+v, want one %s at %s", errs, tc.code, tc.loc)
-			}
-			if tc.args != nil && !reflect.DeepEqual(errs[0].Args, tc.args) {
-				t.Errorf("args = %#v, want %#v", errs[0].Args, tc.args)
+			_, checkErr := checkVolumes(t, tc.ws, tc.plugins)
+			_, _, genErr := runVolumes(t, tc.ws, tc.plugins)
+			for name, err := range map[string]error{"CheckMounts": checkErr, "Generate": genErr} {
+				errs := fieldErrors(t, err)
+				if len(errs) != 1 || !hasFieldError(errs, tc.code, tc.loc) {
+					t.Fatalf("%s errors = %+v, want one %s at %s", name, errs, tc.code, tc.loc)
+				}
+				if tc.args != nil && !reflect.DeepEqual(errs[0].Args, tc.args) {
+					t.Errorf("%s args = %#v, want %#v", name, errs[0].Args, tc.args)
+				}
 			}
 		})
 	}
@@ -172,10 +185,20 @@ func TestGenerate_AcceptsDistinctTopVolumes(t *testing.T) {
 			},
 			[]string{"x=" + p + "app_x"},
 		},
+		{
+			// The [[mounts]] entry replaces the plugin's ~/.x volume, so its key x is free.
+			"volumes-key-of-replaced-plugin-volume",
+			withMounts(volWS("app", map[string]string{"x": home("mine")}, nil), config.Mount{Source: "./x", Target: home(".x"), Readonly: false}),
+			volPlugin(home(".x")),
+			[]string{"x=" + p + "app_x"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			if _, err := checkVolumes(t, tc.ws, tc.plugins); err != nil {
+				t.Fatalf("CheckMounts() error = %v, want nil", err)
+			}
 			out, _, err := runVolumes(t, tc.ws, tc.plugins)
 			if err != nil {
 				t.Fatalf("Generate() error = %v, want nil", err)
@@ -197,11 +220,38 @@ func TestGenerate_AcceptsDistinctTopVolumes(t *testing.T) {
 // warning: the compose has one such volume, so there is nothing to refuse.
 func TestGenerate_VolumesSamePathAndNameAsPluginWarns(t *testing.T) {
 	t.Parallel()
+	// CheckMounts leaves the warning to Generate, so gen prints it once and
+	// lock and gen workspace not at all.
+	checkWarns, err := checkVolumes(t, volWS("app", map[string]string{"x": home(".x")}, nil), volPlugin(home(".x")))
+	if err != nil || len(checkWarns) != 0 {
+		t.Fatalf("CheckMounts() = %v with diagnostics %+v, want nil and none", err, checkWarns)
+	}
 	_, warns, err := runVolumes(t, volWS("app", map[string]string{"x": home(".x")}, nil), volPlugin(home(".x")))
 	if err != nil {
 		t.Fatalf("Generate() error = %v, want nil", err)
 	}
 	if len(warns) != 1 || warns[0].Code != warn.VolumeDupWorkspace {
 		t.Errorf("diagnostics = %+v, want one %s", warns, warn.VolumeDupWorkspace)
+	}
+}
+
+func withMounts(ws *config.Workspace, mounts ...config.Mount) *config.Workspace {
+	ws.Mounts = mounts
+	return ws
+}
+
+// TestCheckMounts_ReportsPlaceAndKeyErrorsTogether pins that a [volumes] entry
+// at a reserved place whose key is also taken gets both errors, place first.
+func TestCheckMounts_ReportsPlaceAndKeyErrorsTogether(t *testing.T) {
+	t.Parallel()
+	_, err := checkVolumes(t, volWS("app", map[string]string{"local": home(".local")}, nil), nil)
+	errs := fieldErrors(t, err)
+	var codes []string
+	for _, e := range errs {
+		codes = append(codes, e.Code+"@"+strings.Join(e.Loc, "."))
+	}
+	want := []string{"err_mount_reserved@volumes.local", "err_volume_key_clash@volumes.local"}
+	if !slices.Equal(codes, want) {
+		t.Errorf("errors = %v, want %v", codes, want)
 	}
 }

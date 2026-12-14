@@ -101,12 +101,14 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 // plugin, at or inside ~/.image-sync, at a reserved place, or at the shell's
 // rc file (a volume cannot sit on a file), and two mounts with one target
 // (checkMountOverlaps). A [volumes] value at a plugin volume is left to the
-// volume merge. Every command that loads a workspace calls it (cli/generate
+// volume merge, whose errors (a plugin volume at a reserved place, two volumes
+// with one key or Docker name; planVolumes) it returns too. Every command that loads a workspace calls it (cli/generate
 // LoadContext), so they stop on the same values.
 func CheckMounts(ctx *generate.WorkspaceContext) error {
 	home := "/home/" + ctx.Username()
 	rc := path.Clean(home + "/" + ctx.RCFilePath())
-	entries := collectMounts(ctx, plugin.GetVolumes(ctx.EnabledPlugins(), ctx.Plugins))
+	pluginVols := plugin.GetVolumes(ctx.EnabledPlugins(), ctx.Plugins)
+	entries := collectMounts(ctx, pluginVols)
 	var errs []config.FieldError
 	for _, v := range entries {
 		if v.kind != kindVolume {
@@ -118,6 +120,9 @@ func CheckMounts(ctx *generate.WorkspaceContext) error {
 		}
 	}
 	errs = append(errs, checkMountOverlaps(entries)...)
+	// Generate warns about merged volumes; a nil sink keeps gen from warning twice.
+	_, volErrs := planVolumes(ctx, pluginVols, entries, nil)
+	errs = append(errs, volErrs...)
 	if len(errs) > 0 {
 		return &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
 	}
