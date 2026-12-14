@@ -11,8 +11,11 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"syscall"
 	"time"
 
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
@@ -32,7 +35,7 @@ const (
 //	project (<project>/.cocoon/plugins) > user (~/.cocoon/plugins) > embedded
 //
 // Same-id directories are not merged: the highest-priority layer wins
-// completely. The empty/absent layers are skipped silently. The receiver
+// completely. Absent layers are skipped (see [NewLayeredFS]). The receiver
 // implements [fs.FS] and [fs.ReadDirFS] so it can be passed directly to
 // [fs.WalkDir].
 type LayeredFS struct {
@@ -41,7 +44,29 @@ type LayeredFS struct {
 	layers []layeredEntry
 	// sources maps a top-level plugin id to the layer name that owns it.
 	sources map[string]string
+	// notDirs holds the owned ids whose entry is not a plugin directory.
+	notDirs map[string]notDirEntry
 }
+
+// notDirEntry is an owned id's entry that is not a directory. target is the
+// link's target when the entry is a symlink; broken is set when that target
+// cannot be opened.
+type notDirEntry struct {
+	target string
+	broken bool
+}
+
+// LayerError says which layer directory cannot be read and what to do. Code is
+// an i18n catalog key rendered with Args.
+type LayerError struct {
+	Code string
+	Args []any
+}
+
+func (e *LayerError) Error() string { return e.Localize(i18n.English()) }
+
+// Localize renders the message in cat's language.
+func (e *LayerError) Localize(cat *i18n.Catalog) string { return cat.Msg(e.Code, e.Args...) }
 
 type layeredEntry struct {
 	name string
@@ -51,36 +76,52 @@ type layeredEntry struct {
 }
 
 // NewLayeredFS returns a LayeredFS overlaying project (highest) > user >
-// embedded. userDir / projectDir may be empty or refer to non-existent
-// directories; those layers are skipped. A layer owns each id whose entry is a
-// directory or a symlink that resolves to one, wherever the link points.
-func NewLayeredFS(embedded fs.FS, userDir, projectDir string) *LayeredFS {
+// embedded. userDir / projectDir may be empty, or name a path where nothing is
+// and whose nearest existing parent is a directory; those layers are skipped.
+// Any other layer path that is not a readable directory (a file, a broken
+// link, a parent that is a file) is a *LayerError.
+//
+// A layer owns each id whose entry is named like a plugin id
+// (config.IsValidPluginID), whatever the entry is: one that is not a directory
+// or a symlink resolving to one still hides lower layers, and loading it fails
+// with [NotDirectoryError] instead of silently using a lower layer.
+func NewLayeredFS(embedded fs.FS, userDir, projectDir string) (*LayeredFS, error) {
 	var layers []layeredEntry
-	if dir, ok := dirFSIfPresent(projectDir); ok {
-		layers = append(layers, layeredEntry{name: SourceProject, fsys: dir, dir: projectDir})
-	}
-	if dir, ok := dirFSIfPresent(userDir); ok {
-		layers = append(layers, layeredEntry{name: SourceUser, fsys: dir, dir: userDir})
+	for _, c := range []struct{ name, dir string }{
+		{SourceProject, projectDir}, {SourceUser, userDir},
+	} {
+		dir, err := layerDirFS(c.dir)
+		if err != nil {
+			return nil, err
+		}
+		if dir != nil {
+			layers = append(layers, layeredEntry{name: c.name, fsys: dir, dir: c.dir})
+		}
 	}
 	layers = append(layers, layeredEntry{name: SourceEmbedded, fsys: embedded, dir: ""})
 
 	sources := make(map[string]string)
+	notDirs := make(map[string]notDirEntry)
 	for _, l := range layers {
 		ents, err := fs.ReadDir(l.fsys, ".")
 		if err != nil {
-			continue
+			if l.dir == "" {
+				return nil, fmt.Errorf("read the embedded plugin catalog: %w", err)
+			}
+			return nil, &LayerError{Code: "err_plugin_layer_unreadable", Args: []any{l.dir, pathErrCause(err)}}
 		}
 		for _, e := range ents {
-			if !e.IsDir() && !isLinkToDir(l.fsys, e) {
+			id := e.Name()
+			if _, claimed := sources[id]; claimed || !config.IsValidPluginID(id) {
 				continue
 			}
-			if _, claimed := sources[e.Name()]; claimed {
-				continue
+			sources[id] = l.name
+			if nd, isNotDir := entryNotDir(l, e); isNotDir {
+				notDirs[id] = nd
 			}
-			sources[e.Name()] = l.name
 		}
 	}
-	return &LayeredFS{layers: layers, sources: sources}
+	return &LayeredFS{layers: layers, sources: sources, notDirs: notDirs}, nil
 }
 
 // Source returns the layer name that owns the top-level plugin id, or "" if
@@ -134,12 +175,13 @@ func (l *LayeredFS) Sources() map[string]string {
 }
 
 // LogOverrides records one "plugin <id> overridden by <source>" note in sink
-// for every id whose winning layer is not the embedded catalog. sink may be
+// for every id whose winning layer is not the embedded catalog and whose entry
+// there is a plugin directory. sink may be
 // nil (no-op). Notes are recorded in stable id order.
 func (l *LayeredFS) LogOverrides(sink *warn.Sink) {
 	overridden := make([]string, 0, len(l.sources))
 	for id, src := range l.sources {
-		if src == SourceEmbedded {
+		if _, notDir := l.notDirs[id]; src == SourceEmbedded || notDir {
 			continue
 		}
 		overridden = append(overridden, id)
@@ -224,25 +266,100 @@ func (l *LayeredFS) readRoot() ([]fs.DirEntry, error) {
 	return out, nil
 }
 
-// isLinkToDir stats through the layer's fs.FS, which follows the link. A
-// broken link, a link loop or a link to a file is not a plugin directory.
-func isLinkToDir(fsys fs.FS, e fs.DirEntry) bool {
-	if e.Type()&fs.ModeSymlink == 0 {
-		return false
+// entryNotDir reports whether e is not a plugin directory: a directory or a
+// symlink that resolves to one, wherever the link points. fs.Stat through the
+// layer's fs.FS follows the link.
+func entryNotDir(l layeredEntry, e fs.DirEntry) (notDirEntry, bool) {
+	if e.IsDir() {
+		return notDirEntry{target: "", broken: false}, false
 	}
-	info, err := fs.Stat(fsys, e.Name())
-	return err == nil && info.IsDir()
+	if e.Type()&fs.ModeSymlink == 0 {
+		return notDirEntry{target: "", broken: false}, true
+	}
+	target, rerr := os.Readlink(filepath.Join(l.dir, e.Name()))
+	if rerr != nil {
+		target = rerr.Error()
+	}
+	info, err := fs.Stat(l.fsys, e.Name())
+	if err != nil {
+		return notDirEntry{target: target, broken: true}, true
+	}
+	if info.IsDir() {
+		return notDirEntry{target: "", broken: false}, false
+	}
+	return notDirEntry{target: target, broken: false}, true
 }
 
-func dirFSIfPresent(dir string) (fs.FS, bool) {
+// layerDirFS returns the layer at dir, or nil when the layer is absent: dir is
+// "", or nothing is there and its nearest existing parent is a directory.
+func layerDirFS(dir string) (fs.FS, error) {
 	if dir == "" {
-		return nil, false
+		return nil, nil //nolint:nilnil // no layer configured.
 	}
-	info, err := os.Stat(dir)
-	if err != nil || !info.IsDir() {
-		return nil, false
+	if _, err := os.Lstat(dir); err != nil {
+		return nil, missingLayer(dir, err)
 	}
-	return os.DirFS(dir), true
+	if code, arg := checkDir(dir); code != "" {
+		return nil, &LayerError{Code: "err_plugin_layer_" + code, Args: []any{dir, arg}}
+	}
+	return os.DirFS(dir), nil
+}
+
+// missingLayer explains a layer dir that Lstat cannot see (err) from its
+// nearest existing parent. The layer is absent (nil) only when nothing is there
+// and that parent is a directory; a parent that is a file or a broken link, or
+// that cannot be searched, would hide the layer without a word.
+func missingLayer(dir string, err error) error {
+	for p := dir; ; {
+		parent := filepath.Dir(p)
+		if parent == p {
+			return nil
+		}
+		if _, perr := os.Lstat(parent); perr != nil {
+			p, err = parent, perr
+			continue
+		}
+		if !isAbsent(err) {
+			return &LayerError{Code: "err_plugin_layer_parent_unreadable", Args: []any{dir, pathErrCause(err), parent}}
+		}
+		if code, arg := checkDir(parent); code != "" {
+			return &LayerError{Code: "err_plugin_layer_parent_" + code, Args: []any{dir, arg, parent}}
+		}
+		return nil
+	}
+}
+
+// isAbsent reports a path where nothing is: it, or a parent, does not exist
+// (ENOENT) or a parent is not a directory (ENOTDIR).
+func isAbsent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
+// checkDir returns "" when p, which exists, is a directory or a link to one.
+// Otherwise code is "not_dir", "broken_link" (arg: the link's target) or
+// "unreadable" (arg: the stat error).
+func checkDir(p string) (code string, arg any) {
+	info, err := os.Stat(p)
+	switch {
+	case err == nil && info.IsDir():
+		return "", nil
+	case err == nil:
+		return "not_dir", nil
+	}
+	if target, rerr := os.Readlink(p); rerr == nil {
+		return "broken_link", target
+	}
+	return "unreadable", pathErrCause(err)
+}
+
+// pathErrCause drops the *fs.PathError wrapper: the message names the path
+// itself, and os.DirFS reports it as ".".
+func pathErrCause(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err
+	}
+	return err
 }
 
 func firstSegment(p string) string {

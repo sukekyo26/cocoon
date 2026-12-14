@@ -36,7 +36,11 @@ func resolveLayered() (*plugin.LayeredFS, error) {
 		// is just absent.
 		return nil, clihelpers.FailureWrap(projErr, "err_pluginsrc_project_plugins_dir")
 	}
-	return plugin.NewLayeredFS(embedded, userDir, projectDir), nil
+	layered, err := plugin.NewLayeredFS(embedded, userDir, projectDir)
+	if err != nil {
+		return nil, clihelpers.FailureWrap(err, "")
+	}
+	return layered, nil
 }
 
 // projectPluginsDir returns ErrWorkspaceNotFound when discovery walks all
@@ -58,8 +62,12 @@ func projectPluginsDir() (string, error) {
 }
 
 // loadPluginFromLayer returns fs.ErrNotExist (wrapped) for unknown ids, and the
-// same ErrFailure message gen gives when the id's directory lacks plugin.toml.
+// same ErrFailure message gen gives when the id's entry is not a directory or
+// lacks plugin.toml.
 func loadPluginFromLayer(layered *plugin.LayeredFS, id string) (*plugin.Plugin, error) {
+	if code, args, ok := plugin.NotDirectoryError(layered, id); ok {
+		return nil, clihelpers.FailureErr(code, args...)
+	}
 	body, err := fs.ReadFile(layered, id+"/plugin.toml")
 	if errors.Is(err, fs.ErrNotExist) && layered.PluginDir(id) != "" {
 		code, args := plugin.MissingPluginError(layered, id)

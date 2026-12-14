@@ -171,3 +171,39 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 		t.Errorf("Dockerfile lacks the linked plugin's install script:\n%s", body)
 	}
 }
+
+// TestGen_NotDirectoryProjectPlugin pins that gen stops, naming the entry, when
+// the project layer holds a file named like an enabled built-in plugin, and
+// writes nothing.
+//
+//nolint:paralleltest // t.Setenv / t.Chdir.
+func TestGen_NotDirectoryProjectPlugin(t *testing.T) {
+	work := t.TempDir()
+	t.Setenv("HOME", filepath.Join(work, "home"))
+	pinEnglish(t)
+	t.Chdir(work)
+	ws := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`, 1)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	layerDir := filepath.Join(work, ".cocoon", "plugins")
+	if err := os.MkdirAll(layerDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(work, "nowhere"), filepath.Join(layerDir, "go")); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	err := gencli.NewCommand(&stdout, &stderr).Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure\n%s%s", err, stdout.String(), stderr.String())
+	}
+	want := filepath.Join(layerDir, "go") + " links to " + filepath.Join(work, "nowhere") +
+		`, which cannot be opened, so it hides the built-in plugin "go"`
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %q, want %q", err.Error(), want)
+	}
+	if _, serr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(serr, os.ErrNotExist) {
+		t.Errorf(".devcontainer exists after a failed gen: %v", serr)
+	}
+}

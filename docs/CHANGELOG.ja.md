@@ -8,6 +8,19 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- プロジェクトかユーザーのプラグインの層で、プラグインのディレクトリでない物を
+  黙って無視していたのを修正。plugin id の名前のファイル・切れたシンボリックリンク・
+  ファイルへのリンク（`.cocoon/plugins/go`、`~/.cocoon/plugins/go`）があると、
+  `cocoon gen`・`cocoon lock`・`cocoon plugin show`・`pin` がその場所と直し方を言って
+  止まり、`cocoon plugin list` はその id の行に理由を出す。これまでは同じ id の
+  組み込みかユーザーのプラグインが何も言わずに使われていた。`.cocoon/plugins`・
+  `~/.cocoon/plugins`（または親の `.cocoon`）がファイル・切れたシンボリックリンク・
+  読めないとき、またはそこまでの親のディレクトリ（`$HOME` など）の中を見られないときも、
+  層が無いことにせず、これらのコマンドが直す場所を言って止まる。`.DS_Store`・
+  `README.md`・`.git` ディレクトリなど plugin id でない名前は無視し、`.git`
+  ディレクトリが `cocoon plugin list` に出たり、`cocoon gen` で
+  「プラグイン .git は user によって上書きされます」と出たりしなくなった。
+
 - `~/.config` がボリューム（`starship`・`github-cli`・`android-studio` のプラグイン、
   または `[volumes]` の項）のとき、fish に作り直したイメージのシェルの設定
   （`[container.shell]` の aliases・env とプラグインの rc の行）が届かず、最初の

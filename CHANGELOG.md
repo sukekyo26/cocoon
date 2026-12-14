@@ -8,6 +8,20 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix a project or user plugin layer silently ignoring an entry that is not a
+  plugin directory. A file, a broken symlink or a symlink to a file named like
+  a plugin id (`.cocoon/plugins/go`, `~/.cocoon/plugins/go`) now stops
+  `cocoon gen`, `cocoon lock`, `cocoon plugin show` and `pin` with the entry and
+  what to do, and `cocoon plugin list` shows the reason on that id's row.
+  Before, a built-in or user plugin of the same id was used without a word.
+  `.cocoon/plugins` or `~/.cocoon/plugins` (or its parent `.cocoon`) that is a
+  file, a broken symlink or cannot be read, or a parent directory on its path
+  that cannot be searched (such as `$HOME`), now stops these commands too and
+  names the path to fix, instead of being treated as absent. Names that are not plugin ids, such as
+  `.DS_Store`, `README.md` or a `.git` directory, are ignored, and a `.git`
+  directory no longer shows up in `cocoon plugin list` or as
+  `plugin .git overridden by user` in `cocoon gen`.
+
 - Fix fish not picking up a rebuilt image's shell setup when `~/.config` is a
   volume (the `starship`, `github-cli` and `android-studio` plugins, or a
   `[volumes]` entry): `[container.shell]` aliases and env and the plugins' rc

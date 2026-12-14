@@ -42,7 +42,13 @@ Plugins are read from a layered filesystem that resolves
 | embedded | `internal/plugin/catalog/<id>/` (in the cocoon source repo, compiled into the binary via `go:embed`) | shipped inside the binary; **not present on a single-binary install** |
 
 A project or user plugin directory may be a symlink to a directory
-anywhere on disk. Same-id directories are **not merged**: the highest-priority layer
+anywhere on disk. Only an entry named like a plugin id (lowercase letters,
+digits and `-`, starting with a letter) claims that id; other names such as
+`.DS_Store`, `README.md` or `.git` are ignored. An entry named like an id that
+is not a directory (a file, a broken symlink, a symlink to a file) still hides
+the lower layers' plugin of that id, and the commands that load it stop and
+name it. The layer directory itself, and its parent `.cocoon`, must be absent
+or a directory (a symlink to one is fine). Same-id directories are **not merged**: the highest-priority layer
 wins completely. Inspect what wins with `cocoon plugin list` (the
 `SOURCE` column shows the layer) and `cocoon plugin show <id>`.
 
