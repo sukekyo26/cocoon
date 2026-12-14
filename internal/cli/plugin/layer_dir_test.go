@@ -138,3 +138,101 @@ func TestPluginShowList_SymlinkedPluginDir(t *testing.T) {
 		})
 	}
 }
+
+// TestPluginShowPinList_NotDirectoryEntry pins that a file named like a plugin
+// id in the project or user layer makes show and pin fail with the entry and
+// what it hides, and list show the reason on that id's row, instead of using
+// the built-in plugin.
+//
+//nolint:paralleltest // t.Setenv / t.Chdir.
+func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
+	const want = `is not a directory, so it hides the built-in plugin "go"`
+	for _, layer := range []string{"project", "user"} {
+		t.Run(layer, func(t *testing.T) {
+			home := withIsolatedHome(t)
+			work := t.TempDir()
+			seedWorkspace(t, work, "[plugins]\nenable = []\n")
+			layerDir := filepath.Join(work, ".cocoon", "plugins")
+			if layer == "user" {
+				layerDir = filepath.Join(home, ".cocoon", "plugins")
+			}
+			if err := os.MkdirAll(layerDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+				t.Fatal(err)
+			}
+			entry := filepath.Join(layerDir, "go")
+			if err := os.WriteFile(entry, []byte("x\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(work)
+			for _, args := range [][]string{{"show", "go"}, {"pin", "go", "1.23.4"}} {
+				out, err := runPluginCmd(t, args...)
+				if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+					t.Fatalf("%v: err = %v, want ErrFailure (exit 1)\n%s", args, err, out)
+				}
+				if !strings.Contains(err.Error(), entry+" "+want) {
+					t.Errorf("%v: err = %q, want %q", args, err.Error(), entry+" "+want)
+				}
+			}
+			out, err := runPluginCmd(t, "list", "--source", layer)
+			if err != nil {
+				t.Fatalf("list: %v\n%s", err, out)
+			}
+			if !strings.Contains(out, entry+" "+want) {
+				t.Errorf("list --source %s missing %q:\n%s", layer, entry+" "+want, out)
+			}
+		})
+	}
+}
+
+// TestPluginShowList_StrayFilesInLayer pins that files not named like a plugin
+// id (.DS_Store, README.md) leave the layer empty and the built-in plugin used.
+//
+//nolint:paralleltest // t.Setenv / t.Chdir.
+func TestPluginShowList_StrayFilesInLayer(t *testing.T) {
+	withIsolatedHome(t)
+	work := t.TempDir()
+	seedWorkspace(t, work, "[plugins]\nenable = []\n")
+	layerDir := filepath.Join(work, ".cocoon", "plugins")
+	if err := os.MkdirAll(filepath.Join(layerDir, ".git"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	for _, name := range []string{".DS_Store", "README.md"} {
+		if err := os.WriteFile(filepath.Join(layerDir, name), []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(work)
+	out, err := runPluginCmd(t, "show", "go")
+	if err != nil || !strings.Contains(out, "source:       embedded") {
+		t.Fatalf("show go: err = %v, want the built-in plugin:\n%s", err, out)
+	}
+	out, err = runPluginCmd(t, "list", "--source", "project")
+	if err != nil {
+		t.Fatalf("list: %v\n%s", err, out)
+	}
+	if lines := strings.Split(strings.TrimSpace(out), "\n"); len(lines) != 1 {
+		t.Errorf("list --source project = %q, want only the header", out)
+	}
+}
+
+// TestPluginShow_LayerParentIsFile pins that ~/.cocoon being a file stops show
+// with the path to fix instead of reading no user layer.
+//
+//nolint:paralleltest // t.Setenv / t.Chdir.
+func TestPluginShow_LayerParentIsFile(t *testing.T) {
+	home := withIsolatedHome(t)
+	work := t.TempDir()
+	seedWorkspace(t, work, "[plugins]\nenable = []\n")
+	parent := filepath.Join(home, ".cocoon")
+	if err := os.WriteFile(parent, []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(work)
+	out, err := runPluginCmd(t, "show", "go")
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure\n%s", err, out)
+	}
+	if want := parent + " is not a directory, so the plugin directory " + filepath.Join(parent, "plugins"); !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %q, want %q", err.Error(), want)
+	}
+}

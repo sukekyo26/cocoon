@@ -80,7 +80,10 @@ func LoadWorkspaceContext(wsPath string) (*generate.WorkspaceContext, error) {
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	layered := plugin.NewLayeredFS(embedded, userDir, plugin.ProjectPluginsDir(wsPath))
+	layered, err := plugin.NewLayeredFS(embedded, userDir, plugin.ProjectPluginsDir(wsPath))
+	if err != nil {
+		return nil, clihelpers.FailureWrap(err, "")
+	}
 	// Record "plugin overridden by <source>" notices into the same sink the
 	// loader fills, so DrainWarnings surfaces them.
 	sink := warn.New()

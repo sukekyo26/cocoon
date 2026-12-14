@@ -73,7 +73,7 @@ func TestNewLayeredFS_PriorityOrder(t *testing.T) {
 	userDir := writeUserOverlay(t)
 	projectDir := writeProjectOverlay(t)
 
-	layered := plugin.NewLayeredFS(embedded, userDir, projectDir)
+	layered := newLayered(t, embedded, userDir, projectDir)
 
 	want := map[string]string{
 		"alpha": plugin.SourceProject, // project beats user (absent here) and embedded
@@ -93,7 +93,7 @@ func TestLayeredFS_PluginDir(t *testing.T) {
 	t.Parallel()
 	userDir := writeUserOverlay(t)
 	projectDir := writeProjectOverlay(t)
-	layered := plugin.NewLayeredFS(makeEmbedded(), userDir, projectDir)
+	layered := newLayered(t, makeEmbedded(), userDir, projectDir)
 	want := map[string]string{
 		"alpha": filepath.Join(projectDir, "alpha"),
 		"bravo": filepath.Join(userDir, "bravo"),
@@ -105,7 +105,7 @@ func TestLayeredFS_PluginDir(t *testing.T) {
 			t.Errorf("PluginDir(%q) = %q, want %q", id, got, dir)
 		}
 	}
-	if got := plugin.NewLayeredFS(makeEmbedded(), "", "").PluginDir("alpha"); got != "" {
+	if got := newLayered(t, makeEmbedded(), "", "").PluginDir("alpha"); got != "" {
 		t.Errorf("PluginDir(embedded alpha) = %q, want \"\"", got)
 	}
 }
@@ -124,7 +124,7 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	layered := plugin.NewLayeredFS(makeEmbedded(), "", projectDir)
+	layered := newLayered(t, makeEmbedded(), "", projectDir)
 	_, err := plugin.LoadEnabledFromFS(layered, []string{"foo"}, "", "")
 	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "plugin.toml")) {
 		t.Fatalf("err = %v, want it to name %s", err, filepath.Join(dir, "plugin.toml"))
@@ -134,7 +134,7 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 func TestNewLayeredFS_OnlyEmbeddedWhenOverlaysAbsent(t *testing.T) {
 	t.Parallel()
 
-	layered := plugin.NewLayeredFS(makeEmbedded(), "", "")
+	layered := newLayered(t, makeEmbedded(), "", "")
 	for _, id := range []string{"alpha", "bravo"} {
 		if got := layered.Source(id); got != plugin.SourceEmbedded {
 			t.Errorf("Source(%q) = %q, want embedded", id, got)
@@ -147,7 +147,7 @@ func TestLayeredFS_OpenAndReadDirRouteToWinningLayer(t *testing.T) {
 
 	embedded := makeEmbedded()
 	userDir := writeUserOverlay(t)
-	layered := plugin.NewLayeredFS(embedded, userDir, "")
+	layered := newLayered(t, embedded, userDir, "")
 
 	// bravo/install.sh must come from the user overlay, not the embedded one.
 	body, err := fs.ReadFile(layered, "bravo/install.sh")
@@ -237,7 +237,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 			"alpha/plugin.toml": &fstest.MapFile{Data: []byte("# alpha embedded\n")},
 			"alpha/install.sh":  &fstest.MapFile{Data: []byte("echo alpha\n"), Mode: 0o755},
 		}
-		layered := plugin.NewLayeredFS(embedded, userDir, "")
+		layered := newLayered(t, embedded, userDir, "")
 
 		if got := layered.Source("multi"); got != plugin.SourceUser {
 			t.Fatalf("Source(multi) = %q, want user", got)
@@ -289,7 +289,7 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		writePluginDir(t, projectDir, "multi", map[string]string{
 			"plugin.toml": methodOverlayTOML,
 		})
-		layered := plugin.NewLayeredFS(fstest.MapFS{}, userDir, projectDir)
+		layered := newLayered(t, fstest.MapFS{}, userDir, projectDir)
 
 		if got := layered.Source("multi"); got != plugin.SourceProject {
 			t.Fatalf("Source(multi) = %q, want project", got)
@@ -357,7 +357,7 @@ func makeThreePluginLayered(t *testing.T) *plugin.LayeredFS {
 	t.Helper()
 	embedded := makeEmbedded() // alpha, bravo
 	userDir := writeUserOverlay(t)
-	return plugin.NewLayeredFS(embedded, userDir, "") // adds delta
+	return newLayered(t, embedded, userDir, "") // adds delta
 }
 
 func TestLayeredFS_OpenRootReturnsSyntheticDir(t *testing.T) {
@@ -542,7 +542,7 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 	embedded := makeEmbedded()
 	userDir := writeUserOverlay(t)
 	projectDir := writeProjectOverlay(t)
-	layered := plugin.NewLayeredFS(embedded, userDir, projectDir)
+	layered := newLayered(t, embedded, userDir, projectDir)
 
 	sink := warn.New()
 	layered.LogOverrides(sink)
@@ -611,7 +611,7 @@ func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
 					}
 				}
 			}
-			layered := plugin.NewLayeredFS(makeEmbedded(), dirs["user"], dirs["project"])
+			layered := newLayered(t, makeEmbedded(), dirs["user"], dirs["project"])
 			out, err := plugin.LoadEnabledFromFS(layered, []string{tc.id}, "/work/cocoon.toml", "")
 			if tc.wantCode == "" {
 				if err != nil || out[tc.id] == nil {
@@ -639,8 +639,7 @@ func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
 
 // TestNewLayeredFS_SymlinkedPluginDir pins that a project or user layer owns an
 // id whose entry is a symlink resolving to a directory (even outside the layer,
-// or through another link), and that an entry resolving to anything else is
-// skipped like a regular file, without an error or a hang.
+// or through another link), and loads the plugin through it.
 func TestNewLayeredFS_SymlinkedPluginDir(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -655,22 +654,15 @@ func TestNewLayeredFS_SymlinkedPluginDir(t *testing.T) {
 		{name: "user link to a new id", id: "zulu", layer: "user", make: linkToPlugin, want: plugin.SourceUser},
 		{name: "user link hides built-in", id: "alpha", layer: "user", make: linkToPlugin, want: plugin.SourceUser},
 		{name: "link to a link to a directory", id: "zulu", layer: "project", make: linkToLinkToPlugin, want: plugin.SourceProject},
-		{name: "regular file", id: "alpha", layer: "project", make: regularFile, want: plugin.SourceEmbedded},
-		{name: "broken link", id: "alpha", layer: "project", make: brokenLink, want: plugin.SourceEmbedded},
-		{name: "link to a file", id: "alpha", layer: "project", make: linkToFile, want: plugin.SourceEmbedded},
-		{name: "link to itself", id: "zulu", layer: "project", make: selfLink, want: ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dirs := map[string]string{"project": t.TempDir(), "user": t.TempDir()}
 			tc.make(t, dirs[tc.layer], t.TempDir(), tc.id)
-			layered := plugin.NewLayeredFS(makeEmbedded(), dirs["user"], dirs["project"])
+			layered := newLayered(t, makeEmbedded(), dirs["user"], dirs["project"])
 			if got := layered.Source(tc.id); got != tc.want {
 				t.Fatalf("Source(%q) = %q, want %q", tc.id, got, tc.want)
-			}
-			if tc.want != plugin.SourceProject && tc.want != plugin.SourceUser {
-				return
 			}
 			if got, want := layered.PluginDir(tc.id), filepath.Join(dirs[tc.layer], tc.id); got != want {
 				t.Errorf("PluginDir(%q) = %q, want %q", tc.id, got, want)
@@ -725,4 +717,13 @@ func linkToFile(t *testing.T, layerDir, outside, id string) {
 func selfLink(t *testing.T, layerDir, _, id string) {
 	t.Helper()
 	symlink(t, id, filepath.Join(layerDir, id))
+}
+
+func newLayered(t *testing.T, embedded fs.FS, userDir, projectDir string) *plugin.LayeredFS {
+	t.Helper()
+	l, err := plugin.NewLayeredFS(embedded, userDir, projectDir)
+	if err != nil {
+		t.Fatalf("NewLayeredFS: %v", err)
+	}
+	return l
 }
