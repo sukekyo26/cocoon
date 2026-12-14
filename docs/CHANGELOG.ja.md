@@ -8,6 +8,11 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- `[[mounts]]` の target・`[home_files]` の項・ワークスペースが、ほかのマウント
+  （`[container].docker_socket` を含む）と同じ場所か、`~/.local`・`~/.cocoon`・
+  `~/.image-sync` のとき、`cocoon gen` と同じく `cocoon gen workspace`・
+  `cocoon lock`・`cocoon lock --check` も止まるよう変更。今までは通していた。
+
 - `[volumes]` の値が cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効な
   プラグインのボリューム（starship なら `~/.config/foo`）の中、`~/.image-sync`
   そのものかその中、シェルの rc ファイルのとき、拒むよう変更。`~/.local` の下の
