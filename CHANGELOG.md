@@ -8,6 +8,18 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Refuse `COMPOSE_*` names, `CONTAINER_SERVICE_NAME`, and (outside
+  `[container.env]` and `[install.env]`, which already refused them) `HOME`, `USER`,
+  `USERNAME` and `COCOON_*` in `[env]`, `[container.env]`,
+  `[container.shell.env]` and a plugin's `[install.env]`. Each of these
+  reaches the container's environment, where every `docker compose` run reads
+  `COMPOSE_*` ahead of a project's `.env`: with `COMPOSE_PROJECT_NAME` set,
+  another cocoon project started in the container took this container's
+  project name, and its `manage.sh clean` stopped and removed this container.
+  `COCOON_USER` in `[env]` kept the container from starting. To set a
+  `COMPOSE_*` name for one command, put it before the command. Sidecar
+  `[services.<name>.env]` is unchanged.
+
 - Stop `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, as
   `cocoon gen` does, on two volumes of the generated compose with one key or
   Docker volume name (a `[volumes]` key equal to `local`, `cocoon`, a
