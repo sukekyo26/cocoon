@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-14
+
 ### Added
 
 - Add `[install].refresh_volumes` to `plugin.toml`: a plugin lists the
@@ -1353,7 +1355,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/sukekyo26/cocoon/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/sukekyo26/cocoon/compare/v0.17.2...v0.18.0
