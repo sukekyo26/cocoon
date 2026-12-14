@@ -309,7 +309,7 @@ bash's environment for that step is composed from two sources:
 
 | Variable | Source | What it is |
 |---|---|---|
-| `RC_FILE`        | per-RUN env, always | Absolute path to the user's login-shell rc file (`/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `~/.config/fish/config.fish`). |
+| `RC_FILE`        | per-RUN env, always | Absolute path to the user's login-shell rc file (`/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `/home/<user>/.cocoonrc.fish`). It sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
 | `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
 | `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
 | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |

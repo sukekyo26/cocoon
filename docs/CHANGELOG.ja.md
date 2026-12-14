@@ -6,6 +6,17 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 修正
+
+- `~/.config` がボリューム（`starship`・`github-cli`・`android-studio` のプラグイン、
+  または `[volumes]` の項）のとき、fish に作り直したイメージのシェルの設定
+  （`[container.shell]` の aliases・env とプラグインの rc の行）が届かず、最初の
+  イメージが書いたままになる不具合を修正。cocoon は fish の rc を、どのボリュームの
+  外にもある `~/.cocoonrc.fish` に書き、`/etc/fish/config.fish` がユーザーのときに
+  それを読む。`~/.config` のボリュームが既にあるコンテナでは、fish は新しい rc の後に
+  前のイメージの `~/.config/fish/config.fish` も読み、古い値が勝つので、そのファイルを
+  消してください。
+
 ## [0.20.1] - 2026-12-14
 
 ### 追加
