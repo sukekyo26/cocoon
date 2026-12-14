@@ -720,6 +720,25 @@ func TestLock_NotDirectoryProjectPlugin(t *testing.T) {
 	require.NoFileExists(t, lockPath)
 }
 
+// TestLock_StopsOnEnvComposeName pins that lock and lock --check read the
+// config through the same validation as gen, so a COMPOSE_* name in [env]
+// stops them before cocoon.lock is written.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnEnvComposeName(t *testing.T) {
+	for _, args := range [][]string{nil, {"--check"}} {
+		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			proj := seedProjectExtra(t, "", "\n[env]\nCOMPOSE_PROJECT_NAME = \"outer\"\n", nil)
+			out, err := runLockCmd(t, args...)
+			require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+			require.Contains(t, err.Error(), "env.COMPOSE_PROJECT_NAME: COMPOSE_PROJECT_NAME is read by docker compose")
+			_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+			require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+		})
+	}
+}
+
 // TestLock_RejectsMethodsNotEnabled pins that cocoon lock stops on a
 // [plugins.methods] key missing from [plugins].enable and writes no lock.
 //

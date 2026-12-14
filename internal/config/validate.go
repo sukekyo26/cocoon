@@ -334,7 +334,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Ports != nil {
 		w.Ports.validate(a.At("ports"))
 	}
-	CheckMapKeys(a.At("env"), w.Env, rxEnvKey)
+	CheckContainerEnvKeys(a.At("env"), "[env]", w.Env, rxEnvKey)
 	if w.Apt != nil {
 		w.Apt.validate(a.At("apt"))
 	}
@@ -844,7 +844,7 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 		}
 	}
 	CheckMapKeys(a.At("aliases"), s.Aliases, rxAliasKey)
-	CheckMapKeys(a.At("env"), s.Env, rxShellEnvKey)
+	CheckContainerEnvKeys(a.At("env"), "[container.shell.env]", s.Env, rxShellEnvKey)
 	// Values flow verbatim into the Dockerfile heredoc that writes the shell
 	// rc (shellrc.RenderDockerfileBlock). $ / backtick stay legal so $HOME and
 	// $(cmd) expand, but an embedded newline would let the value forge a
@@ -854,14 +854,50 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 	CheckMapValues(a.At("env"), s.Env, "\n\r", shellValueHazard)
 }
 
-// EnvKeyReserved reports whether k cannot be a key of an env table that
-// becomes a Dockerfile ENV ([container.env] and a plugin's [install.env]):
-// HOME and USER belong to the container user, and COCOON_* and USERNAME are
-// set by cocoon. USERNAME is the Dockerfile ARG that the USER, WORKDIR and
-// RUN steps after those ENV lines read, and an ENV of the same name would
-// win over it.
+// EnvKeyReserved reports whether k is a name cocoon or the container user
+// sets, which no table that becomes the container's environment may set:
+// HOME and USER belong to the container user, and COCOON_*, USERNAME and
+// CONTAINER_SERVICE_NAME are set by cocoon. USERNAME is also the Dockerfile
+// ARG that the USER, WORKDIR and RUN steps after an ENV line read, and an ENV
+// of the same name would win over it.
 func EnvKeyReserved(k string) bool {
-	return k == "HOME" || k == "USER" || k == "USERNAME" || strings.HasPrefix(k, "COCOON_")
+	return k == "HOME" || k == "USER" || k == "USERNAME" || k == "CONTAINER_SERVICE_NAME" ||
+		strings.HasPrefix(k, "COCOON_")
+}
+
+// EnvKeyCompose reports whether docker compose reads k from its environment
+// (COMPOSE_*): a value set in the container reaches every docker compose run
+// there, and another project started from inside would take it as its own.
+func EnvKeyCompose(k string) bool {
+	return strings.HasPrefix(k, "COMPOSE_")
+}
+
+// containerEnvKeyIssue returns the code and args of the first rule k breaks as
+// a key of table, a table that becomes the container's environment, or "" when
+// it breaks none. A key of the wrong shape gets only the shape error.
+func containerEnvKeyIssue(k, table string, rx *regexp.Regexp) (string, []any) {
+	switch {
+	case !rx.MatchString(k):
+		return "err_field_map_key_pattern", []any{rx.String()}
+	case EnvKeyReserved(k):
+		return "err_field_env_key_reserved", []any{k, table}
+	case EnvKeyCompose(k):
+		return "err_field_env_key_compose", []any{k, table}
+	}
+	return "", nil
+}
+
+// CheckContainerEnvKeys records one error per key of env, a table that
+// becomes the container's environment ([env], [container.env],
+// [container.shell.env], a plugin's [install.env]), in sorted key order: a key
+// not matching rx, a name cocoon or the container user sets, or a COMPOSE_*
+// name.
+func CheckContainerEnvKeys(a *Accumulator, table string, env map[string]string, rx *regexp.Regexp) {
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		if code, args := containerEnvKeyIssue(k, table, rx); code != "" {
+			a.AddCode(code, args, k)
+		}
+	}
 }
 
 // validateContainerEnv checks [container.env], whose values land quoted in a
@@ -870,13 +906,13 @@ func EnvKeyReserved(k string) bool {
 func validateContainerEnv(a *Accumulator, env map[string]string) {
 	const hazard = "the value is written inside a double-quoted Dockerfile ENV, and the build rejects control characters"
 	for _, k := range slices.Sorted(maps.Keys(env)) {
+		if code, args := containerEnvKeyIssue(k, "[container.env]", rxEnvKey); code != "" {
+			a.AddCode(code, args, k)
+			continue
+		}
 		v := env[k]
 		bad := strings.IndexFunc(v, envUnsafeRune)
 		switch {
-		case !rxEnvKey.MatchString(k):
-			a.AddCode("err_field_map_key_pattern", []any{rxEnvKey.String()}, k)
-		case EnvKeyReserved(k):
-			a.AddCode("err_field_container_env_key_reserved", []any{k}, k)
 		case bad >= 0:
 			a.AddCode("err_field_map_value_unsafe_char", []any{rune(v[bad]), hazard}, k)
 		case rxEnvRuntimeVar.MatchString(v):

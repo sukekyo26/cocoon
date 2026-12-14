@@ -171,6 +171,41 @@ func TestGen_RejectsSkelPathDollar(t *testing.T) {
 	}
 }
 
+// TestGen_RejectsEnvComposeName pins that a COMPOSE_* name in [env] stops
+// cocoon gen at config validation, naming the table and the way out, before
+// anything under .devcontainer/ is written.
+func TestGen_RejectsEnvComposeName(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[env]\nCOMPOSE_PROJECT_NAME = \"outer\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	for _, want := range []string{"env.COMPOSE_PROJECT_NAME", "[env]", "before the command"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error missing %q: %q", want, err.Error())
+		}
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+	}
+}
+
 // TestGen_RejectsOptionsNotEnabled pins that a [plugins.options] key missing
 // from [plugins].enable stops cocoon gen at config validation, naming the
 // entry, before anything under .devcontainer/ is written.

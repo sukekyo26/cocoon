@@ -253,12 +253,7 @@ func (m *Metadata) validateArches(a *config.Accumulator) {
 
 func (i *Install) validate(a *config.Accumulator) {
 	if i.Env != nil {
-		config.CheckMapKeys(a.At("env"), i.Env, rxEnvKey)
-		for _, k := range slices.Sorted(maps.Keys(i.Env)) {
-			if config.EnvKeyReserved(k) {
-				a.AddCode("err_pval_install_env_key_reserved", []any{k}, "env", k)
-			}
-		}
+		config.CheckContainerEnvKeys(a.At("env"), "[install.env]", i.Env, rxEnvKey)
 		// Values are interpolated unquoted into a Dockerfile `ENV K="v"` line
 		// (dockerfile/plugins.go). $ stays legal so earlier ENV/ARG vars
 		// expand, but a newline or double-quote would break out of the line
