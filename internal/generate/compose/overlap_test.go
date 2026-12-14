@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -42,6 +44,10 @@ func overlapPlugins() map[string]*plugin.Plugin {
 		"gh": {
 			Metadata: plugin.Metadata{Name: "GH"},
 			Install:  plugin.Install{Volumes: []string{home(".config")}},
+		},
+		"bun": {
+			Metadata: plugin.Metadata{Name: "Bun"},
+			Install:  plugin.Install{Volumes: []string{home(".bun")}, RefreshVolumes: []string{home(".bun")}},
 		},
 	}
 }
@@ -365,7 +371,7 @@ func TestGenerate_MountsReplacePluginVolume(t *testing.T) {
 }
 
 // TestGenerate_AcceptsNestedAndDistinctMounts pins what stays silent: nested
-// mounts, a path that only shares a prefix, skel or RC under a volume, and a
+// mounts, a path that only shares a prefix, RC under a volume, and a
 // whole-home mount over cocoon's own mounts and a plugin volume.
 func TestGenerate_AcceptsNestedAndDistinctMounts(t *testing.T) {
 	t.Parallel()
@@ -388,10 +394,6 @@ func TestGenerate_AcceptsNestedAndDistinctMounts(t *testing.T) {
 		{name: "mounts-under-volumes", setup: func(ws *config.Workspace) {
 			ws.Volumes = map[string]string{"cfg": home(".cfg")}
 			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".cfg/gh")}}
-		}},
-		{name: "skel-under-volumes", setup: func(ws *config.Workspace) {
-			ws.Volumes = map[string]string{"vv": home(".v")}
-			ws.Container.Skel = []config.SkelEntry{{Source: "s/f", Target: ".v/f"}}
 		}},
 		{name: "skel-prefix-not-under-bind", setup: func(ws *config.Workspace) {
 			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".x")}}
@@ -585,5 +587,186 @@ func TestGenerate_RejectsVolumeOverHome(t *testing.T) {
 				t.Errorf("errors = %+v, want err_mount_volume_covers_home at volumes.data", errs)
 			}
 		})
+	}
+}
+
+// TestGenerate_RejectsVolumeOverSystemDir pins that a [volumes] value at or in
+// a dir the image build writes (/etc, /usr and the merged-usr links) is an
+// error, compared by whole path segments, and that the home keeps its own error.
+func TestGenerate_RejectsVolumeOverSystemDir(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, value, code, dir string
+	}{
+		{name: "etc", value: "/etc", code: "err_mount_volume_covers_system", dir: "/etc"},
+		{name: "etc-trailing-slash", value: "/etc/", code: "err_mount_volume_covers_system", dir: "/etc"},
+		{name: "etc-cocoon", value: "/etc/cocoon", code: "err_mount_volume_covers_system", dir: "/etc"},
+		{name: "etc-ssh", value: "/etc/ssh", code: "err_mount_volume_covers_system", dir: "/etc"},
+		{name: "usr", value: "/usr", code: "err_mount_volume_covers_system", dir: "/usr"},
+		{name: "usr-local-bin", value: "/usr/local/bin", code: "err_mount_volume_covers_system", dir: "/usr"},
+		{name: "bin", value: "/bin", code: "err_mount_volume_covers_system", dir: "/bin"},
+		{name: "sbin", value: "/sbin", code: "err_mount_volume_covers_system", dir: "/sbin"},
+		{name: "lib", value: "/lib/x", code: "err_mount_volume_covers_system", dir: "/lib"},
+		{name: "lib64", value: "/lib64", code: "err_mount_volume_covers_system", dir: "/lib64"},
+		{name: "home", value: "/home/" + dollarUser, code: "err_mount_volume_covers_home"},
+		{name: "etc-prefix", value: "/etcx"},
+		{name: "usr-prefix", value: "/usrdata"},
+		{name: "usr-segment-elsewhere", value: "/opt/usr"},
+		{name: "var-lib-docker", value: "/var/lib/docker"},
+		{name: "srv", value: "/srv/data"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			ws.Volumes = map[string]string{"data": tc.value}
+			r := runOverlap(t, ws, "")
+			if tc.code == "" {
+				if r.err != nil {
+					t.Fatalf("Generate() error = %v, want nil", r.err)
+				}
+				return
+			}
+			errs := fieldErrors(t, r.err)
+			if len(errs) != 1 || !hasFieldError(errs, tc.code, "volumes.data") {
+				t.Fatalf("errors = %+v, want one %s at volumes.data", errs, tc.code)
+			}
+			if tc.dir != "" && (len(errs[0].Args) != 2 || errs[0].Args[1] != tc.dir) {
+				t.Errorf("args = %v, want the system dir %s second", errs[0].Args, tc.dir)
+			}
+		})
+	}
+}
+
+// TestGenerate_WarnsSkelInVolume pins the warning for a skel file that a
+// named volume not refreshed from the image holds: the deepest volume over the
+// target decides, the refresh set is read by path, and a volume below a skel
+// directory warns only for a path the skel source holds.
+func TestGenerate_WarnsSkelInVolume(t *testing.T) {
+	t.Parallel()
+	buildDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(buildDir, "s", "cfg", "foo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	type want struct {
+		label, labelArg, path, seeded string
+		index                         int
+	}
+	skel := func(entries ...string) []config.SkelEntry {
+		var out []config.SkelEntry
+		for i, tgt := range entries {
+			out = append(out, config.SkelEntry{Source: "s/" + strconv.Itoa(i), Target: tgt})
+		}
+		return out
+	}
+	cases := []struct {
+		name  string
+		setup func(ws *config.Workspace)
+		want  *want
+	}{
+		{name: "volumes", want: &want{warn.VolLabelWorkspace, "tool", "/home/u/.my-tool", "~/.my-tool/a", 0}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"tool": home(".my-tool")}
+			ws.Container.Skel = skel(".my-tool/a")
+		}},
+		{name: "volumes-literal-user", want: &want{warn.VolLabelWorkspace, "tool", "/home/u/.my-tool", "~/.my-tool/a", 0}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"tool": "/home/u/.my-tool/"}
+			ws.Container.Skel = skel(".my-tool/a")
+		}},
+		{name: "second-entry", want: &want{warn.VolLabelWorkspace, "tool", "/home/u/.my-tool", "~/.my-tool", 1}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"tool": home(".my-tool")}
+			ws.Container.Skel = skel(".gitconfig", ".my-tool")
+		}},
+		{name: "plugin-volume", want: &want{warn.VolLabelPlugin, "GH", "/home/u/.config", "~/.config/starship.toml", 0}, setup: func(ws *config.Workspace) {
+			ws.Plugins.Enable = []string{"gh"}
+			ws.Container.Skel = skel(".config/starship.toml")
+		}},
+		{name: "cocoon-volume", want: &want{warn.VolLabelCocoon, "cocoon", "/home/u/.cocoon", "~/.cocoon/x", 0}, setup: func(ws *config.Workspace) {
+			ws.Container.Skel = skel(".cocoon/x")
+		}},
+		{name: "volume-in-local", want: &want{warn.VolLabelWorkspace, "x", "/home/u/.local/share/x", "~/.local/share/x/b", 0}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"x": home(".local/share/x")}
+			ws.Container.Skel = skel(".local/share/x/b")
+		}},
+		{name: "refresh-path-without-plugin", want: &want{warn.VolLabelWorkspace, "b", "/home/u/.bun", "~/.bun/x", 0}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"b": home(".bun")}
+			ws.Container.Skel = skel(".bun/x")
+		}},
+		{name: "volume-below-skel-dir", want: &want{warn.VolLabelWorkspace, "f", "/home/u/.config2/foo", "~/.config2/foo", 0}, setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"f": home(".config2/foo")}
+			ws.Container.Skel = []config.SkelEntry{{Source: "s/cfg", Target: ".config2"}}
+		}},
+		{name: "volume-below-skel-dir-not-in-source", setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"f": home(".config2/bar")}
+			ws.Container.Skel = []config.SkelEntry{{Source: "s/cfg", Target: ".config2"}}
+		}},
+		{name: "local", setup: func(ws *config.Workspace) {
+			ws.Container.Skel = skel(".local/share/b")
+		}},
+		{name: "refresh-plugin", setup: func(ws *config.Workspace) {
+			ws.Plugins.Enable = []string{"bun"}
+			ws.Container.Skel = skel(".bun/x")
+		}},
+		{name: "volumes-merged-with-refresh-plugin", setup: func(ws *config.Workspace) {
+			ws.Plugins.Enable = []string{"bun"}
+			ws.Volumes = map[string]string{"b": home(".bun")}
+			ws.Container.Skel = skel(".bun/x")
+		}},
+		{name: "prefix-not-parent", setup: func(ws *config.Workspace) {
+			ws.Volumes = map[string]string{"tool": home(".my-tool")}
+			ws.Container.Skel = skel(".my-toolx/a")
+		}},
+		{name: "outside-every-volume", setup: func(ws *config.Workspace) {
+			ws.Plugins.Enable = []string{"gh"}
+			ws.Container.Skel = skel(".gitconfig")
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			tc.setup(ws)
+			r := runOverlap(t, ws, buildDir)
+			if r.err != nil {
+				t.Fatalf("Generate() error = %v, want nil", r.err)
+			}
+			var got []warn.Warning
+			for _, w := range r.warns {
+				if w.Code == warn.SkelInVolume {
+					got = append(got, w)
+				}
+			}
+			if tc.want == nil {
+				if len(got) != 0 {
+					t.Fatalf("warnings = %+v, want no %s", got, warn.SkelInVolume)
+				}
+				return
+			}
+			if len(got) != 1 {
+				t.Fatalf("warnings = %+v, want one %s", r.warns, warn.SkelInVolume)
+			}
+			wantArgs := []any{warn.Reason(tc.want.label, tc.want.labelArg), tc.want.path, tc.want.index, tc.want.seeded}
+			if !reflect.DeepEqual(got[0].Args, wantArgs) {
+				t.Errorf("args = %#v, want %#v", got[0].Args, wantArgs)
+			}
+		})
+	}
+}
+
+// TestGenerate_SkelUnderBindDoesNotAlsoWarn pins that a skel file under a bind
+// keeps the bind error alone, without the volume warning.
+func TestGenerate_SkelUnderBindDoesNotAlsoWarn(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.Container.Skel = []config.SkelEntry{{Source: "s/a", Target: ".cocoon/x"}}
+	ws.Mounts = []config.Mount{{Source: "/a", Target: home(".cocoon/x")}}
+	r := runOverlap(t, ws, "")
+	errs := fieldErrors(t, r.err)
+	if !hasFieldError(errs, "err_mount_skel_hidden", "container.skel.0.target") {
+		t.Fatalf("errors = %+v, want err_mount_skel_hidden", errs)
+	}
+	for _, w := range r.warns {
+		if w.Code == warn.SkelInVolume {
+			t.Errorf("warnings = %+v, want no %s next to the bind error", r.warns, warn.SkelInVolume)
+		}
 	}
 }

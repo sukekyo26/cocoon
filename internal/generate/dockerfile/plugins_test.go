@@ -1281,12 +1281,12 @@ func TestCollectImageSyncDirs(t *testing.T) {
 		"b": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x"}}},
 		"c": {Install: plugin.Install{Volumes: []string{"/home/${USERNAME}/.c"}}},
 	}
-	got := collectImageSyncDirs(plugins, []string{"b", "missing", "a", "c"})
+	got := ImageSyncDirs(plugins, []string{"b", "missing", "a", "c"})
 	if want := []string{".local", ".x", "go"}; !slices.Equal(got, want) {
-		t.Errorf("collectImageSyncDirs = %v, want %v", got, want)
+		t.Errorf("ImageSyncDirs = %v, want %v", got, want)
 	}
-	if got := collectImageSyncDirs(nil, nil); !slices.Equal(got, []string{".local"}) {
-		t.Errorf("collectImageSyncDirs(nil, nil) = %v, want [.local]", got)
+	if got := ImageSyncDirs(nil, nil); !slices.Equal(got, []string{".local"}) {
+		t.Errorf("ImageSyncDirs(nil, nil) = %v, want [.local]", got)
 	}
 }
 

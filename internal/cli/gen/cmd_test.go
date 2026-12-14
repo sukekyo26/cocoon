@@ -1324,3 +1324,74 @@ func TestGen_RejectsVolumeOverHome(t *testing.T) {
 		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
 	}
 }
+
+// TestGen_RejectsVolumeOverSystemDir pins that a [volumes] value in a system
+// dir the image build writes stops gen before any file is written, naming the
+// entry, the value and the dir.
+func TestGen_RejectsVolumeOverSystemDir(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[volumes]\netc = \"/etc/cocoon\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "volumes.etc: /etc/cocoon is /etc or inside it") {
+		t.Errorf("error does not name the entry, value and dir: %q", err.Error())
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+	}
+}
+
+// TestGen_WarnsSkelInVolume pins that a skel file in a [volumes] dir is a
+// warning on stderr, and gen still writes the files.
+func TestGen_WarnsSkelInVolume(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(work, "skel"), 0o755); err != nil {
+		t.Fatalf("mkdir skel: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "skel", "a"), []byte("one\n"), 0o600); err != nil {
+		t.Fatalf("write skel: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	toml := minimalWorkspaceTOML + "\n[[container.skel]]\nsource = \"skel/a\"\ntarget = \".my-tool/a\"\n\n[volumes]\ntool = \"/home/${USERNAME}/.my-tool\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(toml), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen: %v\nstderr: %s", err, stderr.String())
+	}
+	want := "the named volume of config volume 'tool' (/home/alice/.my-tool) holds what [[container.skel]][0] seeds at ~/.my-tool/a"
+	if !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr = %q, want it to contain %q", stderr.String(), want)
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer", "docker-compose.yml")); statErr != nil {
+		t.Errorf("docker-compose.yml not written: %v", statErr)
+	}
+}

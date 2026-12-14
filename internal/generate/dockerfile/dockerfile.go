@@ -493,7 +493,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		FragmentChecks:         buildFragmentChecks(preUser != "", postPlugins != "", ctx.Username()),
 		CocoonWorkspace:        cocoonWorkspace,
 		CocoonBindPaths:        strings.Join(bindPaths, ":"),
-		ImageSyncDirs:          strings.Join(collectImageSyncDirs(opts.Plugins, enabled), " "),
+		ImageSyncDirs:          strings.Join(ImageSyncDirs(opts.Plugins, enabled), " "),
 		WorkspaceDir:           ctx.WS.Workspace.DirOrDefault(),
 		SudoPasswordSetup:      buildSudoPasswordSetup(ctx),
 		PluginPathRCLine:       pathRCLine,
