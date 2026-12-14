@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -17,7 +18,7 @@ import (
 // the decoder reports the syntax error. The error is a *ValidationError in the
 // same "unknown fields" form as the decoder's.
 func CheckNameCase(path string, data []byte, v any) error {
-	w := nameCaseWalker{data: data, fields: map[reflect.Type]structNames{}, misses: nil, parseErr: false}
+	w := nameCaseWalker{data: data, fields: map[reflect.Type]structNames{}, lines: nil, starts: nil, misses: nil, parseErr: false}
 	w.walk(reflect.TypeOf(v))
 	if w.parseErr || len(w.misses) == 0 {
 		return nil
@@ -42,6 +43,8 @@ type structNames struct {
 
 type nameCaseWalker struct {
 	data     []byte
+	lines    []string // split on the first miss, "\r" trimmed
+	starts   []int    // byte offset of each line in data
 	fields   map[reflect.Type]structNames
 	misses   []string
 	parseErr bool
@@ -194,13 +197,20 @@ func tomlFieldName(f reflect.StructField) (name string, embed reflect.Type, ok b
 // context renders the decoder's error layout: up to 3 lines around the key
 // with the key underlined and msg after it.
 func (w *nameCaseWalker) context(r unstable.Range, msg string) string {
-	off := int(r.Offset)
-	errIdx := strings.Count(string(w.data[:off]), "\n")
-	col := off - (strings.LastIndexByte(string(w.data[:off]), '\n') + 1) + 1
-	lines := strings.Split(string(w.data), "\n")
-	for i, l := range lines {
-		lines[i] = strings.TrimSuffix(l, "\r")
+	if w.lines == nil {
+		w.lines = strings.Split(string(w.data), "\n")
+		w.starts = make([]int, len(w.lines))
+		for i := 1; i < len(w.lines); i++ {
+			w.starts[i] = w.starts[i-1] + len(w.lines[i-1]) + 1
+		}
+		for i, l := range w.lines {
+			w.lines[i] = strings.TrimSuffix(l, "\r")
+		}
 	}
+	lines := w.lines
+	off := int(r.Offset)
+	errIdx := sort.SearchInts(w.starts, off+1) - 1
+	col := off - w.starts[errIdx] + 1
 	const window = 3
 	first := max(errIdx-window, 0)
 	last := min(errIdx+window, len(lines)-1)

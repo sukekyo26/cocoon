@@ -202,6 +202,13 @@ func TestUpsertPinEnableForms(t *testing.T) {
 			wantErr: plugin.ErrPinWriteVerify,
 		},
 		{name: "refuse_legacy_versions_dotted", seed: "[plugins]\nenable = [\"go\"]\nversions.go = \"=1.22.5\"\n", wantErr: plugin.ErrLegacyPluginVersions},
+		// Versions is toml:"-", so CheckNameCase leaves it to gen's decoder;
+		// the rewriter must not fold it onto the legacy [plugins.versions].
+		{
+			name: "upper_case_versions_is_another_table",
+			seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.Versions]\ngo = \"=1.22.5\"\n",
+			want: "[plugins]\nenable = [\"lazygit=0.44.1\"]\n\n[plugins.Versions]\ngo = \"=1.22.5\"\n",
+		},
 	})
 }
 

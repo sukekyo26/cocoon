@@ -235,7 +235,7 @@ func pathHasPrefix(path []string, prefix ...string) bool {
 		return false
 	}
 	for i, p := range prefix {
-		if !strings.EqualFold(path[i], p) {
+		if path[i] != p {
 			return false
 		}
 	}
