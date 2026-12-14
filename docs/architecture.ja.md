@@ -31,7 +31,7 @@ flowchart LR
 
 `cocoon init` がユーザーを対話フォームで誘導して設定ファイルを書き出し、`cocoon gen` がそれを Docker / VS Code どちらでも使える `.devcontainer/` ディレクトリに変換します。
 
-再現性のため、両者の間に任意の `cocoon lock` ステップが入ります。有効化された `version_capable` プラグインのバージョン制約（`[plugins].enable` 配列にインライン指定）を、**ネットワーク越しに** 具体的なバージョンと arch ごとの checksum へ解決し、`cocoon.lock` を workspace ルートに書き出します。`cocoon gen` はその lock を **オフラインで** 消費するため、同じ設定ファイル + `cocoon.lock` は常に同じ `.devcontainer/` を生成します。パイプラインの中でネットワークに触れるのはこの lock だけで、生成自体は hermetic に保たれます。ファイル形式とフラグは [`commands.ja.md` の `cocoon lock`](commands.ja.md) を参照してください。
+再現性のため、両者の間に任意の `cocoon lock` ステップが入ります。有効化された `version_capable` プラグインのバージョン制約（`[plugins].enable` 配列にインライン指定）を、**ネットワーク越しに** 具体的なバージョンと arch ごとの checksum へ解決し、`cocoon.lock` を設定ファイルの隣に書き出します。`cocoon gen` はその lock を **オフラインで** 消費するため、同じ設定ファイル + `cocoon.lock` は常に同じ `.devcontainer/` を生成します。パイプラインの中でネットワークに触れるのはこの lock だけで、生成自体は hermetic に保たれます。ファイル形式とフラグは [`commands.ja.md` の `cocoon lock`](commands.ja.md) を参照してください。
 
 ## 構成要素
 
@@ -40,7 +40,7 @@ flowchart LR
 | Discovery | `internal/config/discovery.go` | cwd → `.cocoon/` → 親ディレクトリ方向に `cocoon.toml`（無ければ `workspace.toml`）を探索 (`.git` か `$HOME` で停止)。 |
 | Plugin LayeredFS | `internal/plugin/layered.go` | プロジェクト / ユーザー / 埋め込みプラグインツリーを `project > user > embedded` の優先度でオーバーレイ。 |
 | Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | `.devcontainer/` 配下の各成果物を生成。プラグインの install スクリプトは LayeredFS から直接読み出し、bash heredoc で Dockerfile に埋め込む。 |
-| Workspace generator | `internal/generate/codeworkspace` | opt-in な `cocoon gen workspace` サブコマンド。設定ファイルの `[code_workspace]` を読み、folder path を `~` 展開後、`.code-workspace` を書き出すディレクトリ (既定は設定ファイルと同階層、`--output` 指定時はその先) 起点で相対化し、`<name>.code-workspace` をプロジェクトルート (`.devcontainer/` 配下ではない) に書き出す。 |
+| Workspace generator | `internal/generate/codeworkspace` | opt-in な `cocoon gen workspace` サブコマンド。設定ファイルの `[code_workspace]` を読み、folder path を `~` 展開後、`.code-workspace` を書き出すディレクトリ (既定はプロジェクトルート、`--output` 指定時はその先) 起点で相対化し、`<name>.code-workspace` をプロジェクトルート (`.devcontainer/` 配下ではない) に書き出す。 |
 | i18n catalog | `internal/i18n/` | CLI プロンプトと設定ファイル内コメントを英語 / 日本語で切替。 |
 
 ## プラグインシステム
@@ -101,9 +101,9 @@ sequenceDiagram
 
 | 値 | ホスト側 | コンテナ側 | 用途 |
 |---|---|---|---|
-| `"."` (デフォルト) | cwd | `/home/$USER/<dir>/<service>` | 単一リポジトリ開発 |
-| `".."` | cwd の親 | `/home/$USER/<dir>` | 兄弟リポジトリも見える Fat ワークスペース |
-| `"../.."`, … | cwd から N 段上の祖先 | `/home/$USER/<dir>` | ホスト上で数段深くネストしたプロジェクトで、上位の祖先（とその兄弟）を見せたい場合 |
+| `"."` (デフォルト) | プロジェクトルート | `/home/$USER/<dir>/<service>` | 単一リポジトリ開発 |
+| `".."` | プロジェクトルートの親 | `/home/$USER/<dir>` | 兄弟リポジトリも見える Fat ワークスペース |
+| `"../.."`, … | プロジェクトルートから N 段上の祖先 | `/home/$USER/<dir>` | ホスト上で数段深くネストしたプロジェクトで、上位の祖先（とその兄弟）を見せたい場合 |
 
 受け付けるのは `"."` か `".."` のみの連結だけで、生成される bind mount は常にプロジェクトディレクトリの祖先に解決されます。親マウントは選んだ祖先を `/home/$USER/<dir>` にフラットに対応させます（`<service>` 配下にネストするのは `"."` のときだけ）。
 

@@ -26,7 +26,7 @@
 
 ## `cocoon init`
 
-カレントディレクトリに設定ファイルを生成。
+カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここの `cocoon.toml` か、`.cocoon/` の `cocoon.toml`・`workspace.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
 
 ### フラグ
 
@@ -38,7 +38,7 @@
 | `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
 | `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理 (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
 | `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh` \| `fish`。 |
-| `--mount-root <path>` | string | マウント範囲: `"."` (cwd) または `".."` (親)。 |
+| `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート) または `".."` (親)。 |
 | `--devcontainer` | bool | `.devcontainer/devcontainer.json` 出力を強制有効化。 |
 | `--no-devcontainer` | bool | `.devcontainer/devcontainer.json` をスキップ。 |
 | `--certificates` | bool | `[certificates] enable = true` を強制有効化（`~/.cocoon/certs/` の自動取り込み）。 |
@@ -49,7 +49,7 @@
 | `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。checksum なし。 |
 | `--alias-bundles <ids>` | string | カンマ区切りエイリアスバンドル ID (例: `git,ls`)。 |
 | `--ports <values>` | string | カンマ区切りの docker-compose short-form ポートマッピング (例: `3000:3000,5432:5432`)。`[ports].forward` で扱う全形式を受理: コンテナ単独 `3000`、範囲 `3000-3005:3000-3005`、IPv4/IPv6 バインド `127.0.0.1:8001:8001` / `[::1]:80:80`、プロトコル `6060:6060/udp`。プロンプトをスキップ。空 / 未指定の場合はアクティブな `[ports]` ブロックを書かない（コメント雛形のみ残り、後から有効化できる）。 |
-| `--force` | bool | 既存設定ファイルと、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）を上書き。 |
+| `--force` | bool | 既存の設定ファイル（`cocoon.toml` か `.cocoon/cocoon.toml`・`.cocoon/workspace.toml`）をその場で上書きし、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）も上書き。 |
 
 ### 対話フロー
 
@@ -97,7 +97,7 @@ cocoon init --yes \
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: 設定ファイルのディレクトリ)。 |
+| `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: プロジェクトルート — 設定ファイルのディレクトリ。それが `.cocoon` なら 1 つ上)。 |
 | `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、有効なプラグインが `cocoon.lock` エントリ無しで `"latest"` を使うとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
 
 ### 例
@@ -116,7 +116,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 
 ### `cocoon gen workspace`
 
-設定ファイルの `[code_workspace]` セクションから VS Code `.code-workspace` ファイルを生成します。出力先は既定で設定ファイルと同階層 (`.devcontainer/` 配下ではない) なので、`code <name>.code-workspace` で開いてプロジェクトのエントリポイントとして扱えます。`--output <dir>` で出力先を切り替えた場合、folder path は **実際に書き出されるディレクトリ** 起点で相対化されるため、移動先からでも VS Code がパスを正しく解決します。`~` 展開にも対応するので、`"~/.claude"` のようなエントリが VS Code 側で上方向に辿れる相対パスへ解決されます。
+設定ファイルの `[code_workspace]` セクションから VS Code `.code-workspace` ファイルを生成します。出力先は既定でプロジェクトルート (`.devcontainer/` 配下ではない) なので、`code <name>.code-workspace` で開いてプロジェクトのエントリポイントとして扱えます。`--output <dir>` で出力先を切り替えた場合、folder path は **実際に書き出されるディレクトリ** 起点で相対化されるため、移動先からでも VS Code がパスを正しく解決します。`~` 展開にも対応するので、`"~/.claude"` のようなエントリが VS Code 側で上方向に辿れる相対パスへ解決されます。
 
 `cocoon gen` 本体はこのファイルを生成しません。サブコマンドは opt-in です。
 
@@ -125,7 +125,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--output <dir>` | string | `.code-workspace` を書き出すプロジェクトルート (デフォルト: 設定ファイルのディレクトリ)。 |
+| `--output <dir>` | string | `.code-workspace` を書き出すプロジェクトルート (デフォルト: プロジェクトルート)。 |
 | `--name <basename>` | string | 出力ファイル名 (拡張子 `.code-workspace` を除く)。デフォルト: `[code_workspace].name` またはプロジェクトディレクトリの basename。単一のパスセグメントとしてバリデーションされます。 |
 | `--folder <path>[=<name>]` | 反復可 | `[code_workspace].folders` の後ろにフォルダを追加。`~` 展開対応。`=<name>` で自動導出された display name を上書き可能。 |
 
@@ -148,7 +148,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ## `cocoon lock`
 
-有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を workspace ルート (設定ファイルと同階層) に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
+有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を設定ファイルの隣に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
 
 - `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
 - 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。

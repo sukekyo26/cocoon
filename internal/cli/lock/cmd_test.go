@@ -970,3 +970,45 @@ func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
 		})
 	}
 }
+
+// TestLock_DotCocoonConfigLocksBesideIt pins that a config in <proj>/.cocoon/
+// reads the project plugin layer at <proj>/.cocoon/plugins and writes / checks
+// cocoon.lock beside the config (<proj>/.cocoon/cocoon.lock), not in <proj>.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_DotCocoonConfigLocksBesideIt(t *testing.T) {
+	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
+	require.NoError(t, os.Rename(filepath.Join(proj, "workspace.toml"), filepath.Join(proj, ".cocoon", "workspace.toml")))
+	swapFetcher(t, demoFetcher())
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	l, err := lockfile.Load(filepath.Join(proj, ".cocoon", config.DefaultLockFileName))
+	require.NoError(t, err)
+	_, ok := l.Find("demo")
+	require.True(t, ok)
+	_, rootErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+	require.True(t, os.IsNotExist(rootErr), "cocoon.lock must not be written in the project root")
+
+	out, err = runLockCmd(t, "--check")
+	require.NoError(t, err, "out=%s", out)
+}
+
+// TestLock_StopsOnTwoConfigs pins that lock stops with ErrTwoConfigs (exit 1)
+// and writes no lock when the project holds two config files.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnTwoConfigs(t *testing.T) {
+	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
+	body, err := os.ReadFile(filepath.Join(proj, "workspace.toml")) //nolint:gosec // under t.TempDir
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(proj, ".cocoon", "cocoon.toml"), body, 0o600)) //nolint:gosec // under t.TempDir
+
+	_, err = runLockCmd(t)
+	require.ErrorIs(t, err, config.ErrTwoConfigs)
+	require.ErrorIs(t, err, clihelpers.ErrFailure)
+	for _, p := range []string{filepath.Join(proj, config.DefaultLockFileName), filepath.Join(proj, ".cocoon", config.DefaultLockFileName)} {
+		_, statErr := os.Stat(p)
+		require.True(t, os.IsNotExist(statErr), "%s must not be written", p)
+	}
+}

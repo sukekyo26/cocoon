@@ -31,7 +31,7 @@ flowchart LR
 
 `cocoon init` walks the user through an interactive form and writes `cocoon.toml`. `cocoon gen` then turns that file into a `.devcontainer/` directory consumable by either Docker or VS Code.
 
-For reproducible builds, an optional `cocoon lock` step sits between the two: it resolves every enabled `version_capable` plugin's version constraint (pinned inline in the `[plugins].enable` array) to a concrete version and per-arch checksums **over the network**, then writes `cocoon.lock` at the workspace root. `cocoon gen` consumes that lock **offline**, so the same config file + `cocoon.lock` always generate the same `.devcontainer/`. The lock is the only point in the pipeline that reaches the network; generation itself stays hermetic. See [`cocoon lock` in `commands.md`](commands.md) for the file format and flags.
+For reproducible builds, an optional `cocoon lock` step sits between the two: it resolves every enabled `version_capable` plugin's version constraint (pinned inline in the `[plugins].enable` array) to a concrete version and per-arch checksums **over the network**, then writes `cocoon.lock` next to the config file. `cocoon gen` consumes that lock **offline**, so the same config file + `cocoon.lock` always generate the same `.devcontainer/`. The lock is the only point in the pipeline that reaches the network; generation itself stays hermetic. See [`cocoon lock` in `commands.md`](commands.md) for the file format and flags.
 
 ## Components
 
@@ -40,7 +40,7 @@ For reproducible builds, an optional `cocoon lock` step sits between the two: it
 | Discovery | `internal/config/discovery.go` | Walks cwd → `.cocoon/` → parents to locate `cocoon.toml` (falling back to `workspace.toml`), stopping at `.git` or `$HOME`. |
 | Plugin LayeredFS | `internal/plugin/layered.go` | Overlays project / user / embedded plugin trees with priority `project > user > embedded`. |
 | Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | Emit each artifact under `.devcontainer/`. Plugin install scripts are read directly from the LayeredFS and inlined into the generated Dockerfile via a quoted bash heredoc. |
-| Workspace generator | `internal/generate/codeworkspace` | Opt-in `cocoon gen workspace` subcommand. Reads `[code_workspace]` from the config file, `~`-expands folder paths and relativizes them against the directory the `.code-workspace` file is written to (the config file's directory by default, or `--output` when set), and writes `<name>.code-workspace` at the project root (not under `.devcontainer/`). |
+| Workspace generator | `internal/generate/codeworkspace` | Opt-in `cocoon gen workspace` subcommand. Reads `[code_workspace]` from the config file, `~`-expands folder paths and relativizes them against the directory the `.code-workspace` file is written to (the project root by default, or `--output` when set), and writes `<name>.code-workspace` at the project root (not under `.devcontainer/`). |
 | i18n catalog | `internal/i18n/` | Switches CLI prompts and inline config-file comments between English and Japanese. |
 
 ## Plugin system
@@ -101,9 +101,9 @@ Each artifact is rendered into memory first, then written atomically through `in
 
 | Value | Host source | Container target | Use case |
 |---|---|---|---|
-| `"."` (default) | cwd | `/home/$USER/<dir>/<service>` | Single-repo development |
-| `".."` | parent of cwd | `/home/$USER/<dir>` | Fat workspace where sibling repos must be visible |
-| `"../.."`, … | the ancestor N levels above cwd | `/home/$USER/<dir>` | Project nested several levels deep on the host, but a higher-level ancestor (and its siblings) must be visible |
+| `"."` (default) | project root | `/home/$USER/<dir>/<service>` | Single-repo development |
+| `".."` | parent of the project root | `/home/$USER/<dir>` | Fat workspace where sibling repos must be visible |
+| `"../.."`, … | the ancestor N levels above the project root | `/home/$USER/<dir>` | Project nested several levels deep on the host, but a higher-level ancestor (and its siblings) must be visible |
 
 Only `"."` or a pure `".."` chain is accepted; the generated bind mount always resolves to an ancestor of the project directory. Every parent mount maps the chosen ancestor flat onto `/home/$USER/<dir>` (only `"."` nests under `<service>`).
 

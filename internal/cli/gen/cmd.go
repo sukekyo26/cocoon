@@ -67,7 +67,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 
 // loadGenContext resolves the config file from workspaceFlag (falling back
 // to discovery from cwd), determines the output directory (defaulting to
-// the config file directory), assembles the layered plugin FS
+// the project root, config.ProjectRoot), assembles the layered plugin FS
 // (embedded < user < project), and returns a loaded WorkspaceContext.
 // Shared by `cocoon gen` and `cocoon gen workspace` so the discovery
 // rules stay in lockstep.
@@ -82,7 +82,7 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 	}
 	outDir = outputFlag
 	if outDir == "" {
-		outDir = filepath.Dir(wsPath)
+		outDir = config.ProjectRoot(wsPath)
 	}
 	// Normalize to an absolute path so downstream callers can mix it with
 	// abs paths (filepath.Rel rejects relative + absolute) and display

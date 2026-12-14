@@ -8,6 +8,16 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Stop when a directory holds a config file both directly (`cocoon.toml` or
+  `workspace.toml`) and in `.cocoon/`: `cocoon gen`, `cocoon lock` and the
+  `cocoon plugin` commands name both files and exit 1, writing nothing. The
+  one in the directory used to win silently. `--workspace` naming one of them
+  still works. `cocoon init` now also counts `.cocoon/cocoon.toml` and
+  `.cocoon/workspace.toml` as an existing config: it refuses without
+  `--force`, `--force` rewrites that file in place, and with config files in
+  both places it stops the same way, with or without `--force`. Run inside a
+  directory named `.cocoon`, init checks and writes for its parent's project.
+
 - Stop `cocoon plugin pin --write`, as `cocoon gen` does, on a config file
   gen cannot read: unknown tables and keys, values of the wrong type, the
   removed top-level `[shell]` and `[plugins.versions]`, or text that is not
@@ -80,6 +90,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `manage.sh clean volumes` instead of `docker compose`. VS Code's "Reopen in
   Container" also prefers a `COMPOSE_PROJECT_NAME` in its own environment,
   which cocoon cannot override: the README says how to avoid it.
+
+- Generate from a config file in `.cocoon/` (`.cocoon/cocoon.toml` or
+  `.cocoon/workspace.toml`) exactly what the same file in the project root
+  generates. `.devcontainer/` and the `.code-workspace` used to land in
+  `.cocoon/`, only `.cocoon/` was mounted, the Compose project was named
+  `cocoon` in every such project, project plugins were looked up in
+  `.cocoon/.cocoon/plugins/`, and skel and relative paths were read from
+  `.cocoon/`. `cocoon.lock` stays beside the config file. `cocoon init` run
+  inside `.cocoon/` now writes the skel file and `.env.local` under the
+  project root too.
 
 - Fix `cocoon gen` writing the project directory's name as
   `COMPOSE_PROJECT_NAME` in `.devcontainer/.env` even when Docker Compose

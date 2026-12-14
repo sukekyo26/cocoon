@@ -16,7 +16,9 @@
 3. `<dir>/.cocoon/cocoon.toml`
 4. `<dir>/.cocoon/workspace.toml`
 
-It then ascends to the parent directory and repeats, stopping at a `.git` boundary or `$HOME`. The first match wins — a closer directory beats the preferred name in a parent (a child's `workspace.toml` outranks a parent's `cocoon.toml`). When both names exist in the same directory, `cocoon.toml` wins. Pass `--workspace <path>` to `cocoon gen` to override discovery.
+It then ascends to the parent directory and repeats, stopping at a `.git` boundary or `$HOME`. The first match wins — a closer directory beats the preferred name in a parent (a child's `workspace.toml` outranks a parent's `cocoon.toml`). When both names exist in the same directory, `cocoon.toml` wins. A directory named `.cocoon` is skipped during the walk, so running from inside `.cocoon/` finds the same file as running from its parent. Pass `--workspace <path>` to `cocoon gen` to override discovery.
+
+A config file in `<dir>/.cocoon/` works exactly like one in `<dir>`: the project root is `<dir>` (where `.devcontainer/` and the `.code-workspace` are written, what is mounted, what the Compose project is named after, and what relative paths in the file are read from), and project plugins live in `<dir>/.cocoon/plugins/`. Only `cocoon.lock` stays beside the config file (`<dir>/.cocoon/cocoon.lock`). When `<dir>` holds a config file both directly and in `.cocoon/`, discovery stops with an error naming both: delete or move one of them (or pass `--workspace`).
 
 ## Section index
 
@@ -60,7 +62,7 @@ Generation-wide knobs. All fields optional; defaults apply when omitted.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `mount_root` | string | `"."` | `"."` mounts cwd as the project; a chain of `".."` segments mounts an ancestor that many levels up (`".."` = parent so sibling repos are visible, `"../.."` = grandparent, …). Only `"."` or a pure `".."` chain is accepted. |
+| `mount_root` | string | `"."` | `"."` mounts the project root; a chain of `".."` segments mounts an ancestor that many levels up (`".."` = parent so sibling repos are visible, `"../.."` = grandparent, …). Only `"."` or a pure `".."` chain is accepted. |
 | `dir` | string | `"workspace"` | In-container workdir parent under `/home/<user>/`. Slashes allowed for nested paths (e.g. `"work/myproject"`). Useful when a tool like AWS SAM expects a specific in-container path. Allowed chars: `[A-Za-z0-9._+-]` per segment; no leading/trailing slash, no empty, `.` or `..` segments. |
 | `devcontainer` | bool | `true` | Emit `.devcontainer/devcontainer.json` for VS Code Reopen-in-Container. |
 
@@ -71,7 +73,7 @@ dir = "workspace"
 devcontainer = true
 ```
 
-With `mount_root = "."` (default) the in-container path is `/home/<user>/<dir>/<service>`; with any parent mount (`".."`, `"../.."`, …) the mounted ancestor maps flat onto `/home/<user>/<dir>` and the project sits at its original depth beneath it. Use a deeper chain when the project is nested several levels down on the host but you still need its higher-level siblings visible — e.g. cwd `…/org/workspace/app` with `mount_root = "../../.."` exposes the `org` parent.
+With `mount_root = "."` (default) the in-container path is `/home/<user>/<dir>/<service>`; with any parent mount (`".."`, `"../.."`, …) the mounted ancestor maps flat onto `/home/<user>/<dir>` and the project sits at its original depth beneath it. Use a deeper chain when the project is nested several levels down on the host but you still need its higher-level siblings visible — e.g. project root `…/org/workspace/app` with `mount_root = "../../.."` exposes the `org` parent.
 
 ---
 
@@ -331,7 +333,7 @@ Dotfiles seeded into the new user's home via `/etc/skel`. Repeatable.
 
 | Field | Type | Validation |
 |---|---|---|
-| `source` | string | Workspace-root-relative; each segment made only of `[A-Za-z0-9._+-]`, with no leading `/` or `-` and no empty, `.` or `..` segment. |
+| `source` | string | Project-root-relative; each segment made only of `[A-Za-z0-9._+-]`, with no leading `/` or `-` and no empty, `.` or `..` segment. |
 | `target` | string | `/etc/skel`-relative; same rules, and no trailing `/`. |
 
 Both paths go unquoted into the generated Dockerfile `COPY` line, where `$`, wildcards (`*`, `?`) and quotes change what is copied, so `cocoon gen` refuses any character outside that set. To seed a file whose name has one, put it in a directory and name the directory as `source`: the names inside it are not checked.
@@ -840,7 +842,7 @@ extensions = [
 
 ## `[code_workspace]`
 
-Defines a VS Code `.code-workspace` file that `cocoon gen workspace` writes alongside the config file by default (**not** under `.devcontainer/`). The output directory can be redirected with `--output <dir>`; the generator always relativizes folder paths against the directory the file is actually written to, so VS Code resolves them correctly regardless of where the file lands. The generator expands `~` as well, so a `"~/.claude"` entry lets VS Code traverse upward to `$HOME`-adjacent directories from the same window.
+Defines a VS Code `.code-workspace` file that `cocoon gen workspace` writes in the project root by default (**not** under `.devcontainer/`). The output directory can be redirected with `--output <dir>`; the generator always relativizes folder paths against the directory the file is actually written to, so VS Code resolves them correctly regardless of where the file lands. The generator expands `~` as well, so a `"~/.claude"` entry lets VS Code traverse upward to `$HOME`-adjacent directories from the same window.
 
 This section has no effect on `cocoon gen` itself — the `.code-workspace` file is only written when you explicitly run `cocoon gen workspace`.
 
@@ -868,7 +870,7 @@ recommendations = ["golang.go", "ms-azuretools.vscode-docker"]
 
 ### Path resolution
 
-Folder paths are relativized against the **directory the `.code-workspace` file lives in** — by default that is the config file's directory, but it shifts when `--output` is passed.
+Folder paths are relativized against the **directory the `.code-workspace` file lives in** — by default that is the project root, but it shifts when `--output` is passed.
 
 | Input                | Resolves to (default output, project at `/home/u/proj`, `$HOME=/home/u`) |
 |---|---|
@@ -878,7 +880,7 @@ Folder paths are relativized against the **directory the `.code-workspace` file 
 | `~/.config/nvim`     | `../.config/nvim`                                         |
 | `/etc/nginx`         | `../../../etc/nginx`                                      |
 
-Relative entries like `../sibling-repo` are interpreted from the config file's directory (so the value keeps the same meaning whether or not `--output` is set); the result is then re-anchored on the output directory for VS Code to consume.
+Relative entries like `../sibling-repo` are interpreted from the project root (so the value keeps the same meaning whether or not `--output` is set); the result is then re-anchored on the output directory for VS Code to consume.
 
 - `name` is optional. When omitted, the basename of the resolved path is used (`.` falls back to the project directory's basename).
 - `~user` (other-user home expansion) is rejected; only the current user's `~` and `~/<rest>` are supported.

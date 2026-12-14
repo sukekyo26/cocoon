@@ -10,8 +10,8 @@
 // and then relativized against opts.OutputDir (the directory the
 // .code-workspace file is actually written to). When OutputDir is empty
 // the resolver falls back to ctx.ProjectDir, which matches the default
-// `cocoon gen workspace` invocation where the file lands next to
-// the config file. VS Code resolves the result from wherever the
+// `cocoon gen workspace` invocation where the file lands in the project
+// root. VS Code resolves the result from wherever the
 // .code-workspace file lives, so anchoring on OutputDir keeps the paths
 // correct even when callers pass `--output` to write the file elsewhere.
 package codeworkspace
@@ -62,7 +62,7 @@ var (
 // os.UserHomeDir(). OutputDir is the directory the .code-workspace file
 // will live in; folder paths are relativized against it so VS Code can
 // resolve them from that location. When empty it defaults to
-// ctx.ProjectDir (the common "next to the config file" case).
+// ctx.ProjectDir (the project root, where it lands by default).
 type Options struct {
 	ExtraFolders []config.CodeWorkspaceFolder
 	HomeDir      string

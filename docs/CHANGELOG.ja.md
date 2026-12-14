@@ -8,6 +8,15 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- ディレクトリの直下（`cocoon.toml` か `workspace.toml`）と `.cocoon/` の両方に
+  設定ファイルがあるときは止まるよう変更。`cocoon gen`・`cocoon lock`・
+  `cocoon plugin` の各コマンドは両方のファイルを示して exit 1 で終わり、何も書かない。
+  今までは直下の方が黙って使われていた。`--workspace` で片方を指せば今までどおり動く。
+  `cocoon init` も `.cocoon/cocoon.toml` と `.cocoon/workspace.toml` を既存の設定として
+  扱う：`--force` 無しでは断り、`--force` ではそのファイルを書き直し、両方にあるときは
+  `--force` の有無に関わらず同じく止まる。`.cocoon` という名前のディレクトリで実行すると、
+  その親のプロジェクトとして確かめて書く。
+
 - `cocoon gen` が読めない設定ファイル（未知のテーブルとキー、型の誤った値、
   廃止した最上位の `[shell]` と `[plugins.versions]`、TOML として読めない文）では、
   `cocoon plugin pin --write` も gen と同じく止まるよう変更。gen と同じ誤りを出して
@@ -77,6 +86,14 @@ cocoon の主要な変更を記録します。フォーマットは
   `manage.sh clean volumes` を案内する。VS Code の「Reopen in Container」も
   自分の環境の `COMPOSE_PROJECT_NAME` を先に使い、cocoon からは変えられないので、
   避け方を README に書いた。
+
+- `.cocoon/` に置いた設定ファイル（`.cocoon/cocoon.toml` か `.cocoon/workspace.toml`）
+  から、同じファイルをプロジェクトルートに置いたときとまったく同じものを生成するよう修正。
+  今までは `.devcontainer/` と `.code-workspace` が `.cocoon/` に書かれ、マウントは
+  `.cocoon/` だけ、Compose のプロジェクト名はこの形の全プロジェクトで `cocoon`、
+  プロジェクトのプラグインは `.cocoon/.cocoon/plugins/` から探し、skel と相対パスは
+  `.cocoon/` から読んでいた。`cocoon.lock` は設定ファイルの隣のまま。`.cocoon/` の中で
+  走らせた `cocoon init` も、skel のファイルと `.env.local` をプロジェクトルートの下に書く。
 
 - `cocoon gen` が、Docker Compose の断るディレクトリ名（`my.app`・`my app`・
   `café` のような `.`・空白・ASCII 以外の文字を含む名前）をそのまま

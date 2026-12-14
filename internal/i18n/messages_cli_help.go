@@ -116,6 +116,11 @@ that repository.`,
 	"cmd_init_short": "Create cocoon.toml in the current directory",
 	"cmd_init_long": `cocoon init — generate cocoon.toml in the current directory
 
+An existing config file of the project (cocoon.toml here, or cocoon.toml or
+workspace.toml in .cocoon/) is refused unless --force, which rewrites that
+file in place; with config files both here and in .cocoon/, init stops. Run
+in a directory named .cocoon, the project root is its parent.
+
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
 whether to emit .devcontainer/devcontainer.json, and which categories
@@ -141,7 +146,7 @@ to drive non-interactively from CI.`,
 	"flag_init_image_usage":           "base image: %s",
 	"flag_init_image_version_usage":   "base image tag — any well-formed Docker tag is accepted; --image must also be set",
 	"flag_init_shell_usage":           "container login shell: %s (default: bash)",
-	"flag_init_mount_root_usage":      `mount range: "." (cwd, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
+	"flag_init_mount_root_usage":      `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
 	"flag_init_dir_usage":             `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
 	"flag_init_devcontainer_usage":    "force-enable .devcontainer/devcontainer.json output",
 	"flag_init_no_devcontainer_usage": "skip .devcontainer/devcontainer.json output",
@@ -163,7 +168,7 @@ to drive non-interactively from CI.`,
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted " +
 		"(e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt",
-	"flag_init_force_usage": "overwrite an existing cocoon.toml (and a skel file the image path fix writes, e.g. .cocoon/skel/npmrc)",
+	"flag_init_force_usage": "overwrite the existing config file (cocoon.toml, or .cocoon/cocoon.toml or .cocoon/workspace.toml) in place, and a skel file the image path fix writes (e.g. .cocoon/skel/npmrc)",
 
 	// cocoon gen
 	"cmd_gen_short": "Generate .devcontainer/ artifacts from your config file",
@@ -187,15 +192,15 @@ After generation, start the container yourself:
 
 …or open the project in VS Code and pick "Reopen in Container".`,
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory)",
+	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
 	"cmd_lock_long": `cocoon lock — resolve each enabled version_capable plugin's constraint to a
 concrete version (and per-arch SHA256 checksums) over the network, and write
-the lock file (cocoon.lock by default; override via [lockfile].name) at the
-workspace root. ` + "`cocoon gen`" + ` then consumes the lock
+the lock file (cocoon.lock by default; override via [lockfile].name) next to
+the config file. ` + "`cocoon gen`" + ` then consumes the lock
 offline so the generated .devcontainer/ is reproducible.
 
 A "latest" constraint is frozen to the newest release; an "=x.y.z" pin keeps
@@ -214,7 +219,7 @@ passed.`,
 Reads [code_workspace] from your config file and writes <name>.code-workspace
 at the project root (not under .devcontainer/). Folder paths are "~"-expanded
 and relativized against the directory the .code-workspace file is written to
-(the config file's directory by default, or --output when set), so an entry
+(the project root by default, or --output when set), so an entry
 like "~/.claude" resolves to a relative path that VS Code can traverse from
 that location.
 
@@ -229,7 +234,7 @@ Examples:
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_workspace_output_usage":    "project root to write under (default: the config file's directory)",
+	"flag_gen_workspace_output_usage":    "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_workspace_name_usage": "output file basename without extension " +
 		"(default: [code_workspace].name or project directory basename)",
 	"flag_gen_workspace_folder_usage": `extra folder, appended after [code_workspace].folders; ` +
@@ -381,6 +386,11 @@ var messagesJA_cliHelp = map[string]string{
 	"cmd_init_short": "カレントディレクトリに cocoon.toml を生成",
 	"cmd_init_long": `cocoon init — カレントディレクトリに cocoon.toml を生成
 
+プロジェクトに設定ファイルが既にある（ここの cocoon.toml か、.cocoon/ の
+cocoon.toml・workspace.toml）ときは断り、--force ならそのファイルをその場で
+書き直します。ここと .cocoon/ の両方にあるときは止まります。.cocoon という
+名前のディレクトリで実行すると、プロジェクトルートはその親です。
+
 対話実行時はサービス名・コンテナ内ユーザー名・ベースイメージ/バージョン・
 マウント範囲・.devcontainer/devcontainer.json を生成するかどうか・
 よく使う apt パッケージのカテゴリを順に質問します。
@@ -405,7 +415,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_image_usage":           "ベースイメージ: %s",
 	"flag_init_image_version_usage":   "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
 	"flag_init_shell_usage":           "コンテナのログインシェル: %s（既定: bash）",
-	"flag_init_mount_root_usage":      `マウント範囲: "."（cwd、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
+	"flag_init_mount_root_usage":      `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
 	"flag_init_dir_usage":             `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
 	"flag_init_devcontainer_usage":    ".devcontainer/devcontainer.json の生成を強制",
 	"flag_init_no_devcontainer_usage": ".devcontainer/devcontainer.json の生成をスキップ",
@@ -427,7 +437,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]。数値レンジ (N-M) と tcp|udp 可" +
 		"（例: 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp）。ports プロンプトをスキップ",
-	"flag_init_force_usage": "既存の cocoon.toml（とイメージの補正が書く skel のファイル。例: .cocoon/skel/npmrc）を上書き",
+	"flag_init_force_usage": "既存の設定ファイル（cocoon.toml か .cocoon/cocoon.toml・.cocoon/workspace.toml）をその場で上書きし、イメージの補正が書く skel のファイル（例: .cocoon/skel/npmrc）も上書き",
 
 	// cocoon gen
 	"cmd_gen_short": "設定ファイルから .devcontainer/ の成果物を生成",
@@ -450,13 +460,13 @@ cocoon lock を走らせてから gen し直してください。
 
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ）",
+	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",
 	"cmd_lock_long": `cocoon lock — 有効な version_capable プラグインの制約を、ネットワーク越しに
-具体バージョン（と arch ごとの SHA256 checksum）へ解決し、workspace ルートに
+具体バージョン（と arch ごとの SHA256 checksum）へ解決し、設定ファイルの隣に
 lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を書き出します。` + "`cocoon gen`" + ` はこの lock をオフラインで消費し、
 生成される .devcontainer/ を再現可能にします。
 
@@ -475,7 +485,7 @@ exact バージョンへの pin が必要です。再実行はべき等で、既
 設定ファイルの [code_workspace] を読み取り、<name>.code-workspace を
 プロジェクトルート（.devcontainer/ 配下ではない）に書き出します。
 folders[].path は "~" 展開され、.code-workspace の書き出し先ディレクトリ
-（既定で設定ファイルのあるディレクトリ、--output 指定時はそのディレクトリ）を
+（既定でプロジェクトルート、--output 指定時はそのディレクトリ）を
 基準に相対化されるため、"~/.claude" のようなエントリは VS Code が
 その場所から辿れる相対パスに解決されます。
 
@@ -490,7 +500,7 @@ folders[].path は "~" 展開され、.code-workspace の書き出し先ディ�
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_workspace_output_usage":    "出力先（既定: 設定ファイルのあるディレクトリ）",
+	"flag_gen_workspace_output_usage":    "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_workspace_name_usage": "出力ファイルの basename（拡張子なし）" +
 		"（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）",
 	"flag_gen_workspace_folder_usage": `[code_workspace].folders の後ろに追加するフォルダ。` +

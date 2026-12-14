@@ -1398,7 +1398,7 @@ files = [".config/gh/hosts.yml"]
 
 // TestGen_OutputReadsSkelSourceFromBuildContext pins that gen looks for a
 // skel source's files in the build context, which --output moves away from
-// the config file's directory: the overlap is refused only when the output
+// the project root: the overlap is refused only when the output
 // directory holds the file.
 func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 	cases := []struct {

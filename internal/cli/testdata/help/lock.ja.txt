@@ -1,5 +1,5 @@
 cocoon lock — 有効な version_capable プラグインの制約を、ネットワーク越しに
-具体バージョン（と arch ごとの SHA256 checksum）へ解決し、workspace ルートに
+具体バージョン（と arch ごとの SHA256 checksum）へ解決し、設定ファイルの隣に
 lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を書き出します。`cocoon gen` はこの lock をオフラインで消費し、
 生成される .devcontainer/ を再現可能にします。
 
