@@ -48,7 +48,7 @@ func collectTopVolumes(ctx *generate.WorkspaceContext, pluginVols []plugin.Volum
 		{key: "cocoon", name: service + "_cocoon", loc: nil, plugin: ""},
 	}
 	for _, pv := range pluginVols {
-		out = append(out, topVolume{key: pv.VolumeName, name: service + "_" + pv.VolumeName, loc: nil, plugin: pv.PluginName})
+		out = append(out, topVolume{key: pv.VolumeName, name: service + "_" + pv.VolumeName, loc: nil, plugin: pv.PluginID})
 	}
 	for _, cv := range customVols {
 		loc := []string{"volumes", cv.Name}
@@ -86,15 +86,15 @@ func checkTopVolumes(vols []topVolume) []config.FieldError {
 }
 
 func clashError(first, later topVolume, code, what string) config.FieldError {
-	switch {
-	case later.loc != nil:
+	if later.loc != nil {
 		return *fieldError(later.loc, code, what, first.owner())
-	case first.loc != nil:
-		return *fieldError(first.loc, code, what, later.owner())
-	default:
-		// Only plugin volumes lack a config key after cocoon's own, which come first.
-		return *fieldError([]string{"plugins", "enable"}, "err_volume_key_clash_plugin", later.plugin, what, first.owner())
 	}
+	// Config entries come after cocoon's own and the plugin volumes, so a later
+	// entry without a config key is a plugin volume clashing with one of those.
+	if first.plugin == "" {
+		return *fieldError([]string{"plugins", "enable"}, "err_volume_key_reserved_plugin", later.plugin, what, first.owner())
+	}
+	return *fieldError([]string{"plugins", "enable"}, "err_volume_key_clash_plugin", later.plugin, what, first.owner())
 }
 
 func volumeDefs(vols []topVolume) *yaml.Node {

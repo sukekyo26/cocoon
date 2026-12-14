@@ -122,8 +122,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   errors for a `[volumes]` key cocoon uses itself (`local`, `cocoon`), a
   `[volumes]` key equal to a plugin's volume, two plugins with one volume name,
   and a volume on `~/.local`, `~/.cocoon` or `~/.image-sync` now name the
-  entry and come in the user's language; a `[volumes]` entry with a plugin's
-  volume name and path now merges into it with a warning.
+  entry and come in the user's language. A `[volumes]` entry at a plugin
+  volume's place now merges into it with a warning even when its key is the
+  volume name of that or another enabled plugin (`[volumes] aws =
+  "/home/${USERNAME}/.gcloud"` with `aws-cli` and `gcloud` enabled); this
+  was an error before.
 
 ## [0.20.1] - 2026-12-14
 

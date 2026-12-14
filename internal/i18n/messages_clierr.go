@@ -344,6 +344,7 @@ var cliErrEN = map[string]string{
 	"err_validation_more":                          "(and %d more)",
 	"err_volume_key_clash":                         "the volume key %q is also used by %s. docker compose cannot read a file with one key twice: rename one of them",
 	"err_volume_key_clash_plugin":                  "plugin '%s' names its volume %q after the directory, and %s also uses that name. docker compose cannot read a file with one key twice: disable one of the two",
+	"err_volume_key_reserved_plugin":               "plugin '%s' names its volume %q after the directory, and %s also uses that name. docker compose cannot read a file with one key twice: give the plugin's volume directory another name",
 	"err_volume_name_clash":                        "the Docker volume %q is also the volume of %s, so the two mounts would share one volume's contents: rename one of them",
 }
 
@@ -681,5 +682,6 @@ var cliErrJA = map[string]string{
 	"err_validation_more":                          "(他 %d 件)",
 	"err_volume_key_clash":                         "ボリュームのキー %q は %s も使っています。同じキーが 2 つあると docker compose はファイルを読めません。どちらかの名前を変えてください",
 	"err_volume_key_clash_plugin":                  "プラグイン '%s' は volume をディレクトリから %q と名付けますが、その名前は %s も使っています。同じキーが 2 つあると docker compose はファイルを読めません。どちらかを外してください",
+	"err_volume_key_reserved_plugin":               "プラグイン '%s' は volume をディレクトリから %q と名付けますが、その名前は %s も使っています。同じキーが 2 つあると docker compose はファイルを読めません。プラグインの volume のディレクトリを別の名前にしてください",
 	"err_volume_name_clash":                        "Docker のボリューム %q は %s のボリュームでもあり、2 つのマウントが 1 つのボリュームの中身を共有してしまいます。どちらかの名前を変えてください",
 }

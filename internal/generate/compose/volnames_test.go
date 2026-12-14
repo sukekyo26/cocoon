@@ -1,6 +1,7 @@
 package compose_test
 
 import (
+	"reflect"
 	"regexp"
 	"slices"
 	"testing"
@@ -42,7 +43,7 @@ func runVolumes(t *testing.T, ws *config.Workspace, plugins map[string]*plugin.P
 // volPlugin returns one plugin "p" with the given volume paths.
 func volPlugin(paths ...string) map[string]*plugin.Plugin {
 	return map[string]*plugin.Plugin{"p": {
-		Metadata: plugin.Metadata{Name: "p"},
+		Metadata: plugin.Metadata{Name: "Plugin P"},
 		Install:  plugin.Install{Volumes: paths},
 	}}
 }
@@ -55,46 +56,59 @@ func TestGenerate_RejectsTopVolumeClash(t *testing.T) {
 		plugins map[string]*plugin.Plugin
 		code    string
 		loc     string
+		args    []any // checked when set
 	}{
 		{
 			"volumes-key-vs-sidecar",
 			volWS("app", map[string]string{"db_a": home("a")}, map[string]map[string]string{"db": {"a": "/var/lib/a"}}),
-			nil, "err_volume_key_clash", "services.db.volumes.a",
+			nil, "err_volume_key_clash", "services.db.volumes.a", nil,
 		},
 		{
 			"sidecar-vs-sidecar",
 			volWS("app", nil, map[string]map[string]string{"a": {"b_c": "/x"}, "a_b": {"c": "/y"}}),
-			nil, "err_volume_key_clash", "services.a_b.volumes.c",
+			nil, "err_volume_key_clash", "services.a_b.volumes.c", nil,
 		},
 		{
 			"plugin-vs-sidecar",
 			volWS("app", nil, map[string]map[string]string{"db": {"a": "/var/lib/a"}}),
 			volPlugin(home(".db_a")), "err_volume_key_clash", "services.db.volumes.a",
+			[]any{"db_a", "[plugins] p"},
 		},
 		{
 			"volumes-name-vs-sidecar",
 			volWS("app", map[string]string{"db_a": home("a")}, map[string]map[string]string{"app_db": {"a": "/var/lib/a"}}),
-			nil, "err_volume_name_clash", "services.app_db.volumes.a",
+			nil, "err_volume_name_clash", "services.app_db.volumes.a", nil,
 		},
 		{
 			"reserved-name-vs-sidecar",
 			volWS("my_app", nil, map[string]map[string]string{"my": {"app_local": "/data"}}),
-			nil, "err_volume_name_clash", "services.my.volumes.app_local",
+			nil, "err_volume_name_clash", "services.my.volumes.app_local", nil,
 		},
 		{
 			"plugin-name-vs-sidecar",
 			volWS("app", nil, map[string]map[string]string{"app_x": {"y": "/data"}}),
-			volPlugin(home(".x_y")), "err_volume_name_clash", "services.app_x.volumes.y",
+			volPlugin(home(".x_y")), "err_volume_name_clash", "services.app_x.volumes.y", nil,
 		},
 		{
 			"plugin-vs-reserved",
 			volWS("app", nil, nil),
-			volPlugin(home("data/local")), "err_volume_key_clash_plugin", "plugins.enable",
+			volPlugin(home("data/local")), "err_volume_key_reserved_plugin", "plugins.enable",
+			[]any{"p", "local", "cocoon (~/.local)"},
+		},
+		{
+			"plugin-vs-plugin",
+			volWS("app", nil, nil),
+			map[string]*plugin.Plugin{
+				"p": {Metadata: plugin.Metadata{Name: "Plugin P"}, Install: plugin.Install{Volumes: []string{home("a/x")}}},
+				"q": {Metadata: plugin.Metadata{Name: "Plugin Q"}, Install: plugin.Install{Volumes: []string{home("b/x")}}},
+			},
+			"err_volume_key_clash_plugin", "plugins.enable",
+			[]any{"q", "x", "[plugins] p"},
 		},
 		{
 			"volumes-vs-plugin-other-path",
 			volWS("app", map[string]string{"x": home("mine")}, nil),
-			volPlugin(home(".x")), "err_volume_key_clash", "volumes.x",
+			volPlugin(home(".x")), "err_volume_key_clash", "volumes.x", nil,
 		},
 	}
 	for _, tc := range cases {
@@ -103,7 +117,10 @@ func TestGenerate_RejectsTopVolumeClash(t *testing.T) {
 			_, _, err := runVolumes(t, tc.ws, tc.plugins)
 			errs := fieldErrors(t, err)
 			if len(errs) != 1 || !hasFieldError(errs, tc.code, tc.loc) {
-				t.Errorf("errors = %+v, want one %s at %s", errs, tc.code, tc.loc)
+				t.Fatalf("errors = %+v, want one %s at %s", errs, tc.code, tc.loc)
+			}
+			if tc.args != nil && !reflect.DeepEqual(errs[0].Args, tc.args) {
+				t.Errorf("args = %#v, want %#v", errs[0].Args, tc.args)
 			}
 		})
 	}

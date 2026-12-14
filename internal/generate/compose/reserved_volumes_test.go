@@ -119,15 +119,19 @@ func TestGenerate_RejectsPluginVolumeOnReservedMountPath(t *testing.T) {
 		}
 		plugins := map[string]*plugin.Plugin{
 			"badvol": {
-				Metadata: plugin.Metadata{Name: "badvol"},
+				Metadata: plugin.Metadata{Name: "Bad Vol"},
 				Install:  plugin.Install{Volumes: []string{path}},
 			},
 		}
 		ctx := &generate.WorkspaceContext{WS: ws, Plugins: plugins, ConfigPath: "cocoon.toml"}
 		warns := warn.New()
 		_, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: warns})
-		if errs := fieldErrors(t, err); !hasFieldError(errs, "err_mount_reserved_plugin", "plugins.enable") {
-			t.Errorf("plugin volume target %q: errors = %+v, want err_mount_reserved_plugin at plugins.enable", path, errs)
+		errs := fieldErrors(t, err)
+		if !hasFieldError(errs, "err_mount_reserved_plugin", "plugins.enable") {
+			t.Fatalf("plugin volume target %q: errors = %+v, want err_mount_reserved_plugin at plugins.enable", path, errs)
+		}
+		if errs[0].Args[0] != "badvol" {
+			t.Errorf("plugin volume target %q: plugin = %v, want the id badvol", path, errs[0].Args[0])
 		}
 	}
 }
