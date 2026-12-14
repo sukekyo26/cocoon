@@ -563,7 +563,8 @@ func TestGenerate_RejectsVolumeOverHome(t *testing.T) {
 		{name: "above-home", value: "/home", refused: true},
 		{name: "dir-in-home", value: home(".my-tool")},
 		{name: "plugin-dir-in-home", value: home(".config")},
-		{name: "prefix-not-parent", value: "/home/ux"},
+		{name: "longer-name", value: "/home/ux"},
+		{name: "prefix-not-parent", value: "/hom"},
 		{name: "other-home", value: "/home/other"},
 		{name: "outside-home", value: "/opt/data"},
 	}
