@@ -11,7 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Refuse a `[volumes]` value inside a volume of cocoon's (`~/.local`,
   `~/.cocoon`) or of an enabled plugin (`~/.config/foo` with starship), at or
   inside `~/.image-sync`, or at the shell's rc file. A value below `~/.local`
-  used to pass with a warning. The place inside a volume already persists, so
+  used to pass without a word. The place inside a volume already persists, so
   drop the entry or put it outside, such as `/home/${USERNAME}/.my-tool`.
   `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` now stop on
   these values and on `~/.local`, `~/.cocoon`, `~/.image-sync` and the
