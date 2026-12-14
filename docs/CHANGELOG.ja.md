@@ -25,6 +25,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- `rtk` プラグインの `binary` の method が、rtk 1.0.0 以降（`latest` を含む）で
+  `~/.local/bin` に `rtk` と並べて `LICENSE`・`LICENSE-ENGINE` を置いていたのを
+  修正。今は `rtk` だけを展開する。前に置かれたファイルは `~/.local` のボリュームに
+  残るので、消してよい。
+
+- `rtk` プラグインが amd64 で 0.23.0 より前の版のとき、rtk が出していないファイルを
+  ダウンロードしようとして失敗していたのを修正（rtk の amd64 の静的ビルドは 0.23.0
+  から）。`installer`・`binary` のどちらの method も、arm64 の 1.2.0 より前の版と同じく、
+  ダウンロードの前に止まり `rtk=0.23.0` 以降を求める。
+
 - プラグインが今宣言する所（`[version.source.checksum]` か `[version.source.arch]`
   が変わった、または checksum を取らなくなった）と違う所から取った checksum を持つ
   `cocoon.lock` を、`cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が
