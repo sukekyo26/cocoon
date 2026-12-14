@@ -2,6 +2,7 @@ package envfile_test
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -27,62 +28,73 @@ func minimalCtx(projectDir string) *generate.WorkspaceContext {
 	}
 }
 
-func TestGenerate_ProjectNameFromProjectDirBasename(t *testing.T) {
+// TestGenerate_ProjectName pins that COMPOSE_PROJECT_NAME is the project
+// directory's name fixed as docker compose fixes it (lowercase, drop what
+// is outside [a-z0-9_-], drop leading '-' and '_'), that a name already
+// fitting the rule is left unchanged, and that the result always fits.
+func TestGenerate_ProjectName(t *testing.T) {
 	t.Parallel()
 
-	body, err := envfile.Generate(minimalCtx("/home/me/MyProject"))
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
+	rule := regexp.MustCompile(envfile.ComposeProjectNamePattern)
+	long := strings.Repeat("x", 80)
+	cases := []struct{ dir, want string }{
+		// Fixed: compose v5.8.1 picks the same name for these directories.
+		{"/p/w.dot", "wdot"},
+		{"/p/my app", "myapp"},
+		{"/p/café", "caf"},
+		{"/p/.hidden", "hidden"},
+		{"/p/b+c", "bc"},
+		{"/p/-lead", "lead"},
+		{"/p/_lead", "lead"},
+		{"/p/-_x", "x"},
+		{"/p/Ünïcode_ok", "ncode_ok"},
+		{"/p/My.App", "myapp"},
+		{"/p/İstanbul", "istanbul"},
+		{"/p/\u212Aelvin", "kelvin"}, // KELVIN SIGN lowercases to an ASCII k
+		// Unchanged: these already fit (after lowercasing, as before).
+		{"/home/me/MyProject", "myproject"},
+		{"/home/me/cocoon", "cocoon"},
+		{"/p/a--b", "a--b"},
+		{"/p/1abc", "1abc"},
+		{"/p/a_b-c", "a_b-c"},
+		{"/p/a-", "a-"},
+		{"/p/a_", "a_"},
+		{"/p/" + long, long},
 	}
-	// Directory basename is lowercased so docker-compose accepts it
-	// (project names must be lowercase).
-	if !strings.Contains(body, "COMPOSE_PROJECT_NAME=myproject\n") {
-		t.Errorf("expected COMPOSE_PROJECT_NAME=myproject, got:\n%s", body)
-	}
-	// CONTAINER_SERVICE_NAME stays bound to service_name.
-	if !strings.Contains(body, "CONTAINER_SERVICE_NAME=dev\n") {
-		t.Errorf("expected CONTAINER_SERVICE_NAME=dev, got:\n%s", body)
+	for _, tc := range cases {
+		t.Run(tc.dir, func(t *testing.T) {
+			t.Parallel()
+			body, err := envfile.Generate(minimalCtx(tc.dir))
+			if err != nil {
+				t.Fatalf("Generate: %v", err)
+			}
+			if !strings.Contains(body, "COMPOSE_PROJECT_NAME="+tc.want+"\n") {
+				t.Errorf("want COMPOSE_PROJECT_NAME=%s, got:\n%s", tc.want, body)
+			}
+			if !rule.MatchString(tc.want) {
+				t.Errorf("%q does not fit %s", tc.want, envfile.ComposeProjectNamePattern)
+			}
+		})
 	}
 }
 
-func TestGenerate_ProjectNameFallsBackToServiceName(t *testing.T) {
+// TestGenerate_ProjectNameEmptyFails pins that a directory name keeping
+// nothing of a project name fails with ErrEmptyProjectName instead of
+// falling back to a name other projects share.
+func TestGenerate_ProjectNameEmptyFails(t *testing.T) {
 	t.Parallel()
 
-	// Empty ProjectDir is treated as "caller did not migrate yet"; we
-	// fall back to ServiceName so generated `.env` always has both
-	// fields populated.
-	body, err := envfile.Generate(minimalCtx(""))
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
-	if !strings.Contains(body, "COMPOSE_PROJECT_NAME=dev\n") {
-		t.Errorf("expected fallback COMPOSE_PROJECT_NAME=dev, got:\n%s", body)
-	}
-}
-
-func TestGenerate_ProjectNameDotFallsBackToServiceName(t *testing.T) {
-	t.Parallel()
-
-	// "." would produce filepath.Base("") == "." which is not a valid
-	// compose project name; fall back rather than emitting a literal dot.
-	body, err := envfile.Generate(minimalCtx("."))
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
-	if !strings.Contains(body, "COMPOSE_PROJECT_NAME=dev\n") {
-		t.Errorf("expected fallback COMPOSE_PROJECT_NAME=dev, got:\n%s", body)
-	}
-}
-
-func TestGenerate_ProjectNameAlreadyLowercaseBasename(t *testing.T) {
-	t.Parallel()
-
-	body, err := envfile.Generate(minimalCtx("/home/me/cocoon"))
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
-	if !strings.Contains(body, "COMPOSE_PROJECT_NAME=cocoon\n") {
-		t.Errorf("expected COMPOSE_PROJECT_NAME=cocoon, got:\n%s", body)
+	for _, dir := range []string{"/p/日本語", "/p/...", "/p/__", "/p/-", "/", "", "."} {
+		t.Run(dir, func(t *testing.T) {
+			t.Parallel()
+			body, err := envfile.Generate(minimalCtx(dir))
+			if !errors.Is(err, envfile.ErrEmptyProjectName) {
+				t.Fatalf("err = %v, want ErrEmptyProjectName", err)
+			}
+			if body != "" {
+				t.Errorf("body = %q, want empty on error", body)
+			}
+		})
 	}
 }
 
