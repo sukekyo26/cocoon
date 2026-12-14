@@ -11,6 +11,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
@@ -75,6 +76,9 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	body, err := os.ReadFile(path) //nolint:gosec // caller-provided workspace path
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
+	}
+	if cerr := config.CheckNameCase(path, body, (*config.Workspace)(nil)); cerr != nil {
+		return cerr //nolint:wrapcheck // already a *config.ValidationError, as gen reports it.
 	}
 	out, err := upsertPinBytes(body, id, FormatEnableEntry(id, spec), method)
 	if err != nil {
@@ -224,23 +228,22 @@ func keyPath(it unstable.Iterator) ([]string, int) {
 	return parts, end
 }
 
-// Table and key names are matched case-insensitively, as the decoder matches
-// them to the config struct's fields; ids inside [plugins.methods] are map
-// keys and match exactly.
-func hasPrefixFold(path []string, prefix ...string) bool {
+// Table and key names match exactly: config.CheckNameCase has refused any
+// other casing before the file is scanned.
+func pathHasPrefix(path []string, prefix ...string) bool {
 	if len(path) < len(prefix) {
 		return false
 	}
 	for i, p := range prefix {
-		if !strings.EqualFold(path[i], p) {
+		if path[i] != p {
 			return false
 		}
 	}
 	return true
 }
 
-func eqFold(path []string, want ...string) bool {
-	return len(path) == len(want) && hasPrefixFold(path, want...)
+func pathEq(path []string, want ...string) bool {
+	return len(path) == len(want) && pathHasPrefix(path, want...)
 }
 
 func (d *tomlDoc) line(off int) int {
@@ -291,9 +294,6 @@ func (d *tomlDoc) check(withMethods bool, id string) error {
 	if err := d.checkLegacy(); err != nil {
 		return err
 	}
-	if err := d.checkSpellings(withMethods); err != nil {
-		return err
-	}
 	if err := d.checkTables(withMethods); err != nil {
 		return err
 	}
@@ -308,13 +308,13 @@ func (d *tomlDoc) check(withMethods bool, id string) error {
 func (d *tomlDoc) checkTables(withMethods bool) error {
 	for _, t := range d.tables {
 		switch {
-		case t.array && hasPrefixFold(t.path, "plugins") && len(t.path) == 1:
+		case t.array && pathHasPrefix(t.path, "plugins") && len(t.path) == 1:
 			return unsupported("err_pin_form_array_table", fixPlugins, d.line(t.keyEnd), "[plugins]")
-		case hasPrefixFold(t.path, "plugins", "enable"):
+		case pathHasPrefix(t.path, "plugins", "enable"):
 			return unsupported("err_pin_form_table_header", fixEnable, d.line(t.keyEnd), "[plugins].enable")
-		case withMethods && t.array && eqFold(t.path, "plugins", "methods"):
+		case withMethods && t.array && pathEq(t.path, "plugins", "methods"):
 			return unsupported("err_pin_form_array_table", fixMethods, d.line(t.keyEnd), "[plugins.methods]")
-		case withMethods && hasPrefixFold(t.path, "plugins", "methods") && len(t.path) > 2:
+		case withMethods && pathHasPrefix(t.path, "plugins", "methods") && len(t.path) > 2:
 			return unsupported("err_pin_form_sub_table", fixMethods, d.line(t.keyEnd), "[plugins.methods]")
 		}
 	}
@@ -323,54 +323,13 @@ func (d *tomlDoc) checkTables(withMethods bool) error {
 
 func (d *tomlDoc) checkLegacy() error {
 	for _, t := range d.tables {
-		if hasPrefixFold(t.path, "plugins", "versions") {
+		if pathHasPrefix(t.path, "plugins", "versions") {
 			return ErrLegacyPluginVersions
 		}
 	}
 	for _, kv := range d.kvs {
-		if hasPrefixFold(kv.path(), "plugins", "versions") {
+		if pathHasPrefix(kv.path(), "plugins", "versions") {
 			return ErrLegacyPluginVersions
-		}
-	}
-	return nil
-}
-
-func (d *tomlDoc) allPaths() [][]string {
-	paths := make([][]string, 0, len(d.tables)+len(d.kvs))
-	for _, t := range d.tables {
-		paths = append(paths, t.path)
-	}
-	for _, kv := range d.kvs {
-		paths = append(paths, kv.path())
-	}
-	return paths
-}
-
-// checkSpellings refuses two spellings of the same name ([Plugins] and
-// [plugins], also through deeper headers such as [Plugins.options.a]): TOML
-// keeps them apart, but the decoder folds them onto one field and keeps only
-// the later one.
-func (d *tomlDoc) checkSpellings(withMethods bool) error {
-	names := [][]string{{"plugins"}, {"plugins", "enable"}}
-	if withMethods {
-		names = append(names, []string{"plugins", "methods"})
-	}
-	paths := d.allPaths()
-	for _, name := range names {
-		seen := map[string]bool{}
-		var spellings []string
-		for _, p := range paths {
-			if !hasPrefixFold(p, name...) {
-				continue
-			}
-			s := strings.Join(p[:len(name)], ".")
-			if !seen[s] {
-				seen[s] = true
-				spellings = append(spellings, s)
-			}
-		}
-		if len(spellings) > 1 {
-			return unsupported("err_pin_form_spellings", "", strings.Join(name, "."), strings.Join(spellings, ", "))
 		}
 	}
 	return nil
@@ -379,18 +338,18 @@ func (d *tomlDoc) checkSpellings(withMethods bool) error {
 func (d *tomlDoc) checkKV(kv keyValue, withMethods bool, id string) error {
 	full := kv.path()
 	switch {
-	case len(kv.table) == 0 && hasPrefixFold(full, "plugins"):
+	case len(kv.table) == 0 && pathHasPrefix(full, "plugins"):
 		return unsupported(formCode(kv, 1), fixPlugins, d.line(kv.start), "[plugins]")
-	case hasPrefixFold(full, "plugins", "enable"):
-		if !eqFold(kv.table, "plugins") || len(kv.key) != 1 {
+	case pathHasPrefix(full, "plugins", "enable"):
+		if !pathEq(kv.table, "plugins") || len(kv.key) != 1 {
 			return unsupported("err_pin_form_dotted_key", fixEnable, d.line(kv.start), "[plugins].enable")
 		}
 		if kv.kind != unstable.Array {
 			return unsupported("err_pin_form_enable_not_array", "", d.line(kv.start))
 		}
-	case withMethods && hasPrefixFold(full, "plugins", "methods") && !eqFold(kv.table, "plugins", "methods"):
+	case withMethods && pathHasPrefix(full, "plugins", "methods") && !pathEq(kv.table, "plugins", "methods"):
 		return unsupported(formCode(kv, 2), fixMethods, d.line(kv.start), "[plugins].methods")
-	case withMethods && eqFold(kv.table, "plugins", "methods") && kv.key[0] == id:
+	case withMethods && pathEq(kv.table, "plugins", "methods") && kv.key[0] == id:
 		if len(kv.key) != 1 || kv.kind != unstable.String {
 			return unsupported("err_pin_form_method_not_string", "", d.line(kv.start), id, id)
 		}
@@ -435,7 +394,7 @@ func formCode(kv keyValue, n int) string {
 
 func (d *tomlDoc) pluginsHeader() int {
 	for i, t := range d.tables {
-		if !t.array && eqFold(t.path, "plugins") {
+		if !t.array && pathEq(t.path, "plugins") {
 			return i
 		}
 	}
@@ -444,23 +403,11 @@ func (d *tomlDoc) pluginsHeader() int {
 
 func (d *tomlDoc) enableKV() *keyValue {
 	for i := range d.kvs {
-		if eqFold(d.kvs[i].table, "plugins") && eqFold(d.kvs[i].key, "enable") {
+		if pathEq(d.kvs[i].table, "plugins") && pathEq(d.kvs[i].key, "enable") {
 			return &d.kvs[i]
 		}
 	}
 	return nil
-}
-
-// pluginsName is the spelling the file uses for [plugins], in a header or
-// a deeper header or key ([Plugins.options.x]), so added headers name the
-// same table. check has refused two spellings.
-func (d *tomlDoc) pluginsName() string {
-	for _, p := range d.allPaths() {
-		if hasPrefixFold(p, "plugins") {
-			return p[0]
-		}
-	}
-	return "plugins"
 }
 
 func (d *tomlDoc) upsertEnable(id, entry string) ([]byte, error) {
@@ -484,7 +431,7 @@ func (d *tomlDoc) upsertEnable(id, entry string) ([]byte, error) {
 	case d.pluginsHeader() >= 0:
 		return insertLinesAfter(d.src, d.tables[d.pluginsHeader()].keyEnd, formatEnableArray([]string{entry})), nil
 	default:
-		return appendSection(d.src, append([]string{"[" + d.pluginsName() + "]"}, formatEnableArray([]string{entry})...)), nil
+		return appendSection(d.src, append([]string{"[plugins]"}, formatEnableArray([]string{entry})...)), nil
 	}
 }
 
@@ -565,13 +512,13 @@ func (d *tomlDoc) upsertMethod(id, method string) []byte {
 	line := strings.TrimSuffix(FormatMethodLine(id, method), "\n")
 	hdr := -1
 	for i, t := range d.tables {
-		if !t.array && eqFold(t.path, "plugins", "methods") {
+		if !t.array && pathEq(t.path, "plugins", "methods") {
 			hdr = i
 			break
 		}
 	}
 	if hdr < 0 {
-		return appendSection(d.src, []string{"[" + d.pluginsName() + ".methods]", line})
+		return appendSection(d.src, []string{"[plugins.methods]", line})
 	}
 	after := d.tables[hdr].keyEnd
 	for _, kv := range d.kvs {
@@ -651,9 +598,8 @@ func verifyPinEdit(before map[string]any, out []byte, id, entry, method string) 
 		return verifyError(err.Error())
 	}
 	plugins := childTable(before, "plugins")
-	enKey := foldKey(plugins, "enable")
 	var list []any
-	if l, ok := plugins[enKey].([]any); ok {
+	if l, ok := plugins["enable"].([]any); ok {
 		list = l
 	}
 	replaced := false
@@ -667,7 +613,7 @@ func verifyPinEdit(before map[string]any, out []byte, id, entry, method string) 
 	if !replaced {
 		list = append(list, entry)
 	}
-	plugins[enKey] = list
+	plugins["enable"] = list
 	if method != "" {
 		childTable(plugins, "methods")[id] = method
 	}
@@ -677,25 +623,14 @@ func verifyPinEdit(before map[string]any, out []byte, id, entry, method string) 
 	return nil
 }
 
-// childTable returns m's table under name (matched case-insensitively),
-// creating it when absent.
+// childTable returns m's table under name, creating it when absent.
 func childTable(m map[string]any, name string) map[string]any {
-	k := foldKey(m, name)
-	t, ok := m[k].(map[string]any)
+	t, ok := m[name].(map[string]any)
 	if !ok {
 		t = map[string]any{}
-		m[k] = t
+		m[name] = t
 	}
 	return t
-}
-
-func foldKey(m map[string]any, name string) string {
-	for k := range m {
-		if strings.EqualFold(k, name) {
-			return k
-		}
-	}
-	return name
 }
 
 // enableEntryID returns the plugin id of one enable-array element (everything

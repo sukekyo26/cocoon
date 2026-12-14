@@ -1076,7 +1076,6 @@ func TestRenderEnvBlock_Forms(t *testing.T) {
 		{"header-trailing-comment", "[install.env] # note\nB = \"2\"\nA = \"1\"\n"},
 		{"inline", "[install]\nenv = { B = \"2\", A = \"1\" }\n"},
 		{"dotted", "[install]\nenv.B = \"2\"\nenv.A = \"1\"\n"},
-		{"upper-case-header", "[INSTALL.ENV]\nB = \"2\"\nA = \"1\"\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1106,8 +1105,6 @@ func TestRenderEnvBlock_MismatchFails(t *testing.T) {
 		{"decoded-key-not-declared", "[install.env]\nA = \"1\"\n", map[string]string{"A": "1", "B": "2"}},
 		{"declared-key-not-decoded", "[install.env]\nA = \"1\"\nB = \"2\"\n", map[string]string{"A": "1"}},
 		{"same-count-different-key", "[install.env]\nA = \"1\"\n", map[string]string{"B": "2"}},
-		// The decoder merges case-variant tables and keeps the last value.
-		{"same-key-in-case-variant-tables", "[install.env]\nA = \"1\"\n[install.ENV]\nA = \"2\"\n", map[string]string{"A": "2"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
