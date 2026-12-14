@@ -79,13 +79,23 @@ func New(lang Lang) *Catalog {
 
 // Msg returns the formatted message for key. Missing keys fall back to
 // English; a key absent from both tables is returned verbatim so the
-// caller still sees something useful.
+// caller still sees something useful. An arg that is itself a Localizer is
+// rendered in c's language first; a Localizer wrapped in another error is
+// not searched for, since the wrapper's own text would be lost.
 func (c *Catalog) Msg(key string, args ...any) string {
 	tmpl := lookup(c.lang, key)
 	if len(args) == 0 {
 		return tmpl
 	}
-	return fmt.Sprintf(tmpl, args...)
+	out := make([]any, len(args))
+	for i, a := range args {
+		if loc, ok := a.(Localizer); ok {
+			out[i] = loc.Localize(c)
+		} else {
+			out[i] = a
+		}
+	}
+	return fmt.Sprintf(tmpl, out...)
 }
 
 func lookup(lang Lang, key string) string {

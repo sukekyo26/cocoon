@@ -26,15 +26,7 @@ func CheckNameCase(path string, data []byte, v any) error {
 	if w.parseErr || len(w.misses) == 0 {
 		return nil
 	}
-	return &ValidationError{
-		Path: path,
-		Errors: []FieldError{{
-			Loc:     nil,
-			Code:    "",
-			Args:    nil,
-			Message: "unknown fields: " + strings.Join(w.misses, "\n---\n"),
-		}},
-	}
+	return decodeError(path, "err_toml_unknown_fields", w.misses)
 }
 
 // structNames mirrors go-toml's field plan: the exact names, and the
@@ -49,7 +41,7 @@ type nameCaseWalker struct {
 	lines    []string // split on the first miss, "\r" trimmed
 	starts   []int    // byte offset of each line in data
 	fields   map[reflect.Type]structNames
-	misses   []string
+	misses   tomlWindows
 	parseErr bool
 }
 
@@ -121,8 +113,7 @@ func (w *nameCaseWalker) step(t reflect.Type, key *unstable.Node) reflect.Type {
 		if !ok {
 			return nil
 		}
-		msg := fmt.Sprintf("unknown field; names are case-sensitive: write %q", want)
-		w.misses = append(w.misses, w.context(key.Raw, msg))
+		w.misses = append(w.misses, w.window(key.Raw, "err_toml_mark_name_case", want))
 		return names.exact[want]
 	default:
 		return nil
@@ -197,9 +188,9 @@ func tomlFieldName(f reflect.StructField) (name string, embed reflect.Type, ok b
 	return name, nil, true
 }
 
-// context renders the decoder's error layout: up to 3 lines around the key
-// with the key underlined and msg after it.
-func (w *nameCaseWalker) context(r unstable.Range, msg string) string {
+// window renders the decoder's error layout: up to 3 lines around the key
+// with the key underlined and the mark code (+ args) after it.
+func (w *nameCaseWalker) window(r unstable.Range, code string, args ...any) tomlWindow {
 	if w.lines == nil {
 		w.lines = strings.Split(string(w.data), "\n")
 		w.starts = make([]int, len(w.lines))
@@ -224,23 +215,24 @@ func (w *nameCaseWalker) context(r unstable.Range, msg string) string {
 		last--
 	}
 	width := len(strconv.Itoa(last + 1))
-	var b strings.Builder
-	writeLine := func(i int) {
-		fmt.Fprintf(&b, "%*d|", width, i+1)
+	var head, tail strings.Builder
+	writeLine := func(b *strings.Builder, i int) {
+		fmt.Fprintf(b, "%*d|", width, i+1)
 		if lines[i] != "" {
 			b.WriteByte(' ')
 			b.WriteString(lines[i])
 		}
-		b.WriteByte('\n')
 	}
 	for i := first; i <= errIdx; i++ {
-		writeLine(i)
+		writeLine(&head, i)
+		head.WriteByte('\n')
 	}
 	tildes := max(min(int(r.Length), len(lines[errIdx])-col+1), 1)
-	fmt.Fprintf(&b, "%s| %s%s %s\n",
-		strings.Repeat(" ", width), strings.Repeat(" ", col-1), strings.Repeat("~", tildes), msg)
+	fmt.Fprintf(&head, "%s| %s%s ",
+		strings.Repeat(" ", width), strings.Repeat(" ", col-1), strings.Repeat("~", tildes))
 	for i := errIdx + 1; i <= last; i++ {
-		writeLine(i)
+		tail.WriteByte('\n')
+		writeLine(&tail, i)
 	}
-	return strings.TrimSuffix(b.String(), "\n")
+	return tomlWindow{head: head.String(), tail: tail.String(), code: code, args: args}
 }

@@ -242,7 +242,7 @@ func overlapError(a, b mountEntry) *config.FieldError {
 }
 
 func fieldError(loc []string, code string, args ...any) *config.FieldError {
-	return &config.FieldError{Loc: loc, Code: code, Args: args, Message: ""}
+	return &config.FieldError{Loc: loc, Code: code, Args: args}
 }
 
 // checkImageFiles finds image files a mount hides: a [[container.skel]] file

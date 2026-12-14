@@ -16,6 +16,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
@@ -300,6 +301,31 @@ func TestLock_MalformedExistingLock(t *testing.T) {
 // plugin requesting "latest" is skipped (not a usage error): the lock is
 // written with no entry for it and a skip notice is logged.
 //
+// TestLock_MalformedExistingLockInJapanese pins that the decode error inside
+// the malformed-lock messages is rendered in the user's language, line window
+// included, for both the --check error and the write warning.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_MalformedExistingLockInJapanese(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "ja")
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+	swapFetcher(t, demoFetcher())
+	//nolint:gosec // test path under t.TempDir
+	require.NoError(t, os.WriteFile(lockPath, []byte("lock_version = 1\nbogus = 2\n"), 0o600))
+	const window = "2| bogus = 2\n | ~~~~~ このキーは使えません"
+
+	_, err := runLockCmd(t, "--check")
+	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	var loc i18n.Localizer
+	require.ErrorAs(t, err, &loc)
+	require.Contains(t, loc.Localize(i18n.New(i18n.LangJA)), window)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	require.Contains(t, out, "使えないキーまたはテーブルがあります")
+	require.Contains(t, out, window)
+}
+
 //nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_SourcelessLatestIsSkipped(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en") // pin locale for the English "cannot be locked" assertion
