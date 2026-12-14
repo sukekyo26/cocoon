@@ -305,7 +305,7 @@ func TestUpsertPinRefusesWhatGenRefuses(t *testing.T) {
 			t.Run(tc.name+"/method="+method, func(t *testing.T) {
 				t.Parallel()
 				path := filepath.Join(t.TempDir(), "cocoon.toml")
-				if err := os.WriteFile(path, []byte(tc.body), 0o640); err != nil {
+				if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
 					t.Fatalf("seed: %v", err)
 				}
 				err := plugin.UpsertPinAndMethod(path, "go", "=1.23.4", method)
@@ -321,8 +321,8 @@ func TestUpsertPinRefusesWhatGenRefuses(t *testing.T) {
 				if serr != nil {
 					t.Fatalf("stat: %v", serr)
 				}
-				if info.Mode().Perm() != 0o640 {
-					t.Errorf("mode = %v, want 0640", info.Mode().Perm())
+				if info.Mode().Perm() != 0o600 {
+					t.Errorf("mode = %v, want 0600", info.Mode().Perm())
 				}
 			})
 		}
