@@ -14,7 +14,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
-// TestGenerate_WithSidecars exercises buildSidecar / buildSidecarVolumes which
+// TestGenerate_WithSidecars exercises buildSidecar / buildSidecarMounts which
 // the snapshot fixture does not cover.
 func TestGenerate_WithSidecars(t *testing.T) {
 	t.Parallel()
