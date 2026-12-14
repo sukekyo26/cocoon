@@ -23,9 +23,9 @@ func sampleLock() *lockfile.Lock {
 		InputsHash:  "deadbeef",
 		Plugins: []lockfile.LockPlugin{
 			// Intentionally unsorted to prove Save sorts by ID.
-			{ID: "node", Requested: "latest", Version: "22.15.0", ChecksumAMD64: hexA, ChecksumARM64: hexA, ChecksumSourceHash: hexB}, //nolint:exhaustruct // no extras
-			{ID: "go", Requested: "=1.23.4", Version: "1.23.4"},                                                                       //nolint:exhaustruct // no checksum
-			{ID: "android-sdk", Requested: "=14742923", Version: "14742923", Extra: map[string]string{"api_level": "35"}},             //nolint:exhaustruct // no checksum
+			{ID: "node", Requested: "latest", Version: "22.15.0", ChecksumAMD64: hexA, ChecksumARM64: hexA, ChecksumSourceHash: hexB},
+			{ID: "go", Requested: "=1.23.4", Version: "1.23.4"},
+			{ID: "android-sdk", Requested: "=14742923", Version: "14742923", Extra: map[string]string{"api_level": "35"}},
 		},
 	}
 }
@@ -217,7 +217,7 @@ func TestSave_RejectsUnsafeVersion(t *testing.T) {
 				LockVersion: lockfile.Version,
 				InputsHash:  "x",
 				Plugins: []lockfile.LockPlugin{
-					{ID: "go", Requested: "latest", Version: tc.version, Extra: tc.extra}, //nolint:exhaustruct // no checksum
+					{ID: "go", Requested: "latest", Version: tc.version, Extra: tc.extra},
 				},
 			}
 			path := filepath.Join(t.TempDir(), config.DefaultLockFileName)

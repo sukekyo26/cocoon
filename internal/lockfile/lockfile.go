@@ -90,14 +90,14 @@ type LockPlugin struct {
 // Find returns the entry for id, or (zero, false) when absent.
 func (l *Lock) Find(id string) (LockPlugin, bool) {
 	if l == nil {
-		return LockPlugin{}, false //nolint:exhaustruct // not-found sentinel
+		return LockPlugin{}, false //nolint:exhaustruct_v5 // not-found sentinel
 	}
 	for _, p := range l.Plugins {
 		if p.ID == id {
 			return p, true
 		}
 	}
-	return LockPlugin{}, false //nolint:exhaustruct // not-found sentinel
+	return LockPlugin{}, false //nolint:exhaustruct_v5 // not-found sentinel
 }
 
 // Load reads and validates cocoon.lock at path. A missing file is reported

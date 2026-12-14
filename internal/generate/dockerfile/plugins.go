@@ -237,11 +237,11 @@ func resolveOverride(
 	overrides map[string]config.PluginVersionOverride,
 ) (config.PluginVersionOverride, bool) {
 	if !versionCapable {
-		return config.PluginVersionOverride{}, false //nolint:exhaustruct // zero value signals "no override"
+		return config.PluginVersionOverride{}, false //nolint:exhaustruct_v5 // zero value signals "no override"
 	}
 	o, ok := overrides[id]
 	if !ok {
-		return config.PluginVersionOverride{}, false //nolint:exhaustruct // zero value signals "no override"
+		return config.PluginVersionOverride{}, false //nolint:exhaustruct_v5 // zero value signals "no override"
 	}
 	return o, true
 }

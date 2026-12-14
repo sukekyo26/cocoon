@@ -982,19 +982,19 @@ func ParseVersionSpec(s string) (PluginVersionOverride, error) {
 	t := strings.TrimSpace(s)
 	switch {
 	case t == "":
-		return PluginVersionOverride{}, ErrVersionSpecEmpty //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, ErrVersionSpecEmpty
 	case t == VersionSpecLatest || t == "*":
-		return PluginVersionOverride{Spec: VersionSpecLatest}, nil //nolint:exhaustruct // latest leaves Pin/Extra zero
+		return PluginVersionOverride{Spec: VersionSpecLatest}, nil //nolint:exhaustruct_v5 // latest leaves Pin/Extra zero
 	case hasRangeOperator(t):
-		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecRange) //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecRange)
 	case t[0] == '=':
 		v := t[1:]
 		if !rxImageVersion.MatchString(v) {
-			return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecCharset) //nolint:exhaustruct // error path
+			return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecCharset)
 		}
-		return PluginVersionOverride{Spec: "=" + v, Pin: v}, nil //nolint:exhaustruct // checksums/extra filled by caller
+		return PluginVersionOverride{Spec: "=" + v, Pin: v}, nil //nolint:exhaustruct_v5 // checksums/extra filled by caller
 	default:
-		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecBare) //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecBare)
 	}
 }
 

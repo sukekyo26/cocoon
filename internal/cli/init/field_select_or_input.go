@@ -67,7 +67,7 @@ func newSelectOrInputField(
 		validate:    func(string) error { return nil },
 		theme:       nil,
 		hasDarkBg:   false,
-		keymap:      huh.SelectKeyMap{}, //nolint:exhaustruct // populated by WithKeyMap from huh.Form.
+		keymap:      huh.SelectKeyMap{}, // populated by WithKeyMap from huh.Form.
 		width:       0,
 		height:      0,
 	}

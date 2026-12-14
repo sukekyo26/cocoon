@@ -313,7 +313,7 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 		Template:       opts.template,
 		MethodDesc:     methodDescription(opts.template),
 		WithUserHook:   opts.withInstallUser,
-	} //nolint:exhaustruct // every field is populated above
+	}
 
 	cleanup := func() {
 		if dirExisted {

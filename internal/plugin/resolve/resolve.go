@@ -87,11 +87,11 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	version := req.Version
 	if req.IsLatest {
 		if req.Source == nil {
-			return Resolved{}, fmt.Errorf("%s: %w", req.ID, ErrLatestUnsupported) //nolint:exhaustruct // error path
+			return Resolved{}, fmt.Errorf("%s: %w", req.ID, ErrLatestUnsupported)
 		}
 		v, err := r.resolveLatest(ctx, req.Source.Latest)
 		if err != nil {
-			return Resolved{}, fmt.Errorf("%s: %w", req.ID, err) //nolint:exhaustruct // error path
+			return Resolved{}, fmt.Errorf("%s: %w", req.ID, err)
 		}
 		version = v
 	} else if req.Source != nil {
@@ -100,14 +100,14 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 		// template that already encodes it ("v${version}").
 		version = stripPrefix(req.Version, req.Source.Latest.StripPrefix)
 	}
-	res := Resolved{Version: version} //nolint:exhaustruct // checksums filled below
+	res := Resolved{Version: version} //nolint:exhaustruct_v5 // checksums filled below
 	if !req.Source.ResolvesChecksum() {
 		return res, nil
 	}
 	for _, arch := range req.Arches {
 		sum, err := r.resolveChecksum(ctx, req.Source, version, arch)
 		if err != nil {
-			return Resolved{}, fmt.Errorf("%s/%s: %w", req.ID, arch, err) //nolint:exhaustruct // error path
+			return Resolved{}, fmt.Errorf("%s/%s: %w", req.ID, arch, err)
 		}
 		switch arch {
 		case "amd64":
