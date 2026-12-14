@@ -35,7 +35,7 @@ const (
 //	project (<project>/.cocoon/plugins) > user (~/.cocoon/plugins) > embedded
 //
 // Same-id directories are not merged: the highest-priority layer wins
-// completely. The empty/absent layers are skipped silently. The receiver
+// completely. Absent layers are skipped (see [NewLayeredFS]). The receiver
 // implements [fs.FS] and [fs.ReadDirFS] so it can be passed directly to
 // [fs.WalkDir].
 type LayeredFS struct {
