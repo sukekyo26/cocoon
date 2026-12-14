@@ -194,8 +194,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - **BREAKING**: Remove the `deno` plugin and the `denoland/deno` base image.
   `image = "denoland/deno"` is now refused by `cocoon gen` and
-  `cocoon init --image`. Leaving `deno` in `[plugins].enable` only warns and
-  builds an image without Deno: remove it, or copy
+  `cocoon init --image`. Leaving `deno` in `[plugins].enable` stops `cocoon gen` and
+  `cocoon lock` with an error: remove it, or copy
   `internal/plugin/catalog/deno/` from cocoon v0.20.0 to
   `~/.cocoon/plugins/deno/` or `.cocoon/plugins/deno/` (see
   [`docs/plugins.md`](docs/plugins.md)) and use it with another base image.
@@ -209,6 +209,23 @@ adheres to [Semantic Versioning](https://semver.org/).
   built-in plugin of the same id was used without a word.
   `cocoon plugin show`, `pin` and `list` on a plugin directory without
   `plugin.toml` now name the directory and what to do, as `cocoon gen` does.
+
+- Fix the error for a project or user plugin's `plugin.toml` naming only
+  `<id>/plugin.toml`: it now names the file in `.cocoon/plugins/` or
+  `~/.cocoon/plugins/` that needs the change.
+
+- Fix validation errors in `plugin.toml` and `cocoon.toml` that named the
+  field twice. `install.volumes: volumes contains duplicate entries` now
+  reads `install.volumes: contains duplicate entries`, and
+  `ports.forward.0.target: target must be an integer` reads
+  `ports.forward.0.target: must be an integer`.
+
+- Fix a plugin's `[install.env]` written as an inline table
+  (`env = { … }`), as dotted keys (`env.X = …`) or with a comment after the
+  `[install.env]` header producing no `ENV` line in the Dockerfile. Every TOML
+  form now gives the same `ENV` lines in the order written. `cocoon gen` stops
+  with an error naming the key when the same key is declared twice, such as
+  under both `[install.env]` and `[install.ENV]`.
 
 - Fix `cocoon plugin pin --write` reporting success while writing a
   `cocoon.toml` that no longer parses, or that enables a different set of
@@ -229,18 +246,48 @@ adheres to [Semantic Versioning](https://semver.org/).
   two entries, and warns when a bind hides the shell's rc file. A `[[mounts]]`
   entry at a plugin volume's path now replaces the volume.
 
-- **Security**: Fix files a plugin unpacks as root under `/usr/local` and
-  `/opt` (`node`, `helm`, `just`, `opentofu` and the other tarball
-  installs) keeping the tarball's owner (uid 1000 or 1001), which let the
-  container user rewrite commands on root's `PATH`. Install RUNs now run
-  with `TAR_OPTIONS=--no-same-owner`. Rebuild an existing image to apply it.
-
 - Fix the dirs Docker creates on the way to a mount under the home (a
   `[[mounts]]` target, a `[home_files]` file, a nested workspace such as
   `cocoon init`'s `~/workspace`, or a `[volumes]` path written with the
   literal username) being owned by root, so the user could not write there
   when the container keeps uid 1000 or starts as the user. The image now
   creates them owned by the user. Rebuild the image to apply it.
+
+- Fix `docker compose up` of a cocoon project started from inside another
+  cocoon container using the outer container's service name for
+  `container_name` and the volume names, which made the start fail on a
+  container name clash. The generated `docker-compose.yml` now writes the
+  service name itself instead of `${CONTAINER_SERVICE_NAME}`; the variable
+  inside the container and `.devcontainer/.env` are unchanged. Run
+  `cocoon gen` to pick it up.
+
+- Fix a `USERNAME`, `IMAGE` or `IMAGE_VERSION` exported in the host shell
+  overriding the values from `cocoon.toml`
+  in the generated `docker-compose.yml`: the build args, the workspace mount,
+  `working_dir` and every container path written with `${USERNAME}` (plugin
+  volumes, `[volumes]`, `[[mounts]].target`, `[home_files]`, sidecar volumes
+  and mount targets). The file now carries the values themselves. Host-side
+  values (`source`, `[env]`, other sidecar fields) are still interpolated by
+  Docker Compose, and the project name still follows
+  `COMPOSE_PROJECT_NAME`. `.devcontainer/.env` is unchanged. Run `cocoon gen`
+  to pick it up.
+
+- **Security**: Fix files a plugin unpacks as root under `/usr/local` and
+  `/opt` (`node`, `helm`, `just`, `opentofu` and the other tarball
+  installs) keeping the tarball's owner (uid 1000 or 1001), which let the
+  container user rewrite commands on root's `PATH`. Install RUNs now run
+  with `TAR_OPTIONS=--no-same-owner`. Rebuild an existing image to apply it.
+
+- Fix tools installed with the language images' user-local PATH fix (`npm
+  install -g`, `pip install --user`, `go install`, `cargo install`)
+  being found only in interactive shells: `cocoon init` now
+  also writes `[container.env]` with the bin dir appended to the image
+  `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find
+  them. Interactive shells keep the bin dir first as before. To apply it to
+  an existing `cocoon.toml`, add the one line for your image under
+  `[container.env]` (for `node`: `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`;
+  see the table in [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection))
+  and keep `[container.shell.env]` as it is.
 
 - Fix `npm install -g` failing with `EACCES` outside the interactive shell
   (scripts, `bash -c`, `docker exec`) on the `node` image with
@@ -269,39 +316,23 @@ adheres to [Semantic Versioning](https://semver.org/).
   `bash -c` searched `~/.local/bin`, `~/.cargo/bin` and the like before
   `/usr/bin`, so a file the container user put there ran in place of a system
   command for root.
+
 - Fix the image's `PATH` listing the same plugin directory more than once
   (`~/.local/bin` three times with `uv`, `mise` and `rtk`).
+
+- Fix login shells on Debian-based images losing the plugins' `PATH`:
+  Debian's `/etc/profile` resets `PATH`, so `bash -lc` and `sh -lc` did not
+  find `bun`, `proto` or `go`. The image now adds
+  `/etc/profile.d/cocoon-path.sh`, which puts back the image's `PATH`
+  directories that are missing for the container user (root is left as is).
+  With zsh or fish as the login shell, `su - <user>` also gets them back
+  (zsh and fish do not read `/etc/profile`, so their login files source the
+  same file), and a plugin's `PATH` directory no longer appears twice in an
+  interactive shell.
+
 - Fix tools installed with `mise use` not being found outside interactive
   shells: `bash -c`, `bash -lc` and `docker exec` now find them through
   mise's shims.
-- Fix the error for a project or user plugin's `plugin.toml` naming only
-  `<id>/plugin.toml`: it now names the file in `.cocoon/plugins/` or
-  `~/.cocoon/plugins/` that needs the change.
-- Fix a plugin's `[install.env]` written as an inline table
-  (`env = { … }`), as dotted keys (`env.X = …`) or with a comment after the
-  `[install.env]` header producing no `ENV` line in the Dockerfile. Every TOML
-  form now gives the same `ENV` lines in the order written. `cocoon gen` stops
-  with an error naming the key when the same key is declared twice, such as
-  under both `[install.env]` and `[install.ENV]`.
-
-- Fix tools installed with the language images' user-local PATH fix (`npm
-  install -g`, `pip install --user`, `go install`, `cargo install`)
-  being found only in interactive shells: `cocoon init` now
-  also writes `[container.env]` with the bin dir appended to the image
-  `PATH`, so scripts, `bash -c`, `postCreateCommand` and `docker exec` find
-  them. Interactive shells keep the bin dir first as before. To apply it to
-  an existing `cocoon.toml`, add the one line for your image under
-  `[container.env]` (for `node`: `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`;
-  see the table in [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection))
-  and keep `[container.shell.env]` as it is.
-
-- **Security**: Build cocoon with Go 1.27.5 (was 1.27.1) to pick up the
-  `net/http`, `net/textproto`, `crypto/tls`, `crypto/x509` and `encoding/json`
-  fixes (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610,
-  GO-2026-6611, GO-2026-6613, GO-2026-6617, GO-2026-6809, GO-2026-6859,
-  GO-2026-7038, GO-2026-7049, GO-2026-7051, GO-2026-7052), which the release
-  binaries reach through their HTTPS calls and JSON decoding (release check,
-  plugin resolution).
 
 - Fix the generated Dockerfile writing the same setting twice into the login
   shell's rc file: the `bun` and `uv` installers no longer add PATH lines to
@@ -309,6 +340,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `. "$HOME/.cargo/env"` line to rustup instead of adding a second copy, and
   the bash completion block is added only when `~/.bashrc` does not load
   bash-completion already (the Debian and Ubuntu default `.bashrc` does).
+
+- Fix `su - <user>` and `sudo -i -u <user>` losing the container's
+  environment variables other than `PATH` (the locale, `COCOON_*`, the
+  plugins' `[install.env]` such as mise's `MISE_DATA_DIR`, `[container.env]`
+  and `[env]`). The entrypoint now saves the environment `docker exec` sees
+  at each start to `/run/cocoon/` (a tmpfs in the generated Compose file),
+  readable only by the container user, and the user's login shell (bash, zsh
+  or fish) sets them before `~/.profile` and the rc files, also over
+  Ubuntu's `LANG` from PAM. Root's login shell does not get them. See
+  [`docs/configuration.md`](docs/configuration.md#containerenv).
 
 - Fix the image build failing when `[dockerfile].pre_user_setup` sets a
   `SHELL` with `pipefail` (for example
@@ -323,26 +364,6 @@ adheres to [Semantic Versioning](https://semver.org/).
   keeping files the fragment wrote. A home that is a symbolic link stops the
   build with a message.
 
-- Fix login shells on Debian-based images losing the plugins' `PATH`:
-  Debian's `/etc/profile` resets `PATH`, so `bash -lc` and `sh -lc` did not
-  find `bun`, `proto` or `go`. The image now adds
-  `/etc/profile.d/cocoon-path.sh`, which puts back the image's `PATH`
-  directories that are missing for the container user (root is left as is).
-  With zsh or fish as the login shell, `su - <user>` also gets them back
-  (zsh and fish do not read `/etc/profile`, so their login files source the
-  same file), and a plugin's `PATH` directory no longer appears twice in an
-  interactive shell.
-
-- Fix `su - <user>` and `sudo -i -u <user>` losing the container's
-  environment variables other than `PATH` (the locale, `COCOON_*`, the
-  plugins' `[install.env]` such as mise's `MISE_DATA_DIR`, `[container.env]`
-  and `[env]`). The entrypoint now saves the environment `docker exec` sees
-  at each start to `/run/cocoon/` (a tmpfs in the generated Compose file),
-  readable only by the container user, and the user's login shell (bash, zsh
-  or fish) sets them before `~/.profile` and the rc files, also over
-  Ubuntu's `LANG` from PAM. Root's login shell does not get them. See
-  [`docs/configuration.md`](docs/configuration.md#containerenv).
-
 - Fix `bun`, `proto` and `nerd-fonts` staying at the old version after you
   change their version in `cocoon.toml` and rebuild the image: their named
   volume used to hide the new files until you deleted the volume. The new
@@ -353,41 +374,21 @@ adheres to [Semantic Versioning](https://semver.org/).
   plugin lists in `[install].refresh_volumes`) writing into the mounts below
   it: a `[[mounts]]` bind mount (a directory on the host), a `[home_files]`
   file or a `[volumes]` volume. Without a UID/GID remap, the copy also failed
-  with a warning on every start when Docker had created the mount's parent
+  when Docker had created the mount's parent
   directories owned by root. The copy now leaves every mount below the volume
   as it is, so such a volume no longer receives the image's new files after a
   rebuild, and the parent directories belong to the user.
 
-- Fix the copy of the image's files into `~/.local` (and into the volumes a
-  plugin lists in `[install].refresh_volumes`) failing with a warning on
-  every start after a rebuild, without a UID/GID remap (a host UID of 1000),
-  when a root step in `[dockerfile].post_plugins` or a plugin that installs
-  as root had created a directory in it. The build now gives the user every
-  file and directory in these directories before the copy is taken, so what
-  you create there as root belongs to the user, and the setuid and setgid bits
-  and file capabilities on such files are dropped. A volume made by an image
-  built before this fix in that setup keeps warning; recreate it with
-  `.devcontainer/manage.sh clean volumes` (this deletes the data in this
-  project's volumes).
-
-- Fix `docker compose up` of a cocoon project started from inside another
-  cocoon container using the outer container's service name for
-  `container_name` and the volume names, which made the start fail on a
-  container name clash. The generated `docker-compose.yml` now writes the
-  service name itself instead of `${CONTAINER_SERVICE_NAME}`; the variable
-  inside the container and `.devcontainer/.env` are unchanged. Run
-  `cocoon gen` to pick it up.
-
-- Fix a `USERNAME`, `IMAGE` or `IMAGE_VERSION` exported in the host shell
-  overriding the values from `cocoon.toml`
-  in the generated `docker-compose.yml`: the build args, the workspace mount,
-  `working_dir` and every container path written with `${USERNAME}` (plugin
-  volumes, `[volumes]`, `[[mounts]].target`, `[home_files]`, sidecar volumes
-  and mount targets). The file now carries the values themselves. Host-side
-  values (`source`, `[env]`, other sidecar fields) are still interpolated by
-  Docker Compose, and the project name still follows
-  `COMPOSE_PROJECT_NAME`. `.devcontainer/.env` is unchanged. Run `cocoon gen`
-  to pick it up.
+- Fix a directory that a root step in `[dockerfile].post_plugins` or a
+  plugin that installs as root creates in `~/.local` (or in a volume a plugin
+  lists in `[install].refresh_volumes`) staying owned by root, so the user
+  could not write there. The build now gives the user every file and
+  directory in these directories before the copy is taken, so what you create
+  there as root belongs to the user, and the setuid and setgid bits and file
+  capabilities on such files are dropped. Without a UID/GID remap (a host UID
+  of 1000), a volume made before this change in that setup warns on every
+  start after a rebuild; recreate it with `.devcontainer/manage.sh clean
+  volumes` (this deletes the data in this project's volumes).
 
 - Fix `cocoon gen` warning that a pinned plugin downloads WITHOUT
   verification when only one of `checksum_amd64` / `checksum_arm64` is set.
@@ -430,11 +431,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   them, run `android --no-metrics sdk install <package>` instead. See
   [`docs/configuration.md`](docs/configuration.md#pluginsoptions).
 
-- Fix validation errors in `plugin.toml` and `cocoon.toml` that named the
-  field twice. `install.volumes: volumes contains duplicate entries` now
-  reads `install.volumes: contains duplicate entries`, and
-  `ports.forward.0.target: target must be an integer` reads
-  `ports.forward.0.target: must be an integer`.
+- **Security**: Build cocoon with Go 1.27.5 (was 1.27.1) to pick up the
+  `net/http`, `net/textproto`, `crypto/tls`, `crypto/x509` and `encoding/json`
+  fixes (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610,
+  GO-2026-6611, GO-2026-6613, GO-2026-6617, GO-2026-6809, GO-2026-6859,
+  GO-2026-7038, GO-2026-7049, GO-2026-7051, GO-2026-7052), which the release
+  binaries reach through their HTTPS calls and JSON decoding (release check,
+  plugin resolution).
 
 ## [0.20.0] - 2026-10-07
 
