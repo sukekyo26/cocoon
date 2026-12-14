@@ -97,7 +97,9 @@ func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 		}
 		if missing := MissingChecksumArches(entry, s.Plugin); len(missing) > 0 {
 			return &LockDrift{
-				Code: "err_lock_missing_checksum", Args: []any{lockPath, s.ID, strings.Join(missing, "/")}, UserOverride: c.UserOverrideDir(s.ID),
+				Code:         "err_lock_missing_checksum",
+				Args:         []any{lockPath, s.ID, strings.Join(missing, "/")},
+				UserOverride: c.UserOverrideDir(s.ID),
 			}
 		}
 	}

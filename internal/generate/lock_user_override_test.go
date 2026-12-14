@@ -20,7 +20,7 @@ import (
 func TestLockDrift_UserOverride(t *testing.T) {
 	t.Parallel()
 	sourceless := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}} //nolint:exhaustruct // partial fixture
-	sourced := &plugin.Plugin{Version: plugin.Version{ //nolint:exhaustruct // partial fixture
+	sourced := &plugin.Plugin{Version: plugin.Version{                          //nolint:exhaustruct // partial fixture
 		VersionCapable: true,
 		Source:         &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: "sidecar"}}, //nolint:exhaustruct // checksum only
 	}}
