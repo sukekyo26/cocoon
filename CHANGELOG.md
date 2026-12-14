@@ -56,6 +56,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   fish still reads the older image's `~/.config/fish/config.fish` after the
   new rc, so its old values win: delete that file.
 
+- Fix `cocoon gen` and `cocoon lock` accepting a `[plugins.methods]` key
+  that is not in `[plugins].enable` without a word. A `[plugins.methods]` or
+  `[plugins.options]` key missing from `[plugins].enable` now stops
+  `cocoon gen`, `cocoon lock` and `cocoon lock --check` with the same
+  message naming the entry (`plugins.methods.<id>`, `plugins.options.<id>`),
+  in your language. Before, `[plugins.options]` stopped only `cocoon gen`,
+  with an English-only message.
+
 - Fix `cocoon gen` accepting a `[volumes]` value that is the home or a dir
   above it (`/home/${USERNAME}`, `/home`). Docker fills a named volume from
   the image only while it is empty, so after the first start a rebuilt image

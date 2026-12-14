@@ -1458,7 +1458,7 @@ func TestParseVersionSpec(t *testing.T) {
 // well-formed [plugins.methods] table passes validation.
 func TestValidate_PluginsMethodsAccepted(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() +
+	body := strings.Replace(minimalWorkspace(), "enable = []", `enable = ["copilot-cli", "github-cli"]`, 1) +
 		"\n[plugins.methods]\ncopilot-cli = \"binary\"\ngithub-cli = \"apt\"\n"
 	require.NoError(t, loadWS(t, body))
 }
@@ -1478,7 +1478,7 @@ func TestValidate_PluginsMethodsBadPluginID(t *testing.T) {
 // [plugins.methods] is validated against the method name regex.
 func TestValidate_PluginsMethodsBadMethodName(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() +
+	body := strings.Replace(minimalWorkspace(), "enable = []", `enable = ["copilot-cli"]`, 1) +
 		"\n[plugins.methods]\ncopilot-cli = \"BAD.METHOD\"\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
@@ -1490,7 +1490,7 @@ func TestValidate_PluginsMethodsBadMethodName(t *testing.T) {
 // the user almost certainly meant to remove the entry.
 func TestValidate_PluginsMethodsEmptyValueRejected(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() +
+	body := strings.Replace(minimalWorkspace(), "enable = []", `enable = ["copilot-cli"]`, 1) +
 		"\n[plugins.methods]\ncopilot-cli = \"\"\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
