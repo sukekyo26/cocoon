@@ -26,23 +26,24 @@ var (
 	// The ${...} forms the Dockerfile ENV documents; anything else (an
 	// unclosed brace, ${1}, ${X#y}) fails the build with "unsupported modifier".
 	rxEnvBraceRef = regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*(?::[-+][^}]*)?\}`)
-	// rxHomeFilesSegment: each path segment of a [home_files].files entry
-	// must consist only of POSIX portable filename chars (letters,
-	// digits, dot, hyphen, underscore). home_files paths flow into the
-	// generated initializeCommand as raw shell snippets (cocoon gen / VS
-	// Code run them with /bin/sh), so anything with shell-special meaning
-	// — $, backticks, ; & | < > ( ) * ? ! [ ] { } ~, quotes, backslashes,
-	// whitespace, newlines — would let a repo-provided config file
-	// inject commands into the host shell. Strict whitelist > best-effort
-	// blacklist.
-	rxHomeFilesSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-	rxLang             = regexp.MustCompile(`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`)
-	rxAbsolutePath     = regexp.MustCompile(`^/`)
+	// rxPathSegment: a segment of a relative path (RelPathProblem). The path
+	// goes unquoted into the Dockerfile COPY line, the docker-compose volume
+	// spec and the initializeCommand host shell, where $, wildcards, quotes,
+	// whitespace, ~ and : change its meaning. Whitelist > blacklist.
+	rxPathSegment  = regexp.MustCompile(`^[A-Za-z0-9._+-]+$`)
+	rxLang         = regexp.MustCompile(`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`)
+	rxAbsolutePath = regexp.MustCompile(`^/`)
 	// rxContainerPathSegment: a container path goes unquoted into the
 	// generated Dockerfile RUN and ENV lines and the docker-compose volume
 	// spec, where a quote, backtick, `$`, `:`, `;`, whitespace or newline
 	// changes its meaning. Whitelist > blacklist.
 	rxContainerPathSegment = regexp.MustCompile(`^(?:\$\{USERNAME\}|[A-Za-z0-9._+-])+$`)
+	// A [volumes] key goes bare in front of the compose short volume syntax,
+	// where a leading . makes it a host path. The volume Docker creates is
+	// <project>_<service>_<key>, so a leading _ or - is fine.
+	rxVolumeKey = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*$`)
+	// A sidecar volume is named <sidecar>_<key>, so its key may start with a dot.
+	rxSidecarVolumeKey = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	// rxHostname matches an RFC 1123-style hostname: dot-joined labels,
 	// each label 1+ alnum chars (hyphen allowed inside but not at the
 	// start/end). Underscores and consecutive dots (a..b) are rejected.
@@ -85,17 +86,6 @@ var (
 	// lowercase hex characters (a raw sha256 digest), matching the form
 	// cocoon.lock records and sha256sum -c expects.
 	rxSha256 = regexp.MustCompile(`^[a-f0-9]{64}$`)
-	// rxWorkspaceDir validates [workspace].dir: one or more portable filename
-	// segments joined by `/`. Each segment uses the same POSIX portable
-	// charset rxHomeFilesSegment uses so the value can flow into Dockerfile
-	// WORKDIR / docker-compose mount targets / docker-entrypoint.sh chown
-	// loops without shell-special characters reaching those contexts. The
-	// regex rejects absolute paths (leading `/`), trailing slashes, and
-	// empty segments, but `.` and `..` slip through it because both consist
-	// of charset chars — IsValidWorkspaceDir / WorkspaceSpec.validate strip
-	// those with an explicit per-segment check so the field stays relative
-	// to /home/<user>/ and cannot encode container-escape paths.
-	rxWorkspaceDir = regexp.MustCompile(`^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$`)
 	// rxCodeWorkspaceName validates [code_workspace].name: a single portable
 	// filename segment used verbatim as the output file basename
 	// (<name>.code-workspace). Slash, backslash, colon, and whitespace are
@@ -120,18 +110,9 @@ func IsValidPluginID(id string) bool {
 }
 
 // IsValidWorkspaceDir lets `cocoon init` reject bad [workspace].dir input
-// before the toml is written. Mirrors WorkspaceSpec.validate's two-step
-// check (charset + "no `.`/`..` segment").
+// before the toml is written, by the rule WorkspaceSpec.validate applies.
 func IsValidWorkspaceDir(s string) bool {
-	if !rxWorkspaceDir.MatchString(s) {
-		return false
-	}
-	for _, seg := range strings.Split(s, "/") {
-		if seg == "." || seg == ".." {
-			return false
-		}
-	}
-	return true
+	return RelPathProblem(s) == ""
 }
 
 // IsValidMountRoot reports whether s is an accepted [workspace].mount_root:
@@ -244,21 +225,66 @@ func ContainerPathProblem(p string) string {
 	if !strings.HasPrefix(p, "/") {
 		return "err_field_container_path_absolute"
 	}
-	for _, seg := range strings.Split(strings.TrimSuffix(p[1:], "/"), "/") {
+	return [...]string{
+		segOK:      "",
+		segEmpty:   "err_field_container_path_empty_segment",
+		segCharset: "err_field_container_path_charset",
+		segDot:     "err_field_container_path_dot_segment",
+	}[firstSegFault(strings.TrimSuffix(p[1:], "/"), rxContainerPathSegment)]
+}
+
+// RelPathProblem returns the error code of the first rule a relative path
+// breaks, or "" when it keeps them all: not empty, no leading /, one /
+// between segments (no trailing /), each segment of rxPathSegment, and no
+// "." or ".." segment. The code's message takes the path as its one argument.
+func RelPathProblem(p string) string {
+	switch {
+	case p == "":
+		return "err_field_rel_path_empty"
+	case strings.HasPrefix(p, "/"):
+		return "err_field_rel_path_absolute"
+	}
+	return [...]string{
+		segOK:      "",
+		segEmpty:   "err_field_rel_path_empty_segment",
+		segCharset: "err_field_rel_path_charset",
+		segDot:     "err_field_rel_path_dot_segment",
+	}[firstSegFault(p, rxPathSegment)]
+}
+
+type segFault int
+
+const (
+	segOK segFault = iota
+	segEmpty
+	segCharset
+	segDot
+)
+
+// firstSegFault reports the first fault among the /-joined segments of rel,
+// checked in the order empty, charset, then "." / "..".
+func firstSegFault(rel string, rx *regexp.Regexp) segFault {
+	for _, seg := range strings.Split(rel, "/") {
 		switch {
 		case seg == "":
-			return "err_field_container_path_empty_segment"
-		case !rxContainerPathSegment.MatchString(seg):
-			return "err_field_container_path_charset"
+			return segEmpty
+		case !rx.MatchString(seg):
+			return segCharset
 		case seg == "." || seg == "..":
-			return "err_field_container_path_dot_segment"
+			return segDot
 		}
 	}
-	return ""
+	return segOK
 }
 
 func checkContainerPath(a *Accumulator, p string, seg ...string) {
 	if code := ContainerPathProblem(p); code != "" {
+		a.AddCode(code, []any{p}, seg...)
+	}
+}
+
+func checkRelPath(a *Accumulator, p string, seg ...string) {
+	if code := RelPathProblem(p); code != "" {
 		a.AddCode(code, []any{p}, seg...)
 	}
 }
@@ -287,6 +313,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Certificates != nil {
 		w.Certificates.validate(a.At("certificates"))
 	}
+	CheckMapKeys(a.At("volumes"), w.Volumes, rxVolumeKey)
 	for _, k := range slices.Sorted(maps.Keys(w.Volumes)) {
 		checkContainerPath(a.At("volumes"), w.Volumes[k], k)
 	}
@@ -355,21 +382,8 @@ func (w *WorkspaceSpec) validate(a *Accumulator) {
 	if !IsValidMountRoot(w.MountRoot) {
 		a.AddCode("err_field_mount_root_invalid", nil, "mount_root")
 	}
-	if w.Dir == "" {
-		return
-	}
-	if !rxWorkspaceDir.MatchString(w.Dir) {
-		a.AddCode("err_field_dir_charset", nil, "dir")
-		return
-	}
-	// Each segment matches [A-Za-z0-9._-]+ so "." and ".." sneak through the
-	// regex — reject them explicitly to keep dir relative and inside the
-	// container home.
-	for _, seg := range strings.Split(w.Dir, "/") {
-		if seg == "." || seg == ".." {
-			a.AddCode("err_field_dir_dot_dotdot_segments", nil, "dir")
-			return
-		}
+	if w.Dir != "" {
+		checkRelPath(a, w.Dir, "dir")
 	}
 }
 
@@ -617,44 +631,15 @@ func (w *Workspace) validatePasswordSudoVsNoNewPrivileges(a *Accumulator) {
 	}
 }
 
+// checkSkelPath adds the leading - rule to RelPathProblem: COPY would read
+// such an argument as a flag.
 func checkSkelPath(a *Accumulator, p string) {
 	switch {
-	case p == "":
-		a.AddCode("err_field_skel_path_empty", nil)
-	case strings.HasPrefix(p, "/"):
-		a.AddCode("err_field_skel_path_relative", nil)
-	case strings.HasPrefix(p, "~"):
-		a.AddCode("err_field_skel_path_tilde", nil)
+	case RelPathProblem(p) != "":
+		checkRelPath(a, p)
 	case strings.HasPrefix(p, "-"):
 		a.AddCode("err_field_skel_path_dash", nil)
-	case strings.Contains(p, ":"):
-		a.AddCode("err_field_skel_path_colon", nil)
-	case containsWhitespaceOrCtrl(p):
-		a.AddCode("err_field_skel_path_whitespace", nil)
-	default:
-		for _, seg := range strings.Split(p, "/") {
-			if seg == ".." {
-				a.AddCode("err_field_skel_path_dotdot_segments", nil)
-				return
-			}
-			if seg == "" {
-				a.AddCode("err_field_skel_path_empty_segments", nil)
-				return
-			}
-		}
 	}
-}
-
-// containsWhitespaceOrCtrl defends the generated Dockerfile COPY line
-// against arguments that would split tokens, inject newlines, or otherwise
-// change the parser's view of the directive.
-func containsWhitespaceOrCtrl(s string) bool {
-	for _, r := range s {
-		if r <= 0x20 || r == 0x7f {
-			return true
-		}
-	}
-	return false
 }
 
 // UnsafeExtraVersionRune reports the first rune in s that would break or
@@ -1120,21 +1105,70 @@ func (l *LocaleSpec) validate(a *Accumulator) {
 func (*CertificatesSpec) validate(_ *Accumulator) {}
 
 func (m *Mount) validate(a *Accumulator) {
-	if m.Source == "" {
-		a.AddCode("err_field_source_empty", nil, "source")
-	}
-	checkContainerPath(a, m.Target, "target")
+	validateMount(a, m.Source, m.Target)
 }
 
-// rxHomeFilesSegmentPath guards the shell-character whitelist. Empty / `..`
-// segments are caught upstream by dedicated checks.
-func rxHomeFilesSegmentPath(p string) bool {
-	for _, seg := range strings.Split(p, "/") {
-		if !rxHomeFilesSegment.MatchString(seg) {
-			return false
+// validateMount checks a bind mount that goes into the compose short syntax
+// "<source>:<target>": a : in source ends the host path early, and a source
+// that does not start like a path (/, ., ~, or a ${…} / $NAME the docs let
+// compose expand) is read as a volume name. Compose expands before it splits,
+// so a : or a start that an expansion brings in is left to the user.
+func validateMount(a *Accumulator, source, target string) {
+	switch {
+	case source == "":
+		a.AddCode("err_field_source_empty", nil, "source")
+	case colonOutsideInterpolation(source):
+		a.AddCode("err_field_mount_source_colon", []any{source}, "source")
+	case !strings.ContainsAny(source[:1], "/.~$") || strings.HasPrefix(source, "$$"):
+		a.AddCode("err_field_mount_source_not_path", []any{source, source}, "source")
+	}
+	checkContainerPath(a, target, "target")
+}
+
+// colonOutsideInterpolation reports a : that docker compose keeps literally:
+// one outside ${…} (nested braces counted) and $NAME. $$ is a literal $, and
+// an unclosed ${ is literal text to its end.
+func colonOutsideInterpolation(s string) bool {
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == ':':
+			return true
+		case s[i] != '$' || i+1 == len(s):
+		case s[i+1] == '$':
+			i++
+		case s[i+1] == '{':
+			if end := closingBrace(s, i+2); end >= 0 {
+				i = end
+			}
+		default:
+			for i+1 < len(s) && isEnvNameByte(s[i+1]) {
+				i++
+			}
 		}
 	}
-	return true
+	return false
+}
+
+// closingBrace returns the index of the } that closes a ${ whose body starts
+// at from, or -1 when it is not closed.
+func closingBrace(s string, from int) int {
+	depth := 1
+	for j := from; j < len(s); j++ {
+		switch {
+		case s[j] == '{' && s[j-1] == '$':
+			depth++
+		case s[j] == '}':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		}
+	}
+	return -1
+}
+
+func isEnvNameByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }
 
 func (h *HomeFilesSpec) validate(a *Accumulator) {
@@ -1143,37 +1177,11 @@ func (h *HomeFilesSpec) validate(a *Accumulator) {
 	}
 	for i, p := range h.Files {
 		idx := fmt.Sprintf("%d", i)
-		switch {
-		case p == "":
-			a.AddCode("err_field_home_files_entry_empty", nil, "files", idx)
-		case strings.HasPrefix(p, "/"):
-			a.AddCode("err_field_home_files_entry_leading_slash", nil, "files", idx)
-		case strings.HasPrefix(p, "~"):
-			a.AddCode("err_field_home_files_entry_tilde", nil, "files", idx)
-		case strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../"):
-			a.AddCode("err_field_home_files_entry_dot_prefix", nil, "files", idx)
-		case strings.Contains(p, ":"):
-			a.AddCode("err_field_home_files_entry_colon", nil, "files", idx)
-		case strings.HasSuffix(p, "/"):
+		if p != "" && strings.HasSuffix(p, "/") {
 			a.AddCode("err_field_home_files_entry_trailing_slash", nil, "files", idx)
-		default:
-			rejected := false
-			for _, seg := range strings.Split(p, "/") {
-				if seg == ".." {
-					a.AddCode("err_field_home_files_entry_dotdot_segments", nil, "files", idx)
-					rejected = true
-					break
-				}
-				if seg == "" {
-					a.AddCode("err_field_home_files_entry_empty_segments", nil, "files", idx)
-					rejected = true
-					break
-				}
-			}
-			if !rejected && !rxHomeFilesSegmentPath(p) {
-				a.AddCode("err_field_home_files_entry_charset", nil, "files", idx)
-			}
+			continue
 		}
+		checkRelPath(a, p, "files", idx)
 	}
 }
 
@@ -1215,6 +1223,7 @@ func (w *Workspace) validateServices(a *Accumulator) {
 		if _, hasLocal := spec.Volumes["local"]; hasLocal {
 			scope.AddCode("err_field_volume_reserved_local", []any{name}, "volumes")
 		}
+		CheckMapKeys(scope.At("volumes"), spec.Volumes, rxSidecarVolumeKey)
 		for _, k := range slices.Sorted(maps.Keys(spec.Volumes)) {
 			checkContainerPath(scope, spec.Volumes[k], "volumes", k)
 		}
@@ -1237,10 +1246,7 @@ func (w *Workspace) validateServices(a *Accumulator) {
 }
 
 func (sm *SidecarMount) validate(a *Accumulator) {
-	if sm.Source == "" {
-		a.AddCode("err_field_source_empty", nil, "source")
-	}
-	checkContainerPath(a, sm.Target, "target")
+	validateMount(a, sm.Source, sm.Target)
 }
 
 // CheckMapKeys records a FieldError for every key of m that fails rx.

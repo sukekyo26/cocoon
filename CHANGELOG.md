@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Change the path rule of `[[container.skel]]` `source` and `target`: each
+  segment may hold only letters, digits, `.`, `_`, `+` and `-`, so `cocoon gen`
+  now refuses names with `@`, `,`, `=`, `%`, `#`, `!`, `&`, `(`, a `~` inside,
+  or non-ASCII letters. To seed such a file, put it in a directory and name
+  the directory as `source`: the names inside it are not checked.
+
+- Accept `+` in `[home_files].files` entries and in `[workspace].dir`, as in
+  the container paths of `[volumes]` and `[[mounts]]`.
+
 ### Fixed
 
 - Fix a project or user plugin layer silently ignoring an entry that is not a
@@ -21,6 +32,20 @@ adheres to [Semantic Versioning](https://semver.org/).
   `.DS_Store`, `README.md` or a `.git` directory, are ignored, and a `.git`
   directory no longer shows up in `cocoon plugin list` or as
   `plugin .git overridden by user` in `cocoon gen`.
+
+- Fix `cocoon gen` accepting config values that the generated files read as
+  something else. It now stops with the entry named on:
+  - a `$`, wildcard (`*`, `?`), quote, backslash or `.` segment in a
+    `[[container.skel]]` path, which the Dockerfile `COPY` expanded or
+    matched, so a different file was copied silently;
+  - a `.` segment in a `[home_files].files` entry (`a/./b`);
+  - a `[volumes]` key that starts with `.` (Docker Compose mounted the host
+    path `.devcontainer/<key>` instead of a volume) or holds a space, `:` or
+    `$`, and the same characters in a sidecar's `volumes` key;
+  - a `:` outside `${…}` in a `[[mounts]]` or sidecar `mounts` `source`
+    (Docker Compose took the rest as the container path), and a `source` that
+    does not start with `/`, `.`, `~` or `$` (Docker Compose mounted a volume
+    of that name).
 
 - Fix fish not picking up a rebuilt image's shell setup when `~/.config` is a
   volume (the `starship`, `github-cli` and `android-studio` plugins, or a

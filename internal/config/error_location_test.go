@@ -37,8 +37,8 @@ func TestValidationError_NamesLocationOnce(t *testing.T) {
 		{
 			name:   "skel path relative",
 			body:   pluginsTestWorkspace("[[container.skel]]\nsource = \"/abs\"\ntarget = \".x\""),
-			wantEN: "container.skel.0.source: must be relative (no leading /)",
-			wantJA: "container.skel.0.source: 相対パスにしてください (先頭の / は不可)。",
+			wantEN: `container.skel.0.source: "/abs" is not a relative path: drop the leading / (for example .config/tool.toml)`,
+			wantJA: `container.skel.0.source: "/abs" は相対パスではありません。先頭の / を外してください（例: .config/tool.toml）`,
 		},
 		{
 			name:   "port must be integer",
