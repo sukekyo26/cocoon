@@ -633,6 +633,52 @@ func TestLock_StopsOnMountOverlap(t *testing.T) {
 	}
 }
 
+// TestLock_StopsOnVolumeNameClash pins that lock and lock --check stop, as gen
+// does, on two volumes with one key or Docker name and on a plugin volume at a
+// place cocoon mounts itself, without writing the lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnVolumeNameClash(t *testing.T) {
+	const badVolTOML = "[metadata]\nname = \"Bad Vol\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
+		"[install]\nrequires_root = false\nvolumes = [\"/home/${USERNAME}/.local\"]\ndefault_method = \"binary\"\n\n" +
+		"[install.methods.binary]\ndescription = \"x\"\n"
+	cases := []struct {
+		name, enable, extra, want string
+		plugins                   map[string]string
+	}{
+		{
+			name:  "volumes-key-local",
+			extra: "\n[volumes]\nlocal = \"/home/${USERNAME}/.x\"\n",
+			want:  `volumes.local: the volume key "local" is also used by cocoon (~/.local)`,
+		},
+		{
+			name:  "docker-name",
+			extra: "\n[volumes]\nx_y = \"/home/${USERNAME}/.y\"\n\n[services.dev_x]\nimage = \"busybox\"\nvolumes = { y = \"/var/lib/y\" }\n",
+			want:  `services.dev_x.volumes.y: the Docker volume "${COMPOSE_PROJECT_NAME}_dev_x_y" is also the volume of volumes.x_y`,
+		},
+		{
+			name:    "plugin-volume-reserved",
+			enable:  `"badvol"`,
+			want:    "plugins.enable: plugin 'badvol' puts a volume on /home/${USERNAME}/.local",
+			plugins: map[string]string{"badvol": badVolTOML},
+		},
+	}
+	for _, args := range [][]string{nil, {"--check"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"lock"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				t.Setenv("WORKSPACE_LANG", "en")
+				proj := seedProjectExtra(t, tc.enable, tc.extra, tc.plugins)
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+				require.Contains(t, err.Error(), tc.want)
+				require.NotContains(t, err.Error(), "more)")
+				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+			})
+		}
+	}
+}
+
 // TestLock_PassesWithHomeFilesAndInsideWorkspace pins that the [volumes] check
 // lock now runs leaves alone what only gen looked at before: [home_files]
 // entries and a volume inside the workspace.

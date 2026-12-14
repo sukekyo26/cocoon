@@ -9,6 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Stop `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, as
+  `cocoon gen` does, on two volumes of the generated compose with one key or
+  Docker volume name (a `[volumes]` key equal to `local`, `cocoon`, a
+  plugin's volume or a sidecar's `<sidecar>_<key>`) and on a plugin volume at
+  `~/.local`, `~/.cocoon` or `~/.image-sync`. They used to pass these.
+
+- Stop `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, as
   `cocoon gen` does, on a `[[mounts]]` target, a `[home_files]` entry or the
   workspace at a place another mount uses (`[container].docker_socket`
   included) or at `~/.local`, `~/.cocoon` or `~/.image-sync`. They used to

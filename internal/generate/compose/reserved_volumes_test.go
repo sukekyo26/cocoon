@@ -30,6 +30,9 @@ func TestGenerate_RejectsReservedCustomVolume(t *testing.T) {
 		if errs := fieldErrors(t, err); !hasFieldError(errs, "err_volume_key_clash", "volumes."+name) {
 			t.Errorf("custom volume %q: errors = %+v, want err_volume_key_clash at volumes.%s", name, errs, name)
 		}
+		if errs := fieldErrors(t, compose.CheckMounts(ctx)); !hasFieldError(errs, "err_volume_key_clash", "volumes."+name) {
+			t.Errorf("custom volume %q: CheckMounts errors = %+v, want err_volume_key_clash at volumes.%s", name, errs, name)
+		}
 	}
 }
 
@@ -64,6 +67,9 @@ func TestGenerate_RejectsPluginsWithCollidingDerivedVolumeNames(t *testing.T) {
 	_, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: warns})
 	if errs := fieldErrors(t, err); !hasFieldError(errs, "err_volume_key_clash_plugin", "plugins.enable") {
 		t.Errorf("errors = %+v, want err_volume_key_clash_plugin at plugins.enable", errs)
+	}
+	if errs := fieldErrors(t, compose.CheckMounts(ctx)); !hasFieldError(errs, "err_volume_key_clash_plugin", "plugins.enable") {
+		t.Errorf("CheckMounts errors = %+v, want err_volume_key_clash_plugin at plugins.enable", errs)
 	}
 }
 
@@ -101,6 +107,9 @@ func TestGenerate_RejectsPluginVolumeOnReservedMountPath(t *testing.T) {
 		}
 		if errs[0].Args[0] != "badvol" {
 			t.Errorf("plugin volume target %q: plugin = %v, want the id badvol", path, errs[0].Args[0])
+		}
+		if errs := fieldErrors(t, compose.CheckMounts(ctx)); !hasFieldError(errs, "err_mount_reserved_plugin", "plugins.enable") {
+			t.Errorf("plugin volume target %q: CheckMounts errors = %+v, want err_mount_reserved_plugin", path, errs)
 		}
 	}
 }
