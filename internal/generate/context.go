@@ -28,10 +28,9 @@ type WorkspaceContext struct {
 	// PluginsFS lets generators read install scripts directly so the catalog
 	// can be embedded, on-disk, or LayeredFS-merged transparently.
 	PluginsFS fs.FS
-	// ProjectDir holds the directory containing the discovered config file. envfile uses
-	// its basename as COMPOSE_PROJECT_NAME so the namespace matches the root
-	// the user invoked `cocoon gen` against. May be empty for older callers;
-	// envfile falls back to ServiceName in that case.
+	// ProjectDir holds the directory containing the discovered config file.
+	// envfile derives COMPOSE_PROJECT_NAME from its name as docker compose
+	// does, and fails when nothing of the name fits a project name.
 	ProjectDir string
 	// ConfigPath is the config file the context was loaded from; it names the
 	// file in errors about its entries. May be empty for older callers.

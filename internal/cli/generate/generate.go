@@ -7,6 +7,7 @@
 package generatecli
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -148,6 +149,9 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 	})
 
 	envBody, err := envfile.Generate(ctx)
+	if errors.Is(err, envfile.ErrEmptyProjectName) {
+		return nil, clihelpers.FailureErr("err_gen_project_name_empty", filepath.Base(ctx.ProjectDir), ctx.ProjectDir)
+	}
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}

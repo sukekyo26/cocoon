@@ -171,6 +171,69 @@ func TestGen_RejectsSkelPathDollar(t *testing.T) {
 	}
 }
 
+// TestGen_ProjectNameFromDottedDir pins that cocoon gen in a directory whose
+// name compose would refuse writes the name compose itself would pick.
+func TestGen_ProjectNameFromDottedDir(t *testing.T) {
+	work := filepath.Join(t.TempDir(), "W.dot")
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen: %v", err)
+	}
+	env, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".env"))
+	if err != nil {
+		t.Fatalf("read .env: %v", err)
+	}
+	if !strings.Contains(string(env), "COMPOSE_PROJECT_NAME=wdot\n") {
+		t.Errorf(".env lacks COMPOSE_PROJECT_NAME=wdot:\n%s", env)
+	}
+}
+
+// TestGen_RejectsDirNameWithoutProjectName pins that a directory name keeping
+// nothing of a compose project name stops cocoon gen, naming the directory
+// and the way out, before .devcontainer/ is created.
+func TestGen_RejectsDirNameWithoutProjectName(t *testing.T) {
+	work := filepath.Join(t.TempDir(), "日本語")
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	for _, want := range []string{`"日本語"`, work, "rename the directory", "cocoon gen"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error missing %q: %q", want, err.Error())
+		}
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer created despite the error (stat err = %v)", statErr)
+	}
+}
+
 // TestGen_RejectsEnvComposeName pins that a COMPOSE_* name in [env] stops
 // cocoon gen at config validation, naming the table and the way out, before
 // anything under .devcontainer/ is written.
