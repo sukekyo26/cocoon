@@ -13,12 +13,12 @@ import (
 // inside a volume of cocoon's or of an enabled plugin, at or inside
 // ~/.image-sync, at a reserved place, the workspace or the shell's rc file.
 // A value at a plugin volume, above or inside the workspace, or clear of them
-// all passes.
+// all passes, and so does a value whose deepest outer mount is a bind.
 func TestCheckVolumePlaces(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name, value, code, arg string
-		plugins                []string
+		plugins, mounts        []string
 		shell, mountRoot, dir  string
 	}{
 		{name: "local", value: home(".local"), code: "err_mount_reserved"},
@@ -46,6 +46,12 @@ func TestCheckVolumePlaces(t *testing.T) {
 		{name: "above-workspace-dir", value: home("src"), dir: "src/app"},
 		{name: "inside-workspace", value: home("workspace/dev/node_modules")},
 		{name: "own-dir", value: home(".my-tool")},
+		{name: "workspace-in-plugin-volume", value: home(".config/src/w/node_modules"), plugins: []string{"gh"}, mountRoot: "..", dir: ".config/src/w"},
+		{name: "mount-replaces-plugin-volume", value: home(".config/foo"), plugins: []string{"gh"}, mounts: []string{home(".config")}},
+		{name: "mount-in-local", value: home(".local/share/foo/cache"), mounts: []string{home(".local/share/foo")}},
+		{name: "local-in-home-mount", value: home(".local/share"), mounts: []string{"/home/" + dollarUser}, code: "err_volume_inside_cocoon_volume", arg: "~/.local"},
+		{name: "plugin-volume-in-home-mount", value: home(".bun/cache"), plugins: []string{"bun"}, mounts: []string{"/home/" + dollarUser}, code: "err_volume_inside_plugin_volume", arg: "~/.bun"},
+		{name: "image-sync-in-mount", value: home(".image-sync/x/y"), mounts: []string{home(".image-sync/x")}, code: "err_mount_reserved"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -53,6 +59,9 @@ func TestCheckVolumePlaces(t *testing.T) {
 			ws := overlapWS()
 			ws.Plugins.Enable = tc.plugins
 			ws.Volumes = map[string]string{"data": tc.value}
+			for _, m := range tc.mounts {
+				ws.Mounts = append(ws.Mounts, config.Mount{Source: "./src", Target: m, Readonly: false})
+			}
 			if tc.shell != "" {
 				ws.Container.Shell = &config.ContainerShellSpec{Default: &tc.shell}
 			}

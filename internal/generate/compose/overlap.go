@@ -127,29 +127,47 @@ func volumePlaceError(v mountEntry, written, home, rc string, entries []mountEnt
 	if v.target == rc {
 		return fieldError(v.loc, "err_volume_rc_file", written, "~"+strings.TrimPrefix(rc, home))
 	}
+	imageSync := home + "/.image-sync"
 	for _, e := range entries {
-		inside := v.target != e.target && under(v.target, e.target)
-		switch e.kind {
-		case kindReserved:
-			if inside && e.target != home+"/.image-sync" {
-				return fieldError(v.loc, "err_volume_inside_cocoon_volume", written, "~"+strings.TrimPrefix(e.target, home))
-			}
-			if inside || v.target == e.target {
-				return fieldError(v.loc, "err_mount_reserved", written)
-			}
-		case kindPluginVolume:
-			if inside {
-				place := "~" + strings.TrimPrefix(e.target, home)
-				return fieldError(v.loc, "err_volume_inside_plugin_volume", written, place, e.pluginID)
-			}
-		case kindWorkspace:
-			if v.target == e.target {
-				return fieldError(v.loc, "err_mount_same_target", written, e.key())
-			}
-		case kindDockerSocket, kindVolume, kindMount, kindHomeFile:
+		switch {
+		case e.kind == kindReserved && (v.target == e.target || e.target == imageSync && under(v.target, imageSync)):
+			return fieldError(v.loc, "err_mount_reserved", written)
+		case e.kind == kindWorkspace && v.target == e.target:
+			return fieldError(v.loc, "err_mount_same_target", written, e.key())
 		}
 	}
+	holder := innermostHolder(v, entries)
+	if holder == nil {
+		return nil
+	}
+	place := "~" + strings.TrimPrefix(holder.target, home)
+	switch holder.kind {
+	case kindReserved:
+		return fieldError(v.loc, "err_volume_inside_cocoon_volume", written, place)
+	case kindPluginVolume:
+		return fieldError(v.loc, "err_volume_inside_plugin_volume", written, place, holder.pluginID)
+	case kindWorkspace, kindDockerSocket, kindVolume, kindMount, kindHomeFile:
+	}
 	return nil
+}
+
+// innermostHolder returns the deepest mount v is strictly inside, other
+// [volumes] entries left out, or nil. It decides whether v is inside a volume:
+// a bind there (the workspace, [[mounts]], [home_files]) carries v. A
+// [[mounts]] entry at a plugin volume's path replaces that volume, so at one
+// depth the bind wins.
+func innermostHolder(v mountEntry, entries []mountEntry) *mountEntry {
+	var holder *mountEntry
+	for i, e := range entries {
+		if e.kind == kindVolume || e.kind == kindDockerSocket || v.target == e.target || !under(v.target, e.target) {
+			continue
+		}
+		if holder == nil || len(e.target) > len(holder.target) ||
+			len(e.target) == len(holder.target) && e.hidesImageFiles() {
+			holder = &entries[i]
+		}
+	}
+	return holder
 }
 
 // checkMountOverlaps applies the one-source-per-place rule to mounts with the
