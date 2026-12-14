@@ -591,8 +591,9 @@ func TestGenerate_RejectsVolumeOverHome(t *testing.T) {
 }
 
 // TestGenerate_RejectsVolumeOverSystemDir pins that a [volumes] value at or in
-// a dir the image build writes (/etc, /usr and the merged-usr links) is an
-// error, compared by whole path segments, and that the home keeps its own error.
+// a dir the image build writes (/etc, /usr and the merged-usr links), or at,
+// above or in /var/lib/dpkg, is an error, compared by whole path segments, and
+// that the home keeps its own error.
 func TestGenerate_RejectsVolumeOverSystemDir(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -608,11 +609,24 @@ func TestGenerate_RejectsVolumeOverSystemDir(t *testing.T) {
 		{name: "sbin", value: "/sbin", code: "err_mount_volume_covers_system", dir: "/sbin"},
 		{name: "lib", value: "/lib/x", code: "err_mount_volume_covers_system", dir: "/lib"},
 		{name: "lib64", value: "/lib64", code: "err_mount_volume_covers_system", dir: "/lib64"},
+		{name: "var", value: "/var", code: "err_mount_volume_covers_dpkg"},
+		{name: "var-trailing-slash", value: "/var/", code: "err_mount_volume_covers_dpkg"},
+		{name: "var-lib", value: "/var/lib", code: "err_mount_volume_covers_dpkg"},
+		{name: "var-lib-dpkg", value: "/var/lib/dpkg", code: "err_mount_volume_covers_dpkg"},
+		{name: "var-lib-dpkg-info", value: "/var/lib/dpkg/info", code: "err_mount_volume_covers_dpkg"},
 		{name: "home", value: "/home/" + dollarUser, code: "err_mount_volume_covers_home"},
 		{name: "etc-prefix", value: "/etcx"},
 		{name: "usr-prefix", value: "/usrdata"},
 		{name: "usr-segment-elsewhere", value: "/opt/usr"},
 		{name: "var-lib-docker", value: "/var/lib/docker"},
+		{name: "var-lib-apt", value: "/var/lib/apt"},
+		{name: "var-cache-apt", value: "/var/cache/apt"},
+		{name: "var-log", value: "/var/log"},
+		{name: "dpkg-prefix", value: "/var/lib/dpkgx"},
+		{name: "var-prefix", value: "/varx"},
+		{name: "root", value: "/root"},
+		{name: "tmp", value: "/tmp"},
+		{name: "tmp-x", value: "/tmp/x"},
 		{name: "srv", value: "/srv/data"},
 	}
 	for _, tc := range cases {
@@ -635,6 +649,17 @@ func TestGenerate_RejectsVolumeOverSystemDir(t *testing.T) {
 				t.Errorf("args = %v, want the system dir %s second", errs[0].Args, tc.dir)
 			}
 		})
+	}
+}
+
+// TestGenerate_AllowsBindOverVar pins that the /var/lib/dpkg rule is for named
+// volumes only: a bind hides the image from the first start, so it is left as is.
+func TestGenerate_AllowsBindOverVar(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.Mounts = []config.Mount{{Source: "/srv/host-var", Target: "/var"}}
+	if r := runOverlap(t, ws, ""); r.err != nil {
+		t.Fatalf("Generate() error = %v, want nil", r.err)
 	}
 }
 
