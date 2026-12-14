@@ -246,7 +246,7 @@ func TestCheckMounts_ReportsPlaceAndKeyErrorsTogether(t *testing.T) {
 	t.Parallel()
 	_, err := checkVolumes(t, volWS("app", map[string]string{"local": home(".local")}, nil), nil)
 	errs := fieldErrors(t, err)
-	var codes []string
+	codes := make([]string, 0, len(errs))
 	for _, e := range errs {
 		codes = append(codes, e.Code+"@"+strings.Join(e.Loc, "."))
 	}
