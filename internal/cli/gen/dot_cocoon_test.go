@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -145,7 +146,7 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := filepath.Join(base, "p2-"+string(rune('a'+i)), "proj")
+			root := filepath.Join(base, "p2-"+strconv.Itoa(i), "proj")
 			seedDotCocoonLayout(t, root, true)
 			runGenIn(t, filepath.Join(root, filepath.FromSlash(tc.cwd)), tc.args...)
 			assertSameTree(t, filepath.Join(rootForm, ".devcontainer"), filepath.Join(root, ".devcontainer"))

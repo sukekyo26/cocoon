@@ -1002,7 +1002,7 @@ func TestLock_StopsOnTwoConfigs(t *testing.T) {
 	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
 	body, err := os.ReadFile(filepath.Join(proj, "workspace.toml")) //nolint:gosec // under t.TempDir
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(proj, ".cocoon", "cocoon.toml"), body, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(proj, ".cocoon", "cocoon.toml"), body, 0o600)) //nolint:gosec // under t.TempDir
 
 	_, err = runLockCmd(t)
 	require.ErrorIs(t, err, config.ErrTwoConfigs)

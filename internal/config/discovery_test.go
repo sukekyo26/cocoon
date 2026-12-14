@@ -128,8 +128,8 @@ func TestProjectRoot(t *testing.T) {
 		"/x/.cocoon/.cocoon/c.toml":  "/x/.cocoon",
 		"/.cocoon/cocoon.toml":       "/",
 	}
-	for in, want := range cases {
-		in, want := filepath.FromSlash(in), filepath.FromSlash(want)
+	for slashIn, slashWant := range cases {
+		in, want := filepath.FromSlash(slashIn), filepath.FromSlash(slashWant)
 		if got := config.ProjectRoot(in); got != want {
 			t.Errorf("ProjectRoot(%q) = %q, want %q", in, got, want)
 		}
