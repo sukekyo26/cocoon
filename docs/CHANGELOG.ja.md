@@ -35,6 +35,13 @@ cocoon の主要な変更を記録します。フォーマットは
   から）。`installer`・`binary` のどちらの method も、arm64 の 1.2.0 より前の版と同じく、
   ダウンロードの前に止まり `rtk=0.23.0` 以降を求める。
 
+- `cocoon.toml`・`plugin.toml`・`cocoon.lock` が、文書の名前と大文字・小文字だけが
+  違う表・キーの名前（`[CONTAINER]`・`Image`・`[install.ENV]`）を通していたのを
+  修正。小文字の名前として読まれ、そうした 2 つの表は 1 つに混ざって後の値が黙って
+  勝っていた。これらのファイルを読むすべてのコマンドと、書き込む前の
+  `cocoon plugin pin --write` が、未知の欄として断り、使うべき綴りを示す。
+  `[env]`・`[volumes]` の中など、利用者が名前を決めるキーは大文字・小文字を保つ。
+
 - プラグインが今宣言する所（`[version.source.checksum]` か `[version.source.arch]`
   が変わった、または checksum を取らなくなった）と違う所から取った checksum を持つ
   `cocoon.lock` を、`cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が

@@ -36,6 +36,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   before the download and ask for `rtk=0.23.0` or later, as they do for a
   version before 1.2.0 on arm64.
 
+- Fix `cocoon.toml`, `plugin.toml` and `cocoon.lock` accepting table and key
+  names that differ from the documented ones only in case (`[CONTAINER]`,
+  `Image`, `[install.ENV]`): they were read as the lower-case name, and two
+  such tables were merged with the later value silently winning. Every command
+  that reads these files, and `cocoon plugin pin --write` before it writes,
+  now refuses them as unknown fields and names the spelling to use. Keys you
+  name yourself, such as those under `[env]` or `[volumes]`, keep their case.
+
 - Fix `cocoon gen`, `cocoon gen --locked` and `cocoon lock --check` passing a
   `cocoon.lock` whose checksums were fetched from another place than the
   plugin now declares (`[version.source.checksum]` or `[version.source.arch]`

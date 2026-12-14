@@ -276,6 +276,9 @@ func setOptionChecksum(a *Accumulator, id, key string, raw any, dst **string) {
 // "ERROR: <path>: <loc>: <msg>". Other packages (e.g. internal/plugin) use it
 // for their own TOML schemas that share the same strict-decode contract.
 func StrictUnmarshal(path string, data []byte, v any) error {
+	if err := CheckNameCase(path, data, v); err != nil {
+		return err
+	}
 	dec := toml.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
