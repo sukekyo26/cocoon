@@ -56,7 +56,8 @@ type Options struct {
 	Warnings *warn.Sink
 }
 
-// Generate renders docker-compose.yml from ctx and opts.
+// Generate renders docker-compose.yml from ctx and opts. ctx is expected to
+// have passed CheckVolumePlaces (cli/generate LoadContext runs it).
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	enabled := ctx.EnabledPlugins()
 	pluginVols := plugin.GetVolumes(enabled, opts.Plugins)
@@ -158,10 +159,6 @@ func mergeVolumes(
 	for _, name := range slices.Sorted(maps.Keys(customVols)) {
 		path := customVols[name]
 		target := norm(path)
-		if _, isReserved := reserved[target]; isReserved {
-			errs = append(errs, *fieldError([]string{"volumes", name}, "err_mount_reserved", path))
-			continue
-		}
 		if existing, dup := pathToSrc[target]; dup {
 			warnings.Warn(warn.VolumeDupWorkspace, path, existing.label, name, existing.volName)
 			continue

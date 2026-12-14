@@ -1357,12 +1357,15 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 }
 
 // TestGen_RejectsVolumeOutsideHome pins that a [volumes] value not below the
-// home stops gen and gen workspace (which loads the same config) before any
-// file is written, naming the entry, the value and the home.
+// home, or inside a volume of cocoon's or of an enabled plugin, stops gen and
+// gen workspace (which loads the same config) before any file is written,
+// naming the entry and the value.
 func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
-	cases := []struct{ name, value, want string }{
+	cases := []struct{ name, value, enable, want string }{
 		{name: "home", value: "/home/${USERNAME}", want: "volumes.data: /home/${USERNAME} is not below the home /home/alice"},
 		{name: "outside", value: "/var/lib/docker", want: "volumes.data: /var/lib/docker is not below the home /home/alice"},
+		{name: "inside-local", value: "/home/${USERNAME}/.local/share", want: "volumes.data: /home/${USERNAME}/.local/share is inside ~/.local, a volume of cocoon's"},
+		{name: "inside-plugin", value: "/home/${USERNAME}/.bun/install/cache", enable: `"bun"`, want: "volumes.data: /home/${USERNAME}/.bun/install/cache is inside ~/.bun, the volume of plugin"},
 	}
 	for _, args := range [][]string{nil, {"workspace"}} {
 		for _, tc := range cases {
@@ -1376,7 +1379,7 @@ func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
 				pinEnglish(t)
 				t.Chdir(work)
 
-				bad := minimalWorkspaceTOML + "\n[volumes]\ndata = \"" + tc.value + "\"\n"
+				bad := strings.Replace(minimalWorkspaceTOML, "enable = []", "enable = ["+tc.enable+"]", 1) + "\n[volumes]\ndata = \"" + tc.value + "\"\n"
 				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
 					t.Fatalf("write workspace.toml: %v", err)
 				}
