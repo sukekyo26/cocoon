@@ -34,8 +34,8 @@ func runUserClear(t *testing.T, username, passwd, group string) userClearRun {
 
 	dir := t.TempDir()
 	stubDir := filepath.Join(dir, "bin")
-	if err := os.Mkdir(stubDir, 0o700); err != nil {
-		t.Fatal(err)
+	if mkErr := os.Mkdir(stubDir, 0o700); mkErr != nil {
+		t.Fatal(mkErr)
 	}
 	sortPath, err := exec.LookPath("sort")
 	if err != nil {
@@ -49,8 +49,8 @@ func runUserClear(t *testing.T, username, passwd, group string) userClearRun {
 	groupPath := filepath.Join(dir, "group")
 	logPath := filepath.Join(dir, "log")
 	for path, body := range map[string]string{passwdPath: passwd, groupPath: group} {
-		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
+		if writeErr := os.WriteFile(path, []byte(body), 0o600); writeErr != nil {
+			t.Fatal(writeErr)
 		}
 	}
 	// getent DB KEY...: print the lines whose name or id is a KEY, as glibc's does.
@@ -65,8 +65,8 @@ func runUserClear(t *testing.T, username, passwd, group string) userClearRun {
 		"groupdel": "#!/bin/sh\nprintf 'groupdel %s\\n' \"$*\" >> " + logPath + "\n",
 	}
 	for name, body := range stubs {
-		if err := os.WriteFile(filepath.Join(stubDir, name), []byte(body), 0o700); err != nil { //nolint:gosec // test stub must be executable
-			t.Fatal(err)
+		if writeErr := os.WriteFile(filepath.Join(stubDir, name), []byte(body), 0o700); writeErr != nil { //nolint:gosec // test stub must be executable
+			t.Fatal(writeErr)
 		}
 	}
 
@@ -76,10 +76,10 @@ func runUserClear(t *testing.T, username, passwd, group string) userClearRun {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	run := userClearRun{exitCode: 0, stderr: "", log: "", reached: false}
-	if err := cmd.Run(); err != nil {
+	if runErr := cmd.Run(); runErr != nil {
 		var exitErr *exec.ExitError
-		if !errors.As(err, &exitErr) {
-			t.Fatalf("run: %v", err)
+		if !errors.As(runErr, &exitErr) {
+			t.Fatalf("run: %v", runErr)
 		}
 		run.exitCode = exitErr.ExitCode()
 	}
@@ -94,7 +94,7 @@ func runUserClear(t *testing.T, username, passwd, group string) userClearRun {
 }
 
 const (
-	sysPasswd = "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n"
+	sysPasswd = "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n" //nolint:gosec // passwd-format fixture lines, no credentials
 	sysGroup  = "root:x:0:\ndaemon:x:1:\nsudo:x:27:\nusers:x:100:\nnogroup:x:65534:\n"
 )
 
@@ -108,12 +108,18 @@ func TestUserCreate_ClearsBaseImageAccountsOnID1000(t *testing.T) {
 		group    string
 		wantLog  string
 	}{
-		{"same name keeps its home", "ubuntu", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
-			"userdel ubuntu\ngroupdel ubuntu\n"},
-		{"other name loses its home", "dev", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
-			"userdel -r ubuntu\ngroupdel ubuntu\n"},
-		{"other name whose home is the user's keeps it", "dev", sysPasswd + "foo:x:1000:100::/home/dev:/bin/sh\n", sysGroup,
-			"userdel foo\n"},
+		{
+			"same name keeps its home", "ubuntu", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
+			"userdel ubuntu\ngroupdel ubuntu\n",
+		},
+		{
+			"other name loses its home", "dev", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
+			"userdel -r ubuntu\ngroupdel ubuntu\n",
+		},
+		{
+			"other name whose home is the user's keeps it", "dev", sysPasswd + "foo:x:1000:100::/home/dev:/bin/sh\n", sysGroup,
+			"userdel foo\n",
+		},
 		{"other-named group", "dev", sysPasswd, sysGroup + "foo:x:1000:\n", "groupdel foo\n"},
 		{"same-named group is removed once", "dev", sysPasswd, sysGroup + "dev:x:1000:\n", "groupdel dev\n"},
 		{"nothing to clear", "dev", sysPasswd, sysGroup, ""},

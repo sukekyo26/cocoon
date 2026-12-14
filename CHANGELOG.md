@@ -25,6 +25,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix the image build failing with `groupadd: group 'ubuntu' already exists`
+  when `username` is the name of the base image's own uid 1000 account
+  (`ubuntu` on ubuntu:24.04, `node` on the node images): that account is now
+  replaced, keeping its home. A name the image uses for another id (`root`,
+  `daemon`, `users`) stops the build with a message saying to choose another
+  `username`.
+
 - Fix the `rtk` plugin's `binary` method putting `LICENSE` and
   `LICENSE-ENGINE` in `~/.local/bin` beside `rtk` for rtk 1.0.0 and later
   (`latest` included): it now extracts only `rtk`. Files it put there

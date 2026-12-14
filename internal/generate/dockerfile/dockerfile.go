@@ -193,8 +193,8 @@ SHELL ["/bin/sh", "-c"]
 # when its id is 1000; any other id is a system one, so the build stops. Its
 # home is kept when it is the user's: what pre_user_setup wrote there stays.
 # useradd -m leaves a home that already exists (pre_user_setup wrote under
-# it) owned by root and without /etc/skel, so then the missing skel entries are copied in and the
-# whole home is given to the user, as the snapshot RUN below does for its dirs.
+# it) owned by root and without /etc/skel, so then the missing skel entries
+# are copied in and the whole home is given to the user, as the snapshot RUN below does for its dirs.
 # The home keeps the mode that step gave it. A symlinked home is
 # refused: the chown would follow it out of the home. A skel entry is skipped
 # when its parent in the home is not a directory or resolves outside the home
