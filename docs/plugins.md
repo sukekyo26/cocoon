@@ -41,7 +41,8 @@ Plugins are read from a layered filesystem that resolves
 | user     | `~/.cocoon/plugins/<id>/`                        | overrides embedded; on disk |
 | embedded | `internal/plugin/catalog/<id>/` (in the cocoon source repo, compiled into the binary via `go:embed`) | shipped inside the binary; **not present on a single-binary install** |
 
-Same-id directories are **not merged**: the highest-priority layer
+A project or user plugin directory may be a symlink to a directory
+anywhere on disk. Same-id directories are **not merged**: the highest-priority layer
 wins completely. Inspect what wins with `cocoon plugin list` (the
 `SOURCE` column shows the layer) and `cocoon plugin show <id>`.
 
