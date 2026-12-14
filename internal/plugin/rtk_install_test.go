@@ -19,8 +19,9 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-// rtkFakeCurl logs each URL it is asked for and, unless FAKE_CURL_FAIL is
-// set, writes FAKE_TARBALL or FAKE_SUMS to its -o target.
+// rtkFakeCurl logs each URL it is asked for, answers the releases/latest
+// lookup with v1.3.0 and, unless FAKE_CURL_FAIL is set, writes FAKE_TARBALL
+// or FAKE_SUMS to its -o target.
 const rtkFakeCurl = `#!/usr/bin/env bash
 out="" url=""
 while [ $# -gt 0 ]; do
@@ -31,6 +32,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 echo "$url" >>"$CURL_LOG"
+case "$url" in
+  */releases/latest) printf '%s' "https://github.com/rtk-ai/rtk/releases/tag/v1.3.0"; exit 0 ;;
+esac
 [ -z "${FAKE_CURL_FAIL:-}" ] || exit 99
 case "$url" in
   *.tar.gz) cp "$FAKE_TARBALL" "$out" ;;
@@ -42,6 +46,7 @@ type rtkRun struct {
 	exit   int
 	stderr string
 	urls   []string
+	home   string
 }
 
 // runRTKScript runs catalog/rtk/install.<method>.sh with fake dpkg and curl
@@ -65,7 +70,7 @@ func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkR
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	err := cmd.Run()
-	r := rtkRun{stderr: stderr.String()}
+	r := rtkRun{stderr: stderr.String(), home: home}
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
@@ -80,10 +85,10 @@ func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkR
 	return r
 }
 
-func rtkRefusal(version string) string {
-	return "rtk: version " + version + " has no static (musl) build for arm64; rtk publishes one from 1.2.0, " +
+func rtkRefusal(version, arch, minVersion string) string {
+	return "rtk: version " + version + " has no static (musl) build for " + arch + "; rtk publishes one from " + minVersion + ", " +
 		"and its glibc build needs glibc 2.39, newer than Debian 12 and Ubuntu 22.04 ship.\n" +
-		"rtk: pin rtk=1.2.0 or later. If cocoon.lock holds this version for rtk or rtk=latest, " +
+		"rtk: pin rtk=" + minVersion + " or later. If cocoon.lock holds this version for rtk or rtk=latest, " +
 		"delete rtk's [[plugins]] entry in cocoon.lock and run `cocoon lock`.\n"
 }
 
@@ -98,11 +103,13 @@ func rtkTarball(t *testing.T, arch string) string {
 	return "rtk-" + target + ".tar.gz"
 }
 
-// TestRTKRefusesOldArm64BeforeDownload pins that both methods stop an arm64
-// version before 1.2.0 (no musl build upstream) before any download, with
-// the same message, and let every other version and arch through.
-func TestRTKRefusesOldArm64BeforeDownload(t *testing.T) {
+// TestRTKRefusesVersionsWithoutMuslBuild pins that both methods stop a
+// version older than the arch's first upstream musl build (amd64 0.23.0,
+// arm64 1.2.0) before any download, with the same message, and let every
+// other version through, latest included.
+func TestRTKRefusesVersionsWithoutMuslBuild(t *testing.T) {
 	t.Parallel()
+	minVersion := map[string]string{"amd64": "0.23.0", "arm64": "1.2.0"}
 	cases := []struct {
 		method, arch, pin string
 		refuse            bool
@@ -113,14 +120,25 @@ func TestRTKRefusesOldArm64BeforeDownload(t *testing.T) {
 		{"binary", "arm64", "1.2.0", false},
 		{"binary", "arm64", "1.10.0", false},
 		{"binary", "arm64", "v1.2.0", false},
+		{"binary", "arm64", "", false},
+		{"binary", "amd64", "0.9.0", true},
+		{"binary", "amd64", "0.22.2", true},
+		{"binary", "amd64", "0.23", true},
+		{"binary", "amd64", "0.23.0", false},
 		{"binary", "amd64", "0.42.4", false},
+		{"binary", "amd64", "", false},
 		{"installer", "arm64", "0.42.4", true},
 		{"installer", "arm64", "1.1.9", true},
 		{"installer", "arm64", "1.2", true},
 		{"installer", "arm64", "1.2.0", false},
 		{"installer", "arm64", "1.10.0", false},
-		{"installer", "amd64", "0.42.4", false},
 		{"installer", "arm64", "", false},
+		{"installer", "amd64", "0.9.0", true},
+		{"installer", "amd64", "0.22.2", true},
+		{"installer", "amd64", "0.23", true},
+		{"installer", "amd64", "0.23.0", false},
+		{"installer", "amd64", "0.42.4", false},
+		{"installer", "amd64", "", false},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("%s/%s/%q", tc.method, tc.arch, tc.pin), func(t *testing.T) {
@@ -129,30 +147,43 @@ func TestRTKRefusesOldArm64BeforeDownload(t *testing.T) {
 			require.NotZero(t, r.exit)
 			if tc.refuse {
 				require.Equal(t, 1, r.exit)
-				require.Equal(t, rtkRefusal(tc.pin), r.stderr)
+				require.Equal(t, rtkRefusal(tc.pin, tc.arch, minVersion[tc.arch]), r.stderr)
 				require.Empty(t, r.urls, "refused before any download")
 				return
 			}
 			require.NotEmpty(t, r.urls, "went on to download")
 			if tc.method == "binary" {
-				require.Truef(t, strings.HasSuffix(r.urls[0], "/"+rtkTarball(t, tc.arch)), "url %s", r.urls[0])
+				version := tc.pin
+				if version == "" {
+					version = "1.3.0"
+				}
+				tarballURL := r.urls[len(r.urls)-1]
+				require.Truef(t, strings.HasSuffix(tarballURL, "/v"+version+"/"+rtkTarball(t, tc.arch)), "url %s", tarballURL)
 			}
 		})
 	}
 }
 
-func writeRTKTarball(t *testing.T, dir string) (string, string) {
+// writeRTKTarball writes a tarball holding the named files at its root
+// (rtk executable, the rest 0644) and returns its path and sha256.
+func writeRTKTarball(t *testing.T, dir string, names ...string) (string, string) {
 	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	body := []byte("#!/bin/sh\n")
-	require.NoError(t, tw.WriteHeader(&tar.Header{Name: "rtk", Mode: 0o755, Size: int64(len(body))}))
-	_, err := tw.Write(body)
-	require.NoError(t, err)
+	for _, name := range names {
+		mode := int64(0o644)
+		if name == "rtk" {
+			mode = 0o755
+		}
+		require.NoError(t, tw.WriteHeader(&tar.Header{Name: name, Mode: mode, Size: int64(len(body))}))
+		_, err := tw.Write(body)
+		require.NoError(t, err)
+	}
 	require.NoError(t, tw.Close())
 	require.NoError(t, gz.Close())
-	path := filepath.Join(dir, "rtk.tar.gz")
+	path := filepath.Join(dir, strings.Join(names, "_")+".tar.gz")
 	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o600))
 	sum := sha256.Sum256(buf.Bytes())
 	return path, hex.EncodeToString(sum[:])
@@ -165,7 +196,7 @@ func writeRTKTarball(t *testing.T, dir string) (string, string) {
 //nolint:paralleltest // the cases download to the same /tmp path (runRTKScript)
 func TestRTKChecksumMismatchHint(t *testing.T) {
 	dir := t.TempDir()
-	tarball, sum := writeRTKTarball(t, dir)
+	tarball, sum := writeRTKTarball(t, dir, "rtk")
 	wrong := strings.Repeat("0", 64)
 	hint := "rtk: if cocoon.lock was written before rtk moved to the static (musl) build on arm64"
 	cases := []struct {
@@ -195,5 +226,47 @@ func TestRTKChecksumMismatchHint(t *testing.T) {
 				require.Contains(t, r.stderr, "rtk: /tmp/"+name+" does not match the arm64 checksum cocoon passed in.\n")
 			}
 		})
+	}
+}
+
+// TestRTKBinaryInstallsOnlyTheBinary pins that the binary method puts only
+// rtk in ~/.local/bin, whether the tarball carries LICENSE files (1.0.0 on)
+// or rtk alone, and stops without placing files when rtk is missing.
+//
+//nolint:paralleltest // the cases download to the same /tmp path (runRTKScript)
+func TestRTKBinaryInstallsOnlyTheBinary(t *testing.T) {
+	cases := []struct {
+		name    string
+		members []string
+		ok      bool
+	}{
+		{"with-licenses", []string{"rtk", "LICENSE", "LICENSE-ENGINE"}, true},
+		{"rtk-only", []string{"rtk"}, true},
+		{"no-rtk", []string{"LICENSE", "LICENSE-ENGINE"}, false},
+	}
+	for _, arch := range []string{"amd64", "arm64"} {
+		for _, tc := range cases {
+			t.Run(arch+"/"+tc.name, func(t *testing.T) {
+				tarball, sum := writeRTKTarball(t, t.TempDir(), tc.members...)
+				name := rtkTarball(t, arch)
+				t.Cleanup(func() { _ = os.Remove(filepath.Join("/tmp", name)) })
+				sums := filepath.Join(t.TempDir(), "checksums.txt")
+				require.NoError(t, os.WriteFile(sums, []byte(sum+"  "+name+"\n"), 0o600))
+				r := runRTKScript(t, "binary", arch, map[string]string{"PIN": "1.3.0", "FAKE_TARBALL": tarball, "FAKE_SUMS": sums})
+				entries, err := os.ReadDir(filepath.Join(r.home, ".local", "bin"))
+				require.NoError(t, err)
+				if !tc.ok {
+					require.NotZero(t, r.exit)
+					require.Empty(t, entries)
+					return
+				}
+				require.Zerof(t, r.exit, "stderr: %s", r.stderr)
+				require.Len(t, entries, 1)
+				require.Equal(t, "rtk", entries[0].Name())
+				info, err := entries[0].Info()
+				require.NoError(t, err)
+				require.Equal(t, os.FileMode(0o755), info.Mode().Perm())
+			})
+		}
 	}
 }
