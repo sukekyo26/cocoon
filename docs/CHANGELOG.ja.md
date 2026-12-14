@@ -70,6 +70,13 @@ cocoon の主要な変更を記録します。フォーマットは
   イメージにあるそのプラグインのファイルがコンテナに無いことを `cocoon gen` が
   警告する。ホストのディレクトリに置くか、target を変える。
 
+- シェルが `COMPOSE_PROJECT_NAME` を export していると、`.devcontainer/manage.sh`
+  が別のプロジェクトを扱っていたのを修正。確かめの文はこのプロジェクトの名前を
+  出しながら、`clean` がそのプロジェクトのコンテナを消していた。どのコマンドも
+  `.devcontainer/.env` のプロジェクト名を `docker compose -p` に渡し、その名前が
+  無い・2 回ある・compose のプロジェクト名の形でない（引用符・コメント・CRLF 付き）
+  ときは Docker を呼ぶ前に止まる。`cocoon gen` で書き直す。
+
 - `username` をベースイメージの uid 1000 のアカウントと同じ名前にすると
   (ubuntu:24.04 の `ubuntu`、node のイメージの `node`)、イメージのビルドが
   `groupadd: group 'ubuntu' already exists` で失敗していたのを修正。その

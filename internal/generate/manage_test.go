@@ -30,7 +30,7 @@ func TestManageScript_ShebangAndCommands(t *testing.T) {
 		t.Error("manage.sh missing #!/usr/bin/env bash shebang")
 	}
 	for _, want := range []string{
-		"clean", "rebuild", "exec", "prune-cache", "docker compose -f",
+		"clean", "rebuild", "exec", "prune-cache", `docker compose -p "$PROJECT_NAME" -f`,
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("manage.sh missing %q", want)

@@ -46,7 +46,7 @@ The same artifacts power both `docker compose up` from the CLI and VS Code's "Re
 
 ### Cleaning up and rebuilding
 
-Docker accumulates unused images, volumes, and build cache that eat disk. `.devcontainer/manage.sh` cleans up or rebuilds **only this project's** resources — scoping is automatic because the script drives `docker compose` against the generated compose file.
+Docker accumulates unused images, volumes, and build cache that eat disk. `.devcontainer/manage.sh` cleans up or rebuilds **only this project's** resources — scoping is automatic because the script drives `docker compose` against the generated compose file with the project name from `.devcontainer/.env`, even when the shell exports another `COMPOSE_PROJECT_NAME`.
 
 ```bash
 ./.devcontainer/manage.sh clean             # containers + networks + volumes + built image
