@@ -702,9 +702,11 @@ fi
 
 # The root install RUNs leave nothing in root's ~/.android: the Android CLI
 # that android-sdk's sdkmanager runs would otherwise keep ~275MB there.
-if docker run --rm -u root --entrypoint sh "$image_name" -c 'test -e /root/.android'; then
-  echo "::error::/root/.android is in the image: plugin=${PLUGIN:-$PRESET} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
-  docker run --rm -u root --entrypoint sh "$image_name" -c 'du -sh /root/.android; ls -A /root/.android'
+root_android_rc=0
+docker run --rm -u root --entrypoint sh "$image_name" -c 'test ! -e /root/.android' || root_android_rc=$?
+if [ "$root_android_rc" -ne 0 ]; then
+  echo "::error::root ~/.android check failed (exit ${root_android_rc}): plugin=${PLUGIN:-$PRESET} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
+  docker run --rm -u root --entrypoint sh "$image_name" -c 'du -sh /root/.android; ls -A /root/.android' || true
   exit 1
 fi
 
