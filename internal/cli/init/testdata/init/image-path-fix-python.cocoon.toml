@@ -241,9 +241,9 @@ packages = [
 # [services.<name>] — sidecar services on the same Compose network (e.g. postgres, redis).
 #   Reachable from the dev container by service name. Multiple sidecars allowed.
 # [services.postgres]
-# image       = "postgres:16-alpine"
-# environment = { POSTGRES_PASSWORD = "dev" }
-# ports       = ["5432:5432"]
+# image = "postgres:16-alpine"
+# env   = { POSTGRES_PASSWORD = "dev" }
+# ports = ["5432:5432"]
 
 # [devcontainer.*] — VS Code Dev Container customizations merged into devcontainer.json.
 #   Ignored when [workspace] devcontainer = false. Common: VS Code extensions list.

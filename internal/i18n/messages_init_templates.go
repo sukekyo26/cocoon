@@ -155,9 +155,9 @@ var messagesEN_initTemplates = map[string]string{
 	"init_toml_template_services": "# [services.<name>] — sidecar services on the same Compose network (e.g. postgres, redis).\n" +
 		"#   Reachable from the dev container by service name. Multiple sidecars allowed.\n" +
 		"# [services.postgres]\n" +
-		"# image       = \"postgres:16-alpine\"\n" +
-		"# environment = { POSTGRES_PASSWORD = \"dev\" }\n" +
-		"# ports       = [\"5432:5432\"]",
+		"# image = \"postgres:16-alpine\"\n" +
+		"# env   = { POSTGRES_PASSWORD = \"dev\" }\n" +
+		"# ports = [\"5432:5432\"]",
 	"init_toml_template_devcontainer": "# [devcontainer.*] — VS Code Dev Container customizations merged into devcontainer.json.\n" +
 		"#   Ignored when [workspace] devcontainer = false. Common: VS Code extensions list.\n" +
 		"# [devcontainer.customizations.vscode]\n" +
@@ -331,9 +331,9 @@ var messagesJA_initTemplates = map[string]string{
 	"init_toml_template_services": "# [services.<name>] — 同じ Compose ネットワーク上のサイドカー (例: postgres, redis)。\n" +
 		"#   dev コンテナからサービス名で到達可。複数定義可。\n" +
 		"# [services.postgres]\n" +
-		"# image       = \"postgres:16-alpine\"\n" +
-		"# environment = { POSTGRES_PASSWORD = \"dev\" }\n" +
-		"# ports       = [\"5432:5432\"]",
+		"# image = \"postgres:16-alpine\"\n" +
+		"# env   = { POSTGRES_PASSWORD = \"dev\" }\n" +
+		"# ports = [\"5432:5432\"]",
 	"init_toml_template_devcontainer": "# [devcontainer.*] — VS Code Dev Container 用に devcontainer.json へマージされる設定。\n" +
 		"#   [workspace] devcontainer = false のときは無視。よくあるのは VS Code 拡張リスト。\n" +
 		"# [devcontainer.customizations.vscode]\n" +
