@@ -483,6 +483,8 @@ func TestManage_PinsProjectNameOverShellEnv(t *testing.T) {
 		{"-y", "clean", "volumes"},
 		{"-y", "rebuild"},
 		{"exec", "zsh"},
+		{"up"},
+		{"build"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			r := runManage(t, manageOpts{
@@ -570,5 +572,90 @@ func TestManage_ExecStopsOnDuplicateUsername(t *testing.T) {
 	}
 	if logHasDocker(r.log, "exec --user") {
 		t.Errorf("exec ran despite the duplicate USERNAME\nlog:\n%s", r.log)
+	}
+}
+
+// composeCalls returns the logged compose invocations other than the version
+// probe, with the project directory written as $D.
+func composeCalls(r manageRun) []string {
+	var calls []string
+	for _, line := range strings.Split(r.log, "\n") {
+		args, ok := strings.CutPrefix(line, "docker\t")
+		if !ok || !strings.HasPrefix(args, "compose ") || args == "compose version" {
+			continue
+		}
+		calls = append(calls, strings.ReplaceAll(args, r.projDir, "$D"))
+	}
+	return calls
+}
+
+// TestManage_UpAndBuildRunOneComposeCall pins that up starts the container
+// detached and build reuses the cache, each with one compose call and without
+// asking for confirmation (no -y, stdin is not a terminal): they remove nothing.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndBuildRunOneComposeCall(t *testing.T) {
+	const prefix = "compose -p testproj -f $D/docker-compose.yml --env-file $D/.env "
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"up"}, prefix + "up -d"},
+		{[]string{"build"}, prefix + "build"},
+		{[]string{"-y", "up"}, prefix + "up -d"},
+		// Extra positional arguments are dropped, as for every other command.
+		{[]string{"up", "extra"}, prefix + "up -d"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: tc.args})
+			if r.exitCode != 0 {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if got := composeCalls(r); len(got) != 1 || got[0] != tc.want {
+				t.Errorf("compose calls = %q, want [%q]", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestManage_UpAndBuildRefuseOptions pins that up and build take no compose
+// options (up is always detached; rebuild is the --no-cache path).
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndBuildRefuseOptions(t *testing.T) {
+	for _, args := range [][]string{{"up", "-d"}, {"build", "--no-cache"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: args})
+			if r.exitCode != 1 {
+				t.Fatalf("exit = %d, want 1\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if !strings.Contains(r.stderr, "unknown option: "+args[1]) {
+				t.Errorf("stderr = %q, want 'unknown option: %s'", r.stderr, args[1])
+			}
+			if got := composeCalls(r); len(got) != 0 {
+				t.Errorf("compose ran despite the refused option: %q", got)
+			}
+		})
+	}
+}
+
+// TestManage_UpAndBuildFailClosedWithoutBuildx pins that up (which builds a
+// missing image) and build stop before compose when buildx is missing.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndBuildFailClosedWithoutBuildx(t *testing.T) {
+	for _, cmd := range []string{"up", "build"} {
+		t.Run(cmd, func(t *testing.T) {
+			r := runManage(t, manageOpts{args: []string{cmd}, buildxExit: 1})
+			if r.exitCode != 1 {
+				t.Fatalf("exit = %d, want 1\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if !strings.Contains(r.stderr, "docker buildx is not installed") {
+				t.Errorf("stderr = %q, want a 'docker buildx is not installed' message", r.stderr)
+			}
+			if got := composeCalls(r); len(got) != 0 {
+				t.Errorf("compose ran despite the missing-buildx guard: %q", got)
+			}
+		})
 	}
 }
