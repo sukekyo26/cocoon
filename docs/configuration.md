@@ -430,8 +430,8 @@ android-sdk = { api_level = "36", build_tools = "36.0.0" }
 ```
 
 Each key is a plugin id in `[plugins].enable` (a key missing from it stops
-`cocoon gen` and `cocoon lock`), and each value is an inline table. Only keys the plugin declares under
-`[install.extra_versions]` are accepted — an unknown key (a typo, or a
+`cocoon gen` and `cocoon lock`), and each value is an inline table. Only keys
+the plugin declares under `[install.extra_versions]` are accepted — an unknown key (a typo, or a
 declaration removed upstream) is rejected by `cocoon gen` instead of silently
 falling back to the default. The reserved `version` and `pin` keys are
 **rejected** here (the main version belongs in the `enable` array).

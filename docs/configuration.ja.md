@@ -426,8 +426,8 @@ android-sdk = { api_level = "36", build_tools = "36.0.0" }
 ```
 
 各キーは `[plugins].enable` にあるプラグイン id（無いキーがあると `cocoon gen` と
-`cocoon lock` は止まります）、各値はインラインテーブル。プラグインが `[install.extra_versions]` で宣言した
-キーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に
+`cocoon lock` は止まります）、各値はインラインテーブル。プラグインが
+`[install.extra_versions]` で宣言したキーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に
 黙ってフォールバックせず `cocoon gen` が拒否します。予約キー `version` と `pin`
 はここでは **拒否** されます（主バージョンは `enable` 配列に属する）。
 
