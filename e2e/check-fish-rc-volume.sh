@@ -32,7 +32,7 @@ printf '%s\n' 'set -gx COCOON_E2E_RC (math (set -q COCOON_E2E_RC; and echo $COCO
 
 fail=0
 for mode in '-c' '-l -i -c'; do
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2016,SC2086
   got=$(env -u COCOON_E2E_RC fish $mode 'echo "n=$COCOON_E2E_RC"' </dev/null 2>&1 | grep '^n=')
   if [ "$got" != "$want" ]; then
     echo "check-fish-rc-volume: $who fish $mode printed '$got', want '$want'" >&2
