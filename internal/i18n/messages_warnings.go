@@ -15,9 +15,11 @@ var warningsEN = map[string]string{
 	"warn_volume_dup_workspace": "WARNING: Volume path '%s' is defined by both %s and config volume '%s'. Using single volume '%s'.",
 	"warn_vol_label_plugin":     "plugin '%s'",
 	"warn_vol_label_workspace":  "config volume '%s'",
+	"warn_vol_label_cocoon":     "cocoon's volume '%s'",
 
 	// Mount overlaps.
-	"warn_rc_hidden": "WARNING: %s hides %s, so what cocoon and plugins wrote there (PATH, completion, history, loading ~/.cocoon/.shellrc) does not take effect.",
+	"warn_rc_hidden":      "WARNING: %s hides %s, so what cocoon and plugins wrote there (PATH, completion, history, loading ~/.cocoon/.shellrc) does not take effect.",
+	"warn_skel_in_volume": "WARNING: the named volume of %s (%s) holds what [[container.skel]][%d] seeds at %s. A named volume takes the image's files only while it is empty, so after the first start a changed skel file reaches the container only once the volume is removed (.devcontainer/manage.sh clean volumes, which deletes its data). Move the target out of the volume to have every rebuild bring it.",
 
 	// Dockerfile.
 	"warn_apt_redundant":       "WARNING: [apt] packages contains '%s', which cocoon already installs as a base package. Remove it from [apt] packages in your config file to avoid redundant installs.",
@@ -52,9 +54,11 @@ var warningsJA = map[string]string{
 	"warn_volume_dup_workspace": "警告: ボリュームパス '%s' が %s と設定ファイルの volume '%s' の両方で定義されています。単一のボリューム '%s' を使用します。",
 	"warn_vol_label_plugin":     "プラグイン '%s'",
 	"warn_vol_label_workspace":  "設定ファイルの volume '%s'",
+	"warn_vol_label_cocoon":     "cocoon の volume '%s'",
 
 	// Mount overlaps.
-	"warn_rc_hidden": "警告: %s が %s を隠すので、cocoon とプラグインがそこに書いた設定（PATH・補完・履歴、~/.cocoon/.shellrc の読み込み）が効きません。",
+	"warn_rc_hidden":      "警告: %s が %s を隠すので、cocoon とプラグインがそこに書いた設定（PATH・補完・履歴、~/.cocoon/.shellrc の読み込み）が効きません。",
+	"warn_skel_in_volume": "警告: %s の名前付きボリューム（%s）が、[[container.skel]][%d] が %s に置く物を持ちます。名前付きボリュームは空のときだけイメージの中身を受け取るので、最初の起動の後は、skel のファイルを変えても、ボリュームを消すまで（.devcontainer/manage.sh clean volumes。中のデータも消えます）届きません。作り直しのたびに届けたいなら、target をボリュームの外に置いてください。",
 
 	// Dockerfile.
 	"warn_apt_redundant":       "警告: [apt] packages に '%s' が含まれていますが、cocoon がベースパッケージとして既にインストールします。重複インストールを避けるため設定ファイルの [apt] packages から削除してください。",

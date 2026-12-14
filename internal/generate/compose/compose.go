@@ -79,8 +79,9 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 
 	entries := collectMounts(ctx, pluginVols)
 	replaced, errs := checkMountOverlaps(entries)
-	errs = append(errs, checkVolumesCoverHome(ctx, entries)...)
-	skelErrs, err := checkImageFiles(ctx, entries, opts.Warnings)
+	errs = append(errs, checkVolumesCoverImage(ctx, entries)...)
+	synced := imageSyncTargets("/home/"+ctx.Username(), opts.Plugins, enabled)
+	skelErrs, err := checkImageFiles(ctx, entries, synced, opts.Warnings)
 	if err != nil {
 		return "", err
 	}

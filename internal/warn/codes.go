@@ -10,9 +10,14 @@ const (
 	VolumeDupWorkspace = "warn_volume_dup_workspace"
 	VolLabelPlugin     = "warn_vol_label_plugin"    // Ref
 	VolLabelWorkspace  = "warn_vol_label_workspace" // Ref
+	VolLabelCocoon     = "warn_vol_label_cocoon"    // Ref
 
 	// The shell rc file hidden by a bind mount (internal/generate/compose).
 	RCHidden = "warn_rc_hidden"
+
+	// A skel file in a named volume not refreshed from the image
+	// (internal/generate/compose).
+	SkelInVolume = "warn_skel_in_volume"
 
 	// Dockerfile (internal/generate/dockerfile).
 	AptRedundant       = "warn_apt_redundant"
@@ -47,8 +52,8 @@ const (
 // parity test can assert each has a catalog entry in both languages.
 func Codes() []string {
 	return []string{
-		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace,
-		RCHidden,
+		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace, VolLabelCocoon,
+		RCHidden, SkelInVolume,
 		AptRedundant, DockerfileVerbatim,
 		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
 		TZOverride,
