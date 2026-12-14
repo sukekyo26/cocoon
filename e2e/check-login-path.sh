@@ -8,9 +8,16 @@
 #
 #   docker run --rm -i -u root --entrypoint bash <image> -s <shell> <user> < e2e/check-login-path.sh
 #
+# or, as root with --root, to check the other way: root's login shells,
+# su - root and sudo must not put back a dir root does not own (a plugin's
+# dir the user can write sits behind root's non-login PATH only):
+#
+#   docker run --rm -i -u root --entrypoint bash <image> -s <shell> --root < e2e/check-login-path.sh
+#
 # Args:  <shell>   bash | zsh | fish (the image's login shell)
-#        <user>    (optional) check `su - <user> -c` only
-# Exit:  0 every dir kept, 1 a dir dropped (printed), 2 could not check
+#        <user>    (optional) check `su - <user> -c` only; --root: root's own
+# Exit:  0 ok, 1 a dir dropped or (--root) a dir not root's (printed),
+#        2 could not check
 #
 # The PATH this script starts with is the image's ENV PATH. Debian's
 # /etc/profile resets PATH in bash -l and sh -l, and su - starts every shell
@@ -37,6 +44,57 @@ check() { # <label> <PATH seen>
     fail=1
   fi
 }
+
+# The dir, or the nearest dir above it that exists, must be root's and not
+# writable by group or others; anyone who can write it can make the dir.
+root_safe() { # <dir>
+  local d=$1 st
+  while [ ! -e "$d" ]; do d=$(dirname "$d"); done
+  st=$(stat -L -c '%u %A' "$d") || return 1
+  [ "${st%% *}" = 0 ] && [[ "${st#* }" != ?????w* && "${st#* }" != ????????w* ]]
+}
+
+check_root() { # <label> <PATH seen>
+  local label=$1 seen=$2 d dirs bad=()
+  IFS=: read -ra dirs <<<"$seen"
+  for d in "${dirs[@]}"; do
+    [ -n "$d" ] || continue
+    root_safe "$d" || bad+=("$d")
+  done
+  if [ "${#bad[@]}" -gt 0 ]; then
+    echo "check-login-path: $label puts dirs root does not own: ${bad[*]}" >&2
+    echo "check-login-path:   $label PATH: $seen" >&2
+    fail=1
+  fi
+}
+
+# shellcheck disable=SC2016 # expanded by the checked shell, not here
+if [ "$su_user" = --root ]; then
+  [ "$(id -u)" = 0 ] || {
+    echo "check-login-path: --root must run as root" >&2
+    exit 2
+  }
+  case "$shell" in
+    fish) seen=$(fish -l -c 'string join : $PATH' </dev/null) || exit 2 ;;
+    bash | zsh) seen=$("$shell" -lc 'printf %s "$PATH"' </dev/null) || exit 2 ;;
+    *)
+      echo "check-login-path: unknown shell '$shell'" >&2
+      exit 2
+      ;;
+  esac
+  check_root "root $shell -l" "$seen"
+  seen=$(sh -lc 'printf %s "$PATH"' </dev/null) || exit 2
+  check_root "root sh -lc" "$seen"
+  seen=$(su - root -c 'printf %s "$PATH"' </dev/null) || exit 2
+  check_root "su - root -c" "$seen"
+  if command -v sudo >/dev/null; then
+    seen=$(sudo sh -c 'printf %s "$PATH"' </dev/null) || exit 2
+    check_root "sudo sh -c" "$seen"
+    seen=$(sudo -i sh -c 'printf %s "$PATH"' </dev/null) || exit 2
+    check_root "sudo -i" "$seen"
+  fi
+  exit "$fail"
+fi
 
 # shellcheck disable=SC2016 # expanded by the checked shell, not here
 if [ -n "$su_user" ]; then

@@ -666,6 +666,10 @@ docker run --rm -i -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$ima
 # su - resets PATH for every login shell, so check it too, from root.
 docker run --rm -i -u root --entrypoint bash "$image_name" \
   -s "$LOGIN_SHELL" dev <"$script_dir/check-login-path.sh" || login_path_rc=$?
+# Root's login shells and sudo must not get the dirs back: the user can write
+# some of them, and the docs send root in through bash -l.
+docker run --rm -i -u root --entrypoint bash "$image_name" \
+  -s "$LOGIN_SHELL" --root <"$script_dir/check-login-path.sh" || login_path_rc=$?
 if [ "$login_path_rc" -ne 0 ]; then
   echo "::error::login PATH check failed (exit ${login_path_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
   exit 1
