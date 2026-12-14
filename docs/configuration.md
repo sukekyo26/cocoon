@@ -787,13 +787,13 @@ Sidecar services on the same Compose network (e.g. postgres, redis). Each `<name
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `image` | string | yes | OCI image. Must not be empty. |
-| `ports` | array | no | Compose port specifications. |
+| `ports` | array | no | Same forms and rules as [`[ports].forward`](#ports): short-form strings or long-form tables. |
 | `env` | map | no | Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. |
 | `volumes` | map | no | Keys are made of `[A-Za-z0-9._-]`. Values are container paths, by the rule of the [`[volumes]`](#volumes) values. The reserved key `local` is rejected. |
 | `mounts` | array of tables | no | Same shape and rules as `[[mounts]]`. |
-| `command` | string or array | no | Override the image's CMD. |
+| `command` | string or array of strings | no | Override the image's CMD. An array is passed to Compose as a list; `[]` or `""` drops the image's CMD. |
 | `depends_on` | array of strings | no | Other sidecar names. May not reference itself or the main service. |
-| `healthcheck` | table | no | Forwarded to Compose. |
+| `healthcheck` | table | no | Forwarded to Compose. Values may be strings, numbers, booleans, arrays or tables; a TOML date or time is rejected. |
 | `restart` | string | no | One of `no`, `always`, `on-failure`, `unless-stopped`. |
 | `privileged` | bool | no | Compose `privileged:`. For images that inject host devices or kernel features (e.g. an Android emulator needing `/dev/binder`). |
 | `devices` | `[]string` | no | `HOST:CONTAINER[:rwm]`; both paths absolute. Same shape as `[container].devices`. |

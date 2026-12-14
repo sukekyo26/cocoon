@@ -19,10 +19,10 @@ func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.Sidec
 		{Key: "image", Value: yamlx.Quoted(spec.Image)},
 		{Key: "init", Value: yamlx.Bool(true)},
 	}
-	if len(spec.Ports) > 0 {
-		items := make([]*yaml.Node, 0, len(spec.Ports))
-		for _, p := range spec.Ports {
-			items = append(items, yamlx.Quoted(scalarString(p)))
+	if ports := config.ComposePortEntries(spec.Ports); len(ports) > 0 {
+		items := make([]*yaml.Node, 0, len(ports))
+		for _, p := range ports {
+			items = append(items, portNode(p))
 		}
 		pairs = append(pairs, yamlx.Pair{Key: "ports", Value: yamlx.Seq(items...)})
 	}
@@ -39,8 +39,8 @@ func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.Sidec
 	if len(mounts) > 0 {
 		pairs = append(pairs, yamlx.Pair{Key: "volumes", Value: yamlx.Seq(mounts...)})
 	}
-	if spec.Command != nil {
-		pairs = append(pairs, yamlx.Pair{Key: "command", Value: yamlx.Quoted(scalarString(spec.Command))})
+	if cmd := commandNode(spec.Command); cmd != nil {
+		pairs = append(pairs, yamlx.Pair{Key: "command", Value: cmd})
 	}
 	if len(spec.DependsOn) > 0 {
 		items := make([]*yaml.Node, 0, len(spec.DependsOn))
@@ -110,16 +110,22 @@ func buildSidecarVolumes(
 	return mounts, vols
 }
 
-func scalarString(v any) string {
+// commandNode renders a validated command: a string stays a string, an array
+// of strings becomes a YAML sequence. nil (unset) renders nothing.
+func commandNode(v any) *yaml.Node {
 	switch x := v.(type) {
 	case string:
-		return x
-	case int64:
-		return fmt.Sprintf("%d", x)
-	case int:
-		return fmt.Sprintf("%d", x)
+		return yamlx.Quoted(x)
+	case []any:
+		items := make([]*yaml.Node, 0, len(x))
+		for _, e := range x {
+			if s, ok := e.(string); ok {
+				items = append(items, yamlx.Quoted(s))
+			}
+		}
+		return yamlx.Seq(items...)
 	default:
-		return fmt.Sprintf("%v", v)
+		return nil
 	}
 }
 

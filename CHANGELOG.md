@@ -47,6 +47,20 @@ adheres to [Semantic Versioning](https://semver.org/).
     does not start with `/`, `.`, `~` or `$` (Docker Compose mounted a volume
     of that name).
 
+- Fix a sidecar's `command` array and `ports` table reaching
+  `docker-compose.yml` as one string (`"[redis-server --appendonly yes]"`,
+  `"map[target:80]"`). An array `command` is now a YAML sequence and a table
+  port a long-syntax mapping. A sidecar's `ports` now follow the
+  `[ports].forward` rule (short-form strings or tables with `target`,
+  `published`, `host_ip`, `protocol`, `mode`), so `cocoon gen` stops with the
+  entry named on a malformed string or on an integer (write `"6379"` or
+  `{ target = 6379 }`; for `"127.0.0.1::6379"`, write
+  `{ target = 6379, host_ip = "127.0.0.1" }`). A sidecar port can therefore no
+  longer be an integer (`6379`) or hold a Compose variable (`"${PORT}:6379"`),
+  as in `[ports].forward`. It also stops on a `command`
+  that is neither a string nor an array of strings, and on a TOML date or time
+  in `healthcheck`.
+
 - Fix fish not picking up a rebuilt image's shell setup when `~/.config` is a
   volume (the `starship`, `github-cli` and `android-studio` plugins, or a
   `[volumes]` entry): `[container.shell]` aliases and env and the plugins' rc
