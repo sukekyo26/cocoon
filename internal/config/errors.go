@@ -8,26 +8,19 @@ import (
 )
 
 // FieldError represents a single field-level validation failure: a dotted
-// location path (e.g. "container.username"). Validation failures carry a
-// localizable i18n Code (+ Args) set via Accumulator.AddCode. Message holds a
-// pre-formatted string only for the TOML-decoder passthrough path
-// (toValidationError), where the go-toml error text is inherently English and
-// cocoon cannot translate it. The empty Loc is rendered as "(root)".
+// location path (e.g. "container.username") and a localizable i18n Code
+// (+ Args), set via Accumulator.AddCode or, for TOML decode errors, by
+// StrictUnmarshal. The empty Loc is rendered as "(root)".
 type FieldError struct {
-	Loc     []string
-	Code    string // i18n catalog key; when set, takes precedence over Message
-	Args    []any  // render-time args for Code
-	Message string // pre-formatted text; TOML-decoder passthrough only
+	Loc  []string
+	Code string // i18n catalog key
+	Args []any  // render-time args for Code
 }
 
-// Localize renders the field message in cat's language: via the catalog when a
-// Code is set, otherwise the pre-formatted English Message. Pass
-// i18n.English() for the English form.
+// Localize renders the field message in cat's language. Pass i18n.English()
+// for the English form.
 func (e FieldError) Localize(cat *i18n.Catalog) string {
-	if e.Code != "" {
-		return cat.Msg(e.Code, e.Args...)
-	}
-	return e.Message
+	return cat.Msg(e.Code, e.Args...)
 }
 
 func (e FieldError) LocString() string {

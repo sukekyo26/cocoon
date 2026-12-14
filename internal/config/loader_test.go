@@ -59,7 +59,7 @@ func TestLoadWorkspace_UnknownFieldRejected(t *testing.T) {
 	var verr *config.ValidationError
 	require.ErrorAs(t, err, &verr, "expected *ValidationError, got %T", err)
 	require.Len(t, verr.Errors, 1)
-	require.Contains(t, verr.Errors[0].Message, "unknown")
+	require.Equal(t, "err_toml_unknown_fields", verr.Errors[0].Code)
 }
 
 func TestLoadWorkspace_FileNotFound(t *testing.T) {
@@ -76,8 +76,8 @@ func TestValidationError_Error(t *testing.T) {
 	v := &config.ValidationError{
 		Path: "/tmp/x.toml",
 		Errors: []config.FieldError{
-			{Loc: []string{"container", "username"}, Message: "must be lowercase"},
-			{Loc: []string{"plugins", "enable"}, Message: "duplicate"},
+			{Loc: []string{"container", "username"}, Code: "err_toml_mark_missing_table", Args: nil},
+			{Loc: []string{"plugins", "enable"}, Code: "err_toml_mark_unknown_field", Args: nil},
 		},
 	}
 	require.Contains(t, v.Error(), "/tmp/x.toml")
@@ -91,7 +91,7 @@ func TestValidationError_Error(t *testing.T) {
 func TestValidationError_LocStringEmpty(t *testing.T) {
 	t.Parallel()
 
-	fe := config.FieldError{Loc: nil, Message: "x"}
+	fe := config.FieldError{Loc: nil, Code: "x", Args: nil}
 	require.Equal(t, "(root)", fe.LocString())
 }
 

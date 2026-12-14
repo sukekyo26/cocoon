@@ -292,54 +292,32 @@ func StrictUnmarshal(path string, data []byte, v any) error {
 func toValidationError(path string, err error) error {
 	var strict *toml.StrictMissingError
 	if errors.As(err, &strict) {
-		msg := "unknown fields: " + strict.String()
-		// v8.0.0 removed top-level [shell] in favour of [container.shell].
-		// Detect that specific case and emit a migration hint instead of the
-		// generic "unknown fields" message so users know exactly what to do.
-		if mentionsLegacyShell(strict) {
-			msg = `top-level [shell] section was removed in v8.0.0; ` +
-				`move "aliases" / "env" under [container.shell] and ` +
-				`optionally set [container.shell].default = "bash"|"zsh"|"fish". ` +
-				`See CHANGELOG.md for the migration diff.`
-		}
-		// [plugins.versions] was folded into the enable array + [plugins.options].
-		if mentionsLegacyPluginVersions(strict) {
-			msg = `[plugins.versions] was removed; pin versions in the enable array ` +
-				`(enable = [ "go=1.23.4", "node=latest" ]) and move any extra knobs ` +
-				`(e.g. android-sdk's api_level) to [plugins.options]. ` +
-				`See CHANGELOG.md for the migration diff.`
-		}
-		return &ValidationError{
-			Path: path,
-			Errors: []FieldError{{
-				Loc:     nil,
-				Code:    "",
-				Args:    nil,
-				Message: msg,
-			}},
+		// v8.0.0 removed top-level [shell] in favour of [container.shell], and
+		// [plugins.versions] was folded into the enable array + [plugins.options]:
+		// name the migration instead of the generic "unknown fields".
+		switch {
+		case mentionsLegacyPluginVersions(strict):
+			return decodeError(path, "err_toml_legacy_plugin_versions")
+		case mentionsLegacyShell(strict):
+			return decodeError(path, "err_toml_legacy_shell")
+		default:
+			return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
 		}
 	}
 	var decErr *toml.DecodeError
 	if errors.As(err, &decErr) {
 		row, col := decErr.Position()
-		return &ValidationError{
-			Path: path,
-			Errors: []FieldError{{
-				Loc:     nil,
-				Code:    "",
-				Args:    nil,
-				Message: fmt.Sprintf("toml decode error at %d:%d: %s", row, col, decErr.Error()),
-			}},
-		}
+		return decodeError(path, "err_toml_decode_at", row, col, decErr.Error())
 	}
+	return decodeError(path, "err_toml_decode", err.Error())
+}
+
+// decodeError is the *ValidationError of a file that does not decode: one
+// root-level FieldError.
+func decodeError(path, code string, args ...any) *ValidationError {
 	return &ValidationError{
-		Path: path,
-		Errors: []FieldError{{
-			Loc:     nil,
-			Code:    "",
-			Args:    nil,
-			Message: "toml decode error: " + err.Error(),
-		}},
+		Path:   path,
+		Errors: []FieldError{{Loc: nil, Code: code, Args: args}},
 	}
 }
 
