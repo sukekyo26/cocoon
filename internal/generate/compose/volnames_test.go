@@ -27,7 +27,7 @@ func volWS(service string, custom map[string]string, sidecars map[string]map[str
 	return ws
 }
 
-func runVolumes(t *testing.T, ws *config.Workspace, plugins map[string]*plugin.Plugin) (string, error, []warn.Warning) {
+func runVolumes(t *testing.T, ws *config.Workspace, plugins map[string]*plugin.Plugin) (string, []warn.Warning, error) {
 	t.Helper()
 	for id := range plugins {
 		ws.Plugins.Enable = append(ws.Plugins.Enable, id)
@@ -36,12 +36,13 @@ func runVolumes(t *testing.T, ws *config.Workspace, plugins map[string]*plugin.P
 	ctx := &generate.WorkspaceContext{WS: ws, Plugins: plugins, ConfigPath: "cocoon.toml"}
 	sink := warn.New()
 	out, err := compose.Generate(ctx, compose.Options{Plugins: plugins, Warnings: sink})
-	return out, err, sink.All()
+	return out, sink.All(), err
 }
 
-func volPlugin(id string, paths ...string) map[string]*plugin.Plugin {
-	return map[string]*plugin.Plugin{id: {
-		Metadata: plugin.Metadata{Name: id},
+// volPlugin returns one plugin "p" with the given volume paths.
+func volPlugin(paths ...string) map[string]*plugin.Plugin {
+	return map[string]*plugin.Plugin{"p": {
+		Metadata: plugin.Metadata{Name: "p"},
 		Install:  plugin.Install{Volumes: paths},
 	}}
 }
@@ -68,7 +69,7 @@ func TestGenerate_RejectsTopVolumeClash(t *testing.T) {
 		{
 			"plugin-vs-sidecar",
 			volWS("app", nil, map[string]map[string]string{"db": {"a": "/var/lib/a"}}),
-			volPlugin("p", home(".db_a")), "err_volume_key_clash", "services.db.volumes.a",
+			volPlugin(home(".db_a")), "err_volume_key_clash", "services.db.volumes.a",
 		},
 		{
 			"volumes-name-vs-sidecar",
@@ -83,23 +84,23 @@ func TestGenerate_RejectsTopVolumeClash(t *testing.T) {
 		{
 			"plugin-name-vs-sidecar",
 			volWS("app", nil, map[string]map[string]string{"app_x": {"y": "/data"}}),
-			volPlugin("p", home(".x_y")), "err_volume_name_clash", "services.app_x.volumes.y",
+			volPlugin(home(".x_y")), "err_volume_name_clash", "services.app_x.volumes.y",
 		},
 		{
 			"plugin-vs-reserved",
 			volWS("app", nil, nil),
-			volPlugin("p", home("data/local")), "err_volume_key_clash_plugin", "plugins.enable",
+			volPlugin(home("data/local")), "err_volume_key_clash_plugin", "plugins.enable",
 		},
 		{
 			"volumes-vs-plugin-other-path",
 			volWS("app", map[string]string{"x": home("mine")}, nil),
-			volPlugin("p", home(".x")), "err_volume_key_clash", "volumes.x",
+			volPlugin(home(".x")), "err_volume_key_clash", "volumes.x",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err, _ := runVolumes(t, tc.ws, tc.plugins)
+			_, _, err := runVolumes(t, tc.ws, tc.plugins)
 			errs := fieldErrors(t, err)
 			if len(errs) != 1 || !hasFieldError(errs, tc.code, tc.loc) {
 				t.Errorf("errors = %+v, want one %s at %s", errs, tc.code, tc.loc)
@@ -124,22 +125,26 @@ func TestGenerate_AcceptsDistinctTopVolumes(t *testing.T) {
 		{
 			"same-key-in-volumes-and-sidecar",
 			volWS("app", map[string]string{"a": home("a")}, map[string]map[string]string{"db": {"a": "/var/lib/a"}}),
-			nil, []string{"a=" + p + "app_a", "db_a=" + p + "db_a"},
+			nil,
+			[]string{"a=" + p + "app_a", "db_a=" + p + "db_a"},
 		},
 		{
 			"same-key-in-two-sidecars",
 			volWS("app", nil, map[string]map[string]string{"db": {"a": "/x"}, "db2": {"a": "/y"}}),
-			nil, []string{"db_a=" + p + "db_a", "db2_a=" + p + "db2_a"},
+			nil,
+			[]string{"db_a=" + p + "db_a", "db2_a=" + p + "db2_a"},
 		},
 		{
 			"sidecar-prefixed-with-service",
 			volWS("app", nil, map[string]map[string]string{"app_db": {"x": "/x"}}),
-			nil, []string{"app_db_x=" + p + "app_db_x"},
+			nil,
+			[]string{"app_db_x=" + p + "app_db_x"},
 		},
 		{
 			"case-differs",
 			volWS("app", map[string]string{"DB_A": home("a")}, map[string]map[string]string{"db": {"a": "/var/lib/a"}}),
-			nil, []string{"DB_A=" + p + "app_DB_A", "db_a=" + p + "db_a"},
+			nil,
+			[]string{"DB_A=" + p + "app_DB_A", "db_a=" + p + "db_a"},
 		},
 		{
 			"two-plugins-one-path",
@@ -154,7 +159,7 @@ func TestGenerate_AcceptsDistinctTopVolumes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			out, err, _ := runVolumes(t, tc.ws, tc.plugins)
+			out, _, err := runVolumes(t, tc.ws, tc.plugins)
 			if err != nil {
 				t.Fatalf("Generate() error = %v, want nil", err)
 			}
@@ -175,7 +180,7 @@ func TestGenerate_AcceptsDistinctTopVolumes(t *testing.T) {
 // warning: the compose has one such volume, so there is nothing to refuse.
 func TestGenerate_VolumesSamePathAndNameAsPluginWarns(t *testing.T) {
 	t.Parallel()
-	_, err, warns := runVolumes(t, volWS("app", map[string]string{"x": home(".x")}, nil), volPlugin("p", home(".x")))
+	_, warns, err := runVolumes(t, volWS("app", map[string]string{"x": home(".x")}, nil), volPlugin(home(".x")))
 	if err != nil {
 		t.Fatalf("Generate() error = %v, want nil", err)
 	}

@@ -143,7 +143,8 @@ func mergeVolumes(
 	for _, pv := range pluginVols {
 		target := norm(pv.MountPath)
 		if _, isReserved := reserved[target]; isReserved {
-			errs = append(errs, *fieldError([]string{"plugins", "enable"}, "err_mount_reserved_plugin", pv.PluginName, pv.MountPath))
+			loc := []string{"plugins", "enable"}
+			errs = append(errs, *fieldError(loc, "err_mount_reserved_plugin", pv.PluginName, pv.MountPath))
 			continue
 		}
 		if _, dup := pathToSrc[target]; dup {

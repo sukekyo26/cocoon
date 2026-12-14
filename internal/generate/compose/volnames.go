@@ -44,19 +44,20 @@ func sidecarVolumeKey(sidecar, key string) string { return sidecar + "_" + key }
 func collectTopVolumes(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume, customVols []volPair) []topVolume {
 	service := ctx.ServiceName()
 	out := []topVolume{
-		{key: "local", name: service + "_local"},
-		{key: "cocoon", name: service + "_cocoon"},
+		{key: "local", name: service + "_local", loc: nil, plugin: ""},
+		{key: "cocoon", name: service + "_cocoon", loc: nil, plugin: ""},
 	}
 	for _, pv := range pluginVols {
-		out = append(out, topVolume{key: pv.VolumeName, name: service + "_" + pv.VolumeName, plugin: pv.PluginName})
+		out = append(out, topVolume{key: pv.VolumeName, name: service + "_" + pv.VolumeName, loc: nil, plugin: pv.PluginName})
 	}
 	for _, cv := range customVols {
-		out = append(out, topVolume{key: cv.Name, name: service + "_" + cv.Name, loc: []string{"volumes", cv.Name}})
+		loc := []string{"volumes", cv.Name}
+		out = append(out, topVolume{key: cv.Name, name: service + "_" + cv.Name, loc: loc, plugin: ""})
 	}
 	for _, sc := range ctx.SidecarNames() {
 		for _, k := range slices.Sorted(maps.Keys(ctx.Sidecars()[sc].Volumes)) {
 			key := sidecarVolumeKey(sc, k)
-			out = append(out, topVolume{key: key, name: key, loc: []string{"services", sc, "volumes", k}})
+			out = append(out, topVolume{key: key, name: key, loc: []string{"services", sc, "volumes", k}, plugin: ""})
 		}
 	}
 	return out
