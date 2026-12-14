@@ -420,6 +420,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `api_level`, `build_tools` and `extra_packages` was installed and stops with
   the ids that were not.
 
+- Fix the `android-sdk` plugin leaving about 275MB of Android CLI files in
+  root's `~/.android` and sending Android CLI usage metrics during the image
+  build with command-line tools 24.0 and later. The install step now runs the
+  Android CLI with `--no-metrics` and a temporary home that it removes, and
+  stops the build if the Android CLI still records metrics. Running
+  `sdkmanager` in the container still downloads the Android CLI into
+  `~/.android` and sends usage metrics; to install packages without sending
+  them, run `android --no-metrics sdk install <package>` instead. See
+  [`docs/configuration.md`](docs/configuration.md#pluginsoptions).
+
 - Fix validation errors in `plugin.toml` and `cocoon.toml` that named the
   field twice. `install.volumes: volumes contains duplicate entries` now
   reads `install.volumes: contains duplicate entries`, and
