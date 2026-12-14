@@ -77,6 +77,18 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix the commands cocoon tells you to run starting or building another
+  project when the shell exports `COMPOSE_PROJECT_NAME`: docker compose takes
+  the shell's name ahead of `.devcontainer/.env`. `.devcontainer/manage.sh`
+  gains `up` (start the container, always detached) and `build` (build the
+  image with the cache), which pass the `.env` project name as `manage.sh`'s
+  other commands do, and the next steps of `cocoon init` and `cocoon gen`, the
+  README, the generated Dockerfile's `USERNAME` check and the `[volumes]`
+  comment of `cocoon init` now name `manage.sh up`, `manage.sh build` and
+  `manage.sh clean volumes` instead of `docker compose`. VS Code's "Reopen in
+  Container" also prefers a `COMPOSE_PROJECT_NAME` in its own environment,
+  which cocoon cannot override: the README says how to avoid it.
+
 - Generate from a config file in `.cocoon/` (`.cocoon/cocoon.toml` or
   `.cocoon/workspace.toml`) exactly what the same file in the project root
   generates. `.devcontainer/` and the `.code-workspace` used to land in

@@ -50,6 +50,30 @@ func TestRunInit_YesWritesWorkspaceToml(t *testing.T) {
 	}
 }
 
+// TestRunInit_NextStepsStartWithManageScript pins that init points at
+// manage.sh up, which passes the .env project name with -p, rather than a bare
+// docker compose that a COMPOSE_PROJECT_NAME in the shell would retarget.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
+	pinEnglish(t)
+	t.Chdir(t.TempDir())
+
+	var stdout strings.Builder
+	cmd := NewCommand(&stdout, io.Discard)
+	cmd.SetArgs([]string{"--yes", "--service-name", "myapp", "--username", "dev"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init --yes: %v", err)
+	}
+	out := stdout.String()
+	if !strings.Contains(out, "  1. cocoon gen\n  2. ./.devcontainer/manage.sh up\n") {
+		t.Errorf("next steps do not start the container with manage.sh up:\n%s", out)
+	}
+	if strings.Contains(out, "docker compose") {
+		t.Errorf("next steps still tell the user to run docker compose:\n%s", out)
+	}
+}
+
 //nolint:paralleltest // t.Chdir
 func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
 	pinEnglish(t)

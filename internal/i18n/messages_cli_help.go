@@ -183,7 +183,7 @@ Run cocoon lock, then gen again.
 
 After generation, start the container yourself:
 
-  docker compose -f .devcontainer/docker-compose.yml up -d
+  ./.devcontainer/manage.sh up
 
 …or open the project in VS Code and pick "Reopen in Container".`,
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
@@ -446,7 +446,7 @@ cocoon lock を走らせてから gen し直してください。
 
 生成後はコンテナを自分で起動してください:
 
-  docker compose -f .devcontainer/docker-compose.yml up -d
+  ./.devcontainer/manage.sh up
 
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",

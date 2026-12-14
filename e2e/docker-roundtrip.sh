@@ -547,17 +547,29 @@ esac
 mkdir -p "${HOME:?HOME unset}/.cocoon/certs"
 
 env_args=()
+project=""
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
     '' | '#'*) continue ;;
+    COMPOSE_PROJECT_NAME=*) project="${line#*=}" ;;
   esac
   env_args+=("$line")
 done <.devcontainer/.env
 
+# compose prefers a COMPOSE_PROJECT_NAME in the caller's environment over
+# .env, and ignores an empty -p, so check the name before every call pins it.
+[[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || {
+  printf 'COMPOSE_PROJECT_NAME in .devcontainer/.env is missing or not a valid compose project name: %s\n' "$project" >&2
+  exit 1
+}
+dc() {
+  docker compose -p "$project" -f .devcontainer/docker-compose.yml "$@"
+}
+
 # Every preset --loads the image under the name compose expects, so the rc
 # check below and the compose round-trip run the same image. single loads
 # one base+1-plugin image at a time and removes it after the check.
-image_name="$(docker compose -f .devcontainer/docker-compose.yml config --images)"
+image_name="$(dc config --images)"
 output_arg=(--load --set "*.tags=${image_name}")
 
 # zsh / fish builds read the bash scope (shared base layers) but never write
@@ -777,14 +789,14 @@ if [ -n "${BUILD_ONLY:-}" ]; then
   exit 0
 fi
 
-docker compose -f .devcontainer/docker-compose.yml up -d
+dc up -d
 # Always tear down (containers + volumes) on exit, including the
 # `set -e` exits from the UID/GID poll below. Without the trap a
 # mid-test failure leaves containers behind — irrelevant on
 # ephemeral GHA runners but matters for local reruns and any
 # future self-hosted runner.
-trap 'docker compose -f .devcontainer/docker-compose.yml down -v >/dev/null 2>&1 || true' EXIT
-docker compose -f .devcontainer/docker-compose.yml exec -T dev bash -lc 'echo cocoon-e2e-ok'
+trap 'dc down -v >/dev/null 2>&1 || true' EXIT
+dc exec -T dev bash -lc 'echo cocoon-e2e-ok'
 
 # docker-entrypoint.sh remaps the fixed-uid/gid (1000:1000) container
 # user to the host owner of the bind-mounted workspace, then drops
@@ -798,8 +810,8 @@ host_gid="$(id -g)"
 container_uid=""
 container_gid=""
 for _ in $(seq 1 30); do
-  container_uid="$(docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev id -u 2>/dev/null | tr -d '\r\n' || true)"
-  container_gid="$(docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev id -g 2>/dev/null | tr -d '\r\n' || true)"
+  container_uid="$(dc exec -T -u dev dev id -u 2>/dev/null | tr -d '\r\n' || true)"
+  container_gid="$(dc exec -T -u dev dev id -g 2>/dev/null | tr -d '\r\n' || true)"
   if [ "$container_uid" = "$host_uid" ] && [ "$container_gid" = "$host_gid" ]; then
     break
   fi
@@ -818,7 +830,7 @@ test "$host_gid" = "$container_gid" ||
 
 # The same login environment check through Compose, which mounts a tmpfs on
 # /run/cocoon so the saved [env] values never reach the container's disk.
-docker compose -f .devcontainer/docker-compose.yml exec -T -u root dev \
+dc exec -T -u root dev \
   bash -s dev tmpfs <"$script_dir/check-login-env.sh"
 
 # Runtime proof of the requested sudo posture. The UID/GID poll above already
@@ -838,11 +850,11 @@ if [ "$SUDO_MODE" = none ]; then
 else
   expected_nnp=0
 fi
-docker compose -f .devcontainer/docker-compose.yml exec -T dev \
+dc exec -T dev \
   grep -Eq "^NoNewPrivs:[[:space:]]+${expected_nnp}\$" /proc/self/status ||
   {
     echo "NoNewPrivs mismatch: expected ${expected_nnp} (SUDO_MODE=${SUDO_MODE:-default})" >&2
-    docker compose -f .devcontainer/docker-compose.yml exec -T dev \
+    dc exec -T dev \
       grep -i NoNewPrivs /proc/self/status >&2 || true
     exit 1
   }
@@ -850,7 +862,7 @@ docker compose -f .devcontainer/docker-compose.yml exec -T dev \
 # Capture sudo's exit code explicitly so the expected-failure paths (none /
 # password) do not trip `set -e`.
 sudo_rc=0
-docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+dc exec -T -u dev dev \
   sudo -n true || sudo_rc=$?
 case "$SUDO_MODE" in
   none)
@@ -870,7 +882,7 @@ case "$SUDO_MODE" in
     # this exercises real PAM auth; -p '' silences the prompt; -S reads stdin.
     pw_rc=0
     printf '%s\n' "$e2e_sudo_password" |
-      docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+      dc exec -T -u dev dev \
         sudo -S -k -p '' true || pw_rc=$?
     test "$pw_rc" -eq 0 ||
       {
@@ -893,13 +905,13 @@ esac
 # snapshot as the remapped user, keep the owner-only modes, warn about
 # nothing, and record the image's stamp. The bind mount below ~/.local hides
 # the image's nested/img and holds a marker; the copy must write nothing there.
-docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+dc exec -T -u dev dev \
   sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp && rm -rf ~/.local/share/cocoon-e2e/sec && touch ~/.local/share/cocoon-e2e/nested/marker'
-docker compose -f .devcontainer/docker-compose.yml restart dev
+dc restart dev
 sync_state=""
 sync_want="700 $host_uid 600 $host_uid nested-untouched "
 for _ in $(seq 1 30); do
-  sync_state="$(docker compose -f .devcontainer/docker-compose.yml exec -T -u dev dev \
+  sync_state="$(dc exec -T -u dev dev \
     sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && cd ~/.local/share/cocoon-e2e && stat -c "%a %u" sec sec/f && test ! -e nested/img && test -e nested/marker && echo nested-untouched' 2>/dev/null | tr '\n' ' ' || true)"
   [ "$sync_state" = "$sync_want" ] && break
   sleep 1
@@ -907,10 +919,10 @@ done
 test "$sync_state" = "$sync_want" ||
   {
     echo "image-sync copy failed: got '${sync_state}', want a stamp match and '${sync_want}'" >&2
-    docker compose -f .devcontainer/docker-compose.yml logs dev >&2 || true
+    dc logs dev >&2 || true
     exit 1
   }
-sync_logs="$(docker compose -f .devcontainer/docker-compose.yml logs dev 2>&1)"
+sync_logs="$(dc logs dev 2>&1)"
 if grep -q 'could not refresh' <<<"$sync_logs"; then
   echo "image-sync copy printed a warning:" >&2
   printf '%s\n' "$sync_logs" >&2
@@ -922,7 +934,7 @@ fi
 # the dir the root step made. After a stale stamp, the next start must copy
 # the snapshot over them without a warning.
 noremap_vol="cocoon-e2e-noremap-$$"
-trap 'docker compose -f .devcontainer/docker-compose.yml down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
+trap 'dc down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
 noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 "$image_name")
 "${noremap_run[@]}" sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp'
 noremap_rc=0
@@ -937,7 +949,7 @@ test "$noremap_rc" -eq 0 && test "$noremap_out" = "stamp-match" ||
 # Mount parents without a uid remap: Docker makes a missing mount point's
 # parents root-owned, so the image must already have them as the user's.
 mount_rc=0
-docker compose -f .devcontainer/docker-compose.yml run --rm -T -e HOST_UID=1000 -e HOST_GID=1000 dev \
+dc run --rm -T -e HOST_UID=1000 -e HOST_GID=1000 dev \
   bash -s /home/dev/.cocoon-e2e-m /home/dev/.cocoon-e2e-m/a <"$script_dir/check-mount-parents.sh" || mount_rc=$?
 test "$mount_rc" -eq 0 || {
   echo "check-mount-parents failed (rc=$mount_rc)" >&2

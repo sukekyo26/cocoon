@@ -674,7 +674,7 @@ enable = true
 ```sh
 mkdir -p ~/.cocoon/certs
 cp /path/to/corp-ca.crt ~/.cocoon/certs/
-docker compose -f .devcontainer/docker-compose.yml build
+./.devcontainer/manage.sh build
 ```
 
 このディレクトリは設定ファイルのセクションではなくホスト側のグローバル設定です。**複数の cocoon プロジェクトで同じ corp CA を共有できます** (プロジェクトごとに証明書をコピーする必要はありません)。
@@ -691,9 +691,9 @@ cocoon の生成物 `.devcontainer/*` の **cert 配線** は、ワークスペ�
 | 生成担当 (無効化) | あり | 作成されない | cert 関連は何もしなくて良い |
 | VS Code 利用者 (cert 不要) | 不要 | 有効化時のみ `initializeCommand` が自動作成 | なし。dev container を開くだけ |
 | VS Code 利用者 (cert 必要) | 不要 | 有効化時のみ `initializeCommand` が自動作成 | `cp corp.crt ~/.cocoon/certs/` して Rebuild Container |
-| `docker compose` 直接利用 / CI (有効化済み) | 不要 | **手動 `mkdir -p ~/.cocoon/certs`** | 初回のみ手動 mkdir、cert 必要なら配置して build |
+| `manage.sh` / `docker compose` 直接利用 / CI (有効化済み) | 不要 | **手動 `mkdir -p ~/.cocoon/certs`** | 初回のみ手動 mkdir、cert 必要なら配置して build |
 
-> **Note**: VS Code Dev Containers を使わずに `docker compose build` を直接実行する場合は、初回のみホスト側で `mkdir -p ~/.cocoon/certs` を実行してください。VS Code 経由のメンバーは `initializeCommand` により自動作成されます。CI 環境ではセットアップステップに `mkdir -p ~/.cocoon/certs` を 1 行追加してください。
+> **Note**: VS Code Dev Containers を使わずにビルドする場合（`./.devcontainer/manage.sh build`、`docker compose build` の直接実行、CI など）は、初回のみホスト側で `mkdir -p ~/.cocoon/certs` を実行してください。VS Code 経由のメンバーは `initializeCommand` により自動作成されます。CI 環境ではセットアップステップに `mkdir -p ~/.cocoon/certs` を 1 行追加してください。
 
 ### 仕組み (有効化時)
 

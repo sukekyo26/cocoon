@@ -689,7 +689,7 @@ trust store automatically.
 ```sh
 mkdir -p ~/.cocoon/certs
 cp /path/to/corp-ca.crt ~/.cocoon/certs/
-docker compose -f .devcontainer/docker-compose.yml build
+./.devcontainer/manage.sh build
 ```
 
 This directory is a host-side global location, not a config file section.
@@ -715,9 +715,9 @@ team; opted-out workspaces share cert-free artifacts.
 | Generator (workspace opted out) | yes | not created — section is absent | nothing cert-related to do |
 | VS Code user (no cert needed) | not needed | created by `initializeCommand` when section enabled | nothing — just open dev container |
 | VS Code user (cert needed) | not needed | created by `initializeCommand` when section enabled | `cp corp.crt ~/.cocoon/certs/` then Rebuild Container |
-| Plain `docker compose` / CI (workspace opted in) | not needed | **manual `mkdir -p ~/.cocoon/certs`** | one-time mkdir, drop cert if needed, build |
+| `manage.sh` / plain `docker compose` / CI (workspace opted in) | not needed | **manual `mkdir -p ~/.cocoon/certs`** | one-time mkdir, drop cert if needed, build |
 
-> **Note**: If you build the dev container without VS Code (e.g. `docker compose build` directly, CI), run `mkdir -p ~/.cocoon/certs` once on the host before the first build. VS Code Dev Containers users get this automatically via `initializeCommand`. In CI add a single `mkdir -p ~/.cocoon/certs` to the setup step.
+> **Note**: If you build the dev container without VS Code (e.g. `./.devcontainer/manage.sh build`, `docker compose build` directly, CI), run `mkdir -p ~/.cocoon/certs` once on the host before the first build. VS Code Dev Containers users get this automatically via `initializeCommand`. In CI add a single `mkdir -p ~/.cocoon/certs` to the setup step.
 
 ### How it works (when enabled)
 

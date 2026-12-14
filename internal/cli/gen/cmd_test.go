@@ -93,13 +93,16 @@ func TestGen_DefaultRun(t *testing.T) {
 		"wrote .devcontainer/devcontainer.json",
 		"wrote .devcontainer/manage.sh",
 		"To start the container:",
-		"docker compose -f .devcontainer/docker-compose.yml up -d",
+		"./.devcontainer/manage.sh up\n",
 		`Reopen in Container`,
 		"./.devcontainer/manage.sh -h",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout missing %q\n--- got ---\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, "docker compose") {
+		t.Errorf("stdout still tells the user to run docker compose, which ignores the .env project name when the shell sets one:\n%s", out)
 	}
 }
 
@@ -616,8 +619,11 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	}
 
 	out := stdout.String()
-	if !strings.Contains(out, "docker compose -f .devcontainer/docker-compose.yml up -d") {
-		t.Errorf("docker compose hint missing in stdout:\n%s", out)
+	if !strings.Contains(out, "./.devcontainer/manage.sh up\n") {
+		t.Errorf("manage.sh up hint missing in stdout:\n%s", out)
+	}
+	if strings.Contains(out, "docker compose") {
+		t.Errorf("stdout still tells the user to run docker compose:\n%s", out)
 	}
 	if strings.Contains(out, "Reopen in Container") {
 		t.Errorf("VS Code line should be suppressed when devcontainer=false:\n%s", out)

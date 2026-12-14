@@ -7,8 +7,8 @@
 // devcontainer.json into .devcontainer/. Plugin install scripts are
 // inlined directly into the generated Dockerfile so the build needs no
 // external context beyond the project tree. Container start-up itself
-// is left to the user — `docker compose -f .devcontainer/docker-compose.yml
-// up -d` or VS Code's "Reopen in Container" both consume the output.
+// is left to the user — `./.devcontainer/manage.sh up` or VS Code's
+// "Reopen in Container" both consume the output.
 package gencli
 
 import (
