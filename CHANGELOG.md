@@ -64,6 +64,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   in your language. Before, `[plugins.options]` stopped only `cocoon gen`,
   with an English-only message.
 
+- Fix `cocoon gen` accepting a `[volumes]` value that is the home or a dir
+  above it (`/home/${USERNAME}`, `/home`). Docker fills a named volume from
+  the image only while it is empty, so after the first start a rebuilt image
+  no longer reached the shell rc, the `[[container.skel]]` files or the
+  refreshed `~/.local` and plugin dirs. `cocoon gen` now stops with the entry
+  named: list only the dirs to keep, such as `/home/${USERNAME}/.my-tool`.
+
 ## [0.20.1] - 2026-12-14
 
 ### Added
