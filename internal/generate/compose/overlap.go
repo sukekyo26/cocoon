@@ -51,7 +51,8 @@ func (e mountEntry) isVolumeLike() bool {
 }
 
 // hidesImageFiles reports a bind mount that covers what the image has at and
-// below its target. Volumes are not: an empty one is seeded from the image.
+// below its target from the first start. A named volume takes the image's
+// files while it is empty, so it hides only later changes (checkSkelVolume).
 func (e mountEntry) hidesImageFiles() bool {
 	return e.kind == kindWorkspace || e.kind == kindMount || e.kind == kindHomeFile
 }

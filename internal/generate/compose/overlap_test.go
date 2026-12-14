@@ -653,7 +653,7 @@ func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 		index                         int
 	}
 	skel := func(entries ...string) []config.SkelEntry {
-		var out []config.SkelEntry
+		out := make([]config.SkelEntry, 0, len(entries))
 		for i, tgt := range entries {
 			out = append(out, config.SkelEntry{Source: "s/" + strconv.Itoa(i), Target: tgt})
 		}
