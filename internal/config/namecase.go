@@ -18,7 +18,10 @@ import (
 // the decoder reports the syntax error. The error is a *ValidationError in the
 // same "unknown fields" form as the decoder's.
 func CheckNameCase(path string, data []byte, v any) error {
-	w := nameCaseWalker{data: data, fields: map[reflect.Type]structNames{}, lines: nil, starts: nil, misses: nil, parseErr: false}
+	w := nameCaseWalker{
+		data: data, fields: map[reflect.Type]structNames{},
+		lines: nil, starts: nil, misses: nil, parseErr: false,
+	}
 	w.walk(reflect.TypeOf(v))
 	if w.parseErr || len(w.misses) == 0 {
 		return nil
