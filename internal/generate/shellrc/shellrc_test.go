@@ -84,7 +84,7 @@ func TestRenderZshTargetsZshrc(t *testing.T) {
 	}
 }
 
-func TestRenderFishUsesSetGxAndFishConfig(t *testing.T) {
+func TestRenderFishUsesSetGxAndCocoonRC(t *testing.T) {
 	t.Parallel()
 	ctx := bashCtx()
 	ctx.WS.Container.Shell.Default = ptr("fish")
@@ -93,7 +93,7 @@ func TestRenderFishUsesSetGxAndFishConfig(t *testing.T) {
 		t.Fatalf("RenderDockerfileBlock: %v", err)
 	}
 	wants := []string{
-		`cat >>"$HOME/.config/fish/config.fish"`,
+		`cat >>"$HOME/.cocoonrc.fish"`,
 		`set -gx EDITOR "vim"`,
 		`set -gx PAGER "less -R"`,
 		"alias gs 'git status'",

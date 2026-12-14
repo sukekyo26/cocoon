@@ -9,7 +9,8 @@
 # Exit:  0 no duplicate, 1 duplicate found (printed), 2 could not check
 #
 # Only the files an interactive shell reads are checked (bash: ~/.bashrc;
-# zsh: ~/.zshenv, ~/.zshrc; fish: conf.d/*.fish, config.fish). Login-only
+# zsh: ~/.zshenv, ~/.zshrc; fish: conf.d/*.fish, ~/.cocoonrc.fish,
+# config.fish). Login-only
 # files are left out on purpose: rustup writes ~/.profile and ~/.bashrc
 # alike, and the skel ~/.profile adds ~/.local/bin again after ~/.bashrc.
 #
@@ -36,7 +37,9 @@ case "$shell" in
     for f in "$HOME"/.config/fish/conf.d/*.fish; do
       [ -f "$f" ] && files+=("${f#"$HOME"/}")
     done
-    files+=(.config/fish/config.fish)
+    # The image's rc, read from /etc/fish/config.fish, comes before the
+    # user's config.fish.
+    files+=(.cocoonrc.fish .config/fish/config.fish)
     ;;
   *)
     echo "check-rc-duplicates: unknown shell '$shell' (bash | zsh | fish)" >&2
