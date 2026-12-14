@@ -286,8 +286,12 @@ drop = ["AUDIT_WRITE"]
 > ケースで、乗っ取られたプロセスが `sudo` で root へ昇格できなくなります。
 > UID/GID/DOCKER_GID の再マップは無影響 — entrypoint が降格前に root で実行する
 > ため — 止まるのは起動後の手動 `sudo` のみです。硬化したコンテナで root が要る
-> ときはホストから `docker exec -u root <container>` で取得してください（docker
-> socket が無いコンテナ内プロセスにはこの経路がありません）。
+> ときはホストから `docker exec -u root -it <container> su -` で取得してください
+> （docker socket が無いコンテナ内プロセスにはこの経路がありません）。`su -` を
+> 通すのは、`docker exec` の root の `PATH` の末尾にはプラグインのディレクトリが
+> あり、その一部はユーザーが書けるためです（[`PATH` に入るプラグインの
+> ディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。`su -`・
+> `sudo -i`・`sudo` はそれを足しません。`bash -l` は Ubuntu では残します。
 
 ### `[container.sudo]`
 
