@@ -25,6 +25,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix the `rtk` plugin's `binary` method putting `LICENSE` and
+  `LICENSE-ENGINE` in `~/.local/bin` beside `rtk` for rtk 1.0.0 and later
+  (`latest` included): it now extracts only `rtk`. Files it put there
+  before stay in the `~/.local` volume; delete them.
+
+- Fix the `rtk` plugin failing on amd64 with a version before 0.23.0 by
+  downloading a file rtk does not publish (rtk's static build for amd64
+  starts at 0.23.0). Both the `installer` and `binary` methods now stop
+  before the download and ask for `rtk=0.23.0` or later, as they do for a
+  version before 1.2.0 on arm64.
+
 - Fix `cocoon.toml`, `plugin.toml` and `cocoon.lock` accepting table and key
   names that differ from the documented ones only in case (`[CONTAINER]`,
   `Image`, `[install.ENV]`): they were read as the lower-case name, and two
