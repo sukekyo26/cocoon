@@ -93,6 +93,18 @@ type templateData struct {
 var tmpl = tmplx.MustParse("dockerfile", `{{ define "giveToUser" }}      find "$dir/" -type f -links +1 \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) \
         -exec sh -c 'for f; do cp -p "$f" "$f.cocoon-unlink" && mv -f "$f.cocoon-unlink" "$f" || exit 1; done' sh {} + && \
       find "$dir/" \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) -exec chown -h "${USERNAME}:${USERNAME}" {} + && \{{ end -}}
+{{ define "clearAccounts" }}getent passwd "${USERNAME}"{{ if eq . "late" }} 1000{{ end }} | sort -u | while IFS=: read -r name _ id _ _ ehome _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a user '$name' (uid $id). cocoon replaces only an account with uid 1000, so it cannot create the user ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+{{- if eq . "late" }}
+        if [ "$ehome" = "/home/${USERNAME}" ]; then userdel "$name"; else userdel -r "$name"; fi || exit 1; \
+{{- else }}
+        userdel -r "$name" || exit 1; \
+{{- end }}
+    done && \
+    getent group "${USERNAME}"{{ if eq . "late" }} 1000{{ end }} | sort -u | while IFS=: read -r name _ id _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a group '$name' (gid $id). cocoon replaces only a group with gid 1000, so it cannot create the group ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        groupdel "$name" || exit 1; \
+    done{{ end -}}
 {{ define "cocoonEnv" -}}
 ENV COCOON_USER=${USERNAME}
 ENV COCOON_WORKSPACE="{{ .CocoonWorkspace }}"
@@ -174,6 +186,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 {{ end -}}
 
+# The base image's account and group named ${USERNAME} (ubuntu:24.04 ships
+# 'ubuntu', node 'node') go before pre_user_setup, home included, so the home
+# is made from /etc/skel as for any other name. On an id other than 1000 the
+# build stops. The layer's content is fixed, so it stays cached.
+RUN {{ template "clearAccounts" "early" }}
+
 {{ with .DockerfilePreUserSetup -}}
 {{ . }}
 # Back to root and /bin/sh, whatever the fragment above left: the steps below
@@ -188,10 +206,11 @@ SHELL ["/bin/sh", "-c"]
 {{ end -}}
 # The container user is created with a FIXED uid/gid (1000) so the committed
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
-# host owner at container start. A base-image account or group holding the
-# name or id 1000 (ubuntu:24.04 ships 'ubuntu', node 'node') is removed first
-# when its id is 1000; any other id is a system one, so the build stops. Its
-# home is kept when it is the user's: what pre_user_setup wrote there stays.
+# host owner at container start. An account or group still holding the name
+# or id 1000 (the base image's 'ubuntu' when the user is another name, or one
+# pre_user_setup made) is removed first when its id is 1000; on another id the
+# build stops. Its home is kept when it is the user's: what pre_user_setup
+# wrote there stays.
 # useradd -m leaves a home that already exists (pre_user_setup wrote under
 # it) owned by root and without /etc/skel, so then the missing skel entries
 # are copied in and the whole home is given to the user, as the snapshot RUN below does for its dirs.
@@ -199,14 +218,7 @@ SHELL ["/bin/sh", "-c"]
 # refused: the chown would follow it out of the home. A skel entry is skipped
 # when its parent in the home is not a directory or resolves outside the home
 # (a symlink pre_user_setup left there): what the user put there wins.
-RUN {{ .FragmentChecks.PreRoot }}getent passwd "${USERNAME}" 1000 | sort -u | while IFS=: read -r name _ id _ _ ehome _; do \
-        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a user '$name' (uid $id). cocoon replaces only an account with uid 1000, so it cannot create the user ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
-        if [ "$ehome" = "/home/${USERNAME}" ]; then userdel "$name"; else userdel -r "$name"; fi || exit 1; \
-    done && \
-    getent group "${USERNAME}" 1000 | sort -u | while IFS=: read -r name _ id _; do \
-        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a group '$name' (gid $id). cocoon replaces only a group with gid 1000, so it cannot create the group ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
-        groupdel "$name" || exit 1; \
-    done && \
+RUN {{ .FragmentChecks.PreRoot }}{{ template "clearAccounts" "late" }} && \
     groupadd -g 1000 ${USERNAME} && \
     home="/home/${USERNAME}" && \
     if [ -L "$home" ]; then echo "cocoon: $home is a symbolic link before the user is created, and giving the home to ${USERNAME} would follow it. Create $home as a directory, or leave it to useradd, in [dockerfile].pre_user_setup or the base image." >&2; exit 1; fi && \

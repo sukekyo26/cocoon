@@ -9,11 +9,13 @@ import (
 	"testing"
 )
 
-// The user-creating RUN starts by clearing the base image's accounts and
-// groups that hold ${USERNAME} or id 1000. These tests cut that part out of
-// the generated Dockerfile and run it under sh with a stubbed PATH: getent
-// answers from the given passwd / group lines, userdel / groupdel only log.
-// That the real commands remove the account is checked by building images.
+// Two RUNs clear the base image's accounts and groups before the user is
+// created: an early one, before pre_user_setup, for the ones named
+// ${USERNAME}, and the user-creating RUN for the ones on ${USERNAME} or id 1000
+// left after it. These tests cut each part out of the generated Dockerfile and
+// run it under sh with a stubbed PATH: getent answers from the given passwd /
+// group lines, userdel / groupdel only log. That the real commands remove the
+// account is checked by building images.
 
 type userClearRun struct {
 	exitCode int
@@ -23,15 +25,26 @@ type userClearRun struct {
 }
 
 // failing names a stub (userdel or groupdel) that exits 1 after logging.
-func runUserClear(t *testing.T, username, passwd, group, failing string) userClearRun {
+func runUserClear(t *testing.T, early bool, username, passwd, group, failing string) userClearRun {
 	t.Helper()
 	got := generateFromSnapshotFixture(t)
-	start := strings.Index(got, "getent passwd \"${USERNAME}\" 1000")
-	end := strings.Index(got, "    groupadd -g 1000 ${USERNAME}")
-	if start < 0 || end < start {
-		t.Fatalf("account-clearing part of the user-creating RUN not found:\n%s", got)
+	var script string
+	if early {
+		start := strings.Index(got, "RUN getent passwd \"${USERNAME}\" | sort -u")
+		if start < 0 {
+			t.Fatalf("early account-clearing RUN not found:\n%s", got)
+		}
+		start += len("RUN ")
+		end := start + strings.Index(got[start:], "\n\n")
+		script = got[start:end] + " && echo REACHED-GROUPADD\n"
+	} else {
+		start := strings.Index(got, "getent passwd \"${USERNAME}\" 1000")
+		end := strings.Index(got, "    groupadd -g 1000 ${USERNAME}")
+		if start < 0 || end < start {
+			t.Fatalf("account-clearing part of the user-creating RUN not found:\n%s", got)
+		}
+		script = got[start:end] + "    echo REACHED-GROUPADD\n"
 	}
-	script := got[start:end] + "    echo REACHED-GROUPADD\n"
 
 	dir := t.TempDir()
 	stubDir := filepath.Join(dir, "bin")
@@ -107,31 +120,37 @@ func TestUserCreate_ClearsBaseImageAccountsOnID1000(t *testing.T) {
 
 	cases := []struct {
 		name     string
+		early    bool
 		username string
 		passwd   string
 		group    string
 		wantLog  string
 	}{
 		{
-			"same name keeps its home", "ubuntu", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
+			"same name keeps its home", false, "ubuntu", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
 			"userdel ubuntu\ngroupdel ubuntu\n",
 		},
 		{
-			"other name loses its home", "dev", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
+			"other name loses its home", false, "dev", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
 			"userdel -r ubuntu\ngroupdel ubuntu\n",
 		},
 		{
-			"other name whose home is the user's keeps it", "dev", sysPasswd + "foo:x:1000:100::/home/dev:/bin/sh\n", sysGroup,
+			"other name whose home is the user's keeps it", false, "dev", sysPasswd + "foo:x:1000:100::/home/dev:/bin/sh\n", sysGroup,
 			"userdel foo\n",
 		},
-		{"other-named group", "dev", sysPasswd, sysGroup + "foo:x:1000:\n", "groupdel foo\n"},
-		{"same-named group is removed once", "dev", sysPasswd, sysGroup + "dev:x:1000:\n", "groupdel dev\n"},
-		{"nothing to clear", "dev", sysPasswd, sysGroup, ""},
+		{"other-named group", false, "dev", sysPasswd, sysGroup + "foo:x:1000:\n", "groupdel foo\n"},
+		{"same-named group is removed once", false, "dev", sysPasswd, sysGroup + "dev:x:1000:\n", "groupdel dev\n"},
+		{"nothing to clear", false, "dev", sysPasswd, sysGroup, ""},
+		{
+			"early: same name loses its home", true, "ubuntu", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n",
+			"userdel -r ubuntu\ngroupdel ubuntu\n",
+		},
+		{"early: other name on 1000 is left to pre_user_setup", true, "dev", sysPasswd + "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup + "ubuntu:x:1000:\n", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			run := runUserClear(t, tc.username, tc.passwd, tc.group, "")
+			run := runUserClear(t, tc.early, tc.username, tc.passwd, tc.group, "")
 			if run.exitCode != 0 || !run.reached {
 				t.Fatalf("exit %d, reached groupadd %v, stderr:\n%s", run.exitCode, run.reached, run.stderr)
 			}
@@ -147,21 +166,24 @@ func TestUserCreate_StopsOnNameHeldByAnotherID(t *testing.T) {
 
 	cases := []struct {
 		name     string
+		early    bool
 		username string
 		passwd   string
 		group    string
 		wantErr  string
 	}{
-		{"system user", "daemon", sysPasswd, sysGroup, "already has a user 'daemon' (uid 1)"},
-		{"root", "root", sysPasswd, sysGroup, "already has a user 'root' (uid 0)"},
-		{"user on a high id", "nobody", sysPasswd, sysGroup, "already has a user 'nobody' (uid 65534)"},
-		{"same name on another regular id", "dev", sysPasswd + "dev:x:1001:1001::/home/dev:/bin/sh\n", sysGroup, "already has a user 'dev' (uid 1001)"},
-		{"system group only", "users", sysPasswd, sysGroup, "already has a group 'users' (gid 100)"},
+		{"system user", false, "daemon", sysPasswd, sysGroup, "already has a user 'daemon' (uid 1)"},
+		{"root", false, "root", sysPasswd, sysGroup, "already has a user 'root' (uid 0)"},
+		{"user on a high id", false, "nobody", sysPasswd, sysGroup, "already has a user 'nobody' (uid 65534)"},
+		{"same name on another regular id", false, "dev", sysPasswd + "dev:x:1001:1001::/home/dev:/bin/sh\n", sysGroup, "already has a user 'dev' (uid 1001)"},
+		{"system group only", false, "users", sysPasswd, sysGroup, "already has a group 'users' (gid 100)"},
+		{"early: system user", true, "daemon", sysPasswd, sysGroup, "already has a user 'daemon' (uid 1)"},
+		{"early: system group only", true, "users", sysPasswd, sysGroup, "already has a group 'users' (gid 100)"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			run := runUserClear(t, tc.username, tc.passwd, tc.group, "")
+			run := runUserClear(t, tc.early, tc.username, tc.passwd, tc.group, "")
 			if run.exitCode == 0 || run.reached {
 				t.Fatalf("exit %d, reached groupadd %v; want the RUN to stop before groupadd", run.exitCode, run.reached)
 			}
@@ -183,7 +205,7 @@ func TestUserCreate_StopsWhenRemovalFails(t *testing.T) {
 	for _, failing := range []string{"userdel", "groupdel"} {
 		t.Run(failing, func(t *testing.T) {
 			t.Parallel()
-			run := runUserClear(t, "dev", sysPasswd+"ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup+"ubuntu:x:1000:\n", failing)
+			run := runUserClear(t, false, "dev", sysPasswd+"ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup+"ubuntu:x:1000:\n", failing)
 			if run.exitCode == 0 || run.reached {
 				t.Fatalf("exit %d, reached groupadd %v; want the RUN to stop when %s fails", run.exitCode, run.reached, failing)
 			}

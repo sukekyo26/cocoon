@@ -27,8 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Fix the image build failing with `groupadd: group 'ubuntu' already exists`
   when `username` is the name of the base image's own uid 1000 account
-  (`ubuntu` on ubuntu:24.04, `node` on the node images): that account is now
-  replaced, keeping its home. A name the image uses for another id (`root`,
+  (`ubuntu` on ubuntu:24.04, `node` on the node images): that account and
+  its home are now removed first, so the home is made as for any other name,
+  with the `[[container.skel]]` files. A name the image uses for another id (`root`,
   `daemon`, `users`) stops the build with a message saying to choose another
   `username`.
 

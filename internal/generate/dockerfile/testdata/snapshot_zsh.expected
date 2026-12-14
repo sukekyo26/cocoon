@@ -92,15 +92,29 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     jq \
     && rm -rf /tmp/* /var/tmp/*
 
+# The base image's account and group named ${USERNAME} (ubuntu:24.04 ships
+# 'ubuntu', node 'node') go before pre_user_setup, home included, so the home
+# is made from /etc/skel as for any other name. On an id other than 1000 the
+# build stops. The layer's content is fixed, so it stays cached.
+RUN getent passwd "${USERNAME}" | sort -u | while IFS=: read -r name _ id _ _ ehome _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a user '$name' (uid $id). cocoon replaces only an account with uid 1000, so it cannot create the user ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        userdel -r "$name" || exit 1; \
+    done && \
+    getent group "${USERNAME}" | sort -u | while IFS=: read -r name _ id _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a group '$name' (gid $id). cocoon replaces only a group with gid 1000, so it cannot create the group ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        groupdel "$name" || exit 1; \
+    done
+
 # Dotfiles seeded into the new user's home via /etc/skel
 COPY .cocoon/skel/example.bashrc /etc/skel/.shell_skel_example
 
 # The container user is created with a FIXED uid/gid (1000) so the committed
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
-# host owner at container start. A base-image account or group holding the
-# name or id 1000 (ubuntu:24.04 ships 'ubuntu', node 'node') is removed first
-# when its id is 1000; any other id is a system one, so the build stops. Its
-# home is kept when it is the user's: what pre_user_setup wrote there stays.
+# host owner at container start. An account or group still holding the name
+# or id 1000 (the base image's 'ubuntu' when the user is another name, or one
+# pre_user_setup made) is removed first when its id is 1000; on another id the
+# build stops. Its home is kept when it is the user's: what pre_user_setup
+# wrote there stays.
 # useradd -m leaves a home that already exists (pre_user_setup wrote under
 # it) owned by root and without /etc/skel, so then the missing skel entries
 # are copied in and the whole home is given to the user, as the snapshot RUN below does for its dirs.
