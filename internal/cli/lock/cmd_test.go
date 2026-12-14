@@ -541,6 +541,25 @@ func TestLock_StopsOnUnknownPlugin(t *testing.T) {
 	}
 }
 
+// TestLock_StopsOnVolumeOutsideHome pins that lock and lock --check stop on a
+// [volumes] value not below the home, as gen does, without writing the lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnVolumeOutsideHome(t *testing.T) {
+	for _, args := range [][]string{nil, {"--check"}} {
+		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			proj := seedProjectExtra(t, "", "\n[volumes]\ndata = \"/opt/data\"\n", nil)
+			out, err := runLockCmd(t, args...)
+			require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+			require.NotErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), "volumes.data: /opt/data is not below the home /home/dev")
+			_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+			require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+		})
+	}
+}
+
 // TestLock_RelockClearsDrift pins that every stop on a drifted lock is cleared
 // by running cocoon lock: before it, gen, gen --locked and lock --check all stop;
 // after it, all three pass (a sourceless "latest" left unlocked still fails

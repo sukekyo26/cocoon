@@ -79,9 +79,8 @@ func (c *WorkspaceContext) Username() string {
 // ExpandUsername replaces the `${USERNAME}` placeholder of a container path
 // with Username(), so the generated files carry the literal user name and a
 // shell USERNAME cannot override it through compose interpolation.
-// Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
 func (c *WorkspaceContext) ExpandUsername(p string) string {
-	return strings.ReplaceAll(p, "${USERNAME}", c.Username())
+	return config.ExpandUsername(p, c.Username())
 }
 
 // ContainerPath expands ${USERNAME} and cleans a container path the way
