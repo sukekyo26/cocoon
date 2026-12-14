@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -101,7 +102,7 @@ func TestUpsertPinRejectsEmptyArgs(t *testing.T) {
 func TestUpsertPinReplacePreservesWhitespaceBlankLines(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "ws.toml")
-	body := []byte("[plugins]\nenable = [\n    \"go=1.22.0\",\n]\n  \n\t\n[mounts]\nhost = \"./src\"\n")
+	body := []byte("[plugins]\nenable = [\n    \"go=1.22.0\",\n]\n  \n\t\n[env]\nHOST = \"./src\"\n")
 	if err := os.WriteFile(path, body, 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
@@ -112,7 +113,7 @@ func TestUpsertPinReplacePreservesWhitespaceBlankLines(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	want := "[plugins]\nenable = [\n    \"go=1.23.4\",\n]\n  \n\t\n[mounts]\nhost = \"./src\"\n"
+	want := "[plugins]\nenable = [\n    \"go=1.23.4\",\n]\n  \n\t\n[env]\nHOST = \"./src\"\n"
 	if string(got) != want {
 		t.Errorf("whitespace-only blank lines were not preserved verbatim\n--- got ---\n%q\n--- want ---\n%q", got, want)
 	}
@@ -281,34 +282,94 @@ func TestUpsertPinAndMethodRejectsEmptyArgs(t *testing.T) {
 	}
 }
 
-// TestUpsertPinRejectsLegacyVersions guards the migration prompt: a
-// workspace.toml that still carries a [plugins.versions] section (or the older
-// [plugins.versions.<id>] subsection) must be rejected before any in-place
-// edit so the user is not left with an inconsistent file.
-func TestUpsertPinRejectsLegacyVersions(t *testing.T) {
+// TestUpsertPinRefusesWhatGenRefuses pins that --write reads the file as
+// cocoon gen does: a file gen's decode refuses (unknown tables and keys, wrong
+// types, removed sections, invalid TOML) is refused with gen's error, in both
+// languages, before anything is written, with or without a method.
+func TestUpsertPinRefusesWhatGenRefuses(t *testing.T) {
 	t.Parallel()
+	const ws = "[container]\nservice_name = \"app\"\nusername = \"dev\"\n\n[plugins]\nenable = [\"go\"]\n"
 	cases := []struct{ name, body string }{
-		{"section", "[plugins]\nenable = [\"go\"]\n\n[plugins.versions]\ngo = \"=1.22.5\"\n"},
-		{"subsection", "[plugins]\nenable = [\"go\"]\n\n[plugins.versions.go]\npin = \"1.22.5\"\n"},
+		{"unknown_table", ws + "\n[containr]\nx = 1\n"},
+		{"unknown_key_in_table", "[container]\nservice_name = \"app\"\nfoo = 1\n\n[plugins]\nenable = [\"go\"]\n"},
+		{"unknown_root_key", "x = 1\n" + ws},
+		{"wrong_type", "[container]\nusername = 1\n\n[plugins]\nenable = [\"go\"]\n"},
+		{"wrong_type_method", ws + "\n[plugins.methods]\ngo = 1\n"},
+		{"top_level_shell", ws + "\n[shell]\naliases = { ll = \"ls -l\" }\n"},
+		{"legacy_versions_section", ws + "\n[plugins.versions]\ngo = \"=1.22.5\""},
+		{"legacy_versions_subsection", ws + "\n[plugins.versions.go]\npin = \"1.22.5\"\n\n\n"},
+		{"invalid_toml", "[plugins]\nenable = [\"go\"\n"},
 	}
 	for _, tc := range cases {
-		tc := tc
+		for _, method := range []string{"", "binary"} {
+			t.Run(tc.name+"/method="+method, func(t *testing.T) {
+				t.Parallel()
+				path := filepath.Join(t.TempDir(), "cocoon.toml")
+				if err := os.WriteFile(path, []byte(tc.body), 0o640); err != nil {
+					t.Fatalf("seed: %v", err)
+				}
+				err := plugin.UpsertPinAndMethod(path, "go", "=1.23.4", method)
+				assertGenDecodeError(t, path, []byte(tc.body), err)
+				got, rerr := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+				if rerr != nil {
+					t.Fatalf("read after refusal: %v", rerr)
+				}
+				if string(got) != tc.body {
+					t.Errorf("file was modified despite refusal:\n--- got ---\n%s", got)
+				}
+				info, serr := os.Stat(path)
+				if serr != nil {
+					t.Fatalf("stat: %v", serr)
+				}
+				if info.Mode().Perm() != 0o640 {
+					t.Errorf("mode = %v, want 0640", info.Mode().Perm())
+				}
+			})
+		}
+	}
+}
+
+// TestUpsertPinPassesValueErrors pins where the check stops: values gen's
+// validation refuses but its decode reads are rewritten, so a wrong pin can
+// be fixed with --write.
+func TestUpsertPinPassesValueErrors(t *testing.T) {
+	t.Parallel()
+	cases := []struct{ name, seed, want string }{
+		{
+			name: "empty_username",
+			seed: "[container]\nusername = \"\"\n\n[plugins]\nenable = [\"go\"]\n",
+			want: "[container]\nusername = \"\"\n\n[plugins]\nenable = [\"go=1.23.4\"]\n",
+		},
+		{
+			name: "range_pin_is_fixed",
+			seed: "[plugins]\nenable = [\"go=>=1.0\"]",
+			want: "[plugins]\nenable = [\"go=1.23.4\"]",
+		},
+		{
+			name: "undeclared_option",
+			seed: "[plugins]\nenable = [\"go\"]\n\n[plugins.options]\ngo = { foo = \"x\" }\n",
+			want: "[plugins]\nenable = [\"go=1.23.4\"]\n\n[plugins.options]\ngo = { foo = \"x\" }\n",
+		},
+	}
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			path := filepath.Join(t.TempDir(), "ws.toml")
-			if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
+			path := filepath.Join(t.TempDir(), "cocoon.toml")
+			if err := os.WriteFile(path, []byte(tc.seed), 0o600); err != nil {
 				t.Fatalf("seed: %v", err)
 			}
-			err := plugin.UpsertPinAndMethod(path, "go", "=1.23.4", "")
-			if !errors.Is(err, plugin.ErrLegacyPluginVersions) {
-				t.Errorf("got %v, want ErrLegacyPluginVersions", err)
+			if _, err := config.LoadWorkspace(path); err == nil {
+				t.Fatalf("gen accepts the seed; the case does not test a value error")
+			}
+			if err := upsertPin(path, "go", "=1.23.4"); err != nil {
+				t.Fatalf("upsertPin: %v", err)
 			}
 			got, rerr := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
 			if rerr != nil {
-				t.Fatalf("read after refusal: %v", rerr)
+				t.Fatalf("read: %v", rerr)
 			}
-			if string(got) != tc.body {
-				t.Errorf("workspace.toml was modified despite refusal:\n--- got ---\n%s", got)
+			if string(got) != tc.want {
+				t.Errorf("mismatch\n--- got ---\n%q\n--- want ---\n%q", got, tc.want)
 			}
 		})
 	}
