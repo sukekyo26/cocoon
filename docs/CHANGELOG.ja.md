@@ -25,6 +25,10 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- `docs/configuration.ja.md` と `cocoon init` が書く `cocoon.toml` の `[services.<name>]`
+  の例を修正。サイドカーの変数を無いキー `environment` で書いていたため、写すと
+  `cocoon gen` が止まっていた。キーは `env`。
+
 - プロジェクトかユーザーのプラグインの層で、プラグインのディレクトリでない物を
   黙って無視していたのを修正。plugin id の名前のファイル・切れたシンボリックリンク・
   ファイルへのリンク（`.cocoon/plugins/go`、`~/.cocoon/plugins/go`）があると、

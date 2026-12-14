@@ -25,6 +25,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix the `[services.<name>]` example in `docs/configuration.md` and in the
+  `cocoon.toml` that `cocoon init` writes: it set the sidecar's variables with
+  `environment`, which is not a key, so `cocoon gen` stopped on the copied
+  example. The key is `env`.
+
 - Fix a project or user plugin layer silently ignoring an entry that is not a
   plugin directory. A file, a broken symlink or a symlink to a file named like
   a plugin id (`.cocoon/plugins/go`, `~/.cocoon/plugins/go`) now stops

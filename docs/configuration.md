@@ -807,9 +807,9 @@ Sidecar services on the same Compose network (e.g. postgres, redis). Each `<name
 
 ```toml
 [services.postgres]
-image       = "postgres:16-alpine"
-environment = { POSTGRES_PASSWORD = "dev" }
-ports       = ["5432:5432"]
+image = "postgres:16-alpine"
+env   = { POSTGRES_PASSWORD = "dev" }
+ports = ["5432:5432"]
 
 # Privileged sidecar with host devices — e.g. an Android emulator (redroid).
 [services.emulator]

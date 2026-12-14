@@ -782,9 +782,9 @@ RUN apt-get update && apt-get install -y my-extra-pkg
 
 ```toml
 [services.postgres]
-image       = "postgres:16-alpine"
-environment = { POSTGRES_PASSWORD = "dev" }
-ports       = ["5432:5432"]
+image = "postgres:16-alpine"
+env   = { POSTGRES_PASSWORD = "dev" }
+ports = ["5432:5432"]
 
 # ホストデバイスを伴う privileged サイドカー — 例: Android エミュレータ (redroid)。
 [services.emulator]
