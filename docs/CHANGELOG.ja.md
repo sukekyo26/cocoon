@@ -8,6 +8,13 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- 生成する compose の 2 つのボリュームのキーか Docker のボリュームの名前が同じとき
+  （`[volumes]` のキーが `local`・`cocoon`・プラグインのボリューム・サイドカーの
+  `<サイドカー名>_<キー>` と同じなど）と、プラグインのボリュームが `~/.local`・
+  `~/.cocoon`・`~/.image-sync` にあるとき、`cocoon gen` と同じく
+  `cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` も止まるよう変更。
+  今までは通していた。
+
 - `[[mounts]]` の target・`[home_files]` の項・ワークスペースが、ほかのマウント
   （`[container].docker_socket` を含む）と同じ場所か、`~/.local`・`~/.cocoon`・
   `~/.image-sync` のとき、`cocoon gen` と同じく `cocoon gen workspace`・
