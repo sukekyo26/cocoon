@@ -1389,35 +1389,43 @@ func TestGen_RejectsVolumeOverHome(t *testing.T) {
 }
 
 // TestGen_RejectsVolumeOverSystemDir pins that a [volumes] value in a system
-// dir the image build writes stops gen before any file is written, naming the
-// entry, the value and the dir.
+// dir the image build writes, or over apt's /var/lib/dpkg, stops gen before any
+// file is written, naming the entry, the value and the dir.
 func TestGen_RejectsVolumeOverSystemDir(t *testing.T) {
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
+	cases := []struct{ name, value, want string }{
+		{name: "etc", value: "/etc/cocoon", want: "volumes.data: /etc/cocoon is /etc or inside it"},
+		{name: "var", value: "/var", want: "volumes.data: /var is /var/lib/dpkg, a dir above it or inside it"},
 	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
 
-	bad := minimalWorkspaceTOML + "\n[volumes]\netc = \"/etc/cocoon\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
-	}
+			bad := minimalWorkspaceTOML + "\n[volumes]\ndata = \"" + tc.value + "\"\n"
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
 
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs(nil)
-	err := cmd.Execute()
-	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Fatalf("expected ErrFailure, got %v", err)
-	}
-	if !strings.Contains(err.Error(), "volumes.etc: /etc/cocoon is /etc or inside it") {
-		t.Errorf("error does not name the entry, value and dir: %q", err.Error())
-	}
-	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
-		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("expected ErrFailure, got %v", err)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error does not name the entry, value and dir: %q", err.Error())
+			}
+			if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+			}
+		})
 	}
 }
 
