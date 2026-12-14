@@ -22,11 +22,6 @@ var ErrPinLineEmptyID = errors.New("UpsertPinAndMethod: empty id")
 // ErrPinLineEmptyRef is returned by UpsertPinAndMethod when called with an empty spec.
 var ErrPinLineEmptyRef = errors.New("UpsertPinAndMethod: empty spec")
 
-// ErrPinInvalidTOML is returned when the config file does not decode as TOML
-// (syntax errors, a table or key defined twice, a byte order mark). The file
-// is not modified.
-var ErrPinInvalidTOML = errors.New("the config file is not valid TOML")
-
 // ErrPinUnsupportedForm is returned when the config file writes [plugins],
 // its enable array or [plugins.methods] in a form --write does not rewrite.
 // The error text names the key, the line and the form to rewrite it to; the
@@ -39,15 +34,6 @@ var ErrPinUnsupportedForm = errors.New("cannot rewrite the config file")
 var ErrPinWriteVerify = errors.New(
 	"cocoon could not rewrite the config file safely and left it unchanged; edit it by hand and report this as a bug")
 
-// ErrLegacyPluginVersions is returned when the config file still carries a
-// [plugins.versions] table, in any TOML form. cocoon now pins versions inline
-// in the enable array, so the mutator refuses rather than leave a stale table
-// cocoon gen would reject.
-var ErrLegacyPluginVersions = errors.New(
-	"the config file has a [plugins.versions] section; cocoon now pins versions in the enable array " +
-		`(enable = [ "go=1.23.4" ]) and puts extra knobs in [plugins.options]. ` +
-		"Migrate it before invoking --write")
-
 // UpsertPinAndMethod atomically upserts id's [plugins].enable element
 // (<id>=<version> or <id>=latest) and, when method != "", the
 // [plugins.methods] <id> = "<method>" key, in one read-modify-write cycle so
@@ -56,12 +42,13 @@ var ErrLegacyPluginVersions = errors.New(
 //
 // spec is the normalised version constraint ("=<version>" or "latest").
 // Only the element and the key are replaced or added: comments, order and
-// layout elsewhere in the file are kept. [plugins] and [plugins.methods] must
-// each be written as a table header ([plugins], [plugins.methods]); any
-// other form returns ErrPinUnsupportedForm, a file that is not valid TOML
-// returns ErrPinInvalidTOML, and a [plugins.versions] table returns
-// ErrLegacyPluginVersions. The result is read back before it is written
-// (ErrPinWriteVerify). In every error case the file is not modified.
+// layout elsewhere in the file are kept. A file cocoon gen's decode refuses
+// (not valid TOML, unknown or removed tables and keys, wrong types) returns
+// the same *config.ValidationError gen gives. [plugins] and [plugins.methods]
+// must each be written as a table header ([plugins], [plugins.methods]); any
+// other form returns ErrPinUnsupportedForm. The result is read back before it
+// is written (ErrPinWriteVerify). In every error case the file is not
+// modified.
 func UpsertPinAndMethod(path, id, spec, method string) error {
 	if id == "" {
 		return ErrPinLineEmptyID
@@ -77,8 +64,9 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	if cerr := config.CheckNameCase(path, body, (*config.Workspace)(nil)); cerr != nil {
-		return cerr //nolint:wrapcheck // already a *config.ValidationError, as gen reports it.
+	var ws config.Workspace
+	if derr := config.StrictUnmarshal(path, body, &ws); derr != nil {
+		return derr //nolint:wrapcheck // already a *config.ValidationError, as gen reports it.
 	}
 	out, err := upsertPinBytes(body, id, FormatEnableEntry(id, spec), method)
 	if err != nil {
@@ -90,17 +78,17 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	return nil
 }
 
-// LIMIT: go-toml's decoder is O(n²) in keys (60k keys ≈ 2.8 s a decode, run twice here), as cocoon gen's load is.
+// LIMIT: go-toml's decoder is O(n²) in keys (60k keys ≈ 2.8 s a decode, 3 decodes a write), as cocoon gen's load is.
 func upsertPinBytes(src []byte, id, entry, method string) ([]byte, error) {
 	var before map[string]any
 	if err := toml.Unmarshal(src, &before); err != nil {
-		return nil, invalidTOMLError(err)
+		return nil, verifyError(err.Error())
 	}
 	doc, err := scanDoc(src)
 	if err != nil {
 		return nil, err
 	}
-	err = doc.check(method != "", id)
+	err = doc.check(method != "")
 	if err != nil {
 		return nil, err
 	}
@@ -119,17 +107,6 @@ func upsertPinBytes(src []byte, id, entry, method string) ([]byte, error) {
 		return nil, err
 	}
 	return out, nil
-}
-
-func invalidTOMLError(err error) error {
-	var derr *toml.DecodeError
-	if errors.As(err, &derr) {
-		row, col := derr.Position()
-		return &PinWriteError{
-			Err: ErrPinInvalidTOML, Code: "err_pin_invalid_toml", Args: []any{row, col, derr.Error()}, Fix: "",
-		}
-	}
-	return &PinWriteError{Err: ErrPinInvalidTOML, Code: "err_pin_invalid_toml_nopos", Args: []any{err.Error()}, Fix: ""}
 }
 
 func verifyError(detail string) error {
@@ -162,7 +139,6 @@ type keyValue struct {
 }
 
 type arrayElem struct {
-	kind       unstable.Kind
 	start, end int
 	str        string
 }
@@ -200,7 +176,7 @@ func scanDoc(src []byte) (*tomlDoc, error) {
 				for it := v.Children(); it.Next(); {
 					n := it.Node()
 					kv.elems = append(kv.elems, arrayElem{
-						kind: n.Kind, start: int(n.Raw.Offset), end: int(n.Raw.Offset + n.Raw.Length), str: string(n.Data),
+						start: int(n.Raw.Offset), end: int(n.Raw.Offset + n.Raw.Length), str: string(n.Data),
 					})
 				}
 			default:
@@ -210,7 +186,7 @@ func scanDoc(src []byte) (*tomlDoc, error) {
 		}
 	}
 	if err := p.Error(); err != nil {
-		return nil, invalidTOMLError(err)
+		return nil, verifyError(err.Error())
 	}
 	return doc, nil
 }
@@ -228,7 +204,7 @@ func keyPath(it unstable.Iterator) ([]string, int) {
 	return parts, end
 }
 
-// Table and key names match exactly: config.CheckNameCase has refused any
+// Table and key names match exactly: config.StrictUnmarshal has refused any
 // other casing before the file is scanned.
 func pathHasPrefix(path []string, prefix ...string) bool {
 	if len(path) < len(prefix) {
@@ -253,8 +229,8 @@ func (d *tomlDoc) line(off int) int {
 // PinWriteError is a refusal or failure of UpsertPinAndMethod. Code is an
 // i18n catalog key rendered with Args; Fix, when set, is the catalog key of
 // the sentence that says how to rewrite the file, passed as Code's last
-// argument. Err is the sentinel errors.Is matches (ErrPinUnsupportedForm,
-// ErrPinInvalidTOML or ErrPinWriteVerify).
+// argument. Err is the sentinel errors.Is matches (ErrPinUnsupportedForm or
+// ErrPinWriteVerify).
 type PinWriteError struct {
 	Err  error
 	Code string
@@ -281,78 +257,31 @@ func unsupported(code, fix string, args ...any) error {
 
 const (
 	fixPlugins = "err_pin_fix_plugins"
-	fixEnable  = "err_pin_fix_enable"
 	fixMethods = "err_pin_fix_methods"
 )
 
-// check refuses every layout other than: [plugins] written once as a table
-// header (or absent), enable a single array of strings under it with each id
-// once, and, when withMethods, [plugins.methods] written once as a table
-// header (or absent) whose <id> key, if present, is a string. Line numbers
-// are counted only for the error returned.
-func (d *tomlDoc) check(withMethods bool, id string) error {
-	if err := d.checkLegacy(); err != nil {
-		return err
-	}
-	if err := d.checkTables(withMethods); err != nil {
-		return err
-	}
+// check refuses the layouts gen reads but --write does not rewrite: [plugins]
+// written other than as a table header, an id listed twice in enable, and,
+// when withMethods, [plugins.methods] written under [plugins] as an inline
+// table or dotted keys. config.StrictUnmarshal has already refused the rest
+// (arrays of tables, sub-tables, values of the wrong type). Line numbers are
+// counted only for the error returned.
+func (d *tomlDoc) check(withMethods bool) error {
 	for _, kv := range d.kvs {
-		if err := d.checkKV(kv, withMethods, id); err != nil {
+		if err := d.checkKV(kv, withMethods); err != nil {
 			return err
 		}
 	}
 	return d.checkEnableElems()
 }
 
-func (d *tomlDoc) checkTables(withMethods bool) error {
-	for _, t := range d.tables {
-		switch {
-		case t.array && pathHasPrefix(t.path, "plugins") && len(t.path) == 1:
-			return unsupported("err_pin_form_array_table", fixPlugins, d.line(t.keyEnd), "[plugins]")
-		case pathHasPrefix(t.path, "plugins", "enable"):
-			return unsupported("err_pin_form_table_header", fixEnable, d.line(t.keyEnd), "[plugins].enable")
-		case withMethods && t.array && pathEq(t.path, "plugins", "methods"):
-			return unsupported("err_pin_form_array_table", fixMethods, d.line(t.keyEnd), "[plugins.methods]")
-		case withMethods && pathHasPrefix(t.path, "plugins", "methods") && len(t.path) > 2:
-			return unsupported("err_pin_form_sub_table", fixMethods, d.line(t.keyEnd), "[plugins.methods]")
-		}
-	}
-	return nil
-}
-
-func (d *tomlDoc) checkLegacy() error {
-	for _, t := range d.tables {
-		if pathHasPrefix(t.path, "plugins", "versions") {
-			return ErrLegacyPluginVersions
-		}
-	}
-	for _, kv := range d.kvs {
-		if pathHasPrefix(kv.path(), "plugins", "versions") {
-			return ErrLegacyPluginVersions
-		}
-	}
-	return nil
-}
-
-func (d *tomlDoc) checkKV(kv keyValue, withMethods bool, id string) error {
+func (d *tomlDoc) checkKV(kv keyValue, withMethods bool) error {
 	full := kv.path()
 	switch {
 	case len(kv.table) == 0 && pathHasPrefix(full, "plugins"):
 		return unsupported(formCode(kv, 1), fixPlugins, d.line(kv.start), "[plugins]")
-	case pathHasPrefix(full, "plugins", "enable"):
-		if !pathEq(kv.table, "plugins") || len(kv.key) != 1 {
-			return unsupported("err_pin_form_dotted_key", fixEnable, d.line(kv.start), "[plugins].enable")
-		}
-		if kv.kind != unstable.Array {
-			return unsupported("err_pin_form_enable_not_array", "", d.line(kv.start))
-		}
 	case withMethods && pathHasPrefix(full, "plugins", "methods") && !pathEq(kv.table, "plugins", "methods"):
 		return unsupported(formCode(kv, 2), fixMethods, d.line(kv.start), "[plugins].methods")
-	case withMethods && pathEq(kv.table, "plugins", "methods") && kv.key[0] == id:
-		if len(kv.key) != 1 || kv.kind != unstable.String {
-			return unsupported("err_pin_form_method_not_string", "", d.line(kv.start), id, id)
-		}
 	}
 	return nil
 }
@@ -364,9 +293,6 @@ func (d *tomlDoc) checkEnableElems() error {
 	}
 	firstAt := map[string]int{}
 	for _, e := range kv.elems {
-		if e.kind != unstable.String {
-			return unsupported("err_pin_form_enable_not_string", "", d.line(e.start))
-		}
 		eid := enableEntryID(e.str)
 		first, ok := firstAt[eid]
 		if !ok {
