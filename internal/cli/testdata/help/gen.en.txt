@@ -14,7 +14,7 @@ Run cocoon lock, then gen again.
 
 After generation, start the container yourself:
 
-  docker compose -f .devcontainer/docker-compose.yml up -d
+  ./.devcontainer/manage.sh up
 
 …or open the project in VS Code and pick "Reopen in Container".
 
@@ -29,7 +29,7 @@ Available Commands:
 Flags:
   -h, --help               help for gen
       --locked             also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)
-      --output string      project root to write generated artifacts under (default: the config file's directory)
+      --output string      project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)
       --workspace string   path to the config file (default: discovered from cwd)
 
 Use "cocoon gen [command] --help" for more information about a command.

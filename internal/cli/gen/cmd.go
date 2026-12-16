@@ -7,8 +7,8 @@
 // devcontainer.json into .devcontainer/. Plugin install scripts are
 // inlined directly into the generated Dockerfile so the build needs no
 // external context beyond the project tree. Container start-up itself
-// is left to the user — `docker compose -f .devcontainer/docker-compose.yml
-// up -d` or VS Code's "Reopen in Container" both consume the output.
+// is left to the user — `./.devcontainer/manage.sh up` or VS Code's
+// "Reopen in Container" both consume the output.
 package gencli
 
 import (
@@ -67,7 +67,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 
 // loadGenContext resolves the config file from workspaceFlag (falling back
 // to discovery from cwd), determines the output directory (defaulting to
-// the config file directory), assembles the layered plugin FS
+// the project root, config.ProjectRoot), assembles the layered plugin FS
 // (embedded < user < project), and returns a loaded WorkspaceContext.
 // Shared by `cocoon gen` and `cocoon gen workspace` so the discovery
 // rules stay in lockstep.
@@ -82,7 +82,7 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 	}
 	outDir = outputFlag
 	if outDir == "" {
-		outDir = filepath.Dir(wsPath)
+		outDir = config.ProjectRoot(wsPath)
 	}
 	// Normalize to an absolute path so downstream callers can mix it with
 	// abs paths (filepath.Rel rejects relative + absolute) and display
@@ -144,9 +144,10 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
 	for _, a := range arts {
-		log.Success(cat.Msg("gen_wrote", displayPath(cwd, filepath.Join(outDir, a.Rel))))
+		log.Success(cat.Msg("gen_wrote", clihelpers.DisplayPath(cwd, filepath.Join(outDir, a.Rel))))
 	}
-	printNextSteps(log, cat, ctx.WS.Workspace.DevContainerOrDefault())
+	managePath := clihelpers.CommandPath(cwd, filepath.Join(outDir, ".devcontainer", "manage.sh"))
+	printNextSteps(log, cat, managePath, ctx.WS.Workspace.DevContainerOrDefault())
 	if ctx.CertificatesEnabled() {
 		printCertNotice(log, cat)
 	}
@@ -154,18 +155,6 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 		printHomeFilesNotice(log, cat, ctx.HomeFilesEntries())
 	}
 	return nil
-}
-
-// displayPath returns a cwd-relative form when the result stays inside cwd.
-func displayPath(cwd, p string) string {
-	if cwd == "" {
-		return p
-	}
-	rel, err := filepath.Rel(cwd, p)
-	if err != nil || strings.HasPrefix(rel, "..") {
-		return p
-	}
-	return rel
 }
 
 func resolveWorkspace(flag string) (string, error) {
@@ -217,14 +206,15 @@ func ensureUserCertsDir(log *logx.Logger, cat *i18n.Catalog) error {
 	return nil
 }
 
-func printNextSteps(log *logx.Logger, cat *i18n.Catalog, devcontainer bool) {
+// printNextSteps prints managePath as given: pass clihelpers.CommandPath's form.
+func printNextSteps(log *logx.Logger, cat *i18n.Catalog, managePath string, devcontainer bool) {
 	log.Info("")
 	log.Info(log.Bold(cat.Msg("gen_next_header")))
-	log.Info(cat.Msg("gen_next_step_compose"))
+	log.Info(cat.Msg("gen_next_step_compose", managePath))
 	if devcontainer {
 		log.Info(cat.Msg("gen_next_step_vscode"))
 	}
-	log.Info(cat.Msg("gen_next_step_manage"))
+	log.Info(cat.Msg("gen_next_step_manage", managePath))
 }
 
 // applyLock loads cocoon.lock into ctx and applies the reproducibility policy.

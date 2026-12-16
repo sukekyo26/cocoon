@@ -12,7 +12,10 @@ import (
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
 
-const hexA = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"
+const (
+	hexA = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"
+	hexB = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+)
 
 func sampleLock() *lockfile.Lock {
 	return &lockfile.Lock{
@@ -20,9 +23,9 @@ func sampleLock() *lockfile.Lock {
 		InputsHash:  "deadbeef",
 		Plugins: []lockfile.LockPlugin{
 			// Intentionally unsorted to prove Save sorts by ID.
-			{ID: "node", Requested: "latest", Version: "22.15.0", ChecksumAMD64: hexA, ChecksumARM64: hexA},               //nolint:exhaustruct // no extras
-			{ID: "go", Requested: "=1.23.4", Version: "1.23.4"},                                                           //nolint:exhaustruct // no checksum
-			{ID: "android-sdk", Requested: "=14742923", Version: "14742923", Extra: map[string]string{"api_level": "35"}}, //nolint:exhaustruct // no checksum
+			{ID: "node", Requested: "latest", Version: "22.15.0", ChecksumAMD64: hexA, ChecksumARM64: hexA, ChecksumSourceHash: hexB},
+			{ID: "go", Requested: "=1.23.4", Version: "1.23.4"},
+			{ID: "android-sdk", Requested: "=14742923", Version: "14742923", Extra: map[string]string{"api_level": "35"}},
 		},
 	}
 }
@@ -49,6 +52,7 @@ func TestSave_CanonicalSortedAndOmitEmpty(t *testing.T) {
 	require.NotContains(t, s[iGo:iNode], "checksum_")
 	require.Contains(t, s, "checksum_amd64 = '"+hexA+"'")
 	require.Contains(t, s, "checksum_arm64 = '"+hexA+"'")
+	require.Contains(t, s, "checksum_source_hash = '"+hexB+"'")
 	require.Contains(t, s, "[plugins.extra]")
 }
 
@@ -83,6 +87,7 @@ func TestSaveLoad_RoundTrip(t *testing.T) {
 	node, ok := got.Find("node")
 	require.True(t, ok)
 	require.Equal(t, hexA, node.ChecksumAMD64)
+	require.Equal(t, hexB, node.ChecksumSourceHash)
 	require.Equal(t, map[string]string{"api_level": "35"}, got.Plugins[0].Extra)
 }
 
@@ -212,7 +217,7 @@ func TestSave_RejectsUnsafeVersion(t *testing.T) {
 				LockVersion: lockfile.Version,
 				InputsHash:  "x",
 				Plugins: []lockfile.LockPlugin{
-					{ID: "go", Requested: "latest", Version: tc.version, Extra: tc.extra}, //nolint:exhaustruct // no checksum
+					{ID: "go", Requested: "latest", Version: tc.version, Extra: tc.extra},
 				},
 			}
 			path := filepath.Join(t.TempDir(), config.DefaultLockFileName)

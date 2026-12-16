@@ -10,7 +10,8 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
-	"github.com/sukekyo26/cocoon/internal/generate/compose"
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
 
@@ -92,13 +93,16 @@ func TestGen_DefaultRun(t *testing.T) {
 		"wrote .devcontainer/devcontainer.json",
 		"wrote .devcontainer/manage.sh",
 		"To start the container:",
-		"docker compose -f .devcontainer/docker-compose.yml up -d",
+		"./.devcontainer/manage.sh up\n",
 		`Reopen in Container`,
 		"./.devcontainer/manage.sh -h",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout missing %q\n--- got ---\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, "docker compose") {
+		t.Errorf("stdout still tells the user to run docker compose, which ignores the .env project name when the shell sets one:\n%s", out)
 	}
 }
 
@@ -137,14 +141,10 @@ func TestGen_LoadFailureHasSingleFailurePrefix(t *testing.T) {
 	}
 }
 
-// TestGen_GenerateFailureHasSinglePrefix pins that a generator-stage failure
-// surfaces with a single artifact prefix ("compose: …"), not the doubled
-// "compose: compose: …" that resulted when BuildArtifacts re-wrapped an
-// already-prefixed error with an i18n key equal to the artifact name
-// (defensive-coding §3: wrap once per call chain). A reserved [volumes] name
-// passes config validation but collides inside compose.Generate, so the
-// failure originates in BuildArtifacts rather than LoadContext.
-func TestGen_GenerateFailureHasSinglePrefix(t *testing.T) {
+// TestGen_RejectsSkelPathDollar pins that a config value the Dockerfile would
+// expand ($HOME in a [[container.skel]] source) stops gen before any file is
+// written, naming the entry.
+func TestGen_RejectsSkelPathDollar(t *testing.T) {
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
 	if err := os.MkdirAll(home, 0o755); err != nil {
@@ -154,7 +154,7 @@ func TestGen_GenerateFailureHasSinglePrefix(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	bad := minimalWorkspaceTOML + "\n[volumes]\ncocoon = \"/home/alice/state\"\n"
+	bad := minimalWorkspaceTOML + "\n[[container.skel]]\nsource = \"dot/$HOME\"\ntarget = \".x\"\n"
 	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
 		t.Fatalf("write workspace.toml: %v", err)
 	}
@@ -163,20 +163,285 @@ func TestGen_GenerateFailureHasSinglePrefix(t *testing.T) {
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs(nil)
 	err := cmd.Execute()
-	if err == nil {
-		t.Fatal("expected an error for a reserved [volumes] name")
-	}
 	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Errorf("expected ErrFailure, got %v", err)
+		t.Fatalf("expected ErrFailure, got %v", err)
 	}
-	if !errors.Is(err, compose.ErrVolumeNameConflict) {
-		t.Errorf("expected ErrVolumeNameConflict, got %v", err)
+	if !strings.Contains(err.Error(), `container.skel.0.source: "dot/$HOME" has a character`) {
+		t.Errorf("error does not name the entry and value: %q", err.Error())
 	}
-	if strings.Contains(err.Error(), "compose: compose:") {
-		t.Errorf("doubled artifact prefix in error: %q", err.Error())
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
 	}
-	if !strings.Contains(err.Error(), "compose:") {
-		t.Errorf("expected single \"compose:\" prefix in error: %q", err.Error())
+}
+
+// TestGen_ProjectNameFromDottedDir pins that cocoon gen in a directory whose
+// name compose would refuse writes the name compose itself would pick.
+func TestGen_ProjectNameFromDottedDir(t *testing.T) {
+	work := filepath.Join(t.TempDir(), "W.dot")
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen: %v", err)
+	}
+	env, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".env"))
+	if err != nil {
+		t.Fatalf("read .env: %v", err)
+	}
+	if !strings.Contains(string(env), "COMPOSE_PROJECT_NAME=wdot\n") {
+		t.Errorf(".env lacks COMPOSE_PROJECT_NAME=wdot:\n%s", env)
+	}
+}
+
+// TestGen_RejectsDirNameWithoutProjectName pins that a directory name keeping
+// nothing of a compose project name stops cocoon gen, naming the directory
+// and the way out, before .devcontainer/ is created.
+func TestGen_RejectsDirNameWithoutProjectName(t *testing.T) {
+	work := filepath.Join(t.TempDir(), "日本語")
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	for _, want := range []string{`"日本語"`, work, "rename the directory", "cocoon gen"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error missing %q: %q", want, err.Error())
+		}
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer created despite the error (stat err = %v)", statErr)
+	}
+}
+
+// TestGen_RejectsEnvComposeName pins that a COMPOSE_* name in [env] stops
+// cocoon gen at config validation, naming the table and the way out, before
+// anything under .devcontainer/ is written.
+func TestGen_RejectsEnvComposeName(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[env]\nCOMPOSE_PROJECT_NAME = \"outer\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	for _, want := range []string{"env.COMPOSE_PROJECT_NAME", "[env]", "before the command"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error missing %q: %q", want, err.Error())
+		}
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+	}
+}
+
+// TestGen_RejectsEnvPath pins that PATH in [env] stops cocoon gen at config
+// validation, naming where to write it, before anything under .devcontainer/
+// is written.
+func TestGen_RejectsEnvPath(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[env]\nPATH = \"$PATH:/opt/x\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	for _, want := range []string{"env.PATH", "[container.env]"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error missing %q: %q", want, err.Error())
+		}
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+	}
+}
+
+// TestGen_RejectsOptionsNotEnabled pins that a [plugins.options] key missing
+// from [plugins].enable stops cocoon gen at config validation, naming the
+// entry, before anything under .devcontainer/ is written.
+func TestGen_RejectsOptionsNotEnabled(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	bad := minimalWorkspaceTOML + "\n[plugins.options.nosuch]\nfoo = \"x\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("expected ErrFailure, got %v", err)
+	}
+	if !strings.Contains(err.Error(), `plugins.options.nosuch: plugin "nosuch" is not in [plugins].enable`) {
+		t.Errorf("error does not name the entry: %q", err.Error())
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+	}
+}
+
+// TestGen_RejectsUndeclaredPluginSettings pins that a [plugins.methods] value
+// or a [plugins.options] key the enabled plugin does not declare stops cocoon
+// gen with the entry's location, before the cocoon.lock drift check (whose
+// "stale [plugins.options]" message would send the user to cocoon lock) and
+// before anything under .devcontainer/ is written.
+func TestGen_RejectsUndeclaredPluginSettings(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{"method", "\n[plugins.methods]\ngo = \"nosuch\"\n", `plugins.methods.go: plugin "go" declares no install method "nosuch"`},
+		{"option", "\n[plugins.options.go]\nfoo = \"1\"\n", `plugins.options.go.foo: plugin "go" declares no options`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`) + tc.extra
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = 'go'\nrequested = 'latest'\nversion = '1.27.5'\n"
+			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
+				t.Fatalf("write cocoon.lock: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("expected ErrFailure, got %v", err)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error does not name the entry: %q", err.Error())
+			}
+			if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+			}
+		})
+	}
+}
+
+// TestGen_RejectsVolumeClash pins that two top-level compose volumes with
+// one key or one Docker name, or a [volumes] key cocoon uses itself, stop
+// cocoon gen with the entry's location in the user's language, before
+// anything under .devcontainer/ is written.
+func TestGen_RejectsVolumeClash(t *testing.T) {
+	cases := []struct{ name, lang, extra, want string }{
+		{
+			"sidecar-key-en", "en",
+			"\n[volumes]\ndb_a = \"/home/alice/a\"\n\n[services.db]\nimage = \"postgres\"\n[services.db.volumes]\na = \"/var/lib/a\"\n",
+			`services.db.volumes.a: the volume key "db_a" is also used by volumes.db_a.`,
+		},
+		{
+			"sidecar-name-ja", "ja",
+			"\n[volumes]\ndb_a = \"/home/alice/a\"\n\n[services.demo_db]\nimage = \"postgres\"\n[services.demo_db.volumes]\na = \"/var/lib/a\"\n",
+			`services.demo_db.volumes.a: Docker のボリューム "${COMPOSE_PROJECT_NAME}_demo_db_a" は volumes.db_a のボリュームでもあり`,
+		},
+		{
+			"reserved-ja", "ja",
+			"\n[volumes]\ncocoon = \"/home/alice/state\"\n",
+			`volumes.cocoon: ボリュームのキー "cocoon" は cocoon (~/.cocoon) も使っています。`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			if err := os.MkdirAll(home, 0o755); err != nil {
+				t.Fatalf("mkdir home: %v", err)
+			}
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Setenv("WORKSPACE_LANG", tc.lang)
+			t.Chdir(work)
+
+			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+				t.Fatalf("write workspace.toml: %v", err)
+			}
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("expected ErrFailure, got %v", err)
+			}
+			var ve *config.ValidationError
+			if !errors.As(err, &ve) {
+				t.Fatalf("err = %v, want *config.ValidationError", err)
+			}
+			if msg := ve.Localize(i18n.New(i18n.Lang(tc.lang))); !strings.Contains(msg, tc.want) {
+				t.Errorf("error = %q, want it to contain %q", msg, tc.want)
+			}
+			if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf(".devcontainer written despite the error (stat err = %v)", statErr)
+			}
+		})
 	}
 }
 
@@ -389,8 +654,11 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	}
 
 	out := stdout.String()
-	if !strings.Contains(out, "docker compose -f .devcontainer/docker-compose.yml up -d") {
-		t.Errorf("docker compose hint missing in stdout:\n%s", out)
+	if !strings.Contains(out, "./.devcontainer/manage.sh up\n") {
+		t.Errorf("manage.sh up hint missing in stdout:\n%s", out)
+	}
+	if strings.Contains(out, "docker compose") {
+		t.Errorf("stdout still tells the user to run docker compose:\n%s", out)
 	}
 	if strings.Contains(out, "Reopen in Container") {
 		t.Errorf("VS Code line should be suppressed when devcontainer=false:\n%s", out)
@@ -1094,7 +1362,7 @@ func TestGen_SharedChecksum(t *testing.T) {
 		{
 			name: "nerd-fonts/differ_hand_typed", id: "nerd-fonts", pin: "3.5.1",
 			options: "nerd-fonts = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
-			wantErr: "resolves the checksum automatically",
+			wantErr: "cocoon lock records the checksum of plugin \"nerd-fonts\" automatically",
 		},
 	}
 	for _, tc := range cases {
@@ -1125,7 +1393,7 @@ func TestGen_SharedChecksum(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("err = %v, want it to contain %q", err, tc.wantErr)
 				}
-				if strings.Contains(err.Error(), "differ") != strings.Contains(tc.wantErr, "differ") {
+				if strings.Contains(err.Error(), "arm64 differ") != strings.Contains(tc.wantErr, "arm64 differ") {
 					t.Fatalf("err = %v, reported by the wrong check", err)
 				}
 				return
@@ -1165,7 +1433,7 @@ files = [".config/gh/hosts.yml"]
 
 // TestGen_OutputReadsSkelSourceFromBuildContext pins that gen looks for a
 // skel source's files in the build context, which --output moves away from
-// the config file's directory: the overlap is refused only when the output
+// the project root: the overlap is refused only when the output
 // directory holds the file.
 func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 	cases := []struct {
@@ -1224,5 +1492,211 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 				t.Errorf("gen wrote .devcontainer/ before failing: %v", statErr)
 			}
 		})
+	}
+}
+
+// TestGen_RejectsVolumeOutsideHome pins that a [volumes] value not below the
+// home, or inside a volume of cocoon's or of an enabled plugin, stops gen and
+// gen workspace (which loads the same config) before any file is written,
+// naming the entry and the value.
+func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
+	cases := []struct{ name, value, enable, want string }{
+		{name: "home", value: "/home/${USERNAME}", want: "volumes.data: /home/${USERNAME} is not below the home /home/alice"},
+		{name: "outside", value: "/var/lib/docker", want: "volumes.data: /var/lib/docker is not below the home /home/alice"},
+		{name: "inside-local", value: "/home/${USERNAME}/.local/share", want: "volumes.data: /home/${USERNAME}/.local/share is inside ~/.local, a volume of cocoon's"},
+		{name: "inside-plugin", value: "/home/${USERNAME}/.bun/install/cache", enable: `"bun"`, want: "volumes.data: /home/${USERNAME}/.bun/install/cache is inside ~/.bun, the volume of plugin"},
+	}
+	for _, args := range [][]string{nil, {"workspace"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"gen"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				work := t.TempDir()
+				home := filepath.Join(work, "home")
+				if err := os.MkdirAll(home, 0o755); err != nil {
+					t.Fatalf("mkdir home: %v", err)
+				}
+				t.Setenv("HOME", home)
+				pinEnglish(t)
+				t.Chdir(work)
+
+				bad := strings.Replace(minimalWorkspaceTOML, "enable = []", "enable = ["+tc.enable+"]", 1) + "\n[volumes]\ndata = \"" + tc.value + "\"\n"
+				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
+					t.Fatalf("write workspace.toml: %v", err)
+				}
+
+				var stdout, stderr bytes.Buffer
+				cmd := gencli.NewCommand(&stdout, &stderr)
+				cmd.SetArgs(args)
+				err := cmd.Execute()
+				if !errors.Is(err, clihelpers.ErrFailure) {
+					t.Fatalf("expected ErrFailure, got %v", err)
+				}
+				if !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("error does not name the entry, value and home: %q", err.Error())
+				}
+				entries, readErr := os.ReadDir(work)
+				if readErr != nil {
+					t.Fatalf("read work dir: %v", readErr)
+				}
+				for _, e := range entries {
+					if e.Name() != "home" && e.Name() != "workspace.toml" {
+						t.Errorf("%s written despite the error", e.Name())
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestGen_RejectsMountOverlap pins that two mounts at one place, or a mount at
+// a place cocoon keeps, stop gen and gen workspace (which never renders the
+// compose file) with one error, before any file is written.
+func TestGen_RejectsMountOverlap(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{
+			name:  "mounts-reserved",
+			extra: "\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.local\"\n",
+			want:  "mounts.0.target: /home/alice/.local is a place cocoon mounts itself",
+		},
+		{
+			name:  "home_files-mounts",
+			extra: "\n[home_files]\nfiles = [\".gitconfig\"]\n\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.gitconfig\"\n",
+			want:  "home_files.files.0: /home/alice/.gitconfig is also mounted by mounts.0.target. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+		{
+			name:  "volumes-workspace",
+			extra: "\n[volumes]\ndata = \"/home/${USERNAME}/workspace/demo\"\n",
+			want:  "volumes.data: /home/alice/workspace/demo is also mounted by workspace.dir. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+	}
+	for _, args := range [][]string{nil, {"workspace"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"gen"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				work := t.TempDir()
+				home := filepath.Join(work, "home")
+				if err := os.MkdirAll(home, 0o755); err != nil {
+					t.Fatalf("mkdir home: %v", err)
+				}
+				t.Setenv("HOME", home)
+				pinEnglish(t)
+				t.Chdir(work)
+				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+					t.Fatalf("write workspace.toml: %v", err)
+				}
+
+				var stdout, stderr bytes.Buffer
+				cmd := gencli.NewCommand(&stdout, &stderr)
+				cmd.SetArgs(args)
+				err := cmd.Execute()
+				if !errors.Is(err, clihelpers.ErrFailure) {
+					t.Fatalf("expected ErrFailure, got %v", err)
+				}
+				if !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "more)") {
+					t.Errorf("error = %q, want only %q", err.Error(), tc.want)
+				}
+				entries, readErr := os.ReadDir(work)
+				if readErr != nil {
+					t.Fatalf("read work dir: %v", readErr)
+				}
+				for _, e := range entries {
+					if e.Name() != "home" && e.Name() != "workspace.toml" {
+						t.Errorf("%s written despite the error", e.Name())
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestGen_RejectsVolumeNameClash pins that two volumes with one key or Docker
+// name stop gen and gen workspace (which never renders the compose file) with
+// one error, before any file is written.
+func TestGen_RejectsVolumeNameClash(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{
+			name:  "volumes-key-local",
+			extra: "\n[volumes]\nlocal = \"/home/${USERNAME}/.x\"\n",
+			want:  `volumes.local: the volume key "local" is also used by cocoon (~/.local)`,
+		},
+		{
+			name:  "docker-name",
+			extra: "\n[volumes]\nx_y = \"/home/${USERNAME}/.y\"\n\n[services.demo_x]\nimage = \"busybox\"\nvolumes = { y = \"/var/lib/y\" }\n",
+			want:  `services.demo_x.volumes.y: the Docker volume "${COMPOSE_PROJECT_NAME}_demo_x_y" is also the volume of volumes.x_y`,
+		},
+	}
+	// gen workspace needs a folder; minimalWorkspaceTOML has none.
+	for _, args := range [][]string{nil, {"workspace", "--folder", "."}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"gen"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				work := t.TempDir()
+				home := filepath.Join(work, "home")
+				if err := os.MkdirAll(home, 0o755); err != nil {
+					t.Fatalf("mkdir home: %v", err)
+				}
+				t.Setenv("HOME", home)
+				pinEnglish(t)
+				t.Chdir(work)
+				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+					t.Fatalf("write workspace.toml: %v", err)
+				}
+
+				var stdout, stderr bytes.Buffer
+				cmd := gencli.NewCommand(&stdout, &stderr)
+				cmd.SetArgs(args)
+				err := cmd.Execute()
+				if !errors.Is(err, clihelpers.ErrFailure) {
+					t.Fatalf("expected ErrFailure, got %v", err)
+				}
+				if !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "more)") {
+					t.Errorf("error = %q, want only %q", err.Error(), tc.want)
+				}
+				entries, readErr := os.ReadDir(work)
+				if readErr != nil {
+					t.Fatalf("read work dir: %v", readErr)
+				}
+				for _, e := range entries {
+					if e.Name() != "home" && e.Name() != "workspace.toml" {
+						t.Errorf("%s written despite the error", e.Name())
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestGen_WarnsSkelInVolume pins that a skel file in a [volumes] dir is a
+// warning on stderr, and gen still writes the files.
+func TestGen_WarnsSkelInVolume(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(work, "skel"), 0o755); err != nil {
+		t.Fatalf("mkdir skel: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "skel", "a"), []byte("one\n"), 0o600); err != nil {
+		t.Fatalf("write skel: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+
+	toml := minimalWorkspaceTOML + "\n[[container.skel]]\nsource = \"skel/a\"\ntarget = \".my-tool/a\"\n\n[volumes]\ntool = \"/home/${USERNAME}/.my-tool\"\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(toml), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen: %v\nstderr: %s", err, stderr.String())
+	}
+	want := "the named volume of config volume 'tool' (/home/alice/.my-tool) holds what [[container.skel]][0] seeds at ~/.my-tool/a"
+	if !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr = %q, want it to contain %q", stderr.String(), want)
+	}
+	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer", "docker-compose.yml")); statErr != nil {
+		t.Errorf("docker-compose.yml not written: %v", statErr)
 	}
 }

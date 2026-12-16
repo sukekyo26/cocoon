@@ -26,7 +26,7 @@
 
 ## `cocoon init`
 
-カレントディレクトリに設定ファイルを生成。
+カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここの `cocoon.toml` か、`.cocoon/` の `cocoon.toml`・`workspace.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
 
 ### フラグ
 
@@ -38,7 +38,7 @@
 | `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
 | `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理 (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
 | `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh` \| `fish`。 |
-| `--mount-root <path>` | string | マウント範囲: `"."` (cwd) または `".."` (親)。 |
+| `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート) または `".."` (親)。 |
 | `--devcontainer` | bool | `.devcontainer/devcontainer.json` 出力を強制有効化。 |
 | `--no-devcontainer` | bool | `.devcontainer/devcontainer.json` をスキップ。 |
 | `--certificates` | bool | `[certificates] enable = true` を強制有効化（`~/.cocoon/certs/` の自動取り込み）。 |
@@ -49,7 +49,7 @@
 | `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。checksum なし。 |
 | `--alias-bundles <ids>` | string | カンマ区切りエイリアスバンドル ID (例: `git,ls`)。 |
 | `--ports <values>` | string | カンマ区切りの docker-compose short-form ポートマッピング (例: `3000:3000,5432:5432`)。`[ports].forward` で扱う全形式を受理: コンテナ単独 `3000`、範囲 `3000-3005:3000-3005`、IPv4/IPv6 バインド `127.0.0.1:8001:8001` / `[::1]:80:80`、プロトコル `6060:6060/udp`。プロンプトをスキップ。空 / 未指定の場合はアクティブな `[ports]` ブロックを書かない（コメント雛形のみ残り、後から有効化できる）。 |
-| `--force` | bool | 既存設定ファイルと、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）を上書き。 |
+| `--force` | bool | 既存の設定ファイル（`cocoon.toml` か `.cocoon/cocoon.toml`・`.cocoon/workspace.toml`）をその場で上書きし、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）も上書き。 |
 
 ### 対話フロー
 
@@ -90,14 +90,14 @@ cocoon init --yes \
 
 ## `cocoon gen`
 
-設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは生成 Dockerfile 内に直接埋め込まれるため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。lock は設定ファイルと一致していなければならない — [`cocoon lock --check`](#cocoon-lock) と同じ検査。一致しないとき (前回の `cocoon lock` の後に pin・有効なプラグイン・`[plugins.options]` の値を変えた) や lock が壊れているとき、`cocoon gen` は同じ文・終了コード 2 で止まり、何も書かない。`cocoon lock` を走らせ直してから `cocoon gen` する。lock ファイルが無ければ `cocoon gen` は今までどおり動く。
+設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは生成 Dockerfile 内に直接埋め込まれるため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。lock は設定ファイルと一致していなければならない — [`cocoon lock --check`](#cocoon-lock) と同じ検査。一致しないとき (前回の `cocoon lock` の後に pin・有効なプラグイン・`[plugins.options]` の値・プラグインの checksum の取り先を変えた) や lock が壊れているとき、`cocoon gen` は同じ文・終了コード 2 で止まり、何も書かない。`cocoon lock` を走らせ直してから `cocoon gen` する。lock ファイルが無ければ `cocoon gen` は今までどおり動く。
 
 ### フラグ
 
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: 設定ファイルのディレクトリ)。 |
+| `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: プロジェクトルート — 設定ファイルのディレクトリ。それが `.cocoon` なら 1 つ上)。 |
 | `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、有効なプラグインが `cocoon.lock` エントリ無しで `"latest"` を使うとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
 
 ### 例
@@ -116,7 +116,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 
 ### `cocoon gen workspace`
 
-設定ファイルの `[code_workspace]` セクションから VS Code `.code-workspace` ファイルを生成します。出力先は既定で設定ファイルと同階層 (`.devcontainer/` 配下ではない) なので、`code <name>.code-workspace` で開いてプロジェクトのエントリポイントとして扱えます。`--output <dir>` で出力先を切り替えた場合、folder path は **実際に書き出されるディレクトリ** 起点で相対化されるため、移動先からでも VS Code がパスを正しく解決します。`~` 展開にも対応するので、`"~/.claude"` のようなエントリが VS Code 側で上方向に辿れる相対パスへ解決されます。
+設定ファイルの `[code_workspace]` セクションから VS Code `.code-workspace` ファイルを生成します。出力先は既定でプロジェクトルート (`.devcontainer/` 配下ではない) なので、`code <name>.code-workspace` で開いてプロジェクトのエントリポイントとして扱えます。`--output <dir>` で出力先を切り替えた場合、folder path は **実際に書き出されるディレクトリ** 起点で相対化されるため、移動先からでも VS Code がパスを正しく解決します。`~` 展開にも対応するので、`"~/.claude"` のようなエントリが VS Code 側で上方向に辿れる相対パスへ解決されます。
 
 `cocoon gen` 本体はこのファイルを生成しません。サブコマンドは opt-in です。
 
@@ -125,7 +125,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--output <dir>` | string | `.code-workspace` を書き出すプロジェクトルート (デフォルト: 設定ファイルのディレクトリ)。 |
+| `--output <dir>` | string | `.code-workspace` を書き出すプロジェクトルート (デフォルト: プロジェクトルート)。 |
 | `--name <basename>` | string | 出力ファイル名 (拡張子 `.code-workspace` を除く)。デフォルト: `[code_workspace].name` またはプロジェクトディレクトリの basename。単一のパスセグメントとしてバリデーションされます。 |
 | `--folder <path>[=<name>]` | 反復可 | `[code_workspace].folders` の後ろにフォルダを追加。`~` 展開対応。`=<name>` で自動導出された display name を上書き可能。 |
 
@@ -148,11 +148,12 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ## `cocoon lock`
 
-有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を workspace ルート (設定ファイルと同階層) に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
+有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を設定ファイルの隣に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
 
 - `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
-- 再実行はべき等。`--upgrade` を渡さない限り、既に lock 済みのエントリは **ネットワークなし** で再利用される。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。
-- lock が記録する設定を変えたら、`cocoon lock` を走らせ直してから `cocoon gen` する: バージョン pin (手で、または [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で)、`[plugins].enable` へのプラグインの追加・削除、`[plugins.options]` の値。それまで `cocoon gen` は lock が一致しないので止まる。プラグインを外すだけ・`[plugins.options]` だけの変更はネットワーク不要 (記録済みの版を再利用する)。新しい版や新しく足したプラグインはネットワーク越しに解決する。
+- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。
+- lock が記録する設定を変えたら、`cocoon lock` を走らせ直してから `cocoon gen` する: バージョン pin (手で、または [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で)、`[plugins].enable` へのプラグインの追加・削除、`[plugins.options]` の値、プラグインの checksum の取り先 (その `plugin.toml` の `[version.source.checksum]` か `[version.source.arch]`。組み込みのプラグインがそれを変えた新しい cocoon に上げたときも)。それまで `cocoon gen` は lock が一致しないので止まる。プラグインを外すだけ・`[plugins.options]` だけの変更はネットワーク不要 (記録済みの版を再利用する)。新しい版や新しく足したプラグインはネットワーク越しに解決し、取り先が変わったものは lock 済みの版で checksum を取り直す。
+- `~/.cocoon/plugins/<id>/` (user 層) の上書きはコミットされないが、そのプラグインを lock できるか、要る checksum、その取り先を決めるため、コミットした lock が上書きの無いマシンでは古くなることがある。ずれにそういうプラグインが関わるとき、`cocoon gen`・`cocoon lock --check`・`cocoon lock` がその上書きを名指す。lock を共有するには、上書きをコミットされる project 層 (`.cocoon/plugins/<id>/`) に移す。
 - lock ファイル名は既定で `cocoon.lock`。設定ファイルの [`[lockfile].name`](configuration.ja.md#lockfile) で別の basename にできる（`cocoon lock` / `cocoon gen` 両方が従う）。
 
 ### `cocoon.lock`
@@ -165,6 +166,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | `requested` | エントリを生んだ設定ファイルの制約 (`"latest"` または `"=x.y.z"`)。 |
 | `version` | 解決された具体的なバージョン。 |
 | `checksum_amd64` / `checksum_arm64` | ダウンロードしたアーティファクトの arch ごとの SHA256。fetch 可能な arch ごとの hash を公開しないプラグイン (例: `verify = "pgp"` や `| bash` インストーラ) では省略。プラグインが `[metadata].arches` に挙げていないアーキテクチャの分も省略。 |
+| `checksum_source_hash` | checksum を取った取り先 (プラグインの `[version.source.checksum]` と `[version.source.arch]`) のダイジェスト。今のプラグインが別の取り先を宣言していれば、エントリは古い。checksum を取らないプラグインでは省略。 |
 | `extra` | プラグインが持つ場合の subcomponent セレクタの凍結値 (例: android-sdk の `api_level`)。 |
 
 ### フラグ
@@ -172,7 +174,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
-| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (上流が checksum を公開するプラグインのとき)、のいずれか。`--check` を付けない `cocoon lock` は、欠けた checksum を lock 済みの版で取り直す。CI 向け。 |
+| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (上流が checksum を公開するプラグインのとき)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。 |
 | `--upgrade` | bool | `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は触らない。 |
 
 ### source なしプラグイン
@@ -316,11 +318,12 @@ Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 
 **落とし穴:**
 
-- pin は `[version].version_capable = true` のプラグインでのみ意味を持つ。それ以外では要素のバージョンが `gen` 時に無視される。
+- pin は `[version].version_capable = true` のプラグインでのみ意味を持つ。それ以外のプラグインでは、その要素で `cocoon gen` と `cocoon lock` が止まる。
 - checksum はここでは pin しない。checksum は `cocoon lock` が `cocoon.lock` に記録する。それまでは install スクリプトの fallback が上流のリリース公開 checksum とダウンロードを照合する。
 - `--write` は cwd から設定ファイルを発見できる必要がある。`--write` 無しなら id 検証用に LayeredFS を解決するだけなので、どこからでも動く。
-- `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー、`[[plugins]]`) のとき、`enable` に同じ id が 2 回あるとき、TOML として読めないときは、どのキーを何行目でどの形に書き直せばよいかを言って usage error で止まり、ファイルは変えない。
-- `--write` は設定ファイルに `[plugins.versions]` セクション (削除済みスキーマ) がまだ残っていると usage error で停止する。まず各 pin を `[plugins].enable` 配列へ移行し — `go = { pin = "1.23.4" }` のようなインラインテーブル pin を要素 `"go=1.23.4"` にして `[plugins.versions]` セクションを削除する — 再実行するか、設定ファイルを手動編集する。
+- `--write` は設定ファイルを `cocoon gen` と同じく読む。gen が読めないとき (TOML として読めない、未知のテーブルやキー、型の誤った値、`[plugins.versions]` や最上位の `[shell]` のような廃止したセクション) は、gen と同じ誤りで止まり、ファイルは変えない。`[plugins.versions]` なら、まず各 pin を `[plugins].enable` 配列へ移し — `go = { pin = "1.23.4" }` のようなインラインテーブル pin を要素 `"go=1.23.4"` にしてセクションを消す — 再実行する。gen の後の検査だけが断る値 (空の `username`、`enable` の版の範囲指定) では `--write` は止まらない。
+- `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー) のときと、`enable` に同じ id が 2 回あるときは、どのキーを何行目でどの形に書き直せばよいかを言って usage error で止まり、ファイルは変えない。
+- 設定ファイルがシンボリックリンクなら、`--write` はリンク先のファイルを書き換え、リンクは残す。リンク先のディレクトリに書けなければ止まり、何も変えない。
 
 ### `cocoon plugin scaffold <id>`
 

@@ -136,6 +136,10 @@ func LoadEnabledFromFS(
 	out := make(map[string]*Plugin, len(enabled))
 	missing := config.NewAccumulator()
 	for i, id := range enabled {
+		if code, args, ok := NotDirectoryError(src, id); ok {
+			missing.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
+			continue
+		}
 		rel := path.Join(id, "plugin.toml")
 		if _, err := fs.Stat(src, rel); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
@@ -187,4 +191,33 @@ func MissingPluginError(src fs.FS, id string) (code string, args []any) {
 	default:
 		return "err_field_plugins_enable_no_plugin_toml", []any{id, dir}
 	}
+}
+
+// NotDirectoryError returns the i18n code and args when the project or user
+// entry that owns id in src is not a plugin directory (a file, a link to a
+// file, a broken link); ok is false otherwise. Like a directory without
+// plugin.toml, such an entry hides a plugin of the same id in a lower layer.
+// Args are the id, the entry, the hidden user plugin's directory and the
+// link's target.
+func NotDirectoryError(src fs.FS, id string) (code string, args []any, ok bool) {
+	l, isLayered := src.(*LayeredFS)
+	if !isLayered {
+		return "", nil, false
+	}
+	nd, found := l.notDirs[id]
+	if !found {
+		return "", nil, false
+	}
+	code = "err_field_plugins_enable_not_dir"
+	if nd.broken {
+		code = "err_field_plugins_enable_broken_link"
+	}
+	hidden, hiddenDir := l.HiddenLayer(id)
+	switch hidden {
+	case SourceUser:
+		code += "_user"
+	case SourceEmbedded:
+		code += "_builtin"
+	}
+	return code, []any{id, l.PluginDir(id), hiddenDir, nd.target}, true
 }

@@ -31,7 +31,7 @@ flowchart LR
 
 `cocoon init` がユーザーを対話フォームで誘導して設定ファイルを書き出し、`cocoon gen` がそれを Docker / VS Code どちらでも使える `.devcontainer/` ディレクトリに変換します。
 
-再現性のため、両者の間に任意の `cocoon lock` ステップが入ります。有効化された `version_capable` プラグインのバージョン制約（`[plugins].enable` 配列にインライン指定）を、**ネットワーク越しに** 具体的なバージョンと arch ごとの checksum へ解決し、`cocoon.lock` を workspace ルートに書き出します。`cocoon gen` はその lock を **オフラインで** 消費するため、同じ設定ファイル + `cocoon.lock` は常に同じ `.devcontainer/` を生成します。パイプラインの中でネットワークに触れるのはこの lock だけで、生成自体は hermetic に保たれます。ファイル形式とフラグは [`commands.ja.md` の `cocoon lock`](commands.ja.md) を参照してください。
+再現性のため、両者の間に任意の `cocoon lock` ステップが入ります。有効化された `version_capable` プラグインのバージョン制約（`[plugins].enable` 配列にインライン指定）を、**ネットワーク越しに** 具体的なバージョンと arch ごとの checksum へ解決し、`cocoon.lock` を設定ファイルの隣に書き出します。`cocoon gen` はその lock を **オフラインで** 消費するため、同じ設定ファイル + `cocoon.lock` は常に同じ `.devcontainer/` を生成します。パイプラインの中でネットワークに触れるのはこの lock だけで、生成自体は hermetic に保たれます。ファイル形式とフラグは [`commands.ja.md` の `cocoon lock`](commands.ja.md) を参照してください。
 
 ## 構成要素
 
@@ -40,7 +40,7 @@ flowchart LR
 | Discovery | `internal/config/discovery.go` | cwd → `.cocoon/` → 親ディレクトリ方向に `cocoon.toml`（無ければ `workspace.toml`）を探索 (`.git` か `$HOME` で停止)。 |
 | Plugin LayeredFS | `internal/plugin/layered.go` | プロジェクト / ユーザー / 埋め込みプラグインツリーを `project > user > embedded` の優先度でオーバーレイ。 |
 | Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | `.devcontainer/` 配下の各成果物を生成。プラグインの install スクリプトは LayeredFS から直接読み出し、bash heredoc で Dockerfile に埋め込む。 |
-| Workspace generator | `internal/generate/codeworkspace` | opt-in な `cocoon gen workspace` サブコマンド。設定ファイルの `[code_workspace]` を読み、folder path を `~` 展開後、`.code-workspace` を書き出すディレクトリ (既定は設定ファイルと同階層、`--output` 指定時はその先) 起点で相対化し、`<name>.code-workspace` をプロジェクトルート (`.devcontainer/` 配下ではない) に書き出す。 |
+| Workspace generator | `internal/generate/codeworkspace` | opt-in な `cocoon gen workspace` サブコマンド。設定ファイルの `[code_workspace]` を読み、folder path を `~` 展開後、`.code-workspace` を書き出すディレクトリ (既定はプロジェクトルート、`--output` 指定時はその先) 起点で相対化し、`<name>.code-workspace` をプロジェクトルート (`.devcontainer/` 配下ではない) に書き出す。 |
 | i18n catalog | `internal/i18n/` | CLI プロンプトと設定ファイル内コメントを英語 / 日本語で切替。 |
 
 ## プラグインシステム
@@ -93,7 +93,7 @@ sequenceDiagram
 
 `[container.sudo]` の password モードは `cocoon init` が `cocoon.toml` 以外に書き込む唯一のケースです。`cocoon init --sudo password`（対話）は gitignore 対象の `SUDO_PASSWORD` シークレットを `.devcontainer/.env.local` に seed し、対応する無視ルールを `.devcontainer/.gitignore` に upsert します（既存ルールとファイルの権限は保持）。シークレットはビルド時に Docker build secret として消費され、コミットされず、`cocoon gen` でも再生成されません。
 
-`docker-entrypoint.sh` はコンテナ起動毎に root で動きます。まずコンテナユーザーの UID/GID をバインドマウントされたワークスペースのホスト側所有者に合わせて再マッピングし (これが生成された `.devcontainer/` をホスト非依存にしている)、次に `setpriv` でそのユーザーへ権限を落として自身を再実行します。非特権ユーザーとして再入したパスで、コマンドを `exec` する前に名前付きボリュームをイメージから更新します。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、そのままでは作り直した後もボリュームが新しいファイルを隠すためです。ビルド時に Dockerfile が `~/.local` と、有効なプラグインの `[install].refresh_volumes` を root でディレクトリごとに 1 つの tar `~/.image-sync/files/<dir>.tar` にし、そのビルドを表す印を `~/.image-sync/stamps/<dir>` とディレクトリ自身 (`.cocoon-image-stamp`) に書きます。起動時、印が違うボリュームにだけユーザーとして写しを展開し (`tar -xp`。ファイルの権限を保つ)、それから新しい印を書くので、写すのはイメージのビルドごとに 1 回です。利用者が足したファイルは残り、何も消しません。ボリュームの中の symlink は、その先に書かずに置き換えます。ボリュームの下のマウント (bind mount、別のボリューム、`[home_files]` のファイル) は `/proc/self/mountinfo` から読んで写しから除くので、その中には何も書かず、そのボリュームにはイメージの新しいファイルが入りません。Docker がそのマウントのために root の持ち物で作る、マウント先とボリュームの間のディレクトリは、権限を落とす前に root のパスがユーザーの持ち物にします。スナップショットを取る前に、ビルドはこれらのディレクトリの中でユーザーの持ち物でないファイルとディレクトリ (`[dockerfile].post_plugins` の root の段や、root で入れるプラグインが残しうる) をすべてユーザーの持ち物にするので、ユーザーがボリュームの中でそれを置き換えられます。そこに root で作ったものはユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちます。ハードリンクしたファイルは先に写しに置き換えるので、ディレクトリの外のファイルの持ち主は変わりません。写しに失敗しても警告を出して起動し、印を古いままにして次の起動でやり直します。写しは root が持ち主で、UID/GID 再マッピングの chown も飛ばすので、再マッピングで写しがコンテナの書き込み層へ複製されることはありません。
+`docker-entrypoint.sh` はコンテナ起動毎に root で動きます。まずコンテナユーザーの UID/GID をバインドマウントされたワークスペースのホスト側所有者に合わせて再マッピングし (これが生成された `.devcontainer/` をホスト非依存にしている)、次に `setpriv` でそのユーザーへ権限を落として自身を再実行します。非特権ユーザーとして再入したパスで、コマンドを `exec` する前に名前付きボリュームをイメージから更新します。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、そのままでは作り直した後もボリュームが新しいファイルを隠すためです。ビルド時に Dockerfile が `~/.local` と、有効なプラグインの `[install].refresh_volumes` を root でディレクトリごとに 1 つの tar `~/.image-sync/files/<dir>.tar` にし、そのビルドを表す印を `~/.image-sync/stamps/<dir>` とディレクトリ自身 (`.cocoon-image-stamp`) に書きます。起動時、印が違うボリュームにだけユーザーとして写しを展開し (`tar -xp`。ファイルの権限を保つ)、それから新しい印を書くので、写すのはイメージのビルドごとに 1 回です。利用者が足したファイルは残り、何も消しません。ボリュームの中の symlink は、その先に書かずに置き換えます。ボリュームの下のマウント (bind mount、別のボリューム、`[home_files]` のファイル) は `/proc/self/mountinfo` から読んで写しから除くので、その中には何も書かず、そのボリュームにはイメージの新しいファイルが入りません。Docker がそのマウントのために root の持ち物で作る、マウント先とボリュームの間のディレクトリは、権限を落とす前に root のパスがユーザーの持ち物にします。スナップショットを取る前に、ビルドはこれらのディレクトリの中でユーザーの持ち物でないファイルとディレクトリ (`[dockerfile].post_plugins` の root の段や、root で入れるプラグインが残しうる) をすべてユーザーの持ち物にするので、ユーザーがボリュームの中でそれを置き換えられます。そこに root で作ったものはユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちます。ハードリンクしたファイルは先に写しに置き換えるので、ディレクトリの外のファイルの持ち主は変わりません。これらのうち `[[mounts]]` の `target` が指すディレクトリは、スナップショットにも写しにも入れません。バインドがそのボリュームの代わりになり、写すとホストのファイルを上書きするためです。写しに失敗しても警告を出して起動し、印を古いままにして次の起動でやり直します。写しは root が持ち主で、UID/GID 再マッピングの chown も飛ばすので、再マッピングで写しがコンテナの書き込み層へ複製されることはありません。
 
 ## マウント戦略
 
@@ -101,9 +101,9 @@ sequenceDiagram
 
 | 値 | ホスト側 | コンテナ側 | 用途 |
 |---|---|---|---|
-| `"."` (デフォルト) | cwd | `/home/$USER/<dir>/<service>` | 単一リポジトリ開発 |
-| `".."` | cwd の親 | `/home/$USER/<dir>` | 兄弟リポジトリも見える Fat ワークスペース |
-| `"../.."`, … | cwd から N 段上の祖先 | `/home/$USER/<dir>` | ホスト上で数段深くネストしたプロジェクトで、上位の祖先（とその兄弟）を見せたい場合 |
+| `"."` (デフォルト) | プロジェクトルート | `/home/$USER/<dir>/<service>` | 単一リポジトリ開発 |
+| `".."` | プロジェクトルートの親 | `/home/$USER/<dir>` | 兄弟リポジトリも見える Fat ワークスペース |
+| `"../.."`, … | プロジェクトルートから N 段上の祖先 | `/home/$USER/<dir>` | ホスト上で数段深くネストしたプロジェクトで、上位の祖先（とその兄弟）を見せたい場合 |
 
 受け付けるのは `"."` か `".."` のみの連結だけで、生成される bind mount は常にプロジェクトディレクトリの祖先に解決されます。親マウントは選んだ祖先を `/home/$USER/<dir>` にフラットに対応させます（`<service>` 配下にネストするのは `"."` のときだけ）。
 
@@ -124,7 +124,7 @@ sequenceDiagram
 
 ## シェル注入
 
-`[container.shell] env` と `aliases` は、イメージビルド時に Dockerfile heredoc でコンテナ内の rc ファイル (`~/.bashrc` / `~/.zshrc` / `~/.config/fish/config.fish`) に直接追記されます。`bash` / `zsh` / `fish` の構文差 (`alias k='v'` 対 `alias k 'v'`、`export K=V` 対 `set -gx K V`) はジェネレータが自動翻訳します。
+`[container.shell] env` と `aliases` は、イメージビルド時に Dockerfile heredoc でコンテナ内の rc ファイル (`~/.bashrc` / `~/.zshrc` / `~/.cocoonrc.fish`) に直接追記されます。どの rc ファイルもホーム直下でボリュームの外にあるので、作り直すと届きます。fish は `~/.cocoonrc.fish` を自分では読まないので、`/etc/fish/config.fish` が root 以外のユーザーのときに `~/.config/fish/config.fish` より前に読みます。`bash` / `zsh` / `fish` の構文差 (`alias k='v'` 対 `alias k 'v'`、`export K=V` 対 `set -gx K V`) はジェネレータが自動翻訳します。
 
 同じ heredoc の末尾に、`cocoon` named volume にある永続シェル設定を source する 1 行も常時追加されます。これによりユーザーごとの編集がコンテナリビルドを跨いでも残ります:
 

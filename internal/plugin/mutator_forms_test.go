@@ -4,23 +4,30 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pelletier/go-toml/v2"
 
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
 // formCase is one cocoon.toml layout run through UpsertPinAndMethod for
 // lazygit=0.44.1 (and method, when set). want is the exact file afterwards;
-// wantErr instead means the call must fail with that sentinel and leave the
-// file byte-for-byte unchanged.
+// wantErr instead means the call must fail with that sentinel, wantNameCase
+// with config.CheckNameCase's error naming that fix, and wantGen with the
+// error cocoon gen's decode gives for the file, in English and Japanese;
+// either way the file must stay byte-for-byte unchanged.
 type formCase struct {
-	name    string
-	seed    string
-	method  string
-	want    string
-	wantErr error
+	name         string
+	seed         string
+	method       string
+	want         string
+	wantErr      error
+	wantNameCase string
+	wantGen      bool
 }
 
 func runFormCases(t *testing.T, cases []formCase) {
@@ -37,9 +44,17 @@ func runFormCases(t *testing.T, cases []formCase) {
 			if rerr != nil {
 				t.Fatalf("read: %v", rerr)
 			}
-			if tc.wantErr != nil {
-				if !errors.Is(err, tc.wantErr) {
+			if tc.wantErr != nil || tc.wantNameCase != "" || tc.wantGen {
+				if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+				}
+				if tc.wantNameCase != "" {
+					if _, ok := errors.AsType[*config.ValidationError](err); !ok || !strings.Contains(err.Error(), tc.wantNameCase) {
+						t.Fatalf("err = %v, want a *config.ValidationError naming %s", err, tc.wantNameCase)
+					}
+				}
+				if tc.wantGen {
+					assertGenDecodeError(t, path, []byte(tc.seed), err)
 				}
 				if string(got) != tc.seed {
 					t.Errorf("file changed despite refusal\n--- got ---\n%q\n--- seed ---\n%q", got, tc.seed)
@@ -57,6 +72,26 @@ func runFormCases(t *testing.T, cases []formCase) {
 				t.Errorf("result is not valid TOML: %v", uerr)
 			}
 		})
+	}
+}
+
+// assertGenDecodeError checks err is the *config.ValidationError cocoon gen's
+// decode gives for body, rendered the same in English and Japanese.
+func assertGenDecodeError(t *testing.T, path string, body []byte, err error) {
+	t.Helper()
+	got, ok := errors.AsType[*config.ValidationError](err)
+	if !ok {
+		t.Fatalf("err = %v (%T), want a *config.ValidationError", err, err)
+	}
+	want := config.StrictUnmarshal(path, body, &config.Workspace{})
+	if want == nil {
+		t.Fatalf("gen's decode accepts the file; the case does not test a refusal")
+	}
+	for _, cat := range []*i18n.Catalog{i18n.English(), i18n.New(i18n.LangJA)} {
+		w, _ := errors.AsType[*config.ValidationError](want)
+		if g, ww := got.Localize(cat), w.Localize(cat); g != ww {
+			t.Errorf("err = %q, want gen's %q", g, ww)
+		}
 	}
 }
 
@@ -109,7 +144,7 @@ func TestUpsertPinEnableForms(t *testing.T) {
 			seed: "[plugins]\nmethods = { }\n",
 			want: "[plugins]\nenable = [\n    \"lazygit=0.44.1\",\n]\nmethods = { }\n",
 		},
-		{name: "upper_case_names", seed: "[Plugins]\nEnable = [\"lazygit\"]\n", want: "[Plugins]\nEnable = [\"lazygit=0.44.1\"]\n"},
+		{name: "refuse_upper_case_names", seed: "[Plugins]\nEnable = [\"lazygit\"]\n", wantNameCase: `write "plugins"`},
 		{
 			name: "header_at_eof_without_newline",
 			seed: "[container]\nimage = \"u\"\n[plugins]",
@@ -159,40 +194,43 @@ func TestUpsertPinEnableForms(t *testing.T) {
 			seed:    "plugins.enable = [\"lazygit\"]\n\n[plugins.methods]\nlazygit = \"binary\"\n",
 			wantErr: plugin.ErrPinUnsupportedForm,
 		},
-		{name: "refuse_array_table", seed: "[[plugins]]\nenable = [\"lazygit\"]\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_enable_sub_table", seed: "[plugins]\n\n[plugins.enable]\nx = \"lazygit\"\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_enable_not_array", seed: "[plugins]\nenable = \"lazygit\"\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_non_string_element", seed: "[plugins]\nenable = [\"lazygit\", 1]\n", wantErr: plugin.ErrPinUnsupportedForm},
+		{name: "refuse_array_table", seed: "[[plugins]]\nenable = [\"lazygit\"]\n", wantGen: true},
+		{name: "refuse_enable_sub_table", seed: "[plugins]\n\n[plugins.enable]\nx = \"lazygit\"\n", wantGen: true},
+		{name: "refuse_enable_not_array", seed: "[plugins]\nenable = \"lazygit\"\n", wantGen: true},
+		{name: "refuse_non_string_element", seed: "[plugins]\nenable = [\"lazygit\", 1]\n", wantGen: true},
 		{name: "refuse_duplicate_id", seed: "[plugins]\nenable = [\"lazygit\", \"lazygit=0.40.0\"]\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_two_spellings_of_plugins", seed: "[Plugins]\nenable = [\"jq\"]\n\n[plugins]\nenable = [\"lazygit\"]\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_two_spellings_of_enable", seed: "[plugins]\nenable = [\"jq\"]\nEnable = [\"lazygit\"]\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_invalid_toml", seed: "[plugins]\nenable = [\"lazygit\"\n", wantErr: plugin.ErrPinInvalidTOML},
-		{name: "refuse_table_defined_twice", seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins]\nenable = [\"jq\"]\n", wantErr: plugin.ErrPinInvalidTOML},
-		{name: "refuse_bom", seed: "\xef\xbb\xbf[plugins]\nenable = [\"lazygit\"]\n", wantErr: plugin.ErrPinInvalidTOML},
-		{name: "refuse_legacy_versions_inline", seed: "[plugins]\nenable = [\"go\"]\nversions = { go = \"=1.22.5\" }\n", wantErr: plugin.ErrLegacyPluginVersions},
+		{name: "refuse_two_spellings_of_plugins", seed: "[Plugins]\nenable = [\"jq\"]\n\n[plugins]\nenable = [\"lazygit\"]\n", wantNameCase: `write "plugins"`},
+		{name: "refuse_two_spellings_of_enable", seed: "[plugins]\nenable = [\"jq\"]\nEnable = [\"lazygit\"]\n", wantNameCase: `write "enable"`},
+		{name: "refuse_invalid_toml", seed: "[plugins]\nenable = [\"lazygit\"\n", wantGen: true},
+		{name: "refuse_table_defined_twice", seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins]\nenable = [\"jq\"]\n", wantGen: true},
+		{name: "refuse_bom", seed: "\xef\xbb\xbf[plugins]\nenable = [\"lazygit\"]\n", wantGen: true},
+		{name: "refuse_legacy_versions_inline", seed: "[plugins]\nenable = [\"go\"]\nversions = { go = \"=1.22.5\" }\n", wantGen: true},
 		{
-			name: "upper_case_name_from_deeper_header",
-			seed: "[Plugins.options.x]\na = \"1\"\n",
-			want: "[Plugins.options.x]\na = \"1\"\n\n[Plugins]\nenable = [\n    \"lazygit=0.44.1\",\n]\n",
+			name:         "refuse_upper_case_deeper_header",
+			seed:         "[Plugins.options.x]\na = \"1\"\n",
+			wantNameCase: `write "plugins"`,
 		},
 		{
-			name: "deeper_methods_header_untouched_without_method",
-			seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.Methods.x]\na = \"1\"\n",
-			want: "[plugins]\nenable = [\"lazygit=0.44.1\"]\n\n[plugins.Methods.x]\na = \"1\"\n",
+			name:         "refuse_upper_case_methods_without_method",
+			seed:         "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.Methods.x]\na = \"1\"\n",
+			wantNameCase: `write "methods"`,
 		},
 		{
-			name:    "refuse_two_spellings_in_deeper_headers",
-			seed:    "[Plugins.options.a]\nx = \"1\"\n\n[plugins.options.b]\nx = \"1\"\n",
-			wantErr: plugin.ErrPinUnsupportedForm,
+			name:         "refuse_two_spellings_in_deeper_headers",
+			seed:         "[Plugins.options.a]\nx = \"1\"\n\n[plugins.options.b]\nx = \"1\"\n",
+			wantNameCase: `write "plugins"`,
 		},
 		{
 			// LIMIT in verifyPinEdit: nan never equals itself, so the read-back
 			// refuses the file. Pins that the read-back runs on every write.
 			name:    "read_back_refuses_nan",
-			seed:    "[plugins]\nenable = [\"lazygit\"]\n\n[x]\nf = nan\n",
+			seed:    "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.options]\nlazygit = { x = nan }\n",
 			wantErr: plugin.ErrPinWriteVerify,
 		},
-		{name: "refuse_legacy_versions_dotted", seed: "[plugins]\nenable = [\"go\"]\nversions.go = \"=1.22.5\"\n", wantErr: plugin.ErrLegacyPluginVersions},
+		{name: "refuse_legacy_versions_dotted", seed: "[plugins]\nenable = [\"go\"]\nversions.go = \"=1.22.5\"\n", wantGen: true},
+		// Versions is toml:"-", so CheckNameCase leaves it to the decoder,
+		// which refuses it as an unknown field, as gen does.
+		{name: "refuse_upper_case_versions", seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.Versions]\ngo = \"=1.22.5\"\n", wantGen: true},
 	})
 }
 
@@ -220,22 +258,10 @@ func TestUpsertPinMethodForms(t *testing.T) {
 			seed: enable + "[plugins.methods]\njq = \"\"\"binary\"\"\"",
 			want: pinned + "[plugins.methods]\njq = \"\"\"binary\"\"\"\nlazygit = \"binary\"",
 		},
-		{
-			name: "upper_case_plugins_adds_matching_header", method: "binary",
-			seed: "[Plugins]\nenable = [\"lazygit\"]\n",
-			want: "[Plugins]\nenable = [\"lazygit=0.44.1\"]\n\n[Plugins.methods]\nlazygit = \"binary\"\n",
-		},
-		{
-			name: "upper_case_methods_header_only", method: "binary",
-			seed: "[Plugins.methods]\njq = \"binary\"\n",
-			want: "[Plugins.methods]\njq = \"binary\"\nlazygit = \"binary\"\n\n[Plugins]\nenable = [\n    \"lazygit=0.44.1\",\n]\n",
-		},
-		{
-			name: "upper_case_options_header_only", method: "binary",
-			seed: "[Plugins.options.x]\na = \"1\"\n",
-			want: "[Plugins.options.x]\na = \"1\"\n\n[Plugins]\nenable = [\n    \"lazygit=0.44.1\",\n]\n\n[Plugins.methods]\nlazygit = \"binary\"\n",
-		},
-		{name: "refuse_deeper_methods_header", method: "binary", seed: enable + "[plugins.Methods.x]\na = \"1\"\n", wantErr: plugin.ErrPinUnsupportedForm},
+		{name: "refuse_upper_case_plugins", method: "binary", seed: "[Plugins]\nenable = [\"lazygit\"]\n", wantNameCase: `write "plugins"`},
+		{name: "refuse_upper_case_methods_header_only", method: "binary", seed: "[Plugins.methods]\njq = \"binary\"\n", wantNameCase: `write "plugins"`},
+		{name: "refuse_upper_case_options_header_only", method: "binary", seed: "[Plugins.options.x]\na = \"1\"\n", wantNameCase: `write "plugins"`},
+		{name: "refuse_deeper_methods_header", method: "binary", seed: enable + "[plugins.Methods.x]\na = \"1\"\n", wantNameCase: `write "methods"`},
 		{name: "refuse_inline", method: "binary", seed: "[plugins]\nenable = [\"lazygit\"]\nmethods = { lazygit = \"binary\" }\n", wantErr: plugin.ErrPinUnsupportedForm},
 		{name: "refuse_dotted", method: "binary", seed: "[plugins]\nenable = [\"lazygit\"]\nmethods.lazygit = \"binary\"\n", wantErr: plugin.ErrPinUnsupportedForm},
 		{name: "refuse_dotted_other_id", method: "binary", seed: "[plugins]\nenable = [\"lazygit\"]\nmethods.jq = \"binary\"\n", wantErr: plugin.ErrPinUnsupportedForm},
@@ -245,32 +271,8 @@ func TestUpsertPinMethodForms(t *testing.T) {
 			seed:    "plugins = { enable = [\"lazygit\"], methods = { lazygit = \"binary\" } }\n",
 			wantErr: plugin.ErrPinUnsupportedForm,
 		},
-		{name: "refuse_array_table", method: "binary", seed: enable + "[[plugins.methods]]\nlazygit = \"binary\"\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_sub_table", method: "binary", seed: enable + "[plugins.methods.lazygit]\nx = \"binary\"\n", wantErr: plugin.ErrPinUnsupportedForm},
-		{name: "refuse_value_not_string", method: "binary", seed: enable + "[plugins.methods]\nlazygit = 1\n", wantErr: plugin.ErrPinUnsupportedForm},
+		{name: "refuse_array_table", method: "binary", seed: enable + "[[plugins.methods]]\nlazygit = \"binary\"\n", wantGen: true},
+		{name: "refuse_sub_table", method: "binary", seed: enable + "[plugins.methods.lazygit]\nx = \"binary\"\n", wantGen: true},
+		{name: "refuse_value_not_string", method: "binary", seed: enable + "[plugins.methods]\nlazygit = 1\n", wantGen: true},
 	})
-}
-
-// TestUpsertPinMethodUpperCaseTwice runs pin --method twice on a file whose
-// table is spelled [Plugins]: the header the first run adds must keep that
-// spelling, or the second run would refuse the file it wrote.
-func TestUpsertPinMethodUpperCaseTwice(t *testing.T) {
-	t.Parallel()
-	path := filepath.Join(t.TempDir(), "cocoon.toml")
-	if err := os.WriteFile(path, []byte("[Plugins]\nenable = [\"lazygit\"]\n"), 0o600); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-	for _, spec := range []string{"=0.44.1", "=0.45.0"} {
-		if err := plugin.UpsertPinAndMethod(path, "lazygit", spec, "binary"); err != nil {
-			t.Fatalf("UpsertPinAndMethod(%s): %v", spec, err)
-		}
-	}
-	got, err := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
-	if err != nil {
-		t.Fatalf("read: %v", err)
-	}
-	want := "[Plugins]\nenable = [\"lazygit=0.45.0\"]\n\n[Plugins.methods]\nlazygit = \"binary\"\n"
-	if string(got) != want {
-		t.Errorf("mismatch\n--- got ---\n%q\n--- want ---\n%q", got, want)
-	}
 }

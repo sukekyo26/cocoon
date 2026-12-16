@@ -4,12 +4,14 @@ package initcli
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
 )
@@ -46,6 +48,62 @@ func TestRunInit_YesWritesWorkspaceToml(t *testing.T) {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("cocoon.toml missing %q\n--- got ---\n%s", want, body)
 		}
+	}
+}
+
+// TestRunInit_NextStepsStartWithManageScript pins that init points at
+// manage.sh up, which passes the .env project name with -p, rather than a bare
+// docker compose that a COMPOSE_PROJECT_NAME in the shell would retarget.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
+	pinEnglish(t)
+	t.Chdir(t.TempDir())
+
+	var stdout strings.Builder
+	cmd := NewCommand(&stdout, io.Discard)
+	cmd.SetArgs([]string{"--yes", "--service-name", "myapp", "--username", "dev"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init --yes: %v", err)
+	}
+	out := stdout.String()
+	if !strings.Contains(out, "  1. cocoon gen\n  2. ./.devcontainer/manage.sh up\n") {
+		t.Errorf("next steps do not start the container with manage.sh up:\n%s", out)
+	}
+	if strings.Contains(out, "docker compose") {
+		t.Errorf("next steps still tell the user to run docker compose:\n%s", out)
+	}
+}
+
+// TestRunInit_NextStepsFromDotCocoon pins that init run inside .cocoon/ names
+// the manage.sh that `cocoon gen` writes under the project root.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
+	for _, lang := range []string{"en", "ja"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", lang)
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			dot := filepath.Join(root, ".cocoon")
+			if err := os.Mkdir(dot, 0o755); err != nil { //nolint:gosec // under t.TempDir
+				t.Fatal(err)
+			}
+			t.Chdir(dot)
+
+			var stdout strings.Builder
+			cmd := NewCommand(&stdout, io.Discard)
+			cmd.SetArgs([]string{"--yes", "--service-name", "myapp", "--username", "dev"})
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("init --yes: %v", err)
+			}
+			want := "  1. cocoon gen\n  2. " + filepath.Join(root, ".devcontainer", "manage.sh") + " up\n"
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("stdout missing %q\n--- got ---\n%s", want, stdout.String())
+			}
+		})
 	}
 }
 
@@ -119,7 +177,7 @@ func TestRunInit_RefusesOverwriteWithoutForce(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("expected ErrUsage for existing file, got %v", err)
 	}
@@ -198,7 +256,7 @@ func TestRunInit_DevcontainerConflict(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--devcontainer", "--no-devcontainer",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -213,7 +271,7 @@ func TestRunInit_CertificatesConflict(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--certificates", "--no-certificates",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -277,7 +335,7 @@ func TestRunInit_SudoInvalid(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--sudo", "bogus",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -295,7 +353,7 @@ func TestRunInit_ImagePathFixConflict(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--image", "node",
 		"--image-path-fix", "--no-image-path-fix",
 	})
@@ -316,7 +374,7 @@ func TestRunInit_ImagePathFixFlagAgainstNonLanguageImage(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--image", "ubuntu", "--image-version", "22.04",
 		"--image-path-fix",
 	})
@@ -534,7 +592,7 @@ func TestRunInit_PluginsFlagRejectsUnknown(t *testing.T) {
 
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "does-not-exist",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -555,7 +613,7 @@ func TestRunInit_YesNoDefaultPlugins(t *testing.T) {
 	t.Chdir(work)
 
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -608,7 +666,7 @@ func TestRunInit_PluginVersionsRejectsUnknownPlugin(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "go",
 		"--plugin-versions", "does-not-exist=1.0",
 	})
@@ -624,7 +682,7 @@ func TestRunInit_PluginVersionsRejectsNonVersionCapable(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "docker-cli",
 		"--plugin-versions", "docker-cli=1.0",
 	})
@@ -640,7 +698,7 @@ func TestRunInit_PluginVersionsRejectsMissingFromEnable(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "uv",
 		"--plugin-versions", "go=1.23.4",
 	})
@@ -657,7 +715,7 @@ func TestRunInit_ShellFlagWritesContainerShell(t *testing.T) {
 
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y", "--shell", "fish",
+		"--yes", "--service-name", "svc", "--username", "y", "--shell", "fish",
 	})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --shell fish: %v", err)
@@ -679,7 +737,7 @@ func TestRunInit_ShellFlagRejectsInvalid(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y", "--shell", "csh",
+		"--yes", "--service-name", "svc", "--username", "y", "--shell", "csh",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("--shell csh should be ErrUsage, got %v", err)
@@ -695,7 +753,7 @@ func TestRunInit_DefaultsShellToBash(t *testing.T) {
 	work := t.TempDir()
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -716,7 +774,7 @@ func TestRunInit_AliasBundlesFlagWritesShellAliases(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--alias-bundles", "git,ls",
 	})
 	if err := cmd.Execute(); err != nil {
@@ -747,7 +805,7 @@ func TestRunInit_NoAliasBundles_OmitsAliasesLine(t *testing.T) {
 	work := t.TempDir()
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -767,7 +825,7 @@ func TestRunInit_AliasBundlesFlagRejectsUnknown(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--alias-bundles", "k8s",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -782,7 +840,7 @@ func TestRunInit_PortsFlagWritesActiveBlock(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--ports", "3000:3000,5432:5432",
 	})
 	if err := cmd.Execute(); err != nil {
@@ -815,7 +873,7 @@ func TestRunInit_NoPorts_EmitsCommentedTemplate(t *testing.T) {
 	work := t.TempDir()
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -855,7 +913,7 @@ func TestRunInit_PortsFlagRejectsInvalid(t *testing.T) {
 			t.Chdir(work)
 			cmd := NewCommand(io.Discard, io.Discard)
 			cmd.SetArgs([]string{
-				"--yes", "--service-name", "x", "--username", "y",
+				"--yes", "--service-name", "svc", "--username", "y",
 				"--ports", tc.flag,
 			})
 			if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -995,5 +1053,196 @@ func TestRunInit_NpmrcSkelOtherContentForceOverwrites(t *testing.T) {
 	}
 	if string(body) != npmrcPrefixLine+"\n" {
 		t.Errorf("--force left skel file = %q", body)
+	}
+}
+
+func writeFileT(t *testing.T, p, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readFileT(t *testing.T, p string) string {
+	t.Helper()
+	body, err := os.ReadFile(p) //nolint:gosec // under t.TempDir
+	if err != nil {
+		t.Fatalf("read %s: %v", p, err)
+	}
+	return string(body)
+}
+
+// TestRunInit_ConfigTable pins init's decision for every pairing of a root
+// config (none / cocoon.toml / workspace.toml) and a .cocoon/ one, with and
+// without --force, from the root and from inside .cocoon/: where it writes,
+// "already exists" (usage), ErrTwoConfigs, or a non-file target. Seeded files
+// stay unchanged unless rewritten, no other config file appears, and nothing
+// (not even the skel) is written on a refusal, so Discover never ends up with
+// two config files after init.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_ConfigTable(t *testing.T) {
+	const (
+		rc = "cocoon.toml"
+		rw = "workspace.toml"
+		dc = ".cocoon/cocoon.toml"
+		dw = ".cocoon/workspace.toml"
+	)
+	type want struct {
+		write, exists, notFile string
+		two                    bool
+	}
+	cases := []struct {
+		name  string
+		seed  []string // config files; a trailing "/" seeds a directory
+		cwd   string
+		force bool
+		want  want
+	}{
+		{name: "none", want: want{write: rc}},
+		{name: "none force", force: true, want: want{write: rc}},
+		{name: "root cocoon", seed: []string{rc}, want: want{exists: rc}},
+		{name: "root cocoon force", seed: []string{rc}, force: true, want: want{write: rc}},
+		{name: "root workspace", seed: []string{rw}, want: want{write: rc}},
+		{name: "root workspace force", seed: []string{rw}, force: true, want: want{write: rc}},
+		{name: "dot cocoon", seed: []string{dc}, want: want{exists: dc}},
+		{name: "dot cocoon force", seed: []string{dc}, force: true, want: want{write: dc}},
+		{name: "dot workspace", seed: []string{dw}, want: want{exists: dw}},
+		{name: "dot workspace force", seed: []string{dw}, force: true, want: want{write: dw}},
+		{name: "root cocoon + dot cocoon", seed: []string{rc, dc}, want: want{two: true}},
+		{name: "root cocoon + dot cocoon force", seed: []string{rc, dc}, force: true, want: want{two: true}},
+		{name: "root cocoon + dot workspace force", seed: []string{rc, dw}, force: true, want: want{two: true}},
+		{name: "root workspace + dot cocoon", seed: []string{rw, dc}, want: want{two: true}},
+		{name: "root workspace + dot workspace force", seed: []string{rw, dw}, force: true, want: want{two: true}},
+		{name: "in .cocoon: none", cwd: ".cocoon", want: want{write: dc}},
+		{name: "in .cocoon: root cocoon", seed: []string{rc}, cwd: ".cocoon", want: want{exists: rc}},
+		{name: "in .cocoon: root cocoon force", seed: []string{rc}, cwd: ".cocoon", force: true, want: want{write: rc}},
+		{name: "in .cocoon: root workspace", seed: []string{rw}, cwd: ".cocoon", want: want{exists: rw}},
+		{name: "in .cocoon: root workspace force", seed: []string{rw}, cwd: ".cocoon", force: true, want: want{write: rw}},
+		{name: "in .cocoon: dot cocoon force", seed: []string{dc}, cwd: ".cocoon", force: true, want: want{write: dc}},
+		{name: "in .cocoon: both force", seed: []string{rc, dc}, cwd: ".cocoon", force: true, want: want{two: true}},
+		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{write: rc}},
+		{name: "in .cocoon: dot cocoon is a directory", seed: []string{dc + "/"}, cwd: ".cocoon", force: true, want: want{notFile: dc}},
+		{name: "root cocoon is a directory", seed: []string{rc + "/"}, force: true, want: want{notFile: rc}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pinEnglish(t)
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+				t.Fatal(err)
+			}
+			seeded := map[string]bool{}
+			for _, s := range tc.seed {
+				if strings.HasSuffix(s, "/") {
+					if err := os.MkdirAll(filepath.Join(root, s), 0o755); err != nil { //nolint:gosec // under t.TempDir
+						t.Fatal(err)
+					}
+					continue
+				}
+				writeFileT(t, filepath.Join(root, s), "# seed\n")
+				seeded[s] = true
+			}
+			t.Chdir(filepath.Join(root, tc.cwd))
+			args := []string{"--yes", "--service-name", "newapp", "--username", "dev", "--image", "node", "--image-version", "22"}
+			if tc.force {
+				args = append(args, "--force")
+			}
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs(args)
+			err := cmd.Execute()
+			switch {
+			case tc.want.write != "":
+				if err != nil {
+					t.Fatalf("init: %v", err)
+				}
+			case tc.want.exists != "":
+				if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), filepath.Join(root, tc.want.exists)) {
+					t.Fatalf("err = %v, want ErrUsage naming %s", err, tc.want.exists)
+				}
+			case tc.want.notFile != "":
+				if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "not a regular file") {
+					t.Fatalf("err = %v, want ErrUsage: not a regular file", err)
+				}
+			case tc.want.two:
+				if !errors.Is(err, config.ErrTwoConfigs) || !errors.Is(err, clihelpers.ErrFailure) {
+					t.Fatalf("err = %v, want ErrTwoConfigs as ErrFailure", err)
+				}
+			}
+			for _, rel := range []string{rc, rw, dc, dw} {
+				p := filepath.Join(root, rel)
+				body, readErr := os.ReadFile(p) //nolint:gosec // under t.TempDir
+				switch {
+				case rel == tc.want.write:
+					if !strings.Contains(string(body), `service_name = "newapp"`) {
+						t.Errorf("%s not written: %q (%v)", rel, body, readErr)
+					}
+				case seeded[rel]:
+					if string(body) != "# seed\n" {
+						t.Errorf("%s changed: %q (%v)", rel, body, readErr)
+					}
+				case os.IsNotExist(readErr):
+				default:
+					var pe *fs.PathError
+					if !errors.As(readErr, &pe) { // a seeded directory reads as an error
+						t.Errorf("%s created: %q", rel, body)
+					}
+				}
+			}
+			_, skelErr := os.Stat(filepath.Join(root, ".cocoon", "skel", "npmrc"))
+			if wrote := tc.want.write != ""; wrote == os.IsNotExist(skelErr) {
+				t.Errorf("skel written = %v, want %v", !os.IsNotExist(skelErr), wrote)
+			}
+		})
+	}
+}
+
+// TestSeedSudoPasswordIfRequested_DotCocoonRoot pins that .env.local goes to
+// <root>/.devcontainer for a config file in <root>/.cocoon/, as gen reads it.
+//
+//nolint:paralleltest // shares the process-wide catalog detection with init tests.
+func TestSeedSudoPasswordIfRequested_DotCocoonRoot(t *testing.T) {
+	root := t.TempDir()
+	ans := initAnswers{Sudo: config.SudoModePassword, SudoPassword: "pw"}
+	cfg := filepath.Join(root, ".cocoon", "cocoon.toml")
+	if err := seedSudoPasswordIfRequested(cfg, ans, logx.New(io.Discard, io.Discard), i18n.New(i18n.LangEN)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFileT(t, filepath.Join(root, ".devcontainer", ".env.local")); !strings.Contains(got, "=pw") {
+		t.Errorf(".env.local = %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".cocoon", ".devcontainer")); !os.IsNotExist(err) {
+		t.Errorf(".cocoon/.devcontainer exists (err = %v)", err)
+	}
+}
+
+// TestRunInit_InDotCocoonWritesSkelUnderRoot pins that init run inside a
+// directory named .cocoon writes the config there and the skel file relative
+// to the project root (<root>/.cocoon/skel/npmrc, where gen's build context
+// reads it), not under .cocoon/.cocoon/.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_InDotCocoonWritesSkelUnderRoot(t *testing.T) {
+	pinEnglish(t)
+	root := t.TempDir()
+	dotDir := filepath.Join(root, ".cocoon")
+	if err := os.MkdirAll(dotDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+		t.Fatal(err)
+	}
+	t.Chdir(dotDir)
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{"--yes", "--service-name", "app", "--username", "dev", "--image", "node", "--image-version", "22"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if body := readFileT(t, filepath.Join(dotDir, "cocoon.toml")); !strings.Contains(body, `source = ".cocoon/skel/npmrc"`) {
+		t.Fatalf("cocoon.toml lacks the skel entry:\n%s", body)
+	}
+	readFileT(t, filepath.Join(root, ".cocoon", "skel", "npmrc"))
+	if _, err := os.Stat(filepath.Join(dotDir, ".cocoon")); !os.IsNotExist(err) {
+		t.Errorf(".cocoon/.cocoon exists (err = %v)", err)
 	}
 }

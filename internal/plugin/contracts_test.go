@@ -265,6 +265,23 @@ func TestPluginContracts(t *testing.T) {
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
 		{
+			id: "fnm", name: "fnm",
+			requiresRoot: false, versionCapable: true, firstVolume: "fnm",
+			mustContain: []string{
+				"github.com/Schniz/fnm/releases/download", "fnm-linux.zip", "fnm-arm64.zip",
+				"sha256sum -c -", "tlsv1.2", "retry 3", "dpkg --print-architecture",
+				"libatomic1", `FNM_DIR = "/home/${USERNAME}/.fnm"`,
+				// node for shells that read no rc file
+				"/home/${USERNAME}/.fnm/aliases/default/bin",
+				`"$RC_FILE"`, "LOGIN_SHELL", "fnm env --use-on-cd --shell",
+				// per-shell symlinks stay out of the ~/.local volume
+				"(XDG_RUNTIME_DIR=/tmp", "env XDG_RUNTIME_DIR=/tmp",
+				// bash and zsh cache where they found node; drop it after each fnm
+				`fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }`,
+			},
+			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+		},
+		{
 			id: "go", name: "Go",
 			requiresRoot: true, versionCapable: true, firstVolume: "go",
 			mustContain: []string{"go.dev", "dl.google.com/go", ".sha256", "retry 3", "GOPATH", "tlsv1.2"},
@@ -322,6 +339,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"nodejs.org/dist", "NODE_ARCH", "sha256sum -c -", "SHASUMS256.txt",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
+				"libatomic1", "/usr/local/node/bin/node --version",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},

@@ -80,10 +80,8 @@ type WorkspaceSpec struct {
 	// Dir overrides the in-container workdir parent directory under
 	// /home/<user>/. Empty falls back to "workspace". Multi-segment paths
 	// (e.g. "work/myproject") are accepted so callers can match a host
-	// path layout that tools like AWS SAM expect. Validation lives in
-	// rxWorkspaceDir plus a per-segment check; together they reject
-	// absolute paths, "." and ".." segments, and any non-portable filename
-	// character.
+	// path layout that tools like AWS SAM expect. Validated by
+	// RelPathProblem.
 	Dir string `toml:"dir,omitempty"`
 
 	// DevContainer toggles emission of .devcontainer/devcontainer.json.
@@ -460,7 +458,7 @@ type PluginsSpec struct {
 // it is nil when no extra keys are set. ExtraArrays is the subset of those
 // keys the config file wrote as a TOML array: the array is already joined
 // into Extra here, but the plugin manifest is not available at load time, so
-// the generator uses this set to reject an array on a knob the plugin did not
+// plugin.CheckSettings uses this set to reject an array on a knob the plugin did not
 // declare with list = true.
 type PluginVersionOverride struct {
 	Spec          string
@@ -556,8 +554,8 @@ type Mount struct {
 }
 
 // HomeFilesSpec declares single files under $HOME to persist across container
-// rebuilds. Per-segment characters are restricted to [A-Za-z0-9._-] because
-// the path flows verbatim into the generated initializeCommand shell snippet
+// rebuilds. Each path keeps RelPathProblem's rule (segments of [A-Za-z0-9._+-])
+// because it flows verbatim into the generated initializeCommand shell snippet
 // (run under /bin/sh), so anything shell-special — $, backticks, ; & | < > * ? !,
 // quotes, backslashes, whitespace — would let a repo-provided config file
 // inject commands into the host shell. `cocoon gen` and the generated
@@ -632,7 +630,7 @@ type Devcontainer map[string]any
 //   - Folders: inline-table array of {path, name}. name is optional and
 //     defaults to the basename of the resolved path. path supports "~"
 //     home expansion and is relativized against the directory the
-//     .code-workspace file is written to (the config file's directory by
+//     .code-workspace file is written to (the project root by
 //     default, or `cocoon gen workspace --output <dir>` when set).
 //   - Settings: VS Code workspace "settings" object, passed through verbatim
 //     as JSON. Empty map is elided from the output.

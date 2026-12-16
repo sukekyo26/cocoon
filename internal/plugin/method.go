@@ -48,3 +48,19 @@ func ResolveMethod(p *Plugin, id string, methods map[string]string) (string, err
 	}
 	return p.Install.DefaultMethod, nil
 }
+
+// MethodVerifiesByChecksum reports whether the selected install method
+// category consumes the $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair. Only binary
+// and archive download a discrete asset and run sha256sum -c; installer (pipes
+// an upstream installer script) and apt (apt-get) verify by other means and
+// ignore the variables. An empty method (legacy single-install.sh plugin) or
+// any custom category is treated as checksum-capable to preserve existing
+// behavior.
+func MethodVerifiesByChecksum(method string) bool {
+	switch method {
+	case "installer", "apt":
+		return false
+	default:
+		return true
+	}
+}

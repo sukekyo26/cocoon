@@ -5,13 +5,19 @@ import (
 	"fmt"
 	"maps"
 	"net"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
 )
 
+// ServiceNamePattern is the shape of `[container] service_name`. Two characters
+// at least: it becomes the compose container_name, which compose refuses at one.
+const ServiceNamePattern = `^[a-z][a-z0-9_-]+$`
+
 var (
-	rxServiceName  = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+	rxServiceName  = regexp.MustCompile(ServiceNamePattern)
+	rxSidecarName  = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxUsername     = regexp.MustCompile(`^[a-z_][a-z0-9_-]*$`)
 	rxPluginID     = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	rxPluginMethod = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
@@ -26,23 +32,24 @@ var (
 	// The ${...} forms the Dockerfile ENV documents; anything else (an
 	// unclosed brace, ${1}, ${X#y}) fails the build with "unsupported modifier".
 	rxEnvBraceRef = regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*(?::[-+][^}]*)?\}`)
-	// rxHomeFilesSegment: each path segment of a [home_files].files entry
-	// must consist only of POSIX portable filename chars (letters,
-	// digits, dot, hyphen, underscore). home_files paths flow into the
-	// generated initializeCommand as raw shell snippets (cocoon gen / VS
-	// Code run them with /bin/sh), so anything with shell-special meaning
-	// — $, backticks, ; & | < > ( ) * ? ! [ ] { } ~, quotes, backslashes,
-	// whitespace, newlines — would let a repo-provided config file
-	// inject commands into the host shell. Strict whitelist > best-effort
-	// blacklist.
-	rxHomeFilesSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-	rxLang             = regexp.MustCompile(`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`)
-	rxAbsolutePath     = regexp.MustCompile(`^/`)
+	// rxPathSegment: a segment of a relative path (RelPathProblem). The path
+	// goes unquoted into the Dockerfile COPY line, the docker-compose volume
+	// spec and the initializeCommand host shell, where $, wildcards, quotes,
+	// whitespace, ~ and : change its meaning. Whitelist > blacklist.
+	rxPathSegment  = regexp.MustCompile(`^[A-Za-z0-9._+-]+$`)
+	rxLang         = regexp.MustCompile(`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`)
+	rxAbsolutePath = regexp.MustCompile(`^/`)
 	// rxContainerPathSegment: a container path goes unquoted into the
 	// generated Dockerfile RUN and ENV lines and the docker-compose volume
 	// spec, where a quote, backtick, `$`, `:`, `;`, whitespace or newline
 	// changes its meaning. Whitelist > blacklist.
 	rxContainerPathSegment = regexp.MustCompile(`^(?:\$\{USERNAME\}|[A-Za-z0-9._+-])+$`)
+	// A [volumes] key goes bare in front of the compose short volume syntax,
+	// where a leading . makes it a host path. The volume Docker creates is
+	// <project>_<service>_<key>, so a leading _ or - is fine.
+	rxVolumeKey = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*$`)
+	// A sidecar volume is named <sidecar>_<key>, so its key may start with a dot.
+	rxSidecarVolumeKey = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	// rxHostname matches an RFC 1123-style hostname: dot-joined labels,
 	// each label 1+ alnum chars (hyphen allowed inside but not at the
 	// start/end). Underscores and consecutive dots (a..b) are rejected.
@@ -85,17 +92,6 @@ var (
 	// lowercase hex characters (a raw sha256 digest), matching the form
 	// cocoon.lock records and sha256sum -c expects.
 	rxSha256 = regexp.MustCompile(`^[a-f0-9]{64}$`)
-	// rxWorkspaceDir validates [workspace].dir: one or more portable filename
-	// segments joined by `/`. Each segment uses the same POSIX portable
-	// charset rxHomeFilesSegment uses so the value can flow into Dockerfile
-	// WORKDIR / docker-compose mount targets / docker-entrypoint.sh chown
-	// loops without shell-special characters reaching those contexts. The
-	// regex rejects absolute paths (leading `/`), trailing slashes, and
-	// empty segments, but `.` and `..` slip through it because both consist
-	// of charset chars — IsValidWorkspaceDir / WorkspaceSpec.validate strip
-	// those with an explicit per-segment check so the field stays relative
-	// to /home/<user>/ and cannot encode container-escape paths.
-	rxWorkspaceDir = regexp.MustCompile(`^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$`)
 	// rxCodeWorkspaceName validates [code_workspace].name: a single portable
 	// filename segment used verbatim as the output file basename
 	// (<name>.code-workspace). Slash, backslash, colon, and whitespace are
@@ -120,18 +116,9 @@ func IsValidPluginID(id string) bool {
 }
 
 // IsValidWorkspaceDir lets `cocoon init` reject bad [workspace].dir input
-// before the toml is written. Mirrors WorkspaceSpec.validate's two-step
-// check (charset + "no `.`/`..` segment").
+// before the toml is written, by the rule WorkspaceSpec.validate applies.
 func IsValidWorkspaceDir(s string) bool {
-	if !rxWorkspaceDir.MatchString(s) {
-		return false
-	}
-	for _, seg := range strings.Split(s, "/") {
-		if seg == "." || seg == ".." {
-			return false
-		}
-	}
-	return true
+	return RelPathProblem(s) == ""
 }
 
 // IsValidMountRoot reports whether s is an accepted [workspace].mount_root:
@@ -202,7 +189,7 @@ func (a *Accumulator) At(seg ...string) *Accumulator {
 // language at the CLI boundary (config.ValidationError.Localize).
 func (a *Accumulator) AddCode(code string, args []any, seg ...string) {
 	a.ensure()
-	*a.errs = append(*a.errs, FieldError{Loc: a.loc(seg), Code: code, Args: args, Message: ""})
+	*a.errs = append(*a.errs, FieldError{Loc: a.loc(seg), Code: code, Args: args})
 }
 
 // loc builds the absolute location path base+seg.
@@ -234,6 +221,36 @@ func (w *Workspace) Validate(path string) error {
 	return &ValidationError{Path: path, Errors: errs}
 }
 
+// validateVolumes checks each [volumes] value: a container path below the
+// home, as a named volume takes the image's files only while it is empty. A
+// path error or an invalid username (already reported) skips the home check.
+func (w *Workspace) validateVolumes(a *Accumulator) {
+	user := w.Container.Username
+	userOK := rxUsername.MatchString(user)
+	for _, k := range slices.Sorted(maps.Keys(w.Volumes)) {
+		v := w.Volumes[k]
+		if code := ContainerPathProblem(v); code != "" {
+			a.AddCode(code, []any{v}, k)
+			continue
+		}
+		if userOK && !BelowHome(v, user) {
+			a.AddCode("err_field_volume_outside_home", []any{v, user}, k)
+		}
+	}
+}
+
+// ExpandUsername replaces the ${USERNAME} placeholder of a container path with
+// user. Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
+func ExpandUsername(p, user string) string {
+	return strings.ReplaceAll(p, "${USERNAME}", user)
+}
+
+// BelowHome reports whether container path p, with ${USERNAME} expanded to
+// user and cleaned, is a dir below /home/<user> (not the home itself).
+func BelowHome(p, user string) bool {
+	return strings.HasPrefix(path.Clean(ExpandUsername(p, user)), "/home/"+user+"/")
+}
+
 // ContainerPathProblem returns the error code of the first rule a container
 // path breaks, or "" when it keeps them all: absolute, one / between
 // segments (a single trailing / is fine), each segment of
@@ -244,21 +261,66 @@ func ContainerPathProblem(p string) string {
 	if !strings.HasPrefix(p, "/") {
 		return "err_field_container_path_absolute"
 	}
-	for _, seg := range strings.Split(strings.TrimSuffix(p[1:], "/"), "/") {
+	return [...]string{
+		segOK:      "",
+		segEmpty:   "err_field_container_path_empty_segment",
+		segCharset: "err_field_container_path_charset",
+		segDot:     "err_field_container_path_dot_segment",
+	}[firstSegFault(strings.TrimSuffix(p[1:], "/"), rxContainerPathSegment)]
+}
+
+// RelPathProblem returns the error code of the first rule a relative path
+// breaks, or "" when it keeps them all: not empty, no leading /, one /
+// between segments (no trailing /), each segment of rxPathSegment, and no
+// "." or ".." segment. The code's message takes the path as its one argument.
+func RelPathProblem(p string) string {
+	switch {
+	case p == "":
+		return "err_field_rel_path_empty"
+	case strings.HasPrefix(p, "/"):
+		return "err_field_rel_path_absolute"
+	}
+	return [...]string{
+		segOK:      "",
+		segEmpty:   "err_field_rel_path_empty_segment",
+		segCharset: "err_field_rel_path_charset",
+		segDot:     "err_field_rel_path_dot_segment",
+	}[firstSegFault(p, rxPathSegment)]
+}
+
+type segFault int
+
+const (
+	segOK segFault = iota
+	segEmpty
+	segCharset
+	segDot
+)
+
+// firstSegFault reports the first fault among the /-joined segments of rel,
+// checked in the order empty, charset, then "." / "..".
+func firstSegFault(rel string, rx *regexp.Regexp) segFault {
+	for _, seg := range strings.Split(rel, "/") {
 		switch {
 		case seg == "":
-			return "err_field_container_path_empty_segment"
-		case !rxContainerPathSegment.MatchString(seg):
-			return "err_field_container_path_charset"
+			return segEmpty
+		case !rx.MatchString(seg):
+			return segCharset
 		case seg == "." || seg == "..":
-			return "err_field_container_path_dot_segment"
+			return segDot
 		}
 	}
-	return ""
+	return segOK
 }
 
 func checkContainerPath(a *Accumulator, p string, seg ...string) {
 	if code := ContainerPathProblem(p); code != "" {
+		a.AddCode(code, []any{p}, seg...)
+	}
+}
+
+func checkRelPath(a *Accumulator, p string, seg ...string) {
+	if code := RelPathProblem(p); code != "" {
 		a.AddCode(code, []any{p}, seg...)
 	}
 }
@@ -277,7 +339,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Ports != nil {
 		w.Ports.validate(a.At("ports"))
 	}
-	CheckMapKeys(a.At("env"), w.Env, rxEnvKey)
+	CheckContainerEnvKeys(a.At("env"), tableEnv, w.Env, rxEnvKey)
 	if w.Apt != nil {
 		w.Apt.validate(a.At("apt"))
 	}
@@ -287,9 +349,8 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Certificates != nil {
 		w.Certificates.validate(a.At("certificates"))
 	}
-	for _, k := range slices.Sorted(maps.Keys(w.Volumes)) {
-		checkContainerPath(a.At("volumes"), w.Volumes[k], k)
-	}
+	CheckMapKeys(a.At("volumes"), w.Volumes, rxVolumeKey)
+	w.validateVolumes(a.At("volumes"))
 	for i, m := range w.Mounts {
 		m.validate(a.At("mounts", fmt.Sprintf("%d", i)))
 	}
@@ -355,21 +416,8 @@ func (w *WorkspaceSpec) validate(a *Accumulator) {
 	if !IsValidMountRoot(w.MountRoot) {
 		a.AddCode("err_field_mount_root_invalid", nil, "mount_root")
 	}
-	if w.Dir == "" {
-		return
-	}
-	if !rxWorkspaceDir.MatchString(w.Dir) {
-		a.AddCode("err_field_dir_charset", nil, "dir")
-		return
-	}
-	// Each segment matches [A-Za-z0-9._-]+ so "." and ".." sneak through the
-	// regex — reject them explicitly to keep dir relative and inside the
-	// container home.
-	for _, seg := range strings.Split(w.Dir, "/") {
-		if seg == "." || seg == ".." {
-			a.AddCode("err_field_dir_dot_dotdot_segments", nil, "dir")
-			return
-		}
+	if w.Dir != "" {
+		checkRelPath(a, w.Dir, "dir")
 	}
 }
 
@@ -617,44 +665,15 @@ func (w *Workspace) validatePasswordSudoVsNoNewPrivileges(a *Accumulator) {
 	}
 }
 
+// checkSkelPath adds the leading - rule to RelPathProblem: COPY would read
+// such an argument as a flag.
 func checkSkelPath(a *Accumulator, p string) {
 	switch {
-	case p == "":
-		a.AddCode("err_field_skel_path_empty", nil)
-	case strings.HasPrefix(p, "/"):
-		a.AddCode("err_field_skel_path_relative", nil)
-	case strings.HasPrefix(p, "~"):
-		a.AddCode("err_field_skel_path_tilde", nil)
+	case RelPathProblem(p) != "":
+		checkRelPath(a, p)
 	case strings.HasPrefix(p, "-"):
 		a.AddCode("err_field_skel_path_dash", nil)
-	case strings.Contains(p, ":"):
-		a.AddCode("err_field_skel_path_colon", nil)
-	case containsWhitespaceOrCtrl(p):
-		a.AddCode("err_field_skel_path_whitespace", nil)
-	default:
-		for _, seg := range strings.Split(p, "/") {
-			if seg == ".." {
-				a.AddCode("err_field_skel_path_dotdot_segments", nil)
-				return
-			}
-			if seg == "" {
-				a.AddCode("err_field_skel_path_empty_segments", nil)
-				return
-			}
-		}
 	}
-}
-
-// containsWhitespaceOrCtrl defends the generated Dockerfile COPY line
-// against arguments that would split tokens, inject newlines, or otherwise
-// change the parser's view of the directive.
-func containsWhitespaceOrCtrl(s string) bool {
-	for _, r := range s {
-		if r <= 0x20 || r == 0x7f {
-			return true
-		}
-	}
-	return false
 }
 
 // UnsafeExtraVersionRune reports the first rune in s that would break or
@@ -830,7 +849,7 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 		}
 	}
 	CheckMapKeys(a.At("aliases"), s.Aliases, rxAliasKey)
-	CheckMapKeys(a.At("env"), s.Env, rxShellEnvKey)
+	CheckContainerEnvKeys(a.At("env"), tableShellEnv, s.Env, rxShellEnvKey)
 	// Values flow verbatim into the Dockerfile heredoc that writes the shell
 	// rc (shellrc.RenderDockerfileBlock). $ / backtick stay legal so $HOME and
 	// $(cmd) expand, but an embedded newline would let the value forge a
@@ -840,14 +859,69 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 	CheckMapValues(a.At("env"), s.Env, "\n\r", shellValueHazard)
 }
 
-// EnvKeyReserved reports whether k cannot be a key of an env table that
-// becomes a Dockerfile ENV ([container.env] and a plugin's [install.env]):
-// HOME and USER belong to the container user, and COCOON_* and USERNAME are
-// set by cocoon. USERNAME is the Dockerfile ARG that the USER, WORKDIR and
-// RUN steps after those ENV lines read, and an ENV of the same name would
-// win over it.
+// EnvKeyReserved reports whether k is a name cocoon or the container user
+// sets, which no table that becomes the container's environment may set:
+// HOME and USER belong to the container user, and COCOON_*, USERNAME and
+// CONTAINER_SERVICE_NAME are set by cocoon. USERNAME is also the Dockerfile
+// ARG that the USER, WORKDIR and RUN steps after an ENV line read, and an ENV
+// of the same name would win over it.
 func EnvKeyReserved(k string) bool {
-	return k == "HOME" || k == "USER" || k == "USERNAME" || strings.HasPrefix(k, "COCOON_")
+	return k == "HOME" || k == "USER" || k == "USERNAME" || k == "CONTAINER_SERVICE_NAME" ||
+		strings.HasPrefix(k, "COCOON_")
+}
+
+// EnvKeyCompose reports whether docker compose reads k from its environment
+// (COMPOSE_*): a value set in the container reaches every docker compose run
+// there, and another project started from inside would take it as its own.
+func EnvKeyCompose(k string) bool {
+	return strings.HasPrefix(k, "COMPOSE_")
+}
+
+// envKeyLocale reports whether k is a name [locale] sets for the whole
+// container: TZ, or a name libc picks the language from.
+func envKeyLocale(k string) bool {
+	return k == "TZ" || k == "LANG" || k == "LANGUAGE" || strings.HasPrefix(k, "LC_")
+}
+
+// The tables containerEnvKeyIssue treats apart from the others.
+const (
+	tableEnv      = "[env]"
+	tableShellEnv = "[container.shell.env]"
+)
+
+// containerEnvKeyIssue returns the code and args of the first rule k breaks as
+// a key of table, a table that becomes the container's environment, or "" when
+// it breaks none. A key of the wrong shape gets only the shape error.
+// [container.shell.env] may set the [locale] names: it changes only the user's
+// shells, so it is where one overrides them. PATH is refused in [env] alone:
+// compose expands a $PATH there to the host's, so no value keeps the image's.
+func containerEnvKeyIssue(k, table string, rx *regexp.Regexp) (string, []any) {
+	switch {
+	case !rx.MatchString(k):
+		return "err_field_map_key_pattern", []any{rx.String()}
+	case EnvKeyReserved(k):
+		return "err_field_env_key_reserved", []any{k, table}
+	case EnvKeyCompose(k):
+		return "err_field_env_key_compose", []any{k, table}
+	case table != tableShellEnv && envKeyLocale(k):
+		return "err_field_env_key_locale", []any{k, table}
+	case table == tableEnv && k == "PATH":
+		return "err_field_env_path", nil
+	}
+	return "", nil
+}
+
+// CheckContainerEnvKeys records one error per key of env, a table that
+// becomes the container's environment ([env], [container.env],
+// [container.shell.env], a plugin's [install.env]), in sorted key order: a key
+// not matching rx, a name cocoon or the container user sets, a COMPOSE_* name,
+// a name [locale] sets (not in [container.shell.env]), or PATH in [env].
+func CheckContainerEnvKeys(a *Accumulator, table string, env map[string]string, rx *regexp.Regexp) {
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		if code, args := containerEnvKeyIssue(k, table, rx); code != "" {
+			a.AddCode(code, args, k)
+		}
+	}
 }
 
 // validateContainerEnv checks [container.env], whose values land quoted in a
@@ -856,13 +930,13 @@ func EnvKeyReserved(k string) bool {
 func validateContainerEnv(a *Accumulator, env map[string]string) {
 	const hazard = "the value is written inside a double-quoted Dockerfile ENV, and the build rejects control characters"
 	for _, k := range slices.Sorted(maps.Keys(env)) {
+		if code, args := containerEnvKeyIssue(k, "[container.env]", rxEnvKey); code != "" {
+			a.AddCode(code, args, k)
+			continue
+		}
 		v := env[k]
 		bad := strings.IndexFunc(v, envUnsafeRune)
 		switch {
-		case !rxEnvKey.MatchString(k):
-			a.AddCode("err_field_map_key_pattern", []any{rxEnvKey.String()}, k)
-		case EnvKeyReserved(k):
-			a.AddCode("err_field_container_env_key_reserved", []any{k}, k)
 		case bad >= 0:
 			a.AddCode("err_field_map_value_unsafe_char", []any{rune(v[bad]), hazard}, k)
 		case rxEnvRuntimeVar.MatchString(v):
@@ -932,19 +1006,19 @@ func ParseVersionSpec(s string) (PluginVersionOverride, error) {
 	t := strings.TrimSpace(s)
 	switch {
 	case t == "":
-		return PluginVersionOverride{}, ErrVersionSpecEmpty //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, ErrVersionSpecEmpty
 	case t == VersionSpecLatest || t == "*":
-		return PluginVersionOverride{Spec: VersionSpecLatest}, nil //nolint:exhaustruct // latest leaves Pin/Extra zero
+		return PluginVersionOverride{Spec: VersionSpecLatest}, nil //nolint:exhaustruct_v5 // latest leaves Pin/Extra zero
 	case hasRangeOperator(t):
-		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecRange) //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecRange)
 	case t[0] == '=':
 		v := t[1:]
 		if !rxImageVersion.MatchString(v) {
-			return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecCharset) //nolint:exhaustruct // error path
+			return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecCharset)
 		}
-		return PluginVersionOverride{Spec: "=" + v, Pin: v}, nil //nolint:exhaustruct // checksums/extra filled by caller
+		return PluginVersionOverride{Spec: "=" + v, Pin: v}, nil //nolint:exhaustruct_v5 // checksums/extra filled by caller
 	default:
-		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecBare) //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecBare)
 	}
 }
 
@@ -969,26 +1043,37 @@ func (p *PluginsSpec) validate(a *Accumulator) {
 	if HasDuplicates(p.Enable) {
 		a.AddCode("err_field_plugins_enable_duplicate_entries", nil, "enable")
 	}
-	// Enable entries (id + optional "=<version>"/"latest" constraint) and the
-	// [plugins.options] table are parsed and validated in materializePlugins
-	// before validate runs; by the time we get here Enable holds clean ids and
-	// checksums live in cocoon.lock, not the config file.
-	// Sort plugin ids so ValidationError.Error()'s "first error"
-	// summary stays stable across runs (map iteration is randomised).
-	methodIDs := slices.Sorted(maps.Keys(p.Methods))
-	for _, id := range methodIDs {
+	// Enable entries and the [plugins.options] table are parsed in
+	// materializePlugins before validate runs, so Enable holds clean ids here.
+	// This is the one place [plugins.methods] and [plugins.options] keys are
+	// checked against those ids. Ids are sorted so ValidationError.Error()'s
+	// "first error" summary stays stable (map iteration is randomised).
+	enabled := make(map[string]struct{}, len(p.Enable))
+	for _, id := range p.Enable {
+		enabled[id] = struct{}{}
+	}
+	for _, id := range slices.Sorted(maps.Keys(p.Methods)) {
 		method := p.Methods[id]
 		if !rxPluginID.MatchString(id) {
 			a.AddCode("err_field_plugin_id_pattern", []any{rxPluginID.String()}, "methods", id)
+		} else if _, ok := enabled[id]; !ok {
+			a.AddCode("err_field_plugins_not_enabled", []any{id}, "methods", id)
 		}
 		if !rxPluginMethod.MatchString(method) {
 			a.AddCode("err_field_plugin_method_pattern", []any{rxPluginMethod.String()}, "methods", id)
 		}
 	}
+	// Versions is seeded from enable and [plugins.options], so a key missing
+	// from Enable can only come from [plugins.options].
+	for _, id := range slices.Sorted(maps.Keys(p.Versions)) {
+		if _, ok := enabled[id]; !ok {
+			a.AddCode("err_field_plugins_not_enabled", []any{id}, "options", id)
+		}
+	}
 }
 
 func (p *PortsSpec) validate(a *Accumulator) {
-	validatePortsForward(a, p.Forward)
+	validateComposePorts(a.At("forward"), p.Forward)
 }
 
 func (s *AptSpec) validate(a *Accumulator) {
@@ -1120,21 +1205,70 @@ func (l *LocaleSpec) validate(a *Accumulator) {
 func (*CertificatesSpec) validate(_ *Accumulator) {}
 
 func (m *Mount) validate(a *Accumulator) {
-	if m.Source == "" {
-		a.AddCode("err_field_source_empty", nil, "source")
-	}
-	checkContainerPath(a, m.Target, "target")
+	validateMount(a, m.Source, m.Target)
 }
 
-// rxHomeFilesSegmentPath guards the shell-character whitelist. Empty / `..`
-// segments are caught upstream by dedicated checks.
-func rxHomeFilesSegmentPath(p string) bool {
-	for _, seg := range strings.Split(p, "/") {
-		if !rxHomeFilesSegment.MatchString(seg) {
-			return false
+// validateMount checks a bind mount that goes into the compose short syntax
+// "<source>:<target>": a : in source ends the host path early, and a source
+// that does not start like a path (/, ., ~, or a ${…} / $NAME the docs let
+// compose expand) is read as a volume name. Compose expands before it splits,
+// so a : or a start that an expansion brings in is left to the user.
+func validateMount(a *Accumulator, source, target string) {
+	switch {
+	case source == "":
+		a.AddCode("err_field_source_empty", nil, "source")
+	case colonOutsideInterpolation(source):
+		a.AddCode("err_field_mount_source_colon", []any{source}, "source")
+	case !strings.ContainsAny(source[:1], "/.~$") || strings.HasPrefix(source, "$$"):
+		a.AddCode("err_field_mount_source_not_path", []any{source, source}, "source")
+	}
+	checkContainerPath(a, target, "target")
+}
+
+// colonOutsideInterpolation reports a : that docker compose keeps literally:
+// one outside ${…} (nested braces counted) and $NAME. $$ is a literal $, and
+// an unclosed ${ is literal text to its end.
+func colonOutsideInterpolation(s string) bool {
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == ':':
+			return true
+		case s[i] != '$' || i+1 == len(s):
+		case s[i+1] == '$':
+			i++
+		case s[i+1] == '{':
+			if end := closingBrace(s, i+2); end >= 0 {
+				i = end
+			}
+		default:
+			for i+1 < len(s) && isEnvNameByte(s[i+1]) {
+				i++
+			}
 		}
 	}
-	return true
+	return false
+}
+
+// closingBrace returns the index of the } that closes a ${ whose body starts
+// at from, or -1 when it is not closed.
+func closingBrace(s string, from int) int {
+	depth := 1
+	for j := from; j < len(s); j++ {
+		switch {
+		case s[j] == '{' && s[j-1] == '$':
+			depth++
+		case s[j] == '}':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		}
+	}
+	return -1
+}
+
+func isEnvNameByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }
 
 func (h *HomeFilesSpec) validate(a *Accumulator) {
@@ -1143,37 +1277,11 @@ func (h *HomeFilesSpec) validate(a *Accumulator) {
 	}
 	for i, p := range h.Files {
 		idx := fmt.Sprintf("%d", i)
-		switch {
-		case p == "":
-			a.AddCode("err_field_home_files_entry_empty", nil, "files", idx)
-		case strings.HasPrefix(p, "/"):
-			a.AddCode("err_field_home_files_entry_leading_slash", nil, "files", idx)
-		case strings.HasPrefix(p, "~"):
-			a.AddCode("err_field_home_files_entry_tilde", nil, "files", idx)
-		case strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../"):
-			a.AddCode("err_field_home_files_entry_dot_prefix", nil, "files", idx)
-		case strings.Contains(p, ":"):
-			a.AddCode("err_field_home_files_entry_colon", nil, "files", idx)
-		case strings.HasSuffix(p, "/"):
+		if p != "" && strings.HasSuffix(p, "/") {
 			a.AddCode("err_field_home_files_entry_trailing_slash", nil, "files", idx)
-		default:
-			rejected := false
-			for _, seg := range strings.Split(p, "/") {
-				if seg == ".." {
-					a.AddCode("err_field_home_files_entry_dotdot_segments", nil, "files", idx)
-					rejected = true
-					break
-				}
-				if seg == "" {
-					a.AddCode("err_field_home_files_entry_empty_segments", nil, "files", idx)
-					rejected = true
-					break
-				}
-			}
-			if !rejected && !rxHomeFilesSegmentPath(p) {
-				a.AddCode("err_field_home_files_entry_charset", nil, "files", idx)
-			}
+			continue
 		}
+		checkRelPath(a, p, "files", idx)
 	}
 }
 
@@ -1188,8 +1296,8 @@ func (w *Workspace) validateServices(a *Accumulator) {
 	}
 	for name, spec := range w.Services {
 		scope := a.At("services", name)
-		if !rxServiceName.MatchString(name) {
-			a.AddCode("err_field_service_name_pattern_services", []any{rxServiceName.String()}, "services", name)
+		if !rxSidecarName.MatchString(name) {
+			a.AddCode("err_field_service_name_pattern_services", []any{rxSidecarName.String()}, "services", name)
 		}
 		if spec.Image == "" {
 			scope.AddCode("err_field_image_empty", nil, "image")
@@ -1215,12 +1323,16 @@ func (w *Workspace) validateServices(a *Accumulator) {
 		if _, hasLocal := spec.Volumes["local"]; hasLocal {
 			scope.AddCode("err_field_volume_reserved_local", []any{name}, "volumes")
 		}
+		CheckMapKeys(scope.At("volumes"), spec.Volumes, rxSidecarVolumeKey)
 		for _, k := range slices.Sorted(maps.Keys(spec.Volumes)) {
 			checkContainerPath(scope, spec.Volumes[k], "volumes", k)
 		}
 		for i, m := range spec.Mounts {
 			m.validate(scope.At("mounts", fmt.Sprintf("%d", i)))
 		}
+		validateComposePorts(scope.At("ports"), spec.Ports)
+		validateSidecarCommand(scope.At("command"), spec.Command)
+		validateHealthcheckValue(scope.At("healthcheck"), map[string]any(spec.Healthcheck))
 		if spec.Restart != nil && !validRestart(*spec.Restart) {
 			scope.AddCode("err_field_restart_invalid", []any{*spec.Restart}, "restart")
 		}
@@ -1236,11 +1348,44 @@ func (w *Workspace) validateServices(a *Accumulator) {
 	}
 }
 
-func (sm *SidecarMount) validate(a *Accumulator) {
-	if sm.Source == "" {
-		a.AddCode("err_field_source_empty", nil, "source")
+// validateSidecarCommand accepts what docs promise for [services.<name>].command:
+// a string, or an array of strings (empty included: Compose reads [] as "drop
+// the image's CMD").
+func validateSidecarCommand(a *Accumulator, v any) {
+	switch x := v.(type) {
+	case nil, string:
+	case []any:
+		for i, e := range x {
+			if _, ok := e.(string); !ok {
+				a.AddCode("err_field_command_item_type", []any{e}, fmt.Sprintf("%d", i))
+			}
+		}
+	default:
+		a.AddCode("err_field_command_type", []any{v})
 	}
-	checkContainerPath(a, sm.Target, "target")
+}
+
+// validateHealthcheckValue walks a [services.<name>.healthcheck] value and
+// rejects what has no YAML counterpart (TOML dates and times), which the
+// generator would otherwise stringify. Key semantics are left to Compose.
+func validateHealthcheckValue(a *Accumulator, v any) {
+	switch x := v.(type) {
+	case string, bool, int64, float64:
+	case []any:
+		for i, e := range x {
+			validateHealthcheckValue(a.At(fmt.Sprintf("%d", i)), e)
+		}
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			validateHealthcheckValue(a.At(k), x[k])
+		}
+	default:
+		a.AddCode("err_field_healthcheck_value_type", []any{v})
+	}
+}
+
+func (sm *SidecarMount) validate(a *Accumulator) {
+	validateMount(a, sm.Source, sm.Target)
 }
 
 // CheckMapKeys records a FieldError for every key of m that fails rx.

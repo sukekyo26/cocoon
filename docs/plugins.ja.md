@@ -37,7 +37,12 @@
 | embedded | `internal/plugin/catalog/<id>/` (cocoon ソースリポジトリ内、`go:embed` でバイナリにコンパイル) | バイナリに同梱。**単体バイナリでインストールしたユーザーのディスクには存在しない** |
 
 project・user のプラグインのディレクトリは、ディスク上のどこかのディレクトリへの
-シンボリックリンクでもよい。同 id のディレクトリは **マージされない** — 最高優先度の層がそのまま勝つ。
+シンボリックリンクでもよい。id を名乗るのは plugin id の形の名前（英小文字・数字・`-`、
+英小文字で始まる）の物だけで、`.DS_Store`・`README.md`・`.git` などは無視する。
+id の形の名前でディレクトリでない物（ファイル・切れたシンボリックリンク・ファイルへの
+リンク）も下の層の同じ id のプラグインを隠し、それを読むコマンドはその場所を言って
+止まる。層のディレクトリそのものと親の `.cocoon` は、無いかディレクトリ（ディレクトリへの
+リンクでもよい）でなければならない。同 id のディレクトリは **マージされない** — 最高優先度の層がそのまま勝つ。
 どの層が勝っているかは `cocoon plugin list` の `SOURCE` 列、
 あるいは `cocoon plugin show <id>` で確認できる。
 
@@ -121,8 +126,8 @@ install snippet が出ないだけ。
 | `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | プラグインが入るアーキテクチャ。`amd64` と `arm64` から 1 つ以上、重複なし。`cocoon gen` はこのアーキテクチャの checksum だけを求め、`cocoon lock` もそれだけを取る。install スクリプトがほかのアーキテクチャで失敗するときに書く (`android-studio` と `flutter` は `["amd64"]`)。そのプラグインは `e2e/arm64-exclude.txt` にも足す。URL の中のアーキテクチャ名の対応表 `[version.source.arch]` とは別物 |
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | `install.<name>.sh` の前に apt-get install されるパッケージ。`cocoon.toml` の `[apt].packages` と同じ検証を受ける。イメージによって名前が違うパッケージは `"a \| b"` と書ける（[`[apt]`](configuration.ja.md#apt) 参照） |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | true なら `install.<name>.sh` を root で実行、false なら非特権ユーザー |
-| `[install]`  | `build_args`      | list of strings    | `[]`  |   | プラグインが消費するビルド時変数名群。ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (`install.<name>.sh` / `install_user.sh` のうち先に走る方の直前) 出力し、両 hook の per-RUN env prefix に `<name>="${<name>}"` を載せる。これにより `install.<name>.sh` も `install_user.sh` も `$<name>` を通常の環境変数として読める。ARG のスコープは stage 全体なので、宣言は 1 回で両 RUN をカバーする。`^[A-Z_][A-Z0-9_]*$` に一致し、cocoon 予約 env 名 (`PIN` / `CHECKSUM_AMD64` / `CHECKSUM_ARM64` / `RC_FILE` / `RC_SYNTAX` / `LOGIN_SHELL` / `TAR_OPTIONS` / `PATH` / `HOME` / `USER` / `USERNAME` / `COCOON_*` の名前すべて) と衝突しないこと — `build_args` ペアは framework value の後に RUN プレフィックスへ追加されるため、衝突すると silent shadow になる |
-| `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可。`PATH` はここには書けない。ディレクトリは `[install].path` に書く。`HOME`・`USER`・`USERNAME` と `COCOON_*` の名前も書けない。[`[container.env]`](configuration.ja.md#containerenv) と同じく、cocoon かコンテナのユーザーが決める |
+| `[install]`  | `build_args`      | list of strings    | `[]`  |   | プラグインが消費するビルド時変数名群。ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (`install.<name>.sh` / `install_user.sh` のうち先に走る方の直前) 出力し、両 hook の per-RUN env prefix に `<name>="${<name>}"` を載せる。これにより `install.<name>.sh` も `install_user.sh` も `$<name>` を通常の環境変数として読める。ARG のスコープは stage 全体なので、宣言は 1 回で両 RUN をカバーする。`^[A-Z_][A-Z0-9_]*$` に一致し、cocoon 予約 env 名 (`PIN` / `CHECKSUM_AMD64` / `CHECKSUM_ARM64` / `RC_FILE` / `RC_SYNTAX` / `LOGIN_SHELL` / `TAR_OPTIONS` / `PATH` / `HOME` / `USER` / `USERNAME` / `CONTAINER_SERVICE_NAME` / `COCOON_*` の名前すべて) と衝突しないこと — `build_args` ペアは framework value の後に RUN プレフィックスへ追加されるため、衝突すると silent shadow になる |
+| `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可。`PATH` はここには書けない。ディレクトリは `[install].path` に書く。`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME` と `COCOON_*`・`COMPOSE_*` の名前も書けない。[`[env]`](configuration.ja.md#env) と同じく、前のものは cocoon かコンテナのユーザーが決め、`COMPOSE_*` はコンテナの中で走る `docker compose` が読む。利用者が [`[locale]`](configuration.ja.md#locale) で決める `TZ`・`LANG`・`LANGUAGE`・`LC_*` も書けない |
 | `[install]`  | `path`            | list of strings    | `[]`  |   | プラグインが `PATH` に足すディレクトリ。探す順に並べる。各要素は `A-Z a-z 0-9 . _ + -` と `${USERNAME}`（使える変数はこれだけ）でできた絶対パスで、空の段・`.`・`..` の段と末尾の `/` は使えない。並びは cocoon が決める（[`PATH` に入るプラグインのディレクトリ](#path-に入るプラグインのディレクトリ)）。ツールのディレクトリは `$RC_FILE` ではなくここに書く |
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | `/home/${USERNAME}/<名前>` 形式のユーザー所有パス。`<名前>` は `A-Z a-z 0-9 . _ -` の 1 段で、`.` 以外の文字を含む（先頭の `.` を除いた名前が Docker の volume の名前にもなるので `+` も不可）。各エントリは `mkdir -p` + `chown` され、永続化のため docker named volume として宣言される。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、プラグインのツールを置くボリュームは `refresh_volumes` にも書く |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | イメージが変わった後の最初のコンテナ起動で、イメージのファイルをボリュームへ写す `volumes` の項 (`~/.local` は常に写す)。利用者がボリュームに足したファイルは残り、何も消さない。イメージが持つファイルは上書きする。ツールそのものを置くボリューム (bun の `~/.bun`) を挙げる。コンテナの中でツールが自分で更新するボリューム (rust の `~/.rustup`) や、利用者が入れるパッケージを置くボリューム (node の `~/.npm-global`) は、上書きすると 2 つの版のファイルが混ざるので挙げない。各項は `volumes` にもあり（よって `volumes` の決まりに従い）、`.image-sync` でないこと。root で走る install がこれらのボリュームの中に作ったものは、ビルドの時にユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちる |
@@ -135,8 +140,10 @@ install snippet が出ないだけ。
 | `[version]`  | `shared_checksum` | bool             | `false` |   | install スクリプトがどのアーキテクチャでも同じファイルを落とし、1 つの checksum ですべてを検証できる場合に `true` にする（`android-sdk`・`nerd-fonts`）。`cocoon gen` は、片方だけの `checksum_amd64` か `checksum_arm64`（手書き、または `cocoon.lock` の値）を `$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` の両方に渡し、どちらも無いときだけ警告し、2 つが違えば止まる。スクリプトはほかのプラグインと同じく自分のアーキテクチャの変数を読む。`verify = "pgp"` の場合、`version_capable = true` でない場合、`[version.source]` が `${arch}` を使う場合（アーキテクチャごとに別のファイルを取る）は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
 
 strict unmarshal: 未知のトップレベルフィールドや既知セクション内の
-未知キーは loud に拒否される。`unknown field "foo"` を見たら
-`plugin.toml` 内で改名・削除されたフィールドが残っている合図 —
+未知キーは loud に拒否される。プラグインの読み込みで
+`使えないキーまたはテーブルがあります` と、キーの下に
+`このキーは使えません` が出たら、`plugin.toml` 内で改名・削除された
+フィールドが残っている合図 —
 このページの最新スキーマと照合する。
 
 ### `PATH` に入るプラグインのディレクトリ
@@ -148,7 +155,11 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
   イメージの `PATH` の後ろに足す。root と非対話シェル（`bash -c`・
   `docker exec`・スクリプト）でもプラグインのツールは見つかるが、
   イメージ（元のイメージか apt）にも同じ名前のコマンドがあれば、
-  そちらが先に見つかる。
+  そちらが先に見つかる。このうちユーザーの物のディレクトリ
+  （`/home/${USERNAME}/…` と、flutter・android-sdk がユーザーに渡す木）
+  もあるので、root がプラグインのコマンドを名前で打つと、ユーザーが書ける
+  ディレクトリから走る。`su -`・`sudo -i`・`sudo` では、root にこれらは
+  入らない（`bash -l` は Ubuntu では残す）。
 - **対話シェル**: rc ファイルが、ディレクトリを前に置くファイルを読む。
   VS Code の端末では、プラグインのツールが先に見つかる。fish は `fish -c`
   でも rc ファイルを読むので、そこでも前に来る。bash と sh のログインシェル
@@ -291,7 +302,7 @@ BuildKit / `/bin/sh` を **そのまま透過** する — parse / heredoc 読�
 
 | 変数 | ソース | 意味 |
 |---|---|---|
-| `RC_FILE`        | per-RUN env、常に | ユーザー login-shell の rc ファイル絶対パス（`/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`~/.config/fish/config.fish`） |
+| `RC_FILE`        | per-RUN env、常に | ユーザー login-shell の rc ファイル絶対パス（`/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`/home/<user>/.cocoonrc.fish`）。ホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
 | `RC_SYNTAX`      | per-RUN env、常に | `posix`（bash/zsh）または `fish`。rc 行を出すときの分岐に使う |
 | `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
@@ -300,7 +311,7 @@ BuildKit / `/bin/sh` を **そのまま透過** する — parse / heredoc 読�
 | `CHECKSUM_AMD64` | per-RUN env、`version_capable = true` かつ `verify = "checksum"` のときのみ | `cocoon.lock` の amd64 アーティファクト `sha256`。`cocoon lock` 実行前は空（その場合スクリプトは上流公開 checksum で検証し、上流が公開していない場合のみ警告）。`verify = "pgp"` プラグインには渡されない |
 | `CHECKSUM_ARM64` | 同上 | arm64 アーティファクトの `sha256` |
 | `<BUILD_ARG>`    | per-RUN env (`ARG` 宣言も併発)、`[install].build_args` に列挙されたときのみ | ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (先に走る hook の直前) 出力し、両 hook の per-RUN prefix に `<name>="${<name>}"` を載せる。Dockerfile は各 prefix 行で値を置換する。catalog プラグインで現在宣言するものは無く、自作プラグイン向けの機構 |
-| `<EXTRA_ENV>`    | per-RUN env、`[install.extra_versions]` で宣言されたときのみ | 宣言された subcomponent 版ごとに 1 つの env が出る。プラグイン側で env 名と default を宣言し、ユーザーは設定ファイルの `[plugins.options].<id>` インラインテーブルに同じキー名を書いて値を上書きできる（例: `android-sdk = { api_level = "36" }`。主バージョンは `[plugins].enable` に `"android-sdk=..."` として別途 pin）。`list = true` で宣言されたつまみは配列を受け取り、空白 1 つで連結される。予約 env 名（上記と `PATH`・`HOME`・`USER`・`COCOON_*` の名前）と衝突する env 名は宣言できない。詳細は後述の「サブコンポーネントバージョン」節を参照 |
+| `<EXTRA_ENV>`    | per-RUN env、`[install.extra_versions]` で宣言されたときのみ | 宣言された subcomponent 版ごとに 1 つの env が出る。プラグイン側で env 名と default を宣言し、ユーザーは設定ファイルの `[plugins.options].<id>` インラインテーブルに同じキー名を書いて値を上書きできる（例: `android-sdk = { api_level = "36" }`。主バージョンは `[plugins].enable` に `"android-sdk=..."` として別途 pin）。`list = true` で宣言されたつまみは配列を受け取り、空白 1 つで連結される。予約 env 名（上記と `PATH`・`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` の名前）と衝突する env 名は宣言できない。詳細は後述の「サブコンポーネントバージョン」節を参照 |
 
 ホスト側での評価は一切行われない — bash はビルド環境内で本体を実行し、
 その環境変数は上記 2 ソースから組み立てられる。
@@ -366,8 +377,8 @@ enable = [
 `cocoon plugin pin <id> <ref> --write` がこの要素を upsert する。
 フラグ詳細は `docs/commands.ja.md` 参照。
 
-`version_capable = false` のプラグインは pin できない。`cocoon gen` は
-そのプラグインの `<id>=<version>` 要素を拒否し、`cocoon plugin pin`
+`version_capable = false` のプラグインは pin できない。`cocoon gen` と
+`cocoon lock` はそのプラグインの `<id>=<version>` 要素で止まり、`cocoon plugin pin`
 もエントリを出力しない。
 
 ### サブコンポーネントバージョン（`[install.extra_versions]`）
@@ -429,10 +440,10 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 ```
 
 `[install.extra_versions]` で宣言されていないキーが書かれていると
-`cocoon gen` は `ErrUnknownExtraVersion` で拒否する（typo
+`cocoon gen` と `cocoon lock` はそのキー（`plugins.options.<id>.<key>`）を名指して止まる（typo
 （例: `api_levle = "..."`）が default に落ちないようにするため）。
-`list = true` で宣言されていないキーに配列を書いた場合も同様に拒否される
-（`ErrInvalidVersionOverride`）。複数トークンに連結された値が黙って通ることはない。
+`list = true` で宣言されていないキーに配列を書いた場合も同様に止まる。
+複数トークンに連結された値が黙って通ることはない。
 `cocoon plugin pin <id> <ref> --write` は `enable` 配列のバージョン pin
 のみを書き換え、プラグインの `[plugins.options]` エントリには触らない。
 
@@ -499,7 +510,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 
 ## トラブルシューティング
 
-- **`cocoon plugin show` / `gen` で `unknown field "<x>"`** —
+- **`cocoon plugin show` / `gen` でキーの下に `このキーは使えません`** —
   `plugin.toml` に改名・削除されたフィールドが残っている。前述の
   「`plugin.toml` スキーマ」と照合する。
 - **`ErrHeredocCollision: plugin "x" contains the literal

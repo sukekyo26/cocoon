@@ -106,7 +106,7 @@ func parseEnableSpec(raw string) (PluginVersionOverride, error) {
 	t := strings.TrimSpace(raw)
 	switch {
 	case t == "":
-		return PluginVersionOverride{}, ErrVersionSpecEmpty //nolint:exhaustruct // error path
+		return PluginVersionOverride{}, ErrVersionSpecEmpty
 	case t == VersionSpecLatest || t == "*" || hasRangeOperator(t) || strings.HasPrefix(t, "="):
 		return ParseVersionSpec(t)
 	default:
@@ -149,7 +149,7 @@ func enableIDError(entry, id, spec string) (string, []any) {
 // that each value must pass before reaching the Dockerfile RUN-prefix
 // `<ENV>="..."` pair) and an optional manual checksum_amd64 / checksum_arm64
 // into the override's checksum fields (validated as 64 lowercase hex chars;
-// the generator gates whether the plugin may carry a manual checksum). The
+// plugin.CheckSettings gates whether the plugin may carry one). The
 // main version belongs in the enable array, so a "version" key here is a
 // migration error and "pin" is rejected. Ids and keys are iterated in sorted
 // order for deterministic error sequencing.
@@ -212,7 +212,7 @@ func materializeOptionEntry(a *Accumulator, id string, tbl map[string]any, ov *P
 // extra_packages) without inventing its own separator. Every element must be a
 // single whitespace-free token, because the install script splits the env value
 // back apart on whitespace. Whether the plugin actually declared the key as a
-// list is checked by the generator, which is the first stage holding the
+// list is checked by plugin.CheckSettings, the first stage holding the
 // manifest.
 func optionScalar(a *Accumulator, id, k string, v any) (value string, isArray, ok bool) {
 	switch val := v.(type) {
@@ -276,6 +276,9 @@ func setOptionChecksum(a *Accumulator, id, key string, raw any, dst **string) {
 // "ERROR: <path>: <loc>: <msg>". Other packages (e.g. internal/plugin) use it
 // for their own TOML schemas that share the same strict-decode contract.
 func StrictUnmarshal(path string, data []byte, v any) error {
+	if err := CheckNameCase(path, data, v); err != nil {
+		return err
+	}
 	dec := toml.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
@@ -289,54 +292,32 @@ func StrictUnmarshal(path string, data []byte, v any) error {
 func toValidationError(path string, err error) error {
 	var strict *toml.StrictMissingError
 	if errors.As(err, &strict) {
-		msg := "unknown fields: " + strict.String()
-		// v8.0.0 removed top-level [shell] in favour of [container.shell].
-		// Detect that specific case and emit a migration hint instead of the
-		// generic "unknown fields" message so users know exactly what to do.
-		if mentionsLegacyShell(strict) {
-			msg = `top-level [shell] section was removed in v8.0.0; ` +
-				`move "aliases" / "env" under [container.shell] and ` +
-				`optionally set [container.shell].default = "bash"|"zsh"|"fish". ` +
-				`See CHANGELOG.md for the migration diff.`
-		}
-		// [plugins.versions] was folded into the enable array + [plugins.options].
-		if mentionsLegacyPluginVersions(strict) {
-			msg = `[plugins.versions] was removed; pin versions in the enable array ` +
-				`(enable = [ "go=1.23.4", "node=latest" ]) and move any extra knobs ` +
-				`(e.g. android-sdk's api_level) to [plugins.options]. ` +
-				`See CHANGELOG.md for the migration diff.`
-		}
-		return &ValidationError{
-			Path: path,
-			Errors: []FieldError{{
-				Loc:     nil,
-				Code:    "",
-				Args:    nil,
-				Message: msg,
-			}},
+		// v8.0.0 removed top-level [shell] in favour of [container.shell], and
+		// [plugins.versions] was folded into the enable array + [plugins.options]:
+		// name the migration instead of the generic "unknown fields".
+		switch {
+		case mentionsLegacyPluginVersions(strict):
+			return decodeError(path, "err_toml_legacy_plugin_versions")
+		case mentionsLegacyShell(strict):
+			return decodeError(path, "err_toml_legacy_shell")
+		default:
+			return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
 		}
 	}
 	var decErr *toml.DecodeError
 	if errors.As(err, &decErr) {
 		row, col := decErr.Position()
-		return &ValidationError{
-			Path: path,
-			Errors: []FieldError{{
-				Loc:     nil,
-				Code:    "",
-				Args:    nil,
-				Message: fmt.Sprintf("toml decode error at %d:%d: %s", row, col, decErr.Error()),
-			}},
-		}
+		return decodeError(path, "err_toml_decode_at", row, col, decErr.Error())
 	}
+	return decodeError(path, "err_toml_decode", err.Error())
+}
+
+// decodeError is the *ValidationError of a file that does not decode: one
+// root-level FieldError.
+func decodeError(path, code string, args ...any) *ValidationError {
 	return &ValidationError{
-		Path: path,
-		Errors: []FieldError{{
-			Loc:     nil,
-			Code:    "",
-			Args:    nil,
-			Message: "toml decode error: " + err.Error(),
-		}},
+		Path:   path,
+		Errors: []FieldError{{Loc: nil, Code: code, Args: args}},
 	}
 }
 

@@ -12,7 +12,7 @@ import (
 )
 
 // TestGenerate_DeduplicatesSharedPluginVolumePathSilently pins the contract in
-// mergePluginVolumes: two plugins declaring the same mount path collapse to one
+// mergeVolumes: two plugins declaring the same mount path collapse to one
 // volume, and gen does so silently. The overlap is owned by the (often
 // built-in) plugin authors, not the user, so the old dedup warning was
 // unactionable noise — see the removed warn.VolumeDupPlugin.

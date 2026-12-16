@@ -13,16 +13,16 @@ import (
 )
 
 // buildSidecar mirrors ComposeGenerator._build_sidecar_services for one
-// service. It returns (sidecar service node, top-level volume entries).
-func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.SidecarService) (*yaml.Node, []yamlx.Pair) {
+// service. Its top-level volumes come from collectTopVolumes.
+func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.SidecarService) *yaml.Node {
 	pairs := []yamlx.Pair{
 		{Key: "image", Value: yamlx.Quoted(spec.Image)},
 		{Key: "init", Value: yamlx.Bool(true)},
 	}
-	if len(spec.Ports) > 0 {
-		items := make([]*yaml.Node, 0, len(spec.Ports))
-		for _, p := range spec.Ports {
-			items = append(items, yamlx.Quoted(scalarString(p)))
+	if ports := config.ComposePortEntries(spec.Ports); len(ports) > 0 {
+		items := make([]*yaml.Node, 0, len(ports))
+		for _, p := range ports {
+			items = append(items, portNode(p))
 		}
 		pairs = append(pairs, yamlx.Pair{Key: "ports", Value: yamlx.Seq(items...)})
 	}
@@ -35,12 +35,12 @@ func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.Sidec
 		pairs = append(pairs, yamlx.Pair{Key: "environment", Value: yamlx.Seq(items...)})
 	}
 
-	mounts, vols := buildSidecarVolumes(ctx, name, spec)
+	mounts := buildSidecarMounts(ctx, name, spec)
 	if len(mounts) > 0 {
 		pairs = append(pairs, yamlx.Pair{Key: "volumes", Value: yamlx.Seq(mounts...)})
 	}
-	if spec.Command != nil {
-		pairs = append(pairs, yamlx.Pair{Key: "command", Value: yamlx.Quoted(scalarString(spec.Command))})
+	if cmd := commandNode(spec.Command); cmd != nil {
+		pairs = append(pairs, yamlx.Pair{Key: "command", Value: cmd})
 	}
 	if len(spec.DependsOn) > 0 {
 		items := make([]*yaml.Node, 0, len(spec.DependsOn))
@@ -56,7 +56,7 @@ func buildSidecar(ctx *generate.WorkspaceContext, name string, spec config.Sidec
 	if spec.Restart != nil {
 		pairs = append(pairs, yamlx.Pair{Key: "restart", Value: yamlx.Quoted(string(*spec.Restart))})
 	}
-	return yamlx.Map(pairs...), vols
+	return yamlx.Map(pairs...)
 }
 
 // sidecarRuntimePairs emits the optional privileged / capability / security /
@@ -85,20 +85,11 @@ func sidecarRuntimePairs(spec config.SidecarService) []yamlx.Pair {
 	return pairs
 }
 
-func buildSidecarVolumes(
-	ctx *generate.WorkspaceContext, name string, spec config.SidecarService,
-) ([]*yaml.Node, []yamlx.Pair) {
+func buildSidecarMounts(ctx *generate.WorkspaceContext, name string, spec config.SidecarService) []*yaml.Node {
 	keys := slices.Sorted(maps.Keys(spec.Volumes))
 	mounts := make([]*yaml.Node, 0, len(keys)+len(spec.Mounts))
-	vols := make([]yamlx.Pair, 0, len(keys))
 	for _, k := range keys {
-		path := ctx.ExpandUsername(spec.Volumes[k])
-		ns := name + "_" + k
-		mounts = append(mounts, yamlx.Quoted(ns+":"+path))
-		vols = append(vols, yamlx.Pair{
-			Key:   ns,
-			Value: namedVolume(fmt.Sprintf("${COMPOSE_PROJECT_NAME}_%s_%s", name, k)),
-		})
+		mounts = append(mounts, yamlx.Quoted(sidecarVolumeKey(name, k)+":"+ctx.ExpandUsername(spec.Volumes[k])))
 	}
 	for _, m := range spec.Mounts {
 		mount := m.Source + ":" + ctx.ExpandUsername(m.Target)
@@ -107,19 +98,25 @@ func buildSidecarVolumes(
 		}
 		mounts = append(mounts, yamlx.Quoted(mount))
 	}
-	return mounts, vols
+	return mounts
 }
 
-func scalarString(v any) string {
+// commandNode renders a validated command: a string stays a string, an array
+// of strings becomes a YAML sequence. nil (unset) renders nothing.
+func commandNode(v any) *yaml.Node {
 	switch x := v.(type) {
 	case string:
-		return x
-	case int64:
-		return fmt.Sprintf("%d", x)
-	case int:
-		return fmt.Sprintf("%d", x)
+		return yamlx.Quoted(x)
+	case []any:
+		items := make([]*yaml.Node, 0, len(x))
+		for _, e := range x {
+			if s, ok := e.(string); ok {
+				items = append(items, yamlx.Quoted(s))
+			}
+		}
+		return yamlx.Seq(items...)
 	default:
-		return fmt.Sprintf("%v", v)
+		return nil
 	}
 }
 

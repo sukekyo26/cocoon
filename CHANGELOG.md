@@ -6,6 +6,342 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-16
+
+### Added
+
+- New `fnm` plugin ([Schniz/fnm](https://github.com/Schniz/fnm)), a Node.js
+  version manager. Run `fnm install` and `fnm use` in the container; changing
+  to a directory with a `.nvmrc` or `.node-version` switches the version by
+  itself. The versions you install are kept in a volume when the container is
+  recreated. Scripts and other shells that read no rc file use fnm's default
+  version; on `image = "node"` they find the image's own Node.js first. With
+  the `node` plugin also enabled, fnm's Node.js comes first.
+
+### Changed
+
+- **BREAKING**: Change cocoon to stop when a directory holds a config file both
+  directly (`cocoon.toml` or `workspace.toml`) and in `.cocoon/`: `cocoon gen`,
+  `cocoon lock` and the `cocoon plugin` commands name both files and exit 1,
+  writing nothing. The one in the directory used to win silently. `--workspace`
+  naming one of them still works. `cocoon init` now also counts
+  `.cocoon/cocoon.toml` and `.cocoon/workspace.toml` as an existing config: it
+  refuses without `--force`, `--force` rewrites that file in place, and with
+  config files in both places it stops the same way, with or without `--force`.
+  Run inside a directory named `.cocoon`, init checks and writes for its
+  parent's project.
+
+- **BREAKING**: Change `cocoon.toml`, `plugin.toml` and `cocoon.lock` to refuse
+  table and key names that differ from the documented ones only in case
+  (`[CONTAINER]`, `Image`, `[install.ENV]`). They used to be read as the
+  lower-case name, and two such tables were merged with the later value
+  silently winning. Every command that reads these files, and
+  `cocoon plugin pin --write` before it writes, now stops on them as unknown
+  fields and names the spelling to use. Keys you name yourself, such as those
+  under `[env]` or `[volumes]`, keep their case.
+
+- Stop `cocoon plugin pin --write`, as `cocoon gen` does, on a config file
+  gen cannot read: unknown tables and keys, values of the wrong type, the
+  removed top-level `[shell]` and `[plugins.versions]`, or text that is not
+  valid TOML. It now gives gen's error and exits 1, and leaves the file
+  unchanged. It used to rewrite the file on the first three, and on
+  `[plugins.versions]` and invalid TOML it gave its own error with exit 2.
+  Values gen's checks refuse, such as an empty `username`, still pass, so
+  `--write` can still fix a bad pin.
+
+- **BREAKING**: Change `cocoon gen` to stop, with the entry named, on config
+  values that the generated files read as something else or cannot hold:
+  - a `[[container.skel]]` `source` or `target` with a segment holding
+    anything but letters, digits, `.`, `_`, `+` and `-`, or a `.` segment.
+    The Dockerfile `COPY` expanded a `$` and matched a wildcard (`*`, `?`), so
+    a different file could be copied silently; names with `@`, `,`, `=`, `%`,
+    `#`, `!`, `&`, `(`, a `~` inside, or non-ASCII letters are refused too. To
+    seed such a file, put it in a directory and name the directory as
+    `source`: the names inside it are not checked;
+  - a `.` segment in a `[home_files].files` entry (`a/./b`);
+  - a `[volumes]` key that starts with `.` (Docker Compose mounted the host
+    path `.devcontainer/<key>` instead of a volume) or holds a space, `:` or
+    `$`, and the same characters in a sidecar's `volumes` key;
+  - a `:` outside `${…}` in a `[[mounts]]` or sidecar `mounts` `source`
+    (Docker Compose took the rest as the container path), and a `source` that
+    does not start with `/`, `.`, `~` or `$` (Docker Compose read it as a
+    volume name).
+
+- Accept `+` in `[home_files].files` entries and in `[workspace].dir`, as in
+  the container paths of `[volumes]` and `[[mounts]]`.
+
+- **BREAKING**: Refuse `COMPOSE_*` names, `CONTAINER_SERVICE_NAME`, and
+  (outside `[container.env]` and `[install.env]`, which already refused them)
+  `HOME`, `USER`, `USERNAME` and `COCOON_*` in `[env]`, `[container.env]`,
+  `[container.shell.env]` and a plugin's `[install.env]`. Each of these reaches
+  the container's environment, where every `docker compose` run reads
+  `COMPOSE_*` ahead of a project's `.env`: with `COMPOSE_PROJECT_NAME` set,
+  another cocoon project started in the container took this container's project
+  name, and its `manage.sh clean` stopped and removed this container.
+  `COCOON_USER` in `[env]` kept the container from starting. To set a
+  `COMPOSE_*` name for one command, put it before the command. Sidecar
+  `[services.<name>.env]` is unchanged. A plugin's `[install].build_args` and
+  `[install.extra_versions]` env names now refuse `CONTAINER_SERVICE_NAME` too,
+  as they refuse the other names cocoon sets.
+
+- **BREAKING**: Refuse `TZ`, `LANG`, `LANGUAGE` and `LC_*` in `[env]`,
+  `[container.env]` and a plugin's `[install.env]`, and `PATH` in `[env]`. With
+  `[locale]` set, they silently overrode it or had no effect, and a `PATH` in
+  `[env]` replaced the image's: the plugins' tools were not found, or the
+  container did not start. Write the time zone and language in `[locale]`, and
+  `PATH = "$PATH:<dir>"` in `[container.env]`. `[container.shell.env]` still
+  takes all of them, for your own shells only, and is the place for what
+  `[locale]` cannot say, such as `LC_ALL = "C"`. The warning for a `TZ` in
+  `[env]` that differs from `[locale].timezone` is gone, as that is now an
+  error.
+
+- **BREAKING**: Change `[volumes]` to take only dirs below the home
+  (`/home/${USERNAME}/…`) that are not inside another volume. `cocoon gen`,
+  `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` now stop with
+  the entry named on:
+  - a value that is not below the home, such as the home itself, `/home`,
+    `/etc`, `/var/lib/docker` or `/opt/data`. Docker fills a named volume from
+    the image only while it is empty, so after the first start a rebuilt image
+    no longer reached what the volume covered: the shell rc, the
+    `[[container.skel]]` files and the refreshed `~/.local` and plugin dirs in
+    the home, and packages, apt's records and cocoon's setup outside it. Keep a
+    place outside the home with a bind mount in `[[mounts]]`;
+  - a value inside a volume of cocoon's (`~/.local`, `~/.cocoon`) or of an
+    enabled plugin (`~/.config/foo` with starship), inside `~/.image-sync`, or
+    at the shell's rc file. The place inside a volume already persists, so drop
+    the entry or put it outside, such as `/home/${USERNAME}/.my-tool`.
+
+  `cocoon gen` already stopped on `~/.local`, `~/.cocoon`, `~/.image-sync` and
+  the workspace itself; the other three commands now do too.
+
+- **BREAKING**: Change a sidecar's `ports` to follow the `[ports].forward` rule:
+  short-form strings or tables with `target`, `published`, `host_ip`,
+  `protocol`, `mode`. An integer (`6379`), a Compose variable
+  (`"${PORT}:6379"`) and `"127.0.0.1::6379"` used to pass and now stop
+  `cocoon gen` with the entry named: write `"6379"` or `{ target = 6379 }`, the
+  port number itself, and `{ target = 6379, host_ip = "127.0.0.1" }`.
+  `cocoon gen` also stops on a `command` that is neither a string nor an array
+  of strings, and on a TOML date or time in `healthcheck`.
+
+- Stop `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, as
+  `cocoon gen` does, on mounts and volumes that clash. They used to pass:
+  - a `[[mounts]]` target, a `[home_files]` entry or the workspace at a place
+    another mount uses (`[container].docker_socket` included) or at `~/.local`,
+    `~/.cocoon` or `~/.image-sync`;
+  - two volumes of the generated compose with one key or Docker volume name (a
+    `[volumes]` key equal to `local`, `cocoon`, a plugin's volume or a
+    sidecar's `<sidecar>_<key>`);
+  - a plugin volume at `~/.local`, `~/.cocoon` or `~/.image-sync`.
+
+- **BREAKING**: Change a project or user plugin layer to stop on an entry that
+  is not a plugin directory, instead of silently ignoring it. A file, a broken
+  symlink or a symlink to a file named like a plugin id (`.cocoon/plugins/go`,
+  `~/.cocoon/plugins/go`) now stops `cocoon gen`, `cocoon lock`,
+  `cocoon plugin show` and `pin` with the entry and what to do, and
+  `cocoon plugin list` shows the reason on that id's row. Before, a built-in or
+  user plugin of the same id was used without a word. `.cocoon/plugins` or
+  `~/.cocoon/plugins` (or its parent `.cocoon`) that is a file, a broken
+  symlink or cannot be read, or a parent directory on its path that cannot be
+  searched (such as `$HOME`), now stops these commands too and names the path
+  to fix, instead of being treated as absent. Names that are not plugin ids,
+  such as `.DS_Store`, `README.md` or a `.git` directory, are ignored, and a
+  `.git` directory no longer shows up in `cocoon plugin list` or as
+  `plugin .git overridden by user` in `cocoon gen`.
+
+- **BREAKING**: Change a `[plugins.methods]` or `[plugins.options]` key missing
+  from `[plugins].enable` to stop `cocoon gen`, `cocoon lock` and
+  `cocoon lock --check` with the same message naming the entry
+  (`plugins.methods.<id>`, `plugins.options.<id>`), in your language. Before,
+  `[plugins.methods]` passed without a word, and `[plugins.options]` stopped
+  only `cocoon gen`, with an English-only message.
+
+- **BREAKING**: Change `cocoon.lock` to record where each entry's checksums were
+  fetched from (`checksum_source_hash`). A lock written by v0.20.1 or earlier
+  that holds fetched checksums has no such record, so `cocoon gen`,
+  `cocoon gen --locked` and `cocoon lock --check` stop on it with exit code 2:
+  run `cocoon lock` once. Older cocoon versions refuse the new lock. These
+  commands used to pass a lock whose checksums came from another place than the
+  plugin now declares (`[version.source.checksum]` or `[version.source.arch]`
+  changed, or the plugin stopped fetching checksums) and baked the old checksums
+  into the Dockerfile, and `cocoon lock` kept them. They now stop, and
+  `cocoon lock` fetches the checksums again at the locked version.
+
+- Name the plugin overridden in `~/.cocoon/plugins/` when `cocoon gen`,
+  `cocoon gen --locked` or `cocoon lock --check` stops on a `cocoon.lock` that
+  no longer matches because of it, and when `cocoon lock` skips it. The user
+  layer is not committed, so such an override can make the committed lock stale
+  on other machines; move it to `.cocoon/plugins/` to share one lock.
+
+### Fixed
+
+- Fix `cocoon gen` with a config file in `.cocoon/` (`.cocoon/cocoon.toml` or
+  `.cocoon/workspace.toml`): it now generates exactly what the same file in the
+  project root generates. `.devcontainer/` and the `.code-workspace` used to
+  land in `.cocoon/`, only `.cocoon/` was mounted, the Compose project was
+  named `.cocoon`, which Docker Compose refuses, project plugins were looked up
+  in `.cocoon/.cocoon/plugins/`, and skel and relative paths were read from
+  `.cocoon/`. `cocoon.lock` stays beside the config file. `cocoon init` run
+  inside `.cocoon/` now writes the skel file and `.env.local` under the project
+  root too.
+
+- Fix `cocoon plugin pin --write` replacing a symlinked config file with a
+  regular file and leaving the file it led to without the pin. It now rewrites
+  that file and keeps the symlink. When that file's directory is not writable
+  it stops with exit 1 and changes nothing.
+
+- Fix the errors for a config file, `plugin.toml` or `cocoon.lock` that does
+  not decode being in English in a Japanese environment: an unknown key or
+  table, a name in the wrong case, a syntax error, and the hints to move
+  `[plugins.versions]` and a top-level `[shell]` are now translated, with the
+  same line window. `cocoon plugin pin --write` now gives the same
+  `[plugins.versions]` hint as `cocoon gen`.
+
+- Fix the `[services.<name>]` example in `docs/configuration.md` and in the
+  `cocoon.toml` that `cocoon init` writes: it set the sidecar's variables with
+  `environment`, which is not a key, so `cocoon gen` stopped on the copied
+  example. The key is `env`.
+
+- Fix `cocoon lock` and `cocoon lock --check` accepting `[plugins]` settings
+  the enabled plugin does not take, and `cocoon gen` stopping on them with an
+  English-only message that did not name the entry. A `[plugins.methods]`
+  method the plugin does not declare, a `[plugins.options]` key it does not
+  declare or an array on a single-value key, a hand-typed checksum the plugin
+  cannot use, a pin or a `[plugins.options]` table on a plugin that is not
+  version_capable now stop `cocoon gen`, `cocoon gen workspace`, `cocoon lock`
+  and `cocoon lock --check` with the same message naming the entry
+  (`plugins.methods.<id>`, `plugins.options.<id>.<key>`,
+  `plugins.enable.<index>`) and what the plugin declares, in your language.
+  Before, `cocoon lock` recorded an undeclared `[plugins.options]` key in the
+  lock, and with a lock in place `cocoon gen` and `cocoon lock --check` said
+  the lock was stale (exit 2) instead of naming the key; they now exit 1.
+
+- Fix `cocoon gen` and `cocoon init` accepting a one-character
+  `[container] service_name` such as `s`, which Docker Compose then refused
+  as a `container_name`. Both now stop before writing, and the error for a
+  bad `service_name` says which names work: 2 or more characters, starting
+  with a lowercase letter. A one-character sidecar name
+  (`[services.<name>]`) still works.
+
+- Fix `cocoon gen` writing the project directory's name as
+  `COMPOSE_PROJECT_NAME` in `.devcontainer/.env` even when Docker Compose
+  refuses it (a `.`, a space or a non-ASCII letter, as in `my.app`, `my app`
+  or `café`), so `docker compose` and `manage.sh` stopped with `invalid
+  project name`. The name is now made as Docker Compose makes one from a
+  directory name: lowercased, with every character other than `a-z`, `0-9`,
+  `_` and `-` dropped and a leading `-` or `_` dropped (`my.app` gives
+  `myapp`). A name that already worked is unchanged. When nothing is left
+  (a name of only Japanese letters, `...`), `cocoon gen` stops before
+  writing and asks to rename the directory.
+
+- Fix `cocoon gen` writing a docker-compose.yml whose top-level volumes clash:
+  a `[volumes]` key or a plugin's volume equal to a sidecar's
+  `<sidecar>_<key>` (or two sidecars', such as `a`'s `b_c` and `a_b`'s `c`)
+  gave one key twice and docker compose could not read the file, and a sidecar
+  volume whose Docker name equals one of the main service's (sidecar `app_db`'s
+  `a` and `[volumes]` `db_a` with `service_name = "app"`) silently shared
+  one volume. `cocoon gen` now stops with the entry and the other volume. The
+  errors for a `[volumes]` key cocoon uses itself (`local`, `cocoon`), a
+  `[volumes]` key equal to a plugin's volume, two plugins with one volume name,
+  and a volume on `~/.local`, `~/.cocoon` or `~/.image-sync` now name the
+  entry and come in the user's language. A `[volumes]` entry at a plugin
+  volume's place now merges into it with a warning even when its key is the
+  volume name of that or another enabled plugin (`[volumes] aws =
+  "/home/${USERNAME}/.gcloud"` with `aws-cli` and `gcloud` enabled); this
+  was an error before.
+
+- Fix a sidecar's `command` array and `ports` table reaching
+  `docker-compose.yml` as one string (`"[redis-server --appendonly yes]"`,
+  `"map[target:80]"`). An array `command` is now a YAML sequence and a table
+  port a long-syntax mapping.
+
+- Fix `.devcontainer/manage.sh` acting on another project when the shell
+  exports `COMPOSE_PROJECT_NAME`: `clean` removed that project's containers
+  while its prompt named this one. Every command now passes the project name
+  from `.devcontainer/.env` to `docker compose -p`, and stops before calling
+  Docker when that name is missing, set twice, or not a valid compose project
+  name (quoted, with a comment, CRLF): re-run `cocoon gen` to rewrite the file.
+
+- Fix the commands cocoon tells you to run starting or building another
+  project when the shell exports `COMPOSE_PROJECT_NAME`: docker compose takes
+  the shell's name ahead of `.devcontainer/.env`. `.devcontainer/manage.sh`
+  gains `up` (start the container, always detached) and `build` (build the
+  image with the cache), which pass the `.env` project name as `manage.sh`'s
+  other commands do, and the next steps of `cocoon init` and `cocoon gen`, the
+  README, the generated Dockerfile's `USERNAME` check and the `[volumes]`
+  comment of `cocoon init` now name `manage.sh up`, `manage.sh build` and
+  `manage.sh clean volumes` instead of `docker compose`. VS Code's "Reopen in
+  Container" also prefers a `COMPOSE_PROJECT_NAME` in its own environment,
+  which cocoon cannot override: the README says how to avoid it.
+
+- Fix the next steps of `cocoon gen`, `cocoon init` and `cocoon gen workspace`
+  naming a path that did not work from the current directory. `cocoon gen`
+  always printed `.devcontainer/docker-compose.yml` and
+  `./.devcontainer/manage.sh`, also when run from a subdirectory or with
+  `--output` or `--workspace`; a path with a space was printed
+  unquoted in `code <path>`. They now print the path of the file itself,
+  starting with `./` inside the current directory and absolute outside it,
+  quoted for the shell when needed.
+
+- Fix `cocoon gen` saying nothing when a `[[container.skel]]` file lands in a
+  named volume (a `[volumes]` entry, a plugin's volume such as starship's
+  `~/.config`, or `~/.cocoon`). The volume takes the file only on the first
+  start, so a changed file did not reach the container after a rebuild. `cocoon
+  gen` now warns with the entry and the volume; `~/.local` and the plugin
+  volumes refreshed from the image are not warned about.
+
+- Stop the image-sync copy from overwriting the host's files when a `[[mounts]]`
+  entry targets a plugin's `refresh_volumes` dir (`~/.bun` with bun). The bind
+  replaces the plugin's volume there, so the copy now skips it, and `cocoon gen`
+  warns that the plugin's files from the image are not in the container: keep
+  them in the host dir, or choose another target.
+
+- Fix fish not picking up a rebuilt image's shell setup when `~/.config` is a
+  volume (the `starship`, `github-cli` and `android-studio` plugins, or a
+  `[volumes]` entry): `[container.shell]` aliases and env and the plugins' rc
+  lines stayed as the first image wrote them. cocoon now writes the fish rc to
+  `~/.cocoonrc.fish`, outside every volume, and `/etc/fish/config.fish` reads
+  it for the user. In a container whose `~/.config` volume already exists,
+  fish still reads the older image's `~/.config/fish/config.fish` after the
+  new rc, so its old values win: delete that file.
+
+- Fix the image build failing with `groupadd: group 'ubuntu' already exists`
+  when `username` is the name of the base image's own uid 1000 account
+  (`ubuntu` on ubuntu:24.04, `node` on the node images): that account and its
+  home are now removed first, so the home is made as for any other name, with
+  the `[[container.skel]]` files. A name the image uses for another id (`root`,
+  `daemon`, `users`) stops the build with a message saying to choose another
+  `username`.
+
+- Fix `[locale].timezone` having no effect, with no warning, on
+  `image = "ubuntu"` when no other package brings in the time zone data: the
+  container stayed on UTC. With the packages `cocoon init` selects by default
+  this happened on 22.04; on 24.04 and 26.04 they bring the data in. cocoon now
+  installs `tzdata` in every image, so a `TZ` in `[container.shell.env]` works
+  too. An ubuntu image that did not have it grows by about 2.4 MiB (6.7 MiB on
+  22.04). If you list `tzdata` in `[apt].packages`, `cocoon gen` now warns that
+  it is redundant; remove it. The comment `cocoon init` writes no longer says
+  that `timezone` defaults to the host's: without it, the image's default
+  applies (usually UTC).
+
+- Fix the `node` plugin installing a Node.js that does not start
+  (`libatomic.so.1: cannot open shared object file`). It happened with
+  Node.js 25 and later, the latest LTS included, when neither the base image
+  nor another package brought `libatomic1`, as `build-essential` does; the
+  packages `cocoon init` selects by default include it. The plugin now
+  installs `libatomic1` itself, and the image build stops when the installed
+  `node` does not start.
+
+- Fix the `rtk` plugin's `binary` method putting `LICENSE` and
+  `LICENSE-ENGINE` in `~/.local/bin` beside `rtk` for rtk 1.0.0 and later
+  (`latest` included): it now extracts only `rtk`. Files it put there
+  before stay in the `~/.local` volume; delete them.
+
+- Fix the `rtk` plugin failing on amd64 with a version before 0.23.0 by
+  downloading a file rtk does not publish (rtk's static build for amd64
+  starts at 0.23.0). Both the `installer` and `binary` methods now stop
+  before the download and ask for `rtk=0.23.0` or later, as they do for a
+  version before 1.2.0 on arm64.
+
 ## [0.20.1] - 2026-12-14
 
 ### Added
@@ -1355,7 +1691,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...HEAD
+[0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/sukekyo26/cocoon/compare/v0.18.0...v0.19.0

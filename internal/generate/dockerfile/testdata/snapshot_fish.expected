@@ -61,6 +61,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     curl \
     locales \
     sudo \
+    tzdata \
     fish \
     && sed -i -E -e 's|^# *(en_US\.UTF-8 UTF-8)$|\1|' /etc/locale.gen \
     && locale-gen \
@@ -91,31 +92,47 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     jq \
     && rm -rf /tmp/* /var/tmp/*
 
+# The base image's account and group named ${USERNAME} (ubuntu:24.04 ships
+# 'ubuntu', node 'node') go before pre_user_setup, home included, so the home
+# is made from /etc/skel as for any other name. On an id other than 1000 the
+# build stops. The layer's content is fixed, so it stays cached.
+RUN getent passwd "${USERNAME}" | sort -u | while IFS=: read -r name _ id _ _ ehome _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a user '$name' (uid $id). cocoon replaces only an account with uid 1000, so it cannot create the user ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        userdel -r "$name" || exit 1; \
+    done && \
+    getent group "${USERNAME}" | sort -u | while IFS=: read -r name _ id _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a group '$name' (gid $id). cocoon replaces only a group with gid 1000, so it cannot create the group ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        groupdel "$name" || exit 1; \
+    done
+
 # Dotfiles seeded into the new user's home via /etc/skel
 COPY .cocoon/skel/example.bashrc /etc/skel/.shell_skel_example
 
 # The container user is created with a FIXED uid/gid (1000) so the committed
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
-# host owner at container start. A base-image account already on 1000
-# (e.g. ubuntu:24.04 ships 'ubuntu') is removed first. useradd -m leaves a
-# home that already exists (pre_user_setup wrote under it) owned by root and
-# without /etc/skel, so then the missing skel entries are copied in and the
-# whole home is given to the user, as the snapshot RUN below does for its dirs.
+# host owner at container start. An account or group still holding the name
+# or id 1000 (the base image's 'ubuntu' when the user is another name, or one
+# pre_user_setup made) is removed first when its id is 1000; on another id the
+# build stops. Its home is kept when it is the user's: what pre_user_setup
+# wrote there stays.
+# useradd -m leaves a home that already exists (pre_user_setup wrote under
+# it) owned by root and without /etc/skel, so then the missing skel entries
+# are copied in and the whole home is given to the user, as the snapshot RUN below does for its dirs.
 # The home keeps the mode that step gave it. A symlinked home is
 # refused: the chown would follow it out of the home. A skel entry is skipped
 # when its parent in the home is not a directory or resolves outside the home
 # (a symlink pre_user_setup left there): what the user put there wins.
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before creating the user, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
-    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before creating the user, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
-    existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
-    if [ -n "$existing_user" ] && [ "$existing_user" != "${USERNAME}" ]; then \
-        userdel -r "$existing_user" 2>/dev/null || true; \
-    fi && \
-    existing_group="$(getent group 1000 | cut -d: -f1)" && \
-    if [ -n "$existing_group" ] && [ "$existing_group" != "${USERNAME}" ]; then \
-        groupdel "$existing_group" 2>/dev/null || true; \
-    fi && \
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before creating the user, not 'testuser'. Build with ./.devcontainer/manage.sh build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    getent passwd "${USERNAME}" 1000 | sort -u | while IFS=: read -r name _ id _ _ ehome _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a user '$name' (uid $id). cocoon replaces only an account with uid 1000, so it cannot create the user ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        if [ "$ehome" = "/home/${USERNAME}" ]; then userdel "$name"; else userdel -r "$name"; fi || exit 1; \
+    done && \
+    getent group "${USERNAME}" 1000 | sort -u | while IFS=: read -r name _ id _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a group '$name' (gid $id). cocoon replaces only a group with gid 1000, so it cannot create the group ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        groupdel "$name" || exit 1; \
+    done && \
     groupadd -g 1000 ${USERNAME} && \
     home="/home/${USERNAME}" && \
     if [ -L "$home" ]; then echo "cocoon: $home is a symbolic link before the user is created, and giving the home to ${USERNAME} would follow it. Create $home as a directory, or leave it to useradd, in [dockerfile].pre_user_setup or the base image." >&2; exit 1; fi && \
@@ -149,13 +166,12 @@ ENV COCOON_BIND_PATHS="/home/testuser/workspace"
 
 # Ensure the active login shell's rc file exists before any later RUN
 # (plugin install scripts, cert env exports, completion init) appends to it
-# via >> "$RC_FILE". fish in particular keeps its config under
-# ~/.config/fish/, a path useradd does not pre-create.
+# via >> "$RC_FILE". It sits directly in $HOME, outside every volume.
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell rc setup, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
-    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell rc setup, not 'testuser'. Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
-    mkdir -p "$(dirname "$HOME/.config/fish/config.fish")" && touch "$HOME/.config/fish/config.fish" && \
-    printf '%s\n' 'test -r /etc/cocoon/plugin-path.fish; and source /etc/cocoon/plugin-path.fish' >>"$HOME/.config/fish/config.fish"
+    if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell rc setup, not 'testuser'. Build with ./.devcontainer/manage.sh build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
+    mkdir -p "$(dirname "$HOME/.cocoonrc.fish")" && touch "$HOME/.cocoonrc.fish" && \
+    printf '%s\n' 'test -r /etc/cocoon/plugin-path.fish; and source /etc/cocoon/plugin-path.fish' >>"$HOME/.cocoonrc.fish"
 
 # Seed ~/.cocoon with placeholder rc files so the cocoon named volume
 # (mounted at /home/${USERNAME}/.cocoon at runtime) inherits these comment
@@ -181,7 +197,7 @@ RUN mkdir -p /home/${USERNAME}/.aws /home/${USERNAME}/.bun /home/${USERNAME}/.ca
 # Install Docker CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Docker CLI (client only, to use host Docker daemon via socket mount)
 # https://github.com/docker/cli
@@ -224,7 +240,7 @@ COCOON_PLUGIN_EOF
 # Install GitHub CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="apt" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install GitHub CLI (https://github.com/cli/cli)
 set -euo pipefail
@@ -247,7 +263,7 @@ COCOON_PLUGIN_EOF
 # Install Zig
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="0.14.0" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="0.14.0" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Zig (required for cargo-lambda cross-compilation) (https://github.com/ziglang/zig)
 #
@@ -312,7 +328,7 @@ COCOON_PLUGIN_EOF
 # Install Go
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="1.26.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="1.26.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Go (https://github.com/golang/go)
 #
@@ -365,7 +381,7 @@ ENV GOPATH="/home/${USERNAME}/go"
 # Install lazygit
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install lazygit (https://github.com/jesseduffield/lazygit)
 #
@@ -434,7 +450,7 @@ USER ${USERNAME}
 # Install proto
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install proto (multi-language version manager) (https://github.com/moonrepo/proto)
 #
@@ -464,7 +480,7 @@ ENV PROTO_HOME="/home/${USERNAME}/.proto"
 # Install AWS CLI v2
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install AWS CLI v2 (https://github.com/aws/aws-cli)
 #
@@ -562,7 +578,7 @@ COCOON_PLUGIN_EOF
 # Install AWS SAM CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install AWS SAM CLI (https://github.com/aws/aws-sam-cli)
 #
@@ -623,7 +639,7 @@ COCOON_PLUGIN_EOF
 # Install GitHub Copilot CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.0.369" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.0.369" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install GitHub Copilot CLI via the upstream gh.io installer.
 # Method category: installer — pipes https://gh.io/copilot-install through
@@ -653,7 +669,7 @@ COCOON_PLUGIN_EOF
 # Install Claude Code
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Claude Code (https://github.com/anthropics/claude-code)
 set -euo pipefail
@@ -664,7 +680,7 @@ COCOON_PLUGIN_EOF
 # Install uv
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install uv (fast Python package and project manager) (https://github.com/astral-sh/uv)
 #
@@ -685,7 +701,7 @@ COCOON_PLUGIN_EOF
 # Install Rust
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    RC_FILE="$HOME/.config/fish/config.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
+    RC_FILE="$HOME/.cocoonrc.fish" RC_SYNTAX="fish" LOGIN_SHELL="fish" TAR_OPTIONS="--no-same-owner" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash <<'COCOON_PLUGIN_EOF'
 #!/usr/bin/env bash
 # Install Rust toolchain via rustup (https://github.com/rust-lang/rustup)
 #
@@ -742,7 +758,7 @@ RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
 
 # Inject [container.shell] env/aliases plus persistent shellrc bootstrap
 RUN <<COCOON_RC_BLOCK
-cat >>"$HOME/.config/fish/config.fish" <<'COCOON_RC'
+cat >>"$HOME/.cocoonrc.fish" <<'COCOON_RC'
 # Auto-generated by cocoon from [container.shell].
 
 # Source persistent user shellrc from the cocoon named volume
@@ -791,6 +807,9 @@ if [ "$(command -p id -u)" != 0 ] && [ -r /run/cocoon/login-env.sh ]; then
 fi
 COCOON_ENV_SH
 mkdir -p /etc/fish/conf.d
+# fish reads only ~/.config/fish for the user, which a volume may hide, so it
+# reads the rc from here. Not as root: root must not source a user's file.
+printf '%s\n' 'test (command id -u) != 0; and test -f "$HOME/.cocoonrc.fish"; and source "$HOME/.cocoonrc.fish"' >>/etc/fish/config.fish
 cat >/etc/fish/conf.d/cocoon-path.fish <<'COCOON_PATH_FISH'
 status is-login; or exit
 set -l p (env PATH=(string join : -- $PATH) /bin/sh -c '. /etc/profile.d/cocoon-path.sh; printf %s "$PATH"')

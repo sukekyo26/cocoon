@@ -7,6 +7,7 @@
 package generatecli
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -52,19 +53,26 @@ func LoadContext(
 	if cerr := plugin.CheckConflicts(plugins); cerr != nil {
 		return nil, clihelpers.FailureWrap(cerr, "")
 	}
+	if serr := plugin.CheckSettings(ws.Plugins, plugins, wsPath); serr != nil {
+		return nil, clihelpers.FailureWrap(serr, "")
+	}
 	// Lock is left nil here so callers that overwrite cocoon.lock (e.g.
 	// `cocoon lock`) are not blocked by a malformed existing lock; `cocoon gen`
 	// loads + attaches it via loadGenContext.
-	return &generate.WorkspaceContext{
+	ctx := &generate.WorkspaceContext{
 		WS:              ws,
 		PluginsFS:       pluginsFS,
-		ProjectDir:      filepath.Dir(wsPath),
+		ProjectDir:      config.ProjectRoot(wsPath),
 		ConfigPath:      wsPath,
-		BuildContextDir: filepath.Dir(wsPath),
+		BuildContextDir: config.ProjectRoot(wsPath),
 		Plugins:         plugins,
 		Lock:            nil,
 		Warnings:        sink,
-	}, nil
+	}
+	if verr := compose.CheckMounts(ctx); verr != nil {
+		return nil, clihelpers.FailureWrap(verr, "")
+	}
+	return ctx, nil
 }
 
 // LoadWorkspaceContext assembles the layered plugin FS (embedded < user <
@@ -80,7 +88,10 @@ func LoadWorkspaceContext(wsPath string) (*generate.WorkspaceContext, error) {
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	layered := plugin.NewLayeredFS(embedded, userDir, plugin.ProjectPluginsDir(wsPath))
+	layered, err := plugin.NewLayeredFS(embedded, userDir, plugin.ProjectPluginsDir(wsPath))
+	if err != nil {
+		return nil, clihelpers.FailureWrap(err, "")
+	}
 	// Record "plugin overridden by <source>" notices into the same sink the
 	// loader fills, so DrainWarnings surfaces them.
 	sink := warn.New()
@@ -138,6 +149,9 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 	})
 
 	envBody, err := envfile.Generate(ctx)
+	if errors.Is(err, envfile.ErrEmptyProjectName) {
+		return nil, clihelpers.FailureErr("err_gen_project_name_empty", filepath.Base(ctx.ProjectDir), ctx.ProjectDir)
+	}
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}

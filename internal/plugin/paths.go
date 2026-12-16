@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/sukekyo26/cocoon/internal/config"
 )
 
 // UserPluginsDir is the LayeredFS user-layer root (~/.cocoon/plugins).
@@ -16,10 +18,8 @@ func UserPluginsDir() (string, error) {
 }
 
 // ProjectPluginsDir is the LayeredFS project-layer root for the workspace
-// whose config file lives at wsPath: the .cocoon/plugins directory nested
-// under the workspace directory (filepath.Dir(wsPath)). It sits inside a
-// WorkspaceContext's ProjectDir (the directory holding the config file), not
-// alongside it.
+// whose config file lives at wsPath: <project root>/.cocoon/plugins, the
+// root being config.ProjectRoot(wsPath) like a WorkspaceContext's ProjectDir.
 func ProjectPluginsDir(wsPath string) string {
-	return filepath.Join(filepath.Dir(wsPath), ".cocoon", "plugins")
+	return filepath.Join(config.ProjectRoot(wsPath), ".cocoon", "plugins")
 }

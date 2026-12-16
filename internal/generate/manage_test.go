@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/generate"
+	"github.com/sukekyo26/cocoon/internal/generate/envfile"
 )
 
 // TestManageScript_NotEmpty pins the doc claim that ManageScript returns
@@ -17,6 +18,17 @@ func TestManageScript_NotEmpty(t *testing.T) {
 	t.Parallel()
 	if generate.ManageScript() == "" {
 		t.Fatal("ManageScript() is empty; manage.sh embed failed")
+	}
+}
+
+// TestManageScript_ProjectNamePatternMatchesEnvfile pins that manage.sh
+// checks the .env project name against the pattern envfile writes to, so
+// the two cannot drift apart. It compares the text of the pattern only.
+func TestManageScript_ProjectNamePatternMatchesEnvfile(t *testing.T) {
+	t.Parallel()
+	want := `[[ "$PROJECT_NAME" =~ ` + envfile.ComposeProjectNamePattern + ` ]]`
+	if !strings.Contains(generate.ManageScript(), want) {
+		t.Errorf("manage.sh does not check %q", want)
 	}
 }
 
@@ -30,7 +42,7 @@ func TestManageScript_ShebangAndCommands(t *testing.T) {
 		t.Error("manage.sh missing #!/usr/bin/env bash shebang")
 	}
 	for _, want := range []string{
-		"clean", "rebuild", "exec", "prune-cache", "docker compose -f",
+		"clean", "rebuild", "exec", "prune-cache", `docker compose -p "$PROJECT_NAME" -f`,
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("manage.sh missing %q", want)

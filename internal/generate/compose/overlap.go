@@ -15,6 +15,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
+	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -35,10 +36,11 @@ const (
 
 // mountEntry is one runtime mount (or reserved place) of the main service.
 type mountEntry struct {
-	target string // WorkspaceContext.ContainerPath of the mount target
-	kind   mountKind
-	loc    []string // config key; nil for reserved places and plugin volumes
-	plugin string   // plugin name of a kindPluginVolume
+	target   string // WorkspaceContext.ContainerPath of the mount target
+	kind     mountKind
+	loc      []string // config key; nil for reserved places and plugin volumes
+	plugin   string   // plugin name of a kindPluginVolume
+	pluginID string   // plugin id of a kindPluginVolume, as [plugins].enable names it
 }
 
 func (e mountEntry) key() string { return strings.Join(e.loc, ".") }
@@ -50,7 +52,8 @@ func (e mountEntry) isVolumeLike() bool {
 }
 
 // hidesImageFiles reports a bind mount that covers what the image has at and
-// below its target. Volumes are not: an empty one is seeded from the image.
+// below its target from the first start. A named volume takes the image's
+// files while it is empty, so it hides only later changes (checkSkelVolume).
 func (e mountEntry) hidesImageFiles() bool {
 	return e.kind == kindWorkspace || e.kind == kindMount || e.kind == kindHomeFile
 }
@@ -61,7 +64,7 @@ func under(p, base string) bool {
 }
 
 func newEntry(target string, kind mountKind, loc []string, pluginName string) mountEntry {
-	return mountEntry{target: target, kind: kind, loc: loc, plugin: pluginName}
+	return mountEntry{target: target, kind: kind, loc: loc, plugin: pluginName, pluginID: ""}
 }
 
 // collectMounts lists every runtime mount of the main service in the order
@@ -75,7 +78,9 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 		out = append(out, newEntry(dockerSocketPath, kindDockerSocket, []string{"container", "docker_socket"}, ""))
 	}
 	for _, pv := range pluginVols {
-		out = append(out, newEntry(ctx.ContainerPath(pv.MountPath), kindPluginVolume, nil, pv.PluginName))
+		e := newEntry(ctx.ContainerPath(pv.MountPath), kindPluginVolume, nil, pv.PluginName)
+		e.pluginID = pv.PluginID
+		out = append(out, e)
 	}
 	vols := ctx.CustomVolumes()
 	for _, name := range slices.Sorted(maps.Keys(vols)) {
@@ -91,12 +96,90 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 	return out
 }
 
+// CheckMounts refuses the mount places the config alone decides: a [volumes]
+// value inside a volume of cocoon's (~/.local, ~/.cocoon) or of an enabled
+// plugin, at or inside ~/.image-sync, at a reserved place, or at the shell's
+// rc file (a volume cannot sit on a file), and two mounts with one target
+// (checkMountOverlaps). A [volumes] value at a plugin volume is left to the
+// volume merge, whose errors (a plugin volume at a reserved place, two volumes
+// with one key or Docker name; planVolumes) it returns too. Every command that loads a workspace calls it (cli/generate
+// LoadContext), so they stop on the same values.
+func CheckMounts(ctx *generate.WorkspaceContext) error {
+	home := "/home/" + ctx.Username()
+	rc := path.Clean(home + "/" + ctx.RCFilePath())
+	pluginVols := plugin.GetVolumes(ctx.EnabledPlugins(), ctx.Plugins)
+	entries := collectMounts(ctx, pluginVols)
+	var errs []config.FieldError
+	for _, v := range entries {
+		if v.kind != kindVolume {
+			continue
+		}
+		written := ctx.CustomVolumes()[v.loc[1]]
+		if e := volumePlaceError(v, written, home, rc, entries); e != nil {
+			errs = append(errs, *e)
+		}
+	}
+	errs = append(errs, checkMountOverlaps(entries)...)
+	// Generate warns about merged volumes; a nil sink keeps gen from warning twice.
+	_, volErrs := planVolumes(ctx, pluginVols, entries, nil)
+	errs = append(errs, volErrs...)
+	if len(errs) > 0 {
+		return &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
+	}
+	return nil
+}
+
+// volumePlaceError returns the first rule [volumes] entry v breaks, or nil.
+func volumePlaceError(v mountEntry, written, home, rc string, entries []mountEntry) *config.FieldError {
+	if v.target == rc {
+		return fieldError(v.loc, "err_volume_rc_file", written, "~"+strings.TrimPrefix(rc, home))
+	}
+	imageSync := home + "/.image-sync"
+	for _, e := range entries {
+		if e.kind == kindReserved && (v.target == e.target || e.target == imageSync && under(v.target, imageSync)) {
+			return fieldError(v.loc, "err_mount_reserved", written)
+		}
+	}
+	holder := innermostHolder(v, entries)
+	if holder == nil {
+		return nil
+	}
+	place := "~" + strings.TrimPrefix(holder.target, home)
+	switch holder.kind {
+	case kindReserved:
+		return fieldError(v.loc, "err_volume_inside_cocoon_volume", written, place)
+	case kindPluginVolume:
+		return fieldError(v.loc, "err_volume_inside_plugin_volume", written, place, holder.pluginID)
+	case kindWorkspace, kindDockerSocket, kindVolume, kindMount, kindHomeFile:
+	}
+	return nil
+}
+
+// innermostHolder returns the deepest mount v is strictly inside, other
+// [volumes] entries left out, or nil. It decides whether v is inside a volume:
+// a bind there (the workspace, [[mounts]], [home_files]) carries v. A
+// [[mounts]] entry at a plugin volume's path replaces that volume, so at one
+// depth the bind wins.
+func innermostHolder(v mountEntry, entries []mountEntry) *mountEntry {
+	var holder *mountEntry
+	for i, e := range entries {
+		if e.kind == kindVolume || e.kind == kindDockerSocket || v.target == e.target || !under(v.target, e.target) {
+			continue
+		}
+		if holder == nil || len(e.target) > len(holder.target) ||
+			len(e.target) == len(holder.target) && e.hidesImageFiles() {
+			holder = &entries[i]
+		}
+	}
+	return holder
+}
+
 // checkMountOverlaps applies the one-source-per-place rule to mounts with the
 // same target: an error naming both entries, except that volume-only overlaps
 // are left to the volume merge and a [[mounts]] entry replaces a plugin volume
-// (whose target is returned in replaced).
-func checkMountOverlaps(entries []mountEntry) (replaced map[string]struct{}, errs []config.FieldError) {
-	replaced = map[string]struct{}{}
+// (replacedPluginVolumes).
+func checkMountOverlaps(entries []mountEntry) []config.FieldError {
+	var errs []config.FieldError
 	seen := map[string]struct{}{}
 	add := func(e config.FieldError) {
 		k := e.Code + "\x00" + strings.Join(e.Loc, ".")
@@ -110,18 +193,35 @@ func checkMountOverlaps(entries []mountEntry) (replaced map[string]struct{}, err
 			if a.target != b.target || (a.isVolumeLike() && b.isVolumeLike()) {
 				continue
 			}
-			if e := overlapError(a, b, replaced); e != nil {
+			if e := overlapError(a, b); e != nil {
 				add(*e)
 			}
 		}
 	}
-	return replaced, errs
+	return errs
+}
+
+// replacedPluginVolumes returns the targets of the plugin volumes a [[mounts]]
+// entry at the same path replaces.
+func replacedPluginVolumes(entries []mountEntry) map[string]struct{} {
+	out := map[string]struct{}{}
+	for _, pv := range entries {
+		if pv.kind != kindPluginVolume {
+			continue
+		}
+		for _, m := range entries {
+			if m.kind == kindMount && m.target == pv.target {
+				out[pv.target] = struct{}{}
+			}
+		}
+	}
+	return out
 }
 
 // overlapError judges one pair of mounts with the same target; a is the one
 // emitted first. It returns nil when the pair is allowed (a [[mounts]] entry
-// replacing a plugin volume, recorded in replaced).
-func overlapError(a, b mountEntry, replaced map[string]struct{}) *config.FieldError {
+// replacing a plugin volume).
+func overlapError(a, b mountEntry) *config.FieldError {
 	pv, other := a, b
 	if b.kind == kindPluginVolume {
 		pv, other = b, a
@@ -129,7 +229,6 @@ func overlapError(a, b mountEntry, replaced map[string]struct{}) *config.FieldEr
 	if pv.kind == kindPluginVolume {
 		switch other.kind {
 		case kindMount:
-			replaced[pv.target] = struct{}{}
 			return nil
 		case kindHomeFile:
 			return fieldError(other.loc, "err_mount_home_file_plugin_volume", other.target, pv.plugin)
@@ -148,23 +247,29 @@ func overlapError(a, b mountEntry, replaced map[string]struct{}) *config.FieldEr
 }
 
 func fieldError(loc []string, code string, args ...any) *config.FieldError {
-	return &config.FieldError{Loc: loc, Code: code, Args: args, Message: ""}
+	return &config.FieldError{Loc: loc, Code: code, Args: args}
 }
 
-// checkImageFiles finds image files a bind mount hides: a [[container.skel]]
-// file at or below a bind is an error, a bind below a skel directory is one
-// when the build context holds that file in the skel source, and the shell's
-// rc file at or below a bind is a warning.
+// checkImageFiles finds image files a mount hides: a [[container.skel]] file
+// at or below a bind is an error, a bind below a skel directory is one when
+// the build context holds that file in the skel source, and the shell's rc
+// file at or below a bind is a warning. A skel file in a named volume that is
+// not refreshed from the image is a warning (checkSkelVolume).
 func checkImageFiles(
-	ctx *generate.WorkspaceContext, entries []mountEntry, warnings *warn.Sink,
+	ctx *generate.WorkspaceContext, entries []mountEntry, synced map[string]struct{}, warnings *warn.Sink,
 ) ([]config.FieldError, error) {
-	var binds []mountEntry
+	home := "/home/" + ctx.Username()
+	var binds, vols []mountEntry
 	for _, e := range entries {
-		if e.hidesImageFiles() {
+		switch {
+		case e.hidesImageFiles():
 			binds = append(binds, e)
+		case e.kind == kindVolume, e.kind == kindPluginVolume,
+			e.kind == kindReserved && e.target != home+"/.image-sync":
+			vols = append(vols, e)
+		case e.kind == kindDockerSocket, e.kind == kindReserved:
 		}
 	}
-	home := "/home/" + ctx.Username()
 	var errs []config.FieldError
 	for i, s := range ctx.SkelEntries() {
 		found, err := checkSkelEntry(ctx, home, i, s, binds)
@@ -172,6 +277,11 @@ func checkImageFiles(
 			return nil, err
 		}
 		errs = append(errs, found...)
+		if len(found) == 0 {
+			if err := checkSkelVolume(ctx, home, i, s, vols, synced, warnings); err != nil {
+				return nil, err
+			}
+		}
 	}
 	rc := path.Clean(home + "/" + ctx.RCFilePath())
 	for _, b := range binds {
@@ -211,6 +321,75 @@ func checkSkelEntry(
 		}
 	}
 	return errs, nil
+}
+
+// checkSkelVolume warns when skel entry i seeds a file into a named volume the
+// entrypoint does not refresh from the image: the volume takes it only while
+// empty, so a changed file stops reaching the container after the first start.
+// The deepest volume over the target decides, as the refresh of a volume skips
+// the mounts below it. A volume below a skel directory, refreshed one or not
+// above it, warns when the build context holds that path in the skel source.
+func checkSkelVolume(
+	ctx *generate.WorkspaceContext, home string, i int, s config.SkelEntry,
+	vols []mountEntry, synced map[string]struct{}, warnings *warn.Sink,
+) error {
+	target := path.Clean(home + "/" + s.Target)
+	var deepest *mountEntry
+	for j, v := range vols {
+		if under(target, v.target) && (deepest == nil || len(v.target) > len(deepest.target)) {
+			deepest = &vols[j]
+		}
+	}
+	if deepest != nil {
+		if _, ok := synced[deepest.target]; !ok {
+			warnSkelVolume(warnings, *deepest, i, "~"+strings.TrimPrefix(target, home))
+			return nil
+		}
+	}
+	if ctx.BuildContextDir == "" {
+		return nil
+	}
+	for _, v := range vols {
+		if _, ok := synced[v.target]; ok || !under(v.target, target) {
+			continue
+		}
+		inSource, err := existsIn(ctx.BuildContextDir, s.Source, strings.TrimPrefix(v.target, target+"/"))
+		if err != nil {
+			return err
+		}
+		if inSource {
+			warnSkelVolume(warnings, v, i, "~"+strings.TrimPrefix(v.target, home))
+			return nil
+		}
+	}
+	return nil
+}
+
+func warnSkelVolume(warnings *warn.Sink, v mountEntry, i int, seeded string) {
+	var label warn.Ref
+	switch v.kind {
+	case kindPluginVolume:
+		label = warn.Reason(warn.VolLabelPlugin, v.plugin)
+	case kindVolume:
+		label = warn.Reason(warn.VolLabelWorkspace, v.loc[1])
+	default:
+		label = warn.Reason(warn.VolLabelCocoon, strings.TrimPrefix(path.Base(v.target), "."))
+	}
+	warnings.Warn(warn.SkelInVolume, label, v.target, i, seeded)
+}
+
+// imageSyncTargets returns the container paths of the dirs the entrypoint
+// refreshes from the image after each build (~/.local and the plugins'
+// refresh_volumes).
+func imageSyncTargets(
+	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string,
+) map[string]struct{} {
+	home := "/home/" + ctx.Username()
+	out := map[string]struct{}{}
+	for _, d := range dockerfile.ImageSyncDirs(ctx, plugins, enabled) {
+		out[home+"/"+d] = struct{}{}
+	}
+	return out
 }
 
 // existsIn reports whether the build context holds rel inside the skel source

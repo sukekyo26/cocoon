@@ -12,6 +12,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
@@ -35,11 +36,11 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"needs-root": {
-			Metadata: plugin.Metadata{Name: "Needs Root"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // unused install fields
+			Metadata: plugin.Metadata{Name: "Needs Root"},
+			Install: plugin.Install{
 				RequiresRoot: true,
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"needs-root"}
 	pluginsDir := t.TempDir()
@@ -169,15 +170,15 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"env-only": {
-			Metadata: plugin.Metadata{Name: "Env Only"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // Volumes / BuildArgs unused
+			Metadata: plugin.Metadata{Name: "Env Only"},
+			Install: plugin.Install{
 				Env: map[string]string{
 					"PATH":   "/opt/env-only/bin:$PATH",
 					"FOO":    "bar",
 					"PYPATH": "/opt/env-only/lib",
 				},
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"env-only"}
 	pluginsDir := t.TempDir()
@@ -226,12 +227,12 @@ func TestGeneratePluginInstalls_BuildArgsWithoutInstallSh(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"user-only-with-arg": {
-			Metadata: plugin.Metadata{Name: "User Only With Arg"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // Volumes / Env unused
+			Metadata: plugin.Metadata{Name: "User Only With Arg"},
+			Install: plugin.Install{
 				RequiresRoot: false,
 				BuildArgs:    []string{"MY_GID"},
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"user-only-with-arg"}
 	pluginsDir := t.TempDir()
@@ -280,12 +281,12 @@ func TestGeneratePluginInstalls_BuildArgsDeclaredOnce(t *testing.T) {
 
 	plugins := map[string]*plugin.Plugin{
 		"both-hooks-with-arg": {
-			Metadata: plugin.Metadata{Name: "Both Hooks"}, //nolint:exhaustruct // unused metadata fields
-			Install: plugin.Install{ //nolint:exhaustruct // Volumes / Env unused
+			Metadata: plugin.Metadata{Name: "Both Hooks"},
+			Install: plugin.Install{
 				RequiresRoot: true,
 				BuildArgs:    []string{"SOME_GID"},
 			},
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+		},
 	}
 	enabled := []string{"both-hooks-with-arg"}
 	pluginsDir := t.TempDir()
@@ -352,9 +353,9 @@ func TestGeneratePluginInstalls_NilPluginsFSFailsFast(t *testing.T) {
 
 	loaded := map[string]*plugin.Plugin{
 		"loaded": {
-			Metadata: plugin.Metadata{Name: "Loaded"}, //nolint:exhaustruct // unused fields
-			Install:  plugin.Install{},                //nolint:exhaustruct // unused fields
-		}, //nolint:exhaustruct // Apt / Version not exercised by this test
+			Metadata: plugin.Metadata{Name: "Loaded"},
+			Install:  plugin.Install{},
+		},
 	}
 	cases := []struct {
 		name      string
@@ -538,9 +539,9 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 
 			plugins := map[string]*plugin.Plugin{
 				"colliding": {
-					Metadata: plugin.Metadata{Name: "Colliding"}, //nolint:exhaustruct // unused
-					Install:  plugin.Install{},                   //nolint:exhaustruct // unused
-				}, //nolint:exhaustruct // Apt / Version unused
+					Metadata: plugin.Metadata{Name: "Colliding"},
+					Install:  plugin.Install{},
+				},
 			}
 			pluginsDir := t.TempDir()
 			seedPluginInstallBody(t, pluginsDir, "colliding", tc.body)
@@ -703,36 +704,6 @@ func TestGeneratePluginInstalls_LegacyPluginNoMethodEnv(t *testing.T) {
 	}
 }
 
-// TestMethodVerifiesByChecksum pins which install method categories consume the
-// $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair: only binary and archive download a
-// discrete asset and run sha256sum -c. installer and apt verify by other means;
-// an empty (legacy single-install.sh) or custom category defaults to
-// checksum-capable so existing plugins keep their warning + build args.
-func TestMethodVerifiesByChecksum(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name   string
-		method string
-		want   bool
-	}{
-		{"binary", "binary", true},
-		{"archive", "archive", true},
-		{"installer", "installer", false},
-		{"apt", "apt", false},
-		{"empty_legacy", "", true},
-		{"custom_category", "custom", true},
-	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			if got := methodVerifiesByChecksum(tc.method); got != tc.want {
-				t.Errorf("methodVerifiesByChecksum(%q) = %v, want %v", tc.method, got, tc.want)
-			}
-		})
-	}
-}
-
 // TestBuildInstallEnvPairs_VerifyGatesChecksum pins that CHECKSUM_AMD64 /
 // CHECKSUM_ARM64 are injected only for checksum-verified version_capable plugins
 // whose install method consumes them (binary / archive). A pgp plugin and an
@@ -814,77 +785,17 @@ func TestBuildInstallEnvPairs_FixedNamesReserved(t *testing.T) {
 	}
 }
 
-// TestValidateManualChecksums pins the [plugins.options] manual-checksum gate:
-// a hand-typed checksum is rejected for an installer / apt method plugin (whose
-// install script ignores $CHECKSUM_*), for a pgp plugin (the checksum vocabulary
-// does not apply), and for an auto-resolvable plugin (cocoon lock owns the
-// checksum), but allowed for a binary / archive plugin whose upstream publishes
-// none (or that declares no source at all).
-func TestValidateManualChecksums(t *testing.T) {
-	t.Parallel()
-	csum := "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
-	mkPlugin := func(verify string, src *plugin.VersionSource, method string) *plugin.Plugin {
-		inst := plugin.Install{}
-		if method != "" {
-			inst = plugin.Install{
-				DefaultMethod: method,
-				Methods:       map[string]plugin.InstallMethod{method: {Description: "x"}},
-			}
-		}
-		return &plugin.Plugin{
-			Metadata: plugin.Metadata{Name: "x", URL: "https://example.com/x"},
-			Install:  inst,
-			Version:  plugin.Version{VersionCapable: true, Verify: verify, Source: src},
-		}
-	}
-	sidecar := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar}}
-	noneSrc := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
-	cases := []struct {
-		name    string
-		plug    *plugin.Plugin
-		wantErr bool
-	}{
-		{"installer_method_rejected", mkPlugin(plugin.VerifyChecksum, noneSrc, "installer"), true},
-		{"apt_method_rejected", mkPlugin(plugin.VerifyChecksum, noneSrc, "apt"), true},
-		{"pgp_rejected", mkPlugin(plugin.VerifyPGP, nil, ""), true},
-		{"auto_resolvable_rejected", mkPlugin(plugin.VerifyChecksum, sidecar, ""), true},
-		{"none_type_allowed", mkPlugin(plugin.VerifyChecksum, noneSrc, ""), false},
-		{"binary_none_type_allowed", mkPlugin(plugin.VerifyChecksum, noneSrc, "binary"), false},
-		{"no_source_allowed", mkPlugin(plugin.VerifyChecksum, nil, ""), false},
-	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			err := validateManualChecksums(
-				map[string]*plugin.Plugin{"x": tc.plug},
-				map[string]config.PluginVersionOverride{"x": {Pin: "2.0.0", ChecksumAmd64: &csum}},
-				nil,
-			)
-			if tc.wantErr {
-				if !errors.Is(err, ErrInvalidVersionOverride) {
-					t.Fatalf("err = %v, want errors.Is(.., ErrInvalidVersionOverride)", err)
-				}
-				return
-			}
-			if err != nil {
-				t.Errorf("manual checksum must be allowed here, got: %v", err)
-			}
-		})
-	}
-}
-
-// TestValidateVersionOverrides_PinWithoutChecksumWarning pins the
+// TestWarnMissingChecksums_PinWithoutChecksumWarning pins the
 // missing-checksum WARNING contract: it is suppressed for a pgp plugin (fully
 // verified in-script) and for an installer / apt method plugin (whose install
 // script ignores $CHECKSUM_*), and its wording tracks whether the source can
 // auto-resolve a checksum — an auto-resolvable plugin still verifies and points
 // at `cocoon lock`, while a none/no-source plugin warns that the install runs
 // WITHOUT verification and points at [plugins.options].
-func TestValidateVersionOverrides_PinWithoutChecksumWarning(t *testing.T) {
+func TestWarnMissingChecksums_PinWithoutChecksumWarning(t *testing.T) {
 	t.Parallel()
-	sidecar := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar}} //nolint:exhaustruct // only the kind matters here
-	noneSrc := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}    //nolint:exhaustruct // only the kind matters here
+	sidecar := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar}}
+	noneSrc := &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
 	cases := []struct {
 		name     string
 		verify   string
@@ -915,15 +826,12 @@ func TestValidateVersionOverrides_PinWithoutChecksumWarning(t *testing.T) {
 				},
 			}
 			sink := warn.New()
-			err := validateVersionOverrides(
+			warnMissingChecksums(
 				plugins,
 				map[string]config.PluginVersionOverride{"p": {Pin: "1.0.0"}},
 				nil,
 				sink,
 			)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
 			if gotWarn := len(sink.All()) > 0; gotWarn != tc.wantWarn {
 				t.Errorf("warning emitted = %v, want %v\n%v", gotWarn, tc.wantWarn, sink.All())
 			}
@@ -935,13 +843,13 @@ func TestValidateVersionOverrides_PinWithoutChecksumWarning(t *testing.T) {
 	}
 }
 
-// TestValidateVersionOverrides_PinNoVerifyNamesMissingArches pins the advisory
+// TestWarnMissingChecksums_PinNoVerifyNamesMissingArches pins the advisory
 // for a pin whose checksum `cocoon lock` cannot record: it asks only for the
 // checksums of the architectures the plugin declares in [metadata].arches,
 // names just the missing ones, and renders cleanly in every catalog. A plugin
 // declaring upstream_checksum = true gets an info note instead of the
 // unverified-download warning, with or without a checksum-type-none source.
-func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
+func TestWarnMissingChecksums_PinNoVerifyNamesMissingArches(t *testing.T) {
 	t.Parallel()
 	sum := strings.Repeat("a", 64)
 	amd64Only := []string{plugin.ArchAMD64}
@@ -998,9 +906,7 @@ func TestValidateVersionOverrides_PinNoVerifyNamesMissingArches(t *testing.T) {
 					ov.ChecksumArm64 = &sum
 				}
 				sink := warn.New()
-				if err := validateVersionOverrides(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, sink); err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
+				warnMissingChecksums(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, sink)
 				got := sink.All()
 				if tc.wantArgs == nil {
 					if len(got) != 0 {
@@ -1142,136 +1048,6 @@ func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 	})
 }
 
-// TestValidateVersionOverrides_UnknownExtraKey pins that
-// [plugins.options].<id> setting a key the plugin does not declare under
-// [install.extra_versions] is rejected with ErrUnknownExtraVersion. This is
-// the typo-detection path.
-func TestValidateVersionOverrides_UnknownExtraKey(t *testing.T) {
-	t.Parallel()
-	p := &plugin.Plugin{
-		Metadata: plugin.Metadata{Name: "android-sdk", URL: "https://example.com/x"},
-		Install: plugin.Install{
-			DefaultMethod: "archive",
-			Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
-			ExtraVersions: map[string]plugin.ExtraVersionSpec{
-				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "35"},
-			},
-		},
-		Version: plugin.Version{VersionCapable: true},
-	}
-	plugins := map[string]*plugin.Plugin{"android-sdk": p}
-	overrides := map[string]config.PluginVersionOverride{
-		"android-sdk": {
-			Pin:   "14742923",
-			Extra: map[string]string{"api_lvl": "35"}, // typo!
-		},
-	}
-	err := validateVersionOverrides(plugins, overrides, nil, warn.New())
-	if !errors.Is(err, ErrUnknownExtraVersion) {
-		t.Fatalf("err = %v, want errors.Is(.., ErrUnknownExtraVersion)", err)
-	}
-	if !strings.Contains(err.Error(), "api_lvl") {
-		t.Errorf("error message should name the unknown key: %v", err)
-	}
-}
-
-// TestValidateVersionOverrides_ExtraArrayNeedsListKnob pins the list = true
-// opt-in: the loader accepts an array for any [plugins.options] key (it has no
-// manifest yet), so this stage is where an array on a single-value knob has to
-// fail. Without it, api_level = ["36", "37"] would render the multi-token
-// selector "platforms;android-36 37" and only break inside docker build.
-func TestValidateVersionOverrides_ExtraArrayNeedsListKnob(t *testing.T) {
-	t.Parallel()
-	newPlugins := func() map[string]*plugin.Plugin {
-		return map[string]*plugin.Plugin{"android-sdk": {
-			Metadata: plugin.Metadata{Name: "android-sdk", URL: "https://example.com/x"},
-			Install: plugin.Install{
-				DefaultMethod: "archive",
-				Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
-				ExtraVersions: map[string]plugin.ExtraVersionSpec{
-					"api_level":      {Env: "ANDROID_SDK_API_LEVEL", Default: "35"},
-					"extra_packages": {Env: "ANDROID_SDK_EXTRA_PACKAGES", Default: "", List: true},
-				},
-			},
-			Version: plugin.Version{VersionCapable: true},
-		}}
-	}
-
-	t.Run("scalar_knob_rejects_array", func(t *testing.T) {
-		t.Parallel()
-		overrides := map[string]config.PluginVersionOverride{
-			"android-sdk": {
-				Pin:         "14742923",
-				Extra:       map[string]string{"api_level": "36 37"},
-				ExtraArrays: map[string]struct{}{"api_level": {}},
-			},
-		}
-		err := validateVersionOverrides(newPlugins(), overrides, nil, warn.New())
-		if !errors.Is(err, ErrInvalidVersionOverride) {
-			t.Fatalf("err = %v, want errors.Is(.., ErrInvalidVersionOverride)", err)
-		}
-		if !strings.Contains(err.Error(), "api_level") {
-			t.Errorf("error message should name the offending key: %v", err)
-		}
-	})
-	t.Run("list_knob_accepts_array", func(t *testing.T) {
-		t.Parallel()
-		overrides := map[string]config.PluginVersionOverride{
-			"android-sdk": {
-				Pin:         "14742923",
-				Extra:       map[string]string{"extra_packages": "emulator ndk;27.0.0"},
-				ExtraArrays: map[string]struct{}{"extra_packages": {}},
-			},
-		}
-		if err := validateVersionOverrides(newPlugins(), overrides, nil, warn.New()); err != nil {
-			t.Fatalf("validateVersionOverrides: %v", err)
-		}
-	})
-	t.Run("unknown_key_reported_as_unknown", func(t *testing.T) {
-		t.Parallel()
-		overrides := map[string]config.PluginVersionOverride{
-			"android-sdk": {
-				Pin:         "14742923",
-				Extra:       map[string]string{"extra_pkgs": "emulator"},
-				ExtraArrays: map[string]struct{}{"extra_pkgs": {}},
-			},
-		}
-		err := validateVersionOverrides(newPlugins(), overrides, nil, warn.New())
-		if !errors.Is(err, ErrUnknownExtraVersion) {
-			t.Fatalf("err = %v, want errors.Is(.., ErrUnknownExtraVersion)", err)
-		}
-	})
-}
-
-// TestValidateVersionOverrides_DeclaredExtraKeyOK pins the happy path:
-// a workspace override whose Extra keys are all declared by the plugin
-// passes validation without error.
-func TestValidateVersionOverrides_DeclaredExtraKeyOK(t *testing.T) {
-	t.Parallel()
-	p := &plugin.Plugin{
-		Metadata: plugin.Metadata{Name: "android-sdk", URL: "https://example.com/x"},
-		Install: plugin.Install{
-			DefaultMethod: "archive",
-			Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
-			ExtraVersions: map[string]plugin.ExtraVersionSpec{
-				"api_level":   {Env: "ANDROID_SDK_API_LEVEL", Default: "35"},
-				"build_tools": {Env: "ANDROID_SDK_BUILD_TOOLS", Default: "35.0.0"},
-			},
-		},
-		Version: plugin.Version{VersionCapable: true},
-	}
-	plugins := map[string]*plugin.Plugin{"android-sdk": p}
-	overrides := map[string]config.PluginVersionOverride{
-		"android-sdk": {
-			Pin:   "14742923",
-			Extra: map[string]string{"api_level": "36", "build_tools": "36.0.0"},
-		},
-	}
-	if err := validateVersionOverrides(plugins, overrides, nil, warn.New()); err != nil {
-		t.Fatalf("validateVersionOverrides: %v", err)
-	}
-}
-
 // TestCollectImageSyncDirs pins ~/.local first, enabled order, dedup across
 // plugins naming the same volume, and that a missing plugin is skipped.
 func TestCollectImageSyncDirs(t *testing.T) {
@@ -1281,12 +1057,41 @@ func TestCollectImageSyncDirs(t *testing.T) {
 		"b": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x"}}},
 		"c": {Install: plugin.Install{Volumes: []string{"/home/${USERNAME}/.c"}}},
 	}
-	got := collectImageSyncDirs(plugins, []string{"b", "missing", "a", "c"})
+	noMounts := &generate.WorkspaceContext{}
+	got := ImageSyncDirs(noMounts, plugins, []string{"b", "missing", "a", "c"})
 	if want := []string{".local", ".x", "go"}; !slices.Equal(got, want) {
-		t.Errorf("collectImageSyncDirs = %v, want %v", got, want)
+		t.Errorf("ImageSyncDirs = %v, want %v", got, want)
 	}
-	if got := collectImageSyncDirs(nil, nil); !slices.Equal(got, []string{".local"}) {
-		t.Errorf("collectImageSyncDirs(nil, nil) = %v, want [.local]", got)
+	if got := ImageSyncDirs(noMounts, nil, nil); !slices.Equal(got, []string{".local"}) {
+		t.Errorf("ImageSyncDirs(nil, nil) = %v, want [.local]", got)
+	}
+}
+
+// TestImageSyncDirsSkipsReplaced pins that a refresh_volumes dir a [[mounts]]
+// target names (spelled with a trailing /) is left out and reported once,
+// while a mount inside a refresh dir and one at a plugin volume that is not
+// refreshed change nothing.
+func TestImageSyncDirsSkipsReplaced(t *testing.T) {
+	t.Parallel()
+	plugins := map[string]*plugin.Plugin{
+		"a": {Install: plugin.Install{RefreshVolumes: []string{"/home/${USERNAME}/.x", "/home/${USERNAME}/go"}}},
+		"b": {Install: plugin.Install{Volumes: []string{"/home/${USERNAME}/.c"}}},
+	}
+	ctx := &generate.WorkspaceContext{WS: &config.Workspace{
+		Container: config.ContainerSpec{Username: "dev"},
+		Mounts: []config.Mount{
+			{Source: "/h/sub", Target: "/home/dev/go/sub"},
+			{Source: "/h/x", Target: "/home/${USERNAME}/.x/"},
+			{Source: "/h/c", Target: "/home/dev/.c"},
+		},
+	}}
+	enabled := []string{"a", "b"}
+	if got, want := ImageSyncDirs(ctx, plugins, enabled), []string{".local", "go"}; !slices.Equal(got, want) {
+		t.Errorf("ImageSyncDirs = %v, want %v", got, want)
+	}
+	want := []ReplacedRefreshDir{{PluginID: "a", Dir: ".x", Mount: 1}}
+	if got := ReplacedRefreshDirs(ctx, plugins, enabled); !slices.Equal(got, want) {
+		t.Errorf("ReplacedRefreshDirs = %v, want %v", got, want)
 	}
 }
 
@@ -1301,7 +1106,6 @@ func TestRenderEnvBlock_Forms(t *testing.T) {
 		{"header-trailing-comment", "[install.env] # note\nB = \"2\"\nA = \"1\"\n"},
 		{"inline", "[install]\nenv = { B = \"2\", A = \"1\" }\n"},
 		{"dotted", "[install]\nenv.B = \"2\"\nenv.A = \"1\"\n"},
-		{"upper-case-header", "[INSTALL.ENV]\nB = \"2\"\nA = \"1\"\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1331,8 +1135,6 @@ func TestRenderEnvBlock_MismatchFails(t *testing.T) {
 		{"decoded-key-not-declared", "[install.env]\nA = \"1\"\n", map[string]string{"A": "1", "B": "2"}},
 		{"declared-key-not-decoded", "[install.env]\nA = \"1\"\nB = \"2\"\n", map[string]string{"A": "1"}},
 		{"same-count-different-key", "[install.env]\nA = \"1\"\n", map[string]string{"B": "2"}},
-		// The decoder merges case-variant tables and keeps the last value.
-		{"same-key-in-case-variant-tables", "[install.env]\nA = \"1\"\n[install.ENV]\nA = \"2\"\n", map[string]string{"A": "2"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1399,8 +1201,8 @@ func TestShareChecksums(t *testing.T) {
 	t.Parallel()
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	yes := true
-	shared := &plugin.Plugin{Version: plugin.Version{VersionCapable: true, SharedChecksum: &yes}} //nolint:exhaustruct // only Version matters
-	perArch := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}                      //nolint:exhaustruct // only Version matters
+	shared := &plugin.Plugin{Version: plugin.Version{VersionCapable: true, SharedChecksum: &yes}}
+	perArch := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
 	cases := []struct {
 		name                 string
 		plug                 *plugin.Plugin

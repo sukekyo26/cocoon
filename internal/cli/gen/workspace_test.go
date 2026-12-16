@@ -121,7 +121,7 @@ func TestGenWorkspace_DefaultRun(t *testing.T) {
 	for _, want := range []string{
 		"wrote ws-stack.code-workspace",
 		"Next steps:",
-		"code ws-stack.code-workspace",
+		"code ./ws-stack.code-workspace",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout missing %q\n--- got ---\n%s", want, out)

@@ -53,7 +53,7 @@ func rejectUnknownSubcommand(_ *cobra.Command, args []string) error {
 
 func newScaffoldCmd(stdout, stderr io.Writer) *cobra.Command {
 	cat := i18n.New(i18n.Detect())
-	//nolint:exhaustruct // setX flags populated post-parse from cmd.Flags().Changed
+	//nolint:exhaustruct_v5 // setX flags populated post-parse from cmd.Flags().Changed
 	opts := &scaffoldOpts{
 		pluginsDir: "",
 		template:   tmplInstaller,

@@ -18,7 +18,7 @@ const (
 	preEnd      = "# === end dockerfile.pre_user_setup ===\n"
 	postEnd     = "# === end dockerfile.post_plugins ===\n"
 	shellReset  = `SHELL ["/bin/sh", "-c"]`
-	userAddHead = `existing_user="$(getent passwd 1000`
+	userAddHead = `getent passwd "${USERNAME}" 1000 |`
 	snapHead    = `stamp="$(cat /proc/sys/kernel/random/uuid)"`
 	rcHead      = `mkdir -p "$(dirname "$HOME/`
 	historyHead = `echo 'export HISTFILE=`

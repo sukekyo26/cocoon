@@ -74,27 +74,30 @@ type Lock struct {
 // LockPlugin is one plugin's resolved entry. Requested is the workspace
 // constraint that produced it ("latest" or "=1.2.3"); Version is the
 // concrete resolved version. Checksums are empty for pgp / installer-only
-// plugins. Extra carries frozen subcomponent selectors (android-sdk).
+// plugins. ChecksumSourceHash is the plugin's VersionSource.ChecksumSourceHash
+// the checksums were fetched with ("" when it fetches none). Extra carries
+// frozen subcomponent selectors (android-sdk).
 type LockPlugin struct {
-	ID            string            `toml:"id"`
-	Requested     string            `toml:"requested"`
-	Version       string            `toml:"version"`
-	ChecksumAMD64 string            `toml:"checksum_amd64,omitempty"`
-	ChecksumARM64 string            `toml:"checksum_arm64,omitempty"`
-	Extra         map[string]string `toml:"extra,omitempty"`
+	ID                 string            `toml:"id"`
+	Requested          string            `toml:"requested"`
+	Version            string            `toml:"version"`
+	ChecksumAMD64      string            `toml:"checksum_amd64,omitempty"`
+	ChecksumARM64      string            `toml:"checksum_arm64,omitempty"`
+	ChecksumSourceHash string            `toml:"checksum_source_hash,omitempty"`
+	Extra              map[string]string `toml:"extra,omitempty"`
 }
 
 // Find returns the entry for id, or (zero, false) when absent.
 func (l *Lock) Find(id string) (LockPlugin, bool) {
 	if l == nil {
-		return LockPlugin{}, false //nolint:exhaustruct // not-found sentinel
+		return LockPlugin{}, false //nolint:exhaustruct_v5 // not-found sentinel
 	}
 	for _, p := range l.Plugins {
 		if p.ID == id {
 			return p, true
 		}
 	}
-	return LockPlugin{}, false //nolint:exhaustruct // not-found sentinel
+	return LockPlugin{}, false //nolint:exhaustruct_v5 // not-found sentinel
 }
 
 // Load reads and validates cocoon.lock at path. A missing file is reported
@@ -211,7 +214,8 @@ func IsNotExist(err error) bool {
 }
 
 // PathFor returns the lock file path for ws: the configured (or default)
-// basename joined to wsPath's directory. Both `cocoon lock` and `cocoon gen`
+// basename joined to wsPath's directory: beside the config file, not the
+// project root, so a .cocoon/cocoon.toml locks into .cocoon/. Both `cocoon lock` and `cocoon gen`
 // call it so the write and read paths resolve identically. ws must be the
 // parsed workspace (callers always have one by this point); NameOrDefault is
 // nil-safe on a missing [lockfile] section.

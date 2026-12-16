@@ -49,20 +49,38 @@ func (c *WorkspaceContext) LockSpecs() (specs []LockSpec, skipped []string) {
 type LockDrift struct {
 	Code string
 	Args []any
+	// UserOverride is the directory of the user-layer plugin the drift is about
+	// when it is a kind a layer can cause (an entry missing, left over, without
+	// a checksum or locked from another checksum source); "" otherwise. The
+	// user layer is not committed, so another machine may lock that plugin
+	// differently.
+	UserOverride string
+}
+
+// UserOverrideDir returns the on-disk directory of plugin id when the user
+// layer (~/.cocoon/plugins/) owns it, or "" when another layer does or
+// PluginsFS is not layered.
+func (c *WorkspaceContext) UserOverrideDir(id string) string {
+	l, ok := c.PluginsFS.(*plugin.LayeredFS)
+	if !ok || l.Source(id) != plugin.SourceUser {
+		return ""
+	}
+	return l.PluginDir(id)
 }
 
 // LockDrift compares c.Lock (nil when the file is absent) with the config file
 // and returns the first mismatch, or nil when the lock is what cocoon lock would
 // write for it. With nothing to lock, an absent lock matches. Per-plugin
 // mismatches are reported before the whole-lock one, in enable order, so the
-// message names the plugin that changed.
+// message names the plugin that changed. A drift about a plugin the user layer
+// owns carries its directory in UserOverride (see [LockDrift]).
 func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 	specs, _ := c.LockSpecs()
 	if c.Lock == nil {
 		if len(specs) == 0 {
 			return nil
 		}
-		return &LockDrift{Code: "err_lock_lock_missing", Args: []any{lockPath}}
+		return &LockDrift{Code: "err_lock_lock_missing", Args: []any{lockPath}, UserOverride: ""}
 	}
 	requested := make(map[string]string, len(specs))
 	for _, s := range specs {
@@ -70,25 +88,47 @@ func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 		entry, ok := c.Lock.Find(s.ID)
 		switch {
 		case !ok:
-			return &LockDrift{Code: "err_lock_no_entry", Args: []any{lockPath, s.ID}}
+			return &LockDrift{Code: "err_lock_no_entry", Args: []any{lockPath, s.ID}, UserOverride: c.UserOverrideDir(s.ID)}
 		case entry.Requested != s.Requested:
-			return &LockDrift{Code: "err_lock_requested_mismatch", Args: []any{lockPath, s.ID, entry.Requested, s.Requested}}
+			return &LockDrift{
+				Code: "err_lock_requested_mismatch", Args: []any{lockPath, s.ID, entry.Requested, s.Requested}, UserOverride: "",
+			}
 		case !maps.Equal(entry.Extra, s.Override.Extra):
-			return &LockDrift{Code: "err_lock_stale_options", Args: []any{lockPath, s.ID}}
+			return &LockDrift{Code: "err_lock_stale_options", Args: []any{lockPath, s.ID}, UserOverride: ""}
 		}
 		if missing := MissingChecksumArches(entry, s.Plugin); len(missing) > 0 {
-			return &LockDrift{Code: "err_lock_missing_checksum", Args: []any{lockPath, s.ID, strings.Join(missing, "/")}}
+			return &LockDrift{
+				Code:         "err_lock_missing_checksum",
+				Args:         []any{lockPath, s.ID, strings.Join(missing, "/")},
+				UserOverride: c.UserOverrideDir(s.ID),
+			}
+		}
+		if ChecksumSourceChanged(entry, s.Plugin) {
+			return &LockDrift{
+				Code: "err_lock_checksum_source_changed", Args: []any{lockPath, s.ID}, UserOverride: c.UserOverrideDir(s.ID),
+			}
 		}
 	}
 	for _, e := range c.Lock.Plugins {
 		if _, ok := requested[e.ID]; !ok {
-			return &LockDrift{Code: "err_lock_out_of_date", Args: []any{lockPath}}
+			return &LockDrift{Code: "err_lock_out_of_date", Args: []any{lockPath}, UserOverride: c.UserOverrideDir(e.ID)}
 		}
 	}
 	if c.Lock.InputsHash != lockfile.ComputeInputsHash(requested) {
-		return &LockDrift{Code: "err_lock_out_of_date", Args: []any{lockPath}}
+		return &LockDrift{Code: "err_lock_out_of_date", Args: []any{lockPath}, UserOverride: ""}
 	}
 	return nil
+}
+
+// ChecksumSourceChanged reports whether the entry's checksums were fetched from
+// another source than p declares now, or the entry carries a checksum although
+// p fetches none any more: the entry is then stale.
+func ChecksumSourceChanged(entry lockfile.LockPlugin, p *plugin.Plugin) bool {
+	current := p.Version.Source.ChecksumSourceHash()
+	if current == "" && (entry.ChecksumAMD64 != "" || entry.ChecksumARM64 != "") {
+		return true
+	}
+	return entry.ChecksumSourceHash != current
 }
 
 // MissingChecksumArches returns the architectures in p.ChecksumArches() whose

@@ -71,3 +71,4 @@ fi
 mkdir -p /usr/local/node
 tar -C /usr/local/node --strip-components=1 -xJf /tmp/node.tar.xz
 rm /tmp/node.tar.xz
+/usr/local/node/bin/node --version

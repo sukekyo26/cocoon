@@ -10,6 +10,8 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	plugincli "github.com/sukekyo26/cocoon/internal/cli/plugin"
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
 // runPinCmd is the pin-flavored peer of runCmd that scopes args to the pin
@@ -86,6 +88,39 @@ func TestPin_WriteAppendsInlineLineInPlace(t *testing.T) {
 	}
 }
 
+// --write on a symlinked cocoon.toml rewrites the file the link leads to,
+// keeps the link, and reports the path in the project.
+//
+//nolint:paralleltest // t.Chdir mutates process cwd.
+func TestPin_WriteThroughSymlink(t *testing.T) {
+	withIsolatedHome(t)
+	target := seedWorkspace(t, t.TempDir(), "[plugins]\nenable = [\"go\"]\n")
+	dir := t.TempDir()
+	link := filepath.Join(dir, "cocoon.toml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	t.Chdir(dir)
+
+	stdout, stderr, err := runPinCmd(t, "go", "1.23.4", "--write")
+	if err != nil {
+		t.Fatalf("pin --write: err=%v stderr=%s", err, stderr)
+	}
+	if !strings.Contains(stdout, filepath.Join(filepath.Base(dir), "cocoon.toml")) || strings.Contains(stdout, target) {
+		t.Errorf("stdout must name the project's cocoon.toml, not its target:\n%s", stdout)
+	}
+	if got, rerr := os.Readlink(link); rerr != nil || got != target {
+		t.Errorf("readlink = %q, %v; want %q", got, rerr, target)
+	}
+	got, rerr := os.ReadFile(target) //nolint:gosec // tmp under t.TempDir
+	if rerr != nil {
+		t.Fatalf("read: %v", rerr)
+	}
+	if want := "[plugins]\nenable = [\"go=1.23.4\"]\n"; string(got) != want {
+		t.Errorf("target = %q, want %q", got, want)
+	}
+}
+
 // --write on a workspace.toml whose enable array already pins another id must
 // append the new entry alongside (within the same array), not at EOF or under
 // a new section, leaving later sections intact.
@@ -99,8 +134,8 @@ enable = [
     "go=1.23.4",
 ]
 
-[mounts]
-host = "./src"
+[env]
+HOST = "./src"
 `)
 	t.Chdir(dir)
 
@@ -112,21 +147,21 @@ host = "./src"
 		t.Fatalf("read: %v", rerr)
 	}
 	body := string(got)
-	// Exactly one [plugins] header, both ids in the array, [mounts] intact.
+	// Exactly one [plugins] header, both ids in the array, [env] intact.
 	if strings.Count(body, "[plugins]") != 1 {
 		t.Errorf("expected exactly one [plugins] section header:\n%s", body)
 	}
 	goIdx := strings.Index(body, `"go=1.23.4"`)
 	uvIdx := strings.Index(body, `"uv=0.5.7"`)
-	mountsIdx := strings.Index(body, "[mounts]")
+	envIdx := strings.Index(body, "[env]")
 	if goIdx < 0 || uvIdx < 0 {
 		t.Fatalf("expected both pins present:\n%s", body)
 	}
-	if goIdx >= uvIdx || uvIdx >= mountsIdx {
-		t.Errorf("expected order: go < uv < mounts; got %d / %d / %d\n%s", goIdx, uvIdx, mountsIdx, body)
+	if goIdx >= uvIdx || uvIdx >= envIdx {
+		t.Errorf("expected order: go < uv < env; got %d / %d / %d\n%s", goIdx, uvIdx, envIdx, body)
 	}
-	if !strings.Contains(body, "host = \"./src\"") {
-		t.Errorf("[mounts] body lost in append:\n%s", body)
+	if !strings.Contains(body, "HOST = \"./src\"") {
+		t.Errorf("[env] body lost in append:\n%s", body)
 	}
 }
 
@@ -159,36 +194,46 @@ enable = [
 	}
 }
 
-// --write on a workspace.toml that still carries a [plugins.versions] section
-// must refuse with ErrUsage and leave the file untouched. The error message
-// must point at the migration.
+// --write on a config file gen's decode refuses must fail as gen does (exit 1,
+// gen's error in English and Japanese) and leave the file untouched.
 //
 //nolint:paralleltest // t.Chdir mutates process cwd.
-func TestPin_WriteRefusesLegacySubsection(t *testing.T) {
-	withIsolatedHome(t)
-	dir := t.TempDir()
-	original := `[plugins]
-enable = ["go"]
+func TestPin_WriteRefusesWhatGenRefuses(t *testing.T) {
+	cases := []struct{ name, body string }{
+		{"unknown_table", "[plugins]\nenable = [\"go\"]\n\n[containr]\nx = 1\n"},
+		{"top_level_shell", "[plugins]\nenable = [\"go\"]\n\n[shell]\naliases = { ll = \"ls -l\" }\n"},
+		{"legacy_versions", "[plugins]\nenable = [\"go\"]\n\n[plugins.versions]\ngo = \"=1.22.5\"\n"},
+		{"invalid_toml", "[plugins]\nenable = [\"go\"\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			withIsolatedHome(t)
+			dir := t.TempDir()
+			path := seedWorkspace(t, dir, tc.body)
+			t.Chdir(dir)
 
-[plugins.versions]
-go = "=1.22.5"
-`
-	path := seedWorkspace(t, dir, original)
-	t.Chdir(dir)
-
-	_, stderr, err := runPinCmd(t, "go", "1.23.4", "--write")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
-	}
-	if !strings.Contains(err.Error(), "[plugins.versions]") {
-		t.Errorf("err should mention the removed [plugins.versions] section: %v\nstderr: %s", err, stderr)
-	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
-	if rerr != nil {
-		t.Fatalf("read: %v", rerr)
-	}
-	if string(got) != original {
-		t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
+			_, _, err := runPinCmd(t, "go", "1.23.4", "--write")
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			_, genErr := config.LoadWorkspace(path)
+			var loc, genLoc i18n.Localizer
+			if !errors.As(err, &loc) || !errors.As(genErr, &genLoc) {
+				t.Fatalf("err = %T, gen err = %T, want i18n.Localizers", err, genErr)
+			}
+			for _, cat := range []*i18n.Catalog{i18n.English(), i18n.New(i18n.LangJA)} {
+				if got, want := loc.Localize(cat), genLoc.Localize(cat); got != want {
+					t.Errorf("err = %q, want gen's %q", got, want)
+				}
+			}
+			got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+			if rerr != nil {
+				t.Fatalf("read: %v", rerr)
+			}
+			if string(got) != tc.body {
+				t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
+			}
+		})
 	}
 }
 
@@ -549,33 +594,6 @@ func TestPin_WriteRefusesInlineMethods(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("err should mention %q: %v", want, err)
 		}
-	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
-	if rerr != nil {
-		t.Fatalf("read: %v", rerr)
-	}
-	if string(got) != original {
-		t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
-	}
-}
-
-// --write on a file that is not valid TOML must refuse with ErrUsage and
-// leave it unchanged instead of editing it line by line.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
-func TestPin_WriteRefusesInvalidTOML(t *testing.T) {
-	withIsolatedHome(t)
-	dir := t.TempDir()
-	original := "[plugins]\nenable = [\"go\"\n"
-	path := seedWorkspace(t, dir, original)
-	t.Chdir(dir)
-
-	_, _, err := runPinCmd(t, "go", "1.23.4", "--write")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
-	}
-	if !strings.Contains(err.Error(), "not valid TOML") {
-		t.Errorf("err should say the file is not valid TOML: %v", err)
 	}
 	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
 	if rerr != nil {

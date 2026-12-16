@@ -62,7 +62,7 @@ func TestApplyFlags_UnsetLeavesZero(t *testing.T) {
 func TestApplyFlags_InvalidServiceName(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	for _, bad := range []string{"BAD", "with space", "1leading", "_under"} {
+	for _, bad := range []string{"BAD", "with space", "1leading", "_under", "s"} {
 		_, err := applyFlags(&initFlags{ServiceName: bad}, plugins)
 		if !errors.Is(err, clihelpers.ErrUsage) {
 			t.Errorf("%q → expected ErrUsage, got %v", bad, err)
@@ -288,7 +288,7 @@ func TestApplyDefaults_RequiresServiceName(t *testing.T) {
 func TestApplyDefaults_RequiresUsername(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	_, err := applyDefaults(initAnswers{ServiceName: "x"}, plugins)
+	_, err := applyDefaults(initAnswers{ServiceName: "svc"}, plugins)
 	if !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("--yes without username should be ErrUsage, got %v", err)
 	}

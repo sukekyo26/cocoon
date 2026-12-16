@@ -10,9 +10,18 @@ const (
 	VolumeDupWorkspace = "warn_volume_dup_workspace"
 	VolLabelPlugin     = "warn_vol_label_plugin"    // Ref
 	VolLabelWorkspace  = "warn_vol_label_workspace" // Ref
+	VolLabelCocoon     = "warn_vol_label_cocoon"    // Ref
 
 	// The shell rc file hidden by a bind mount (internal/generate/compose).
 	RCHidden = "warn_rc_hidden"
+
+	// A skel file in a named volume not refreshed from the image
+	// (internal/generate/compose).
+	SkelInVolume = "warn_skel_in_volume"
+
+	// A [[mounts]] entry at a plugin's refresh_volumes dir
+	// (internal/generate/dockerfile).
+	RefreshVolumeMounted = "warn_refresh_volume_mounted"
 
 	// Dockerfile (internal/generate/dockerfile).
 	AptRedundant       = "warn_apt_redundant"
@@ -23,9 +32,6 @@ const (
 	PinNoVerify   = "warn_pin_no_verify"
 	// PinUpstreamChecksum is info-level: the install step still verifies.
 	PinUpstreamChecksum = "info_pin_upstream_checksum"
-
-	// Locale (internal/generate).
-	TZOverride = "warn_tz_override"
 
 	// Ports skipped for devcontainer.json forwardPorts (internal/config).
 	PortSkip                   = "warn_port_skip"
@@ -47,11 +53,10 @@ const (
 // parity test can assert each has a catalog entry in both languages.
 func Codes() []string {
 	return []string{
-		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace,
-		RCHidden,
+		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace, VolLabelCocoon,
+		RCHidden, SkelInVolume, RefreshVolumeMounted,
 		AptRedundant, DockerfileVerbatim,
 		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
-		TZOverride,
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,
 		PortReasonLongUDP, PortReasonMissingTarget, PortReasonNonIntegerTarget,

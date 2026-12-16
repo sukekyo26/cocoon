@@ -7,10 +7,10 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/tmplx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
@@ -237,11 +237,11 @@ func resolveOverride(
 	overrides map[string]config.PluginVersionOverride,
 ) (config.PluginVersionOverride, bool) {
 	if !versionCapable {
-		return config.PluginVersionOverride{}, false //nolint:exhaustruct // zero value signals "no override"
+		return config.PluginVersionOverride{}, false //nolint:exhaustruct_v5 // zero value signals "no override"
 	}
 	o, ok := overrides[id]
 	if !ok {
-		return config.PluginVersionOverride{}, false //nolint:exhaustruct // zero value signals "no override"
+		return config.PluginVersionOverride{}, false //nolint:exhaustruct_v5 // zero value signals "no override"
 	}
 	return o, true
 }
@@ -306,7 +306,7 @@ func renderEnvBlock(env map[string]string, pluginsFS fs.FS, id string) (string, 
 	// Dropping or doubling a key here would silently change the image.
 	if !sameKeySet(keys, env) {
 		return "", fmt.Errorf("%w: plugin %q: plugin.toml declares [install.env] keys %q but decoding gave %q; "+
-			"declare each key once and write the table names in lower case ([install.env])",
+			"declare each key once in [install.env]",
 			ErrEnvKeyOrderMismatch, id, keys, slices.Sorted(maps.Keys(env)))
 	}
 	envLines := make([]string, 0, len(keys))
@@ -333,8 +333,8 @@ func sameKeySet(keys []string, env map[string]string) bool {
 
 // collectAllUserDirs returns the dirs the user-dirs mkdir block must own:
 // plugin [install].volumes (under /home/${USERNAME}/...) plus `extra`
-// (userDirTargets: [volumes] targets, which can point anywhere, and the
-// parents of bind mounts under the home). Order
+// (userDirTargets: [volumes] targets and the parents of bind mounts, all
+// below the home). Order
 // follows `enabled`. Missing plugin entries are skipped (warned elsewhere).
 func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []string) []string {
 	out := make([]string, 0)
@@ -349,16 +349,17 @@ func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []stri
 	return out
 }
 
-// collectImageSyncDirs returns the home-relative dirs whose image files the
+// ImageSyncDirs returns the home-relative dirs whose image files the
 // entrypoint refreshes into their named volumes: ~/.local first, then each
-// enabled plugin's [install].refresh_volumes in `enabled` order, deduplicated.
+// enabled plugin's [install].refresh_volumes in `enabled` order, deduplicated,
+// leaving out those ReplacedRefreshDirs returns.
 // plugin validation restricts these names to [A-Za-z0-9_.-], so they are
 // safe to splice unquoted into the Dockerfile RUN.
 // LIMIT: each snapshot duplicates its dir in the image (bun ~100M, nerd-fonts
 // ~200M). Move the files instead if image size becomes a problem; that needs
 // the move inside each install RUN.
-func collectImageSyncDirs(plugins map[string]*plugin.Plugin, enabled []string) []string {
-	const homePrefix = "/home/${USERNAME}/"
+func ImageSyncDirs(ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string) []string {
+	replaced := ReplacedRefreshDirs(ctx, plugins, enabled)
 	out := []string{".local"}
 	for _, id := range enabled {
 		p, ok := plugins[id]
@@ -366,9 +367,45 @@ func collectImageSyncDirs(plugins map[string]*plugin.Plugin, enabled []string) [
 			continue
 		}
 		for _, v := range p.Install.RefreshVolumes {
-			name := strings.TrimPrefix(v, homePrefix)
-			if !slices.Contains(out, name) {
+			name := strings.TrimPrefix(v, refreshHomePrefix)
+			isReplaced := slices.ContainsFunc(replaced, func(r ReplacedRefreshDir) bool { return r.Dir == name })
+			if !isReplaced && !slices.Contains(out, name) {
 				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
+const refreshHomePrefix = "/home/${USERNAME}/"
+
+// ReplacedRefreshDir is an enabled plugin's refresh_volumes dir that a
+// [[mounts]] entry targets.
+type ReplacedRefreshDir struct {
+	PluginID string
+	Dir      string // home-relative, as in ImageSyncDirs
+	Mount    int    // index in [[mounts]]
+}
+
+// ReplacedRefreshDirs returns the refresh_volumes dirs of enabled plugins that
+// a [[mounts]] entry targets, compared after ctx.ContainerPath. The bind
+// replaces the plugin volume there (compose), so the image-sync copy must
+// skip it, or it would overwrite the host's files, and the plugin's files
+// from the image are not in the container. In `enabled` order.
+func ReplacedRefreshDirs(
+	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string,
+) []ReplacedRefreshDir {
+	var out []ReplacedRefreshDir
+	for _, id := range enabled {
+		p, ok := plugins[id]
+		if !ok {
+			continue
+		}
+		for _, v := range p.Install.RefreshVolumes {
+			for i, m := range ctx.Mounts() {
+				if ctx.ContainerPath(m.Target) == ctx.ContainerPath(v) {
+					out = append(out, ReplacedRefreshDir{PluginID: id, Dir: strings.TrimPrefix(v, refreshHomePrefix), Mount: i})
+				}
 			}
 		}
 	}
@@ -441,11 +478,7 @@ func generatePluginInstalls(
 		}
 	}
 
-	if len(overrides) > 0 {
-		if err := validateVersionOverrides(plugins, overrides, methods, warnings); err != nil {
-			return "", err
-		}
-	}
+	warnMissingChecksums(plugins, overrides, methods, warnings)
 
 	dirBlock, err := generateUserDirsBlock(collectAllUserDirs(plugins, enabled, extraUserDirs))
 	if err != nil {
@@ -614,7 +647,7 @@ func buildInstallEnvPairs(
 		// CHECKSUM_* is injected only for checksum-verified plugins whose
 		// install method consumes it (binary / archive). pgp plugins verify
 		// in-script, and installer / apt methods ignore $CHECKSUM_* entirely.
-		if checksumVerify && methodVerifiesByChecksum(method) {
+		if checksumVerify && plugin.MethodVerifiesByChecksum(method) {
 			amd64 := ""
 			arm64 := ""
 			if hasOverride {
@@ -666,87 +699,29 @@ func appendExtraVersionPairs(
 	return pairs
 }
 
-func validateVersionOverrides(
+// warnMissingChecksums emits the missing-checksum advisory for each pinned,
+// checksum-verified plugin whose selected install method consumes a per-arch
+// checksum. A pgp plugin is verified in-script, and an installer / apt method
+// ignores $CHECKSUM_* entirely, so neither is nagged. The overrides were
+// checked against the manifests by plugin.CheckSettings when the context was
+// loaded.
+func warnMissingChecksums(
 	plugins map[string]*plugin.Plugin,
 	overrides map[string]config.PluginVersionOverride,
 	methods map[string]string,
 	warnings *warn.Sink,
-) error {
-	ids := slices.Sorted(maps.Keys(overrides))
-
-	for _, id := range ids {
+) {
+	for _, id := range slices.Sorted(maps.Keys(overrides)) {
 		override := overrides[id]
 		p, ok := plugins[id]
-		if !ok {
-			return fmt.Errorf("%w: the config file sets a version or [plugins.options] for '%s', but it is not an "+
-				"enabled plugin (add it to [plugins].enable, or remove the entry)",
-				ErrInvalidVersionOverride, id)
-		}
-		if !p.Version.VersionCapable {
-			return fmt.Errorf("%w: '%s' has version_capable = false and cannot be pinned"+
-				" (drop the \"=<version>\" suffix from its [plugins].enable entry)",
-				ErrInvalidVersionOverride, id)
-		}
-		if err := checkExtraOverrideKeys(id, override, p.Install.ExtraVersions); err != nil {
-			return err
-		}
-		if err := checkExtraOverrideArrays(id, override, p.Install.ExtraVersions); err != nil {
-			return err
-		}
-		// The missing-checksum warning applies only to checksum-verified
-		// plugins whose install method consumes a per-arch checksum. A pgp
-		// plugin is verified in-script, and an installer / apt method ignores
-		// $CHECKSUM_* entirely, so neither should be nagged.
-		if override.Pin != "" && p.Version.VerifiesByChecksum() {
-			method, err := plugin.ResolveMethod(p, id, methods)
-			if err == nil && methodVerifiesByChecksum(method) {
-				warnMissingChecksum(warnings, id, override, p)
-			}
-		}
-	}
-	return nil
-}
-
-// validateManualChecksums gates the [plugins.options] manual checksum escape
-// hatch. It runs on the BASE (workspace-sourced) overrides — before the lock
-// overlay — so a present checksum is necessarily one the user typed by hand. A
-// manual checksum is only meaningful for a plugin whose selected install method
-// consumes a per-arch checksum (binary / archive) AND whose upstream publishes
-// none (so `cocoon lock` cannot record one). It is rejected when: the install
-// method is installer / apt (which ignore $CHECKSUM_*), the plugin is pgp
-// (verified in-script), or the checksum is auto-resolvable (`cocoon lock` would
-// silently override the hand-typed value).
-func validateManualChecksums(
-	plugins map[string]*plugin.Plugin,
-	base map[string]config.PluginVersionOverride,
-	methods map[string]string,
-) error {
-	for _, id := range slices.Sorted(maps.Keys(base)) {
-		ov := base[id]
-		if ov.ChecksumAmd64 == nil && ov.ChecksumArm64 == nil {
+		if !ok || override.Pin == "" || !p.Version.VerifiesByChecksum() {
 			continue
 		}
-		p, ok := plugins[id]
-		if !ok {
-			continue // not-enabled is reported by validateVersionOverrides
-		}
-		if method, err := plugin.ResolveMethod(p, id, methods); err == nil && !methodVerifiesByChecksum(method) {
-			return fmt.Errorf("%w: [plugins.options.%s] sets a checksum, but the %q install method does not"+
-				" consume a per-arch checksum (only binary / archive methods do); remove it from [plugins.options]",
-				ErrInvalidVersionOverride, id, method)
-		}
-		if !p.Version.VerifiesByChecksum() {
-			return fmt.Errorf("%w: [plugins.options.%s] sets a checksum, but the plugin declares verify = %q and"+
-				" verifies downloads in-script (not against a per-arch checksum); remove the checksum",
-				ErrInvalidVersionOverride, id, p.Version.Verify)
-		}
-		if p.Version.Source.ResolvesChecksum() {
-			return fmt.Errorf("%w: [plugins.options.%s] sets a manual checksum, but `cocoon lock` resolves the"+
-				" checksum automatically; remove it from [plugins.options] and run `cocoon lock`",
-				ErrInvalidVersionOverride, id)
+		method, err := plugin.ResolveMethod(p, id, methods)
+		if err == nil && plugin.MethodVerifiesByChecksum(method) {
+			warnMissingChecksum(warnings, id, override, p)
 		}
 	}
-	return nil
 }
 
 // shareChecksums returns a copy of overrides in which every enabled plugin that
@@ -779,78 +754,6 @@ func shareChecksums(
 		out[id] = ov
 	}
 	return out, nil
-}
-
-// methodVerifiesByChecksum reports whether the selected install method category
-// consumes the $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair. Only binary and
-// archive download a discrete asset and run `sha256sum -c`; installer (pipes an
-// upstream installer script) and apt (apt-get) verify by other means and ignore
-// the variables. An empty method (legacy single-install.sh plugin) or any custom
-// category is treated as checksum-capable to preserve existing behavior.
-func methodVerifiesByChecksum(method string) bool {
-	switch method {
-	case "installer", "apt":
-		return false
-	default:
-		return true
-	}
-}
-
-// checkExtraOverrideKeys rejects [plugins.options].<id>.<key> entries that
-// the plugin does not declare under [install.extra_versions]. Keys are sorted
-// so the error message stays stable across runs.
-func checkExtraOverrideKeys(
-	id string,
-	override config.PluginVersionOverride,
-	declared map[string]plugin.ExtraVersionSpec,
-) error {
-	if len(override.Extra) == 0 {
-		return nil
-	}
-	unknown := make([]string, 0, len(override.Extra))
-	for k := range override.Extra {
-		if _, ok := declared[k]; !ok {
-			unknown = append(unknown, k)
-		}
-	}
-	if len(unknown) == 0 {
-		return nil
-	}
-	sort.Strings(unknown)
-	return fmt.Errorf("%w: [plugins.options.%s] sets %v; plugin '%s' does not declare these keys"+
-		" under [install.extra_versions]; remove them or fix the typo",
-		ErrUnknownExtraVersion, id, unknown, id)
-}
-
-// checkExtraOverrideArrays rejects a [plugins.options].<id>.<key> the config
-// file wrote as a TOML array when the plugin declares that key as a single
-// value (no list = true). The loader already joined the array with spaces, so
-// letting it through would silently render a multi-token selector — e.g.
-// api_level = ["36", "37"] becoming "platforms;android-36 37" — and fail deep
-// inside docker build instead of here. Unknown keys are left to
-// checkExtraOverrideKeys. Keys are sorted so the message stays stable.
-func checkExtraOverrideArrays(
-	id string,
-	override config.PluginVersionOverride,
-	declared map[string]plugin.ExtraVersionSpec,
-) error {
-	if len(override.ExtraArrays) == 0 {
-		return nil
-	}
-	scalars := make([]string, 0, len(override.ExtraArrays))
-	for k := range override.ExtraArrays {
-		if spec, ok := declared[k]; ok && !spec.List {
-			scalars = append(scalars, k)
-		}
-	}
-	if len(scalars) == 0 {
-		return nil
-	}
-	sort.Strings(scalars)
-	return fmt.Errorf("%w: [plugins.options.%s] gives %v an array, but plugin '%s' declares them as"+
-		" single-value keys; write one string per key (the array form is only for keys declared"+
-		" with list = true under [install.extra_versions])",
-		ErrInvalidVersionOverride, id, scalars, id)
 }
 
 // warnMissingChecksum emits the "pin without recorded checksum" advisory for a
@@ -923,20 +826,15 @@ func generateUserDirsBlock(userDirs []string) (string, error) {
 }
 
 // expandUserDirs emits every intermediate dir under /home/${USERNAME}/ so
-// `chown` covers the full chain. Returns sorted, deduplicated.
+// `chown` covers the full chain. Every entry is below that home (plugin
+// [install].volumes and userDirTargets). Returns sorted, deduplicated.
 func expandUserDirs(userDirs []string) []string {
 	const home = "/home/${USERNAME}"
-	homePrefix := home + "/"
 	all := map[string]struct{}{}
 	for _, d := range userDirs {
-		if strings.HasPrefix(d, homePrefix) {
-			rel := d[len(homePrefix):]
-			parts := strings.Split(rel, "/")
-			for i := range parts {
-				all[home+"/"+strings.Join(parts[:i+1], "/")] = struct{}{}
-			}
-		} else {
-			all[d] = struct{}{}
+		parts := strings.Split(strings.TrimPrefix(d, home+"/"), "/")
+		for i := range parts {
+			all[home+"/"+strings.Join(parts[:i+1], "/")] = struct{}{}
 		}
 	}
 	return slices.Sorted(maps.Keys(all))

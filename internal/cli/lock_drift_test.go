@@ -11,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
+	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
 const (
@@ -88,9 +89,21 @@ description = "binary download"
 `
 
 func driftEntry(id, requested, version string) lockfile.LockPlugin {
-	return lockfile.LockPlugin{ //nolint:exhaustruct // no extra
+	return lockfile.LockPlugin{
 		ID: id, Requested: requested, Version: version, ChecksumAMD64: driftHexA, ChecksumARM64: driftHexB,
+		ChecksumSourceHash: driftSourceHash(),
 	}
+}
+
+// driftSourceHash is the checksum source digest of driftSourcedTOML.
+func driftSourceHash() string {
+	src := &plugin.VersionSource{
+		Checksum: plugin.ChecksumSpec{
+			Type: "sidecar", AssetURL: "https://dl.acme.test/demo-${version}-${arch}.bin", Suffix: ".sha256",
+		},
+		Arch: map[string]string{"amd64": "amd64", "arm64": "arm64"},
+	}
+	return src.ChecksumSourceHash()
 }
 
 // driftLock is a lock whose inputs_hash matches its own entries, as
@@ -202,6 +215,15 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 			want: `entry for "demo" has no checksum for arm64`,
 		},
 		{
+			name: "checksum_source_changed", enable: `"demo=1.2.3"`,
+			lock: func() *lockfile.Lock {
+				e := driftEntry("demo", "=1.2.3", "1.2.3")
+				e.ChecksumSourceHash = "old"
+				return driftLock(e)
+			}(),
+			want: `entry for "demo" was locked from another checksum source`,
+		},
+		{
 			name: "inputs_hash_tampered", enable: `"demo=1.2.3"`,
 			lock: func() *lockfile.Lock {
 				l := driftLock(driftEntry("demo", "=1.2.3", "1.2.3"))
@@ -311,5 +333,48 @@ func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
 		if out := stdout.String() + stderr.String(); !strings.Contains(out, "plugin novc overridden by project") {
 			t.Errorf("%v: output lacks the override notice:\n%s", args, out)
 		}
+	}
+}
+
+// TestLockDrift_UserOverrideNamed pins that when a user-layer plugin makes the
+// lock drift (here: a sourceless "latest" the lock still records), gen,
+// gen --locked and lock --check name the override and the project-layer
+// directory to move it to, and that plain lock names it once next to its skip
+// line while lock --check names it only in the error.
+//
+//nolint:paralleltest // t.Setenv/t.Chdir.
+func TestLockDrift_UserOverrideNamed(t *testing.T) {
+	proj := seedDriftProject(t, `"uo"`, "")
+	userDir := filepath.Join(proj, "home", ".cocoon", "plugins", "uo")
+	writeDriftFile(t, filepath.Join(userDir, "plugin.toml"), driftSourcelessTOML)
+	writeDriftFile(t, filepath.Join(userDir, "install.binary.sh"), "#!/usr/bin/env bash\necho uo\n")
+	projectDir := filepath.Join(proj, ".cocoon", "plugins", "uo")
+	hint := `plugin "uo" is loaded from ` + userDir + " (the user layer, not committed)"
+	moveTo := "move the override to " + projectDir
+	lockPath := filepath.Join(proj, "cocoon.lock")
+	if err := lockfile.Save(lockPath, driftLock(driftEntry("uo", "latest", "1.0.0"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"gen"}, {"gen", "--locked"}, {"lock", "--check"}} {
+		var stdout, stderr bytes.Buffer
+		err := cli.New("dev", &stdout, &stderr).Execute(args)
+		if !errors.Is(err, clihelpers.ErrUsage) {
+			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "is out of date") || !strings.Contains(msg, hint) || !strings.Contains(msg, moveTo) {
+			t.Errorf("%v: err = %q, want the drift, %q and %q", args, msg, hint, moveTo)
+		}
+		if n := strings.Count(stdout.String()+stderr.String()+msg, hint); n != 1 {
+			t.Errorf("%v: the override is named %d times, want once", args, n)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if err := cli.New("dev", &stdout, &stderr).Execute([]string{"lock"}); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	out := stdout.String() + stderr.String()
+	if strings.Count(out, hint) != 1 || !strings.Contains(out, moveTo) {
+		t.Errorf("lock output names the override %d times, want once with %q:\n%s", strings.Count(out, hint), moveTo, out)
 	}
 }

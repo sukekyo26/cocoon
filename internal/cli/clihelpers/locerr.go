@@ -93,20 +93,17 @@ type locArg struct {
 // translated at render time rather than frozen to English at build time.
 func L(key string, args ...any) any { return locArg{key: key, args: args} }
 
-// localizeArgs expands locArg / LocError / Localizer args in cat's language;
-// plain args (strings, ints, %q ids) pass through unchanged.
+// localizeArgs expands locArg args in cat's language; other args pass through
+// unchanged (cat.Msg renders LocError / Localizer args itself).
 func localizeArgs(cat *i18n.Catalog, args []any) []any {
 	if len(args) == 0 {
 		return args
 	}
 	out := make([]any, len(args))
 	for i, a := range args {
-		switch v := a.(type) {
-		case locArg:
+		if v, ok := a.(locArg); ok {
 			out[i] = cat.Msg(v.key, localizeArgs(cat, v.args)...)
-		case i18n.Localizer:
-			out[i] = v.Localize(cat)
-		default:
+		} else {
 			out[i] = a
 		}
 	}

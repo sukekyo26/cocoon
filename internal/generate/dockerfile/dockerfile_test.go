@@ -17,6 +17,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -147,6 +148,14 @@ func TestGenerate_AptDedupAcrossSections(t *testing.T) {
 			totalCount: map[string]int{"sudo": 1},
 			absentUser: []string{"sudo"},
 			warned:     []string{"sudo"},
+		},
+		{
+			// tzdata is a base package even without [locale].timezone, so TZ
+			// from [container.shell.env] or docker run works too.
+			name: "tzdata-is-base-without-timezone", extras: []string{"tzdata"},
+			totalCount: map[string]int{"tzdata": 1},
+			absentUser: []string{"tzdata"},
+			warned:     []string{"tzdata"},
 		},
 		{
 			// bash-completion is the bash login-shell package: dropped, no warn.
@@ -1410,7 +1419,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 // owned by the user, every dir Docker would otherwise make root-owned on the
 // way to a mount under the home (lair#101): the parents of bind mounts
 // ([[mounts]], [home_files], the nested workspace) and of [volumes] written
-// with the literal username. A bind target is left out unless it is the
+// with the literal username or a trailing /. A bind target is left out unless it is the
 // parent of another mount; the home and paths outside it are left out.
 func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	t.Parallel()
@@ -1433,6 +1442,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	}
 	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".h/d/f"}}
 	ws.Volumes["lit"] = "/home/testuser/.l/sub"
+	ws.Volumes["slash"] = "/home/${USERNAME}/.s/t/"
 
 	plugins, err := plugin.LoadEnabledFromFS(os.DirFS(pluginsDir), ws.Plugins.Enable, "", pluginsDir)
 	if err != nil {
@@ -1473,6 +1483,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 		h + "/w/x/snapshot-test", h + "/w/x/snapshot-test/m", // a bind target that is another mount's parent
 		h + "/go", h + "/go/pkg", // plugin volume and a mount's parent inside it
 		h + "/.l", h + "/.l/sub", // literal username normalized
+		h + "/.s", h + "/.s/t", // trailing / dropped
 	} {
 		if !slices.Contains(dirs, want) {
 			t.Errorf("user-dirs RUN misses %s: %v", want, dirs)
@@ -1481,6 +1492,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	for _, bad := range []string{
 		h + "/.a/b/c", h + "/.a/b/d", h + "/.h/d/f", h + "/w/x/snapshot-test/m/n", h + "/go/pkg/g",
 		h, "/home", "/opt", "/opt/x", "/home/testuser", "/home/testuser/.l", "/home/testuser/.l/sub",
+		h + "/.s/t/",
 	} {
 		if slices.Contains(dirs, bad) {
 			t.Errorf("user-dirs RUN must not create %s: %v", bad, dirs)
@@ -1658,6 +1670,62 @@ func TestGenerate_ImageSyncDirs(t *testing.T) {
 	}
 }
 
+// TestGenerate_WarnsRefreshVolumeMounted pins the warning for a [[mounts]]
+// entry that replaces a plugin's refresh_volumes dir, and that the snapshot
+// RUN leaves that dir out: a mount inside the dir or at a plugin volume that
+// is not refreshed (claude-code's ~/.claude) warns nothing.
+//
+//nolint:paralleltest // mutates the shared fixture per case
+func TestGenerate_WarnsRefreshVolumeMounted(t *testing.T) {
+	cases := []struct {
+		name     string
+		enable   []string
+		target   string
+		wantArgs []any // nil: no warning
+		wantDirs string
+	}{
+		{
+			name: "at-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun",
+			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do",
+		},
+		{
+			name: "at-bun-literal-user-trailing-slash", enable: []string{"bun"}, target: "/home/testuser/.bun/",
+			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do",
+		},
+		{
+			name: "inside-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun/inside",
+			wantDirs: "for d in .local .bun; do",
+		},
+		{
+			name: "not-refreshed", enable: []string{"claude-code"}, target: "/home/${USERNAME}/.claude",
+			wantDirs: "for d in .local; do",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sink := warn.New()
+			got := generateFixture(t, func(ws *config.Workspace) {
+				ws.Plugins.Enable = tc.enable
+				ws.Plugins.Versions = nil
+				ws.Plugins.OptionsRaw = nil
+				ws.Mounts = []config.Mount{{Source: "/host/dir", Target: tc.target}}
+			}, nil, sink)
+			var args [][]any
+			for _, w := range sink.All() {
+				if w.Code == warn.RefreshVolumeMounted {
+					args = append(args, w.Args)
+				}
+			}
+			if tc.wantArgs == nil {
+				require.Empty(t, args)
+			} else {
+				require.Equal(t, [][]any{tc.wantArgs}, args)
+			}
+			require.Contains(t, got, tc.wantDirs)
+		})
+	}
+}
+
 // imageSyncRun returns the image-sync RUN of a generated Dockerfile as a
 // shell script, with /home/${USERNAME} pointed at home.
 func imageSyncRun(t *testing.T, got, home string) string {
@@ -1741,7 +1809,7 @@ func runImageSyncOwnership(t *testing.T, home, username string) (chowned []strin
 	for name, body := range map[string]string{
 		"chown":  "",
 		"getent": `echo "u:x:0:0::/check/home:/bin/sh"`,
-		"tar":    "exec " + tarPath + ` "$@"`,
+		"tar":    stubtest.Exec(tarPath) + ` "$@"`,
 	} {
 		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
@@ -1957,5 +2025,38 @@ func TestGenerate_ContainerEnvReservesLaterArgs(t *testing.T) {
 		if used && !config.EnvKeyReserved(name) {
 			t.Errorf("ARG %s is read after [container.env] but is not a reserved key", name)
 		}
+	}
+}
+
+// TestGenerate_FishReadsRCFromSysconf pins the /etc/fish/config.fish line that
+// makes fish read the image's rc outside ~/.config: written once, for fish
+// only, naming the same file the plugins' RC_FILE appends to, and skipped for
+// root so root never sources a file the user can write.
+func TestGenerate_FishReadsRCFromSysconf(t *testing.T) {
+	t.Parallel()
+	const sysconf = ">>/etc/fish/config.fish"
+	for _, shell := range []string{"bash", "zsh", "fish"} {
+		t.Run(shell, func(t *testing.T) {
+			t.Parallel()
+			got := generateForDedup(t, shell, nil, warn.New())
+			n := strings.Count(got, sysconf)
+			if shell != "fish" {
+				if n != 0 {
+					t.Errorf("%s writes %d lines to /etc/fish/config.fish, want none", shell, n)
+				}
+				return
+			}
+			if n != 1 {
+				t.Fatalf("fish writes %d lines to /etc/fish/config.fish, want 1", n)
+			}
+			rc := `RC_FILE="$HOME/.cocoonrc.fish"`
+			if !strings.Contains(got, rc) {
+				t.Errorf("missing %s", rc)
+			}
+			line := `printf '%s\n' 'test (command id -u) != 0; and test -f "$HOME/.cocoonrc.fish"; and source "$HOME/.cocoonrc.fish"' ` + sysconf
+			if !strings.Contains(got, line) {
+				t.Errorf("missing the sysconf line\n  %s", line)
+			}
+		})
 	}
 }

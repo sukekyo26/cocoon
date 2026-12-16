@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/generate"
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
 // manage.sh drives `docker` against the host daemon, which a unit test must
@@ -41,6 +42,9 @@ type manageOpts struct {
 	omitProjFiles bool   // skip writing docker-compose.yml / .env (preflight guard)
 	buildxExit    int    // exit code of the `docker buildx version` probe (0 = present)
 	envExtra      string // extra KEY=value lines appended to the generated .env
+	envBody       string // replaces the whole .env when replaceEnv is set
+	replaceEnv    bool
+	shellEnv      []string // extra KEY=value entries in manage.sh's environment
 }
 
 // runManage writes manage.sh next to a stub compose/env pair, stubs PATH, and
@@ -62,7 +66,7 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 
 	// docker logs every call, honours STUB_BUILDX_EXIT for the buildx probe,
 	// and otherwise succeeds. dirname/grep/cat delegate to the real binary.
-	passthrough := func(name string) string { return "exec " + lookOrSkip(name) + " \"$@\"" }
+	passthrough := func(name string) string { return stubtest.Exec(lookOrSkip(name)) + " \"$@\"" }
 	stubs := map[string]string{
 		"dirname": passthrough("dirname"),
 		"grep":    passthrough("grep"),
@@ -90,13 +94,17 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		if writeErr := os.WriteFile(filepath.Join(projDir, "docker-compose.yml"), []byte("services: {}\n"), 0o600); writeErr != nil {
 			t.Fatalf("write compose: %v", writeErr)
 		}
-		if writeErr := os.WriteFile(filepath.Join(projDir, ".env"), []byte("COMPOSE_PROJECT_NAME=testproj\n"+o.envExtra), 0o600); writeErr != nil {
+		envBody := "COMPOSE_PROJECT_NAME=testproj\n" + o.envExtra
+		if o.replaceEnv {
+			envBody = o.envBody
+		}
+		if writeErr := os.WriteFile(filepath.Join(projDir, ".env"), []byte(envBody), 0o600); writeErr != nil {
 			t.Fatalf("write env: %v", writeErr)
 		}
 	}
 
 	cmd := exec.CommandContext(t.Context(), bashPath, append([]string{managePath}, o.args...)...)
-	cmd.Env = []string{"PATH=" + stubDir, "STUB_LOG=" + logPath}
+	cmd.Env = append([]string{"PATH=" + stubDir, "STUB_LOG=" + logPath}, o.shellEnv...)
 	if o.buildxExit != 0 {
 		cmd.Env = append(cmd.Env, "STUB_BUILDX_EXIT="+strconv.Itoa(o.buildxExit))
 	}
@@ -459,5 +467,196 @@ func TestManage_HelpFlagExitsZero(t *testing.T) {
 	}
 	if !strings.Contains(r.stdout, "Usage:") {
 		t.Errorf("stdout = %q, want usage text", r.stdout)
+	}
+}
+
+// TestManage_PinsProjectNameOverShellEnv pins that every compose call names the
+// .env project with -p, so a COMPOSE_PROJECT_NAME exported in the shell (which
+// compose otherwise prefers over --env-file) cannot retarget clean / rebuild /
+// exec at another project.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_PinsProjectNameOverShellEnv(t *testing.T) {
+	for _, args := range [][]string{
+		{"-y", "clean"},
+		{"-y", "clean", "containers"},
+		{"-y", "clean", "image"},
+		{"-y", "clean", "volumes"},
+		{"-y", "rebuild"},
+		{"exec", "zsh"},
+		{"up"},
+		{"build"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			r := runManage(t, manageOpts{
+				args:     args,
+				envExtra: "USERNAME=tama\nCONTAINER_SERVICE_NAME=svc\n",
+				shellEnv: []string{"COMPOSE_PROJECT_NAME=otherproj"},
+			})
+			if r.exitCode != 0 {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if strings.Contains(r.log, "otherproj") {
+				t.Errorf("a docker call used the shell's project name\nlog:\n%s", r.log)
+			}
+			calls := 0
+			for _, line := range strings.Split(r.log, "\n") {
+				if !strings.HasPrefix(line, "docker\tcompose ") || line == "docker\tcompose version" {
+					continue
+				}
+				calls++
+				if !strings.HasPrefix(line, "docker\tcompose -p testproj -f ") {
+					t.Errorf("compose call not pinned to the .env project: %q", line)
+				}
+			}
+			if calls == 0 {
+				t.Fatalf("no compose call logged\nlog:\n%s", r.log)
+			}
+		})
+	}
+}
+
+// TestManage_StopsOnUnusableProjectName pins that an .env whose project name
+// is absent, duplicated, or in a form compose reads differently from manage.sh
+// stops every command before any compose call, instead of passing a name to -p
+// that differs from the project compose (or VS Code) created.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_StopsOnUnusableProjectName(t *testing.T) {
+	const invalid = "not a valid compose project name"
+	cases := []struct {
+		name, env, want string
+	}{
+		{"missing", "USERNAME=tama\n", invalid},
+		{"empty", "COMPOSE_PROJECT_NAME=\n", invalid},
+		{"double-quoted", "COMPOSE_PROJECT_NAME=\"bproj\"\n", invalid},
+		{"single-quoted", "COMPOSE_PROJECT_NAME='bproj'\n", invalid},
+		{"crlf", "COMPOSE_PROJECT_NAME=bproj\r\n", invalid},
+		{"trailing-comment", "COMPOSE_PROJECT_NAME=bproj # note\n", invalid},
+		{"trailing-space", "COMPOSE_PROJECT_NAME=bproj \n", invalid},
+		{"uppercase", "COMPOSE_PROJECT_NAME=Bproj\n", invalid},
+		{"dot", "COMPOSE_PROJECT_NAME=b.proj\n", invalid},
+		{"leading-underscore", "COMPOSE_PROJECT_NAME=_bproj\n", invalid},
+		{"export-prefix", "export COMPOSE_PROJECT_NAME=bproj\n", invalid},
+		{"spaced-equals", "COMPOSE_PROJECT_NAME = bproj\n", invalid},
+		{"duplicate", "COMPOSE_PROJECT_NAME=first\nCOMPOSE_PROJECT_NAME=second\n", "set more than once"},
+	}
+	for _, tc := range cases {
+		for _, args := range [][]string{{"-y", "clean"}, {"-y", "rebuild"}, {"exec", "zsh"}} {
+			t.Run(tc.name+"/"+args[len(args)-1], func(t *testing.T) {
+				r := runManage(t, manageOpts{args: args, replaceEnv: true, envBody: tc.env})
+				if r.exitCode != 1 {
+					t.Fatalf("exit = %d, want 1\nstderr: %s\nlog:\n%s", r.exitCode, r.stderr, r.log)
+				}
+				if !strings.Contains(r.stderr, "COMPOSE_PROJECT_NAME") || !strings.Contains(r.stderr, tc.want) {
+					t.Errorf("stderr = %q, want COMPOSE_PROJECT_NAME and %q", r.stderr, tc.want)
+				}
+				if logHasDocker(r.log, "compose -") {
+					t.Errorf("compose ran despite the unusable project name\nlog:\n%s", r.log)
+				}
+			})
+		}
+	}
+}
+
+// TestManage_ExecStopsOnDuplicateUsername pins that env_value refuses a key
+// set twice for every key it reads, not only the project name.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_ExecStopsOnDuplicateUsername(t *testing.T) {
+	r := runManage(t, manageOpts{
+		args:     []string{"exec", "zsh"},
+		envExtra: "USERNAME=a\nUSERNAME=b\nCONTAINER_SERVICE_NAME=svc\n",
+	})
+	if r.exitCode != 1 || !strings.Contains(r.stderr, "USERNAME is set more than once") {
+		t.Fatalf("exit = %d, stderr = %q; want 1 and 'USERNAME is set more than once'", r.exitCode, r.stderr)
+	}
+	if logHasDocker(r.log, "exec --user") {
+		t.Errorf("exec ran despite the duplicate USERNAME\nlog:\n%s", r.log)
+	}
+}
+
+// composeCalls returns the logged compose invocations other than the version
+// probe, with the project directory written as $D.
+func composeCalls(r manageRun) []string {
+	var calls []string
+	for _, line := range strings.Split(r.log, "\n") {
+		args, ok := strings.CutPrefix(line, "docker\t")
+		if !ok || !strings.HasPrefix(args, "compose ") || args == "compose version" {
+			continue
+		}
+		calls = append(calls, strings.ReplaceAll(args, r.projDir, "$D"))
+	}
+	return calls
+}
+
+// TestManage_UpAndBuildRunOneComposeCall pins that up starts the container
+// detached and build reuses the cache, each with one compose call and without
+// asking for confirmation (no -y, stdin is not a terminal): they remove nothing.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndBuildRunOneComposeCall(t *testing.T) {
+	const prefix = "compose -p testproj -f $D/docker-compose.yml --env-file $D/.env "
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"up"}, prefix + "up -d"},
+		{[]string{"build"}, prefix + "build"},
+		{[]string{"-y", "up"}, prefix + "up -d"},
+		// Extra positional arguments are dropped, as for every other command.
+		{[]string{"up", "extra"}, prefix + "up -d"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: tc.args})
+			if r.exitCode != 0 {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if got := composeCalls(r); len(got) != 1 || got[0] != tc.want {
+				t.Errorf("compose calls = %q, want [%q]", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestManage_UpAndBuildRefuseOptions pins that up and build take no compose
+// options (up is always detached; rebuild is the --no-cache path).
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndBuildRefuseOptions(t *testing.T) {
+	for _, args := range [][]string{{"up", "-d"}, {"build", "--no-cache"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: args})
+			if r.exitCode != 1 {
+				t.Fatalf("exit = %d, want 1\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if !strings.Contains(r.stderr, "unknown option: "+args[1]) {
+				t.Errorf("stderr = %q, want 'unknown option: %s'", r.stderr, args[1])
+			}
+			if got := composeCalls(r); len(got) != 0 {
+				t.Errorf("compose ran despite the refused option: %q", got)
+			}
+		})
+	}
+}
+
+// TestManage_UpAndBuildFailClosedWithoutBuildx pins that up (which builds a
+// missing image) and build stop before compose when buildx is missing.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndBuildFailClosedWithoutBuildx(t *testing.T) {
+	for _, cmd := range []string{"up", "build"} {
+		t.Run(cmd, func(t *testing.T) {
+			r := runManage(t, manageOpts{args: []string{cmd}, buildxExit: 1})
+			if r.exitCode != 1 {
+				t.Fatalf("exit = %d, want 1\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if !strings.Contains(r.stderr, "docker buildx is not installed") {
+				t.Errorf("stderr = %q, want a 'docker buildx is not installed' message", r.stderr)
+			}
+			if got := composeCalls(r); len(got) != 0 {
+				t.Errorf("compose ran despite the missing-buildx guard: %q", got)
+			}
+		})
 	}
 }

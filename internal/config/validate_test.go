@@ -1,7 +1,9 @@
 package config_test
 
 import (
+	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -54,6 +56,25 @@ func TestValidate_ContainerInvalidServiceName(t *testing.T) {
 	var v *config.ValidationError
 	require.ErrorAs(t, err, &v)
 	require.Contains(t, v.Errors[0].Localize(i18n.English()), "service_name does not match")
+}
+
+func TestValidate_ServiceNameLength(t *testing.T) {
+	t.Parallel()
+	load := func(name string) error {
+		return loadWS(t, strings.ReplaceAll(minimalWorkspace(), `service_name = "dev"`, `service_name = "`+name+`"`))
+	}
+	var v *config.ValidationError
+	require.ErrorAs(t, load("s"), &v)
+	require.Contains(t, v.Errors[0].Localize(i18n.English()), "use 2 or more characters")
+	for _, name := range []string{"sv", "s1", "s-", "s_"} {
+		require.NoError(t, load(name), name)
+	}
+}
+
+// A sidecar gets no container_name, so compose accepts a one-character name.
+func TestValidate_OneCharacterSidecarName(t *testing.T) {
+	t.Parallel()
+	require.NoError(t, loadWS(t, minimalWorkspace()+"\n[services.d]\nimage = \"redis:7\"\n"))
 }
 
 // TestValidate_LegacyOsRejected pins the migration error message so the
@@ -519,60 +540,12 @@ func TestValidate_HomeFilesValid(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestValidate_HomeFilesRejectsAbsolute(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"/etc/passwd\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "no leading /")
-}
-
-func TestValidate_HomeFilesRejectsTilde(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"~/.claude.json\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "~")
-}
-
-func TestValidate_HomeFilesRejectsDotDot(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"../escape\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "../")
-}
-
-func TestValidate_HomeFilesRejectsDotDotSegment(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\".cfg/../escape\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "`..`")
-}
-
 func TestValidate_HomeFilesRejectsTrailingSlash(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() + "\n[home_files]\nfiles = [\".config/\"]\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "files only")
-}
-
-func TestValidate_HomeFilesRejectsEmpty(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\"\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not be empty")
-}
-
-func TestValidate_HomeFilesRejectsColon(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[home_files]\nfiles = [\".cache/foo:bar.json\"]\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "`:`")
 }
 
 func TestValidate_HomeFilesRejectsDuplicate(t *testing.T) {
@@ -626,7 +599,7 @@ func TestValidate_HomeFilesRejectsShellMetacharacters(t *testing.T) {
 				tomlQuote(tc.entry) + "]\n"
 			err := loadWS(t, body)
 			require.Error(t, err, "entry %q should be rejected", tc.entry)
-			require.Contains(t, err.Error(), "[A-Za-z0-9._/-]+")
+			require.Contains(t, err.Error(), "[A-Za-z0-9._+-]")
 		})
 	}
 }
@@ -795,15 +768,6 @@ func TestValidate_ContainerSkelAcceptsValid(t *testing.T) {
 	require.NoError(t, loadWS(t, body))
 }
 
-func TestValidate_ContainerSkelRejectsAbsoluteSource(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"/etc/passwd\"\ntarget = \".passwd\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "no leading /")
-}
-
 func TestValidate_ContainerSkelRejectsTrailingSlashTarget(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
@@ -813,31 +777,13 @@ func TestValidate_ContainerSkelRejectsTrailingSlashTarget(t *testing.T) {
 	require.Contains(t, err.Error(), "files only")
 }
 
-func TestValidate_ContainerSkelRejectsDotDot(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a/../b\"\ntarget = \".x\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "`..`")
-}
-
 func TestValidate_ContainerSkelRejectsLeadingDash(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"-from=builder/x\"\ntarget = \".x\"\n"
+		"\n[[container.skel]]\nsource = \"-x\"\ntarget = \".x\"\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "Dockerfile flag")
-}
-
-func TestValidate_ContainerSkelRejectsWhitespace(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a b\"\ntarget = \".x\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "whitespace or control")
 }
 
 func TestValidate_ContainerHostsRejectsUnderscore(t *testing.T) {
@@ -1029,42 +975,6 @@ func TestValidate_AptSourcesRejectsEmptyComponents(t *testing.T) {
 	require.Contains(t, err.Error(), "components must not be empty")
 }
 
-func TestValidate_SkelEmptySource(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not be empty")
-}
-
-func TestValidate_SkelTilde(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"~/foo\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not start with ~")
-}
-
-func TestValidate_SkelColon(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a:b\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not contain `:`")
-}
-
-func TestValidate_SkelWhitespace(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[[container.skel]]\nsource = \"a b\"\ntarget = \".cfg\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "whitespace")
-}
-
 func TestValidate_LocaleInvalid(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
@@ -1201,6 +1111,228 @@ func TestValidate_ContainerPaths(t *testing.T) {
 		{"/x/..", dot},
 		{"/x/./", dot},
 	}
+	// [volumes] takes only dirs below the home, so these valid paths are its
+	// one error there (TestValidate_VolumeBelowHome).
+	outsideHome := map[string]bool{
+		"/opt/data": true, "/etc": true, "/var/lib/postgresql/data": true, "/home/${USERNAME}x": true,
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.value)))
+				code, args := tc.code, []any{tc.value}
+				if code == "" && e.name == "volumes" && outsideHome[tc.value] {
+					code, args = "err_field_volume_outside_home", []any{tc.value, "developer"}
+				}
+				if code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, code, verr.Errors[0].Code)
+				require.Equal(t, e.loc, verr.Errors[0].Loc)
+				require.Equal(t, args, verr.Errors[0].Args)
+			})
+		}
+	}
+}
+
+// TestValidate_RelPaths runs one table of relative paths through every entry
+// whose path goes unquoted into a generated file, so an entry that skips the
+// shared RelPathProblem check fails here.
+func TestValidate_RelPaths(t *testing.T) {
+	t.Parallel()
+	entries := []struct {
+		name    string
+		toml    func(v string) string
+		loc     []string
+		emptyOK bool // "" means "use the default" for this entry
+	}{
+		{"skel-source", func(v string) string {
+			return "\n[[container.skel]]\nsource = " + v + "\ntarget = \".x\"\n"
+		}, []string{"container", "skel", "0", "source"}, false},
+		{"skel-target", func(v string) string {
+			return "\n[[container.skel]]\nsource = \"dot\"\ntarget = " + v + "\n"
+		}, []string{"container", "skel", "0", "target"}, false},
+		{"home-files", func(v string) string {
+			return "\n[home_files]\nfiles = [" + v + "]\n"
+		}, []string{"home_files", "files", "0"}, false},
+		{"workspace-dir", func(v string) string {
+			return "\n[workspace]\ndir = " + v + "\n"
+		}, []string{"workspace", "dir"}, true},
+	}
+	const (
+		empty    = "err_field_rel_path_empty"
+		abs      = "err_field_rel_path_absolute"
+		emptySeg = "err_field_rel_path_empty_segment"
+		chars    = "err_field_rel_path_charset"
+		dot      = "err_field_rel_path_dot_segment"
+	)
+	cases := []struct {
+		value string
+		code  string // "" = accepted
+	}{
+		{".config/tool.toml", ""},
+		{"a", ""},
+		{".cocoon/skel/c++rc", ""},
+		{".a..b", ""},
+		{"x-y_z.1", ""},
+		{"", empty},
+		{"/abs", abs},
+		{"a//b", emptySeg},
+		{"dot/$HOME", chars},
+		{"${USERNAME}/x", chars},
+		{"x*", chars},
+		{"x?", chars},
+		{"[x]", chars},
+		{`a"b`, chars},
+		{`a\b`, chars},
+		{"~/x", chars},
+		{"a~b", chars},
+		{"a:b", chars},
+		{"a b", chars},
+		{"a\nb", chars},
+		{"a#b", chars},
+		{"a@b", chars},
+		{"a,b", chars},
+		{"a=b", chars},
+		{"a%b", chars},
+		{"a!b", chars},
+		{"a&b", chars},
+		{"(x)", chars},
+		{"é", chars},
+		{"a/./b", dot},
+		{".", dot},
+		{"..", dot},
+		{"a/..", dot},
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.value)))
+				if tc.code == "" || (tc.value == "" && e.emptyOK) {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, e.loc, verr.Errors[0].Loc)
+				require.Equal(t, []any{tc.value}, verr.Errors[0].Args)
+			})
+		}
+	}
+}
+
+// TestValidate_VolumeKeys pins the [volumes] key rule: a key goes bare in
+// front of the compose short volume syntax, where a leading . reads as a host
+// path, while a sidecar key follows "<sidecar>_" and may start with a dot.
+func TestValidate_VolumeKeys(t *testing.T) {
+	t.Parallel()
+	entries := []struct {
+		name     string
+		toml     func(k string) string
+		loc      func(k string) []string
+		dotStart bool // a leading . is accepted
+	}{
+		{"main", func(k string) string {
+			return "\n[volumes]\n" + k + " = \"/home/${USERNAME}/data\"\n"
+		}, func(k string) []string { return []string{"volumes", k} }, false},
+		{"sidecar", func(k string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[services.app.volumes]\n" + k + " = \"/data\"\n"
+		}, func(k string) []string { return []string{"services", "app", "volumes", k} }, true},
+	}
+	cases := []struct {
+		key      string
+		ok       bool
+		dotStart bool
+	}{
+		{"my-data", true, false},
+		{"9data", true, false},
+		{"a.b-c_d", true, false},
+		{"_y", true, false},
+		{"-x", true, false},
+		{".x", false, true},
+		{"..x", false, true},
+		{"a b", false, false},
+		{"a:b", false, false},
+		{"a$X", false, false},
+		{"~x", false, false},
+		{"a/b", false, false},
+	}
+	for _, e := range entries {
+		for _, tc := range cases {
+			t.Run(e.name+"/"+tc.key, func(t *testing.T) {
+				t.Parallel()
+				err := loadWS(t, minimalWorkspace()+e.toml(tomlString(tc.key)))
+				if tc.ok || (tc.dotStart && e.dotStart) {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+				require.Equal(t, "err_field_map_key_pattern", verr.Errors[0].Code)
+				require.Equal(t, e.loc(tc.key), verr.Errors[0].Loc)
+			})
+		}
+	}
+}
+
+// TestValidate_MountSources pins the bind source rule shared by [[mounts]]
+// and sidecar mounts: a : ends the host path in the compose short syntax, and
+// a source that does not start like a path reads as a volume name.
+func TestValidate_MountSources(t *testing.T) {
+	t.Parallel()
+	entries := []struct {
+		name string
+		toml func(v string) string
+		loc  []string
+	}{
+		{"mounts", func(v string) string {
+			return "\n[[mounts]]\nsource = " + v + "\ntarget = \"/m\"\n"
+		}, []string{"mounts", "0", "source"}},
+		{"sidecar-mounts", func(v string) string {
+			return "\n[services.app]\nimage = \"nginx\"\n[[services.app.mounts]]\nsource = " + v + "\ntarget = \"/m\"\n"
+		}, []string{"services", "app", "mounts", "0", "source"}},
+	}
+	const (
+		colon   = "err_field_mount_source_colon"
+		notPath = "err_field_mount_source_not_path"
+	)
+	cases := []struct {
+		value string
+		code  string // "" = accepted
+		args  []any
+	}{
+		{"~/.ssh", "", nil},
+		{"./x", "", nil},
+		{"../x", "", nil},
+		{"/abs/x", "", nil},
+		{"$HOME/x", "", nil},
+		{"${HOME}/x", "", nil},
+		{"${HOME:?x}/a", "", nil},
+		{"${HOME:?HOME must be set on the host}/a", "", nil},
+		{"${D:-./d}", "", nil},
+		{"${D:-${E:-./a}}/x", "", nil},
+		{"${D:-./a:b}", "", nil}, // a : the expansion brings in is left to the user
+		{"$HOME:x", colon, []any{"$HOME:x"}},
+		{"${HOME:?x}/a:b", colon, []any{"${HOME:?x}/a:b"}},
+		{"${HOME:?x", colon, []any{"${HOME:?x"}},
+		{"$${D}:x", colon, []any{"$${D}:x"}},
+		{"./$${D:x}", colon, []any{"./$${D:x}"}}, // $$ is a literal $, so no ${…} here
+		{"$$HOME/x", notPath, []any{"$$HOME/x", "$$HOME/x"}},
+		{"", "err_field_source_empty", nil},
+		{"./a:b", colon, []any{"./a:b"}},
+		{`C:\x`, colon, []any{`C:\x`}},
+		{"data", notPath, []any{"data", "data"}},
+		{"cocoon", notPath, []any{"cocoon", "cocoon"}},
+	}
 	for _, e := range entries {
 		for _, tc := range cases {
 			t.Run(e.name+"/"+tc.value, func(t *testing.T) {
@@ -1215,7 +1347,7 @@ func TestValidate_ContainerPaths(t *testing.T) {
 				require.Len(t, verr.Errors, 1, "%v", verr.Errors)
 				require.Equal(t, tc.code, verr.Errors[0].Code)
 				require.Equal(t, e.loc, verr.Errors[0].Loc)
-				require.Equal(t, []any{tc.value}, verr.Errors[0].Args)
+				require.Equal(t, tc.args, verr.Errors[0].Args)
 			})
 		}
 	}
@@ -1356,7 +1488,7 @@ func TestParseVersionSpec(t *testing.T) {
 // well-formed [plugins.methods] table passes validation.
 func TestValidate_PluginsMethodsAccepted(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() +
+	body := strings.Replace(minimalWorkspace(), "enable = []", `enable = ["copilot-cli", "github-cli"]`, 1) +
 		"\n[plugins.methods]\ncopilot-cli = \"binary\"\ngithub-cli = \"apt\"\n"
 	require.NoError(t, loadWS(t, body))
 }
@@ -1376,7 +1508,7 @@ func TestValidate_PluginsMethodsBadPluginID(t *testing.T) {
 // [plugins.methods] is validated against the method name regex.
 func TestValidate_PluginsMethodsBadMethodName(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() +
+	body := strings.Replace(minimalWorkspace(), "enable = []", `enable = ["copilot-cli"]`, 1) +
 		"\n[plugins.methods]\ncopilot-cli = \"BAD.METHOD\"\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
@@ -1388,7 +1520,7 @@ func TestValidate_PluginsMethodsBadMethodName(t *testing.T) {
 // the user almost certainly meant to remove the entry.
 func TestValidate_PluginsMethodsEmptyValueRejected(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() +
+	body := strings.Replace(minimalWorkspace(), "enable = []", `enable = ["copilot-cli"]`, 1) +
 		"\n[plugins.methods]\ncopilot-cli = \"\"\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
@@ -1777,7 +1909,7 @@ func TestValidate_ContainerEnv(t *testing.T) {
 		codeTilde      = "err_field_container_env_value_tilde"
 		codeUnsafe     = "err_field_map_value_unsafe_char"
 		codeReplace    = "err_field_container_env_path_replaces"
-		codeReserved   = "err_field_container_env_key_reserved"
+		codeReserved   = "err_field_env_key_reserved"
 		codeKey        = "err_field_map_key_pattern"
 		codeBrace      = "err_field_container_env_value_brace"
 	)
@@ -1824,6 +1956,8 @@ func TestValidate_ContainerEnv(t *testing.T) {
 		{name: "key-username", key: "USERNAME", value: "other", code: codeReserved},
 		{name: "key-user", key: "USER", value: "x", code: codeReserved},
 		{name: "key-cocoon", key: "COCOON_X", value: "x", code: codeReserved},
+		{name: "key-service-name", key: "CONTAINER_SERVICE_NAME", value: "x", code: codeReserved},
+		{name: "key-compose", key: "COMPOSE_PROJECT_NAME", value: "x", code: "err_field_env_key_compose"},
 		{name: "key-digit", key: "1BAD", value: "x", code: codeKey},
 		{name: "key-dash", key: "BAD-KEY", value: "x", code: codeKey},
 	}
@@ -1882,5 +2016,301 @@ func TestValidate_ContainerEnvMessagesLocalized(t *testing.T) {
 			require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
 			require.NotEmpty(t, msg)
 		}
+	}
+}
+
+// TestValidate_ContainerEnvKeyNames pins that every table that becomes the
+// container's environment refuses the names cocoon or the container user set
+// and the COMPOSE_* names docker compose reads, by prefix and case-sensitively,
+// and that sidecar env, another container's, is left alone.
+func TestValidate_ContainerEnvKeyNames(t *testing.T) {
+	t.Parallel()
+	const (
+		reserved = "err_field_env_key_reserved"
+		compose  = "err_field_env_key_compose"
+		shape    = "err_field_map_key_pattern"
+	)
+	tables := []struct {
+		header string
+		name   string
+		loc    []string
+	}{
+		{"[env]", "[env]", []string{"env"}},
+		{"[container.env]", "[container.env]", []string{"container", "env"}},
+		{"[container.shell.env]", "[container.shell.env]", []string{"container", "shell", "env"}},
+	}
+	cases := []struct {
+		key, code string
+	}{
+		{"COMPOSE_PROJECT_NAME", compose},
+		{"COMPOSE_MENU", compose},
+		{"COMPOSE_", compose},
+		{"HOME", reserved},
+		{"USER", reserved},
+		{"USERNAME", reserved},
+		{"COCOON_USER", reserved},
+		{"CONTAINER_SERVICE_NAME", reserved},
+		{"COMPOSE", ""},
+		{"XCOMPOSE_A", ""},
+		{"CONTAINER_SERVICE_NAME_X", ""},
+		{"DOCKER_HOST", ""},
+		{"IMAGE", ""},
+		{"HOST_UID", ""},
+		{"COMPOSE_-X", shape},
+	}
+	for _, tb := range tables {
+		for _, tc := range cases {
+			t.Run(tb.name+"/"+tc.key, func(t *testing.T) {
+				t.Parallel()
+				body := minimalWorkspace() + "\n" + tb.header + "\n" + tomlQuote(tc.key) + " = \"1\"\n"
+				err := loadWS(t, body)
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, append(slices.Clone(tb.loc), tc.key), verr.Errors[0].Loc)
+				if tc.code != shape {
+					require.Equal(t, []any{tc.key, tb.name}, verr.Errors[0].Args)
+				}
+			})
+		}
+	}
+	// Lower case passes [env] (docker compose reads only upper case); the
+	// shell table refuses it for its shape alone.
+	require.NoError(t, loadWS(t, minimalWorkspace()+"\n[env]\ncompose_project_name = \"x\"\n"))
+}
+
+// TestValidate_EnvKeyOwnedByOtherTable pins that the tables every process sees
+// refuse the names [locale] sets, whether or not [locale] is written, that
+// [env] also refuses any PATH, and that [container.shell.env], which changes
+// only the user's shells, takes them all.
+func TestValidate_EnvKeyOwnedByOtherTable(t *testing.T) {
+	t.Parallel()
+	const (
+		locale = "err_field_env_key_locale"
+		path   = "err_field_env_path"
+	)
+	localeKeys := []string{"TZ", "LANG", "LANGUAGE", "LC_ALL", "LC_TIME", "LC_MESSAGES", "LC_", "LC_FOO"}
+	otherKeys := []string{"LC", "XLC_ALL", "LANG_X", "LANGUAGES", "TZDIR", "MANPATH", "PATH_X"}
+	type testCase struct {
+		header, key, value, code string
+	}
+	cases := make([]testCase, 0, 64)
+	cases = append(cases,
+		testCase{"[env]", "PATH", "/usr/bin:/bin", path},
+		testCase{"[env]", "PATH", "$PATH:/opt/x", path},
+		testCase{"[env]", "PATH", "", path},
+		testCase{"[container.env]", "PATH", "$PATH:/opt/x", ""},
+		testCase{"[container.env]", "PATH", "/opt/x", "err_field_container_env_path_replaces"},
+		testCase{"[container.shell.env]", "PATH", "$HOME/bin:$PATH", ""},
+		testCase{"[env]", "lang", "x", ""},
+		testCase{"[env]", "lc_all", "x", ""},
+		testCase{"[env]", "tz", "x", ""},
+		testCase{"[env]", "path", "x", ""},
+	)
+	for _, header := range []string{"[env]", "[container.env]", "[container.shell.env]"} {
+		for _, k := range localeKeys {
+			code := locale
+			if header == "[container.shell.env]" {
+				code = ""
+			}
+			cases = append(cases, testCase{header, k, "C", code})
+		}
+		for _, k := range otherKeys {
+			cases = append(cases, testCase{header, k, "x", ""})
+		}
+	}
+	for _, withLocale := range []bool{false, true} {
+		for _, tc := range cases {
+			t.Run(fmt.Sprintf("locale=%t/%s/%s=%s", withLocale, tc.header, tc.key, tc.value), func(t *testing.T) {
+				t.Parallel()
+				body := minimalWorkspace() + "\n" + tc.header + "\n" + tomlQuote(tc.key) + " = " + tomlQuote(tc.value) + "\n"
+				if withLocale {
+					body += "\n[locale]\nlang = \"ja_JP.UTF-8\"\ntimezone = \"UTC\"\n"
+				}
+				err := loadWS(t, body)
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, tc.key, verr.Errors[0].Loc[len(verr.Errors[0].Loc)-1])
+				if tc.code == locale {
+					require.Equal(t, []any{tc.key, tc.header}, verr.Errors[0].Args)
+				}
+			})
+		}
+	}
+}
+
+// TestValidate_EnvKeyOwnedByOtherTableMessages pins that the errors name the
+// place to write the value, in both languages.
+func TestValidate_EnvKeyOwnedByOtherTableMessages(t *testing.T) {
+	t.Parallel()
+	var verr *config.ValidationError
+	require.ErrorAs(t, loadWS(t, minimalWorkspace()+"\n[env]\nPATH = \"/x\"\nTZ = \"UTC\"\n"), &verr)
+	require.Len(t, verr.Errors, 2)
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		cat := i18n.New(lang)
+		pathMsg, tzMsg := verr.Errors[0].Localize(cat), verr.Errors[1].Localize(cat)
+		for _, want := range []string{"PATH", "[env]", "[container.env]", "$PATH:<dir>"} {
+			require.Contains(t, pathMsg, want, "%s", lang)
+		}
+		for _, want := range []string{"TZ", "[env]", "[locale]", "timezone", "lang", "[container.shell.env]"} {
+			require.Contains(t, tzMsg, want, "%s", lang)
+		}
+	}
+}
+
+// TestValidate_ContainerEnvKeyOrder pins one error per key in sorted key order,
+// so the first-error summary is the same on every run.
+func TestValidate_ContainerEnvKeyOrder(t *testing.T) {
+	t.Parallel()
+	for _, header := range []string{"[env]", "[container.shell.env]"} {
+		body := minimalWorkspace() + "\n" + header + "\nHOME = \"/x\"\nCOMPOSE_FILE = \"x\"\nCOCOON_X = \"x\"\nA_B = \"x\"\n"
+		for range 5 {
+			var verr *config.ValidationError
+			require.ErrorAs(t, loadWS(t, body), &verr)
+			keys := make([]string, 0, len(verr.Errors))
+			for _, fe := range verr.Errors {
+				keys = append(keys, fe.Loc[len(fe.Loc)-1])
+			}
+			require.Equal(t, []string{"COCOON_X", "COMPOSE_FILE", "HOME"}, keys, header)
+		}
+	}
+}
+
+// TestValidate_SidecarEnvKeepsRefusedNames pins that a sidecar's env, which
+// goes into another image's container, may set the names the main container's
+// tables refuse.
+func TestValidate_SidecarEnvKeepsRefusedNames(t *testing.T) {
+	t.Parallel()
+	body := minimalWorkspace() + "\n[services.db]\nimage = \"postgres:16\"\n[services.db.env]\nCOMPOSE_PROJECT_NAME = \"z\"\nHOME = \"/z\"\n" +
+		"PATH = \"/z\"\nTZ = \"UTC\"\nLANG = \"C\"\nLC_ALL = \"C\"\n"
+	require.NoError(t, loadWS(t, body))
+}
+
+// TestValidate_EnvKeyMessagesLocalized pins that the env key codes render
+// from both catalogs, with the table's name, instead of the key.
+func TestValidate_EnvKeyMessagesLocalized(t *testing.T) {
+	t.Parallel()
+	for _, header := range []string{"[env]", "[container.env]", "[container.shell.env]"} {
+		var verr *config.ValidationError
+		require.ErrorAs(t, loadWS(t, minimalWorkspace()+"\n"+header+"\nHOME = \"/x\"\nCOMPOSE_X = \"x\"\n"), &verr)
+		require.Len(t, verr.Errors, 2)
+		for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+			cat := i18n.New(lang)
+			for _, fe := range verr.Errors {
+				msg := fe.Localize(cat)
+				require.NotContains(t, msg, fe.Code, "%s: %s", lang, fe.Code)
+				require.Contains(t, msg, header, "%s: %s", lang, fe.Code)
+				require.Contains(t, msg, fe.Loc[len(fe.Loc)-1], "%s: %s", lang, fe.Code)
+			}
+		}
+	}
+}
+
+// TestBelowHome pins the home rule of a container path: ${USERNAME} expanded,
+// cleaned, then a dir below /home/<user> compared by whole segments.
+func TestBelowHome(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		p    string
+		want bool
+	}{
+		{"/home/u/x", true},
+		{"/home/${USERNAME}/x", true},
+		{"/home/${USERNAME}/a/b/c/", true},
+		{"/home/u", false},
+		{"/home/u/", false},
+		{"/home/${USERNAME}", false},
+		{"/home", false},
+		{"/home/ux", false},
+		{"/home/${USERNAME}x", false},
+		{"/home/other/x", false},
+		{"/homex/u/x", false},
+		{"/opt/data", false},
+	}
+	for _, tc := range cases {
+		require.Equal(t, tc.want, config.BelowHome(tc.p, "u"), tc.p)
+	}
+}
+
+// TestValidate_VolumeBelowHome pins that a [volumes] value must be a dir below
+// the home, written with ${USERNAME} or the literal user name, and that a
+// path error is the only error of a value (no home error on top).
+func TestValidate_VolumeBelowHome(t *testing.T) {
+	t.Parallel()
+	const outside = "err_field_volume_outside_home"
+	cases := []struct {
+		value, code string // "" = accepted
+	}{
+		{"/home/${USERNAME}/.my-tool", ""},
+		{"/home/alice/x", ""},
+		{"/home/${USERNAME}/a/b/c", ""},
+		{"/home/${USERNAME}/.my-tool/", ""},
+		{"/home/${USERNAME}", outside},
+		{"/home/${USERNAME}/", outside},
+		{"/home/alice", outside},
+		{"/home", outside},
+		{"/home/bob/x", outside},
+		{"/home/${USERNAME}x", outside},
+		{"/home/alicex/y", outside},
+		{"/homex/alice/x", outside},
+		{"/var/lib/docker", outside},
+		{"/opt/data", outside},
+		{"/data", outside},
+		{"/tmp", outside},
+		{"/root", outside},
+		{"/etc", outside},
+		{"/", "err_field_container_path_empty_segment"},
+		{"/home/$USERNAME/x", "err_field_container_path_charset"},
+		{"/home/${USERNAME}/../srv", "err_field_container_path_dot_segment"},
+		{"relative/dir", "err_field_container_path_absolute"},
+	}
+	ws := strings.ReplaceAll(minimalWorkspace(), `username = "developer"`, `username = "alice"`)
+	for _, tc := range cases {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, ws+"\n[volumes]\nv = "+tomlString(tc.value)+"\n")
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"volumes", "v"}, verr.Errors[0].Loc)
+			want := []any{tc.value}
+			if tc.code == outside {
+				want = append(want, "alice")
+			}
+			require.Equal(t, want, verr.Errors[0].Args)
+		})
+	}
+}
+
+// TestValidate_VolumeHomeCheckSkipsBadUsername pins that an empty or invalid
+// username reports only the username error: the home it would name is wrong.
+func TestValidate_VolumeHomeCheckSkipsBadUsername(t *testing.T) {
+	t.Parallel()
+	for _, user := range []string{"", "Bad"} {
+		t.Run("username="+user, func(t *testing.T) {
+			t.Parallel()
+			ws := strings.ReplaceAll(minimalWorkspace(), `username = "developer"`, `username = "`+user+`"`)
+			err := loadWS(t, ws+"\n[volumes]\nv = \"/home/${USERNAME}/.tool\"\n")
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1, "%v", verr.Errors)
+			require.Equal(t, "err_field_username_pattern", verr.Errors[0].Code)
+		})
 	}
 }

@@ -37,14 +37,38 @@ func TestValidationError_NamesLocationOnce(t *testing.T) {
 		{
 			name:   "skel path relative",
 			body:   pluginsTestWorkspace("[[container.skel]]\nsource = \"/abs\"\ntarget = \".x\""),
-			wantEN: "container.skel.0.source: must be relative (no leading /)",
-			wantJA: "container.skel.0.source: 相対パスにしてください (先頭の / は不可)。",
+			wantEN: `container.skel.0.source: "/abs" is not a relative path: drop the leading / (for example .config/tool.toml)`,
+			wantJA: `container.skel.0.source: "/abs" は相対パスではありません。先頭の / を外してください（例: .config/tool.toml）`,
 		},
 		{
 			name:   "port must be integer",
 			body:   pluginsTestWorkspace("[ports]\nforward = [{ target = \"x\" }]"),
 			wantEN: "ports.forward.0.target: must be an integer",
 			wantJA: "ports.forward.0.target: 整数である必要があります",
+		},
+		{
+			name:   "sidecar port long form",
+			body:   pluginsTestWorkspace("[services.db]\nimage = \"redis\"\nports = [{ target = \"x\" }]"),
+			wantEN: "services.db.ports.0.target: must be an integer",
+			wantJA: "services.db.ports.0.target: 整数である必要があります",
+		},
+		{
+			name:   "sidecar command type",
+			body:   pluginsTestWorkspace("[services.db]\nimage = \"redis\"\ncommand = true"),
+			wantEN: "services.db.command: must be a string or an array of strings (got bool)",
+			wantJA: "services.db.command: 文字列または文字列の配列である必要があります (bool が指定されました)",
+		},
+		{
+			name:   "sidecar command item type",
+			body:   pluginsTestWorkspace("[services.db]\nimage = \"redis\"\ncommand = [\"sleep\", 10]"),
+			wantEN: "services.db.command.1: must be a string (got int64)",
+			wantJA: "services.db.command.1: 文字列である必要があります (int64 が指定されました)",
+		},
+		{
+			name:   "sidecar healthcheck value type",
+			body:   pluginsTestWorkspace("[services.db]\nimage = \"redis\"\nhealthcheck = { interval = 10:00:00 }"),
+			wantEN: "services.db.healthcheck.interval: must be a string, number, boolean, array or table (got toml.LocalTime)",
+			wantJA: "services.db.healthcheck.interval: 文字列・数・真偽値・配列・テーブルのいずれかである必要があります (toml.LocalTime が指定されました)",
 		},
 		{
 			name: "options extra value unsafe",

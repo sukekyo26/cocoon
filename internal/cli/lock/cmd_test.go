@@ -16,6 +16,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
@@ -296,6 +297,31 @@ func TestLock_MalformedExistingLock(t *testing.T) {
 	require.NoError(t, err, "after regeneration --check passes")
 }
 
+// TestLock_MalformedExistingLockInJapanese pins that the decode error inside
+// the malformed-lock messages is rendered in the user's language, line window
+// included, for both the --check error and the write warning.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_MalformedExistingLockInJapanese(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "ja")
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+	swapFetcher(t, demoFetcher())
+	//nolint:gosec // test path under t.TempDir
+	require.NoError(t, os.WriteFile(lockPath, []byte("lock_version = 1\nbogus = 2\n"), 0o600))
+	const window = "2| bogus = 2\n | ~~~~~ このキーは使えません"
+
+	_, err := runLockCmd(t, "--check")
+	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	var loc i18n.Localizer
+	require.ErrorAs(t, err, &loc)
+	require.Contains(t, loc.Localize(i18n.New(i18n.LangJA)), window)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	require.Contains(t, out, "使えないキーまたはテーブルがあります")
+	require.Contains(t, out, window)
+}
+
 // TestLock_SourcelessLatestIsSkipped pins that a sourceless version_capable
 // plugin requesting "latest" is skipped (not a usage error): the lock is
 // written with no entry for it and a skip notice is logged.
@@ -541,6 +567,131 @@ func TestLock_StopsOnUnknownPlugin(t *testing.T) {
 	}
 }
 
+// TestLock_StopsOnVolumeOutsideHome pins that lock and lock --check stop on a
+// [volumes] value not below the home, or inside a volume of cocoon's or of an
+// enabled plugin, as gen does, without writing the lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnVolumeOutsideHome(t *testing.T) {
+	cases := []struct{ name, value, enable, want string }{
+		{name: "outside", value: "/opt/data", want: "volumes.data: /opt/data is not below the home /home/dev"},
+		{name: "inside-local", value: "/home/${USERNAME}/.local/share", want: "volumes.data: /home/${USERNAME}/.local/share is inside ~/.local, a volume of cocoon's"},
+		{name: "inside-plugin", value: "/home/${USERNAME}/.bun/install/cache", enable: `"bun"`, want: "volumes.data: /home/${USERNAME}/.bun/install/cache is inside ~/.bun, the volume of plugin"},
+	}
+	for _, args := range [][]string{nil, {"--check"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"lock"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				t.Setenv("WORKSPACE_LANG", "en")
+				proj := seedProjectExtra(t, tc.enable, "\n[volumes]\ndata = \""+tc.value+"\"\n", nil)
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+				require.NotErrorIs(t, err, clihelpers.ErrUsage)
+				require.Contains(t, err.Error(), tc.want)
+				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+			})
+		}
+	}
+}
+
+// TestLock_StopsOnMountOverlap pins that lock and lock --check stop, as gen
+// does, on two mounts at one place or a mount at a place cocoon keeps, with
+// one error and without writing the lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnMountOverlap(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{
+			name:  "mounts-reserved",
+			extra: "\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.local\"\n",
+			want:  "mounts.0.target: /home/dev/.local is a place cocoon mounts itself",
+		},
+		{
+			name:  "home_files-mounts",
+			extra: "\n[home_files]\nfiles = [\".gitconfig\"]\n\n[[mounts]]\nsource = \"./x\"\ntarget = \"/home/${USERNAME}/.gitconfig\"\n",
+			want:  "home_files.files.0: /home/dev/.gitconfig is also mounted by mounts.0.target. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+		{
+			name:  "volumes-workspace",
+			extra: "\n[volumes]\ndata = \"/home/${USERNAME}/workspace/dev\"\n",
+			want:  "volumes.data: /home/dev/workspace/dev is also mounted by workspace.dir. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
+		},
+	}
+	for _, args := range [][]string{nil, {"--check"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"lock"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				t.Setenv("WORKSPACE_LANG", "en")
+				proj := seedProjectExtra(t, "", tc.extra, nil)
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+				require.Contains(t, err.Error(), tc.want)
+				require.NotContains(t, err.Error(), "more)")
+				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+			})
+		}
+	}
+}
+
+// TestLock_StopsOnVolumeNameClash pins that lock and lock --check stop, as gen
+// does, on two volumes with one key or Docker name and on a plugin volume at a
+// place cocoon mounts itself, without writing the lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnVolumeNameClash(t *testing.T) {
+	const badVolTOML = "[metadata]\nname = \"Bad Vol\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
+		"[install]\nrequires_root = false\nvolumes = [\"/home/${USERNAME}/.local\"]\ndefault_method = \"binary\"\n\n" +
+		"[install.methods.binary]\ndescription = \"x\"\n"
+	cases := []struct {
+		name, enable, extra, want string
+		plugins                   map[string]string
+	}{
+		{
+			name:  "volumes-key-local",
+			extra: "\n[volumes]\nlocal = \"/home/${USERNAME}/.x\"\n",
+			want:  `volumes.local: the volume key "local" is also used by cocoon (~/.local)`,
+		},
+		{
+			name:  "docker-name",
+			extra: "\n[volumes]\nx_y = \"/home/${USERNAME}/.y\"\n\n[services.dev_x]\nimage = \"busybox\"\nvolumes = { y = \"/var/lib/y\" }\n",
+			want:  `services.dev_x.volumes.y: the Docker volume "${COMPOSE_PROJECT_NAME}_dev_x_y" is also the volume of volumes.x_y`,
+		},
+		{
+			name:    "plugin-volume-reserved",
+			enable:  `"badvol"`,
+			want:    "plugins.enable: plugin 'badvol' puts a volume on /home/${USERNAME}/.local",
+			plugins: map[string]string{"badvol": badVolTOML},
+		},
+	}
+	for _, args := range [][]string{nil, {"--check"}} {
+		for _, tc := range cases {
+			t.Run(strings.Join(append([]string{"lock"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
+				t.Setenv("WORKSPACE_LANG", "en")
+				proj := seedProjectExtra(t, tc.enable, tc.extra, tc.plugins)
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+				require.Contains(t, err.Error(), tc.want)
+				require.NotContains(t, err.Error(), "more)")
+				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+			})
+		}
+	}
+}
+
+// TestLock_PassesWithHomeFilesAndInsideWorkspace pins that the [volumes] check
+// lock now runs leaves alone what only gen looked at before: [home_files]
+// entries and a volume inside the workspace.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_PassesWithHomeFilesAndInsideWorkspace(t *testing.T) {
+	seedProjectExtra(t, "", "\n[home_files]\nfiles = [\".gitconfig\"]\n\n[volumes]\nnm = \"/home/${USERNAME}/workspace/dev/node_modules\"\n", nil)
+	for _, args := range [][]string{nil, {"--check"}} {
+		out, err := runLockCmd(t, args...)
+		require.NoError(t, err, "lock %v: out=%s", args, out)
+	}
+}
+
 // TestLock_RelockClearsDrift pins that every stop on a drifted lock is cleared
 // by running cocoon lock: before it, gen, gen --locked and lock --check all stop;
 // after it, all three pass (a sourceless "latest" left unlocked still fails
@@ -622,4 +773,242 @@ func TestLock_SymlinkedProjectPlugin(t *testing.T) {
 	entry, ok := l.Find("demo")
 	require.True(t, ok, "the linked plugin must be locked")
 	require.Equal(t, "1.2.3", entry.Version)
+}
+
+// TestLock_NotDirectoryProjectPlugin pins that cocoon lock stops, naming the
+// entry, when the enabled id's project entry is a file, and writes no lock.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_NotDirectoryProjectPlugin(t *testing.T) {
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+	pluginDir := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo")
+	require.NoError(t, os.RemoveAll(pluginDir))
+	require.NoError(t, os.WriteFile(pluginDir, []byte("x\n"), 0o600))
+	swapFetcher(t, demoFetcher())
+
+	out, err := runLockCmd(t)
+	require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+	require.ErrorContains(t, err, pluginDir+" is not a directory")
+	require.NoFileExists(t, lockPath)
+}
+
+// TestLock_StopsOnEnvComposeName pins that lock and lock --check read the
+// config through the same validation as gen, so a COMPOSE_* name in [env]
+// stops them before cocoon.lock is written.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnEnvComposeName(t *testing.T) {
+	for _, args := range [][]string{nil, {"--check"}} {
+		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			proj := seedProjectExtra(t, "", "\n[env]\nCOMPOSE_PROJECT_NAME = \"outer\"\n", nil)
+			out, err := runLockCmd(t, args...)
+			require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+			require.Contains(t, err.Error(), "env.COMPOSE_PROJECT_NAME: COMPOSE_PROJECT_NAME is read by docker compose")
+			_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+			require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+		})
+	}
+}
+
+// TestLock_RejectsMethodsNotEnabled pins that cocoon lock stops on a
+// [plugins.methods] key missing from [plugins].enable and writes no lock.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_RejectsMethodsNotEnabled(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "en")
+	proj := seedProjectExtra(t, "", "\n[plugins.methods]\nnosuch = \"binary\"\n", nil)
+	for _, args := range [][]string{nil, {"--check"}} {
+		out, err := runLockCmd(t, args...)
+		require.ErrorIs(t, err, clihelpers.ErrFailure, "args=%v out=%s", args, out)
+		require.Contains(t, err.Error(), `plugins.methods.nosuch: plugin "nosuch" is not in [plugins].enable`)
+	}
+	_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+	require.ErrorIs(t, statErr, os.ErrNotExist)
+}
+
+// TestLock_RejectsUndeclaredPluginSettings pins that cocoon lock and lock
+// --check stop on a [plugins.methods] value or a [plugins.options] key the
+// enabled plugin does not declare, with the entry's location, and write no
+// lock (lock used to record the undeclared key).
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_RejectsUndeclaredPluginSettings(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{"method", "\n[plugins.methods]\ndemo = \"nosuch\"\n", `plugins.methods.demo: plugin "demo" declares no install method "nosuch"; use one of: binary`},
+		{"option", "\n[plugins.options.demo]\nfoo = \"1\"\n", `plugins.options.demo.foo: plugin "demo" declares no options`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			proj := seedProjectExtra(t, `"demo"`, tc.extra, map[string]string{"demo": demoPluginTOML})
+			swapFetcher(t, demoFetcher())
+			for _, args := range [][]string{nil, {"--check"}} {
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "args=%v out=%s", args, out)
+				require.Contains(t, err.Error(), tc.want, "args=%v", args)
+			}
+			_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+			require.ErrorIs(t, statErr, os.ErrNotExist)
+		})
+	}
+}
+
+// failingFetcher fails the test on any GET: the path under test must not touch
+// the network.
+type failingFetcher struct{ t *testing.T }
+
+func (f failingFetcher) Get(_ context.Context, url string) ([]byte, error) {
+	f.t.Errorf("unexpected network call: %s", url)
+	return nil, fmt.Errorf("failingFetcher: %s", url)
+}
+
+// rewriteDemoPlugin replaces old with next in the project-layer demo plugin.toml.
+func rewriteDemoPlugin(t *testing.T, lockPath, old, next string) {
+	t.Helper()
+	path := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo", "plugin.toml")
+	body, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+	require.NoError(t, err)
+	mutated := strings.Replace(string(body), old, next, 1)
+	require.NotEqual(t, string(body), mutated)
+	//nolint:gosec // test path under t.TempDir
+	require.NoError(t, os.WriteFile(path, []byte(mutated), 0o600))
+}
+
+// TestLock_ChecksumSourceChangeRefetchesAtLockedVersion pins that after the
+// plugin's checksum source changes, gen --locked and lock --check stop, and
+// cocoon lock fetches the checksums from the new source at the locked version
+// (not a newer "latest"); the lock it writes then passes lock --check.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_ChecksumSourceChangeRefetchesAtLockedVersion(t *testing.T) {
+	for _, enable := range []string{`"demo=1.2.3"`, `"demo"`} {
+		t.Run(enable, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			lockPath := seedProject(t, enable, map[string]string{"demo": demoPluginTOML})
+			swapFetcher(t, demoFetcher())
+			_, err := runLockCmd(t)
+			require.NoError(t, err)
+
+			rewriteDemoPlugin(t, lockPath, "demo-${version}-${arch}.bin", "demo-${version}-${arch}.tar.gz")
+			// Upstream has meanwhile released 1.3.0, whose sidecars are not stubbed.
+			f := &countingFetcher{bodies: map[string]string{
+				"https://api.github.com/repos/acme/demo/releases/latest": `{"tag_name":"1.3.0"}`,
+				"https://dl.acme.test/demo-1.2.3-amd64.tar.gz.sha256":    hexB,
+				"https://dl.acme.test/demo-1.2.3-arm64.tar.gz.sha256":    hexA,
+			}}
+			swapFetcher(t, f)
+
+			require.ErrorIs(t, runGenCmd("--locked"), clihelpers.ErrUsage)
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), `entry for "demo" was locked from another checksum source`)
+
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			entry, ok := l.Find("demo")
+			require.True(t, ok)
+			require.Equal(t, "1.2.3", entry.Version)
+			require.Equal(t, hexB, entry.ChecksumAMD64)
+			require.Equal(t, hexA, entry.ChecksumARM64)
+			require.Len(t, entry.ChecksumSourceHash, 64)
+			require.Equal(t, 2, f.calls, "only the two new sidecars are fetched")
+
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+			require.NoError(t, runGenCmd("--locked"))
+		})
+	}
+}
+
+// TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork pins that when the
+// plugin stops fetching checksums ([version.source.checksum] type = "none"),
+// the entry's old checksums are stale, also when the entry records no source
+// digest, and cocoon lock rewrites it at the locked version with no checksum
+// and no network call.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
+	for _, tc := range []struct{ enable, digest string }{
+		{`"demo=1.2.3"`, "kept"}, {`"demo"`, "kept"}, {`"demo=1.2.3"`, "absent"},
+	} {
+		t.Run(tc.enable+"/"+tc.digest, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", "en")
+			lockPath := seedProject(t, tc.enable, map[string]string{"demo": demoPluginTOML})
+			swapFetcher(t, demoFetcher())
+			_, err := runLockCmd(t)
+			require.NoError(t, err)
+			if tc.digest == "absent" {
+				l, lerr := lockfile.Load(lockPath)
+				require.NoError(t, lerr)
+				l.Plugins[0].ChecksumSourceHash = ""
+				require.NoError(t, lockfile.Save(lockPath, l))
+			}
+
+			rewriteDemoPlugin(t, lockPath, `type = "sidecar"`, `type = "none"`)
+			swapFetcher(t, failingFetcher{t: t})
+
+			_, err = runLockCmd(t, "--check")
+			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.Contains(t, err.Error(), `entry for "demo" was locked from another checksum source`)
+
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			entry, ok := l.Find("demo")
+			require.True(t, ok)
+			require.Equal(t, "1.2.3", entry.Version)
+			require.Empty(t, entry.ChecksumAMD64)
+			require.Empty(t, entry.ChecksumARM64)
+			require.Empty(t, entry.ChecksumSourceHash)
+
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+		})
+	}
+}
+
+// TestLock_DotCocoonConfigLocksBesideIt pins that a config in <proj>/.cocoon/
+// reads the project plugin layer at <proj>/.cocoon/plugins and writes / checks
+// cocoon.lock beside the config (<proj>/.cocoon/cocoon.lock), not in <proj>.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_DotCocoonConfigLocksBesideIt(t *testing.T) {
+	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
+	require.NoError(t, os.Rename(filepath.Join(proj, "workspace.toml"), filepath.Join(proj, ".cocoon", "workspace.toml")))
+	swapFetcher(t, demoFetcher())
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	l, err := lockfile.Load(filepath.Join(proj, ".cocoon", config.DefaultLockFileName))
+	require.NoError(t, err)
+	_, ok := l.Find("demo")
+	require.True(t, ok)
+	_, rootErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+	require.True(t, os.IsNotExist(rootErr), "cocoon.lock must not be written in the project root")
+
+	out, err = runLockCmd(t, "--check")
+	require.NoError(t, err, "out=%s", out)
+}
+
+// TestLock_StopsOnTwoConfigs pins that lock stops with ErrTwoConfigs (exit 1)
+// and writes no lock when the project holds two config files.
+//
+//nolint:paralleltest // mutates cwd/HOME.
+func TestLock_StopsOnTwoConfigs(t *testing.T) {
+	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
+	body, err := os.ReadFile(filepath.Join(proj, "workspace.toml")) //nolint:gosec // under t.TempDir
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(proj, ".cocoon", "cocoon.toml"), body, 0o600)) //nolint:gosec // under t.TempDir
+
+	_, err = runLockCmd(t)
+	require.ErrorIs(t, err, config.ErrTwoConfigs)
+	require.ErrorIs(t, err, clihelpers.ErrFailure)
+	for _, p := range []string{filepath.Join(proj, config.DefaultLockFileName), filepath.Join(proj, ".cocoon", config.DefaultLockFileName)} {
+		_, statErr := os.Stat(p)
+		require.True(t, os.IsNotExist(statErr), "%s must not be written", p)
+	}
 }

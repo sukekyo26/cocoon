@@ -28,10 +28,9 @@ type WorkspaceContext struct {
 	// PluginsFS lets generators read install scripts directly so the catalog
 	// can be embedded, on-disk, or LayeredFS-merged transparently.
 	PluginsFS fs.FS
-	// ProjectDir holds the directory containing the discovered config file. envfile uses
-	// its basename as COMPOSE_PROJECT_NAME so the namespace matches the root
-	// the user invoked `cocoon gen` against. May be empty for older callers;
-	// envfile falls back to ServiceName in that case.
+	// ProjectDir holds the project root (config.ProjectRoot of the config file).
+	// envfile derives COMPOSE_PROJECT_NAME from its name as docker compose
+	// does, and fails when nothing of the name fits a project name.
 	ProjectDir string
 	// ConfigPath is the config file the context was loaded from; it names the
 	// file in errors about its entries. May be empty for older callers.
@@ -47,8 +46,8 @@ type WorkspaceContext struct {
 	// EffectivePluginVersions overlays it so a locked plugin bakes its
 	// resolved version + checksums into the Dockerfile.
 	Lock *lockfile.Lock
-	// Warnings collects non-fatal diagnostics (e.g. TZ override) as structured
-	// codes for the CLI boundary to localize. Nil drops them.
+	// Warnings collects non-fatal diagnostics (e.g. a volume listed twice) as
+	// structured codes for the CLI boundary to localize. Nil drops them.
 	Warnings *warn.Sink
 }
 
@@ -79,9 +78,8 @@ func (c *WorkspaceContext) Username() string {
 // ExpandUsername replaces the `${USERNAME}` placeholder of a container path
 // with Username(), so the generated files carry the literal user name and a
 // shell USERNAME cannot override it through compose interpolation.
-// Other forms (`$USERNAME`, `${USERNAME:-x}`) are left as written.
 func (c *WorkspaceContext) ExpandUsername(p string) string {
-	return strings.ReplaceAll(p, "${USERNAME}", c.Username())
+	return config.ExpandUsername(p, c.Username())
 }
 
 // ContainerPath expands ${USERNAME} and cleans a container path the way
@@ -157,10 +155,13 @@ func (c *WorkspaceContext) LoginShellAptPackages() []string {
 }
 
 // RCFilePath returns the rc-file path relative to $HOME (no leading "~").
+// Every shell's rc sits directly in $HOME: a plugin or [volumes] volume
+// (fish's ~/.config) would hide a rebuilt rc behind its first copy. fish does
+// not read ~/.cocoonrc.fish itself; /etc/fish/config.fish sources it.
 func (c *WorkspaceContext) RCFilePath() string {
 	switch c.LoginShell() {
 	case "fish":
-		return ".config/fish/config.fish"
+		return ".cocoonrc.fish"
 	case "zsh":
 		return ".zshrc"
 	default:
@@ -394,33 +395,16 @@ func (c *WorkspaceContext) UserEnv() map[string]string {
 
 // BuildEnvironment emits CONTAINER_SERVICE_NAME first (the literal service
 // name, never ${…}: compose lets a shell variable win over .env, and every
-// cocoon container exports this one), then TZ from
-// [locale].timezone (which overrides any [env].TZ with a stderr warning when
-// they differ), followed by remaining [env] entries in insertion order.
+// cocoon container exports this one), then the [env] entries in sorted key
+// order, then TZ from [locale].timezone when set. Config validation refuses TZ
+// in [env], so TZ never appears twice.
 func (c *WorkspaceContext) BuildEnvironment() []string {
 	out := []string{"CONTAINER_SERVICE_NAME=" + c.ServiceName()}
-	tz := c.LocaleTimezone()
 	envMap := c.UserEnv()
-	envOrder := c.envOrder()
-
-	emittedTZ := false
-	for _, k := range envOrder {
-		v := envMap[k]
-		if k == "TZ" {
-			if tz != "" {
-				if v != tz {
-					c.Warnings.Warn(warn.TZOverride, v, tz)
-				}
-				out = append(out, "TZ="+tz)
-			} else {
-				out = append(out, "TZ="+v)
-			}
-			emittedTZ = true
-			continue
-		}
-		out = append(out, k+"="+v)
+	for _, k := range c.envOrder() {
+		out = append(out, k+"="+envMap[k])
 	}
-	if !emittedTZ && tz != "" {
+	if tz := c.LocaleTimezone(); tz != "" {
 		out = append(out, "TZ="+tz)
 	}
 	return out

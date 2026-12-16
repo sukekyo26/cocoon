@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/aptbase"
@@ -31,15 +32,9 @@ var entrypointScript string
 // EntrypointScript is written next to the Dockerfile with mode 0o755.
 func EntrypointScript() string { return entrypointScript }
 
-// ErrInvalidVersionOverride is returned when the enable array pins an unknown
-// plugin or one whose install method does not allow pinning.
+// ErrInvalidVersionOverride is returned when a plugin that downloads one file
+// for every architecture is given two different checksums.
 var ErrInvalidVersionOverride = errors.New("dockerfile: invalid version override")
-
-// ErrUnknownExtraVersion is returned when [plugins.options].<id> sets an
-// extra key that the plugin's plugin.toml does not declare under
-// [install.extra_versions]. Surfaced as a sentinel so callers and tests can
-// match the typo-detection failure class with errors.Is.
-var ErrUnknownExtraVersion = errors.New("dockerfile: unknown extra version key")
 
 // Options carries inputs Generate needs beyond ctx.
 type Options struct {
@@ -99,6 +94,18 @@ type templateData struct {
 var tmpl = tmplx.MustParse("dockerfile", `{{ define "giveToUser" }}      find "$dir/" -type f -links +1 \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) \
         -exec sh -c 'for f; do cp -p "$f" "$f.cocoon-unlink" && mv -f "$f.cocoon-unlink" "$f" || exit 1; done' sh {} + && \
       find "$dir/" \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) -exec chown -h "${USERNAME}:${USERNAME}" {} + && \{{ end -}}
+{{ define "clearAccounts" }}getent passwd "${USERNAME}"{{ if eq . "late" }} 1000{{ end }} | sort -u | while IFS=: read -r name _ id _ _ ehome _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a user '$name' (uid $id). cocoon replaces only an account with uid 1000, so it cannot create the user ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+{{- if eq . "late" }}
+        if [ "$ehome" = "/home/${USERNAME}" ]; then userdel "$name"; else userdel -r "$name"; fi || exit 1; \
+{{- else }}
+        userdel -r "$name" || exit 1; \
+{{- end }}
+    done && \
+    getent group "${USERNAME}"{{ if eq . "late" }} 1000{{ end }} | sort -u | while IFS=: read -r name _ id _; do \
+        if [ "$id" != 1000 ]; then echo "cocoon: the base image already has a group '$name' (gid $id). cocoon replaces only a group with gid 1000, so it cannot create the group ${USERNAME}. Set another username in [container] of cocoon.toml and run cocoon gen." >&2; exit 1; fi; \
+        groupdel "$name" || exit 1; \
+    done{{ end -}}
 {{ define "cocoonEnv" -}}
 ENV COCOON_USER=${USERNAME}
 ENV COCOON_WORKSPACE="{{ .CocoonWorkspace }}"
@@ -180,6 +187,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 {{ end -}}
 
+# The base image's account and group named ${USERNAME} (ubuntu:24.04 ships
+# 'ubuntu', node 'node') go before pre_user_setup, home included, so the home
+# is made from /etc/skel as for any other name. On an id other than 1000 the
+# build stops. The layer's content is fixed, so it stays cached.
+RUN {{ template "clearAccounts" "early" }}
+
 {{ with .DockerfilePreUserSetup -}}
 {{ . }}
 # Back to root and /bin/sh, whatever the fragment above left: the steps below
@@ -194,23 +207,19 @@ SHELL ["/bin/sh", "-c"]
 {{ end -}}
 # The container user is created with a FIXED uid/gid (1000) so the committed
 # .devcontainer/ stays host-independent; docker-entrypoint.sh remaps it to the
-# host owner at container start. A base-image account already on 1000
-# (e.g. ubuntu:24.04 ships 'ubuntu') is removed first. useradd -m leaves a
-# home that already exists (pre_user_setup wrote under it) owned by root and
-# without /etc/skel, so then the missing skel entries are copied in and the
-# whole home is given to the user, as the snapshot RUN below does for its dirs.
+# host owner at container start. An account or group still holding the name
+# or id 1000 (the base image's 'ubuntu' when the user is another name, or one
+# pre_user_setup made) is removed first when its id is 1000; on another id the
+# build stops. Its home is kept when it is the user's: what pre_user_setup
+# wrote there stays.
+# useradd -m leaves a home that already exists (pre_user_setup wrote under
+# it) owned by root and without /etc/skel, so then the missing skel entries
+# are copied in and the whole home is given to the user, as the snapshot RUN below does for its dirs.
 # The home keeps the mode that step gave it. A symlinked home is
 # refused: the chown would follow it out of the home. A skel entry is skipped
 # when its parent in the home is not a directory or resolves outside the home
 # (a symlink pre_user_setup left there): what the user put there wins.
-RUN {{ .FragmentChecks.PreRoot }}existing_user="$(getent passwd 1000 | cut -d: -f1)" && \
-    if [ -n "$existing_user" ] && [ "$existing_user" != "${USERNAME}" ]; then \
-        userdel -r "$existing_user" 2>/dev/null || true; \
-    fi && \
-    existing_group="$(getent group 1000 | cut -d: -f1)" && \
-    if [ -n "$existing_group" ] && [ "$existing_group" != "${USERNAME}" ]; then \
-        groupdel "$existing_group" 2>/dev/null || true; \
-    fi && \
+RUN {{ .FragmentChecks.PreRoot }}{{ template "clearAccounts" "late" }} && \
     groupadd -g 1000 ${USERNAME} && \
     home="/home/${USERNAME}" && \
     if [ -L "$home" ]; then echo "cocoon: $home is a symbolic link before the user is created, and giving the home to ${USERNAME} would follow it. Create $home as a directory, or leave it to useradd, in [dockerfile].pre_user_setup or the base image." >&2; exit 1; fi && \
@@ -239,8 +248,7 @@ ENV LC_ALL={{ .LocaleLang }}
 {{ template "cocoonEnv" . }}
 # Ensure the active login shell's rc file exists before any later RUN
 # (plugin install scripts, cert env exports, completion init) appends to it
-# via >> "$RC_FILE". fish in particular keeps its config under
-# ~/.config/fish/, a path useradd does not pre-create.
+# via >> "$RC_FILE". It sits directly in $HOME, outside every volume.
 RUN {{ .FragmentChecks.PreUser }}mkdir -p "$(dirname "$HOME/{{ .RCFilePath }}")" && touch "$HOME/{{ .RCFilePath }}"
 {{- with .PluginPathRCLine }} && \
     printf '%s\n' '{{ . }}' >>"$HOME/{{ $.RCFilePath }}"
@@ -361,6 +369,9 @@ mkdir -p /etc/zsh
 printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" "emulate sh -c '. /etc/profile.d/cocoon-env.sh'" >>/etc/zsh/zprofile
 {{- else if eq .LoginShell "fish" }}
 mkdir -p /etc/fish/conf.d
+# fish reads only ~/.config/fish for the user, which a volume may hide, so it
+# reads the rc from here. Not as root: root must not source a user's file.
+printf '%s\n' 'test (command id -u) != 0; and test -f "$HOME/{{ .RCFilePath }}"; and source "$HOME/{{ .RCFilePath }}"' >>/etc/fish/config.fish
 cat >/etc/fish/conf.d/cocoon-path.fish <<'COCOON_PATH_FISH'
 status is-login; or exit
 set -l p (env PATH=(string join : -- $PATH) /bin/sh -c '. /etc/profile.d/cocoon-path.sh; printf %s "$PATH"')
@@ -407,14 +418,10 @@ WORKDIR /home/${USERNAME}/{{ .WorkspaceDir }}
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	cocoonWorkspace, bindPaths := cocoonEntrypointPaths(ctx)
 	enabled := ctx.EnabledPlugins()
-
-	// Gate the [plugins.options] manual checksum hatch on the pre-lock base
-	// overrides, where a present checksum is necessarily user-typed. It runs
-	// before shareChecksums so a hand-typed checksum cocoon lock owns is
-	// reported as that, not as a mismatch.
-	if err := validateManualChecksums(opts.Plugins, ctx.PluginVersionOverrides(), ctx.PluginMethods()); err != nil {
-		return "", err
+	for _, r := range ReplacedRefreshDirs(ctx, opts.Plugins, enabled) {
+		opts.Warnings.Warn(warn.RefreshVolumeMounted, "mounts."+strconv.Itoa(r.Mount)+".target", r.PluginID, "~/"+r.Dir)
 	}
+
 	overrides, err := shareChecksums(opts.Plugins, ctx.EffectivePluginVersions())
 	if err != nil {
 		return "", err
@@ -491,7 +498,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		FragmentChecks:         buildFragmentChecks(preUser != "", postPlugins != "", ctx.Username()),
 		CocoonWorkspace:        cocoonWorkspace,
 		CocoonBindPaths:        strings.Join(bindPaths, ":"),
-		ImageSyncDirs:          strings.Join(collectImageSyncDirs(opts.Plugins, enabled), " "),
+		ImageSyncDirs:          strings.Join(ImageSyncDirs(ctx, opts.Plugins, enabled), " "),
 		WorkspaceDir:           ctx.WS.Workspace.DirOrDefault(),
 		SudoPasswordSetup:      buildSudoPasswordSetup(ctx),
 		PluginPathRCLine:       pathRCLine,
@@ -518,7 +525,7 @@ func buildFragmentChecks(prePresent, postPresent bool, username string) fragment
 		fragment: "pre_user_setup",
 		present:  prePresent,
 		homeHint: "An ENV or ARG HOME in the base image changed it.",
-		userHint: "Build with docker compose -f .devcontainer/docker-compose.yml build, which passes USERNAME as a build argument.",
+		userHint: "Build with ./.devcontainer/manage.sh build, which passes USERNAME as a build argument.",
 	}
 	// Without the fragment, nothing cocoon generates between the user
 	// creation and this check sets HOME or USERNAME: plugin and
@@ -566,7 +573,7 @@ func buildFragmentCheck(c fragmentCheck, step, username string) string {
 		where = "after [dockerfile]." + c.fragment + ", " + where
 		homeHint = `Do not set HOME there (ENV or ARG); write paths as /home/\${USERNAME}.`
 		userHint = "Remove any ENV or ARG USERNAME and any FROM from [dockerfile]." + c.fragment +
-			", and build with docker compose -f .devcontainer/docker-compose.yml build."
+			", and build with ./.devcontainer/manage.sh build."
 	}
 	return `home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' ` + where + `, not '$home_want' (the passwd home). ` + homeHint + `" >&2; exit 1; fi && \
@@ -678,20 +685,16 @@ func cocoonEntrypointPaths(ctx *generate.WorkspaceContext) (workspace string, bi
 // userDirTargets returns the dirs the user-dirs RUN must own: the [volumes]
 // paths and the parent of each bind mount below the home. Docker creates a
 // mount point's missing parents root-owned, and without a uid remap nothing
-// re-owns them (lair#101). A literal /home/<user> is rewritten to
-// /home/${USERNAME} so expandUserDirs owns its whole chain too.
+// re-owns them (lair#101). Each path is written as /home/${USERNAME}/… so
+// expandUserDirs owns its whole chain too; config validation keeps [volumes]
+// below the home.
 func userDirTargets(ctx *generate.WorkspaceContext, bindPaths []string) []string {
 	home := "/home/" + ctx.Username()
-	toArg := func(p string) string {
-		if p == home || strings.HasPrefix(p, home+"/") {
-			return "/home/${USERNAME}" + p[len(home):]
-		}
-		return p
-	}
+	toArg := func(p string) string { return "/home/${USERNAME}" + p[len(home):] }
 	vols := ctx.CustomVolumes()
 	out := make([]string, 0, len(vols)+len(bindPaths))
 	for _, k := range slices.Sorted(maps.Keys(vols)) {
-		out = append(out, toArg(vols[k]))
+		out = append(out, toArg(ctx.ContainerPath(vols[k])))
 	}
 	for _, p := range bindPaths {
 		if dir := path.Dir(p); strings.HasPrefix(dir, home+"/") {
