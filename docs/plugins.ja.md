@@ -336,12 +336,13 @@ versioned プラグインは次の契約を守る:
     場合は、**上流がリリースと共に公開する checksum**（`.sha256` /
     `.sha256sum` サイドカー、`checksums.txt` / `SHA256SUMS` マニフェスト、
     または上流リリース JSON の `shasum` / `sha256` フィールド）をアーティ
-    ファクトと同じ上流から取得して検証する。一部の上流はリリース毎の
-    checksum を一切公開しておらず（例: `shfmt` / `shellcheck`）、その場合は
+    ファクトと同じ上流から取得して検証する。一部の上流はリリースに
+    checksum のファイルを付けておらず（例: `shfmt` / `shellcheck`）、その場合は
     checksum 未記録の限り **明示的に WARNING を出力** して続行する（無言で
-    スキップは決してしない）。検証付きの再現可能なインストールには
-    `[plugins.options]` に手動で `checksum_amd64` / `checksum_arm64` を記録する
-    こと（上流が公開しないため `cocoon lock` では記録できない）。
+    スキップは決してしない）。検証付きでビルドするには `cocoon lock` を実行する。
+    `[version.source.checksum].type = "github-asset"` なら、GitHub の API が
+    リリースのファイルに付けている SHA-256 を記録し、GitHub に値が無ければ
+    `--download` を付けたときに計算して記録する。
     上流が checksum を公開していても、プラグインに `[version.source]` が
     無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は
     記録できない。そのプラグインのスクリプトが上流の値で検証し、取れなければ

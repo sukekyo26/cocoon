@@ -2,11 +2,16 @@ package resolve_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -36,6 +41,12 @@ func (m mapFetcher) Get(_ context.Context, url string) ([]byte, error) {
 		return []byte(b), nil
 	}
 	return nil, fmt.Errorf("%w for %s", errNoStub, url)
+}
+
+// SHA256 serves the digest stubbed in bodies, as Get does a body.
+func (m mapFetcher) SHA256(ctx context.Context, url string) (string, error) {
+	b, err := m.Get(ctx, url)
+	return string(b), err
 }
 
 func ptr(s string) *string { return &s }
@@ -346,4 +357,209 @@ func TestResolve_DecodeAndFieldErrors(t *testing.T) {
 		})
 		require.ErrorIs(t, err, resolve.ErrEmptyVersion)
 	})
+}
+
+const (
+	ghLatest  = "https://api.github.com/repos/acme/demo/releases/latest"
+	ghTag     = "https://api.github.com/repos/acme/demo/releases/tags/v1.2.3"
+	ghAssets  = "https://github.com/acme/demo/releases/download/v1.2.3/"
+	ghDigests = `{"tag_name":"v1.2.3","assets":[
+		{"name":"demo-x86_64.tgz","size":100,"digest":"sha256:` + shaA + `"},
+		{"name":"demo-aarch64.tgz","size":200,"digest":"sha256:` + shaB + `"}]}`
+	ghNoDigests = `{"tag_name":"v1.2.3","assets":[
+		{"name":"demo-x86_64.tgz","size":100,"digest":null},
+		{"name":"demo-aarch64.tgz","size":200}]}`
+)
+
+func githubAssetRequest(latest bool) resolve.Request {
+	req := resolve.Request{
+		ID: "demo", IsLatest: latest, Arches: []string{"amd64", "arm64"},
+		Source: &plugin.VersionSource{
+			Latest:   plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "acme/demo", StripPrefix: "v"},
+			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumGitHubAsset, AssetName: "demo-${arch}.tgz"},
+			Arch:     map[string]string{"amd64": "x86_64", "arm64": "aarch64"},
+		},
+	}
+	if !latest {
+		req.Version = "1.2.3"
+	}
+	return req
+}
+
+// countingMapFetcher counts the requests a mapFetcher serves.
+type countingMapFetcher struct {
+	mapFetcher
+	gets, downloads int
+}
+
+func (c *countingMapFetcher) Get(ctx context.Context, url string) ([]byte, error) {
+	c.gets++
+	return c.mapFetcher.Get(ctx, url)
+}
+
+func (c *countingMapFetcher) SHA256(ctx context.Context, url string) (string, error) {
+	c.downloads++
+	return c.mapFetcher.SHA256(ctx, url)
+}
+
+// TestResolve_GitHubAssetDigests pins that the checksums of every arch come
+// from one release response and no download, also when that response is the one
+// that named the latest version.
+func TestResolve_GitHubAssetDigests(t *testing.T) {
+	t.Parallel()
+	for url, latest := range map[string]bool{ghLatest: true, ghTag: false} {
+		f := &countingMapFetcher{mapFetcher: mapFetcher{bodies: map[string]string{url: ghDigests}}}
+		req := githubAssetRequest(latest)
+		req.Download = true // nothing is missing, so nothing is downloaded
+		got, err := resolve.New(f).Resolve(context.Background(), req)
+		require.NoError(t, err)
+		require.Equal(t, resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaB)}, got)
+		require.Equal(t, 1, f.gets)
+		require.Zero(t, f.downloads)
+	}
+}
+
+// TestResolve_GitHubAssetWithoutDigest pins what becomes of an asset GitHub
+// lists without a digest: unavailable with its size, downloaded on request, or
+// the checksum computed earlier for the same version only.
+func TestResolve_GitHubAssetWithoutDigest(t *testing.T) {
+	t.Parallel()
+	bodies := map[string]string{
+		ghTag: ghNoDigests, ghAssets + "demo-x86_64.tgz": shaA, ghAssets + "demo-aarch64.tgz": shaB,
+	}
+	both := []string{"amd64", "arm64"}
+	cases := []struct {
+		name      string
+		edit      func(r *resolve.Request)
+		want      resolve.Resolved
+		downloads int
+		announced int64
+	}{
+		{
+			name: "unavailable", edit: func(*resolve.Request) {},
+			want: resolve.Resolved{Version: "1.2.3", Unavailable: both, UnavailableBytes: 300},
+		},
+		{
+			name: "download", edit: func(r *resolve.Request) { r.Download = true },
+			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaB), Computed: both},
+			downloads: 2, announced: 300,
+		},
+		{
+			name: "download_only_the_missing", edit: func(r *resolve.Request) {
+				r.Download = true
+				r.Computed = resolve.ComputedChecksums{Version: "1.2.3", ByArch: map[string]string{"amd64": shaB}}
+			},
+			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaB), ChecksumARM64: ptr(shaB), Computed: both},
+			downloads: 1, announced: 200,
+		},
+		{
+			name: "computed_for_another_version", edit: func(r *resolve.Request) {
+				r.Computed = resolve.ComputedChecksums{Version: "1.2.2", ByArch: map[string]string{"amd64": shaB, "arm64": shaB}}
+			},
+			want: resolve.Resolved{Version: "1.2.3", Unavailable: both, UnavailableBytes: 300},
+		},
+		{
+			name: "shared_file_once", edit: func(r *resolve.Request) {
+				r.Download = true
+				r.Source.Checksum.AssetName = "demo-x86_64.tgz"
+			},
+			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaA), Computed: both},
+			downloads: 1, announced: 100,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := &countingMapFetcher{mapFetcher: mapFetcher{bodies: bodies}}
+			req := githubAssetRequest(false)
+			var announced int64
+			req.OnDownload = func(version string, bytes int64) {
+				require.Equal(t, "1.2.3", version)
+				announced = bytes
+			}
+			tc.edit(&req)
+			got, err := resolve.New(f).Resolve(context.Background(), req)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+			require.Equal(t, tc.downloads, f.downloads)
+			require.Equal(t, tc.announced, announced)
+		})
+	}
+}
+
+// TestResolve_GitHubAssetErrors pins that a failure to learn the digest is an
+// error, never "the upstream publishes none".
+func TestResolve_GitHubAssetErrors(t *testing.T) {
+	t.Parallel()
+	limited := fmt.Errorf("%w: 403", resolve.ErrHTTPStatus)
+	cases := []struct {
+		name string
+		f    mapFetcher
+		want error
+	}{
+		{"rate_limited", mapFetcher{errs: map[string]error{ghTag: limited}}, resolve.ErrHTTPStatus},
+		{"asset_not_listed", mapFetcher{bodies: map[string]string{ghTag: `{"assets":[{"name":"other"}]}`}}, resolve.ErrChecksumNotFound},
+		{"other_algorithm", mapFetcher{bodies: map[string]string{
+			ghTag: `{"assets":[{"name":"demo-x86_64.tgz","digest":"sha512:` + shaA + `"}]}`,
+		}}, resolve.ErrBadChecksum},
+		{"download_fails", mapFetcher{bodies: map[string]string{ghTag: ghNoDigests}}, errNoStub},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			req := githubAssetRequest(false)
+			req.Download = true
+			_, err := resolve.New(tc.f).Resolve(context.Background(), req)
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
+// TestHTTPFetcher_SHA256 pins the digest of a body over the Get limit, and that
+// a bad status, a body cut short and a stalled one are errors, while a slow one
+// that keeps arriving past StallTimeout is not.
+func TestHTTPFetcher_SHA256(t *testing.T) {
+	t.Parallel()
+	big := make([]byte, 9<<20)
+	sum := sha256.Sum256(big)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/big", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(big) //nolint:errcheck // test mock server response
+	})
+	mux.HandleFunc("/cut", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = w.Write([]byte("short")) //nolint:errcheck // test mock server response
+	})
+	mux.HandleFunc("/stall", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("x"))               //nolint:errcheck // test mock server response
+		_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
+		<-r.Context().Done()
+	})
+	slow := strings.Repeat("x", 10)
+	mux.HandleFunc("/slow", func(w http.ResponseWriter, _ *http.Request) {
+		for _, b := range []byte(slow) {
+			_, _ = w.Write([]byte{b})                 //nolint:errcheck // test mock server response
+			_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	f := resolve.HTTPFetcher{Client: srv.Client()}
+
+	got, err := f.SHA256(t.Context(), srv.URL+"/big")
+	require.NoError(t, err)
+	require.Equal(t, hex.EncodeToString(sum[:]), got)
+	_, err = f.SHA256(t.Context(), srv.URL+"/missing")
+	require.ErrorIs(t, err, resolve.ErrHTTPStatus)
+	_, err = f.SHA256(t.Context(), srv.URL+"/cut")
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	f.StallTimeout = 50 * time.Millisecond
+	_, err = f.SHA256(t.Context(), srv.URL+"/stall")
+	require.ErrorIs(t, err, resolve.ErrStalled)
+	f.StallTimeout = 300 * time.Millisecond
+	got, err = f.SHA256(t.Context(), srv.URL+"/slow")
+	require.NoError(t, err)
+	sum = sha256.Sum256([]byte(slow))
+	require.Equal(t, hex.EncodeToString(sum[:]), got)
 }

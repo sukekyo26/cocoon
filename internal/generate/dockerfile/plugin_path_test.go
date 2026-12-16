@@ -10,7 +10,6 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
-	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
 var rxRunPath = regexp.MustCompile(` PATH="([^"]*):\$PATH" bash <<'COCOON_PLUGIN_EOF'`)
@@ -65,7 +64,7 @@ func TestGeneratePluginInstalls_BuildPathMatchesInstallOrder(t *testing.T) {
 	}
 	out, err := generatePluginInstalls(
 		plugins, []string{"c", "a", "d", "f", "b", "e"}, os.DirFS(dir), nil,
-		map[string]config.PluginVersionOverride{}, nil, warn.New(),
+		map[string]config.PluginVersionOverride{}, nil,
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {
@@ -98,7 +97,7 @@ func TestGeneratePluginInstalls_NoPathNoEnv(t *testing.T) {
 	seedPluginInstall(t, dir, "a")
 	out, err := generatePluginInstalls(
 		map[string]*plugin.Plugin{"a": pathPlugin("A", false)}, []string{"a"}, os.DirFS(dir), nil,
-		map[string]config.PluginVersionOverride{}, nil, warn.New(),
+		map[string]config.PluginVersionOverride{}, nil,
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {

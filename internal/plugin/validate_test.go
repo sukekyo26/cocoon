@@ -1518,6 +1518,51 @@ func TestValidate_UpstreamChecksum(t *testing.T) {
 	}
 }
 
+// TestValidate_GitHubAssetChecksum pins what checksum.type = "github-asset"
+// needs: an asset_name with known placeholders, and a github-release latest,
+// which names the repository and the tag.
+func TestValidate_GitHubAssetChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\n"
+	const github = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
+	const text = "[version.source.latest]\ntype = \"text\"\nurl = \"https://example.com/VERSION\"\n"
+	const kind = "[version.source.checksum]\ntype = \"github-asset\"\n"
+	const arches = "[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+	cases := []struct {
+		name, body, wantLoc, wantCode string
+	}{
+		{"ok", github + kind + "asset_name = \"x-${version}-${arch}\"\n" + arches, "", ""},
+		{"no_asset_name", github + kind, "version.source.checksum.asset_name", "err_pval_checksum_asset_required"},
+		{"unknown_placeholder", github + kind + "asset_name = \"x-${pin}\"\n", "version.source.checksum.asset_name", "err_pval_unknown_placeholder"},
+		{"latest_not_github", text + kind + "asset_name = \"x\"\n", "version.source.checksum.type", "err_pval_checksum_github_needs_latest"},
+		{"arch_table_missing", github + kind + "asset_name = \"x-${arch}\"\n", "version.source.arch", "err_pval_arch_required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path := dir + "/plugin.toml"
+			require.NoError(t, os.WriteFile(path, []byte(head+tc.body), 0o600))
+			require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
+			_, err := plugin.Load(path)
+			if tc.wantCode == "" {
+				require.NoError(t, err)
+				return
+			}
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, tc.wantCode, ve.Errors[0].Code)
+			require.Equal(t, tc.wantLoc, ve.Errors[0].LocString())
+			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+				require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
+			}
+		})
+	}
+}
+
 // TestValidate_SharedChecksum pins where [version].shared_checksum may be
 // written: on a version-capable, checksum-verified plugin whose source, if
 // any, fetches one file for every architecture (no ${arch}).

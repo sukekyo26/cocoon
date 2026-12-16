@@ -10,7 +10,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -44,6 +47,29 @@ type Resolved struct {
 	Version       string
 	ChecksumAMD64 *string
 	ChecksumARM64 *string
+	// Computed lists the arches whose checksum was computed from the download
+	// because the upstream publishes none, now or earlier (Request.Computed).
+	Computed []string
+	// Unavailable lists the arches the upstream publishes no checksum for and
+	// that were not downloaded; UnavailableBytes is what downloading them takes.
+	Unavailable      []string
+	UnavailableBytes int64
+}
+
+func (r *Resolved) setChecksum(arch, sum string) {
+	switch arch {
+	case plugin.ArchAMD64:
+		r.ChecksumAMD64 = &sum
+	case plugin.ArchARM64:
+		r.ChecksumARM64 = &sum
+	}
+}
+
+// ComputedChecksums are checksums an earlier run computed for Version from the
+// same checksum source, by arch.
+type ComputedChecksums struct {
+	Version string
+	ByArch  map[string]string
 }
 
 // Request is one plugin's resolution ask. When IsLatest is false, Version is
@@ -57,24 +83,35 @@ type Request struct {
 	Version  string
 	IsLatest bool
 	Arches   []string
+	// Computed is used, when it is of the resolved version, for an arch the
+	// upstream publishes no checksum for.
+	Computed ComputedChecksums
+	// Download computes a checksum that is still missing from the artifact.
+	Download bool
+	// OnDownload, when set, is called once before the downloads with the
+	// version and the bytes they take.
+	OnDownload func(version string, bytes int64)
 }
 
 // Resolver performs lock-time resolution against an injected Fetcher.
 type Resolver struct {
 	fetch Fetcher
+	// releases keeps every GitHub release fetched, by releaseKey, so that
+	// finding the latest version and reading its checksums is one request.
+	releases map[string]githubRelease
 }
 
 // New returns a Resolver backed by fetch.
 func New(fetch Fetcher) *Resolver {
-	return &Resolver{fetch: fetch}
+	return &Resolver{fetch: fetch, releases: map[string]githubRelease{}}
 }
 
 // get wraps the injected Fetcher so callers return its error directly while
 // still attaching the URL for context (and satisfying the wrap-once contract).
-func (r *Resolver) get(ctx context.Context, url string) ([]byte, error) {
-	body, err := r.fetch.Get(ctx, url)
+func (r *Resolver) get(ctx context.Context, rawURL string) ([]byte, error) {
+	body, err := r.fetch.Get(ctx, rawURL)
 	if err != nil {
-		return nil, fmt.Errorf("fetch %s: %w", url, err)
+		return nil, fmt.Errorf("fetch %s: %w", rawURL, err)
 	}
 	return body, nil
 }
@@ -82,7 +119,10 @@ func (r *Resolver) get(ctx context.Context, url string) ([]byte, error) {
 // Resolve produces the concrete version and checksums for req. When
 // req.IsLatest it discovers the newest version via the source's latest kind;
 // otherwise req.Version is used. Checksums are fetched per arch unless the
-// source's checksum kind is "none" (or the plugin has no source).
+// source's checksum kind is "none" (or the plugin has no source). An arch the
+// upstream lists without a checksum takes the one in req.Computed, else is
+// downloaded when req.Download, else is in Unavailable. Failing to ask the
+// upstream is an error, never "no checksum".
 func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	version := req.Version
 	if req.IsLatest {
@@ -104,19 +144,75 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	if !req.Source.ResolvesChecksum() {
 		return res, nil
 	}
+	missing := map[string]artifact{}
 	for _, arch := range req.Arches {
-		sum, err := r.resolveChecksum(ctx, req.Source, version, arch)
+		art, err := r.resolveChecksum(ctx, req.Source, version, arch)
 		if err != nil {
 			return Resolved{}, fmt.Errorf("%s/%s: %w", req.ID, arch, err)
 		}
-		switch arch {
-		case "amd64":
-			res.ChecksumAMD64 = &sum
-		case "arm64":
-			res.ChecksumARM64 = &sum
+		if art.sum != "" {
+			res.setChecksum(arch, art.sum)
+			continue
 		}
+		if sum := req.Computed.ByArch[arch]; sum != "" && req.Computed.Version == version {
+			res.setChecksum(arch, sum)
+			res.Computed = append(res.Computed, arch)
+			continue
+		}
+		missing[arch] = art
 	}
+	if err := r.fillMissing(ctx, req, missing, &res); err != nil {
+		return Resolved{}, err
+	}
+	slices.Sort(res.Computed)
 	return res, nil
+}
+
+// fillMissing computes the checksums of missing, by arch, from the downloads
+// when req.Download, else lists them as unavailable in res. A file the arches
+// share is counted and downloaded once.
+func (r *Resolver) fillMissing(ctx context.Context, req Request, missing map[string]artifact, res *Resolved) error {
+	if len(missing) == 0 {
+		return nil
+	}
+	sizes := map[string]int64{} // by URL
+	for _, art := range missing {
+		sizes[art.url] = art.size
+	}
+	var bytes int64
+	for _, size := range sizes {
+		bytes += size
+	}
+	arches := slices.Sorted(maps.Keys(missing))
+	if !req.Download {
+		res.Unavailable, res.UnavailableBytes = arches, bytes
+		return nil
+	}
+	if req.OnDownload != nil {
+		req.OnDownload(res.Version, bytes)
+	}
+	sums := map[string]string{} // by URL
+	for _, arch := range arches {
+		fileURL := missing[arch].url
+		if sums[fileURL] == "" {
+			sum, err := r.fetch.SHA256(ctx, fileURL)
+			if err != nil {
+				return fmt.Errorf("%s/%s: download %s: %w", req.ID, arch, fileURL, err)
+			}
+			sums[fileURL] = sum
+		}
+		res.setChecksum(arch, sums[fileURL])
+		res.Computed = append(res.Computed, arch)
+	}
+	return nil
+}
+
+// artifact is one arch's file: its published checksum, or, when the upstream
+// lists it without one (sum ""), where to download it and how big it is.
+type artifact struct {
+	sum  string
+	url  string
+	size int64
 }
 
 func (r *Resolver) resolveLatest(ctx context.Context, l plugin.LatestSpec) (string, error) {
@@ -135,18 +231,39 @@ func (r *Resolver) resolveLatest(ctx context.Context, l plugin.LatestSpec) (stri
 }
 
 func (r *Resolver) latestGitHub(ctx context.Context, l plugin.LatestSpec) (string, error) {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", l.Repo)
-	body, err := r.get(ctx, url)
+	rel, err := r.githubRelease(ctx, l.Repo, "latest")
 	if err != nil {
 		return "", err
 	}
-	var rel struct {
-		TagName string `json:"tag_name"`
+	r.releases[releaseKey(l.Repo, rel.TagName)] = rel
+	return nonEmpty(stripPrefix(rel.TagName, l.StripPrefix))
+}
+
+// githubRelease is the part of a GitHub Releases API response read here.
+type githubRelease struct {
+	TagName string `json:"tag_name"`
+	Assets  []struct {
+		Name string `json:"name"`
+		Size int64  `json:"size"`
+		// Digest is "sha256:<hex>", or "" (null) for an asset uploaded before
+		// GitHub began computing it (June 2025).
+		Digest string `json:"digest"`
+	} `json:"assets"`
+}
+
+func releaseKey(repo, tag string) string { return repo + "@" + tag }
+
+// githubRelease GETs repos/<repo>/releases/<path>.
+func (r *Resolver) githubRelease(ctx context.Context, repo, path string) (githubRelease, error) {
+	var rel githubRelease
+	body, err := r.get(ctx, fmt.Sprintf("https://api.github.com/repos/%s/releases/%s", repo, path))
+	if err != nil {
+		return rel, err
 	}
 	if err := json.Unmarshal(body, &rel); err != nil {
-		return "", fmt.Errorf("decode github release: %w", err)
+		return rel, fmt.Errorf("decode github release: %w", err)
 	}
-	return nonEmpty(stripPrefix(rel.TagName, l.StripPrefix))
+	return rel, nil
 }
 
 func (r *Resolver) latestText(ctx context.Context, l plugin.LatestSpec) (string, error) {
@@ -183,19 +300,59 @@ func (r *Resolver) latestTab(ctx context.Context, l plugin.LatestSpec) (string, 
 
 func (r *Resolver) resolveChecksum(
 	ctx context.Context, src *plugin.VersionSource, version, arch string,
-) (string, error) {
+) (artifact, error) {
 	archToken, ok := src.Arch[arch]
 	if !ok {
 		archToken = arch
 	}
+	var sum string
+	var err error
 	switch src.Checksum.Type {
 	case plugin.ChecksumSidecar:
-		return r.checksumSidecar(ctx, src.Checksum, version, archToken)
+		sum, err = r.checksumSidecar(ctx, src.Checksum, version, archToken)
 	case plugin.ChecksumShasumsFile:
-		return r.checksumShasums(ctx, src.Checksum, version, archToken)
+		sum, err = r.checksumShasums(ctx, src.Checksum, version, archToken)
+	case plugin.ChecksumGitHubAsset:
+		return r.githubAsset(ctx, src, version, archToken)
 	default:
-		return "", fmt.Errorf("%q: %w", src.Checksum.Type, ErrUnknownChecksumType)
+		err = fmt.Errorf("%q: %w", src.Checksum.Type, ErrUnknownChecksumType)
 	}
+	return artifact{sum: sum, url: "", size: 0}, err
+}
+
+func (r *Resolver) githubAsset(
+	ctx context.Context, src *plugin.VersionSource, version, arch string,
+) (artifact, error) {
+	none := artifact{sum: "", url: "", size: 0}
+	tag := src.Latest.StripPrefix + version
+	key := releaseKey(src.Latest.Repo, tag)
+	rel, ok := r.releases[key]
+	if !ok {
+		var err error
+		if rel, err = r.githubRelease(ctx, src.Latest.Repo, "tags/"+url.PathEscape(tag)); err != nil {
+			return none, err
+		}
+		r.releases[key] = rel
+	}
+	want := expand(src.Checksum.AssetName, version, arch)
+	for _, asset := range rel.Assets {
+		if asset.Name != want {
+			continue
+		}
+		art := artifact{
+			sum: "",
+			url: fmt.Sprintf("https://github.com/%s/releases/download/%s/%s",
+				src.Latest.Repo, url.PathEscape(tag), url.PathEscape(want)),
+			size: asset.Size,
+		}
+		if asset.Digest == "" {
+			return art, nil
+		}
+		var err error
+		art.sum, err = validateHash(strings.TrimPrefix(asset.Digest, "sha256:"))
+		return art, err
+	}
+	return none, fmt.Errorf("%q in release %s: %w", want, tag, ErrChecksumNotFound)
 }
 
 func (r *Resolver) checksumSidecar(

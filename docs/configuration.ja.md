@@ -415,8 +415,9 @@ enable = [
 
 checksum は設定ファイルには **書きません**。per-arch SHA256 checksum は
 `cocoon lock` が `cocoon.lock` ファイルに記録し、同時に `latest` 要素を具体的な
-バージョンへ解決します。checksum が未記録のときも、install スクリプトは上流が
-リリースと共に公開する checksum とダウンロードを照合します (trust-on-first-use)。
+バージョンへ解決します。checksum が未記録のときも、ほとんどの install スクリプトは上流が
+リリースと共に公開する checksum とダウンロードを照合します (trust-on-first-use)。残りは
+検証なしでダウンロードし、版を pin していれば `cocoon gen` が警告します。
 `verify = "pgp"` のプラグイン (例: `aws-cli`) は同梱署名でダウンロードを検証し、
 checksum を一切持ちません。
 
@@ -484,11 +485,11 @@ command-line tools 24.0 以降の `sdkmanager` は Android CLI を呼びます�
 入れるには、代わりに `android --no-metrics sdk install <package>` を使います。
 イメージのビルドは自分で `--no-metrics` を渡し、root の `~/.android` に何も残しません。
 
-**手動 checksum（エスケープハッチ）。** per-arch checksum は通常 `cocoon.lock` に
-あり、`cocoon lock` が自動記録します。ただし一部のプラグインは上流が機械可読な
-checksum を公開していないため（`codex` / `fnm` / `shellcheck` / `shfmt` / `aws-sam-cli`）、
-`cocoon lock` では埋められません。これら **だけ** は verified build 用の checksum を
-ここに手書きできます:
+**手動 checksum。** per-arch checksum は通常 `cocoon.lock` にあり、`cocoon lock` が
+記録します（上流が公開していなければ `--download` を付けたとき）。ここに手書きすることも
+できます。たとえば `cocoon lock` が checksum を記録できない `android-sdk` や、自分で
+確かめた値を必須にしたいときです。手書きの checksum は `cocoon.lock` の値より優先され、
+`cocoon lock` はその checksum を取りに行きません:
 
 ```toml
 [plugins.options]
@@ -506,11 +507,10 @@ checksum でダウンロードを検証し、`cocoon gen` は情報を 1 行出�
 リリースを載せなくなってもビルドできるように、記録しておくことを勧めます
 （[プラグイン作成ガイド](plugins.ja.md) の `upstream_checksum` を参照）。
 
-`checksum_*` の値は 64 桁の小文字 16 進数。`cocoon lock` が checksum を解決
-**できる** プラグインに設定すると拒否されます（lock 値が黙って優先されるため）。
-`verify = "pgp"` プラグイン（スクリプト内で署名検証）や、install method が
+`checksum_*` の値は 64 桁の小文字 16 進数で、1 つの版のものです。pin を変えたら
+書き直します。`verify = "pgp"` プラグイン（スクリプト内で署名検証）や、install method が
 `installer` / `apt` のプラグイン（上流スクリプトや apt-get で導入し
-`$CHECKSUM_*` を消費しない）への設定も拒否されます。
+`$CHECKSUM_*` を消費しない）への設定は拒否されます。
 override 値はインラインバージョンと同じ文字制約に従います: `"`, `\`, `\n`,
 `\r`, `$`, backtick は不可（いずれも Dockerfile の RUN プレフィックス
 `KEY="..."` env ペアに展開されるため）。宣言方法は[プラグイン作成ガイド](plugins.ja.md)を参照。

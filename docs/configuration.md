@@ -418,8 +418,9 @@ non-reproducibly), so pin an exact version in the `enable` array (e.g.
 Checksums do **not** live in the config file. Per-arch SHA256 checksums are
 recorded in a `cocoon.lock` file by `cocoon lock`, which also resolves any
 `latest` element to a concrete version. When no checksum has been recorded yet,
-the install scripts still verify each download against the checksum the upstream
-publishes with the release (trust-on-first-use). Plugins with `verify = "pgp"`
+most install scripts still verify the download against the checksum the upstream
+publishes with the release (trust-on-first-use); the others download it without
+verification, and `cocoon gen` warns about them when you pin a version. Plugins with `verify = "pgp"`
 (e.g. `aws-cli`) verify downloads against a bundled signature and never carry a
 checksum.
 
@@ -490,11 +491,12 @@ packages without sending them, run
 `android --no-metrics sdk install <package>` instead. The image build passes
 `--no-metrics` itself and leaves nothing in root's `~/.android`.
 
-**Manual checksums (escape hatch).** Per-arch checksums normally live in
-`cocoon.lock`, recorded automatically by `cocoon lock`. A few plugins' upstreams
-publish no machine-readable checksum (`codex`, `fnm`, `shellcheck`, `shfmt`,
-`aws-sam-cli`), so `cocoon lock` cannot fill one — for those, and only those, you
-may record a verified-build checksum here by hand:
+**Manual checksums.** Per-arch checksums normally live in `cocoon.lock`, recorded
+by `cocoon lock` (with `--download` when the upstream publishes none). You may
+also write one here by hand, for instance for `android-sdk`, whose checksum
+`cocoon lock` cannot record, or to require a value you checked yourself. A
+hand-written checksum wins over the one in `cocoon.lock`, and `cocoon lock` does
+not look that one up:
 
 ```toml
 [plugins.options]
@@ -513,10 +515,9 @@ download against the checksum the upstream lists for the release, and
 upstream stops listing that release (see `upstream_checksum` in the
 [plugin authoring guide](plugins.md)).
 
-A `checksum_*` value must be 64 lowercase hex characters. Setting one for a
-plugin whose checksum `cocoon lock` *can* resolve is rejected (the lock value
-would silently win), as is setting one for a `verify = "pgp"` plugin (which
-verifies a signature in-script) or for a plugin whose install method is
+A `checksum_*` value must be 64 lowercase hex characters, and goes with one
+version: update it when you change the pin. Setting one is rejected for a
+`verify = "pgp"` plugin (which verifies a signature in-script) and for a plugin whose install method is
 `installer` / `apt` (which installs via an upstream script or apt-get and never
 consumes `$CHECKSUM_*`). Override values follow the same character
 rules as the inline version: no `"`, `\`, `\n`, `\r`, `$`, or backtick, since
