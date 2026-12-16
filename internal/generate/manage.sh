@@ -156,9 +156,21 @@ cmd_clean() {
   echo "done."
 }
 
+# up_failed ends with compose's exit code. Inside a container, Docker's "bind
+# source path does not exist" names a path that may well exist there.
+up_failed() {
+  local rc=$?
+  if [ -e /.dockerenv ]; then
+    echo "manage.sh: this is running inside a container, but the Docker daemon looks up bind mounts on the host." >&2
+    echo "  Run it on the host, or make this project's path the same in both places" >&2
+    echo "  (see docker_socket in cocoon's docs/configuration.md)." >&2
+  fi
+  exit "$rc"
+}
+
 cmd_up() {
   require_buildx
-  dc up -d
+  dc up -d || up_failed
 }
 
 cmd_build() {
@@ -170,7 +182,7 @@ cmd_rebuild() {
   require_buildx
   confirm "Rebuild the image for '${PROJECT_NAME}' with --no-cache and recreate the container?"
   dc build --no-cache
-  dc up -d --force-recreate
+  dc up -d --force-recreate || up_failed
   echo "done."
 }
 

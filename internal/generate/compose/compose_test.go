@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -153,11 +154,81 @@ func TestGenerate_DeepMountChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	if !strings.Contains(got, `"../../..:/home/dev/workspace:cached"`) {
+	if !strings.Contains(got, "source: \"../../..\"\n        target: \"/home/dev/workspace\"\n") {
 		t.Errorf("expected grandparent bind mount in:\n%s", got)
 	}
 	if strings.Contains(got, "working_dir") {
 		t.Errorf("parent mount must not emit working_dir:\n%s", got)
+	}
+}
+
+// TestGenerate_OnlyOwnBindsRequireHostPath pins which binds Docker must not
+// create a missing source for: the workspace and [home_files], which always
+// exist on the right host. A [[mounts]] source, also a sidecar's, stays in the
+// short form, so Docker still creates a missing directory.
+func TestGenerate_OnlyOwnBindsRequireHostPath(t *testing.T) {
+	t.Parallel()
+	ws := &config.Workspace{
+		Container: config.ContainerSpec{
+			ServiceName: "dev", Username: "dev", Image: "ubuntu", ImageVersion: "24.04",
+		},
+		Plugins:   config.PluginsSpec{Enable: []string{}},
+		HomeFiles: &config.HomeFilesSpec{Files: []string{".gitconfig"}},
+		Mounts:    []config.Mount{{Source: "./my data", Target: "/data"}},
+		Services: map[string]config.SidecarService{
+			"db": {Image: "busybox", Mounts: []config.SidecarMount{{Source: "${DB_DIR}", Target: "/db"}}},
+		},
+	}
+	warns := warn.New()
+	ctx := &generate.WorkspaceContext{WS: ws, Plugins: map[string]*plugin.Plugin{}, Warnings: warns}
+	got, err := compose.Generate(ctx, compose.Options{Plugins: map[string]*plugin.Plugin{}, Warnings: warns})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	var doc struct {
+		Services map[string]struct {
+			Volumes []yaml.Node `yaml:"volumes"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal([]byte(got), &doc); err != nil {
+		t.Fatalf("Unmarshal generated compose: %v", err)
+	}
+	type bind struct {
+		Type   string `yaml:"type"`
+		Source string `yaml:"source"`
+		Target string `yaml:"target"`
+		Bind   struct {
+			CreateHostPath *bool `yaml:"create_host_path"`
+		} `yaml:"bind"`
+	}
+	var short, long []string
+	for _, svc := range []string{"dev", "db"} {
+		for _, n := range doc.Services[svc].Volumes {
+			if n.Kind == yaml.ScalarNode {
+				short = append(short, n.Value)
+				continue
+			}
+			var b bind
+			if err := n.Decode(&b); err != nil {
+				t.Fatalf("decode volume: %v", err)
+			}
+			if b.Type != "bind" || b.Bind.CreateHostPath == nil || *b.Bind.CreateHostPath {
+				t.Errorf("%s -> %s: want type bind with create_host_path: false, got %+v", b.Source, b.Target, b)
+			}
+			long = append(long, b.Source+" -> "+b.Target)
+		}
+	}
+	wantLong := []string{
+		".. -> /home/dev/workspace/dev",
+		"${HOME:?HOME must be set on the host}/.gitconfig -> /home/dev/.gitconfig",
+	}
+	if !slices.Equal(long, wantLong) {
+		t.Errorf("long-form binds = %q, want %q", long, wantLong)
+	}
+	for _, want := range []string{"./my data:/data", "${DB_DIR}:/db"} {
+		if !slices.Contains(short, want) {
+			t.Errorf("short-form mounts %q miss %q", short, want)
+		}
 	}
 }
 
