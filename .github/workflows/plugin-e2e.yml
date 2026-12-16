@@ -56,7 +56,10 @@ name: Plugin E2E
 # packaging drift — a moved URL, a removed checksum manifest — before
 # users do). On amd64 the latest build also runs with zsh and fish as the
 # login shell, since installers write a different rc file per shell; one
-# mode is enough as the installer script is fetched fresh either way. arm64 entries are skipped for plugins in e2e/arm64-exclude.txt
+# mode is enough as the installer script is fetched fresh either way. One
+# latest build per arch (zsh on amd64, bash on arm64) leaves out the default
+# apt categories, so a package the plugin needs but does not list in its
+# [apt].packages fails it. arm64 entries are skipped for plugins in e2e/arm64-exclude.txt
 # (install.sh hard-codes amd64 or fails fast on arm64), and build only the
 # pinned version for plugins in e2e/arm64-pin-only.txt (latest does not
 # install on arm64).
@@ -278,10 +281,13 @@ jobs:
           # The latest build reuses the pinned build's base+apt layers from
           # the local buildkit cache, so it only re-runs the plugin's own
           # install RUN. zsh / fish change the apt layer, so they rebuild it.
-          runs=("pinned bash" "latest bash")
+          # plugin-apt-only (PLUGIN_APT_ONLY in docker-roundtrip.sh) catches a
+          # package the plugin needs but does not list. It goes with zsh on
+          # amd64: fish pulls in python3, procps and more, which would hide one.
           if [ "$ARCH" = amd64 ]; then
-            runs+=("latest zsh" "latest fish")
+            runs=("pinned bash" "latest bash" "latest zsh plugin-apt-only" "latest fish")
           else
+            runs=("pinned bash" "latest bash plugin-apt-only")
             # Plugins whose latest does not install on arm64 build only their
             # pin there (e2e/arm64-pin-only.txt, guarded by
             # internal/plugin/e2e_exclude_test.go).
@@ -293,9 +299,9 @@ jobs:
             done <"$GITHUB_WORKSPACE/e2e/arm64-pin-only.txt"
           fi
           for run in "${runs[@]}"; do
-            read -r mode shell <<<"$run"
-            echo "::group::${PLUGIN} (${mode}, ${shell})"
-            PIN_MODE="$mode" LOGIN_SHELL="$shell" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
+            read -r mode shell apt <<<"$run"
+            echo "::group::${PLUGIN} (${mode}, ${shell}${apt:+, $apt})"
+            PIN_MODE="$mode" LOGIN_SHELL="$shell" PLUGIN_APT_ONLY="$apt" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
             echo "::endgroup::"
           done
 
@@ -305,7 +311,8 @@ jobs:
       # Dockerfile as a quoted heredoc, so the misconfig and secret scans
       # cover this plugin completely from that one file. The loop above
       # leaves its last (latest) generation on disk; the runs differ only in
-      # version strings and the login shell, so one scan is enough.
+      # version strings, the login shell and [apt].packages, so one scan is
+      # enough.
       # amd64 only: generation is host-independent, so the arm64 leg would
       # produce a byte-identical Dockerfile.
       - name: Trivy misconfig + secret (gating)
