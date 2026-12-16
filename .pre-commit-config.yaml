@@ -1,7 +1,7 @@
 # https://pre-commit.com — install with `pip install pre-commit && pre-commit install`.
 # All hooks shell out to the same commands `just ci` invokes, so pre-commit /
 # just / GitHub Actions agree. Heavy gates (test / cover / vuln / build-all)
-# stay in `just ci` (pre-push) — see CLAUDE.md.
+# stay in `just ci` (pre-push) — see AGENTS.md.
 repos:
   - repo: local
     hooks:
