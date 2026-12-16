@@ -5,7 +5,7 @@ url = "https://github.com/ziglang/zig"
 default = false
 
 [apt]
-packages = ["jq"]
+packages = ["jq", "xz-utils"]
 
 [install]
 requires_root = true

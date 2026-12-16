@@ -88,9 +88,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libffi-dev \
     liblzma-dev \
     gnupg \
+    unzip \
     bubblewrap \
     socat \
     jq \
+    xz-utils \
+    gcc \
+    libc6-dev \
+    git \
     && rm -rf /tmp/* /var/tmp/*
 
 # The base image's account and group named ${USERNAME} (ubuntu:24.04 ships

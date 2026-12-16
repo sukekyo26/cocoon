@@ -5,7 +5,7 @@ url = "https://github.com/aws/aws-cli"
 default = false
 
 [apt]
-packages = ["gnupg"]
+packages = ["gnupg", "unzip"]
 
 [install]
 requires_root = false
