@@ -322,6 +322,105 @@ func TestLock_MalformedExistingLockInJapanese(t *testing.T) {
 	require.Contains(t, out, window)
 }
 
+// TestLock_InvalidLockReasonInJapanese pins that the reason a lock's content is
+// refused is in the user's language, in the --check error and the write warning.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_InvalidLockReasonInJapanese(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "ja")
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+	swapFetcher(t, demoFetcher())
+	require.NoError(t, os.WriteFile(lockPath, []byte("lock_version = 1\n[[plugins]]\nid = \"demo\"\n"), 0o600))
+	const reason = `プラグイン "demo": version が空です`
+
+	_, err := runLockCmd(t, "--check")
+	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	var loc i18n.Localizer
+	require.ErrorAs(t, err, &loc)
+	require.Contains(t, loc.Localize(i18n.New(i18n.LangJA)), reason)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	require.Contains(t, out, reason)
+}
+
+// TestLock_StopsOnLockItMustNotReplace pins that a lock that cannot be read, or
+// that a newer cocoon wrote, stops every command that uses it with the same
+// error, before any network call and leaving the lock as it was: such a lock is
+// not known to be corrupt.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
+	write := func(t *testing.T, path, body string, mode os.FileMode) {
+		t.Helper()
+		require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+		require.NoError(t, os.Chmod(path, mode))
+	}
+	const valid = "lock_version = 1\ninputs_hash = 'x'\n"
+	cases := []struct {
+		name       string
+		make       func(t *testing.T, path string)
+		class      error
+		wantEN     string // %s is the lock path
+		wantJA     string
+		permission bool // relies on permissions, which root ignores
+	}{
+		{
+			name: "no_permission", make: func(t *testing.T, path string) { t.Helper(); write(t, path, valid, 0) },
+			class:      clihelpers.ErrFailure,
+			wantEN:     "cannot read %s (permission denied); fix its permissions, or remove it and run `cocoon lock`",
+			wantJA:     "%s を読めません（permission denied）。権限を直すか、これを消して `cocoon lock` を実行してください",
+			permission: true,
+		},
+		{
+			name: "directory", make: func(t *testing.T, path string) { t.Helper(); require.NoError(t, os.Mkdir(path, 0o755)) },
+			class:  clihelpers.ErrFailure,
+			wantEN: "cannot read %s (is a directory); fix its permissions, or remove it and run `cocoon lock`",
+			wantJA: "%s を読めません（is a directory）。権限を直すか、これを消して `cocoon lock` を実行してください",
+		},
+		{
+			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 2\n", 0o600) },
+			class:  clihelpers.ErrUsage,
+			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v2, this cocoon understands v1); upgrade cocoon",
+			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v2 で、この cocoon が読めるのは v1 までです)。cocoon を更新してください",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.permission && os.Geteuid() == 0 {
+				t.Skip("root ignores file permissions")
+			}
+			lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
+			f := demoFetcher()
+			swapFetcher(t, f)
+			tc.make(t, lockPath)
+			before, err := os.Lstat(lockPath)
+			require.NoError(t, err)
+
+			lock := func(args ...string) func() error {
+				return func() error { _, err := runLockCmd(t, args...); return err }
+			}
+			for name, run := range map[string]func() error{
+				"lock": lock(), "lock --upgrade": lock("--upgrade"), "lock --check": lock("--check"),
+				"gen": func() error { return runGenCmd() }, "gen --locked": func() error { return runGenCmd("--locked") },
+			} {
+				err := run()
+				require.ErrorIs(t, err, tc.class, name)
+				require.Equal(t, fmt.Sprintf(tc.wantEN, lockPath), err.Error(), name)
+				var loc i18n.Localizer
+				require.ErrorAs(t, err, &loc, name)
+				require.Equal(t, fmt.Sprintf(tc.wantJA, lockPath), loc.Localize(i18n.New(i18n.LangJA)), name)
+				after, err := os.Lstat(lockPath)
+				require.NoError(t, err, name)
+				require.True(t, os.SameFile(before, after), "%s replaced the lock", name)
+				require.Equal(t, before.Mode(), after.Mode(), name)
+				require.Equal(t, before.ModTime(), after.ModTime(), name)
+			}
+			require.Zero(t, f.calls, "must stop before the network")
+		})
+	}
+}
+
 // TestLock_SourcelessLatestIsSkipped pins that a sourceless version_capable
 // plugin requesting "latest" is skipped (not a usage error): the lock is
 // written with no entry for it and a skip notice is logged.
@@ -902,7 +1001,7 @@ func TestLock_ChecksumSourceChangeRefetchesAtLockedVersion(t *testing.T) {
 			require.ErrorIs(t, runGenCmd("--locked"), clihelpers.ErrUsage)
 			_, err = runLockCmd(t, "--check")
 			require.ErrorIs(t, err, clihelpers.ErrUsage)
-			require.Contains(t, err.Error(), `entry for "demo" was locked from another checksum source`)
+			require.Contains(t, err.Error(), `entry for "demo" has no record of its checksum source, or one that differs`)
 
 			out, err := runLockCmd(t)
 			require.NoError(t, err, "out=%s", out)
@@ -952,7 +1051,7 @@ func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
 
 			_, err = runLockCmd(t, "--check")
 			require.ErrorIs(t, err, clihelpers.ErrUsage)
-			require.Contains(t, err.Error(), `entry for "demo" was locked from another checksum source`)
+			require.Contains(t, err.Error(), `entry for "demo" has no record of its checksum source, or one that differs`)
 
 			out, err := runLockCmd(t)
 			require.NoError(t, err, "out=%s", out)

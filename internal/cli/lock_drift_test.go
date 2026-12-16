@@ -221,7 +221,16 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 				e.ChecksumSourceHash = "old"
 				return driftLock(e)
 			}(),
-			want: `entry for "demo" was locked from another checksum source`,
+			want: `entry for "demo" has no record of its checksum source, or one that differs from what the plugin declares now`,
+		},
+		{
+			name: "checksum_source_not_recorded", enable: `"demo=1.2.3"`,
+			lock: func() *lockfile.Lock {
+				e := driftEntry("demo", "=1.2.3", "1.2.3")
+				e.ChecksumSourceHash = ""
+				return driftLock(e)
+			}(),
+			want: `entry for "demo" has no record of its checksum source, or one that differs from what the plugin declares now`,
 		},
 		{
 			name: "inputs_hash_tampered", enable: `"demo=1.2.3"`,
