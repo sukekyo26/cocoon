@@ -1,9 +1,7 @@
 // Package i18n holds the message catalog used for localized CLI output.
 //
-// It mirrors locale/{en,ja}.sh so that Go subcommands print the same
-// strings as the legacy bash entry points. Keys are added per-PR as
-// individual subcommands are ported; a key missing from the active
-// language falls back to English, then to the key itself.
+// A key missing from the active language falls back to English, then to the
+// key itself.
 package i18n
 
 import (
