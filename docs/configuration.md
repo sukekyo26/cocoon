@@ -153,7 +153,7 @@ Login shell plus per-shell rc injection. Aliases / env are appended to the rc fi
 |---|---|---|---|
 | `default` | string | `"bash"` | One of `bash`, `zsh`, `fish`. |
 | `aliases` | inline table | — | Alias keys must match `^[a-zA-Z_][a-zA-Z0-9_-]*$`. |
-| `env` | inline table | — | Env keys must match `^[A-Z_][A-Z0-9_]*$` (uppercase) and not be a name [`[env]`](#env) refuses. |
+| `env` | inline table | — | Env keys must match `^[A-Z_][A-Z0-9_]*$` (uppercase) and not be a name cocoon or the container user sets or a `COMPOSE_*` name (see [`[env]`](#env)). `PATH` and the names [`[locale]`](#locale) sets are fine here: they change only your shells. The image sets `LC_ALL`, which wins over the other `LC_*` names, so to change one of them set `LC_ALL = ""` too. |
 
 ```toml
 [container.shell]
@@ -208,7 +208,7 @@ TOOL_HOME = "/opt/tool"
 
 The build expands `$VAR` / `${VAR}` from the image's earlier `ENV` and `ARG` (`$PATH`, `${USERNAME}`) and runs nothing, so these are rejected with a hint:
 
-- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; the names [`[env]`](#env) refuses: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, `COCOON_*` and `COMPOSE_*` (`USERNAME` is also the build argument that the later `USER`, `WORKDIR` and `RUN` steps read).
+- Keys: not matching `^[A-Za-z_][A-Za-z0-9_]*$`; the names [`[env]`](#env) refuses, `PATH` aside: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, `COCOON_*` and `COMPOSE_*` (`USERNAME` is also the build argument that the later `USER`, `WORKDIR` and `RUN` steps read), and `TZ`, `LANG`, `LANGUAGE` and `LC_*`, which [`[locale]`](#locale) sets.
 - `$HOME` / `$USER` (also `${HOME}`, `${USER}`): empty during the build. Write `/home/${USERNAME}` / `${USERNAME}`. Longer names such as `$HOMEBREW_PREFIX` and `$USERNAME` are fine.
 - `$(cmd)` and backticks: not run; the text would stay literal.
 - `~` at the start or after a `:`: not expanded.
@@ -631,6 +631,16 @@ Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-
 
 Some names are refused here and in [`[container.env]`](#containerenv), [`[container.shell.env]`](#containershell) and a plugin's `[install.env]`, since each of them reaches the container's environment: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and `COCOON_*`, which cocoon or the container user set, and any `COMPOSE_*` name. Docker Compose reads `COMPOSE_*` from its environment ahead of a project's `.env`, so every `docker compose` run in the container would take the value, also for another project started there: with `COMPOSE_PROJECT_NAME`, that project takes this container's project name, and its `manage.sh clean` stops and removes this container. To set one for a single command, put it before the command (`COMPOSE_PROJECT_NAME=x docker compose …`). Other names reach such a project too: Docker Compose reads any `${…}` its compose file leaves (an `[env]` value, a `[[mounts]]` source) from this container's environment first.
 
+Names with a place of their own in the config file are refused too, so that one value does not silently override the other:
+
+| Name | Refused in | Write it in |
+|---|---|---|
+| `TZ` | `[env]`, `[container.env]`, a plugin's `[install.env]` | [`[locale]`](#locale) `timezone` |
+| `LANG`, `LANGUAGE`, `LC_*` | the same | [`[locale]`](#locale) `lang` |
+| `PATH` | `[env]` | [`[container.env]`](#containerenv), as `"$PATH:<dir>"` |
+
+A `PATH` here would replace the image's (`$PATH` is the host's), and the plugins' tools, or the entrypoint itself, would not be found. To change any of these in your own shells only, use [`[container.shell.env]`](#containershell). A sidecar's `[services.<name>.env]` takes them all.
+
 ```toml
 [env]
 OPENAI_API_KEY = "${OPENAI_API_KEY}"
@@ -760,6 +770,8 @@ An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except th
 |---|---|---|---|
 | `timezone` | string | host's | IANA timezone (e.g. `"Asia/Tokyo"`). |
 | `lang` | string | `"en_US.UTF-8"` | Pattern `^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`. |
+
+These set `TZ`, `LANG`, `LANGUAGE` and `LC_ALL` for the whole container; [`[env]`](#env) and the other tables every process sees refuse those names. For another value in your own shells only, use [`[container.shell.env]`](#containershell).
 
 ---
 

@@ -194,14 +194,15 @@ version_capable = false
 }
 
 // TestValidate_InstallEnvReservedKey pins that [install.env] refuses the
-// keys config.EnvKeyReserved keeps for cocoon and the container user and the
-// COMPOSE_* names docker compose reads, and still takes names that only look
-// like them.
+// keys config.EnvKeyReserved keeps for cocoon and the container user, the
+// COMPOSE_* names docker compose reads and the names [locale] sets, and still
+// takes names that only look like them.
 func TestValidate_InstallEnvReservedKey(t *testing.T) {
 	t.Parallel()
 	const (
 		reserved = "err_field_env_key_reserved"
 		compose  = "err_field_env_key_compose"
+		locale   = "err_field_env_key_locale"
 	)
 	cases := []struct {
 		key  string
@@ -217,6 +218,13 @@ func TestValidate_InstallEnvReservedKey(t *testing.T) {
 		{"COCOON_", reserved},
 		{"COMPOSE_PROJECT_NAME", compose},
 		{"COMPOSE_", compose},
+		{"TZ", locale},
+		{"LANG", locale},
+		{"LANGUAGE", locale},
+		{"LC_ALL", locale},
+		{"LC_TIME", locale},
+		{"TZDIR", ""},
+		{"LANG_X", ""},
 		{"COMPOSE", ""},
 		{"XCOMPOSE_A", ""},
 		{"compose_project_name", ""},

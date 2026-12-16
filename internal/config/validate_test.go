@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"fmt"
 	"os"
 	"slices"
 	"strconv"
@@ -2083,6 +2084,91 @@ func TestValidate_ContainerEnvKeyNames(t *testing.T) {
 	require.NoError(t, loadWS(t, minimalWorkspace()+"\n[env]\ncompose_project_name = \"x\"\n"))
 }
 
+// TestValidate_EnvKeyOwnedByOtherTable pins that the tables every process sees
+// refuse the names [locale] sets, whether or not [locale] is written, that
+// [env] also refuses any PATH, and that [container.shell.env], which changes
+// only the user's shells, takes them all.
+func TestValidate_EnvKeyOwnedByOtherTable(t *testing.T) {
+	t.Parallel()
+	const (
+		locale = "err_field_env_key_locale"
+		path   = "err_field_env_path"
+	)
+	localeKeys := []string{"TZ", "LANG", "LANGUAGE", "LC_ALL", "LC_TIME", "LC_MESSAGES", "LC_", "LC_FOO"}
+	otherKeys := []string{"LC", "XLC_ALL", "LANG_X", "LANGUAGES", "TZDIR", "MANPATH", "PATH_X"}
+	type testCase struct {
+		header, key, value, code string
+	}
+	cases := make([]testCase, 0, 64)
+	cases = append(cases,
+		testCase{"[env]", "PATH", "/usr/bin:/bin", path},
+		testCase{"[env]", "PATH", "$PATH:/opt/x", path},
+		testCase{"[env]", "PATH", "", path},
+		testCase{"[container.env]", "PATH", "$PATH:/opt/x", ""},
+		testCase{"[container.env]", "PATH", "/opt/x", "err_field_container_env_path_replaces"},
+		testCase{"[container.shell.env]", "PATH", "$HOME/bin:$PATH", ""},
+		testCase{"[env]", "lang", "x", ""},
+		testCase{"[env]", "lc_all", "x", ""},
+		testCase{"[env]", "tz", "x", ""},
+		testCase{"[env]", "path", "x", ""},
+	)
+	for _, header := range []string{"[env]", "[container.env]", "[container.shell.env]"} {
+		for _, k := range localeKeys {
+			code := locale
+			if header == "[container.shell.env]" {
+				code = ""
+			}
+			cases = append(cases, testCase{header, k, "C", code})
+		}
+		for _, k := range otherKeys {
+			cases = append(cases, testCase{header, k, "x", ""})
+		}
+	}
+	for _, withLocale := range []bool{false, true} {
+		for _, tc := range cases {
+			t.Run(fmt.Sprintf("locale=%t/%s/%s=%s", withLocale, tc.header, tc.key, tc.value), func(t *testing.T) {
+				t.Parallel()
+				body := minimalWorkspace() + "\n" + tc.header + "\n" + tomlQuote(tc.key) + " = " + tomlQuote(tc.value) + "\n"
+				if withLocale {
+					body += "\n[locale]\nlang = \"ja_JP.UTF-8\"\ntimezone = \"UTC\"\n"
+				}
+				err := loadWS(t, body)
+				if tc.code == "" {
+					require.NoError(t, err)
+					return
+				}
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1)
+				require.Equal(t, tc.code, verr.Errors[0].Code)
+				require.Equal(t, tc.key, verr.Errors[0].Loc[len(verr.Errors[0].Loc)-1])
+				if tc.code == locale {
+					require.Equal(t, []any{tc.key, tc.header}, verr.Errors[0].Args)
+				}
+			})
+		}
+	}
+}
+
+// TestValidate_EnvKeyOwnedByOtherTableMessages pins that the errors name the
+// place to write the value, in both languages.
+func TestValidate_EnvKeyOwnedByOtherTableMessages(t *testing.T) {
+	t.Parallel()
+	var verr *config.ValidationError
+	require.ErrorAs(t, loadWS(t, minimalWorkspace()+"\n[env]\nPATH = \"/x\"\nTZ = \"UTC\"\n"), &verr)
+	require.Len(t, verr.Errors, 2)
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		cat := i18n.New(lang)
+		pathMsg, tzMsg := verr.Errors[0].Localize(cat), verr.Errors[1].Localize(cat)
+		for _, want := range []string{"PATH", "[env]", "[container.env]", "$PATH:<dir>"} {
+			require.Contains(t, pathMsg, want, "%s", lang)
+		}
+		for _, want := range []string{"TZ", "[env]", "[locale]", "timezone", "lang", "[container.shell.env]"} {
+			require.Contains(t, tzMsg, want, "%s", lang)
+		}
+	}
+}
+
 // TestValidate_ContainerEnvKeyOrder pins one error per key in sorted key order,
 // so the first-error summary is the same on every run.
 func TestValidate_ContainerEnvKeyOrder(t *testing.T) {
@@ -2101,11 +2187,13 @@ func TestValidate_ContainerEnvKeyOrder(t *testing.T) {
 	}
 }
 
-// TestValidate_SidecarEnvKeepsComposeNames pins that a sidecar's env, which
-// goes into another image's container, may set COMPOSE_* and HOME.
-func TestValidate_SidecarEnvKeepsComposeNames(t *testing.T) {
+// TestValidate_SidecarEnvKeepsRefusedNames pins that a sidecar's env, which
+// goes into another image's container, may set the names the main container's
+// tables refuse.
+func TestValidate_SidecarEnvKeepsRefusedNames(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() + "\n[services.db]\nimage = \"postgres:16\"\n[services.db.env]\nCOMPOSE_PROJECT_NAME = \"z\"\nHOME = \"/z\"\n"
+	body := minimalWorkspace() + "\n[services.db]\nimage = \"postgres:16\"\n[services.db.env]\nCOMPOSE_PROJECT_NAME = \"z\"\nHOME = \"/z\"\n" +
+		"PATH = \"/z\"\nTZ = \"UTC\"\nLANG = \"C\"\nLC_ALL = \"C\"\n"
 	require.NoError(t, loadWS(t, body))
 }
 

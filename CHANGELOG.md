@@ -51,6 +51,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `[install.extra_versions]` env names now refuse `CONTAINER_SERVICE_NAME`
   too, as they refuse the other names cocoon sets.
 
+- Refuse `TZ`, `LANG`, `LANGUAGE` and `LC_*` in `[env]`, `[container.env]` and
+  a plugin's `[install.env]`, and `PATH` in `[env]`. They silently overrode
+  `[locale]` or had no effect, and a `PATH` in `[env]` replaced the image's:
+  the plugins' tools were not found, or the container did not start. Write the
+  time zone and language in `[locale]`, and `PATH = "$PATH:<dir>"` in
+  `[container.env]`. `[container.shell.env]` still takes all of them, for your
+  own shells only, and is the place for what `[locale]` cannot say, such as
+  `LC_ALL = "C"`. The warning for a `TZ` in `[env]` that differs from
+  `[locale].timezone` is gone, as that is now an error.
+
 - Stop `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, as
   `cocoon gen` does, on two volumes of the generated compose with one key or
   Docker volume name (a `[volumes]` key equal to `local`, `cocoon`, a

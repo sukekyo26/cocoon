@@ -48,6 +48,15 @@ cocoon の主要な変更を記録します。フォーマットは
   `[install].build_args` と `[install.extra_versions]` の env の名前も、cocoon が
   決めるほかの名前と同じく `CONTAINER_SERVICE_NAME` を拒む。
 
+- `[env]`・`[container.env]`・プラグインの `[install.env]` で `TZ`・`LANG`・
+  `LANGUAGE`・`LC_*` を、`[env]` で `PATH` を拒むよう変更。これらは `[locale]` を
+  黙って上書きするか、書いても効かなかった。`[env]` の `PATH` はイメージの `PATH` を
+  置き換え、プラグインのツールが見つからないか、コンテナが起動しなかった。時刻と
+  言語は `[locale]` に、`PATH` は `[container.env]` に `PATH = "$PATH:<dir>"` と書く。
+  `[container.shell.env]` には今までどおりどれも書け、自分のシェルだけに効く。
+  `LC_ALL = "C"` のように `[locale]` に書けない値もそこに書く。`[env]` の `TZ` が
+  `[locale].timezone` と違うときの警告は、誤りになったので無くなった。
+
 - 生成する compose の 2 つのボリュームのキーか Docker のボリュームの名前が同じとき
   （`[volumes]` のキーが `local`・`cocoon`・プラグインのボリューム・サイドカーの
   `<サイドカー名>_<キー>` と同じなど）と、プラグインのボリュームが `~/.local`・
