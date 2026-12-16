@@ -89,13 +89,8 @@ func TestTrivyIgnore_SuppressionsAreReviewed(t *testing.T) {
 func TestTrivyIgnore_DS0002PremiseStillHolds(t *testing.T) {
 	t.Parallel()
 
-	// The golden snapshot is kept byte-identical to generator output by
-	// TestGenerate_Snapshot, so reading it here is equivalent to generating.
-	raw, err := os.ReadFile(filepath.Join("testdata", "snapshot.expected"))
-	if err != nil {
-		t.Fatalf("read snapshot: %v", err)
-	}
-	lines := strings.Split(string(raw), "\n")
+	// Not read from testdata/snapshot.expected: -update-golden may be rewriting it.
+	lines := strings.Split(generateFromSnapshotFixture(t), "\n")
 
 	userRe := regexp.MustCompile(`^USER\s+(\S+)`)
 	lastUser, lastUserLine := "", -1

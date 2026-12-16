@@ -11,29 +11,42 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-// LoadLock reads cocoon.lock at lockPath into ctx.Lock, leaving it nil when the
-// file is absent. A lock that cannot be parsed or validated is a usage error
-// (re-running cocoon lock regenerates it), except one written by a newer cocoon,
-// which asks for an upgrade instead; a file that cannot be read is a failure.
-// cocoon gen, gen --locked and lock --check all load through here so
-// they report a broken lock alike.
-func LoadLock(ctx *generate.WorkspaceContext, lockPath string) error {
-	l, err := lockfile.Load(lockPath)
+// ReadLock reads cocoon.lock at lockPath for every command that uses it; l is
+// nil when the file is absent. err is for a lock no command may go past or
+// replace: a file that cannot be read is a failure, and one written by a newer
+// cocoon a usage error asking for an upgrade. malformed is why the content of
+// any other lock is refused, left to the caller to stop on or regenerate.
+func ReadLock(lockPath string) (l *lockfile.Lock, malformed, err error) {
+	l, loadErr := lockfile.Load(lockPath)
 	var pathErr *fs.PathError
 	switch {
-	case err == nil:
-		ctx.Lock = l
-		return nil
-	case lockfile.IsNotExist(err):
-		ctx.Lock = nil
-		return nil
-	case errors.As(err, &pathErr):
-		return clihelpers.FailureWrap(err, "")
-	case errors.Is(err, lockfile.ErrUnsupportedVersion):
-		return clihelpers.UsageErr("err_lock_newer_version", lockPath, err)
+	case loadErr == nil:
+		return l, nil, nil
+	case lockfile.IsNotExist(loadErr):
+		return nil, nil, nil
+	case errors.As(loadErr, &pathErr):
+		return nil, nil, clihelpers.FailureErr("err_lock_unreadable", lockPath, pathErr.Err)
+	case errors.Is(loadErr, lockfile.ErrUnsupportedVersion):
+		return nil, nil, clihelpers.UsageErr("err_lock_newer_version", lockPath, loadErr)
 	default:
-		return clihelpers.UsageErr("err_lockcmd_malformed_check", lockPath, err)
+		return nil, loadErr, nil //nolint:wrapcheck // the caller puts it in its own message
 	}
+}
+
+// LoadLock reads cocoon.lock at lockPath into ctx.Lock (see ReadLock), leaving
+// it nil when the file is absent. A malformed lock is a usage error: re-running
+// cocoon lock regenerates it. cocoon gen, gen --locked and lock --check all load
+// through here so they report a broken lock alike.
+func LoadLock(ctx *generate.WorkspaceContext, lockPath string) error {
+	l, malformed, err := ReadLock(lockPath)
+	if err != nil {
+		return err
+	}
+	if malformed != nil {
+		return clihelpers.UsageErr("err_lockcmd_malformed_check", lockPath, malformed)
+	}
+	ctx.Lock = l
+	return nil
 }
 
 // CheckLock returns a usage error for the first way ctx.Lock does not match the

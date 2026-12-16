@@ -87,7 +87,7 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | Linux user created inside the container. The name of the base image's uid 1000 account (`ubuntu` on ubuntu:24.04, `node` on the node images) works too: that account is replaced. A name the image uses for another id (`root`, `daemon`, `users`) stops the build. |
 | `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
 | `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
-| `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. Default `false`. |
+| `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. To start another cocoon project from inside, see [below](#starting-another-project-from-inside-the-container). Default `false`. |
 | `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`) or numeric GID | Supplementary groups the container user joins (Compose `group_add:`). Required because the user runs as a numeric `UID:GID`, so groups baked into the image's `/etc/group` are not applied at runtime. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. |
 | `devices` | `[]string` | `HOST:CONTAINER[:rwm]`; both paths absolute | Host devices mapped into the container (Compose `devices:`), e.g. `/dev/dri` for GPU rendering. CDI device syntax is not supported. |
 | `ipc` | string | `none` \| `host` \| `private` \| `shareable` \| `service:<name>` \| `container:<name>` | IPC namespace mode (Compose `ipc:`). `host` exposes a large shared-memory segment, often needed by ML workloads. |
@@ -133,6 +133,27 @@ image_version = "12"
 # ipc       = "host"
 # gpus      = "all"
 ```
+
+### Starting another project from inside the container
+
+With `docker_socket = true`, `docker compose` inside the container talks to the host's Docker daemon, and the daemon looks up every bind mount **on the host**. So another cocoon project starts from inside only when **its path is the same inside the container and on the host**. Otherwise `docker compose up` stops with `bind source path does not exist: <path>`.
+
+For a project at `/home/alice/work/app` on the host, start it from a container whose own project is also directly under `/home/alice/work`, with:
+
+```toml
+[workspace]
+mount_root = ".."
+dir = "work"
+
+[container]
+username = "alice"
+docker_socket = true
+```
+
+`~` and `${HOME}` in [`[home_files]`](#home_files) and [`[[mounts]]`](#mounts) then name the host's home too. If the paths cannot match (another username, a macOS `/Users/…` home), start the project on the host.
+
+- [`[certificates]`](#certificates) is read by `docker compose` itself, not by the daemon: put the certificates in `~/.cocoon/certs/` of the container you start from.
+- If you started a project this way with cocoon 0.20.2 or earlier, Docker may have created empty directories on the host at the container's paths. While they are there, the start does not stop and the workspace stays empty. On the host, check that such a directory is empty and delete it with `rmdir` (they belong to root, so use `sudo`).
 
 ### `[container.resources]`
 
@@ -757,10 +778,12 @@ files = [".gitconfig", ".claude.json"]
 
 An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except that it cannot replace a plugin volume: a file cannot be mounted over the volume's directory, so share the directory with `[[mounts]]` instead.
 
-**How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). To avoid Docker auto-creating the bind source as an empty directory when the file is missing, two safeguards `touch` the file on the host with mode `0600`:
+**How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. Two things create it beforehand, empty and with mode `0600`:
 
 - `cocoon gen` itself touches each entry under `~/` (idempotent — existing files are left untouched, existing directories are surfaced as an error pointing at `rm -rf <path>` for recovery, symlinks are trusted as-is).
 - The generated `devcontainer.json` runs the same `touch` via its `initializeCommand`, so VS Code "Reopen in Container" users do not need to invoke `cocoon gen` separately.
+
+Without either (for example `./.devcontainer/manage.sh up` in a fresh clone, with no cocoon installed), create the file the error names yourself: `touch ~/.gitconfig`; for an entry such as `.config/gh/hosts.yml`, first `mkdir -p ~/.config/gh`. Up to cocoon 0.20.2, Docker created an empty **directory** there instead. It is not replaced by itself: check that it is empty, delete it with `rmdir` (use `sudo` if it belongs to root), then create the file.
 
 **Running `cocoon gen` inside a container.** If `/.dockerenv` is detected, `cocoon gen` emits a warning to stderr and still proceeds — the compose source is `${HOME:?…}` so the file does resolve correctly when `docker compose up` is later invoked from the host, but the host-side `touch` will have run inside the inner container, not on the Docker host. Run `cocoon gen` on the host before `docker compose up` to actually create the host files.
 
@@ -770,7 +793,7 @@ An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except th
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `timezone` | string | unset | IANA timezone (e.g. `"Asia/Tokyo"`). When omitted, `TZ` is not set and the image's default applies (usually UTC). |
+| `timezone` | string | unset | IANA timezone name, spelled exactly (e.g. `"Asia/Tokyo"`, `"UTC"`). Unknown names, old names (`"Japan"`, `"US/Pacific"`; the error says the current one) and other `TZ` forms (`"JST-9"`) are refused. `"${TZ}"` takes the host's value when the container is created, unchecked. When omitted, `TZ` is not set and the image's default applies (usually UTC). |
 | `lang` | string | `"en_US.UTF-8"` | Pattern `^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`. |
 
 These set `TZ`, `LANG`, `LANGUAGE` and `LC_ALL` for the whole container; [`[env]`](#env) and the other tables every process sees refuse those names. For another value in your own shells only, use [`[container.shell.env]`](#containershell).

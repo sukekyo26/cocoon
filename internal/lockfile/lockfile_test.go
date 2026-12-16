@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
 
@@ -227,6 +228,67 @@ func TestSave_RejectsUnsafeVersion(t *testing.T) {
 			require.Truef(t, os.IsNotExist(statErr), "Save must not write an invalid lock; stat err = %v", statErr)
 		})
 	}
+}
+
+// TestInvalidError_Localize pins that each reason Load refuses a lock for is
+// rendered in the reader's language with the path kept, and still matches its
+// sentinel.
+func TestInvalidError_Localize(t *testing.T) {
+	t.Parallel()
+	const plugin = "lock_version = 1\n[[plugins]]\nid = 'go'\n"
+	cases := []struct {
+		name, body, en, ja string
+		wantIs             error
+	}{
+		{"missing_version", "inputs_hash = 'x'\n", "missing lock_version", "lock_version がありません", lockfile.ErrMissingVersion},
+		{
+			"unsupported_version", "lock_version = 2\n", "unsupported lock_version: file is v2, this cocoon understands v1",
+			"lock_version が v2 で、この cocoon が読めるのは v1 までです", lockfile.ErrUnsupportedVersion,
+		},
+		{
+			"duplicate_plugin", plugin + "version = '1'\n[[plugins]]\nid = 'go'\nversion = '1'\n", `plugin "go": duplicate plugin id`,
+			`プラグイン "go": id が重なっています`, lockfile.ErrDuplicatePlugin,
+		},
+		{"empty_version", plugin, `plugin "go": plugin entry has an empty version`, `プラグイン "go": version が空です`, lockfile.ErrEmptyVersion},
+		{
+			"unsafe_version", plugin + "version = '1$'\n", `plugin "go": version contains an unsafe character ('$')`,
+			`プラグイン "go": version に使えない文字 '$' があります`, lockfile.ErrUnsafeVersion,
+		},
+		{
+			"unsafe_extra", plugin + "version = '1'\n[plugins.extra]\nk = 'a$'\n", `plugin "go": extra "k" contains an unsafe character ('$')`,
+			`プラグイン "go": extra の "k" に使えない文字 '$' があります`, lockfile.ErrUnsafeVersion,
+		},
+		{
+			"bad_checksum", plugin + "version = '1'\nchecksum_arm64 = 'abc'\n", `plugin "go": checksum is not 64 lowercase hex chars`,
+			`プラグイン "go": checksum が小文字の 16 進 64 文字ではありません`, lockfile.ErrBadChecksum,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), config.DefaultLockFileName)
+			require.NoError(t, os.WriteFile(path, []byte(tc.body), 0o600))
+			_, err := lockfile.Load(path)
+			require.ErrorIs(t, err, tc.wantIs)
+			require.Equal(t, path+": "+tc.en, err.Error())
+			var loc i18n.Localizer
+			require.ErrorAs(t, err, &loc)
+			require.Equal(t, path+": "+tc.ja, loc.Localize(i18n.New(i18n.LangJA)))
+		})
+	}
+}
+
+// TestSave_InvalidErrorKeepsPathInJapanese pins that Save's refusal names the
+// file in the reader's language too.
+func TestSave_InvalidErrorKeepsPathInJapanese(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), config.DefaultLockFileName)
+	err := lockfile.Save(path, &lockfile.Lock{
+		LockVersion: lockfile.Version, InputsHash: "x", Plugins: []lockfile.LockPlugin{{ID: "go", Requested: "latest", Version: "1$"}},
+	})
+	var loc i18n.Localizer
+	require.ErrorAs(t, err, &loc)
+	require.Equal(t, path+`: プラグイン "go": version に使えない文字 '$' があります`, loc.Localize(i18n.New(i18n.LangJA)))
 }
 
 func TestComputeInputsHash(t *testing.T) {

@@ -6,6 +6,99 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-16
+
+### 変更
+
+- **BREAKING**: `.devcontainer/manage.sh` が、コマンドの受けない引数があると、Docker に
+  触らずに止まる（exit 2）よう変更。`cocoon gen` を実行し直すと反映される。
+  - 余った引数は、今まで無視されていた。`clean containers volumes` はコンテナだけを
+    消し、`rebuild now` は `rebuild` として動いていた。コマンドと対象は 1 回に 1 つずつ
+    書く。`exec` は今までどおり、全部をコンテナへ渡す。
+  - 空の対象は、今までボリュームも含めて全部消していた（`X` が未設定の
+    `clean "$X"` など）。全部消すなら `clean` か `clean all` と書く。
+
+- **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` が、今の IANA
+  タイムゾーンの名前でない `[locale].timezone` を拒むよう変更。無い名前
+  （`Asia/Tokio`・`asia/tokyo`）、古い名前（`Japan`・`US/Pacific`）、`TZ` のほかの形
+  （`JST-9`・`:Asia/Tokyo`・絶対パス）が当たる。今まではどんな値も通り、コンテナの
+  時刻が黙って UTC になることがあった。古い名前は一部のイメージでだけ効いていた。
+  `Asia/Tokyo` のような今の名前を書く。古い名前なら、誤りの文が今の名前を言う。
+  `${TZ}` のように `$` を含む値と空の値は、今までどおり使える。
+
+- **BREAKING**: `cocoon lock`（`--upgrade` も）が、次の 2 つの `cocoon.lock` で止まり、
+  ファイルをそのまま残すよう変更。今までは「破損」と言って置き換えていた。
+  - 読み取りの権限が無いなど、読めない lock（exit 1）。権限を直すか、消して
+    `cocoon lock` を実行する。
+  - 新しい cocoon が書いた lock（exit 2）。cocoon を更新する。
+
+- **BREAKING**: ワークスペースか `[home_files]` のファイルがホストに無いとき、
+  `docker compose up` が `bind source path does not exist` で止まるよう変更。今までは
+  Docker がそこに空のディレクトリを作り、それを使ってコンテナを起動していた。
+  `cocoon gen` を実行し直すと反映される。止まるのは次の 2 つの場合：
+  - cocoon のコンテナの中（`docker_socket = true`）から起動したプロジェクトのパスが、
+    ホストと違うとき。今まではワークスペースが空だった。ホストから起動するか、
+    2 つのパスを同じにする。`manage.sh up` と `manage.sh rebuild` は、コンテナの中で
+    失敗するとそう知らせる。
+  - `[home_files]` のファイルがホストに無いとき。ホストで `cocoon gen` を実行するか、
+    `touch` でファイルを作る。
+
+  前の起動で出来た空のディレクトリはホストに残り、その間は起動が止まらない。空である
+  ことを確かめて `rmdir` で消す。
+
+- **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` が、`plugin.toml` の
+  `name` に改行・タブなどの制御文字があるプロジェクトかユーザーのプラグインを拒むよう
+  変更。今までは、改行があると、名前の残りが生成した Dockerfile の独立した行になって
+  いた。名前は、空白を使って 1 行で書く。`cocoon plugin scaffold` も、タブなどのある
+  `--name` を同じように拒む。
+
+### 修正
+
+- プロジェクトかユーザーのプラグインを読み込めないときの文を修正：
+  - `cocoon plugin show` と `cocoon plugin pin` は、直す `plugin.toml` を
+    `<id>/plugin.toml` でなく、`cocoon gen` と同じくディスク上のパスで言う。
+    `[plugins].enable` から id を外すようにとは言わなくなった。
+  - `plugin.toml` かそのディレクトリを（権限などで）読めないとき、この 2 つと
+    `cocoon gen`・`cocoon lock` は、どのファイルかと、次に何をするかを言う。
+  - `cocoon plugin list` は、そのプラグインを利用者の言語の 1 行で示し、理由は
+    `cocoon plugin show <id>` で見るよう案内する。今までは、複数行の誤りで表が
+    崩れていた。
+
+- プロジェクトかユーザーのプラグインの `description` か `url` に改行・タブなどの制御
+  文字があると、`cocoon plugin list` の表が崩れていたのを修正。どのプラグインも 1 行に
+  収め、その文字は空白にして出す。
+
+- `cocoon.lock` が理由で止まるときの文を修正：
+  - cocoon 0.20.1 以前が書いた lock で、`cocoon gen` と `cocoon lock --check` が
+    「プラグインの checksum の取り先が変わった」と言わなくなった。取り先の記録が
+    無いか、今の宣言と違うと言う。
+  - version が空など、lock が破損している理由も、日本語の環境では日本語で出る。
+  - lock を読めないとき、`cocoon gen` と `cocoon lock --check` も、次にすることを
+    利用者の言語で言う。
+
+- `android-sdk` のように、どのアーキテクチャでも同じファイルをダウンロードする
+  プラグインの `[plugins.options]` に、違う `checksum_amd64` と `checksum_arm64` を
+  書いても、`cocoon lock`・`cocoon lock --check`・`cocoon gen workspace` が通っていた
+  のを修正。前から止まっていた `cocoon gen` と同じく止まり、どれも項目の場所
+  （`plugins.options.<id>.checksum_arm64`）を利用者の言語で言う。片方だけを残すか、
+  両方に同じ値を書く。
+
+- プラグインが `[metadata].arches` から外したアーキテクチャの checksum を、
+  `cocoon lock` が `cocoon.lock` に残していたのを修正。残っている lock でも、
+  `cocoon lock --check` は今までどおり通る。
+
+- 7 つのプラグインが、要る apt パッケージを自分で入れていなかったのを修正。
+  `[apt].packages` にそのパッケージが無く、ほかの何も入れないときにだけ起きていた。
+  `cocoon init` が既定で選ぶパッケージには全部入るので、既定のままなら起きない。
+  今は各プラグインが自分で入れる。
+  - `aws-cli`・`aws-sam-cli`（`unzip`）、`nerd-fonts`・`zig`（`xz-utils`）:
+    イメージのビルドが失敗していた。
+  - `rust`（`gcc`・`libc6-dev`）: `cargo build` が
+    ``linker `cc` not found`` で失敗していた。
+  - `mise`（`libatomic1`）: 最新の LTS を含む Node.js 25 以降のインストールが
+    失敗していた。
+  - `lazygit`（`git`）: `lazygit` が起動しなかった。
+
 ## [0.20.2] - 2026-12-16
 
 ### 追加
@@ -1572,7 +1665,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...HEAD
+[0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0

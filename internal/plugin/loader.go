@@ -31,12 +31,34 @@ func Load(tomlPath string) (*Plugin, error) {
 	return p, nil
 }
 
-// loadFromFS uses label for error wrapping so messages mirror Load.
-func loadFromFS(src fs.FS, id, label string) (*Plugin, error) {
-	data, err := fs.ReadFile(src, path.Join(id, "plugin.toml"))
-	if err != nil {
-		return nil, config.WrapIO(label, err) //nolint:wrapcheck // wrapper preserves the renderer-friendly format.
+// ReadPluginTOML reads the plugin.toml of id from src. label names the file in
+// errors: the path on disk under pathPrefix or in the project or user layer that
+// owns id, else "<id>/plugin.toml". A missing file is fs.ErrNotExist (wrapped);
+// any other read failure is a *LayerError that names label.
+func ReadPluginTOML(src fs.FS, id, pathPrefix string) (data []byte, label string, err error) {
+	rel := path.Join(id, "plugin.toml")
+	label = rel
+	if pathPrefix != "" {
+		label = filepath.Join(pathPrefix, id, "plugin.toml")
+	} else if l, ok := src.(*LayeredFS); ok {
+		if dir := l.PluginDir(id); dir != "" {
+			label = filepath.Join(dir, "plugin.toml")
+		}
 	}
+	data, err = fs.ReadFile(src, rel)
+	switch {
+	case err == nil:
+		return data, label, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, label, fmt.Errorf("read %s: %w", label, err)
+	default:
+		return nil, label, &LayerError{Code: "err_plugin_toml_unreadable", Args: []any{label, pathErrCause(err)}}
+	}
+}
+
+// loadFromFS parses and validates data, the plugin.toml of id in src. label
+// names the file in errors, so messages mirror Load.
+func loadFromFS(src fs.FS, id, label string, data []byte) (*Plugin, error) {
 	p, err := parsePluginTOML(label, data)
 	if err != nil {
 		return nil, err
@@ -136,29 +158,20 @@ func LoadEnabledFromFS(
 	out := make(map[string]*Plugin, len(enabled))
 	missing := config.NewAccumulator()
 	for i, id := range enabled {
-		if code, args, ok := NotDirectoryError(src, id); ok {
+		if code, args, ok := NotDirectoryError(src, id, true); ok {
 			missing.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
 			continue
 		}
-		rel := path.Join(id, "plugin.toml")
-		if _, err := fs.Stat(src, rel); err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
-				code, args := MissingPluginError(src, id)
-				missing.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
-				continue
-			}
-			return nil, fmt.Errorf("stat plugin %q: %w", id, err)
+		data, label, err := ReadPluginTOML(src, id, pathPrefix)
+		if errors.Is(err, fs.ErrNotExist) {
+			code, args := MissingPluginError(src, id, true)
+			missing.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
+			continue
 		}
-		label := rel
-		if pathPrefix != "" {
-			label = filepath.Join(pathPrefix, id, "plugin.toml")
-		} else if l, ok := src.(*LayeredFS); ok {
-			// Name the file a project or user plugin's author has to edit.
-			if dir := l.PluginDir(id); dir != "" {
-				label = filepath.Join(dir, "plugin.toml")
-			}
+		if err != nil {
+			return nil, err
 		}
-		p, err := loadFromFS(src, id, label)
+		p, err := loadFromFS(src, id, label, data)
 		if err != nil {
 			return nil, fmt.Errorf("load plugin %q: %w", id, err)
 		}
@@ -173,8 +186,9 @@ func LoadEnabledFromFS(
 // MissingPluginError returns the i18n code and args for an id whose plugin.toml
 // src lacks. It tells apart an id no layer has from one whose project or user
 // directory lacks plugin.toml: such a directory still claims the id, so it
-// hides a user or built-in plugin of the same id below it.
-func MissingPluginError(src fs.FS, id string) (code string, args []any) {
+// hides a user or built-in plugin of the same id below it. fromEnable says that
+// id comes from [plugins].enable, so that removing it from there is advice.
+func MissingPluginError(src fs.FS, id string, fromEnable bool) (code string, args []any) {
 	l, ok := src.(*LayeredFS)
 	if !ok {
 		return "err_field_plugins_enable_unknown_plugin", []any{id}
@@ -188,9 +202,11 @@ func MissingPluginError(src fs.FS, id string) (code string, args []any) {
 		return "err_field_plugins_enable_hides_user", []any{id, dir, hiddenDir}
 	case SourceEmbedded:
 		return "err_field_plugins_enable_hides_builtin", []any{id, dir}
-	default:
-		return "err_field_plugins_enable_no_plugin_toml", []any{id, dir}
 	}
+	if !fromEnable {
+		return "err_plugin_dir_no_plugin_toml", []any{id, dir}
+	}
+	return "err_field_plugins_enable_no_plugin_toml", []any{id, dir}
 }
 
 // NotDirectoryError returns the i18n code and args when the project or user
@@ -198,8 +214,8 @@ func MissingPluginError(src fs.FS, id string) (code string, args []any) {
 // file, a broken link); ok is false otherwise. Like a directory without
 // plugin.toml, such an entry hides a plugin of the same id in a lower layer.
 // Args are the id, the entry, the hidden user plugin's directory and the
-// link's target.
-func NotDirectoryError(src fs.FS, id string) (code string, args []any, ok bool) {
+// link's target. fromEnable is as in [MissingPluginError].
+func NotDirectoryError(src fs.FS, id string, fromEnable bool) (code string, args []any, ok bool) {
 	l, isLayered := src.(*LayeredFS)
 	if !isLayered {
 		return "", nil, false
@@ -213,11 +229,15 @@ func NotDirectoryError(src fs.FS, id string) (code string, args []any, ok bool) 
 		code = "err_field_plugins_enable_broken_link"
 	}
 	hidden, hiddenDir := l.HiddenLayer(id)
-	switch hidden {
-	case SourceUser:
+	switch {
+	case hidden == SourceUser:
 		code += "_user"
-	case SourceEmbedded:
+	case hidden == SourceEmbedded:
 		code += "_builtin"
+	case !fromEnable && nd.broken:
+		code = "err_plugin_dir_broken_link"
+	case !fromEnable:
+		code = "err_plugin_dir_not_dir"
 	}
 	return code, []any{id, l.PluginDir(id), hiddenDir, nd.target}, true
 }

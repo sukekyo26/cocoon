@@ -185,9 +185,9 @@ A few plugins have no "latest" that cocoon can resolve to a reproducible version
 
 ```console
 $ cocoon lock
-OK: Locked go 1.23.4
-OK: Locked uv 0.5.11
-OK: Wrote /home/alice/proj/cocoon.lock (2 plugin(s))
+Locked go 1.23.4
+Locked uv 0.5.11
+Wrote /home/alice/proj/cocoon.lock (2 plugin(s))
 ```
 
 Resulting `cocoon.lock` (excerpt):
@@ -197,19 +197,20 @@ Resulting `cocoon.lock` (excerpt):
 # Records resolved plugin versions + per-arch checksums for reproducible builds.
 
 lock_version = 1
-inputs_hash = "…"
+inputs_hash = '…'
 
 [[plugins]]
-id = "go"
-requested = "latest"
-version = "1.23.4"
-checksum_amd64 = "…"
-checksum_arm64 = "…"
+id = 'go'
+requested = 'latest'
+version = '1.23.4'
+checksum_amd64 = '…'
+checksum_arm64 = '…'
+checksum_source_hash = '…'
 
 [[plugins]]
-id = "uv"
-requested = "latest"
-version = "0.5.11"
+id = 'uv'
+requested = 'latest'
+version = '0.5.11'
 ```
 
 ```bash
@@ -242,14 +243,14 @@ Overlays are read at `gen` time only; placing files in `~/.cocoon/plugins/<id>/`
 
 **Purpose:** show every plugin id reachable through the layered view, with the source layer that wins for each id.
 
-**Example:**
+**Example (excerpt):**
 
 ```console
 $ cocoon plugin list
-ID            SOURCE    DEFAULT  DESCRIPTION                                  URL
-claude-code   embedded  false    Claude Code — AI-powered coding assistant... https://github.com/anthropics/claude-code
-go            embedded  false    Go programming language ...                  https://github.com/golang/go
-my-internal   user      true     internal CLI ...                             https://git.example.com/team/internal-cli
+ID           SOURCE    DEFAULT  DESCRIPTION                                             URL
+claude-code  embedded  no       Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
+go           embedded  no       Go programming language                                 https://github.com/golang/go
+my-internal  user      yes      internal CLI                                            https://git.example.com/team/internal-cli
 ```
 
 **Flags:**
@@ -268,19 +269,20 @@ my-internal   user      true     internal CLI ...                             ht
 
 ```console
 $ cocoon plugin show go
-id: go
-source: embedded
-name: Go
-description: Go programming language ...
-url: https://github.com/golang/go
-default: false
+id:           go
+source:       embedded
+name:         Go
+description:  Go programming language
+url:          https://github.com/golang/go
+default:      false
 requires_root: true
 version_capable: true
-apt_packages: [build-essential]
+verify:       checksum
+apt_packages: build-essential
+path:         /usr/local/go/bin, /home/${USERNAME}/go/bin
+volumes:      /home/${USERNAME}/go
 env:
   GOPATH=/home/${USERNAME}/go
-  PATH=/usr/local/go/bin:$GOPATH/bin:$PATH
-volumes: [/home/${USERNAME}/go]
 ```
 
 **Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. `apt_packages` and `env` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
@@ -293,7 +295,7 @@ volumes: [/home/${USERNAME}/go]
 
 ```console
 $ cocoon plugin pin go 1.23.4
-# Add (or update) this entry in the [plugins].enable array in the config file:
+# Add (or update) this entry in the [plugins].enable array in your config file:
 
 "go=1.23.4"
 ```

@@ -45,6 +45,8 @@ type manageOpts struct {
 	envBody       string // replaces the whole .env when replaceEnv is set
 	replaceEnv    bool
 	shellEnv      []string // extra KEY=value entries in manage.sh's environment
+	upExit        int      // exit code of `docker compose ... up`
+	inContainer   bool     // whether the /.dockerenv manage.sh looks for exists
 }
 
 // runManage writes manage.sh next to a stub compose/env pair, stubs PATH, and
@@ -75,6 +77,7 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 	if !o.omitDocker {
 		stubs["docker"] = "printf 'docker\\t%s\\n' \"$*\" >> \"$STUB_LOG\"\n" +
 			"if [ \"$1\" = buildx ] && [ \"$2\" = version ]; then exit \"${STUB_BUILDX_EXIT:-0}\"; fi\n" +
+			"case \" $* \" in *' up '*) exit \"${STUB_UP_EXIT:-0}\" ;; esac\n" +
 			"exit 0"
 	}
 	for name, body := range stubs {
@@ -87,7 +90,20 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 	// manage.sh self-locates SCRIPT_DIR and derives COMPOSE_FILE / ENV_FILE
 	// next to itself; preflight requires both to exist.
 	managePath := filepath.Join(projDir, "manage.sh")
-	if writeErr := os.WriteFile(managePath, []byte(generate.ManageScript()), 0o700); writeErr != nil { //nolint:gosec // generated script is executable
+	// The test itself may run in a container, so point the script at a path the
+	// case controls.
+	sentinel := filepath.Join(t.TempDir(), "dockerenv")
+	if o.inContainer {
+		if writeErr := os.WriteFile(sentinel, nil, 0o600); writeErr != nil {
+			t.Fatalf("write sentinel: %v", writeErr)
+		}
+	}
+	body := generate.ManageScript()
+	if !strings.Contains(body, "/.dockerenv") {
+		t.Fatal("manage.sh no longer looks for /.dockerenv; update this substitution")
+	}
+	body = strings.ReplaceAll(body, "/.dockerenv", sentinel)
+	if writeErr := os.WriteFile(managePath, []byte(body), 0o700); writeErr != nil { //nolint:gosec // generated script is executable
 		t.Fatalf("write manage.sh: %v", writeErr)
 	}
 	if !o.omitProjFiles {
@@ -105,6 +121,9 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 
 	cmd := exec.CommandContext(t.Context(), bashPath, append([]string{managePath}, o.args...)...)
 	cmd.Env = append([]string{"PATH=" + stubDir, "STUB_LOG=" + logPath}, o.shellEnv...)
+	if o.upExit != 0 {
+		cmd.Env = append(cmd.Env, "STUB_UP_EXIT="+strconv.Itoa(o.upExit))
+	}
 	if o.buildxExit != 0 {
 		cmd.Env = append(cmd.Env, "STUB_BUILDX_EXIT="+strconv.Itoa(o.buildxExit))
 	}
@@ -604,10 +623,75 @@ func TestManage_UpAndBuildRunOneComposeCall(t *testing.T) {
 		{[]string{"up"}, prefix + "up -d"},
 		{[]string{"build"}, prefix + "build"},
 		{[]string{"-y", "up"}, prefix + "up -d"},
-		// Extra positional arguments are dropped, as for every other command.
-		{[]string{"up", "extra"}, prefix + "up -d"},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: tc.args})
+			if r.exitCode != 0 {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if got := composeCalls(r); len(got) != 1 || got[0] != tc.want {
+				t.Errorf("compose calls = %q, want [%q]", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestManage_RefusesArgumentsTheCommandDoesNotTake pins that an extra argument
+// (an empty one too) and an empty clean target stop with a usage error before
+// any docker call, the check for docker included.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_RefusesArgumentsTheCommandDoesNotTake(t *testing.T) {
+	const emptyTarget = "the target after 'clean' is empty; nothing was run (to remove everything, write 'clean' or 'clean all')"
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-y", "clean", "containers", "volumes"}, "unexpected argument 'volumes' after 'clean containers'; nothing was run"},
+		{[]string{"clean", "volumes", "-y", "extra"}, "unexpected argument 'extra' after 'clean volumes'"},
+		{[]string{"-y", "clean", "volumes", ""}, "unexpected argument '' after 'clean volumes'"},
+		{[]string{"-y", "clean", "", "volumes"}, "unexpected argument 'volumes' after 'clean '"},
+		{[]string{"-y", "clean", ""}, emptyTarget},
+		{[]string{"clean", "", "-y"}, emptyTarget},
+		{[]string{"clean", ""}, emptyTarget},
+		{[]string{"-y", "rebuild", "now"}, "unexpected argument 'now' after 'rebuild'"},
+		{[]string{"-y", "prune-cache", "all"}, "unexpected argument 'all' after 'prune-cache'"},
+		{[]string{"build", "foo"}, "unexpected argument 'foo' after 'build'"},
+		{[]string{"up", "foo", "bar"}, "unexpected argument 'foo' after 'up'"},
+		{[]string{"up", ""}, "unexpected argument '' after 'up'"},
+		{[]string{"foo", "bar"}, "unknown command: foo"},
+	} {
+		t.Run(strings.Join(tc.args, "_"), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: tc.args})
+			if r.exitCode != 2 {
+				t.Errorf("exit = %d, want 2\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if !strings.Contains(r.stderr, tc.want) {
+				t.Errorf("stderr = %q, want %q", r.stderr, tc.want)
+			}
+			if r.log != "" {
+				t.Errorf("docker ran despite the refused arguments:\n%s", r.log)
+			}
+		})
+	}
+}
+
+// TestManage_CleanTargetWithYesAnywhere pins that -y is not counted as an
+// argument, and that a clean target still selects what is removed.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_CleanTargetWithYesAnywhere(t *testing.T) {
+	const prefix = "compose -p testproj -f $D/docker-compose.yml --env-file $D/.env "
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"clean", "-y", "volumes"}, prefix + "down --volumes --remove-orphans"},
+		{[]string{"clean", "volumes", "-y"}, prefix + "down --volumes --remove-orphans"},
+		{[]string{"clean", "-y"}, prefix + "down --volumes --rmi local --remove-orphans"},
+		{[]string{"-y", "clean", "all"}, prefix + "down --volumes --rmi local --remove-orphans"},
+	} {
+		t.Run(strings.Join(tc.args, "_"), func(t *testing.T) {
 			r := runManage(t, manageOpts{args: tc.args})
 			if r.exitCode != 0 {
 				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
@@ -658,5 +742,36 @@ func TestManage_UpAndBuildFailClosedWithoutBuildx(t *testing.T) {
 				t.Errorf("compose ran despite the missing-buildx guard: %q", got)
 			}
 		})
+	}
+}
+
+// TestManage_FailedUpInContainerSaysWhereToRun pins that a failed start names
+// the host as the place to run only inside a container, and that compose's exit
+// code survives.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_FailedUpInContainerSaysWhereToRun(t *testing.T) {
+	const hint = "the Docker daemon looks up bind mounts on the host"
+	for _, args := range [][]string{{"up"}, {"-y", "rebuild"}} {
+		for _, tc := range []struct {
+			name        string
+			upExit      int
+			inContainer bool
+			wantHint    bool
+		}{
+			{"failed-in-container", 17, true, true},
+			{"failed-on-host", 17, false, false},
+			{"ok-in-container", 0, true, false},
+		} {
+			t.Run(args[len(args)-1]+"/"+tc.name, func(t *testing.T) {
+				r := runManage(t, manageOpts{args: args, upExit: tc.upExit, inContainer: tc.inContainer})
+				if r.exitCode != tc.upExit {
+					t.Errorf("exit = %d, want %d\nstderr: %s", r.exitCode, tc.upExit, r.stderr)
+				}
+				if got := strings.Contains(r.stderr, hint); got != tc.wantHint {
+					t.Errorf("hint shown = %v, want %v\nstderr: %s", got, tc.wantHint, r.stderr)
+				}
+			})
+		}
 	}
 }

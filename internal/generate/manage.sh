@@ -156,9 +156,21 @@ cmd_clean() {
   echo "done."
 }
 
+# up_failed ends with compose's exit code. Inside a container, Docker's "bind
+# source path does not exist" names a path that may well exist there.
+up_failed() {
+  local rc=$?
+  if [ -e /.dockerenv ]; then
+    echo "manage.sh: this is running inside a container, but the Docker daemon looks up bind mounts on the host." >&2
+    echo "  Run it on the host, or make this project's path the same in both places" >&2
+    echo "  (see docker_socket in cocoon's docs/configuration.md)." >&2
+  fi
+  exit "$rc"
+}
+
 cmd_up() {
   require_buildx
-  dc up -d
+  dc up -d || up_failed
 }
 
 cmd_build() {
@@ -170,7 +182,7 @@ cmd_rebuild() {
   require_buildx
   confirm "Rebuild the image for '${PROJECT_NAME}' with --no-cache and recreate the container?"
   dc build --no-cache
-  dc up -d --force-recreate
+  dc up -d --force-recreate || up_failed
   echo "done."
 }
 
@@ -243,20 +255,33 @@ main() {
     exit 2
   fi
 
-  preflight
-
+  # run is the function for the command, max how many arguments it takes.
+  local run max=0
   case "${args[0]}" in
-    up) cmd_up ;;
-    build) cmd_build ;;
-    clean) cmd_clean "${args[1]:-}" ;;
-    rebuild) cmd_rebuild ;;
-    prune-cache) cmd_prune_cache ;;
+    up) run=cmd_up ;;
+    build) run=cmd_build ;;
+    clean) run=cmd_clean max=1 ;;
+    rebuild) run=cmd_rebuild ;;
+    prune-cache) run=cmd_prune_cache ;;
     *)
       echo "manage.sh: unknown command: ${args[0]}" >&2
       usage >&2
       exit 2
       ;;
   esac
+  if [ "${#args[@]}" -gt "$((max + 1))" ]; then
+    echo "manage.sh: unexpected argument '${args[max + 1]}' after '${args[*]:0:max+1}'; nothing was run (try -h)" >&2
+    exit 2
+  fi
+  # Only clean gets here with an argument. An empty one is a variable that was
+  # not set, as in clean "$target"; reading it as bare clean would remove it all.
+  if [ "${#args[@]}" -gt 1 ] && [ -z "${args[1]}" ]; then
+    echo "manage.sh: the target after '${args[0]}' is empty; nothing was run (to remove everything, write 'clean' or 'clean all')" >&2
+    exit 2
+  fi
+
+  preflight
+  "$run" "${args[1]:-}"
 }
 
 main "$@"

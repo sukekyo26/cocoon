@@ -61,24 +61,24 @@ func projectPluginsDir() (string, error) {
 	return plugin.ProjectPluginsDir(wsPath), nil
 }
 
-// loadPluginFromLayer returns fs.ErrNotExist (wrapped) for unknown ids, and the
-// same ErrFailure message gen gives when the id's entry is not a directory or
-// lacks plugin.toml.
+// loadPluginFromLayer reads and decodes the plugin.toml of id, which a layer must
+// own ([plugin.LayeredFS.Source]), without validating it. Errors name the file on
+// disk as gen's do, but never mention [plugins].enable: these commands take an id that need not be listed there.
 func loadPluginFromLayer(layered *plugin.LayeredFS, id string) (*plugin.Plugin, error) {
-	if code, args, ok := plugin.NotDirectoryError(layered, id); ok {
+	if code, args, ok := plugin.NotDirectoryError(layered, id, false); ok {
 		return nil, clihelpers.FailureErr(code, args...)
 	}
-	body, err := fs.ReadFile(layered, id+"/plugin.toml")
-	if errors.Is(err, fs.ErrNotExist) && layered.PluginDir(id) != "" {
-		code, args := plugin.MissingPluginError(layered, id)
+	data, label, err := plugin.ReadPluginTOML(layered, id, "")
+	if errors.Is(err, fs.ErrNotExist) {
+		code, args := plugin.MissingPluginError(layered, id, false)
 		return nil, clihelpers.FailureErr(code, args...)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read %s/plugin.toml: %w", id, err)
+		return nil, err //nolint:wrapcheck // a *plugin.LayerError already names the file.
 	}
 	var p plugin.Plugin
-	if uerr := config.StrictUnmarshal(id+"/plugin.toml", body, &p); uerr != nil {
-		return nil, fmt.Errorf("parse %s/plugin.toml: %w", id, uerr)
+	if uerr := config.StrictUnmarshal(label, data, &p); uerr != nil {
+		return nil, uerr //nolint:wrapcheck // a *config.ValidationError already names the file.
 	}
 	return &p, nil
 }

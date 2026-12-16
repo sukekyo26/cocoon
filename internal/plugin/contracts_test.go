@@ -125,7 +125,7 @@ func TestPluginContracts(t *testing.T) {
 		{
 			id: "aws-cli", name: "AWS CLI v2",
 			requiresRoot: false, versionCapable: true, verify: "pgp", firstVolume: "aws",
-			mustContain:    []string{"AWS", "retry 3", "tlsv1.2", "gpg --batch --verify", "PIN"},
+			mustContain:    []string{"AWS", "retry 3", "tlsv1.2", "gpg --batch --verify", "PIN", `packages = ["gnupg", "unzip"]`},
 			mustNotContain: []string{"sha256sum -c -"},
 		},
 		{
@@ -143,6 +143,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, versionCapable: true,
 			mustContain: []string{
 				"SAM", "retry 3", "dpkg --print-architecture", "tlsv1.2", "sha256sum -c -", "PIN",
+				`packages = ["unzip"]`,
 			},
 		},
 		{
@@ -314,7 +315,7 @@ func TestPluginContracts(t *testing.T) {
 		{
 			id: "lazygit", name: "lazygit",
 			requiresRoot: true, versionCapable: true,
-			mustContain:    []string{"lazygit", "sha256sum -c -", "tlsv1.2", "retry 3", "checksums.txt"},
+			mustContain:    []string{"lazygit", "sha256sum -c -", "tlsv1.2", "retry 3", "checksums.txt", `packages = ["git"]`},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
 		{
@@ -323,6 +324,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"mise", `/home/${USERNAME}/.mise/shims`, "tlsv1.2", "retry 3", "mise.run",
 				"MISE_VERSION", "MISE_DATA_DIR", `"$RC_FILE"`, "LOGIN_SHELL", "mise activate",
+				`packages = ["libatomic1"]`,
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
@@ -331,6 +333,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, versionCapable: true, sharedChecksum: true, firstVolume: "fonts",
 			mustContain: []string{
 				"Meslo", "retry 3", "fc-cache", "tlsv1.2", ".fonts", "sha256sum -c -", "PIN", "SHA-256.txt",
+				`packages = ["fontconfig", "xz-utils"]`,
 			},
 		},
 		{
@@ -379,6 +382,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, firstVolume: "cargo",
 			mustContain: []string{
 				"rustup", "retry 3", `/home/${USERNAME}/.cargo/bin`, "tlsv1.2",
+				`packages = ["gcc", "libc6-dev"]`,
 			},
 			// rustup writes the rc lines itself; a second copy here duplicates them.
 			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "env.fish", "--no-modify-path"},
@@ -482,7 +486,7 @@ func TestPluginContracts(t *testing.T) {
 		{
 			id:           "zig", // metadata.name not asserted (kept loose to mirror old test).
 			requiresRoot: true, versionCapable: true, upstreamChecksum: true,
-			mustContain:    []string{"ziglang.org", "retry 3", "sha256sum -c -", ".shasum"},
+			mustContain:    []string{"ziglang.org", "retry 3", "sha256sum -c -", ".shasum", `packages = ["jq", "xz-utils"]`},
 			mustNotContain: noPlaceholders,
 		},
 	}

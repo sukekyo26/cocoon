@@ -2,6 +2,7 @@ package lockcli
 
 import (
 	"context"
+	"slices"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
@@ -10,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/logx"
+	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
 
@@ -61,6 +63,7 @@ func buildLock(
 				// them from the current workspace so a changed option is reflected in
 				// the output lock without forcing a re-resolution.
 				reused.Extra = s.Override.Extra
+				dropUndeclaredChecksums(&reused, s.Plugin)
 				entries = append(entries, reused)
 				log.Success(cat.Msg("lock_reused", s.ID, reused.Version))
 				continue
@@ -100,6 +103,18 @@ func reuseEntry(existing *lockfile.Lock, s generate.LockSpec, upgrade bool) (loc
 		return lockfile.LockPlugin{}, false //nolint:exhaustruct_v5 // forced refresh
 	}
 	return entry, true
+}
+
+// dropUndeclaredChecksums clears the checksum of every architecture p does not
+// install on, as a fresh resolution would not record it.
+func dropUndeclaredChecksums(entry *lockfile.LockPlugin, p *plugin.Plugin) {
+	arches := p.ChecksumArches()
+	if !slices.Contains(arches, plugin.ArchAMD64) {
+		entry.ChecksumAMD64 = ""
+	}
+	if !slices.Contains(arches, plugin.ArchARM64) {
+		entry.ChecksumARM64 = ""
+	}
 }
 
 func toLockPlugin(s generate.LockSpec, res resolve.Resolved) lockfile.LockPlugin {

@@ -6,6 +6,105 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-16
+
+### Changed
+
+- **BREAKING**: Change `.devcontainer/manage.sh` to stop (exit 2), without
+  touching Docker, on arguments a command does not take. Re-run `cocoon gen` to
+  get this.
+  - An extra argument used to be ignored: `clean containers volumes` removed
+    only the containers, and `rebuild now` ran `rebuild`. Run one command with
+    one target at a time. `exec` still passes everything to the container.
+  - An empty target, such as `clean "$X"` with `X` unset, used to remove
+    everything, volumes included. To remove everything, write `clean` or
+    `clean all`.
+
+- **BREAKING**: Change `cocoon gen`, `cocoon gen workspace` and `cocoon lock` to
+  refuse a `[locale].timezone` that is not a current IANA timezone name: an
+  unknown name (`Asia/Tokio`, `asia/tokyo`), an old name (`Japan`,
+  `US/Pacific`) and other `TZ` forms (`JST-9`, `:Asia/Tokyo`, an absolute
+  path). Any value used to pass, and the container could silently run on UTC;
+  an old name worked on some images only. Write the current name, such as
+  `Asia/Tokyo`; for an old name, the error says which. A value with `$`, such
+  as `${TZ}`, and an empty value still work as before.
+
+- **BREAKING**: Change `cocoon lock` (and `--upgrade`) to stop, leaving the file
+  as it is, on two kinds of `cocoon.lock` it used to call malformed and replace:
+  - a lock it cannot read, such as one without read permission (exit 1). Fix its
+    permissions, or remove it and run `cocoon lock`.
+  - a lock written by a newer cocoon (exit 2). Upgrade cocoon.
+
+- **BREAKING**: Change `docker compose up` to stop with
+  `bind source path does not exist` when the workspace or a `[home_files]` file
+  is not on the host. Docker used to create an empty directory there and start
+  the container with it. Re-run `cocoon gen` to get this. Two cases now stop:
+  - A project started from inside a cocoon container (`docker_socket = true`)
+    whose path there differs from the host's; its workspace used to be empty.
+    Start it on the host, or make the two paths the same. `manage.sh up` and
+    `manage.sh rebuild` say so when they fail inside a container.
+  - A `[home_files]` file missing on the host. Run `cocoon gen` on the host,
+    or create the file with `touch`.
+
+  Empty directories from earlier starts stay on the host and keep the start from
+  stopping: check that they are empty and delete them with `rmdir`.
+
+- **BREAKING**: Change `cocoon gen`, `cocoon gen workspace` and `cocoon lock` to
+  refuse a project or user plugin whose `name` in `plugin.toml` has a line break,
+  a tab or another control character. A line break used to put the rest of the
+  name into the generated Dockerfile as a line of its own. Write the name on one
+  line, with spaces. `cocoon plugin scaffold` refuses such a `--name` too, a tab
+  for example.
+
+### Fixed
+
+- Fix the messages about a project or user plugin that cannot be loaded:
+  - `cocoon plugin show` and `cocoon plugin pin` name the `plugin.toml` to edit
+    by its path on disk, as `cocoon gen` does, not `<id>/plugin.toml`, and no
+    longer say to remove the id from `[plugins].enable`.
+  - When `plugin.toml` or its directory cannot be read (its permissions, for
+    example), these commands, `cocoon gen` and `cocoon lock` say which file it
+    is and what to do.
+  - `cocoon plugin list` keeps such a plugin on one line, in your language, and
+    points at `cocoon plugin show <id>` for the reason. An error of several
+    lines used to break the table.
+
+- Fix `cocoon plugin list` breaking its table when a project or user plugin has a
+  line break, a tab or another control character in its `description` or `url`.
+  Each plugin now takes one line, with a space in place of those characters.
+
+- Fix the messages about a `cocoon.lock` that stops a command:
+  - For a lock written by cocoon 0.20.1 or earlier, `cocoon gen` and
+    `cocoon lock --check` no longer say that a plugin's checksum source changed;
+    they say that the lock has no record of it, or a different one.
+  - The reason a lock is malformed, such as an empty version, is now in Japanese
+    too when cocoon speaks Japanese.
+  - When the lock cannot be read, `cocoon gen` and `cocoon lock --check` now say
+    what to do, in the user's language.
+
+- Fix `cocoon lock`, `cocoon lock --check` and `cocoon gen workspace` accepting
+  a different `checksum_amd64` and `checksum_arm64` in `[plugins.options]` for a
+  plugin that downloads the same file on every architecture, such as
+  `android-sdk`. They now stop, as `cocoon gen` always did, and all of them name
+  the entry (`plugins.options.<id>.checksum_arm64`) in your language. Keep only
+  one of the two, or give both the same value.
+
+- Fix `cocoon lock` keeping in `cocoon.lock` the checksum of an architecture that
+  the plugin no longer lists in `[metadata].arches`. `cocoon lock --check` still
+  passes a lock that has one.
+
+- Fix seven plugins not installing an apt package they need. It showed only
+  when `[apt].packages` lacked the package and nothing else installed it; the
+  packages `cocoon init` selects by default include all of them. Each plugin
+  now installs its own:
+  - `aws-cli` and `aws-sam-cli` (`unzip`), `nerd-fonts` and `zig`
+    (`xz-utils`): the image build failed.
+  - `rust` (`gcc` and `libc6-dev`): `cargo build` failed with
+    ``linker `cc` not found``.
+  - `mise` (`libatomic1`): installing Node.js 25 or later, the latest LTS
+    included, failed.
+  - `lazygit` (`git`): `lazygit` did not start.
+
 ## [0.20.2] - 2026-12-16
 
 ### Added
@@ -1691,7 +1790,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...HEAD
+[0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0

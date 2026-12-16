@@ -75,6 +75,10 @@ func checkOptions(
 	}
 	code, args := manualChecksumError(id, p, methods)
 	if code == "" {
+		if p.Version.SharesChecksum() && ov.ChecksumAmd64 != nil && ov.ChecksumArm64 != nil &&
+			*ov.ChecksumAmd64 != *ov.ChecksumArm64 {
+			a.AddCode("err_field_plugins_checksum_shared_differ", []any{id}, "plugins", "options", id, "checksum_arm64")
+		}
 		return
 	}
 	if ov.ChecksumAmd64 != nil {
