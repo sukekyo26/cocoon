@@ -23,6 +23,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/fsx"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
 const (
@@ -62,6 +63,28 @@ var (
 	// id, which would make Find's first-match overlay ambiguous.
 	ErrDuplicatePlugin = errors.New("lockfile: duplicate plugin id")
 )
+
+// InvalidError is why the content of the lock at Path is refused: an i18n Code
+// (+ Args) the CLI boundary renders in the user's language, wrapping the
+// sentinel above that classifies it.
+type InvalidError struct {
+	Path string
+	Code string // i18n catalog key
+	Args []any  // render-time args for Code
+	Err  error  // sentinel
+}
+
+// Error renders the reason in English.
+func (e *InvalidError) Error() string { return e.Localize(i18n.English()) }
+
+// Localize renders "<path>: <reason>" in cat's language, satisfying
+// i18n.Localizer.
+func (e *InvalidError) Localize(cat *i18n.Catalog) string {
+	return e.Path + ": " + cat.Msg(e.Code, e.Args...)
+}
+
+// Unwrap returns the sentinel, so errors.Is matches it.
+func (e *InvalidError) Unwrap() error { return e.Err }
 
 // Lock is the parsed cocoon.lock. Plugins is kept sorted by ID so the
 // marshalled output is byte-stable across runs.
@@ -108,46 +131,64 @@ func Load(path string) (*Lock, error) {
 	if err != nil {
 		return nil, config.WrapIO(path, err) //nolint:wrapcheck // WrapIO is the shared path-wrapping helper.
 	}
+	// Checked before the strict decode, which would report a key only a newer
+	// format has as a malformed file. A decode error here is left to that one.
+	var head struct {
+		LockVersion int `toml:"lock_version"`
+	}
+	if err := toml.Unmarshal(data, &head); err == nil && head.LockVersion > Version {
+		return nil, unsupportedVersion(path, head.LockVersion)
+	}
 	var l Lock
 	if err := config.StrictUnmarshal(path, data, &l); err != nil {
 		return nil, err //nolint:wrapcheck // StrictUnmarshal already returns a *ValidationError.
 	}
-	if err := l.validate(); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+	if err := l.validate(path); err != nil {
+		return nil, err
 	}
 	return &l, nil
 }
 
-func (l *Lock) validate() error {
+func unsupportedVersion(path string, got int) error {
+	return &InvalidError{
+		Path: path, Code: "err_lockfile_unsupported_version", Args: []any{got, Version}, Err: ErrUnsupportedVersion,
+	}
+}
+
+// validate returns an *InvalidError naming path for the first rule l breaks.
+func (l *Lock) validate(path string) error {
+	invalid := func(sentinel error, code string, args ...any) error {
+		return &InvalidError{Path: path, Code: code, Args: args, Err: sentinel}
+	}
 	switch {
 	case l.LockVersion < 1:
-		return ErrMissingVersion
+		return invalid(ErrMissingVersion, "err_lockfile_missing_version")
 	case l.LockVersion > Version:
-		return fmt.Errorf("%w: file is v%d, this cocoon understands v%d", ErrUnsupportedVersion, l.LockVersion, Version)
+		return unsupportedVersion(path, l.LockVersion)
 	}
 	seen := make(map[string]struct{}, len(l.Plugins))
 	for _, p := range l.Plugins {
 		if _, dup := seen[p.ID]; dup {
-			return fmt.Errorf("plugin %q: %w", p.ID, ErrDuplicatePlugin)
+			return invalid(ErrDuplicatePlugin, "err_lockfile_duplicate_plugin", p.ID)
 		}
 		seen[p.ID] = struct{}{}
 		if p.Version == "" {
-			return fmt.Errorf("plugin %q: %w", p.ID, ErrEmptyVersion)
+			return invalid(ErrEmptyVersion, "err_lockfile_empty_version", p.ID)
 		}
 		if bad, r := config.UnsafeExtraVersionRune(p.Version); bad {
-			return fmt.Errorf("plugin %q: %w (%q)", p.ID, ErrUnsafeVersion, r)
+			return invalid(ErrUnsafeVersion, "err_lockfile_unsafe_version", p.ID, r)
 		}
 		// Extra values land in the same Dockerfile env pairs as the version
 		// (the per-plugin [install.extra_versions] vars), so they need the same
 		// guard. Sorted so the reported rune is deterministic across runs.
 		for _, k := range slices.Sorted(maps.Keys(p.Extra)) {
 			if bad, r := config.UnsafeExtraVersionRune(p.Extra[k]); bad {
-				return fmt.Errorf("plugin %q extra %q: %w (%q)", p.ID, k, ErrUnsafeVersion, r)
+				return invalid(ErrUnsafeVersion, "err_lockfile_unsafe_extra", p.ID, k, r)
 			}
 		}
 		for _, cs := range []string{p.ChecksumAMD64, p.ChecksumARM64} {
 			if cs != "" && !rxSha256.MatchString(cs) {
-				return fmt.Errorf("plugin %q: %w", p.ID, ErrBadChecksum)
+				return invalid(ErrBadChecksum, "err_lockfile_bad_checksum", p.ID)
 			}
 		}
 	}
@@ -173,8 +214,8 @@ func marshal(l *Lock) ([]byte, error) {
 // (e.g. a version resolved from a malicious upstream) is never written — Save
 // and Load enforce the same invariant.
 func Save(path string, l *Lock) error {
-	if err := l.validate(); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+	if err := l.validate(path); err != nil {
+		return err
 	}
 	data, err := marshal(l)
 	if err != nil {
