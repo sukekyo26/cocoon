@@ -293,7 +293,7 @@ drop = ["AUDIT_WRITE"]
 
 | フィールド | 型 | 備考 |
 |---|---|---|
-| `seccomp` | string | 例: `"unconfined"`。設定する場合は空文字列不可。 |
+| `seccomp` | string | `"unconfined"`、または `.devcontainer/` から見たプロファイルのファイルのパス（例: [Chrome 用](plugins.ja.md#コンテナの中で-chrome-を起動する)）。設定する場合は空文字列不可。 |
 | `apparmor` | string | 同上。 |
 | `no_new_privileges` | bool | setuid 権限昇格を遮断。 |
 

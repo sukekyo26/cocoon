@@ -8,7 +8,8 @@
 スクリプトに渡される環境変数、バージョン pin の契約を網羅する。
 
 既存プラグインを単に有効化したいだけなら、設定ファイルの
-`[plugins].enable` に id を並べるだけでよい。このページの残りは
+`[plugins].enable` に id を並べるだけでよい。このページの残りは、
+[コンテナの中で Chrome を起動する](#コンテナの中で-chrome-を起動する)を除いて、
 プラグインを書く・改修する人のためのもの。
 
 ## プラグインとは
@@ -508,6 +509,48 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   NDK の `lldb` が要る ncurses 系ライブラリは入れないので、ネイティブデバッグを
   するなら `[apt]` に追加する。自動で走る plugin-e2e からは除外している
   （`e2e/plugin-e2e-exclude.txt`）。
+
+### コンテナの中で Chrome を起動する
+
+`google-chrome` プラグインの Chrome は、既定の設定のままでは GUI も headless も
+起動せず、`setuid sandbox: failed to move to new namespaces` で終わる。Docker の
+既定の seccomp プロファイルが、Chrome のサンドボックスに要る名前空間を作らせない
+ため。
+
+| 使い方 | 方法 |
+|---|---|
+| 自分のページのテストなど、信頼できるページだけを開く | `google-chrome-stable --no-sandbox` |
+| よそのサイトも開く、またはフラグを付けずに起動する | 下の seccomp プロファイル |
+
+`--no-sandbox` は、コンテナの設定を変えない代わりに、ページを閉じ込める守りを
+外す。悪意のあるページがブラウザを破ると、コンテナのユーザーができることは全部
+できる（既定では `sudo` も）。
+
+サンドボックスを残すには、Docker の既定の seccomp プロファイルに `clone` と
+`unshare` の許可を足した写しを作る。コンテナの中ではなくホストの、プロジェクトの
+ルートで実行する。`curl` と `jq` が要る:
+
+```bash
+mkdir -p .cocoon
+curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json \
+  | jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' \
+  > .cocoon/chrome-seccomp.json
+```
+
+次に、そのファイルを `.devcontainer/` から見たパスで `cocoon.toml` に書く:
+
+```toml
+[container.security_opt]
+seccomp = "../.cocoon/chrome-seccomp.json"
+```
+
+`cocoon gen` を実行し、コンテナを作り直す。このプロファイルは、Chrome だけでなく
+コンテナのどのプロセスにもユーザー名前空間を作らせるので、カーネルの攻撃されうる
+範囲が広がる。`seccomp = "unconfined"` でも起動するが、システムコールの制限が全部
+外れるので勧めない。ファイルは作った時点の Docker の既定の写しなので、Docker を
+上げたら作り直す。
+
+どちらの方法も、AppArmor の無いホストの Docker 29.10 で確かめた。
 
 ## トラブルシューティング
 

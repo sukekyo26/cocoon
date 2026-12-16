@@ -11,7 +11,8 @@ and the version-pin contract.
 If you are an end user just trying to enable an existing plugin, you
 only need one thing: list the plugin's id in `[plugins].enable` in
 the config file. The rest of this page is for people writing or
-modifying a plugin.
+modifying a plugin, except
+[Running Chrome in the container](#running-chrome-in-the-container).
 
 ## What a plugin is
 
@@ -543,6 +544,48 @@ Use these embedded plugins as templates when writing your own:
   needs ncurses libraries the plugin does not install; add them to `[apt]`
   for native debugging. Excluded from the automatic plugin-e2e runs
   (`e2e/plugin-e2e-exclude.txt`).
+
+### Running Chrome in the container
+
+With the default settings, Chrome from the `google-chrome` plugin starts neither
+with a GUI nor headless: it ends with `setuid sandbox: failed to move to new
+namespaces`. Docker's default seccomp profile does not let it create the
+namespaces its sandbox needs.
+
+| Use | How |
+|---|---|
+| Open only pages you trust, such as tests of your own pages | `google-chrome-stable --no-sandbox` |
+| Open other sites too, or start Chrome without a flag | the seccomp profile below |
+
+`--no-sandbox` leaves the container's settings alone, but removes the protection
+that confines a page. A malicious page that breaks into the browser can do
+everything the container user can, by default including `sudo`.
+
+To keep the sandbox, make a copy of Docker's default seccomp profile that also
+allows `clone` and `unshare`. Run this on the host, not in the container, at the
+project root; it needs `curl` and `jq`:
+
+```bash
+mkdir -p .cocoon
+curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json \
+  | jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' \
+  > .cocoon/chrome-seccomp.json
+```
+
+Then name the file in `cocoon.toml`, as a path from `.devcontainer/`:
+
+```toml
+[container.security_opt]
+seccomp = "../.cocoon/chrome-seccomp.json"
+```
+
+Run `cocoon gen` and recreate the container. The profile lets every process in
+the container, not only Chrome, create user namespaces, which exposes more of the
+kernel to attack. `seccomp = "unconfined"` also works, but is not recommended: it
+removes every limit on system calls. The file is a copy of Docker's defaults at
+the time you made it, so make it again when you upgrade Docker.
+
+Both ways were checked with Docker 29.10 on a host without AppArmor.
 
 ## Troubleshooting
 
