@@ -38,8 +38,6 @@ func seedWorkspace(t *testing.T, dir, body string) string {
 
 // Without --write, pin should print the snippet to stdout and leave the
 // filesystem untouched. Locks the legacy behavior.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_StdoutOnlyByDefault(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -53,7 +51,7 @@ func TestPin_StdoutOnlyByDefault(t *testing.T) {
 	if !strings.Contains(stdout, "[plugins].enable") || !strings.Contains(stdout, `"go=1.23.4"`) {
 		t.Errorf("stdout missing enable entry:\n%s", stdout)
 	}
-	body, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	body, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -64,8 +62,6 @@ func TestPin_StdoutOnlyByDefault(t *testing.T) {
 
 // --write happy path: the bare "go" enable entry gets its version pinned in
 // place, stdout reports the path that was edited.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteAppendsInlineLineInPlace(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -79,7 +75,7 @@ func TestPin_WriteAppendsInlineLineInPlace(t *testing.T) {
 	if !strings.Contains(stdout, "Updated") || !strings.Contains(stdout, `"go=1.23.4"`) {
 		t.Errorf("stdout missing Updated marker:\n%s", stdout)
 	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -90,8 +86,6 @@ func TestPin_WriteAppendsInlineLineInPlace(t *testing.T) {
 
 // --write on a symlinked cocoon.toml rewrites the file the link leads to,
 // keeps the link, and reports the path in the project.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteThroughSymlink(t *testing.T) {
 	withIsolatedHome(t)
 	target := seedWorkspace(t, t.TempDir(), "[plugins]\nenable = [\"go\"]\n")
@@ -112,7 +106,7 @@ func TestPin_WriteThroughSymlink(t *testing.T) {
 	if got, rerr := os.Readlink(link); rerr != nil || got != target {
 		t.Errorf("readlink = %q, %v; want %q", got, rerr, target)
 	}
-	got, rerr := os.ReadFile(target) //nolint:gosec // tmp under t.TempDir
+	got, rerr := os.ReadFile(target)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -124,8 +118,6 @@ func TestPin_WriteThroughSymlink(t *testing.T) {
 // --write on a workspace.toml whose enable array already pins another id must
 // append the new entry alongside (within the same array), not at EOF or under
 // a new section, leaving later sections intact.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteAppendsAlongsideExisting(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -142,7 +134,7 @@ HOST = "./src"
 	if _, stderr, err := runPinCmd(t, "uv", "0.5.7", "--write"); err != nil {
 		t.Fatalf("pin --write: err=%v stderr=%s", err, stderr)
 	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -167,8 +159,6 @@ HOST = "./src"
 
 // --write on a workspace.toml whose enable array already pins the same id must
 // replace the existing entry rather than append a duplicate.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteReplacesExistingBlock(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -182,7 +172,7 @@ enable = [
 	if _, stderr, err := runPinCmd(t, "go", "1.23.4", "--write"); err != nil {
 		t.Fatalf("pin --write: err=%v stderr=%s", err, stderr)
 	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -196,8 +186,6 @@ enable = [
 
 // --write on a config file gen's decode refuses must fail as gen does (exit 1,
 // gen's error in English and Japanese) and leave the file untouched.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteRefusesWhatGenRefuses(t *testing.T) {
 	cases := []struct{ name, body string }{
 		{"unknown_table", "[plugins]\nenable = [\"go\"]\n\n[containr]\nx = 1\n"},
@@ -226,7 +214,7 @@ func TestPin_WriteRefusesWhatGenRefuses(t *testing.T) {
 					t.Errorf("err = %q, want gen's %q", got, want)
 				}
 			}
-			got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+			got, rerr := os.ReadFile(path)
 			if rerr != nil {
 				t.Fatalf("read: %v", rerr)
 			}
@@ -239,8 +227,6 @@ func TestPin_WriteRefusesWhatGenRefuses(t *testing.T) {
 
 // --write with no discoverable workspace.toml from cwd must surface ErrUsage
 // with an actionable message rather than silently writing somewhere odd.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteRequiresWorkspace(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -293,8 +279,6 @@ version_capable = true
 // --method on a plugin that declares methods, stdout (no --write): both
 // the [plugins.methods] line and the enable entry must appear, and the
 // workspace.toml on disk stays untouched.
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_MethodStdoutEmitsBothBlocks(t *testing.T) {
 	home := withIsolatedHome(t)
 	seedMethodPlugin(t, home)
@@ -316,7 +300,7 @@ func TestPin_MethodStdoutEmitsBothBlocks(t *testing.T) {
 			t.Errorf("stdout missing %q:\n%s", want, stdout)
 		}
 	}
-	body, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	body, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -327,8 +311,6 @@ func TestPin_MethodStdoutEmitsBothBlocks(t *testing.T) {
 
 // --method + --write: the enable entry is pinned in place and a new
 // [plugins.methods] line is appended in the same file.
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_MethodWriteUpdatesBothSections(t *testing.T) {
 	home := withIsolatedHome(t)
 	seedMethodPlugin(t, home)
@@ -348,7 +330,7 @@ func TestPin_MethodWriteUpdatesBothSections(t *testing.T) {
 			t.Errorf("stdout missing %q:\n%s", want, stdout)
 		}
 	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -367,8 +349,6 @@ func TestPin_MethodWriteUpdatesBothSections(t *testing.T) {
 // --method with a method name the plugin does not declare: ErrUsage and
 // the error must list the declared methods so the user can fix the typo
 // without grepping plugin.toml.
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_MethodUnknownNameFails(t *testing.T) {
 	home := withIsolatedHome(t)
 	seedMethodPlugin(t, home)
@@ -419,8 +399,6 @@ verify = "pgp"
 // version_capable plugin — checksums are no longer a workspace concern
 // (cocoon lock records them), so there is no per-plugin checksum vocabulary
 // to reject. The pin line is the plain constraint form.
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_PgpPluginPins(t *testing.T) {
 	home := withIsolatedHome(t)
 	seedPGPPlugin(t, home)
@@ -440,8 +418,6 @@ func TestPin_PgpPluginPins(t *testing.T) {
 // pin against a plugin that is not version_capable must fail with ErrUsage
 // rather than emit a pinned enable entry that cocoon gen would later
 // hard-reject. docker-cli is an embedded non-versioned plugin.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_RejectsNonVersionCapablePlugin(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -504,8 +480,6 @@ func TestPin_AcceptsLatestAndRejectsRange(t *testing.T) {
 // Methods map reaches validateMethodForPin. The user must see an actionable
 // ErrUsage that explains --method is meaningless here rather than the
 // misleading "declared: " empty-list message the next branch would produce.
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_MethodFailsWhenPluginDeclaresNoMethods(t *testing.T) {
 	home := withIsolatedHome(t)
 	pluginDir := filepath.Join(home, ".cocoon", "plugins", "no-methods")
@@ -549,8 +523,6 @@ version_capable = true
 // fix. Catalog-wide enforcement of [install.methods] (loader rule) means
 // the legacy "no methods declared at all" scenario is unreachable for
 // catalog plugins — the loader rejects them first.
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_MethodMismatchedNameListsDeclared(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -576,8 +548,6 @@ func TestPin_MethodMismatchedNameListsDeclared(t *testing.T) {
 // table must refuse with ErrUsage, say which key and line to rewrite, and
 // leave the file byte-for-byte unchanged (lair#111: it used to append a
 // second [plugins.methods] and report success).
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_WriteRefusesInlineMethods(t *testing.T) {
 	home := withIsolatedHome(t)
 	seedMethodPlugin(t, home)
@@ -595,7 +565,7 @@ func TestPin_WriteRefusesInlineMethods(t *testing.T) {
 			t.Errorf("err should mention %q: %v", want, err)
 		}
 	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}
@@ -606,8 +576,6 @@ func TestPin_WriteRefusesInlineMethods(t *testing.T) {
 
 // The refusal names the line and the form to write in the user's language:
 // the whole sentence comes from the catalog, not only its frame.
-//
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
 func TestPin_WriteRefusalIsLocalized(t *testing.T) {
 	home := withIsolatedHome(t)
 	t.Setenv("WORKSPACE_LANG", "ja")
@@ -629,8 +597,6 @@ func TestPin_WriteRefusalIsLocalized(t *testing.T) {
 // TestPin_WriteTellsToRelockWhenLockExists pins that pin --write asks for
 // cocoon lock when the project has a lock file (cocoon gen stops until the lock
 // records the new pin) and stays quiet without one.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteTellsToRelockWhenLockExists(t *testing.T) {
 	const ws = "[container]\nservice_name = \"dev\"\nusername = \"dev\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n\n" +
 		"[plugins]\nenable = [\"go\"]\n"

@@ -82,7 +82,7 @@ func compareOrUpdate(t *testing.T, goldenPath string, got []byte) {
 		}
 		return
 	}
-	want, err := os.ReadFile(goldenPath) //nolint:gosec // goldenPath is under testdata/.
+	want, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read %s: %v (run `go test -run TestHelpGolden -update-golden` to create)", goldenPath, err)
 	}

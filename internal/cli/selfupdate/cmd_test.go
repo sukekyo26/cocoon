@@ -435,7 +435,7 @@ func TestRunSelfUpdate_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runSelfUpdate: %v", err)
 	}
-	got, err := os.ReadFile(target) //nolint:gosec // test asserts the file we just wrote
+	got, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("read target: %v", err)
 	}
@@ -494,7 +494,7 @@ func TestRunSelfUpdate_ChecksumMismatch(t *testing.T) {
 	if !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Errorf("err = %v, want substring %q", err, "checksum mismatch")
 	}
-	got, err := os.ReadFile(target) //nolint:gosec // assertion on a path we wrote above
+	got, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("read target: %v", err)
 	}

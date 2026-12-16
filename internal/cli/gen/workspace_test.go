@@ -70,7 +70,7 @@ func TestGenWorkspace_DefaultRun(t *testing.T) {
 		t.Errorf(".code-workspace mode = %o, want 0644", perm)
 	}
 
-	raw, err := os.ReadFile(target) //nolint:gosec // test reads what we just wrote
+	raw, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("read .code-workspace: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestGenWorkspace_FolderFlagAppendsAndOverridesName(t *testing.T) {
 	}
 
 	target := filepath.Join(work, "from-flag.code-workspace")
-	raw, err := os.ReadFile(target) //nolint:gosec
+	raw, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("expected %s: %v", target, err)
 	}
@@ -287,7 +287,7 @@ folders = [{ path = "~/.claude" }]
 	}
 
 	target := filepath.Join(project, "myproject.code-workspace")
-	raw, err := os.ReadFile(target) //nolint:gosec
+	raw, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("expected %s: %v", target, err)
 	}
@@ -346,7 +346,7 @@ folders = [{ path = "~/.claude" }]
 	}
 
 	target := filepath.Join(out, "stack.code-workspace")
-	raw, err := os.ReadFile(target) //nolint:gosec
+	raw, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("expected %s: %v", target, err)
 	}
@@ -405,7 +405,7 @@ folders = [{ path = "~/.claude" }]
 	}
 
 	target := filepath.Join(out, "stack.code-workspace")
-	raw, err := os.ReadFile(target) //nolint:gosec
+	raw, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("expected %s: %v", target, err)
 	}

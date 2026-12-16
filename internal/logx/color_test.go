@@ -7,7 +7,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/logx"
 )
 
-func TestYellowWriter_ColorAlways(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestYellowWriter_ColorAlways(t *testing.T) {
 	// Force the writer wrapper to colorize even on a bytes.Buffer (which
 	// is not a TTY) so we can pin the exact wrapping contract.
 	t.Setenv("NO_COLOR", "")
@@ -23,7 +23,7 @@ func TestYellowWriter_ColorAlways(t *testing.T) { //nolint:paralleltest // t.Set
 	}
 }
 
-func TestYellowWriter_NoColor_PassesThrough(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestYellowWriter_NoColor_PassesThrough(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	t.Setenv("FORCE_COLOR", "")
 
@@ -37,7 +37,7 @@ func TestYellowWriter_NoColor_PassesThrough(t *testing.T) { //nolint:paralleltes
 	}
 }
 
-func TestYellowWriter_NonTTY_PassesThrough(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestYellowWriter_NonTTY_PassesThrough(t *testing.T) {
 	// bytes.Buffer is not *os.File; under ColorAuto without FORCE_COLOR
 	// the wrapper must not colorize.
 	t.Setenv("NO_COLOR", "")

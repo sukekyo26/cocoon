@@ -40,7 +40,7 @@ func runFormCases(t *testing.T, cases []formCase) {
 				t.Fatalf("seed: %v", err)
 			}
 			err := plugin.UpsertPinAndMethod(path, "lazygit", "=0.44.1", tc.method)
-			got, rerr := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+			got, rerr := os.ReadFile(path)
 			if rerr != nil {
 				t.Fatalf("read: %v", rerr)
 			}

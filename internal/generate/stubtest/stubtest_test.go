@@ -11,7 +11,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
-//nolint:paralleltest // t.Setenv
 func TestExec_WrapperDoesNotReturnToStub(t *testing.T) {
 	// The space and the quote pin that PATH and the path are quoted.
 	root := filepath.Join(t.TempDir(), "it's a dir")
@@ -54,7 +53,7 @@ func TestWrite_ExecutableWithGivenBody(t *testing.T) {
 	stubtest.Write(t, dir, stubs)
 	for name, want := range stubs {
 		path := filepath.Join(dir, name)
-		got, err := os.ReadFile(path) //nolint:gosec // test-owned temp path
+		got, err := os.ReadFile(path)
 		if err != nil || string(got) != want {
 			t.Errorf("%s = %q, err = %v, want %q", name, got, err, want)
 		}
@@ -81,7 +80,7 @@ func TestWrite_PanicsInParallelTest(t *testing.T) {
 		stubtest.Write(t, t.TempDir(), map[string]string{"tool": "#!/bin/sh\n"})
 	}
 	assertPanics(t)
-	t.Run("parent is parallel", func(t *testing.T) { //nolint:paralleltest // the parent alone must be enough
+	t.Run("parent is parallel", func(t *testing.T) {
 		assertPanics(t)
 	})
 }

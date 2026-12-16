@@ -90,8 +90,6 @@ version_capable = false
 
 // TestPluginList_OneLinePerPlugin pins that each plugin takes one line of five
 // columns, whatever control characters its plugin.toml puts in a cell.
-//
-//nolint:paralleltest // t.Setenv on HOME forbids t.Parallel.
 func TestPluginList_OneLinePerPlugin(t *testing.T) {
 	const (
 		desc = `"Notes"`

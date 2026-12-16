@@ -68,7 +68,7 @@ func demoEntry(t *testing.T, lockPath string) lockfile.LockPlugin {
 
 func readFile(t *testing.T, path string) string {
 	t.Helper()
-	body, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+	body, err := os.ReadFile(path)
 	require.NoError(t, err)
 	return string(body)
 }
@@ -79,8 +79,6 @@ var bothArches = []string{"amd64", "arm64"} //nolint:gochecknoglobals // test co
 // an upstream SHA-256: it succeeds, downloads nothing, says what stays
 // unverified and what --download takes; gen and --check accept that lock; and
 // running it again needs no network and changes no byte.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_WithoutUpstreamChecksum(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})
@@ -117,8 +115,6 @@ func TestLock_WithoutUpstreamChecksum(t *testing.T) {
 // TestLock_Download pins --download: it computes the missing checksums at the
 // locked version, not at a newer latest, and what it computed is kept by a
 // plain run, by --download and by --upgrade to the same version.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_Download(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})
@@ -160,8 +156,6 @@ func TestLock_Download(t *testing.T) {
 
 // TestLock_ComputedChecksumIsDropped pins that a computed checksum does not
 // outlive its version or its source: the new entry is unverified again.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_ComputedChecksumIsDropped(t *testing.T) {
 	for name, tc := range map[string]struct {
 		change      func(t *testing.T, lockPath string, f *countingFetcher)
@@ -238,7 +232,6 @@ func TestLock_DownloadOnlyWhatIsMissing(t *testing.T) {
 		require.Equal(t, []string{demoFiles + "1.2.3/demo-arm64"}, f.downloads)
 
 		wsPath := filepath.Join(proj, "workspace.toml")
-		//nolint:gosec // test path under t.TempDir
 		require.NoError(t, os.WriteFile(wsPath, []byte(strings.Replace(readFile(t, wsPath), options, "", 1)), 0o600))
 		_, err = runLockCmd(t, "--check")
 		require.ErrorIs(t, err, clihelpers.ErrUsage)
@@ -275,8 +268,6 @@ func TestLock_FailuresKeepTheLock(t *testing.T) {
 
 // TestLock_CheckAndDownloadExclude pins that --check --download is a usage
 // error before any network access.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_CheckAndDownloadExclude(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en")
 	seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})

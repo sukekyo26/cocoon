@@ -597,8 +597,6 @@ func buildFragmentCheck(c fragmentCheck, step, username string) string {
 // via a secret mount (not an ARG/ENV), so it never lands in an image layer, the
 // build cache, or `docker inspect`; chpasswd writes only the derived hash to
 // /etc/shadow (an image layer, as for any Unix account with a password).
-//
-//nolint:lll // shell RUN lines cannot be wrapped without changing semantics.
 func buildSudoPasswordSetup(ctx *generate.WorkspaceContext) string {
 	if !ctx.PasswordSudoEnabled() {
 		return ""
@@ -1153,7 +1151,6 @@ func generateCertificateInstall() (rootBlock, envBlock string) {
 	return certInstallRootBlock, certInstallEnvBlock
 }
 
-//nolint:lll // Dockerfile RUN/ENV lines embed shell semantics verbatim.
 var certInstallRootBlock = `# Install custom CA certificates from ~/.cocoon/certs/ (no-op when the
 # host directory is empty). Runs before the main apt install so HTTPS
 # mirrors signed by a corporate CA can complete TLS handshake. *.cer files
@@ -1173,7 +1170,6 @@ RUN --mount=type=bind,from=` + generate.CertsBuildContextName + `,target=/tmp/co
         update-ca-certificates; \
     fi`
 
-//nolint:lll // ENV declarations are single Dockerfile lines.
 const certInstallEnvBlock = `# CA bundle env vars for tools that read them directly.
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 ENV CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt

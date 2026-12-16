@@ -531,15 +531,15 @@ func TestHTTPFetcher_SHA256(t *testing.T) {
 		_, _ = w.Write([]byte("short")) //nolint:errcheck // test mock server response
 	})
 	mux.HandleFunc("/stall", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte("x"))               //nolint:errcheck // test mock server response
-		_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
+		_, _ = w.Write([]byte("x")) //nolint:errcheck // test mock server response
+		_ = http.NewResponseController(w).Flush()
 		<-r.Context().Done()
 	})
 	slow := strings.Repeat("x", 10)
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, _ *http.Request) {
 		for _, b := range []byte(slow) {
-			_, _ = w.Write([]byte{b})                 //nolint:errcheck // test mock server response
-			_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
+			_, _ = w.Write([]byte{b}) //nolint:errcheck // test mock server response
+			_ = http.NewResponseController(w).Flush()
 			time.Sleep(50 * time.Millisecond)
 		}
 	})

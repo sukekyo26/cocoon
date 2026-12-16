@@ -40,8 +40,6 @@ func fullPreset(t *testing.T, exclude []string) (plugins, pins string) {
 // TestRunInit_Snapshot pins `cocoon init --yes` output across a matrix of
 // flag combinations. Re-run with `-update-golden` after intentional writer
 // or i18n changes and review the diff before committing.
-//
-//nolint:paralleltest // each subtest uses t.Chdir, which mutates process cwd
 func TestRunInit_Snapshot(t *testing.T) {
 	arm64Exclude := e2edata.IDs(t, "../../../e2e/arm64-exclude.txt")
 	amd64Plugins, amd64Pins := fullPreset(t, nil)

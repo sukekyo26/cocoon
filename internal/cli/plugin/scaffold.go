@@ -126,8 +126,6 @@ func (huhPrompter) Run(groups []*huh.Group) error {
 
 // promptMissing fills in any field the user omitted via flags by running an
 // interactive huh form. Fields the user already passed via flags are skipped.
-//
-//nolint:gocognit // sequential per-field prompt assembly; splitting hides intent.
 func promptMissing(opts *scaffoldOpts, cat *i18n.Catalog, p prompter) error {
 	var pickedTemplate string
 	groups := make([]*huh.Group, 0, 8)

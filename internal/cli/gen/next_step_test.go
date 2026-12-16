@@ -27,10 +27,10 @@ func fakeCommand(t *testing.T, name string) string {
 // returns the arguments the command faked by fakeCommand last received.
 func paste(t *testing.T, line, argsFile string) []string {
 	t.Helper()
-	if out, err := exec.CommandContext(t.Context(), "sh", "-c", line).CombinedOutput(); err != nil { //nolint:gosec // the hint under test
+	if out, err := exec.CommandContext(t.Context(), "sh", "-c", line).CombinedOutput(); err != nil {
 		t.Fatalf("pasting %q: %v\n%s", line, err, out)
 	}
-	raw, err := os.ReadFile(argsFile) //nolint:gosec // under t.TempDir
+	raw, err := os.ReadFile(argsFile)
 	if err != nil {
 		t.Fatalf("pasting %q did not reach the fake command: %v", line, err)
 	}
@@ -65,7 +65,7 @@ func TestGen_NextStepsRunFromCwd(t *testing.T) {
 				t.Setenv("WORKSPACE_LANG", lang)
 				config := filepath.Join(root, tc.config)
 				for _, d := range []string{filepath.Dir(config), filepath.Join(root, tc.cwd)} {
-					if err := os.MkdirAll(d, 0o755); err != nil { //nolint:gosec // under t.TempDir
+					if err := os.MkdirAll(d, 0o755); err != nil {
 						t.Fatal(err)
 					}
 				}
