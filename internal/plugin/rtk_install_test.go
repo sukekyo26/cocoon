@@ -48,18 +48,29 @@ type rtkRun struct {
 	stderr string
 	urls   []string
 	home   string
+	tmp    string
 }
 
 // runRTKScript runs catalog/rtk/install.<method>.sh with fake dpkg and curl
-// on PATH. LIMIT: install.binary.sh writes /tmp/rtk-<target>.tar.gz itself,
-// so callers that let curl succeed must not run in parallel with each other.
+// on PATH. It runs a copy that writes to the run's own tmp instead of /tmp,
+// which another go test process on the machine may be using, and fails if the
+// rewrite would miss a path.
 func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkRun {
 	t.Helper()
-	bin, home := t.TempDir(), t.TempDir()
+	bin, home, tmp := t.TempDir(), t.TempDir(), t.TempDir()
 	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n", "curl": rtkFakeCurl})
 	curlLog := filepath.Join(home, "curl.log")
-	script := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "rtk", "install."+method+".sh")
-	cmd := exec.CommandContext(t.Context(), "bash", script) //nolint:gosec // repo-internal script
+	src := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "rtk", "install."+method+".sh")
+	body, err := os.ReadFile(src) //nolint:gosec // repo-internal script
+	require.NoError(t, err)
+	hits := strings.Count(string(body), "/tmp/")
+	require.Equalf(t, strings.Count(string(body), "/tmp"), hits, "%s has a /tmp path the rewrite misses", src)
+	if method == "binary" {
+		require.NotZerof(t, hits, "%s has no /tmp/ path to rewrite", src)
+	}
+	script := filepath.Join(t.TempDir(), filepath.Base(src))
+	require.NoError(t, os.WriteFile(script, []byte(strings.ReplaceAll(string(body), "/tmp/", tmp+"/")), 0o600)) //nolint:gosec // test temp file
+	cmd := exec.CommandContext(t.Context(), "bash", script)                                                     //nolint:gosec // copy of a repo-internal script
 	cmd.Env = []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "CURL_LOG=" + curlLog,
 		"COCOON_INSTALL_METHOD=" + method, "PIN=", "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
@@ -69,15 +80,15 @@ func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkR
 	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	err := cmd.Run()
-	r := rtkRun{stderr: stderr.String(), home: home}
+	err = cmd.Run()
+	r := rtkRun{stderr: stderr.String(), home: home, tmp: tmp}
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
 	case errors.As(err, &exit):
 		r.exit = exit.ExitCode()
 	default:
-		t.Fatalf("run %s: %v", script, err)
+		t.Fatalf("run %s: %v", src, err)
 	}
 	if body, rerr := os.ReadFile(curlLog); rerr == nil { //nolint:gosec // test temp file
 		r.urls = strings.Fields(string(body))
@@ -193,7 +204,7 @@ func writeRTKTarball(t *testing.T, dir string, names ...string) (string, string)
 // checksum cocoon passed in (possibly a glibc-build value from an older
 // cocoon.lock) adds the hint, and that a match still installs.
 //
-//nolint:paralleltest // the cases download to the same /tmp path (runRTKScript)
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestRTKChecksumMismatchHint(t *testing.T) {
 	dir := t.TempDir()
 	tarball, sum := writeRTKTarball(t, dir, "rtk")
@@ -212,7 +223,6 @@ func TestRTKChecksumMismatchHint(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			name := rtkTarball(t, tc.arch)
-			t.Cleanup(func() { _ = os.Remove(filepath.Join("/tmp", name)) })
 			sums := filepath.Join(t.TempDir(), "checksums.txt")
 			require.NoError(t, os.WriteFile(sums, []byte(tc.sums+"  "+name+"\n"), 0o600))
 			env := map[string]string{"PIN": "1.3.0", "FAKE_TARBALL": tarball, "FAKE_SUMS": sums}
@@ -223,7 +233,7 @@ func TestRTKChecksumMismatchHint(t *testing.T) {
 			require.Equalf(t, tc.exit, r.exit, "stderr: %s", r.stderr)
 			require.Equal(t, tc.hint, strings.Contains(r.stderr, hint), "stderr: %s", r.stderr)
 			if tc.hint {
-				require.Contains(t, r.stderr, "rtk: /tmp/"+name+" does not match the arm64 checksum cocoon passed in.\n")
+				require.Contains(t, r.stderr, "rtk: "+filepath.Join(r.tmp, name)+" does not match the arm64 checksum cocoon passed in.\n")
 			}
 		})
 	}
@@ -233,7 +243,7 @@ func TestRTKChecksumMismatchHint(t *testing.T) {
 // rtk in ~/.local/bin, whether the tarball carries LICENSE files (1.0.0 on)
 // or rtk alone, and stops without placing files when rtk is missing.
 //
-//nolint:paralleltest // the cases download to the same /tmp path (runRTKScript)
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestRTKBinaryInstallsOnlyTheBinary(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -249,7 +259,6 @@ func TestRTKBinaryInstallsOnlyTheBinary(t *testing.T) {
 			t.Run(arch+"/"+tc.name, func(t *testing.T) {
 				tarball, sum := writeRTKTarball(t, t.TempDir(), tc.members...)
 				name := rtkTarball(t, arch)
-				t.Cleanup(func() { _ = os.Remove(filepath.Join("/tmp", name)) })
 				sums := filepath.Join(t.TempDir(), "checksums.txt")
 				require.NoError(t, os.WriteFile(sums, []byte(sum+"  "+name+"\n"), 0o600))
 				r := runRTKScript(t, "binary", arch, map[string]string{"PIN": "1.3.0", "FAKE_TARBALL": tarball, "FAKE_SUMS": sums})
