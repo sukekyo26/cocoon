@@ -91,6 +91,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   Container" also prefers a `COMPOSE_PROJECT_NAME` in its own environment,
   which cocoon cannot override: the README says how to avoid it.
 
+- Fix the next steps of `cocoon gen`, `cocoon init` and `cocoon gen workspace`
+  naming a path that did not work from the current directory. `cocoon gen`
+  always printed `./.devcontainer/manage.sh`, also when run from a
+  subdirectory or from `.cocoon/`, or with `--output` or `--workspace`, and
+  `cocoon init` did so inside `.cocoon/`; a path with a space was printed
+  unquoted in `code <path>`. They now print the path of the file itself,
+  starting with `./` inside the current directory and absolute outside it,
+  quoted for the shell when needed.
+
 - Fix `cocoon plugin pin --write` replacing a symlinked config file with a
   regular file and leaving the file it led to without the pin. It now rewrites
   that file and keeps the symlink. When that file's directory is not writable

@@ -144,9 +144,10 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
 	for _, a := range arts {
-		log.Success(cat.Msg("gen_wrote", displayPath(cwd, filepath.Join(outDir, a.Rel))))
+		log.Success(cat.Msg("gen_wrote", clihelpers.DisplayPath(cwd, filepath.Join(outDir, a.Rel))))
 	}
-	printNextSteps(log, cat, ctx.WS.Workspace.DevContainerOrDefault())
+	managePath := clihelpers.CommandPath(cwd, filepath.Join(outDir, ".devcontainer", "manage.sh"))
+	printNextSteps(log, cat, managePath, ctx.WS.Workspace.DevContainerOrDefault())
 	if ctx.CertificatesEnabled() {
 		printCertNotice(log, cat)
 	}
@@ -154,18 +155,6 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 		printHomeFilesNotice(log, cat, ctx.HomeFilesEntries())
 	}
 	return nil
-}
-
-// displayPath returns a cwd-relative form when the result stays inside cwd.
-func displayPath(cwd, p string) string {
-	if cwd == "" {
-		return p
-	}
-	rel, err := filepath.Rel(cwd, p)
-	if err != nil || strings.HasPrefix(rel, "..") {
-		return p
-	}
-	return rel
 }
 
 func resolveWorkspace(flag string) (string, error) {
@@ -217,14 +206,15 @@ func ensureUserCertsDir(log *logx.Logger, cat *i18n.Catalog) error {
 	return nil
 }
 
-func printNextSteps(log *logx.Logger, cat *i18n.Catalog, devcontainer bool) {
+// printNextSteps prints managePath as given: pass clihelpers.CommandPath's form.
+func printNextSteps(log *logx.Logger, cat *i18n.Catalog, managePath string, devcontainer bool) {
 	log.Info("")
 	log.Info(log.Bold(cat.Msg("gen_next_header")))
-	log.Info(cat.Msg("gen_next_step_compose"))
+	log.Info(cat.Msg("gen_next_step_compose", managePath))
 	if devcontainer {
 		log.Info(cat.Msg("gen_next_step_vscode"))
 	}
-	log.Info(cat.Msg("gen_next_step_manage"))
+	log.Info(cat.Msg("gen_next_step_manage", managePath))
 }
 
 // applyLock loads cocoon.lock into ctx and applies the reproducibility policy.

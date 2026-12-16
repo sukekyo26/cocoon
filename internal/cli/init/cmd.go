@@ -128,7 +128,8 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	if err := seedSudoPasswordIfRequested(target, ans, log, cat); err != nil {
 		return err
 	}
-	printNextSteps(log, cat, ans.Devcontainer)
+	managePath := clihelpers.CommandPath(cwd, filepath.Join(root, ".devcontainer", "manage.sh"))
+	printNextSteps(log, cat, managePath, ans.Devcontainer)
 	_ = cmd // reserved for future ctx-aware flows
 	return nil
 }
@@ -271,11 +272,12 @@ func seedSudoPasswordEnvLocal(root, password string, log *logx.Logger, cat *i18n
 	return nil
 }
 
-func printNextSteps(log *logx.Logger, cat *i18n.Catalog, devcontainer bool) {
+// printNextSteps prints managePath as given: pass clihelpers.CommandPath's form.
+func printNextSteps(log *logx.Logger, cat *i18n.Catalog, managePath string, devcontainer bool) {
 	log.Info("")
 	log.Info(log.Bold(cat.Msg("init_next_header")))
 	log.Info(cat.Msg("init_next_step_gen"))
-	log.Info(cat.Msg("init_next_step_compose"))
+	log.Info(cat.Msg("init_next_step_compose", managePath))
 	if devcontainer {
 		log.Info(cat.Msg("init_next_step_vscode"))
 	}
