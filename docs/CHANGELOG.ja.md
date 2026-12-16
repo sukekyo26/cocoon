@@ -63,6 +63,14 @@ cocoon の主要な変更を記録します。フォーマットは
   説明を、GUI のブラウザとしても使えると分かる文に変更。今まではヘッドレスの
   テスト用とだけ書いていた。
 
+### 修正
+
+- `docker_socket = true` のコンテナが、ホストの docker グループの GID が変わった後
+  （Docker の入れ直しなど）の再起動で、`groupadd: group 'docker-host' already exists` と
+  出て起動しなかったのを修正。コンテナの中で `id` に出るグループの名前は、
+  `docker-host` から、GID の入った `host-989` のような形に変わる。`cocoon gen` の後、
+  `manage.sh build`、`manage.sh up` の順に実行すると反映される。
+
 ## [0.20.3] - 2026-12-16
 
 ### 変更

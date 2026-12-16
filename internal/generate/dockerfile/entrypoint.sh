@@ -199,19 +199,27 @@ for stamp_file in "$user_home"/.image-sync/stamps/*; do
   done
 done
 
-# Docker socket group: when /var/run/docker.sock is bind-mounted, find or
-# create a group with the socket's GID and add the user to it. Resolved at
-# runtime so the image carries no host docker gid. Must run before the
-# setpriv drop so --init-groups picks the membership up.
+# join_gid GID adds the user to the group that has GID, creating host-<GID>
+# when no group has it. The name carries the GID because /etc/group outlives a
+# restart: one fixed name would clash once the host's GID changes.
+join_gid() {
+  local group
+  group="$(getent group "$1" | cut -d: -f1 || true)"
+  if [ -z "$group" ]; then
+    group="host-$1"
+    groupadd -o -g "$1" "$group"
+  fi
+  usermod -aG "$group" "$COCOON_USER"
+}
+
+# Docker socket group: when /var/run/docker.sock is bind-mounted, add the user
+# to the group with the socket's GID. Resolved at runtime so the image carries
+# no host docker gid. Must run before the setpriv drop so --init-groups picks
+# the membership up.
 if [ -S /var/run/docker.sock ]; then
   sock_gid="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || true)"
   if [ -n "$sock_gid" ] && [ "$sock_gid" != "0" ]; then
-    sock_group="$(getent group "$sock_gid" | cut -d: -f1 || true)"
-    if [ -z "$sock_group" ]; then
-      groupadd -o -g "$sock_gid" docker-host
-      sock_group="docker-host"
-    fi
-    usermod -aG "$sock_group" "$COCOON_USER"
+    join_gid "$sock_gid"
   fi
 fi
 
