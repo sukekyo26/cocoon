@@ -33,9 +33,6 @@ const (
 	// PinUpstreamChecksum is info-level: the install step still verifies.
 	PinUpstreamChecksum = "info_pin_upstream_checksum"
 
-	// Locale (internal/generate).
-	TZOverride = "warn_tz_override"
-
 	// Ports skipped for devcontainer.json forwardPorts (internal/config).
 	PortSkip                   = "warn_port_skip"
 	PortReasonType             = "warn_port_reason_type"              // Ref
@@ -60,7 +57,6 @@ func Codes() []string {
 		RCHidden, SkelInVolume, RefreshVolumeMounted,
 		AptRedundant, DockerfileVerbatim,
 		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
-		TZOverride,
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,
 		PortReasonLongUDP, PortReasonMissingTarget, PortReasonNonIntegerTarget,

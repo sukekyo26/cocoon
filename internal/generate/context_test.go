@@ -10,7 +10,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/plugin"
-	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -351,37 +350,36 @@ func TestWorkspaceContext_BuildEnvironment(t *testing.T) {
 		}
 		joined := strings.Join(got, ",")
 		if !strings.Contains(joined, "TZ=Asia/Tokyo") {
-			t.Errorf("missing TZ override: %v", got)
+			t.Errorf("missing [locale] TZ: %v", got)
 		}
 		if !strings.Contains(joined, "FOO=bar") {
 			t.Errorf("missing user env: %v", got)
 		}
 	})
-	t.Run("env_TZ_overridden_emits_warning", func(t *testing.T) {
+	t.Run("service_name_then_sorted_env_then_TZ", func(t *testing.T) {
 		t.Parallel()
 		ws := &config.Workspace{
-			Locale: &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
-			Env:    map[string]string{"TZ": "UTC"},
+			Container: config.ContainerSpec{ServiceName: "svc"},
+			Locale:    &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
+			Env:       map[string]string{"ZED": "1", "FOO": "bar"},
 		}
-		sink := warn.New()
-		c := &generate.WorkspaceContext{WS: ws, Warnings: sink}
-		got := c.BuildEnvironment()
-		if !strings.Contains(strings.Join(got, ","), "TZ=Asia/Tokyo") {
-			t.Errorf("expected locale TZ to win: %v", got)
-		}
-		if !slices.ContainsFunc(sink.All(), func(w warn.Warning) bool { return w.Code == warn.TZOverride }) {
-			t.Errorf("expected TZ override warning, got %v", sink.All())
+		got := (&generate.WorkspaceContext{WS: ws}).BuildEnvironment()
+		want := []string{"CONTAINER_SERVICE_NAME=svc", "FOO=bar", "ZED=1", "TZ=Asia/Tokyo"}
+		if !slices.Equal(got, want) {
+			t.Errorf("got %v, want %v", got, want)
 		}
 	})
-	t.Run("env_TZ_only", func(t *testing.T) {
+	t.Run("no_timezone_no_TZ", func(t *testing.T) {
 		t.Parallel()
 		ws := &config.Workspace{
-			Env: map[string]string{"TZ": "UTC"},
+			Container: config.ContainerSpec{ServiceName: "svc"},
+			Locale:    &config.LocaleSpec{Lang: ptr("ja_JP.UTF-8")},
+			Env:       map[string]string{"FOO": "bar"},
 		}
-		c := &generate.WorkspaceContext{WS: ws}
-		got := c.BuildEnvironment()
-		if !strings.Contains(strings.Join(got, ","), "TZ=UTC") {
-			t.Errorf("expected env TZ: %v", got)
+		got := (&generate.WorkspaceContext{WS: ws}).BuildEnvironment()
+		want := []string{"CONTAINER_SERVICE_NAME=svc", "FOO=bar"}
+		if !slices.Equal(got, want) {
+			t.Errorf("got %v, want %v", got, want)
 		}
 	})
 }

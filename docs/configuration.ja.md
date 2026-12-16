@@ -153,7 +153,7 @@ Compose のリソース上限。未設定なら Docker のデフォルト (無�
 |---|---|---|---|
 | `default` | string | `"bash"` | `bash` / `zsh` / `fish` のいずれか。 |
 | `aliases` | inline table | — | エイリアスキーは `^[a-zA-Z_][a-zA-Z0-9_-]*$`。 |
-| `env` | inline table | — | 環境変数キーは `^[A-Z_][A-Z0-9_]*$` (大文字)。[`[env]`](#env) が断る名前は書けない。 |
+| `env` | inline table | — | 環境変数キーは `^[A-Z_][A-Z0-9_]*$` (大文字)。cocoon かコンテナのユーザーが決める名前と `COMPOSE_*` の名前は書けない（[`[env]`](#env) を参照）。`PATH` と、[`[locale]`](#locale) が決める名前は、自分のシェルだけを変えるのでここに書ける。イメージが置く `LC_ALL` はほかの `LC_*` に勝つので、そのどれかを変えるときは `LC_ALL = ""` も書く。 |
 
 ```toml
 [container.shell]
@@ -208,7 +208,7 @@ TOOL_HOME = "/opt/tool"
 
 ビルドは、イメージのそれより前の `ENV` と `ARG`（`$PATH`、`${USERNAME}`）から `$VAR` / `${VAR}` を展開するだけで、コマンドは実行しません。そのため、次のものは案内付きで拒否します。
 
-- キー：`^[A-Za-z_][A-Za-z0-9_]*$` に合わないもの。[`[env]`](#env) が断る名前（`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*`・`COMPOSE_*`）（`USERNAME` は、後の `USER`・`WORKDIR`・`RUN` が読むビルドの引数です）。
+- キー：`^[A-Za-z_][A-Za-z0-9_]*$` に合わないもの。`PATH` を除く、[`[env]`](#env) が断る名前：`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*`・`COMPOSE_*`（`USERNAME` は、後の `USER`・`WORKDIR`・`RUN` が読むビルドの引数です）と、[`[locale]`](#locale) が決める `TZ`・`LANG`・`LANGUAGE`・`LC_*`。
 - `$HOME` / `$USER`（`${HOME}`・`${USER}` も）：ビルド中は空です。`/home/${USERNAME}` / `${USERNAME}` と書いてください。`$HOMEBREW_PREFIX` や `$USERNAME` のような長い名前は通ります。
 - `$(cmd)` とバッククォート：実行されず、文字のまま残ります。
 - 先頭か `:` の直後の `~`：展開されません。
@@ -623,6 +623,16 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 次の名前は、ここでも [`[container.env]`](#containerenv)・[`[container.shell.env]`](#containershell)・プラグインの `[install.env]` でも書けません。どれもコンテナの環境に入るためです。cocoon かコンテナのユーザーが決める `HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` と、`COMPOSE_*` の名前すべてです。Docker Compose は `COMPOSE_*` をプロジェクトの `.env` より先に環境から読むので、コンテナの中で走る `docker compose` はどれもその値を使い、そこで起動した別のプロジェクトも同じです。`COMPOSE_PROJECT_NAME` なら、そのプロジェクトはこのコンテナのプロジェクト名になり、その `manage.sh clean` はこのコンテナを止めて消します。1 つのコマンドにだけ渡すときは、コマンドの前に付けてください（`COMPOSE_PROJECT_NAME=x docker compose …`）。ほかの名前もそのようなプロジェクトに届きます。Docker Compose は、compose ファイルに残る `${…}`（`[env]` の値、`[[mounts]] source`）を、まずこのコンテナの環境から読みます。
 
+設定ファイルに専用の書き場所がある名前も、片方の値がもう片方を黙って打ち消さないように断ります。
+
+| 名前 | 断る表 | 書き場所 |
+|---|---|---|
+| `TZ` | `[env]`・`[container.env]`・プラグインの `[install.env]` | [`[locale]`](#locale) の `timezone` |
+| `LANG`・`LANGUAGE`・`LC_*` | 同上 | [`[locale]`](#locale) の `lang` |
+| `PATH` | `[env]` | [`[container.env]`](#containerenv) に `"$PATH:<dir>"` の形で |
+
+ここの `PATH` はイメージの `PATH` を置き換え（`$PATH` はホストの値です）、プラグインのツールやエントリポイントが見つからなくなります。どれも、自分のシェルでだけ変えるなら [`[container.shell.env]`](#containershell) に書いてください。サイドカーの `[services.<name>.env]` にはどれも書けます。
+
 ```toml
 [env]
 OPENAI_API_KEY = "${OPENAI_API_KEY}"
@@ -736,6 +746,8 @@ files = [".gitconfig", ".claude.json"]
 |---|---|---|---|
 | `timezone` | string | ホスト準拠 | IANA タイムゾーン (例: `"Asia/Tokyo"`)。 |
 | `lang` | string | `"en_US.UTF-8"` | パターン `^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`。 |
+
+コンテナ全体の `TZ`・`LANG`・`LANGUAGE`・`LC_ALL` を決めます。[`[env]`](#env) など、全部のプロセスに見える表はこれらの名前を断ります。自分のシェルでだけ別の値にするときは [`[container.shell.env]`](#containershell) に書いてください。
 
 ---
 

@@ -46,8 +46,8 @@ type WorkspaceContext struct {
 	// EffectivePluginVersions overlays it so a locked plugin bakes its
 	// resolved version + checksums into the Dockerfile.
 	Lock *lockfile.Lock
-	// Warnings collects non-fatal diagnostics (e.g. TZ override) as structured
-	// codes for the CLI boundary to localize. Nil drops them.
+	// Warnings collects non-fatal diagnostics (e.g. a volume listed twice) as
+	// structured codes for the CLI boundary to localize. Nil drops them.
 	Warnings *warn.Sink
 }
 
@@ -395,33 +395,16 @@ func (c *WorkspaceContext) UserEnv() map[string]string {
 
 // BuildEnvironment emits CONTAINER_SERVICE_NAME first (the literal service
 // name, never ${…}: compose lets a shell variable win over .env, and every
-// cocoon container exports this one), then TZ from
-// [locale].timezone (which overrides any [env].TZ with a stderr warning when
-// they differ), followed by remaining [env] entries in insertion order.
+// cocoon container exports this one), then the [env] entries in sorted key
+// order, then TZ from [locale].timezone when set. Config validation refuses TZ
+// in [env], so TZ never appears twice.
 func (c *WorkspaceContext) BuildEnvironment() []string {
 	out := []string{"CONTAINER_SERVICE_NAME=" + c.ServiceName()}
-	tz := c.LocaleTimezone()
 	envMap := c.UserEnv()
-	envOrder := c.envOrder()
-
-	emittedTZ := false
-	for _, k := range envOrder {
-		v := envMap[k]
-		if k == "TZ" {
-			if tz != "" {
-				if v != tz {
-					c.Warnings.Warn(warn.TZOverride, v, tz)
-				}
-				out = append(out, "TZ="+tz)
-			} else {
-				out = append(out, "TZ="+v)
-			}
-			emittedTZ = true
-			continue
-		}
-		out = append(out, k+"="+v)
+	for _, k := range c.envOrder() {
+		out = append(out, k+"="+envMap[k])
 	}
-	if !emittedTZ && tz != "" {
+	if tz := c.LocaleTimezone(); tz != "" {
 		out = append(out, "TZ="+tz)
 	}
 	return out

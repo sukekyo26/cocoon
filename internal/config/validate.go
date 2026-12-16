@@ -339,7 +339,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	if w.Ports != nil {
 		w.Ports.validate(a.At("ports"))
 	}
-	CheckContainerEnvKeys(a.At("env"), "[env]", w.Env, rxEnvKey)
+	CheckContainerEnvKeys(a.At("env"), tableEnv, w.Env, rxEnvKey)
 	if w.Apt != nil {
 		w.Apt.validate(a.At("apt"))
 	}
@@ -849,7 +849,7 @@ func (s *ContainerShellSpec) validate(a *Accumulator) {
 		}
 	}
 	CheckMapKeys(a.At("aliases"), s.Aliases, rxAliasKey)
-	CheckContainerEnvKeys(a.At("env"), "[container.shell.env]", s.Env, rxShellEnvKey)
+	CheckContainerEnvKeys(a.At("env"), tableShellEnv, s.Env, rxShellEnvKey)
 	// Values flow verbatim into the Dockerfile heredoc that writes the shell
 	// rc (shellrc.RenderDockerfileBlock). $ / backtick stay legal so $HOME and
 	// $(cmd) expand, but an embedded newline would let the value forge a
@@ -877,9 +877,24 @@ func EnvKeyCompose(k string) bool {
 	return strings.HasPrefix(k, "COMPOSE_")
 }
 
+// envKeyLocale reports whether k is a name [locale] sets for the whole
+// container: TZ, or a name libc picks the language from.
+func envKeyLocale(k string) bool {
+	return k == "TZ" || k == "LANG" || k == "LANGUAGE" || strings.HasPrefix(k, "LC_")
+}
+
+// The tables containerEnvKeyIssue treats apart from the others.
+const (
+	tableEnv      = "[env]"
+	tableShellEnv = "[container.shell.env]"
+)
+
 // containerEnvKeyIssue returns the code and args of the first rule k breaks as
 // a key of table, a table that becomes the container's environment, or "" when
 // it breaks none. A key of the wrong shape gets only the shape error.
+// [container.shell.env] may set the [locale] names: it changes only the user's
+// shells, so it is where one overrides them. PATH is refused in [env] alone:
+// compose expands a $PATH there to the host's, so no value keeps the image's.
 func containerEnvKeyIssue(k, table string, rx *regexp.Regexp) (string, []any) {
 	switch {
 	case !rx.MatchString(k):
@@ -888,6 +903,10 @@ func containerEnvKeyIssue(k, table string, rx *regexp.Regexp) (string, []any) {
 		return "err_field_env_key_reserved", []any{k, table}
 	case EnvKeyCompose(k):
 		return "err_field_env_key_compose", []any{k, table}
+	case table != tableShellEnv && envKeyLocale(k):
+		return "err_field_env_key_locale", []any{k, table}
+	case table == tableEnv && k == "PATH":
+		return "err_field_env_path", nil
 	}
 	return "", nil
 }
@@ -895,8 +914,8 @@ func containerEnvKeyIssue(k, table string, rx *regexp.Regexp) (string, []any) {
 // CheckContainerEnvKeys records one error per key of env, a table that
 // becomes the container's environment ([env], [container.env],
 // [container.shell.env], a plugin's [install.env]), in sorted key order: a key
-// not matching rx, a name cocoon or the container user sets, or a COMPOSE_*
-// name.
+// not matching rx, a name cocoon or the container user sets, a COMPOSE_* name,
+// a name [locale] sets (not in [container.shell.env]), or PATH in [env].
 func CheckContainerEnvKeys(a *Accumulator, table string, env map[string]string, rx *regexp.Regexp) {
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		if code, args := containerEnvKeyIssue(k, table, rx); code != "" {
