@@ -519,7 +519,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 - **`ErrNilPluginsFS`** — 内部実装エラー: caller が
   `WorkspaceContext` を作ったが layered plugin FS をワイヤしていない。
   cocoon 本体の統合コードを触っているときだけ表れる。
-- **`cocoon plugin show <id>` で "not found in any layer"** —
+- **`cocoon plugin show <id>` で "どのレイヤーにも見つかりませんでした"** —
   embedded catalog にも overlay にもその id が無い。ディレクトリ名と
   渡している id が一致しているか確認する。
 - **`cocoon gen` / `cocoon lock` が `[plugins].enable` の項に "unknown plugin" と言う** —
