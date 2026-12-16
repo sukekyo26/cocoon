@@ -61,7 +61,8 @@ func seedDotCocoonLayout(t *testing.T, root string, inDotCocoon bool) {
 	}
 }
 
-func runGenIn(t *testing.T, cwd string, args ...string) {
+// runGenIn runs `cocoon gen args...` in cwd and returns its stdout.
+func runGenIn(t *testing.T, cwd string, args ...string) string {
 	t.Helper()
 	t.Chdir(cwd)
 	var stdout, stderr bytes.Buffer
@@ -70,6 +71,7 @@ func runGenIn(t *testing.T, cwd string, args ...string) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen %v in %s: %v\n%s%s", args, cwd, err, stdout.String(), stderr.String())
 	}
+	return stdout.String()
 }
 
 // readTree maps each regular file under dir to its content, keyed by its path

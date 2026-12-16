@@ -87,6 +87,14 @@ cocoon の主要な変更を記録します。フォーマットは
   自分の環境の `COMPOSE_PROJECT_NAME` を先に使い、cocoon からは変えられないので、
   避け方を README に書いた。
 
+- `cocoon gen`・`cocoon init`・`cocoon gen workspace` の次の手順が、今いる
+  ディレクトリからは打てないパスを案内していたのを修正。`cocoon gen` は、下の
+  ディレクトリや `.cocoon/` の中から走らせたときも、`--output`・`--workspace` を
+  付けたときも、いつも `./.devcontainer/manage.sh` と出し、`cocoon init` も
+  `.cocoon/` の中で同じだった。`code <パス>` は、空白を含むパスを引用符で囲まずに
+  出していた。今は書いたファイルそのもののパスを、今いるディレクトリの中なら `./` で
+  始まる形、外なら絶対パスで出し、必要なときはシェル用の引用符で囲む。
+
 - `.cocoon/` に置いた設定ファイル（`.cocoon/cocoon.toml` か `.cocoon/workspace.toml`）
   から、同じファイルをプロジェクトルートに置いたときとまったく同じものを生成するよう修正。
   今までは `.devcontainer/` と `.code-workspace` が `.cocoon/` に書かれ、マウントは

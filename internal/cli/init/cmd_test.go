@@ -75,6 +75,38 @@ func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
 	}
 }
 
+// TestRunInit_NextStepsFromDotCocoon pins that init run inside .cocoon/ names
+// the manage.sh that `cocoon gen` writes under the project root.
+//
+//nolint:paralleltest // t.Chdir
+func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
+	for _, lang := range []string{"en", "ja"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", lang)
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			dot := filepath.Join(root, ".cocoon")
+			if err := os.Mkdir(dot, 0o755); err != nil { //nolint:gosec // under t.TempDir
+				t.Fatal(err)
+			}
+			t.Chdir(dot)
+
+			var stdout strings.Builder
+			cmd := NewCommand(&stdout, io.Discard)
+			cmd.SetArgs([]string{"--yes", "--service-name", "myapp", "--username", "dev"})
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("init --yes: %v", err)
+			}
+			want := "  1. cocoon gen\n  2. " + filepath.Join(root, ".devcontainer", "manage.sh") + " up\n"
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("stdout missing %q\n--- got ---\n%s", want, stdout.String())
+			}
+		})
+	}
+}
+
 //nolint:paralleltest // t.Chdir
 func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
 	pinEnglish(t)

@@ -91,10 +91,10 @@ func runGenWorkspace(
 	}
 
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
-	log.Success(cat.Msg("gen_workspace_wrote", displayPath(cwd, target)))
+	log.Success(cat.Msg("gen_workspace_wrote", clihelpers.DisplayPath(cwd, target)))
 	log.Info("")
 	log.Info(log.Bold(cat.Msg("gen_workspace_next_header")))
-	log.Info(cat.Msg("gen_workspace_next_step", displayPath(cwd, target)))
+	log.Info(cat.Msg("gen_workspace_next_step", clihelpers.CommandPath(cwd, target)))
 	return nil
 }
 
