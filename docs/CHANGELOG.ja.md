@@ -38,6 +38,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- プロジェクトかユーザーのプラグインを読み込めないときの文を修正：
+  - `cocoon plugin show` と `cocoon plugin pin` は、直す `plugin.toml` を
+    `<id>/plugin.toml` でなく、`cocoon gen` と同じくディスク上のパスで言う。
+    `[plugins].enable` から id を外すようにとは言わなくなった。
+  - `plugin.toml` かそのディレクトリを（権限などで）読めないとき、この 2 つと
+    `cocoon gen`・`cocoon lock` は、どのファイルかと、次に何をするかを言う。
+  - `cocoon plugin list` は、そのプラグインを利用者の言語の 1 行で示し、理由は
+    `cocoon plugin show <id>` で見るよう案内する。今までは、複数行の誤りで表が
+    崩れていた。
+
 - `cocoon.lock` が理由で止まるときの文を修正：
   - cocoon 0.20.1 以前が書いた lock で、`cocoon gen` と `cocoon lock --check` が
     「プラグインの checksum の取り先が変わった」と言わなくなった。取り先の記録が

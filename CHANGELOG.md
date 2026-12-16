@@ -39,6 +39,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix the messages about a project or user plugin that cannot be loaded:
+  - `cocoon plugin show` and `cocoon plugin pin` name the `plugin.toml` to edit
+    by its path on disk, as `cocoon gen` does, not `<id>/plugin.toml`, and no
+    longer say to remove the id from `[plugins].enable`.
+  - When `plugin.toml` or its directory cannot be read (its permissions, for
+    example), these commands, `cocoon gen` and `cocoon lock` say which file it
+    is and what to do.
+  - `cocoon plugin list` keeps such a plugin on one line, in your language, and
+    points at `cocoon plugin show <id>` for the reason. An error of several
+    lines used to break the table.
+
 - Fix the messages about a `cocoon.lock` that stops a command:
   - For a lock written by cocoon 0.20.1 or earlier, `cocoon gen` and
     `cocoon lock --check` no longer say that a plugin's checksum source changed;
