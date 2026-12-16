@@ -47,6 +47,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   Empty directories from earlier starts stay on the host and keep the start from
   stopping: check that they are empty and delete them with `rmdir`.
 
+- **BREAKING**: Change `cocoon gen`, `cocoon gen workspace` and `cocoon lock` to
+  refuse a project or user plugin whose `name` in `plugin.toml` has a line break,
+  a tab or another control character. A line break used to put the rest of the
+  name into the generated Dockerfile as a line of its own. Write the name on one
+  line, with spaces.
+
 ### Fixed
 
 - Fix the messages about a project or user plugin that cannot be loaded:

@@ -128,7 +128,7 @@ of the install phase and the named-volume declaration in
 
 | Section | Field | Type | Default | Required | Meaning |
 |---|---|---|---|---|---|
-| `[metadata]` | `name`            | string             | —     | ✓ | Human-readable display name. |
+| `[metadata]` | `name`            | string             | —     | ✓ | Human-readable display name. One line, without control characters such as a line break or a tab. |
 | `[metadata]` | `description`     | string             | —     | ✓ | Short description. Should not embed the upstream URL — use the dedicated `url` field instead. |
 | `[metadata]` | `url`             | string             | —     | ✓ | Upstream project URL (`https://...`, no whitespace). Surfaced by `cocoon init`'s per-plugin version picker, `cocoon plugin show` (`url:` row), and `cocoon plugin list` (`URL` column). |
 | `[metadata]` | `default`         | bool               | `false` |   | If true, `cocoon init`'s default plugin set includes this id. |
