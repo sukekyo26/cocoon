@@ -70,10 +70,12 @@ func (c *WorkspaceContext) UserOverrideDir(id string) string {
 
 // LockDrift compares c.Lock (nil when the file is absent) with the config file
 // and returns the first mismatch, or nil when the lock is what cocoon lock would
-// write for it. With nothing to lock, an absent lock matches. Per-plugin
-// mismatches are reported before the whole-lock one, in enable order, so the
-// message names the plugin that changed. A drift about a plugin the user layer
-// owns carries its directory in UserOverride (see [LockDrift]).
+// write for it. A leftover checksum of an architecture the plugin no longer
+// declares is not a mismatch: the build does not use it. With nothing to lock,
+// an absent lock matches. Per-plugin mismatches are reported before the
+// whole-lock one, in enable order, so the message names the plugin that
+// changed. A drift about a plugin the user layer owns carries its directory in
+// UserOverride (see [LockDrift]).
 func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 	specs, _ := c.LockSpecs()
 	if c.Lock == nil {
