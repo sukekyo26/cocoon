@@ -3,13 +3,13 @@ package plugin_test
 import (
 	"io/fs"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/sukekyo26/cocoon/internal/e2edata"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -22,28 +22,6 @@ const (
 	pluginE2EExcludePath = "../../e2e/plugin-e2e-exclude.txt"
 	dockerRoundtripPath  = "../../e2e/docker-roundtrip.sh"
 )
-
-// readE2EIDList parses a shared id list the same way the shell consumers
-// do: one plugin id per line, skipping blanks and #-comments. The TrimSpace
-// mirrors the scripts' trimming reader — keep them in lockstep so a stray
-// surrounding space can't pass this guard yet fail to match at runtime.
-// CRLF is rejected: TrimSpace would drop the '\r', but the shell's default
-// IFS keeps it and the id never matches.
-func readE2EIDList(t *testing.T, path string) []string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	require.NotContainsf(t, string(data), "\r", "%s has CRLF line endings; save it with LF", path)
-	var ids []string
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		ids = append(ids, line)
-	}
-	return ids
-}
 
 // catalogIDs enumerates the embedded catalog's top-level plugin ids.
 func catalogIDs(t *testing.T) map[string]bool {
@@ -79,8 +57,7 @@ func TestE2EExcludeIDsExist(t *testing.T) {
 	ids := catalogIDs(t)
 	require.NotEmpty(t, ids, "embedded catalog enumerated empty")
 	for _, path := range e2eExcludeLists {
-		exclude := readE2EIDList(t, path)
-		require.NotEmptyf(t, exclude, "%s parsed empty — path or format drift", path)
+		exclude := e2edata.IDs(t, path)
 		for _, id := range exclude {
 			require.Truef(t, ids[id], "%s id %q is not a catalog plugin", path, id)
 		}
@@ -93,7 +70,7 @@ func TestE2EExcludeNoDuplicates(t *testing.T) {
 	t.Parallel()
 	for _, path := range e2eExcludeLists {
 		seen := make(map[string]bool)
-		for _, id := range readE2EIDList(t, path) {
+		for _, id := range e2edata.IDs(t, path) {
 			require.Falsef(t, seen[id], "duplicate id %q in %s", id, path)
 			seen[id] = true
 		}
@@ -112,7 +89,7 @@ func TestArm64ExcludeCoversAmd64OnlyPlugins(t *testing.T) {
 	plugins, err := plugin.LoadEnabledFromFS(catalogFS, ids, "", "")
 	require.NoError(t, err)
 	require.Len(t, plugins, len(ids))
-	excluded := readE2EIDList(t, arm64ExcludePath)
+	excluded := e2edata.IDs(t, arm64ExcludePath)
 	for _, id := range ids {
 		if !slices.Contains(plugins[id].ChecksumArches(), plugin.ArchARM64) {
 			require.Containsf(t, excluded, id,
@@ -121,33 +98,17 @@ func TestArm64ExcludeCoversAmd64OnlyPlugins(t *testing.T) {
 	}
 }
 
-// pinEntryIDs reads the plugin ids of docker-roundtrip.sh's pin_entries array.
-func pinEntryIDs(t *testing.T) []string {
-	t.Helper()
-	data, err := os.ReadFile(dockerRoundtripPath)
-	require.NoError(t, err)
-	_, rest, found := strings.Cut(string(data), "\npin_entries=(\n")
-	require.Truef(t, found, "%s has no pin_entries=( array", dockerRoundtripPath)
-	body, _, found := strings.Cut(rest, "\n)\n")
-	require.Truef(t, found, "%s pin_entries array is not closed", dockerRoundtripPath)
-	var ids []string
-	for line := range strings.SplitSeq(body, "\n") {
-		id, _, _ := strings.Cut(strings.TrimSpace(line), "=")
-		if id != "" && !strings.HasPrefix(id, "#") {
-			ids = append(ids, id)
-		}
-	}
-	return ids
-}
-
 // TestArm64PinOnlyIDsArePinned guards that every plugin plugin-e2e.yml builds
 // only pinned on arm64 has a pin in pin_entries; without one its "pinned"
 // run floats to latest, which these plugins cannot install on arm64.
 func TestArm64PinOnlyIDsArePinned(t *testing.T) {
 	t.Parallel()
-	pinned := pinEntryIDs(t)
-	require.NotEmpty(t, pinned, "pin_entries parsed empty — format drift")
-	for _, id := range readE2EIDList(t, arm64PinOnlyPath) {
-		require.Containsf(t, pinned, id, "%s lists %q, which has no pin in %s pin_entries", arm64PinOnlyPath, id, dockerRoundtripPath)
+	pinned := make(map[string]bool)
+	for _, pin := range e2edata.PinEntries(t, dockerRoundtripPath) {
+		id, _, _ := strings.Cut(pin, "=")
+		pinned[id] = true
+	}
+	for _, id := range e2edata.IDs(t, arm64PinOnlyPath) {
+		require.Truef(t, pinned[id], "%s lists %q, which has no pin in %s pin_entries", arm64PinOnlyPath, id, dockerRoundtripPath)
 	}
 }
