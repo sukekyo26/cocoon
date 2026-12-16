@@ -17,6 +17,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   `Asia/Tokyo`; for an old name, the error says which. A value with `$`, such
   as `${TZ}`, and an empty value still work as before.
 
+- **BREAKING**: Change `cocoon lock` (and `--upgrade`) to stop, leaving the file
+  as it is, on two kinds of `cocoon.lock` it used to call malformed and replace:
+  - a lock it cannot read, such as one without read permission (exit 1). Fix its
+    permissions, or remove it and run `cocoon lock`.
+  - a lock written by a newer cocoon (exit 2). Upgrade cocoon.
+
 - **BREAKING**: Change `docker compose up` to stop with
   `bind source path does not exist` when the workspace or a `[home_files]` file
   is not on the host. Docker used to create an empty directory there and start
@@ -43,6 +49,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   - `cocoon plugin list` keeps such a plugin on one line, in your language, and
     points at `cocoon plugin show <id>` for the reason. An error of several
     lines used to break the table.
+
+- Fix the messages about a `cocoon.lock` that stops a command:
+  - For a lock written by cocoon 0.20.1 or earlier, `cocoon gen` and
+    `cocoon lock --check` no longer say that a plugin's checksum source changed;
+    they say that the lock has no record of it, or a different one.
+  - The reason a lock is malformed, such as an empty version, is now in Japanese
+    too when cocoon speaks Japanese.
+  - When the lock cannot be read, `cocoon gen` and `cocoon lock --check` now say
+    what to do, in the user's language.
 
 ## [0.20.2] - 2026-12-16
 
