@@ -121,7 +121,7 @@ curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-erro
 if [ -n "$CHECKSUM" ]; then
   echo "${CHECKSUM}  /tmp/android-cmdline-tools.zip" | sha256sum -c -
 else
-  printf '%sWARNING: SHA256 verification skipped for Android SDK (no upstream checksum; set checksum_amd64/arm64 in [plugins.options].android-sdk)%s\n' "$C_YEL" "$C_RST" >&2
+  printf '%sWARNING: SHA256 verification skipped for Android SDK (no checksum recorded; pin a version, run cocoon lock --download, then cocoon gen)%s\n' "$C_YEL" "$C_RST" >&2
 fi
 
 # The zip ships a top-level "cmdline-tools/" dir, but sdkmanager expects the

@@ -47,3 +47,9 @@ extra_packages = { env = "ANDROID_SDK_EXTRA_PACKAGES", default = "", list = true
 version_capable = true
 # One zip for every architecture: one checksum verifies both.
 shared_checksum = true
+
+# No [version.source.latest]: the newest build number is only in the SDK
+# repository XML. The upstream lists a SHA-1 but no SHA-256.
+[version.source.checksum]
+type = "download"
+asset_url = "https://dl.google.com/android/repository/commandlinetools-linux-${version}_latest.zip"

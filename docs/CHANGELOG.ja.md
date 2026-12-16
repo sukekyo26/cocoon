@@ -17,8 +17,17 @@ cocoon の主要な変更を記録します。フォーマットは
   そういう版も lock し、検証なしのままであることと `--download` で落とす大きさを警告する。
   `cocoon.lock` は 2 つの場合を `checksum_computed` と `checksum_unavailable` に記す。
 
+- `cocoon lock --download` が、版を pin した `android-sdk` の SHA-256 も記録するよう追加。
+  Google はこのファイルの SHA-256 を公開していないので、付けない `cocoon lock` では警告を
+  出して検証なしのままにする。`latest` では、今までどおり lock されない。
+
 - `plugin.toml` の checksum の種類に `github-asset` を追加。checksum のファイルを付けずに
   GitHub でリリースされるプラグイン向け。使った `plugin.toml` は古い cocoon では拒否される。
+
+- `plugin.toml` の checksum の種類に `download` を追加。上流が SHA-256 を公開していない
+  ファイル向けで、`cocoon lock --download` が `asset_url` から落として計算する。checksum を
+  取る source では `[version.source.latest]` を省けるようになった。どちらかを使った
+  `plugin.toml` は古い cocoon では拒否される。
 
 ### 変更
 
@@ -26,9 +35,9 @@ cocoon の主要な変更を記録します。フォーマットは
   cocoon では読めないので、チームで cocoon をそろえて上げる。`lock_version = 1` の lock は
   この版でも読め、`cocoon lock` を実行すると 2 に書き直される。
 
-- **BREAKING**: `aws-sam-cli`・`codex`・`fnm`・`shellcheck`・`shfmt` が checksum 無しで
-  入っている `cocoon.lock` で、`cocoon gen` が止まるよう変更。`cocoon lock` を 1 回
-  実行する。lock 済みの版は変わらない。
+- **BREAKING**: `android-sdk`・`aws-sam-cli`・`codex`・`fnm`・`shellcheck`・`shfmt` が
+  checksum 無しで入っている `cocoon.lock` で、`cocoon gen` が止まるよう変更。
+  `cocoon lock` を 1 回実行する。lock 済みの版は変わらない。
 
 - `[plugins.options]` の `checksum_amd64`・`checksum_arm64` を、`cocoon lock` が checksum を
   記録するプラグインでも受け付けるよう変更。今までは誤りだった。手書きの値が

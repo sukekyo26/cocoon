@@ -14,27 +14,37 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-// TestGitHubAssetNamesTheInstalledFile pins that the asset whose checksum
-// cocoon lock records for a github-asset plugin is the file its install script
-// downloads, on each architecture.
+// TestChecksumSourceNamesTheInstalledFile pins that the file whose checksum
+// cocoon lock records for a github-asset or download plugin is the one its
+// install script downloads, on each architecture.
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
-func TestGitHubAssetNamesTheInstalledFile(t *testing.T) {
+func TestChecksumSourceNamesTheInstalledFile(t *testing.T) {
 	const version = "1.2.3"
 	catalog := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
 	entries, err := os.ReadDir(catalog)
 	require.NoError(t, err)
-	checked := 0
+	checked := map[string]int{}
 	for _, e := range entries {
 		data, err := os.ReadFile(filepath.Join(catalog, e.Name(), "plugin.toml"))
 		require.NoError(t, err)
 		var p plugin.Plugin
 		require.NoError(t, toml.Unmarshal(data, &p))
 		src := p.Version.Source
-		if src == nil || src.Checksum.Type != plugin.ChecksumGitHubAsset {
+		if src == nil {
 			continue
 		}
-		checked++
+		var tmpl string
+		switch src.Checksum.Type {
+		case plugin.ChecksumGitHubAsset:
+			tmpl = "https://github.com/" + src.Latest.Repo + "/releases/download/" +
+				src.Latest.StripPrefix + version + "/" + src.Checksum.AssetName
+		case plugin.ChecksumDownload:
+			tmpl = src.Checksum.AssetURL
+		default:
+			continue
+		}
+		checked[src.Checksum.Type]++
 		for _, arch := range p.ChecksumArches() {
 			t.Run(e.Name()+"/"+arch, func(t *testing.T) {
 				bin, home := t.TempDir(), t.TempDir()
@@ -50,15 +60,18 @@ func TestGitHubAssetNamesTheInstalledFile(t *testing.T) {
 					"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "URLS=" + urls, "PIN=" + version,
 					"CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
 				}
+				for _, extra := range p.Install.ExtraVersions {
+					cmd.Env = append(cmd.Env, extra.Env+"="+extra.Default)
+				}
 				out, err := cmd.CombinedOutput()
 				require.Error(t, err, "the fake curl must stop the script; output:\n%s", out)
 				got, err := os.ReadFile(urls)
 				require.NoError(t, err, "curl never ran; output:\n%s", out)
-				asset := strings.NewReplacer("${version}", version, "${arch}", src.Arch[arch]).Replace(src.Checksum.AssetName)
-				require.Equal(t, "https://github.com/"+src.Latest.Repo+"/releases/download/"+
-					src.Latest.StripPrefix+version+"/"+asset+"\n", string(got))
+				want := strings.NewReplacer("${version}", version, "${arch}", src.Arch[arch]).Replace(tmpl)
+				require.Equal(t, want+"\n", string(got))
 			})
 		}
 	}
-	require.NotZero(t, checked)
+	require.NotZero(t, checked[plugin.ChecksumGitHubAsset])
+	require.NotZero(t, checked[plugin.ChecksumDownload])
 }

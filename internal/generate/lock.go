@@ -21,10 +21,10 @@ type LockSpec struct {
 
 // LockSpecs returns the enabled version_capable plugins cocoon.lock records, in
 // enable order, each with its requested constraint ("latest" when unpinned). A
-// plugin with no [version.source] cannot resolve "latest" to a reproducible
+// plugin with no [version.source.latest] cannot resolve "latest" to a reproducible
 // version, so an unpinned one is returned in skipped instead: the lock has no
 // entry for it and gen installs the latest at build time (warned by
-// UnlockedLatestPlugins). An exact-pinned sourceless plugin is still recorded.
+// UnlockedLatestPlugins). An exact-pinned one is still recorded.
 func (c *WorkspaceContext) LockSpecs() (specs []LockSpec, skipped []string) {
 	for _, id := range c.EnabledPlugins() {
 		p, ok := c.Plugins[id]
@@ -36,7 +36,7 @@ func (c *WorkspaceContext) LockSpecs() (specs []LockSpec, skipped []string) {
 		if ov.Spec != "" {
 			requested = ov.Spec
 		}
-		if p.Version.Source == nil && requested == config.VersionSpecLatest {
+		if !p.Version.Source.ResolvesLatest() && requested == config.VersionSpecLatest {
 			skipped = append(skipped, id)
 			continue
 		}

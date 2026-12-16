@@ -293,7 +293,7 @@ drop = ["AUDIT_WRITE"]
 
 | Field | Type | Notes |
 |---|---|---|
-| `seccomp` | string | e.g. `"unconfined"`. Must be non-empty if set. |
+| `seccomp` | string | `"unconfined"`, or the path of a profile file as seen from `.devcontainer/` (e.g. [for Chrome](plugins.md#running-chrome-in-the-container)). Must be non-empty if set. |
 | `apparmor` | string | Same. |
 | `no_new_privileges` | bool | Block setuid privilege escalation. |
 
@@ -493,10 +493,9 @@ packages without sending them, run
 
 **Manual checksums.** Per-arch checksums normally live in `cocoon.lock`, recorded
 by `cocoon lock` (with `--download` when the upstream publishes none). You may
-also write one here by hand, for instance for `android-sdk`, whose checksum
-`cocoon lock` cannot record, or to require a value you checked yourself. A
-hand-written checksum wins over the one in `cocoon.lock`, and `cocoon lock` does
-not look that one up:
+also write one here by hand, for instance to require a value you checked
+yourself. A hand-written checksum wins over the one in `cocoon.lock`, and
+`cocoon lock` does not look that one up:
 
 ```toml
 [plugins.options]

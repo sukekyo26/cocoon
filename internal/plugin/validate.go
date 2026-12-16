@@ -124,7 +124,10 @@ func (v *Version) validate(a *config.Accumulator) {
 }
 
 func (s *VersionSource) validate(a *config.Accumulator, verify string) {
-	s.Latest.validate(a.At("latest"))
+	// A source may leave out latest, but not be empty of both.
+	if s.ResolvesLatest() || !s.ResolvesChecksum() {
+		s.Latest.validate(a.At("latest"))
+	}
 	s.Checksum.validate(a.At("checksum"), verify)
 	if s.Checksum.Type == ChecksumGitHubAsset && s.Latest.Type != LatestGitHubRelease {
 		a.AddCode("err_pval_checksum_github_needs_latest", nil, "checksum", "type")
@@ -172,11 +175,13 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 		c.validateAssetName(a)
 	case ChecksumGitHubAsset:
 		c.validateAssetName(a)
+	case ChecksumDownload:
+		validateSourceURL(a, c.AssetURL, "asset_url")
 	case "":
 		a.AddCode("err_pval_checksum_type_required", nil, "type")
 	default:
 		a.AddCode("err_pval_checksum_type_oneof",
-			[]any{c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile, ChecksumGitHubAsset}, "type")
+			[]any{c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile, ChecksumGitHubAsset, ChecksumDownload}, "type")
 	}
 	if c.Type != "" && c.Type != ChecksumNone && verify == VerifyPGP {
 		a.AddCode("err_pval_checksum_none_for_pgp", nil, "type")

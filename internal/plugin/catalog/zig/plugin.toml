@@ -27,4 +27,4 @@ upstream_checksum = true
 # anyway. So zig is sourceless: `cocoon lock` skips "latest" and install.archive.sh
 # falls back to the "master" dev build from an empty $PIN at gen time
 # (non-reproducible); pin a tagged version (zig=0.14.0) for a reproducible build.
-# See sourcelessPlugins in version_source_contract_test.go.
+# See noLatestPlugins in version_source_contract_test.go.
