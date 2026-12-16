@@ -1518,6 +1518,45 @@ func TestValidate_UpstreamChecksum(t *testing.T) {
 	}
 }
 
+// TestValidate_SourceWithoutLatest pins that [version.source.latest] may be left
+// out only of a source that resolves a checksum, and that one written without a
+// type is still a mistake.
+func TestValidate_SourceWithoutLatest(t *testing.T) {
+	t.Parallel()
+	download := plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "https://x.test/${version}.zip"}
+	cases := []struct {
+		name         string
+		src          plugin.VersionSource
+		wantContains string
+	}{
+		{"download", plugin.VersionSource{Checksum: download}, ""},
+		{"sidecar", plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/y"}}, ""},
+		{"download_with_latest", plugin.VersionSource{
+			Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}, Checksum: download,
+		}, ""},
+		{"latest_without_type", plugin.VersionSource{Latest: plugin.LatestSpec{Repo: "o/r"}, Checksum: download}, "latest.type must be set"},
+		{"no_checksum", plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}, "latest.type must be set"},
+		{"no_asset_url", plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload}}, "asset_url"},
+		{"insecure_asset_url", plugin.VersionSource{
+			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "http://x.test/y"},
+		}, "must start with https://"},
+		{"unknown_placeholder", plugin.VersionSource{
+			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "https://x.test/${pin}"},
+		}, "unknown placeholder ${pin}"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := versionSourcePlugin(true, "", &tc.src).Validate("test/plugin.toml")
+			if tc.wantContains == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.wantContains)
+		})
+	}
+}
+
 // TestValidate_GitHubAssetChecksum pins what checksum.type = "github-asset"
 // needs: an asset_name with known placeholders, and a github-release latest,
 // which names the repository and the tag.

@@ -365,7 +365,11 @@ A versioned plugin agrees to:
     `cocoon lock` for a verified build: with
     `[version.source.checksum].type = "github-asset"` it records the SHA-256
     the GitHub API lists for the release file, and with `--download` it
-    computes one when GitHub lists none.
+    computes one when GitHub lists none. With `type = "download"` and the
+    file's URL in `asset_url` (`android-sdk`), for an upstream that publishes
+    no SHA-256 anywhere, only `cocoon lock --download` records one.
+    `[version.source.latest]` may be left out; `cocoon lock` then locks only a
+    pinned version.
     `cocoon lock` also cannot record a checksum the upstream does publish
     when the plugin has no `[version.source]` or the resolver cannot read
     the upstream's format. If such a plugin's script still verifies against

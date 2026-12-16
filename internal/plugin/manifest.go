@@ -167,8 +167,8 @@ func (v Version) VerifiesByChecksum() bool {
 // version_capable plugin and where it fetches the per-arch SHA256 checksum.
 // The two axes are independent: Latest answers "what is the newest version",
 // Checksum answers "what is the SHA256 of the <version>/<arch> artifact". A
-// plugin with no Source cannot resolve "latest" (the user must pin an exact
-// version) and records no checksum. URLs may use ${version} and ${arch}
+// plugin with no Source or no Latest cannot resolve "latest" (the user must pin
+// an exact version), and one with no Source records no checksum. URLs may use ${version} and ${arch}
 // placeholders; ${arch} is substituted via the Arch map (e.g. node needs
 // x64/arm64, just needs x86_64/aarch64). ${version} is always the clean
 // version with no leading "v"; templates spell out a literal "v${version}"
@@ -177,6 +177,12 @@ type VersionSource struct {
 	Latest   LatestSpec        `toml:"latest"`
 	Checksum ChecksumSpec      `toml:"checksum"`
 	Arch     map[string]string `toml:"arch,omitempty"`
+}
+
+// ResolvesLatest reports whether `cocoon lock` can discover the newest version of
+// the plugin: the source, which may be nil, declares [version.source.latest].
+func (s *VersionSource) ResolvesLatest() bool {
+	return s != nil && s.Latest != (LatestSpec{}) //nolint:exhaustruct_v5 // the zero value is an absent table
 }
 
 // ResolvesChecksum reports whether `cocoon lock` can fetch a per-arch checksum
@@ -258,6 +264,9 @@ const (
 	// the asset named AssetName. The repository and the tag come from a
 	// github-release Latest: Repo, and StripPrefix followed by the version.
 	ChecksumGitHubAsset = "github-asset"
+	// ChecksumDownload is for a file whose upstream publishes no SHA256
+	// anywhere: `cocoon lock --download` computes it from the file at AssetURL.
+	ChecksumDownload = "download"
 )
 
 // ChecksumSpec mirrors [version.source.checksum].

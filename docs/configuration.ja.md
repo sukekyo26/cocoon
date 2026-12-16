@@ -487,9 +487,8 @@ command-line tools 24.0 以降の `sdkmanager` は Android CLI を呼びます�
 
 **手動 checksum。** per-arch checksum は通常 `cocoon.lock` にあり、`cocoon lock` が
 記録します（上流が公開していなければ `--download` を付けたとき）。ここに手書きすることも
-できます。たとえば `cocoon lock` が checksum を記録できない `android-sdk` や、自分で
-確かめた値を必須にしたいときです。手書きの checksum は `cocoon.lock` の値より優先され、
-`cocoon lock` はその checksum を取りに行きません:
+できます。たとえば、自分で確かめた値を必須にしたいときです。手書きの checksum は
+`cocoon.lock` の値より優先され、`cocoon lock` はその checksum を取りに行きません:
 
 ```toml
 [plugins.options]

@@ -40,7 +40,7 @@ func checkLock(
 
 // unverified is a locked plugin the build downloads without verification on
 // arches: the upstream publishes no checksum and none was computed. bytes is
-// what computing it takes to download, 0 when not asked in this run.
+// what computing it takes to download, 0 when unknown or not asked in this run.
 type unverified struct {
 	id, version string
 	arches      []string
@@ -71,7 +71,7 @@ func buildLock(
 			Computed: computedChecksums(existing, s),
 			Download: opts.download,
 			OnDownload: func(version string, bytes int64) {
-				log.Progress(cat.Msg("lock_downloading", s.ID, version, megabytes(bytes)))
+				announceDownload(log, cat, s.ID, version, bytes)
 			},
 		}
 		if reused, ok := reuseEntry(existing, s, opts.upgrade); ok {
@@ -99,7 +99,7 @@ func buildLock(
 		}
 		res, err := resolver.Resolve(ctx, req)
 		if err != nil {
-			// Sourceless "latest" never reaches here: LockSpecs skips it.
+			// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
 			return nil, nil, clihelpers.FailureWrap(err, "")
 		}
 		entries = append(entries, toLockPlugin(s, res))
@@ -147,6 +147,15 @@ func warnUnverified(log *logx.Logger, cat *i18n.Catalog, without []unverified) {
 		}
 		log.Warn(cat.Msg("lock_unverified_size", u.id, u.version, arches, megabytes(u.bytes)))
 	}
+}
+
+// announceDownload says what is about to be downloaded; bytes is 0 when unknown.
+func announceDownload(log *logx.Logger, cat *i18n.Catalog, id, version string, bytes int64) {
+	if bytes == 0 {
+		log.Progress(cat.Msg("lock_downloading", id, version))
+		return
+	}
+	log.Progress(cat.Msg("lock_downloading_size", id, version, megabytes(bytes)))
 }
 
 // megabytes renders a download size, with a decimal while it is small.

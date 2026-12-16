@@ -1,14 +1,17 @@
 package resolve_test
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -47,6 +50,15 @@ func (m mapFetcher) Get(_ context.Context, url string) ([]byte, error) {
 func (m mapFetcher) SHA256(ctx context.Context, url string) (string, error) {
 	b, err := m.Get(ctx, url)
 	return string(b), err
+}
+
+// Size serves the number stubbed in bodies under "size:"+url.
+func (m mapFetcher) Size(ctx context.Context, url string) (int64, error) {
+	b, err := m.Get(ctx, "size:"+url)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(string(b), 10, 64)
 }
 
 func ptr(s string) *string { return &s }
@@ -389,7 +401,7 @@ func githubAssetRequest(latest bool) resolve.Request {
 // countingMapFetcher counts the requests a mapFetcher serves.
 type countingMapFetcher struct {
 	mapFetcher
-	gets, downloads int
+	gets, downloads, sizes int
 }
 
 func (c *countingMapFetcher) Get(ctx context.Context, url string) ([]byte, error) {
@@ -400,6 +412,211 @@ func (c *countingMapFetcher) Get(ctx context.Context, url string) ([]byte, error
 func (c *countingMapFetcher) SHA256(ctx context.Context, url string) (string, error) {
 	c.downloads++
 	return c.mapFetcher.SHA256(ctx, url)
+}
+
+func (c *countingMapFetcher) Size(ctx context.Context, url string) (int64, error) {
+	c.sizes++
+	return c.mapFetcher.Size(ctx, url)
+}
+
+// TestResolve_Download pins the download kind, which needs no latest: nothing is
+// asked of the upstream but the size, once per file; that size may stay unknown;
+// and a checksum computed earlier needs no request at all.
+func TestResolve_Download(t *testing.T) {
+	t.Parallel()
+	const perArch, shared = "https://dl.test/x-${version}-${arch}.zip", "https://dl.test/x-${version}.zip"
+	both := []string{"amd64", "arm64"}
+	files := map[string]string{
+		"https://dl.test/x-1.zip": shaA, "size:https://dl.test/x-1.zip": "500",
+		"https://dl.test/x-1-amd64.zip": shaA, "size:https://dl.test/x-1-amd64.zip": "100",
+		"https://dl.test/x-1-aarch64.zip": shaB, "size:https://dl.test/x-1-aarch64.zip": "200",
+	}
+	without := func(key string) map[string]string {
+		out := maps.Clone(files)
+		delete(out, key)
+		return out
+	}
+	computed := resolve.ComputedChecksums{Version: "1", ByArch: map[string]string{"amd64": shaB, "arm64": shaB}}
+	cases := []struct {
+		name, url        string
+		bodies           map[string]string
+		download         bool
+		computed         resolve.ComputedChecksums
+		want             resolve.Resolved
+		sizes, downloads int
+		announced        []int64
+	}{
+		{
+			name: "shared_unavailable", url: shared, bodies: files, sizes: 1,
+			want: resolve.Resolved{Version: "1", Unavailable: both, UnavailableBytes: 500},
+		},
+		{
+			name: "shared_download", url: shared, bodies: files, download: true, sizes: 1, downloads: 1, announced: []int64{500},
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaA), Computed: both},
+		},
+		{
+			name: "per_arch_download", url: perArch, bodies: files, download: true, sizes: 2, downloads: 2, announced: []int64{300},
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaB), Computed: both},
+		},
+		{
+			name: "size_unknown", url: shared, bodies: without("size:https://dl.test/x-1.zip"), sizes: 1,
+			want: resolve.Resolved{Version: "1", Unavailable: both},
+		},
+		{
+			name: "size_unknown_download", url: shared, bodies: without("size:https://dl.test/x-1.zip"), download: true,
+			sizes: 1, downloads: 1, announced: []int64{0},
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaA), Computed: both},
+		},
+		{
+			name: "computed_earlier", url: shared, bodies: files, download: true, computed: computed,
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaB), ChecksumARM64: ptr(shaB), Computed: both},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := &countingMapFetcher{mapFetcher: mapFetcher{bodies: tc.bodies}}
+			var announced []int64
+			got, err := resolve.New(f).Resolve(t.Context(), resolve.Request{
+				ID: "x", Version: "1", Arches: both, Download: tc.download, Computed: tc.computed,
+				Source: &plugin.VersionSource{
+					Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: tc.url},
+					Arch:     map[string]string{"amd64": "amd64", "arm64": "aarch64"},
+				},
+				OnDownload: func(_ string, bytes int64) { announced = append(announced, bytes) },
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+			require.Equal(t, tc.sizes, f.sizes)
+			require.Equal(t, tc.downloads, f.downloads)
+			require.Equal(t, tc.announced, announced)
+			require.Zero(t, f.gets)
+		})
+	}
+}
+
+// TestResolve_DownloadErrors pins that a failed download and a canceled size
+// request stop the resolution, and that "latest" needs [version.source.latest].
+func TestResolve_DownloadErrors(t *testing.T) {
+	t.Parallel()
+	req := resolve.Request{
+		ID: "x", Version: "1", Arches: []string{"amd64"}, Download: true,
+		Source: &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "https://dl.test/x"}},
+	}
+	_, err := resolve.New(mapFetcher{}).Resolve(t.Context(), req)
+	require.ErrorIs(t, err, errNoStub)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	req.Download = false
+	_, err = resolve.New(mapFetcher{}).Resolve(ctx, req)
+	require.ErrorIs(t, err, context.Canceled)
+
+	req.IsLatest = true
+	_, err = resolve.New(mapFetcher{}).Resolve(t.Context(), req)
+	require.ErrorIs(t, err, resolve.ErrLatestUnsupported)
+}
+
+// TestResolve_DownloadOfAMissingFile pins that a file the server says does not
+// exist stops the resolution, also when the size of another arch's file is
+// unknown, while any other failure to learn the size does not.
+func TestResolve_DownloadOfAMissingFile(t *testing.T) {
+	t.Parallel()
+	const amd64, arm64 = "size:https://dl.test/amd64", "size:https://dl.test/arm64"
+	missing := fmt.Errorf("%w: 404", resolve.ErrNotFound)
+	refused := fmt.Errorf("%w: 403", resolve.ErrHTTPStatus)
+	for name, tc := range map[string]struct {
+		errs map[string]error
+		want error
+	}{
+		"missing":             {map[string]error{amd64: missing, arm64: missing}, resolve.ErrNotFound},
+		"refused_and_missing": {map[string]error{amd64: refused, arm64: missing}, resolve.ErrNotFound},
+		"refused":             {map[string]error{amd64: refused, arm64: refused}, nil},
+		"one_refused":         {map[string]error{arm64: refused}, nil},
+		"no_size":             {map[string]error{amd64: resolve.ErrNoSize, arm64: resolve.ErrNoSize}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := resolve.New(mapFetcher{bodies: map[string]string{amd64: "5"}, errs: tc.errs}).Resolve(t.Context(), resolve.Request{
+				ID: "x", Version: "1", Arches: []string{"amd64", "arm64"},
+				Source: &plugin.VersionSource{
+					Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "https://dl.test/${arch}"},
+				},
+			})
+			if tc.want != nil {
+				require.ErrorIs(t, err, tc.want)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, resolve.Resolved{Version: "1", Unavailable: []string{"amd64", "arm64"}}, got)
+		})
+	}
+}
+
+// TestHTTPFetcher_NotFound pins which statuses say that the file does not exist.
+func TestHTTPFetcher_NotFound(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		status, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/"))
+		if err != nil {
+			status = http.StatusTeapot
+		}
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(srv.Close)
+	f := resolve.HTTPFetcher{Client: srv.Client()}
+	for status, notFound := range map[int]bool{404: true, 410: true, 403: false, 405: false, 503: false} {
+		_, err := f.Size(t.Context(), srv.URL+"/"+strconv.Itoa(status))
+		require.ErrorIs(t, err, resolve.ErrHTTPStatus)
+		require.Equal(t, notFound, errors.Is(err, resolve.ErrNotFound), status)
+	}
+}
+
+// TestHTTPFetcher_AsksForTheFileItself pins that Size and SHA256 do not accept a
+// gzip of the file, from a server that sends one to a client that does: the size
+// is the file's, and a download cut short is an error.
+func TestHTTPFetcher_AsksForTheFileItself(t *testing.T) {
+	t.Parallel()
+	body := []byte(strings.Repeat("x", 1000))
+	var methods []string
+	mux := http.NewServeMux()
+	serve := func(send []byte) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			methods = append(methods, r.Method)
+			if r.Header.Get("Accept-Encoding") != "identity" {
+				w.Header().Set("Content-Encoding", "gzip")
+				gz := gzip.NewWriter(w)
+				_, _ = gz.Write(send) //nolint:errcheck // test mock server response
+				_ = gz.Close()
+				return
+			}
+			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+			_, _ = w.Write(send) //nolint:errcheck // test mock server response
+		}
+	}
+	mux.HandleFunc("/file", serve(body))
+	mux.HandleFunc("/cut", serve(body[:10]))
+	mux.HandleFunc("/unsized", func(w http.ResponseWriter, _ *http.Request) {
+		_ = http.NewResponseController(w).Flush()
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	f := resolve.HTTPFetcher{Client: srv.Client()}
+
+	size, err := f.Size(t.Context(), srv.URL+"/file")
+	require.NoError(t, err)
+	require.Equal(t, int64(len(body)), size)
+	require.Equal(t, []string{http.MethodHead}, methods)
+	sum := sha256.Sum256(body)
+	got, err := f.SHA256(t.Context(), srv.URL+"/file")
+	require.NoError(t, err)
+	require.Equal(t, hex.EncodeToString(sum[:]), got)
+	_, err = f.SHA256(t.Context(), srv.URL+"/cut")
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	_, err = f.Size(t.Context(), srv.URL+"/unsized")
+	require.ErrorIs(t, err, resolve.ErrNoSize)
+	_, err = f.Size(t.Context(), srv.URL+"/missing")
+	require.ErrorIs(t, err, resolve.ErrHTTPStatus)
 }
 
 // TestResolve_GitHubAssetDigests pins that the checksums of every arch come
@@ -483,6 +700,7 @@ func TestResolve_GitHubAssetWithoutDigest(t *testing.T) {
 			require.Equal(t, tc.want, got)
 			require.Equal(t, tc.downloads, f.downloads)
 			require.Equal(t, tc.announced, announced)
+			require.Zero(t, f.sizes, "the release lists the sizes")
 		})
 	}
 }

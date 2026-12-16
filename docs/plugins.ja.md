@@ -343,7 +343,11 @@ versioned プラグインは次の契約を守る:
     スキップは決してしない）。検証付きでビルドするには `cocoon lock` を実行する。
     `[version.source.checksum].type = "github-asset"` なら、GitHub の API が
     リリースのファイルに付けている SHA-256 を記録し、GitHub に値が無ければ
-    `--download` を付けたときに計算して記録する。
+    `--download` を付けたときに計算して記録する。SHA-256 をどこにも公開していない
+    上流には、`type = "download"` とファイルの URL の `asset_url` を書く
+    （`android-sdk`）。記録するのは `cocoon lock --download` のときだけ。
+    `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを
+    lock する。
     上流が checksum を公開していても、プラグインに `[version.source]` が
     無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は
     記録できない。そのプラグインのスクリプトが上流の値で検証し、取れなければ
