@@ -1,7 +1,7 @@
 name: Lock Resolve
 
 # Runs `cocoon lock` against the real upstreams for every version_capable
-# plugin that declares a [version.source], proving each plugin's resolver
+# plugin that declares a [version.source.latest], proving each plugin's resolver
 # declaration (latest discovery + per-arch checksum fetch) actually works.
 # This is the only place the resolver (internal/plugin/resolve) is exercised
 # end-to-end — its unit tests inject a fake Fetcher. plugin-e2e.yml's
@@ -76,15 +76,15 @@ jobs:
           cocoon="$GITHUB_WORKSPACE/bin/cocoon"
           catalog=internal/plugin/catalog
 
-          # The resolvable set: version_capable AND declaring a [version.source]
-          # (sub-tables counted). Exact-only plugins (no source) have no latest
-          # to resolve, so they are skipped.
+          # The resolvable set: version_capable AND declaring a
+          # [version.source.latest]. cocoon lock skips "latest" of any other
+          # plugin and exits 0, which would count as ok here.
           sourced() {
             local f id
             for f in "$catalog"/*/plugin.toml; do
               id=$(basename "$(dirname "$f")")
               if grep -q 'version_capable[[:space:]]*=[[:space:]]*true' "$f" \
-                && grep -q '^\[version\.source' "$f"; then
+                && grep -q '^\[version\.source\.latest\]' "$f"; then
                 echo "$id"
               fi
             done
