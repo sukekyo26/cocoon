@@ -150,6 +150,14 @@ func TestGenerate_AptDedupAcrossSections(t *testing.T) {
 			warned:     []string{"sudo"},
 		},
 		{
+			// tzdata is a base package even without [locale].timezone, so TZ
+			// from [container.shell.env] or docker run works too.
+			name: "tzdata-is-base-without-timezone", extras: []string{"tzdata"},
+			totalCount: map[string]int{"tzdata": 1},
+			absentUser: []string{"tzdata"},
+			warned:     []string{"tzdata"},
+		},
+		{
 			// bash-completion is the bash login-shell package: dropped, no warn.
 			name: "extra-overlaps-shell-dropped", extras: []string{"bash-completion"},
 			totalCount: map[string]int{"bash-completion": 1},

@@ -99,6 +99,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fix `[locale].timezone` having no effect, with no warning, on
+  `image = "ubuntu"` when no other package brings in the time zone data: the
+  container stayed on UTC. With the packages `cocoon init` selects by default
+  this happened on 22.04; on 24.04 and 26.04 they bring the data in. cocoon now
+  installs `tzdata` in every image, so a `TZ` in `[container.shell.env]` works
+  too. An ubuntu image that did not have it grows by about 2.4 MiB (6.7 MiB on
+  22.04). If you list `tzdata` in `[apt].packages`, `cocoon gen` now warns that
+  it is redundant; remove it. The comment `cocoon init` writes no longer says
+  that `timezone` defaults to the host's: without it, the image's default
+  applies (usually UTC).
+
 - Fix the commands cocoon tells you to run starting or building another
   project when the shell exports `COMPOSE_PROJECT_NAME`: docker compose takes
   the shell's name ahead of `.devcontainer/.env`. `.devcontainer/manage.sh`
