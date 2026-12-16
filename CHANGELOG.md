@@ -17,6 +17,20 @@ adheres to [Semantic Versioning](https://semver.org/).
   `Asia/Tokyo`; for an old name, the error says which. A value with `$`, such
   as `${TZ}`, and an empty value still work as before.
 
+- **BREAKING**: Change `docker compose up` to stop with
+  `bind source path does not exist` when the workspace or a `[home_files]` file
+  is not on the host. Docker used to create an empty directory there and start
+  the container with it. Re-run `cocoon gen` to get this. Two cases now stop:
+  - A project started from inside a cocoon container (`docker_socket = true`)
+    whose path there differs from the host's; its workspace used to be empty.
+    Start it on the host, or make the two paths the same. `manage.sh up` and
+    `manage.sh rebuild` say so when they fail inside a container.
+  - A `[home_files]` file missing on the host. Run `cocoon gen` on the host,
+    or create the file with `touch`.
+
+  Empty directories from earlier starts stay on the host and keep the start from
+  stopping: check that they are empty and delete them with `rmdir`.
+
 ## [0.20.2] - 2026-12-16
 
 ### Added

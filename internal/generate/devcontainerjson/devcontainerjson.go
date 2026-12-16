@@ -90,7 +90,7 @@ func buildConfig(ctx *generate.WorkspaceContext) *orderedMap {
 
 // initializeCommand mkdirs the certs build context (so BuildKit can resolve
 // additional_contexts) and touches each [home_files] entry with mode 0o600
-// (so Docker does not auto-create them as directories). ${HOME:?…} paths are
+// (docker compose up stops on a missing one). ${HOME:?…} paths are
 // double-quoted to survive host $HOME containing spaces; `dirname --`
 // defends against a home directory starting with `-`. Returns "" when
 // neither feature is configured.

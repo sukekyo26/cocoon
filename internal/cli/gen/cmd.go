@@ -310,8 +310,8 @@ func printCertNotice(log *logx.Logger, cat *i18n.Catalog) {
 	log.Info(cat.Msg("gen_certs_notice_team"))
 }
 
-// ensureHomeFiles touches each [home_files] entry (mode 0600) so Docker
-// does not auto-create them as directories. Idempotent on regular files;
+// ensureHomeFiles touches each [home_files] entry (mode 0600), because
+// `docker compose up` stops on a missing one. Idempotent on regular files;
 // directories collide with ErrHomeFileIsDirectory; symlinks are trusted.
 // When run inside a container the host is unreachable, so we warn but
 // still try (contained loops where HOME matches still work).
