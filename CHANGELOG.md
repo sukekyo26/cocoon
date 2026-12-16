@@ -225,6 +225,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   `environment`, which is not a key, so `cocoon gen` stopped on the copied
   example. The key is `env`.
 
+- Fix `docs/configuration.md` and the comment `cocoon init` writes saying that
+  `${VAR}` in an `[env]` value is resolved at `cocoon gen`. `cocoon gen` writes
+  it as it is, and Docker Compose resolves it each time it runs, from the shell
+  that runs it, then from `.devcontainer/.env`. The behavior is unchanged.
+
 - Fix a project or user plugin layer silently ignoring an entry that is not a
   plugin directory. A file, a broken symlink or a symlink to a file named like
   a plugin id (`.cocoon/plugins/go`, `~/.cocoon/plugins/go`) now stops

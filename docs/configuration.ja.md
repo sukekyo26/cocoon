@@ -224,7 +224,7 @@ TOOL_HOME = "/opt/tool"
 
 | 表 | 書かれる所 | 見えるもの | `$HOME` | 向く用途 |
 |---|---|---|---|---|
-| [`[env]`](#env) | Compose の `environment:` | 全部のプロセス（実行時） | ホストのもの（`$VAR` / `${VAR}` は `cocoon gen` の時のホストの値） | 秘密の値・ホストの値 |
+| [`[env]`](#env) | Compose の `environment:` | 全部のプロセス（実行時） | ホストのもの（`$VAR` / `${VAR}` は Docker Compose が[走るたびに解決](#env)） | 秘密の値・ホストの値 |
 | `[container.env]` | Dockerfile の `ENV` | 全部のプロセス（それより後のビルドの手順、root も） | 拒否（`/home/${USERNAME}` と書く） | イメージ全体の設定（後ろに足す `PATH` など） |
 | [`[container.shell.env]`](#containershell) | ログインシェルの rc ファイル | 対話シェル（bash・zsh）、fish は全部 | 展開される | ユーザーだけの設定（入れ先の変数、前に足す `PATH`、エディタやページャ） |
 
@@ -619,7 +619,9 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 ## `[env]`
 
-コンテナへ渡す環境変数。キーは `^[A-Za-z_][A-Za-z0-9_]*$`。値中の `${VAR}` は `cocoon gen` 実行時にホストの環境変数を解決します。イメージに焼き込む値（後ろに足す `PATH` など）は [`[container.env]`](#containerenv) を使ってください。[そこの表](#containerenv)で 3 つの環境変数の表を比べています。
+コンテナへ渡す環境変数。キーは `^[A-Za-z_][A-Za-z0-9_]*$`。値には `${VAR}` を書けます。`cocoon gen` はそのまま compose ファイルに書き、Docker Compose が走るたびに解決します。まず `docker compose` を走らせるシェルの環境、次に `.devcontainer/.env` の値を使います。どちらにも無い変数は、警告が出て空文字になります。`.devcontainer/.env` は `cocoon gen` が書き直すので、自分の変数はそこではなくシェルに置いてください。コンテナは作られたときの値を持ち続けます。値を変えた後は、`docker compose up`（`.devcontainer/manage.sh up`）なら新しい値で作り直され、`docker compose restart` では変わりません。
+
+イメージに焼き込む値（後ろに足す `PATH` など）は [`[container.env]`](#containerenv) を使ってください。[そこの表](#containerenv)で 3 つの環境変数の表を比べています。
 
 次の名前は、ここでも [`[container.env]`](#containerenv)・[`[container.shell.env]`](#containershell)・プラグインの `[install.env]` でも書けません。どれもコンテナの環境に入るためです。cocoon かコンテナのユーザーが決める `HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` と、`COMPOSE_*` の名前すべてです。Docker Compose は `COMPOSE_*` をプロジェクトの `.env` より先に環境から読むので、コンテナの中で走る `docker compose` はどれもその値を使い、そこで起動した別のプロジェクトも同じです。`COMPOSE_PROJECT_NAME` なら、そのプロジェクトはこのコンテナのプロジェクト名になり、その `manage.sh clean` はこのコンテナを止めて消します。1 つのコマンドにだけ渡すときは、コマンドの前に付けてください（`COMPOSE_PROJECT_NAME=x docker compose …`）。ほかの名前もそのようなプロジェクトに届きます。Docker Compose は、compose ファイルに残る `${…}`（`[env]` の値、`[[mounts]] source`）を、まずこのコンテナの環境から読みます。
 

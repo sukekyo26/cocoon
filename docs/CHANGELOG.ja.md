@@ -206,6 +206,11 @@ cocoon の主要な変更を記録します。フォーマットは
   の例を修正。サイドカーの変数を無いキー `environment` で書いていたため、写すと
   `cocoon gen` が止まっていた。キーは `env`。
 
+- `docs/configuration.ja.md` と `cocoon init` が書くコメントが、`[env]` の値の
+  `${VAR}` は `cocoon gen` のときに解決されると説明していた誤りを修正。
+  `cocoon gen` はそのまま書き、Docker Compose が走るたびに、それを走らせるシェル、
+  次に `.devcontainer/.env` の値で解決する。動きは変わらない。
+
 - プロジェクトかユーザーのプラグインの層で、プラグインのディレクトリでない物を
   黙って無視していたのを修正。plugin id の名前のファイル・切れたシンボリックリンク・
   ファイルへのリンク（`.cocoon/plugins/go`、`~/.cocoon/plugins/go`）があると、
