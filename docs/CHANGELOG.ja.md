@@ -16,6 +16,48 @@ cocoon の主要な変更を記録します。フォーマットは
   `Asia/Tokyo` のような今の名前を書く。古い名前なら、誤りの文が今の名前を言う。
   `${TZ}` のように `$` を含む値と空の値は、今までどおり使える。
 
+- **BREAKING**: `cocoon lock`（`--upgrade` も）が、次の 2 つの `cocoon.lock` で止まり、
+  ファイルをそのまま残すよう変更。今までは「破損」と言って置き換えていた。
+  - 読み取りの権限が無いなど、読めない lock（exit 1）。権限を直すか、消して
+    `cocoon lock` を実行する。
+  - 新しい cocoon が書いた lock（exit 2）。cocoon を更新する。
+
+- **BREAKING**: ワークスペースか `[home_files]` のファイルがホストに無いとき、
+  `docker compose up` が `bind source path does not exist` で止まるよう変更。今までは
+  Docker がそこに空のディレクトリを作り、それを使ってコンテナを起動していた。
+  `cocoon gen` を実行し直すと反映される。止まるのは次の 2 つの場合：
+  - cocoon のコンテナの中（`docker_socket = true`）から起動したプロジェクトのパスが、
+    ホストと違うとき。今まではワークスペースが空だった。ホストから起動するか、
+    2 つのパスを同じにする。`manage.sh up` と `manage.sh rebuild` は、コンテナの中で
+    失敗するとそう知らせる。
+  - `[home_files]` のファイルがホストに無いとき。ホストで `cocoon gen` を実行するか、
+    `touch` でファイルを作る。
+
+  前の起動で出来た空のディレクトリはホストに残り、その間は起動が止まらない。空である
+  ことを確かめて `rmdir` で消す。
+
+### 修正
+
+- `cocoon.lock` が理由で止まるときの文を修正：
+  - cocoon 0.20.1 以前が書いた lock で、`cocoon gen` と `cocoon lock --check` が
+    「プラグインの checksum の取り先が変わった」と言わなくなった。取り先の記録が
+    無いか、今の宣言と違うと言う。
+  - version が空など、lock が破損している理由も、日本語の環境では日本語で出る。
+  - lock を読めないとき、`cocoon gen` と `cocoon lock --check` も、次にすることを
+    利用者の言語で言う。
+
+- 7 つのプラグインが、要る apt パッケージを自分で入れていなかったのを修正。
+  `[apt].packages` にそのパッケージが無く、ほかの何も入れないときにだけ起きていた。
+  `cocoon init` が既定で選ぶパッケージには全部入るので、既定のままなら起きない。
+  今は各プラグインが自分で入れる。
+  - `aws-cli`・`aws-sam-cli`（`unzip`）、`nerd-fonts`・`zig`（`xz-utils`）:
+    イメージのビルドが失敗していた。
+  - `rust`（`gcc`・`libc6-dev`）: `cargo build` が
+    ``linker `cc` not found`` で失敗していた。
+  - `mise`（`libatomic1`）: 最新の LTS を含む Node.js 25 以降のインストールが
+    失敗していた。
+  - `lazygit`（`git`）: `lazygit` が起動しなかった。
+
 ## [0.20.2] - 2026-12-16
 
 ### 追加

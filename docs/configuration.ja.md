@@ -87,7 +87,7 @@ devcontainer = true
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | コンテナ内に作成される Linux ユーザー。ベースイメージの uid 1000 のアカウントの名前 (ubuntu:24.04 の `ubuntu`、node のイメージの `node`) も使える。そのアカウントを置き換える。イメージが別の id で使う名前 (`root`・`daemon`・`users`) ではビルドが止まる。 |
 | `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` | ベースイメージ。DockerHub の **正式名称** をそのまま記述します (`go` ではなく `golang`)。設定ファイルだけ見れば FROM 行が一意に決まり、cocoon 側のエイリアス解決は不要。 |
 | `image_version` | string | プレーンな Docker タグ: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止 | イメージタグ (例: `26.04` / `24-bookworm-slim` / `1.26-bookworm`)。下表は `cocoon init` で提示される推奨候補で、**正しい形式であれば上流レジストリが公開している任意のタグを受理**します。パッチや新マイナーが出た日にすぐ pin できます (例: `1.26.4-bookworm` を cocoon リリースを待たずに使う)。 |
-| `docker_socket` | bool | — | `/var/run/docker.sock` をマウントして docker-in-docker を有効化。`docker-cli` プラグインと併用してコンテナ内にクライアントを用意すること。デフォルト `false`。 |
+| `docker_socket` | bool | — | `/var/run/docker.sock` をマウントして docker-in-docker を有効化。`docker-cli` プラグインと併用してコンテナ内にクライアントを用意すること。コンテナの中から別の cocoon プロジェクトを起動するときは[下の節](#コンテナの中から別のプロジェクトを起動する)を参照。デフォルト `false`。 |
 | `group_add` | `[]string` | 各エントリはグループ名 (`^[a-z_][a-z0-9_-]*\$?$`) または数値 GID | コンテナユーザーが参加する補助グループ (Compose `group_add:`)。ユーザーは数値 `UID:GID` で動くためイメージの `/etc/group` のグループは実行時に適用されず、本フィールドが必要。グループ**名**はイメージの `/etc/group` に既存である必要があるが、数値 GID は対応するエントリ不要。 |
 | `devices` | `[]string` | `HOST:CONTAINER[:rwm]`、両パスとも絶対 | ホストのデバイスをコンテナにマップ (Compose `devices:`)。例: GPU レンダリング用の `/dev/dri`。CDI 構文は非対応。 |
 | `ipc` | string | `none` \| `host` \| `private` \| `shareable` \| `service:<名前>` \| `container:<名前>` | IPC 名前空間モード (Compose `ipc:`)。`host` は大きな共有メモリセグメントを与え、ML 用途でよく必要になる。 |
@@ -133,6 +133,27 @@ image_version = "12"
 # ipc       = "host"
 # gpus      = "all"
 ```
+
+### コンテナの中から別のプロジェクトを起動する
+
+`docker_socket = true` のコンテナの中の `docker compose` は、ホストの Docker デーモンと話し、デーモンはバインドマウントの元をすべて**ホストで**探します。そのため、別の cocoon プロジェクトを中から起動できるのは、**そのプロジェクトのパスがコンテナの中とホストで同じ**ときだけです。違うときは、`docker compose up` が `bind source path does not exist: <パス>` で止まります。
+
+ホストの `/home/alice/work/app` にあるプロジェクトなら、同じく `/home/alice/work` の直下にあるプロジェクトのコンテナから、次の設定で起動します。
+
+```toml
+[workspace]
+mount_root = ".."
+dir = "work"
+
+[container]
+username = "alice"
+docker_socket = true
+```
+
+このとき、[`[home_files]`](#home_files) と [`[[mounts]]`](#mounts) の `~`・`${HOME}` もホストの home を指します。パスを同じにできないとき（ユーザー名が違う、macOS の `/Users/…` の home など）は、ホストから起動してください。
+
+- [`[certificates]`](#certificates) はデーモンではなく `docker compose` 自身が読みます。証明書は、起動に使うコンテナの `~/.cocoon/certs/` に置いてください。
+- cocoon 0.20.2 以前でこの起動をしたことがあると、コンテナの中のパスと同じ場所に、Docker が作った空のディレクトリがホストに残っていることがあります。残っている間は、起動が止まらず、ワークスペースは空のままです。ホストで、そのディレクトリが空であることを確かめて `rmdir` で消してください（root の持ち物なので `sudo` を使う）。
 
 ### `[container.resources]`
 
@@ -733,10 +754,12 @@ files = [".gitconfig", ".claude.json"]
 
 項は [`[[mounts]]`](#mounts) の `target` と同じ決まりに従います。ただしプラグインの volume の代わりにはなりません。volume のディレクトリにファイルは重ねられないので、ディレクトリは `[[mounts]]` で共有してください。
 
-**ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無い状態で `docker compose up` を走らせると Docker が bind source を空ディレクトリとして自動作成してしまうため、2 系統でファイル touch (mode `0600`) を行います:
+**ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次の 2 つが、前もって空のファイルを作ります (mode `0600`):
 
 - `cocoon gen` 自体が `~/<rel>` を idempotent に touch する (既存ファイルは触らず、既存ディレクトリは `rm -rf <path>` を案内するエラーにする、シンボリックリンクは尊重)。
 - 生成された `devcontainer.json` の `initializeCommand` で同等の touch を実行するので、VS Code「Reopen in Container」利用時は `cocoon gen` を別途実行する必要はありません。
+
+どちらも通らないとき（cocoon を入れずに、clone したリポジトリで `./.devcontainer/manage.sh up` を実行するなど）は、誤りに出たファイルを自分で作ってください: `touch ~/.gitconfig`。`.config/gh/hosts.yml` のような項は、先に `mkdir -p ~/.config/gh` を実行します。cocoon 0.20.2 以前では、そこに空の**ディレクトリ**を Docker が作っていました。ひとりでには直らないので、空であることを確かめて `rmdir` で消し（root の持ち物なら `sudo` を使う）、ファイルを作ってください。
 
 **コンテナ内で `cocoon gen` を実行した場合**。`/.dockerenv` を検出した場合、`cocoon gen` は stderr に警告を出した上で処理を続行します。compose のソースは `${HOME:?…}` 形式なので後から `docker compose up` をホストで実行すれば bind 自体は正しく解決されますが、touch はコンテナ内の HOME に対して行われている点に注意してください。`docker compose up` を実行する前に必ずホスト側で `cocoon gen` を実行することを推奨します。
 

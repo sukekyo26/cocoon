@@ -87,7 +87,10 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if opts.check {
 		return checkLock(wctx, log, cat, lockPath, len(requested))
 	}
-	existing := loadExistingLock(lockPath, log, cat)
+	existing, err := loadExistingLock(lockPath, log, cat)
+	if err != nil {
+		return err
+	}
 	lock, err := buildLock(ctx, requested, existing, opts.upgrade, log, cat)
 	if err != nil {
 		return err
@@ -102,18 +105,17 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 // loadExistingLock returns the current lock for reuse, with "no lock yet" as a
 // nil, non-error state. `cocoon lock` owns and fully rewrites the file, so a
 // malformed existing lock warns and regenerates from scratch (nil) rather than
-// refusing to run over a corrupt file.
-func loadExistingLock(path string, log *logx.Logger, cat *i18n.Catalog) *lockfile.Lock {
-	l, err := lockfile.Load(path)
-	switch {
-	case err == nil:
-		return l
-	case lockfile.IsNotExist(err):
-		return nil
-	default:
-		log.Warn(cat.Msg("lock_ignoring_malformed", path, err))
-		return nil
+// refusing to run over a corrupt file. One that cannot be read or that a newer
+// cocoon wrote is not known to be corrupt, so it stops the command instead.
+func loadExistingLock(path string, log *logx.Logger, cat *i18n.Catalog) (*lockfile.Lock, error) {
+	l, malformed, err := generatecli.ReadLock(path)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // ReadLock attaches the error class
 	}
+	if malformed != nil {
+		log.Warn(cat.Msg("lock_ignoring_malformed", path, malformed))
+	}
+	return l, nil
 }
 
 func resolveWorkspace(flag string) (string, error) {

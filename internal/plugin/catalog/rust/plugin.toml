@@ -4,6 +4,10 @@ description = "Rust toolchain via rustup — cargo, clippy, rustfmt"
 url = "https://github.com/rust-lang/rustup"
 default = false
 
+[apt]
+# rustc links through cc and needs the C library's startup files.
+packages = ["gcc", "libc6-dev"]
+
 [install]
 requires_root = false
 path = ["/home/${USERNAME}/.cargo/bin"]

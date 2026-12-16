@@ -160,7 +160,15 @@ func TestWorkspaceBindMount(t *testing.T) {
 				Container: config.ContainerSpec{ServiceName: tc.svcName, Username: "u"},
 			}
 			ctx := &generate.WorkspaceContext{WS: ws}
-			if got := workspaceBindMount(ctx); got != tc.want {
+			var m struct {
+				Source      string `yaml:"source"`
+				Target      string `yaml:"target"`
+				Consistency string `yaml:"consistency"`
+			}
+			if err := workspaceBindMount(ctx).Decode(&m); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if got := m.Source + ":" + m.Target + ":" + m.Consistency; got != tc.want {
 				t.Errorf("workspaceBindMount = %q, want %q", got, tc.want)
 			}
 		})
