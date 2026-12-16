@@ -133,7 +133,7 @@ func (l *Lock) Find(id string) (LockPlugin, bool) {
 // via fs.ErrNotExist (callers treat that as "no lock") rather than a parse
 // error; all other failures are returned.
 func Load(path string) (*Lock, error) {
-	data, err := os.ReadFile(path) //nolint:gosec // path provided by trusted caller
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, config.WrapIO(path, err) //nolint:wrapcheck // WrapIO is the shared path-wrapping helper.
 	}

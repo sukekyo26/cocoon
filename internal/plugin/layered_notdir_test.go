@@ -259,7 +259,7 @@ func emptyFile(t *testing.T, layerDir, _, id string) {
 
 func mkdir(t *testing.T, dir string) {
 	t.Helper()
-	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // test fixture directory
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -271,7 +271,7 @@ func chmod(t *testing.T, dir string, mode os.FileMode) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // restore so the temp dir can be removed
+		if err := os.Chmod(dir, 0o755); err != nil {
 			t.Error(err)
 		}
 	})

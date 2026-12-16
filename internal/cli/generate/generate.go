@@ -96,7 +96,6 @@ func LoadWorkspaceContext(wsPath string) (*generate.WorkspaceContext, error) {
 	// loader fills, so DrainWarnings surfaces them.
 	sink := warn.New()
 	layered.LogOverrides(sink)
-	//nolint:wrapcheck // LoadContext already wraps failures in clihelpers.ErrFailure.
 	return LoadContext(wsPath, layered, "", sink)
 }
 

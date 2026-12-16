@@ -19,7 +19,6 @@ import (
 // runInit tests cannot use t.Parallel() because t.Chdir mutates process
 // cwd; running them in parallel would race on os.Getwd inside runInit.
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_YesWritesWorkspaceToml(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -54,8 +53,6 @@ func TestRunInit_YesWritesWorkspaceToml(t *testing.T) {
 // TestRunInit_NextStepsStartWithManageScript pins that init points at
 // manage.sh up, which passes the .env project name with -p, rather than a bare
 // docker compose that a COMPOSE_PROJECT_NAME in the shell would retarget.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(t.TempDir())
@@ -77,8 +74,6 @@ func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
 
 // TestRunInit_NextStepsFromDotCocoon pins that init run inside .cocoon/ names
 // the manage.sh that `cocoon gen` writes under the project root.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
 	for _, lang := range []string{"en", "ja"} {
 		t.Run(lang, func(t *testing.T) {
@@ -88,7 +83,7 @@ func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
 				t.Fatal(err)
 			}
 			dot := filepath.Join(root, ".cocoon")
-			if err := os.Mkdir(dot, 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.Mkdir(dot, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Chdir(dot)
@@ -107,7 +102,6 @@ func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -137,7 +131,6 @@ func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_YesRejectsMissingServiceName(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -154,7 +147,6 @@ func TestRunInit_YesRejectsMissingServiceName(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_YesRejectsMissingUsername(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -168,7 +160,6 @@ func TestRunInit_YesRejectsMissingUsername(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_RefusesOverwriteWithoutForce(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -190,7 +181,6 @@ func TestRunInit_RefusesOverwriteWithoutForce(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_ForceOverwrites(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -218,8 +208,6 @@ func TestRunInit_ForceOverwrites(t *testing.T) {
 // guard looks only at cocoon.toml: a bare workspace.toml (the supported
 // fallback name, which may belong to a different tool) does not block init,
 // and is left untouched while cocoon.toml is created beside it.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_ProceedsWhenLegacyWorkspaceTomlExists(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -249,7 +237,6 @@ func TestRunInit_ProceedsWhenLegacyWorkspaceTomlExists(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_DevcontainerConflict(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -264,7 +251,6 @@ func TestRunInit_DevcontainerConflict(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_CertificatesConflict(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -328,7 +314,6 @@ func TestSeedSudoPasswordEnvLocal(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_SudoInvalid(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -345,8 +330,6 @@ func TestRunInit_SudoInvalid(t *testing.T) {
 
 // TestRunInit_ImagePathFixConflict pins the mutual-exclusion check on
 // --image-path-fix / --no-image-path-fix at the cobra wiring layer.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_ImagePathFixConflict(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -366,8 +349,6 @@ func TestRunInit_ImagePathFixConflict(t *testing.T) {
 // flag-against-ubuntu gate fires at the CLI layer, so a script that
 // misses the image guard fails fast instead of writing an inconsistent
 // cocoon.toml.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_ImagePathFixFlagAgainstNonLanguageImage(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -388,8 +369,6 @@ func TestRunInit_ImagePathFixFlagAgainstNonLanguageImage(t *testing.T) {
 // commented template. Both branches sit through the same renderer so
 // this protects against regressions where the toggle desyncs from the
 // emit path.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_CertificatesFlag(t *testing.T) {
 	pinEnglish(t)
 
@@ -468,8 +447,6 @@ func TestRunInit_CertificatesFlag(t *testing.T) {
 // commented template, and the default (nopasswd) leaves both commented. All
 // branches go through the same renderer, so this guards the selection from
 // desyncing from the emit path.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_SudoFlag(t *testing.T) {
 	pinEnglish(t)
 
@@ -559,7 +536,6 @@ func TestRunInit_SudoFlag(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PluginsFlagWritesEnable(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -584,7 +560,6 @@ func TestRunInit_PluginsFlagWritesEnable(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PluginsFlagRejectsUnknown(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -603,7 +578,6 @@ func TestRunInit_PluginsFlagRejectsUnknown(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_YesNoDefaultPlugins(t *testing.T) {
 	// `--yes` with no --plugins falls back to defaultPluginIDs(); the
 	// embedded catalog ships no `default = true` plugin, so the generated
@@ -627,7 +601,6 @@ func TestRunInit_YesNoDefaultPlugins(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PluginVersionsFlagWritesConstraintLines(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -659,7 +632,6 @@ func TestRunInit_PluginVersionsFlagWritesConstraintLines(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PluginVersionsRejectsUnknownPlugin(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -675,7 +647,6 @@ func TestRunInit_PluginVersionsRejectsUnknownPlugin(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PluginVersionsRejectsNonVersionCapable(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -691,7 +662,6 @@ func TestRunInit_PluginVersionsRejectsNonVersionCapable(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PluginVersionsRejectsMissingFromEnable(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -707,7 +677,6 @@ func TestRunInit_PluginVersionsRejectsMissingFromEnable(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_ShellFlagWritesContainerShell(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -730,7 +699,6 @@ func TestRunInit_ShellFlagWritesContainerShell(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_ShellFlagRejectsInvalid(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -744,7 +712,6 @@ func TestRunInit_ShellFlagRejectsInvalid(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_DefaultsShellToBash(t *testing.T) {
 	// `--yes` without --shell should bake the bash default into the
 	// generated `[container.shell]` block, mirroring the other defaults
@@ -767,7 +734,6 @@ func TestRunInit_DefaultsShellToBash(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_AliasBundlesFlagWritesShellAliases(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -799,7 +765,6 @@ func TestRunInit_AliasBundlesFlagWritesShellAliases(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NoAliasBundles_OmitsAliasesLine(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -818,7 +783,6 @@ func TestRunInit_NoAliasBundles_OmitsAliasesLine(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_AliasBundlesFlagRejectsUnknown(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -833,7 +797,6 @@ func TestRunInit_AliasBundlesFlagRejectsUnknown(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PortsFlagWritesActiveBlock(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -867,7 +830,6 @@ func TestRunInit_PortsFlagWritesActiveBlock(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NoPorts_EmitsCommentedTemplate(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -895,7 +857,6 @@ func TestRunInit_NoPorts_EmitsCommentedTemplate(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_PortsFlagRejectsInvalid(t *testing.T) {
 	pinEnglish(t)
 	cases := []struct {
@@ -931,7 +892,6 @@ func nodeInitArgs(extra ...string) []string {
 	}, extra...)
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NodeImageWritesNpmrcSkel(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -957,7 +917,6 @@ func TestRunInit_NodeImageWritesNpmrcSkel(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NoImagePathFixWritesNoNpmrcSkel(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -984,7 +943,6 @@ func writeSkelFixture(t *testing.T, work, content string) string {
 	return p
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NpmrcSkelSameContentIsKept(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -1007,8 +965,6 @@ func TestRunInit_NpmrcSkelSameContentIsKept(t *testing.T) {
 
 // A skel file with other content stops init before cocoon.toml is written,
 // so the rerun with --force is not refused for the cocoon.toml init made.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NpmrcSkelOtherContentRefusedBeforeCocoonToml(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -1036,7 +992,6 @@ func TestRunInit_NpmrcSkelOtherContentRefusedBeforeCocoonToml(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Chdir
 func TestRunInit_NpmrcSkelOtherContentForceOverwrites(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -1058,7 +1013,7 @@ func TestRunInit_NpmrcSkelOtherContentForceOverwrites(t *testing.T) {
 
 func writeFileT(t *testing.T, p, body string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -1068,7 +1023,7 @@ func writeFileT(t *testing.T, p, body string) {
 
 func readFileT(t *testing.T, p string) string {
 	t.Helper()
-	body, err := os.ReadFile(p) //nolint:gosec // under t.TempDir
+	body, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatalf("read %s: %v", p, err)
 	}
@@ -1082,8 +1037,6 @@ func readFileT(t *testing.T, p string) string {
 // stay unchanged unless rewritten, no other config file appears, and nothing
 // (not even the skel) is written on a refusal, so Discover never ends up with
 // two config files after init.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_ConfigTable(t *testing.T) {
 	const (
 		rc = "cocoon.toml"
@@ -1132,13 +1085,13 @@ func TestRunInit_ConfigTable(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			pinEnglish(t)
 			root := t.TempDir()
-			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			seeded := map[string]bool{}
 			for _, s := range tc.seed {
 				if strings.HasSuffix(s, "/") {
-					if err := os.MkdirAll(filepath.Join(root, s), 0o755); err != nil { //nolint:gosec // under t.TempDir
+					if err := os.MkdirAll(filepath.Join(root, s), 0o755); err != nil {
 						t.Fatal(err)
 					}
 					continue
@@ -1174,7 +1127,7 @@ func TestRunInit_ConfigTable(t *testing.T) {
 			}
 			for _, rel := range []string{rc, rw, dc, dw} {
 				p := filepath.Join(root, rel)
-				body, readErr := os.ReadFile(p) //nolint:gosec // under t.TempDir
+				body, readErr := os.ReadFile(p)
 				switch {
 				case rel == tc.want.write:
 					if !strings.Contains(string(body), `service_name = "newapp"`) {
@@ -1223,13 +1176,11 @@ func TestSeedSudoPasswordIfRequested_DotCocoonRoot(t *testing.T) {
 // directory named .cocoon writes the config there and the skel file relative
 // to the project root (<root>/.cocoon/skel/npmrc, where gen's build context
 // reads it), not under .cocoon/.cocoon/.
-//
-//nolint:paralleltest // t.Chdir
 func TestRunInit_InDotCocoonWritesSkelUnderRoot(t *testing.T) {
 	pinEnglish(t)
 	root := t.TempDir()
 	dotDir := filepath.Join(root, ".cocoon")
-	if err := os.MkdirAll(dotDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(dotDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dotDir)

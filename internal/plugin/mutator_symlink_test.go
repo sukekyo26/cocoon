@@ -51,7 +51,7 @@ func assertLink(t *testing.T, link, want string) {
 
 func assertFile(t *testing.T, path, want string) {
 	t.Helper()
-	got, err := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,11 +143,11 @@ func TestUpsertPinSymlinkTargetDirNotWritable(t *testing.T) {
 	realDir, wsDir := symlinkDirs(t)
 	path := filepath.Join(wsDir, "cocoon.toml")
 	mustSymlink(t, "../real/c.toml", path)
-	if err := os.Chmod(realDir, 0o500); err != nil { //nolint:gosec // a directory needs its x bit.
+	if err := os.Chmod(realDir, 0o500); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := os.Chmod(realDir, 0o700); err != nil { //nolint:gosec // restore so TempDir can clean up.
+		if err := os.Chmod(realDir, 0o700); err != nil {
 			t.Error(err)
 		}
 	})

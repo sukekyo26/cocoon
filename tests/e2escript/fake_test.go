@@ -12,7 +12,7 @@ import (
 // for writing: the child inherits the write fd until its exec, and running
 // the fake meanwhile fails with "text file busy". Start returns only after
 // the child's exec, so holding the read lock across Start is enough.
-var forkMu sync.RWMutex //nolint:gochecknoglobals // shared by the package's parallel tests
+var forkMu sync.RWMutex
 
 // writeFake writes an executable fake command at path.
 func writeFake(t *testing.T, path, body string) {

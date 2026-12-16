@@ -17,8 +17,6 @@ import (
 const sudoChoiceNone = "none"
 
 // sudoChoices lists the three init-level sudo selections in prompt order.
-//
-//nolint:gochecknoglobals // small fixed choice list, file-scoped by design.
 var sudoChoices = []string{config.SudoModeNoPasswd, config.SudoModePassword, sudoChoiceNone}
 
 type initFlags struct {

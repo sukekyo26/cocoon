@@ -126,7 +126,7 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 		log.Info(cat.Msg("selfupdate_newer_available", latest))
 		// Cancel before os.Exit (gocritic exitAfterDefer).
 		cancel()
-		osExit(ExitNewerAvailable) //nolint:gocritic // cancel() above runs the only pending defer.
+		osExit(ExitNewerAvailable)
 		return nil
 	}
 
@@ -205,7 +205,7 @@ func downloadFile(ctx context.Context, url, dst string) error {
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("%w: download %s: %s", release.ErrHTTPStatus, url, resp.Status)
 	}
-	f, err := os.Create(dst) //nolint:gosec // dst is mktemp-d temporary path.
+	f, err := os.Create(dst)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dst, err)
 	}
@@ -217,7 +217,7 @@ func downloadFile(ctx context.Context, url, dst string) error {
 }
 
 func readChecksum(sumsPath, asset string) (string, error) {
-	data, err := os.ReadFile(sumsPath) //nolint:gosec // sumsPath is mktemp-d temporary path.
+	data, err := os.ReadFile(sumsPath)
 	if err != nil {
 		return "", fmt.Errorf("read SHA256SUMS: %w", err)
 	}
@@ -234,7 +234,7 @@ func readChecksum(sumsPath, asset string) (string, error) {
 }
 
 func sha256File(path string) (string, error) {
-	f, err := os.Open(path) //nolint:gosec // path is mktemp-d temporary asset.
+	f, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("open %s: %w", path, err)
 	}
@@ -296,13 +296,13 @@ func atomicReplace(src, dst string) error {
 	if err := renameFn(src, dst); err == nil {
 		return nil
 	}
-	in, err := os.Open(src) //nolint:gosec // src is mktemp-d temporary path.
+	in, err := os.Open(src)
 	if err != nil {
 		return fmt.Errorf("open src: %w", err)
 	}
 	defer func() { _ = in.Close() }()
 	tmp := dst + ".cocoon-update.tmp"
-	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755) //nolint:gosec
+	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", tmp, err)
 	}

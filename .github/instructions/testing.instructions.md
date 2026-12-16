@@ -47,7 +47,7 @@ golden が全て同じ shape（末尾改行あり・middle に空行 1 個など
 新規 / 改修の flag・subcommand には `runCmd(t, ...)` 経由の test を最低 1 ケース。unit だけでは `cmd.Flags().Changed`、`SilenceUsage`、stdout/stderr 配線のバグを拾えない。
 
 - `withIsolatedHome(t)` で `~/.cocoon/` を tempdir 隔離（`t.Setenv("HOME", ...)`）
-- `t.Chdir(dir)` で `config.Discover` を制御（要 `//nolint:paralleltest`）
+- `t.Chdir(dir)` で `config.Discover` を制御
 - 失敗ケースは `errors.Is` で class を assert + stderr / `err.Error()` を `strings.Contains` で確認
 
 参考: `internal/cli/plugin/pin_test.go`（7 シナリオ）。
@@ -57,7 +57,7 @@ golden が全て同じ shape（末尾改行あり・middle に空行 1 個など
 - **Table-driven + sub-test**: `for _, tc := range cases { t.Run(tc.name, func(t *testing.T) { t.Parallel(); ... }) }`
 - **Golden file**: `flag.Bool("update-golden", false, ...)` で再生成可能に。CI は未指定で diff。`internal/plugin/mutator_test.go` 参照
 - **Sentinel error 公開**: `var ErrXxx = errors.New(...)` を export、test は `errors.Is` で照合（`errors.New` の inline 比較禁止）
-- **`t.Parallel` 既定**: FS 独立 test は冒頭で呼ぶ。`t.Chdir` / `t.Setenv` 利用時は `//nolint:paralleltest // <理由>` で抑制
+- **`t.Parallel` 既定**: FS 独立 test は冒頭で呼ぶ。`t.Chdir` / `t.Setenv` 利用時は呼ばない。lint の paralleltest が鳴ったときだけ `//nolint:paralleltest // <理由>` で抑制
 - **Shape 多様化**: golden 作成時は「末尾改行あり / なし」「空 / 1 行 / 複数行」「セクション直前がコメント / 空行 / なし」など最低 2 軸を変えて混ぜる
 
 ## アンチパターン

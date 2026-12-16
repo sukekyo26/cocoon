@@ -119,7 +119,7 @@ func (t *rewritingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	clone.URL.Scheme = "http"
 	clone.URL.Host = trimScheme(t.host)
 	clone.Host = clone.URL.Host
-	return t.base.RoundTrip(clone) //nolint:wrapcheck // test transport
+	return t.base.RoundTrip(clone)
 }
 
 func trimScheme(u string) string {

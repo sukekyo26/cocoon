@@ -111,8 +111,6 @@ var baseInteractiveArgs = []string{
 // -> runSingleFieldForm -> huh accessible -> selectOrInputField.RunAccessible
 // -> renderWorkspaceToml -> os.WriteFile. The image-version prompt comes
 // first, the `go` plugin-version prompt second.
-//
-//nolint:paralleltest // os.Stdin/os.Stdout/TERM and t.Chdir are process-global.
 func TestRunInit_InteractiveSelectOrInput(t *testing.T) {
 	// The version is pinned inline in the enable array: an unpinned `go` (the
 	// user kept LATEST, or stdin EOF'd) is the bare element `"go"`, while a

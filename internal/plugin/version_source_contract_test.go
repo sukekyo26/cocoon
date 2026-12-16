@@ -22,8 +22,6 @@ import (
 // latest at build time, non-reproducibly (warned by UnlockedLatestPlugins).
 // Their install scripts must resolve the latest from an empty $PIN. Pin an
 // exact version to make them reproducible.
-//
-//nolint:gochecknoglobals // pin-down allowlist for the coverage contract.
 var sourcelessPlugins = map[string]bool{
 	"aws-cli":        true,
 	"android-sdk":    true,
@@ -49,7 +47,7 @@ func TestCatalog_VersionSourceCoverage(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join("catalog", id, "plugin.toml")
-			data, rerr := os.ReadFile(path) //nolint:gosec // catalog file
+			data, rerr := os.ReadFile(path)
 			require.NoError(t, rerr)
 			// Strict-decode exactly as production plugin loading does
 			// (config.StrictUnmarshal rejects unknown fields), so a misspelled

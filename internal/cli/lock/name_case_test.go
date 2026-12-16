@@ -14,15 +14,13 @@ import (
 // TestLock_CheckRefusesNameCase pins that lock --check reports a cocoon.lock
 // whose [[plugins]] is spelled [[Plugins]] as malformed, naming the fix,
 // instead of reading it as the same table.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_CheckRefusesNameCase(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
 	swapFetcher(t, demoFetcher())
 	_, err := runLockCmd(t)
 	require.NoError(t, err)
-	body, err := os.ReadFile(lockPath) //nolint:gosec // test path under t.TempDir
+	body, err := os.ReadFile(lockPath)
 	require.NoError(t, err)
 	require.Contains(t, string(body), "[[plugins]]")
 	//nolint:gosec // test path under t.TempDir

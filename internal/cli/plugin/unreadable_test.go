@@ -16,7 +16,7 @@ func breakPlugin(t *testing.T, dir, how string) {
 	t.Helper()
 	tomlPath := filepath.Join(dir, "plugin.toml")
 	mkdir := func(p string) {
-		if err := os.MkdirAll(p, 0o755); err != nil { //nolint:gosec // under t.TempDir
+		if err := os.MkdirAll(p, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -51,7 +51,7 @@ func breakPlugin(t *testing.T, dir, how string) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // lets t.TempDir remove it
+			if err := os.Chmod(dir, 0o700); err != nil {
 				t.Error(err)
 			}
 		})
@@ -64,8 +64,6 @@ func breakPlugin(t *testing.T, dir, how string) {
 // plugin cannot be loaded, that show and pin fail naming the path on disk and
 // never advise on [plugins].enable, and that list keeps one line for the plugin,
 // in the user's language, that points at show.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginShowPinList_UnloadablePlugin(t *testing.T) {
 	cases := []struct {
 		how  string

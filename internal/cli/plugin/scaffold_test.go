@@ -23,7 +23,7 @@ func runCmd(t *testing.T, args ...string) (string, string, error) {
 
 func mustRead(t *testing.T, path string) string {
 	t.Helper()
-	b, err := os.ReadFile(path) //nolint:gosec // test fixture path
+	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
@@ -122,8 +122,6 @@ func TestScaffoldRejectsInvalidID(t *testing.T) {
 // `cocoon plugin scaffold <id>` without --plugins-dir lands the new plugin at
 // <workspace>/.cocoon/plugins/<id>/. Locks the BREAKING default change so a
 // future refactor that re-introduces ./plugins/<id>/ is caught.
-//
-//nolint:paralleltest // t.Chdir mutates process-wide state; cannot run in parallel.
 func TestScaffoldAutoDiscoversWorkspace(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "workspace.toml"), []byte("[plugins]\nenable = []\n"), 0o600); err != nil {
@@ -155,8 +153,6 @@ func TestScaffoldAutoDiscoversWorkspace(t *testing.T) {
 // cwd, scaffold must surface an actionable error instead of silently writing
 // to ./plugins/<id>/. Regression guard for the v0.1.0 default that left
 // stray plugins directories at the cocoon repo root.
-//
-//nolint:paralleltest // t.Chdir mutates process-wide state; cannot run in parallel.
 func TestScaffoldRequiresPluginsDirOrWorkspace(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)

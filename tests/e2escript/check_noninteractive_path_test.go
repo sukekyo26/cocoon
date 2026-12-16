@@ -41,7 +41,7 @@ func runNonInteractivePathCheck(t *testing.T, baseDirs, imageDirs, loginPath, cP
 	if baseDirs != "" {
 		args = append(args, fakes+":"+baseDirs)
 	}
-	cmd := exec.CommandContext(t.Context(), bashPath, args...) //nolint:gosec // repo-internal script
+	cmd := exec.CommandContext(t.Context(), bashPath, args...)
 	cmd.Env = []string{"PATH=" + fakes + ":" + imageDirs}
 	cmd.Stdin = strings.NewReader("")
 	outB, err := combinedOutput(cmd)

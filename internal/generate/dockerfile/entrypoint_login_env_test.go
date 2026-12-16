@@ -59,7 +59,7 @@ func wantLoginEnv(extra map[string]string) map[string]string {
 
 func readNulPairs(t *testing.T, p string) map[string]string {
 	t.Helper()
-	b, err := os.ReadFile(p) //nolint:gosec // p is under t.TempDir
+	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,7 @@ func installScriptCorpus(t *testing.T, dir, id string) string {
 	sort.Strings(matches)
 	var b strings.Builder
 	for _, m := range matches {
-		body, rerr := os.ReadFile(m) //nolint:gosec // catalog file
+		body, rerr := os.ReadFile(m)
 		if rerr != nil {
 			t.Fatalf("read %s: %v", m, rerr)
 		}
@@ -586,7 +586,7 @@ func checkSkipMatchesUpstreamChecksum(t *testing.T, dir string, p *plugin.Plugin
 		if name == "installer" || name == "apt" {
 			continue
 		}
-		body, err := os.ReadFile(filepath.Join(dir, "install."+name+".sh")) //nolint:gosec // catalog file
+		body, err := os.ReadFile(filepath.Join(dir, "install."+name+".sh"))
 		if err != nil {
 			t.Fatalf("read install.%s.sh: %v", name, err)
 		}
@@ -845,7 +845,7 @@ func TestCatalogScriptsReadOwnArchChecksum(t *testing.T) {
 		t.Fatal("no catalog install scripts found")
 	}
 	for _, path := range scripts {
-		body, err := os.ReadFile(path) //nolint:gosec // catalog file
+		body, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)
 		}
