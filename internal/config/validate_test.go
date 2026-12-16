@@ -57,6 +57,25 @@ func TestValidate_ContainerInvalidServiceName(t *testing.T) {
 	require.Contains(t, v.Errors[0].Localize(i18n.English()), "service_name does not match")
 }
 
+func TestValidate_ServiceNameLength(t *testing.T) {
+	t.Parallel()
+	load := func(name string) error {
+		return loadWS(t, strings.ReplaceAll(minimalWorkspace(), `service_name = "dev"`, `service_name = "`+name+`"`))
+	}
+	var v *config.ValidationError
+	require.ErrorAs(t, load("s"), &v)
+	require.Contains(t, v.Errors[0].Localize(i18n.English()), "use 2 or more characters")
+	for _, name := range []string{"sv", "s1", "s-", "s_"} {
+		require.NoError(t, load(name), name)
+	}
+}
+
+// A sidecar gets no container_name, so compose accepts a one-character name.
+func TestValidate_OneCharacterSidecarName(t *testing.T) {
+	t.Parallel()
+	require.NoError(t, loadWS(t, minimalWorkspace()+"\n[services.d]\nimage = \"redis:7\"\n"))
+}
+
 // TestValidate_LegacyOsRejected pins the migration error message so the
 // rewrite snippet does not silently regress. A workspace.toml that still
 // uses the pre-v0.3 `os = "..." / os_version = "..."` fields must emit a

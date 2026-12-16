@@ -15,7 +15,7 @@ var messagesEN_init = map[string]string{
 	// init prompts
 	"init_prompt_service_name":          "Service name",
 	"init_desc_service_name":            "Compose service name (e.g. \"my-api\").",
-	"init_err_service_name_fmt":         "must start with a lowercase letter; only lowercase letters, digits, _ and - allowed",
+	"init_err_service_name_fmt":         "must be 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - allowed",
 	"init_prompt_username":              "Username",
 	"init_desc_username":                "In-container user account (e.g. \"dev\").",
 	"init_err_username_fmt":             "must start with a lowercase letter or _; only lowercase letters, digits, _ and - allowed",
@@ -187,7 +187,7 @@ var messagesJA_init = map[string]string{
 	// init prompts
 	"init_prompt_service_name":          "サービス名",
 	"init_desc_service_name":            "Compose のサービス名 (例: \"my-api\")。",
-	"init_err_service_name_fmt":         "英小文字で始め、英小文字・数字・_・- のみ使用可です",
+	"init_err_service_name_fmt":         "2 文字以上で、英小文字で始め、英小文字・数字・_・- のみ使用可です",
 	"init_prompt_username":              "ユーザー名",
 	"init_desc_username":                "コンテナ内ユーザーのアカウント名 (例: \"dev\")。",
 	"init_err_username_fmt":             "英小文字または _ で始め、英小文字・数字・_・- のみ使用可です",

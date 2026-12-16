@@ -323,6 +323,7 @@ Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
 - `--write` は cwd から設定ファイルを発見できる必要がある。`--write` 無しなら id 検証用に LayeredFS を解決するだけなので、どこからでも動く。
 - `--write` は設定ファイルを `cocoon gen` と同じく読む。gen が読めないとき (TOML として読めない、未知のテーブルやキー、型の誤った値、`[plugins.versions]` や最上位の `[shell]` のような廃止したセクション) は、gen と同じ誤りで止まり、ファイルは変えない。`[plugins.versions]` なら、まず各 pin を `[plugins].enable` 配列へ移し — `go = { pin = "1.23.4" }` のようなインラインテーブル pin を要素 `"go=1.23.4"` にしてセクションを消す — 再実行する。gen の後の検査だけが断る値 (空の `username`、`enable` の版の範囲指定) では `--write` は止まらない。
 - `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー) のときと、`enable` に同じ id が 2 回あるときは、どのキーを何行目でどの形に書き直せばよいかを言って usage error で止まり、ファイルは変えない。
+- 設定ファイルがシンボリックリンクなら、`--write` はリンク先のファイルを書き換え、リンクは残す。リンク先のディレクトリに書けなければ止まり、何も変えない。
 
 ### `cocoon plugin scaffold <id>`
 

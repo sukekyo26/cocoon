@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 
@@ -47,7 +48,8 @@ var ErrPinWriteVerify = errors.New(
 // the same *config.ValidationError gen gives. [plugins] and [plugins.methods]
 // must each be written as a table header ([plugins], [plugins.methods]); any
 // other form returns ErrPinUnsupportedForm. The result is read back before it
-// is written (ErrPinWriteVerify). In every error case the file is not
+// is written (ErrPinWriteVerify). When path is a symlink, the file it leads to
+// is rewritten and the symlink is kept. In every error case the file is not
 // modified.
 func UpsertPinAndMethod(path, id, spec, method string) error {
 	if id == "" {
@@ -72,7 +74,12 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	if err != nil {
 		return err
 	}
-	if err := fsx.AtomicWriteFile(path, out, info.Mode().Perm()); err != nil {
+	// AtomicWriteFile replaces a symlink with a regular file; pass the file itself.
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return fmt.Errorf("resolve %s: %w", path, err)
+	}
+	if err := fsx.AtomicWriteFile(target, out, info.Mode().Perm()); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil

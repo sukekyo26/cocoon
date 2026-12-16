@@ -11,8 +11,13 @@ import (
 	"strings"
 )
 
+// ServiceNamePattern is the shape of `[container] service_name`. Two characters
+// at least: it becomes the compose container_name, which compose refuses at one.
+const ServiceNamePattern = `^[a-z][a-z0-9_-]+$`
+
 var (
-	rxServiceName  = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+	rxServiceName  = regexp.MustCompile(ServiceNamePattern)
+	rxSidecarName  = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxUsername     = regexp.MustCompile(`^[a-z_][a-z0-9_-]*$`)
 	rxPluginID     = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	rxPluginMethod = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
@@ -1272,8 +1277,8 @@ func (w *Workspace) validateServices(a *Accumulator) {
 	}
 	for name, spec := range w.Services {
 		scope := a.At("services", name)
-		if !rxServiceName.MatchString(name) {
-			a.AddCode("err_field_service_name_pattern_services", []any{rxServiceName.String()}, "services", name)
+		if !rxSidecarName.MatchString(name) {
+			a.AddCode("err_field_service_name_pattern_services", []any{rxSidecarName.String()}, "services", name)
 		}
 		if spec.Image == "" {
 			scope.AddCode("err_field_image_empty", nil, "image")

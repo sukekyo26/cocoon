@@ -177,7 +177,7 @@ func TestRunInit_RefusesOverwriteWithoutForce(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("expected ErrUsage for existing file, got %v", err)
 	}
@@ -256,7 +256,7 @@ func TestRunInit_DevcontainerConflict(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--devcontainer", "--no-devcontainer",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -271,7 +271,7 @@ func TestRunInit_CertificatesConflict(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--certificates", "--no-certificates",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -335,7 +335,7 @@ func TestRunInit_SudoInvalid(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--sudo", "bogus",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -353,7 +353,7 @@ func TestRunInit_ImagePathFixConflict(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--image", "node",
 		"--image-path-fix", "--no-image-path-fix",
 	})
@@ -374,7 +374,7 @@ func TestRunInit_ImagePathFixFlagAgainstNonLanguageImage(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--image", "ubuntu", "--image-version", "22.04",
 		"--image-path-fix",
 	})
@@ -592,7 +592,7 @@ func TestRunInit_PluginsFlagRejectsUnknown(t *testing.T) {
 
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "does-not-exist",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -613,7 +613,7 @@ func TestRunInit_YesNoDefaultPlugins(t *testing.T) {
 	t.Chdir(work)
 
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -666,7 +666,7 @@ func TestRunInit_PluginVersionsRejectsUnknownPlugin(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "go",
 		"--plugin-versions", "does-not-exist=1.0",
 	})
@@ -682,7 +682,7 @@ func TestRunInit_PluginVersionsRejectsNonVersionCapable(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "docker-cli",
 		"--plugin-versions", "docker-cli=1.0",
 	})
@@ -698,7 +698,7 @@ func TestRunInit_PluginVersionsRejectsMissingFromEnable(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--plugins", "uv",
 		"--plugin-versions", "go=1.23.4",
 	})
@@ -715,7 +715,7 @@ func TestRunInit_ShellFlagWritesContainerShell(t *testing.T) {
 
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y", "--shell", "fish",
+		"--yes", "--service-name", "svc", "--username", "y", "--shell", "fish",
 	})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --shell fish: %v", err)
@@ -737,7 +737,7 @@ func TestRunInit_ShellFlagRejectsInvalid(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y", "--shell", "csh",
+		"--yes", "--service-name", "svc", "--username", "y", "--shell", "csh",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("--shell csh should be ErrUsage, got %v", err)
@@ -753,7 +753,7 @@ func TestRunInit_DefaultsShellToBash(t *testing.T) {
 	work := t.TempDir()
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -774,7 +774,7 @@ func TestRunInit_AliasBundlesFlagWritesShellAliases(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--alias-bundles", "git,ls",
 	})
 	if err := cmd.Execute(); err != nil {
@@ -805,7 +805,7 @@ func TestRunInit_NoAliasBundles_OmitsAliasesLine(t *testing.T) {
 	work := t.TempDir()
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -825,7 +825,7 @@ func TestRunInit_AliasBundlesFlagRejectsUnknown(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--alias-bundles", "k8s",
 	})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
@@ -840,7 +840,7 @@ func TestRunInit_PortsFlagWritesActiveBlock(t *testing.T) {
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "x", "--username", "y",
+		"--yes", "--service-name", "svc", "--username", "y",
 		"--ports", "3000:3000,5432:5432",
 	})
 	if err := cmd.Execute(); err != nil {
@@ -873,7 +873,7 @@ func TestRunInit_NoPorts_EmitsCommentedTemplate(t *testing.T) {
 	work := t.TempDir()
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"--yes", "--service-name", "x", "--username", "y"})
+	cmd.SetArgs([]string{"--yes", "--service-name", "svc", "--username", "y"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
 	}
@@ -913,7 +913,7 @@ func TestRunInit_PortsFlagRejectsInvalid(t *testing.T) {
 			t.Chdir(work)
 			cmd := NewCommand(io.Discard, io.Discard)
 			cmd.SetArgs([]string{
-				"--yes", "--service-name", "x", "--username", "y",
+				"--yes", "--service-name", "svc", "--username", "y",
 				"--ports", tc.flag,
 			})
 			if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {

@@ -100,6 +100,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   starting with `./` inside the current directory and absolute outside it,
   quoted for the shell when needed.
 
+- Fix `cocoon plugin pin --write` replacing a symlinked config file with a
+  regular file and leaving the file it led to without the pin. It now rewrites
+  that file and keeps the symlink. When that file's directory is not writable
+  it stops with exit 1 and changes nothing.
+
 - Generate from a config file in `.cocoon/` (`.cocoon/cocoon.toml` or
   `.cocoon/workspace.toml`) exactly what the same file in the project root
   generates. `.devcontainer/` and the `.code-workspace` used to land in
@@ -120,6 +125,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   `myapp`). A name that already worked is unchanged. When nothing is left
   (a name of only Japanese letters, `...`), `cocoon gen` stops before
   writing and asks to rename the directory.
+
+- Fix `cocoon gen` and `cocoon init` accepting a one-character
+  `[container] service_name` such as `s`, which Docker Compose then refused
+  as a `container_name`. Both now stop before writing, and the error for a
+  bad `service_name` says which names work: 2 or more characters, starting
+  with a lowercase letter. A one-character sidecar name
+  (`[services.<name>]`) still works.
 
 - Fix the errors for a config file, `plugin.toml` or `cocoon.lock` that does
   not decode being in English in a Japanese environment: an unknown key or
