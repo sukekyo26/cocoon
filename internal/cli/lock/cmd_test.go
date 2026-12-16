@@ -384,6 +384,15 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v2, this cocoon understands v1); upgrade cocoon",
 			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v2 で、この cocoon が読めるのは v1 までです)。cocoon を更新してください",
 		},
+		{
+			name: "newer_cocoon_with_unknown_key", make: func(t *testing.T, path string) {
+				t.Helper()
+				write(t, path, "lock_version = 2\nnew_key = 'x'\n", 0o600)
+			},
+			class:  clihelpers.ErrUsage,
+			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v2, this cocoon understands v1); upgrade cocoon",
+			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v2 で、この cocoon が読めるのは v1 までです)。cocoon を更新してください",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -131,6 +131,14 @@ func Load(path string) (*Lock, error) {
 	if err != nil {
 		return nil, config.WrapIO(path, err) //nolint:wrapcheck // WrapIO is the shared path-wrapping helper.
 	}
+	// Checked before the strict decode, which would report a key only a newer
+	// format has as a malformed file. A decode error here is left to that one.
+	var head struct {
+		LockVersion int `toml:"lock_version"`
+	}
+	if err := toml.Unmarshal(data, &head); err == nil && head.LockVersion > Version {
+		return nil, unsupportedVersion(path, head.LockVersion)
+	}
 	var l Lock
 	if err := config.StrictUnmarshal(path, data, &l); err != nil {
 		return nil, err //nolint:wrapcheck // StrictUnmarshal already returns a *ValidationError.
@@ -139,6 +147,12 @@ func Load(path string) (*Lock, error) {
 		return nil, err
 	}
 	return &l, nil
+}
+
+func unsupportedVersion(path string, got int) error {
+	return &InvalidError{
+		Path: path, Code: "err_lockfile_unsupported_version", Args: []any{got, Version}, Err: ErrUnsupportedVersion,
+	}
 }
 
 // validate returns an *InvalidError naming path for the first rule l breaks.
@@ -150,7 +164,7 @@ func (l *Lock) validate(path string) error {
 	case l.LockVersion < 1:
 		return invalid(ErrMissingVersion, "err_lockfile_missing_version")
 	case l.LockVersion > Version:
-		return invalid(ErrUnsupportedVersion, "err_lockfile_unsupported_version", l.LockVersion, Version)
+		return unsupportedVersion(path, l.LockVersion)
 	}
 	seen := make(map[string]struct{}, len(l.Plugins))
 	for _, p := range l.Plugins {
