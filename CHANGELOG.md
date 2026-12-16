@@ -13,7 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   to a directory with a `.nvmrc` or `.node-version` switches the version by
   itself. The versions you install are kept in a volume when the container is
   recreated. Scripts and other shells that read no rc file use fnm's default
-  version. With the `node` plugin also enabled, fnm's Node.js comes first.
+  version; on `image = "node"` they find the image's own Node.js first. With
+  the `node` plugin also enabled, fnm's Node.js comes first.
 
 ### Changed
 
