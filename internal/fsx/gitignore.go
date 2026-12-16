@@ -21,7 +21,7 @@ func EnsureGitignoreEntry(path, pattern, comment string) (bool, error) {
 	info, err := os.Stat(path)
 	switch {
 	case err == nil:
-		existing, readErr := os.ReadFile(path) //nolint:gosec // G304: cocoon's own .devcontainer/.gitignore, not user input.
+		existing, readErr := os.ReadFile(path)
 		if readErr != nil {
 			return false, fmt.Errorf("fsx: read %s: %w", path, readErr)
 		}

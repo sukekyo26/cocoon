@@ -34,8 +34,6 @@ var (
 // [plugins.options] because the loader never routes a reserved key into Extra.
 // Reject the declaration up front so the plugin author sees the conflict
 // instead of debugging a "default that never moves".
-//
-//nolint:gochecknoglobals // pin-down table for validation.
 var reservedExtraVersionKeys = map[string]struct{}{
 	"pin":            {},
 	"checksum_amd64": {},
@@ -46,8 +44,6 @@ var reservedExtraVersionKeys = map[string]struct{}{
 // internal/generate/dockerfile/plugins.go puts in front of every install
 // RUN, plus PATH, which cocoon orders from [install].path. Keep it in
 // lockstep with buildInstallEnvPairs.
-//
-//nolint:gochecknoglobals // pin-down table for validation.
 var installRunEnvKeys = map[string]struct{}{
 	"PIN":            {},
 	"CHECKSUM_AMD64": {},
@@ -359,8 +355,6 @@ func pathMigration(value string, env map[string]string) string {
 // refreshVolumeReservedNames are home entries a refresh volume must not be:
 // "." and ".." escape the home dir in the generated snapshot paths, and
 // .image-sync is where the image keeps the snapshots the entrypoint extracts.
-//
-//nolint:gochecknoglobals // pin-down table for validation.
 var refreshVolumeReservedNames = map[string]struct{}{
 	".":           {},
 	"..":          {},

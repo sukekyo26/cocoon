@@ -21,7 +21,7 @@ import (
 // PluginVersionOverride.Extra (cross-checked later against the plugin's
 // declared [install.extra_versions]).
 func LoadWorkspace(path string) (*Workspace, error) {
-	data, err := os.ReadFile(path) //nolint:gosec // path provided by trusted caller
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, WrapIO(path, err)
 	}

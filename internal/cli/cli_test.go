@@ -30,7 +30,6 @@ func TestExecuteVersion(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Setenv pins the locale; the test must stay non-parallel.
 func TestExecuteUsage(t *testing.T) {
 	for _, args := range [][]string{nil, {"help"}, {"--help"}, {"-h"}} {
 		t.Run(strings.Join(append([]string{"args"}, args...), "_"), func(t *testing.T) {

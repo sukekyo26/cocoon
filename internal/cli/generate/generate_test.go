@@ -361,7 +361,7 @@ version_capable = false
 		if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(tomlBody(p.id, p.conflicts)), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "install.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil { //nolint:gosec
+		if err := os.WriteFile(filepath.Join(dir, "install.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil { //nolint:gosec // an executable fixture under t.TempDir
 			t.Fatal(err)
 		}
 	}

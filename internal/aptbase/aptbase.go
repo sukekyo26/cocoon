@@ -16,8 +16,6 @@ package aptbase
 //     and `cocoon exec` also relies on it for the container user.
 //   - tzdata:          ubuntu images ship no zoneinfo, and without it any
 //     TZ, [locale].timezone included, silently means UTC.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var MinimalBasePackages = []string{
 	"ca-certificates",
 	"curl",

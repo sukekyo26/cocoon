@@ -35,7 +35,7 @@ func runLoginPathCheck(t *testing.T, shell, suUser, imageDirs, loginPath, shPath
 	if suUser != "" {
 		args = append(args, suUser)
 	}
-	cmd := exec.CommandContext(t.Context(), bashPath, args...) //nolint:gosec // repo-internal script and test-chosen args
+	cmd := exec.CommandContext(t.Context(), bashPath, args...)
 	cmd.Env = []string{"PATH=" + fakes + ":" + imageDirs}
 	cmd.Stdin = strings.NewReader("")
 	outB, err := combinedOutput(cmd)

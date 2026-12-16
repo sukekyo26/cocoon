@@ -42,7 +42,7 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return cmd.Help() //nolint:wrapcheck // top-level help write error is descriptive
+				return cmd.Help()
 			}
 			return fmt.Errorf("%w: %q (try `cocoon help`)", ErrUnknownCommand, args[0])
 		},

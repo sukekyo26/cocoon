@@ -26,8 +26,6 @@ version = '1.0.0'
 // resolves stops gen before anything is written, with one message whatever the
 // pin or cocoon.lock says, and that a plugin.toml-less directory in the project
 // or user layer gets its own message instead of "unknown plugin".
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -103,8 +101,6 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 
 // TestGen_StopsOnUnreadablePluginTOML pins that an enabled project plugin whose
 // plugin.toml cannot be read stops gen with its path on disk and what to do.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_StopsOnUnreadablePluginTOML(t *testing.T) {
 	work := t.TempDir()
 	t.Setenv("HOME", work)
@@ -132,8 +128,6 @@ func TestGen_StopsOnUnreadablePluginTOML(t *testing.T) {
 
 // TestGen_UnknownPluginMessageIsLocalized pins that the unknown-plugin error
 // renders in Japanese at the CLI boundary.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_UnknownPluginMessageIsLocalized(t *testing.T) {
 	work := t.TempDir()
 	t.Setenv("HOME", work)
@@ -157,8 +151,6 @@ func TestGen_UnknownPluginMessageIsLocalized(t *testing.T) {
 
 // TestGen_SymlinkedProjectPlugin pins that gen builds from a project plugin
 // directory placed as a symlink to a directory outside the layer.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 	work := t.TempDir()
 	t.Setenv("HOME", filepath.Join(work, "home"))
@@ -169,7 +161,7 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := filepath.Join(t.TempDir(), "linked")
-	if err := os.MkdirAll(target, 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(target, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
@@ -181,7 +173,7 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(target, "install.binary.sh"), []byte("echo linked-plugin-marker\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(work, ".cocoon", "plugins"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(filepath.Join(work, ".cocoon", "plugins"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, filepath.Join(work, ".cocoon", "plugins", "linked")); err != nil {
@@ -192,7 +184,7 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen: %v\n%s%s", err, stdout.String(), stderr.String())
 	}
-	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", "Dockerfile")) //nolint:gosec // under t.TempDir
+	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", "Dockerfile"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,8 +196,6 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 // TestGen_NotDirectoryProjectPlugin pins that gen stops, naming the entry, when
 // the project layer holds a file named like an enabled built-in plugin, and
 // writes nothing.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_NotDirectoryProjectPlugin(t *testing.T) {
 	work := t.TempDir()
 	t.Setenv("HOME", filepath.Join(work, "home"))
@@ -216,7 +206,7 @@ func TestGen_NotDirectoryProjectPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	layerDir := filepath.Join(work, ".cocoon", "plugins")
-	if err := os.MkdirAll(layerDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(layerDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Join(work, "nowhere"), filepath.Join(layerDir, "go")); err != nil {

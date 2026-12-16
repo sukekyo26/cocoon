@@ -19,7 +19,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return cmd.Help() //nolint:wrapcheck // help write error is descriptive
+			return cmd.Help()
 		},
 	}
 	cmd.SetOut(stdout)

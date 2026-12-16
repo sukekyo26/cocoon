@@ -82,8 +82,6 @@ type imagePathFix struct {
 // mounts unconditionally via the reserved `local:` named volume
 // (internal/generate/compose/compose.go). Adding a redundant entry would
 // collide with that reservation.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var imagePathFixes = map[string]imagePathFix{
 	"node": {
 		Entries: []pathFixEnvEntry{

@@ -35,7 +35,7 @@ folders = [{ path = "." }, { path = "../sib" }]
 func seedDotCocoonLayout(t *testing.T, root string, inDotCocoon bool) {
 	t.Helper()
 	plug := filepath.Join(root, ".cocoon", "plugins", "linked")
-	if err := os.MkdirAll(plug, 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(plug, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
@@ -52,7 +52,7 @@ func seedDotCocoonLayout(t *testing.T, root string, inDotCocoon bool) {
 		files[filepath.Join(root, "cocoon.toml")] = dotCocoonLayoutTOML
 	}
 	for p, body := range files {
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // under t.TempDir
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -162,11 +162,11 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 		root := filepath.Join(base, "p3", "proj")
 		seedDotCocoonLayout(t, root, true)
 		runGenIn(t, filepath.Join(root, ".cocoon"), "workspace")
-		want, err := os.ReadFile(filepath.Join(rootForm, "proj.code-workspace")) //nolint:gosec // under t.TempDir
+		want, err := os.ReadFile(filepath.Join(rootForm, "proj.code-workspace"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := os.ReadFile(filepath.Join(root, "proj.code-workspace")) //nolint:gosec // under t.TempDir
+		got, err := os.ReadFile(filepath.Join(root, "proj.code-workspace"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -186,8 +186,6 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 // TestGen_StopsOnTwoConfigs pins that gen stops (exit 1, nothing written) when
 // <root> holds a config both directly and in .cocoon/, naming both, and that
 // --workspace naming one of them goes ahead.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_StopsOnTwoConfigs(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("HOME", filepath.Join(base, "home"))

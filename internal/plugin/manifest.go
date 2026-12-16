@@ -219,7 +219,7 @@ func (s *VersionSource) ChecksumSourceHash() string {
 	if s.Checksum.Type == ChecksumGitHubAsset {
 		key.Repo, key.TagPrefix = s.Latest.Repo, s.Latest.StripPrefix
 	}
-	data, _ := json.Marshal(key) //nolint:errcheck,errchkjson // strings and a string map always marshal
+	data, _ := json.Marshal(key) //nolint:errcheck // strings and a string map always marshal
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }

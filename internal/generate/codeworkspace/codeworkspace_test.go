@@ -17,8 +17,6 @@ import (
 // updateGolden, when set with `go test -update-golden`, rewrites the
 // testdata/*.expected files from the current generator output. Mirrors the
 // devcontainerjson / dockerfile package convention.
-//
-//nolint:gochecknoglobals // test-only flag scoped to codeworkspace_test.
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/*.expected from current generator output")
 
 // fixedDirs returns a deterministic projectDir / homeDir pair so golden
@@ -59,7 +57,7 @@ func compareGolden(t *testing.T, name, got string) {
 		}
 		return
 	}
-	want, err := os.ReadFile(path) //nolint:gosec // test fixture path
+	want, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read golden %s: %v", name, err)
 	}

@@ -233,7 +233,7 @@ func TestGenerate_FragmentCheckRuns(t *testing.T) {
 					if home == "" {
 						home = map[string]string{"0": "/root", "1000": "/home/testuser"}[step.uid]
 					}
-					cmd := exec.CommandContext(t.Context(), "sh", "-c", script) //nolint:gosec // runs the generator's own check
+					cmd := exec.CommandContext(t.Context(), "sh", "-c", script)
 					cmd.Env = []string{
 						"PATH=" + stubDir + ":" + os.Getenv("PATH"),
 						"FAKE_UID=" + step.uid, "HOME=" + home, "USERNAME=" + tc.username,

@@ -52,7 +52,7 @@ func runAndroidSDKScript(t *testing.T, arch, pin, xml string) androidSDKRun {
 		env = append(env, "FAKE_XML="+xmlPath)
 	}
 	script := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "android-sdk", "install.archive.sh")
-	cmd := exec.CommandContext(t.Context(), "bash", script) //nolint:gosec // repo-internal script
+	cmd := exec.CommandContext(t.Context(), "bash", script)
 	cmd.Env = env
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -66,7 +66,7 @@ func runAndroidSDKScript(t *testing.T, arch, pin, xml string) androidSDKRun {
 	default:
 		t.Fatalf("run %s: %v", script, err)
 	}
-	if body, rerr := os.ReadFile(curlLog); rerr == nil { //nolint:gosec // test temp file
+	if body, rerr := os.ReadFile(curlLog); rerr == nil {
 		r.urls = strings.Fields(string(body))
 	}
 	return r

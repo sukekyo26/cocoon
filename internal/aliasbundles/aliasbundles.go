@@ -20,8 +20,6 @@ type AliasBundle struct {
 
 // AliasBundles is the curated list `cocoon init` shows. Order is the order
 // options appear to the user.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var AliasBundles = []AliasBundle{
 	{
 		ID:          "git",

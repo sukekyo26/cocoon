@@ -12,14 +12,12 @@ import (
 
 // TestPluginShow_StopsOnNameCase pins that plugin show refuses a project
 // plugin.toml whose [install.env] is spelled [install.ENV].
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPluginShow_StopsOnNameCase(t *testing.T) {
 	withIsolatedHome(t)
 	work := t.TempDir()
 	seedWorkspace(t, work, "[plugins]\nenable = []\n")
 	dir := filepath.Join(work, ".cocoon", "plugins", "go")
-	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(linkedPluginTOML+"\n[install.ENV]\nX = \"2\"\n"), 0o600); err != nil {
@@ -37,8 +35,6 @@ func TestPluginShow_StopsOnNameCase(t *testing.T) {
 
 // TestPin_WriteRefusesNameCase pins that pin --write checks the config file
 // before writing: [Plugins] gets gen's error and the file stays unchanged.
-//
-//nolint:paralleltest // t.Chdir mutates process cwd.
 func TestPin_WriteRefusesNameCase(t *testing.T) {
 	withIsolatedHome(t)
 	dir := t.TempDir()
@@ -53,7 +49,7 @@ func TestPin_WriteRefusesNameCase(t *testing.T) {
 	if want := "names are case-sensitive: write \"plugins\""; !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %q, want it to contain %q", err, want)
 	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}

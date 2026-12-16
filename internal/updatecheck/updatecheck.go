@@ -133,7 +133,7 @@ func resolveCachePath(override string) (string, bool) {
 
 func readCache(path string) (cacheState, bool) {
 	var zero cacheState
-	data, err := os.ReadFile(path) //nolint:gosec // path resolved via os.UserCacheDir or test-supplied tempdir.
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return zero, false
 	}

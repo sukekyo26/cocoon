@@ -26,7 +26,7 @@ func TestChecksumSourceNamesTheInstalledFile(t *testing.T) {
 	require.NoError(t, err)
 	checked := map[string]int{}
 	for _, e := range entries {
-		data, err := os.ReadFile(filepath.Join(catalog, e.Name(), "plugin.toml")) //nolint:gosec // catalog file
+		data, err := os.ReadFile(filepath.Join(catalog, e.Name(), "plugin.toml"))
 		require.NoError(t, err)
 		var p plugin.Plugin
 		require.NoError(t, toml.Unmarshal(data, &p))
@@ -65,7 +65,7 @@ func TestChecksumSourceNamesTheInstalledFile(t *testing.T) {
 				}
 				out, err := cmd.CombinedOutput()
 				require.Error(t, err, "the fake curl must stop the script; output:\n%s", out)
-				got, err := os.ReadFile(urls) //nolint:gosec // test temp file
+				got, err := os.ReadFile(urls)
 				require.NoError(t, err, "curl never ran; output:\n%s", out)
 				want := strings.NewReplacer("${version}", version, "${arch}", src.Arch[arch]).Replace(tmpl)
 				require.Equal(t, want+"\n", string(got))

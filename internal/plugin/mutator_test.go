@@ -70,7 +70,7 @@ func TestUpsertPin(t *testing.T) {
 			if err := upsertPin(path, tc.id, tc.spec); err != nil {
 				t.Fatalf("upsertPin: %v", err)
 			}
-			got, err := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+			got, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatalf("read: %v", err)
 			}
@@ -109,7 +109,7 @@ func TestUpsertPinReplacePreservesWhitespaceBlankLines(t *testing.T) {
 	if err := upsertPin(path, "go", "=1.23.4"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
-	got, err := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestUpsertPinPreservesTrailingBlankLines(t *testing.T) {
 	if err := upsertPin(path, "go", "=1.23.4"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
-	got, err := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
@@ -154,7 +154,7 @@ enable = ["go"]`) // no trailing \n
 	if err := upsertPin(path, "go", "=1.23.4"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
-	got, err := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
@@ -252,7 +252,7 @@ func TestUpsertPinAndMethod(t *testing.T) {
 			if err := plugin.UpsertPinAndMethod(path, tc.id, tc.spec, tc.method); err != nil {
 				t.Fatalf("UpsertPinAndMethod: %v", err)
 			}
-			got, err := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+			got, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatalf("read: %v", err)
 			}
@@ -310,7 +310,7 @@ func TestUpsertPinRefusesWhatGenRefuses(t *testing.T) {
 				}
 				err := plugin.UpsertPinAndMethod(path, "go", "=1.23.4", method)
 				assertGenDecodeError(t, path, []byte(tc.body), err)
-				got, rerr := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+				got, rerr := os.ReadFile(path)
 				if rerr != nil {
 					t.Fatalf("read after refusal: %v", rerr)
 				}
@@ -364,7 +364,7 @@ func TestUpsertPinPassesValueErrors(t *testing.T) {
 			if err := upsertPin(path, "go", "=1.23.4"); err != nil {
 				t.Fatalf("upsertPin: %v", err)
 			}
-			got, rerr := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+			got, rerr := os.ReadFile(path)
 			if rerr != nil {
 				t.Fatalf("read: %v", rerr)
 			}
@@ -389,7 +389,7 @@ func TestUpsertPinPreservesOptions(t *testing.T) {
 	if err := upsertPin(path, "android-sdk", "=14999999"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
-	got, rerr := os.ReadFile(path) //nolint:gosec // tmp path under t.TempDir
+	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatalf("read: %v", rerr)
 	}

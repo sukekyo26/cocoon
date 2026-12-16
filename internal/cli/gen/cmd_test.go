@@ -1078,7 +1078,7 @@ func genPasswordSudoDir(t *testing.T, preGitignore string) string {
 //nolint:paralleltest // t.Setenv + t.Chdir
 func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
 	work := genPasswordSudoDir(t, "")
-	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".gitignore")) //nolint:gosec // test path
+	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".gitignore"))
 	if err != nil {
 		t.Fatalf("read .gitignore: %v", err)
 	}
@@ -1094,7 +1094,7 @@ func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
 //nolint:paralleltest // t.Setenv + t.Chdir
 func TestGen_PasswordSudoPreservesExistingGitignore(t *testing.T) {
 	work := genPasswordSudoDir(t, "# user rules\n*.log\nscratch/\n")
-	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".gitignore")) //nolint:gosec // test path
+	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".gitignore"))
 	if err != nil {
 		t.Fatalf("read .gitignore: %v", err)
 	}
