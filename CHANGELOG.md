@@ -117,6 +117,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   (a name of only Japanese letters, `...`), `cocoon gen` stops before
   writing and asks to rename the directory.
 
+- Fix `cocoon gen` and `cocoon init` accepting a one-character
+  `[container] service_name` such as `s`, which Docker Compose then refused
+  as a `container_name`. Both now stop before writing, and the error for a
+  bad `service_name` says which names work: 2 or more characters, starting
+  with a lowercase letter. A one-character sidecar name
+  (`[services.<name>]`) still works.
+
 - Fix the errors for a config file, `plugin.toml` or `cocoon.lock` that does
   not decode being in English in a Japanese environment: an unknown key or
   table, a name in the wrong case, a syntax error, and the hints to move

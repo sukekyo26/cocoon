@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	rxServiceName = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+	rxServiceName = regexp.MustCompile(config.ServiceNamePattern)
 	rxUsername    = regexp.MustCompile(`^[a-z_][a-z0-9_-]*$`)
 	// rxImageVersionInput must stay in lockstep with config.rxImageVersion
 	// so prompts reject the same set `cocoon gen` does (Docker tag spec:
