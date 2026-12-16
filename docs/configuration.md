@@ -224,7 +224,7 @@ Plugin dirs follow the same line: they are appended behind the image's `PATH` an
 
 | Table | Set in | Seen by | `$HOME` | Use for |
 |---|---|---|---|---|
-| [`[env]`](#env) | Compose `environment:` | every process, at run time | the host's (`$VAR` / `${VAR}` take the host's value at `cocoon gen`) | secrets and host values |
+| [`[env]`](#env) | Compose `environment:` | every process, at run time | the host's (Docker Compose fills in `$VAR` / `${VAR}` [each time it runs](#env)) | secrets and host values |
 | `[container.env]` | Dockerfile `ENV` | every process (the build steps after it, and root too) | rejected — write `/home/${USERNAME}` | image-wide settings such as an appended `PATH` |
 | [`[container.shell.env]`](#containershell) | the login shell's rc file | interactive shells (bash, zsh), every fish shell | expanded | user-only settings: install prefixes, a prepended `PATH`, editor and pager |
 
@@ -627,7 +627,9 @@ The image creates the dirs on the way to each mount under the home (a volume, a 
 
 ## `[env]`
 
-Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references which resolve against the host's environment at `cocoon gen` time. For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the three env tables.
+Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references. `cocoon gen` writes them to the compose file as they are, and Docker Compose resolves them each time it runs: from the environment of the shell that runs `docker compose` first, then from `.devcontainer/.env`. A variable in neither becomes an empty string, with a warning. `cocoon gen` rewrites `.devcontainer/.env`, so set your own variables in the shell, not there. A container keeps the values it was created with: after a change, `docker compose up` (`.devcontainer/manage.sh up`) recreates it with the new ones, while `docker compose restart` does not.
+
+For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the three env tables.
 
 Some names are refused here and in [`[container.env]`](#containerenv), [`[container.shell.env]`](#containershell) and a plugin's `[install.env]`, since each of them reaches the container's environment: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and `COCOON_*`, which cocoon or the container user set, and any `COMPOSE_*` name. Docker Compose reads `COMPOSE_*` from its environment ahead of a project's `.env`, so every `docker compose` run in the container would take the value, also for another project started there: with `COMPOSE_PROJECT_NAME`, that project takes this container's project name, and its `manage.sh clean` stops and removes this container. To set one for a single command, put it before the command (`COMPOSE_PROJECT_NAME=x docker compose …`). Other names reach such a project too: Docker Compose reads any `${…}` its compose file leaves (an `[env]` value, a `[[mounts]]` source) from this container's environment first.
 
