@@ -427,8 +427,9 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		return "", err
 	}
 
+	warnMissingChecksums(opts.Plugins, overrides, ctx.PluginMethods(), ctx.Lock != nil, opts.Warnings)
 	pluginInstalls, err := generatePluginInstalls(
-		opts.Plugins, enabled, ctx.PluginsFS, userDirTargets(ctx, bindPaths), overrides, ctx.PluginMethods(), opts.Warnings,
+		opts.Plugins, enabled, ctx.PluginsFS, userDirTargets(ctx, bindPaths), overrides, ctx.PluginMethods(),
 		shellEnv{
 			rcFileAbs:  ctx.RCFileAbs(),
 			rcSyntax:   ctx.RCSyntax(),

@@ -132,17 +132,16 @@ func TestCheckSettings(t *testing.T) {
 			want:    []want{{"plugins.options.pgp-tool.checksum_arm64", "err_field_plugins_checksum_verify"}},
 		},
 		{
-			name: "checksum_verify_before_auto", enable: []string{"pgp-sidecar"},
+			name: "checksum_pgp_with_source", enable: []string{"pgp-sidecar"},
 			options: map[string]config.PluginVersionOverride{"pgp-sidecar": {ChecksumAmd64: &sum}},
 			want:    []want{{"plugins.options.pgp-sidecar.checksum_amd64", "err_field_plugins_checksum_verify"}},
 		},
 		{
 			name: "checksum_auto_resolved", enable: []string{"go"},
 			options: map[string]config.PluginVersionOverride{"go": {ChecksumAmd64: &sum}},
-			want:    []want{{"plugins.options.go.checksum_amd64", "err_field_plugins_checksum_auto"}},
 		},
 		{
-			name: "checksum_method_before_auto", enable: []string{"copilot-cli"}, methods: map[string]string{"copilot-cli": "installer"},
+			name: "checksum_installer_method_chosen", enable: []string{"copilot-cli"}, methods: map[string]string{"copilot-cli": "installer"},
 			options: map[string]config.PluginVersionOverride{"copilot-cli": {ChecksumAmd64: &sum}},
 			want:    []want{{"plugins.options.copilot-cli.checksum_amd64", "err_field_plugins_checksum_method"}},
 		},
@@ -177,12 +176,9 @@ func TestCheckSettings(t *testing.T) {
 			options: map[string]config.PluginVersionOverride{"copilot-cli": {ChecksumAmd64: &sum, ChecksumArm64: &otherSum}},
 		},
 		{
-			name: "checksum_shared_differ_auto_resolved_says_auto_only", enable: []string{"nerd-fonts"},
+			name: "checksum_shared_differ_auto_resolved", enable: []string{"nerd-fonts"},
 			options: map[string]config.PluginVersionOverride{"nerd-fonts": {ChecksumAmd64: &sum, ChecksumArm64: &otherSum}},
-			want: []want{
-				{"plugins.options.nerd-fonts.checksum_amd64", "err_field_plugins_checksum_auto"},
-				{"plugins.options.nerd-fonts.checksum_arm64", "err_field_plugins_checksum_auto"},
-			},
+			want:    []want{{"plugins.options.nerd-fonts.checksum_arm64", "err_field_plugins_checksum_shared_differ"}},
 		},
 		{
 			name: "collects_all_in_order", enable: []string{"go", "copilot-cli", "docker-cli"},

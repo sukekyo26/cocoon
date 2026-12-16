@@ -2,6 +2,7 @@ package generate
 
 import (
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -98,7 +99,7 @@ func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 		case !maps.Equal(entry.Extra, s.Override.Extra):
 			return &LockDrift{Code: "err_lock_stale_options", Args: []any{lockPath, s.ID}, UserOverride: ""}
 		}
-		if missing := MissingChecksumArches(entry, s.Plugin); len(missing) > 0 {
+		if missing := MissingChecksumArches(entry, s); len(missing) > 0 {
 			return &LockDrift{
 				Code:         "err_lock_missing_checksum",
 				Args:         []any{lockPath, s.ID, strings.Join(missing, "/")},
@@ -133,19 +134,54 @@ func ChecksumSourceChanged(entry lockfile.LockPlugin, p *plugin.Plugin) bool {
 	return entry.ChecksumSourceHash != current
 }
 
-// MissingChecksumArches returns the architectures in p.ChecksumArches() whose
-// checksum the entry lacks, or nil when the plugin's source cannot resolve a
-// checksum at all (its entries never carry one).
-func MissingChecksumArches(entry lockfile.LockPlugin, p *plugin.Plugin) []string {
-	if !p.Version.Source.ResolvesChecksum() {
+// ChecksumArches returns the architectures whose checksum cocoon lock records
+// for the plugin: those it installs on, without the ones whose checksum is in
+// [plugins.options]. One such checksum covers every architecture of a plugin
+// that shares its checksum.
+func (s LockSpec) ChecksumArches() []string {
+	manual := map[string]bool{
+		plugin.ArchAMD64: s.Override.ChecksumAmd64 != nil,
+		plugin.ArchARM64: s.Override.ChecksumArm64 != nil,
+	}
+	if s.Plugin.Version.SharesChecksum() && (manual[plugin.ArchAMD64] || manual[plugin.ArchARM64]) {
+		return nil
+	}
+	var out []string
+	for _, arch := range s.Plugin.ChecksumArches() {
+		if !manual[arch] {
+			out = append(out, arch)
+		}
+	}
+	return out
+}
+
+// MissingChecksumArches returns the architectures in s.ChecksumArches() whose
+// checksum the entry lacks without saying that the upstream publishes none
+// ([UnavailableChecksumArches]), or nil when the plugin's source cannot resolve
+// a checksum at all (its entries never carry one).
+func MissingChecksumArches(entry lockfile.LockPlugin, s LockSpec) []string {
+	if !s.Plugin.Version.Source.ResolvesChecksum() {
 		return nil
 	}
 	recorded := map[string]string{plugin.ArchAMD64: entry.ChecksumAMD64, plugin.ArchARM64: entry.ChecksumARM64}
 	var missing []string
-	for _, arch := range p.ChecksumArches() {
-		if recorded[arch] == "" {
+	for _, arch := range s.ChecksumArches() {
+		if recorded[arch] == "" && !slices.Contains(entry.ChecksumUnavailable, arch) {
 			missing = append(missing, arch)
 		}
 	}
 	return missing
+}
+
+// UnavailableChecksumArches returns the architectures in s.ChecksumArches()
+// the entry records the upstream publishes no checksum for: the build downloads
+// them without verification until cocoon lock --download computes one.
+func UnavailableChecksumArches(entry lockfile.LockPlugin, s LockSpec) []string {
+	var out []string
+	for _, arch := range s.ChecksumArches() {
+		if slices.Contains(entry.ChecksumUnavailable, arch) {
+			out = append(out, arch)
+		}
+	}
+	return out
 }

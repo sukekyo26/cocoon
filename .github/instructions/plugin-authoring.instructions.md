@@ -55,8 +55,9 @@ applyTo: "internal/plugin/catalog/**"
 - 検証は次のいずれか。**黙ってスキップは禁止**:
   - pin 時: `echo "${CHECKSUM}  <file>" | sha256sum -c -`
   - 上流が `.sha256` / `SHA256SUMS` 等を公開: fetch して検証（CDN 破損対策）
-  - 上流が一切公開しない（例: openai/codex, shfmt, shellcheck）: **warn-and-skip**
-    （`printf 'WARNING: ... verification skipped ...' >&2`）し、pin で検証可能にする
+  - 上流が checksum のファイルを付けていない（例: openai/codex, shfmt, shellcheck）: **warn-and-skip**
+    （`printf 'WARNING: ... verification skipped ...' >&2`）し、`plugin.toml` に
+    `type = "github-asset"` を書いて `cocoon lock` で記録できるようにする
 - `api.github.com` + `jq` でのチェックサム取得は rate-limit を招く。代替
   （`.sha256` sidecar / warn-and-skip）が取れるなら指摘。
 

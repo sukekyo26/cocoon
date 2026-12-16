@@ -1257,13 +1257,13 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 // record. The amd64-only android-studio and flutter declare
 // upstream_checksum = true: without a checksum they get an info note naming
 // amd64 only and no unverified-download warning; with checksum_amd64 set,
-// nothing. shfmt verifies nothing on its own, so it keeps the warning, naming
+// nothing. android-sdk verifies nothing on its own, so it keeps the warning, naming
 // both architectures.
 func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 	const (
 		studioPin  = "2026.1.4.8-quail4-patch1"
 		flutterPin = "3.44.1"
-		shfmtPin   = "3.12.0"
+		sdkPin     = "14742923"
 		infoAmd64  = "when building for amd64 the install step verifies the download against the checksum the upstream publishes"
 		warnBoth   = "when building for amd64/arm64 the install step downloads it WITHOUT verification. Set checksum_amd64/checksum_arm64 in"
 		unverified = "WITHOUT verification"
@@ -1277,7 +1277,7 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 		{"android-studio/no_checksum", "android-studio", studioPin, "", []string{"INFO: 'android-studio'", infoAmd64}, []string{unverified, "arm64"}},
 		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, nil, []string{"INFO:", unverified}},
 		{"flutter/no_checksum", "flutter", flutterPin, "", []string{"INFO: 'flutter'", infoAmd64}, []string{unverified, "arm64"}},
-		{"shfmt/no_checksum", "shfmt", shfmtPin, "", []string{"WARNING: 'shfmt'", warnBoth}, []string{"INFO:"}},
+		{"android-sdk/no_checksum", "android-sdk", sdkPin, "", []string{"WARNING: 'android-sdk'", warnBoth}, []string{"INFO:"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1327,9 +1327,7 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 // shared_checksum = true. android-sdk (no source) with one hand-typed checksum
 // gets no warning and the value on both CHECKSUM_* halves; with none it keeps
 // the unverified-download warning; two different values stop gen with their
-// location. nerd-fonts (cocoon lock resolves its checksum) with two different
-// hand-typed values is reported as a hand-typed checksum cocoon lock owns,
-// not as a mismatch: that check runs first.
+// location, also on nerd-fonts, whose checksum cocoon lock resolves.
 func TestGen_SharedChecksum(t *testing.T) {
 	const sdkPin = "13114758"
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
@@ -1362,7 +1360,7 @@ func TestGen_SharedChecksum(t *testing.T) {
 		{
 			name: "nerd-fonts/differ_hand_typed", id: "nerd-fonts", pin: "3.5.1",
 			options: "nerd-fonts = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
-			wantErr: "cocoon lock records the checksum of plugin \"nerd-fonts\" automatically",
+			wantErr: "plugins.options.nerd-fonts.checksum_arm64: plugin \"nerd-fonts\" downloads the same file",
 		},
 	}
 	for _, tc := range cases {

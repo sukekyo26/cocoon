@@ -358,12 +358,13 @@ A versioned plugin agrees to:
     publishes with the release** — a `.sha256` / `.sha256sum` sidecar, a
     `checksums.txt` / `SHA256SUMS` manifest, or a `shasum` / `sha256`
     field in the upstream's release JSON — fetched from the same upstream
-    as the artifact. A few upstreams publish no per-release checksum at
-    all (e.g. `shfmt`, `shellcheck`): those scripts **warn loudly** and
-    proceed whenever no checksum is recorded (they never silently skip), so
-    set `checksum_amd64` / `checksum_arm64` **by hand in `[plugins.options]`**
-    for a verified build — `cocoon lock` cannot record one, since the upstream
-    publishes none.
+    as the artifact. A few upstreams publish no checksum file with the
+    release (e.g. `shfmt`, `shellcheck`): those scripts **warn loudly** and
+    proceed whenever no checksum is recorded (they never silently skip). Run
+    `cocoon lock` for a verified build: with
+    `[version.source.checksum].type = "github-asset"` it records the SHA-256
+    the GitHub API lists for the release file, and with `--download` it
+    computes one when GitHub lists none.
     `cocoon lock` also cannot record a checksum the upstream does publish
     when the plugin has no `[version.source]` or the resolver cannot read
     the upstream's format. If such a plugin's script still verifies against
