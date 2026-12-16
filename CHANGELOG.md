@@ -69,6 +69,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   - When the lock cannot be read, `cocoon gen` and `cocoon lock --check` now say
     what to do, in the user's language.
 
+- Fix `cocoon lock`, `cocoon lock --check` and `cocoon gen workspace` accepting
+  a different `checksum_amd64` and `checksum_arm64` in `[plugins.options]` for a
+  plugin that downloads the same file on every architecture, such as
+  `android-sdk`. They now stop, as `cocoon gen` always did, and all of them name
+  the entry (`plugins.options.<id>.checksum_arm64`) in your language. Keep only
+  one of the two, or give both the same value.
+
+- Fix `cocoon lock` keeping in `cocoon.lock` the checksum of an architecture that
+  the plugin no longer lists in `[metadata].arches`. `cocoon lock --check` still
+  passes a lock that has one.
+
 - Fix seven plugins not installing an apt package they need. It showed only
   when `[apt].packages` lacked the package and nothing else installed it; the
   packages `cocoon init` selects by default include all of them. Each plugin

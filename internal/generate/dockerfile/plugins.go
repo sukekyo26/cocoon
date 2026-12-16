@@ -729,7 +729,9 @@ func warnMissingChecksums(
 // architectures, so the missing-checksum advisory and the CHECKSUM_* env read
 // the same value the install step verifies with. It fails with
 // ErrInvalidVersionOverride when such a plugin has two different checksums:
-// one file cannot match both. Plugins without the declaration are untouched.
+// one file cannot match both. plugin.CheckSettings has already refused that in
+// the config file, so they come from a hand-edited cocoon.lock. Plugins without
+// the declaration are untouched.
 func shareChecksums(
 	plugins map[string]*plugin.Plugin,
 	overrides map[string]config.PluginVersionOverride,
@@ -747,9 +749,9 @@ func shareChecksums(
 		case ov.ChecksumArm64 == nil:
 			ov.ChecksumArm64 = ov.ChecksumAmd64
 		case *ov.ChecksumAmd64 != *ov.ChecksumArm64:
-			return nil, fmt.Errorf("%w: '%s' downloads the same file on every architecture, but checksum_amd64 and"+
-				" checksum_arm64 differ; set one of them in [plugins.options].%s, or give both the same value",
-				ErrInvalidVersionOverride, id, id)
+			return nil, fmt.Errorf("%w: '%s' downloads the same file on every architecture, but its checksum_amd64 and"+
+				" checksum_arm64 in cocoon.lock differ; delete its entry there and run `cocoon lock`",
+				ErrInvalidVersionOverride, id)
 		}
 		out[id] = ov
 	}

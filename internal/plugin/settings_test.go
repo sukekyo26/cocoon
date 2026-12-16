@@ -3,6 +3,7 @@ package plugin_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -27,11 +28,13 @@ func settingsTestPlugins() map[string]*plugin.Plugin {
 		"build_tools":    {Env: "ANDROID_SDK_BUILD_TOOLS", Default: "35.0.0"},
 		"extra_packages": {Env: "ANDROID_SDK_EXTRA_PACKAGES", Default: "", List: true},
 	}
+	shared := true
 	return map[string]*plugin.Plugin{
 		"go":          {Install: methods("archive", "archive"), Version: plugin.Version{VersionCapable: true, Source: sidecar}},
 		"copilot-cli": {Install: methods("binary", "binary", "installer"), Version: plugin.Version{VersionCapable: true, Source: none}},
 		"apt-tool":    {Install: methods("apt", "apt"), Version: plugin.Version{VersionCapable: true}},
-		"android-sdk": {Install: android, Version: plugin.Version{VersionCapable: true}},
+		"android-sdk": {Install: android, Version: plugin.Version{VersionCapable: true, SharedChecksum: &shared}},
+		"nerd-fonts":  {Install: methods("archive", "archive"), Version: plugin.Version{VersionCapable: true, SharedChecksum: &shared, Source: sidecar}},
 		"pgp-tool":    {Install: methods("binary", "binary"), Version: plugin.Version{VersionCapable: true, Verify: plugin.VerifyPGP}},
 		"pgp-sidecar": {Install: methods("binary", "binary"), Version: plugin.Version{VersionCapable: true, Verify: plugin.VerifyPGP, Source: sidecar}},
 		"docker-cli":  {Install: methods("apt", "apt"), Version: plugin.Version{VersionCapable: false}},
@@ -44,6 +47,7 @@ func settingsTestPlugins() map[string]*plugin.Plugin {
 func TestCheckSettings(t *testing.T) {
 	t.Parallel()
 	sum := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	sameSum, otherSum := strings.Clone(sum), strings.Repeat("b", 64)
 	type want struct{ loc, code string }
 	cases := []struct {
 		name    string
@@ -150,6 +154,35 @@ func TestCheckSettings(t *testing.T) {
 			name: "checksum_with_unknown_method_left_to_methods", enable: []string{"copilot-cli"}, methods: map[string]string{"copilot-cli": "nosuch"},
 			options: map[string]config.PluginVersionOverride{"copilot-cli": {ChecksumAmd64: &sum}},
 			want:    []want{{"plugins.methods.copilot-cli", "err_field_plugins_method_undeclared"}},
+		},
+		{
+			name: "checksum_shared_differ", enable: []string{"android-sdk"},
+			options: map[string]config.PluginVersionOverride{"android-sdk": {ChecksumAmd64: &sum, ChecksumArm64: &otherSum}},
+			want:    []want{{"plugins.options.android-sdk.checksum_arm64", "err_field_plugins_checksum_shared_differ"}},
+		},
+		{
+			name: "checksum_shared_same", enable: []string{"android-sdk"},
+			options: map[string]config.PluginVersionOverride{"android-sdk": {ChecksumAmd64: &sum, ChecksumArm64: &sameSum}},
+		},
+		{
+			name: "checksum_shared_amd64_only", enable: []string{"android-sdk"},
+			options: map[string]config.PluginVersionOverride{"android-sdk": {ChecksumAmd64: &sum}},
+		},
+		{
+			name: "checksum_shared_arm64_only", enable: []string{"android-sdk"},
+			options: map[string]config.PluginVersionOverride{"android-sdk": {ChecksumArm64: &otherSum}},
+		},
+		{
+			name: "checksum_per_arch_differ", enable: []string{"copilot-cli"},
+			options: map[string]config.PluginVersionOverride{"copilot-cli": {ChecksumAmd64: &sum, ChecksumArm64: &otherSum}},
+		},
+		{
+			name: "checksum_shared_differ_auto_resolved_says_auto_only", enable: []string{"nerd-fonts"},
+			options: map[string]config.PluginVersionOverride{"nerd-fonts": {ChecksumAmd64: &sum, ChecksumArm64: &otherSum}},
+			want: []want{
+				{"plugins.options.nerd-fonts.checksum_amd64", "err_field_plugins_checksum_auto"},
+				{"plugins.options.nerd-fonts.checksum_arm64", "err_field_plugins_checksum_auto"},
+			},
 		},
 		{
 			name: "collects_all_in_order", enable: []string{"go", "copilot-cli", "docker-cli"},
