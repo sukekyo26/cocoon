@@ -5,7 +5,8 @@ url = "https://github.com/nodejs/node"
 default = false
 
 [apt]
-packages = ["xz-utils"]
+# libatomic1: the official Node.js binaries need it from Node.js 25 on.
+packages = ["libatomic1", "xz-utils"]
 
 [install]
 requires_root = true
