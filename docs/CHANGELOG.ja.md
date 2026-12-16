@@ -6,6 +6,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `fnm` プラグイン（[Schniz/fnm](https://github.com/Schniz/fnm)、Node.js の
+  バージョン切り替え）を追加。コンテナの中で `fnm install` と `fnm use` を使い、
+  `.nvmrc` か `.node-version` のあるディレクトリに移ると、版が自動で切り替わる。
+  入れた版はボリュームに置き、コンテナを作り直しても残る。スクリプトなど rc
+  ファイルを読まないシェルは、fnm の default の版を使う。ただし
+  `image = "node"` では、イメージの Node.js が先に見つかる。`node` プラグインも
+  有効なときは、fnm の Node.js が先に見つかる。
+
 ### 変更
 
 - ディレクトリの直下（`cocoon.toml` か `workspace.toml`）と `.cocoon/` の両方に

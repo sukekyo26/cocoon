@@ -471,7 +471,7 @@ packages without sending them, run
 
 **Manual checksums (escape hatch).** Per-arch checksums normally live in
 `cocoon.lock`, recorded automatically by `cocoon lock`. A few plugins' upstreams
-publish no machine-readable checksum (`codex`, `shellcheck`, `shfmt`,
+publish no machine-readable checksum (`codex`, `fnm`, `shellcheck`, `shfmt`,
 `aws-sam-cli`), so `cocoon lock` cannot fill one — for those, and only those, you
 may record a verified-build checksum here by hand:
 

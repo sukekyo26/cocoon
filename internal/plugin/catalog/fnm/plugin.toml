@@ -1,0 +1,33 @@
+[metadata]
+name = "fnm"
+description = "Fast Node.js version manager"
+url = "https://github.com/Schniz/fnm"
+default = false
+
+[apt]
+# libatomic1: the official Node.js binaries need it from Node.js 25 on.
+packages = ["libatomic1", "unzip"]
+
+[install]
+requires_root = false
+# aliases/default is fnm's default version, for shells that read no rc file.
+path = ["/home/${USERNAME}/.local/bin", "/home/${USERNAME}/.fnm/aliases/default/bin"]
+volumes = ["/home/${USERNAME}/.fnm"]
+default_method = "binary"
+
+[install.methods.binary]
+description = "Single fnm binary extracted from a GitHub Release zip"
+
+[install.env]
+FNM_DIR = "/home/${USERNAME}/.fnm"
+
+[version]
+version_capable = true
+
+[version.source.latest]
+type = "github-release"
+repo = "Schniz/fnm"
+strip_prefix = "v"
+
+[version.source.checksum]
+type = "none"
