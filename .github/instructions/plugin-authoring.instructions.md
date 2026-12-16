@@ -44,12 +44,9 @@ applyTo: "internal/plugin/catalog/**"
 - 数 GB 級で自動の plugin-e2e に載せないプラグインは `e2e/plugin-e2e-exclude.txt` に
   `<id>` を追加（PR・週次・plugin 未指定の dispatch から外れる）。一度きりの確認は
   `workflow_dispatch` で `plugin=<id>` を指定して行う。
-- **init スナップショットの手動ミラー** — `internal/cli/init/cmd_snapshot_test.go` の
-  `plugins-amd64-full` / `plugins-arm64-full` の `--plugins`（version_capable なら
-  `--plugin-versions` も）はハードコードで、e2e full preset と整合させる必要がある。
-  新規プラグインを両ケース（arm64 非対応なら amd64 のみ）に追記し
-  `just regen-snapshots` で golden を再生成しているか確認。**追記漏れはカタログとリストが
-  ドリフトしても `just ci` で落ちない**ので、レビューで指摘する。
+- **init スナップショット** — `plugins-amd64-full` / `plugins-arm64-full` は
+  catalog・`e2e/arm64-exclude.txt`・`pin_entries` から組み立てる。golden の
+  差分が、足した・変えたプラグインと pin だけかを確認。
 
 ## 4. $PIN / $CHECKSUM 契約とチェックサム検証
 
