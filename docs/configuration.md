@@ -293,7 +293,7 @@ drop = ["AUDIT_WRITE"]
 
 | Field | Type | Notes |
 |---|---|---|
-| `seccomp` | string | e.g. `"unconfined"`. Must be non-empty if set. |
+| `seccomp` | string | `"unconfined"`, or the path of a profile file as seen from `.devcontainer/` (e.g. [for Chrome](plugins.md#running-chrome-in-the-container)). Must be non-empty if set. |
 | `apparmor` | string | Same. |
 | `no_new_privileges` | bool | Block setuid privilege escalation. |
 
