@@ -87,6 +87,11 @@ cocoon の主要な変更を記録します。フォーマットは
   自分の環境の `COMPOSE_PROJECT_NAME` を先に使い、cocoon からは変えられないので、
   避け方を README に書いた。
 
+- `cocoon plugin pin --write` が、シンボリックリンクの設定ファイルを通常の
+  ファイルに置き換え、リンク先に pin を書かずにいたのを修正。リンク先の
+  ファイルを書き換え、リンクは残す。リンク先のディレクトリに書けないときは
+  exit 1 で止まり、何も変えない。
+
 - `.cocoon/` に置いた設定ファイル（`.cocoon/cocoon.toml` か `.cocoon/workspace.toml`）
   から、同じファイルをプロジェクトルートに置いたときとまったく同じものを生成するよう修正。
   今までは `.devcontainer/` と `.code-workspace` が `.cocoon/` に書かれ、マウントは
