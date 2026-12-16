@@ -1198,6 +1198,11 @@ func (l *LocaleSpec) validate(a *Accumulator) {
 	if l.Lang != nil && !rxLang.MatchString(*l.Lang) {
 		a.AddCode("err_field_lang_pattern", []any{rxLang.String()}, "lang")
 	}
+	if l.Timezone != nil {
+		if code, args := timezoneIssue(*l.Timezone); code != "" {
+			a.AddCode(code, args, "timezone")
+		}
+	}
 }
 
 // No-op hook (only field is enable: bool); kept so future fields slot in
