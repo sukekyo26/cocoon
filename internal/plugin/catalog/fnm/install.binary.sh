@@ -70,4 +70,8 @@ if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
   echo 'env XDG_RUNTIME_DIR=/tmp $HOME/.local/bin/fnm env --use-on-cd --shell fish | source' >>"$RC_FILE"
 else
   echo "eval \"\$(XDG_RUNTIME_DIR=/tmp \$HOME/.local/bin/fnm env --use-on-cd --shell ${shell})\"" >>"$RC_FILE"
+  cat >>"$RC_FILE" <<'RC'
+# bash and zsh remember where they found node: forget it, or the first fnm install and use in a shell go unseen.
+fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }
+RC
 fi

@@ -276,6 +276,8 @@ func TestPluginContracts(t *testing.T) {
 				`"$RC_FILE"`, "LOGIN_SHELL", "fnm env --use-on-cd --shell",
 				// per-shell symlinks stay out of the ~/.local volume
 				"(XDG_RUNTIME_DIR=/tmp", "env XDG_RUNTIME_DIR=/tmp",
+				// bash and zsh cache where they found node; drop it after each fnm
+				`fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }`,
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
