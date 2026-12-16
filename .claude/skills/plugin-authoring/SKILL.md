@@ -256,15 +256,11 @@ vendor ドメインが落ちる環境向けの「代替経路」設計の参考�
   LATEST でテストされる（pin は必須ではない）。再現性のため version_capable は慣例的に
   `pin_entries` に `<id>=<version>` を追加する（pin できるのは version_capable のみ。
   非対応 id を入れると e2e が `not version_capable; it cannot be pinned` で fail-fast する）。
-- **init スナップショット（手動追記が必要）** — e2e は catalog を自動検出するが、
-  `internal/cli/init/cmd_snapshot_test.go` の `plugins-amd64-full` /
-  `plugins-arm64-full` ケースの `--plugins` は**ハードコードされた手動ミラー**で、
-  e2e full preset と整合させる必要がある。新規プラグインを `--plugins` に追記し
-  （version_capable なら `--plugin-versions` にも `pin_entries` と同じ値で追記）、
-  `just regen-snapshots` で golden（`testdata/init/plugins-*-full.cocoon.toml`）を
-  再生成する。arm64 非対応（`arm64-exclude.txt` 掲載）プラグインは amd64 リストのみに
-  入れる。**この追記を怠ってもカタログとリストがドリフトするだけで `just ci` は落ちない**
-  ので忘れやすい — 必ず手動で追記する。
+- **init スナップショット（再生成が必要）** — `plugins-amd64-full` /
+  `plugins-arm64-full` は catalog・`e2e/arm64-exclude.txt`・`pin_entries` から
+  組み立てる。プラグインや pin を変えたら `just regen-snapshots` で golden
+  （`testdata/init/plugins-*-full.cocoon.toml`）を再生成する。忘れると
+  `just ci` が落ちる。
 - **arm64 非対応** — amd64 をハードコード／fail-fast するプラグインは
   `plugin.toml` の `[metadata]` に `arches = ["amd64"]` を書き（`cocoon gen` が
   `checksum_arm64` を求めなくなる）、`e2e/arm64-exclude.txt` に `<id>` を追加する

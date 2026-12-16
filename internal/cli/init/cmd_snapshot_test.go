@@ -4,13 +4,38 @@ package initcli
 import (
 	"flag"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/e2edata"
 )
 
 //nolint:gochecknoglobals // test-only flag scoped to this test file.
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/init/*.cocoon.toml from current init output")
+
+// fullPreset returns the --plugins and --plugin-versions values that
+// e2e/docker-roundtrip.sh builds for a full preset: every catalog plugin not in
+// exclude, and the pin_entries of those plugins.
+func fullPreset(t *testing.T, exclude []string) (plugins, pins string) {
+	t.Helper()
+	var ids []string
+	for _, id := range slices.Sorted(maps.Keys(loadPluginsForTest(t))) {
+		if !slices.Contains(exclude, id) {
+			ids = append(ids, id)
+		}
+	}
+	var enabledPins []string
+	for _, pin := range e2edata.PinEntries(t, "../../../e2e/docker-roundtrip.sh") {
+		if id, _, _ := strings.Cut(pin, "="); slices.Contains(ids, id) {
+			enabledPins = append(enabledPins, pin)
+		}
+	}
+	return strings.Join(ids, ","), strings.Join(enabledPins, ",")
+}
 
 // TestRunInit_Snapshot pins `cocoon init --yes` output across a matrix of
 // flag combinations. Re-run with `-update-golden` after intentional writer
@@ -18,6 +43,9 @@ var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/init/*.co
 //
 //nolint:paralleltest // each subtest uses t.Chdir, which mutates process cwd
 func TestRunInit_Snapshot(t *testing.T) {
+	arm64Exclude := e2edata.IDs(t, "../../../e2e/arm64-exclude.txt")
+	amd64Plugins, amd64Pins := fullPreset(t, nil)
+	arm64Plugins, arm64Pins := fullPreset(t, arm64Exclude)
 	cases := []struct {
 		name   string
 		golden string
@@ -79,17 +107,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--no-devcontainer",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
-				"--plugins",
-				"docker-cli,docker-buildx,aws-cli,aws-sam-cli,session-manager-plugin,azure-cli,gcloud,github-cli,gitleaks,claude-code,copilot-cli,codex," +
-					"proto,mise,uv,bun,node,fnm,dart,flutter,zig,rust,go,golangci-lint,lazygit,starship," +
-					"nerd-fonts,google-chrome,terraform,opentofu," +
-					"kubectl,helm,shellcheck,shfmt,just,cocoon,rtk,android-studio",
-				"--plugin-versions",
-				"android-studio=2026.1.4.8-quail4-patch1,aws-cli=2.34.48,aws-sam-cli=1.160.1,session-manager-plugin=1.2.814.0,bun=1.3.3,cocoon=0.7.4,codex=0.135.0,copilot-cli=1.0.47,dart=3.12.0," +
-					"docker-buildx=0.24.0,flutter=3.44.0,fnm=1.39.0,gitleaks=8.30.1,go=1.23.4,golangci-lint=2.12.2,helm=3.16.0,just=1.51.0," +
-					"kubectl=1.31.0,lazygit=0.44.1,mise=2025.12.0,nerd-fonts=3.4.0,node=24.15.0," +
-					"opentofu=1.9.0,proto=0.46.1,shellcheck=0.10.0,shfmt=3.10.0,starship=1.21.1," +
-					"terraform=1.10.5,uv=0.5.7,zig=0.13.0,rtk=1.3.0",
+				"--plugins", amd64Plugins, "--plugin-versions", amd64Pins,
 				// Mirrors the e2e amd64-full preset's --plugin-methods so the
 				// snapshot stays in lockstep with what the real Docker
 				// round-trip generates. arm64-full intentionally omits this
@@ -106,15 +124,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--no-devcontainer",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
-				"--plugins",
-				"docker-cli,docker-buildx,aws-cli,aws-sam-cli,session-manager-plugin,azure-cli,gcloud,github-cli,gitleaks,claude-code,copilot-cli,codex," +
-					"proto,mise,uv,bun,node,fnm,dart,rust,go,golangci-lint,nerd-fonts,terraform,opentofu," +
-					"kubectl,helm,shellcheck,shfmt,just,cocoon,rtk",
-				"--plugin-versions",
-				"aws-cli=2.34.48,aws-sam-cli=1.160.1,session-manager-plugin=1.2.814.0,bun=1.3.3,cocoon=0.7.4,codex=0.135.0,copilot-cli=1.0.47,dart=3.12.0," +
-					"docker-buildx=0.24.0,fnm=1.39.0,gitleaks=8.30.1,go=1.23.4,golangci-lint=2.12.2,helm=3.16.0,just=1.51.0,kubectl=1.31.0,mise=2025.12.0," +
-					"nerd-fonts=3.4.0,node=24.15.0,opentofu=1.9.0,proto=0.46.1,shellcheck=0.10.0," +
-					"shfmt=3.10.0,terraform=1.10.5,uv=0.5.7,rtk=1.3.0",
+				"--plugins", arm64Plugins, "--plugin-versions", arm64Pins,
 			},
 		},
 		{
@@ -257,7 +267,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				t.Fatalf("read golden %s: %v (run with -update-golden to create)", goldenPath, err)
 			}
 			if string(got) != string(want) {
-				t.Errorf("cocoon.toml mismatch for %s\n--- got ---\n%s\n--- want ---\n%s",
+				t.Errorf("cocoon.toml mismatch for %s (run `just regen-snapshots` if the change is intended)\n--- got ---\n%s\n--- want ---\n%s",
 					tc.name, got, want)
 			}
 		})
