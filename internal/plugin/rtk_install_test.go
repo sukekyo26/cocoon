@@ -16,6 +16,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -55,8 +56,7 @@ type rtkRun struct {
 func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkRun {
 	t.Helper()
 	bin, home := t.TempDir(), t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "dpkg"), []byte("#!/bin/sh\necho "+arch+"\n"), 0o700)) //nolint:gosec // test fake must be executable
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "curl"), []byte(rtkFakeCurl), 0o700))                  //nolint:gosec // test fake must be executable
+	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n", "curl": rtkFakeCurl})
 	curlLog := filepath.Join(home, "curl.log")
 	script := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "rtk", "install."+method+".sh")
 	cmd := exec.CommandContext(t.Context(), "bash", script) //nolint:gosec // repo-internal script
@@ -107,8 +107,9 @@ func rtkTarball(t *testing.T, arch string) string {
 // version older than the arch's first upstream musl build (amd64 0.23.0,
 // arm64 1.2.0) before any download, with the same message, and let every
 // other version through, latest included.
+//
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestRTKRefusesVersionsWithoutMuslBuild(t *testing.T) {
-	t.Parallel()
 	minVersion := map[string]string{"amd64": "0.23.0", "arm64": "1.2.0"}
 	cases := []struct {
 		method, arch, pin string
@@ -142,7 +143,6 @@ func TestRTKRefusesVersionsWithoutMuslBuild(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("%s/%s/%q", tc.method, tc.arch, tc.pin), func(t *testing.T) {
-			t.Parallel()
 			r := runRTKScript(t, tc.method, tc.arch, map[string]string{"PIN": tc.pin, "FAKE_CURL_FAIL": "1"})
 			require.NotZero(t, r.exit)
 			if tc.refuse {
