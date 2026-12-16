@@ -51,7 +51,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   refuse a project or user plugin whose `name` in `plugin.toml` has a line break,
   a tab or another control character. A line break used to put the rest of the
   name into the generated Dockerfile as a line of its own. Write the name on one
-  line, with spaces.
+  line, with spaces. `cocoon plugin scaffold` refuses such a `--name` too, a tab
+  for example.
 
 ### Fixed
 
