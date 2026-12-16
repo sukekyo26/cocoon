@@ -35,13 +35,13 @@ func TestUserFacingKeyParityInBothLanguages(t *testing.T) {
 }
 
 // diffPrefixedKeys returns keys present in src but not in dst, filtered
-// to the CLI help and init-prompt namespaces so unrelated tables (clean /
-// rebuild / plugin prompts) are not flagged.
+// to the CLI help and init-prompt namespaces so unrelated tables are
+// not flagged.
 func diffPrefixedKeys(src, dst map[string]string) []string {
 	prefixes := []string{
 		"cmd_", "flag_", "help_", "usage_", "version_", "init_",
-		"gen_", "lock_", "selfupdate_", "plugin_", "clean_", "rebuild_",
-		"docker_", "warn_", "info_", "err_",
+		"gen_", "lock_", "selfupdate_", "plugin_",
+		"warn_", "info_", "err_",
 	}
 	var missing []string
 	for k := range src {
