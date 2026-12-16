@@ -17,6 +17,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -1800,7 +1801,7 @@ func runImageSyncOwnership(t *testing.T, home, username string) (chowned []strin
 	for name, body := range map[string]string{
 		"chown":  "",
 		"getent": `echo "u:x:0:0::/check/home:/bin/sh"`,
-		"tar":    "exec " + tarPath + ` "$@"`,
+		"tar":    stubtest.Exec(tarPath) + ` "$@"`,
 	} {
 		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable

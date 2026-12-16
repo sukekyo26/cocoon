@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
 // Two RUNs clear the base image's accounts and groups before the user is
@@ -74,7 +76,7 @@ func runUserClear(t *testing.T, early bool, username, passwd, group, failing str
 		"done < \"$f\"; done\n"
 	stubs := map[string]string{
 		"getent":   getent,
-		"sort":     "#!/bin/sh\nexec " + sortPath + " \"$@\"\n",
+		"sort":     "#!/bin/sh\n" + stubtest.Exec(sortPath) + " \"$@\"\n",
 		"userdel":  "#!/bin/sh\nprintf 'userdel %s\\n' \"$*\" >> " + logPath + "\n",
 		"groupdel": "#!/bin/sh\nprintf 'groupdel %s\\n' \"$*\" >> " + logPath + "\n",
 	}

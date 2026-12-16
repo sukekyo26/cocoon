@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/generate"
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
 // manage.sh drives `docker` against the host daemon, which a unit test must
@@ -65,7 +66,7 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 
 	// docker logs every call, honours STUB_BUILDX_EXIT for the buildx probe,
 	// and otherwise succeeds. dirname/grep/cat delegate to the real binary.
-	passthrough := func(name string) string { return "exec " + lookOrSkip(name) + " \"$@\"" }
+	passthrough := func(name string) string { return stubtest.Exec(lookOrSkip(name)) + " \"$@\"" }
 	stubs := map[string]string{
 		"dirname": passthrough("dirname"),
 		"grep":    passthrough("grep"),

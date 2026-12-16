@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
@@ -76,7 +77,8 @@ func writeLoginPathFile(t *testing.T, script, imagePath, uid string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(p, filepath.Join(tools, name)); err != nil {
+		body := "#!/bin/sh\n" + stubtest.Exec(p) + " \"$@\"\n"
+		if err := os.WriteFile(filepath.Join(tools, name), []byte(body), 0o700); err != nil { //nolint:gosec // test stub must be executable
 			t.Fatal(err)
 		}
 	}
