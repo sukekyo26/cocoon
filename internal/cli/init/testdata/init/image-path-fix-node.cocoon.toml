@@ -209,7 +209,7 @@ npm-global = "/home/${USERNAME}/.npm-global"
 npm = "/home/${USERNAME}/.npm"
 
 # [env] — environment variables passed into the container.
-#   ${VAR} resolves against the host's env at `cocoon gen` time.
+#   ${VAR} resolves each time `docker compose` runs, from the shell that runs it.
 # [env]
 # OPENAI_API_KEY = "${OPENAI_API_KEY}"
 # DEBUG          = "1"

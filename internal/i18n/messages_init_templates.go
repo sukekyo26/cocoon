@@ -120,7 +120,7 @@ var messagesEN_initTemplates = map[string]string{
 		"# [volumes]\n" +
 		"# my-data = \"/home/${USERNAME}/.my-tool\"",
 	"init_toml_template_env": "# [env] — environment variables passed into the container.\n" +
-		"#   ${VAR} resolves against the host's env at `cocoon gen` time.\n" +
+		"#   ${VAR} resolves each time `docker compose` runs, from the shell that runs it.\n" +
 		"# [env]\n" +
 		"# OPENAI_API_KEY = \"${OPENAI_API_KEY}\"\n" +
 		"# DEBUG          = \"1\"",
@@ -297,7 +297,7 @@ var messagesJA_initTemplates = map[string]string{
 		"# [volumes]\n" +
 		"# my-data = \"/home/${USERNAME}/.my-tool\"",
 	"init_toml_template_env": "# [env] — コンテナへ渡す環境変数。\n" +
-		"#   ${VAR} は `cocoon gen` 実行時にホストの環境変数を解決。\n" +
+		"#   ${VAR} は `docker compose` を走らせるたびに、そのシェルの環境変数で解決。\n" +
 		"# [env]\n" +
 		"# OPENAI_API_KEY = \"${OPENAI_API_KEY}\"\n" +
 		"# DEBUG          = \"1\"",
