@@ -193,9 +193,11 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
    非特権ユーザーで実行すべき初期化コマンド（`<tool> init`、
    `git clone ~/.<tool>`、`conda init bash`、…）を走らせる必要がある。
 
-なぜ分けるか: root のまま `~/.bashrc` に書くと所有者が root になり、
-コンテナ起動後にユーザーが編集できなくなる。境界をファイル単位で
-明示するのが目的。
+なぜ分けるか: root で走るスクリプトでは `~`・`$HOME`・`$RC_FILE` が
+`/root` の下を指すので、そこに書いた行はユーザーのシェルに届かない。
+`/home/<user>` の下に作ったファイルは所有者が root になり、ユーザーが
+編集できない。`install_user.sh` はユーザーで走るので、ユーザーの
+シェルの設定はそこに書く。
 
 ### 判断マトリクス
 
@@ -303,7 +305,7 @@ BuildKit / `/bin/sh` を **そのまま透過** する — parse / heredoc 読�
 
 | 変数 | ソース | 意味 |
 |---|---|---|
-| `RC_FILE`        | per-RUN env、常に | ユーザー login-shell の rc ファイル絶対パス（`/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`/home/<user>/.cocoonrc.fish`）。ホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
+| `RC_FILE`        | per-RUN env、常に | スクリプトを走らせるユーザーのホームにある、login-shell の rc ファイルの絶対パス。コンテナユーザーで走るスクリプトでは `/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`/home/<user>/.cocoonrc.fish`。`requires_root = true` の `install.<name>.sh` では root のもの（`/root/.bashrc` など）を指し、ユーザーのシェルは読まない。ユーザーのシェルの設定は `install_user.sh` から書く。ユーザーの rc はホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
 | `RC_SYNTAX`      | per-RUN env、常に | `posix`（bash/zsh）または `fish`。rc 行を出すときの分岐に使う |
 | `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
@@ -580,8 +582,8 @@ seccomp = "../.cocoon/chrome-seccomp.json"
 - **volume パスが拒否される** — `[install].volumes` のエントリは
   `^/home/\$\{USERNAME\}/[^/]+$` に一致する必要がある。
   `/home/${USERNAME}/` 直下の単一セグメントのみ可で、ネストパスは不可。
-  ネストが要るなら install スクリプト側で `mkdir -p $HOME/.cache/foo/bar`
-  のように作る。
+  ネストが要るなら、ユーザーで走るスクリプト（`requires_root = true` なら
+  `install_user.sh`）で `mkdir -p $HOME/.cache/foo/bar` のように作る。
 
 ## 関連ドキュメント
 
