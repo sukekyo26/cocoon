@@ -90,7 +90,8 @@ cocoon plugin scaffold my-tool \
 行えるようになる（解決結果は workspace ルートの `cocoon.lock` に記録され、`cocoon gen`
 はそれをオフラインで消費する）。`[version.source]` を **書かない** プラグインは
 **source なし** — `cocoon lock` は `"latest"` を解決できないためスキップし（lock エントリを
-書かず）、`cocoon gen` がビルド時に最新を導入する（非再現。`--locked` で失敗）。そのため
+書かず）、`cocoon gen` がビルド時に最新を導入する（非再現。`--locked` で失敗）。
+`[version.source.latest]` だけを省いたプラグインも `"latest"` は同じ扱い。そのため
 install スクリプトは空 `$PIN` で最新を解決できること。再現可能にするには `[plugins].enable`
 配列にインライン（例: `"aws-cli=2.34.48"`）で厳密バージョンを pin する。
 
@@ -214,8 +215,8 @@ type = "none"
 ```
 
 source なし（`[version.source]` を持てない上流）の参考: `aws-cli`（バージョン無し
-ダウンロード alias）/ `android-sdk`（ビルド番号は SDK リポジトリの XML にあるが、
-`[version.source]` に XML を読む型が無い）/ `flutter`
+ダウンロード alias）/ `android-sdk`（checksum の取り先 `download` はあり、`[version.source.latest]`
+だけ無い。ビルド番号は SDK リポジトリの XML にあるが、それを読む型が無い）/ `flutter`
 （コミットハッシュをキーとするリリース）/ `zig`（`master` のみ）。これらは `cocoon lock`
 で `"latest"` がスキップされ（gen で installer が最新を解決、非再現）、install スクリプトは
 空 `$PIN` で最新を解決すること。再現可能にしたいなら `[plugins].enable` 配列にインライン
