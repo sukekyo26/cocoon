@@ -329,3 +329,25 @@ func TestLock_ReadsVersion1(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, v2, readFile(t, lockPath))
 }
+
+// TestLock_SharedChecksumByHandCoversEveryArch pins that one hand-written
+// checksum of a shared_checksum plugin stands for every architecture: cocoon
+// lock looks none up, and --check accepts the lock.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_SharedChecksumByHandCoversEveryArch(t *testing.T) {
+	shared := strings.Replace(githubAssetPluginTOML(t), "version_capable = true\n", "version_capable = true\nshared_checksum = true\n", 1)
+	shared = strings.Replace(shared, "demo-${arch}", "demo", 1)
+	require.Contains(t, shared, "shared_checksum")
+	options := "\n[plugins.options]\ndemo = { checksum_amd64 = \"" + hexA + "\" }\n"
+	proj := seedProjectExtra(t, `"demo=1.2.3"`, options, map[string]string{"demo": shared})
+	swapFetcher(t, failingFetcher{t: t})
+
+	_, err := runLockCmd(t)
+	require.NoError(t, err)
+	entry := demoEntry(t, filepath.Join(proj, config.DefaultLockFileName))
+	require.Empty(t, entry.ChecksumAMD64+entry.ChecksumARM64)
+	require.Empty(t, entry.ChecksumUnavailable)
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+}
