@@ -8,6 +8,14 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- **BREAKING**: `.devcontainer/manage.sh` が、コマンドの受けない引数があると、Docker に
+  触らずに止まる（exit 2）よう変更。`cocoon gen` を実行し直すと反映される。
+  - 余った引数は、今まで無視されていた。`clean containers volumes` はコンテナだけを
+    消し、`rebuild now` は `rebuild` として動いていた。コマンドと対象は 1 回に 1 つずつ
+    書く。`exec` は今までどおり、全部をコンテナへ渡す。
+  - 空の対象は、今までボリュームも含めて全部消していた（`X` が未設定の
+    `clean "$X"` など）。全部消すなら `clean` か `clean all` と書く。
+
 - **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` が、今の IANA
   タイムゾーンの名前でない `[locale].timezone` を拒むよう変更。無い名前
   （`Asia/Tokio`・`asia/tokyo`）、古い名前（`Japan`・`US/Pacific`）、`TZ` のほかの形
