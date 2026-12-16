@@ -45,7 +45,7 @@ func writeUserOverlay(t *testing.T) string {
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatalf("mkdir: %v", err)
 		}
-		if err := os.WriteFile(full, []byte(p.body), 0o644); err != nil { //nolint:gosec
+		if err := os.WriteFile(full, []byte(p.body), 0o644); err != nil { //nolint:gosec // fixture under t.TempDir
 			t.Fatalf("write: %v", err)
 		}
 	}
@@ -60,7 +60,7 @@ func writeProjectOverlay(t *testing.T) string {
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	if err := os.WriteFile(full, []byte("# alpha from project\n"), 0o644); err != nil { //nolint:gosec
+	if err := os.WriteFile(full, []byte("# alpha from project\n"), 0o644); err != nil { //nolint:gosec // fixture under t.TempDir
 		t.Fatalf("write: %v", err)
 	}
 	return dir

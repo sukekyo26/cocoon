@@ -254,7 +254,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				// tc.golden filename; the only attacker-controlled path
 				// would be the package wd, which is the test runner's
 				// own checkout — not a meaningful threat surface.
-				if werr := os.WriteFile(goldenPath, got, 0o600); werr != nil { //nolint:gosec
+				if werr := os.WriteFile(goldenPath, got, 0o600); werr != nil { //nolint:gosec // golden path from a hardcoded name
 					t.Fatalf("write golden: %v", werr)
 				}
 				return
