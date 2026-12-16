@@ -32,6 +32,8 @@ type countingFetcher struct {
 	mu     sync.Mutex
 	bodies map[string]string
 	calls  int
+	// downloads lists the URLs hashed, also counted in calls.
+	downloads []string
 }
 
 func (f *countingFetcher) Get(_ context.Context, url string) ([]byte, error) {
@@ -42,6 +44,15 @@ func (f *countingFetcher) Get(_ context.Context, url string) ([]byte, error) {
 		return []byte(b), nil
 	}
 	return nil, fmt.Errorf("countingFetcher: no stub for %s", url)
+}
+
+// SHA256 serves the digest stubbed in bodies for url.
+func (f *countingFetcher) SHA256(ctx context.Context, url string) (string, error) {
+	f.mu.Lock()
+	f.downloads = append(f.downloads, url)
+	f.mu.Unlock()
+	b, err := f.Get(ctx, url)
+	return string(b), err
 }
 
 func demoFetcher() *countingFetcher {
@@ -379,19 +390,19 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 			wantJA: "%s を読めません（is a directory）。権限を直すか、これを消して `cocoon lock` を実行してください",
 		},
 		{
-			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 2\n", 0o600) },
+			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 3\n", 0o600) },
 			class:  clihelpers.ErrUsage,
-			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v2, this cocoon understands v1); upgrade cocoon",
-			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v2 で、この cocoon が読めるのは v1 までです)。cocoon を更新してください",
+			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v3, this cocoon understands v2); upgrade cocoon",
+			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v3 で、この cocoon が読めるのは v2 までです)。cocoon を更新してください",
 		},
 		{
 			name: "newer_cocoon_with_unknown_key", make: func(t *testing.T, path string) {
 				t.Helper()
-				write(t, path, "lock_version = 2\nnew_key = 'x'\n", 0o600)
+				write(t, path, "lock_version = 3\nnew_key = 'x'\n", 0o600)
 			},
 			class:  clihelpers.ErrUsage,
-			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v2, this cocoon understands v1); upgrade cocoon",
-			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v2 で、この cocoon が読めるのは v1 までです)。cocoon を更新してください",
+			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v3, this cocoon understands v2); upgrade cocoon",
+			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v3 で、この cocoon が読めるのは v2 までです)。cocoon を更新してください",
 		},
 	}
 	for _, tc := range cases {
@@ -556,6 +567,51 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 	entry, ok = l.Find("demo")
 	require.True(t, ok)
 	require.Equal(t, "35.0.0", entry.Extra["build_tools"])
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+}
+
+// TestLock_ManualChecksumIsNotFetched pins that an architecture whose checksum
+// is in [plugins.options] is not fetched nor recorded, and that the lock goes
+// stale once the key is removed, until cocoon lock fetches it.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_ManualChecksumIsNotFetched(t *testing.T) {
+	options := "\n[plugins.options]\ndemo = { checksum_amd64 = \"" + strings.Repeat("c", 64) + "\" }\n"
+	proj := seedProjectExtra(t, `"demo"`, options, map[string]string{"demo": demoPluginTOML})
+	lockPath := filepath.Join(proj, config.DefaultLockFileName)
+	f := demoFetcher()
+	amd64URL := "https://dl.acme.test/demo-1.2.3-amd64.bin.sha256"
+	amd64Body := f.bodies[amd64URL]
+	delete(f.bodies, amd64URL)
+	swapFetcher(t, f)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("demo")
+	require.True(t, ok)
+	require.Empty(t, entry.ChecksumAMD64)
+	require.Equal(t, hexB, entry.ChecksumARM64)
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+	require.NoError(t, runGenCmd())
+	dockerfile, err := os.ReadFile(filepath.Join(proj, ".devcontainer", "Dockerfile"))
+	require.NoError(t, err)
+	require.Contains(t, string(dockerfile), `CHECKSUM_AMD64="`+strings.Repeat("c", 64)+`"`)
+	require.Contains(t, string(dockerfile), `CHECKSUM_ARM64="`+hexB+`"`)
+
+	wsPath := filepath.Join(proj, "workspace.toml")
+	body, err := os.ReadFile(wsPath) //nolint:gosec // test path under t.TempDir
+	require.NoError(t, err)
+	//nolint:gosec // test path under t.TempDir
+	require.NoError(t, os.WriteFile(wsPath, []byte(strings.Replace(string(body), options, "", 1)), 0o600))
+	_, err = runLockCmd(t, "--check")
+	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	f.bodies[amd64URL] = amd64Body
+	_, err = runLockCmd(t)
+	require.NoError(t, err)
 	_, err = runLockCmd(t, "--check")
 	require.NoError(t, err)
 }
@@ -1040,6 +1096,11 @@ type failingFetcher struct{ t *testing.T }
 func (f failingFetcher) Get(_ context.Context, url string) ([]byte, error) {
 	f.t.Errorf("unexpected network call: %s", url)
 	return nil, fmt.Errorf("failingFetcher: %s", url)
+}
+
+func (f failingFetcher) SHA256(ctx context.Context, url string) (string, error) {
+	b, err := f.Get(ctx, url)
+	return string(b), err
 }
 
 // rewriteDemoPlugin replaces old with next in the project-layer demo plugin.toml.

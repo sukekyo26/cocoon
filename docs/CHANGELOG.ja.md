@@ -6,6 +6,34 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `cocoon lock` が `aws-sam-cli`・`codex`・`fnm`・`shellcheck`・`shfmt` の SHA-256 も
+  記録するよう追加。lock があれば、ビルドはこれらを検証する。値は GitHub の API から取る。
+  1 時間 60 回の上限に当たるときは `GITHUB_TOKEN` を設定する。
+
+- `cocoon lock --download` を追加。GitHub に SHA-256 の無いファイル（2025 年 6 月より前に
+  上げたもの）を落とし、計算して記録する。付けない `cocoon lock` はファイルを落とさず、
+  そういう版も lock し、検証なしのままであることと `--download` で落とす大きさを警告する。
+  `cocoon.lock` は 2 つの場合を `checksum_computed` と `checksum_unavailable` に記す。
+
+- `plugin.toml` の checksum の種類に `github-asset` を追加。checksum のファイルを付けずに
+  GitHub でリリースされるプラグイン向け。使った `plugin.toml` は古い cocoon では拒否される。
+
+### 変更
+
+- **BREAKING**: `cocoon.lock` を `lock_version = 2` に変更。この版が書いた lock は前の
+  cocoon では読めないので、チームで cocoon をそろえて上げる。`lock_version = 1` の lock は
+  この版でも読め、`cocoon lock` を実行すると 2 に書き直される。
+
+- **BREAKING**: `aws-sam-cli`・`codex`・`fnm`・`shellcheck`・`shfmt` が checksum 無しで
+  入っている `cocoon.lock` で、`cocoon gen` が止まるよう変更。`cocoon lock` を 1 回
+  実行する。lock 済みの版は変わらない。
+
+- `[plugins.options]` の `checksum_amd64`・`checksum_arm64` を、`cocoon lock` が checksum を
+  記録するプラグインでも受け付けるよう変更。今までは誤りだった。手書きの値が
+  `cocoon.lock` の値より優先される。
+
 ## [0.20.3] - 2026-12-16
 
 ### 変更

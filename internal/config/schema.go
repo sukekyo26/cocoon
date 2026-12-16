@@ -425,8 +425,8 @@ type Resources struct {
 // OptionsRaw is the TOML-decoded [plugins.options] table: per-id inline
 // tables carrying a plugin's [install.extra_versions] knobs (e.g. Android
 // SDK's api_level / build_tools) and optional manual checksum_amd64 /
-// checksum_arm64 (only for plugins whose upstream publishes none). It never
-// carries the main version — that is in the enable array. LoadWorkspace
+// checksum_arm64, which win over those in cocoon.lock.
+// It never carries the main version — that is in the enable array. LoadWorkspace
 // folds it into Versions[id].Extra / Checksum*.
 //
 // Methods maps a plugin id to the user-selected install method name (a key
@@ -451,8 +451,8 @@ type PluginsSpec struct {
 // version for an "=<version>" Spec and "" for "latest" (build-time
 // resolution) — and is overwritten by a cocoon.lock entry when one exists.
 // ChecksumAmd64 / ChecksumArm64 normally come from cocoon.lock and are nil
-// until `cocoon lock` records them; a plugin whose upstream publishes no
-// checksum may instead carry a manual value from [plugins.options]. Extra
+// until `cocoon lock` records them; a manual value from [plugins.options] wins
+// over the lock's. Extra
 // carries any [plugins.options] knobs a plugin opts into via
 // [install.extra_versions] (e.g. Android SDK's api_level / build_tools);
 // it is nil when no extra keys are set. ExtraArrays is the subset of those

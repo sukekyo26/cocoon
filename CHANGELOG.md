@@ -6,6 +6,37 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add the SHA-256 of `aws-sam-cli`, `codex`, `fnm`, `shellcheck` and `shfmt` to
+  what `cocoon lock` records, so a build with a lock verifies them. The value
+  comes from the GitHub API. Set `GITHUB_TOKEN` if you reach its limit of 60
+  requests per hour.
+
+- Add `cocoon lock --download`, which downloads the files GitHub has no SHA-256
+  for (uploaded before June 2025), computes it and records it. Plain
+  `cocoon lock` downloads no file: it locks such a version, and warns that it
+  stays unverified and how much `--download` would download. `cocoon.lock` marks
+  both cases, in `checksum_computed` and `checksum_unavailable`.
+
+- Add the checksum type `github-asset` to `plugin.toml`, for a plugin released on
+  GitHub without a checksum file. A `plugin.toml` that uses it is rejected by an
+  older cocoon.
+
+### Changed
+
+- **BREAKING**: Change `cocoon.lock` to `lock_version = 2`. An older cocoon cannot
+  read a lock this version writes, so upgrade cocoon together across a team. This
+  version still reads a `lock_version = 1` lock, and `cocoon lock` rewrites it as 2.
+
+- **BREAKING**: Change `cocoon gen` to stop on a `cocoon.lock` that has
+  `aws-sam-cli`, `codex`, `fnm`, `shellcheck` or `shfmt` without a checksum. Run
+  `cocoon lock` once; it keeps the locked versions.
+
+- Change `[plugins.options]` to take `checksum_amd64` and `checksum_arm64` also for
+  a plugin whose checksum `cocoon lock` records; it used to be an error. The
+  hand-written value wins over the one in `cocoon.lock`.
+
 ## [0.20.3] - 2026-12-16
 
 ### Changed

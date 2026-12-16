@@ -180,15 +180,16 @@ type VersionSource struct {
 }
 
 // ResolvesChecksum reports whether `cocoon lock` can fetch a per-arch checksum
-// for the plugin (a sidecar / shasums-file source). A nil source or a "none"
-// checksum kind means it cannot, so a manual checksum is permitted.
+// for the plugin (any source kind but "none"). A nil source or a "none"
+// checksum kind means it cannot.
 func (s *VersionSource) ResolvesChecksum() bool {
 	return s != nil && s.Checksum.Type != "" && s.Checksum.Type != ChecksumNone
 }
 
 // ChecksumSourceHash returns the SHA256 of where `cocoon lock` fetches the
-// checksums from ([version.source.checksum] and [version.source.arch]), or ""
-// when the source resolves no checksum. cocoon.lock records it per entry, so an
+// checksums from ([version.source.checksum] and [version.source.arch], and for
+// github-asset the repository and tag prefix), or "" when the source resolves no
+// checksum. cocoon.lock records it per entry, so an
 // entry whose source changed since it was locked is stale. The digest is taken
 // over a fixed JSON shape (empty values left out), not over the structs, so a
 // field added to or renamed in them does not change every lock.
@@ -203,7 +204,15 @@ func (s *VersionSource) ChecksumSourceHash() string {
 		ManifestURL string            `json:"manifest_url,omitempty"`
 		AssetName   string            `json:"asset_name,omitempty"`
 		Arch        map[string]string `json:"arch,omitempty"`
-	}{s.Checksum.Type, s.Checksum.AssetURL, s.Checksum.Suffix, s.Checksum.ManifestURL, s.Checksum.AssetName, s.Arch}
+		Repo        string            `json:"repo,omitempty"`
+		TagPrefix   string            `json:"tag_prefix,omitempty"`
+	}{
+		s.Checksum.Type, s.Checksum.AssetURL, s.Checksum.Suffix, s.Checksum.ManifestURL, s.Checksum.AssetName, s.Arch,
+		"", "",
+	}
+	if s.Checksum.Type == ChecksumGitHubAsset {
+		key.Repo, key.TagPrefix = s.Latest.Repo, s.Latest.StripPrefix
+	}
 	data, _ := json.Marshal(key) //nolint:errcheck,errchkjson // strings and a string map always marshal
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
@@ -245,6 +254,10 @@ const (
 	// ChecksumShasumsFile GETs ManifestURL (one SHASUMS-style file) and finds
 	// the line whose filename field matches AssetName.
 	ChecksumShasumsFile = "shasums-file"
+	// ChecksumGitHubAsset reads the SHA256 the GitHub Releases API reports for
+	// the asset named AssetName. The repository and the tag come from a
+	// github-release Latest: Repo, and StripPrefix followed by the version.
+	ChecksumGitHubAsset = "github-asset"
 )
 
 // ChecksumSpec mirrors [version.source.checksum].

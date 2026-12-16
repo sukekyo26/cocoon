@@ -1,6 +1,8 @@
 // Package lockcli implements `cocoon lock`: it resolves every enabled
 // version_capable plugin's constraint to a concrete version (and per-arch
-// SHA256 checksums) over the network and writes cocoon.lock. `cocoon gen`
+// SHA256 checksums) over the network and writes cocoon.lock. It downloads an
+// artifact, to compute a checksum the upstream does not publish, only with
+// --download. `cocoon gen`
 // then consumes the lock offline for reproducible builds.
 package lockcli
 
@@ -25,7 +27,7 @@ import (
 // in this package swap it for an offline fake.
 //
 //nolint:gochecknoglobals // test seam; a nil Client uses http.DefaultClient.
-var defaultFetcher resolve.Fetcher = resolve.HTTPFetcher{Client: nil}
+var defaultFetcher resolve.Fetcher = resolve.HTTPFetcher{Client: nil, StallTimeout: 0}
 
 // NewCommand returns the `cocoon lock` cobra command.
 func NewCommand(stdout, stderr io.Writer) *cobra.Command {
@@ -34,6 +36,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		workspaceFlag string
 		check         bool
 		upgrade       bool
+		download      bool
 	)
 	cmd := &cobra.Command{
 		Use:           "lock",
@@ -44,13 +47,14 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		SilenceErrors: true,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runLock(c.Context(), stdout, stderr, lockOptions{
-				workspaceFlag: workspaceFlag, check: check, upgrade: upgrade,
+				workspaceFlag: workspaceFlag, check: check, upgrade: upgrade, download: download,
 			})
 		},
 	}
 	cmd.Flags().StringVar(&workspaceFlag, "workspace", "", cat.Msg("flag_lock_workspace_usage"))
 	cmd.Flags().BoolVar(&check, "check", false, cat.Msg("flag_lock_check_usage"))
 	cmd.Flags().BoolVar(&upgrade, "upgrade", false, cat.Msg("flag_lock_upgrade_usage"))
+	cmd.Flags().BoolVar(&download, "download", false, cat.Msg("flag_lock_download_usage"))
 	return cmd
 }
 
@@ -58,9 +62,13 @@ type lockOptions struct {
 	workspaceFlag string
 	check         bool
 	upgrade       bool
+	download      bool
 }
 
 func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) error {
+	if opts.check && opts.download {
+		return clihelpers.UsageErr("err_lockcmd_check_download")
+	}
 	wsPath, err := resolveWorkspace(opts.workspaceFlag)
 	if err != nil {
 		return err
@@ -91,7 +99,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if err != nil {
 		return err
 	}
-	lock, err := buildLock(ctx, requested, existing, opts.upgrade, log, cat)
+	lock, without, err := buildLock(ctx, requested, existing, opts, log, cat)
 	if err != nil {
 		return err
 	}
@@ -99,6 +107,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 		return clihelpers.FailureWrap(saveErr, "")
 	}
 	log.Success(cat.Msg("lock_wrote", lockPath, len(lock.Plugins)))
+	warnUnverified(log, cat, without)
 	return nil
 }
 

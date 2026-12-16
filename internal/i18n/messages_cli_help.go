@@ -207,10 +207,15 @@ A "latest" constraint is frozen to the newest release; an "=x.y.z" pin keeps
 its version and gains recorded checksums. Plugins with no [version.source]
 (e.g. aws-cli) must be pinned to an exact version. Re-running is idempotent:
 already-locked entries are reused without a network call unless --upgrade is
-passed.`,
+passed.
+
+No plugin file is downloaded unless --download is passed. Without it, a plugin
+whose upstream publishes no SHA-256 for the version is locked unverified, with a
+warning; with it, the file is downloaded once and its SHA-256 recorded.`,
 	"flag_lock_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_lock_check_usage":     "verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)",
 	"flag_lock_upgrade_usage":   `re-resolve "latest" constraints even if already locked (exact pins are unchanged)`,
+	"flag_lock_download_usage":  "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
 	"cmd_gen_workspace_short": "Generate <name>.code-workspace at the project root from your config file",
@@ -473,10 +478,15 @@ lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を�
 "latest" 制約は最新リリースへ凍結され、"=x.y.z" pin はバージョンを保ったまま
 checksum を記録します。[version.source] を持たないプラグイン（例: aws-cli）は
 exact バージョンへの pin が必要です。再実行はべき等で、既にロック済みのエントリは
---upgrade を付けない限りネットワークアクセスなしで再利用されます。`,
+--upgrade を付けない限りネットワークアクセスなしで再利用されます。
+
+--download を付けない限り、プラグインのファイルは落としません。付けないと、その版の
+SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。
+付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
 	"flag_lock_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_lock_check_usage":     "解決せずに lock ファイルが設定ファイルと一致するか検証（ドリフト時は非ゼロ終了・CI 用）",
 	"flag_lock_upgrade_usage":   `既にロック済みでも "latest" 制約を再解決（exact pin は不変）`,
+	"flag_lock_download_usage":  "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace
 	"cmd_gen_workspace_short": "設定ファイルから <name>.code-workspace をプロジェクトルートに生成",

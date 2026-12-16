@@ -10,11 +10,16 @@ its version and gains recorded checksums. Plugins with no [version.source]
 already-locked entries are reused without a network call unless --upgrade is
 passed.
 
+No plugin file is downloaded unless --download is passed. Without it, a plugin
+whose upstream publishes no SHA-256 for the version is locked unverified, with a
+warning; with it, the file is downloaded once and its SHA-256 recorded.
+
 Usage:
   cocoon lock [flags]
 
 Flags:
       --check              verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)
+      --download           download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)
   -h, --help               help for lock
       --upgrade            re-resolve "latest" constraints even if already locked (exact pins are unchanged)
       --workspace string   path to the config file (default: discovered from cwd)

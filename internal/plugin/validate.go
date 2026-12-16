@@ -130,6 +130,9 @@ func (v *Version) validate(a *config.Accumulator) {
 func (s *VersionSource) validate(a *config.Accumulator, verify string) {
 	s.Latest.validate(a.At("latest"))
 	s.Checksum.validate(a.At("checksum"), verify)
+	if s.Checksum.Type == ChecksumGitHubAsset && s.Latest.Type != LatestGitHubRelease {
+		a.AddCode("err_pval_checksum_github_needs_latest", nil, "checksum", "type")
+	}
 	if s.usesArch() && len(s.Arch) == 0 {
 		a.AddCode("err_pval_arch_required", nil, "arch")
 	}
@@ -170,22 +173,28 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 		validateSourceURL(a, c.AssetURL, "asset_url")
 	case ChecksumShasumsFile:
 		validateSourceURL(a, c.ManifestURL, "manifest_url")
-		if c.AssetName == "" {
-			a.AddCode("err_pval_checksum_asset_required", nil, "asset_name")
-		} else {
-			// asset_name is template-expanded by the resolver (matched against
-			// the SHASUMS manifest), so a typo'd placeholder must fail here too.
-			validateTemplatePlaceholders(a, c.AssetName, "asset_name")
-		}
+		c.validateAssetName(a)
+	case ChecksumGitHubAsset:
+		c.validateAssetName(a)
 	case "":
 		a.AddCode("err_pval_checksum_type_required", nil, "type")
 	default:
 		a.AddCode("err_pval_checksum_type_oneof",
-			[]any{c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile}, "type")
+			[]any{c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile, ChecksumGitHubAsset}, "type")
 	}
 	if c.Type != "" && c.Type != ChecksumNone && verify == VerifyPGP {
 		a.AddCode("err_pval_checksum_none_for_pgp", nil, "type")
 	}
+}
+
+// validateAssetName checks asset_name, which the resolver expands and matches
+// against the names the upstream lists, so a typo'd placeholder must fail here.
+func (c *ChecksumSpec) validateAssetName(a *config.Accumulator) {
+	if c.AssetName == "" {
+		a.AddCode("err_pval_checksum_asset_required", []any{c.Type}, "asset_name")
+		return
+	}
+	validateTemplatePlaceholders(a, c.AssetName, "asset_name")
 }
 
 // validateTemplatePlaceholders rejects any ${...} the resolver does not expand

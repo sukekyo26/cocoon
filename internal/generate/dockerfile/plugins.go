@@ -464,7 +464,6 @@ func generatePluginInstalls(
 	extraUserDirs []string,
 	overrides map[string]config.PluginVersionOverride,
 	methods map[string]string,
-	warnings *warn.Sink,
 	sh shellEnv,
 ) (string, error) {
 	// Fail fast when any enabled plugin loaded but the caller forgot to
@@ -477,8 +476,6 @@ func generatePluginInstalls(
 			}
 		}
 	}
-
-	warnMissingChecksums(plugins, overrides, methods, warnings)
 
 	dirBlock, err := generateUserDirsBlock(collectAllUserDirs(plugins, enabled, extraUserDirs))
 	if err != nil {
@@ -704,11 +701,13 @@ func appendExtraVersionPairs(
 // checksum. A pgp plugin is verified in-script, and an installer / apt method
 // ignores $CHECKSUM_* entirely, so neither is nagged. The overrides were
 // checked against the manifests by plugin.CheckSettings when the context was
-// loaded.
+// loaded. locked says whether a cocoon.lock, which then matches the config file,
+// is among the overrides.
 func warnMissingChecksums(
 	plugins map[string]*plugin.Plugin,
 	overrides map[string]config.PluginVersionOverride,
 	methods map[string]string,
+	locked bool,
 	warnings *warn.Sink,
 ) {
 	for _, id := range slices.Sorted(maps.Keys(overrides)) {
@@ -719,7 +718,7 @@ func warnMissingChecksums(
 		}
 		method, err := plugin.ResolveMethod(p, id, methods)
 		if err == nil && plugin.MethodVerifiesByChecksum(method) {
-			warnMissingChecksum(warnings, id, override, p)
+			warnMissingChecksum(warnings, id, override, p, locked)
 		}
 	}
 }
@@ -762,7 +761,9 @@ func shareChecksums(
 // checksum-verified plugin whose effective override lacks the checksum of an
 // architecture the plugin installs on ([plugin.Plugin.ChecksumArches]). No-op
 // when warnings is nil or every such checksum is present. The message depends
-// on how the install step behaves without one: an auto-resolvable plugin's
+// on how the install step behaves without one: a github-asset plugin's install
+// step downloads WITHOUT verification until `cocoon lock` (with --download when
+// GitHub has no checksum) records one; another auto-resolvable plugin's
 // install step verifies against the upstream-published checksum (so running
 // `cocoon lock` records it); a plugin declaring upstream_checksum = true
 // verifies the same way but cocoon lock cannot record it (an info note);
@@ -771,6 +772,7 @@ func shareChecksums(
 // architectures.
 func warnMissingChecksum(
 	warnings *warn.Sink, id string, override config.PluginVersionOverride, p *plugin.Plugin,
+	locked bool,
 ) {
 	present := map[string]bool{
 		plugin.ArchAMD64: override.ChecksumAmd64 != nil,
@@ -784,6 +786,16 @@ func warnMissingChecksum(
 		}
 	}
 	if len(missing) == 0 {
+		return
+	}
+	if src := p.Version.Source; src.ResolvesChecksum() && src.Checksum.Type == plugin.ChecksumGitHubAsset {
+		// The install step has no checksum file to verify with by itself. A lock
+		// that matches and lacks one says the upstream publishes none.
+		command := "cocoon lock"
+		if locked {
+			command = "cocoon lock --download"
+		}
+		warnings.Warn(warn.PinNotLocked, id, override.Pin, strings.Join(missing, "/"), command)
 		return
 	}
 	if p.Version.Source.ResolvesChecksum() {

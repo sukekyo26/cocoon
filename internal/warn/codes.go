@@ -30,6 +30,7 @@ const (
 	// Plugin version pins (internal/generate/dockerfile).
 	PinNoChecksum = "warn_pin_no_checksum"
 	PinNoVerify   = "warn_pin_no_verify"
+	PinNotLocked  = "warn_pin_not_locked"
 	// PinUpstreamChecksum is info-level: the install step still verifies.
 	PinUpstreamChecksum = "info_pin_upstream_checksum"
 
@@ -56,7 +57,7 @@ func Codes() []string {
 		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace, VolLabelCocoon,
 		RCHidden, SkelInVolume, RefreshVolumeMounted,
 		AptRedundant, DockerfileVerbatim,
-		PinNoChecksum, PinNoVerify, PinUpstreamChecksum,
+		PinNoChecksum, PinNoVerify, PinNotLocked, PinUpstreamChecksum,
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,
 		PortReasonLongUDP, PortReasonMissingTarget, PortReasonNonIntegerTarget,

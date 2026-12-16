@@ -91,18 +91,14 @@ func checkOptions(
 
 // manualChecksumError returns why plugin p cannot take a hand-typed checksum
 // from [plugins.options], or "" when it can: only a binary / archive method
-// verifies a per-arch checksum, a pgp plugin verifies in its install script,
-// and a checksum cocoon lock resolves must not be typed by hand. An unknown
-// method is left to the [plugins.methods] check.
+// verifies a per-arch checksum, and a pgp plugin verifies in its install
+// script. An unknown method is left to the [plugins.methods] check.
 func manualChecksumError(id string, p *Plugin, methods map[string]string) (string, []any) {
 	if method, err := ResolveMethod(p, id, methods); err == nil && !MethodVerifiesByChecksum(method) {
 		return "err_field_plugins_checksum_method", []any{id, method}
 	}
 	if !p.Version.VerifiesByChecksum() {
 		return "err_field_plugins_checksum_verify", []any{id, p.Version.Verify}
-	}
-	if p.Version.Source.ResolvesChecksum() {
-		return "err_field_plugins_checksum_auto", []any{id}
 	}
 	return "", nil
 }

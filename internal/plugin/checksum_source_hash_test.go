@@ -59,6 +59,23 @@ func TestChecksumSourceHash_ChangesWithWhereChecksumsComeFrom(t *testing.T) {
 	}
 }
 
+// TestChecksumSourceHash_GitHubAssetCoversTheRelease pins that for github-asset
+// the repository and the tag prefix, which name the release, count too.
+func TestChecksumSourceHash_GitHubAssetCoversTheRelease(t *testing.T) {
+	t.Parallel()
+	src := func(repo, prefix string) string {
+		return (&plugin.VersionSource{
+			Latest:   plugin.LatestSpec{Type: "github-release", Repo: repo, StripPrefix: prefix},
+			Checksum: plugin.ChecksumSpec{Type: "github-asset", AssetName: "x"},
+		}).ChecksumSourceHash()
+	}
+	base := src("a/b", "v")
+	require.Len(t, base, 64)
+	require.Equal(t, base, src("a/b", "v"))
+	require.NotEqual(t, base, src("a/c", "v"))
+	require.NotEqual(t, base, src("a/b", ""))
+}
+
 // TestChecksumSourceHash_EmptyWhenNoChecksum pins "" for a source that fetches
 // no checksum, so such an entry records none and an entry that recorded one is
 // stale once its plugin stops fetching it.
