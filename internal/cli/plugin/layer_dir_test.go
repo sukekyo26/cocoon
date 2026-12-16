@@ -69,7 +69,7 @@ func TestPluginShowPin_DirWithoutPluginTOML(t *testing.T) {
 }
 
 // TestPluginList_DirWithoutPluginTOML pins that list's row for such a directory
-// carries the same message.
+// points at show for the reason.
 //
 //nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginList_DirWithoutPluginTOML(t *testing.T) {
@@ -85,7 +85,7 @@ func TestPluginList_DirWithoutPluginTOML(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v\n%s", err, out)
 	}
-	if want := dir + ` has no plugin.toml, so it hides the built-in plugin "go"`; !strings.Contains(out, want) {
+	if want := "<cannot be loaded; run `cocoon plugin show go` to see why>"; !strings.Contains(out, want) {
 		t.Errorf("list output missing %q:\n%s", want, out)
 	}
 }
@@ -141,8 +141,8 @@ func TestPluginShowList_SymlinkedPluginDir(t *testing.T) {
 
 // TestPluginShowPinList_NotDirectoryEntry pins that a file named like a plugin
 // id in the project or user layer makes show and pin fail with the entry and
-// what it hides, and list show the reason on that id's row, instead of using
-// the built-in plugin.
+// what it hides, and list point at show on that id's row, instead of using the
+// built-in plugin.
 //
 //nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
@@ -177,7 +177,7 @@ func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
 			if err != nil {
 				t.Fatalf("list: %v\n%s", err, out)
 			}
-			if !strings.Contains(out, entry+" "+want) {
+			if !strings.Contains(out, "<cannot be loaded; run `cocoon plugin show go` to see why>") {
 				t.Errorf("list --source %s missing %q:\n%s", layer, entry+" "+want, out)
 			}
 		})

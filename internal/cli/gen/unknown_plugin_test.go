@@ -44,7 +44,7 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 		{name: "second of two unknown", enable: `"go", "nosuch", "nada"`, want: `plugins.enable.1: unknown plugin "nosuch"`},
 		{name: "empty project dir hides built-in", enable: `"go"`, emptyDir: "project", want: `has no plugin.toml, so it hides the built-in plugin "go"`},
 		{name: "empty user dir hides built-in", enable: `"go"`, emptyDir: "user", want: `has no plugin.toml, so it hides the built-in plugin "go"`},
-		{name: "empty dir of unknown id", enable: `"nosuch"`, emptyDir: "project", want: `has no plugin.toml; add plugin.toml there`},
+		{name: "empty dir of unknown id", enable: `"nosuch"`, emptyDir: "project", want: `has no plugin.toml; add plugin.toml there, or remove the directory and remove "nosuch" from [plugins].enable`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -98,6 +98,35 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 				t.Errorf(".devcontainer/ must not be written, stat err = %v", statErr)
 			}
 		})
+	}
+}
+
+// TestGen_StopsOnUnreadablePluginTOML pins that an enabled project plugin whose
+// plugin.toml cannot be read stops gen with its path on disk and what to do.
+//
+//nolint:paralleltest // t.Setenv / t.Chdir.
+func TestGen_StopsOnUnreadablePluginTOML(t *testing.T) {
+	work := t.TempDir()
+	t.Setenv("HOME", work)
+	pinEnglish(t)
+	t.Chdir(work)
+	ws := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`, 1)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+	tomlPath := filepath.Join(work, ".cocoon", "plugins", "go", "plugin.toml")
+	if err := os.MkdirAll(tomlPath, 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", tomlPath, err)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrFailure (exit 1)", err)
+	}
+	if want := "cannot read " + tomlPath + " (is a directory); make it a file you can read"; !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("err = %q, want it to start with %q", err.Error(), want)
 	}
 }
 

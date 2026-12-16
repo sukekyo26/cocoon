@@ -31,6 +31,19 @@ adheres to [Semantic Versioning](https://semver.org/).
   Empty directories from earlier starts stay on the host and keep the start from
   stopping: check that they are empty and delete them with `rmdir`.
 
+### Fixed
+
+- Fix the messages about a project or user plugin that cannot be loaded:
+  - `cocoon plugin show` and `cocoon plugin pin` name the `plugin.toml` to edit
+    by its path on disk, as `cocoon gen` does, not `<id>/plugin.toml`, and no
+    longer say to remove the id from `[plugins].enable`.
+  - When `plugin.toml` or its directory cannot be read (its permissions, for
+    example), these commands, `cocoon gen` and `cocoon lock` say which file it
+    is and what to do.
+  - `cocoon plugin list` keeps such a plugin on one line, in your language, and
+    points at `cocoon plugin show <id>` for the reason. An error of several
+    lines used to break the table.
+
 ## [0.20.2] - 2026-12-16
 
 ### Added
