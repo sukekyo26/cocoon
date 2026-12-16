@@ -12,7 +12,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   volume name order. Enabling or disabling a plugin no longer moves the lines of
   the other volumes. The next `cocoon gen` reorders the lines once, and the next
   `docker compose up` then recreates the container once. The volumes keep their
-  names, mount places and data.
+  names, mount places and data; files you put outside the volumes and the host
+  mounts are lost with the old container.
+
+- Change the description of the `google-chrome` plugin, shown by
+  `cocoon plugin list` and `cocoon plugin show`, to say that the browser works
+  with a GUI too. It used to name headless testing only.
 
 ## [0.20.3] - 2026-12-16
 
