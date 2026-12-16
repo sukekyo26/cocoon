@@ -45,7 +45,7 @@ func writeUserOverlay(t *testing.T) string {
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatalf("mkdir: %v", err)
 		}
-		if err := os.WriteFile(full, []byte(p.body), 0o644); err != nil { //nolint:gosec
+		if err := os.WriteFile(full, []byte(p.body), 0o644); err != nil { //nolint:gosec // fixture under t.TempDir
 			t.Fatalf("write: %v", err)
 		}
 	}
@@ -60,7 +60,7 @@ func writeProjectOverlay(t *testing.T) string {
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	if err := os.WriteFile(full, []byte("# alpha from project\n"), 0o644); err != nil { //nolint:gosec
+	if err := os.WriteFile(full, []byte("# alpha from project\n"), 0o644); err != nil { //nolint:gosec // fixture under t.TempDir
 		t.Fatalf("write: %v", err)
 	}
 	return dir
@@ -116,7 +116,7 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 	t.Parallel()
 	projectDir := t.TempDir()
 	dir := filepath.Join(projectDir, "foo")
-	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	body := "[metadata]\nname = \"foo\"\ndescription = \"x\"\nurl = \"https://example.com\"\n" +
@@ -140,7 +140,7 @@ func TestReadPluginTOML(t *testing.T) {
 	dir := t.TempDir()
 	writePluginDir(t, dir, "good", map[string]string{"plugin.toml": "x = 1\n"})
 	for _, d := range []string{"empty", filepath.Join("bad", "plugin.toml")} {
-		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil { //nolint:gosec // under t.TempDir
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -650,7 +650,7 @@ func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
 				case "plugin":
 					writeSamplePlugin(t, dirs[layer], tc.id)
 				case "empty":
-					if err := os.MkdirAll(filepath.Join(dirs[layer], tc.id), 0o755); err != nil { //nolint:gosec
+					if err := os.MkdirAll(filepath.Join(dirs[layer], tc.id), 0o755); err != nil {
 						t.Fatal(err)
 					}
 				}

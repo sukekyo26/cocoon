@@ -349,7 +349,7 @@ func packSnapshots(t *testing.T, home string) {
 
 func readFile(t *testing.T, p string) string {
 	t.Helper()
-	b, err := os.ReadFile(p) //nolint:gosec // test-owned temp path
+	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatalf("read %s: %v", p, err)
 	}

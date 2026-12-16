@@ -27,11 +27,11 @@ func runVerifyStep(t *testing.T, id, arch string, env ...string) string {
 	}
 	stubtest.Write(t, bin, fakes)
 	script := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", id, "install.archive.sh")
-	cmd := exec.CommandContext(t.Context(), "bash", script) //nolint:gosec // repo-internal script
+	cmd := exec.CommandContext(t.Context(), "bash", script)
 	cmd.Env = append([]string{"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "SHA_LOG=" + shaLog}, env...)
 	out, err := cmd.CombinedOutput()
 	require.Error(t, err, "the fake sha256sum must stop the script; output:\n%s", out)
-	body, err := os.ReadFile(shaLog) //nolint:gosec // test temp file
+	body, err := os.ReadFile(shaLog)
 	require.NoError(t, err, "sha256sum never ran; output:\n%s", out)
 	return string(body)
 }

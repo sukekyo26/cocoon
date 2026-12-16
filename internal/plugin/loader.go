@@ -17,7 +17,7 @@ import (
 // Load parses and validates a single plugin TOML file. The parameter is
 // named tomlPath so it does not shadow the imported "path" package.
 func Load(tomlPath string) (*Plugin, error) {
-	data, err := os.ReadFile(tomlPath) //nolint:gosec // path provided by trusted caller.
+	data, err := os.ReadFile(tomlPath)
 	if err != nil {
 		return nil, config.WrapIO(tomlPath, err) //nolint:wrapcheck // wrapper preserves the renderer-friendly format.
 	}
@@ -26,7 +26,7 @@ func Load(tomlPath string) (*Plugin, error) {
 		return nil, err
 	}
 	if err := validateMethodScripts(tomlPath, p, os.DirFS(filepath.Dir(tomlPath)), "."); err != nil {
-		return nil, err //nolint:wrapcheck // already a *config.ValidationError.
+		return nil, err
 	}
 	return p, nil
 }
@@ -64,7 +64,7 @@ func loadFromFS(src fs.FS, id, label string, data []byte) (*Plugin, error) {
 		return nil, err
 	}
 	if err := validateMethodScripts(label, p, src, id); err != nil {
-		return nil, err //nolint:wrapcheck // already a *config.ValidationError.
+		return nil, err
 	}
 	return p, nil
 }
@@ -75,7 +75,7 @@ func parsePluginTOML(label string, data []byte) (*Plugin, error) {
 		return nil, err //nolint:wrapcheck // already a *config.ValidationError.
 	}
 	if err := p.Validate(label); err != nil {
-		return nil, err //nolint:wrapcheck // already a *config.ValidationError.
+		return nil, err
 	}
 	return &p, nil
 }

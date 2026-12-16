@@ -61,7 +61,7 @@ func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkR
 	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n", "curl": rtkFakeCurl})
 	curlLog := filepath.Join(home, "curl.log")
 	src := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "rtk", "install."+method+".sh")
-	body, err := os.ReadFile(src) //nolint:gosec // repo-internal script
+	body, err := os.ReadFile(src)
 	require.NoError(t, err)
 	hits := strings.Count(string(body), "/tmp/")
 	require.Equalf(t, strings.Count(string(body), "/tmp"), hits, "%s has a /tmp path the rewrite misses", src)
@@ -70,7 +70,7 @@ func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkR
 	}
 	script := filepath.Join(t.TempDir(), filepath.Base(src))
 	require.NoError(t, os.WriteFile(script, []byte(strings.ReplaceAll(string(body), "/tmp/", tmp+"/")), 0o600)) //nolint:gosec // test temp file
-	cmd := exec.CommandContext(t.Context(), "bash", script)                                                     //nolint:gosec // copy of a repo-internal script
+	cmd := exec.CommandContext(t.Context(), "bash", script)
 	cmd.Env = []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "CURL_LOG=" + curlLog,
 		"COCOON_INSTALL_METHOD=" + method, "PIN=", "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
@@ -90,7 +90,7 @@ func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkR
 	default:
 		t.Fatalf("run %s: %v", src, err)
 	}
-	if body, rerr := os.ReadFile(curlLog); rerr == nil { //nolint:gosec // test temp file
+	if body, rerr := os.ReadFile(curlLog); rerr == nil {
 		r.urls = strings.Fields(string(body))
 	}
 	return r

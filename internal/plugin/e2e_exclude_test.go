@@ -45,8 +45,6 @@ func catalogIDs(t *testing.T) map[string]bool {
 // run of plugins whose latest does not install on arm64;
 // plugin-e2e-exclude.txt drops too-heavy plugins from plugin-e2e.yml's
 // automatic runs.
-//
-//nolint:gochecknoglobals // table shared by the guards below.
 var e2eExcludeLists = []string{arm64ExcludePath, arm64PinOnlyPath, pluginE2EExcludePath}
 
 // TestE2EExcludeIDsExist guards that every id in each exclude file is a real

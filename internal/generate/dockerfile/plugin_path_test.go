@@ -139,7 +139,7 @@ func TestPluginPathScript_Shells(t *testing.T) {
 				src = "source " + f + "; source " + f + "; string join : $PATH"
 				args = []string{"--no-config", "-c", src}
 			}
-			cmd := exec.CommandContext(t.Context(), bin, args...) //nolint:gosec // test runs fixed shells
+			cmd := exec.CommandContext(t.Context(), bin, args...)
 			cmd.Env = []string{"PATH=" + start}
 			if sh == "fish" {
 				// fish drops empty PATH elements itself.

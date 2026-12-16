@@ -312,7 +312,7 @@ func TestLockDrift_InSyncLockBakesLockedVersion(t *testing.T) {
 	if err := runDriftCmd("gen", "--locked"); err != nil {
 		t.Fatalf("gen --locked: %v", err)
 	}
-	df, err := os.ReadFile(filepath.Join(proj, ".devcontainer", "Dockerfile")) //nolint:gosec // test path under t.TempDir
+	df, err := os.ReadFile(filepath.Join(proj, ".devcontainer", "Dockerfile"))
 	if err != nil {
 		t.Fatal(err)
 	}

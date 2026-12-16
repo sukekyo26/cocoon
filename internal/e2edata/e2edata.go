@@ -60,7 +60,7 @@ func PinEntries(t *testing.T, path string) []string {
 
 func read(t *testing.T, path string) string {
 	t.Helper()
-	data, err := os.ReadFile(path) //nolint:gosec // repo files named by the tests
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

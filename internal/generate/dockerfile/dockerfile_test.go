@@ -22,7 +22,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
-//nolint:gochecknoglobals // test-only flag scoped to dockerfile_test.
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/*.expected from current generator output")
 
 // TestGenerate_Snapshot pins per-shell parameterization (useradd -s,

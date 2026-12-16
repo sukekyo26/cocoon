@@ -15,8 +15,6 @@ import (
 
 // TestGen_StopsOnUnknownTableInJapanese pins that an unknown table stops gen
 // with the decode error rendered in the user's language, line window kept.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_StopsOnUnknownTableInJapanese(t *testing.T) {
 	work := t.TempDir()
 	t.Setenv("HOME", t.TempDir())
@@ -42,8 +40,6 @@ func TestGen_StopsOnUnknownTableInJapanese(t *testing.T) {
 
 // TestGen_StopsOnNameCase pins that a config table spelled in another case
 // stops gen as a config error naming the fix, before anything is written.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_StopsOnNameCase(t *testing.T) {
 	work := t.TempDir()
 	t.Setenv("HOME", t.TempDir())

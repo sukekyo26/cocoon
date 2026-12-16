@@ -33,8 +33,6 @@ func TestProjectPluginsDir(t *testing.T) {
 // TestUserPluginsDir pins the contract: UserPluginsDir returns the
 // ~/.cocoon/plugins root under the resolved home directory. It does not
 // normalize, so the result tracks whatever os.UserHomeDir() yields.
-//
-//nolint:paralleltest // t.Setenv pins HOME process-wide; cannot run in parallel.
 func TestUserPluginsDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

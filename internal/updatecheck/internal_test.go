@@ -1,4 +1,3 @@
-//nolint:testpackage // white-box tests for unexported resolveCachePath / readCache / writeCache.
 package updatecheck
 
 import (
@@ -25,8 +24,6 @@ func TestResolveCachePath_Override(t *testing.T) {
 // TestResolveCachePath_DefaultFromEnv pins the empty-override branch that
 // derives the path from os.UserCacheDir. Expected base is computed via the
 // same call so the assertion stays portable across platforms.
-//
-//nolint:paralleltest // mutates process env via t.Setenv
 func TestResolveCachePath_DefaultFromEnv(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	wantBase, err := os.UserCacheDir()
@@ -45,8 +42,6 @@ func TestResolveCachePath_DefaultFromEnv(t *testing.T) {
 // TestResolveCachePath_NoCacheDir pins the failure branch: when neither an
 // override nor a resolvable user cache dir exists, resolveCachePath reports
 // the path is unusable so Check proceeds without caching.
-//
-//nolint:paralleltest // mutates process env via t.Setenv
 func TestResolveCachePath_NoCacheDir(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", "")
 	t.Setenv("HOME", "")

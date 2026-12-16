@@ -182,7 +182,7 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 		return nil, nil //nolint:nilnil // nil skel: nothing to write.
 	}
 	p := filepath.Join(root, filepath.FromSlash(skel.Source))
-	got, err := os.ReadFile(p) //nolint:gosec // fixed path under the workspace.
+	got, err := os.ReadFile(p)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return skel, nil
@@ -203,7 +203,7 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content string, skel *pathFixSkel) error {
 	if skel != nil {
 		p := filepath.Join(root, filepath.FromSlash(skel.Source))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // workspace dir, user-readable.
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", p)
 		}
 		if err := fsx.AtomicWriteFile(p, []byte(skel.Content), 0o644); err != nil {

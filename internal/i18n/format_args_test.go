@@ -37,8 +37,6 @@ type keyUse struct {
 
 // uncountedMessages are the messages with placeholders whose values
 // scanKeyUses cannot count, and how many values the code passes.
-//
-//nolint:gochecknoglobals // test table.
 var uncountedMessages = []struct {
 	where string
 	args  int
@@ -306,15 +304,13 @@ func scanKeyUses(fset *token.FileSet, files []*ast.File, consts, table map[strin
 }
 
 func parent(path []ast.Node) ast.Node {
-	if len(path) < 2 { //nolint:mnd // the node and its parent
+	if len(path) < 2 {
 		return nil
 	}
 	return path[len(path)-2]
 }
 
 // valuesFollowKey are the functions that take the key and then its values.
-//
-//nolint:gochecknoglobals // test table.
 var valuesFollowKey = []string{
 	"Msg",
 	"UsageErr", "FailureErr", "UsageWrap", "FailureWrap", "L",

@@ -29,9 +29,9 @@ func AttachHelpAlias(cmd *cobra.Command) {
 		SilenceErrors: true,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if parent := c.Parent(); parent != nil {
-				return parent.Help() //nolint:wrapcheck // help write error is descriptive
+				return parent.Help()
 			}
-			return c.Help() //nolint:wrapcheck // help write error is descriptive
+			return c.Help()
 		},
 	})
 }

@@ -25,8 +25,6 @@ import (
 
 // defaultFetcher is the network Fetcher `cocoon lock` resolves through. Tests
 // in this package swap it for an offline fake.
-//
-//nolint:gochecknoglobals // test seam; a nil Client uses http.DefaultClient.
 var defaultFetcher resolve.Fetcher = resolve.HTTPFetcher{Client: nil, StallTimeout: 0}
 
 // NewCommand returns the `cocoon lock` cobra command.

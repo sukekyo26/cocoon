@@ -14,15 +14,13 @@ import (
 // TestPluginList_DotCocoonConfigReadsRootLayer pins that with the config in
 // <root>/.cocoon/, the project layer is <root>/.cocoon/plugins (not
 // <root>/.cocoon/.cocoon/plugins), from <root> and from inside .cocoon/.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginList_DotCocoonConfigReadsRootLayer(t *testing.T) {
 	for _, cwd := range []string{".", ".cocoon"} {
 		t.Run(cwd, func(t *testing.T) {
 			withIsolatedHome(t)
 			root := t.TempDir()
 			dir := filepath.Join(root, ".cocoon", "plugins", "uv")
-			if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			seedWorkspace(t, filepath.Join(root, ".cocoon"), "[plugins]\nenable = []\n")
@@ -51,14 +49,12 @@ func TestPluginList_DotCocoonConfigReadsRootLayer(t *testing.T) {
 // TestPluginCmds_StopOnTwoConfigs pins that list and pin --write do not treat
 // two config files as "no project layer" or pick one: both stop with exit 1
 // and leave the config files as they were.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginCmds_StopOnTwoConfigs(t *testing.T) {
 	for _, args := range [][]string{{"list"}, {"pin", "uv", "0.5.0", "--write"}} {
 		t.Run(args[0], func(t *testing.T) {
 			withIsolatedHome(t)
 			root := t.TempDir()
-			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			body := "[plugins]\nenable = []\n"
@@ -69,7 +65,7 @@ func TestPluginCmds_StopOnTwoConfigs(t *testing.T) {
 				t.Fatalf("err = %v, want ErrTwoConfigs as ErrFailure\n%s", err, out)
 			}
 			for _, p := range paths {
-				got, readErr := os.ReadFile(p) //nolint:gosec // under t.TempDir
+				got, readErr := os.ReadFile(p)
 				if readErr != nil || string(got) != body {
 					t.Errorf("%s changed: %q (%v)", p, got, readErr)
 				}
