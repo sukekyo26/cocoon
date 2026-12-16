@@ -14,7 +14,12 @@ services:
     environment:
       - "CONTAINER_SERVICE_NAME=snapshot-test"
     volumes:
-      - "../..:/home/testuser/workspace:cached"
+      - type: bind
+        source: "../.."
+        target: "/home/testuser/workspace"
+        consistency: cached
+        bind:
+          create_host_path: false
       - "local:/home/testuser/.local"
       - "cocoon:/home/testuser/.cocoon"
       - "/var/run/docker.sock:/var/run/docker.sock"
