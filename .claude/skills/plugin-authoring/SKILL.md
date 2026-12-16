@@ -114,6 +114,7 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `sidecar` | `asset_url` | `suffix`（既定 `.sha256`） | `asset_url + suffix` を取得。body は素の hash 1 個 |
 | `shasums-file` | `manifest_url`, `asset_name` | — | `manifest_url`（`SHA256SUMS` 等）を取得し、`asset_name` に一致する行の hash を取る |
 | `github-asset` | `asset_name` | — | GitHub Releases の API が返す asset の SHA-256 を取る。リポジトリとタグは `latest`（`github-release` に限る）の `repo` と `strip_prefix` から組む。値の無い古い版は `cocoon lock --download` のときだけ落として計算する |
+| `download` | `asset_url` | — | 上流に SHA-256 が無いときだけ使う。`cocoon lock --download` のときだけ落として計算する |
 | `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または 1 つのファイルとして落とさない `\| bash` インストーラ）。checksum は記録されない |
 
 ### `[version].upstream_checksum` — lock が記録できない上流の checksum

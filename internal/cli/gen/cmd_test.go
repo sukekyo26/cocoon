@@ -1257,15 +1257,12 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 // record. The amd64-only android-studio and flutter declare
 // upstream_checksum = true: without a checksum they get an info note naming
 // amd64 only and no unverified-download warning; with checksum_amd64 set,
-// nothing. android-sdk verifies nothing on its own, so it keeps the warning, naming
-// both architectures.
+// nothing.
 func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 	const (
 		studioPin  = "2026.1.4.8-quail4-patch1"
 		flutterPin = "3.44.1"
-		sdkPin     = "14742923"
 		infoAmd64  = "when building for amd64 the install step verifies the download against the checksum the upstream publishes"
-		warnBoth   = "when building for amd64/arm64 the install step downloads it WITHOUT verification. Set checksum_amd64/checksum_arm64 in"
 		unverified = "WITHOUT verification"
 	)
 	amd64Sum := " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n"
@@ -1277,7 +1274,6 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 		{"android-studio/no_checksum", "android-studio", studioPin, "", []string{"INFO: 'android-studio'", infoAmd64}, []string{unverified, "arm64"}},
 		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, nil, []string{"INFO:", unverified}},
 		{"flutter/no_checksum", "flutter", flutterPin, "", []string{"INFO: 'flutter'", infoAmd64}, []string{unverified, "arm64"}},
-		{"android-sdk/no_checksum", "android-sdk", sdkPin, "", []string{"WARNING: 'android-sdk'", warnBoth}, []string{"INFO:"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1324,9 +1320,9 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 }
 
 // TestGen_SharedChecksum runs `cocoon gen` on plugins declaring
-// shared_checksum = true. android-sdk (no source) with one hand-typed checksum
+// shared_checksum = true. android-sdk, without a lock, with one hand-typed checksum
 // gets no warning and the value on both CHECKSUM_* halves; with none it keeps
-// the unverified-download warning; two different values stop gen with their
+// the unverified-download warning, naming cocoon lock --download; two different values stop gen with their
 // location, also on nerd-fonts, whose checksum cocoon lock resolves.
 func TestGen_SharedChecksum(t *testing.T) {
 	const sdkPin = "13114758"
@@ -1350,7 +1346,7 @@ func TestGen_SharedChecksum(t *testing.T) {
 		},
 		{
 			name: "android-sdk/none", id: "android-sdk", pin: sdkPin,
-			want: []string{"WARNING: 'android-sdk'", "amd64/arm64", `CHECKSUM_AMD64="" CHECKSUM_ARM64=""`},
+			want: []string{"WARNING: 'android-sdk'", "amd64/arm64", "Run `cocoon lock --download`", `CHECKSUM_AMD64="" CHECKSUM_ARM64=""`},
 		},
 		{
 			name: "android-sdk/differ", id: "android-sdk", pin: sdkPin,

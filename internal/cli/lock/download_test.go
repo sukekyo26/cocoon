@@ -351,3 +351,103 @@ func TestLock_SharedChecksumByHandCoversEveryArch(t *testing.T) {
 	_, err = runLockCmd(t, "--check")
 	require.NoError(t, err)
 }
+
+const sdkZip = "https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip"
+
+// TestLock_AndroidSDK pins the embedded android-sdk, whose one file has a
+// SHA-256 only once downloaded: plain cocoon lock asks its size once and locks
+// it unverified, --download hashes it once for both architectures, and a lock
+// with the outcome recorded needs no network.
+func TestLock_AndroidSDK(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "en")
+	lockPath := seedProject(t, `"android-sdk=14742923"`, nil)
+	f := &countingFetcher{bodies: map[string]string{sdkZip: hexA}, sizes: map[string]int64{sdkZip: 172789259}}
+	swapFetcher(t, f)
+	entry := func() lockfile.LockPlugin {
+		l, err := lockfile.Load(lockPath)
+		require.NoError(t, err)
+		e, ok := l.Find("android-sdk")
+		require.True(t, ok)
+		return e
+	}
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err)
+	require.Contains(t, out, "android-sdk 14742923 stays unverified for amd64/arm64")
+	require.Contains(t, out, "`cocoon lock --download` downloads 173 MB")
+	require.Equal(t, 1, f.calls)
+	require.Empty(t, f.downloads)
+	require.Equal(t, bothArches, entry().ChecksumUnavailable)
+	require.NoError(t, runGenCmd("--locked"))
+
+	out, err = runLockCmd(t, "--download")
+	require.NoError(t, err)
+	require.Contains(t, out, "android-sdk 14742923: downloading 173 MB to compute its SHA-256")
+	require.Equal(t, []string{sdkZip}, f.downloads)
+	require.Equal(t, hexA, entry().ChecksumAMD64)
+	require.Equal(t, hexA, entry().ChecksumARM64)
+	require.Equal(t, bothArches, entry().ChecksumComputed)
+	require.Empty(t, entry().ChecksumUnavailable)
+
+	before := readFile(t, lockPath)
+	swapFetcher(t, failingFetcher{t: t})
+	for _, args := range [][]string{nil, {"--download"}, {"--check"}} {
+		_, err = runLockCmd(t, args...)
+		require.NoError(t, err)
+		require.Equal(t, before, readFile(t, lockPath), args)
+	}
+	require.NoError(t, runGenCmd("--locked"))
+}
+
+// TestLock_DownloadSizeUnknown pins that a size that cannot be found out stops
+// neither form of cocoon lock: the messages leave it out.
+func TestLock_DownloadSizeUnknown(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "en")
+	seedProject(t, `"android-sdk=14742923"`, nil)
+	swapFetcher(t, &countingFetcher{bodies: map[string]string{sdkZip: hexA}})
+	out, err := runLockCmd(t)
+	require.NoError(t, err)
+	require.Contains(t, out, "`cocoon lock --download` downloads it, computes one")
+	require.NotContains(t, out, " MB")
+	out, err = runLockCmd(t, "--download")
+	require.NoError(t, err)
+	require.Contains(t, out, "android-sdk 14742923: downloading it to compute its SHA-256")
+	require.NotContains(t, out, " MB")
+}
+
+// TestLock_AndroidSDKLatestIsSkipped pins that a source without a latest leaves
+// "latest" unlocked, as no source does, with or without --download.
+func TestLock_AndroidSDKLatestIsSkipped(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "en")
+	lockPath := seedProject(t, `"android-sdk"`, nil)
+	swapFetcher(t, failingFetcher{t: t})
+	for _, args := range [][]string{nil, {"--download"}} {
+		out, err := runLockCmd(t, args...)
+		require.NoError(t, err)
+		require.Contains(t, out, "Skipped android-sdk")
+		l, err := lockfile.Load(lockPath)
+		require.NoError(t, err)
+		require.Empty(t, l.Plugins)
+	}
+}
+
+// TestLock_EntryBeforeDownloadKind pins that an android-sdk entry written before
+// its checksum could be recorded stops --check until cocoon lock is run once.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_EntryBeforeDownloadKind(t *testing.T) {
+	lockPath := seedProject(t, `"android-sdk=14742923"`, nil)
+	old := &lockfile.Lock{
+		LockVersion: lockfile.Version,
+		InputsHash:  lockfile.ComputeInputsHash(map[string]string{"android-sdk": "=14742923"}),
+		Plugins:     []lockfile.LockPlugin{{ID: "android-sdk", Requested: "=14742923", Version: "14742923"}},
+	}
+	require.NoError(t, lockfile.Save(lockPath, old))
+	swapFetcher(t, &countingFetcher{sizes: map[string]int64{sdkZip: 1}})
+	_, err := runLockCmd(t, "--check")
+	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	_, err = runLockCmd(t)
+	require.NoError(t, err)
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+}

@@ -32,6 +32,7 @@ type countingFetcher struct {
 	mu     sync.Mutex
 	bodies map[string]string
 	calls  int
+	sizes  map[string]int64
 	// downloads lists the URLs hashed, also counted in calls.
 	downloads []string
 }
@@ -53,6 +54,17 @@ func (f *countingFetcher) SHA256(ctx context.Context, url string) (string, error
 	f.mu.Unlock()
 	b, err := f.Get(ctx, url)
 	return string(b), err
+}
+
+// Size serves the size stubbed in sizes for url.
+func (f *countingFetcher) Size(_ context.Context, url string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if n, ok := f.sizes[url]; ok {
+		return n, nil
+	}
+	return 0, fmt.Errorf("countingFetcher: no size for %s", url)
 }
 
 func demoFetcher() *countingFetcher {
@@ -1101,6 +1113,11 @@ func (f failingFetcher) Get(_ context.Context, url string) ([]byte, error) {
 func (f failingFetcher) SHA256(ctx context.Context, url string) (string, error) {
 	b, err := f.Get(ctx, url)
 	return string(b), err
+}
+
+func (f failingFetcher) Size(ctx context.Context, url string) (int64, error) {
+	_, err := f.Get(ctx, url)
+	return 0, err
 }
 
 // rewriteDemoPlugin replaces old with next in the project-layer demo plugin.toml.

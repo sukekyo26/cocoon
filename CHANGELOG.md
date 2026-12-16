@@ -19,9 +19,19 @@ adheres to [Semantic Versioning](https://semver.org/).
   stays unverified and how much `--download` would download. `cocoon.lock` marks
   both cases, in `checksum_computed` and `checksum_unavailable`.
 
+- Add the SHA-256 of `android-sdk` to what `cocoon lock --download` records, when
+  you pin a version. Google publishes no SHA-256 for that file, so plain
+  `cocoon lock` leaves it unverified with a warning. On `latest`, `cocoon lock`
+  still skips the plugin.
+
 - Add the checksum type `github-asset` to `plugin.toml`, for a plugin released on
   GitHub without a checksum file. A `plugin.toml` that uses it is rejected by an
   older cocoon.
+
+- Add the checksum type `download` to `plugin.toml`, for a file whose upstream
+  publishes no SHA-256: `cocoon lock --download` computes it from `asset_url`.
+  `[version.source.latest]` may now be left out of a source with a checksum. An
+  older cocoon rejects a `plugin.toml` that does either.
 
 ### Changed
 
@@ -30,8 +40,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   version still reads a `lock_version = 1` lock, and `cocoon lock` rewrites it as 2.
 
 - **BREAKING**: Change `cocoon gen` to stop on a `cocoon.lock` that has
-  `aws-sam-cli`, `codex`, `fnm`, `shellcheck` or `shfmt` without a checksum. Run
-  `cocoon lock` once; it keeps the locked versions.
+  `android-sdk`, `aws-sam-cli`, `codex`, `fnm`, `shellcheck` or `shfmt` without a
+  checksum. Run `cocoon lock` once; it keeps the locked versions.
 
 - Change `[plugins.options]` to take `checksum_amd64` and `checksum_arm64` also for
   a plugin whose checksum `cocoon lock` records; it used to be an error. The

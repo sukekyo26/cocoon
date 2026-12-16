@@ -763,7 +763,8 @@ func shareChecksums(
 // when warnings is nil or every such checksum is present. The message depends
 // on how the install step behaves without one: a github-asset plugin's install
 // step downloads WITHOUT verification until `cocoon lock` (with --download when
-// GitHub has no checksum) records one; another auto-resolvable plugin's
+// GitHub has no checksum) records one, and a download plugin's until
+// `cocoon lock --download` does; another auto-resolvable plugin's
 // install step verifies against the upstream-published checksum (so running
 // `cocoon lock` records it); a plugin declaring upstream_checksum = true
 // verifies the same way but cocoon lock cannot record it (an info note);
@@ -788,11 +789,13 @@ func warnMissingChecksum(
 	if len(missing) == 0 {
 		return
 	}
-	if src := p.Version.Source; src.ResolvesChecksum() && src.Checksum.Type == plugin.ChecksumGitHubAsset {
+	if src := p.Version.Source; src.ResolvesChecksum() &&
+		(src.Checksum.Type == plugin.ChecksumGitHubAsset || src.Checksum.Type == plugin.ChecksumDownload) {
 		// The install step has no checksum file to verify with by itself. A lock
-		// that matches and lacks one says the upstream publishes none.
+		// that matches and lacks one says the upstream publishes none, which is
+		// always so for a download plugin.
 		command := "cocoon lock"
-		if locked {
+		if locked || src.Checksum.Type == plugin.ChecksumDownload {
 			command = "cocoon lock --download"
 		}
 		warnings.Warn(warn.PinNotLocked, id, override.Pin, strings.Join(missing, "/"), command)

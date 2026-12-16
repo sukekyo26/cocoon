@@ -493,10 +493,9 @@ packages without sending them, run
 
 **Manual checksums.** Per-arch checksums normally live in `cocoon.lock`, recorded
 by `cocoon lock` (with `--download` when the upstream publishes none). You may
-also write one here by hand, for instance for `android-sdk`, whose checksum
-`cocoon lock` cannot record, or to require a value you checked yourself. A
-hand-written checksum wins over the one in `cocoon.lock`, and `cocoon lock` does
-not look that one up:
+also write one here by hand, for instance to require a value you checked
+yourself. A hand-written checksum wins over the one in `cocoon.lock`, and
+`cocoon lock` does not look that one up:
 
 ```toml
 [plugins.options]

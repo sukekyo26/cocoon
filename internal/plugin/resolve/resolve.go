@@ -22,9 +22,9 @@ import (
 // Resolution sentinels (exported, errors.Is-matchable).
 var (
 	// ErrLatestUnsupported is returned when "latest" is requested for a plugin
-	// with no [version.source] to resolve it.
+	// with no [version.source.latest] to resolve it.
 	ErrLatestUnsupported = errors.New(
-		"resolve: cannot resolve 'latest' without a [version.source] (pin an exact version)")
+		"resolve: cannot resolve 'latest' without a [version.source.latest] (pin an exact version)")
 	// ErrChecksumNotFound is returned when the artifact is absent from the
 	// fetched checksum manifest.
 	ErrChecksumNotFound = errors.New("resolve: artifact not found in checksum manifest")
@@ -51,7 +51,8 @@ type Resolved struct {
 	// because the upstream publishes none, now or earlier (Request.Computed).
 	Computed []string
 	// Unavailable lists the arches the upstream publishes no checksum for and
-	// that were not downloaded; UnavailableBytes is what downloading them takes.
+	// that were not downloaded; UnavailableBytes is what downloading them takes,
+	// 0 when unknown.
 	Unavailable      []string
 	UnavailableBytes int64
 }
@@ -89,7 +90,7 @@ type Request struct {
 	// Download computes a checksum that is still missing from the artifact.
 	Download bool
 	// OnDownload, when set, is called once before the downloads with the
-	// version and the bytes they take.
+	// version and the bytes they take, 0 when unknown.
 	OnDownload func(version string, bytes int64)
 }
 
@@ -126,7 +127,7 @@ func (r *Resolver) get(ctx context.Context, rawURL string) ([]byte, error) {
 func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	version := req.Version
 	if req.IsLatest {
-		if req.Source == nil {
+		if !req.Source.ResolvesLatest() {
 			return Resolved{}, fmt.Errorf("%s: %w", req.ID, ErrLatestUnsupported)
 		}
 		v, err := r.resolveLatest(ctx, req.Source.Latest)
@@ -175,15 +176,11 @@ func (r *Resolver) fillMissing(ctx context.Context, req Request, missing map[str
 	if len(missing) == 0 {
 		return nil
 	}
-	sizes := map[string]int64{} // by URL
-	for _, art := range missing {
-		sizes[art.url] = art.size
-	}
-	var bytes int64
-	for _, size := range sizes {
-		bytes += size
-	}
 	arches := slices.Sorted(maps.Keys(missing))
+	bytes, err := r.downloadSize(ctx, missing)
+	if err != nil {
+		return fmt.Errorf("%s: %w", req.ID, err)
+	}
 	if !req.Download {
 		res.Unavailable, res.UnavailableBytes = arches, bytes
 		return nil
@@ -207,8 +204,33 @@ func (r *Resolver) fillMissing(ctx context.Context, req Request, missing map[str
 	return nil
 }
 
+// downloadSize returns the bytes the files of missing take, one shared by the
+// arches counted once, asking the server for a size the upstream did not list.
+// It is 0 when a size cannot be found out, which is no reason to stop cocoon
+// lock; the only error is ctx ending.
+func (r *Resolver) downloadSize(ctx context.Context, missing map[string]artifact) (int64, error) {
+	sizes := map[string]int64{} // by URL
+	for _, art := range missing {
+		sizes[art.url] = art.size
+	}
+	var total int64
+	for fileURL, size := range sizes {
+		if size == 0 {
+			var err error
+			if size, err = r.fetch.Size(ctx, fileURL); ctx.Err() != nil {
+				return 0, fmt.Errorf("size of %s: %w", fileURL, ctx.Err())
+			} else if err != nil {
+				return 0, nil //nolint:nilerr // an unknown size is only left out of the messages
+			}
+		}
+		total += size
+	}
+	return total, nil
+}
+
 // artifact is one arch's file: its published checksum, or, when the upstream
-// lists it without one (sum ""), where to download it and how big it is.
+// publishes none (sum ""), where to download it and how big it is (0 when the
+// upstream does not list that).
 type artifact struct {
 	sum  string
 	url  string
@@ -314,6 +336,8 @@ func (r *Resolver) resolveChecksum(
 		sum, err = r.checksumShasums(ctx, src.Checksum, version, archToken)
 	case plugin.ChecksumGitHubAsset:
 		return r.githubAsset(ctx, src, version, archToken)
+	case plugin.ChecksumDownload:
+		return artifact{sum: "", url: expand(src.Checksum.AssetURL, version, archToken), size: 0}, nil
 	default:
 		err = fmt.Errorf("%q: %w", src.Checksum.Type, ErrUnknownChecksumType)
 	}
