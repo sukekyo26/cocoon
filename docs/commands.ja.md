@@ -185,9 +185,9 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ```console
 $ cocoon lock
-OK: Locked go 1.23.4
-OK: Locked uv 0.5.11
-OK: Wrote /home/alice/proj/cocoon.lock (2 plugin(s))
+ロックしました go 1.23.4
+ロックしました uv 0.5.11
+/home/alice/proj/cocoon.lock を書き出しました (2 個のプラグイン)
 ```
 
 生成される `cocoon.lock` (抜粋):
@@ -197,19 +197,20 @@ OK: Wrote /home/alice/proj/cocoon.lock (2 plugin(s))
 # Records resolved plugin versions + per-arch checksums for reproducible builds.
 
 lock_version = 1
-inputs_hash = "…"
+inputs_hash = '…'
 
 [[plugins]]
-id = "go"
-requested = "latest"
-version = "1.23.4"
-checksum_amd64 = "…"
-checksum_arm64 = "…"
+id = 'go'
+requested = 'latest'
+version = '1.23.4'
+checksum_amd64 = '…'
+checksum_arm64 = '…'
+checksum_source_hash = '…'
 
 [[plugins]]
-id = "uv"
-requested = "latest"
-version = "0.5.11"
+id = 'uv'
+requested = 'latest'
+version = '0.5.11'
 ```
 
 ```bash
@@ -242,14 +243,14 @@ overlay は `gen` 時にのみ参照される。`~/.cocoon/plugins/<id>/` にフ
 
 **目的:** 層解決後にアクセスできるプラグイン ID 一覧を、各 ID の解決元層付きで表示。
 
-**例:**
+**例 (抜粋):**
 
 ```console
 $ cocoon plugin list
-ID            SOURCE    DEFAULT  DESCRIPTION                                  URL
-claude-code   embedded  false    Claude Code — AI-powered coding assistant... https://github.com/anthropics/claude-code
-go            embedded  false    Go programming language ...                  https://github.com/golang/go
-my-internal   user      true     internal CLI ...                             https://git.example.com/team/internal-cli
+ID           SOURCE    DEFAULT  DESCRIPTION                                             URL
+claude-code  embedded  no       Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
+go           embedded  no       Go programming language                                 https://github.com/golang/go
+my-internal  user      yes      internal CLI                                            https://git.example.com/team/internal-cli
 ```
 
 **フラグ:**
@@ -268,22 +269,23 @@ my-internal   user      true     internal CLI ...                             ht
 
 ```console
 $ cocoon plugin show go
-id: go
-source: embedded
-name: Go
-description: Go programming language ...
-url: https://github.com/golang/go
-default: false
+id:           go
+source:       embedded
+name:         Go
+description:  Go programming language
+url:          https://github.com/golang/go
+default:      false
 requires_root: true
 version_capable: true
-apt_packages: [build-essential]
+verify:       checksum
+apt_packages: build-essential
+path:         /usr/local/go/bin, /home/${USERNAME}/go/bin
+volumes:      /home/${USERNAME}/go
 env:
   GOPATH=/home/${USERNAME}/go
-  PATH=/usr/local/go/bin:$GOPATH/bin:$PATH
-volumes: [/home/${USERNAME}/go]
 ```
 
-**落とし穴:** id が見つからなければ `plugin "<id>" not found in any layer` エラー。`apt_packages` / `env` は安定化のためアルファベット順ソート — `plugin.toml` 上の記述順とは一致しない。
+**落とし穴:** id が見つからなければ `プラグイン "<id>" がどのレイヤーにも見つかりませんでした。` エラー。`apt_packages` / `env` は安定化のためアルファベット順ソート — `plugin.toml` 上の記述順とは一致しない。
 
 ### `cocoon plugin pin <id> <ref>`
 
@@ -293,7 +295,7 @@ volumes: [/home/${USERNAME}/go]
 
 ```console
 $ cocoon plugin pin go 1.23.4
-# Add (or update) this entry in the [plugins].enable array in 設定ファイル:
+# 設定ファイルの [plugins].enable 配列に次のエントリを追加（または更新）してください:
 
 "go=1.23.4"
 ```
@@ -302,7 +304,7 @@ $ cocoon plugin pin go 1.23.4
 
 ```console
 $ cocoon plugin pin go 1.23.4 --write
-Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
+/home/alice/proj/cocoon.toml を更新しました: [plugins].enable "go=1.23.4"
 ```
 
 プロジェクトに `cocoon.lock` があれば、続けて `cocoon lock` を走らせる。lock が新しい pin を記録するまで `cocoon gen` は止まる。
@@ -338,7 +340,7 @@ $ cocoon plugin scaffold gh-cli \
     --name "GitHub CLI" --description "GitHub CLI" \
     --url "https://cli.github.com" \
     --non-interactive
-OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
+OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 ```
 
 **テンプレート:**
