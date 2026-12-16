@@ -500,11 +500,9 @@ codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 プラグインは、どのアーキテクチャでも同じファイルを落とすので、checksum は 1 つでよい
 （`android-sdk = { checksum_amd64 = "<64-hex>" }`）。
 
-`flutter`・`zig`・`android-studio` も手書きの checksum を受け付けますが、検証に
-必須ではありません。無ければ install ステップはリリースについて上流が載せている
-checksum でダウンロードを検証し、`cocoon gen` は情報を 1 行出します。上流がその
-リリースを載せなくなってもビルドできるように、記録しておくことを勧めます
-（[プラグイン作成ガイド](plugins.ja.md) の `upstream_checksum` を参照）。
+`flutter`・`zig`・`android-studio` も、手書きの checksum は要りません。pin した版に
+ついて上流の一覧が載せている値を、`cocoon lock` が記録します。一覧に無い版では
+`cocoon lock` が止まるので、そのときだけ手書きします。
 
 `checksum_*` の値は 64 桁の小文字 16 進数で、1 つの版のものです。pin を変えたら
 書き直します。`verify = "pgp"` プラグイン（スクリプト内で署名検証）や、install method が

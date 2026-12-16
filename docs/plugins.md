@@ -147,7 +147,7 @@ of the install phase and the named-volume declaration in
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | Declare a user-overridable subcomponent version. `<key>` matches `^[a-z][a-z0-9_]*$`; `env` is the variable name passed to the install script (`^[A-Z_][A-Z0-9_]*$`, must not collide with reserved env names or `build_args`); `default` is used when `[plugins.options].<id>` does not set the key. See "Subcomponent versions" below. |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | If true, the install script accepts `$PIN` for version pinning (see "Versioned plugins" below). |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | Integrity mechanism: `"checksum"` (the install script verifies `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64`) or `"pgp"` (the script verifies a bundled signature in-script and takes no per-workspace checksum). Only meaningful when `version_capable = true`. |
-| `[version]`  | `upstream_checksum` | bool             | `false` |   | Set to `true` when `cocoon lock` cannot record the plugin's checksum (no `[version.source]`, or `checksum.type = "none"`) but the install script, given an empty `$CHECKSUM_<arch>`, verifies the download against the checksum the upstream publishes for the release and fails if it cannot get one (`flutter`, `zig`, `android-studio`, and plugins from `cocoon plugin scaffold`'s binary and archive templates). `cocoon gen` then prints an info note instead of the unverified-download warning. Rejected when `[version.source.checksum]` resolves a checksum, with `verify = "pgp"`, or without `version_capable = true`. Older cocoon versions reject a `plugin.toml` that sets it. |
+| `[version]`  | `upstream_checksum` | bool             | `false` |   | Set to `true` when `cocoon lock` cannot record the plugin's checksum (no `[version.source]`, or `checksum.type = "none"`) but the install script, given an empty `$CHECKSUM_<arch>`, verifies the download against the checksum the upstream publishes for the release and fails if it cannot get one (plugins from `cocoon plugin scaffold`'s binary and archive templates). `cocoon gen` then prints an info note instead of the unverified-download warning. Rejected when `[version.source.checksum]` resolves a checksum, with `verify = "pgp"`, or without `version_capable = true`. Older cocoon versions reject a `plugin.toml` that sets it. |
 | `[version]`  | `shared_checksum` | bool             | `false` |   | Set to `true` when the install script downloads the same file on every architecture (`android-sdk`, `nerd-fonts`), so one checksum verifies them all. `cocoon gen` then passes a lone `checksum_amd64` or `checksum_arm64` (hand-typed or from `cocoon.lock`) as both `$CHECKSUM_AMD64` and `$CHECKSUM_ARM64`, and warns only when neither is set. When the two hand-typed values differ, `cocoon gen`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` stop. The script reads its own architecture's variable, like any other plugin. Rejected with `verify = "pgp"`, without `version_capable = true`, or when `[version.source]` uses `${arch}` (it fetches a different file per architecture). Older cocoon versions reject a `plugin.toml` that sets it. |
 
 Strict unmarshal: unknown top-level fields and unknown keys inside
@@ -367,7 +367,14 @@ A versioned plugin agrees to:
     the GitHub API lists for the release file, and with `--download` it
     computes one when GitHub lists none. With `type = "download"` and the
     file's URL in `asset_url` (`android-sdk`), for an upstream that publishes
-    no SHA-256 anywhere, only `cocoon lock --download` records one.
+    no SHA-256 anywhere, only `cocoon lock --download` records one. With
+    `type = "json-list"` it reads a JSON document at `manifest_url` that lists
+    every release (`flutter`, `zig`, `android-studio`): it looks for the object,
+    at any depth, whose `asset_field` is, or ends in `/` and, one of
+    `asset_paths`, and takes the SHA-256 in its `checksum_field`. `asset_paths`
+    may use `${version_before_dash}` and `${version_after_dash}` for a
+    `<version>-<codename>` pin. A version the list does not have stops
+    `cocoon lock`.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.
     `cocoon lock` also cannot record a checksum the upstream does publish
@@ -376,12 +383,7 @@ A versioned plugin agrees to:
     the upstream value and fails without one, declare
     `upstream_checksum = true` in `[version]`: `cocoon gen` then prints an
     info note rather than the unverified-download warning. To record the
-    value, copy the one the upstream lists into `[plugins.options]` —
-    `flutter`: the `sha256` of the release in
-    `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`;
-    `zig`: the `shasum` of the release and architecture in
-    `https://ziglang.org/download/index.json`; `android-studio`: the SHA-256
-    in the download table at https://developer.android.com/studio.
+    value, copy the one the upstream lists into `[plugins.options]`.
     The fetched-checksum path defends against CDN/mirror corruption and
     accidental swaps; on its own it is not proof against a fully
     compromised upstream — record a checksum with `cocoon lock`, or prefer
@@ -526,13 +528,12 @@ Use these embedded plugins as templates when writing your own:
   `"android-studio=<version>-<codename>"` (e.g.
   `"android-studio=2026.1.4.8-quail4-patch1"`; both parts are in the
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` URL on the
-  [archive page](https://developer.android.com/studio/archive)). The
-  SHA-256 comes from `checksum_amd64` in `[plugins.options].android-studio`,
-  else from the /studio download table when the pin is the current release.
-  With neither, the build fails before the download: the table lists only
-  the current release, so a pin without `checksum_amd64` stops building once
-  a newer release ships, and an unpinned build stops if the table cannot be
-  read. The error suggests `curl -fsSL <tarball URL> | sha256sum`; that hashes
+  [archive page](https://developer.android.com/studio/archive)). `cocoon lock`
+  records the SHA-256 of a pinned version, from the list of every release that
+  JetBrains publishes; for a new release not listed there yet, set
+  `checksum_amd64` in `[plugins.options].android-studio`. With neither, only the
+  current release can be verified, against the /studio download table, and any
+  other build fails before the download. The error suggests `curl -fsSL <tarball URL> | sha256sum`; that hashes
   the file the server sends now, unchecked against any published value, and
   only lets later builds notice if the file changes. Pin a version before
   setting `checksum_amd64`: without a pin, the next release no longer matches.

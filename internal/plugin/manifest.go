@@ -212,9 +212,13 @@ func (s *VersionSource) ChecksumSourceHash() string {
 		Arch        map[string]string `json:"arch,omitempty"`
 		Repo        string            `json:"repo,omitempty"`
 		TagPrefix   string            `json:"tag_prefix,omitempty"`
+		AssetPaths  []string          `json:"asset_paths,omitempty"`
+		AssetField  string            `json:"asset_field,omitempty"`
+		SumField    string            `json:"checksum_field,omitempty"`
 	}{
 		s.Checksum.Type, s.Checksum.AssetURL, s.Checksum.Suffix, s.Checksum.ManifestURL, s.Checksum.AssetName, s.Arch,
 		"", "",
+		s.Checksum.AssetPaths, s.Checksum.AssetField, s.Checksum.ChecksumField,
 	}
 	if s.Checksum.Type == ChecksumGitHubAsset {
 		key.Repo, key.TagPrefix = s.Latest.Repo, s.Latest.StripPrefix
@@ -267,6 +271,10 @@ const (
 	// ChecksumDownload is for a file whose upstream publishes no SHA256
 	// anywhere: `cocoon lock --download` computes it from the file at AssetURL.
 	ChecksumDownload = "download"
+	// ChecksumJSONList GETs ManifestURL (one JSON document listing every release)
+	// and takes ChecksumField of the first object whose AssetField is, or ends in
+	// "/" and, one of AssetPaths.
+	ChecksumJSONList = "json-list"
 )
 
 // ChecksumSpec mirrors [version.source.checksum].
@@ -276,4 +284,9 @@ type ChecksumSpec struct {
 	Suffix      string `toml:"suffix,omitempty"`
 	ManifestURL string `toml:"manifest_url,omitempty"`
 	AssetName   string `toml:"asset_name,omitempty"`
+	// AssetPaths may also use ${version_before_dash} and ${version_after_dash},
+	// the parts of a "<version>-<codename>" pin around its first "-".
+	AssetPaths    []string `toml:"asset_paths,omitempty"`
+	AssetField    string   `toml:"asset_field,omitempty"`
+	ChecksumField string   `toml:"checksum_field,omitempty"`
 }

@@ -48,7 +48,14 @@ description = "Android Studio Linux tarball from dl.google.com/android/studio/id
 
 [version]
 version_capable = true
-# The install script verifies against the SHA-256 the /studio download table
-# lists (current release only) when no checksum_amd64 is set, and fails if it
-# lists none.
-upstream_checksum = true
+
+# No [version.source.latest]: `cocoon lock` skips "latest", which the install
+# script reads from the /studio page. Google lists the SHA-256 of the current
+# release only; this list, which JetBrains keeps for plugin authors, has every
+# release. Its links name another download host, so only the path is matched.
+[version.source.checksum]
+type = "json-list"
+manifest_url = "https://jb.gg/android-studio-releases-list.json"
+asset_paths = ["ide-zips/${version_before_dash}/android-studio-${version_after_dash}-linux.tar.gz"]
+asset_field = "link"
+checksum_field = "checksum"
