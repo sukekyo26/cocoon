@@ -6,6 +6,8 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-16
+
 ### 変更
 
 - **BREAKING**: `.devcontainer/manage.sh` が、コマンドの受けない引数があると、Docker に
@@ -43,6 +45,12 @@ cocoon の主要な変更を記録します。フォーマットは
 
   前の起動で出来た空のディレクトリはホストに残り、その間は起動が止まらない。空である
   ことを確かめて `rmdir` で消す。
+
+- **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` が、`plugin.toml` の
+  `name` に改行・タブなどの制御文字があるプロジェクトかユーザーのプラグインを拒むよう
+  変更。今までは、改行があると、名前の残りが生成した Dockerfile の独立した行になって
+  いた。名前は、空白を使って 1 行で書く。`cocoon plugin scaffold` も、タブなどのある
+  `--name` を同じように拒む。
 
 ### 修正
 
@@ -1657,7 +1665,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...HEAD
+[0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0

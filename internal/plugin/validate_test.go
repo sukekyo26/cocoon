@@ -331,6 +331,61 @@ func TestValidate_InstallEnvValueAcceptsExpansion(t *testing.T) {
 	require.NoError(t, p.Validate("test/plugin.toml"))
 }
 
+// TestValidate_NameRejectsControlCharacters pins that the name cannot break
+// the line of the Dockerfile comment and the messages it is written in.
+func TestValidate_NameRejectsControlCharacters(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ label, name, found string }{
+		{"newline", "one\nRUN echo two", `'\n'`},
+		{"CRLF", "one\r\ntwo", `'\r'`},
+		{"carriage return", "one\rtwo", `'\r'`},
+		{"tab", "one\ttwo", `'\t'`},
+		{"escape", "one\x1b[31mtwo", `'\x1b'`},
+		{"NUL", "one\x00two", `'\x00'`},
+		{"next line", "one\u0085two", `'\u0085'`},
+		{"leading newline", "\none", `'\n'`},
+		{"trailing newline", "one\n", `'\n'`},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			t.Parallel()
+			md := validMetadata()
+			md.Name = tc.name
+			var verr *config.ValidationError
+			require.ErrorAs(t, (&plugin.Plugin{Metadata: md}).Validate("test/plugin.toml"), &verr)
+			require.Len(t, verr.Errors, 1)
+			fe := verr.Errors[0]
+			require.Equal(t,
+				"must be one line without control characters such as a line break or a tab (found "+tc.found+")",
+				fe.Localize(i18n.New(i18n.LangEN)))
+			require.Equal(t,
+				"改行やタブなどの制御文字を含まない 1 行にしてください（"+tc.found+" が含まれています）",
+				fe.Localize(i18n.New(i18n.LangJA)))
+			require.Contains(t, verr.Error(), "metadata.name: ")
+		})
+	}
+}
+
+func TestValidate_NameAccepted(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{
+		"GitHub CLI", " padded  name ", "日本語 — 🚀", `"quoted" #1 \`, "line\u2028separator",
+	} {
+		md := validMetadata()
+		md.Name = name
+		require.NoError(t, (&plugin.Plugin{Metadata: md}).Validate("test/plugin.toml"), "%q", name)
+	}
+}
+
+func TestValidate_NameEmptyReportsOneError(t *testing.T) {
+	t.Parallel()
+	md := validMetadata()
+	md.Name = ""
+	var verr *config.ValidationError
+	require.ErrorAs(t, (&plugin.Plugin{Metadata: md}).Validate("test/plugin.toml"), &verr)
+	require.Len(t, verr.Errors, 1)
+	require.Contains(t, verr.Error(), "metadata.name: must not be empty")
+}
+
 func TestValidate_URLRequired(t *testing.T) {
 	t.Parallel()
 	tmp := t.TempDir() + "/plugin.toml"

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/sukekyo26/cocoon/internal/config"
 )
@@ -216,6 +218,11 @@ func validateSourceURL(a *config.Accumulator, raw, field string) {
 func (m *Metadata) validate(a *config.Accumulator) {
 	if m.Name == "" {
 		a.AddCode("err_pval_field_required", nil, "name")
+	} else if i := strings.IndexFunc(m.Name, unicode.IsControl); i >= 0 {
+		// The name lands in a Dockerfile comment, where a newline starts an
+		// instruction, and in messages on the terminal.
+		r, _ := utf8.DecodeRuneInString(m.Name[i:])
+		a.AddCode("err_pval_name_control", []any{r}, "name")
 	}
 	if m.Description == "" {
 		a.AddCode("err_pval_field_required", nil, "description")
