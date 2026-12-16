@@ -146,7 +146,9 @@ type volSrc struct {
 // mergeVolumes mirrors ComposeGenerator's de-duplication and the reserved
 // mount path checks; volume key and name clashes are left to checkTopVolumes.
 // Paths are compared after norm (WorkspaceContext.ContainerPath), so two
-// spellings of one place merge. An entry with an error is dropped.
+// spellings of one place merge, the first one's name going into the messages.
+// An entry with an error is dropped. Both results are in volume name order, so
+// enabling a plugin that shares a path moves no line of the compose file.
 func mergeVolumes(
 	pluginVols []plugin.Volume,
 	customVols map[string]string,
@@ -174,6 +176,9 @@ func mergeVolumes(
 		pathToSrc[target] = volSrc{label: warn.Reason(warn.VolLabelPlugin, pv.PluginName), volName: pv.VolumeName}
 		mergedPlugin = append(mergedPlugin, pv)
 	}
+	slices.SortStableFunc(mergedPlugin, func(a, b plugin.Volume) int {
+		return strings.Compare(a.VolumeName, b.VolumeName)
+	})
 
 	for _, name := range slices.Sorted(maps.Keys(customVols)) {
 		path := customVols[name]
