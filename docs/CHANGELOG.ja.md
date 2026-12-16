@@ -56,6 +56,18 @@ cocoon の主要な変更を記録します。フォーマットは
   - lock を読めないとき、`cocoon gen` と `cocoon lock --check` も、次にすることを
     利用者の言語で言う。
 
+- 7 つのプラグインが、要る apt パッケージを自分で入れていなかったのを修正。
+  `[apt].packages` にそのパッケージが無く、ほかの何も入れないときにだけ起きていた。
+  `cocoon init` が既定で選ぶパッケージには全部入るので、既定のままなら起きない。
+  今は各プラグインが自分で入れる。
+  - `aws-cli`・`aws-sam-cli`（`unzip`）、`nerd-fonts`・`zig`（`xz-utils`）:
+    イメージのビルドが失敗していた。
+  - `rust`（`gcc`・`libc6-dev`）: `cargo build` が
+    ``linker `cc` not found`` で失敗していた。
+  - `mise`（`libatomic1`）: 最新の LTS を含む Node.js 25 以降のインストールが
+    失敗していた。
+  - `lazygit`（`git`）: `lazygit` が起動しなかった。
+
 ## [0.20.2] - 2026-12-16
 
 ### 追加
