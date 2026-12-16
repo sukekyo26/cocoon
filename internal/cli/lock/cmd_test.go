@@ -638,6 +638,77 @@ func TestLock_WidenedArchesRefetchAtLockedVersion(t *testing.T) {
 	}
 }
 
+// TestLock_NarrowedArchesDropChecksum pins that once a plugin drops an
+// architecture from [metadata].arches, `cocoon lock` drops its checksum from the
+// reused entry without fetching anything, and that `cocoon lock --check` passes
+// before and after.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_NarrowedArchesDropChecksum(t *testing.T) {
+	cases := []struct{ enable, arch, wantAMD64, wantARM64 string }{
+		{`"demo=1.2.3"`, "amd64", hexA, ""},
+		{`"demo"`, "amd64", hexA, ""},
+		{`"demo"`, "arm64", "", hexB},
+	}
+	for _, tc := range cases {
+		t.Run(tc.enable+"/"+tc.arch, func(t *testing.T) {
+			lockPath := seedProject(t, tc.enable, map[string]string{"demo": demoPluginTOML})
+			swapFetcher(t, demoFetcher())
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+
+			narrowed := strings.Replace(demoPluginTOML, "default = false\n", "default = false\narches = [\""+tc.arch+"\"]\n", 1)
+			require.NotEqual(t, demoPluginTOML, narrowed)
+			pluginToml := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo", "plugin.toml")
+			require.NoError(t, os.WriteFile(pluginToml, []byte(narrowed), 0o600))
+			f := &countingFetcher{bodies: map[string]string{}}
+			swapFetcher(t, f)
+
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+			out, err = runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			entry, ok := l.Find("demo")
+			require.True(t, ok)
+			require.Equal(t, "1.2.3", entry.Version)
+			require.Equal(t, tc.wantAMD64, entry.ChecksumAMD64)
+			require.Equal(t, tc.wantARM64, entry.ChecksumARM64)
+			_, err = runLockCmd(t, "--check")
+			require.NoError(t, err)
+			require.Zero(t, f.calls)
+		})
+	}
+}
+
+// TestLock_StopsOnSharedChecksumMismatch pins that lock and lock --check stop,
+// as gen does, on two different hand-typed checksums of a shared_checksum
+// plugin, with the location and in the user's language, without writing the lock.
+//
+//nolint:paralleltest // mutates cwd/HOME via seedProject.
+func TestLock_StopsOnSharedChecksumMismatch(t *testing.T) {
+	options := "[plugins.options.android-sdk]\nchecksum_amd64 = \"" + hexA + "\"\nchecksum_arm64 = \"" + hexB + "\"\n"
+	for lang, want := range map[string]string{
+		"en": `plugins.options.android-sdk.checksum_arm64: plugin "android-sdk" downloads the same file on every architecture`,
+		"ja": `plugins.options.android-sdk.checksum_arm64: プラグイン "android-sdk" は、どのアーキテクチャでも同じファイルをダウンロードします`,
+	} {
+		for _, args := range [][]string{nil, {"--check"}} {
+			t.Run(strings.Join(append([]string{lang, "lock"}, args...), " "), func(t *testing.T) {
+				t.Setenv("WORKSPACE_LANG", lang)
+				proj := seedProjectExtra(t, `"android-sdk=14742923"`, options, nil)
+				out, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
+				var loc i18n.Localizer
+				require.ErrorAs(t, err, &loc)
+				require.Contains(t, loc.Localize(i18n.New(i18n.Detect())), want)
+				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
+			})
+		}
+	}
+}
+
 // TestLock_SourcelessPinReusedWithoutChecksums pins that an exact-pinned
 // plugin with no [version.source] is reused offline: its entry never carries
 // a checksum, which must not count as missing.

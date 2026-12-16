@@ -1227,6 +1227,9 @@ func TestShareChecksums(t *testing.T) {
 				if !errors.Is(err, ErrInvalidVersionOverride) {
 					t.Fatalf("err = %v, want errors.Is(.., ErrInvalidVersionOverride)", err)
 				}
+				if !strings.Contains(err.Error(), "in cocoon.lock differ") {
+					t.Errorf("err = %v, want it to point at cocoon.lock", err)
+				}
 				return
 			}
 			if err != nil {

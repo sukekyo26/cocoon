@@ -68,6 +68,17 @@ cocoon の主要な変更を記録します。フォーマットは
   - lock を読めないとき、`cocoon gen` と `cocoon lock --check` も、次にすることを
     利用者の言語で言う。
 
+- `android-sdk` のように、どのアーキテクチャでも同じファイルをダウンロードする
+  プラグインの `[plugins.options]` に、違う `checksum_amd64` と `checksum_arm64` を
+  書いても、`cocoon lock`・`cocoon lock --check`・`cocoon gen workspace` が通っていた
+  のを修正。前から止まっていた `cocoon gen` と同じく止まり、どれも項目の場所
+  （`plugins.options.<id>.checksum_arm64`）を利用者の言語で言う。片方だけを残すか、
+  両方に同じ値を書く。
+
+- プラグインが `[metadata].arches` から外したアーキテクチャの checksum を、
+  `cocoon lock` が `cocoon.lock` に残していたのを修正。残っている lock でも、
+  `cocoon lock --check` は今までどおり通る。
+
 - 7 つのプラグインが、要る apt パッケージを自分で入れていなかったのを修正。
   `[apt].packages` にそのパッケージが無く、ほかの何も入れないときにだけ起きていた。
   `cocoon init` が既定で選ぶパッケージには全部入るので、既定のままなら起きない。
