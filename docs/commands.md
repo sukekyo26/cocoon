@@ -323,6 +323,7 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 - `--write` requires a discoverable config file from cwd; without `--write`, the command works from anywhere because it only resolves the layered FS for id validation.
 - `--write` reads the config file as `cocoon gen` does. When gen cannot read it (not valid TOML, unknown tables or keys, values of the wrong type, or a removed section such as `[plugins.versions]` or a top-level `[shell]`), `--write` stops with gen's error and leaves the file unchanged. For `[plugins.versions]`, move each pin into the `[plugins].enable` array first — turn an inline-table pin like `go = { pin = "1.23.4" }` into the element `"go=1.23.4"` and delete the section — then re-run. Values only gen's later checks refuse (an empty `username`, a version range in `enable`) do not stop `--write`.
 - `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, or dotted keys such as `plugins.enable = …`) or lists an id twice in `enable`, `--write` refuses with a usage error that names the key, the line and the form to write instead, and leaves the file unchanged.
+- When the config file is a symlink, `--write` rewrites the file it leads to and keeps the symlink. If that file's directory is not writable, it stops and changes nothing.
 
 ### `cocoon plugin scaffold <id>`
 
