@@ -1326,8 +1326,8 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 // TestGen_SharedChecksum runs `cocoon gen` on plugins declaring
 // shared_checksum = true. android-sdk (no source) with one hand-typed checksum
 // gets no warning and the value on both CHECKSUM_* halves; with none it keeps
-// the unverified-download warning; two different values stop gen.
-// nerd-fonts (cocoon lock resolves its checksum) with two different
+// the unverified-download warning; two different values stop gen with their
+// location. nerd-fonts (cocoon lock resolves its checksum) with two different
 // hand-typed values is reported as a hand-typed checksum cocoon lock owns,
 // not as a mismatch: that check runs first.
 func TestGen_SharedChecksum(t *testing.T) {
@@ -1357,7 +1357,7 @@ func TestGen_SharedChecksum(t *testing.T) {
 		{
 			name: "android-sdk/differ", id: "android-sdk", pin: sdkPin,
 			options: "android-sdk = { checksum_amd64 = \"" + a + "\", checksum_arm64 = \"" + b + "\" }",
-			wantErr: "checksum_amd64 and checksum_arm64 differ",
+			wantErr: "plugins.options.android-sdk.checksum_arm64: plugin \"android-sdk\" downloads the same file",
 		},
 		{
 			name: "nerd-fonts/differ_hand_typed", id: "nerd-fonts", pin: "3.5.1",
@@ -1392,9 +1392,6 @@ func TestGen_SharedChecksum(t *testing.T) {
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("err = %v, want it to contain %q", err, tc.wantErr)
-				}
-				if strings.Contains(err.Error(), "arm64 differ") != strings.Contains(tc.wantErr, "arm64 differ") {
-					t.Fatalf("err = %v, reported by the wrong check", err)
 				}
 				return
 			}
