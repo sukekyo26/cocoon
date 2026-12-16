@@ -78,7 +78,6 @@ adheres to [Semantic Versioning](https://semver.org/).
   `docker-host`. Run `cocoon gen`, then `manage.sh build` and `manage.sh up`, to
   get the fix.
 
-
 ## [0.20.3] - 2026-12-16
 
 ### Changed

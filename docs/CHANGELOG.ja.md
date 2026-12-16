@@ -71,7 +71,6 @@ cocoon の主要な変更を記録します。フォーマットは
   `docker-host` から、GID の入った `host-989` のような形に変わる。`cocoon gen` の後、
   `manage.sh build`、`manage.sh up` の順に実行すると反映される。
 
-
 ## [0.20.3] - 2026-12-16
 
 ### 変更
