@@ -465,7 +465,7 @@ command-line tools 24.0 以降の `sdkmanager` は Android CLI を呼びます�
 
 **手動 checksum（エスケープハッチ）。** per-arch checksum は通常 `cocoon.lock` に
 あり、`cocoon lock` が自動記録します。ただし一部のプラグインは上流が機械可読な
-checksum を公開していないため（`codex` / `shellcheck` / `shfmt` / `aws-sam-cli`）、
+checksum を公開していないため（`codex` / `fnm` / `shellcheck` / `shfmt` / `aws-sam-cli`）、
 `cocoon lock` では埋められません。これら **だけ** は verified build 用の checksum を
 ここに手書きできます:
 

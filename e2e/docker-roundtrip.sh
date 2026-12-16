@@ -154,6 +154,7 @@ pin_entries=(
   dart=3.12.0
   docker-buildx=0.24.0
   flutter=3.44.0
+  fnm=1.39.0
   gitleaks=8.30.1
   go=1.23.4
   golangci-lint=2.12.2
