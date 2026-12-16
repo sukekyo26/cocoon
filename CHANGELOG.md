@@ -329,7 +329,6 @@ adheres to [Semantic Versioning](https://semver.org/).
   installs `libatomic1` itself, and the image build stops when the installed
   `node` does not start.
 
-
 - Fix the `rtk` plugin's `binary` method putting `LICENSE` and
   `LICENSE-ENGINE` in `~/.local/bin` beside `rtk` for rtk 1.0.0 and later
   (`latest` included): it now extracts only `rtk`. Files it put there

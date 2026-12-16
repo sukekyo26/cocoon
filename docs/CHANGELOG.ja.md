@@ -186,8 +186,8 @@ cocoon の主要な変更を記録します。フォーマットは
   手書きの checksum、version_capable でないプラグインの pin や `[plugins.options]`
   の表で、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check`
   が項目（`plugins.methods.<id>`・`plugins.options.<id>.<key>`・`plugins.enable.<番号>`）
-  とプラグインが宣言しているものを言う同じ文で、使っている言語で止まる。前は `cocoon lock` が宣言の無い `[plugins.options]` のキーを lock に
-  記録し、lock があると `cocoon gen`・`cocoon lock --check` はキーを名指さずに
+  とプラグインが宣言しているものを言う同じ文で、使っている言語で止まる。前は
+  `cocoon lock` が宣言の無い `[plugins.options]` のキーを lock に記録し、lock があると `cocoon gen`・`cocoon lock --check` はキーを名指さずに
   lock が古いと言っていた（exit 2）。今は exit 1 で止まる。
 
 - `cocoon gen` と `cocoon init` が `s` のような 1 文字の `[container] service_name`
@@ -245,9 +245,10 @@ cocoon の主要な変更を記録します。フォーマットは
 - `cocoon gen`・`cocoon init`・`cocoon gen workspace` の次の手順が、今いる
   ディレクトリからは打てないパスを案内していたのを修正。`cocoon gen` は、下の
   ディレクトリから走らせたときも、`--output`・`--workspace` を付けたときも、いつも
-  `.devcontainer/docker-compose.yml` と `./.devcontainer/manage.sh` を出していた。`code <パス>` は、空白を含むパスを引用符で囲まずに
-  出していた。今は書いたファイルそのもののパスを、今いるディレクトリの中なら `./` で
-  始まる形、外なら絶対パスで出し、必要なときはシェル用の引用符で囲む。
+  `.devcontainer/docker-compose.yml` と `./.devcontainer/manage.sh` を出していた。
+  `code <パス>` は、空白を含むパスを引用符で囲まずに出していた。今は書いたファイル
+  そのもののパスを、今いるディレクトリの中なら `./` で始まる形、外なら絶対パスで出し、
+  必要なときはシェル用の引用符で囲む。
 
 - `[[container.skel]]` のファイルが名前付きボリューム（`[volumes]` の項、starship の
   `~/.config` のようなプラグインのボリューム、`~/.cocoon`）の中に入っても、`cocoon gen`
@@ -292,7 +293,6 @@ cocoon の主要な変更を記録します。フォーマットは
   にも `libatomic1` が無いときに起きていた。`cocoon init` が既定で選ぶパッケージには
   `build-essential` があるので、既定のままなら起きない。今はプラグインが自分で
   `libatomic1` を入れ、入れた `node` が起動しなければイメージのビルドが止まる。
-
 
 - `rtk` プラグインの `binary` の method が、rtk 1.0.0 以降（`latest` を含む）で
   `~/.local/bin` に `rtk` と並べて `LICENSE`・`LICENSE-ENGINE` を置いていたのを
