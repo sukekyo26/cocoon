@@ -623,10 +623,75 @@ func TestManage_UpAndBuildRunOneComposeCall(t *testing.T) {
 		{[]string{"up"}, prefix + "up -d"},
 		{[]string{"build"}, prefix + "build"},
 		{[]string{"-y", "up"}, prefix + "up -d"},
-		// Extra positional arguments are dropped, as for every other command.
-		{[]string{"up", "extra"}, prefix + "up -d"},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: tc.args})
+			if r.exitCode != 0 {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if got := composeCalls(r); len(got) != 1 || got[0] != tc.want {
+				t.Errorf("compose calls = %q, want [%q]", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestManage_RefusesArgumentsTheCommandDoesNotTake pins that an extra argument
+// (an empty one too) and an empty clean target stop with a usage error before
+// any docker call, the check for docker included.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_RefusesArgumentsTheCommandDoesNotTake(t *testing.T) {
+	const emptyTarget = "the target after 'clean' is empty; nothing was run (to remove everything, write 'clean' or 'clean all')"
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-y", "clean", "containers", "volumes"}, "unexpected argument 'volumes' after 'clean containers'; nothing was run"},
+		{[]string{"clean", "volumes", "-y", "extra"}, "unexpected argument 'extra' after 'clean volumes'"},
+		{[]string{"-y", "clean", "volumes", ""}, "unexpected argument '' after 'clean volumes'"},
+		{[]string{"-y", "clean", "", "volumes"}, "unexpected argument 'volumes' after 'clean '"},
+		{[]string{"-y", "clean", ""}, emptyTarget},
+		{[]string{"clean", "", "-y"}, emptyTarget},
+		{[]string{"clean", ""}, emptyTarget},
+		{[]string{"-y", "rebuild", "now"}, "unexpected argument 'now' after 'rebuild'"},
+		{[]string{"-y", "prune-cache", "all"}, "unexpected argument 'all' after 'prune-cache'"},
+		{[]string{"build", "foo"}, "unexpected argument 'foo' after 'build'"},
+		{[]string{"up", "foo", "bar"}, "unexpected argument 'foo' after 'up'"},
+		{[]string{"up", ""}, "unexpected argument '' after 'up'"},
+		{[]string{"foo", "bar"}, "unknown command: foo"},
+	} {
+		t.Run(strings.Join(tc.args, "_"), func(t *testing.T) {
+			r := runManage(t, manageOpts{args: tc.args})
+			if r.exitCode != 2 {
+				t.Errorf("exit = %d, want 2\nstderr: %s", r.exitCode, r.stderr)
+			}
+			if !strings.Contains(r.stderr, tc.want) {
+				t.Errorf("stderr = %q, want %q", r.stderr, tc.want)
+			}
+			if r.log != "" {
+				t.Errorf("docker ran despite the refused arguments:\n%s", r.log)
+			}
+		})
+	}
+}
+
+// TestManage_CleanTargetWithYesAnywhere pins that -y is not counted as an
+// argument, and that a clean target still selects what is removed.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_CleanTargetWithYesAnywhere(t *testing.T) {
+	const prefix = "compose -p testproj -f $D/docker-compose.yml --env-file $D/.env "
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"clean", "-y", "volumes"}, prefix + "down --volumes --remove-orphans"},
+		{[]string{"clean", "volumes", "-y"}, prefix + "down --volumes --remove-orphans"},
+		{[]string{"clean", "-y"}, prefix + "down --volumes --rmi local --remove-orphans"},
+		{[]string{"-y", "clean", "all"}, prefix + "down --volumes --rmi local --remove-orphans"},
+	} {
+		t.Run(strings.Join(tc.args, "_"), func(t *testing.T) {
 			r := runManage(t, manageOpts{args: tc.args})
 			if r.exitCode != 0 {
 				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)

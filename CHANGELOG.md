@@ -8,6 +8,16 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **BREAKING**: Change `.devcontainer/manage.sh` to stop (exit 2), without
+  touching Docker, on arguments a command does not take. Re-run `cocoon gen` to
+  get this.
+  - An extra argument used to be ignored: `clean containers volumes` removed
+    only the containers, and `rebuild now` ran `rebuild`. Run one command with
+    one target at a time. `exec` still passes everything to the container.
+  - An empty target, such as `clean "$X"` with `X` unset, used to remove
+    everything, volumes included. To remove everything, write `clean` or
+    `clean all`.
+
 - **BREAKING**: Change `cocoon gen`, `cocoon gen workspace` and `cocoon lock` to
   refuse a `[locale].timezone` that is not a current IANA timezone name: an
   unknown name (`Asia/Tokio`, `asia/tokyo`), an old name (`Japan`,
