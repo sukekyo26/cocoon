@@ -17,6 +17,20 @@ adheres to [Semantic Versioning](https://semver.org/).
   `Asia/Tokyo`; for an old name, the error says which. A value with `$`, such
   as `${TZ}`, and an empty value still work as before.
 
+### Fixed
+
+- Fix seven plugins not installing an apt package they need. It showed only
+  when `[apt].packages` lacked the package and nothing else installed it; the
+  packages `cocoon init` selects by default include all of them. Each plugin
+  now installs its own:
+  - `aws-cli` and `aws-sam-cli` (`unzip`), `nerd-fonts` and `zig`
+    (`xz-utils`): the image build failed.
+  - `rust` (`gcc` and `libc6-dev`): `cargo build` failed with
+    ``linker `cc` not found``.
+  - `mise` (`libatomic1`): installing Node.js 25 or later, the latest LTS
+    included, failed.
+  - `lazygit` (`git`): `lazygit` did not start.
+
 ## [0.20.2] - 2026-12-16
 
 ### Added

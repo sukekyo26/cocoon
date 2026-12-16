@@ -4,6 +4,9 @@ description = "Terminal UI for git commands"
 url = "https://github.com/jesseduffield/lazygit"
 default = false
 
+[apt]
+packages = ["git"]
+
 [install]
 requires_root = true
 default_method = "binary"

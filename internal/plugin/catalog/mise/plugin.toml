@@ -4,6 +4,11 @@ description = "Polyglot runtime version manager"
 url = "https://github.com/jdx/mise"
 default = false
 
+[apt]
+# libatomic1: the official Node.js binaries, which mise installs, need it from
+# Node.js 25 on.
+packages = ["libatomic1"]
+
 [install]
 requires_root = false
 path = ["/home/${USERNAME}/.local/bin", "/home/${USERNAME}/.mise/shims"]
