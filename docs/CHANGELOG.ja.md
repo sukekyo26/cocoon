@@ -6,6 +6,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 変更
+
+- **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` が、今の IANA
+  タイムゾーンの名前でない `[locale].timezone` を拒むよう変更。無い名前
+  （`Asia/Tokio`・`asia/tokyo`）、古い名前（`Japan`・`US/Pacific`）、`TZ` のほかの形
+  （`JST-9`・`:Asia/Tokyo`・絶対パス）が当たる。今まではどんな値も通り、コンテナの
+  時刻が黙って UTC になることがあった。古い名前は一部のイメージでだけ効いていた。
+  `Asia/Tokyo` のような今の名前を書く。古い名前なら、誤りの文が今の名前を言う。
+  `${TZ}` のように `$` を含む値と空の値は、今までどおり使える。
+
 ## [0.20.2] - 2026-12-16
 
 ### 追加
