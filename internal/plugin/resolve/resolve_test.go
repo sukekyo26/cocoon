@@ -532,7 +532,7 @@ func TestHTTPFetcher_AsksForTheFileItself(t *testing.T) {
 				w.Header().Set("Content-Encoding", "gzip")
 				gz := gzip.NewWriter(w)
 				_, _ = gz.Write(send) //nolint:errcheck // test mock server response
-				_ = gz.Close()        //nolint:errcheck // test mock server response
+				_ = gz.Close()
 				return
 			}
 			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -542,7 +542,7 @@ func TestHTTPFetcher_AsksForTheFileItself(t *testing.T) {
 	mux.HandleFunc("/file", serve(body))
 	mux.HandleFunc("/cut", serve(body[:10]))
 	mux.HandleFunc("/unsized", func(w http.ResponseWriter, _ *http.Request) {
-		_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
+		_ = http.NewResponseController(w).Flush()
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
