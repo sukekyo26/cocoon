@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
 // The entrypoint runs as root and calls usermod / groupmod / setpriv etc.,
@@ -75,13 +76,13 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	if err != nil {
 		t.Skip("bash not on PATH")
 	}
-	realBin := map[string]string{}
+	realCmd := map[string]string{}
 	for _, name := range []string{"cut", "tar", "mkdir", "cat", "mktemp", "mv", "rm", "chmod"} {
 		p, lookErr := exec.LookPath(name)
 		if lookErr != nil {
 			t.Skip(name + " not on PATH")
 		}
-		realBin[name] = p
+		realCmd[name] = stubtest.Exec(p)
 	}
 	bareUID := "0"
 	if o.asUser {
@@ -116,14 +117,14 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 			"if [ \"$1\" = \"-g\" ]; then echo 1000; exit 0; fi\necho 0",
 		"getent":   "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::" + home + ":/bin/bash\"; fi",
 		"stat":     "echo 1000",
-		"cut":      "exec " + realBin["cut"] + " \"$@\"",
-		"tar":      "exec " + realBin["tar"] + " \"$@\"",
-		"mkdir":    "exec " + realBin["mkdir"] + " \"$@\"",
-		"mktemp":   "exec " + realBin["mktemp"] + " \"$@\"",
-		"mv":       "exec " + realBin["mv"] + " \"$@\"",
-		"rm":       "exec " + realBin["rm"] + " \"$@\"",
-		"chmod":    "exec " + realBin["chmod"] + " \"$@\"",
-		"cat":      "exec " + realBin["cat"] + " '" + mountinfo + "'",
+		"cut":      realCmd["cut"] + " \"$@\"",
+		"tar":      realCmd["tar"] + " \"$@\"",
+		"mkdir":    realCmd["mkdir"] + " \"$@\"",
+		"mktemp":   realCmd["mktemp"] + " \"$@\"",
+		"mv":       realCmd["mv"] + " \"$@\"",
+		"rm":       realCmd["rm"] + " \"$@\"",
+		"chmod":    realCmd["chmod"] + " \"$@\"",
+		"cat":      realCmd["cat"] + " '" + mountinfo + "'",
 		"usermod":  "",
 		"groupmod": "",
 		"groupadd": "",
