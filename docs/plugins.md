@@ -205,10 +205,11 @@ when **all** of these are true:
    command that has to execute as the unprivileged user (`<tool> init`,
    `git clone ~/.<tool>`, `conda init bash`, …).
 
-The reason for the split is straightforward: writing to `~/.bashrc`
-while still root makes the file root-owned, and the user can't edit
-it after the container starts. Splitting the user-owned half into a
-second hook keeps that boundary explicit and obvious.
+The reason for the split: in a script that runs as root, `~`, `$HOME`
+and `$RC_FILE` point into `/root`, so a line written there never reaches
+the user's shell, and a file created under `/home/<user>` belongs to
+root, so the user can't edit it. `install_user.sh` runs as the user:
+write the user's shell setup there.
 
 ### Decision matrix
 
@@ -322,7 +323,7 @@ bash's environment for that step is composed from two sources:
 
 | Variable | Source | What it is |
 |---|---|---|
-| `RC_FILE`        | per-RUN env, always | Absolute path to the user's login-shell rc file (`/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `/home/<user>/.cocoonrc.fish`). It sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
+| `RC_FILE`        | per-RUN env, always | Absolute path to the login-shell rc file in the home of the user the script runs as. In a script that runs as the container user: `/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `/home/<user>/.cocoonrc.fish`. In `install.<name>.sh` with `requires_root = true` it is root's (`/root/.bashrc`, …), which the user's shell does not read: write the user's shell setup from `install_user.sh`. The user's file sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
 | `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
 | `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
 | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
@@ -618,9 +619,10 @@ Both ways were checked with Docker 29.10 on a host without AppArmor.
   `plugin.toml` there or remove the directory.
 - **A volume path is rejected** — `[install].volumes` entries must
   match `^/home/\$\{USERNAME\}/[^/]+$`: a single segment under
-  `/home/${USERNAME}/`, no nested paths. Split nested paths into the
-  install script (`mkdir -p $HOME/.cache/foo/bar`) instead of
-  declaring them as volumes.
+  `/home/${USERNAME}/`, no nested paths. Create nested paths
+  (`mkdir -p $HOME/.cache/foo/bar`) in a script that runs as the user
+  (`install_user.sh` when `requires_root = true`) instead of declaring
+  them as volumes.
 
 ## Related docs
 
