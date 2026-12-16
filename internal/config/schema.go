@@ -170,10 +170,9 @@ type ContainerSpec struct {
 	Sudo         *SudoSpec         `toml:"sudo,omitempty"`
 	Skel         []SkelEntry       `toml:"skel,omitempty"`
 
-	// GroupAdd lists supplementary groups (name or numeric GID) the container
-	// user joins, emitted as Compose `group_add:`. Needed because the user runs
-	// as a numeric `${UID}:${GID}`, so groups baked into the image's /etc/group
-	// are not applied at runtime.
+	// GroupAdd lists supplementary groups the container user joins. A name or
+	// a numeric GID goes to Compose `group_add:`; "device:<path>" names a
+	// container path of Devices, whose GID docker-entrypoint.sh reads at start.
 	GroupAdd []string `toml:"group_add,omitempty"`
 	// Devices maps host devices into the container as Compose `devices:`
 	// entries (`HOST:CONTAINER[:rwm]`).

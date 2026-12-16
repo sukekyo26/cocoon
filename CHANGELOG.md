@@ -33,6 +33,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   `[version.source.latest]` may now be left out of a source with a checksum. An
   older cocoon rejects a `plugin.toml` that does either.
 
+- Add the `device:<path>` form to `group_add` in `[container]`. When the container
+  starts, it looks up the GID of a device that `devices` maps, such as
+  `device:/dev/kvm`, and adds the user to that group, so `cocoon.toml` no longer
+  needs the host's GID. Names and numbers work as before. For an existing
+  container, run `cocoon gen`, then `manage.sh build` and `manage.sh up`.
+
 ### Changed
 
 - **BREAKING**: Change `cocoon.lock` to `lock_version = 2`. An older cocoon cannot

@@ -29,6 +29,12 @@ cocoon の主要な変更を記録します。フォーマットは
   取る source では `[version.source.latest]` を省けるようになった。どちらかを使った
   `plugin.toml` は古い cocoon では拒否される。
 
+- `[container]` の `group_add` に `device:<パス>` の書き方を追加。`devices` で渡した
+  デバイス（例: `device:/dev/kvm`）の GID をコンテナの起動時に調べ、ユーザーをその
+  グループに入れる。ホストの GID を `cocoon.toml` に書かずに済む。名前と数字の書き方は
+  今までどおり。既にあるコンテナでは、`cocoon gen` の後に `manage.sh build`、
+  `manage.sh up` の順に実行する。
+
 ### 変更
 
 - **BREAKING**: `cocoon.lock` を `lock_version = 2` に変更。この版が書いた lock は前の
