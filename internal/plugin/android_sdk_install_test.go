@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
 // androidSDKFakeCurl prints FAKE_XML for the repository XML (fetched to
@@ -37,8 +39,7 @@ type androidSDKRun struct {
 func runAndroidSDKScript(t *testing.T, arch, pin, xml string) androidSDKRun {
 	t.Helper()
 	bin, home := t.TempDir(), t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "dpkg"), []byte("#!/bin/sh\necho "+arch+"\n"), 0o700)) //nolint:gosec // test fake must be executable
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "curl"), []byte(androidSDKFakeCurl), 0o700))           //nolint:gosec // test fake must be executable
+	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n", "curl": androidSDKFakeCurl})
 	curlLog := filepath.Join(home, "curl.log")
 	env := []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "CURL_LOG=" + curlLog,
@@ -108,11 +109,11 @@ func repoXML(pkgs ...string) string {
 // TestAndroidSDKArm64LatestStopsBeforeDownload pins that an unpinned arm64
 // build stops with the pin hint before fetching anything, while a pin on
 // arm64 and latest on amd64 go on to download.
+//
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestAndroidSDKArm64LatestStopsBeforeDownload(t *testing.T) {
-	t.Parallel()
 	latest := repoXML(cmdlineToolsPkg("cmdline-tools;latest", "channel-0", "17093898"))
 	t.Run("arm64/latest", func(t *testing.T) {
-		t.Parallel()
 		r := runAndroidSDKScript(t, "arm64", "", latest)
 		require.Equal(t, 1, r.exit)
 		require.Equal(t, "ERROR: android-sdk cannot install the latest command-line tools on arm64.\n"+
@@ -122,12 +123,10 @@ func TestAndroidSDKArm64LatestStopsBeforeDownload(t *testing.T) {
 		require.Empty(t, r.urls, "stopped before any download")
 	})
 	t.Run("arm64/pinned", func(t *testing.T) {
-		t.Parallel()
 		r := runAndroidSDKScript(t, "arm64", "14742923", "")
 		require.Equal(t, []string{androidSDKZipURL("14742923")}, r.urls)
 	})
 	t.Run("amd64/latest", func(t *testing.T) {
-		t.Parallel()
 		r := runAndroidSDKScript(t, "amd64", "", latest)
 		require.Equal(t, []string{androidSDKRepoXML, androidSDKZipURL("17093898")}, r.urls)
 	})
@@ -136,8 +135,9 @@ func TestAndroidSDKArm64LatestStopsBeforeDownload(t *testing.T) {
 // TestAndroidSDKLatestFromRepoXML pins how latest is read from the repository
 // XML: the stable cmdline-tools;latest package only, whatever the XML's line
 // breaks or package order, and a resolve error (never a bare exit) otherwise.
+//
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestAndroidSDKLatestFromRepoXML(t *testing.T) {
-	t.Parallel()
 	stable := cmdlineToolsPkg("cmdline-tools;latest", "channel-0", "17093898")
 	preview := cmdlineToolsPkg("cmdline-tools;latest", "channel-2", "99999999")
 	cases := []struct {
@@ -153,7 +153,6 @@ func TestAndroidSDKLatestFromRepoXML(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
 			r := runAndroidSDKScript(t, "amd64", "", tc.xml)
 			require.NotZero(t, r.exit)
 			require.NotEmpty(t, r.urls)

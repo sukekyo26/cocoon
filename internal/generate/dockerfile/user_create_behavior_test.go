@@ -83,11 +83,7 @@ func runUserClear(t *testing.T, early bool, username, passwd, group, failing str
 	if failing != "" {
 		stubs[failing] += "exit 1\n"
 	}
-	for name, body := range stubs {
-		if writeErr := os.WriteFile(filepath.Join(stubDir, name), []byte(body), 0o700); writeErr != nil { //nolint:gosec // test stub must be executable
-			t.Fatal(writeErr)
-		}
-	}
+	stubtest.Write(t, stubDir, stubs)
 
 	cmd := exec.CommandContext(t.Context(), shPath, "-c", script)
 	cmd.Env = []string{"PATH=" + stubDir, "USERNAME=" + username}
@@ -117,9 +113,8 @@ const (
 	sysGroup  = "root:x:0:\ndaemon:x:1:\nsudo:x:27:\nusers:x:100:\nnogroup:x:65534:\n"
 )
 
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestUserCreate_ClearsBaseImageAccountsOnID1000(t *testing.T) {
-	t.Parallel()
-
 	cases := []struct {
 		name     string
 		early    bool
@@ -151,7 +146,6 @@ func TestUserCreate_ClearsBaseImageAccountsOnID1000(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
 			run := runUserClear(t, tc.early, tc.username, tc.passwd, tc.group, "")
 			if run.exitCode != 0 || !run.reached {
 				t.Fatalf("exit %d, reached groupadd %v, stderr:\n%s", run.exitCode, run.reached, run.stderr)
@@ -163,9 +157,8 @@ func TestUserCreate_ClearsBaseImageAccountsOnID1000(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestUserCreate_StopsOnNameHeldByAnotherID(t *testing.T) {
-	t.Parallel()
-
 	cases := []struct {
 		name     string
 		early    bool
@@ -184,7 +177,6 @@ func TestUserCreate_StopsOnNameHeldByAnotherID(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
 			run := runUserClear(t, tc.early, tc.username, tc.passwd, tc.group, "")
 			if run.exitCode == 0 || run.reached {
 				t.Fatalf("exit %d, reached groupadd %v; want the RUN to stop before groupadd", run.exitCode, run.reached)
@@ -201,12 +193,10 @@ func TestUserCreate_StopsOnNameHeldByAnotherID(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestUserCreate_StopsWhenRemovalFails(t *testing.T) {
-	t.Parallel()
-
 	for _, failing := range []string{"userdel", "groupdel"} {
 		t.Run(failing, func(t *testing.T) {
-			t.Parallel()
 			run := runUserClear(t, false, "dev", sysPasswd+"ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n", sysGroup+"ubuntu:x:1000:\n", failing)
 			if run.exitCode == 0 || run.reached {
 				t.Fatalf("exit %d, reached groupadd %v; want the RUN to stop when %s fails", run.exitCode, run.reached, failing)

@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
 // runVerifyStep runs a catalog install script as arch with fake dpkg, curl
@@ -23,9 +25,7 @@ func runVerifyStep(t *testing.T, id, arch string, env ...string) string {
 		"curl":      "#!/bin/sh\nexit 0\n",
 		"sha256sum": "#!/bin/sh\ncat >>\"$SHA_LOG\"\nexit 1\n",
 	}
-	for name, body := range fakes {
-		require.NoError(t, os.WriteFile(filepath.Join(bin, name), []byte(body), 0o700)) //nolint:gosec // test fake must be executable
-	}
+	stubtest.Write(t, bin, fakes)
 	script := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", id, "install.archive.sh")
 	cmd := exec.CommandContext(t.Context(), "bash", script) //nolint:gosec // repo-internal script
 	cmd.Env = append([]string{"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "SHA_LOG=" + shaLog}, env...)
@@ -40,8 +40,9 @@ func runVerifyStep(t *testing.T, id, arch string, env ...string) string {
 // the shared_checksum plugins verify with their own architecture's
 // $CHECKSUM_<ARCH>: cocoon gen fills both, so the script must not pick the
 // other one.
+//
+//nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestSharedChecksumScriptsVerifyWithOwnArch(t *testing.T) {
-	t.Parallel()
 	amd64, arm64 := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	sums := []string{"CHECKSUM_AMD64=" + amd64, "CHECKSUM_ARM64=" + arm64}
 	cases := []struct {
@@ -57,7 +58,6 @@ func TestSharedChecksumScriptsVerifyWithOwnArch(t *testing.T) {
 	for _, tc := range cases {
 		for arch, want := range map[string]string{"amd64": amd64, "arm64": arm64} {
 			t.Run(tc.id+"/"+arch, func(t *testing.T) {
-				t.Parallel()
 				got := runVerifyStep(t, tc.id, arch, append(append([]string{}, tc.env...), sums...)...)
 				require.Equal(t, want+"  "+tc.file+"\n", got)
 			})
