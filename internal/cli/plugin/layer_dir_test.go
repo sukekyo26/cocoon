@@ -177,8 +177,8 @@ func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
 			if err != nil {
 				t.Fatalf("list: %v\n%s", err, out)
 			}
-			if !strings.Contains(out, "<cannot be loaded; run `cocoon plugin show go` to see why>") {
-				t.Errorf("list --source %s missing %q:\n%s", layer, entry+" "+want, out)
+			if cell := "<cannot be loaded; run `cocoon plugin show go` to see why>"; !strings.Contains(out, cell) {
+				t.Errorf("list --source %s missing %q:\n%s", layer, cell, out)
 			}
 		})
 	}
