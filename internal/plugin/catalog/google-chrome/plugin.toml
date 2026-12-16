@@ -1,6 +1,6 @@
 [metadata]
 name = "Google Chrome"
-description = "Google Chrome stable browser for headless testing with Playwright/Puppeteer"
+description = "Google Chrome stable browser (GUI, or headless for Playwright/Puppeteer)"
 url = "https://www.google.com/chrome/"
 default = false
 

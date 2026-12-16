@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Change the description of the `google-chrome` plugin, shown by
+  `cocoon plugin list` and `cocoon plugin show`, to say that the browser works
+  with a GUI too. It used to name headless testing only.
+
 ## [0.20.3] - 2026-12-16
 
 ### Changed

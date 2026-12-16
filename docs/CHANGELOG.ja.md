@@ -6,6 +6,12 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 変更
+
+- `cocoon plugin list` と `cocoon plugin show` に出る `google-chrome` プラグインの
+  説明を、GUI のブラウザとしても使えると分かる文に変更。今まではヘッドレスの
+  テスト用とだけ書いていた。
+
 ## [0.20.3] - 2026-12-16
 
 ### 変更
