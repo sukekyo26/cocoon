@@ -56,6 +56,10 @@ cocoon の主要な変更を記録します。フォーマットは
     `cocoon plugin show <id>` で見るよう案内する。今までは、複数行の誤りで表が
     崩れていた。
 
+- プロジェクトかユーザーのプラグインの `description` か `url` に改行・タブなどの制御
+  文字があると、`cocoon plugin list` の表が崩れていたのを修正。どのプラグインも 1 行に
+  収め、その文字は空白にして出す。
+
 - `cocoon.lock` が理由で止まるときの文を修正：
   - cocoon 0.20.1 以前が書いた lock で、`cocoon gen` と `cocoon lock --check` が
     「プラグインの checksum の取り先が変わった」と言わなくなった。取り先の記録が

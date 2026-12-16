@@ -87,3 +87,54 @@ version_capable = false
 		t.Errorf("--source=user should hide embedded rows, got:\n%s", out)
 	}
 }
+
+// TestPluginList_OneLinePerPlugin pins that each plugin takes one line of five
+// columns, whatever control characters its plugin.toml puts in a cell.
+//
+//nolint:paralleltest // t.Setenv on HOME forbids t.Parallel.
+func TestPluginList_OneLinePerPlugin(t *testing.T) {
+	const (
+		desc = `"Notes"`
+		url  = `"https://example.com/n"`
+	)
+	for _, tc := range []struct {
+		name, desc, url   string // TOML values
+		wantDesc, wantURL string
+	}{
+		{"newline", `"one\ntwo"`, url, "one two", "https://example.com/n"},
+		{"CRLF and indent", `"one\r\n  two"`, url, "one two", "https://example.com/n"},
+		{"multi-line string", "\"\"\"\n\n  one\ntwo\n\"\"\"", url, "one two", "https://example.com/n"},
+		{"tab", `"one\ttwo"`, url, "one two", "https://example.com/n"},
+		{"form feed", `"one\ftwo"`, url, "one two", "https://example.com/n"},
+		{"vertical tab", `"one\u000btwo"`, url, "one two", "https://example.com/n"},
+		{"escape", `"one\u001b[31mtwo"`, url, "one [31mtwo", "https://example.com/n"},
+		{"line separator", `"one\u2028two"`, url, "one two", "https://example.com/n"},
+		{"url newline", desc, `"https://example.com/n\nm"`, "Notes", "https://example.com/n m"},
+		{"url tab", desc, `"https://example.com/n\tm"`, "Notes", "https://example.com/n m"},
+		{"spaces inside are kept", `"one  two"`, url, "one  two", "https://example.com/n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := withIsolatedHome(t)
+			t.Chdir(t.TempDir())
+			dir := filepath.Join(home, ".cocoon", "plugins", "notes")
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			body := "[metadata]\nname = \"Notes\"\ndescription = " + tc.desc + "\nurl = " + tc.url + "\n"
+			if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			out, err := runPluginCmd(t, "list", "--source", "user")
+			if err != nil {
+				t.Fatalf("list: %v\n%s", err, out)
+			}
+			pad := strings.Repeat(" ", max(len(tc.wantDesc), len("DESCRIPTION"))-len(tc.wantDesc))
+			want := "notes  user    no       " + tc.wantDesc + pad + "  " + tc.wantURL
+			_, row, _ := strings.Cut(out, "\n")
+			if row != want+"\n" {
+				t.Errorf("list = %q, want the header and %q", out, want)
+			}
+		})
+	}
+}
