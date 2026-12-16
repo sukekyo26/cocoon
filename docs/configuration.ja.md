@@ -746,7 +746,7 @@ files = [".gitconfig", ".claude.json"]
 
 | フィールド | 型 | デフォルト | 備考 |
 |---|---|---|---|
-| `timezone` | string | ホスト準拠 | IANA タイムゾーン (例: `"Asia/Tokyo"`)。 |
+| `timezone` | string | なし | IANA タイムゾーン (例: `"Asia/Tokyo"`)。省くと `TZ` を設定せず、イメージの既定 (ふつう UTC) になる。 |
 | `lang` | string | `"en_US.UTF-8"` | パターン `^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`。 |
 
 コンテナ全体の `TZ`・`LANG`・`LANGUAGE`・`LC_ALL` を決めます。[`[env]`](#env) など、全部のプロセスに見える表はこれらの名前を断ります。自分のシェルでだけ別の値にするときは [`[container.shell.env]`](#containershell) に書いてください。

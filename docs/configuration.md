@@ -770,7 +770,7 @@ An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except th
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `timezone` | string | host's | IANA timezone (e.g. `"Asia/Tokyo"`). |
+| `timezone` | string | unset | IANA timezone (e.g. `"Asia/Tokyo"`). When omitted, `TZ` is not set and the image's default applies (usually UTC). |
 | `lang` | string | `"en_US.UTF-8"` | Pattern `^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`. |
 
 These set `TZ`, `LANG`, `LANGUAGE` and `LC_ALL` for the whole container; [`[env]`](#env) and the other tables every process sees refuse those names. For another value in your own shells only, use [`[container.shell.env]`](#containershell).

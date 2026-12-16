@@ -135,7 +135,8 @@ var messagesEN_initTemplates = map[string]string{
 		"# [home_files]\n" +
 		"# files = [\".gitconfig\", \".claude.json\"]",
 	"init_toml_template_locale": "# [locale] — container timezone and language.\n" +
-		"#   timezone defaults to the host's; lang must be a UTF-8 locale (e.g. \"ja_JP.UTF-8\").\n" +
+		"#   Without timezone, TZ is not set and the image's default applies (usually UTC).\n" +
+		"#   lang must be a UTF-8 locale (e.g. \"ja_JP.UTF-8\").\n" +
 		"# [locale]\n" +
 		"# timezone = \"Asia/Tokyo\"\n" +
 		"# lang     = \"ja_JP.UTF-8\"",
@@ -312,7 +313,8 @@ var messagesJA_initTemplates = map[string]string{
 		"# [home_files]\n" +
 		"# files = [\".gitconfig\", \".claude.json\"]",
 	"init_toml_template_locale": "# [locale] — コンテナのタイムゾーンと言語。\n" +
-		"#   timezone のデフォルトはホスト準拠、lang は UTF-8 ロケール (例: \"ja_JP.UTF-8\")。\n" +
+		"#   timezone を省くと TZ を設定せず、イメージの既定 (ふつう UTC) になる。\n" +
+		"#   lang は UTF-8 ロケール (例: \"ja_JP.UTF-8\")。\n" +
 		"# [locale]\n" +
 		"# timezone = \"Asia/Tokyo\"\n" +
 		"# lang     = \"ja_JP.UTF-8\"",

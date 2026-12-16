@@ -208,7 +208,8 @@ packages = [
 # files = [".gitconfig", ".claude.json"]
 
 # [locale] — container timezone and language.
-#   timezone defaults to the host's; lang must be a UTF-8 locale (e.g. "ja_JP.UTF-8").
+#   Without timezone, TZ is not set and the image's default applies (usually UTC).
+#   lang must be a UTF-8 locale (e.g. "ja_JP.UTF-8").
 # [locale]
 # timezone = "Asia/Tokyo"
 # lang     = "ja_JP.UTF-8"

@@ -94,6 +94,15 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 修正
 
+- `image = "ubuntu"` で、ほかのパッケージがタイムゾーンのデータを連れてこないとき、
+  `[locale].timezone` が警告も無く効かず、コンテナの時刻が UTC のままになる不具合を修正。
+  `cocoon init` が既定で選ぶパッケージでは、22.04 で起きていた（24.04 と 26.04 では
+  それらがデータを連れてくる）。cocoon がどのイメージにも `tzdata` を入れるので、
+  `[container.shell.env]` の `TZ` も効く。入っていなかった ubuntu のイメージは約
+  2.4 MiB（22.04 は 6.7 MiB）増える。`[apt].packages` に `tzdata` を書いていると
+  `cocoon gen` が重複を警告するので、消してください。`cocoon init` が書くコメントも、
+  `timezone` の既定はホスト準拠だと言わなくなった。省くとイメージの既定（ふつう UTC）になる。
+
 - シェルが `COMPOSE_PROJECT_NAME` を export していると、cocoon が打つよう案内する
   コマンドが別のプロジェクトを起動・ビルドしていたのを修正。docker compose は
   シェルの名前を `.devcontainer/.env` より先に取る。`.devcontainer/manage.sh` に
