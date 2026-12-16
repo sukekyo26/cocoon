@@ -37,6 +37,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   a plugin whose checksum `cocoon lock` records; it used to be an error. The
   hand-written value wins over the one in `cocoon.lock`.
 
+- Change the generated `docker-compose.yml` to list the plugins' volumes in
+  volume name order. Enabling or disabling a plugin no longer moves the lines of
+  the other volumes. The next `cocoon gen` reorders the lines once, and the next
+  `docker compose up` then recreates the container once. The volumes keep their
+  names, mount places and data; files you put outside the volumes and the host
+  mounts are lost with the old container.
+
 - Change the description of the `google-chrome` plugin, shown by
   `cocoon plugin list` and `cocoon plugin show`, to say that the browser works
   with a GUI too. It used to name headless testing only.
