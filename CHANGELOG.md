@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING**: Change `cocoon gen`, `cocoon gen workspace` and `cocoon lock` to
+  refuse a `[locale].timezone` that is not a current IANA timezone name: an
+  unknown name (`Asia/Tokio`, `asia/tokyo`), an old name (`Japan`,
+  `US/Pacific`) and other `TZ` forms (`JST-9`, `:Asia/Tokyo`, an absolute
+  path). Any value used to pass, and the container could silently run on UTC;
+  an old name worked on some images only. Write the current name, such as
+  `Asia/Tokyo`; for an old name, the error says which. A value with `$`, such
+  as `${TZ}`, and an empty value still work as before.
+
 ## [0.20.2] - 2026-12-16
 
 ### Added
