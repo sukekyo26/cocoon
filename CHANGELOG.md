@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- New `fnm` plugin ([Schniz/fnm](https://github.com/Schniz/fnm)), a Node.js
+  version manager. Run `fnm install` and `fnm use` in the container; changing
+  to a directory with a `.nvmrc` or `.node-version` switches the version by
+  itself. The versions you install are kept in a volume when the container is
+  recreated. Scripts and other shells that read no rc file use fnm's default
+  version. With the `node` plugin also enabled, fnm's Node.js comes first.
+
 ### Changed
 
 - Stop when a directory holds a config file both directly (`cocoon.toml` or
