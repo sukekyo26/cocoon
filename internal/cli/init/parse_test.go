@@ -45,7 +45,7 @@ func TestMakeStrictValidator_Empty(t *testing.T) {
 func TestMakeStrictValidator_BadCharsServiceName(t *testing.T) {
 	t.Parallel()
 	cat := i18n.New(i18n.LangEN)
-	for _, in := range []string{"Bad-Name", "_underscore", "1starts-with-digit", "has space", "has.dot", "has/slash"} {
+	for _, in := range []string{"Bad-Name", "_underscore", "1starts-with-digit", "has space", "has.dot", "has/slash", "a"} {
 		err := makeStrictValidator(rxServiceName, "init_err_service_name_fmt", cat)(in)
 		if err == nil {
 			t.Errorf("expected error for service-name %q, got nil", in)
@@ -71,7 +71,7 @@ func TestMakeStrictValidator_BadCharsUsername(t *testing.T) {
 func TestMakeStrictValidator_AcceptsValid(t *testing.T) {
 	t.Parallel()
 	cat := i18n.New(i18n.LangEN)
-	for _, in := range []string{"a", "myapp", "my-api", "my_api", "api123", "x-1_2-3"} {
+	for _, in := range []string{"ab", "myapp", "my-api", "my_api", "api123", "x-1_2-3"} {
 		if err := makeStrictValidator(rxServiceName, "init_err_service_name_fmt", cat)(in); err != nil {
 			t.Errorf("strict svc validator rejected %q: %v", in, err)
 		}

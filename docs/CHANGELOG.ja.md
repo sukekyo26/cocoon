@@ -105,6 +105,11 @@ cocoon の主要な変更を記録します。フォーマットは
   とき（日本語だけの名前、`...` など）は、`cocoon gen` が何も書かずに止まり、
   ディレクトリ名を変えるよう伝える。
 
+- `cocoon gen` と `cocoon init` が `s` のような 1 文字の `[container] service_name`
+  を通し、Docker Compose が `container_name` として断っていたのを修正。どちらも
+  何も書かずに止まり、`service_name` の誤りの文は使える名前（英小文字で始まる
+  2 文字以上）を言う。サイドカーの名前（`[services.<name>]`）は 1 文字でも使える。
+
 - 設定ファイル・`plugin.toml`・`cocoon.lock` を読めないときの誤りが、日本語の
   環境でも英語で出ていたのを修正。未知のキーやテーブル、大文字・小文字の誤り、
   構文の誤り、`[plugins.versions]` と最上位の `[shell]` の移し替えの案内を、
