@@ -25,7 +25,7 @@ repos:
       # ---- Go ----
       - id: gofmt-check
         name: golangci-lint fmt --diff
-        entry: golangci-lint fmt --diff ./...
+        entry: just fmt-check
         language: system
         types: [go]
         pass_filenames: false
@@ -39,7 +39,7 @@ repos:
 
       - id: golangci-lint
         name: golangci-lint run ./...
-        entry: golangci-lint run ./...
+        entry: just lint
         language: system
         types: [go]
         pass_filenames: false

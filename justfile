@@ -4,6 +4,8 @@
 
 pkgs       := "./..."
 cover_file := "coverage.out"
+# The only golangci-lint pin: `setup` installs it, and `_golangci-lint` checks it.
+golangci_lint_version := "2.16.0"
 # Default version is the trimmed contents of the repo-root VERSION file.
 # Override at build time with e.g. `VERSION=1.2.3 just build`.
 version    := env_var_or_default("VERSION", trim(`cat VERSION 2>/dev/null || echo 0.0.0-dev`))
@@ -22,7 +24,7 @@ default:
 
 # Installs into `$(go env GOBIN)`, or the first GOPATH entry's bin when GOBIN is
 # unset; `go` and `just` must already be present.
-# CI runs this recipe too, so the golangci-lint version below is the only pin.
+# CI runs this recipe too.
 # govulncheck and shfmt are pinned as `tool` dependencies in go.mod and run via
 # `go tool`. shellcheck has no `go install` path; install it from your OS
 # package manager (the recipe warns if it is missing).
@@ -39,23 +41,40 @@ setup:
     # The pinned install.sh SHA256-verifies the downloaded binary.
     curl -sSfL --proto '=https' --tlsv1.2 \
         https://raw.githubusercontent.com/golangci/golangci-lint/114493f9b3e7257d29e4130f2b4a4aadefbb6845/install.sh \
-        | sh -s -- -b "${bindir}" v2.16.0
+        | sh -s -- -b "${bindir}" "v{{golangci_lint_version}}"
     command -v shellcheck >/dev/null 2>&1 \
         || echo >&2 "NOTE: shellcheck not found — install via 'apt-get install shellcheck' or 'brew install shellcheck'"
     command -v trivy >/dev/null 2>&1 \
         || echo >&2 "NOTE: trivy not found — see https://github.com/aquasecurity/trivy/releases or 'brew install trivy' (only needed for the trivy-* recipes; not part of 'just ci')"
     echo "Done. Ensure ${bindir} is on your PATH, then run 'just ci'."
 
+# Fail unless the golangci-lint that PATH resolves to is the pinned version.
+_golangci-lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pinned="{{golangci_lint_version}}"
+    if ! path="$(command -v golangci-lint)"; then
+        echo "golangci-lint not found on PATH; this repo pins ${pinned}." >&2
+        echo "Run 'just setup'. If it is still not found, add the directory 'just setup' prints to PATH." >&2
+        exit 1
+    fi
+    found="$(golangci-lint version --short 2>/dev/null || true)"
+    if [ "${found#v}" != "${pinned}" ]; then
+        echo "golangci-lint version mismatch: this repo pins ${pinned}, but PATH has ${found:-an unknown version} at ${path}." >&2
+        echo "Run 'just setup'. If this error stays, ${path} shadows the copy it installed: remove it, or put the directory 'just setup' prints earlier on PATH." >&2
+        exit 1
+    fi
+
 # Format Go source with gofumpt + goimports (via golangci-lint formatters)
-fmt:
+fmt: _golangci-lint
     golangci-lint fmt {{pkgs}}
 
 # Verify the tree is formatted (CI gate)
-fmt-check:
+fmt-check: _golangci-lint
     golangci-lint fmt --diff {{pkgs}}
 
 # Run golangci-lint with the strict config
-lint:
+lint: _golangci-lint
     golangci-lint run {{pkgs}}
 
 # Run `go vet`
