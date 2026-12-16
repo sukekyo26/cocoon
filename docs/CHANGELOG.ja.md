@@ -6,6 +6,8 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-16
+
 ### 追加
 
 - `fnm` プラグイン（[Schniz/fnm](https://github.com/Schniz/fnm)、Node.js の
@@ -18,7 +20,7 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
-- ディレクトリの直下（`cocoon.toml` か `workspace.toml`）と `.cocoon/` の両方に
+- **BREAKING**: ディレクトリの直下（`cocoon.toml` か `workspace.toml`）と `.cocoon/` の両方に
   設定ファイルがあるときは止まるよう変更。`cocoon gen`・`cocoon lock`・
   `cocoon plugin` の各コマンドは両方のファイルを示して exit 1 で終わり、何も書かない。
   今までは直下の方が黙って使われていた。`--workspace` で片方を指せば今までどおり動く。
@@ -26,6 +28,13 @@ cocoon の主要な変更を記録します。フォーマットは
   扱う：`--force` 無しでは断り、`--force` ではそのファイルを書き直し、両方にあるときは
   `--force` の有無に関わらず同じく止まる。`.cocoon` という名前のディレクトリで実行すると、
   その親のプロジェクトとして確かめて書く。
+
+- **BREAKING**: `cocoon.toml`・`plugin.toml`・`cocoon.lock` で、文書の名前と
+  大文字・小文字だけが違う表・キーの名前（`[CONTAINER]`・`Image`・`[install.ENV]`）を
+  拒むよう変更。今までは小文字の名前として読まれ、そうした 2 つの表は 1 つに混ざって
+  後の値が黙って勝っていた。これらのファイルを読むすべてのコマンドと、書き込む前の
+  `cocoon plugin pin --write` が、未知の欄として止まり、使うべき綴りを示す。
+  `[env]`・`[volumes]` の中など、利用者が名前を決めるキーは大文字・小文字を保つ。
 
 - `cocoon gen` が読めない設定ファイル（未知のテーブルとキー、型の誤った値、
   廃止した最上位の `[shell]` と `[plugins.versions]`、TOML として読めない文）では、
@@ -35,7 +44,26 @@ cocoon の主要な変更を記録します。フォーマットは
   空の `username` のように gen の検査が断る値は今までどおり通すので、誤った pin は
   `--write` で直せる。
 
-- `[env]`・`[container.env]`・`[container.shell.env]`・プラグインの
+- **BREAKING**: 生成物が別の意味に読むか、そのまま書けない設定の値で、`cocoon gen` が
+  項目を名指して止まるよう変更:
+  - `[[container.skel]]` の `source`・`target` で、英数字と `.`・`_`・`+`・`-` の
+    ほかの文字を含む段と、`.` の段。Dockerfile の `COPY` が `$` を展開し、
+    ワイルドカード（`*`・`?`）を照合するので、別のファイルが黙って写ることがあった。
+    `@`・`,`・`=`・`%`・`#`・`!`・`&`・`(`・途中の `~`・非 ASCII の文字を含む名前も
+    拒む。そういうファイルを配るには、ディレクトリに入れてそのディレクトリを
+    `source` に書く。中の名前は検査されない。
+  - `[home_files].files` の項の `.` の段（`a/./b`）。
+  - `.` で始まる `[volumes]` のキー（Docker Compose が volume でなくホストの
+    パス `.devcontainer/<キー>` をマウントしていた）と、空白・`:`・`$` を含む
+    キー。サイドカーの `volumes` のキーの同じ文字も。
+  - `[[mounts]]`・サイドカーの `mounts` の `source` の、`${…}` の外の `:`
+    （Docker Compose が残りをコンテナのパスと読んでいた）と、`/`・`.`・`~`・`$` の
+    どれでも始まらない `source`（Docker Compose が volume の名前と読んでいた）。
+
+- `[home_files].files` の項と `[workspace].dir` で `+` を使えるように変更。
+  `[volumes]`・`[[mounts]]` のコンテナのパスと同じ。
+
+- **BREAKING**: `[env]`・`[container.env]`・`[container.shell.env]`・プラグインの
   `[install.env]` で、`COMPOSE_*` の名前と `CONTAINER_SERVICE_NAME`、
   （もう断っていた `[container.env]`・`[install.env]` のほかでも）`HOME`・`USER`・`USERNAME`・
   `COCOON_*` を拒むよう変更。どれもコンテナの環境に入り、そこで走る
@@ -48,171 +76,53 @@ cocoon の主要な変更を記録します。フォーマットは
   `[install].build_args` と `[install.extra_versions]` の env の名前も、cocoon が
   決めるほかの名前と同じく `CONTAINER_SERVICE_NAME` を拒む。
 
-- `[env]`・`[container.env]`・プラグインの `[install.env]` で `TZ`・`LANG`・
-  `LANGUAGE`・`LC_*` を、`[env]` で `PATH` を拒むよう変更。これらは `[locale]` を
-  黙って上書きするか、書いても効かなかった。`[env]` の `PATH` はイメージの `PATH` を
+- **BREAKING**: `[env]`・`[container.env]`・プラグインの `[install.env]` で `TZ`・`LANG`・
+  `LANGUAGE`・`LC_*` を、`[env]` で `PATH` を拒むよう変更。`[locale]` を書いていると、
+  これらはそれを黙って上書きするか、書いても効かなかった。`[env]` の `PATH` はイメージの `PATH` を
   置き換え、プラグインのツールが見つからないか、コンテナが起動しなかった。時刻と
   言語は `[locale]` に、`PATH` は `[container.env]` に `PATH = "$PATH:<dir>"` と書く。
   `[container.shell.env]` には今までどおりどれも書け、自分のシェルだけに効く。
   `LC_ALL = "C"` のように `[locale]` に書けない値もそこに書く。`[env]` の `TZ` が
   `[locale].timezone` と違うときの警告は、誤りになったので無くなった。
 
-- 生成する compose の 2 つのボリュームのキーか Docker のボリュームの名前が同じとき
-  （`[volumes]` のキーが `local`・`cocoon`・プラグインのボリューム・サイドカーの
-  `<サイドカー名>_<キー>` と同じなど）と、プラグインのボリュームが `~/.local`・
-  `~/.cocoon`・`~/.image-sync` にあるとき、`cocoon gen` と同じく
-  `cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` も止まるよう変更。
-  今までは通していた。
+- **BREAKING**: `[volumes]` の値を、ホームより下（`/home/${USERNAME}/…`）で、ほかの
+  ボリュームの中でないディレクトリだけにするよう変更。`cocoon gen`・
+  `cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が、次の値でその項を
+  名指して止まる:
+  - ホームより下でない値（ホームそのもの・`/home`・`/etc`・`/var/lib/docker`・
+    `/opt/data` など）。Docker は名前付きボリュームが空のときだけイメージの中身を
+    写すので、最初の起動の後は、作り直したイメージの中身がボリュームの所に届かなかった
+    （ホームの中ではシェルの rc・`[[container.skel]]` のファイル・`~/.local` と
+    プラグインのディレクトリの更新、ホームの外ではパッケージ・apt の記録・cocoon の
+    設定）。ホームの外の場所は `[[mounts]]` の bind mount で残してください。
+  - cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効なプラグインのボリューム
+    （starship なら `~/.config/foo`）の中、`~/.image-sync` の中、シェルの rc
+    ファイル。ボリュームの中はもう残るので、項を消すか `/home/${USERNAME}/.my-tool`
+    のように外に書く。
 
-- `[[mounts]]` の target・`[home_files]` の項・ワークスペースが、ほかのマウント
-  （`[container].docker_socket` を含む）と同じ場所か、`~/.local`・`~/.cocoon`・
-  `~/.image-sync` のとき、`cocoon gen` と同じく `cocoon gen workspace`・
-  `cocoon lock`・`cocoon lock --check` も止まるよう変更。今までは通していた。
+  `~/.local`・`~/.cocoon`・`~/.image-sync`・ワークスペースそのものでは `cocoon gen`
+  だけが止まっていたが、ほかの 3 つのコマンドも止まる。
 
-- `[volumes]` の値が cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効な
-  プラグインのボリューム（starship なら `~/.config/foo`）の中、`~/.image-sync`
-  そのものかその中、シェルの rc ファイルのとき、拒むよう変更。`~/.local` の下の
-  値は今まで何も言わずに通していた。ボリュームの中はもう残るので、項を消すか
-  `/home/${USERNAME}/.my-tool` のように外に書く。これらの値と、`~/.local`・
-  `~/.cocoon`・`~/.image-sync`・ワークスペースそのものでは、`cocoon gen` と同じく
-  `cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` も止まる。
+- **BREAKING**: サイドカーの `ports` を `[ports].forward` と同じ決まり（短い形の
+  文字列か、`target`・`published`・`host_ip`・`protocol`・`mode` の表）にするよう変更。
+  今まで通っていた整数（`6379`）・Compose の変数（`"${PORT}:6379"`）・
+  `"127.0.0.1::6379"` では、`cocoon gen` が項目を名指して止まる。それぞれ `"6379"` か
+  `{ target = 6379 }`、ポートの番号そのもの、
+  `{ target = 6379, host_ip = "127.0.0.1" }` と書く。文字列でも文字列の配列でもない
+  `command` と、`healthcheck` の TOML の日付・時刻でも止まる。
 
-- `~/.cocoon/plugins/` の上書きのせいで `cocoon.lock` が一致しなくなり
-  `cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が止まるとき、
-  また `cocoon lock` がそのプラグインをスキップするとき、その上書きを名指すよう
-  変更。user 層はコミットされないので、上書きがあるとコミットした lock がほかの
-  マシンで古くなることがある。lock を共有するには `.cocoon/plugins/` に移す。
+- マウントとボリュームがぶつかるとき、`cocoon gen` と同じく `cocoon gen workspace`・
+  `cocoon lock`・`cocoon lock --check` も止まるよう変更。今までは次を通していた:
+  - `[[mounts]]` の target・`[home_files]` の項・ワークスペースが、ほかのマウント
+    （`[container].docker_socket` を含む）と同じ場所か、`~/.local`・`~/.cocoon`・
+    `~/.image-sync` にある。
+  - 生成する compose の 2 つのボリュームのキーか Docker のボリュームの名前が同じ
+    （`[volumes]` のキーが `local`・`cocoon`・プラグインのボリューム・サイドカーの
+    `<サイドカー名>_<キー>` と同じなど）。
+  - プラグインのボリュームが `~/.local`・`~/.cocoon`・`~/.image-sync` にある。
 
-- `[[container.skel]]` の `source`・`target` のパスの決まりを変更。各段に使える
-  のは英数字と `.`・`_`・`+`・`-` だけになり、`@`・`,`・`=`・`%`・`#`・`!`・`&`・
-  `(`・途中の `~`・非 ASCII の文字を含む名前を `cocoon gen` が拒む。そういう
-  ファイルを配るには、ディレクトリに入れてそのディレクトリを `source` に書く。
-  中の名前は検査されない。
-
-- `[home_files].files` の項と `[workspace].dir` で `+` を使えるように変更。
-  `[volumes]`・`[[mounts]]` のコンテナのパスと同じ。
-
-### 修正
-
-- `image = "ubuntu"` で、ほかのパッケージがタイムゾーンのデータを連れてこないとき、
-  `[locale].timezone` が警告も無く効かず、コンテナの時刻が UTC のままになる不具合を修正。
-  `cocoon init` が既定で選ぶパッケージでは、22.04 で起きていた（24.04 と 26.04 では
-  それらがデータを連れてくる）。cocoon がどのイメージにも `tzdata` を入れるので、
-  `[container.shell.env]` の `TZ` も効く。入っていなかった ubuntu のイメージは約
-  2.4 MiB（22.04 は 6.7 MiB）増える。`[apt].packages` に `tzdata` を書いていると
-  `cocoon gen` が重複を警告するので、消してください。`cocoon init` が書くコメントも、
-  `timezone` の既定はホスト準拠だと言わなくなった。省くとイメージの既定（ふつう UTC）になる。
-
-- シェルが `COMPOSE_PROJECT_NAME` を export していると、cocoon が打つよう案内する
-  コマンドが別のプロジェクトを起動・ビルドしていたのを修正。docker compose は
-  シェルの名前を `.devcontainer/.env` より先に取る。`.devcontainer/manage.sh` に
-  `up`（コンテナを起動する。いつもバックグラウンド）と `build`（キャッシュを使って
-  イメージをビルドする）を足し、ほかのコマンドと同じく `.env` のプロジェクト名を
-  渡す。`cocoon init` と `cocoon gen` の次の手順、README、生成する Dockerfile の
-  `USERNAME` の検査、`cocoon init` が書く `[volumes]` のコメントは、
-  `docker compose` でなく `manage.sh up`・`manage.sh build`・
-  `manage.sh clean volumes` を案内する。VS Code の「Reopen in Container」も
-  自分の環境の `COMPOSE_PROJECT_NAME` を先に使い、cocoon からは変えられないので、
-  避け方を README に書いた。
-
-- `cocoon gen`・`cocoon init`・`cocoon gen workspace` の次の手順が、今いる
-  ディレクトリからは打てないパスを案内していたのを修正。`cocoon gen` は、下の
-  ディレクトリや `.cocoon/` の中から走らせたときも、`--output`・`--workspace` を
-  付けたときも、いつも `./.devcontainer/manage.sh` と出し、`cocoon init` も
-  `.cocoon/` の中で同じだった。`code <パス>` は、空白を含むパスを引用符で囲まずに
-  出していた。今は書いたファイルそのもののパスを、今いるディレクトリの中なら `./` で
-  始まる形、外なら絶対パスで出し、必要なときはシェル用の引用符で囲む。
-
-- `cocoon plugin pin --write` が、シンボリックリンクの設定ファイルを通常の
-  ファイルに置き換え、リンク先に pin を書かずにいたのを修正。リンク先の
-  ファイルを書き換え、リンクは残す。リンク先のディレクトリに書けないときは
-  exit 1 で止まり、何も変えない。
-
-- `.cocoon/` に置いた設定ファイル（`.cocoon/cocoon.toml` か `.cocoon/workspace.toml`）
-  から、同じファイルをプロジェクトルートに置いたときとまったく同じものを生成するよう修正。
-  今までは `.devcontainer/` と `.code-workspace` が `.cocoon/` に書かれ、マウントは
-  `.cocoon/` だけ、Compose のプロジェクト名はこの形の全プロジェクトで `cocoon`、
-  プロジェクトのプラグインは `.cocoon/.cocoon/plugins/` から探し、skel と相対パスは
-  `.cocoon/` から読んでいた。`cocoon.lock` は設定ファイルの隣のまま。`.cocoon/` の中で
-  走らせた `cocoon init` も、skel のファイルと `.env.local` をプロジェクトルートの下に書く。
-
-- `cocoon gen` が、Docker Compose の断るディレクトリ名（`my.app`・`my app`・
-  `café` のような `.`・空白・ASCII 以外の文字を含む名前）をそのまま
-  `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` に書き、`docker compose` と
-  `manage.sh` が `invalid project name` で止まっていたのを修正。名前は、
-  Docker Compose がディレクトリ名から名前を作るときと同じく、小文字にし、
-  `a-z`・`0-9`・`_`・`-` のほかの文字と頭の `-`・`_` を落として作る
-  （`my.app` は `myapp`）。今まで動いていた名前は変わらない。何も残らない
-  とき（日本語だけの名前、`...` など）は、`cocoon gen` が何も書かずに止まり、
-  ディレクトリ名を変えるよう伝える。
-
-- `cocoon gen` と `cocoon init` が `s` のような 1 文字の `[container] service_name`
-  を通し、Docker Compose が `container_name` として断っていたのを修正。どちらも
-  何も書かずに止まり、`service_name` の誤りの文は使える名前（英小文字で始まる
-  2 文字以上）を言う。サイドカーの名前（`[services.<name>]`）は 1 文字でも使える。
-
-- 設定ファイル・`plugin.toml`・`cocoon.lock` を読めないときの誤りが、日本語の
-  環境でも英語で出ていたのを修正。未知のキーやテーブル、大文字・小文字の誤り、
-  構文の誤り、`[plugins.versions]` と最上位の `[shell]` の移し替えの案内を、
-  同じ行の窓のまま日本語で出す。`cocoon plugin pin --write` の
-  `[plugins.versions]` の案内も `cocoon gen` と同じ文にした。
-
-- `[[mounts]]` の `target` がプラグインの `refresh_volumes` の場所（bun なら
-  `~/.bun`）のとき、image-sync の写しがホストのファイルを上書きしていたのを修正。
-  そこはバインドがプラグインのボリュームの代わりになるので、写しはそこを飛ばし、
-  イメージにあるそのプラグインのファイルがコンテナに無いことを `cocoon gen` が
-  警告する。ホストのディレクトリに置くか、target を変える。
-
-- シェルが `COMPOSE_PROJECT_NAME` を export していると、`.devcontainer/manage.sh`
-  が別のプロジェクトを扱っていたのを修正。確かめの文はこのプロジェクトの名前を
-  出しながら、`clean` がそのプロジェクトのコンテナを消していた。どのコマンドも
-  `.devcontainer/.env` のプロジェクト名を `docker compose -p` に渡し、その名前が
-  無い・2 回ある・compose のプロジェクト名の形でない（引用符・コメント・CRLF 付き）
-  ときは Docker を呼ぶ前に止まる。`cocoon gen` で書き直す。
-
-- `username` をベースイメージの uid 1000 のアカウントと同じ名前にすると
-  (ubuntu:24.04 の `ubuntu`、node のイメージの `node`)、イメージのビルドが
-  `groupadd: group 'ubuntu' already exists` で失敗していたのを修正。その
-  アカウントとホームを先に消し、ほかの名前と同じに `[[container.skel]]` の
-  ファイルからホームを作る。イメージが別の id で使う名前
-  (`root`・`daemon`・`users`) では、別の `username` を選ぶよう言ってビルドが止まる。
-
-- `rtk` プラグインの `binary` の method が、rtk 1.0.0 以降（`latest` を含む）で
-  `~/.local/bin` に `rtk` と並べて `LICENSE`・`LICENSE-ENGINE` を置いていたのを
-  修正。今は `rtk` だけを展開する。前に置かれたファイルは `~/.local` のボリュームに
-  残るので、消してよい。
-
-- `rtk` プラグインが amd64 で 0.23.0 より前の版のとき、rtk が出していないファイルを
-  ダウンロードしようとして失敗していたのを修正（rtk の amd64 の静的ビルドは 0.23.0
-  から）。`installer`・`binary` のどちらの method も、arm64 の 1.2.0 より前の版と同じく、
-  ダウンロードの前に止まり `rtk=0.23.0` 以降を求める。
-
-- `cocoon.toml`・`plugin.toml`・`cocoon.lock` が、文書の名前と大文字・小文字だけが
-  違う表・キーの名前（`[CONTAINER]`・`Image`・`[install.ENV]`）を通していたのを
-  修正。小文字の名前として読まれ、そうした 2 つの表は 1 つに混ざって後の値が黙って
-  勝っていた。これらのファイルを読むすべてのコマンドと、書き込む前の
-  `cocoon plugin pin --write` が、未知の欄として断り、使うべき綴りを示す。
-  `[env]`・`[volumes]` の中など、利用者が名前を決めるキーは大文字・小文字を保つ。
-
-- プラグインが今宣言する所（`[version.source.checksum]` か `[version.source.arch]`
-  が変わった、または checksum を取らなくなった）と違う所から取った checksum を持つ
-  `cocoon.lock` を、`cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が
-  通していたのを修正。古い checksum を Dockerfile に入れ、`cocoon lock` もそれを
-  残していた。今は止まり、`cocoon lock` が lock 済みの版で checksum を取り直す。
-  lock の各エントリに `checksum_source_hash` が増えるので、今の `cocoon.lock` には
-  `cocoon lock` を 1 度走らせて足す。
-
-- `docs/configuration.ja.md` と `cocoon init` が書く `cocoon.toml` の `[services.<name>]`
-  の例を修正。サイドカーの変数を無いキー `environment` で書いていたため、写すと
-  `cocoon gen` が止まっていた。キーは `env`。
-
-- `docs/configuration.ja.md` と `cocoon init` が書くコメントが、`[env]` の値の
-  `${VAR}` は `cocoon gen` のときに解決されると説明していた誤りを修正。
-  `cocoon gen` はそのまま書き、Docker Compose が走るたびに、それを走らせるシェル、
-  次に `.devcontainer/.env` の値で解決する。動きは変わらない。
-
-- プロジェクトかユーザーのプラグインの層で、プラグインのディレクトリでない物を
-  黙って無視していたのを修正。plugin id の名前のファイル・切れたシンボリックリンク・
+- **BREAKING**: プロジェクトかユーザーのプラグインの層にプラグインのディレクトリで
+  ない物があると、黙って無視せずに止まるよう変更。plugin id の名前のファイル・切れたシンボリックリンク・
   ファイルへのリンク（`.cocoon/plugins/go`、`~/.cocoon/plugins/go`）があると、
   `cocoon gen`・`cocoon lock`・`cocoon plugin show`・`pin` がその場所と直し方を言って
   止まり、`cocoon plugin list` はその id の行に理由を出す。これまでは同じ id の
@@ -224,46 +134,52 @@ cocoon の主要な変更を記録します。フォーマットは
   ディレクトリが `cocoon plugin list` に出たり、`cocoon gen` で
   「プラグイン .git は user によって上書きされます」と出たりしなくなった。
 
-- 生成物が別の意味に読む設定の値を、`cocoon gen` が通していた不具合を修正。
-  次の値で、項目を名指して止まる:
-  - `[[container.skel]]` のパスの `$`・ワイルドカード（`*`・`?`）・引用符・
-    バックスラッシュ・`.` の段。Dockerfile の `COPY` が展開・照合し、別の
-    ファイルが黙って写っていた。
-  - `[home_files].files` の項の `.` の段（`a/./b`）。
-  - `.` で始まる `[volumes]` のキー（Docker Compose が volume でなくホストの
-    パス `.devcontainer/<キー>` をマウントしていた）と、空白・`:`・`$` を含む
-    キー。サイドカーの `volumes` のキーの同じ文字も。
-  - `[[mounts]]`・サイドカーの `mounts` の `source` の、`${…}` の外の `:`（Docker Compose が
-    残りをコンテナのパスと読んでいた）と、`/`・`.`・`~`・`$` のどれでも
-    始まらない `source`（Docker Compose がその名前の volume をマウントしていた）。
-
-- サイドカーの配列の `command` と表の `ports` が、`docker-compose.yml` に 1 つの
-  文字列（`"[redis-server --appendonly yes]"`・`"map[target:80]"`）で出る不具合を
-  修正。配列の `command` は YAML の列に、表の port は long syntax の写像になる。
-  サイドカーの `ports` は `[ports].forward` と同じ決まり（短い形の文字列か、
-  `target`・`published`・`host_ip`・`protocol`・`mode` の表）になり、形の誤った
-  文字列や整数で `cocoon gen` が項目を名指して止まる（`"6379"` か
-  `{ target = 6379 }` と書く。`"127.0.0.1::6379"` は
-  `{ target = 6379, host_ip = "127.0.0.1" }` と書く）。このため、`[ports].forward` と
-  同じく、サイドカーの port に整数（`6379`）や Compose の変数（`"${PORT}:6379"`）は
-  書けなくなる。文字列でも文字列の配列でも
-  ない `command` と、`healthcheck` の TOML の日付・時刻でも止まる。
-
-- `~/.config` がボリューム（`starship`・`github-cli`・`android-studio` のプラグイン、
-  または `[volumes]` の項）のとき、fish に作り直したイメージのシェルの設定
-  （`[container.shell]` の aliases・env とプラグインの rc の行）が届かず、最初の
-  イメージが書いたままになる不具合を修正。cocoon は fish の rc を、どのボリュームの
-  外にもある `~/.cocoonrc.fish` に書き、`/etc/fish/config.fish` がユーザーのときに
-  それを読む。`~/.config` のボリュームが既にあるコンテナでは、fish は新しい rc の後に
-  前のイメージの `~/.config/fish/config.fish` も読み、古い値が勝つので、そのファイルを
-  消してください。
-
-- `[plugins].enable` に無い id の `[plugins.methods]` のキーを、`cocoon gen`・
-  `cocoon lock` が何も言わずに通す不具合を修正。`[plugins].enable` に無い
-  `[plugins.methods]`・`[plugins.options]` のキーで、`cocoon gen`・`cocoon lock`・
-  `cocoon lock --check` が項目（`plugins.methods.<id>`・`plugins.options.<id>`）を
-  名指す同じ文で、使っている言語で止まる。前は `[plugins.options]` だけが
+- **BREAKING**: `[plugins].enable` に無い id の `[plugins.methods]`・`[plugins.options]`
+  のキーで、`cocoon gen`・`cocoon lock`・`cocoon lock --check` が止まるよう変更。項目
+  （`plugins.methods.<id>`・`plugins.options.<id>`）を名指す同じ文を、使っている言語で
+  出す。前は `[plugins.methods]` を何も言わずに通し、`[plugins.options]` だけが
   `cocoon gen` でだけ、英語の文で止まっていた。
+
+- **BREAKING**: `cocoon.lock` の各エントリに、checksum をどこから取ったか
+  （`checksum_source_hash`）を記録するよう変更。v0.20.1 までの cocoon が書いた、取って
+  きた checksum を持つ lock にはこの記録が無いので、`cocoon gen`・
+  `cocoon gen --locked`・`cocoon lock --check` が exit 2 で止まる。`cocoon lock` を 1 度
+  走らせる。前の版の cocoon は新しい lock を拒む。今までは、プラグインが今宣言する所
+  （`[version.source.checksum]` か `[version.source.arch]` が変わった、または checksum
+  を取らなくなった）と違う所から取った checksum の lock を通して古い checksum を
+  Dockerfile に入れ、`cocoon lock` もそれを残していた。今は止まり、`cocoon lock` が
+  lock 済みの版で checksum を取り直す。
+
+- `~/.cocoon/plugins/` の上書きのせいで `cocoon.lock` が一致しなくなり
+  `cocoon gen`・`cocoon gen --locked`・`cocoon lock --check` が止まるとき、
+  また `cocoon lock` がそのプラグインをスキップするとき、その上書きを名指すよう
+  変更。user 層はコミットされないので、上書きがあるとコミットした lock がほかの
+  マシンで古くなることがある。lock を共有するには `.cocoon/plugins/` に移す。
+
+### 修正
+
+- `.cocoon/` に置いた設定ファイル（`.cocoon/cocoon.toml` か `.cocoon/workspace.toml`）
+  から、同じファイルをプロジェクトルートに置いたときとまったく同じものを生成するよう修正。
+  今までは `.devcontainer/` と `.code-workspace` が `.cocoon/` に書かれ、マウントは
+  `.cocoon/` だけ、Compose のプロジェクト名は Docker Compose が断る `.cocoon`、
+  プロジェクトのプラグインは `.cocoon/.cocoon/plugins/` から探し、skel と相対パスは
+  `.cocoon/` から読んでいた。`cocoon.lock` は設定ファイルの隣のまま。`.cocoon/` の中で
+  走らせた `cocoon init` も、skel のファイルと `.env.local` をプロジェクトルートの下に書く。
+
+- `cocoon plugin pin --write` が、シンボリックリンクの設定ファイルを通常の
+  ファイルに置き換え、リンク先に pin を書かずにいたのを修正。リンク先の
+  ファイルを書き換え、リンクは残す。リンク先のディレクトリに書けないときは
+  exit 1 で止まり、何も変えない。
+
+- 設定ファイル・`plugin.toml`・`cocoon.lock` を読めないときの誤りが、日本語の
+  環境でも英語で出ていたのを修正。未知のキーやテーブル、大文字・小文字の誤り、
+  構文の誤り、`[plugins.versions]` と最上位の `[shell]` の移し替えの案内を、
+  同じ行の窓のまま日本語で出す。`cocoon plugin pin --write` の
+  `[plugins.versions]` の案内も `cocoon gen` と同じ文にした。
+
+- `docs/configuration.ja.md` と `cocoon init` が書く `cocoon.toml` の `[services.<name>]`
+  の例を修正。サイドカーの変数を無いキー `environment` で書いていたため、写すと
+  `cocoon gen` が止まっていた。キーは `env`。
 
 - 有効なプラグインが受け取らない `[plugins]` の設定を、`cocoon lock`・`cocoon lock --check`
   が通し、`cocoon gen` は項目を名指さない英語だけの文で止まっていた不具合を修正。
@@ -272,26 +188,24 @@ cocoon の主要な変更を記録します。フォーマットは
   手書きの checksum、version_capable でないプラグインの pin や `[plugins.options]`
   の表で、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check`
   が項目（`plugins.methods.<id>`・`plugins.options.<id>.<key>`・`plugins.enable.<番号>`）
-  とプラグインが宣言しているものを言う同じ文で、使っている言語で止まる。前は `cocoon lock` が宣言の無い `[plugins.options]` のキーを lock に
-  記録し、lock があると `cocoon gen`・`cocoon lock --check` はキーを名指さずに
+  とプラグインが宣言しているものを言う同じ文で、使っている言語で止まる。前は
+  `cocoon lock` が宣言の無い `[plugins.options]` のキーを lock に記録し、lock があると `cocoon gen`・`cocoon lock --check` はキーを名指さずに
   lock が古いと言っていた（exit 2）。今は exit 1 で止まる。
 
-- `[volumes]` の値がホームより下でなくても（ホームそのもの・`/home`・`/etc`・
-  `/var/lib/dpkg`・`/var/lib/ucf` など）`cocoon gen` が通していた不具合を修正。Docker は
-  名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、
-  作り直したイメージの中身がボリュームの所に届かなかった（ホームの中ではシェルの rc・
-  `[[container.skel]]` のファイル・`~/.local` とプラグインのディレクトリの更新、ホームの
-  外ではパッケージ・apt の記録・cocoon の設定）。`[volumes]` の値はホームより下の
-  ディレクトリ（`/home/${USERNAME}/…`）だけになり、ほかの値（`/var/lib/docker`・
-  `/opt/data` など）では `cocoon gen`・`cocoon gen workspace`・`cocoon lock`・
-  `cocoon lock --check` がその項を名指して止まる。ホームの外の場所は `[[mounts]]` の
-  bind mount で残してください。
+- `cocoon gen` と `cocoon init` が `s` のような 1 文字の `[container] service_name`
+  を通し、Docker Compose が `container_name` として断っていたのを修正。どちらも
+  何も書かずに止まり、`service_name` の誤りの文は使える名前（英小文字で始まる
+  2 文字以上）を言う。サイドカーの名前（`[services.<name>]`）は 1 文字でも使える。
 
-- `[[container.skel]]` のファイルが名前付きボリューム（`[volumes]` の項、starship の
-  `~/.config` のようなプラグインのボリューム、`~/.cocoon`）の中に入っても、`cocoon gen`
-  が何も言わなかった不具合を修正。ボリュームがファイルを受け取るのは最初の起動だけ
-  なので、ファイルを変えて作り直しても届かなかった。`cocoon gen` がその項とボリュームを
-  名指して警告する。`~/.local` と、イメージから写し直すプラグインのボリュームは警告しない。
+- `cocoon gen` が、Docker Compose の断るディレクトリ名（`my.app`・`my app`・
+  `café` のような `.`・空白・ASCII 以外の文字を含む名前）をそのまま
+  `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` に書き、`docker compose` と
+  `manage.sh` が `invalid project name` で止まっていたのを修正。名前は、
+  Docker Compose がディレクトリ名から名前を作るときと同じく、小文字にし、
+  `a-z`・`0-9`・`_`・`-` のほかの文字と頭の `-`・`_` を落として作る
+  （`my.app` は `myapp`）。今まで動いていた名前は変わらない。何も残らない
+  とき（日本語だけの名前、`...` など）は、`cocoon gen` が何も書かずに止まり、
+  ディレクトリ名を変えるよう伝える。
 
 - 生成する docker-compose.yml の最上位の volumes がぶつかっても `cocoon gen` が通して
   いた不具合を修正。`[volumes]` のキーやプラグインのボリュームがサイドカーの
@@ -307,12 +221,90 @@ cocoon の主要な変更を記録します。フォーマットは
   プラグインのボリュームにまとめる（`aws-cli` と `gcloud` を有効にした `[volumes] aws =
   "/home/${USERNAME}/.gcloud"` など）。これまでは誤りだった。
 
+- サイドカーの配列の `command` と表の `ports` が、`docker-compose.yml` に 1 つの
+  文字列（`"[redis-server --appendonly yes]"`・`"map[target:80]"`）で出る不具合を
+  修正。配列の `command` は YAML の列に、表の port は long syntax の写像になる。
+
+- シェルが `COMPOSE_PROJECT_NAME` を export していると、`.devcontainer/manage.sh`
+  が別のプロジェクトを扱っていたのを修正。確かめの文はこのプロジェクトの名前を
+  出しながら、`clean` がそのプロジェクトのコンテナを消していた。どのコマンドも
+  `.devcontainer/.env` のプロジェクト名を `docker compose -p` に渡し、その名前が
+  無い・2 回ある・compose のプロジェクト名の形でない（引用符・コメント・CRLF 付き）
+  ときは Docker を呼ぶ前に止まる。`cocoon gen` で書き直す。
+
+- シェルが `COMPOSE_PROJECT_NAME` を export していると、cocoon が打つよう案内する
+  コマンドが別のプロジェクトを起動・ビルドしていたのを修正。docker compose は
+  シェルの名前を `.devcontainer/.env` より先に取る。`.devcontainer/manage.sh` に
+  `up`（コンテナを起動する。いつもバックグラウンド）と `build`（キャッシュを使って
+  イメージをビルドする）を足し、ほかのコマンドと同じく `.env` のプロジェクト名を
+  渡す。`cocoon init` と `cocoon gen` の次の手順、README、生成する Dockerfile の
+  `USERNAME` の検査、`cocoon init` が書く `[volumes]` のコメントは、
+  `docker compose` でなく `manage.sh up`・`manage.sh build`・
+  `manage.sh clean volumes` を案内する。VS Code の「Reopen in Container」も
+  自分の環境の `COMPOSE_PROJECT_NAME` を先に使い、cocoon からは変えられないので、
+  避け方を README に書いた。
+
+- `cocoon gen`・`cocoon init`・`cocoon gen workspace` の次の手順が、今いる
+  ディレクトリからは打てないパスを案内していたのを修正。`cocoon gen` は、下の
+  ディレクトリから走らせたときも、`--output`・`--workspace` を付けたときも、いつも
+  `.devcontainer/docker-compose.yml` と `./.devcontainer/manage.sh` を出していた。
+  `code <パス>` は、空白を含むパスを引用符で囲まずに出していた。今は書いたファイル
+  そのもののパスを、今いるディレクトリの中なら `./` で始まる形、外なら絶対パスで出し、
+  必要なときはシェル用の引用符で囲む。
+
+- `[[container.skel]]` のファイルが名前付きボリューム（`[volumes]` の項、starship の
+  `~/.config` のようなプラグインのボリューム、`~/.cocoon`）の中に入っても、`cocoon gen`
+  が何も言わなかった不具合を修正。ボリュームがファイルを受け取るのは最初の起動だけ
+  なので、ファイルを変えて作り直しても届かなかった。`cocoon gen` がその項とボリュームを
+  名指して警告する。`~/.local` と、イメージから写し直すプラグインのボリュームは警告しない。
+
+- `[[mounts]]` の `target` がプラグインの `refresh_volumes` の場所（bun なら
+  `~/.bun`）のとき、image-sync の写しがホストのファイルを上書きしていたのを修正。
+  そこはバインドがプラグインのボリュームの代わりになるので、写しはそこを飛ばし、
+  イメージにあるそのプラグインのファイルがコンテナに無いことを `cocoon gen` が
+  警告する。ホストのディレクトリに置くか、target を変える。
+
+- `~/.config` がボリューム（`starship`・`github-cli`・`android-studio` のプラグイン、
+  または `[volumes]` の項）のとき、fish に作り直したイメージのシェルの設定
+  （`[container.shell]` の aliases・env とプラグインの rc の行）が届かず、最初の
+  イメージが書いたままになる不具合を修正。cocoon は fish の rc を、どのボリュームの
+  外にもある `~/.cocoonrc.fish` に書き、`/etc/fish/config.fish` がユーザーのときに
+  それを読む。`~/.config` のボリュームが既にあるコンテナでは、fish は新しい rc の後に
+  前のイメージの `~/.config/fish/config.fish` も読み、古い値が勝つので、そのファイルを
+  消してください。
+
+- `username` をベースイメージの uid 1000 のアカウントと同じ名前にすると
+  (ubuntu:24.04 の `ubuntu`、node のイメージの `node`)、イメージのビルドが
+  `groupadd: group 'ubuntu' already exists` で失敗していたのを修正。その
+  アカウントとホームを先に消し、ほかの名前と同じに `[[container.skel]]` の
+  ファイルからホームを作る。イメージが別の id で使う名前
+  (`root`・`daemon`・`users`) では、別の `username` を選ぶよう言ってビルドが止まる。
+
+- `image = "ubuntu"` で、ほかのパッケージがタイムゾーンのデータを連れてこないとき、
+  `[locale].timezone` が警告も無く効かず、コンテナの時刻が UTC のままになる不具合を修正。
+  `cocoon init` が既定で選ぶパッケージでは、22.04 で起きていた（24.04 と 26.04 では
+  それらがデータを連れてくる）。cocoon がどのイメージにも `tzdata` を入れるので、
+  `[container.shell.env]` の `TZ` も効く。入っていなかった ubuntu のイメージは約
+  2.4 MiB（22.04 は 6.7 MiB）増える。`[apt].packages` に `tzdata` を書いていると
+  `cocoon gen` が重複を警告するので、消してください。`cocoon init` が書くコメントも、
+  `timezone` の既定はホスト準拠だと言わなくなった。省くとイメージの既定（ふつう UTC）になる。
+
 - `node` プラグインが、起動しない Node.js を入れることがあったのを修正
   （`libatomic.so.1: cannot open shared object file`）。最新の LTS を含む
   Node.js 25 以降で、ベースイメージにもほかのパッケージ（`build-essential` など）
   にも `libatomic1` が無いときに起きていた。`cocoon init` が既定で選ぶパッケージには
   `build-essential` があるので、既定のままなら起きない。今はプラグインが自分で
   `libatomic1` を入れ、入れた `node` が起動しなければイメージのビルドが止まる。
+
+- `rtk` プラグインの `binary` の method が、rtk 1.0.0 以降（`latest` を含む）で
+  `~/.local/bin` に `rtk` と並べて `LICENSE`・`LICENSE-ENGINE` を置いていたのを
+  修正。今は `rtk` だけを展開する。前に置かれたファイルは `~/.local` のボリュームに
+  残るので、消してよい。
+
+- `rtk` プラグインが amd64 で 0.23.0 より前の版のとき、rtk が出していないファイルを
+  ダウンロードしようとして失敗していたのを修正（rtk の amd64 の静的ビルドは 0.23.0
+  から）。`installer`・`binary` のどちらの method も、arm64 の 1.2.0 より前の版と同じく、
+  ダウンロードの前に止まり `rtk=0.23.0` 以降を求める。
 
 ## [0.20.1] - 2026-12-14
 
@@ -1580,7 +1572,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...HEAD
+[0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sukekyo26/cocoon/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/sukekyo26/cocoon/compare/v0.18.0...v0.19.0
