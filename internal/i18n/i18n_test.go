@@ -39,15 +39,15 @@ func TestCatalogMsg(t *testing.T) {
 	en := i18n.New(i18n.LangEN)
 	ja := i18n.New(i18n.LangJA)
 
-	if got := en.Msg("clean_header"); got != "Docker Volume Cleanup Script" {
-		t.Fatalf("EN clean_header: %q", got)
+	if got := en.Msg("init_prompt_image"); got != "Base image" {
+		t.Fatalf("EN init_prompt_image: %q", got)
 	}
-	if got := ja.Msg("clean_header"); got != "Docker ボリュームクリーンアップスクリプト" {
-		t.Fatalf("JA clean_header: %q", got)
+	if got := ja.Msg("init_prompt_image"); got != "ベースイメージ" {
+		t.Fatalf("JA init_prompt_image: %q", got)
 	}
 	// Format args.
-	if got := en.Msg("clean_prefix_info", "myproj_dev_"); got != "  Prefix: myproj_dev_" {
-		t.Fatalf("EN clean_prefix_info: %q", got)
+	if got := en.Msg("plugin_scaffold_dir_exists", "my-tool"); got != "my-tool already exists; pass --force to overwrite" {
+		t.Fatalf("EN plugin_scaffold_dir_exists: %q", got)
 	}
 	// Missing key falls back to the key string itself.
 	if got := en.Msg("__missing__"); got != "__missing__" {
