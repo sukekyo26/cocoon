@@ -517,6 +517,61 @@ func TestResolve_DownloadErrors(t *testing.T) {
 	require.ErrorIs(t, err, resolve.ErrLatestUnsupported)
 }
 
+// TestResolve_DownloadOfAMissingFile pins that a file the server says does not
+// exist stops the resolution, also when the size of another arch's file is
+// unknown, while any other failure to learn the size does not.
+func TestResolve_DownloadOfAMissingFile(t *testing.T) {
+	t.Parallel()
+	const amd64, arm64 = "size:https://dl.test/amd64", "size:https://dl.test/arm64"
+	missing := fmt.Errorf("%w: 404", resolve.ErrNotFound)
+	refused := fmt.Errorf("%w: 403", resolve.ErrHTTPStatus)
+	for name, tc := range map[string]struct {
+		errs map[string]error
+		want error
+	}{
+		"missing":             {map[string]error{amd64: missing, arm64: missing}, resolve.ErrNotFound},
+		"refused_and_missing": {map[string]error{amd64: refused, arm64: missing}, resolve.ErrNotFound},
+		"refused":             {map[string]error{amd64: refused, arm64: refused}, nil},
+		"one_refused":         {map[string]error{arm64: refused}, nil},
+		"no_size":             {map[string]error{amd64: resolve.ErrNoSize, arm64: resolve.ErrNoSize}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := resolve.New(mapFetcher{bodies: map[string]string{amd64: "5"}, errs: tc.errs}).Resolve(t.Context(), resolve.Request{
+				ID: "x", Version: "1", Arches: []string{"amd64", "arm64"},
+				Source: &plugin.VersionSource{
+					Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "https://dl.test/${arch}"},
+				},
+			})
+			if tc.want != nil {
+				require.ErrorIs(t, err, tc.want)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, resolve.Resolved{Version: "1", Unavailable: []string{"amd64", "arm64"}}, got)
+		})
+	}
+}
+
+// TestHTTPFetcher_NotFound pins which statuses say that the file does not exist.
+func TestHTTPFetcher_NotFound(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		status, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/"))
+		if err != nil {
+			status = http.StatusTeapot
+		}
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(srv.Close)
+	f := resolve.HTTPFetcher{Client: srv.Client()}
+	for status, notFound := range map[int]bool{404: true, 410: true, 403: false, 405: false, 503: false} {
+		_, err := f.Size(t.Context(), srv.URL+"/"+strconv.Itoa(status))
+		require.ErrorIs(t, err, resolve.ErrHTTPStatus)
+		require.Equal(t, notFound, errors.Is(err, resolve.ErrNotFound), status)
+	}
+}
+
 // TestHTTPFetcher_AsksForTheFileItself pins that Size and SHA256 do not accept a
 // gzip of the file, from a server that sends one to a client that does: the size
 // is the file's, and a download cut short is an error.

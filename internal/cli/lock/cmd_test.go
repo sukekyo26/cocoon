@@ -56,12 +56,15 @@ func (f *countingFetcher) SHA256(ctx context.Context, url string) (string, error
 	return string(b), err
 }
 
-// Size serves the size stubbed in sizes for url.
+// Size serves the size stubbed in sizes for url; 0 is a file that does not exist.
 func (f *countingFetcher) Size(_ context.Context, url string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
 	if n, ok := f.sizes[url]; ok {
+		if n == 0 {
+			return 0, fmt.Errorf("%w: %s", resolve.ErrNotFound, url)
+		}
 		return n, nil
 	}
 	return 0, fmt.Errorf("countingFetcher: no size for %s", url)

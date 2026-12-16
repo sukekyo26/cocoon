@@ -17,6 +17,10 @@ import (
 // than pattern-matching the wrapped status message.
 var ErrHTTPStatus = errors.New("resolve: unexpected http status")
 
+// ErrNotFound is the ErrHTTPStatus of a 404 or 410: the file does not exist, as
+// opposed to a server that fails or refuses to answer. The text stays the same.
+var ErrNotFound = fmt.Errorf("%w", ErrHTTPStatus)
+
 // ErrBodyTooLarge is returned when a response exceeds maxBody. Get reads
 // maxBody+1 bytes and checks the length so an oversized or misconfigured
 // endpoint fails fast here instead of being silently truncated and surfacing
@@ -141,7 +145,11 @@ func (f HTTPFetcher) do(ctx context.Context, method, url, acceptEncoding string)
 	}
 	if resp.StatusCode/100 != 2 {
 		_ = resp.Body.Close()
-		return nil, fmt.Errorf("%w: %s for %s", ErrHTTPStatus, resp.Status, url)
+		kind := ErrHTTPStatus
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+			kind = ErrNotFound
+		}
+		return nil, fmt.Errorf("%w: %s for %s", kind, resp.Status, url)
 	}
 	return resp, nil
 }

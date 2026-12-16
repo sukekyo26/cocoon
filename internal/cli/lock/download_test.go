@@ -15,6 +15,7 @@ import (
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
+	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
 
 const (
@@ -441,4 +442,26 @@ func TestLock_EntryBeforeDownloadKind(t *testing.T) {
 	require.NoError(t, err)
 	_, err = runLockCmd(t, "--check")
 	require.NoError(t, err)
+}
+
+// TestLock_DownloadOfAMissingVersion pins that a version without a file stops
+// cocoon lock and keeps the lock, rather than being locked as one the upstream
+// publishes no checksum for.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_DownloadOfAMissingVersion(t *testing.T) {
+	lockPath := seedProject(t, `"android-sdk=14742923"`, nil)
+	swapFetcher(t, &countingFetcher{sizes: map[string]int64{sdkZip: 1}})
+	_, err := runLockCmd(t)
+	require.NoError(t, err)
+	before := readFile(t, lockPath)
+
+	wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+	ws := strings.Replace(readFile(t, wsPath), "=14742923", "=1", 1)
+	require.NoError(t, os.WriteFile(wsPath, []byte(ws), 0o600))
+	swapFetcher(t, &countingFetcher{sizes: map[string]int64{strings.Replace(sdkZip, "14742923", "1", 1): 0}})
+	_, err = runLockCmd(t)
+	require.ErrorIs(t, err, clihelpers.ErrFailure)
+	require.ErrorIs(t, err, resolve.ErrNotFound)
+	require.Equal(t, before, readFile(t, lockPath))
 }

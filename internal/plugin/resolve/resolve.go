@@ -207,23 +207,31 @@ func (r *Resolver) fillMissing(ctx context.Context, req Request, missing map[str
 // downloadSize returns the bytes the files of missing take, one shared by the
 // arches counted once, asking the server for a size the upstream did not list.
 // It is 0 when a size cannot be found out, which is no reason to stop cocoon
-// lock; the only error is ctx ending.
+// lock. A file that does not exist is one (ErrNotFound), as is ctx ending.
 func (r *Resolver) downloadSize(ctx context.Context, missing map[string]artifact) (int64, error) {
 	sizes := map[string]int64{} // by URL
 	for _, art := range missing {
 		sizes[art.url] = art.size
 	}
 	var total int64
-	for fileURL, size := range sizes {
+	unknown := false
+	for _, fileURL := range slices.Sorted(maps.Keys(sizes)) {
+		size := sizes[fileURL]
 		if size == 0 {
 			var err error
-			if size, err = r.fetch.Size(ctx, fileURL); ctx.Err() != nil {
+			size, err = r.fetch.Size(ctx, fileURL)
+			if ctx.Err() != nil {
 				return 0, fmt.Errorf("size of %s: %w", fileURL, ctx.Err())
-			} else if err != nil {
-				return 0, nil //nolint:nilerr // an unknown size is only left out of the messages
 			}
+			if errors.Is(err, ErrNotFound) {
+				return 0, fmt.Errorf("size of %s: %w", fileURL, err)
+			}
+			unknown = unknown || err != nil
 		}
 		total += size
+	}
+	if unknown {
+		return 0, nil
 	}
 	return total, nil
 }
