@@ -60,6 +60,10 @@ adheres to [Semantic Versioning](https://semver.org/).
     points at `cocoon plugin show <id>` for the reason. An error of several
     lines used to break the table.
 
+- Fix `cocoon plugin list` breaking its table when a project or user plugin has a
+  line break, a tab or another control character in its `description` or `url`.
+  Each plugin now takes one line, with a space in place of those characters.
+
 - Fix the messages about a `cocoon.lock` that stops a command:
   - For a lock written by cocoon 0.20.1 or earlier, `cocoon gen` and
     `cocoon lock --check` no longer say that a plugin's checksum source changed;

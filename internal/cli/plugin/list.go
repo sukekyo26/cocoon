@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -32,6 +34,13 @@ func newListCmd(stdout, stderr io.Writer) *cobra.Command {
 		cat.Msg("flag_plugin_list_source_usage",
 			plugin.SourceEmbedded, plugin.SourceUser, plugin.SourceProject))
 	return cmd
+}
+
+// rxCellBreak matches what would split a table row or drive the terminal.
+var rxCellBreak = regexp.MustCompile(`\s*[\p{Cc}\p{Zl}\p{Zp}]+\s*`)
+
+func oneLine(s string) string {
+	return strings.TrimSpace(rxCellBreak.ReplaceAllString(s, " "))
 }
 
 func runList(stdout, _ io.Writer, sourceFilter string) error {
@@ -70,7 +79,7 @@ func runList(stdout, _ io.Writer, sourceFilter string) error {
 		if p.Metadata.Default {
 			def = "yes"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", id, src, def, p.Metadata.Description, p.Metadata.URL)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", id, src, def, oneLine(p.Metadata.Description), oneLine(p.Metadata.URL))
 	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("flush list: %w", err)
