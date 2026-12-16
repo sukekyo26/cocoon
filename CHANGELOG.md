@@ -54,6 +54,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   names, mount places and data; files you put outside the volumes and the host
   mounts are lost with the old container.
 
+- Change the generated `Dockerfile` to list the plugins' apt packages in name
+  order. Enabling, disabling or reordering plugins no longer moves the lines of
+  the other packages. If the next `cocoon gen` reorders the lines, the next build
+  rebuilds the image once from that layer. The plugins' packages stay the same,
+  and `[apt].packages` keeps the order you wrote.
+  - When one plugin of your own lists a package (`jq`) and another lists the same
+    package with an older version (`jq=<version>`), the build can now stop at
+    `apt-get install` where it used to pass: depending on the `enable` order, apt
+    silently ignored the version. Write the package the same way in both.
+
 - Change the description of the `google-chrome` plugin, shown by
   `cocoon plugin list` and `cocoon plugin show`, to say that the browser works
   with a GUI too. It used to name headless testing only.

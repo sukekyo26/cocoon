@@ -1077,6 +1077,8 @@ func pluginAptPackages(p *plugin.Plugin) []string {
 // omitted from the plugin layer. This costs no cache: the plugin layer is
 // downstream of the [apt] layer and so rebuilds on an [apt] edit regardless,
 // and while the [apt] layer is unchanged the dropped set is unchanged too.
+// The plugin layer is listed by name, so toggling or reordering plugins moves no
+// other line; [apt].packages keeps the written order.
 // Within-section dedup still prevents `apt-get install jq jq`. basePkgNames
 // stays base-only because the redundancy warning only flags [apt] entries that
 // duplicate a base package.
@@ -1098,6 +1100,7 @@ func aptSections(
 		pluginSeen[p] = struct{}{}
 	}
 	pluginList := dropSeen(normalizeAptEntries(pluginAptPackagesList(plugins, enabled)), pluginSeen)
+	slices.Sort(pluginList)
 
 	// Login-shell packages are fixed single names, so their pick is always "".
 	_, shellArgs := aptInstallArgs(shellList)
@@ -1132,7 +1135,7 @@ func normalizeAptEntries(pkgs []string) []string {
 
 // pluginAptPackagesList flattens the apt dependencies of the enabled plugins in
 // enable order. Deduplication (plugin↔plugin and against the base/shell
-// sections) is left to the shared dropSeen pass in aptSections.
+// sections) and sorting are left to aptSections.
 func pluginAptPackagesList(plugins map[string]*plugin.Plugin, enabled []string) []string {
 	var packages []string
 	for _, id := range enabled {

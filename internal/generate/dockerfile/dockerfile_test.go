@@ -363,6 +363,60 @@ func TestGenerate_AptAlternatives(t *testing.T) {
 	require.NotContains(t, plain, "cocoon_apt_pick")
 }
 
+// TestGenerate_AptPluginOrder pins that the plugin layer lists packages by name
+// whatever the enable order, while [apt].packages keeps the written order.
+func TestGenerate_AptPluginOrder(t *testing.T) {
+	t.Parallel()
+
+	generateEnabled := func(t *testing.T, extras []string, enable ...string) string {
+		t.Helper()
+		return generateFixture(t, func(ws *config.Workspace) {
+			ws.Plugins.Enable = enable
+			ws.Apt.Packages = extras
+		}, nil, warn.New())
+	}
+
+	t.Run("adding a plugin keeps the other lines in place", func(t *testing.T) {
+		t.Parallel()
+		before := aptRunPackagesAfter(t, generateEnabled(t, nil, "node", "nerd-fonts"), aptPluginRunHeader)
+		after := aptRunPackagesAfter(t, generateEnabled(t, nil, "android-studio", "node", "nerd-fonts"), aptPluginRunHeader)
+		require.Contains(t, before, "fontconfig", "android-studio must share a package with nerd-fonts")
+		require.Greater(t, len(after), len(before))
+		kept := slices.DeleteFunc(slices.Clone(after), func(p string) bool { return !slices.Contains(before, p) })
+		require.Equal(t, before, kept)
+	})
+
+	t.Run("enable order does not matter", func(t *testing.T) {
+		t.Parallel()
+		forward := aptRunText(t, generateEnabled(t, nil, "proto", "rust", "zig", "flutter"), aptPluginRunHeader)
+		backward := aptRunText(t, generateEnabled(t, nil, "flutter", "zig", "rust", "proto"), aptPluginRunHeader)
+		require.Equal(t, forward, backward)
+	})
+
+	t.Run("apt.packages keeps the written order", func(t *testing.T) {
+		t.Parallel()
+		extras := []string{"zip", "cmake", "jq"}
+		got := generateEnabled(t, extras, "zig")
+		require.Equal(t, extras, aptRunPackagesAfter(t, got, aptUserRunHeader))
+	})
+
+	t.Run("an alternative group sorts by its first candidate", func(t *testing.T) {
+		t.Parallel()
+		got := generateFixture(t,
+			func(ws *config.Workspace) {
+				ws.Plugins.Enable = []string{"zig"}
+				ws.Apt.Packages = nil
+			},
+			func(plugins map[string]*plugin.Plugin) {
+				plugins["zig"].Apt.Packages = []string{"xz-utils", "libzz9 | libaa1", "jq"}
+			},
+			warn.New())
+		run := aptRunText(t, got, aptPluginRunHeader)
+		require.Contains(t, run, "$(cocoon_apt_pick libzz9 libaa1)")
+		require.Contains(t, run, "    jq \\\n    \"$cocoon_alt_1\" \\\n    xz-utils \\\n")
+	})
+}
+
 // aptRunText returns the RUN instruction that follows anchor, up to the next
 // blank line.
 func aptRunText(t *testing.T, dockerfileText, anchor string) string {
