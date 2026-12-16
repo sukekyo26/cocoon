@@ -293,6 +293,13 @@ cocoon の主要な変更を記録します。フォーマットは
   プラグインのボリュームにまとめる（`aws-cli` と `gcloud` を有効にした `[volumes] aws =
   "/home/${USERNAME}/.gcloud"` など）。これまでは誤りだった。
 
+- `node` プラグインが、起動しない Node.js を入れることがあったのを修正
+  （`libatomic.so.1: cannot open shared object file`）。最新の LTS を含む
+  Node.js 25 以降で、ベースイメージにもほかのパッケージ（`build-essential` など）
+  にも `libatomic1` が無いときに起きていた。`cocoon init` が既定で選ぶパッケージには
+  `build-essential` があるので、既定のままなら起きない。今はプラグインが自分で
+  `libatomic1` を入れ、入れた `node` が起動しなければイメージのビルドが止まる。
+
 ## [0.20.1] - 2026-12-14
 
 ### 追加

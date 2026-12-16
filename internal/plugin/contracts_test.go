@@ -339,6 +339,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"nodejs.org/dist", "NODE_ARCH", "sha256sum -c -", "SHASUMS256.txt",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
+				"libatomic1", "/usr/local/node/bin/node --version",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},

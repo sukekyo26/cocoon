@@ -322,6 +322,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   "/home/${USERNAME}/.gcloud"` with `aws-cli` and `gcloud` enabled); this
   was an error before.
 
+- Fix the `node` plugin installing a Node.js that does not start
+  (`libatomic.so.1: cannot open shared object file`). It happened with
+  Node.js 25 and later, the latest LTS included, when neither the base image
+  nor another package brought `libatomic1`, as `build-essential` does; the
+  packages `cocoon init` selects by default include it. The plugin now
+  installs `libatomic1` itself, and the image build stops when the installed
+  `node` does not start.
+
 ## [0.20.1] - 2026-12-14
 
 ### Added
