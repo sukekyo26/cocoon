@@ -86,6 +86,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `cocoon plugin list` and `cocoon plugin show`, to say that the browser works
   with a GUI too. It used to name headless testing only.
 
+### Fixed
+
+- Fix a container with `docker_socket = true` not starting when it was restarted
+  after the GID of the host's docker group had changed (after reinstalling
+  Docker, for example): it stopped with
+  `groupadd: group 'docker-host' already exists`. The group that `id` shows in
+  the container is now named after its GID, such as `host-989`, instead of
+  `docker-host`. Run `cocoon gen`, then `manage.sh build` and `manage.sh up`, to
+  get the fix.
+
 ## [0.20.3] - 2026-12-16
 
 ### Changed
