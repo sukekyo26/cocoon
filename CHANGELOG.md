@@ -23,6 +23,20 @@ adheres to [Semantic Versioning](https://semver.org/).
     permissions, or remove it and run `cocoon lock`.
   - a lock written by a newer cocoon (exit 2). Upgrade cocoon.
 
+- **BREAKING**: Change `docker compose up` to stop with
+  `bind source path does not exist` when the workspace or a `[home_files]` file
+  is not on the host. Docker used to create an empty directory there and start
+  the container with it. Re-run `cocoon gen` to get this. Two cases now stop:
+  - A project started from inside a cocoon container (`docker_socket = true`)
+    whose path there differs from the host's; its workspace used to be empty.
+    Start it on the host, or make the two paths the same. `manage.sh up` and
+    `manage.sh rebuild` say so when they fail inside a container.
+  - A `[home_files]` file missing on the host. Run `cocoon gen` on the host,
+    or create the file with `touch`.
+
+  Empty directories from earlier starts stay on the host and keep the start from
+  stopping: check that they are empty and delete them with `rmdir`.
+
 ### Fixed
 
 - Fix the messages about a `cocoon.lock` that stops a command:

@@ -193,9 +193,9 @@ type volPair struct {
 	Path string
 }
 
-// workspaceBindMount returns the host:container bind mount line for the
-// workspace. The host source and the nesting of the container target both
-// derive from [workspace] mount_root via WorkspaceSpec helpers.
+// workspaceBindMount returns the bind mount of the workspace. The host source
+// and the nesting of the container target both derive from [workspace]
+// mount_root via WorkspaceSpec helpers.
 //
 // docker-compose resolves bind mount relative paths against the directory
 // that holds the compose file, not the current working directory. The
@@ -205,11 +205,28 @@ type volPair struct {
 // so the container target nests it under <dir>/<service>; any parent mount
 // maps the host directory flat onto <dir>.
 //
-// The :cached flag is a no-op on Linux but is the macOS performance
+// consistency: cached is a no-op on Linux but is the macOS performance
 // hint v1 used to set in the override compose file; keeping it in the
 // generated output preserves that behaviour.
-func workspaceBindMount(ctx *generate.WorkspaceContext) string {
-	return ctx.WS.Workspace.HostMountPath() + ":" + workspaceTarget(ctx) + ":cached"
+func workspaceBindMount(ctx *generate.WorkspaceContext) *yaml.Node {
+	return existingBind(ctx.WS.Workspace.HostMountPath(), workspaceTarget(ctx),
+		yamlx.Pair{Key: "consistency", Value: yamlx.Plain("cached")})
+}
+
+// existingBind is a bind mount of a host path that must exist. The short
+// "source:target" form makes Docker create a missing source as an empty
+// directory, which hides a compose run inside a container: the daemon looks
+// the path up on the host.
+func existingBind(source, target string, opts ...yamlx.Pair) *yaml.Node {
+	pairs := append([]yamlx.Pair{
+		{Key: "type", Value: yamlx.Plain("bind")},
+		{Key: "source", Value: yamlx.Quoted(source)},
+		{Key: "target", Value: yamlx.Quoted(target)},
+	}, opts...)
+	pairs = append(pairs, yamlx.Pair{Key: "bind", Value: yamlx.Map(
+		yamlx.Pair{Key: "create_host_path", Value: yamlx.Bool(false)},
+	)})
+	return yamlx.Map(pairs...)
 }
 
 // workspaceTarget is the container path of the workspace bind mount.
@@ -233,7 +250,7 @@ func buildVolumeMounts(
 		3+len(pluginVols)+len(customVols)+len(ctx.Mounts())+len(homeFiles),
 	)
 	mounts = append(mounts,
-		yamlx.Quoted(workspaceBindMount(ctx)),
+		workspaceBindMount(ctx),
 		yamlx.Quoted("local:/home/"+ctx.Username()+"/.local"),
 		yamlx.Quoted("cocoon:/home/"+ctx.Username()+"/.cocoon"),
 	)
@@ -254,7 +271,7 @@ func buildVolumeMounts(
 		mounts = append(mounts, yamlx.Quoted(mount))
 	}
 	for _, m := range homeFiles {
-		mounts = append(mounts, yamlx.Quoted(m.Source+":"+ctx.ExpandUsername(m.Target)))
+		mounts = append(mounts, existingBind(m.Source, ctx.ExpandUsername(m.Target)))
 	}
 	return mounts
 }

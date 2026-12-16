@@ -560,8 +560,8 @@ type Mount struct {
 // quotes, backslashes, whitespace — would let a repo-provided config file
 // inject commands into the host shell. `cocoon gen` and the generated
 // devcontainer.json's initializeCommand both touch missing host files
-// (0o600, idempotent) so Docker does not auto-create the bind source as a
-// directory at `docker compose up` time. Use [volumes] for directories and
+// (0o600, idempotent), because `docker compose up` stops on a missing bind
+// source. Use [volumes] for directories and
 // [[mounts]] for arbitrary host paths; [home_files] is for single files
 // in $HOME that must outlive the container's writable layer.
 type HomeFilesSpec struct {

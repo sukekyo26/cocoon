@@ -22,6 +22,20 @@ cocoon の主要な変更を記録します。フォーマットは
     `cocoon lock` を実行する。
   - 新しい cocoon が書いた lock（exit 2）。cocoon を更新する。
 
+- **BREAKING**: ワークスペースか `[home_files]` のファイルがホストに無いとき、
+  `docker compose up` が `bind source path does not exist` で止まるよう変更。今までは
+  Docker がそこに空のディレクトリを作り、それを使ってコンテナを起動していた。
+  `cocoon gen` を実行し直すと反映される。止まるのは次の 2 つの場合：
+  - cocoon のコンテナの中（`docker_socket = true`）から起動したプロジェクトのパスが、
+    ホストと違うとき。今まではワークスペースが空だった。ホストから起動するか、
+    2 つのパスを同じにする。`manage.sh up` と `manage.sh rebuild` は、コンテナの中で
+    失敗するとそう知らせる。
+  - `[home_files]` のファイルがホストに無いとき。ホストで `cocoon gen` を実行するか、
+    `touch` でファイルを作る。
+
+  前の起動で出来た空のディレクトリはホストに残り、その間は起動が止まらない。空である
+  ことを確かめて `rmdir` で消す。
+
 ### 修正
 
 - `cocoon.lock` が理由で止まるときの文を修正：
