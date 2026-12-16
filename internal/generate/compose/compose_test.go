@@ -20,8 +20,6 @@ import (
 // updateGolden, when set with `go test -update-golden`, rewrites the
 // testdata/*.expected files from the current generator output instead of
 // asserting against them. Mirrors the dockerfile package convention.
-//
-//nolint:gochecknoglobals // test-only flag scoped to compose_test.
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/*.expected from current generator output")
 
 // TestGenerate_EnvValueWithDoubleQuote verifies that an [env] value containing

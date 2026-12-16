@@ -14,7 +14,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/e2edata"
 )
 
-//nolint:gochecknoglobals // test-only flag scoped to this test file.
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/init/*.cocoon.toml from current init output")
 
 // fullPreset returns the --plugins and --plugin-versions values that

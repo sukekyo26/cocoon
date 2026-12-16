@@ -28,8 +28,6 @@ const (
 // expected to refine the text after the file is generated; the default
 // gives just enough context for `cocoon plugin show` to display
 // something useful immediately.
-//
-//nolint:gochecknoglobals // tabular default, read-only.
 var methodDescriptions = map[templateKind]string{
 	tmplInstaller: "Upstream installer script piped to bash",
 	tmplBinary:    "Single binary download",

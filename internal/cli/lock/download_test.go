@@ -73,7 +73,7 @@ func readFile(t *testing.T, path string) string {
 	return string(body)
 }
 
-var bothArches = []string{"amd64", "arm64"} //nolint:gochecknoglobals // test constant
+var bothArches = []string{"amd64", "arm64"}
 
 // TestLock_WithoutUpstreamChecksum pins plain cocoon lock on a release without
 // an upstream SHA-256: it succeeds, downloads nothing, says what stays

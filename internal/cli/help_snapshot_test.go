@@ -11,14 +11,11 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli"
 )
 
-//nolint:gochecknoglobals // test flag for golden regeneration.
 var updateHelpGolden = flag.Bool("update-golden", false, "rewrite testdata/help/*.txt from current --help output")
 
 // helpGoldenCases enumerate every `--help` surface we want pinned. Use
 // underscore-delimited file basenames for nested subcommands so the
 // testdata/ tree stays a flat alphabetical list.
-//
-//nolint:gochecknoglobals // table-driven test fixture, read-only.
 var helpGoldenCases = []struct {
 	name string
 	args []string

@@ -88,7 +88,7 @@ const versionTemplateFull = "{{.Version}}\n"
 // usage / version templates. Keys use a `cmd_<name>_*` /
 // `flag_<cmd>_<flag>_usage` / `help_*` / `usage_*` / `version_*` namespace.
 //
-//nolint:gochecknoglobals,revive // catalog tables are file-scoped by design.
+//nolint:revive // catalog tables are file-scoped by design.
 var messagesEN_cliHelp = map[string]string{
 	"help_template_full":    helpTemplateEN,
 	"usage_template_full":   usageTemplateEN,
@@ -364,7 +364,7 @@ See each sub-command's help for details on how to use the generated script.
 Simply type %s help [path to command] for full details.`,
 }
 
-//nolint:gochecknoglobals,revive // catalog tables are file-scoped by design.
+//nolint:revive // catalog tables are file-scoped by design.
 var messagesJA_cliHelp = map[string]string{
 	"help_template_full":    helpTemplateEN, // structure-only; no literal headers to translate
 	"usage_template_full":   usageTemplateJA,

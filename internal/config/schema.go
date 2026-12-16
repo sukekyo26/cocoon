@@ -218,15 +218,11 @@ func (c *ContainerSpec) DockerSocketEnabled() bool {
 // deb.debian.org. apt-mirror rewriting keys off this distinction via the
 // ImageOSFamily classification — see aptMirrorOriginHosts in
 // internal/generate/dockerfile/dockerfile.go.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var SupportedImages = []string{"ubuntu", "debian", "node", "python", "golang", "rust"}
 
 // SupportedShells is the closed set of login shells `cocoon init` can pick
 // and that [container.shell].default validates against. The Dockerfile and
 // shellrc generators already branch on these three.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var SupportedShells = []string{"bash", "zsh", "fish"}
 
 // SupportedImageVersions maps an image id to the curated tag list cocoon
@@ -239,8 +235,6 @@ var SupportedShells = []string{"bash", "zsh", "fish"}
 // interactive flow; an "Other (manual input)" option lets users type any
 // other tag at the prompt. The first entry per key is the default
 // `cocoon init` picks when `--image-version` is omitted.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var SupportedImageVersions = map[string][]string{
 	"debian": {"12", "13"}, // 12 (bookworm) is the cocoon default base image; 13 (trixie) selectable.
 	"ubuntu": {"26.04", "24.04", "22.04"},
@@ -272,8 +266,6 @@ var SupportedImageVersions = map[string][]string{
 //
 // Other supported images (ubuntu, debian, python) have no matching plugin
 // in the catalog and therefore no conflict to declare here.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var ImageProvidesPlugin = map[string]string{
 	"golang": "go",
 	"rust":   "rust",
@@ -297,8 +289,6 @@ var ImageProvidesPlugin = map[string]string{
 // at runtime, an image id with no row makes aptMirrorOriginHosts return
 // nil and buildAptMirrorRewrite skips emission entirely (rather than
 // silently falling through to the Debian host list).
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var ImageOSFamily = map[string]string{
 	"ubuntu": "ubuntu",
 	"debian": "debian",

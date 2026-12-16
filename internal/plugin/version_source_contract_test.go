@@ -22,8 +22,6 @@ import (
 // latest at build time, non-reproducibly (warned by UnlockedLatestPlugins).
 // Their install scripts must resolve the latest from an empty $PIN. Pin an
 // exact version to make them reproducible.
-//
-//nolint:gochecknoglobals // pin-down allowlist for the coverage contract.
 var sourcelessPlugins = map[string]bool{
 	"aws-cli":        true,
 	"android-sdk":    true,
