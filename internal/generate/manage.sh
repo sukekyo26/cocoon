@@ -255,20 +255,33 @@ main() {
     exit 2
   fi
 
-  preflight
-
+  # run is the function for the command, max how many arguments it takes.
+  local run max=0
   case "${args[0]}" in
-    up) cmd_up ;;
-    build) cmd_build ;;
-    clean) cmd_clean "${args[1]:-}" ;;
-    rebuild) cmd_rebuild ;;
-    prune-cache) cmd_prune_cache ;;
+    up) run=cmd_up ;;
+    build) run=cmd_build ;;
+    clean) run=cmd_clean max=1 ;;
+    rebuild) run=cmd_rebuild ;;
+    prune-cache) run=cmd_prune_cache ;;
     *)
       echo "manage.sh: unknown command: ${args[0]}" >&2
       usage >&2
       exit 2
       ;;
   esac
+  if [ "${#args[@]}" -gt "$((max + 1))" ]; then
+    echo "manage.sh: unexpected argument '${args[max + 1]}' after '${args[*]:0:max+1}'; nothing was run (try -h)" >&2
+    exit 2
+  fi
+  # Only clean gets here with an argument. An empty one is a variable that was
+  # not set, as in clean "$target"; reading it as bare clean would remove it all.
+  if [ "${#args[@]}" -gt 1 ] && [ -z "${args[1]}" ]; then
+    echo "manage.sh: the target after '${args[0]}' is empty; nothing was run (to remove everything, write 'clean' or 'clean all')" >&2
+    exit 2
+  fi
+
+  preflight
+  "$run" "${args[1]:-}"
 }
 
 main "$@"

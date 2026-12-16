@@ -34,6 +34,11 @@
 #                   before useradd does, and the home-owner check also looks
 #                   at what it made. Unset keeps the usual path (useradd
 #                   makes the home), which every other run builds.
+#   PLUGIN_APT_ONLY non-empty: drop the [apt] table `cocoon init` writes, so
+#                   the image has only cocoon's base packages, the login shell
+#                   and the plugin's own [apt].packages. A package the plugin
+#                   needs but does not list then fails the build or a check,
+#                   instead of coming in with the default categories.
 #
 # The presets differ in cost / coverage:
 #   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
@@ -268,11 +273,9 @@ case "$PRESET" in
     # (.github/workflows/plugin-e2e.yml) runs this per catalog plugin so a
     # failure names the culprit and the image it --loads for the rc check
     # stays small, never a multi-GB all-plugins image (the old amd64-full
-    # disk-exhaustion failure mode). A plugin's
-    # own build deps come from its [apt] packages (installed because the
-    # plugin is enabled, independent of --apt-categories), so single uses
-    # cocoon's default-on categories — not every category — without losing
-    # plugin coverage (see the apt_cats_arg block below).
+    # disk-exhaustion failure mode). It uses cocoon's default-on apt
+    # categories, not every one (see the apt_cats_arg block below), or none
+    # with PLUGIN_APT_ONLY.
     : "${PLUGIN:?PLUGIN unset (single preset)}"
     found=""
     for p in "${all_plugins[@]}"; do
@@ -340,11 +343,8 @@ esac
 # repos — the yq-not-on-jammy class of failure — breaks CI here, not for a
 # user; minimal carries that apt-availability canary across every base
 # image. single omits the flag and uses cocoon's default-on categories
-# (what a user gets by default): a plugin's own build deps come from its
-# [apt] packages, installed because the plugin is enabled and independent
-# of the category selection (e.g. android-sdk pulls default-jdk-headless
-# either way), so the extra categories would only add user-convenience
-# tools irrelevant to whether the install RUN succeeds.
+# (what a user gets by default). Those can supply a package the plugin
+# forgot to list, so one run per arch sets PLUGIN_APT_ONLY instead.
 apt_cats_arg=()
 if [ "$PRESET" != single ]; then
   apt_cats_arg=(--apt-categories="$(join_csv "${apt_categories[@]}")")
@@ -372,6 +372,10 @@ fi
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
+# --apt-categories cannot select none (an empty value means the defaults).
+if [ -n "${PLUGIN_APT_ONLY:-}" ]; then
+  sed -i '/^\[apt\]/,/^\]/d' cocoon.toml
+fi
 # Files only their owner may read in a synced volume, a file a bind mount
 # below it hides, and a dir a root step makes in it, for the image-sync checks after the
 # sudo checks below.
@@ -407,6 +411,13 @@ mount_src_owner="$(stat -c %u:%g "$mount_src")"
 # shellcheck disable=SC2016 # cocoon gen expands ${USERNAME}, not the shell
 printf '\n[[mounts]]\nsource = "%s"\ntarget = "/home/${USERNAME}/.cocoon-e2e-m/a/b"\n' "$mount_src" >>cocoon.toml
 "$COCOON" gen
+
+# A PLUGIN_APT_ONLY run that still installs [apt].packages would pass without
+# checking anything.
+if [ -n "${PLUGIN_APT_ONLY:-}" ] && grep -q '^# Project-defined \[apt\]' .devcontainer/Dockerfile; then
+  echo "PLUGIN_APT_ONLY: the generated Dockerfile still installs [apt].packages; fix the sed on cocoon.toml above" >&2
+  exit 1
+fi
 
 # Surface the generated artifacts to the CI log so PR reviewers can read
 # exactly what cocoon emitted for this preset / image (matters most
