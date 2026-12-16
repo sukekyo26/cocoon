@@ -88,6 +88,39 @@ func TestPin_WriteAppendsInlineLineInPlace(t *testing.T) {
 	}
 }
 
+// --write on a symlinked cocoon.toml rewrites the file the link leads to,
+// keeps the link, and reports the path in the project.
+//
+//nolint:paralleltest // t.Chdir mutates process cwd.
+func TestPin_WriteThroughSymlink(t *testing.T) {
+	withIsolatedHome(t)
+	target := seedWorkspace(t, t.TempDir(), "[plugins]\nenable = [\"go\"]\n")
+	dir := t.TempDir()
+	link := filepath.Join(dir, "cocoon.toml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	t.Chdir(dir)
+
+	stdout, stderr, err := runPinCmd(t, "go", "1.23.4", "--write")
+	if err != nil {
+		t.Fatalf("pin --write: err=%v stderr=%s", err, stderr)
+	}
+	if !strings.Contains(stdout, filepath.Join(filepath.Base(dir), "cocoon.toml")) || strings.Contains(stdout, target) {
+		t.Errorf("stdout must name the project's cocoon.toml, not its target:\n%s", stdout)
+	}
+	if got, rerr := os.Readlink(link); rerr != nil || got != target {
+		t.Errorf("readlink = %q, %v; want %q", got, rerr, target)
+	}
+	got, rerr := os.ReadFile(target) //nolint:gosec // tmp under t.TempDir
+	if rerr != nil {
+		t.Fatalf("read: %v", rerr)
+	}
+	if want := "[plugins]\nenable = [\"go=1.23.4\"]\n"; string(got) != want {
+		t.Errorf("target = %q, want %q", got, want)
+	}
+}
+
 // --write on a workspace.toml whose enable array already pins another id must
 // append the new entry alongside (within the same array), not at EOF or under
 // a new section, leaving later sections intact.

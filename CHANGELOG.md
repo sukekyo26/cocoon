@@ -91,6 +91,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   Container" also prefers a `COMPOSE_PROJECT_NAME` in its own environment,
   which cocoon cannot override: the README says how to avoid it.
 
+- Fix `cocoon plugin pin --write` replacing a symlinked config file with a
+  regular file and leaving the file it led to without the pin. It now rewrites
+  that file and keeps the symlink. When that file's directory is not writable
+  it stops with exit 1 and changes nothing.
+
 - Generate from a config file in `.cocoon/` (`.cocoon/cocoon.toml` or
   `.cocoon/workspace.toml`) exactly what the same file in the project root
   generates. `.devcontainer/` and the `.code-workspace` used to land in
