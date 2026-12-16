@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Change the generated `docker-compose.yml` to list the plugins' volumes in
+  volume name order. Enabling or disabling a plugin no longer moves the lines of
+  the other volumes. The next `cocoon gen` reorders the lines once, and the next
+  `docker compose up` then recreates the container once. The volumes keep their
+  names, mount places and data.
+
 ## [0.20.3] - 2026-12-16
 
 ### Changed

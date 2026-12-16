@@ -23,14 +23,14 @@ services:
       - "local:/home/testuser/.local"
       - "cocoon:/home/testuser/.cocoon"
       - "/var/run/docker.sock:/var/run/docker.sock"
-      - "proto:/home/testuser/.proto"
       - "aws:/home/testuser/.aws"
+      - "cargo:/home/testuser/.cargo"
+      - "claude:/home/testuser/.claude"
       - "config:/home/testuser/.config"
       - "copilot:/home/testuser/.copilot"
-      - "claude:/home/testuser/.claude"
-      - "cargo:/home/testuser/.cargo"
-      - "rustup:/home/testuser/.rustup"
       - "go:/home/testuser/go"
+      - "proto:/home/testuser/.proto"
+      - "rustup:/home/testuser/.rustup"
       - "bun:/home/testuser/.bun"
     tmpfs:
       - "/run/cocoon:mode=0711"
@@ -78,21 +78,21 @@ volumes:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_local"
   cocoon:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_cocoon"
-  proto:
-    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_proto"
   aws:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_aws"
+  cargo:
+    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_cargo"
+  claude:
+    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_claude"
   config:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_config"
   copilot:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_copilot"
-  claude:
-    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_claude"
-  cargo:
-    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_cargo"
-  rustup:
-    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_rustup"
   go:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_go"
+  proto:
+    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_proto"
+  rustup:
+    name: "${COMPOSE_PROJECT_NAME}_snapshot-test_rustup"
   bun:
     name: "${COMPOSE_PROJECT_NAME}_snapshot-test_bun"
