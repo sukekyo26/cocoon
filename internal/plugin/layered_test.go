@@ -131,6 +131,50 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 	}
 }
 
+// TestReadPluginTOML pins the label of each kind of source (the path under
+// pathPrefix, the path in the layer that owns the id, or the path in src) and
+// the error class: fs.ErrNotExist for a missing file, and a *LayerError that
+// names the label for one that cannot be read.
+func TestReadPluginTOML(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writePluginDir(t, dir, "good", map[string]string{"plugin.toml": "x = 1\n"})
+	for _, d := range []string{"empty", filepath.Join("bad", "plugin.toml")} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil { //nolint:gosec // under t.TempDir
+			t.Fatal(err)
+		}
+	}
+	sources := []struct {
+		name   string
+		src    fs.FS
+		prefix string
+		root   string // what the label starts with
+	}{
+		{name: "prefix", src: os.DirFS(dir), prefix: "/plugins", root: "/plugins"},
+		{name: "project layer", src: newLayered(t, makeEmbedded(), "", dir), root: dir},
+		{name: "user layer", src: newLayered(t, makeEmbedded(), dir, ""), root: dir},
+		{name: "embedded layer", src: newLayered(t, os.DirFS(dir), "", ""), root: ""},
+		{name: "plain", src: os.DirFS(dir), root: ""},
+	}
+	for _, s := range sources {
+		t.Run(s.name, func(t *testing.T) {
+			t.Parallel()
+			data, label, err := plugin.ReadPluginTOML(s.src, "good", s.prefix)
+			if want := filepath.Join(s.root, "good", "plugin.toml"); err != nil || string(data) != "x = 1\n" || label != want {
+				t.Errorf("good = %q, %q, %v; want the file, %q and no error", data, label, err, want)
+			}
+			if _, _, err = plugin.ReadPluginTOML(s.src, "empty", s.prefix); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("empty: err = %v, want fs.ErrNotExist", err)
+			}
+			_, label, err = plugin.ReadPluginTOML(s.src, "bad", s.prefix)
+			var le *plugin.LayerError
+			if !errors.As(err, &le) || le.Code != "err_plugin_toml_unreadable" || le.Args[0] != label {
+				t.Errorf("bad: err = %v, want a *LayerError err_plugin_toml_unreadable naming %s", err, label)
+			}
+		})
+	}
+}
+
 func TestNewLayeredFS_OnlyEmbeddedWhenOverlaysAbsent(t *testing.T) {
 	t.Parallel()
 

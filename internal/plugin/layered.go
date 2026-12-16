@@ -56,8 +56,8 @@ type notDirEntry struct {
 	broken bool
 }
 
-// LayerError says which layer directory cannot be read and what to do. Code is
-// an i18n catalog key rendered with Args.
+// LayerError says which layer directory or plugin.toml cannot be read and what
+// to do. Code is an i18n catalog key rendered with Args.
 type LayerError struct {
 	Code string
 	Args []any

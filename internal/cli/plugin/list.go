@@ -50,6 +50,7 @@ func runList(stdout, _ io.Writer, sourceFilter string) error {
 	sources := layered.Sources()
 	ids := slices.Sorted(maps.Keys(sources))
 
+	cat := i18n.New(i18n.Detect())
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	// Column headers and the yes/no flag are plugin.toml field identifiers, kept
 	// in English (stable across locales) to match `cocoon plugin show`.
@@ -61,7 +62,8 @@ func runList(stdout, _ io.Writer, sourceFilter string) error {
 		}
 		p, lerr := loadPluginFromLayer(layered, id)
 		if lerr != nil {
-			fmt.Fprintf(tw, "%s\t%s\t?\t<load failed: %v>\t\n", id, src, lerr)
+			// The reason can span lines, which would break the table.
+			fmt.Fprintf(tw, "%s\t%s\t?\t<%s>\t\n", id, src, cat.Msg("plugin_list_unloadable", id))
 			continue
 		}
 		def := "no"
