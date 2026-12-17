@@ -1,4 +1,3 @@
-//nolint:dupl // each catalog file shares the same boilerplate by design.
 package i18n
 
 func init() {
@@ -11,7 +10,7 @@ func init() {
 // discover opt-in features without leaving the file. Each value is the
 // raw `# ...` block (no trailing newline — the renderer appends `\n\n`).
 //
-//nolint:gochecknoglobals,revive // catalog tables are file-scoped by design.
+//nolint:revive // catalog tables are file-scoped by design.
 var messagesEN_initTemplates = map[string]string{
 	// [container.*] extras (rendered immediately after [container]).
 	"init_toml_template_container_resources": "# [container.resources] — override compose resource defaults (Docker uses unset = unlimited).\n" +
@@ -191,7 +190,7 @@ var messagesEN_initTemplates = map[string]string{
 // Section identifiers themselves stay English (they are the TOML schema)
 // — only the surrounding prose is localized.
 //
-//nolint:gochecknoglobals,revive // catalog tables are file-scoped by design.
+//nolint:revive // catalog tables are file-scoped by design.
 var messagesJA_initTemplates = map[string]string{
 	// [container.*] extras
 	"init_toml_template_container_resources": "# [container.resources] — Compose のリソース上限を上書き (未設定 = 無制限)。\n" +

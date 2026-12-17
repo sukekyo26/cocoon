@@ -21,7 +21,7 @@ import (
 // PluginVersionOverride.Extra (cross-checked later against the plugin's
 // declared [install.extra_versions]).
 func LoadWorkspace(path string) (*Workspace, error) {
-	data, err := os.ReadFile(path) //nolint:gosec // path provided by trusted caller
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, WrapIO(path, err)
 	}
@@ -252,10 +252,8 @@ func optionsVersionKeyError(id string, raw any) (string, []any) {
 }
 
 // setOptionChecksum validates a manual [plugins.options] checksum value (64
-// lowercase hex chars) and stores it on the override. Whether the plugin may
-// carry a manual checksum at all is gated later by the generator (only plugins
-// whose upstream publishes none qualify; everything else is auto-resolved by
-// `cocoon lock`).
+// lowercase hex chars) and stores it on the override. Whether the plugin reads
+// a checksum at all is checked later, with its manifest.
 func setOptionChecksum(a *Accumulator, id, key string, raw any, dst **string) {
 	s, ok := raw.(string)
 	if !ok {

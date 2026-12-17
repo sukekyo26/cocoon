@@ -427,8 +427,9 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		return "", err
 	}
 
+	warnMissingChecksums(opts.Plugins, overrides, ctx.PluginMethods(), ctx.Lock != nil, opts.Warnings)
 	pluginInstalls, err := generatePluginInstalls(
-		opts.Plugins, enabled, ctx.PluginsFS, userDirTargets(ctx, bindPaths), overrides, ctx.PluginMethods(), opts.Warnings,
+		opts.Plugins, enabled, ctx.PluginsFS, userDirTargets(ctx, bindPaths), overrides, ctx.PluginMethods(),
 		shellEnv{
 			rcFileAbs:  ctx.RCFileAbs(),
 			rcSyntax:   ctx.RCSyntax(),
@@ -596,8 +597,6 @@ func buildFragmentCheck(c fragmentCheck, step, username string) string {
 // via a secret mount (not an ARG/ENV), so it never lands in an image layer, the
 // build cache, or `docker inspect`; chpasswd writes only the derived hash to
 // /etc/shadow (an image layer, as for any Unix account with a password).
-//
-//nolint:lll // shell RUN lines cannot be wrapped without changing semantics.
 func buildSudoPasswordSetup(ctx *generate.WorkspaceContext) string {
 	if !ctx.PasswordSudoEnabled() {
 		return ""
@@ -1078,6 +1077,8 @@ func pluginAptPackages(p *plugin.Plugin) []string {
 // omitted from the plugin layer. This costs no cache: the plugin layer is
 // downstream of the [apt] layer and so rebuilds on an [apt] edit regardless,
 // and while the [apt] layer is unchanged the dropped set is unchanged too.
+// The plugin layer is listed by name, so toggling or reordering plugins moves no
+// other line; [apt].packages keeps the written order.
 // Within-section dedup still prevents `apt-get install jq jq`. basePkgNames
 // stays base-only because the redundancy warning only flags [apt] entries that
 // duplicate a base package.
@@ -1099,6 +1100,7 @@ func aptSections(
 		pluginSeen[p] = struct{}{}
 	}
 	pluginList := dropSeen(normalizeAptEntries(pluginAptPackagesList(plugins, enabled)), pluginSeen)
+	slices.Sort(pluginList)
 
 	// Login-shell packages are fixed single names, so their pick is always "".
 	_, shellArgs := aptInstallArgs(shellList)
@@ -1133,7 +1135,7 @@ func normalizeAptEntries(pkgs []string) []string {
 
 // pluginAptPackagesList flattens the apt dependencies of the enabled plugins in
 // enable order. Deduplication (plugin↔plugin and against the base/shell
-// sections) is left to the shared dropSeen pass in aptSections.
+// sections) and sorting are left to aptSections.
 func pluginAptPackagesList(plugins map[string]*plugin.Plugin, enabled []string) []string {
 	var packages []string
 	for _, id := range enabled {
@@ -1152,7 +1154,6 @@ func generateCertificateInstall() (rootBlock, envBlock string) {
 	return certInstallRootBlock, certInstallEnvBlock
 }
 
-//nolint:lll // Dockerfile RUN/ENV lines embed shell semantics verbatim.
 var certInstallRootBlock = `# Install custom CA certificates from ~/.cocoon/certs/ (no-op when the
 # host directory is empty). Runs before the main apt install so HTTPS
 # mirrors signed by a corporate CA can complete TLS handshake. *.cer files
@@ -1172,7 +1173,6 @@ RUN --mount=type=bind,from=` + generate.CertsBuildContextName + `,target=/tmp/co
         update-ca-certificates; \
     fi`
 
-//nolint:lll // ENV declarations are single Dockerfile lines.
 const certInstallEnvBlock = `# CA bundle env vars for tools that read them directly.
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 ENV CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt

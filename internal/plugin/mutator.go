@@ -62,7 +62,7 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	if err != nil {
 		return fmt.Errorf("stat %s: %w", path, err)
 	}
-	body, err := os.ReadFile(path) //nolint:gosec // caller-provided workspace path
+	body, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}

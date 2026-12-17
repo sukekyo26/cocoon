@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func TestShouldSkipUpdateCheck_EnvOptOut(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestShouldSkipUpdateCheck_EnvOptOut(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "1")
 	cmd := &cobra.Command{Use: "gen"}
 	if !shouldSkipUpdateCheck(cmd, os.Stderr) {
@@ -19,10 +19,10 @@ func TestShouldSkipUpdateCheck_EnvOptOut(t *testing.T) { //nolint:paralleltest /
 	}
 }
 
-func TestShouldSkipUpdateCheck_BuiltinSubcommands(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestShouldSkipUpdateCheck_BuiltinSubcommands(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "")
 	for _, name := range []string{"version", "self-update", "help"} { //nolint:paralleltest // t.Setenv in parent
-		t.Run(name, func(t *testing.T) { //nolint:paralleltest // shares parent env
+		t.Run(name, func(t *testing.T) {
 			cmd := &cobra.Command{Use: name}
 			if !shouldSkipUpdateCheck(cmd, os.Stderr) {
 				t.Errorf("%s: expected skip", name)
@@ -31,7 +31,7 @@ func TestShouldSkipUpdateCheck_BuiltinSubcommands(t *testing.T) { //nolint:paral
 	}
 }
 
-func TestShouldSkipUpdateCheck_NonTTYStderr(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestShouldSkipUpdateCheck_NonTTYStderr(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "")
 	cmd := &cobra.Command{Use: "gen"}
 	var buf bytes.Buffer
@@ -48,7 +48,7 @@ func TestShouldSkipUpdateCheck_NonTTYStderr(t *testing.T) { //nolint:paralleltes
 // branch must catch it instead. InitDefaultVersionFlag mirrors what
 // cobra runs internally when Execute encounters a command with Version
 // set; ParseFlags alone would not register it.
-func TestShouldSkipUpdateCheck_VersionFlag(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestShouldSkipUpdateCheck_VersionFlag(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "")
 	cmd := &cobra.Command{Use: "cocoon", Version: "9.9.9"}
 	cmd.InitDefaultVersionFlag()
@@ -63,7 +63,7 @@ func TestShouldSkipUpdateCheck_VersionFlag(t *testing.T) { //nolint:paralleltest
 // Sanity check: a command with the version flag registered but not
 // toggled (plain `cocoon` invocation) must not get caught by the
 // flag-changed branch — otherwise the notifier never fires at all.
-func TestShouldSkipUpdateCheck_RootNoVersionFlag(t *testing.T) { //nolint:paralleltest // t.Setenv
+func TestShouldSkipUpdateCheck_RootNoVersionFlag(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "")
 	cmd := &cobra.Command{Use: "cocoon", Version: "9.9.9"}
 	cmd.InitDefaultVersionFlag()

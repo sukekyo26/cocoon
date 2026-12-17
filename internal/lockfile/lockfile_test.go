@@ -242,8 +242,8 @@ func TestInvalidError_Localize(t *testing.T) {
 	}{
 		{"missing_version", "inputs_hash = 'x'\n", "missing lock_version", "lock_version がありません", lockfile.ErrMissingVersion},
 		{
-			"unsupported_version", "lock_version = 2\n", "unsupported lock_version: file is v2, this cocoon understands v1",
-			"lock_version が v2 で、この cocoon が読めるのは v1 までです", lockfile.ErrUnsupportedVersion,
+			"unsupported_version", "lock_version = 3\n", "unsupported lock_version: file is v3, this cocoon understands v2",
+			"lock_version が v3 で、この cocoon が読めるのは v2 までです", lockfile.ErrUnsupportedVersion,
 		},
 		{
 			"duplicate_plugin", plugin + "version = '1'\n[[plugins]]\nid = 'go'\nversion = '1'\n", `plugin "go": duplicate plugin id`,

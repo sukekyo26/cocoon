@@ -1,4 +1,3 @@
-//nolint:dupl // each catalog file shares the same boilerplate by design.
 package i18n
 
 func init() {
@@ -10,7 +9,7 @@ func init() {
 // and `cocoon gen`. Keys are deliberately scoped with `init_` / `gen_`
 // prefixes so they do not collide with the legacy `setup_*` table.
 //
-//nolint:gochecknoglobals,revive,gosec // catalog tables are file-scoped by design; G101 false positive on sudo-password message values.
+//nolint:revive,gosec // catalog tables are file-scoped by design; G101 false positive on sudo-password message values.
 var messagesEN_init = map[string]string{
 	// init prompts
 	"init_prompt_service_name":         "Service name",
@@ -177,7 +176,7 @@ var messagesEN_init = map[string]string{
 // (typically command-name examples like `cocoon gen`) intentionally keep
 // the English form because the command name itself is not localized.
 //
-//nolint:gochecknoglobals,revive,gosec // catalog tables are file-scoped by design; G101 false positive on sudo-password message values.
+//nolint:revive,gosec // catalog tables are file-scoped by design; G101 false positive on sudo-password message values.
 var messagesJA_init = map[string]string{
 	// init prompts
 	"init_prompt_service_name":         "サービス名",

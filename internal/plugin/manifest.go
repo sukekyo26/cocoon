@@ -167,8 +167,8 @@ func (v Version) VerifiesByChecksum() bool {
 // version_capable plugin and where it fetches the per-arch SHA256 checksum.
 // The two axes are independent: Latest answers "what is the newest version",
 // Checksum answers "what is the SHA256 of the <version>/<arch> artifact". A
-// plugin with no Source cannot resolve "latest" (the user must pin an exact
-// version) and records no checksum. URLs may use ${version} and ${arch}
+// plugin with no Source or no Latest cannot resolve "latest" (the user must pin
+// an exact version), and one with no Source records no checksum. URLs may use ${version} and ${arch}
 // placeholders; ${arch} is substituted via the Arch map (e.g. node needs
 // x64/arm64, just needs x86_64/aarch64). ${version} is always the clean
 // version with no leading "v"; templates spell out a literal "v${version}"
@@ -179,16 +179,23 @@ type VersionSource struct {
 	Arch     map[string]string `toml:"arch,omitempty"`
 }
 
+// ResolvesLatest reports whether `cocoon lock` can discover the newest version of
+// the plugin: the source, which may be nil, declares [version.source.latest].
+func (s *VersionSource) ResolvesLatest() bool {
+	return s != nil && s.Latest != (LatestSpec{}) //nolint:exhaustruct_v5 // the zero value is an absent table
+}
+
 // ResolvesChecksum reports whether `cocoon lock` can fetch a per-arch checksum
-// for the plugin (a sidecar / shasums-file source). A nil source or a "none"
-// checksum kind means it cannot, so a manual checksum is permitted.
+// for the plugin (any source kind but "none"). A nil source or a "none"
+// checksum kind means it cannot.
 func (s *VersionSource) ResolvesChecksum() bool {
 	return s != nil && s.Checksum.Type != "" && s.Checksum.Type != ChecksumNone
 }
 
 // ChecksumSourceHash returns the SHA256 of where `cocoon lock` fetches the
-// checksums from ([version.source.checksum] and [version.source.arch]), or ""
-// when the source resolves no checksum. cocoon.lock records it per entry, so an
+// checksums from ([version.source.checksum] and [version.source.arch], and for
+// github-asset the repository and tag prefix), or "" when the source resolves no
+// checksum. cocoon.lock records it per entry, so an
 // entry whose source changed since it was locked is stale. The digest is taken
 // over a fixed JSON shape (empty values left out), not over the structs, so a
 // field added to or renamed in them does not change every lock.
@@ -203,8 +210,20 @@ func (s *VersionSource) ChecksumSourceHash() string {
 		ManifestURL string            `json:"manifest_url,omitempty"`
 		AssetName   string            `json:"asset_name,omitempty"`
 		Arch        map[string]string `json:"arch,omitempty"`
-	}{s.Checksum.Type, s.Checksum.AssetURL, s.Checksum.Suffix, s.Checksum.ManifestURL, s.Checksum.AssetName, s.Arch}
-	data, _ := json.Marshal(key) //nolint:errcheck,errchkjson // strings and a string map always marshal
+		Repo        string            `json:"repo,omitempty"`
+		TagPrefix   string            `json:"tag_prefix,omitempty"`
+		AssetPaths  []string          `json:"asset_paths,omitempty"`
+		AssetField  string            `json:"asset_field,omitempty"`
+		SumField    string            `json:"checksum_field,omitempty"`
+	}{
+		s.Checksum.Type, s.Checksum.AssetURL, s.Checksum.Suffix, s.Checksum.ManifestURL, s.Checksum.AssetName, s.Arch,
+		"", "",
+		s.Checksum.AssetPaths, s.Checksum.AssetField, s.Checksum.ChecksumField,
+	}
+	if s.Checksum.Type == ChecksumGitHubAsset {
+		key.Repo, key.TagPrefix = s.Latest.Repo, s.Latest.StripPrefix
+	}
+	data, _ := json.Marshal(key) //nolint:errcheck // strings and a string map always marshal
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
@@ -245,6 +264,17 @@ const (
 	// ChecksumShasumsFile GETs ManifestURL (one SHASUMS-style file) and finds
 	// the line whose filename field matches AssetName.
 	ChecksumShasumsFile = "shasums-file"
+	// ChecksumGitHubAsset reads the SHA256 the GitHub Releases API reports for
+	// the asset named AssetName. The repository and the tag come from a
+	// github-release Latest: Repo, and StripPrefix followed by the version.
+	ChecksumGitHubAsset = "github-asset"
+	// ChecksumDownload is for a file whose upstream publishes no SHA256
+	// anywhere: `cocoon lock --download` computes it from the file at AssetURL.
+	ChecksumDownload = "download"
+	// ChecksumJSONList GETs ManifestURL (one JSON document listing every release)
+	// and takes ChecksumField of the first object whose AssetField is, or ends in
+	// "/" and, one of AssetPaths.
+	ChecksumJSONList = "json-list"
 )
 
 // ChecksumSpec mirrors [version.source.checksum].
@@ -254,4 +284,9 @@ type ChecksumSpec struct {
 	Suffix      string `toml:"suffix,omitempty"`
 	ManifestURL string `toml:"manifest_url,omitempty"`
 	AssetName   string `toml:"asset_name,omitempty"`
+	// AssetPaths may also use ${version_before_dash} and ${version_after_dash},
+	// the parts of a "<version>-<codename>" pin around its first "-".
+	AssetPaths    []string `toml:"asset_paths,omitempty"`
+	AssetField    string   `toml:"asset_field,omitempty"`
+	ChecksumField string   `toml:"checksum_field,omitempty"`
 }

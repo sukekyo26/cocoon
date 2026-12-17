@@ -32,6 +32,9 @@ type countingFetcher struct {
 	mu     sync.Mutex
 	bodies map[string]string
 	calls  int
+	sizes  map[string]int64
+	// downloads lists the URLs hashed, also counted in calls.
+	downloads []string
 }
 
 func (f *countingFetcher) Get(_ context.Context, url string) ([]byte, error) {
@@ -42,6 +45,29 @@ func (f *countingFetcher) Get(_ context.Context, url string) ([]byte, error) {
 		return []byte(b), nil
 	}
 	return nil, fmt.Errorf("countingFetcher: no stub for %s", url)
+}
+
+// SHA256 serves the digest stubbed in bodies for url.
+func (f *countingFetcher) SHA256(ctx context.Context, url string) (string, error) {
+	f.mu.Lock()
+	f.downloads = append(f.downloads, url)
+	f.mu.Unlock()
+	b, err := f.Get(ctx, url)
+	return string(b), err
+}
+
+// Size serves the size stubbed in sizes for url; 0 is a file that does not exist.
+func (f *countingFetcher) Size(_ context.Context, url string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if n, ok := f.sizes[url]; ok {
+		if n == 0 {
+			return 0, fmt.Errorf("%w: %s", resolve.ErrNotFound, url)
+		}
+		return n, nil
+	}
+	return 0, fmt.Errorf("countingFetcher: no size for %s", url)
 }
 
 func demoFetcher() *countingFetcher {
@@ -170,8 +196,6 @@ func TestLock_RespectsCustomLockFileName(t *testing.T) {
 // TestLock_CheckPassesWithNoVersionCapablePlugins pins that `cocoon lock --check`
 // succeeds (no lock required) when the workspace enables no version-capable
 // plugins, so it stays usable as a generic CI gate.
-//
-//nolint:paralleltest // mutates cwd/HOME via seedProject.
 func TestLock_CheckPassesWithNoVersionCapablePlugins(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en") // pin locale so the English assertion is deterministic
 	seedProject(t, "", nil)          // no plugins enabled → nothing to lock
@@ -256,7 +280,7 @@ func TestLock_CheckUpToDateAndDrift(t *testing.T) {
 
 	// Pin demo inline in the enable array (changes inputs_hash) → drift.
 	wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
-	body, rerr := os.ReadFile(wsPath) //nolint:gosec // test path under t.TempDir
+	body, rerr := os.ReadFile(wsPath)
 	require.NoError(t, rerr)
 	mutated := bytes.Replace(body, []byte(`["demo"]`), []byte(`["demo=9.9.9"]`), 1)
 	require.NotEqual(t, string(body), string(mutated), "enable rewrite must change the file")
@@ -269,15 +293,12 @@ func TestLock_CheckUpToDateAndDrift(t *testing.T) {
 // TestLock_MalformedExistingLock pins the recovery contract: `cocoon lock`
 // (write) regenerates over a corrupt existing lock instead of refusing, while
 // `cocoon lock --check` reports it as a usage error CI can gate on.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_MalformedExistingLock(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en") // pin locale so the English "malformed" assertions are deterministic
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
 	swapFetcher(t, demoFetcher())
 
 	// A lock with lock_version omitted (decoded as 0) is malformed.
-	//nolint:gosec // test path under t.TempDir
 	require.NoError(t, os.WriteFile(lockPath, []byte("inputs_hash = \"x\"\n"), 0o600))
 
 	// --check: malformed is a usage error (not silently treated as up to date).
@@ -300,13 +321,10 @@ func TestLock_MalformedExistingLock(t *testing.T) {
 // TestLock_MalformedExistingLockInJapanese pins that the decode error inside
 // the malformed-lock messages is rendered in the user's language, line window
 // included, for both the --check error and the write warning.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_MalformedExistingLockInJapanese(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "ja")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
 	swapFetcher(t, demoFetcher())
-	//nolint:gosec // test path under t.TempDir
 	require.NoError(t, os.WriteFile(lockPath, []byte("lock_version = 1\nbogus = 2\n"), 0o600))
 	const window = "2| bogus = 2\n | ~~~~~ このキーは使えません"
 
@@ -324,8 +342,6 @@ func TestLock_MalformedExistingLockInJapanese(t *testing.T) {
 
 // TestLock_InvalidLockReasonInJapanese pins that the reason a lock's content is
 // refused is in the user's language, in the --check error and the write warning.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_InvalidLockReasonInJapanese(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "ja")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
@@ -379,19 +395,19 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 			wantJA: "%s を読めません（is a directory）。権限を直すか、これを消して `cocoon lock` を実行してください",
 		},
 		{
-			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 2\n", 0o600) },
+			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 3\n", 0o600) },
 			class:  clihelpers.ErrUsage,
-			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v2, this cocoon understands v1); upgrade cocoon",
-			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v2 で、この cocoon が読めるのは v1 までです)。cocoon を更新してください",
+			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v3, this cocoon understands v2); upgrade cocoon",
+			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v3 で、この cocoon が読めるのは v2 までです)。cocoon を更新してください",
 		},
 		{
 			name: "newer_cocoon_with_unknown_key", make: func(t *testing.T, path string) {
 				t.Helper()
-				write(t, path, "lock_version = 2\nnew_key = 'x'\n", 0o600)
+				write(t, path, "lock_version = 3\nnew_key = 'x'\n", 0o600)
 			},
 			class:  clihelpers.ErrUsage,
-			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v2, this cocoon understands v1); upgrade cocoon",
-			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v2 で、この cocoon が読めるのは v1 までです)。cocoon を更新してください",
+			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v3, this cocoon understands v2); upgrade cocoon",
+			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v3 で、この cocoon が読めるのは v2 までです)。cocoon を更新してください",
 		},
 	}
 	for _, tc := range cases {
@@ -433,8 +449,6 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 // TestLock_SourcelessLatestIsSkipped pins that a sourceless version_capable
 // plugin requesting "latest" is skipped (not a usage error): the lock is
 // written with no entry for it and a skip notice is logged.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_SourcelessLatestIsSkipped(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en") // pin locale for the English "cannot be locked" assertion
 	lockPath := seedProject(t, `"nosrc"`, map[string]string{"nosrc": noSourcePluginTOML})
@@ -487,7 +501,7 @@ func TestLock_ExactPinSkipsLatestFetch(t *testing.T) {
 	// nosrc has no source, but an exact pin needs no latest resolution and no
 	// checksum (checksum kind absent → none), so lock succeeds offline.
 	wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
-	body, rerr := os.ReadFile(wsPath) //nolint:gosec // test path under t.TempDir
+	body, rerr := os.ReadFile(wsPath)
 	require.NoError(t, rerr)
 	mutated := bytes.Replace(body, []byte(`["nosrc"]`), []byte(`["nosrc=2.0.0"]`), 1)
 	require.NotEqual(t, string(body), string(mutated), "enable rewrite must change the file")
@@ -537,7 +551,7 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 	// Change only the knob (version spec unchanged → inputs_hash unaffected):
 	// --check must still flag the drift.
 	wsPath := filepath.Join(proj, "workspace.toml")
-	body, rerr := os.ReadFile(wsPath) //nolint:gosec // test path under t.TempDir
+	body, rerr := os.ReadFile(wsPath)
 	require.NoError(t, rerr)
 	mutated := bytes.Replace(body, []byte(`"34.0.0"`), []byte(`"35.0.0"`), 1)
 	require.NotEqual(t, string(body), string(mutated), "options rewrite must change the file")
@@ -556,6 +570,51 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 	entry, ok = l.Find("demo")
 	require.True(t, ok)
 	require.Equal(t, "35.0.0", entry.Extra["build_tools"])
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+}
+
+// TestLock_ManualChecksumIsNotFetched pins that an architecture whose checksum
+// is in [plugins.options] is not fetched nor recorded, and that the lock goes
+// stale once the key is removed, until cocoon lock fetches it.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_ManualChecksumIsNotFetched(t *testing.T) {
+	options := "\n[plugins.options]\ndemo = { checksum_amd64 = \"" + strings.Repeat("c", 64) + "\" }\n"
+	proj := seedProjectExtra(t, `"demo"`, options, map[string]string{"demo": demoPluginTOML})
+	lockPath := filepath.Join(proj, config.DefaultLockFileName)
+	f := demoFetcher()
+	amd64URL := "https://dl.acme.test/demo-1.2.3-amd64.bin.sha256"
+	amd64Body := f.bodies[amd64URL]
+	delete(f.bodies, amd64URL)
+	swapFetcher(t, f)
+
+	out, err := runLockCmd(t)
+	require.NoError(t, err, "out=%s", out)
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("demo")
+	require.True(t, ok)
+	require.Empty(t, entry.ChecksumAMD64)
+	require.Equal(t, hexB, entry.ChecksumARM64)
+	_, err = runLockCmd(t, "--check")
+	require.NoError(t, err)
+	require.NoError(t, runGenCmd())
+	dockerfile, err := os.ReadFile(filepath.Join(proj, ".devcontainer", "Dockerfile"))
+	require.NoError(t, err)
+	require.Contains(t, string(dockerfile), `CHECKSUM_AMD64="`+strings.Repeat("c", 64)+`"`)
+	require.Contains(t, string(dockerfile), `CHECKSUM_ARM64="`+hexB+`"`)
+
+	wsPath := filepath.Join(proj, "workspace.toml")
+	body, err := os.ReadFile(wsPath)
+	require.NoError(t, err)
+	//nolint:gosec // test path under t.TempDir
+	require.NoError(t, os.WriteFile(wsPath, []byte(strings.Replace(string(body), options, "", 1)), 0o600))
+	_, err = runLockCmd(t, "--check")
+	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	f.bodies[amd64URL] = amd64Body
+	_, err = runLockCmd(t)
+	require.NoError(t, err)
 	_, err = runLockCmd(t, "--check")
 	require.NoError(t, err)
 }
@@ -685,8 +744,6 @@ func TestLock_NarrowedArchesDropChecksum(t *testing.T) {
 // TestLock_StopsOnSharedChecksumMismatch pins that lock and lock --check stop,
 // as gen does, on two different hand-typed checksums of a shared_checksum
 // plugin, with the location and in the user's language, without writing the lock.
-//
-//nolint:paralleltest // mutates cwd/HOME via seedProject.
 func TestLock_StopsOnSharedChecksumMismatch(t *testing.T) {
 	options := "[plugins.options.android-sdk]\nchecksum_amd64 = \"" + hexA + "\"\nchecksum_arm64 = \"" + hexB + "\"\n"
 	for lang, want := range map[string]string{
@@ -729,8 +786,6 @@ func TestLock_SourcelessPinReusedWithoutChecksums(t *testing.T) {
 
 // TestLock_StopsOnUnknownPlugin pins that cocoon lock and lock --check stop on
 // an enable entry no layer resolves, instead of writing or passing an empty lock.
-//
-//nolint:paralleltest // mutates cwd/HOME via seedProject.
 func TestLock_StopsOnUnknownPlugin(t *testing.T) {
 	for _, args := range [][]string{nil, {"--check"}} {
 		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
@@ -749,8 +804,6 @@ func TestLock_StopsOnUnknownPlugin(t *testing.T) {
 // TestLock_StopsOnVolumeOutsideHome pins that lock and lock --check stop on a
 // [volumes] value not below the home, or inside a volume of cocoon's or of an
 // enabled plugin, as gen does, without writing the lock.
-//
-//nolint:paralleltest // mutates cwd/HOME.
 func TestLock_StopsOnVolumeOutsideHome(t *testing.T) {
 	cases := []struct{ name, value, enable, want string }{
 		{name: "outside", value: "/opt/data", want: "volumes.data: /opt/data is not below the home /home/dev"},
@@ -776,8 +829,6 @@ func TestLock_StopsOnVolumeOutsideHome(t *testing.T) {
 // TestLock_StopsOnMountOverlap pins that lock and lock --check stop, as gen
 // does, on two mounts at one place or a mount at a place cocoon keeps, with
 // one error and without writing the lock.
-//
-//nolint:paralleltest // mutates cwd/HOME.
 func TestLock_StopsOnMountOverlap(t *testing.T) {
 	cases := []struct{ name, extra, want string }{
 		{
@@ -815,8 +866,6 @@ func TestLock_StopsOnMountOverlap(t *testing.T) {
 // TestLock_StopsOnVolumeNameClash pins that lock and lock --check stop, as gen
 // does, on two volumes with one key or Docker name and on a plugin volume at a
 // place cocoon mounts itself, without writing the lock.
-//
-//nolint:paralleltest // mutates cwd/HOME.
 func TestLock_StopsOnVolumeNameClash(t *testing.T) {
 	const badVolTOML = "[metadata]\nname = \"Bad Vol\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
 		"[install]\nrequires_root = false\nvolumes = [\"/home/${USERNAME}/.local\"]\ndefault_method = \"binary\"\n\n" +
@@ -875,8 +924,6 @@ func TestLock_PassesWithHomeFilesAndInsideWorkspace(t *testing.T) {
 // by running cocoon lock: before it, gen, gen --locked and lock --check all stop;
 // after it, all three pass (a sourceless "latest" left unlocked still fails
 // gen --locked, which asks for a pin rather than cocoon lock).
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_RelockClearsDrift(t *testing.T) {
 	cases := []struct {
 		name, before, after  string
@@ -897,7 +944,7 @@ func TestLock_RelockClearsDrift(t *testing.T) {
 			require.NoError(t, err)
 
 			wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
-			body, rerr := os.ReadFile(wsPath) //nolint:gosec // test path under t.TempDir
+			body, rerr := os.ReadFile(wsPath)
 			require.NoError(t, rerr)
 			mutated := strings.Replace(string(body), "enable = ["+tc.before+"]", "enable = ["+tc.after+"]", 1)
 			require.NotEqual(t, string(body), mutated)
@@ -930,7 +977,7 @@ func runGenCmd(args ...string) error {
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs(args)
-	return cmd.Execute() //nolint:wrapcheck // test helper returns the command's error as-is
+	return cmd.Execute()
 }
 
 // TestLock_SymlinkedProjectPlugin pins that cocoon lock resolves a project
@@ -974,8 +1021,6 @@ func TestLock_NotDirectoryProjectPlugin(t *testing.T) {
 // TestLock_StopsOnEnvComposeName pins that lock and lock --check read the
 // config through the same validation as gen, so a COMPOSE_* name in [env]
 // stops them before cocoon.lock is written.
-//
-//nolint:paralleltest // mutates cwd/HOME.
 func TestLock_StopsOnEnvComposeName(t *testing.T) {
 	for _, args := range [][]string{nil, {"--check"}} {
 		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
@@ -992,8 +1037,6 @@ func TestLock_StopsOnEnvComposeName(t *testing.T) {
 
 // TestLock_RejectsMethodsNotEnabled pins that cocoon lock stops on a
 // [plugins.methods] key missing from [plugins].enable and writes no lock.
-//
-//nolint:paralleltest // mutates cwd/HOME.
 func TestLock_RejectsMethodsNotEnabled(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en")
 	proj := seedProjectExtra(t, "", "\n[plugins.methods]\nnosuch = \"binary\"\n", nil)
@@ -1010,8 +1053,6 @@ func TestLock_RejectsMethodsNotEnabled(t *testing.T) {
 // --check stop on a [plugins.methods] value or a [plugins.options] key the
 // enabled plugin does not declare, with the entry's location, and write no
 // lock (lock used to record the undeclared key).
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_RejectsUndeclaredPluginSettings(t *testing.T) {
 	cases := []struct{ name, extra, want string }{
 		{"method", "\n[plugins.methods]\ndemo = \"nosuch\"\n", `plugins.methods.demo: plugin "demo" declares no install method "nosuch"; use one of: binary`},
@@ -1042,11 +1083,21 @@ func (f failingFetcher) Get(_ context.Context, url string) ([]byte, error) {
 	return nil, fmt.Errorf("failingFetcher: %s", url)
 }
 
+func (f failingFetcher) SHA256(ctx context.Context, url string) (string, error) {
+	b, err := f.Get(ctx, url)
+	return string(b), err
+}
+
+func (f failingFetcher) Size(ctx context.Context, url string) (int64, error) {
+	_, err := f.Get(ctx, url)
+	return 0, err
+}
+
 // rewriteDemoPlugin replaces old with next in the project-layer demo plugin.toml.
 func rewriteDemoPlugin(t *testing.T, lockPath, old, next string) {
 	t.Helper()
 	path := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo", "plugin.toml")
-	body, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+	body, err := os.ReadFile(path)
 	require.NoError(t, err)
 	mutated := strings.Replace(string(body), old, next, 1)
 	require.NotEqual(t, string(body), mutated)
@@ -1058,8 +1109,6 @@ func rewriteDemoPlugin(t *testing.T, lockPath, old, next string) {
 // plugin's checksum source changes, gen --locked and lock --check stop, and
 // cocoon lock fetches the checksums from the new source at the locked version
 // (not a newer "latest"); the lock it writes then passes lock --check.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_ChecksumSourceChangeRefetchesAtLockedVersion(t *testing.T) {
 	for _, enable := range []string{`"demo=1.2.3"`, `"demo"`} {
 		t.Run(enable, func(t *testing.T) {
@@ -1107,8 +1156,6 @@ func TestLock_ChecksumSourceChangeRefetchesAtLockedVersion(t *testing.T) {
 // the entry's old checksums are stale, also when the entry records no source
 // digest, and cocoon lock rewrites it at the locked version with no checksum
 // and no network call.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
 	for _, tc := range []struct{ enable, digest string }{
 		{`"demo=1.2.3"`, "kept"}, {`"demo"`, "kept"}, {`"demo=1.2.3"`, "absent"},
@@ -1179,7 +1226,7 @@ func TestLock_DotCocoonConfigLocksBesideIt(t *testing.T) {
 //nolint:paralleltest // mutates cwd/HOME.
 func TestLock_StopsOnTwoConfigs(t *testing.T) {
 	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
-	body, err := os.ReadFile(filepath.Join(proj, "workspace.toml")) //nolint:gosec // under t.TempDir
+	body, err := os.ReadFile(filepath.Join(proj, "workspace.toml"))
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(proj, ".cocoon", "cocoon.toml"), body, 0o600)) //nolint:gosec // under t.TempDir
 

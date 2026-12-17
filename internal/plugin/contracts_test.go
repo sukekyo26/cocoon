@@ -38,7 +38,7 @@ func installScriptCorpus(t *testing.T, dir, id string) string {
 	sort.Strings(matches)
 	var b strings.Builder
 	for _, m := range matches {
-		body, rerr := os.ReadFile(m) //nolint:gosec // catalog file
+		body, rerr := os.ReadFile(m)
 		if rerr != nil {
 			t.Fatalf("read %s: %v", m, rerr)
 		}
@@ -92,7 +92,7 @@ func TestPluginContracts(t *testing.T) {
 	specs := []spec{
 		{
 			id: "android-studio", name: "Android Studio",
-			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "config",
+			requiresRoot: true, versionCapable: true, firstVolume: "config",
 			mustContain: []string{
 				"developer.android.com/studio", "dl.google.com/android/studio/ide-zips",
 				"-linux.tar.gz", "sha256sum -c -", "CHECKSUM_AMD64",
@@ -257,7 +257,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id: "flutter", name: "Flutter",
-			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "pub-cache",
+			requiresRoot: true, versionCapable: true, firstVolume: "pub-cache",
 			mustContain: []string{
 				"flutter_infra_release", "FLUTTER_ROOT", "sha256sum -c -",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
@@ -485,7 +485,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id:           "zig", // metadata.name not asserted (kept loose to mirror old test).
-			requiresRoot: true, versionCapable: true, upstreamChecksum: true,
+			requiresRoot: true, versionCapable: true,
 			mustContain:    []string{"ziglang.org", "retry 3", "sha256sum -c -", ".shasum", `packages = ["jq", "xz-utils"]`},
 			mustNotContain: noPlaceholders,
 		},
@@ -586,7 +586,7 @@ func checkSkipMatchesUpstreamChecksum(t *testing.T, dir string, p *plugin.Plugin
 		if name == "installer" || name == "apt" {
 			continue
 		}
-		body, err := os.ReadFile(filepath.Join(dir, "install."+name+".sh")) //nolint:gosec // catalog file
+		body, err := os.ReadFile(filepath.Join(dir, "install."+name+".sh"))
 		if err != nil {
 			t.Fatalf("read install.%s.sh: %v", name, err)
 		}
@@ -845,7 +845,7 @@ func TestCatalogScriptsReadOwnArchChecksum(t *testing.T) {
 		t.Fatal("no catalog install scripts found")
 	}
 	for _, path := range scripts {
-		body, err := os.ReadFile(path) //nolint:gosec // catalog file
+		body, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)
 		}

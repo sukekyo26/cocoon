@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,10 +28,8 @@ import (
 // to e2e. These unit tests pin the branching: which commands run, with which
 // arguments, under which inputs.
 //
-// Note: `[ -S /var/run/docker.sock ]` reads a hardcoded host path we cannot
-// control, so the docker-socket branch may or may not fire depending on the
-// host. Assertions therefore key on remap-specific argument shapes
-// (`usermod -o -u`, `groupmod -o -g`) rather than bare command presence.
+// The script's /var/run/docker.sock is replaced by a path under our control, so
+// the docker-socket branch runs only when a test asks for it.
 
 type entrypointRun struct {
 	exitCode    int
@@ -44,14 +43,14 @@ type entrypointRun struct {
 // the setpriv stub so `command -v setpriv` fails.
 func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: ""})
+	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil})
 }
 
 // runEntrypointAsUser runs the unprivileged re-entry (bare `id -u` reports
 // 1000) with HOME=home, so the image-sync loop copies real files.
 func runEntrypointAsUser(t *testing.T, home string) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: ""})
+	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil})
 }
 
 type entrypointOpts struct {
@@ -68,7 +67,19 @@ type entrypointOpts struct {
 	// loginEnvDir replaces /run/cocoon, where the root path saves the
 	// environment for login shells; empty means a new dir under t.TempDir().
 	loginEnvDir string
+	// dockerSock mounts a fake docker socket; nil means none.
+	dockerSock *fakeDockerSock
 }
+
+// fakeDockerSock is a socket owned by gid. groupFile stands for /etc/group: the
+// getent and groupadd stubs read and write it, so a second run with the same
+// file is a container restart.
+type fakeDockerSock struct {
+	path, gid, groupFile string
+}
+
+// dockerSockPath is the socket the entrypoint looks for.
+const dockerSockPath = "/var/run/docker.sock"
 
 func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	t.Helper()
@@ -104,6 +115,11 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		chownBody = "exit 1"
 	}
 
+	sock := fakeDockerSock{path: filepath.Join(t.TempDir(), "no-docker.sock"), gid: "", groupFile: os.DevNull}
+	if o.dockerSock != nil {
+		sock = *o.dockerSock
+	}
+
 	// bodies run after the per-stub log line. id reports root for the bare
 	// `id -u` (so the script takes the root path) unless asUser, and 1000 for
 	// the user lookups; getent yields a passwd line so $user_home resolves;
@@ -115,8 +131,9 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		"id": "if [ \"$1\" = \"-u\" ] && [ -z \"$2\" ]; then echo " + bareUID + "; exit 0; fi\n" +
 			"if [ \"$1\" = \"-u\" ]; then echo 1000; exit 0; fi\n" +
 			"if [ \"$1\" = \"-g\" ]; then echo 1000; exit 0; fi\necho 0",
-		"getent":   "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::" + home + ":/bin/bash\"; fi",
-		"stat":     "echo 1000",
+		"getent": "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::" + home + ":/bin/bash\"; fi\n" +
+			"if [ \"$1\" = \"group\" ]; then while IFS=: read -r n x g; do [ \"$g\" != \"$2\" ] || echo \"$n:$x:$g:\"; done <'" + sock.groupFile + "'; fi",
+		"stat":     "if [ \"$3\" = '" + sock.path + "' ]; then echo '" + sock.gid + "'; else echo 1000; fi",
 		"cut":      realCmd["cut"] + " \"$@\"",
 		"tar":      realCmd["tar"] + " \"$@\"",
 		"mkdir":    realCmd["mkdir"] + " \"$@\"",
@@ -127,10 +144,11 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		"cat":      realCmd["cat"] + " '" + mountinfo + "'",
 		"usermod":  "",
 		"groupmod": "",
-		"groupadd": "",
-		"chown":    chownBody,
-		"find":     "",
-		"setpriv":  "",
+		"groupadd": "while IFS=: read -r n _; do if [ \"$n\" = \"$4\" ]; then echo \"groupadd: group '$4' already exists\" >&2; exit 9; fi; done <'" + sock.groupFile + "'\n" +
+			"echo \"$4:x:$3\" >>'" + sock.groupFile + "'",
+		"chown":   chownBody,
+		"find":    "",
+		"setpriv": "",
 	}
 	for name, body := range bodies {
 		if name == "setpriv" && o.omitSetpriv {
@@ -156,6 +174,10 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		t.Fatalf("%q appears %d times in the entrypoint, want 1; refusing to run it", loginEnvDirLine, n)
 	}
 	script = strings.Replace(script, loginEnvDirLine, "dir='"+loginEnvDir+"'\n", 1)
+	if !strings.Contains(script, "[ -S "+dockerSockPath+" ]") {
+		t.Fatalf("the entrypoint no longer looks for %s; point the fake socket at the new check", dockerSockPath)
+	}
+	script = strings.ReplaceAll(script, dockerSockPath, sock.path)
 	if writeErr := os.WriteFile(scriptPath, []byte(script), 0o600); writeErr != nil {
 		t.Fatalf("write entrypoint: %v", writeErr)
 	}
@@ -309,6 +331,74 @@ func TestEntrypoint_SetprivMissingFailsClosed(t *testing.T) {
 	}
 }
 
+// TestEntrypoint_DockerSockGroup starts a container with each socket GID in
+// turn, keeping /etc/group between starts as docker restart does. Each start
+// must add the user to the group with the socket's GID of now.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_DockerSockGroup(t *testing.T) {
+	cases := []struct {
+		name       string
+		gids       []string
+		wantJoined string
+		wantGroups string
+	}{
+		{"new group", []string{"989"}, "host-989", "sudo:x:27\nhost-989:x:989\n"},
+		{"restart with the same gid", []string{"989", "989"}, "host-989", "sudo:x:27\nhost-989:x:989\n"},
+		{"restart after the gid changed", []string{"989", "988"}, "host-988", "sudo:x:27\nhost-989:x:989\nhost-988:x:988\n"},
+		{"group the image has", []string{"27"}, "sudo", "sudo:x:27\n"},
+		{"gid 0 is skipped", []string{"0"}, "", "sudo:x:27\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Not t.TempDir: its long path can pass the 108-byte limit of a
+			// socket's name.
+			dir, err := os.MkdirTemp("", "sock") //nolint:usetesting // see above
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(dir) })
+			sockPath := filepath.Join(dir, "s")
+			var lc net.ListenConfig
+			l, err := lc.Listen(t.Context(), "unix", sockPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = l.Close() })
+			groupFile := filepath.Join(dir, "group")
+			if err = os.WriteFile(groupFile, []byte("sudo:x:27\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			var r entrypointRun
+			for _, gid := range tc.gids {
+				r = runEntrypointWith(t, entrypointOpts{
+					env: nil, omitSetpriv: false, asUser: false, home: "", mounts: nil,
+					mountinfo: "", chownFails: false, loginEnvDir: "",
+					dockerSock: &fakeDockerSock{path: sockPath, gid: gid, groupFile: groupFile},
+				})
+				if r.exitCode != 0 {
+					t.Fatalf("gid %s: exit = %d, want 0\nstderr: %s", gid, r.exitCode, r.stderr)
+				}
+			}
+			if tc.wantJoined == "" {
+				if logHasArgs(r.log, "usermod", "-aG") {
+					t.Errorf("usermod -aG ran, want no group added\nlog:\n%s", r.log)
+				}
+			} else if !logHasArgs(r.log, "usermod", "-aG "+tc.wantJoined+" developer") {
+				t.Errorf("the last start did not add the user to %s\nlog:\n%s", tc.wantJoined, r.log)
+			}
+			got, err := os.ReadFile(groupFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.wantGroups {
+				t.Errorf("groups after the last start =\n%swant\n%s", got, tc.wantGroups)
+			}
+		})
+	}
+}
+
 // writeTree creates each path (relative to root) with its content.
 func writeTree(t *testing.T, root string, files map[string]string) {
 	t.Helper()
@@ -349,7 +439,7 @@ func packSnapshots(t *testing.T, home string) {
 
 func readFile(t *testing.T, p string) string {
 	t.Helper()
-	b, err := os.ReadFile(p) //nolint:gosec // test-owned temp path
+	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatalf("read %s: %v", p, err)
 	}
@@ -723,7 +813,7 @@ func TestEntrypoint_ImageSyncSkipsMounts(t *testing.T) {
 			local + "/share/v\\0401",
 			home + "/.local2/y/z",
 		},
-		mountinfo: "", chownFails: false, loginEnvDir: "",
+		mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil,
 	})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -768,7 +858,7 @@ func TestEntrypoint_ImageSyncMountinfoUnreadable(t *testing.T) {
 	packSnapshots(t, home)
 	r := runEntrypointWith(t, entrypointOpts{
 		env: nil, omitSetpriv: false, asUser: true, home: home,
-		mounts: nil, mountinfo: filepath.Join(t.TempDir(), "missing"), chownFails: false, loginEnvDir: "",
+		mounts: nil, mountinfo: filepath.Join(t.TempDir(), "missing"), chownFails: false, loginEnvDir: "", dockerSock: nil,
 	})
 	if r.exitCode != 0 {
 		t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
@@ -813,7 +903,7 @@ func TestEntrypoint_ChownsMountParents(t *testing.T) {
 			local + "/share/x/hd/in/y",
 			home + "/.local2/y/z",
 		},
-		mountinfo: "", chownFails: false, loginEnvDir: "",
+		mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil,
 	})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -849,7 +939,7 @@ func TestEntrypoint_MountParentsFailureWarnsAndStarts(t *testing.T) {
 			r := runEntrypointWith(t, entrypointOpts{
 				env: nil, omitSetpriv: false, asUser: false, home: home,
 				mounts:    []string{home + "/.local", home + "/.local/share/hd"},
-				mountinfo: mountinfo, chownFails: tc.chownFails, loginEnvDir: "",
+				mountinfo: mountinfo, chownFails: tc.chownFails, loginEnvDir: "", dockerSock: nil,
 			})
 			if r.exitCode != 0 {
 				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)

@@ -67,7 +67,7 @@ func TestEnsureGitignoreEntry(t *testing.T) {
 			if changed != tc.wantWrite {
 				t.Errorf("changed = %v, want %v", changed, tc.wantWrite)
 			}
-			got, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+			got, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatalf("read: %v", err)
 			}
@@ -86,7 +86,7 @@ func TestEnsureGitignoreEntry_Idempotent(t *testing.T) {
 	if _, err := fsx.EnsureGitignoreEntry(path, ".env.local", "# c"); err != nil {
 		t.Fatalf("first: %v", err)
 	}
-	first, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+	first, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read first: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestEnsureGitignoreEntry_Idempotent(t *testing.T) {
 	if changed {
 		t.Error("second call reported a change; want no-op")
 	}
-	second, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+	second, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read second: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestEnsureGitignoreEntry_Perm(t *testing.T) {
 		t.Parallel()
 		path := filepath.Join(t.TempDir(), ".gitignore")
 		// 0600 differs from the create default and is umask-robust.
-		if err := os.WriteFile(path, []byte("*.log\n"), 0o600); err != nil { //nolint:gosec // test fixture
+		if err := os.WriteFile(path, []byte("*.log\n"), 0o600); err != nil {
 			t.Fatalf("seed: %v", err)
 		}
 		changed, err := fsx.EnsureGitignoreEntry(path, ".env.local", "# c")
@@ -167,7 +167,7 @@ func TestEnsureGitignoreEntry_EmptyComment(t *testing.T) {
 		if !changed {
 			t.Fatal("changed = false, want true")
 		}
-		got, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+		got, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read: %v", err)
 		}
@@ -185,7 +185,7 @@ func TestEnsureGitignoreEntry_EmptyComment(t *testing.T) {
 		if _, err := fsx.EnsureGitignoreEntry(path, ".env.local", ""); err != nil {
 			t.Fatalf("EnsureGitignoreEntry: %v", err)
 		}
-		got, err := os.ReadFile(path) //nolint:gosec // test path under t.TempDir
+		got, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read: %v", err)
 		}

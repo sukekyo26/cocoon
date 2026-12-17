@@ -2,7 +2,9 @@ package lockcli
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
@@ -36,28 +38,46 @@ func checkLock(
 	return nil
 }
 
+// unverified is a locked plugin the build downloads without verification on
+// arches: the upstream publishes no checksum and none was computed. bytes is
+// what computing it takes to download, 0 when unknown or not asked in this run.
+type unverified struct {
+	id, version string
+	arches      []string
+	bytes       int64
+}
+
 // buildLock resolves each plugin (reusing an unchanged existing entry unless
-// --upgrade forces a floating re-resolution) and assembles the new lock.
+// --upgrade forces a floating re-resolution) and assembles the new lock. It also
+// returns the plugins left unverified, in enable order.
 func buildLock(
 	ctx context.Context,
 	specs []generate.LockSpec,
 	existing *lockfile.Lock,
-	upgrade bool,
+	opts lockOptions,
 	log *logx.Logger,
 	cat *i18n.Catalog,
-) (*lockfile.Lock, error) {
+) (*lockfile.Lock, []unverified, error) {
 	resolver := resolve.New(defaultFetcher)
 	entries := make([]lockfile.LockPlugin, 0, len(specs))
+	var without []unverified
 	for _, s := range specs {
 		req := resolve.Request{
 			ID:       s.ID,
 			Source:   s.Plugin.Version.Source,
 			Version:  s.Override.Pin, // concrete for "=x.y.z", "" for "latest"
 			IsLatest: s.Requested == config.VersionSpecLatest,
-			Arches:   s.Plugin.ChecksumArches(),
+			Arches:   s.ChecksumArches(),
+			Computed: computedChecksums(existing, s),
+			Download: opts.download,
+			OnDownload: func(version string, bytes int64) {
+				announceDownload(log, cat, s.ID, version, bytes)
+			},
 		}
-		if reused, ok := reuseEntry(existing, s, upgrade); ok {
-			if len(generate.MissingChecksumArches(reused, s.Plugin)) == 0 && !generate.ChecksumSourceChanged(reused, s.Plugin) {
+		if reused, ok := reuseEntry(existing, s, opts.upgrade); ok {
+			unavailable := generate.UnavailableChecksumArches(reused, s)
+			if len(generate.MissingChecksumArches(reused, s)) == 0 && !generate.ChecksumSourceChanged(reused, s.Plugin) &&
+				(len(unavailable) == 0 || !opts.download) {
 				// The pinned version + checksums are still valid, but the
 				// [plugins.options] knobs (Extra) are not network-resolved — refresh
 				// them from the current workspace so a changed option is reflected in
@@ -66,26 +86,85 @@ func buildLock(
 				dropUndeclaredChecksums(&reused, s.Plugin)
 				entries = append(entries, reused)
 				log.Success(cat.Msg("lock_reused", s.ID, reused.Version))
+				if len(unavailable) > 0 {
+					without = append(without, unverified{id: s.ID, version: reused.Version, arches: unavailable, bytes: 0})
+				}
 				continue
 			}
 			// The plugin now declares an architecture the entry has no checksum
-			// for, or fetches its checksums from another source (or none): fetch
-			// them again at the locked version, not a newer one.
+			// for, or fetches its checksums from another source (or none), or
+			// --download is to compute the ones the upstream lacks: fetch them
+			// again at the locked version, not a newer one.
 			req.Version, req.IsLatest = reused.Version, false
 		}
 		res, err := resolver.Resolve(ctx, req)
 		if err != nil {
-			// Sourceless "latest" never reaches here: LockSpecs skips it.
-			return nil, clihelpers.FailureWrap(err, "")
+			// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
+			return nil, nil, clihelpers.FailureWrap(err, "")
 		}
 		entries = append(entries, toLockPlugin(s, res))
-		log.Success(cat.Msg("lock_locked", s.ID, res.Version))
+		if len(res.Computed) > 0 {
+			log.Success(cat.Msg("lock_locked_computed", s.ID, res.Version))
+		} else {
+			log.Success(cat.Msg("lock_locked", s.ID, res.Version))
+		}
+		if len(res.Unavailable) > 0 {
+			without = append(without, unverified{
+				id: s.ID, version: res.Version, arches: res.Unavailable, bytes: res.UnavailableBytes,
+			})
+		}
 	}
 	return &lockfile.Lock{
 		LockVersion: lockfile.Version,
 		InputsHash:  lockfile.ComputeInputsHash(requestedByID(specs)),
 		Plugins:     entries,
-	}, nil
+	}, without, nil
+}
+
+// computedChecksums returns the checksums the existing entry of s computed from
+// the download, unless the plugin's checksum source changed since.
+func computedChecksums(existing *lockfile.Lock, s generate.LockSpec) resolve.ComputedChecksums {
+	entry, ok := existing.Find(s.ID)
+	if !ok || generate.ChecksumSourceChanged(entry, s.Plugin) {
+		return resolve.ComputedChecksums{Version: "", ByArch: nil}
+	}
+	recorded := map[string]string{plugin.ArchAMD64: entry.ChecksumAMD64, plugin.ArchARM64: entry.ChecksumARM64}
+	byArch := make(map[string]string, len(entry.ChecksumComputed))
+	for _, arch := range entry.ChecksumComputed {
+		byArch[arch] = recorded[arch]
+	}
+	return resolve.ComputedChecksums{Version: entry.Version, ByArch: byArch}
+}
+
+// warnUnverified names each plugin the build downloads without verification and
+// how to record its checksum.
+func warnUnverified(log *logx.Logger, cat *i18n.Catalog, without []unverified) {
+	for _, u := range without {
+		arches := strings.Join(u.arches, "/")
+		if u.bytes == 0 {
+			log.Warn(cat.Msg("lock_unverified", u.id, u.version, arches))
+			continue
+		}
+		log.Warn(cat.Msg("lock_unverified_size", u.id, u.version, arches, megabytes(u.bytes)))
+	}
+}
+
+// announceDownload says what is about to be downloaded; bytes is 0 when unknown.
+func announceDownload(log *logx.Logger, cat *i18n.Catalog, id, version string, bytes int64) {
+	if bytes == 0 {
+		log.Progress(cat.Msg("lock_downloading", id, version))
+		return
+	}
+	log.Progress(cat.Msg("lock_downloading_size", id, version, megabytes(bytes)))
+}
+
+// megabytes renders a download size, with a decimal while it is small.
+func megabytes(n int64) string {
+	mb := float64(n) / 1e6
+	if mb < 10 {
+		return fmt.Sprintf("%.1f MB", mb)
+	}
+	return fmt.Sprintf("%.0f MB", mb)
 }
 
 // reuseEntry returns an existing lock entry when it still matches the request
@@ -105,8 +184,9 @@ func reuseEntry(existing *lockfile.Lock, s generate.LockSpec, upgrade bool) (loc
 	return entry, true
 }
 
-// dropUndeclaredChecksums clears the checksum of every architecture p does not
-// install on, as a fresh resolution would not record it.
+// dropUndeclaredChecksums clears what the entry records about the checksum of
+// every architecture p does not install on, as a fresh resolution would not
+// record it.
 func dropUndeclaredChecksums(entry *lockfile.LockPlugin, p *plugin.Plugin) {
 	arches := p.ChecksumArches()
 	if !slices.Contains(arches, plugin.ArchAMD64) {
@@ -115,15 +195,20 @@ func dropUndeclaredChecksums(entry *lockfile.LockPlugin, p *plugin.Plugin) {
 	if !slices.Contains(arches, plugin.ArchARM64) {
 		entry.ChecksumARM64 = ""
 	}
+	undeclared := func(arch string) bool { return !slices.Contains(arches, arch) }
+	entry.ChecksumComputed = slices.DeleteFunc(slices.Clone(entry.ChecksumComputed), undeclared)
+	entry.ChecksumUnavailable = slices.DeleteFunc(slices.Clone(entry.ChecksumUnavailable), undeclared)
 }
 
 func toLockPlugin(s generate.LockSpec, res resolve.Resolved) lockfile.LockPlugin {
 	return lockfile.LockPlugin{
-		ID:            s.ID,
-		Requested:     s.Requested,
-		Version:       res.Version,
-		ChecksumAMD64: derefOr(res.ChecksumAMD64),
-		ChecksumARM64: derefOr(res.ChecksumARM64),
+		ID:                  s.ID,
+		Requested:           s.Requested,
+		Version:             res.Version,
+		ChecksumAMD64:       derefOr(res.ChecksumAMD64),
+		ChecksumARM64:       derefOr(res.ChecksumARM64),
+		ChecksumComputed:    res.Computed,
+		ChecksumUnavailable: res.Unavailable,
 		// The source the checksums were just fetched with.
 		ChecksumSourceHash: s.Plugin.Version.Source.ChecksumSourceHash(),
 		Extra:              s.Override.Extra,

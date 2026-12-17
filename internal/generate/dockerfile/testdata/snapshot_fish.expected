@@ -74,27 +74,27 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    bubblewrap \
     build-essential \
-    libssl-dev \
-    zlib1g-dev \
+    gcc \
+    git \
+    gnupg \
+    jq \
     libbz2-dev \
-    libreadline-dev \
-    libsqlite3-dev \
-    libncursesw5-dev \
-    tk-dev \
-    libxml2-dev \
-    libxmlsec1-dev \
+    libc6-dev \
     libffi-dev \
     liblzma-dev \
-    gnupg \
-    unzip \
-    bubblewrap \
+    libncursesw5-dev \
+    libreadline-dev \
+    libsqlite3-dev \
+    libssl-dev \
+    libxml2-dev \
+    libxmlsec1-dev \
     socat \
-    jq \
+    tk-dev \
+    unzip \
     xz-utils \
-    gcc \
-    libc6-dev \
-    git \
+    zlib1g-dev \
     && rm -rf /tmp/* /var/tmp/*
 
 # The base image's account and group named ${USERNAME} (ubuntu:24.04 ships
@@ -280,7 +280,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 #                      shasum in ziglang.org's index.json
 #
 # The download URL and its shasum are resolved through ziglang.org's
-# index.json so we stay compatible with both pre-0.14 and 0.14+ asset naming.
+# index.json so we stay compatible with the asset naming before and since 0.14.1.
 set -euo pipefail
 
 ARCH="$(dpkg --print-architecture)"
@@ -634,7 +634,7 @@ curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-erro
 if [ -n "$CHECKSUM" ]; then
   echo "${CHECKSUM}  aws-sam-cli.zip" | sha256sum -c -
 else
-  printf '%sWARNING: SHA256 verification skipped for AWS SAM CLI (no upstream checksum; set checksum_amd64/arm64 in [plugins.options].aws-sam-cli)%s\n' "$C_YEL" "$C_RST" >&2
+  printf '%sWARNING: SHA256 verification skipped for AWS SAM CLI (no checksum recorded; run cocoon lock, then cocoon gen)%s\n' "$C_YEL" "$C_RST" >&2
 fi
 
 unzip aws-sam-cli.zip -d sam-installation

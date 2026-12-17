@@ -23,4 +23,9 @@ repo = "aws/aws-sam-cli"
 strip_prefix = "v"
 
 [version.source.checksum]
-type = "none"
+type = "github-asset"
+asset_name = "aws-sam-cli-linux-${arch}.zip"
+
+[version.source.arch]
+amd64 = "x86_64"
+arm64 = "arm64"

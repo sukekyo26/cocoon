@@ -6,6 +6,88 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.20.4] - 2026-12-17
+
+### 追加
+
+- `cocoon lock` が `aws-sam-cli`・`codex`・`fnm`・`shellcheck`・`shfmt` の SHA-256 も
+  記録するよう追加。lock があれば、ビルドはこれらを検証する。値は GitHub の API から取る。
+  1 時間 60 回の上限に当たるときは `GITHUB_TOKEN` を設定する。
+
+- `cocoon lock --download` を追加。GitHub に SHA-256 の無いファイル（2025 年 6 月より前に
+  上げたもの）を落とし、計算して記録する。付けない `cocoon lock` はファイルを落とさず、
+  そういう版も lock し、検証なしのままであることと `--download` で落とす大きさを警告する。
+  `cocoon.lock` は 2 つの場合を `checksum_computed` と `checksum_unavailable` に記す。
+
+- `cocoon lock --download` が、版を pin した `android-sdk` の SHA-256 も記録するよう追加。
+  Google はこのファイルの SHA-256 を公開していないので、付けない `cocoon lock` では警告を
+  出して検証なしのままにする。`latest` では、今までどおり lock されない。
+
+- `cocoon lock` が、版を pin した `android-studio`・`flutter`・`zig` の SHA-256 も記録する
+  よう追加。値は JetBrains・Flutter・Zig が公開しているリリースの一覧から取る。
+  `android-studio` の pin は、新しいリリースが出た後もビルドできる。一覧に無い版では
+  `cocoon lock` が止まる。`latest` では、今までどおり lock されない。
+
+- `plugin.toml` の checksum の種類に `github-asset` を追加。checksum のファイルを付けずに
+  GitHub でリリースされるプラグイン向け。使った `plugin.toml` は古い cocoon では拒否される。
+
+- `plugin.toml` の checksum の種類に `download` を追加。上流が SHA-256 を公開していない
+  ファイル向けで、`cocoon lock --download` が `asset_url` から落として計算する。checksum を
+  取る source では `[version.source.latest]` を省けるようになった。どちらかを使った
+  `plugin.toml` は古い cocoon では拒否される。
+
+- `plugin.toml` の checksum の種類に `json-list` を追加。リリースと SHA-256 の一覧を
+  1 つの JSON で公開している上流向け。使った `plugin.toml` は古い cocoon では拒否される。
+
+### 変更
+
+- **BREAKING**: `cocoon.lock` を `lock_version = 2` に変更。この版が書いた lock は前の
+  cocoon では読めないので、チームで cocoon をそろえて上げる。`lock_version = 1` の lock は
+  この版でも読め、`cocoon lock` を実行すると 2 に書き直される。
+
+- **BREAKING**: `android-sdk`・`android-studio`・`aws-sam-cli`・`codex`・`flutter`・`fnm`・
+  `shellcheck`・`shfmt`・`zig` が checksum 無しで入っている `cocoon.lock` で、
+  `cocoon gen` が止まるよう変更。`cocoon lock` を 1 回実行する。lock 済みの版は
+  変わらない。
+
+- **BREAKING**: checksum を記録できない 2 種類の `zig` の pin で、`cocoon lock` が
+  止まるよう変更。
+  - `zig=master`（毎日変わるビルド）：`zig` か `zig=latest` と書く。同じビルドが入る。
+  - Zig 0.5.0 以前（arm64 のビルドが無い）：0.6.0 以降にするか、`[plugins.options]` に
+    `checksum_amd64` と `checksum_arm64` を書く。
+
+- `[plugins.options]` の `checksum_amd64`・`checksum_arm64` を、`cocoon lock` が checksum を
+  記録するプラグインでも受け付けるよう変更。今までは誤りだった。手書きの値が
+  `cocoon.lock` の値より優先される。
+
+- 生成する `docker-compose.yml` で、プラグインのボリュームをボリューム名の順に
+  並べるよう変更。プラグインを有効・無効にしても、ほかのボリュームの行は動かない。
+  次の `cocoon gen` で一度だけ行の順が変わり、その後の `docker compose up` で
+  一度だけコンテナが作り直される。ボリュームの名前・マウント先・中身は変わらないが、
+  ボリュームとホストのマウントの外に置いたファイルは、古いコンテナと一緒に消える。
+
+- 生成する `Dockerfile` で、プラグインの apt パッケージを名前順に並べるよう変更。
+  プラグインを有効・無効にしたり、順を入れ替えたりしても、ほかのパッケージの行は
+  動かない。次の `cocoon gen` で行の順が変わると、その後のビルドで、イメージが
+  この層から一度だけ作り直しになる。プラグインのパッケージは変わらず、
+  `[apt].packages` は書いた順のまま。
+  - 自作のプラグインの 1 つがパッケージ（`jq`）を、別の 1 つが同じパッケージの古い版
+    （`jq=<版>`）を宣言していると、今まで通ったビルドが `apt-get install` で止まる
+    ことがある。今までは `enable` の順しだいで、apt が版の指定を黙って無視していた。
+    両方で同じ書き方にする。
+
+- `cocoon plugin list` と `cocoon plugin show` に出る `google-chrome` プラグインの
+  説明を、GUI のブラウザとしても使えると分かる文に変更。今まではヘッドレスの
+  テスト用とだけ書いていた。
+
+### 修正
+
+- `docker_socket = true` のコンテナが、ホストの docker グループの GID が変わった後
+  （Docker の入れ直しなど）の再起動で、`groupadd: group 'docker-host' already exists` と
+  出て起動しなかったのを修正。コンテナの中で `id` に出るグループの名前は、
+  `docker-host` から、GID の入った `host-989` のような形に変わる。`cocoon gen` の後、
+  `manage.sh build`、`manage.sh up` の順に実行すると反映される。
+
 ## [0.20.3] - 2026-12-16
 
 ### 変更
@@ -1665,7 +1747,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...HEAD
+[0.20.4]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1

@@ -68,13 +68,13 @@ if [ -z "$CHECKSUM" ]; then
   fi
   echo "ERROR: cannot verify Android Studio ${VERSION} (${REASON})." >&2
   if [ -z "$PIN" ]; then
-    echo "       Pin a version first (\"android-studio=${VERSION}-${CODENAME}\"), then set checksum_amd64" >&2
-    echo "       in [plugins.options].android-studio; a checksum without a pin stops matching" >&2
+    echo "       Pin a version (\"android-studio=${VERSION}-${CODENAME}\"), then run \`cocoon lock\`" >&2
+    echo "       and \`cocoon gen\`. If cocoon lock does not list it, set checksum_amd64 in" >&2
+    echo "       [plugins.options].android-studio with the pin; without one it stops matching" >&2
     echo "       at the next release." >&2
   else
-    echo "       Set checksum_amd64 in [plugins.options].android-studio. The /studio table lists" >&2
-    echo "       only the current release, so a pin without checksum_amd64 stops building once" >&2
-    echo "       a newer release ships." >&2
+    echo "       Run \`cocoon lock\`, which records the SHA-256 of any release, then \`cocoon gen\`." >&2
+    echo "       If it does not list this one, set checksum_amd64 in [plugins.options].android-studio." >&2
   fi
   echo "       To get a value: curl -fsSL ${URL} | sha256sum" >&2
   echo "       That hashes the file the server sends now, unchecked against any published" >&2

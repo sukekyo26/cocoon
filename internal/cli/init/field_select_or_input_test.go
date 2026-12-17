@@ -745,8 +745,6 @@ func TestSelectOrInputField_RunAccessibleEOFBeforeAnswer(t *testing.T) {
 // branch (TERM=dumb) — the only branch reachable without a tty, since the GUI
 // branch blocks on huh.Form.Run(). A verbatim tag answer must commit to the
 // target.
-//
-//nolint:paralleltest // redirects process-global os.Stdin / os.Stdout.
 func TestSelectOrInputField_RunAccessiblePath(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en") // pin locale so the English prompt assertion is deterministic
 	var target string

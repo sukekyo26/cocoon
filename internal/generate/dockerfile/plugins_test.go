@@ -51,7 +51,6 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 		[]string{"/home/${USERNAME}/.cache/needs-root"},
 		map[string]config.PluginVersionOverride{},
 		nil,
-		warn.New(),
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {
@@ -188,7 +187,6 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
-		warn.New(),
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {
@@ -252,7 +250,6 @@ func TestGeneratePluginInstalls_BuildArgsWithoutInstallSh(t *testing.T) {
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
-		warn.New(),
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {
@@ -308,7 +305,6 @@ func TestGeneratePluginInstalls_BuildArgsDeclaredOnce(t *testing.T) {
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
-		warn.New(),
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {
@@ -389,7 +385,6 @@ func TestGeneratePluginInstalls_NilPluginsFSFailsFast(t *testing.T) {
 				tc.plugins, tc.enabled, nil, nil,
 				map[string]config.PluginVersionOverride{},
 				nil,
-				warn.New(),
 				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 			)
 			if tc.wantError {
@@ -550,7 +545,6 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 				plugins, []string{"colliding"}, os.DirFS(pluginsDir), nil,
 				map[string]config.PluginVersionOverride{},
 				nil,
-				warn.New(),
 				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 			)
 			if tc.wantErr != nil {
@@ -649,7 +643,6 @@ func TestGeneratePluginInstalls_MethodOverride(t *testing.T) {
 				plugins, enabled, os.DirFS(pluginsDir), nil,
 				map[string]config.PluginVersionOverride{},
 				tc.methods,
-				warn.New(),
 				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 			)
 			if err != nil {
@@ -690,7 +683,6 @@ func TestGeneratePluginInstalls_LegacyPluginNoMethodEnv(t *testing.T) {
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
-		warn.New(),
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {
@@ -830,6 +822,7 @@ func TestWarnMissingChecksums_PinWithoutChecksumWarning(t *testing.T) {
 				plugins,
 				map[string]config.PluginVersionOverride{"p": {Pin: "1.0.0"}},
 				nil,
+				false,
 				sink,
 			)
 			if gotWarn := len(sink.All()) > 0; gotWarn != tc.wantWarn {
@@ -838,6 +831,52 @@ func TestWarnMissingChecksums_PinWithoutChecksumWarning(t *testing.T) {
 			if tc.wantCode != "" &&
 				!slices.ContainsFunc(sink.All(), func(w warn.Warning) bool { return w.Code == tc.wantCode }) {
 				t.Errorf("want warning code %q, got %v", tc.wantCode, sink.All())
+			}
+		})
+	}
+}
+
+// TestWarnMissingChecksums_NamesTheLockCommand pins the advisory for a
+// github-asset or download plugin, whose install step cannot verify by itself:
+// it names the missing architectures and the command that records their
+// checksum, which needs --download once a lock says GitHub has none, and always
+// for a download plugin.
+func TestWarnMissingChecksums_NamesTheLockCommand(t *testing.T) {
+	t.Parallel()
+	sum := strings.Repeat("a", 64)
+	both := config.PluginVersionOverride{Pin: "1.0.0"}
+	arm64Only := config.PluginVersionOverride{Pin: "1.0.0", ChecksumAmd64: &sum}
+	cases := []struct {
+		name     string
+		kind     string
+		override config.PluginVersionOverride
+		locked   bool
+		wantArgs []any
+	}{
+		{"download_no_lock", plugin.ChecksumDownload, both, false, []any{"p", "1.0.0", "amd64/arm64", "cocoon lock --download"}},
+		{"download_locked", plugin.ChecksumDownload, both, true, []any{"p", "1.0.0", "amd64/arm64", "cocoon lock --download"}},
+		{"no_lock", plugin.ChecksumGitHubAsset, both, false, []any{"p", "1.0.0", "amd64/arm64", "cocoon lock"}},
+		{"locked", plugin.ChecksumGitHubAsset, both, true, []any{"p", "1.0.0", "amd64/arm64", "cocoon lock --download"}},
+		{"locked_one_arch", plugin.ChecksumGitHubAsset, arm64Only, true, []any{"p", "1.0.0", "arm64", "cocoon lock --download"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Install: plugin.Install{DefaultMethod: "binary", Methods: map[string]plugin.InstallMethod{"binary": {Description: "x"}}},
+				Version: plugin.Version{VersionCapable: true, Source: &plugin.VersionSource{
+					Checksum: plugin.ChecksumSpec{Type: tc.kind},
+				}},
+			}
+			sink := warn.New()
+			warnMissingChecksums(
+				map[string]*plugin.Plugin{"p": p}, map[string]config.PluginVersionOverride{"p": tc.override}, nil, tc.locked, sink)
+			got := sink.All()
+			if len(got) != 1 || got[0].Code != warn.PinNotLocked || got[0].Level != warn.LevelWarn {
+				t.Fatalf("want one %s, got %v", warn.PinNotLocked, got)
+			}
+			if !slices.Equal(got[0].Args, tc.wantArgs) {
+				t.Errorf("args = %v, want %v", got[0].Args, tc.wantArgs)
 			}
 		})
 	}
@@ -906,7 +945,7 @@ func TestWarnMissingChecksums_PinNoVerifyNamesMissingArches(t *testing.T) {
 					ov.ChecksumArm64 = &sum
 				}
 				sink := warn.New()
-				warnMissingChecksums(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, sink)
+				warnMissingChecksums(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, false, sink)
 				got := sink.All()
 				if tc.wantArgs == nil {
 					if len(got) != 0 {
@@ -980,7 +1019,6 @@ func TestGeneratePluginInstalls_UnknownMethodFails(t *testing.T) {
 		plugins, []string{"tester"}, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		map[string]string{"tester": "ghost"},
-		warn.New(),
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if !errors.Is(err, plugin.ErrUnknownMethod) {
@@ -1181,7 +1219,6 @@ func TestGeneratePluginInstalls_InlineEnvFromLoader(t *testing.T) {
 		map[string]*plugin.Plugin{"inl": p}, []string{"inl"}, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
-		warn.New(),
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
 	)
 	if err != nil {

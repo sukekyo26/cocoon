@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -34,8 +35,6 @@ var (
 // [plugins.options] because the loader never routes a reserved key into Extra.
 // Reject the declaration up front so the plugin author sees the conflict
 // instead of debugging a "default that never moves".
-//
-//nolint:gochecknoglobals // pin-down table for validation.
 var reservedExtraVersionKeys = map[string]struct{}{
 	"pin":            {},
 	"checksum_amd64": {},
@@ -46,8 +45,6 @@ var reservedExtraVersionKeys = map[string]struct{}{
 // internal/generate/dockerfile/plugins.go puts in front of every install
 // RUN, plus PATH, which cocoon orders from [install].path. Keep it in
 // lockstep with buildInstallEnvPairs.
-//
-//nolint:gochecknoglobals // pin-down table for validation.
 var installRunEnvKeys = map[string]struct{}{
 	"PIN":            {},
 	"CHECKSUM_AMD64": {},
@@ -128,8 +125,14 @@ func (v *Version) validate(a *config.Accumulator) {
 }
 
 func (s *VersionSource) validate(a *config.Accumulator, verify string) {
-	s.Latest.validate(a.At("latest"))
+	// A source may leave out latest, but not be empty of both.
+	if s.ResolvesLatest() || !s.ResolvesChecksum() {
+		s.Latest.validate(a.At("latest"))
+	}
 	s.Checksum.validate(a.At("checksum"), verify)
+	if s.Checksum.Type == ChecksumGitHubAsset && s.Latest.Type != LatestGitHubRelease {
+		a.AddCode("err_pval_checksum_github_needs_latest", nil, "checksum", "type")
+	}
 	if s.usesArch() && len(s.Arch) == 0 {
 		a.AddCode("err_pval_arch_required", nil, "arch")
 	}
@@ -139,7 +142,8 @@ func (s *VersionSource) usesArch() bool {
 	return strings.Contains(s.Latest.URL, "${arch}") ||
 		strings.Contains(s.Checksum.AssetURL, "${arch}") ||
 		strings.Contains(s.Checksum.ManifestURL, "${arch}") ||
-		strings.Contains(s.Checksum.AssetName, "${arch}")
+		strings.Contains(s.Checksum.AssetName, "${arch}") ||
+		slices.ContainsFunc(s.Checksum.AssetPaths, func(p string) bool { return strings.Contains(p, "${arch}") })
 }
 
 func (l *LatestSpec) validate(a *config.Accumulator) {
@@ -170,31 +174,66 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 		validateSourceURL(a, c.AssetURL, "asset_url")
 	case ChecksumShasumsFile:
 		validateSourceURL(a, c.ManifestURL, "manifest_url")
-		if c.AssetName == "" {
-			a.AddCode("err_pval_checksum_asset_required", nil, "asset_name")
-		} else {
-			// asset_name is template-expanded by the resolver (matched against
-			// the SHASUMS manifest), so a typo'd placeholder must fail here too.
-			validateTemplatePlaceholders(a, c.AssetName, "asset_name")
-		}
+		c.validateAssetName(a)
+	case ChecksumGitHubAsset:
+		c.validateAssetName(a)
+	case ChecksumDownload:
+		validateSourceURL(a, c.AssetURL, "asset_url")
+	case ChecksumJSONList:
+		c.validateJSONList(a)
 	case "":
 		a.AddCode("err_pval_checksum_type_required", nil, "type")
 	default:
 		a.AddCode("err_pval_checksum_type_oneof",
-			[]any{c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile}, "type")
+			[]any{
+				c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile, ChecksumGitHubAsset, ChecksumDownload, ChecksumJSONList,
+			}, "type")
 	}
 	if c.Type != "" && c.Type != ChecksumNone && verify == VerifyPGP {
 		a.AddCode("err_pval_checksum_none_for_pgp", nil, "type")
 	}
 }
 
+// validateAssetName checks asset_name, which the resolver expands and matches
+// against the names the upstream lists, so a typo'd placeholder must fail here.
+func (c *ChecksumSpec) validateAssetName(a *config.Accumulator) {
+	if c.AssetName == "" {
+		a.AddCode("err_pval_checksum_asset_required", []any{c.Type}, "asset_name")
+		return
+	}
+	validateTemplatePlaceholders(a, c.AssetName, "asset_name")
+}
+
+func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
+	validateSourceURL(a, c.ManifestURL, "manifest_url")
+	if len(c.AssetPaths) == 0 {
+		a.AddCode("err_pval_field_required", nil, "asset_paths")
+	}
+	for i, p := range c.AssetPaths {
+		at := a.At("asset_paths")
+		if p == "" {
+			at.AddCode("err_pval_field_required", nil, strconv.Itoa(i))
+			continue
+		}
+		validateTemplatePlaceholders(at, p, strconv.Itoa(i), "${version_before_dash}", "${version_after_dash}")
+	}
+	if c.AssetField == "" {
+		a.AddCode("err_pval_field_required", nil, "asset_field")
+	}
+	if c.ChecksumField == "" {
+		a.AddCode("err_pval_field_required", nil, "checksum_field")
+	}
+}
+
 // validateTemplatePlaceholders rejects any ${...} the resolver does not expand
-// (only ${version} / ${arch}) in a template-expanded field, so a typo fails at
-// plugin.toml load instead of with a confusing lock-time fetch / not-found.
-func validateTemplatePlaceholders(a *config.Accumulator, raw, field string) {
+// (only ${version} / ${arch}, and extra where the field takes more) in a
+// template-expanded field, so a typo fails at plugin.toml load instead of with
+// a confusing lock-time fetch / not-found.
+func validateTemplatePlaceholders(a *config.Accumulator, raw, field string, extra ...string) {
+	known := append([]string{"${version}", "${arch}"}, extra...)
 	for _, ph := range rxTemplatePlaceholder.FindAllString(raw, -1) {
-		if ph != "${version}" && ph != "${arch}" {
-			a.AddCode("err_pval_unknown_placeholder", []any{ph}, field)
+		if !slices.Contains(known, ph) {
+			a.AddCode("err_pval_unknown_placeholder", []any{ph, strings.Join(known, ", ")}, field)
 		}
 	}
 }
@@ -345,8 +384,6 @@ func pathMigration(value string, env map[string]string) string {
 // refreshVolumeReservedNames are home entries a refresh volume must not be:
 // "." and ".." escape the home dir in the generated snapshot paths, and
 // .image-sync is where the image keeps the snapshots the entrypoint extracts.
-//
-//nolint:gochecknoglobals // pin-down table for validation.
 var refreshVolumeReservedNames = map[string]struct{}{
 	".":           {},
 	"..":          {},

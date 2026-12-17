@@ -59,7 +59,7 @@ func wantLoginEnv(extra map[string]string) map[string]string {
 
 func readNulPairs(t *testing.T, p string) map[string]string {
 	t.Helper()
-	b, err := os.ReadFile(p) //nolint:gosec // p is under t.TempDir
+	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestEntrypoint_LoginEnvSaved(t *testing.T) {
 			maps.Copy(env, tc.env)
 			r := runEntrypointWith(t, entrypointOpts{
 				env: env, omitSetpriv: false, asUser: false, home: "", mounts: nil,
-				mountinfo: "", chownFails: false, loginEnvDir: "",
+				mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil,
 			})
 			if r.exitCode != 0 || r.stderr != "" {
 				t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -249,7 +249,7 @@ func TestEntrypoint_LoginEnvIgnoresLeftovers(t *testing.T) {
 	}
 	r := runEntrypointWith(t, entrypointOpts{
 		env: map[string]string{"FRESH": "1"}, omitSetpriv: false, asUser: false, home: "", mounts: nil,
-		mountinfo: "", chownFails: false, loginEnvDir: dir,
+		mountinfo: "", chownFails: false, loginEnvDir: dir, dockerSock: nil,
 	})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -305,7 +305,7 @@ func TestEntrypoint_LoginEnvFailureWarnsAndStarts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := runEntrypointWith(t, entrypointOpts{
 				env: nil, omitSetpriv: false, asUser: false, home: "", mounts: nil,
-				mountinfo: "", chownFails: tc.chownFails, loginEnvDir: tc.dir,
+				mountinfo: "", chownFails: tc.chownFails, loginEnvDir: tc.dir, dockerSock: nil,
 			})
 			if r.exitCode != 0 {
 				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)

@@ -90,7 +90,8 @@ cocoon plugin scaffold my-tool \
 行えるようになる（解決結果は workspace ルートの `cocoon.lock` に記録され、`cocoon gen`
 はそれをオフラインで消費する）。`[version.source]` を **書かない** プラグインは
 **source なし** — `cocoon lock` は `"latest"` を解決できないためスキップし（lock エントリを
-書かず）、`cocoon gen` がビルド時に最新を導入する（非再現。`--locked` で失敗）。そのため
+書かず）、`cocoon gen` がビルド時に最新を導入する（非再現。`--locked` で失敗）。
+`[version.source.latest]` だけを省いたプラグインも `"latest"` は同じ扱い。そのため
 install スクリプトは空 `$PIN` で最新を解決できること。再現可能にするには `[plugins].enable`
 配列にインライン（例: `"aws-cli=2.34.48"`）で厳密バージョンを pin する。
 
@@ -113,14 +114,17 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 |:---|:---|:---|:---|
 | `sidecar` | `asset_url` | `suffix`（既定 `.sha256`） | `asset_url + suffix` を取得。body は素の hash 1 個 |
 | `shasums-file` | `manifest_url`, `asset_name` | — | `manifest_url`（`SHA256SUMS` 等）を取得し、`asset_name` に一致する行の hash を取る |
-| `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または hash 非公開の `\| bash` インストーラ）。checksum は記録されない |
+| `github-asset` | `asset_name` | — | GitHub Releases の API が返す asset の SHA-256 を取る。リポジトリとタグは `latest`（`github-release` に限る）の `repo` と `strip_prefix` から組む。値の無い古い版は `cocoon lock --download` のときだけ落として計算する |
+| `download` | `asset_url` | — | 上流に SHA-256 が無いときだけ使う。`cocoon lock --download` のときだけ落として計算する |
+| `json-list` | `manifest_url`, `asset_paths`, `asset_field`, `checksum_field` | — | 全リリースを載せた JSON から、`asset_field` が `asset_paths` のどれかと同じか `/` とそれで終わるオブジェクトを探し、`checksum_field` の SHA-256 を取る |
+| `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または 1 つのファイルとして落とさない `\| bash` インストーラ）。checksum は記録されない |
 
 ### `[version].upstream_checksum` — lock が記録できない上流の checksum
 
 source が無い、または `checksum.type = "none"` で `cocoon lock` が checksum を記録できない
 のに、install スクリプトが `$CHECKSUM_<arch>` が空のとき上流の公開値（release JSON の
 `sha256` 等）で検証し、取れなければ `exit 1` するなら、`[version]` に
-`upstream_checksum = true` を書く（例: `flutter`・`zig`・`android-studio`）。`cocoon gen` は
+`upstream_checksum = true` を書く（例: `cocoon plugin scaffold` の binary / archive の雛形から作ったプラグイン）。`cocoon gen` は
 「検証なし」の警告ではなく情報を 1 行出す。逆に、公開値が無くて `WARNING: … verification
 skipped` を出して続行するスクリプトでは書かない（既定 false）。`[version.source.checksum]` が
 sidecar / shasums-file のプラグイン・`verify = "pgp"`・`version_capable = false` では
@@ -212,8 +216,8 @@ type = "none"
 ```
 
 source なし（`[version.source]` を持てない上流）の参考: `aws-cli`（バージョン無し
-ダウンロード alias）/ `android-sdk`（ビルド番号は SDK リポジトリの XML にあるが、
-`[version.source]` に XML を読む型が無い）/ `flutter`
+ダウンロード alias）/ `android-sdk`（checksum の取り先 `download` はあり、`[version.source.latest]`
+だけ無い。ビルド番号は SDK リポジトリの XML にあるが、それを読む型が無い）/ `flutter`
 （コミットハッシュをキーとするリリース）/ `zig`（`master` のみ）。これらは `cocoon lock`
 で `"latest"` がスキップされ（gen で installer が最新を解決、非再現）、install スクリプトは
 空 `$PIN` で最新を解決すること。再現可能にしたいなら `[plugins].enable` 配列にインライン

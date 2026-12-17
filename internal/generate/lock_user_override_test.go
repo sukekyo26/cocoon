@@ -22,7 +22,9 @@ func TestLockDrift_UserOverride(t *testing.T) {
 	sourceless := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
 	sourced := &plugin.Plugin{Version: plugin.Version{
 		VersionCapable: true,
-		Source:         &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: "sidecar"}},
+		Source: &plugin.VersionSource{
+			Latest: plugin.LatestSpec{Type: "text"}, Checksum: plugin.ChecksumSpec{Type: "sidecar"},
+		},
 	}}
 	entry := func(id, requested string, extra map[string]string) lockfile.LockPlugin {
 		return lockfile.LockPlugin{

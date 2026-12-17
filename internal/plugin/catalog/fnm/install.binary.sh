@@ -53,7 +53,7 @@ curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-erro
 if [ -n "$CHECKSUM" ]; then
   echo "${CHECKSUM}  /tmp/fnm.zip" | sha256sum -c -
 else
-  printf '%sWARNING: SHA256 verification skipped for fnm (no upstream checksum file; set checksum_amd64/arm64 in [plugins.options].fnm)%s\n' "$C_YEL" "$C_RST" >&2
+  printf '%sWARNING: SHA256 verification skipped for fnm (no checksum recorded; run cocoon lock, then cocoon gen)%s\n' "$C_YEL" "$C_RST" >&2
 fi
 
 mkdir -p "$HOME/.local/bin"

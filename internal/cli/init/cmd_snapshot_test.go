@@ -14,7 +14,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/e2edata"
 )
 
-//nolint:gochecknoglobals // test-only flag scoped to this test file.
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/init/*.cocoon.toml from current init output")
 
 // fullPreset returns the --plugins and --plugin-versions values that
@@ -40,8 +39,6 @@ func fullPreset(t *testing.T, exclude []string) (plugins, pins string) {
 // TestRunInit_Snapshot pins `cocoon init --yes` output across a matrix of
 // flag combinations. Re-run with `-update-golden` after intentional writer
 // or i18n changes and review the diff before committing.
-//
-//nolint:paralleltest // each subtest uses t.Chdir, which mutates process cwd
 func TestRunInit_Snapshot(t *testing.T) {
 	arm64Exclude := e2edata.IDs(t, "../../../e2e/arm64-exclude.txt")
 	amd64Plugins, amd64Pins := fullPreset(t, nil)
@@ -257,7 +254,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				// tc.golden filename; the only attacker-controlled path
 				// would be the package wd, which is the test runner's
 				// own checkout — not a meaningful threat surface.
-				if werr := os.WriteFile(goldenPath, got, 0o600); werr != nil { //nolint:gosec
+				if werr := os.WriteFile(goldenPath, got, 0o600); werr != nil { //nolint:gosec // golden path from a hardcoded name
 					t.Fatalf("write golden: %v", werr)
 				}
 				return

@@ -35,8 +35,6 @@ func runPluginCmd(t *testing.T, args ...string) (string, error) {
 // TestPluginShowPin_DirWithoutPluginTOML pins that show and pin on a project
 // directory without plugin.toml give gen's message (the directory and what to
 // do) as a failure, for an id the built-in catalog has and one it does not.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginShowPin_DirWithoutPluginTOML(t *testing.T) {
 	cases := []struct {
 		args []string
@@ -53,7 +51,7 @@ func TestPluginShowPin_DirWithoutPluginTOML(t *testing.T) {
 			work := t.TempDir()
 			seedWorkspace(t, work, "[plugins]\nenable = []\n")
 			dir := filepath.Join(work, ".cocoon", "plugins", tc.args[1])
-			if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Chdir(work)
@@ -70,14 +68,12 @@ func TestPluginShowPin_DirWithoutPluginTOML(t *testing.T) {
 
 // TestPluginList_DirWithoutPluginTOML pins that list's row for such a directory
 // points at show for the reason.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginList_DirWithoutPluginTOML(t *testing.T) {
 	withIsolatedHome(t)
 	work := t.TempDir()
 	seedWorkspace(t, work, "[plugins]\nenable = []\n")
 	dir := filepath.Join(work, ".cocoon", "plugins", "go")
-	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(work)
@@ -93,8 +89,6 @@ func TestPluginList_DirWithoutPluginTOML(t *testing.T) {
 // TestPluginShowList_SymlinkedPluginDir pins that a project or user plugin
 // directory placed as a symlink to a directory outside the layer is that layer's
 // plugin, hiding the built-in plugin of the same id.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginShowList_SymlinkedPluginDir(t *testing.T) {
 	for _, layer := range []string{"project", "user"} {
 		t.Run(layer, func(t *testing.T) {
@@ -102,7 +96,7 @@ func TestPluginShowList_SymlinkedPluginDir(t *testing.T) {
 			work := t.TempDir()
 			seedWorkspace(t, work, "[plugins]\nenable = []\n")
 			target := filepath.Join(t.TempDir(), "go")
-			if err := os.MkdirAll(target, 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.MkdirAll(target, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(target, "plugin.toml"), []byte(linkedPluginTOML), 0o600); err != nil {
@@ -112,7 +106,7 @@ func TestPluginShowList_SymlinkedPluginDir(t *testing.T) {
 			if layer == "user" {
 				layerDir = filepath.Join(home, ".cocoon", "plugins")
 			}
-			if err := os.MkdirAll(layerDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.MkdirAll(layerDir, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.Symlink(target, filepath.Join(layerDir, "go")); err != nil {
@@ -143,8 +137,6 @@ func TestPluginShowList_SymlinkedPluginDir(t *testing.T) {
 // id in the project or user layer makes show and pin fail with the entry and
 // what it hides, and list point at show on that id's row, instead of using the
 // built-in plugin.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
 	const want = `is not a directory, so it hides the built-in plugin "go"`
 	for _, layer := range []string{"project", "user"} {
@@ -156,7 +148,7 @@ func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
 			if layer == "user" {
 				layerDir = filepath.Join(home, ".cocoon", "plugins")
 			}
-			if err := os.MkdirAll(layerDir, 0o755); err != nil { //nolint:gosec // under t.TempDir
+			if err := os.MkdirAll(layerDir, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			entry := filepath.Join(layerDir, "go")
@@ -186,14 +178,12 @@ func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
 
 // TestPluginShowList_StrayFilesInLayer pins that files not named like a plugin
 // id (.DS_Store, README.md) leave the layer empty and the built-in plugin used.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginShowList_StrayFilesInLayer(t *testing.T) {
 	withIsolatedHome(t)
 	work := t.TempDir()
 	seedWorkspace(t, work, "[plugins]\nenable = []\n")
 	layerDir := filepath.Join(work, ".cocoon", "plugins")
-	if err := os.MkdirAll(filepath.Join(layerDir, ".git"), 0o755); err != nil { //nolint:gosec // under t.TempDir
+	if err := os.MkdirAll(filepath.Join(layerDir, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{".DS_Store", "README.md"} {
@@ -217,8 +207,6 @@ func TestPluginShowList_StrayFilesInLayer(t *testing.T) {
 
 // TestPluginShow_LayerParentIsFile pins that ~/.cocoon being a file stops show
 // with the path to fix instead of reading no user layer.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestPluginShow_LayerParentIsFile(t *testing.T) {
 	home := withIsolatedHome(t)
 	work := t.TempDir()

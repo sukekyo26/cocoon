@@ -5,7 +5,7 @@ func init() {
 	register(LangJA, messagesJA_plugin)
 }
 
-//nolint:gochecknoglobals,revive // catalog tables are file-scoped by design.
+//nolint:revive // catalog tables are file-scoped by design.
 var messagesEN_plugin = map[string]string{
 	"plugin_scaffold_prompt_name":      "Display name (e.g. \"GitHub CLI\")",
 	"plugin_scaffold_prompt_desc":      "Description (no URL)",
@@ -47,7 +47,7 @@ var messagesEN_plugin = map[string]string{
 		"  - pass --plugins-dir <path> explicitly.",
 }
 
-//nolint:gochecknoglobals,revive // catalog tables are file-scoped by design.
+//nolint:revive // catalog tables are file-scoped by design.
 var messagesJA_plugin = map[string]string{
 	"plugin_scaffold_prompt_name":      "表示名 (例: \"GitHub CLI\")",
 	"plugin_scaffold_prompt_desc":      "説明 (URL は含めない)",

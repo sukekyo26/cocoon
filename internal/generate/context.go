@@ -550,7 +550,8 @@ func (c *WorkspaceContext) PluginVersionOverrides() map[string]config.PluginVers
 // generated Dockerfile's PIN / CHECKSUM_* env, with any cocoon.lock entry
 // overlaid on the workspace constraint: a locked plugin contributes its
 // resolved version and per-arch checksums, so even a "latest" constraint
-// bakes a concrete, verified version. Callers must first check the lock with
+// bakes a concrete, verified version. A checksum in [plugins.options] wins over
+// the locked one. Callers must first check the lock with
 // LockDrift: the overlay trusts every entry. Without a lock this equals
 // PluginVersionOverrides. Never returns nil.
 func (c *WorkspaceContext) EffectivePluginVersions() map[string]config.PluginVersionOverride {
@@ -565,14 +566,18 @@ func (c *WorkspaceContext) EffectivePluginVersions() map[string]config.PluginVer
 	for _, lp := range c.Lock.Plugins {
 		ov := out[lp.ID]
 		ov.Pin = lp.Version
-		// Lock checksums are authoritative when present, but a none-type
-		// plugin's lock entry has empty checksums — those must NOT clobber a
-		// manual [plugins.options] checksum already on the base override.
-		if v := lp.ChecksumAMD64; v != "" {
-			ov.ChecksumAmd64 = &v
-		}
-		if v := lp.ChecksumARM64; v != "" {
-			ov.ChecksumArm64 = &v
+		// A [plugins.options] checksum wins over the locked one. On a plugin
+		// that shares its checksum it covers both architectures, so the locked
+		// one of the other must not be laid beside it.
+		p := c.Plugins[lp.ID]
+		manual := ov.ChecksumAmd64 != nil || ov.ChecksumArm64 != nil
+		if !manual || p == nil || !p.Version.SharesChecksum() {
+			if v := lp.ChecksumAMD64; v != "" && ov.ChecksumAmd64 == nil {
+				ov.ChecksumAmd64 = &v
+			}
+			if v := lp.ChecksumARM64; v != "" && ov.ChecksumArm64 == nil {
+				ov.ChecksumArm64 = &v
+			}
 		}
 		// Extra is overlaid unconditionally: LockDrift has already matched it
 		// against the workspace's [plugins.options] knobs.

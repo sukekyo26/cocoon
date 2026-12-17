@@ -11,7 +11,8 @@ and the version-pin contract.
 If you are an end user just trying to enable an existing plugin, you
 only need one thing: list the plugin's id in `[plugins].enable` in
 the config file. The rest of this page is for people writing or
-modifying a plugin.
+modifying a plugin, except
+[Running Chrome in the container](#running-chrome-in-the-container).
 
 ## What a plugin is
 
@@ -146,7 +147,7 @@ of the install phase and the named-volume declaration in
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | Declare a user-overridable subcomponent version. `<key>` matches `^[a-z][a-z0-9_]*$`; `env` is the variable name passed to the install script (`^[A-Z_][A-Z0-9_]*$`, must not collide with reserved env names or `build_args`); `default` is used when `[plugins.options].<id>` does not set the key. See "Subcomponent versions" below. |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | If true, the install script accepts `$PIN` for version pinning (see "Versioned plugins" below). |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | Integrity mechanism: `"checksum"` (the install script verifies `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64`) or `"pgp"` (the script verifies a bundled signature in-script and takes no per-workspace checksum). Only meaningful when `version_capable = true`. |
-| `[version]`  | `upstream_checksum` | bool             | `false` |   | Set to `true` when `cocoon lock` cannot record the plugin's checksum (no `[version.source]`, or `checksum.type = "none"`) but the install script, given an empty `$CHECKSUM_<arch>`, verifies the download against the checksum the upstream publishes for the release and fails if it cannot get one (`flutter`, `zig`, `android-studio`, and plugins from `cocoon plugin scaffold`'s binary and archive templates). `cocoon gen` then prints an info note instead of the unverified-download warning. Rejected when `[version.source.checksum]` resolves a checksum, with `verify = "pgp"`, or without `version_capable = true`. Older cocoon versions reject a `plugin.toml` that sets it. |
+| `[version]`  | `upstream_checksum` | bool             | `false` |   | Set to `true` when `cocoon lock` cannot record the plugin's checksum (no `[version.source]`, or `checksum.type = "none"`) but the install script, given an empty `$CHECKSUM_<arch>`, verifies the download against the checksum the upstream publishes for the release and fails if it cannot get one (plugins from `cocoon plugin scaffold`'s binary and archive templates). `cocoon gen` then prints an info note instead of the unverified-download warning. Rejected when `[version.source.checksum]` resolves a checksum, with `verify = "pgp"`, or without `version_capable = true`. Older cocoon versions reject a `plugin.toml` that sets it. |
 | `[version]`  | `shared_checksum` | bool             | `false` |   | Set to `true` when the install script downloads the same file on every architecture (`android-sdk`, `nerd-fonts`), so one checksum verifies them all. `cocoon gen` then passes a lone `checksum_amd64` or `checksum_arm64` (hand-typed or from `cocoon.lock`) as both `$CHECKSUM_AMD64` and `$CHECKSUM_ARM64`, and warns only when neither is set. When the two hand-typed values differ, `cocoon gen`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` stop. The script reads its own architecture's variable, like any other plugin. Rejected with `verify = "pgp"`, without `version_capable = true`, or when `[version.source]` uses `${arch}` (it fetches a different file per architecture). Older cocoon versions reject a `plugin.toml` that sets it. |
 
 Strict unmarshal: unknown top-level fields and unknown keys inside
@@ -204,10 +205,11 @@ when **all** of these are true:
    command that has to execute as the unprivileged user (`<tool> init`,
    `git clone ~/.<tool>`, `conda init bash`, …).
 
-The reason for the split is straightforward: writing to `~/.bashrc`
-while still root makes the file root-owned, and the user can't edit
-it after the container starts. Splitting the user-owned half into a
-second hook keeps that boundary explicit and obvious.
+The reason for the split: in a script that runs as root, `~`, `$HOME`
+and `$RC_FILE` point into `/root`, so a line written there never reaches
+the user's shell, and a file created under `/home/<user>` belongs to
+root, so the user can't edit it. `install_user.sh` runs as the user:
+write the user's shell setup there.
 
 ### Decision matrix
 
@@ -321,7 +323,7 @@ bash's environment for that step is composed from two sources:
 
 | Variable | Source | What it is |
 |---|---|---|
-| `RC_FILE`        | per-RUN env, always | Absolute path to the user's login-shell rc file (`/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `/home/<user>/.cocoonrc.fish`). It sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
+| `RC_FILE`        | per-RUN env, always | Absolute path to the login-shell rc file in the home of the user the script runs as. In a script that runs as the container user: `/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `/home/<user>/.cocoonrc.fish`. In `install.<name>.sh` with `requires_root = true` it is root's (`/root/.bashrc`, …), which the user's shell does not read: write the user's shell setup from `install_user.sh`. The user's file sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
 | `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
 | `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
 | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
@@ -358,24 +360,31 @@ A versioned plugin agrees to:
     publishes with the release** — a `.sha256` / `.sha256sum` sidecar, a
     `checksums.txt` / `SHA256SUMS` manifest, or a `shasum` / `sha256`
     field in the upstream's release JSON — fetched from the same upstream
-    as the artifact. A few upstreams publish no per-release checksum at
-    all (e.g. `shfmt`, `shellcheck`): those scripts **warn loudly** and
-    proceed whenever no checksum is recorded (they never silently skip), so
-    set `checksum_amd64` / `checksum_arm64` **by hand in `[plugins.options]`**
-    for a verified build — `cocoon lock` cannot record one, since the upstream
-    publishes none.
+    as the artifact. A few upstreams publish no checksum file with the
+    release (e.g. `shfmt`, `shellcheck`): those scripts **warn loudly** and
+    proceed whenever no checksum is recorded (they never silently skip). Run
+    `cocoon lock` for a verified build: with
+    `[version.source.checksum].type = "github-asset"` it records the SHA-256
+    the GitHub API lists for the release file, and with `--download` it
+    computes one when GitHub lists none. With `type = "download"` and the
+    file's URL in `asset_url` (`android-sdk`), for an upstream that publishes
+    no SHA-256 anywhere, only `cocoon lock --download` records one. With
+    `type = "json-list"` it reads a JSON document at `manifest_url` that lists
+    every release (`flutter`, `zig`, `android-studio`): it looks for the object,
+    at any depth, whose `asset_field` is, or ends in `/` and, one of
+    `asset_paths`, and takes the SHA-256 in its `checksum_field`. `asset_paths`
+    may use `${version_before_dash}` and `${version_after_dash}` for a
+    `<version>-<codename>` pin. A version the list does not have stops
+    `cocoon lock`.
+    `[version.source.latest]` may be left out; `cocoon lock` then locks only a
+    pinned version.
     `cocoon lock` also cannot record a checksum the upstream does publish
     when the plugin has no `[version.source]` or the resolver cannot read
     the upstream's format. If such a plugin's script still verifies against
     the upstream value and fails without one, declare
     `upstream_checksum = true` in `[version]`: `cocoon gen` then prints an
     info note rather than the unverified-download warning. To record the
-    value, copy the one the upstream lists into `[plugins.options]` —
-    `flutter`: the `sha256` of the release in
-    `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`;
-    `zig`: the `shasum` of the release and architecture in
-    `https://ziglang.org/download/index.json`; `android-studio`: the SHA-256
-    in the download table at https://developer.android.com/studio.
+    value, copy the one the upstream lists into `[plugins.options]`.
     The fetched-checksum path defends against CDN/mirror corruption and
     accidental swaps; on its own it is not proof against a fully
     compromised upstream — record a checksum with `cocoon lock`, or prefer
@@ -520,13 +529,12 @@ Use these embedded plugins as templates when writing your own:
   `"android-studio=<version>-<codename>"` (e.g.
   `"android-studio=2026.1.4.8-quail4-patch1"`; both parts are in the
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` URL on the
-  [archive page](https://developer.android.com/studio/archive)). The
-  SHA-256 comes from `checksum_amd64` in `[plugins.options].android-studio`,
-  else from the /studio download table when the pin is the current release.
-  With neither, the build fails before the download: the table lists only
-  the current release, so a pin without `checksum_amd64` stops building once
-  a newer release ships, and an unpinned build stops if the table cannot be
-  read. The error suggests `curl -fsSL <tarball URL> | sha256sum`; that hashes
+  [archive page](https://developer.android.com/studio/archive)). `cocoon lock`
+  records the SHA-256 of a pinned version, from the list of every release that
+  JetBrains publishes; for a new release not listed there yet, set
+  `checksum_amd64` in `[plugins.options].android-studio`. With neither, only the
+  current release can be verified, against the /studio download table, and any
+  other build fails before the download. The error suggests `curl -fsSL <tarball URL> | sha256sum`; that hashes
   the file the server sends now, unchecked against any published value, and
   only lets later builds notice if the file changes. Pin a version before
   setting `checksum_amd64`: without a pin, the next release no longer matches.
@@ -542,6 +550,48 @@ Use these embedded plugins as templates when writing your own:
   needs ncurses libraries the plugin does not install; add them to `[apt]`
   for native debugging. Excluded from the automatic plugin-e2e runs
   (`e2e/plugin-e2e-exclude.txt`).
+
+### Running Chrome in the container
+
+With the default settings, Chrome from the `google-chrome` plugin starts neither
+with a GUI nor headless: it ends with `setuid sandbox: failed to move to new
+namespaces`. Docker's default seccomp profile does not let it create the
+namespaces its sandbox needs.
+
+| Use | How |
+|---|---|
+| Open only pages you trust, such as tests of your own pages | `google-chrome-stable --no-sandbox` |
+| Open other sites too, or start Chrome without a flag | the seccomp profile below |
+
+`--no-sandbox` leaves the container's settings alone, but removes the protection
+that confines a page. A malicious page that breaks into the browser can do
+everything the container user can, by default including `sudo`.
+
+To keep the sandbox, make a copy of Docker's default seccomp profile that also
+allows `clone` and `unshare`. Run this on the host, not in the container, at the
+project root; it needs `curl` and `jq`:
+
+```bash
+mkdir -p .cocoon
+curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json \
+  | jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' \
+  > .cocoon/chrome-seccomp.json
+```
+
+Then name the file in `cocoon.toml`, as a path from `.devcontainer/`:
+
+```toml
+[container.security_opt]
+seccomp = "../.cocoon/chrome-seccomp.json"
+```
+
+Run `cocoon gen` and recreate the container. The profile lets every process in
+the container, not only Chrome, create user namespaces, which exposes more of the
+kernel to attack. `seccomp = "unconfined"` also works, but is not recommended: it
+removes every limit on system calls. The file is a copy of Docker's defaults at
+the time you made it, so make it again when you upgrade Docker.
+
+Both ways were checked with Docker 29.10 on a host without AppArmor.
 
 ## Troubleshooting
 
@@ -570,9 +620,10 @@ Use these embedded plugins as templates when writing your own:
   `plugin.toml` there or remove the directory.
 - **A volume path is rejected** — `[install].volumes` entries must
   match `^/home/\$\{USERNAME\}/[^/]+$`: a single segment under
-  `/home/${USERNAME}/`, no nested paths. Split nested paths into the
-  install script (`mkdir -p $HOME/.cache/foo/bar`) instead of
-  declaring them as volumes.
+  `/home/${USERNAME}/`, no nested paths. Create nested paths
+  (`mkdir -p $HOME/.cache/foo/bar`) in a script that runs as the user
+  (`install_user.sh` when `requires_root = true`) instead of declaring
+  them as volumes.
 
 ## Related docs
 

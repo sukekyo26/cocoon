@@ -1518,6 +1518,142 @@ func TestValidate_UpstreamChecksum(t *testing.T) {
 	}
 }
 
+// TestValidate_SourceWithoutLatest pins that [version.source.latest] may be left
+// out only of a source that resolves a checksum, and that one written without a
+// type is still a mistake.
+func TestValidate_SourceWithoutLatest(t *testing.T) {
+	t.Parallel()
+	download := plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "https://x.test/${version}.zip"}
+	cases := []struct {
+		name         string
+		src          plugin.VersionSource
+		wantContains string
+	}{
+		{"download", plugin.VersionSource{Checksum: download}, ""},
+		{"sidecar", plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/y"}}, ""},
+		{"download_with_latest", plugin.VersionSource{
+			Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}, Checksum: download,
+		}, ""},
+		{"latest_without_type", plugin.VersionSource{Latest: plugin.LatestSpec{Repo: "o/r"}, Checksum: download}, "latest.type must be set"},
+		{"no_checksum", plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}, "latest.type must be set"},
+		{"no_asset_url", plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload}}, "asset_url"},
+		{"insecure_asset_url", plugin.VersionSource{
+			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "http://x.test/y"},
+		}, "must start with https://"},
+		{"unknown_placeholder", plugin.VersionSource{
+			Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: "https://x.test/${pin}"},
+		}, "unknown placeholder ${pin}"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := versionSourcePlugin(true, "", &tc.src).Validate("test/plugin.toml")
+			if tc.wantContains == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.wantContains)
+		})
+	}
+}
+
+// TestValidate_GitHubAssetChecksum pins what checksum.type = "github-asset"
+// needs: an asset_name with known placeholders, and a github-release latest,
+// which names the repository and the tag.
+func TestValidate_GitHubAssetChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\n"
+	const github = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
+	const text = "[version.source.latest]\ntype = \"text\"\nurl = \"https://example.com/VERSION\"\n"
+	const kind = "[version.source.checksum]\ntype = \"github-asset\"\n"
+	const arches = "[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+	cases := []struct {
+		name, body, wantLoc, wantCode string
+	}{
+		{"ok", github + kind + "asset_name = \"x-${version}-${arch}\"\n" + arches, "", ""},
+		{"no_asset_name", github + kind, "version.source.checksum.asset_name", "err_pval_checksum_asset_required"},
+		{"unknown_placeholder", github + kind + "asset_name = \"x-${pin}\"\n", "version.source.checksum.asset_name", "err_pval_unknown_placeholder"},
+		{"latest_not_github", text + kind + "asset_name = \"x\"\n", "version.source.checksum.type", "err_pval_checksum_github_needs_latest"},
+		{"arch_table_missing", github + kind + "asset_name = \"x-${arch}\"\n", "version.source.arch", "err_pval_arch_required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
+		})
+	}
+}
+
+// requireLoads loads toml as a plugin with one archive method and checks that
+// it is accepted (wantCode ""), or rejected with that one mistake at wantLoc.
+func requireLoads(t *testing.T, toml, wantLoc, wantCode string) {
+	t.Helper()
+	dir := t.TempDir()
+	path := dir + "/plugin.toml"
+	require.NoError(t, os.WriteFile(path, []byte(toml), 0o600))
+	require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
+	_, err := plugin.Load(path)
+	if wantCode == "" {
+		require.NoError(t, err)
+		return
+	}
+	var ve *config.ValidationError
+	require.ErrorAs(t, err, &ve)
+	require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+	require.Equal(t, wantCode, ve.Errors[0].Code)
+	require.Equal(t, wantLoc, ve.Errors[0].LocString())
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
+	}
+}
+
+// TestValidate_JSONListChecksum pins what checksum.type = "json-list" needs, and
+// that only its asset_paths take the placeholders for the parts of the version.
+func TestValidate_JSONListChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\n[version.source.checksum]\ntype = \"json-list\"\n"
+	const (
+		url    = "manifest_url = \"https://example.com/list.json\"\n"
+		paths  = "asset_paths = [\"x-${version}.tgz\"]\n"
+		file   = "asset_field = \"file\"\n"
+		sum    = "checksum_field = \"sum\"\n"
+		arches = "[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+		at     = "version.source.checksum."
+	)
+	cases := []struct {
+		name, body, wantLoc, wantCode string
+	}{
+		{"ok", url + paths + file + sum, "", ""},
+		{
+			"every_placeholder",
+			url + "asset_paths = [\"a\", \"${version}/${arch}/${version_before_dash}/${version_after_dash}\"]\n" + file + sum + arches, "", "",
+		},
+		{"no_manifest_url", paths + file + sum, at + "manifest_url", "err_pval_field_required"},
+		{"insecure_manifest_url", "manifest_url = \"http://example.com/x\"\n" + paths + file + sum, at + "manifest_url", "err_pval_field_https"},
+		{
+			"version_part_in_manifest_url",
+			"manifest_url = \"https://example.com/${version_before_dash}\"\n" + paths + file + sum, at + "manifest_url", "err_pval_unknown_placeholder",
+		},
+		{"no_asset_paths", url + file + sum, at + "asset_paths", "err_pval_field_required"},
+		{"empty_asset_paths", url + "asset_paths = []\n" + file + sum, at + "asset_paths", "err_pval_field_required"},
+		{"blank_asset_path", url + "asset_paths = [\"x\", \"\"]\n" + file + sum, at + "asset_paths.1", "err_pval_field_required"},
+		{"unknown_placeholder", url + "asset_paths = [\"x\", \"${pin}\"]\n" + file + sum, at + "asset_paths.1", "err_pval_unknown_placeholder"},
+		{"no_asset_field", url + paths + sum, at + "asset_field", "err_pval_field_required"},
+		{"no_checksum_field", url + paths + file, at + "checksum_field", "err_pval_field_required"},
+		{"arch_table_missing", url + "asset_paths = [\"x-${arch}\"]\n" + file + sum, "version.source.arch", "err_pval_arch_required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
+		})
+	}
+}
+
 // TestValidate_SharedChecksum pins where [version].shared_checksum may be
 // written: on a version-capable, checksum-verified plugin whose source, if
 // any, fetches one file for every architecture (no ${arch}).

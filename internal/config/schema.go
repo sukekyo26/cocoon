@@ -218,15 +218,11 @@ func (c *ContainerSpec) DockerSocketEnabled() bool {
 // deb.debian.org. apt-mirror rewriting keys off this distinction via the
 // ImageOSFamily classification — see aptMirrorOriginHosts in
 // internal/generate/dockerfile/dockerfile.go.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var SupportedImages = []string{"ubuntu", "debian", "node", "python", "golang", "rust"}
 
 // SupportedShells is the closed set of login shells `cocoon init` can pick
 // and that [container.shell].default validates against. The Dockerfile and
 // shellrc generators already branch on these three.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var SupportedShells = []string{"bash", "zsh", "fish"}
 
 // SupportedImageVersions maps an image id to the curated tag list cocoon
@@ -239,8 +235,6 @@ var SupportedShells = []string{"bash", "zsh", "fish"}
 // interactive flow; an "Other (manual input)" option lets users type any
 // other tag at the prompt. The first entry per key is the default
 // `cocoon init` picks when `--image-version` is omitted.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var SupportedImageVersions = map[string][]string{
 	"debian": {"12", "13"}, // 12 (bookworm) is the cocoon default base image; 13 (trixie) selectable.
 	"ubuntu": {"26.04", "24.04", "22.04"},
@@ -272,8 +266,6 @@ var SupportedImageVersions = map[string][]string{
 //
 // Other supported images (ubuntu, debian, python) have no matching plugin
 // in the catalog and therefore no conflict to declare here.
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var ImageProvidesPlugin = map[string]string{
 	"golang": "go",
 	"rust":   "rust",
@@ -297,8 +289,6 @@ var ImageProvidesPlugin = map[string]string{
 // at runtime, an image id with no row makes aptMirrorOriginHosts return
 // nil and buildAptMirrorRewrite skips emission entirely (rather than
 // silently falling through to the Debian host list).
-//
-//nolint:gochecknoglobals // tabular configuration data, file-scoped by design.
 var ImageOSFamily = map[string]string{
 	"ubuntu": "ubuntu",
 	"debian": "debian",
@@ -425,8 +415,8 @@ type Resources struct {
 // OptionsRaw is the TOML-decoded [plugins.options] table: per-id inline
 // tables carrying a plugin's [install.extra_versions] knobs (e.g. Android
 // SDK's api_level / build_tools) and optional manual checksum_amd64 /
-// checksum_arm64 (only for plugins whose upstream publishes none). It never
-// carries the main version — that is in the enable array. LoadWorkspace
+// checksum_arm64, which win over those in cocoon.lock.
+// It never carries the main version — that is in the enable array. LoadWorkspace
 // folds it into Versions[id].Extra / Checksum*.
 //
 // Methods maps a plugin id to the user-selected install method name (a key
@@ -451,8 +441,8 @@ type PluginsSpec struct {
 // version for an "=<version>" Spec and "" for "latest" (build-time
 // resolution) — and is overwritten by a cocoon.lock entry when one exists.
 // ChecksumAmd64 / ChecksumArm64 normally come from cocoon.lock and are nil
-// until `cocoon lock` records them; a plugin whose upstream publishes no
-// checksum may instead carry a manual value from [plugins.options]. Extra
+// until `cocoon lock` records them; a manual value from [plugins.options] wins
+// over the lock's. Extra
 // carries any [plugins.options] knobs a plugin opts into via
 // [install.extra_versions] (e.g. Android SDK's api_level / build_tools);
 // it is nil when no extra keys are set. ExtraArrays is the subset of those

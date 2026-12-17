@@ -39,6 +39,9 @@ func TestChecksumSourceHash_ChangesWithWhereChecksumsComeFrom(t *testing.T) {
 		{name: "suffix", mutate: func(s *plugin.VersionSource) { s.Checksum.Suffix = ".sha256sum" }, changes: true},
 		{name: "manifest_url", mutate: func(s *plugin.VersionSource) { s.Checksum.ManifestURL = "https://x.test/SHASUMS" }, changes: true},
 		{name: "asset_name", mutate: func(s *plugin.VersionSource) { s.Checksum.AssetName = "x.tgz" }, changes: true},
+		{name: "asset_paths", mutate: func(s *plugin.VersionSource) { s.Checksum.AssetPaths = []string{"x.tgz"} }, changes: true},
+		{name: "asset_field", mutate: func(s *plugin.VersionSource) { s.Checksum.AssetField = "link" }, changes: true},
+		{name: "checksum_field", mutate: func(s *plugin.VersionSource) { s.Checksum.ChecksumField = "sum" }, changes: true},
 		{name: "arch_token", mutate: func(s *plugin.VersionSource) { s.Arch["arm64"] = "arm64v8" }, changes: true},
 		{name: "arch_dropped", mutate: func(s *plugin.VersionSource) { delete(s.Arch, "arm64") }, changes: true},
 		{name: "latest_url", mutate: func(s *plugin.VersionSource) { s.Latest.URL += "?m=text" }},
@@ -57,6 +60,23 @@ func TestChecksumSourceHash_ChangesWithWhereChecksumsComeFrom(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestChecksumSourceHash_GitHubAssetCoversTheRelease pins that for github-asset
+// the repository and the tag prefix, which name the release, count too.
+func TestChecksumSourceHash_GitHubAssetCoversTheRelease(t *testing.T) {
+	t.Parallel()
+	src := func(repo, prefix string) string {
+		return (&plugin.VersionSource{
+			Latest:   plugin.LatestSpec{Type: "github-release", Repo: repo, StripPrefix: prefix},
+			Checksum: plugin.ChecksumSpec{Type: "github-asset", AssetName: "x"},
+		}).ChecksumSourceHash()
+	}
+	base := src("a/b", "v")
+	require.Len(t, base, 64)
+	require.Equal(t, base, src("a/b", "v"))
+	require.NotEqual(t, base, src("a/c", "v"))
+	require.NotEqual(t, base, src("a/b", ""))
 }
 
 // TestChecksumSourceHash_EmptyWhenNoChecksum pins "" for a source that fetches

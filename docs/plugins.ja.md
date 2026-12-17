@@ -8,7 +8,8 @@
 スクリプトに渡される環境変数、バージョン pin の契約を網羅する。
 
 既存プラグインを単に有効化したいだけなら、設定ファイルの
-`[plugins].enable` に id を並べるだけでよい。このページの残りは
+`[plugins].enable` に id を並べるだけでよい。このページの残りは、
+[コンテナの中で Chrome を起動する](#コンテナの中で-chrome-を起動する)を除いて、
 プラグインを書く・改修する人のためのもの。
 
 ## プラグインとは
@@ -136,7 +137,7 @@ install snippet が出ないだけ。
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | ユーザーが上書き可能なサブコンポーネント版を宣言する。`<key>` は `^[a-z][a-z0-9_]*$`；`env` は install スクリプトに渡る変数名（`^[A-Z_][A-Z0-9_]*$`、予約 env 名や `build_args` と衝突不可）；`default` は `[plugins.options].<id>` で key が未指定のときに使われる値。詳細は「サブコンポーネントバージョン」節を参照 |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | true なら install スクリプトが `$PIN` を受け取りバージョン固定できる（後述の「バージョン対応プラグイン」を参照） |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | 整合性検証方式: `"checksum"`（install スクリプトが `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` を検証）または `"pgp"`（スクリプトが同梱署名鍵で in-script 検証し、workspace 側 checksum を取らない）。`version_capable = true` のときのみ意味を持つ |
-| `[version]`  | `upstream_checksum` | bool             | `false` |   | `cocoon lock` がプラグインの checksum を記録できない（`[version.source]` が無い、または `checksum.type = "none"`）が、install スクリプトが `$CHECKSUM_<arch>` が空のときにリリースについて上流が公開する checksum でダウンロードを検証し、取れなければ失敗する場合に `true` にする（`flutter`・`zig`・`android-studio`、`cocoon plugin scaffold` の binary・archive の雛形から作ったプラグイン）。`cocoon gen` は検証なしの警告の代わりに情報を 1 行出す。`[version.source.checksum]` が checksum を解決する場合、`verify = "pgp"` の場合、`version_capable = true` でない場合は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
+| `[version]`  | `upstream_checksum` | bool             | `false` |   | `cocoon lock` がプラグインの checksum を記録できない（`[version.source]` が無い、または `checksum.type = "none"`）が、install スクリプトが `$CHECKSUM_<arch>` が空のときにリリースについて上流が公開する checksum でダウンロードを検証し、取れなければ失敗する場合に `true` にする（`cocoon plugin scaffold` の binary・archive の雛形から作ったプラグイン）。`cocoon gen` は検証なしの警告の代わりに情報を 1 行出す。`[version.source.checksum]` が checksum を解決する場合、`verify = "pgp"` の場合、`version_capable = true` でない場合は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
 | `[version]`  | `shared_checksum` | bool             | `false` |   | install スクリプトがどのアーキテクチャでも同じファイルを落とし、1 つの checksum ですべてを検証できる場合に `true` にする（`android-sdk`・`nerd-fonts`）。`cocoon gen` は、片方だけの `checksum_amd64` か `checksum_arm64`（手書き、または `cocoon.lock` の値）を `$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` の両方に渡し、どちらも無いときだけ警告する。手書きの 2 つが違えば、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が止まる。スクリプトはほかのプラグインと同じく自分のアーキテクチャの変数を読む。`verify = "pgp"` の場合、`version_capable = true` でない場合、`[version.source]` が `${arch}` を使う場合（アーキテクチャごとに別のファイルを取る）は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
 
 strict unmarshal: 未知のトップレベルフィールドや既知セクション内の
@@ -192,9 +193,11 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
    非特権ユーザーで実行すべき初期化コマンド（`<tool> init`、
    `git clone ~/.<tool>`、`conda init bash`、…）を走らせる必要がある。
 
-なぜ分けるか: root のまま `~/.bashrc` に書くと所有者が root になり、
-コンテナ起動後にユーザーが編集できなくなる。境界をファイル単位で
-明示するのが目的。
+なぜ分けるか: root で走るスクリプトでは `~`・`$HOME`・`$RC_FILE` が
+`/root` の下を指すので、そこに書いた行はユーザーのシェルに届かない。
+`/home/<user>` の下に作ったファイルは所有者が root になり、ユーザーが
+編集できない。`install_user.sh` はユーザーで走るので、ユーザーの
+シェルの設定はそこに書く。
 
 ### 判断マトリクス
 
@@ -302,7 +305,7 @@ BuildKit / `/bin/sh` を **そのまま透過** する — parse / heredoc 読�
 
 | 変数 | ソース | 意味 |
 |---|---|---|
-| `RC_FILE`        | per-RUN env、常に | ユーザー login-shell の rc ファイル絶対パス（`/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`/home/<user>/.cocoonrc.fish`）。ホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
+| `RC_FILE`        | per-RUN env、常に | スクリプトを走らせるユーザーのホームにある、login-shell の rc ファイルの絶対パス。コンテナユーザーで走るスクリプトでは `/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`/home/<user>/.cocoonrc.fish`。`requires_root = true` の `install.<name>.sh` では root のもの（`/root/.bashrc` など）を指し、ユーザーのシェルは読まない。ユーザーのシェルの設定は `install_user.sh` から書く。ユーザーの rc はホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
 | `RC_SYNTAX`      | per-RUN env、常に | `posix`（bash/zsh）または `fish`。rc 行を出すときの分岐に使う |
 | `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
@@ -336,22 +339,29 @@ versioned プラグインは次の契約を守る:
     場合は、**上流がリリースと共に公開する checksum**（`.sha256` /
     `.sha256sum` サイドカー、`checksums.txt` / `SHA256SUMS` マニフェスト、
     または上流リリース JSON の `shasum` / `sha256` フィールド）をアーティ
-    ファクトと同じ上流から取得して検証する。一部の上流はリリース毎の
-    checksum を一切公開しておらず（例: `shfmt` / `shellcheck`）、その場合は
+    ファクトと同じ上流から取得して検証する。一部の上流はリリースに
+    checksum のファイルを付けておらず（例: `shfmt` / `shellcheck`）、その場合は
     checksum 未記録の限り **明示的に WARNING を出力** して続行する（無言で
-    スキップは決してしない）。検証付きの再現可能なインストールには
-    `[plugins.options]` に手動で `checksum_amd64` / `checksum_arm64` を記録する
-    こと（上流が公開しないため `cocoon lock` では記録できない）。
+    スキップは決してしない）。検証付きでビルドするには `cocoon lock` を実行する。
+    `[version.source.checksum].type = "github-asset"` なら、GitHub の API が
+    リリースのファイルに付けている SHA-256 を記録し、GitHub に値が無ければ
+    `--download` を付けたときに計算して記録する。SHA-256 をどこにも公開していない
+    上流には、`type = "download"` とファイルの URL の `asset_url` を書く
+    （`android-sdk`）。記録するのは `cocoon lock --download` のときだけ。
+    `type = "json-list"` なら、全リリースを載せた JSON を `manifest_url` から読む
+    （`flutter`・`zig`・`android-studio`）。どの深さでも、`asset_field` の値が
+    `asset_paths` のどれかと同じか、`/` とそれで終わるオブジェクトを探し、その
+    `checksum_field` の SHA-256 を取る。`asset_paths` では、`<version>-<codename>`
+    の形の pin のために `${version_before_dash}` と `${version_after_dash}` も使える。
+    一覧に無い版では `cocoon lock` が止まる。
+    `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを
+    lock する。
     上流が checksum を公開していても、プラグインに `[version.source]` が
     無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は
     記録できない。そのプラグインのスクリプトが上流の値で検証し、取れなければ
     失敗するなら、`[version]` に `upstream_checksum = true` を書く。
     `cocoon gen` は検証なしの警告ではなく情報を 1 行出す。値を記録するには、
-    上流が載せている値を `[plugins.options]` に写す —
-    `flutter`: `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`
-    にあるそのリリースの `sha256`、`zig`: `https://ziglang.org/download/index.json`
-    にあるそのリリースとアーキの `shasum`、`android-studio`:
-    https://developer.android.com/studio のダウンロード表の SHA-256。
+    上流が載せている値を `[plugins.options]` に写す。
     この取得 checksum 経路は CDN/mirror の破損や
     取り違えを防ぐが、それ単体では上流が完全に侵害された場合の証明には
     ならない — それが必要なら `cocoon lock` で checksum を記録するか
@@ -487,11 +497,10 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `"android-studio=2026.1.4.8-quail4-patch1"`。どちらも
   [アーカイブページ](https://developer.android.com/studio/archive) の
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` の URL にある）。
-  SHA-256 は `[plugins.options].android-studio` の `checksum_amd64`、無ければ
-  pin が現行リリースのときに限り /studio のダウンロード表から取る。
-  どちらも無ければ、ダウンロードの前にビルドが失敗する。表は現行リリースしか
-  載せないので、`checksum_amd64` の無い pin は新しいリリースが出るとビルドが
-  止まり、pin なしのビルドは表を読めないと止まる。エラーは
+  pin した版の SHA-256 は `cocoon lock` が記録する。値は JetBrains が公開している
+  全リリースの一覧から取る。一覧に載る前の新しい版は、`[plugins.options].android-studio`
+  に `checksum_amd64` を書く。どちらも無ければ、/studio のダウンロード表にある現行
+  リリースだけを検証でき、ほかはダウンロードの前にビルドが失敗する。エラーは
   `curl -fsSL <tarball の URL> | sha256sum` を案内するが、これは今サーバーが返した
   ファイルのハッシュで、上流が公開した値と照らしたものではない。後のビルドで
   ファイルが変わったことに気付けるだけである。`checksum_amd64` は版を pin して
@@ -507,6 +516,48 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   NDK の `lldb` が要る ncurses 系ライブラリは入れないので、ネイティブデバッグを
   するなら `[apt]` に追加する。自動で走る plugin-e2e からは除外している
   （`e2e/plugin-e2e-exclude.txt`）。
+
+### コンテナの中で Chrome を起動する
+
+`google-chrome` プラグインの Chrome は、既定の設定のままでは GUI も headless も
+起動せず、`setuid sandbox: failed to move to new namespaces` で終わる。Docker の
+既定の seccomp プロファイルが、Chrome のサンドボックスに要る名前空間を作らせない
+ため。
+
+| 使い方 | 方法 |
+|---|---|
+| 自分のページのテストなど、信頼できるページだけを開く | `google-chrome-stable --no-sandbox` |
+| よそのサイトも開く、またはフラグを付けずに起動する | 下の seccomp プロファイル |
+
+`--no-sandbox` は、コンテナの設定を変えない代わりに、ページを閉じ込める守りを
+外す。悪意のあるページがブラウザを破ると、コンテナのユーザーができることは全部
+できる（既定では `sudo` も）。
+
+サンドボックスを残すには、Docker の既定の seccomp プロファイルに `clone` と
+`unshare` の許可を足した写しを作る。コンテナの中ではなくホストの、プロジェクトの
+ルートで実行する。`curl` と `jq` が要る:
+
+```bash
+mkdir -p .cocoon
+curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json \
+  | jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' \
+  > .cocoon/chrome-seccomp.json
+```
+
+次に、そのファイルを `.devcontainer/` から見たパスで `cocoon.toml` に書く:
+
+```toml
+[container.security_opt]
+seccomp = "../.cocoon/chrome-seccomp.json"
+```
+
+`cocoon gen` を実行し、コンテナを作り直す。このプロファイルは、Chrome だけでなく
+コンテナのどのプロセスにもユーザー名前空間を作らせるので、カーネルの攻撃されうる
+範囲が広がる。`seccomp = "unconfined"` でも起動するが、システムコールの制限が全部
+外れるので勧めない。ファイルは作った時点の Docker の既定の写しなので、Docker を
+上げたら作り直す。
+
+どちらの方法も、AppArmor の無いホストの Docker 29.10 で確かめた。
 
 ## トラブルシューティング
 
@@ -531,8 +582,8 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 - **volume パスが拒否される** — `[install].volumes` のエントリは
   `^/home/\$\{USERNAME\}/[^/]+$` に一致する必要がある。
   `/home/${USERNAME}/` 直下の単一セグメントのみ可で、ネストパスは不可。
-  ネストが要るなら install スクリプト側で `mkdir -p $HOME/.cache/foo/bar`
-  のように作る。
+  ネストが要るなら、ユーザーで走るスクリプト（`requires_root = true` なら
+  `install_user.sh`）で `mkdir -p $HOME/.cache/foo/bar` のように作る。
 
 ## 関連ドキュメント
 

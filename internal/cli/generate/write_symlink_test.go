@@ -38,7 +38,7 @@ func TestWriteArtifacts_ReplacesSymlink(t *testing.T) {
 		outside: {"mine\n", 0o600},
 		script:  {"generated\n", 0o755},
 	} {
-		got, err := os.ReadFile(path) //nolint:gosec // tmp under t.TempDir
+		got, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}

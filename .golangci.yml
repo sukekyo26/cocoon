@@ -67,8 +67,14 @@ linters:
     - testpackage
     # logging
     - sloglint
+    # nolint hygiene
+    - nolintlint
 
   settings:
+    nolintlint:
+      allow-unused: false
+      require-specific: true
+      require-explanation: true
     errcheck:
       check-type-assertions: true
       check-blank: true

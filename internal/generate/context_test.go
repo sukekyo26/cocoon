@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
@@ -541,6 +543,40 @@ func TestEffectivePluginVersions_LockEmptyChecksumKeepsManual(t *testing.T) {
 	eff := c.EffectivePluginVersions()
 	if eff["codex"].ChecksumAmd64 == nil || *eff["codex"].ChecksumAmd64 != manual {
 		t.Errorf("manual checksum was wiped by an empty lock checksum: %v", eff["codex"].ChecksumAmd64)
+	}
+}
+
+// TestEffectivePluginVersions_ManualChecksumWins pins that a [plugins.options]
+// checksum wins over the locked one for its architecture only, and for both on a
+// plugin that shares its checksum.
+func TestEffectivePluginVersions_ManualChecksumWins(t *testing.T) {
+	t.Parallel()
+	shared := true
+	manual := "manual"
+	cases := []struct {
+		name         string
+		plugin       *plugin.Plugin
+		amd64, arm64 *string
+	}{
+		{name: "per_arch", plugin: &plugin.Plugin{}, amd64: &manual, arm64: ptr("locked-arm64")},
+		{name: "shared", plugin: &plugin.Plugin{Version: plugin.Version{SharedChecksum: &shared}}, amd64: &manual},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := &generate.WorkspaceContext{
+				WS: &config.Workspace{Plugins: config.PluginsSpec{
+					Versions: map[string]config.PluginVersionOverride{"a": {Spec: "=1", Pin: "1", ChecksumAmd64: &manual}},
+				}},
+				Plugins: map[string]*plugin.Plugin{"a": tc.plugin},
+				Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{
+					{ID: "a", Requested: "=1", Version: "1", ChecksumAMD64: "locked-amd64", ChecksumARM64: "locked-arm64"},
+				}},
+			}
+			got := c.EffectivePluginVersions()["a"]
+			require.Equal(t, tc.amd64, got.ChecksumAmd64)
+			require.Equal(t, tc.arm64, got.ChecksumArm64)
+		})
 	}
 }
 
