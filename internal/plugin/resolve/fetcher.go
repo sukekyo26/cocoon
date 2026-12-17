@@ -18,8 +18,33 @@ import (
 var ErrHTTPStatus = errors.New("resolve: unexpected http status")
 
 // ErrNotFound is the ErrHTTPStatus of a 404 or 410: the file does not exist, as
-// opposed to a server that fails or refuses to answer. The text stays the same.
+// opposed to a server that fails or refuses to answer.
 var ErrNotFound = fmt.Errorf("%w", ErrHTTPStatus)
+
+// StatusError is a non-2xx response. It is ErrHTTPStatus, and ErrNotFound for a
+// 404 or 410.
+type StatusError struct {
+	Code   int
+	Status string // "404 Not Found"
+	URL    string // as requested, before any redirect
+	// TokenSent reports whether GITHUB_TOKEN was sent with the request.
+	TokenSent bool
+}
+
+// Error renders the status and the URL.
+func (e *StatusError) Error() string { return e.Status + ": " + e.URL }
+
+// Unwrap returns the sentinel of the status.
+func (e *StatusError) Unwrap() error {
+	if e.Code == http.StatusNotFound || e.Code == http.StatusGone {
+		return ErrNotFound
+	}
+	return ErrHTTPStatus
+}
+
+// FromGitHubAPI reports whether the request went to api.github.com, the only
+// host that counts requests against GITHUB_TOKEN.
+func (e *StatusError) FromGitHubAPI() bool { return strings.HasPrefix(e.URL, githubAPI) }
 
 // ErrBodyTooLarge is returned when a response exceeds maxBody. Get reads
 // maxBody+1 bytes and checks the length so an oversized or misconfigured
@@ -44,6 +69,7 @@ const (
 	// request with no User-Agent (403), so relying on the implicit Go default
 	// is fragile; send a stable, identifying string on every request.
 	userAgent = "cocoon (+https://github.com/sukekyo26/cocoon)"
+	githubAPI = "https://api.github.com/"
 )
 
 // identity asks for the file itself. Some servers (dl.google.com) gzip a file
@@ -53,7 +79,7 @@ const (
 const identity = "identity"
 
 // Fetcher performs HTTP requests. Tests inject a fake so the resolver runs with
-// zero network.
+// zero network. An error names the URL once; callers do not add it.
 type Fetcher interface {
 	// Get returns the 2xx response body, which is small.
 	Get(ctx context.Context, url string) ([]byte, error)
@@ -77,8 +103,8 @@ type HTTPFetcher struct {
 	StallTimeout time.Duration
 }
 
-// Get issues the request and returns the body, wrapping a non-2xx status in
-// ErrHTTPStatus and any transport error with the URL for context.
+// Get issues the request and returns the body. A non-2xx status is a
+// StatusError, a transport error a *url.Error.
 func (f HTTPFetcher) Get(ctx context.Context, url string) ([]byte, error) {
 	ctx, cancel := withDefaultTimeout(ctx)
 	defer cancel()
@@ -129,27 +155,25 @@ func (f HTTPFetcher) do(ctx context.Context, method, url, acceptEncoding string)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, url, nil)
 	if err != nil {
-		return nil, fmt.Errorf("build request %s: %w", url, err)
+		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/vnd.github+json, */*")
 	if acceptEncoding != "" {
 		req.Header.Set("Accept-Encoding", acceptEncoding)
 	}
-	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" && strings.HasPrefix(url, "https://api.github.com/") {
+	tok := os.Getenv("GITHUB_TOKEN")
+	sendToken := tok != "" && strings.HasPrefix(url, githubAPI)
+	if sendToken {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%s %s: %w", strings.ToLower(method), url, err)
+		return nil, err //nolint:wrapcheck // a *url.Error, which names the method and the URL
 	}
 	if resp.StatusCode/100 != 2 {
 		_ = resp.Body.Close()
-		kind := ErrHTTPStatus
-		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
-			kind = ErrNotFound
-		}
-		return nil, fmt.Errorf("%w: %s for %s", kind, resp.Status, url)
+		return nil, &StatusError{Code: resp.StatusCode, Status: resp.Status, URL: url, TokenSent: sendToken}
 	}
 	return resp, nil
 }
@@ -167,21 +191,21 @@ func (f HTTPFetcher) SHA256(ctx context.Context, url string) (string, error) {
 	defer timer.Stop()
 	resp, err := f.do(ctx, http.MethodGet, url, identity)
 	if err != nil {
-		return "", stalled(ctx, err)
+		return "", stalled(ctx, url, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	h := sha256.New()
 	if _, err := io.Copy(h, &resettingReader{r: resp.Body, timer: timer, stall: stall}); err != nil {
-		return "", stalled(ctx, fmt.Errorf("read body %s: %w", url, err))
+		return "", stalled(ctx, url, fmt.Errorf("read body %s: %w", url, err))
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // stalled names ErrStalled as the cause of err when the stall timer ended the
 // request, which by itself reads "context canceled".
-func stalled(ctx context.Context, err error) error {
+func stalled(ctx context.Context, url string, err error) error {
 	if cause := context.Cause(ctx); errors.Is(cause, ErrStalled) {
-		return cause //nolint:wrapcheck // the sentinel itself
+		return fmt.Errorf("%w: %s", cause, url)
 	}
 	return err
 }

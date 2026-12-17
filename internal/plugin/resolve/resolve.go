@@ -43,6 +43,55 @@ var (
 	ErrEmptyVersion = errors.New("resolve: upstream returned an empty version")
 )
 
+// Error is why one plugin could not be resolved.
+type Error struct {
+	ID   string
+	Arch string // "" when the failure is not of one architecture
+	// VersionMissing reports that the upstream has no such version, or not the
+	// file asked for it: the list has no entry, or the URL of a file that depends
+	// on the version does not exist. It is never set for the search of the latest.
+	VersionMissing bool
+	Err            error
+}
+
+// Error renders "<subject>: <reason>".
+func (e *Error) Error() string { return e.Subject() + ": " + e.Err.Error() }
+
+// Unwrap returns the reason.
+func (e *Error) Unwrap() error { return e.Err }
+
+// Subject names what failed: the plugin id, with "/<arch>" when there is one.
+func (e *Error) Subject() string {
+	if e.Arch == "" {
+		return e.ID
+	}
+	return e.ID + "/" + e.Arch
+}
+
+// checksumError is the Error of a failure to learn a checksum of req's version.
+func checksumError(req Request, arch string, err error) error {
+	missing := errors.Is(err, ErrNotListed) || (errors.Is(err, ErrNotFound) && checksumURLHasVersion(req.Source))
+	return &Error{ID: req.ID, Arch: arch, VersionMissing: missing, Err: err}
+}
+
+// checksumURLHasVersion reports whether the URL asked for a checksum depends on
+// the version, so that its absence says something about the version.
+func checksumURLHasVersion(src *plugin.VersionSource) bool {
+	switch src.Checksum.Type {
+	case plugin.ChecksumGitHubAsset: // asks for the release of the version's tag
+		return true
+	case plugin.ChecksumSidecar, plugin.ChecksumDownload:
+		return hasVersionPlaceholder(src.Checksum.AssetURL)
+	case plugin.ChecksumShasumsFile:
+		return hasVersionPlaceholder(src.Checksum.ManifestURL)
+	default:
+		return false
+	}
+}
+
+// hasVersionPlaceholder matches every version placeholder of expand.
+func hasVersionPlaceholder(tmpl string) bool { return strings.Contains(tmpl, "${version") }
+
 var rxSha256 = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 // Resolved is the outcome for one plugin: a concrete version plus per-arch
@@ -112,12 +161,11 @@ func New(fetch Fetcher) *Resolver {
 	return &Resolver{fetch: fetch, releases: map[string]githubRelease{}}
 }
 
-// get wraps the injected Fetcher so callers return its error directly while
-// still attaching the URL for context (and satisfying the wrap-once contract).
+// get asks the injected Fetcher, whose error already names the URL.
 func (r *Resolver) get(ctx context.Context, rawURL string) ([]byte, error) {
 	body, err := r.fetch.Get(ctx, rawURL)
 	if err != nil {
-		return nil, fmt.Errorf("fetch %s: %w", rawURL, err)
+		return nil, err //nolint:wrapcheck // see above
 	}
 	return body, nil
 }
@@ -128,16 +176,16 @@ func (r *Resolver) get(ctx context.Context, rawURL string) ([]byte, error) {
 // source's checksum kind is "none" (or the plugin has no source). An arch the
 // upstream lists without a checksum takes the one in req.Computed, else is
 // downloaded when req.Download, else is in Unavailable. Failing to ask the
-// upstream is an error, never "no checksum".
+// upstream is an error, never "no checksum". Every error is an *Error.
 func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	version := req.Version
 	if req.IsLatest {
 		if !req.Source.ResolvesLatest() {
-			return Resolved{}, fmt.Errorf("%s: %w", req.ID, ErrLatestUnsupported)
+			return Resolved{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: ErrLatestUnsupported}
 		}
 		v, err := r.resolveLatest(ctx, req.Source.Latest)
 		if err != nil {
-			return Resolved{}, fmt.Errorf("%s: %w", req.ID, err)
+			return Resolved{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: err}
 		}
 		version = v
 	} else if req.Source != nil {
@@ -154,7 +202,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	for _, arch := range req.Arches {
 		art, err := r.resolveChecksum(ctx, req.Source, version, arch)
 		if err != nil {
-			return Resolved{}, fmt.Errorf("%s/%s: %w", req.ID, arch, err)
+			return Resolved{}, checksumError(req, arch, err)
 		}
 		if art.sum != "" {
 			res.setChecksum(arch, art.sum)
@@ -184,7 +232,7 @@ func (r *Resolver) fillMissing(ctx context.Context, req Request, missing map[str
 	arches := slices.Sorted(maps.Keys(missing))
 	bytes, err := r.downloadSize(ctx, missing)
 	if err != nil {
-		return fmt.Errorf("%s: %w", req.ID, err)
+		return checksumError(req, "", err)
 	}
 	if !req.Download {
 		res.Unavailable, res.UnavailableBytes = arches, bytes
@@ -199,7 +247,7 @@ func (r *Resolver) fillMissing(ctx context.Context, req Request, missing map[str
 		if sums[fileURL] == "" {
 			sum, err := r.fetch.SHA256(ctx, fileURL)
 			if err != nil {
-				return fmt.Errorf("%s/%s: download %s: %w", req.ID, arch, fileURL, err)
+				return checksumError(req, arch, err)
 			}
 			sums[fileURL] = sum
 		}
@@ -229,7 +277,7 @@ func (r *Resolver) downloadSize(ctx context.Context, missing map[string]artifact
 				return 0, fmt.Errorf("size of %s: %w", fileURL, ctx.Err())
 			}
 			if errors.Is(err, ErrNotFound) {
-				return 0, fmt.Errorf("size of %s: %w", fileURL, err)
+				return 0, err //nolint:wrapcheck // the Fetcher's error names the URL
 			}
 			unknown = unknown || err != nil
 		}
@@ -452,8 +500,7 @@ func (r *Resolver) checksumJSONList(
 	}
 	if entry == nil {
 		return "", fmt.Errorf(
-			"%w: %s has no %q for %s: check the version in [plugins].enable, or write the checksum in [plugins.options]",
-			ErrNotListed, c.ManifestURL, version, arch)
+			"%w: %s has no %q for %s", ErrNotListed, c.ManifestURL, version, arch)
 	}
 	listed, _ := entry[c.ChecksumField].(string) //nolint:errcheck // "" fails validateHash
 	sum, err := validateHash(listed)

@@ -511,6 +511,7 @@ func TestResolve_DownloadErrors(t *testing.T) {
 	req.Download = false
 	_, err = resolve.New(mapFetcher{}).Resolve(ctx, req)
 	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorContains(t, err, "https://dl.test/x")
 
 	req.IsLatest = true
 	_, err = resolve.New(mapFetcher{}).Resolve(t.Context(), req)
@@ -775,6 +776,7 @@ func TestHTTPFetcher_SHA256(t *testing.T) {
 	f.StallTimeout = 50 * time.Millisecond
 	_, err = f.SHA256(t.Context(), srv.URL+"/stall")
 	require.ErrorIs(t, err, resolve.ErrStalled)
+	require.ErrorContains(t, err, srv.URL+"/stall")
 	f.StallTimeout = 300 * time.Millisecond
 	got, err = f.SHA256(t.Context(), srv.URL+"/slow")
 	require.NoError(t, err)
