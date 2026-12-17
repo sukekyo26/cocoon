@@ -38,6 +38,15 @@ var studioList = `{"content": {"version": "427", "item": [
 	{"version": "2025.2.3.9", "channel": "Release", "download": [
 		{"link": "https://edgedl.me.gvt1.com/android/studio/ide-zips/2025.2.3.9/android-studio-2025.2.3.9-linux.tar.gz", "checksum": "e"}]}]}}`
 
+// studioSquid is a release newer than those of studioList.
+var studioSquid = `{"version": "2027.1.1.1", "channel": "Release", "download": [
+	{"link": "https://edgedl.me.gvt1.com/android/studio/ide-zips/2027.1.1.1/android-studio-squid1-linux.tar.gz", "checksum": "` + studioSumNew + `"}]}`
+
+// studioListWith is studioList with another member beside its releases.
+func studioListWith(member string) string {
+	return strings.Replace(studioList, `"version": "427"`, `"version": "427", `+member, 1)
+}
+
 var errUnreachable = errors.New("unreachable")
 
 // listFetcher serves one body, "" being a list that cannot be fetched.
@@ -103,6 +112,12 @@ func TestAndroidStudioLatestMatchesLock(t *testing.T) {
 	for _, tc := range []struct{ name, list, want string }{
 		{"newest_stable", studioList, "2026.2.2.11-rabbit2-patch3"},
 		{"preview_with_an_odd_version", strings.Replace(studioList, `"version": "2026.3.1.7"`, `"version": "next"`, 1), "2026.2.2.11-rabbit2-patch3"},
+		{"release_elsewhere", studioListWith(`"extra": {"deeper": [` + studioSquid + `]}`), "2027.1.1.1-squid1"},
+		{"release_inside_a_release", strings.Replace(studioList, `"channel": "RC",`, `"channel": "RC", "next": `+studioSquid+`,`, 1), "2027.1.1.1-squid1"},
+		{"item_without_a_version", strings.Replace(studioList, `"version": "2025.2.3.9", `, "", 1), "2026.2.2.11-rabbit2-patch3"},
+		{"old_release_without_files", studioListWith(`"old": {"version": "1.0", "channel": "Release", "download": null}`), "2026.2.2.11-rabbit2-patch3"},
+		{"null_links", strings.ReplaceAll(studioListWith(`"old": {"version": "1.0", "channel": "Release", "download": [{"link": null}]}`),
+			`"download": [`, `"download": [{"link": null}, {"link": 1}, null, `), "2026.2.2.11-rabbit2-patch3"},
 		{"unreachable", "", ""},
 		{"not_json", "<html></html>", ""},
 		{"no_releases", `{"content": {"version": "427", "item": []}}`, ""},
@@ -152,6 +167,7 @@ func TestAndroidStudioPinnedInstall(t *testing.T) {
 	}{
 		{"locked", "", pin, sum, studioDownload("2026.2.2.9", "rabbit2-patch1", sum), "", false},
 		{"older_release", studioList, pin, "", studioDownload("2026.2.2.9", "rabbit2-patch1", studioSumOld), "", true},
+		{"another_release_without_files", studioListWith(`"old": [{"download": null}, {"download": [{"link": null}]}]`), pin, "", studioDownload("2026.2.2.9", "rabbit2-patch1", studioSumOld), "", true},
 		{"checksum_without_a_pin", studioList, "", sum, studioDownload("2026.2.2.11", "rabbit2-patch3", sum), "", true},
 		{"not_listed", studioList, "2026.2.2.9-rabbit9", "", "", "lists no SHA-256 for android-studio-rabbit9", true},
 		{"unreachable", "", pin, "", "", "the download failed", true},

@@ -450,7 +450,6 @@ func listedReleases(node any, l plugin.LatestSpec) []map[string]any {
 			if c, ok := channel.(string); ok && slices.Contains(l.Channels, c) {
 				found = append(found, n)
 			}
-			return found
 		}
 		for _, child := range n {
 			found = append(found, listedReleases(child, l)...)

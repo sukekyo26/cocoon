@@ -27,9 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Change the `android-studio` plugin to find the latest version and the SHA-256 in
   the list of releases that JetBrains publishes, not on Google's download page. A
-  build without a lock can now install any release in the list; a new release is
-  there some hours later, and until then a pin of it needs `checksum_amd64`. The
-  plugin now also installs `jq`.
+  build without a lock no longer stops on a pin of an older release. A new release
+  is in the list some hours later; until then a pin of it needs `checksum_amd64`.
+  The plugin now also installs `jq`.
 
 - Change the error of `cocoon lock` when a request to the upstream fails, to say
   what to do, also in Japanese. A version the upstream does not have: check the

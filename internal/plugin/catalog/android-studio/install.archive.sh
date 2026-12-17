@@ -39,14 +39,15 @@ if [ -z "$PIN" ]; then
   # on an empty input, so the output is checked too.
   PIN=$(jq -r '
     def numbers: split(".") | map(tonumber);
-    [.content.item[] | select(.channel == "Release" or .channel == "Patch")]
+    [.. | objects | select(has("version") and has("channel"))
+      | select(.channel == "Release" or .channel == "Patch")]
     | if all(.[]; .version | type == "string" and test("^[0-9]+(\\.[0-9]+)*$")) then .
       else error("a version is not dotted numbers") end
     | (map(.version | numbers) | max) as $newest
     | map(select((.version | numbers) == $newest))
     | if length == 1 then .[0] else error("no single newest stable release") end
     | .version as $version
-    | [.download[].link
+    | [.. | objects | .link | strings
         | capture("/ide-zips/(?<version>[0-9.]+)/android-studio-(?<codename>[a-z0-9-]+)-linux\\.tar\\.gz$")
         | select(.version == $version) | .codename][0]
     | if . then "\($version)-\(.)" else error("no Linux tarball for \($version)") end
@@ -71,7 +72,7 @@ URL="https://dl.google.com/android/studio/ide-zips/${VERSION}/${TARBALL}"
 # Stop before the ~1.5 GB download rather than install unverified.
 if [ -z "$CHECKSUM" ]; then
   CHECKSUM=$(jq -r --arg path "/ide-zips/${VERSION}/${TARBALL}" \
-    '[.content.item[].download[] | select(.link | endswith($path)) | .checksum][0] // "none"' <<<"$LIST") || CHECKSUM=""
+    '[.. | objects | select(.link | strings | endswith($path)) | .checksum][0] // "none"' <<<"$LIST") || CHECKSUM=""
   [ -n "$CHECKSUM" ] || stop_at_list "its format may have changed"
   if ! grep -qE '^[0-9a-f]{64}$' <<<"$CHECKSUM"; then
     echo "ERROR: cannot verify Android Studio ${PIN}: ${LIST_URL}" >&2
