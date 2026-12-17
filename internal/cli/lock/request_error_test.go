@@ -76,6 +76,14 @@ func TestLock_RequestErrors(t *testing.T) {
 		require.Contains(t, out, "shasums-file")
 		return out
 	}
+	// missingFile is for a source whose 404 says that the release or the file does
+	// not exist, missing for one whose checksum alone may.
+	missingFile := func(subject, pin string) map[i18n.Lang]string {
+		return map[i18n.Lang]string{
+			i18n.LangEN: subject + ": version " + pin + " was not found upstream. Check the version in [plugins].enable: ",
+			i18n.LangJA: subject + ": 版 " + pin + " が上流に見つかりません。[plugins].enable の版を確かめてください: ",
+		}
+	}
 	missing := func(subject, pin string) map[i18n.Lang]string {
 		return map[i18n.Lang]string{
 			i18n.LangEN: subject + ": version " + pin + " was not found upstream. Check the version in [plugins].enable. " +
@@ -109,13 +117,13 @@ func TestLock_RequestErrors(t *testing.T) {
 		want                        map[i18n.Lang]string
 	}{
 		// "v9" pins that the version is shown as written, without strip_prefix applied.
-		{"pin_github_asset", "demo=v9", asset, "", nil, nil, demoReleases + "tags/v9", missing("demo/amd64", "v9")},
+		{"pin_github_asset", "demo=v9", asset, "", nil, nil, demoReleases + "tags/v9", missingFile("demo/amd64", "v9")},
 		{"pin_sidecar", "demo=9", sidecar, "", nil, nil, "https://dl.acme.test/demo-9-amd64.bin.sha256", missing("demo/amd64", "9")},
 		{"pin_shasums", "demo=9", shasums(sums + "-${version}"), "", nil, nil, sums + "-9", missing("demo/amd64", "9")},
-		{"pin_download", "android-sdk=1", "", "", nil, nil, zip1, missing("android-sdk", "1")},
-		{"pin_gone", "demo=9", asset, "", nil, upstream{"GET " + demoReleases + "tags/v9": 410}, demoReleases + "tags/v9", missing("demo/amd64", "9")},
-		{"pin_download_head_refused", "android-sdk=1", "", "", []string{"--download"}, upstream{"HEAD " + zip1: 403}, zip1, missing("android-sdk/amd64", "1")},
-		{"pin_download_head_not_allowed", "android-sdk=1", "", "", []string{"--download"}, upstream{"HEAD " + zip1: 405}, zip1, missing("android-sdk/amd64", "1")},
+		{"pin_download", "android-sdk=1", "", "", nil, nil, zip1, missingFile("android-sdk", "1")},
+		{"pin_gone", "demo=9", asset, "", nil, upstream{"GET " + demoReleases + "tags/v9": 410}, demoReleases + "tags/v9", missingFile("demo/amd64", "9")},
+		{"pin_download_head_refused", "android-sdk=1", "", "", []string{"--download"}, upstream{"HEAD " + zip1: 403}, zip1, missingFile("android-sdk/amd64", "1")},
+		{"pin_download_head_not_allowed", "android-sdk=1", "", "", []string{"--download"}, upstream{"HEAD " + zip1: 405}, zip1, missingFile("android-sdk/amd64", "1")},
 
 		{"url_without_version", "demo=9", shasums(sums), "", nil, nil, sums, failed("demo/amd64", "404 Not Found")},
 		{"list_gone", "zig=9", "", "", nil, nil, jsonListPlugins[2].list, failed("zig/amd64", "404 Not Found")},
@@ -158,7 +166,7 @@ func TestLock_RequestErrors(t *testing.T) {
 }
 
 // TestLock_VersionNotListed pins that a version a list lacks gets the same
-// advice as one whose file does not exist.
+// advice as one whose checksum file does not exist.
 //
 //nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_VersionNotListed(t *testing.T) {
@@ -168,8 +176,8 @@ func TestLock_VersionNotListed(t *testing.T) {
 			swapFetcher(t, &countingFetcher{bodies: map[string]string{tc.list: tc.body}})
 			_, err := runLockCmd(t)
 			requireFailure(t, err, tc.list, map[i18n.Lang]string{
-				i18n.LangEN: tc.id + "/amd64: version 9.9.9-none was not found upstream. Check the version",
-				i18n.LangJA: tc.id + "/amd64: 版 9.9.9-none が上流に見つかりません。",
+				i18n.LangEN: tc.id + "/amd64: version 9.9.9-none was not found upstream. Check the version in [plugins].enable. If it is right, ",
+				i18n.LangJA: tc.id + "/amd64: 版 9.9.9-none が上流に見つかりません。[plugins].enable の版を確かめてください。版が正しければ、",
 			})
 		})
 	}
@@ -190,6 +198,26 @@ func TestLock_LockedLatestGone(t *testing.T) {
 	requireFailure(t, err, demoReleases+"tags/v1.2.3", map[i18n.Lang]string{
 		i18n.LangEN: "demo/amd64: the checksum of version 1.2.3, the one in the lock file, was not found upstream. Run `cocoon lock --upgrade`",
 		i18n.LangJA: "demo/amd64: lock ファイルにある版 1.2.3 の checksum が上流に見つかりません。`cocoon lock --upgrade` で",
+	})
+	require.Equal(t, before, readFile(t, lockPath))
+}
+
+// TestLock_LockedPinGone pins that a pin asked for again is shown as written,
+// not as the lock has it, without its prefix.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_LockedPinGone(t *testing.T) {
+	lockPath := seedProject(t, `"demo=v1.2.3"`, map[string]string{"demo": githubAssetPluginTOML(t)})
+	swapFetcher(t, undigestedFetcher())
+	_, err := runLockCmd(t)
+	require.NoError(t, err)
+	require.Equal(t, "1.2.3", demoEntry(t, lockPath).Version)
+	before := readFile(t, lockPath)
+	swapFetcher(t, upstreamFetcher(nil))
+	_, err = runLockCmd(t, "--download")
+	requireFailure(t, err, demoReleases+"tags/v1.2.3", map[i18n.Lang]string{
+		i18n.LangEN: "demo/amd64: version v1.2.3 was not found upstream.",
+		i18n.LangJA: "demo/amd64: 版 v1.2.3 が上流に見つかりません。",
 	})
 	require.Equal(t, before, readFile(t, lockPath))
 }
