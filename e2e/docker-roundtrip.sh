@@ -179,7 +179,7 @@ pin_entries=(
   starship=1.21.1
   terraform=1.10.5
   uv=0.5.7
-  zig=0.13.0
+  zig=0.17.1
 )
 
 # join_csv prints its args as a single comma-separated string.
