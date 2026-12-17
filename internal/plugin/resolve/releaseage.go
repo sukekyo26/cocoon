@@ -266,6 +266,9 @@ var rxNumericVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
 // "<number>-<codename>" it compares the numbers. With only one of them, such as a
 // prerelease and a release, it is false, as for any other version that is not
 // dotted numbers: they have no order known here.
+// LIMIT: an android-studio preview has a codename too, so one pinned by hand stays
+// in the lock after going back to "latest" while its number is above the version
+// chosen. If that bothers anyone, keep only a version of the list's channels.
 func Newer(a, b string) bool {
 	numberA, _, okA := strings.Cut(a, "-")
 	numberB, _, okB := strings.Cut(b, "-")
