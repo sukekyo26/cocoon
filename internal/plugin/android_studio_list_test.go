@@ -105,6 +105,9 @@ func studioDownload(version, codename, sum string) string {
 // TestAndroidStudioLatestMatchesLock pins that a build without a lock installs
 // what cocoon lock records from the same list, and stops where it stops. The
 // choice is written twice, in Go and in the script, which cannot run cocoon.
+// LIMIT: only the script stops on an older release whose version is not dotted
+// numbers, such as "v1.2+hotfix.3". The list has none; if it gets one, let the
+// script ignore it too.
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestAndroidStudioLatestMatchesLock(t *testing.T) {

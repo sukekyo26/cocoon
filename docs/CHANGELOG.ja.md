@@ -27,8 +27,8 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
-- **BREAKING**: `cocoon lock` が、今まで飛ばしていた `latest` の `android-studio` を
-  記録するよう変更。これが無い `cocoon.lock` では `cocoon gen` が止まるので、
+- **BREAKING**: `cocoon lock` が、今まで飛ばしていた `latest` の `android-studio` と
+  `flutter` を記録するよう変更。これらが無い `cocoon.lock` では `cocoon gen` が止まるので、
   `cocoon lock` を 1 回実行する。`cocoon lock --upgrade` でも最新に上がる。リリースの
   一覧につながらないときは、飛ばさずに `cocoon lock` が止まる。
 

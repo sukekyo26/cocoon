@@ -423,10 +423,10 @@ enable = [
 利用可能なプラグイン一覧は `cocoon plugin list` で確認できます (埋め込み + ユーザー / プロジェクト上書き含む)。
 
 一部のプラグインは上流が machine-readable な「latest」を公開していません
-（`aws-cli` / `android-sdk` / `flutter` / `zig` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
+（`aws-cli` / `android-sdk` / `zig` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
 `latest` のままだと `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
-`"flutter=3.44.1"`）。
+`"aws-cli=2.34.48"`）。
 
 > **移行メモ。** 旧 `[plugins.versions]` セクションは **削除** されました。残っている
 > 設定ファイルはロード時に拒否され、pin を `enable` 配列へ移すヒントが出ます。
@@ -602,7 +602,7 @@ GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎる�
 - 日付は上流が示すものです。GitHub のリリース・`go`・`dart` では、公開の後に差し替えたファイルは新しい
   ものとして数えます。`kubectl`・`terraform`・`session-manager-plugin`・`cocoon` は別の
   場所から落とし、見るのは GitHub のリリースの日付だけなので、その場所での差し替えには
-  気付けません。`android-studio` は版・日付・checksum を 1 つの一覧から読むので、その中身が
+  気付けません。`android-studio` と `flutter` は版・日付・checksum を 1 つの一覧から読むので、その中身が
   後から変わっても気付けません。
 
 ---

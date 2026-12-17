@@ -424,10 +424,10 @@ enable = [
 Run `cocoon plugin list` to see every available plugin (embedded + user / project overlays).
 
 A few plugins' upstreams expose no machine-readable "latest" (`aws-cli`,
-`android-sdk`, `flutter`, `zig` — see [`cocoon lock`](commands.md#sourceless-plugins));
+`android-sdk`, `zig` — see [`cocoon lock`](commands.md#sourceless-plugins));
 `cocoon lock` skips these on `latest` (the build then resolves the latest
 non-reproducibly), so pin an exact version in the `enable` array (e.g.
-`"flutter=3.44.1"`) when you need a reproducible build.
+`"aws-cli=2.34.48"`) when you need a reproducible build.
 
 > **Migration note.** The old `[plugins.versions]` section was **removed**. A
 > the config file that still has it is rejected at load with a hint to move
@@ -613,8 +613,8 @@ What it does not cover:
 - Dates are what the upstream says. For GitHub releases, `go` and `dart`, a file replaced
   after the release counts as new. `kubectl`, `terraform`, `session-manager-plugin` and
   `cocoon` are downloaded from elsewhere, and only their GitHub release is checked,
-  so a file replaced there is not noticed. Nor is a changed entry in the list
-  `android-studio` reads its versions, dates and checksums from.
+  so a file replaced there is not noticed. Nor is a changed entry in the lists
+  `android-studio` and `flutter` read their versions, dates and checksums from.
 
 ---
 

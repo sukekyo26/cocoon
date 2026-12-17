@@ -355,11 +355,13 @@ versioned プラグインは次の契約を守る:
     の形の pin のために `${version_before_dash}` と `${version_after_dash}` も使える。
     一覧に無い版では `cocoon lock` が止まる。
     この checksum があれば、`[version.source.latest]` も `type = "json-list"` に
-    できる（`android-studio`）。同じ一覧で `version_field` と `channel_field` の両方を
+    できる（`android-studio`・`flutter`）。同じ一覧で `version_field` と `channel_field` の両方を
     持つオブジェクトのうち、channel が `channels` にある中で番号がいちばん大きい版を選び、
     コードネームは `asset_paths` に合うファイルの名前から取る。このとき `asset_paths` は、
     `${arch}` を含まないもの 1 つだけにする。その版を読めなければ、古い版を lock せずに
-    `cocoon lock` が止まる。版の公開日を `December 7, 2026` の形で持つ欄の名前を
+    `cocoon lock` が止まる。`v1.12.13+hotfix.9` のような、数字とドットだけでない版は
+    選ばない。番号がいちばん大きい版より小さければ無視し、そうでなければ `cocoon lock` が
+    止まる。版の公開日を `December 7, 2026` か `2026-12-10T23:52:27Z` の形で持つ欄の名前を
     `date_field` に書けば、
     [`min_release_age_days`](configuration.ja.md#min_release_age_days) も使える。
     `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを

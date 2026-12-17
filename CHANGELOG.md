@@ -28,10 +28,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **BREAKING**: Change `cocoon lock` to record the latest `android-studio`, which it
-  skipped until now. `cocoon gen` stops on a `cocoon.lock` without it: run
-  `cocoon lock` once. `cocoon lock --upgrade` moves it to the latest too. When the
-  list of releases cannot be reached, `cocoon lock` stops instead of skipping it.
+- **BREAKING**: Change `cocoon lock` to record the latest `android-studio` and
+  `flutter`, which it skipped until now. `cocoon gen` stops on a `cocoon.lock`
+  without them: run `cocoon lock` once. `cocoon lock --upgrade` moves them to the
+  latest too. When the list of releases cannot be reached, `cocoon lock` stops
+  instead of skipping them.
 
 - Change the `android-studio` plugin to find the latest version and the SHA-256 in
   the list of releases that JetBrains publishes, not on Google's download page. A

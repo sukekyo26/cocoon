@@ -386,6 +386,37 @@ func TestPickLatest_JSONList(t *testing.T) {
 	}
 }
 
+// TestPickLatest_JSONListTime pins that a date with a time counts from that time,
+// not from the end of its day, and that a version of another form is never chosen.
+func TestPickLatest_JSONListTime(t *testing.T) {
+	t.Parallel()
+	entry := func(version, date string) string {
+		return fmt.Sprintf(`{"channel": "stable", "version": %q, "release_date": %q, "archive": "stable/linux/flutter_linux_%s-stable.tar.xz", "sha256": %q}`,
+			version, date, version, digest(1))
+	}
+	older := entry("3.50.2", "2026-12-05T00:07:12.852735Z")
+	for _, tc := range []struct {
+		name, date, older, want string
+	}{
+		{"exactly 7 days", "2026-12-10T12:00:00.000000Z", older, "3.50.3"},
+		{"1 µs short", "2026-12-10T12:00:00.000001Z", older, "3.50.2"},
+		{"no fraction", "2026-12-10T12:00:00Z", older, "3.50.3"},
+		{"another offset, 7 days", "2026-12-10T21:00:00+09:00", older, "3.50.3"},
+		{"another offset, short", "2026-12-10T11:00:00-02:00", older, "3.50.2"},
+		{"only another form is old enough", "2026-12-16T00:00:00Z", entry("v1.12.13+hotfix.9", "2020-04-17T00:00:00.000000Z"), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			list := "[" + entry("3.50.3", tc.date) + "," + tc.older + "]"
+			got, err := pick(t, flutterLatest(), countGets{mapFetcher{bodies: map[string]string{listURL: list}}, map[string]int{}})
+			require.NoError(t, err)
+			require.Equal(t, "3.50.3", got.Latest.Version)
+			require.False(t, got.Latest.Published.IsZero())
+			require.Equal(t, tc.want, got.Version)
+		})
+	}
+}
+
 // TestPickLatest_ListedReleaseHasChecksum pins that the checksum of a version
 // taken from the list is read from that list, without another request.
 func TestPickLatest_ListedReleaseHasChecksum(t *testing.T) {

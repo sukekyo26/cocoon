@@ -107,7 +107,7 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `text` | `url` | `strip_prefix` | レスポンスの **1 行目** をバージョンとして読む |
 | `json-field` | `url`, `field = "dotted.path"` | `strip_prefix` | JSON を取得し dotted path のフィールドを読む |
 | `tab` | `url` | `lts_only` | Node の `dist/index.tab` 形式。`lts_only = true` で LTS のみ対象 |
-| `json-list` | `version_field`, `channel_field`, `channels` | `date_field` | `checksum`（`json-list` に限る）の一覧から、`channel_field` が `channels` のどれかである中で番号が最大の版を選ぶ。`asset_paths` は `${arch}` を含まないもの 1 つだけ。コードネームは `asset_paths` の `${version_after_dash}` の所から取る。`date_field` は公開日（`December 7, 2026` の形）の欄で、`[lockfile].min_release_age_days` が使う。catalog のプラグインでは contract test が求める |
+| `json-list` | `version_field`, `channel_field`, `channels` | `date_field` | `checksum`（`json-list` に限る）の一覧から、`channel_field` が `channels` のどれかである中で番号が最大の版を選ぶ。番号でない版（`v1.12.13+hotfix.9` など）は、最大より古いと分かれば無視し、分からなければ止まる。`asset_paths` は `${arch}` を含まないもの 1 つだけ。コードネームは `asset_paths` の `${version_after_dash}` の所から取る。`date_field` は公開日（`December 7, 2026` か `2026-12-10T23:52:27Z` の形）の欄で、`[lockfile].min_release_age_days` が使う。catalog のプラグインでは contract test が求める |
 
 ### `[version.source.releases]` — 版の公開日の取り先
 
@@ -231,8 +231,7 @@ type = "none"
 
 source なし（`[version.source]` を持てない上流）の参考: `aws-cli`（バージョン無し
 ダウンロード alias）/ `android-sdk`（checksum の取り先 `download` はあり、`[version.source.latest]`
-だけ無い。ビルド番号は SDK リポジトリの XML にあるが、それを読む型が無い）/ `flutter`
-（コミットハッシュをキーとするリリース）/ `zig`（`master` のみ）。これらは `cocoon lock`
+だけ無い。ビルド番号は SDK リポジトリの XML にあるが、それを読む型が無い）/ `zig`（`master` のみ）。これらは `cocoon lock`
 で `"latest"` がスキップされ（gen で installer が最新を解決、非再現）、install スクリプトは
 空 `$PIN` で最新を解決すること。再現可能にしたいなら `[plugins].enable` 配列にインライン
 （例: `"aws-cli=2.34.48"`）で厳密 pin する。
