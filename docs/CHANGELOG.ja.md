@@ -6,6 +6,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 削除
+
+- **BREAKING**: GitHub Pages のミラー（`https://sukekyo26.github.io/cocoon/`）と、
+  `install.sh` の `COCOON_PAGES_BASE` を削除。cocoon の配布元は GitHub Releases だけに
+  なる。この URL か変数を使っているなら、README の 1 つ目の方法でインストールする。
+  `cocoon` プラグインも GitHub Releases から取るようになる。有効にしているなら、cocoon を
+  上げて `cocoon gen` を実行する（`cocoon.lock` があるなら、先に `cocoon lock`）。
+  古い cocoon が作った、このプラグインを入れる Dockerfile は、ミラーが消えるとビルド
+  できなくなる。
+
 ## [0.21.0] - 2026-12-18
 
 ### 追加
