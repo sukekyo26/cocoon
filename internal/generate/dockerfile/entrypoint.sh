@@ -200,14 +200,14 @@ for stamp_file in "$user_home"/.image-sync/stamps/*; do
 done
 
 # join_gid GID adds the user to the group that has GID, creating host-<GID>
-# when no group has it. The name carries the GID because /etc/group outlives a
-# restart: one fixed name would clash once the host's GID changes.
+# when no group has it, and leaves the group's name in $group. The name carries
+# the GID because /etc/group outlives a restart: one fixed name would clash once
+# the host's GID changes.
 join_gid() {
-  local group
   group="$(getent group "$1" | cut -d: -f1 || true)"
   if [ -z "$group" ]; then
     group="host-$1"
-    groupadd -o -g "$1" "$group"
+    groupadd -o -g "$1" "$group" || return
   fi
   usermod -aG "$group" "$COCOON_USER"
 }
@@ -222,6 +222,41 @@ if [ -S /var/run/docker.sock ]; then
     join_gid "$sock_gid"
   fi
 fi
+
+# Device groups: COCOON_GROUP_DEVICES holds the paths of the group_add
+# "device:<path>" entries, joined with ":". The host's GIDs differ per machine,
+# so they are read here. A failure only warns: a container that never starts
+# cannot be entered to find the cause.
+IFS=':' read -ra _devices <<<"${COCOON_GROUP_DEVICES:-}"
+for p in "${_devices[@]}"; do
+  msg="docker-entrypoint.sh: group_add device:$p:"
+  if [ ! -c "$p" ] && [ ! -b "$p" ]; then
+    echo "$msg not a device node in the container, so no group was added. Name one node, such as /dev/dri/renderD128, not a directory." >&2
+    continue
+  fi
+  if ! gid="$(stat -Lc '%g' "$p")"; then
+    echo "$msg could not read its GID, so no group was added." >&2
+    continue
+  fi
+  # 0 is root's group; 65534 is what an id the user namespace does not map
+  # (rootless Docker) shows as. Joining either would not be about the device.
+  case "$gid" in
+    0 | 65534)
+      echo "$msg its GID is $gid, which is never added. If the user cannot open it, give the device a group of its own on the host (a udev rule) and recreate the container." >&2
+      continue
+      ;;
+  esac
+  case " $(id -G "$COCOON_USER") " in
+    *" $gid "*) continue ;;
+  esac
+  if ! join_gid "$gid"; then
+    echo "$msg could not add the user to GID $gid, so the device may not open." >&2
+    continue
+  fi
+  if [ "$group" != "host-$gid" ]; then
+    echo "$msg its GID $gid is the group $group in the container, so the user now also has what $group may do." >&2
+  fi
+done
 
 # Drop privileges and re-exec this script as the unprivileged user.
 if ! command -v setpriv >/dev/null 2>&1; then

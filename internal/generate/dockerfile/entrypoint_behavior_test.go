@@ -43,14 +43,14 @@ type entrypointRun struct {
 // the setpriv stub so `command -v setpriv` fails.
 func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil})
+	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil})
 }
 
 // runEntrypointAsUser runs the unprivileged re-entry (bare `id -u` reports
 // 1000) with HOME=home, so the image-sync loop copies real files.
 func runEntrypointAsUser(t *testing.T, home string) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil})
+	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil})
 }
 
 type entrypointOpts struct {
@@ -67,15 +67,25 @@ type entrypointOpts struct {
 	// loginEnvDir replaces /run/cocoon, where the root path saves the
 	// environment for login shells; empty means a new dir under t.TempDir().
 	loginEnvDir string
-	// dockerSock mounts a fake docker socket; nil means none.
-	dockerSock *fakeDockerSock
+	// groups fakes the socket, the devices' GIDs and /etc/group; nil means no
+	// socket and an /etc/group without groups.
+	groups *fakeGroups
 }
 
-// fakeDockerSock is a socket owned by gid. groupFile stands for /etc/group: the
-// getent and groupadd stubs read and write it, so a second run with the same
-// file is a container restart.
-type fakeDockerSock struct {
-	path, gid, groupFile string
+// fakeGroups stands for what the entrypoint reads and writes to add the user to
+// groups. The files outlive a run, so a second run with the same value is a
+// container restart.
+type fakeGroups struct {
+	// sock is the docker socket's path; empty means none.
+	sock string
+	// gids maps the socket's and the devices' paths to their GIDs. stat fails
+	// for a path with an empty GID.
+	gids map[string]string
+	// groupFile holds name:x:gid lines; memberFile the GIDs the user joined.
+	groupFile, memberFile string
+	// fail names a command (groupadd or usermod -aG) that fails for the group
+	// failGroup.
+	fail, failGroup string
 }
 
 // dockerSockPath is the socket the entrypoint looks for.
@@ -115,9 +125,27 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		chownBody = "exit 1"
 	}
 
-	sock := fakeDockerSock{path: filepath.Join(t.TempDir(), "no-docker.sock"), gid: "", groupFile: os.DevNull}
-	if o.dockerSock != nil {
-		sock = *o.dockerSock
+	groups := fakeGroups{sock: "", gids: nil, groupFile: os.DevNull, memberFile: os.DevNull, fail: "", failGroup: ""}
+	if o.groups != nil {
+		groups = *o.groups
+	}
+	if groups.sock == "" {
+		groups.sock = filepath.Join(t.TempDir(), "no-docker.sock")
+	}
+	statBody := "case \"$3\" in\n"
+	for p, gid := range groups.gids {
+		if gid == "" {
+			statBody += "'" + p + "') echo \"stat: cannot stat '$3'\" >&2; exit 1 ;;\n"
+		} else {
+			statBody += "'" + p + "') echo " + gid + " ;;\n"
+		}
+	}
+	statBody += "*) echo 1000 ;;\nesac"
+	failBody := func(name, group string) string {
+		if groups.fail != name {
+			return ""
+		}
+		return "if [ \"" + group + "\" = '" + groups.failGroup + "' ]; then echo '" + name + ": failed' >&2; exit 10; fi\n"
 	}
 
 	// bodies run after the per-stub log line. id reports root for the bare
@@ -130,22 +158,24 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	bodies := map[string]string{
 		"id": "if [ \"$1\" = \"-u\" ] && [ -z \"$2\" ]; then echo " + bareUID + "; exit 0; fi\n" +
 			"if [ \"$1\" = \"-u\" ]; then echo 1000; exit 0; fi\n" +
-			"if [ \"$1\" = \"-g\" ]; then echo 1000; exit 0; fi\necho 0",
+			"if [ \"$1\" = \"-g\" ]; then echo 1000; exit 0; fi\n" +
+			"if [ \"$1\" = \"-G\" ]; then printf 1000; while read -r g; do printf ' %s' \"$g\"; done <'" + groups.memberFile + "'; echo; exit 0; fi\necho 0",
 		"getent": "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::" + home + ":/bin/bash\"; fi\n" +
-			"if [ \"$1\" = \"group\" ]; then while IFS=: read -r n x g; do [ \"$g\" != \"$2\" ] || echo \"$n:$x:$g:\"; done <'" + sock.groupFile + "'; fi",
-		"stat":     "if [ \"$3\" = '" + sock.path + "' ]; then echo '" + sock.gid + "'; else echo 1000; fi",
-		"cut":      realCmd["cut"] + " \"$@\"",
-		"tar":      realCmd["tar"] + " \"$@\"",
-		"mkdir":    realCmd["mkdir"] + " \"$@\"",
-		"mktemp":   realCmd["mktemp"] + " \"$@\"",
-		"mv":       realCmd["mv"] + " \"$@\"",
-		"rm":       realCmd["rm"] + " \"$@\"",
-		"chmod":    realCmd["chmod"] + " \"$@\"",
-		"cat":      realCmd["cat"] + " '" + mountinfo + "'",
-		"usermod":  "",
+			"if [ \"$1\" = \"group\" ]; then while IFS=: read -r n x g; do [ \"$g\" != \"$2\" ] || echo \"$n:$x:$g:\"; done <'" + groups.groupFile + "'; fi",
+		"stat":   statBody,
+		"cut":    realCmd["cut"] + " \"$@\"",
+		"tar":    realCmd["tar"] + " \"$@\"",
+		"mkdir":  realCmd["mkdir"] + " \"$@\"",
+		"mktemp": realCmd["mktemp"] + " \"$@\"",
+		"mv":     realCmd["mv"] + " \"$@\"",
+		"rm":     realCmd["rm"] + " \"$@\"",
+		"chmod":  realCmd["chmod"] + " \"$@\"",
+		"cat":    realCmd["cat"] + " '" + mountinfo + "'",
+		"usermod": "if [ \"$1\" = \"-aG\" ]; then\n" + failBody("usermod", "$2") +
+			"while IFS=: read -r n _ g; do [ \"$n\" != \"$2\" ] || echo \"$g\" >>'" + groups.memberFile + "'; done <'" + groups.groupFile + "'\nfi",
 		"groupmod": "",
-		"groupadd": "while IFS=: read -r n _; do if [ \"$n\" = \"$4\" ]; then echo \"groupadd: group '$4' already exists\" >&2; exit 9; fi; done <'" + sock.groupFile + "'\n" +
-			"echo \"$4:x:$3\" >>'" + sock.groupFile + "'",
+		"groupadd": failBody("groupadd", "$4") + "while IFS=: read -r n _; do if [ \"$n\" = \"$4\" ]; then echo \"groupadd: group '$4' already exists\" >&2; exit 9; fi; done <'" + groups.groupFile + "'\n" +
+			"echo \"$4:x:$3\" >>'" + groups.groupFile + "'",
 		"chown":   chownBody,
 		"find":    "",
 		"setpriv": "",
@@ -177,7 +207,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	if !strings.Contains(script, "[ -S "+dockerSockPath+" ]") {
 		t.Fatalf("the entrypoint no longer looks for %s; point the fake socket at the new check", dockerSockPath)
 	}
-	script = strings.ReplaceAll(script, dockerSockPath, sock.path)
+	script = strings.ReplaceAll(script, dockerSockPath, groups.sock)
 	if writeErr := os.WriteFile(scriptPath, []byte(script), 0o600); writeErr != nil {
 		t.Fatalf("write entrypoint: %v", writeErr)
 	}
@@ -366,16 +396,17 @@ func TestEntrypoint_DockerSockGroup(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = l.Close() })
 			groupFile := filepath.Join(dir, "group")
-			if err = os.WriteFile(groupFile, []byte("sudo:x:27\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			writeTree(t, dir, map[string]string{"group": "sudo:x:27\n", "members": ""})
 
 			var r entrypointRun
 			for _, gid := range tc.gids {
 				r = runEntrypointWith(t, entrypointOpts{
 					env: nil, omitSetpriv: false, asUser: false, home: "", mounts: nil,
 					mountinfo: "", chownFails: false, loginEnvDir: "",
-					dockerSock: &fakeDockerSock{path: sockPath, gid: gid, groupFile: groupFile},
+					groups: &fakeGroups{
+						sock: sockPath, gids: map[string]string{sockPath: gid},
+						groupFile: groupFile, memberFile: filepath.Join(dir, "members"), fail: "", failGroup: "",
+					},
 				})
 				if r.exitCode != 0 {
 					t.Fatalf("gid %s: exit = %d, want 0\nstderr: %s", gid, r.exitCode, r.stderr)
@@ -394,6 +425,140 @@ func TestEntrypoint_DockerSockGroup(t *testing.T) {
 			}
 			if string(got) != tc.wantGroups {
 				t.Errorf("groups after the last start =\n%swant\n%s", got, tc.wantGroups)
+			}
+		})
+	}
+}
+
+// TestEntrypoint_DeviceGroups covers the group_add "device:<path>" entries. The
+// devices are nodes every Linux has; stat gives them the GIDs of the case.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_DeviceGroups(t *testing.T) {
+	const (
+		null, zero, random = "/dev/null", "/dev/zero", "/dev/random"
+		image              = "sudo:x:27\nvideo:x:44\nhost-500:x:500\n"
+	)
+	dir := t.TempDir()
+	cases := []struct {
+		name    string
+		devices []string
+		gids    map[string]string
+		// members are the GIDs the user has besides its own before the start.
+		members         string
+		fail, failGroup string
+		starts          int
+		wantMembers     string
+		wantGroups      string
+		// wantWarn lists, in order, a part of each stderr line of the last
+		// start that the entrypoint itself wrote.
+		wantWarn []string
+	}{
+		{
+			name: "none", devices: nil, gids: nil, members: "", fail: "", failGroup: "", starts: 1,
+			wantMembers: "", wantGroups: image, wantWarn: nil,
+		},
+		{
+			name: "no group has the gid", devices: []string{null}, gids: map[string]string{null: "993"},
+			members: "", fail: "", failGroup: "", starts: 1,
+			wantMembers: "993\n", wantGroups: image + "host-993:x:993\n", wantWarn: nil,
+		},
+		{
+			name: "two devices share a gid", devices: []string{null, zero}, gids: map[string]string{null: "993", zero: "993"},
+			members: "", fail: "", failGroup: "", starts: 1,
+			wantMembers: "993\n", wantGroups: image + "host-993:x:993\n", wantWarn: nil,
+		},
+		{
+			name: "restart", devices: []string{null, zero}, gids: map[string]string{null: "993", zero: "44"},
+			members: "", fail: "", failGroup: "", starts: 2,
+			wantMembers: "993\n44\n", wantGroups: image + "host-993:x:993\n", wantWarn: nil,
+		},
+		{
+			name: "a group of the image has the gid", devices: []string{null}, gids: map[string]string{null: "44"},
+			members: "", fail: "", failGroup: "", starts: 1,
+			wantMembers: "44\n", wantGroups: image,
+			wantWarn: []string{"device:/dev/null: its GID 44 is the group video"},
+		},
+		{
+			name: "the user is in that group already", devices: []string{null}, gids: map[string]string{null: "27"},
+			members: "27\n", fail: "", failGroup: "", starts: 1,
+			wantMembers: "27\n", wantGroups: image, wantWarn: nil,
+		},
+		{
+			name: "the user's own group", devices: []string{null}, gids: map[string]string{null: "1000"},
+			members: "", fail: "", failGroup: "", starts: 1,
+			wantMembers: "", wantGroups: image, wantWarn: nil,
+		},
+		{
+			name:    "a skipped entry does not stop the next",
+			devices: []string{dir, "/dev/cocoon-missing", null, zero, random},
+			gids:    map[string]string{null: "0", zero: "65534", random: "993"},
+			members: "", fail: "", failGroup: "", starts: 1,
+			wantMembers: "993\n", wantGroups: image + "host-993:x:993\n",
+			wantWarn: []string{
+				"device:" + dir + ": not a device node",
+				"device:/dev/cocoon-missing: not a device node",
+				"device:/dev/null: its GID is 0",
+				"device:/dev/zero: its GID is 65534",
+			},
+		},
+		{
+			name: "stat fails", devices: []string{null, zero}, gids: map[string]string{null: "", zero: "993"},
+			members: "", fail: "", failGroup: "", starts: 1,
+			wantMembers: "993\n", wantGroups: image + "host-993:x:993\n",
+			wantWarn: []string{"device:/dev/null: could not read its GID"},
+		},
+		{
+			name: "groupadd fails", devices: []string{null, zero}, gids: map[string]string{null: "992", zero: "993"},
+			members: "", fail: "groupadd", failGroup: "host-992", starts: 1,
+			wantMembers: "993\n", wantGroups: image + "host-993:x:993\n",
+			wantWarn: []string{"device:/dev/null: could not add the user to GID 992"},
+		},
+		{
+			name: "usermod fails", devices: []string{null, zero}, gids: map[string]string{null: "44", zero: "993"},
+			members: "", fail: "usermod", failGroup: "video", starts: 1,
+			wantMembers: "993\n", wantGroups: image + "host-993:x:993\n",
+			wantWarn: []string{"device:/dev/null: could not add the user to GID 44"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			state := t.TempDir()
+			writeTree(t, state, map[string]string{"group": image, "members": tc.members})
+			groups := &fakeGroups{
+				sock: "", gids: tc.gids,
+				groupFile: filepath.Join(state, "group"), memberFile: filepath.Join(state, "members"),
+				fail: tc.fail, failGroup: tc.failGroup,
+			}
+			var r entrypointRun
+			for range tc.starts {
+				r = runEntrypointWith(t, entrypointOpts{
+					env:         map[string]string{"COCOON_GROUP_DEVICES": strings.Join(tc.devices, ":")},
+					omitSetpriv: false, asUser: false, home: "", mounts: nil,
+					mountinfo: "", chownFails: false, loginEnvDir: "", groups: groups,
+				})
+				if r.exitCode != 0 || !logHasCmd(r.log, "setpriv") {
+					t.Fatalf("exit = %d, want the container to start\nstderr: %s\nlog:\n%s", r.exitCode, r.stderr, r.log)
+				}
+			}
+
+			for name, want := range map[string]string{"group": tc.wantGroups, "members": tc.wantMembers} {
+				got, err := os.ReadFile(filepath.Join(state, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(got) != want {
+					t.Errorf("%s =\n%swant\n%s", name, got, want)
+				}
+			}
+			var warned []string
+			for line := range strings.Lines(r.stderr) {
+				if strings.HasPrefix(line, "docker-entrypoint.sh: ") {
+					warned = append(warned, line)
+				}
+			}
+			if !slices.EqualFunc(warned, tc.wantWarn, strings.Contains) {
+				t.Errorf("warnings = %q, want lines with %q", warned, tc.wantWarn)
 			}
 		})
 	}
@@ -813,7 +978,7 @@ func TestEntrypoint_ImageSyncSkipsMounts(t *testing.T) {
 			local + "/share/v\\0401",
 			home + "/.local2/y/z",
 		},
-		mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil,
+		mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil,
 	})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -858,7 +1023,7 @@ func TestEntrypoint_ImageSyncMountinfoUnreadable(t *testing.T) {
 	packSnapshots(t, home)
 	r := runEntrypointWith(t, entrypointOpts{
 		env: nil, omitSetpriv: false, asUser: true, home: home,
-		mounts: nil, mountinfo: filepath.Join(t.TempDir(), "missing"), chownFails: false, loginEnvDir: "", dockerSock: nil,
+		mounts: nil, mountinfo: filepath.Join(t.TempDir(), "missing"), chownFails: false, loginEnvDir: "", groups: nil,
 	})
 	if r.exitCode != 0 {
 		t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)
@@ -903,7 +1068,7 @@ func TestEntrypoint_ChownsMountParents(t *testing.T) {
 			local + "/share/x/hd/in/y",
 			home + "/.local2/y/z",
 		},
-		mountinfo: "", chownFails: false, loginEnvDir: "", dockerSock: nil,
+		mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil,
 	})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
@@ -939,7 +1104,7 @@ func TestEntrypoint_MountParentsFailureWarnsAndStarts(t *testing.T) {
 			r := runEntrypointWith(t, entrypointOpts{
 				env: nil, omitSetpriv: false, asUser: false, home: home,
 				mounts:    []string{home + "/.local", home + "/.local/share/hd"},
-				mountinfo: mountinfo, chownFails: tc.chownFails, loginEnvDir: "", dockerSock: nil,
+				mountinfo: mountinfo, chownFails: tc.chownFails, loginEnvDir: "", groups: nil,
 			})
 			if r.exitCode != 0 {
 				t.Fatalf("exit = %d, want 0\nstderr: %s", r.exitCode, r.stderr)

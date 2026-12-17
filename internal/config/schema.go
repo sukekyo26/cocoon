@@ -4,6 +4,8 @@
 // distinguished from an empty one.
 package config
 
+import "time"
+
 // Workspace mirrors the config file.
 type Workspace struct {
 	Workspace     *WorkspaceSpec            `toml:"workspace,omitempty"`
@@ -42,14 +44,23 @@ const (
 	LegacyConfigFileName  = "workspace.toml"
 )
 
-// LockFileSpec models the optional [lockfile] section. It currently carries
-// only the lock file's basename; the section exists so lock-related knobs can
-// be added later without a second top-level table.
+// LockFileSpec models the optional [lockfile] section.
 type LockFileSpec struct {
 	// Name overrides the lock file's basename (written next to the discovered config file).
 	// Pointer distinguishes "field omitted" (default DefaultLockFileName) from
 	// an explicit value.
 	Name *string `toml:"name,omitempty"`
+	// MinReleaseAgeDays is how many days ago a version must have been published
+	// for `cocoon lock` to take it for "latest"; nil is no limit.
+	MinReleaseAgeDays *int `toml:"min_release_age_days,omitempty"`
+}
+
+// MinReleaseAge is safe on a nil receiver and is 0 when there is no limit.
+func (l *LockFileSpec) MinReleaseAge() time.Duration {
+	if l == nil || l.MinReleaseAgeDays == nil {
+		return 0
+	}
+	return time.Duration(*l.MinReleaseAgeDays) * 24 * time.Hour
 }
 
 // NameOrDefault is safe on a nil receiver and defaults to DefaultLockFileName.
@@ -170,10 +181,9 @@ type ContainerSpec struct {
 	Sudo         *SudoSpec         `toml:"sudo,omitempty"`
 	Skel         []SkelEntry       `toml:"skel,omitempty"`
 
-	// GroupAdd lists supplementary groups (name or numeric GID) the container
-	// user joins, emitted as Compose `group_add:`. Needed because the user runs
-	// as a numeric `${UID}:${GID}`, so groups baked into the image's /etc/group
-	// are not applied at runtime.
+	// GroupAdd lists supplementary groups the container user joins. A name or
+	// a numeric GID goes to Compose `group_add:`; "device:<path>" names a
+	// container path of Devices, whose GID docker-entrypoint.sh reads at start.
 	GroupAdd []string `toml:"group_add,omitempty"`
 	// Devices maps host devices into the container as Compose `devices:`
 	// entries (`HOST:CONTAINER[:rwm]`).

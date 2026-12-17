@@ -129,24 +129,60 @@ func (s *VersionSource) validate(a *config.Accumulator, verify string) {
 	if s.ResolvesLatest() || !s.ResolvesChecksum() {
 		s.Latest.validate(a.At("latest"))
 	}
+	s.validateReleases(a.At("releases"))
 	s.Checksum.validate(a.At("checksum"), verify)
 	if s.Checksum.Type == ChecksumGitHubAsset && s.Latest.Type != LatestGitHubRelease {
 		a.AddCode("err_pval_checksum_github_needs_latest", nil, "checksum", "type")
+	}
+	if s.Latest.Type == LatestJSONList {
+		switch {
+		case s.Checksum.Type != ChecksumJSONList:
+			a.AddCode("err_pval_latest_list_needs_checksum", nil, "latest", "type")
+		case len(s.Checksum.AssetPaths) > 1, slices.ContainsFunc(s.Checksum.AssetPaths, hasArch):
+			a.AddCode("err_pval_latest_list_asset_paths", nil, "checksum", "asset_paths")
+		}
 	}
 	if s.usesArch() && len(s.Arch) == 0 {
 		a.AddCode("err_pval_arch_required", nil, "arch")
 	}
 }
 
-func (s *VersionSource) usesArch() bool {
-	return strings.Contains(s.Latest.URL, "${arch}") ||
-		strings.Contains(s.Checksum.AssetURL, "${arch}") ||
-		strings.Contains(s.Checksum.ManifestURL, "${arch}") ||
-		strings.Contains(s.Checksum.AssetName, "${arch}") ||
-		slices.ContainsFunc(s.Checksum.AssetPaths, func(p string) bool { return strings.Contains(p, "${arch}") })
+func (s *VersionSource) validateReleases(a *config.Accumulator) {
+	if s.Releases == (ReleasesSpec{}) { //nolint:exhaustruct_v5 // the zero value is an absent table
+		return
+	}
+	if (s.Releases.Repo == "") == (s.Releases.ListURL == "") {
+		a.AddCode("err_pval_releases_one_source", nil)
+	}
+	if s.Releases.ListURL != "" {
+		validateSourceURL(a, s.Releases.ListURL, "list_url")
+		// The types that validate asset_url and download from it.
+		fromAssetURL := s.Checksum.Type == ChecksumSidecar || s.Checksum.Type == ChecksumDownload
+		if !fromAssetURL || !strings.Contains(s.Checksum.AssetURL, "${version}") {
+			a.AddCode("err_pval_releases_list_needs_asset_url", nil, "list_url")
+		}
+	} else if s.Releases.StripSuffix != "" {
+		a.AddCode("err_pval_releases_suffix_needs_list", nil, "strip_suffix")
+	}
+	if s.Latest.Type != LatestText && s.Latest.Type != LatestJSONField {
+		a.AddCode("err_pval_releases_latest_type", []any{LatestText, LatestJSONField})
+	}
 }
 
+func (s *VersionSource) usesArch() bool {
+	return hasArch(s.Latest.URL) ||
+		hasArch(s.Checksum.AssetURL) ||
+		hasArch(s.Checksum.ManifestURL) ||
+		hasArch(s.Checksum.AssetName) ||
+		slices.ContainsFunc(s.Checksum.AssetPaths, hasArch)
+}
+
+func hasArch(tmpl string) bool { return strings.Contains(tmpl, "${arch}") }
+
 func (l *LatestSpec) validate(a *config.Accumulator) {
+	if l.DateField != "" && l.Type != LatestJSONList {
+		a.AddCode("err_pval_latest_date_field_type", nil, "date_field")
+	}
 	switch l.Type {
 	case LatestGitHubRelease:
 		if l.Repo == "" {
@@ -159,11 +195,30 @@ func (l *LatestSpec) validate(a *config.Accumulator) {
 		if l.Field == "" {
 			a.AddCode("err_pval_latest_field_required", nil, "field")
 		}
+	case LatestJSONList:
+		l.validateJSONList(a)
 	case "":
 		a.AddCode("err_pval_latest_type_required", nil, "type")
 	default:
 		a.AddCode("err_pval_latest_type_oneof",
-			[]any{l.Type, LatestGitHubRelease, LatestText, LatestJSONField, LatestTab}, "type")
+			[]any{l.Type, LatestGitHubRelease, LatestText, LatestJSONField, LatestTab, LatestJSONList}, "type")
+	}
+}
+
+func (l *LatestSpec) validateJSONList(a *config.Accumulator) {
+	if l.VersionField == "" {
+		a.AddCode("err_pval_field_required", nil, "version_field")
+	}
+	if l.ChannelField == "" {
+		a.AddCode("err_pval_field_required", nil, "channel_field")
+	}
+	if len(l.Channels) == 0 {
+		a.AddCode("err_pval_field_required", nil, "channels")
+	}
+	for i, c := range l.Channels {
+		if c == "" {
+			a.At("channels").AddCode("err_pval_field_required", nil, strconv.Itoa(i))
+		}
 	}
 }
 

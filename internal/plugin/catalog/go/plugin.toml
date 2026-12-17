@@ -27,6 +27,10 @@ type = "text"
 url = "https://go.dev/VERSION?m=text"
 strip_prefix = "go"
 
+[version.source.releases]
+list_url = "https://go.dev/dl/?mode=json&include=all"
+strip_prefix = "go"
+
 [version.source.checksum]
 type = "sidecar"
 asset_url = "https://dl.google.com/go/go${version}.linux-${arch}.tar.gz"

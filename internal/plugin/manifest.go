@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"reflect"
 	"slices"
 )
 
@@ -175,6 +176,7 @@ func (v Version) VerifiesByChecksum() bool {
 // where the upstream tag carries one.
 type VersionSource struct {
 	Latest   LatestSpec        `toml:"latest"`
+	Releases ReleasesSpec      `toml:"releases,omitempty"`
 	Checksum ChecksumSpec      `toml:"checksum"`
 	Arch     map[string]string `toml:"arch,omitempty"`
 }
@@ -182,7 +184,7 @@ type VersionSource struct {
 // ResolvesLatest reports whether `cocoon lock` can discover the newest version of
 // the plugin: the source, which may be nil, declares [version.source.latest].
 func (s *VersionSource) ResolvesLatest() bool {
-	return s != nil && s.Latest != (LatestSpec{}) //nolint:exhaustruct_v5 // the zero value is an absent table
+	return s != nil && !reflect.ValueOf(s.Latest).IsZero() // the zero value is an absent table
 }
 
 // ResolvesChecksum reports whether `cocoon lock` can fetch a per-arch checksum
@@ -190,6 +192,14 @@ func (s *VersionSource) ResolvesLatest() bool {
 // checksum kind means it cannot.
 func (s *VersionSource) ResolvesChecksum() bool {
 	return s != nil && s.Checksum.Type != "" && s.Checksum.Type != ChecksumNone
+}
+
+// ChecksPin reports whether `cocoon lock` asks GitHub if a pinned version
+// exists: the versions are GitHub releases, and there is no checksum to fetch,
+// which would tell. Releases.Repo does not count, as such an upstream can offer a
+// version days before its GitHub release.
+func (s *VersionSource) ChecksPin() bool {
+	return s != nil && !s.ResolvesChecksum() && s.Latest.Type == LatestGitHubRelease
 }
 
 // ChecksumSourceHash returns the SHA256 of where `cocoon lock` fetches the
@@ -241,6 +251,11 @@ const (
 	// LatestTab GETs a TSV index (Node's dist/index.tab); with LTSOnly it
 	// takes the first row whose LTS column is non-"-".
 	LatestTab = "tab"
+	// LatestJSONList reads the list of a json-list Checksum. Among the objects
+	// with both VersionField and ChannelField, at any depth, it takes the highest
+	// version in one of Channels. The Checksum has one AssetPaths entry, which
+	// gives the codename of a "<version>-<codename>" version.
+	LatestJSONList = "json-list"
 )
 
 // LatestSpec mirrors [version.source.latest].
@@ -251,6 +266,29 @@ type LatestSpec struct {
 	StripPrefix string `toml:"strip_prefix,omitempty"`
 	Field       string `toml:"field,omitempty"`
 	LTSOnly     bool   `toml:"lts_only,omitempty"`
+
+	VersionField string   `toml:"version_field,omitempty"`
+	ChannelField string   `toml:"channel_field,omitempty"`
+	Channels     []string `toml:"channels,omitempty"`
+	// DateField is when a release of a LatestJSONList was published, such as
+	// "December 7, 2026" or "2026-12-10T23:52:27Z". It is read only under [lockfile].min_release_age_days.
+	DateField string `toml:"date_field,omitempty"`
+}
+
+// ReleasesSpec mirrors [version.source.releases]: where to read which versions
+// there are and when they were published, for a Latest that gives only the newest
+// version (text and json-field). It is read only under
+// [lockfile].min_release_age_days. One of Repo and ListURL is set.
+type ReleasesSpec struct {
+	// Repo is a GitHub repository; the tag of a release is StripPrefix followed
+	// by the version.
+	Repo string `toml:"repo,omitempty"`
+	// ListURL is a JSON document with every version as a string, at any depth,
+	// between StripPrefix and StripSuffix. A version was published when its files
+	// at Checksum.AssetURL last changed (Last-Modified).
+	ListURL     string `toml:"list_url,omitempty"`
+	StripPrefix string `toml:"strip_prefix,omitempty"`
+	StripSuffix string `toml:"strip_suffix,omitempty"`
 }
 
 // Checksum-fetch kinds for [version.source.checksum].type.

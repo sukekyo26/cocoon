@@ -6,6 +6,63 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.5] - 2026-12-17
+
+### Added
+
+- Add the `device:<path>` form to `group_add` in `[container]`. When the container
+  starts, it looks up the GID of a device that `devices` maps, such as
+  `device:/dev/kvm`, and adds the user to that group, so `cocoon.toml` no longer
+  needs the host's GID. Names and numbers work as before. For an existing
+  container, run `cocoon gen`, then `manage.sh build` and `manage.sh up`.
+
+- Add `min_release_age_days` to `[lockfile]`. With `min_release_age_days = 7`,
+  `cocoon lock` takes for `"latest"` the newest version published at least 7 days
+  ago, so a release that was just hijacked does not get into the lock. When no
+  version is old enough or the date is unknown, a first lock stops, and `--upgrade`
+  keeps the locked version and warns. Pinned versions are not checked. A plugin of
+  your own tells the dates with `[version.source.releases]` in its `plugin.toml`,
+  or with `date_field` when its latest type is `json-list`. An older cocoon
+  rejects a `plugin.toml` with `[version.source.releases]`.
+
+- Add the latest type `json-list` to `plugin.toml`, which finds the latest version
+  in the list of a `json-list` checksum. A `plugin.toml` that uses it is rejected by
+  an older cocoon.
+
+### Changed
+
+- **BREAKING**: Change `cocoon lock` to record the latest `android-studio` and
+  `flutter`, which it skipped until now. `cocoon gen` stops on a `cocoon.lock`
+  without them: run `cocoon lock` once. `cocoon lock --upgrade` moves them to the
+  latest too. When the list of releases cannot be reached, `cocoon lock` stops
+  instead of skipping them.
+
+- Change the `android-studio` plugin to find the latest version and the SHA-256 in
+  the list of releases that JetBrains publishes, not on Google's download page. A
+  build without a lock no longer stops on a pin of an older release. A new release
+  is in the list some hours later; until then a pin of it needs `checksum_amd64`.
+  The plugin now also installs `jq`.
+
+- Change the error of `cocoon lock` when a request to the upstream fails, to say
+  what to do, also in Japanese. A version the upstream does not have: check the
+  version in `[plugins].enable`. A 403 or 429 from the GitHub API, which may be
+  its request limit: set `GITHUB_TOKEN`, or wait. An invalid `GITHUB_TOKEN`: fix
+  or unset it. Until now it was the HTTP status, with the URL more than once. What
+  stops the command and the exit code stay the same.
+
+- Change the error of `cocoon lock` when it cannot get a version or a checksum from
+  the upstream, to name what to write in `[plugins].enable` and `[plugins.options]`
+  to lock without it. Nothing is named where that would not work, such as
+  for `rtk` and `copilot-cli` with the `installer` method. For those two, the error
+  about a version the upstream does not have no longer says to write a checksum.
+
+- Change `cocoon lock` to stop when a new pin of `bun`, `mise`, `opentofu`, `proto`
+  or `uv` has no release on GitHub. Until now a mistyped version got into the lock,
+  and the image build failed. When GitHub cannot be asked, the pin is locked as
+  before, with a warning. The same goes for a plugin of your own whose latest type
+  is `github-release` and checksum type is `none`. If GitHub does not have a release
+  for every version of it, remove `[version.source]` from its `plugin.toml`.
+
 ## [0.20.4] - 2026-12-17
 
 ### Added
@@ -1882,7 +1939,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...HEAD
+[0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5
 [0.20.4]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2

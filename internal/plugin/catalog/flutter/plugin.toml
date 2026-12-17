@@ -41,12 +41,13 @@ FLUTTER_ROOT = "/usr/local/flutter"
 [version]
 version_capable = true
 
-# No [version.source.latest]: Flutter's releases_linux.json exposes the stable
-# release as a commit hash, and the human version (e.g. "3.44.1") lives in a
-# releases[] array element matched by that hash — not a simple dotted field
-# cocoon can resolve. So `cocoon lock` skips "latest" (install.archive.sh
-# resolves the latest stable from an empty $PIN at gen time, non-reproducibly);
-# pin a version (`"flutter=3.44.1"`) for a reproducible build.
+[version.source.latest]
+type = "json-list"
+version_field = "version"
+channel_field = "channel"
+channels = ["stable"]
+date_field = "release_date"
+
 [version.source.checksum]
 type = "json-list"
 manifest_url = "https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json"

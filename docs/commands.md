@@ -151,12 +151,14 @@ See [`[code_workspace]` in `configuration.md`](configuration.md#code_workspace) 
 Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin to a concrete version (plus per-arch SHA256 checksums) over the network, and write `cocoon.lock` next to the config file. `cocoon gen` then consumes `cocoon.lock` offline so the generated `.devcontainer/` is reproducible — same plugin versions, same checksums, no network call at generation time.
 
 - A `"latest"` constraint is frozen to the newest release. An `"=x.y.z"` exact pin keeps its version and gains recorded per-arch checksums.
+- With [`[lockfile].min_release_age_days`](configuration.md#min_release_age_days), `"latest"` is the newest release published at least that many days ago.
 - Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, a `[plugins.options]` value, or where a plugin fetches its checksums (`[version.source.checksum]` or `[version.source.arch]` in its `plugin.toml`, including a new cocoon whose built-in plugin changed them). Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network, and a changed checksum source is fetched again at the locked version.
 - A plugin overridden in `~/.cocoon/plugins/<id>/` (the user layer) is not committed, yet it decides whether that plugin can be locked, which checksums it needs and where they are fetched from, so a committed lock can go stale on machines without the override. When a drift involves such a plugin, `cocoon gen`, `cocoon lock --check` and `cocoon lock` name it; to share one lock, move the override to the project layer (`.cocoon/plugins/<id>/`), which is committed.
 - The lock file is named `cocoon.lock` by default; set [`[lockfile].name`](configuration.md#lockfile) in the config file to use a different basename (both `cocoon lock` and `cocoon gen` honor it).
 - `cocoon lock` downloads no plugin file unless you pass `--download`. When the upstream publishes no SHA-256 for a version (GitHub has none for files uploaded before June 2025), the version is still locked, `cocoon lock` warns that it stays unverified, and the build downloads it without verification. `cocoon lock --download` downloads such files once, computes their SHA-256 and records it. Nothing confirms that first download; the recorded value makes every later build get the same file.
-- Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests per hour without a token. Set `GITHUB_TOKEN` to raise the limit.
-- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves `"latest"` constraints to the current newest release; exact pins never change.
+- Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests per hour without a token. Set `GITHUB_TOKEN` to raise the limit. An invalid or expired token stops `cocoon lock`, also where it would work without one.
+- A new pin of a plugin whose latest version is a GitHub release, and which has no checksum to record (such as `mise` and `uv`), is checked with one request to the GitHub API: when the version has no release, `cocoon lock` stops. When GitHub cannot be asked (no connection, the request limit, an invalid token), the pin is locked all the same, and one warning names the versions that were not confirmed.
+- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves `"latest"` constraints to the current newest release (with `min_release_age_days`, as above); exact pins never change.
 
 ### `cocoon.lock`
 
@@ -180,13 +182,27 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
 | `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
 | `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. |
-| `--upgrade` | bool | Re-resolve `"latest"` constraints to the current newest release. Exact pins are untouched. |
+| `--upgrade` | bool | Re-resolve `"latest"` constraints to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Exact pins are untouched. |
 
 ### Sourceless plugins
 
-A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias), **`android-studio`** (HTML-scraped version and release codename), **`flutter`** (release keyed by a commit hash) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. On `latest` (or unpinned), `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"flutter=3.44.1"`) to make them reproducible — `cocoon lock` then records the pin.
+A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. On `latest` (or unpinned), `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"aws-cli=2.34.48"`) to make them reproducible — `cocoon lock` then records the pin.
 
 For `zig`, write `"zig"` or `"zig=latest"` to get the `master` dev build. `"zig=master"` stops `cocoon lock`: that build and its checksum change daily. Zig 0.5.0 and older stop it too, as they have no arm64 build: use 0.6.0 or newer, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
+
+### Locking without the upstream
+
+A plugin that is already in `cocoon.lock` is not asked for again, so plain `cocoon lock`, `cocoon gen` and a build with the lock work when its upstream cannot be reached. To get a first lock on a machine that cannot reach it, run `cocoon lock` on one that can, and share `cocoon.lock`. Or write the version in `[plugins].enable` and its checksum in `[plugins.options]`; `cocoon lock` then asks nothing for that plugin. For one with no checksum to record, the version is enough. If its latest version is a GitHub release, `cocoon lock` still tries to confirm that the version exists, and when it cannot ask, locks it with a warning. For a plugin this works for, the error that stops it names what to write:
+
+```toml
+[plugins]
+enable = ["android-studio=<version>-<codename>"]
+
+[plugins.options]
+android-studio = { checksum_amd64 = "<64-hex>" }
+```
+
+A plugin that installs on both architectures needs `checksum_arm64` too. Where a checksum is not accepted is in [`[plugins.options]`](configuration.md#pluginsoptions).
 
 ### Examples
 

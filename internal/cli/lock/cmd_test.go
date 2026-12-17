@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -33,6 +34,8 @@ type countingFetcher struct {
 	bodies map[string]string
 	calls  int
 	sizes  map[string]int64
+	// modified holds the dates of the files, by URL.
+	modified map[string]time.Time
 	// downloads lists the URLs hashed, also counted in calls.
 	downloads []string
 }
@@ -68,6 +71,17 @@ func (f *countingFetcher) Size(_ context.Context, url string) (int64, error) {
 		return n, nil
 	}
 	return 0, fmt.Errorf("countingFetcher: no size for %s", url)
+}
+
+// Modified serves the date stubbed in modified for url.
+func (f *countingFetcher) Modified(_ context.Context, url string) (time.Time, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if date, ok := f.modified[url]; ok {
+		return date, nil
+	}
+	return time.Time{}, fmt.Errorf("countingFetcher: no date for %s", url)
 }
 
 func demoFetcher() *countingFetcher {
@@ -1091,6 +1105,11 @@ func (f failingFetcher) SHA256(ctx context.Context, url string) (string, error) 
 func (f failingFetcher) Size(ctx context.Context, url string) (int64, error) {
 	_, err := f.Get(ctx, url)
 	return 0, err
+}
+
+func (f failingFetcher) Modified(ctx context.Context, url string) (time.Time, error) {
+	_, err := f.Get(ctx, url)
+	return time.Time{}, err
 }
 
 // rewriteDemoPlugin replaces old with next in the project-layer demo plugin.toml.

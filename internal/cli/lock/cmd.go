@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -46,6 +47,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runLock(c.Context(), stdout, stderr, lockOptions{
 				workspaceFlag: workspaceFlag, check: check, upgrade: upgrade, download: download,
+				minReleaseAge: 0, // set from the config file
 			})
 		},
 	}
@@ -61,6 +63,7 @@ type lockOptions struct {
 	check         bool
 	upgrade       bool
 	download      bool
+	minReleaseAge time.Duration // [lockfile].min_release_age_days, 0 for no limit
 }
 
 func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) error {
@@ -93,11 +96,12 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if opts.check {
 		return checkLock(wctx, log, cat, lockPath, len(requested))
 	}
+	opts.minReleaseAge = wctx.WS.Lockfile.MinReleaseAge()
 	existing, err := loadExistingLock(lockPath, log, cat)
 	if err != nil {
 		return err
 	}
-	lock, without, err := buildLock(ctx, requested, existing, opts, log, cat)
+	lock, without, unasked, err := buildLock(ctx, requested, existing, opts, log, cat)
 	if err != nil {
 		return err
 	}
@@ -106,6 +110,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	}
 	log.Success(cat.Msg("lock_wrote", lockPath, len(lock.Plugins)))
 	warnUnverified(log, cat, without)
+	warnUnconfirmed(log, cat, unasked)
 	return nil
 }
 

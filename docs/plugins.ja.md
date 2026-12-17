@@ -354,8 +354,33 @@ versioned プラグインは次の契約を守る:
     `checksum_field` の SHA-256 を取る。`asset_paths` では、`<version>-<codename>`
     の形の pin のために `${version_before_dash}` と `${version_after_dash}` も使える。
     一覧に無い版では `cocoon lock` が止まる。
+    この checksum があれば、`[version.source.latest]` も `type = "json-list"` に
+    できる（`android-studio`・`flutter`）。同じ一覧で `version_field` と `channel_field` の両方を
+    持つオブジェクトのうち、channel が `channels` にある中で番号がいちばん大きい版を選び、
+    コードネームは `asset_paths` に合うファイルの名前から取る。このとき `asset_paths` は、
+    `${arch}` を含まないもの 1 つだけにする。その版を読めなければ、古い版を lock せずに
+    `cocoon lock` が止まる。`v1.12.13+hotfix.9` のような、数字とドットだけでない版は
+    選ばない。番号がいちばん大きい版より小さければ無視し、そうでなければ `cocoon lock` が
+    止まる。版の公開日を `December 7, 2026` か `2026-12-10T23:52:27Z` の形で持つ欄の名前を
+    `date_field` に書けば、
+    [`min_release_age_days`](configuration.ja.md#min_release_age_days) も使える。
     `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを
     lock する。
+    `latest.type` が `text` か `json-field` なら、`[version.source.releases]` の
+    `repo` に GitHub のリポジトリを書く（タグに接頭辞があれば `strip_prefix = "v"`
+    のように書く）。[`min_release_age_days`](configuration.ja.md#min_release_age_days) が
+    版の公開日を調べるのに使う。版が GitHub に無いなら、`repo` の代わりに `list_url` に、
+    すべての版を `strip_prefix` と `strip_suffix` に挟まれた文字列として持つ JSON の
+    URL を書く。公開日は、`checksum.asset_url`（`${version}` が要る。
+    `checksum.type` は `sidecar` か `download`）のファイルの `Last-Modified` から読む
+    （`go`・`dart` が例）。組み込みのプラグインの上書きにも写す。同じ id の層は
+    合わせない。
+    `latest.type` が `github-release` で `checksum.type` が `none` なら、`cocoon lock` は
+    新しい pin ごとに、タグが `strip_prefix` + 版のリリースがあるかを GitHub に尋ね、
+    無ければ止まる。非公開のリポジトリでは `GITHUB_TOKEN` を設定する（無いと GitHub は
+    リリースが無いと答える）。リリースの無いタグからも入れる、古いタグの接頭辞が違う、
+    または GitHub のリリースより先に配布されるプラグインでは、`[version.source]` を
+    外す。pin は尋ねずに lock され、`latest` は lock されなくなる。
     上流が checksum を公開していても、プラグインに `[version.source]` が
     無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は
     記録できない。そのプラグインのスクリプトが上流の値で検証し、取れなければ
@@ -497,14 +522,16 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `"android-studio=2026.1.4.8-quail4-patch1"`。どちらも
   [アーカイブページ](https://developer.android.com/studio/archive) の
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` の URL にある）。
-  pin した版の SHA-256 は `cocoon lock` が記録する。値は JetBrains が公開している
-  全リリースの一覧から取る。一覧に載る前の新しい版は、`[plugins.options].android-studio`
-  に `checksum_amd64` を書く。どちらも無ければ、/studio のダウンロード表にある現行
-  リリースだけを検証でき、ほかはダウンロードの前にビルドが失敗する。エラーは
-  `curl -fsSL <tarball の URL> | sha256sum` を案内するが、これは今サーバーが返した
-  ファイルのハッシュで、上流が公開した値と照らしたものではない。後のビルドで
-  ファイルが変わったことに気付けるだけである。`checksum_amd64` は版を pin して
-  から書く（pin なしでは次のリリースで合わなくなる）。
+  最新の版と SHA-256 は、`cocoon lock` でも lock なしのビルドでも、JetBrains が公開して
+  いる[全リリースの一覧](https://jb.gg/android-studio-releases-list.json)から取る。
+  最新は、`Release` と `Patch` のチャンネルでいちばん新しい版で、
+  [ダウンロードページ](https://developer.android.com/studio)と同じ。新しい版が一覧に
+  載るまで数時間かかる。一覧にその版が無いか、一覧につながらなければ、`cocoon lock` は
+  止まり、lock なしのビルドもダウンロードの前に止まる。一覧なしで進めるには、版を pin し、
+  その SHA-256（現行リリースの値はダウンロードページにある）を
+  `[plugins.options].android-studio` の `checksum_amd64` に書く。pin なしでは次の
+  リリースで合わなくなる。版が `cocoon.lock` にあれば、`cocoon gen` もビルドも一覧を
+  読まない。
   起動は `android-studio` で行う。画面の転送はプラグインでは行わないので、
   環境に合わせて `[[mounts]]` でホストの X11 / Wayland ソケットをマウントし、
   `[env]` で `DISPLAY` / `WAYLAND_DISPLAY` を設定する。CJK フォントは入れないので、

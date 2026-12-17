@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -1572,6 +1573,48 @@ func TestValidate_LockFileName(t *testing.T) {
 	}
 }
 
+// TestValidate_LockFileMinReleaseAge pins the range of min_release_age_days.
+// What is not an integer is refused by the TOML decoder, before the range.
+func TestValidate_LockFileMinReleaseAge(t *testing.T) {
+	t.Parallel()
+	const outOfRange = "min_release_age_days must be between 1 and 365"
+	cases := []struct {
+		value, wantErr, notErr string
+	}{
+		{"1", "", ""},
+		{"7", "", ""},
+		{"365", "", ""},
+		{"0", outOfRange, ""},
+		{"-1", outOfRange, ""},
+		{"366", outOfRange, ""},
+		{"7.5", "cannot decode TOML float", outOfRange},
+		{"\"7\"", "cannot decode TOML string", outOfRange},
+	}
+	for _, tc := range cases {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, minimalWorkspace()+"\n[lockfile]\nmin_release_age_days = "+tc.value+"\n")
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.wantErr)
+			if tc.notErr != "" {
+				require.NotContains(t, err.Error(), tc.notErr)
+			}
+		})
+	}
+}
+
+func TestLockFileSpec_MinReleaseAge(t *testing.T) {
+	t.Parallel()
+	var nilSpec *config.LockFileSpec
+	require.Zero(t, nilSpec.MinReleaseAge())
+	require.Zero(t, (&config.LockFileSpec{}).MinReleaseAge())
+	days := 7
+	require.Equal(t, 168*time.Hour, (&config.LockFileSpec{MinReleaseAgeDays: &days}).MinReleaseAge())
+}
+
 func TestValidate_PortsOutOfRange(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
@@ -1663,6 +1706,59 @@ func TestValidate_ContainerGroupAddRejectsBadEntries(t *testing.T) {
 			require.Contains(t, err.Error(), tc.want)
 		})
 	}
+}
+
+func TestValidate_ContainerGroupAddDevice(t *testing.T) {
+	t.Parallel()
+	const notMapped = "is not mapped by [container].devices"
+	cases := []struct {
+		name, devices, entry string
+		want                 string // "" means accepted
+	}{
+		{"same-path", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm", ""},
+		{"with-perms", `"/dev/kvm:/dev/kvm:rw"`, "device:/dev/kvm", ""},
+		{"second-entry", `"/dev/fuse:/dev/fuse", "/dev/kvm:/dev/kvm"`, "device:/dev/kvm", ""},
+		{"below-a-directory", `"/dev/dri:/dev/dri"`, "device:/dev/dri/renderD128", ""},
+		{"below-a-directory-with-slash", `"/dev/dri:/dev/dri/"`, "device:/dev/dri/renderD128", ""},
+		{"directory", `"/dev/dri:/dev/dri"`, "device:/dev/dri", ""},
+		{"trailing-slash", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm/", ""},
+		{"container-side", `"/dev/ttyUSB0:/dev/modem"`, "device:/dev/modem", ""},
+		{"host-side", `"/dev/ttyUSB0:/dev/modem"`, "device:/dev/ttyUSB0", notMapped},
+		{"shared-name-prefix", `"/dev/dri:/dev/dri"`, "device:/dev/dri2", notMapped},
+		{"above-the-mapped-path", `"/dev/dri/card0:/dev/dri/card0"`, "device:/dev/dri", notMapped},
+		{"no-devices", "", "device:/dev/kvm", notMapped},
+		{"broken-devices-entry", `"/dev/kvm"`, "device:/dev/kvm", notMapped},
+		{"empty-path", `"/dev/kvm:/dev/kvm"`, "device:", "is not an absolute path"},
+		{"relative", `"/dev/kvm:/dev/kvm"`, "device:dev/kvm", "is not an absolute path"},
+		{"dot-dot", `"/dev/kvm:/dev/kvm"`, "device:/dev/dri/../kvm", "has a . or .. segment"},
+		{"double-slash", `"/dev/kvm:/dev/kvm"`, "device:/dev//kvm", "has an empty segment"},
+		{"colon", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm:/dev/fuse", "has a character"},
+		{"space", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm ", "has a character"},
+		{"newline", `"/dev/kvm:/dev/kvm"`, `device:/dev/kvm\n`, "has a character"},
+		{"uppercase-prefix", `"/dev/kvm:/dev/kvm"`, "Device:/dev/kvm", "must be a group name"},
+		{"space-after-prefix", `"/dev/kvm:/dev/kvm"`, "device: /dev/kvm", "is not an absolute path"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, containerWorkspace("devices = ["+tc.devices+"]\ngroup_add = [\"audio\", \"992\", \""+tc.entry+"\"]\n"))
+			if tc.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, "group_add.2")
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
+}
+
+// TestValidate_GroupAddDeviceIgnoresSidecarDevices pins that a device only a
+// sidecar maps does not satisfy the main container's group_add.
+func TestValidate_GroupAddDeviceIgnoresSidecarDevices(t *testing.T) {
+	t.Parallel()
+	err := loadWS(t, containerWorkspace("group_add = [\"device:/dev/kvm\"]\n")+
+		"\n[services.emu]\nimage = \"redroid/redroid:13\"\ndevices = [\"/dev/kvm:/dev/kvm\"]\n")
+	require.ErrorContains(t, err, "is not mapped by [container].devices")
 }
 
 func TestValidate_ContainerDevicesAcceptsValid(t *testing.T) {

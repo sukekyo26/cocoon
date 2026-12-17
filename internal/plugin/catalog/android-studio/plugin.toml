@@ -32,6 +32,8 @@ packages = [
   "libvulkan1",
   "curl",
   "ca-certificates",
+  # Reads the release list in the install script.
+  "jq",
 ]
 
 [install]
@@ -49,10 +51,18 @@ description = "Android Studio Linux tarball from dl.google.com/android/studio/id
 [version]
 version_capable = true
 
-# No [version.source.latest]: `cocoon lock` skips "latest", which the install
-# script reads from the /studio page. Google lists the SHA-256 of the current
-# release only; this list, which JetBrains keeps for plugin authors, has every
-# release. Its links name another download host, so only the path is matched.
+# The list is the one of [version.source.checksum]. The /studio page offers the
+# newest of these two channels; the others are previews.
+[version.source.latest]
+type = "json-list"
+version_field = "version"
+channel_field = "channel"
+channels = ["Release", "Patch"]
+date_field = "date"
+
+# Google lists the SHA-256 of the current release only; this list, which
+# JetBrains keeps for plugin authors, has every release. Its links name another
+# download host, so only the path is matched.
 [version.source.checksum]
 type = "json-list"
 manifest_url = "https://jb.gg/android-studio-releases-list.json"

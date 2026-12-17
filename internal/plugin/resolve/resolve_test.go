@@ -61,6 +61,16 @@ func (m mapFetcher) Size(ctx context.Context, url string) (int64, error) {
 	return strconv.ParseInt(string(b), 10, 64)
 }
 
+// Modified serves the RFC 3339 time stubbed in bodies under "modified:"+url, ""
+// being a server that does not tell.
+func (m mapFetcher) Modified(ctx context.Context, url string) (time.Time, error) {
+	b, err := m.Get(ctx, "modified:"+url)
+	if err != nil || len(b) == 0 {
+		return time.Time{}, err
+	}
+	return time.Parse(time.RFC3339, string(b))
+}
+
 func ptr(s string) *string { return &s }
 
 func TestResolve_GitHubReleasePlusShasums(t *testing.T) {
@@ -511,8 +521,9 @@ func TestResolve_DownloadErrors(t *testing.T) {
 	req.Download = false
 	_, err = resolve.New(mapFetcher{}).Resolve(ctx, req)
 	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorContains(t, err, "https://dl.test/x")
 
-	req.IsLatest = true
+	req.IsLatest, req.Version = true, ""
 	_, err = resolve.New(mapFetcher{}).Resolve(t.Context(), req)
 	require.ErrorIs(t, err, resolve.ErrLatestUnsupported)
 }
@@ -775,6 +786,7 @@ func TestHTTPFetcher_SHA256(t *testing.T) {
 	f.StallTimeout = 50 * time.Millisecond
 	_, err = f.SHA256(t.Context(), srv.URL+"/stall")
 	require.ErrorIs(t, err, resolve.ErrStalled)
+	require.ErrorContains(t, err, srv.URL+"/stall")
 	f.StallTimeout = 300 * time.Millisecond
 	got, err = f.SHA256(t.Context(), srv.URL+"/slow")
 	require.NoError(t, err)

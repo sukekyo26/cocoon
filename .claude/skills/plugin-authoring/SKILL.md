@@ -107,6 +107,20 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `text` | `url` | `strip_prefix` | レスポンスの **1 行目** をバージョンとして読む |
 | `json-field` | `url`, `field = "dotted.path"` | `strip_prefix` | JSON を取得し dotted path のフィールドを読む |
 | `tab` | `url` | `lts_only` | Node の `dist/index.tab` 形式。`lts_only = true` で LTS のみ対象 |
+| `json-list` | `version_field`, `channel_field`, `channels` | `date_field` | `checksum`（`json-list` に限る）の一覧から、`channel_field` が `channels` のどれかである中で番号が最大の版を選ぶ。番号でない版（`v1.12.13+hotfix.9` など）は、最大より古いと分かれば無視し、分からなければ止まる。`asset_paths` は `${arch}` を含まないもの 1 つだけ。コードネームは `asset_paths` の `${version_after_dash}` の所から取る。`date_field` は公開日（`December 7, 2026` か `2026-12-10T23:52:27Z` の形）の欄で、`[lockfile].min_release_age_days` が使う。catalog のプラグインでは contract test が求める |
+
+### `[version.source.releases]` — 版の公開日の取り先
+
+`latest.type` が `text` か `json-field` のときだけ書ける（`github-release` と `tab` は自分で公開日を
+持つ）。次のどちらか 1 つを書く。
+
+- `repo = "owner/name"`：GitHub のリリースのうち、タグが `strip_prefix`（任意）+ 版のものの公開日を読む。
+- `list_url`：版の一覧の JSON。`strip_prefix` と `strip_suffix`（どちらも任意）に挟まれた文字列を、深さを
+  問わず版として拾い、`checksum.asset_url` のファイルの `Last-Modified` を公開日とする（`go`・`dart`）。
+  `checksum.type` が `sidecar` か `download` のときだけ書ける。
+
+使うのは `[lockfile].min_release_age_days` を設定したときだけ。無いと、その設定の下で
+初めての `cocoon lock` が止まる。catalog のプラグインでは contract test が求める。
 
 ### `[version.source.checksum]` — `type` 別
 
@@ -117,7 +131,7 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `github-asset` | `asset_name` | — | GitHub Releases の API が返す asset の SHA-256 を取る。リポジトリとタグは `latest`（`github-release` に限る）の `repo` と `strip_prefix` から組む。値の無い古い版は `cocoon lock --download` のときだけ落として計算する |
 | `download` | `asset_url` | — | 上流に SHA-256 が無いときだけ使う。`cocoon lock --download` のときだけ落として計算する |
 | `json-list` | `manifest_url`, `asset_paths`, `asset_field`, `checksum_field` | — | 全リリースを載せた JSON から、`asset_field` が `asset_paths` のどれかと同じか `/` とそれで終わるオブジェクトを探し、`checksum_field` の SHA-256 を取る |
-| `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または 1 つのファイルとして落とさない `\| bash` インストーラ）。checksum は記録されない |
+| `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または 1 つのファイルとして落とさない `\| bash` インストーラ）。checksum は記録されない。`latest.type` が `github-release` なら、`cocoon lock` は新しい pin のリリース（タグは `strip_prefix` + 版）があるかを GitHub に尋ね、無ければ止まる |
 
 ### `[version].upstream_checksum` — lock が記録できない上流の checksum
 
@@ -217,8 +231,7 @@ type = "none"
 
 source なし（`[version.source]` を持てない上流）の参考: `aws-cli`（バージョン無し
 ダウンロード alias）/ `android-sdk`（checksum の取り先 `download` はあり、`[version.source.latest]`
-だけ無い。ビルド番号は SDK リポジトリの XML にあるが、それを読む型が無い）/ `flutter`
-（コミットハッシュをキーとするリリース）/ `zig`（`master` のみ）。これらは `cocoon lock`
+だけ無い。ビルド番号は SDK リポジトリの XML にあるが、それを読む型が無い）/ `zig`（`master` のみ）。これらは `cocoon lock`
 で `"latest"` がスキップされ（gen で installer が最新を解決、非再現）、install スクリプトは
 空 `$PIN` で最新を解決すること。再現可能にしたいなら `[plugins].enable` 配列にインライン
 （例: `"aws-cli=2.34.48"`）で厳密 pin する。

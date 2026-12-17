@@ -151,9 +151,11 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を設定ファイルの隣に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
 
 - `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
+- [`[lockfile].min_release_age_days`](configuration.ja.md#min_release_age_days) を設定すると、`"latest"` は、公開からその日数が経った中でいちばん新しいリリースになる。
 - `cocoon lock` は、`--download` を付けない限りプラグインのファイルを落とさない。上流がその版の SHA-256 を公開していないとき (GitHub には、2025 年 6 月より前に上げたファイルの値が無い) も版は lock し、検証なしのままだと警告する。ビルドはそれを検証なしでダウンロードする。`cocoon lock --download` は、そういうファイルを 1 回だけ落とし、SHA-256 を計算して記録する。その最初のダウンロードが正しいことは確かめられないが、以降のビルドはいつも同じファイルになる。
-- GitHub でリリースされるプラグインの checksum は GitHub の API から取る。トークン無しでは 1 時間に 60 回まで。`GITHUB_TOKEN` を設定すると上限が上がる。
-- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る。または、まだ無い checksum があるときの `--download`) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。計算した checksum は、版と取り先が同じ間は残る。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。
+- GitHub でリリースされるプラグインの checksum は GitHub の API から取る。トークン無しでは 1 時間に 60 回まで。`GITHUB_TOKEN` を設定すると上限が上がる。無効なトークンや期限切れのトークンでは、トークン無しで通る場合でも `cocoon lock` は止まる。
+- 最新の版を GitHub のリリースで調べ、記録する checksum が無いプラグイン (`mise`・`uv` など) の新しい pin は、その版があるかを GitHub の API に 1 回尋ねる。その版のリリースが無ければ `cocoon lock` は止まる。尋ねられないとき (つながらない、回数の上限、無効なトークン) は、そのまま lock し、確かめられなかった版を 1 つの警告で挙げる。
+- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る。または、まだ無い checksum があるときの `--download`) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。計算した checksum は、版と取り先が同じ間は残る。`--upgrade` は `"latest"` 制約を現在の最新リリース（`min_release_age_days` を設定したときは上のとおり）へ再解決する。厳密 pin は変化しない。
 - lock が記録する設定を変えたら、`cocoon lock` を走らせ直してから `cocoon gen` する: バージョン pin (手で、または [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で)、`[plugins].enable` へのプラグインの追加・削除、`[plugins.options]` の値、プラグインの checksum の取り先 (その `plugin.toml` の `[version.source.checksum]` か `[version.source.arch]`。組み込みのプラグインがそれを変えた新しい cocoon に上げたときも)。それまで `cocoon gen` は lock が一致しないので止まる。プラグインを外すだけ・`[plugins.options]` だけの変更はネットワーク不要 (記録済みの版を再利用する)。新しい版や新しく足したプラグインはネットワーク越しに解決し、取り先が変わったものは lock 済みの版で checksum を取り直す。
 - `~/.cocoon/plugins/<id>/` (user 層) の上書きはコミットされないが、そのプラグインを lock できるか、要る checksum、その取り先を決めるため、コミットした lock が上書きの無いマシンでは古くなることがある。ずれにそういうプラグインが関わるとき、`cocoon gen`・`cocoon lock --check`・`cocoon lock` がその上書きを名指す。lock を共有するには、上書きをコミットされる project 層 (`.cocoon/plugins/<id>/`) に移す。
 - lock ファイル名は既定で `cocoon.lock`。設定ファイルの [`[lockfile].name`](configuration.ja.md#lockfile) で別の basename にできる（`cocoon lock` / `cocoon gen` 両方が従う）。
@@ -180,13 +182,27 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
 | `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (`cocoon lock` が checksum を取れるプラグインのとき。エントリの `checksum_unavailable` にあるものは除く)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。`--download` とは一緒に使えない。 |
 | `--download` | bool | 上流が SHA-256 を公開していないファイルを落とし、計算して記録する。まだ無い checksum だけを、lock 済みの版で計算する。先に最新リリースへ上げるなら `--upgrade` と一緒に使う。 |
-| `--upgrade` | bool | `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は触らない。 |
+| `--upgrade` | bool | `"latest"` 制約を現在の最新リリース（[`min_release_age_days`](configuration.ja.md#min_release_age_days) を設定したときは、日数を満たす中で最新のもの）へ再解決する。厳密 pin は触らない。 |
 
 ### source なしプラグイン
 
-一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias)、**`android-studio`** (HTML スクレイプのバージョンとリリースのコードネーム)、**`flutter`** (コミットハッシュをキーとするリリース)、**`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。`latest` (または未 pin) のとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"flutter=3.44.1"`)。その後 `cocoon lock` が pin を記録する。
+一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias) と **`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。`latest` (または未 pin) のとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"aws-cli=2.34.48"`)。その後 `cocoon lock` が pin を記録する。
 
 `zig` で `master` の開発ビルドを使うには、`"zig"` か `"zig=latest"` と書く。`"zig=master"` では `cocoon lock` が止まる。このビルドと checksum は毎日変わるため。Zig 0.5.0 以前も、arm64 のビルドが無いので止まる。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書く。
+
+### 上流につながらないときの lock
+
+`cocoon.lock` にもうあるプラグインは、上流に聞き直さない。上流につながらなくても、`--upgrade` などを付けない `cocoon lock`、`cocoon gen`、lock を使ったビルドは動く。つながらないマシンで初めて lock するには、つながるマシンで `cocoon lock` を実行し、`cocoon.lock` を共有する。または、`[plugins].enable` に版を、`[plugins.options]` にその checksum を書く。そのプラグインについて `cocoon lock` は何も聞かなくなる。記録する checksum が無いプラグインでは、版だけでよい。そのうち最新の版を GitHub のリリースで調べるものでは、`cocoon lock` は版があるかを確かめようとし、尋ねられなければ警告して lock する。この書き方で済むプラグインなら、止まったときの誤りの文が、書くものを示す:
+
+```toml
+[plugins]
+enable = ["android-studio=<version>-<codename>"]
+
+[plugins.options]
+android-studio = { checksum_amd64 = "<64-hex>" }
+```
+
+両方のアーキテクチャに入るプラグインでは `checksum_arm64` も要る。checksum を書けないプラグインは [`[plugins.options]`](configuration.ja.md#pluginsoptions) を参照。
 
 ### 例
 

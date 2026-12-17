@@ -89,6 +89,13 @@ func checkOptions(
 	}
 }
 
+// TakesManualChecksum reports whether plugin p, installed with the method that
+// methods ([plugins.methods]) choose, takes checksum_<arch> in [plugins.options].
+func TakesManualChecksum(id string, p *Plugin, methods map[string]string) bool {
+	code, _ := manualChecksumError(id, p, methods)
+	return code == ""
+}
+
 // manualChecksumError returns why plugin p cannot take a hand-typed checksum
 // from [plugins.options], or "" when it can: only a binary / archive method
 // verifies a per-arch checksum, and a pgp plugin verifies in its install

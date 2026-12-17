@@ -1557,6 +1557,66 @@ func TestValidate_SourceWithoutLatest(t *testing.T) {
 	}
 }
 
+// TestValidate_Releases pins that [version.source.releases] names one
+// source, and goes only with a latest that gives no date.
+func TestValidate_Releases(t *testing.T) {
+	t.Parallel()
+	text := plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}
+	const list = "https://x.test/list.json"
+	cases := []struct {
+		name         string
+		latest       plugin.LatestSpec
+		releases     plugin.ReleasesSpec
+		wantContains string
+	}{
+		{"text", text, plugin.ReleasesSpec{Repo: "o/r", StripPrefix: "v"}, ""},
+		{"json_field", plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://x.test/v", Field: "f"}, plugin.ReleasesSpec{Repo: "o/r"}, ""},
+		{"left_out", text, plugin.ReleasesSpec{}, ""},
+		{"no_repo", text, plugin.ReleasesSpec{StripPrefix: "v"}, "needs one of repo"},
+		{"list", text, plugin.ReleasesSpec{ListURL: list, StripPrefix: "v", StripSuffix: "/"}, ""},
+		{"repo_and_list", text, plugin.ReleasesSpec{Repo: "o/r", ListURL: list}, "needs one of repo"},
+		{"list_not_https", text, plugin.ReleasesSpec{ListURL: "http://x.test/list.json"}, "list_url"},
+		{"suffix_with_repo", text, plugin.ReleasesSpec{Repo: "o/r", StripSuffix: "/"}, "is only for list_url"},
+		{"github_release", plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "o/r"}, plugin.ReleasesSpec{Repo: "o/r"}, "is only for latest.type"},
+		{"tab", plugin.LatestSpec{Type: plugin.LatestTab, URL: "https://x.test/v"}, plugin.ReleasesSpec{Repo: "o/r"}, "is only for latest.type"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			src := plugin.VersionSource{Latest: tc.latest, Releases: tc.releases, Checksum: plugin.ChecksumSpec{
+				Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/${version}.tgz",
+			}}
+			err := versionSourcePlugin(true, "", &src).Validate("test/plugin.toml")
+			if tc.wantContains == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.wantContains)
+		})
+	}
+}
+
+// TestValidate_ReleasesListNeedsVersionedFile pins that a list goes with a file
+// per version, whose date it is.
+func TestValidate_ReleasesListNeedsVersionedFile(t *testing.T) {
+	t.Parallel()
+	for name, checksum := range map[string]plugin.ChecksumSpec{
+		"no_file":          {Type: plugin.ChecksumNone},
+		"same_file_always": {Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/latest.tgz"},
+		"unused_asset_url": {Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SUMS", AssetName: "x", AssetURL: "http://x.test/${version}.tgz"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := plugin.VersionSource{
+				Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"},
+				Releases: plugin.ReleasesSpec{ListURL: "https://x.test/list.json"},
+				Checksum: checksum,
+			}
+			require.ErrorContains(t, versionSourcePlugin(true, "", &src).Validate("test/plugin.toml"), "needs checksum.type")
+		})
+	}
+}
+
 // TestValidate_GitHubAssetChecksum pins what checksum.type = "github-asset"
 // needs: an asset_name with known placeholders, and a github-release latest,
 // which names the repository and the tag.
@@ -1652,6 +1712,63 @@ func TestValidate_JSONListChecksum(t *testing.T) {
 			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
 		})
 	}
+}
+
+// TestValidate_JSONListLatest pins what latest.type = "json-list" needs of itself
+// and of the checksum whose list it reads.
+func TestValidate_JSONListLatest(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\n[version.source.latest]\ntype = \"json-list\"\n"
+	const (
+		version  = "version_field = \"version\"\n"
+		channel  = "channel_field = \"channel\"\n"
+		channels = "channels = [\"Release\", \"Patch\"]\n"
+		list     = "[version.source.checksum]\ntype = \"json-list\"\nmanifest_url = \"https://example.com/list.json\"\n" +
+			"asset_field = \"file\"\nchecksum_field = \"sum\"\n"
+		onePath = "asset_paths = [\"${version_before_dash}/x-${version_after_dash}.tgz\"]\n"
+		at      = "version.source.latest."
+		pathsAt = "version.source.checksum.asset_paths"
+	)
+	cases := []struct {
+		name, body, wantLoc, wantCode string
+	}{
+		{"ok", version + channel + channels + list + onePath, "", ""},
+		{"no_version_field", channel + channels + list + onePath, at + "version_field", "err_pval_field_required"},
+		{"no_channel_field", version + channels + list + onePath, at + "channel_field", "err_pval_field_required"},
+		{"no_channels", version + channel + list + onePath, at + "channels", "err_pval_field_required"},
+		{"empty_channels", version + channel + "channels = []\n" + list + onePath, at + "channels", "err_pval_field_required"},
+		{"blank_channel", version + channel + "channels = [\"Release\", \"\"]\n" + list + onePath, at + "channels.1", "err_pval_field_required"},
+		{
+			"checksum_of_another_type", version + channel + channels + "[version.source.checksum]\ntype = \"none\"\n",
+			at + "type", "err_pval_latest_list_needs_checksum",
+		},
+		{"two_asset_paths", version + channel + channels + list + "asset_paths = [\"a-${version}\", \"b-${version}\"]\n", pathsAt, "err_pval_latest_list_asset_paths"},
+		{
+			"arch_in_asset_path", version + channel + channels + list + "asset_paths = [\"${arch}-${version}\"]\n" +
+				"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n", pathsAt, "err_pval_latest_list_asset_paths",
+		},
+		{"no_asset_paths", version + channel + channels + list, pathsAt, "err_pval_field_required"},
+		{"date_field", version + channel + channels + "date_field = \"date\"\n" + list + onePath, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
+		})
+	}
+}
+
+// TestValidate_DateFieldNeedsJSONList pins that the other types, which would
+// ignore date_field, reject it.
+func TestValidate_DateFieldNeedsJSONList(t *testing.T) {
+	t.Parallel()
+	src := plugin.VersionSource{
+		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v", DateField: "date"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
+	}
+	require.ErrorContains(t, versionSourcePlugin(true, "", &src).Validate("test/plugin.toml"), `is only for latest.type = "json-list"`)
 }
 
 // TestValidate_SharedChecksum pins where [version].shared_checksum may be

@@ -26,6 +26,7 @@ image_version = "22.04"
 
 # group_add — extra supplementary groups (name or numeric GID) the container user joins.
 #   docker_socket = true additionally appends the host docker group.
+#   "device:/dev/dri/renderD128" joins the group of a device that devices maps, looked up at start-up.
 # group_add = ["audio", "dialout"]
 
 # devices — map host devices into the container (HOST:CONTAINER[:rwm]).
@@ -116,7 +117,7 @@ default = "bash"
 [plugins]
 enable = [
     "android-sdk=14742923",
-    "android-studio",
+    "android-studio=2026.1.4.8-quail4-patch1",
     "aws-cli=2.34.48",
     "aws-sam-cli=1.160.1",
     "azure-cli",
@@ -153,7 +154,7 @@ enable = [
     "starship=1.21.1",
     "terraform=1.10.5",
     "uv=0.5.7",
-    "zig=0.13.0",
+    "zig=0.17.1",
 ]
 
 # [plugins.methods] — install method picked for plugins that declare multiple methods.

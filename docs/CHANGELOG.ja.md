@@ -6,6 +6,57 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.20.5] - 2026-12-17
+
+### 追加
+
+- `[container]` の `group_add` に `device:<パス>` の書き方を追加。`devices` で渡した
+  デバイス（例: `device:/dev/kvm`）の GID をコンテナの起動時に調べ、ユーザーをその
+  グループに入れる。ホストの GID を `cocoon.toml` に書かずに済む。名前と数字の書き方は
+  今までどおり。既にあるコンテナでは、`cocoon gen` の後に `manage.sh build`、
+  `manage.sh up` の順に実行する。
+
+- `[lockfile]` に `min_release_age_days` を追加。`min_release_age_days = 7` と書くと、
+  `cocoon lock` は、公開から 7 日以上経った中でいちばん新しい版を `"latest"` として選ぶ。
+  乗っ取られて公開されたばかりの版が lock に入らない。条件に合う版が無い、または公開日が
+  分からないとき、初めての lock は止まり、`--upgrade` は lock 済みの版を残して警告する。
+  手で書いた版の公開日は見ない。自作のプラグインの公開日は、`plugin.toml` の
+  `[version.source.releases]` に書いた取り先から読む。latest の種類が `json-list` なら、
+  `date_field` に書いた欄から読む。`[version.source.releases]` を書いた `plugin.toml` は
+  古い cocoon では拒否される。
+
+- `plugin.toml` の latest の種類に `json-list` を追加。`json-list` の checksum の一覧から
+  最新の版を探す。使った `plugin.toml` は古い cocoon では拒否される。
+
+### 変更
+
+- **BREAKING**: `cocoon lock` が、今まで飛ばしていた `latest` の `android-studio` と
+  `flutter` を記録するよう変更。これらが無い `cocoon.lock` では `cocoon gen` が止まるので、
+  `cocoon lock` を 1 回実行する。`cocoon lock --upgrade` でも最新に上がる。リリースの
+  一覧につながらないときは、飛ばさずに `cocoon lock` が止まる。
+
+- `android-studio` プラグインが、最新の版と SHA-256 を、Google のダウンロードページでなく
+  JetBrains が公開しているリリースの一覧から取るよう変更。古い版を pin
+  しても、lock なしのビルドが止まらなくなる。新しい版が一覧に載るまで数時間かかり、
+  それまでにその版を pin するなら `checksum_amd64` が要る。`jq` も入るようになる。
+
+- `cocoon lock` が上流への問い合わせに失敗したときの誤りを、次に何をすればよいかを
+  言う文に変更。日本語でも出る。上流に無い版なら `[plugins].enable` の版を確かめる。
+  GitHub の API の 403・429 なら、回数の上限の可能性があるので、`GITHUB_TOKEN` を
+  設定するか時間を置く。`GITHUB_TOKEN` が無効なら、直すか外す。今までは HTTP の状態
+  だけで、同じ URL が 2 回以上出ていた。止まる条件と exit code は変わらない。
+
+- `cocoon lock` が上流から版や checksum を取れないときの誤りを、上流なしで lock
+  するために `[plugins].enable` と `[plugins.options]` に書くものを示す文に変更。
+  それでは lock できないとき、例えば `installer` の方法の `rtk` と `copilot-cli` では
+  示さない。この 2 つで上流に無い版を書いたときの誤りは、checksum を書くよう言わなくなる。
+
+- `bun`・`mise`・`opentofu`・`proto`・`uv` の新しい pin が GitHub のリリースに無いとき、
+  `cocoon lock` が止まるよう変更。今までは書き間違えた版が lock に入り、イメージの
+  ビルドで失敗していた。GitHub に尋ねられないときは、今までどおり lock し、警告を出す。
+  latest の種類が `github-release` で checksum の種類が `none` の自作のプラグインも同じ。
+  版によって GitHub にリリースが無いなら、`plugin.toml` から `[version.source]` を外す。
+
 ## [0.20.4] - 2026-12-17
 
 ### 追加
@@ -1747,7 +1798,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...HEAD
+[0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5
 [0.20.4]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
