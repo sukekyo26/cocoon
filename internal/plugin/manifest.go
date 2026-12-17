@@ -254,13 +254,20 @@ type LatestSpec struct {
 	LTSOnly     bool   `toml:"lts_only,omitempty"`
 }
 
-// ReleasesSpec mirrors [version.source.releases]: the GitHub releases to read
-// when a version was published, for a Latest that gives only the version (text
-// and json-field). The tag is StripPrefix followed by the version. It is read
-// only under [lockfile].min_release_age_days.
+// ReleasesSpec mirrors [version.source.releases]: where to read which versions
+// there are and when they were published, for a Latest that gives only the newest
+// version (text and json-field). It is read only under
+// [lockfile].min_release_age_days. One of Repo and ListURL is set.
 type ReleasesSpec struct {
-	Repo        string `toml:"repo"`
+	// Repo is a GitHub repository; the tag of a release is StripPrefix followed
+	// by the version.
+	Repo string `toml:"repo,omitempty"`
+	// ListURL is a JSON document with every version as a string, at any depth,
+	// between StripPrefix and StripSuffix. A version was published when its files
+	// at Checksum.AssetURL last changed (Last-Modified).
+	ListURL     string `toml:"list_url,omitempty"`
 	StripPrefix string `toml:"strip_prefix,omitempty"`
+	StripSuffix string `toml:"strip_suffix,omitempty"`
 }
 
 // Checksum-fetch kinds for [version.source.checksum].type.

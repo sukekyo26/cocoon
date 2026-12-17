@@ -416,10 +416,7 @@ func (r *Resolver) tabReleases(ctx context.Context, l plugin.LatestSpec) ([]Rele
 func (r *Resolver) resolveChecksum(
 	ctx context.Context, src *plugin.VersionSource, version, arch string,
 ) (artifact, error) {
-	archToken, ok := src.Arch[arch]
-	if !ok {
-		archToken = arch
-	}
+	archToken := upstreamArch(src, arch)
 	var sum string
 	var err error
 	switch src.Checksum.Type {
@@ -437,6 +434,14 @@ func (r *Resolver) resolveChecksum(
 		err = fmt.Errorf("%q: %w", src.Checksum.Type, ErrUnknownChecksumType)
 	}
 	return artifact{sum: sum, url: "", size: 0}, err
+}
+
+// upstreamArch is what the upstream calls arch.
+func upstreamArch(src *plugin.VersionSource, arch string) string {
+	if token, ok := src.Arch[arch]; ok {
+		return token
+	}
+	return arch
 }
 
 func (r *Resolver) githubAsset(

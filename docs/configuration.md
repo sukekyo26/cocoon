@@ -578,7 +578,7 @@ Locked uv 0.13.13 (the latest, 0.13.17, was published on 2026-12-16, less than 7
 ```
 
 When no such version is found, or the upstream does not tell when its latest
-version was published (`go`, `dart`, and a plugin of your own that does not
+version was published (a plugin of your own that does not
 [declare it](plugins.md#versioned-plugins-version_capable--true)):
 
 - `cocoon lock` stops, and leaves the lock file as it is, for a plugin that is not
@@ -610,8 +610,8 @@ What it does not cover:
 - An attack nobody notices within the days you set.
 - A wrong clock: the age is counted from the clock of the machine, so one that is
   ahead lets a newer version through.
-- Dates are what the upstream says. For GitHub releases, a file replaced after the
-  release counts as new. `kubectl`, `terraform`, `session-manager-plugin` and
+- Dates are what the upstream says. For GitHub releases, `go` and `dart`, a file replaced
+  after the release counts as new. `kubectl`, `terraform`, `session-manager-plugin` and
   `cocoon` are downloaded from elsewhere, and only their GitHub release is checked,
   so a file replaced there is not noticed.
 

@@ -61,6 +61,16 @@ func (m mapFetcher) Size(ctx context.Context, url string) (int64, error) {
 	return strconv.ParseInt(string(b), 10, 64)
 }
 
+// Modified serves the RFC 3339 time stubbed in bodies under "modified:"+url, ""
+// being a server that does not tell.
+func (m mapFetcher) Modified(ctx context.Context, url string) (time.Time, error) {
+	b, err := m.Get(ctx, "modified:"+url)
+	if err != nil || len(b) == 0 {
+		return time.Time{}, err
+	}
+	return time.Parse(time.RFC3339, string(b))
+}
+
 func ptr(s string) *string { return &s }
 
 func TestResolve_GitHubReleasePlusShasums(t *testing.T) {

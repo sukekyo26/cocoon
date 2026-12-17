@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +19,9 @@ import (
 const (
 	releasesPerPage = 20
 	maxReleasePages = 10
+	// maxDatedVersions bounds the versions of a list whose files are asked for
+	// their date, as a list of the upstream can have any length.
+	maxDatedVersions = 200
 )
 
 // Release is a version and when it was published, the zero time when the
@@ -45,7 +50,7 @@ func (r *Resolver) PickLatest(ctx context.Context, req Request, minAge time.Dura
 	if !req.Source.ResolvesLatest() {
 		return fail(ErrLatestUnsupported)
 	}
-	latest, older, err := r.datedLatest(ctx, req.Source)
+	latest, older, err := r.datedLatest(ctx, req)
 	if err != nil {
 		return fail(err)
 	}
@@ -66,10 +71,10 @@ func (r *Resolver) PickLatest(ctx context.Context, req Request, minAge time.Dura
 // olderFunc finds the highest version below latest published by cutoff, or "".
 type olderFunc func(ctx context.Context, latest string, cutoff time.Time) (string, error)
 
-// datedLatest returns the latest version of src with its date, and how to find
-// an older one.
-func (r *Resolver) datedLatest(ctx context.Context, src *plugin.VersionSource) (Release, olderFunc, error) {
-	l := src.Latest
+// datedLatest returns the latest version of req.Source with its date, and how to
+// find an older one.
+func (r *Resolver) datedLatest(ctx context.Context, req Request) (Release, olderFunc, error) {
+	l := req.Source.Latest
 	switch l.Type {
 	case plugin.LatestGitHubRelease:
 		rel, err := r.latestRelease(ctx, l)
@@ -93,7 +98,11 @@ func (r *Resolver) datedLatest(ctx context.Context, src *plugin.VersionSource) (
 			return Release{}, nil, err
 		}
 		latest := Release{Version: version, Published: time.Time{}}
-		src := src.Releases
+		src := req.Source.Releases
+		if src.ListURL != "" {
+			latest.Published, err = r.filesPublished(ctx, req, version)
+			return latest, r.olderListed(req), err
+		}
 		if src.Repo == "" {
 			return latest, nil, nil
 		}
@@ -138,6 +147,81 @@ func (r *Resolver) olderGitHub(repo, prefix string) olderFunc {
 			}
 		}
 		return "", nil
+	}
+}
+
+// filesPublished is when the last of the files of version for req.Arches was
+// uploaded, or the zero time when one is missing or has no date.
+func (r *Resolver) filesPublished(ctx context.Context, req Request, version string) (time.Time, error) {
+	var last time.Time
+	for _, arch := range req.Arches {
+		fileURL := expand(req.Source.Checksum.AssetURL, version, upstreamArch(req.Source, arch))
+		modified, err := r.fetch.Modified(ctx, fileURL)
+		switch {
+		case errors.Is(err, ErrNotFound):
+			return time.Time{}, nil
+		case err != nil:
+			return time.Time{}, err //nolint:wrapcheck // the Fetcher's error names the URL
+		case modified.IsZero():
+			return time.Time{}, nil
+		}
+		if modified.After(last) {
+			last = modified
+		}
+	}
+	return last, nil
+}
+
+// olderListed reads the versions of releases.list_url and asks for the dates of
+// their files, highest version first, until one qualifies.
+// LIMIT: only the first page of the list is read. The one of dart has about 200
+// entries of the 1000 a page holds; follow nextPageToken when it fills up.
+func (r *Resolver) olderListed(req Request) olderFunc {
+	return func(ctx context.Context, latest string, cutoff time.Time) (string, error) {
+		src := req.Source.Releases
+		body, err := r.get(ctx, src.ListURL)
+		if err != nil {
+			return "", err
+		}
+		var doc any
+		if err := json.Unmarshal(body, &doc); err != nil {
+			return "", fmt.Errorf("decode the list of versions: %w", err)
+		}
+		found := map[string]bool{}
+		collectVersions(doc, src.StripPrefix, src.StripSuffix, found)
+		maps.DeleteFunc(found, func(version string, _ bool) bool { return !Newer(latest, version) })
+		versions := slices.SortedFunc(maps.Keys(found), func(a, b string) int { return release.Compare(b, a) })
+		for _, version := range versions[:min(len(versions), maxDatedVersions)] {
+			published, err := r.filesPublished(ctx, req, version)
+			if err != nil {
+				return "", err
+			}
+			if !published.IsZero() && !published.After(cutoff) {
+				return version, nil
+			}
+		}
+		return "", nil
+	}
+}
+
+// collectVersions adds to found every string of doc, at any depth, that has
+// prefix and suffix, without them.
+func collectVersions(doc any, prefix, suffix string, found map[string]bool) {
+	switch v := doc.(type) {
+	case map[string]any:
+		for _, item := range v {
+			collectVersions(item, prefix, suffix, found)
+		}
+	case []any:
+		for _, item := range v {
+			collectVersions(item, prefix, suffix, found)
+		}
+	case string:
+		if rest, ok := strings.CutPrefix(v, prefix); ok {
+			if version, ok := strings.CutSuffix(rest, suffix); ok {
+				found[version] = true
+			}
+		}
 	}
 }
 

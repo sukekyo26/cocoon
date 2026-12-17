@@ -30,10 +30,6 @@ var noLatestPlugins = map[string]bool{
 	"zig":            true,
 }
 
-// noReleaseDatePlugins resolve a latest whose publication date cocoon cannot
-// read yet, so under [lockfile].min_release_age_days `cocoon lock` stops.
-var noReleaseDatePlugins = map[string]bool{"go": true, "dart": true}
-
 // TestCatalog_VersionSourceCoverage asserts that every version_capable catalog
 // plugin either declares a valid [version.source] with a latest (so `cocoon
 // lock` can resolve "latest" + checksums) or is in noLatestPlugins. This is
@@ -68,9 +64,9 @@ func TestCatalog_VersionSourceCoverage(t *testing.T) {
 					"version_capable plugin %q must declare [version.source.latest] or be in noLatestPlugins, not both", id)
 				if src := p.Version.Source; src.ResolvesLatest() {
 					dated := src.Latest.Type == plugin.LatestGitHubRelease || src.Latest.Type == plugin.LatestTab ||
-						src.Releases.Repo != ""
-					require.Equalf(t, !noReleaseDatePlugins[id], dated,
-						"plugin %q must tell when a version was published ([version.source.releases]) or be in noReleaseDatePlugins, not both", id)
+						src.Releases != (plugin.ReleasesSpec{})
+					require.Truef(t, dated,
+						"plugin %q must tell when a version was published: add [version.source.releases]", id)
 				}
 				// p.Validate covers the source schema (kinds, https URLs, arch map).
 				require.NoErrorf(t, p.Validate(path), "%s [version.source] is invalid", id)

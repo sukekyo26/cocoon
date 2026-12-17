@@ -111,8 +111,13 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 ### `[version.source.releases]` — 版の公開日の取り先
 
 `latest.type` が `text` か `json-field` のときだけ書ける（`github-release` と `tab` は自分で公開日を
-持つ）。`repo = "owner/name"`（必須）の GitHub のリリースのうち、タグが `strip_prefix`（任意）+ 版の
-ものの公開日を読む。使うのは `[lockfile].min_release_age_days` を設定したときだけ。無いと、その設定の下で
+持つ）。次のどちらか 1 つを書く。
+
+- `repo = "owner/name"`：GitHub のリリースのうち、タグが `strip_prefix`（任意）+ 版のものの公開日を読む。
+- `list_url`：版の一覧の JSON。`strip_prefix` と `strip_suffix`（どちらも任意）に挟まれた文字列を、深さを
+  問わず版として拾い、`checksum.asset_url` のファイルの `Last-Modified` を公開日とする（`go`・`dart`）。
+
+使うのは `[lockfile].min_release_age_days` を設定したときだけ。無いと、その設定の下で
 初めての `cocoon lock` が止まる。catalog のプラグインでは contract test が求める。
 
 ### `[version.source.checksum]` — `type` 別

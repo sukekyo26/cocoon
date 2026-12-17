@@ -200,6 +200,128 @@ func TestPickLatest_Releases(t *testing.T) {
 	}
 }
 
+// TestPickLatest_ListURL pins the sources whose dates are those of the files:
+// the last file counts, and a version with a missing or undated file is left out.
+func TestPickLatest_ListURL(t *testing.T) {
+	t.Parallel()
+	const listURL = "https://demo.test/list.json"
+	const fresh, old = "2026-12-16T00:00:00Z", "2026-12-01T00:00:00Z"
+	refused := &resolve.StatusError{Code: 403, Status: "x", URL: "x", TokenSent: false}
+	missing := &resolve.StatusError{Code: 404, Status: "x", URL: "x", TokenSent: false}
+	file := func(version, arch string) string {
+		return "modified:https://demo.test/" + version + "/" + arch + ".tgz"
+	}
+	const versions = `{"next":7,"prefixes":["rel/1.9.0/","rel/1.10.0/","rel/1.8.0/","rel/2.0.0/","rel/3.0.0/","rel/30036/","rel/latest/","rel/2.0.0-rc1/","1.11.0/","rel/1.12.0"]}`
+	cases := []struct {
+		name    string
+		list    string
+		dates   map[string]string // of 2.0.0 and older, "x64" and "arm64"
+		errs    map[string]error
+		want    string
+		unknown bool
+		wantErr error
+	}{
+		{"old enough reads no list", "", map[string]string{file("2.0.0", "x64"): old, file("2.0.0", "arm64"): "2026-12-10T12:00:00Z"}, nil, "2.0.0", false, nil},
+		{
+			"highest number between the prefix and the suffix", versions,
+			map[string]string{file("2.0.0", "x64"): old, file("2.0.0", "arm64"): fresh, file("1.10.0", "x64"): old, file("1.10.0", "arm64"): old},
+			nil, "1.10.0", false, nil,
+		},
+		{
+			"replaced, undated and missing files", `[{"v":"rel/1.10.0/"},{"v":"rel/1.9.0/"},{"files":["rel/1.8.0/"]},"rel/1.7.0/"]`,
+			map[string]string{
+				file("2.0.0", "x64"): fresh, file("2.0.0", "arm64"): fresh,
+				file("1.10.0", "x64"): old, file("1.10.0", "arm64"): fresh,
+				file("1.9.0", "x64"): old, file("1.9.0", "arm64"): "",
+				file("1.8.0", "x64"): old,
+				file("1.7.0", "x64"): old, file("1.7.0", "arm64"): old,
+			},
+			map[string]error{file("1.8.0", "arm64"): missing},
+			"1.7.0", false, nil,
+		},
+		{
+			"none old enough", `["rel/1.9.0/"]`,
+			map[string]string{file("2.0.0", "x64"): fresh, file("2.0.0", "arm64"): fresh, file("1.9.0", "x64"): fresh, file("1.9.0", "arm64"): fresh},
+			nil, "", false, nil,
+		},
+		{"the server does not tell", "", map[string]string{file("2.0.0", "x64"): old, file("2.0.0", "arm64"): ""}, nil, "", true, nil},
+		{"the latest file is missing", "", map[string]string{file("2.0.0", "x64"): old}, map[string]error{file("2.0.0", "arm64"): missing}, "", true, nil},
+		{"refused", "", map[string]string{}, map[string]error{file("2.0.0", "x64"): refused}, "", false, resolve.ErrHTTPStatus},
+		{
+			"refused for an older one", `["rel/1.9.0/"]`,
+			map[string]string{file("2.0.0", "x64"): fresh, file("2.0.0", "arm64"): fresh},
+			map[string]error{file("1.9.0", "x64"): refused},
+			"", false, resolve.ErrHTTPStatus,
+		},
+		{
+			"the list is missing", "",
+			map[string]string{file("2.0.0", "x64"): fresh, file("2.0.0", "arm64"): fresh},
+			map[string]error{listURL: missing},
+			"", false, resolve.ErrNotFound,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.dates[demoTxt] = "2.0.0\n"
+			if tc.list != "" {
+				tc.dates[listURL] = tc.list
+			}
+			src := listSource(listURL)
+			req := resolve.Request{ID: "demo", Source: src, IsLatest: true, Arches: []string{"amd64", "arm64"}}
+			got, err := resolve.New(mapFetcher{bodies: tc.dates, errs: tc.errs}).PickLatest(t.Context(), req, week, pickNow)
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got.Version)
+			require.Equal(t, "2.0.0", got.Latest.Version)
+			require.Equal(t, tc.unknown, got.Latest.Published.IsZero())
+		})
+	}
+}
+
+func listSource(listURL string) *plugin.VersionSource {
+	return &plugin.VersionSource{
+		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: demoTxt},
+		Releases: plugin.ReleasesSpec{ListURL: listURL, StripPrefix: "rel/", StripSuffix: "/"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://demo.test/${version}/${arch}.tgz"},
+		Arch:     map[string]string{"amd64": "x64", "arm64": "arm64"},
+	}
+}
+
+// TestPickLatest_ListURLLimit pins that a list of any length is given up on
+// after 200 versions, and that a broken one is an error.
+func TestPickLatest_ListURLLimit(t *testing.T) {
+	t.Parallel()
+	const listURL = "https://demo.test/list.json"
+	const fresh, old = "2026-12-16T00:00:00Z", "2026-12-01T00:00:00Z"
+	bodies := map[string]string{demoTxt: "2.0.0", "modified:https://demo.test/2.0.0/x64.tgz": fresh}
+	names := make([]string, 0, 201)
+	for minor := range 201 {
+		version := fmt.Sprintf("1.%d.0", minor)
+		names = append(names, fmt.Sprintf("%q", "rel/"+version+"/"))
+		bodies["modified:https://demo.test/"+version+"/x64.tgz"] = fresh
+	}
+	bodies[listURL] = list(names...)
+	choose := func() (resolve.Pick, error) {
+		req := resolve.Request{ID: "demo", Source: listSource(listURL), IsLatest: true, Arches: []string{"amd64"}}
+		return resolve.New(mapFetcher{bodies: bodies}).PickLatest(t.Context(), req, week, pickNow)
+	}
+	bodies["modified:https://demo.test/1.0.0/x64.tgz"] = old // the 201st
+	got, err := choose()
+	require.NoError(t, err)
+	require.Empty(t, got.Version)
+	bodies["modified:https://demo.test/1.1.0/x64.tgz"] = old // the 200th
+	got, err = choose()
+	require.NoError(t, err)
+	require.Equal(t, "1.1.0", got.Version)
+	bodies[listURL] = "<html>"
+	_, err = choose()
+	require.ErrorContains(t, err, "decode the list of versions")
+}
+
 // TestPickLatest_ListedReleaseHasChecksum pins that the checksum of a version
 // taken from the list is read from that list, without another request.
 func TestPickLatest_ListedReleaseHasChecksum(t *testing.T) {

@@ -359,7 +359,10 @@ versioned プラグインは次の契約を守る:
     `latest.type` が `text` か `json-field` なら、`[version.source.releases]` の
     `repo` に GitHub のリポジトリを書く（タグに接頭辞があれば `strip_prefix = "v"`
     のように書く）。[`min_release_age_days`](configuration.ja.md#min_release_age_days) が
-    版の公開日を調べるのに使う。組み込みのプラグインの上書きにも写す。同じ id の層は
+    版の公開日を調べるのに使う。版が GitHub に無いなら、`repo` の代わりに `list_url` に、
+    すべての版を `strip_prefix` と `strip_suffix` に挟まれた文字列として持つ JSON の
+    URL を書く。公開日は、`checksum.asset_url`（`${version}` が要る）のファイルの
+    `Last-Modified` から読む（`go`・`dart` が例）。組み込みのプラグインの上書きにも写す。同じ id の層は
     合わせない。
     上流が checksum を公開していても、プラグインに `[version.source]` が
     無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は

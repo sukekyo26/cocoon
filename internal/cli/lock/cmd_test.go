@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -68,6 +69,11 @@ func (f *countingFetcher) Size(_ context.Context, url string) (int64, error) {
 		return n, nil
 	}
 	return 0, fmt.Errorf("countingFetcher: no size for %s", url)
+}
+
+// Modified is not stubbed: the demo plugin has its dates on GitHub.
+func (f *countingFetcher) Modified(_ context.Context, url string) (time.Time, error) {
+	return time.Time{}, fmt.Errorf("countingFetcher: no date for %s", url)
 }
 
 func demoFetcher() *countingFetcher {
@@ -1091,6 +1097,11 @@ func (f failingFetcher) SHA256(ctx context.Context, url string) (string, error) 
 func (f failingFetcher) Size(ctx context.Context, url string) (int64, error) {
 	_, err := f.Get(ctx, url)
 	return 0, err
+}
+
+func (f failingFetcher) Modified(ctx context.Context, url string) (time.Time, error) {
+	_, err := f.Get(ctx, url)
+	return time.Time{}, err
 }
 
 // rewriteDemoPlugin replaces old with next in the project-layer demo plugin.toml.
