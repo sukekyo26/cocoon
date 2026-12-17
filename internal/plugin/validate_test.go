@@ -1654,6 +1654,51 @@ func TestValidate_JSONListChecksum(t *testing.T) {
 	}
 }
 
+// TestValidate_JSONListLatest pins what latest.type = "json-list" needs of itself
+// and of the checksum whose list it reads.
+func TestValidate_JSONListLatest(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\n[version.source.latest]\ntype = \"json-list\"\n"
+	const (
+		version  = "version_field = \"version\"\n"
+		channel  = "channel_field = \"channel\"\n"
+		channels = "channels = [\"Release\", \"Patch\"]\n"
+		list     = "[version.source.checksum]\ntype = \"json-list\"\nmanifest_url = \"https://example.com/list.json\"\n" +
+			"asset_field = \"file\"\nchecksum_field = \"sum\"\n"
+		onePath = "asset_paths = [\"${version_before_dash}/x-${version_after_dash}.tgz\"]\n"
+		at      = "version.source.latest."
+		pathsAt = "version.source.checksum.asset_paths"
+	)
+	cases := []struct {
+		name, body, wantLoc, wantCode string
+	}{
+		{"ok", version + channel + channels + list + onePath, "", ""},
+		{"no_version_field", channel + channels + list + onePath, at + "version_field", "err_pval_field_required"},
+		{"no_channel_field", version + channels + list + onePath, at + "channel_field", "err_pval_field_required"},
+		{"no_channels", version + channel + list + onePath, at + "channels", "err_pval_field_required"},
+		{"empty_channels", version + channel + "channels = []\n" + list + onePath, at + "channels", "err_pval_field_required"},
+		{"blank_channel", version + channel + "channels = [\"Release\", \"\"]\n" + list + onePath, at + "channels.1", "err_pval_field_required"},
+		{
+			"checksum_of_another_type", version + channel + channels + "[version.source.checksum]\ntype = \"none\"\n",
+			at + "type", "err_pval_latest_list_needs_checksum",
+		},
+		{"two_asset_paths", version + channel + channels + list + "asset_paths = [\"a-${version}\", \"b-${version}\"]\n", pathsAt, "err_pval_latest_list_asset_paths"},
+		{
+			"arch_in_asset_path", version + channel + channels + list + "asset_paths = [\"${arch}-${version}\"]\n" +
+				"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n", pathsAt, "err_pval_latest_list_asset_paths",
+		},
+		{"no_asset_paths", version + channel + channels + list, pathsAt, "err_pval_field_required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
+		})
+	}
+}
+
 // TestValidate_SharedChecksum pins where [version].shared_checksum may be
 // written: on a version-capable, checksum-verified plugin whose source, if
 // any, fetches one file for every architecture (no ${arch}).

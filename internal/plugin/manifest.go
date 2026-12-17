@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"reflect"
 	"slices"
 )
 
@@ -182,7 +183,7 @@ type VersionSource struct {
 // ResolvesLatest reports whether `cocoon lock` can discover the newest version of
 // the plugin: the source, which may be nil, declares [version.source.latest].
 func (s *VersionSource) ResolvesLatest() bool {
-	return s != nil && s.Latest != (LatestSpec{}) //nolint:exhaustruct_v5 // the zero value is an absent table
+	return s != nil && !reflect.ValueOf(s.Latest).IsZero() // the zero value is an absent table
 }
 
 // ResolvesChecksum reports whether `cocoon lock` can fetch a per-arch checksum
@@ -241,6 +242,11 @@ const (
 	// LatestTab GETs a TSV index (Node's dist/index.tab); with LTSOnly it
 	// takes the first row whose LTS column is non-"-".
 	LatestTab = "tab"
+	// LatestJSONList reads the list of a json-list Checksum. Among the objects
+	// with both VersionField and ChannelField, at any depth, it takes the highest
+	// version in one of Channels. The Checksum has one AssetPaths entry, which
+	// gives the codename of a "<version>-<codename>" version.
+	LatestJSONList = "json-list"
 )
 
 // LatestSpec mirrors [version.source.latest].
@@ -251,6 +257,10 @@ type LatestSpec struct {
 	StripPrefix string `toml:"strip_prefix,omitempty"`
 	Field       string `toml:"field,omitempty"`
 	LTSOnly     bool   `toml:"lts_only,omitempty"`
+
+	VersionField string   `toml:"version_field,omitempty"`
+	ChannelField string   `toml:"channel_field,omitempty"`
+	Channels     []string `toml:"channels,omitempty"`
 }
 
 // Checksum-fetch kinds for [version.source.checksum].type.
