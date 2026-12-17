@@ -6,10 +6,10 @@ offline so the generated .devcontainer/ is reproducible.
 
 A "latest" constraint is frozen to the newest release, or, with
 [lockfile].min_release_age_days, to the newest one published at least that many
-days ago; an "=x.y.z" pin keeps its version and gains recorded checksums. Plugins with no [version.source]
-(e.g. aws-cli) must be pinned to an exact version. Re-running is idempotent:
-already-locked entries are reused without a network call unless --upgrade is
-passed.
+days ago; an "=x.y.z" pin keeps its version and gains recorded checksums.
+Plugins with no [version.source] (e.g. aws-cli) must be pinned to an exact
+version. Re-running is idempotent: already-locked entries are reused without a
+network call unless --upgrade is passed.
 
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
