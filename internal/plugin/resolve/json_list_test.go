@@ -128,7 +128,7 @@ func TestResolve_JSONListFails(t *testing.T) {
 		{"empty_list", "[]", "1.0", demo, resolve.ErrListFormat, ""},
 		{"checksum_field_gone", `[{"file": ` + file + `}]`, "1.0", demo, resolve.ErrBadChecksum, `"sum" of "1.0"`},
 		{"checksum_null", fmt.Sprintf(entry, file, "null"), "1.0", demo, resolve.ErrListFormat, ""},
-		{"checksum_is_sha1", fmt.Sprintf(entry, file, `"`+digest(1)[:40]+`"`), "1.0", demo, resolve.ErrListFormat, "write the checksum in [plugins.options]"},
+		{"checksum_is_sha1", fmt.Sprintf(entry, file, `"`+digest(1)[:40]+`"`), "1.0", demo, resolve.ErrListFormat, "update cocoon"},
 	} {
 		for _, download := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/download_%t", tc.name, download), func(t *testing.T) {
@@ -255,7 +255,7 @@ func TestResolve_JSONListLatestFails(t *testing.T) {
 			require.ErrorIs(t, err, resolve.ErrListFormat)
 			require.ErrorContains(t, err, tc.wantText)
 			require.ErrorContains(t, err, listURL)
-			require.ErrorContains(t, err, "pin a version")
+			require.ErrorContains(t, err, "update cocoon")
 			var failed *resolve.Error
 			require.ErrorAs(t, err, &failed)
 			require.False(t, failed.VersionMissing)

@@ -120,6 +120,10 @@ func TestLock_RequestErrors(t *testing.T) {
 		{"pin_github_asset", "demo=v9", asset, "", nil, nil, demoReleases + "tags/v9", missingFile("demo/amd64", "v9")},
 		{"pin_sidecar", "demo=9", sidecar, "", nil, nil, "https://dl.acme.test/demo-9-amd64.bin.sha256", missing("demo/amd64", "9")},
 		{"pin_shasums", "demo=9", shasums(sums + "-${version}"), "", nil, nil, sums + "-9", missing("demo/amd64", "9")},
+		{
+			"pin_installer", "rtk=9", "", "", nil, nil,
+			"https://github.com/rtk-ai/rtk/releases/download/v9/checksums.txt", missingFile("rtk/amd64", "9"),
+		},
 		{"pin_download", "android-sdk=1", "", "", nil, nil, zip1, missingFile("android-sdk", "1")},
 		{"pin_gone", "demo=9", asset, "", nil, upstream{"GET " + demoReleases + "tags/v9": 410}, demoReleases + "tags/v9", missingFile("demo/amd64", "9")},
 		{"pin_download_head_refused", "android-sdk=1", "", "", []string{"--download"}, upstream{"HEAD " + zip1: 403}, zip1, missingFile("android-sdk/amd64", "1")},

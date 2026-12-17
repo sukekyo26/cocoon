@@ -46,6 +46,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   or unset it. Until now it was the HTTP status, with the URL more than once. What
   stops the command and the exit code stay the same.
 
+- Change the error of `cocoon lock` when it cannot get a version or a checksum from
+  the upstream, to name what to write in `[plugins].enable` and `[plugins.options]`
+  to lock without asking it. Nothing is named where that would not work, such as
+  for `rtk` and `copilot-cli` with the `installer` method. For those two, the error
+  about a version the upstream does not have no longer says to write a checksum.
+
 - Change `cocoon lock` to stop when a new pin of `bun`, `mise`, `opentofu`, `proto`
   or `uv` has no release on GitHub. Until now a mistyped version got into the lock,
   and the image build failed. When GitHub cannot be asked, the pin is locked as
