@@ -202,8 +202,9 @@ the lock file (cocoon.lock by default; override via [lockfile].name) next to
 the config file. ` + "`cocoon gen`" + ` then consumes the lock
 offline so the generated .devcontainer/ is reproducible.
 
-A "latest" constraint is frozen to the newest release; an "=x.y.z" pin keeps
-its version and gains recorded checksums. Plugins with no [version.source]
+A "latest" constraint is frozen to the newest release, or, with
+[lockfile].min_release_age_days, to the newest one published at least that many
+days ago; an "=x.y.z" pin keeps its version and gains recorded checksums. Plugins with no [version.source]
 (e.g. aws-cli) must be pinned to an exact version. Re-running is idempotent:
 already-locked entries are reused without a network call unless --upgrade is
 passed.
@@ -474,7 +475,8 @@ cocoon lock を走らせてから gen し直してください。
 lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を書き出します。` + "`cocoon gen`" + ` はこの lock をオフラインで消費し、
 生成される .devcontainer/ を再現可能にします。
 
-"latest" 制約は最新リリースへ凍結され、"=x.y.z" pin はバージョンを保ったまま
+"latest" 制約は最新リリース（[lockfile].min_release_age_days を設定したときは、公開から
+その日数が経った中で最新のもの）へ凍結され、"=x.y.z" pin はバージョンを保ったまま
 checksum を記録します。[version.source] を持たないプラグイン（例: aws-cli）は
 exact バージョンへの pin が必要です。再実行はべき等で、既にロック済みのエントリは
 --upgrade を付けない限りネットワークアクセスなしで再利用されます。

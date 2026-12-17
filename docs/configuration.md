@@ -581,14 +581,18 @@ When no such version is found, or the upstream does not tell when its latest
 version was published (`go`, `dart`, and a plugin of your own that does not
 [declare it](plugins.md#versioned-plugins-version_capable--true)):
 
-- A plugin that is not locked yet stops `cocoon lock`, and no lock is written. Set
-  a version in `[plugins].enable`.
-- `cocoon lock --upgrade` keeps the locked version and warns. It also keeps it
+- `cocoon lock` stops, and leaves the lock file as it is, for a plugin that is not
+  locked yet, and for one whose entry in the lock is of a pin (you went from
+  `"uv=0.13.17"` back to `"uv"`), also with `--upgrade`. Set a version in
+  `[plugins].enable`.
+- For a version that was locked from `"latest"`, `cocoon lock --upgrade` keeps it
+  and warns. It also keeps it
   when it is newer than the version it would take. A locked version above the
   latest one, which the upstream took back, is not kept.
 
 To take a fix before the days have passed, pin it: `"uv=0.13.17"`. A pin is never
-checked. Going back to `"uv"` later does not lock an older version than the pin.
+checked. Going back to `"uv"` later does not lock an older version than the pin; it
+stops while no version is old enough, so keep the pin until then.
 
 The setting is not part of `inputs_hash`, and a version already in the lock stays.
 To choose those again too, delete the lock file and run `cocoon lock`.
