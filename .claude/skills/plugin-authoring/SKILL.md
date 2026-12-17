@@ -131,7 +131,7 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `github-asset` | `asset_name` | — | GitHub Releases の API が返す asset の SHA-256 を取る。リポジトリとタグは `latest`（`github-release` に限る）の `repo` と `strip_prefix` から組む。値の無い古い版は `cocoon lock --download` のときだけ落として計算する |
 | `download` | `asset_url` | — | 上流に SHA-256 が無いときだけ使う。`cocoon lock --download` のときだけ落として計算する |
 | `json-list` | `manifest_url`, `asset_paths`, `asset_field`, `checksum_field` | — | 全リリースを載せた JSON から、`asset_field` が `asset_paths` のどれかと同じか `/` とそれで終わるオブジェクトを探し、`checksum_field` の SHA-256 を取る |
-| `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または 1 つのファイルとして落とさない `\| bash` インストーラ）。checksum は記録されない |
+| `none` | — | — | fetch 可能な arch ごとの hash が無いプラグイン（pgp 検証、または 1 つのファイルとして落とさない `\| bash` インストーラ）。checksum は記録されない。`latest.type` が `github-release` なら、`cocoon lock` は新しい pin のリリース（タグは `strip_prefix` + 版）があるかを GitHub に尋ね、無ければ止まる |
 
 ### `[version].upstream_checksum` — lock が記録できない上流の checksum
 

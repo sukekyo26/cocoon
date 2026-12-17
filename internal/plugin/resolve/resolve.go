@@ -194,10 +194,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 		}
 		version = v
 	} else if !req.IsLatest && req.Source != nil {
-		// Normalize an exact pin the same way a discovered "latest" is, so a
-		// user-supplied prefix (e.g. "v1.2.3") does not double up against a
-		// template that already encodes it ("v${version}").
-		version = stripPrefix(req.Version, req.Source.Latest.StripPrefix)
+		version = pinnedVersion(req)
 	}
 	res := Resolved{Version: version} //nolint:exhaustruct_v5 // checksums filled below
 	if !req.Source.ResolvesChecksum() {
@@ -225,6 +222,25 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	}
 	slices.Sort(res.Computed)
 	return res, nil
+}
+
+// pinnedVersion normalizes the exact pin of req the same way a discovered
+// "latest" is, so a user-supplied prefix (e.g. "v1.2.3") does not double up
+// against a template that already encodes it ("v${version}").
+func pinnedVersion(req Request) string {
+	return stripPrefix(req.Version, req.Source.Latest.StripPrefix)
+}
+
+// CheckPin asks GitHub whether the release of req, an exact pin of a source that
+// ChecksPin, exists. The *Error is VersionMissing when GitHub says it does not;
+// any other tells nothing about the version.
+func (r *Resolver) CheckPin(ctx context.Context, req Request) error {
+	latest := req.Source.Latest
+	tag := latest.StripPrefix + pinnedVersion(req)
+	if _, err := r.githubRelease(ctx, latest.Repo, "tags/"+url.PathEscape(tag)); err != nil {
+		return &Error{ID: req.ID, Arch: "", VersionMissing: errors.Is(err, ErrNotFound), Err: err}
+	}
+	return nil
 }
 
 // fillMissing computes the checksums of missing, by arch, from the downloads

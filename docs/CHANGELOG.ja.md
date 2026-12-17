@@ -43,6 +43,12 @@ cocoon の主要な変更を記録します。フォーマットは
   設定するか時間を置く。`GITHUB_TOKEN` が無効なら、直すか外す。今までは HTTP の状態
   だけで、同じ URL が 2 回以上出ていた。止まる条件と exit code は変わらない。
 
+- `bun`・`mise`・`opentofu`・`proto`・`uv` の新しい pin が GitHub のリリースに無いとき、
+  `cocoon lock` が止まるよう変更。今までは書き間違えた版が lock に入り、イメージの
+  ビルドで失敗していた。GitHub に尋ねられないときは、今までどおり lock し、警告を出す。
+  latest の種類が `github-release` で checksum の種類が `none` の自作のプラグインも同じ。
+  版によって GitHub にリリースが無いなら、`plugin.toml` から `[version.source]` を外す。
+
 ## [0.20.4] - 2026-12-17
 
 ### 追加

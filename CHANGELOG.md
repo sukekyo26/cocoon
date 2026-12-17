@@ -46,6 +46,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   or unset it. Until now it was the HTTP status, with the URL more than once. What
   stops the command and the exit code stay the same.
 
+- Change `cocoon lock` to stop when a new pin of `bun`, `mise`, `opentofu`, `proto`
+  or `uv` has no release on GitHub. Until now a mistyped version got into the lock,
+  and the image build failed. When GitHub cannot be asked, the pin is locked as
+  before, with a warning. The same goes for a plugin of your own whose latest type
+  is `github-release` and checksum type is `none`. If GitHub does not have a release
+  for every version of it, remove `[version.source]` from its `plugin.toml`.
+
 ## [0.20.4] - 2026-12-17
 
 ### Added
