@@ -286,17 +286,17 @@ build-arg 経由の値) に加えて、次の値が渡される:
 
 ## install スクリプトに渡される環境変数
 
-`install.<name>.sh` も `install_user.sh` も `bash <<'COCOON_PLUGIN_EOF' … COCOON_PLUGIN_EOF`
-の中で実行される。heredoc terminator がシングルクォートなので、本体は
-BuildKit / `/bin/sh` を **そのまま透過** する — parse / heredoc 読込時点で
-`${VAR}` の置換は **行われない**。**bash がスクリプトを実行する時点で、
+`cocoon gen` は `install.<name>.sh` も `install_user.sh` も `.devcontainer/plugins/<id>/`
+に書き、Dockerfile がそれぞれを `RUN` にマウントして、そのファイルを `bash` で走らせる。
+標準入力は空で、ファイルは `/tmp` の外に読み取り専用でマウントされる。BuildKit と
+`/bin/sh` は本体に触れない — bash より前に `${VAR}` の置換は **行われない**。**bash がスクリプトを実行する時点で、
 自身の環境変数を使って `$VAR` を展開する。** プラグイン作者は `${USERNAME}`
 や `$RC_FILE` などを普通に書けばよい — bash 実行時に解決される。
 
 その bash の環境は次の 2 ソースから作られる:
 
 - **Per-RUN env prefix**: ジェネレータが生成 Dockerfile の `bash …` 行に
-  `NAME="value"` ペアを前置する (例: `RC_FILE="…" bash <<'EOF'`)。
+  `NAME="value"` ペアを前置する (例: `RC_FILE="…" bash <スクリプト>`)。
   この変数バインドはその RUN ステップの中だけ有効。
 - **Dockerfile `ARG` の env 昇格**: BuildKit は Dockerfile で宣言された
   `ARG` 値を後続 `RUN` 命令の実環境変数として昇格させる (内部用の
@@ -318,11 +318,6 @@ BuildKit / `/bin/sh` を **そのまま透過** する — parse / heredoc 読�
 
 ホスト側での評価は一切行われない — bash はビルド環境内で本体を実行し、
 その環境変数は上記 2 ソースから組み立てられる。
-
-リテラル文字列 `COCOON_PLUGIN_EOF` を `install.<name>.sh` / `install_user.sh`
-内で **行頭から行末まで一致する形で書いてはならない**。書くと
-heredoc が早閉じしてビルドが壊れる。ジェネレータはこれを検出して
-loud に失敗する（`ErrHeredocCollision`）。
 
 ## バージョン対応プラグイン（`version_capable = true`）
 
@@ -591,9 +586,6 @@ seccomp = "../.cocoon/chrome-seccomp.json"
 - **`cocoon plugin show` / `gen` でキーの下に `このキーは使えません`** —
   `plugin.toml` に改名・削除されたフィールドが残っている。前述の
   「`plugin.toml` スキーマ」と照合する。
-- **`ErrHeredocCollision: plugin "x" contains the literal
-  COCOON_PLUGIN_EOF`** — `install.<name>.sh` 内で heredoc terminator と
-  完全一致する行がある。スクリプト内のマーカー名を変える。
 - **`ErrNilPluginsFS`** — 内部実装エラー: caller が
   `WorkspaceContext` を作ったが layered plugin FS をワイヤしていない。
   cocoon 本体の統合コードを触っているときだけ表れる。
@@ -614,8 +606,8 @@ seccomp = "../.cocoon/chrome-seccomp.json"
 
 ## 関連ドキュメント
 
-- [`architecture.ja.md`](architecture.ja.md) — LayeredFS と inline-heredoc
-  設計の why。
+- [`architecture.ja.md`](architecture.ja.md) — LayeredFS と、スクリプトを
+  マウントする設計の why。
 - [`configuration.ja.md`](configuration.ja.md) — 設定ファイルの
   `[plugins]` / `[plugins.methods]` / `[plugins.options]` セクション。
 - [`commands.ja.md`](commands.ja.md) — `cocoon plugin <subcmd>` リファレンス。

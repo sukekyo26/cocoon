@@ -27,7 +27,7 @@ func TestWriteArtifacts_ReplacesSymlink(t *testing.T) {
 	}
 
 	arts := []generatecli.Artifact{{Rel: ".devcontainer/manage.sh", Body: "generated\n", Mode: 0o755}}
-	if err := generatecli.WriteArtifacts(arts, out); err != nil {
+	if _, err := generatecli.WriteArtifacts(arts, out); err != nil {
 		t.Fatalf("WriteArtifacts: %v", err)
 	}
 

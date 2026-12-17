@@ -302,10 +302,11 @@ the project layer) is not supported yet.
 
 ## Environment variables passed to install scripts
 
-Both scripts run inside `bash <<'COCOON_PLUGIN_EOF' … COCOON_PLUGIN_EOF`.
-The single-quoted heredoc terminator means the body passes through
-BuildKit and `/bin/sh` verbatim — no `${VAR}` substitution happens
-at parse / heredoc-read time. **bash, executing the body, expands
+`cocoon gen` writes both scripts to `.devcontainer/plugins/<id>/`, and the
+Dockerfile mounts each into its `RUN` and runs `bash` on the file. Standard
+input is empty, and the file is mounted read-only outside `/tmp`. BuildKit and
+`/bin/sh` do not touch the body — no `${VAR}` substitution happens before
+bash. **bash, executing the body, expands
 `$VAR` references at runtime using its environment.** The plugin
 author writes `${USERNAME}`, `$RC_FILE`, etc. directly in the script;
 they are resolved when bash runs the body.
@@ -313,7 +314,7 @@ they are resolved when bash runs the body.
 bash's environment for that step is composed from two sources:
 
 - **Per-RUN env prefix**: the generator emits `NAME="value"` pairs on
-  the `bash …` line in the Dockerfile (e.g. `RC_FILE="…" bash <<'EOF'`).
+  the `bash …` line in the Dockerfile (e.g. `RC_FILE="…" bash <script>`).
   These bind `NAME` for that single RUN step only.
 - **Dockerfile `ARG` promotion**: BuildKit promotes every `ARG`
   declared in the Dockerfile to a real environment variable for
@@ -337,11 +338,6 @@ bash's environment for that step is composed from two sources:
 Nothing on the developer's host machine evaluates the script — bash
 runs the body inside the build environment, with the env composed as
 above.
-
-The literal string `COCOON_PLUGIN_EOF` must not appear on a line by
-itself anywhere in `install.<name>.sh` / `install_user.sh` — that would
-close the heredoc early. The generator detects this and fails loud
-(`ErrHeredocCollision`).
 
 ## Versioned plugins (`version_capable = true`)
 
@@ -635,10 +631,6 @@ Both ways were checked with Docker 29.10 on a host without AppArmor.
   reference the "`plugin.toml` schema" section above for the current
   schema. Common offenders are old fields that were dropped during
   refactors.
-- **`ErrHeredocCollision: plugin "x" contains the literal
-  COCOON_PLUGIN_EOF`** — your `install.<name>.sh` has a line that exactly
-  matches the heredoc terminator. Rename the marker inside the
-  script.
 - **`ErrNilPluginsFS`** — internal: a caller built a
   `WorkspaceContext` without wiring up the layered plugin FS. Surface
   this only happens when cocoon's own integration code is being
@@ -663,7 +655,7 @@ Both ways were checked with Docker 29.10 on a host without AppArmor.
 ## Related docs
 
 - [`architecture.md`](architecture.md) — why the layered FS and
-  inline-heredoc design exist.
+  the mounted-script design exist.
 - [`configuration.md`](configuration.md) — the `[plugins]`,
   `[plugins.methods]`, and `[plugins.options]` sections of the config file.
 - [`commands.md`](commands.md) — `cocoon plugin <subcmd>` reference.

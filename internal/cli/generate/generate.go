@@ -1,8 +1,8 @@
 // Package generatecli implements the in-process generation pipeline used by
 // the `cocoon gen` command. It loads the config file + the enabled plugin
-// TOMLs once and produces the generated artifacts (Dockerfile,
-// docker-compose.yml, devcontainer.json when enabled, docker-entrypoint.sh,
-// manage.sh, .env) under .devcontainer/. Callers are responsible for atomic
+// TOMLs once and produces the generated artifacts (Dockerfile, the plugin
+// install scripts it mounts, docker-compose.yml, devcontainer.json when
+// enabled, docker-entrypoint.sh, manage.sh, .env) under .devcontainer/. Callers are responsible for atomic
 // placement.
 package generatecli
 
@@ -100,12 +100,10 @@ func LoadWorkspaceContext(wsPath string) (*generate.WorkspaceContext, error) {
 }
 
 // BuildArtifacts produces the in-memory list of generated files
-// (docker-compose.yml, Dockerfile, devcontainer.json when enabled,
-// docker-entrypoint.sh, manage.sh, .env) for the given loaded
-// WorkspaceContext.
+// (the plugin install scripts, docker-compose.yml, Dockerfile,
+// devcontainer.json when enabled, docker-entrypoint.sh, manage.sh, .env) for
+// the given loaded WorkspaceContext.
 func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
-	arts := make([]Artifact, 0, 6)
-
 	body, err := compose.Generate(ctx, compose.Options{Plugins: ctx.Plugins, Warnings: ctx.Warnings})
 	if err != nil {
 		// Each generator already prefixes its error with the artifact name
@@ -114,9 +112,9 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 		// (defensive-coding §3).
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	arts = append(arts, Artifact{Rel: ".devcontainer/docker-compose.yml", Body: body, Mode: 0})
+	composeArt := Artifact{Rel: ".devcontainer/docker-compose.yml", Body: body, Mode: 0}
 
-	body, err = dockerfile.Generate(ctx, dockerfile.Options{
+	body, scripts, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: ctx.ProjectDir,
 		RepoDir:       "",
 		Plugins:       ctx.Plugins,
@@ -125,7 +123,13 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	arts = append(arts, Artifact{Rel: ".devcontainer/Dockerfile", Body: body, Mode: 0})
+	arts := make([]Artifact, 0, len(scripts)+6)
+	// First, so that a gen that stops midway leaves no Dockerfile naming a
+	// script that is not there.
+	for _, s := range scripts {
+		arts = append(arts, Artifact{Rel: generate.PluginScriptsDir + "/" + s.Path, Body: s.Body, Mode: 0})
+	}
+	arts = append(arts, composeArt, Artifact{Rel: ".devcontainer/Dockerfile", Body: body, Mode: 0})
 
 	if ctx.WS.Workspace.DevContainerOrDefault() {
 		body, err = devcontainerjson.Generate(ctx)
@@ -162,21 +166,27 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 	return arts, nil
 }
 
-// WriteArtifacts atomically lays the artifact set down under outDir. Each
-// artifact uses its own Mode (defaulting to 0o644 when unset).
-func WriteArtifacts(arts []Artifact, outDir string) error {
+// WriteArtifacts atomically lays the artifact set down under outDir, then
+// deletes the plugin scripts cocoon wrote before that are not in arts, and
+// returns their paths. Each artifact uses its own Mode (defaulting to 0o644
+// when unset). It writes nothing when a directory for the plugin scripts is a
+// symlink or a file.
+func WriteArtifacts(arts []Artifact, outDir string) (removed []string, err error) {
+	if err := checkScriptDirs(arts, outDir); err != nil {
+		return nil, err
+	}
 	for _, a := range arts {
 		target := filepath.Join(outDir, a.Rel)
 		if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
-			return clihelpers.FailureWrap(mkErr, "err_generate_mkdir", target)
+			return nil, clihelpers.FailureWrap(mkErr, "err_generate_mkdir", target)
 		}
 		mode := a.Mode
 		if mode == 0 {
 			mode = 0o644
 		}
 		if wErr := fsx.AtomicWriteFile(target, []byte(a.Body), mode); wErr != nil {
-			return clihelpers.FailureWrap(wErr, "err_generate_write", target)
+			return nil, clihelpers.FailureWrap(wErr, "err_generate_write", target)
 		}
 	}
-	return nil
+	return removeStaleScripts(arts, outDir)
 }

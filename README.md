@@ -35,7 +35,8 @@ A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the wh
 
 | File | Role |
 |---|---|
-| `Dockerfile` | Multi-stage build with every enabled plugin inlined as `bash` heredocs |
+| `Dockerfile` | Multi-stage build that runs the install script of every enabled plugin |
+| `plugins/` | Install scripts of the enabled plugins, which the Dockerfile mounts |
 | `docker-compose.yml` | Service + named volumes + ports + optional sidecars |
 | `devcontainer.json` | VS Code Reopen-in-Container support (skippable) |
 | `docker-entrypoint.sh` | Remaps the container user to the host UID/GID, then restores image-baked binaries, on each start |

@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|
 | Discovery | `internal/config/discovery.go` | cwd → `.cocoon/` → 親ディレクトリ方向に `cocoon.toml`（無ければ `workspace.toml`）を探索 (`.git` か `$HOME` で停止)。 |
 | Plugin LayeredFS | `internal/plugin/layered.go` | プロジェクト / ユーザー / 埋め込みプラグインツリーを `project > user > embedded` の優先度でオーバーレイ。 |
-| Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | `.devcontainer/` 配下の各成果物を生成。プラグインの install スクリプトは LayeredFS から直接読み出し、bash heredoc で Dockerfile に埋め込む。 |
+| Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | `.devcontainer/` 配下の各成果物を生成。プラグインの install スクリプトは LayeredFS から直接読み出して `.devcontainer/plugins/` に書き、生成する Dockerfile がそれをマウントする。 |
 | Workspace generator | `internal/generate/codeworkspace` | opt-in な `cocoon gen workspace` サブコマンド。設定ファイルの `[code_workspace]` を読み、folder path を `~` 展開後、`.code-workspace` を書き出すディレクトリ (既定はプロジェクトルート、`--output` 指定時はその先) 起点で相対化し、`<name>.code-workspace` をプロジェクトルート (`.devcontainer/` 配下ではない) に書き出す。 |
 | i18n catalog | `internal/i18n/` | CLI プロンプトと設定ファイル内コメントを英語 / 日本語で切替。 |
 
@@ -53,12 +53,13 @@ flowchart TB
     layered -->|1st priority| project["&lt;project&gt;/.cocoon/plugins/"]
     layered -->|2nd priority| usr["~/.cocoon/plugins/"]
     layered -->|3rd priority| embedded["go:embed catalog"]
-    project --> dockerfile["Dockerfile RUN bash &lt;&lt;'COCOON_PLUGIN_EOF' ..."]
-    usr --> dockerfile
-    embedded --> dockerfile
+    project --> scripts[".devcontainer/plugins/&lt;id&gt;/"]
+    usr --> scripts
+    embedded --> scripts
+    scripts --> dockerfile["Dockerfile RUN --mount=type=bind ..."]
 ```
 
-ジェネレータは有効化された各プラグインの `install.<category>.sh` (および存在すれば `install_user.sh`) を LayeredFS から直接読み込み、シングルクオートの heredoc (`bash <<'COCOON_PLUGIN_EOF' … COCOON_PLUGIN_EOF`) でその内容をそのまま Dockerfile に埋め込みます。スクリプト固有の env (PIN / CHECKSUM_* / RC_FILE 等) は同じ `RUN` 行に並べることで、後段のレイヤに `ENV` として漏らさず当該ステップに閉じ込めます。ホスト側のキャッシュディレクトリは作りません — ビルドはプロジェクトツリー以外を必要としないため、ホストでも dev コンテナ内でも同じように `cocoon gen` が動作します。
+ジェネレータは有効化された各プラグインの `install.<category>.sh` (および存在すれば `install_user.sh`) を LayeredFS から直接読み込み、生成物だと示すコメントを 1 行足すほかはそのまま `.devcontainer/plugins/<id>/` に書きます。Dockerfile はこのディレクトリを専用の段 (`plugin-scripts`) にコピーし、install の `RUN` ごとにスクリプトを 1 つずつ bind mount します。そのため、Dockerfile の差分はイメージの構造を、`plugins/` の差分はスクリプトを示し、スクリプトはイメージに残りません。スクリプトを変えると、その `RUN` とそれより後の層が作り直されます。段の `COPY --chmod` により、ホストでの権限によらずコンテナのユーザーがスクリプトを読めます。`cocoon gen` は Dockerfile を書いた後、設定がもう使わない、印のあるスクリプトを消します。スクリプト固有の env (PIN / CHECKSUM_* / RC_FILE 等) は同じ `RUN` 行に並べることで、後段のレイヤに `ENV` として漏らさず当該ステップに閉じ込めます。ホスト側のキャッシュディレクトリは作りません — ビルドはプロジェクトツリー以外を必要としないため、ホストでも dev コンテナ内でも同じように `cocoon gen` が動作します。
 
 ## ジェネレータパイプライン
 
@@ -83,7 +84,8 @@ sequenceDiagram
 
 ```text
 .devcontainer/
-├── Dockerfile               # コンテナビルド定義。プラグイン install スクリプトを heredoc で埋め込み
+├── Dockerfile               # コンテナビルド定義。plugins/ のスクリプトをマウントする
+├── plugins/<id>/*.sh        # 有効なプラグインの install スクリプト
 ├── docker-compose.yml       # dev コンテナ + サイドカー用の compose ファイル
 ├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、~/.local と指定されたプラグインのボリュームをイメージから更新
 ├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME, IMAGE, IMAGE_VERSION (ホスト非依存)

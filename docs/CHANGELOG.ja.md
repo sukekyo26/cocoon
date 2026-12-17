@@ -6,6 +6,19 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 変更
+
+- **BREAKING**: `cocoon gen` が、有効なプラグインの install スクリプトを Dockerfile に
+  入れず、`.devcontainer/plugins/<id>/` に書くよう変更。差分で、イメージの変更と
+  スクリプトの変更が分かれる。`cocoon gen` を実行し、`.devcontainer/` をコミットして
+  いるなら `plugins/` もコミットする。このディレクトリが無いと Dockerfile はビルド
+  できないので、`.gitignore` や `.dockerignore` で除かない。無効にしたプラグインの
+  スクリプトは `cocoon gen` が消す。次のビルドで、プラグインを入れ直す。
+
+- プラグインの install スクリプトの走らせ方を変更。標準入力は空になり、`$0` は
+  スクリプトのパスになる。今までは、標準入力を読むコマンドがスクリプトの残りを
+  読み込んでしまい、残りが実行されなかった。`COCOON_PLUGIN_EOF` だけの行も書ける。
+
 ## [0.20.5] - 2026-12-17
 
 ### 追加

@@ -1,6 +1,7 @@
 package dockerfile
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,17 +16,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
-
-// installHeredocDelim must match the literal in installRunTmpl. A plugin
-// script line equal to this would silently truncate the heredoc, hence
-// the up-front check in checkScriptBody.
-const installHeredocDelim = "COCOON_PLUGIN_EOF"
-
-// ErrHeredocCollision is returned when a plugin install script
-// contains a line that exactly matches installHeredocDelim. Exposed as
-// a sentinel so external callers (and tests) can match the failure
-// class with errors.Is without scraping the message.
-var ErrHeredocCollision = errors.New("dockerfile: plugin install script collides with heredoc delimiter")
 
 // ErrCRLFScript is returned when a plugin install script uses CRLF (or
 // bare CR) line endings. Exposed as a sentinel so callers (and tests)
@@ -51,23 +41,13 @@ func fileExistsInFS(fsys fs.FS, name string) (bool, error) {
 	return !st.IsDir(), nil
 }
 
-// checkScriptBody rejects a plugin install script that cannot be embedded
-// safely in the install heredoc. CRLF (or bare CR) line endings leave a
-// stray \r on every command and silently corrupt the build; a line equal
-// to installHeredocDelim would terminate the `bash <<'COCOON_PLUGIN_EOF'`
-// heredoc early. CRLF is checked first: a \r-terminated delimiter line
-// would otherwise slip past the exact-line comparison below.
+// checkScriptBody rejects a plugin install script with CRLF (or bare CR) line
+// endings: they leave a stray \r on every command and silently corrupt the
+// build.
 func checkScriptBody(pluginID string, scriptBody []byte) error {
-	body := string(scriptBody)
-	if strings.Contains(body, "\r") {
+	if bytes.ContainsRune(scriptBody, '\r') {
 		return fmt.Errorf("%w: plugin %q contains a carriage return; re-save the install script with LF line endings",
 			ErrCRLFScript, pluginID)
-	}
-	for _, line := range strings.Split(body, "\n") {
-		if line == installHeredocDelim {
-			return fmt.Errorf("%w: plugin %q contains the literal %s; rename it in the script",
-				ErrHeredocCollision, pluginID, installHeredocDelim)
-		}
 	}
 	return nil
 }
@@ -87,6 +67,7 @@ func readFileFromFS(fsys fs.FS, name string) ([]byte, error) {
 type pluginSnippets struct {
 	install      string
 	userInstall  string
+	scripts      []Script
 	requiresRoot bool
 }
 
@@ -146,7 +127,7 @@ func buildPluginSnippets(
 		return pluginSnippets{}, false, err
 	}
 	if !hasInstall && !hasUserInstall && len(install.BuildArgs) == 0 && len(install.Env) == 0 {
-		return pluginSnippets{install: "", userInstall: "", requiresRoot: false}, false, nil
+		return pluginSnippets{install: "", userInstall: "", scripts: nil, requiresRoot: false}, false, nil
 	}
 
 	comment := id
@@ -179,8 +160,8 @@ func buildPluginSnippets(
 		buildPath:      buildPath,
 	}
 
-	out := pluginSnippets{install: "", userInstall: "", requiresRoot: install.RequiresRoot}
-	out.install, err = renderInstallSnippet(rs, hasInstall, installPath)
+	out := pluginSnippets{install: "", userInstall: "", scripts: nil, requiresRoot: install.RequiresRoot}
+	out.install, out.scripts, err = renderInstallSnippet(rs, hasInstall, installPath)
 	if err != nil {
 		return pluginSnippets{}, false, err
 	}
@@ -192,10 +173,13 @@ func buildPluginSnippets(
 		if !hasInstall {
 			userArgLines = rs.argLines
 		}
-		out.userInstall, err = renderUserInstallSnippet(rs, userPath, userArgLines)
+		var script Script
+		out.userInstall, script, err = renderScriptRun(
+			rs, "# Configure "+rs.comment+" (user)", userPath, userArgLines, rs.buildPath.user)
 		if err != nil {
 			return pluginSnippets{}, false, err
 		}
+		out.scripts = append(out.scripts, script)
 	}
 	return out, true, nil
 }
@@ -248,47 +232,43 @@ func resolveOverride(
 
 // renderInstallSnippet falls back to an env-only block when install.sh
 // is absent; ENV is USER-agnostic so the entry can land in either bucket.
-func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (string, error) {
+func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (string, []Script, error) {
 	if hasInstall {
-		body, err := readFileFromFS(rs.pluginsFS, installPath)
+		snippet, script, err := renderScriptRun(rs, "# Install "+rs.comment, installPath, rs.argLines, rs.buildPath.install)
 		if err != nil {
-			return "", err
-		}
-		if err = checkScriptBody(rs.id, body); err != nil {
-			return "", err
-		}
-		snippet, err := renderInstallRun(rs.id, "# Install "+rs.comment, rs.argLines, body,
-			rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
-			rs.buildPath.install)
-		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		if rs.envBlock != "" {
 			snippet = snippet + "\n" + rs.envBlock
 		}
-		return snippet, nil
+		return snippet, []Script{script}, nil
 	}
 	if rs.envBlock != "" {
-		return "# Configure " + rs.comment + " (env)\n" + rs.envBlock, nil
+		return "# Configure " + rs.comment + " (env)\n" + rs.envBlock, nil, nil
 	}
-	return "", nil
+	return "", nil, nil
 }
 
-// renderUserInstallSnippet renders the install_user.sh heredoc with
-// the "# Configure … (user)" comment used in the non-root bucket.
-// renderUserInstallSnippet expects argLines nil when install.sh already
-// emitted the ARGs (stage-wide scope makes a second declaration redundant).
-func renderUserInstallSnippet(rs runSpec, userPath string, argLines []string) (string, error) {
-	body, err := readFileFromFS(rs.pluginsFS, userPath)
+// renderScriptRun returns the RUN that runs the plugin script at scriptPath
+// (slash-separated, from the root of pluginsFS) and the file that RUN mounts.
+func renderScriptRun(
+	rs runSpec, comment, scriptPath string, argLines []string, pathBefore string,
+) (string, Script, error) {
+	none := Script{Path: "", Body: ""}
+	body, err := readFileFromFS(rs.pluginsFS, scriptPath)
 	if err != nil {
-		return "", err
+		return "", none, err
 	}
-	if err := checkScriptBody(rs.id, body); err != nil {
-		return "", err
+	if err = checkScriptBody(rs.id, body); err != nil {
+		return "", none, err
 	}
-	return renderInstallRun(rs.id, "# Configure "+rs.comment+" (user)", argLines, body,
+	run, err := renderInstallRun(rs.id, comment, argLines, scriptPath,
 		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
-		rs.buildPath.user)
+		pathBefore)
+	if err != nil {
+		return "", none, err
+	}
+	return run, Script{Path: scriptPath, Body: markScript(string(body))}, nil
 }
 
 func renderEnvBlock(env map[string]string, pluginsFS fs.FS, id string) (string, error) {
@@ -414,6 +394,7 @@ func ReplacedRefreshDirs(
 
 type snippetGroups struct {
 	root, nonRoot, userPost []string
+	scripts                 []Script
 }
 
 func collectPluginSnippets(
@@ -424,7 +405,7 @@ func collectPluginSnippets(
 	methods map[string]string,
 	sh shellEnv,
 ) (snippetGroups, error) {
-	g := snippetGroups{root: nil, nonRoot: nil, userPost: nil}
+	g := snippetGroups{root: nil, nonRoot: nil, userPost: nil, scripts: nil}
 	order := pluginInstallOrder(plugins, enabled)
 	userPath := strings.Join(pluginPathDirs(plugins, order), ":")
 	for _, id := range enabled {
@@ -438,11 +419,12 @@ func collectPluginSnippets(
 		}
 		snips, emit, err := buildPluginSnippets(id, p, pluginsFS, overrides, methods, sh, buildPath)
 		if err != nil {
-			return snippetGroups{root: nil, nonRoot: nil, userPost: nil}, err
+			return snippetGroups{root: nil, nonRoot: nil, userPost: nil, scripts: nil}, err
 		}
 		if !emit {
 			continue
 		}
+		g.scripts = append(g.scripts, snips.scripts...)
 		if snips.install != "" {
 			if snips.requiresRoot {
 				g.root = append(g.root, snips.install)
@@ -465,25 +447,25 @@ func generatePluginInstalls(
 	overrides map[string]config.PluginVersionOverride,
 	methods map[string]string,
 	sh shellEnv,
-) (string, error) {
+) (string, []Script, error) {
 	// Fail fast when any enabled plugin loaded but the caller forgot to
 	// wire PluginsFS — otherwise fileExistsInFS would silently emit a
 	// Dockerfile that ignores the plugin set entirely.
 	if pluginsFS == nil {
 		for _, id := range enabled {
 			if _, ok := plugins[id]; ok {
-				return "", fmt.Errorf("dockerfile: %w", plugin.ErrNilPluginsFS)
+				return "", nil, fmt.Errorf("dockerfile: %w", plugin.ErrNilPluginsFS)
 			}
 		}
 	}
 
 	dirBlock, err := generateUserDirsBlock(collectAllUserDirs(plugins, enabled, extraUserDirs))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	g, err := collectPluginSnippets(plugins, enabled, pluginsFS, overrides, methods, sh)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	// Track the prior USER so we emit a `USER` directive only on real
 	// transitions, leaving the surrounding template's `USER ${USERNAME}`
@@ -512,7 +494,7 @@ func generatePluginInstalls(
 		parts = append(parts, "# Plugin PATH dirs, behind the image's PATH (root never runs a user-writable dir first)\n"+
 			`ENV PATH="$PATH:`+strings.Join(dirs, ":")+`"`)
 	}
-	return strings.Join(parts, "\n"), nil
+	return strings.Join(parts, "\n"), g.scripts, nil
 }
 
 // pluginInstallOrder returns the loaded plugins of enabled in the order
@@ -552,13 +534,13 @@ type installRunData struct {
 	Comment    string
 	ArgLines   []string
 	EnvPairs   []string
-	ScriptBody string
+	ScriptPath string
 }
 
-// installRunTmpl inlines the install body via a quoted heredoc. The
-// single-quoted 'COCOON_PLUGIN_EOF' suppresses parameter/command
-// substitution so the script lands verbatim, and per-RUN env vars
-// (PIN / RC_FILE / etc.) stay scoped to that step. The apt cache
+// installRunTmpl bind-mounts the script from the plugin-scripts stage (see
+// tmpl). The target is outside /tmp: a mount there would break a script that
+// writes the same name or empties /tmp. Per-RUN env vars (PIN / RC_FILE /
+// etc.) stay scoped to that step. The apt cache
 // mounts mirror the apt-related RUN blocks elsewhere in the generator
 // so install.apt.sh plugins (and any other plugin that touches apt
 // internally) reuse /var/cache/apt + /var/lib/apt across builds —
@@ -570,18 +552,17 @@ var installRunTmpl = tmplx.MustParse("dockerfile-plugin-install", `{{ .Comment }
 {{- end }}
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    {{ range .EnvPairs }}{{ . }} {{ end }}bash <<'COCOON_PLUGIN_EOF'
-{{ .ScriptBody }}COCOON_PLUGIN_EOF`, nil)
+    --mount=type=bind,from=plugin-scripts,source={{ .ScriptPath }},target=/run/cocoon-install.sh \
+    {{ range .EnvPairs }}{{ . }} {{ end }}bash /run/cocoon-install.sh`, nil)
 
-// renderInstallRun normalises the trailing newline so the closing delim
-// lands on its own line regardless of input shape. method is the
-// selected install method name (empty for legacy single-install.sh
+// renderInstallRun renders the RUN for the script at scriptPath in the
+// plugin-scripts stage. method is the selected install method name (empty for legacy single-install.sh
 // plugins); when non-empty it surfaces as the COCOON_INSTALL_METHOD
 // per-RUN env var so the script can branch on it.
 func renderInstallRun(
 	pluginID, comment string,
 	argLines []string,
-	scriptBody []byte,
+	scriptPath string,
 	versionCapable, checksumVerify, hasOverride bool,
 	override config.PluginVersionOverride,
 	buildArgs []string,
@@ -597,15 +578,11 @@ func renderInstallRun(
 	if pathBefore != "" {
 		envPairs = append(envPairs, `PATH="`+pathBefore+`:$PATH"`)
 	}
-	body := string(scriptBody)
-	if !strings.HasSuffix(body, "\n") {
-		body += "\n"
-	}
 	out, err := tmplx.Render(installRunTmpl, installRunData{
 		Comment:    comment,
 		ArgLines:   argLines,
 		EnvPairs:   envPairs,
-		ScriptBody: body,
+		ScriptPath: scriptPath,
 	})
 	if err != nil {
 		return "", fmt.Errorf("dockerfile: render install run for plugin %q: %w", pluginID, err)
