@@ -311,7 +311,7 @@ func datedCocoon(calls string, answers map[string]string) string {
 	}
 	return "#!/bin/sh\n" +
 		"lock() { printf \"id = '%s'\\nversion = '%s'\\n\" \"${PWD##*/}\" \"$1\" >cocoon.lock; }\n" +
-		"fail() { echo \"$*\" >&2; exit 1; }\n" +
+		"fail() { printf 'cocoon: %s\\n  advice\\n' \"$*\" >&2; exit 1; }\n" +
 		"none() { fail \"none, latest of $1\"; }\n" +
 		"days=$(sed -n 's/^min_release_age_days = //p' cocoon.toml)\n" +
 		"echo \"${days:--}\" >>'" + calls + "'\n" +

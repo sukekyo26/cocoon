@@ -98,6 +98,9 @@ lock_in() {
 # locked_version prints the version in the lock of the one plugin in directory $1.
 locked_version() { sed -n "s/^version = '\(.*\)'$/\1/p" "$1/cocoon.lock"; }
 
+# reason prints cocoon's error in output $1, without the advice in the lines after it.
+reason() { sed -n '/^cocoon: /{s///p;q;}' <<<"$1"; }
+
 # check_dates locks plugin $1 under min_release_age_days. A version other than
 # that of the lock in directory $2, which has no such limit, shows that cocoon
 # read the dates and the list of older versions. It sets problem when neither
@@ -110,7 +113,7 @@ check_dates() {
     # The last YYYY-MM-DD of the failed output is the day the latest was published.
     published="$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' <<<"$out" | tail -n 1)" || true
     if [ -z "$published" ]; then
-      problem="min_release_age_days = 365: $(tail -n 1 <<<"$out")"
+      problem="min_release_age_days = 365: $(reason "$out")"
       return
     fi
     # No version may be 365 days old. One older than the latest is enough, so
@@ -121,7 +124,7 @@ check_dates() {
     fi
     if ! out="$(lock_in "$dir-retry" "$id" latest "$days" 2>&1)"; then
       echo "$out"
-      problem="min_release_age_days = 365, then $days (the latest is of $published): $(tail -n 1 <<<"$out")"
+      problem="min_release_age_days = 365, then $days (the latest is of $published): $(reason "$out")"
       return
     fi
     dir="$dir-retry"
