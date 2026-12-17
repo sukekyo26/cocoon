@@ -513,7 +513,7 @@ func TestResolve_DownloadErrors(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	require.ErrorContains(t, err, "https://dl.test/x")
 
-	req.IsLatest = true
+	req.IsLatest, req.Version = true, ""
 	_, err = resolve.New(mapFetcher{}).Resolve(t.Context(), req)
 	require.ErrorIs(t, err, resolve.ErrLatestUnsupported)
 }

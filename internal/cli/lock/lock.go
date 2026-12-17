@@ -50,9 +50,8 @@ type unverified struct {
 	bytes       int64
 }
 
-// buildLock resolves each plugin (reusing an unchanged existing entry unless
-// --upgrade forces a floating re-resolution) and assembles the new lock. It also
-// returns the plugins left unverified, in enable order.
+// buildLock locks each plugin and assembles the new lock. It also returns the
+// plugins left unverified, in enable order.
 func buildLock(
 	ctx context.Context,
 	specs []generate.LockSpec,
@@ -61,60 +60,17 @@ func buildLock(
 	log *logx.Logger,
 	cat *i18n.Catalog,
 ) (*lockfile.Lock, []unverified, error) {
-	resolver := resolve.New(defaultFetcher)
+	b := builder{resolver: resolve.New(defaultFetcher), existing: existing, opts: opts, log: log, cat: cat}
 	entries := make([]lockfile.LockPlugin, 0, len(specs))
 	var without []unverified
 	for _, s := range specs {
-		req := resolve.Request{
-			ID:       s.ID,
-			Source:   s.Plugin.Version.Source,
-			Version:  s.Override.Pin, // concrete for "=x.y.z", "" for "latest"
-			IsLatest: s.Requested == config.VersionSpecLatest,
-			Arches:   s.ChecksumArches(),
-			Computed: computedChecksums(existing, s),
-			Download: opts.download,
-			OnDownload: func(version string, bytes int64) {
-				announceDownload(log, cat, s.ID, version, bytes)
-			},
-		}
-		if reused, ok := reuseEntry(existing, s, opts.upgrade); ok {
-			unavailable := generate.UnavailableChecksumArches(reused, s)
-			if len(generate.MissingChecksumArches(reused, s)) == 0 && !generate.ChecksumSourceChanged(reused, s.Plugin) &&
-				(len(unavailable) == 0 || !opts.download) {
-				// The pinned version + checksums are still valid, but the
-				// [plugins.options] knobs (Extra) are not network-resolved — refresh
-				// them from the current workspace so a changed option is reflected in
-				// the output lock without forcing a re-resolution.
-				reused.Extra = s.Override.Extra
-				dropUndeclaredChecksums(&reused, s.Plugin)
-				entries = append(entries, reused)
-				log.Success(cat.Msg("lock_reused", s.ID, reused.Version))
-				if len(unavailable) > 0 {
-					without = append(without, unverified{id: s.ID, version: reused.Version, arches: unavailable, bytes: 0})
-				}
-				continue
-			}
-			// The plugin now declares an architecture the entry has no checksum
-			// for, or fetches its checksums from another source (or none), or
-			// --download is to compute the ones the upstream lacks: fetch them
-			// again at the locked version, not a newer one.
-			req.Version, req.IsLatest = reused.Version, false
-		}
-		res, err := resolver.Resolve(ctx, req)
+		entry, missing, err := b.lockPlugin(ctx, s)
 		if err != nil {
-			// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
-			return nil, nil, resolveFailure(err, s, req)
+			return nil, nil, err
 		}
-		entries = append(entries, toLockPlugin(s, res))
-		if len(res.Computed) > 0 {
-			log.Success(cat.Msg("lock_locked_computed", s.ID, res.Version))
-		} else {
-			log.Success(cat.Msg("lock_locked", s.ID, res.Version))
-		}
-		if len(res.Unavailable) > 0 {
-			without = append(without, unverified{
-				id: s.ID, version: res.Version, arches: res.Unavailable, bytes: res.UnavailableBytes,
-			})
+		entries = append(entries, entry)
+		if len(missing.arches) > 0 {
+			without = append(without, missing)
 		}
 	}
 	return &lockfile.Lock{
@@ -122,6 +78,88 @@ func buildLock(
 		InputsHash:  lockfile.ComputeInputsHash(requestedByID(specs)),
 		Plugins:     entries,
 	}, without, nil
+}
+
+// builder is what locking one plugin needs besides the plugin.
+type builder struct {
+	resolver *resolve.Resolver
+	existing *lockfile.Lock
+	opts     lockOptions
+	log      *logx.Logger
+	cat      *i18n.Catalog
+}
+
+// lockPlugin returns the entry of s, reusing an unchanged existing one unless
+// --upgrade forces a floating re-resolution, and what of it stays unverified.
+func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile.LockPlugin, unverified, error) {
+	none := lockfile.LockPlugin{} //nolint:exhaustruct_v5 // returned with an error
+	req := resolve.Request{
+		ID:       s.ID,
+		Source:   s.Plugin.Version.Source,
+		Version:  s.Override.Pin, // concrete for "=x.y.z", "" for "latest"
+		IsLatest: s.Requested == config.VersionSpecLatest,
+		Arches:   s.ChecksumArches(),
+		Computed: computedChecksums(b.existing, s),
+		Download: b.opts.download,
+		OnDownload: func(version string, bytes int64) {
+			announceDownload(b.log, b.cat, s.ID, version, bytes)
+		},
+	}
+	reused, reuse := reuseEntry(b.existing, s, b.opts.upgrade)
+	kept := false
+	older := "" // why the version is not the latest
+	if !reuse && req.IsLatest && b.opts.minReleaseAge > 0 {
+		aged, err := b.chooseAged(ctx, s, req)
+		if err != nil {
+			return none, unverified{}, err
+		}
+		if aged.keep {
+			reused, reuse, kept = aged.kept, true, true
+			b.log.Warn(aged.note)
+		} else {
+			req.Version, older = aged.version, aged.note
+		}
+	}
+	if reuse {
+		if b.reusable(reused, s) {
+			// The pinned version + checksums are still valid, but the
+			// [plugins.options] knobs (Extra) are not network-resolved — refresh
+			// them from the current workspace so a changed option is reflected in
+			// the output lock without forcing a re-resolution.
+			reused.Extra = s.Override.Extra
+			dropUndeclaredChecksums(&reused, s.Plugin)
+			if !kept {
+				b.log.Success(b.cat.Msg("lock_reused", s.ID, reused.Version))
+			}
+			return reused, unverified{
+				id: s.ID, version: reused.Version, arches: generate.UnavailableChecksumArches(reused, s), bytes: 0,
+			}, nil
+		}
+		// The plugin now declares an architecture the entry has no checksum
+		// for, or fetches its checksums from another source (or none), or
+		// --download is to compute the ones the upstream lacks: fetch them
+		// again at the locked version, not a newer one.
+		req.Version, req.IsLatest = reused.Version, false
+	}
+	res, err := b.resolver.Resolve(ctx, req)
+	if err != nil {
+		// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
+		return none, unverified{}, resolveFailure(err, s, req)
+	}
+	if len(res.Computed) > 0 {
+		b.log.Success(b.cat.Msg("lock_locked_computed", s.ID, res.Version) + older)
+	} else {
+		b.log.Success(b.cat.Msg("lock_locked", s.ID, res.Version) + older)
+	}
+	return toLockPlugin(s, res), unverified{
+		id: s.ID, version: res.Version, arches: res.Unavailable, bytes: res.UnavailableBytes,
+	}, nil
+}
+
+// reusable reports whether entry, of the version s is to have, needs no request.
+func (b *builder) reusable(entry lockfile.LockPlugin, s generate.LockSpec) bool {
+	return len(generate.MissingChecksumArches(entry, s)) == 0 && !generate.ChecksumSourceChanged(entry, s.Plugin) &&
+		(len(generate.UnavailableChecksumArches(entry, s)) == 0 || !b.opts.download)
 }
 
 // resolveFailure says what to do about a failed resolution of s, asked as req,

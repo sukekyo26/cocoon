@@ -24,5 +24,8 @@ verify = "pgp"
 type = "text"
 url = "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/VERSION"
 
+[version.source.releases]
+repo = "aws/session-manager-plugin"
+
 [version.source.checksum]
 type = "none"

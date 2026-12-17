@@ -546,23 +546,70 @@ each flows into the Dockerfile RUN-prefix `KEY="..."` env pair. See the
 
 ## `[lockfile]`
 
-Optional. Overrides the lock file's name. `cocoon lock` writes it and
-`cocoon gen` reads it, both alongside the discovered config file.
+Optional. Settings of the lock file, which `cocoon lock` writes and
+`cocoon gen` reads, both alongside the discovered config file.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `name` | string | `cocoon.lock` | Lock file basename. Must be a single filename of `[A-Za-z0-9._-]` — no `/` (so the lock always lands next to the config file), no `.` / `..`, and not `cocoon.toml` or `workspace.toml` (either would overwrite your config). |
+| `min_release_age_days` | integer | no limit | How many days ago a version must have been published for `cocoon lock` to take it for `"latest"`: 1 to 365. See [below](#min_release_age_days). |
 
 ```toml
 [lockfile]
 name = "deps.lock"
+min_release_age_days = 7
 ```
 
-Omit the section to keep the default `cocoon.lock`. The name is not part of the
+Omit `name` to keep the default `cocoon.lock`. The name is not part of the
 lock's `inputs_hash`, so changing it does not make the lock out of date for
 `cocoon gen` or `cocoon lock --check`. Rename the file along with it: otherwise
 `cocoon gen` finds no lock and builds without it, and `cocoon gen --locked` and
 `cocoon lock --check` stop because the lock is missing.
+
+### `min_release_age_days`
+
+A release that an attacker publishes with a stolen account is often found and
+taken back within days. With `min_release_age_days = 7`, `cocoon lock` and
+`cocoon lock --upgrade` take for `"latest"` the newest version published at least
+7 days (7 × 24 hours) ago:
+
+```text
+Locked uv 0.13.13 (the latest, 0.13.17, was published on 2026-12-16, less than 7 day(s) ago)
+```
+
+When no such version is found, or the upstream does not tell when its latest
+version was published (`go`, `dart`, and a plugin of your own that does not
+[declare it](plugins.md#versioned-plugins-version_capable--true)):
+
+- A plugin that is not locked yet stops `cocoon lock`, and no lock is written. Set
+  a version in `[plugins].enable`.
+- `cocoon lock --upgrade` keeps the locked version and warns. It also keeps it
+  when it is newer than the version it would take. A locked version above the
+  latest one, which the upstream took back, is not kept.
+
+To take a fix before the days have passed, pin it: `"uv=0.13.17"`. A pin is never
+checked. Going back to `"uv"` later does not lock an older version than the pin.
+
+The setting is not part of `inputs_hash`, and a version already in the lock stays.
+To choose those again too, delete the lock file and run `cocoon lock`.
+
+It asks the GitHub API more often: once or twice more for most plugins whose latest
+version is too new, and for codex up to 9 times with 30 days. Set `GITHUB_TOKEN` if you
+enable many plugins; without it the API allows 60 requests per hour.
+
+What it does not cover:
+
+- Versions you pin, and versions already in the lock.
+- What is installed without the lock: plugins that cannot be locked (such as
+  `claude-code` and `rust`), apt packages, and `"latest"` when you run `cocoon gen`
+  without a lock. The build takes the newest.
+- An attack nobody notices within the days you set.
+- A wrong clock: the age is counted from the clock of the machine, so one that is
+  ahead lets a newer version through.
+- Dates are what the upstream says. For GitHub releases, a file replaced after the
+  release counts as new. `kubectl`, `terraform`, `session-manager-plugin` and
+  `cocoon` are downloaded from elsewhere, and only their GitHub release is checked,
+  so a file replaced there is not noticed.
 
 ---
 

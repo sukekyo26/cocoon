@@ -151,6 +151,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を設定ファイルの隣に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
 
 - `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
+- [`[lockfile].min_release_age_days`](configuration.ja.md#min_release_age_days) を設定すると、`"latest"` は、公開からその日数が経った中でいちばん新しいリリースになる。
 - `cocoon lock` は、`--download` を付けない限りプラグインのファイルを落とさない。上流がその版の SHA-256 を公開していないとき (GitHub には、2025 年 6 月より前に上げたファイルの値が無い) も版は lock し、検証なしのままだと警告する。ビルドはそれを検証なしでダウンロードする。`cocoon lock --download` は、そういうファイルを 1 回だけ落とし、SHA-256 を計算して記録する。その最初のダウンロードが正しいことは確かめられないが、以降のビルドはいつも同じファイルになる。
 - GitHub でリリースされるプラグインの checksum は GitHub の API から取る。トークン無しでは 1 時間に 60 回まで。`GITHUB_TOKEN` を設定すると上限が上がる。無効なトークンや期限切れのトークンでは、トークン無しで通る場合でも `cocoon lock` は止まる。
 - 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る。または、まだ無い checksum があるときの `--download`) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。計算した checksum は、版と取り先が同じ間は残る。`--upgrade` は `"latest"` 制約を現在の最新リリースへ再解決する。厳密 pin は変化しない。

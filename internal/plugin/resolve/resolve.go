@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
@@ -127,7 +128,8 @@ type ComputedChecksums struct {
 	ByArch  map[string]string
 }
 
-// Request is one plugin's resolution ask. When IsLatest is false, Version is
+// Request is one plugin's resolution ask. When IsLatest, Version is the one
+// PickLatest chose, or "" to take the newest. When IsLatest is false, Version is
 // the exact pin: its source strip_prefix is applied (so "v1.2.3" and "1.2.3"
 // resolve identically and never double up against a "v${version}" template),
 // and the checksum is still fetched for that version when the source declares
@@ -171,15 +173,15 @@ func (r *Resolver) get(ctx context.Context, rawURL string) ([]byte, error) {
 }
 
 // Resolve produces the concrete version and checksums for req. When
-// req.IsLatest it discovers the newest version via the source's latest kind;
-// otherwise req.Version is used. Checksums are fetched per arch unless the
+// req.IsLatest without a req.Version it discovers the newest version via the
+// source's latest kind; otherwise req.Version is used. Checksums are fetched per arch unless the
 // source's checksum kind is "none" (or the plugin has no source). An arch the
 // upstream lists without a checksum takes the one in req.Computed, else is
 // downloaded when req.Download, else is in Unavailable. Failing to ask the
 // upstream is an error, never "no checksum". Every error is an *Error.
 func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 	version := req.Version
-	if req.IsLatest {
+	if req.IsLatest && version == "" {
 		if !req.Source.ResolvesLatest() {
 			return Resolved{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: ErrLatestUnsupported}
 		}
@@ -188,7 +190,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 			return Resolved{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: err}
 		}
 		version = v
-	} else if req.Source != nil {
+	} else if !req.IsLatest && req.Source != nil {
 		// Normalize an exact pin the same way a discovered "latest" is, so a
 		// user-supplied prefix (e.g. "v1.2.3") does not double up against a
 		// template that already encodes it ("v${version}").
@@ -314,20 +316,31 @@ func (r *Resolver) resolveLatest(ctx context.Context, l plugin.LatestSpec) (stri
 }
 
 func (r *Resolver) latestGitHub(ctx context.Context, l plugin.LatestSpec) (string, error) {
-	rel, err := r.githubRelease(ctx, l.Repo, "latest")
+	rel, err := r.latestRelease(ctx, l)
 	if err != nil {
 		return "", err
 	}
-	r.releases[releaseKey(l.Repo, rel.TagName)] = rel
 	return nonEmpty(stripPrefix(rel.TagName, l.StripPrefix))
+}
+
+func (r *Resolver) latestRelease(ctx context.Context, l plugin.LatestSpec) (githubRelease, error) {
+	rel, err := r.githubRelease(ctx, l.Repo, "latest")
+	if err == nil {
+		r.releases[releaseKey(l.Repo, rel.TagName)] = rel
+	}
+	return rel, err
 }
 
 // githubRelease is the part of a GitHub Releases API response read here.
 type githubRelease struct {
-	TagName string `json:"tag_name"`
-	Assets  []struct {
-		Name string `json:"name"`
-		Size int64  `json:"size"`
+	TagName     string    `json:"tag_name"`
+	Draft       bool      `json:"draft"`
+	Prerelease  bool      `json:"prerelease"`
+	PublishedAt time.Time `json:"published_at"`
+	Assets      []struct {
+		Name      string    `json:"name"`
+		Size      int64     `json:"size"`
+		UpdatedAt time.Time `json:"updated_at"`
 		// Digest is "sha256:<hex>", or "" (null) for an asset uploaded before
 		// GitHub began computing it (June 2025).
 		Digest string `json:"digest"`
@@ -374,11 +387,30 @@ func (r *Resolver) latestJSON(ctx context.Context, l plugin.LatestSpec) (string,
 }
 
 func (r *Resolver) latestTab(ctx context.Context, l plugin.LatestSpec) (string, error) {
-	body, err := r.get(ctx, l.URL)
+	rows, err := r.tabReleases(ctx, l)
 	if err != nil {
 		return "", err
 	}
-	return nonEmpty(stripPrefix(firstTabVersion(body, l.LTSOnly), l.StripPrefix))
+	return rows[0].Version, nil
+}
+
+// tabReleases returns the releases l lists, at least one, newest first.
+func (r *Resolver) tabReleases(ctx context.Context, l plugin.LatestSpec) ([]Release, error) {
+	body, err := r.get(ctx, l.URL)
+	if err != nil {
+		return nil, err
+	}
+	rows := parseTab(body, l.LTSOnly)
+	if len(rows) == 0 {
+		return nil, ErrEmptyVersion
+	}
+	for i := range rows {
+		rows[i].Version = stripPrefix(rows[i].Version, l.StripPrefix)
+	}
+	if _, err := nonEmpty(rows[0].Version); err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 func (r *Resolver) resolveChecksum(
@@ -582,11 +614,12 @@ func firstLine(body []byte) string {
 	return strings.TrimSpace(s)
 }
 
-// firstTabVersion parses a Node-style dist/index.tab: a header row followed
-// by tab-separated rows newest-first. Column 0 is the version; column 9 is
-// the LTS codename ("-" for non-LTS lines). With ltsOnly it returns the first
-// LTS row; otherwise the first data row. The leading "v" is stripped.
-func firstTabVersion(body []byte, ltsOnly bool) string {
+// parseTab parses a Node-style dist/index.tab: a header row followed
+// by tab-separated rows newest-first. Column 0 is the version, column 1 the
+// date, and column 9 the LTS codename ("-" for non-LTS lines). With ltsOnly it
+// returns only the LTS rows. The leading "v" is stripped.
+func parseTab(body []byte, ltsOnly bool) []Release {
+	var rows []Release
 	for i, ln := range strings.Split(string(body), "\n") {
 		if i == 0 || strings.TrimSpace(ln) == "" {
 			continue
@@ -598,9 +631,16 @@ func firstTabVersion(body []byte, ltsOnly bool) string {
 		if ltsOnly && (len(cols) < 10 || cols[9] == "-") {
 			continue
 		}
-		return strings.TrimPrefix(strings.TrimSpace(cols[0]), "v")
+		row := Release{Version: strings.TrimPrefix(strings.TrimSpace(cols[0]), "v"), Published: time.Time{}}
+		if len(cols) > 1 {
+			if day, err := time.Parse(time.DateOnly, strings.TrimSpace(cols[1])); err == nil {
+				// A day has no time: count from its end, so never too early.
+				row.Published = day.AddDate(0, 0, 1)
+			}
+		}
+		rows = append(rows, row)
 	}
-	return ""
+	return rows
 }
 
 // jsonField walks a dotted path (e.g. "current_version" or "a.b.c") through a

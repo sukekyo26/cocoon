@@ -1557,6 +1557,38 @@ func TestValidate_SourceWithoutLatest(t *testing.T) {
 	}
 }
 
+// TestValidate_Releases pins that [version.source.releases] names a repository
+// and goes only with a latest that gives no date.
+func TestValidate_Releases(t *testing.T) {
+	t.Parallel()
+	text := plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}
+	cases := []struct {
+		name         string
+		latest       plugin.LatestSpec
+		releases     plugin.ReleasesSpec
+		wantContains string
+	}{
+		{"text", text, plugin.ReleasesSpec{Repo: "o/r", StripPrefix: "v"}, ""},
+		{"json_field", plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://x.test/v", Field: "f"}, plugin.ReleasesSpec{Repo: "o/r"}, ""},
+		{"left_out", text, plugin.ReleasesSpec{}, ""},
+		{"no_repo", text, plugin.ReleasesSpec{StripPrefix: "v"}, "repo is required"},
+		{"github_release", plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "o/r"}, plugin.ReleasesSpec{Repo: "o/r"}, "is only for latest.type"},
+		{"tab", plugin.LatestSpec{Type: plugin.LatestTab, URL: "https://x.test/v"}, plugin.ReleasesSpec{Repo: "o/r"}, "is only for latest.type"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			src := plugin.VersionSource{Latest: tc.latest, Releases: tc.releases, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
+			err := versionSourcePlugin(true, "", &src).Validate("test/plugin.toml")
+			if tc.wantContains == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.wantContains)
+		})
+	}
+}
+
 // TestValidate_GitHubAssetChecksum pins what checksum.type = "github-asset"
 // needs: an asset_name with known placeholders, and a github-release latest,
 // which names the repository and the tag.
