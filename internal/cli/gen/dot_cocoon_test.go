@@ -132,7 +132,7 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 	runGenIn(t, rootForm)
 	runGenIn(t, rootForm, "workspace")
 	runGenIn(t, base, "--workspace", filepath.Join(rootForm, "cocoon.toml"), "--output", filepath.Join(base, "out1"))
-	if !strings.Contains(readTree(t, filepath.Join(rootForm, ".devcontainer"))["Dockerfile"], "linked-plugin-marker") {
+	if !strings.Contains(readTree(t, filepath.Join(rootForm, ".devcontainer"))[filepath.Join("plugins", "linked", "install.binary.sh")], "linked-plugin-marker") {
 		t.Fatal("root form did not pick up the project-layer plugin")
 	}
 

@@ -39,7 +39,7 @@ For reproducible builds, an optional `cocoon lock` step sits between the two: it
 |---|---|---|
 | Discovery | `internal/config/discovery.go` | Walks cwd → `.cocoon/` → parents to locate `cocoon.toml` (falling back to `workspace.toml`), stopping at `.git` or `$HOME`. |
 | Plugin LayeredFS | `internal/plugin/layered.go` | Overlays project / user / embedded plugin trees with priority `project > user > embedded`. |
-| Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | Emit each artifact under `.devcontainer/`. Plugin install scripts are read directly from the LayeredFS and inlined into the generated Dockerfile via a quoted bash heredoc. |
+| Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | Emit each artifact under `.devcontainer/`. Plugin install scripts are read directly from the LayeredFS and written to `.devcontainer/plugins/`, which the generated Dockerfile mounts. |
 | Workspace generator | `internal/generate/codeworkspace` | Opt-in `cocoon gen workspace` subcommand. Reads `[code_workspace]` from the config file, `~`-expands folder paths and relativizes them against the directory the `.code-workspace` file is written to (the project root by default, or `--output` when set), and writes `<name>.code-workspace` at the project root (not under `.devcontainer/`). |
 | i18n catalog | `internal/i18n/` | Switches CLI prompts and inline config-file comments between English and Japanese. |
 
@@ -53,12 +53,13 @@ flowchart TB
     layered -->|1st priority| project["&lt;project&gt;/.cocoon/plugins/"]
     layered -->|2nd priority| usr["~/.cocoon/plugins/"]
     layered -->|3rd priority| embedded["go:embed catalog"]
-    project --> dockerfile["Dockerfile RUN bash &lt;&lt;'COCOON_PLUGIN_EOF' ..."]
-    usr --> dockerfile
-    embedded --> dockerfile
+    project --> scripts[".devcontainer/plugins/&lt;id&gt;/"]
+    usr --> scripts
+    embedded --> scripts
+    scripts --> dockerfile["Dockerfile RUN --mount=type=bind ..."]
 ```
 
-The generator reads each enabled plugin's `install.<category>.sh` (and `install_user.sh`, when present) directly from the LayeredFS and inlines the verbatim contents into the Dockerfile under a single-quoted heredoc (`bash <<'COCOON_PLUGIN_EOF' … COCOON_PLUGIN_EOF`). Per-script env vars (PIN / CHECKSUM_* / RC_FILE / etc.) live on the same `RUN` line so they stay scoped to that step. No host cache directory is created — the build needs nothing beyond the project tree itself, which is what makes `cocoon gen` work the same way from inside the dev container as from the host.
+The generator reads each enabled plugin's `install.<category>.sh` (and `install_user.sh`, when present) directly from the LayeredFS and writes it to `.devcontainer/plugins/<id>/`, unchanged but for one comment line that marks it as generated. The Dockerfile copies that directory into a stage of its own (`plugin-scripts`) and bind-mounts one script from it into each install `RUN`, so a diff of the Dockerfile shows the image's structure, a diff of `plugins/` the scripts, and no script ends up in the image. Changing a script rebuilds its `RUN` and the layers after it. The stage's `COPY --chmod` makes the scripts readable to the container user whatever the modes on the host. `cocoon gen` deletes the marked scripts the config no longer uses, after it has written the Dockerfile. With `[workspace] plugin_scripts = "inline"`, the stage holds the scripts itself, one `COPY` heredoc each, and no `plugins/` is written; the install `RUN`s are the same. Per-script env vars (PIN / CHECKSUM_* / RC_FILE / etc.) live on the same `RUN` line so they stay scoped to that step. No host cache directory is created — the build needs nothing beyond the project tree itself, which is what makes `cocoon gen` work the same way from inside the dev container as from the host.
 
 ## Generator pipeline
 
@@ -83,7 +84,8 @@ Each artifact is rendered into memory first, then written atomically through `in
 
 ```text
 .devcontainer/
-├── Dockerfile               # Container build; plugin install scripts inlined as heredocs
+├── Dockerfile               # Container build; mounts the scripts in plugins/
+├── plugins/<id>/*.sh        # Install scripts of the enabled plugins; not with plugin_scripts = "inline"
 ├── docker-compose.yml       # Compose file for the dev container + sidecars
 ├── docker-entrypoint.sh     # Remaps the user to the host UID/GID, then refreshes ~/.local and opted-in plugin volumes from the image
 ├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME, IMAGE, IMAGE_VERSION (host-independent)

@@ -72,7 +72,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 			}
 
 			ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-			got, err := dockerfile.Generate(ctx, dockerfile.Options{
+			got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 				WorkspaceRoot: root,
 				// Pin the embedded repo dir so the snapshot does not drift
 				// when the local checkout is named something other than
@@ -322,7 +322,7 @@ func generateFixture(
 		mutPlugins(plugins)
 	}
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: sink,
 	})
 	if err != nil {
@@ -571,7 +571,7 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 				t.Fatalf("load plugins: %v", err)
 			}
 			ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-			got, err := dockerfile.Generate(ctx, dockerfile.Options{
+			got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 				WorkspaceRoot: root, RepoDir: "cocoon",
 				Plugins: plugins, Warnings: warn.New(),
 			})
@@ -700,7 +700,7 @@ func generateDebianWithMirrorURL(t *testing.T, mirrorURL string) string {
 	}
 
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root,
 		RepoDir:       "cocoon",
 		Plugins:       plugins,
@@ -843,7 +843,7 @@ func generateWithMirrorURLAndSources(t *testing.T, mirrorURL string, sources []c
 	}
 
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root,
 		RepoDir:       "cocoon",
 		Plugins:       plugins,
@@ -989,7 +989,7 @@ func generateWithCertificatesDisabled(t *testing.T) string {
 	}
 
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root,
 		RepoDir:       "cocoon",
 		Plugins:       plugins,
@@ -1050,7 +1050,7 @@ func generateInStagingRootWithProxy(t *testing.T, root, mirrorURL, httpProxy str
 	}
 
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root,
 		RepoDir:       "cocoon",
 		Plugins:       plugins,
@@ -1230,7 +1230,7 @@ func generateFromSnapshotFixture(t *testing.T) string {
 		t.Fatalf("load plugins: %v", err)
 	}
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
 	})
 	if err != nil {
@@ -1332,7 +1332,7 @@ func TestGenerate_WorkspaceDirOverride(t *testing.T) {
 		t.Fatalf("load plugins: %v", err)
 	}
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
 	})
 	if err != nil {
@@ -1376,7 +1376,7 @@ func TestGenerate_DeepMountWorkspaceFlat(t *testing.T) {
 		t.Fatalf("load plugins: %v", err)
 	}
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
 	})
 	if err != nil {
@@ -1411,7 +1411,7 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 		t.Fatalf("load plugins: %v", err)
 	}
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
 	})
 	if err != nil {
@@ -1448,7 +1448,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 		t.Fatalf("load plugins: %v", err)
 	}
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
 	})
 	if err != nil {
@@ -1502,7 +1502,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 		t.Fatalf("load plugins: %v", err)
 	}
 	ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-	got, err := dockerfile.Generate(ctx, dockerfile.Options{
+	got, _, err := dockerfile.Generate(ctx, dockerfile.Options{
 		WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
 	})
 	if err != nil {
@@ -1629,7 +1629,7 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 			t.Fatalf("load plugins: %v", err)
 		}
 		ctx := &generate.WorkspaceContext{WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warn.New()}
-		got, gerr := dockerfile.Generate(ctx, dockerfile.Options{
+		got, _, gerr := dockerfile.Generate(ctx, dockerfile.Options{
 			WorkspaceRoot: root, RepoDir: "cocoon", Plugins: plugins, Warnings: warn.New(),
 		})
 		if gerr != nil {
@@ -1664,10 +1664,10 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 	// The password RUN must come AFTER plugin installs so build-time sudo is
 	// still passwordless when an installer calls it (aws-cli runs
 	// `sudo ./aws/install`); tightening sudoers before that breaks the build.
-	awsIdx := strings.Index(pw, "sudo ./aws/install")
+	awsIdx := strings.Index(pw, "source=aws-cli/install.archive.sh")
 	pwIdx := strings.Index(pw, "id=sudo_password")
 	if awsIdx < 0 {
-		t.Fatal("snapshot fixture expected to enable aws-cli (sudo ./aws/install not found)")
+		t.Fatal("snapshot fixture expected to enable aws-cli (the RUN of its script not found)")
 	}
 	if pwIdx < 0 || awsIdx > pwIdx {
 		t.Errorf("password setup must come after plugin installs that use sudo (awsIdx=%d pwIdx=%d)", awsIdx, pwIdx)

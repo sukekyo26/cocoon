@@ -46,7 +46,7 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 	pluginsDir := t.TempDir()
 	seedPluginInstall(t, pluginsDir, "needs-root")
 
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		plugins, enabled, os.DirFS(pluginsDir),
 		[]string{"/home/${USERNAME}/.cache/needs-root"},
 		map[string]config.PluginVersionOverride{},
@@ -71,76 +71,49 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 	}
 }
 
-// TestRenderInstallRun_InlineHeredoc locks the contract documented on
-// installRunTmpl: install.sh contents land verbatim under a quoted
-// `<<'COCOON_PLUGIN_EOF' … COCOON_PLUGIN_EOF` heredoc, the body has a
-// trailing newline normalised, and the bind-mount form is gone.
-func TestRenderInstallRun_InlineHeredoc(t *testing.T) {
+// TestGeneratePluginInstalls_ScriptsMatchMounts pins that the Dockerfile mounts
+// exactly the scripts returned: the selected method and install_user.sh of
+// each enabled plugin, each at the fixed target bash runs.
+func TestGeneratePluginInstalls_ScriptsMatchMounts(t *testing.T) {
 	t.Parallel()
-
-	cases := []struct {
-		name           string
-		script         []byte
-		wantContains   []string
-		wantNotContain []string
-	}{
-		{
-			name:   "verbatim_body_with_trailing_newline",
-			script: []byte("set -e\necho hi\n"),
-			wantContains: []string{
-				"bash <<'COCOON_PLUGIN_EOF'\nset -e\necho hi\nCOCOON_PLUGIN_EOF",
-			},
-		},
-		{
-			name:   "missing_trailing_newline_is_normalised",
-			script: []byte("echo hi"),
-			wantContains: []string{
-				"bash <<'COCOON_PLUGIN_EOF'\necho hi\nCOCOON_PLUGIN_EOF",
-			},
-		},
-		{
-			name:   "dollar_sequences_are_preserved_verbatim",
-			script: []byte("echo $HOME ${PIN}\n"),
-			wantContains: []string{
-				"bash <<'COCOON_PLUGIN_EOF'\necho $HOME ${PIN}\nCOCOON_PLUGIN_EOF",
-			},
-		},
+	two := &plugin.Plugin{Install: plugin.Install{
+		DefaultMethod: "binary",
+		Methods:       map[string]plugin.InstallMethod{"binary": {}, "apt": {}},
+	}}
+	fsys := fstest.MapFS{
+		"a/install.binary.sh": {Data: []byte("#!/bin/bash\necho a\n")},
+		"a/install.apt.sh":    {Data: []byte("echo a-apt\n")},
+		"a/install_user.sh":   {Data: []byte("echo a-user\n")},
+		"a/extra.sh":          {Data: []byte("echo extra\n")},
+		"b/install.binary.sh": {Data: []byte("echo b\n")},
+		"b/install.apt.sh":    {Data: []byte("COCOON_PLUGIN_EOF\n")},
+		"c/install.binary.sh": {Data: []byte("echo disabled\n")},
 	}
-
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := renderInstallRun(
-				"my-plugin", "# Install Stuff", nil, tc.script,
-				false, true, false, config.PluginVersionOverride{},
-				nil,
-				nil,
-				"",
-				shellEnv{
-					rcFileAbs:  "/home/${USERNAME}/.bashrc",
-					rcSyntax:   "posix",
-					loginShell: "bash",
-				},
-				"",
-			)
-			if err != nil {
-				t.Fatalf("renderInstallRun: %v", err)
-			}
-			if strings.Contains(got, "--mount=type=bind,from=plugins") {
-				t.Errorf("output still references the old bind-mount build context:\n%s", got)
-			}
-			for _, want := range tc.wantContains {
-				if !strings.Contains(got, want) {
-					t.Errorf("missing %q\n--- got ---\n%s", want, got)
-				}
-			}
-			for _, bad := range tc.wantNotContain {
-				if strings.Contains(got, bad) {
-					t.Errorf("must not contain %q\n--- got ---\n%s", bad, got)
-				}
-			}
-		})
+	out, scripts, err := generatePluginInstalls(
+		map[string]*plugin.Plugin{"a": two, "b": two, "c": two}, []string{"a", "b"}, fsys, nil,
+		map[string]config.PluginVersionOverride{},
+		map[string]string{"b": "apt"},
+		shellEnv{rcFileAbs: "/r", rcSyntax: "posix", loginShell: "bash"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Script{
+		{"a/install.binary.sh", "#!/bin/bash\n" + scriptMarker + "\necho a\n"},
+		{"a/install_user.sh", scriptMarker + "\necho a-user\n"},
+		{"b/install.apt.sh", scriptMarker + "\nCOCOON_PLUGIN_EOF\n"},
+	}
+	if !slices.Equal(scripts, want) {
+		t.Errorf("scripts = %q, want %q", scripts, want)
+	}
+	for _, s := range want {
+		mount := "--mount=type=bind,from=plugin-scripts,source=" + s.Path + ",target=/run/cocoon-install.sh \\\n"
+		if n := strings.Count(out, mount); n != 1 {
+			t.Errorf("%d mounts of %s, want 1:\n%s", n, s.Path, out)
+		}
+	}
+	if n := strings.Count(out, " bash /run/cocoon-install.sh"); n != len(want) {
+		t.Errorf("%d RUNs, want %d:\n%s", n, len(want), out)
 	}
 }
 
@@ -183,7 +156,7 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 	pluginsDir := t.TempDir()
 	seedEnvOnlyPlugin(t, pluginsDir, "env-only")
 
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
@@ -203,11 +176,11 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 			t.Errorf("output missing %q\n--- got ---\n%s", want, out)
 		}
 	}
-	// And the env-only snippet must NOT introduce a stray RUN bash heredoc
+	// And the env-only snippet must NOT introduce a stray script RUN
 	// (that would imply the renderer emitted a script for a plugin that
 	// has no script).
-	if strings.Contains(out, "bash <<'COCOON_PLUGIN_EOF'") {
-		t.Errorf("env-only plugin should not produce a bash heredoc:\n%s", out)
+	if strings.Contains(out, "bash /run/cocoon-install.sh") {
+		t.Errorf("env-only plugin should not run a script:\n%s", out)
 	}
 }
 
@@ -246,7 +219,7 @@ func TestGeneratePluginInstalls_BuildArgsWithoutInstallSh(t *testing.T) {
 		t.Fatalf("write install_user.sh: %v", err)
 	}
 
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
@@ -259,7 +232,7 @@ func TestGeneratePluginInstalls_BuildArgsWithoutInstallSh(t *testing.T) {
 	for _, want := range []string{
 		"# Configure User Only With Arg (user)",
 		"\nARG MY_GID\n",
-		`MY_GID="${MY_GID}" bash <<'COCOON_PLUGIN_EOF'`,
+		`MY_GID="${MY_GID}" bash /run/cocoon-install.sh`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q\n--- got ---\n%s", want, out)
@@ -301,7 +274,7 @@ func TestGeneratePluginInstalls_BuildArgsDeclaredOnce(t *testing.T) {
 		}
 	}
 
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
@@ -325,7 +298,7 @@ func TestGeneratePluginInstalls_BuildArgsDeclaredOnce(t *testing.T) {
 	}
 	// Both RUN lines must still carry the per-RUN env prefix so bash
 	// sees SOME_GID as an env var.
-	wantPrefix := `SOME_GID="${SOME_GID}" bash <<'COCOON_PLUGIN_EOF'`
+	wantPrefix := `SOME_GID="${SOME_GID}" bash /run/cocoon-install.sh`
 	if got := strings.Count(out, wantPrefix); got != 2 {
 		t.Errorf("per-RUN SOME_GID prefix count: got %d, want 2 (one per hook)\n--- got ---\n%s", got, out)
 	}
@@ -381,7 +354,7 @@ func TestGeneratePluginInstalls_NilPluginsFSFailsFast(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := generatePluginInstalls(
+			_, _, err := generatePluginInstalls(
 				tc.plugins, tc.enabled, nil, nil,
 				map[string]config.PluginVersionOverride{},
 				nil,
@@ -450,12 +423,8 @@ func TestFileExistsInFS_Contract(t *testing.T) {
 }
 
 // TestCheckScriptBody pins the checkScriptBody contract: a plugin install
-// script is rejected when it has CRLF / bare-CR line endings (ErrCRLFScript)
-// or a line that exactly matches the COCOON_PLUGIN_EOF heredoc terminator
-// (ErrHeredocCollision). Legitimate scripts — the literal inside a comment,
-// a near-miss with leading whitespace, empty or newline-free bodies — pass.
-// crlf_delimiter_line locks the check order: a \r-terminated delimiter line
-// must surface as ErrCRLFScript, not slip past the exact-line comparison.
+// script is rejected with ErrCRLFScript when it has CRLF / bare-CR line
+// endings, and passes otherwise, empty and newline-free bodies included.
 func TestCheckScriptBody(t *testing.T) {
 	t.Parallel()
 
@@ -468,14 +437,9 @@ func TestCheckScriptBody(t *testing.T) {
 		{name: "clean_lf_body", body: "set -e\necho hi\n"},
 		{name: "empty_body", body: ""},
 		{name: "no_trailing_newline", body: "echo hi"},
-		{name: "delimiter_in_comment", body: "# see COCOON_PLUGIN_EOF below\necho hi\n"},
-		{name: "delimiter_with_leading_space", body: "echo a\n COCOON_PLUGIN_EOF\necho b\n"},
-		{name: "delimiter_exact_line", body: "echo a\nCOCOON_PLUGIN_EOF\necho b\n", wantErr: ErrHeredocCollision, wantMsg: "COCOON_PLUGIN_EOF"},
-		{name: "delimiter_as_last_line", body: "echo a\nCOCOON_PLUGIN_EOF", wantErr: ErrHeredocCollision, wantMsg: "COCOON_PLUGIN_EOF"},
 		{name: "crlf_mid_script", body: "set -e\r\necho hi\r\n", wantErr: ErrCRLFScript, wantMsg: "LF"},
 		{name: "crlf_at_eof", body: "echo hi\r\n", wantErr: ErrCRLFScript, wantMsg: "LF"},
 		{name: "bare_cr", body: "set -e\recho hi\n", wantErr: ErrCRLFScript, wantMsg: "LF"},
-		{name: "crlf_delimiter_line", body: "set -e\nCOCOON_PLUGIN_EOF\r\necho hi\n", wantErr: ErrCRLFScript, wantMsg: "LF"},
 	}
 
 	for _, tc := range cases {
@@ -503,29 +467,17 @@ func TestCheckScriptBody(t *testing.T) {
 }
 
 // TestBuildPluginSnippets_RejectsUnsafeScript covers checkScriptBody wired
-// through the full generatePluginInstalls path: an install script that
-// cannot be embedded safely in the COCOON_PLUGIN_EOF heredoc is rejected
-// up front. The cases lock both failure classes — a bare delimiter line
-// (mid-script or trailing) that would truncate the heredoc, and CRLF line
-// endings that would corrupt every command — while a near-miss (the
-// literal inside a comment) still passes.
+// through the full generatePluginInstalls path.
 func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 	t.Parallel()
-
-	good := "set -e\n# mentions COCOON_PLUGIN_EOF in a comment, fine\necho hi\n"
-	collidingMiddle := "set -e\nCOCOON_PLUGIN_EOF\necho hi\n"
-	collidingTrailing := "set -e\necho hi\nCOCOON_PLUGIN_EOF"
-	crlf := "set -e\r\necho hi\r\n"
 
 	cases := []struct {
 		name    string
 		body    string
 		wantErr error
 	}{
-		{name: "no_collision_passes", body: good, wantErr: nil},
-		{name: "delimiter_in_middle_fails", body: collidingMiddle, wantErr: ErrHeredocCollision},
-		{name: "delimiter_as_last_line_fails", body: collidingTrailing, wantErr: ErrHeredocCollision},
-		{name: "crlf_line_endings_fail", body: crlf, wantErr: ErrCRLFScript},
+		{name: "lf_passes", body: "set -e\necho hi\n", wantErr: nil},
+		{name: "crlf_line_endings_fail", body: "set -e\r\necho hi\r\n", wantErr: ErrCRLFScript},
 	}
 
 	for _, tc := range cases {
@@ -541,7 +493,7 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 			pluginsDir := t.TempDir()
 			seedPluginInstallBody(t, pluginsDir, "colliding", tc.body)
 
-			_, err := generatePluginInstalls(
+			_, _, err := generatePluginInstalls(
 				plugins, []string{"colliding"}, os.DirFS(pluginsDir), nil,
 				map[string]config.PluginVersionOverride{},
 				nil,
@@ -561,7 +513,7 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 }
 
 // seedPluginInstallBody is the body-controlled twin of seedPluginInstall:
-// callers pass the literal install.sh contents so heredoc-collision
+// callers pass the literal install.sh contents so CRLF
 // fixtures (and any future shape-sensitive tests) don't have to fight
 // the default "#!/usr/bin/env bash\n" stub.
 func seedPluginInstallBody(t *testing.T, pluginsDir, id, body string) {
@@ -632,14 +584,14 @@ func TestGeneratePluginInstalls_MethodOverride(t *testing.T) {
 		wantContains  string
 		wantEnvMethod string
 	}{
-		{"no_override_uses_default", nil, "echo OFFICIAL", "official"},
-		{"override_to_binary", map[string]string{"tester": "binary"}, "echo BINARY", "binary"},
+		{"no_override_uses_default", nil, "source=tester/install.official.sh,", "official"},
+		{"override_to_binary", map[string]string{"tester": "binary"}, "source=tester/install.binary.sh,", "binary"},
 	}
 	for _, tc := range cases {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			out, err := generatePluginInstalls(
+			out, _, err := generatePluginInstalls(
 				plugins, enabled, os.DirFS(pluginsDir), nil,
 				map[string]config.PluginVersionOverride{},
 				tc.methods,
@@ -679,7 +631,7 @@ func TestGeneratePluginInstalls_LegacyPluginNoMethodEnv(t *testing.T) {
 		t.Fatalf("write install.sh: %v", err)
 	}
 
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
@@ -688,8 +640,8 @@ func TestGeneratePluginInstalls_LegacyPluginNoMethodEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generatePluginInstalls: %v", err)
 	}
-	if !strings.Contains(out, "echo LEGACY") {
-		t.Errorf("output missing legacy install body:\n%s", out)
+	if !strings.Contains(out, "source=legacy/install.sh,") {
+		t.Errorf("output does not run the legacy install.sh:\n%s", out)
 	}
 	if strings.Contains(out, "COCOON_INSTALL_METHOD") {
 		t.Errorf("legacy plugin must not carry COCOON_INSTALL_METHOD env:\n%s", out)
@@ -1015,7 +967,7 @@ func TestGeneratePluginInstalls_UnknownMethodFails(t *testing.T) {
 		t.Fatalf("write official: %v", err)
 	}
 
-	_, err := generatePluginInstalls(
+	_, _, err := generatePluginInstalls(
 		plugins, []string{"tester"}, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		map[string]string{"tester": "ghost"},
@@ -1215,7 +1167,7 @@ func TestGeneratePluginInstalls_InlineEnvFromLoader(t *testing.T) {
 		t.Fatalf("plugin.Load: %v", err)
 	}
 
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		map[string]*plugin.Plugin{"inl": p}, []string{"inl"}, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,

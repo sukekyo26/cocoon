@@ -67,8 +67,8 @@ applyTo: "internal/plugin/catalog/**"
 - curl は `--proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors`。
 - ARCH は `dpkg --print-architecture`（amd64/arm64）→ 上流命名（x86_64/aarch64 等）に写像。
 - `/tmp` の中間物は最後に `rm`。`install -o root -g root -m 0755` 等で明示権限。
-- 生成 Dockerfile は heredoc `bash <<'COCOON_PLUGIN_EOF' … COCOON_PLUGIN_EOF` で
-  verbatim 埋め込み。スクリプト本文に `COCOON_PLUGIN_EOF` を書かない。
+- install スクリプトは `.devcontainer/plugins/<id>/` に書き出され、bind mount で走る。
+  標準入力は空。
 - ホスト側キャッシュを作らない（ビルド時 download のみ）。
 
 ## 6. plugin.toml メタデータ

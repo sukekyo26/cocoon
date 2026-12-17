@@ -420,13 +420,17 @@ fi
 
 # Surface the generated artifacts to the CI log so PR reviewers can read
 # exactly what cocoon emitted for this preset / image (matters most
-# after generator changes — e.g. plugin install scripts now land inline
-# in the Dockerfile via bash heredocs). The GitHub Actions group markers
+# after generator changes). The GitHub Actions group markers
 # keep the dumps collapsed by default so they don't drown the rest of
 # the step.
 echo "::group::.devcontainer/Dockerfile"
 cat .devcontainer/Dockerfile
 echo "::endgroup::"
+if [ -d .devcontainer/plugins ]; then
+  echo "::group::.devcontainer/plugins"
+  tail -n +1 .devcontainer/plugins/*/*.sh
+  echo "::endgroup::"
+fi
 echo "::group::.devcontainer/docker-compose.yml"
 cat .devcontainer/docker-compose.yml
 echo "::endgroup::"

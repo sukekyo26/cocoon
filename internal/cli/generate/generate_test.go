@@ -25,7 +25,8 @@ func runPipeline(t *testing.T, wsPath, pluginsDir, outDir string) error {
 	if err != nil {
 		return err
 	}
-	return generatecli.WriteArtifacts(arts, outDir)
+	_, err = generatecli.WriteArtifacts(arts, outDir)
+	return err
 }
 
 // TestRun_Variants exercises `cocoon gen` end-to-end with a handful of

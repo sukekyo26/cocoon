@@ -426,6 +426,12 @@ func (w *WorkspaceSpec) validate(a *Accumulator) {
 	if w.Dir != "" {
 		checkRelPath(a, w.Dir, "dir")
 	}
+	switch w.PluginScripts {
+	case "", PluginScriptsFiles, PluginScriptsInline:
+	default:
+		a.AddCode("err_field_plugin_scripts_invalid",
+			[]any{PluginScriptsFiles, PluginScriptsInline, w.PluginScripts}, "plugin_scripts")
+	}
 }
 
 func (c *ContainerSpec) validate(a *Accumulator) {
