@@ -4,6 +4,8 @@
 # what it recorded. The exit code alone is not enough: cocoon lock also exits 0
 # when it skips a "latest" it cannot resolve, and when it finds no checksum
 # (checksum_unavailable), which is how an upstream answering 401 looks.
+# A plugin with a latest is then locked again under
+# [lockfile].min_release_age_days, which reads when its versions were published.
 #
 #   COCOON=bin/cocoon e2e/lock-resolve.sh [<id>...]
 #   e2e/lock-resolve.sh --list
@@ -79,6 +81,69 @@ check_lock() {
   fi
 }
 
+# lock_in locks plugin $2 at version $3 in the new directory $1, with
+# [lockfile].min_release_age_days = $4 if given.
+lock_in() {
+  local flag
+  mkdir "$1"
+  printf '[container]\nservice_name = "dev"\nusername = "dev"\nimage = "ubuntu"\nimage_version = "24.04"\n\n[plugins]\nenable = ["%s=%s"]\n' \
+    "$2" "$3" >"$1/cocoon.toml"
+  if [ -n "${4:-}" ]; then
+    printf '\n[lockfile]\nmin_release_age_days = %s\n' "$4" >>"$1/cocoon.toml"
+  fi
+  flag="$(lock_flag "$2")"
+  (cd "$1" && "$cocoon" lock ${flag:+"$flag"})
+}
+
+# locked_version prints the version in the lock of the one plugin in directory $1.
+locked_version() { sed -n "s/^version = '\(.*\)'$/\1/p" "$1/cocoon.lock"; }
+
+# reason prints cocoon's error in output $1, without the advice in the lines after it.
+reason() { sed -n '/^cocoon: /{s///p;q;}' <<<"$1"; }
+
+# check_dates locks plugin $1 under min_release_age_days. A version other than
+# that of the lock in directory $2, which has no such limit, shows that cocoon
+# read the dates and the list of older versions. It sets problem when neither
+# try chooses one, else dated to what was checked.
+check_dates() {
+  local id="$1" dir="$2" days=365 latest chosen out published
+  latest="$(locked_version "$dir")"
+  if ! out="$(lock_in "$dir-365" "$id" latest "$days" 2>&1)"; then
+    echo "$out"
+    # The last YYYY-MM-DD of the failed output is the day the latest was published.
+    published="$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' <<<"$out" | tail -n 1)" || true
+    if [ -z "$published" ]; then
+      problem="min_release_age_days = 365: $(reason "$out")"
+      return
+    fi
+    # No version may be 365 days old. One older than the latest is enough, so
+    # ask for a day more than the age of the latest. 365 is the most cocoon takes.
+    days=$((($(date -u +%s) - $(date -u -d "$published" +%s)) / 86400 + 1))
+    if [ "$days" -gt 365 ]; then
+      days=365
+    fi
+    if ! out="$(lock_in "$dir-retry" "$id" latest "$days" 2>&1)"; then
+      echo "$out"
+      problem="min_release_age_days = 365, then $days (the latest is of $published): $(reason "$out")"
+      return
+    fi
+    dir="$dir-retry"
+  else
+    dir="$dir-365"
+  fi
+  echo "$out"
+  chosen="$(locked_version "$dir")"
+  if [ -z "$latest" ] || [ -z "$chosen" ]; then
+    problem="min_release_age_days = $days: no version in the lock"
+  elif [ "$chosen" != "$latest" ]; then
+    dated="min_release_age_days = $days chose $chosen"
+  elif [ -z "${published:-}" ]; then
+    dated="only the date of the latest checked: it is at least 365 days old"
+  else
+    problem="min_release_age_days = $days chose the latest, $latest, of $published"
+  fi
+}
+
 list=""
 if [ "${1:-}" = --list ]; then
   list=1
@@ -123,15 +188,15 @@ fails=()
 for id in "${plugins[@]}"; do
   echo "::group::cocoon lock $id"
   dir="$work/$id"
-  mkdir "$dir"
   start=$SECONDS
   problem=""
+  dated=""
   if version="$(version_of "$id")"; then
-    flag="$(lock_flag "$id")"
-    printf '[container]\nservice_name = "dev"\nusername = "dev"\nimage = "ubuntu"\nimage_version = "24.04"\n\n[plugins]\nenable = ["%s=%s"]\n' \
-      "$id" "$version" >"$dir/cocoon.toml"
-    if (cd "$dir" && "$cocoon" lock ${flag:+"$flag"}); then
+    if lock_in "$dir" "$id" "$version"; then
       problem="$(check_lock "$id" "$dir/cocoon.lock")" || true
+      if [ -z "$problem" ] && [ "$version" = latest ]; then
+        check_dates "$id" "$dir"
+      fi
     else
       problem="cocoon lock failed"
     fi
@@ -143,7 +208,7 @@ for id in "${plugins[@]}"; do
     fails+=("$id")
     echo "::error::lock-resolve: $id: $problem"
   else
-    echo "ok: $id=$version ($((SECONDS - start))s)"
+    echo "ok: $id=$version ($((SECONDS - start))s)${dated:+, $dated}"
   fi
 done
 
