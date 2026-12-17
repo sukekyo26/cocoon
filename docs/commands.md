@@ -186,6 +186,8 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 
 A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias), **`android-studio`** (HTML-scraped version and release codename), **`flutter`** (release keyed by a commit hash) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. On `latest` (or unpinned), `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"flutter=3.44.1"`) to make them reproducible — `cocoon lock` then records the pin.
 
+For `zig`, write `"zig"` or `"zig=latest"` to get the `master` dev build. `"zig=master"` stops `cocoon lock`: that build and its checksum change daily. Zig 0.5.0 and older stop it too, as they have no arm64 build: use 0.6.0 or newer, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
+
 ### Examples
 
 ```console

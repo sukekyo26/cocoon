@@ -529,12 +529,9 @@ architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`). A plugin tha
 declares `shared_checksum` downloads one file for every architecture and needs
 one checksum (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
 
-`flutter`, `zig` and `android-studio` also take a hand-recorded checksum, but
-they do not need one to verify: without it, the install step checks the
-download against the checksum the upstream lists for the release, and
-`cocoon gen` prints an info note. Record it to keep the build working once the
-upstream stops listing that release (see `upstream_checksum` in the
-[plugin authoring guide](plugins.md)).
+`flutter`, `zig` and `android-studio` need no hand-recorded checksum either:
+`cocoon lock` records the one their upstream lists for the pinned version. Write
+one for a version the list does not have, which stops `cocoon lock` otherwise.
 
 A `checksum_*` value must be 64 lowercase hex characters, and goes with one
 version: update it when you change the pin. Setting one is rejected for a

@@ -8,6 +8,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 追加
 
+- `[container]` の `group_add` に `device:<パス>` の書き方を追加。`devices` で渡した
+  デバイス（例: `device:/dev/kvm`）の GID をコンテナの起動時に調べ、ユーザーをその
+  グループに入れる。ホストの GID を `cocoon.toml` に書かずに済む。名前と数字の書き方は
+  今までどおり。既にあるコンテナでは、`cocoon gen` の後に `manage.sh build`、
+  `manage.sh up` の順に実行する。
+
+## [0.20.4] - 2026-12-17
+
+### 追加
+
 - `cocoon lock` が `aws-sam-cli`・`codex`・`fnm`・`shellcheck`・`shfmt` の SHA-256 も
   記録するよう追加。lock があれば、ビルドはこれらを検証する。値は GitHub の API から取る。
   1 時間 60 回の上限に当たるときは `GITHUB_TOKEN` を設定する。
@@ -21,6 +31,11 @@ cocoon の主要な変更を記録します。フォーマットは
   Google はこのファイルの SHA-256 を公開していないので、付けない `cocoon lock` では警告を
   出して検証なしのままにする。`latest` では、今までどおり lock されない。
 
+- `cocoon lock` が、版を pin した `android-studio`・`flutter`・`zig` の SHA-256 も記録する
+  よう追加。値は JetBrains・Flutter・Zig が公開しているリリースの一覧から取る。
+  `android-studio` の pin は、新しいリリースが出た後もビルドできる。一覧に無い版では
+  `cocoon lock` が止まる。`latest` では、今までどおり lock されない。
+
 - `plugin.toml` の checksum の種類に `github-asset` を追加。checksum のファイルを付けずに
   GitHub でリリースされるプラグイン向け。使った `plugin.toml` は古い cocoon では拒否される。
 
@@ -29,11 +44,8 @@ cocoon の主要な変更を記録します。フォーマットは
   取る source では `[version.source.latest]` を省けるようになった。どちらかを使った
   `plugin.toml` は古い cocoon では拒否される。
 
-- `[container]` の `group_add` に `device:<パス>` の書き方を追加。`devices` で渡した
-  デバイス（例: `device:/dev/kvm`）の GID をコンテナの起動時に調べ、ユーザーをその
-  グループに入れる。ホストの GID を `cocoon.toml` に書かずに済む。名前と数字の書き方は
-  今までどおり。既にあるコンテナでは、`cocoon gen` の後に `manage.sh build`、
-  `manage.sh up` の順に実行する。
+- `plugin.toml` の checksum の種類に `json-list` を追加。リリースと SHA-256 の一覧を
+  1 つの JSON で公開している上流向け。使った `plugin.toml` は古い cocoon では拒否される。
 
 ### 変更
 
@@ -41,9 +53,16 @@ cocoon の主要な変更を記録します。フォーマットは
   cocoon では読めないので、チームで cocoon をそろえて上げる。`lock_version = 1` の lock は
   この版でも読め、`cocoon lock` を実行すると 2 に書き直される。
 
-- **BREAKING**: `android-sdk`・`aws-sam-cli`・`codex`・`fnm`・`shellcheck`・`shfmt` が
-  checksum 無しで入っている `cocoon.lock` で、`cocoon gen` が止まるよう変更。
-  `cocoon lock` を 1 回実行する。lock 済みの版は変わらない。
+- **BREAKING**: `android-sdk`・`android-studio`・`aws-sam-cli`・`codex`・`flutter`・`fnm`・
+  `shellcheck`・`shfmt`・`zig` が checksum 無しで入っている `cocoon.lock` で、
+  `cocoon gen` が止まるよう変更。`cocoon lock` を 1 回実行する。lock 済みの版は
+  変わらない。
+
+- **BREAKING**: checksum を記録できない 2 種類の `zig` の pin で、`cocoon lock` が
+  止まるよう変更。
+  - `zig=master`（毎日変わるビルド）：`zig` か `zig=latest` と書く。同じビルドが入る。
+  - Zig 0.5.0 以前（arm64 のビルドが無い）：0.6.0 以降にするか、`[plugins.options]` に
+    `checksum_amd64` と `checksum_arm64` を書く。
 
 - `[plugins.options]` の `checksum_amd64`・`checksum_arm64` を、`cocoon lock` が checksum を
   記録するプラグインでも受け付けるよう変更。今までは誤りだった。手書きの値が
@@ -1736,7 +1755,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...HEAD
+[0.20.4]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/sukekyo26/cocoon/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/sukekyo26/cocoon/compare/v0.20.0...v0.20.1

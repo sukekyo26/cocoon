@@ -1252,28 +1252,31 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 	}
 }
 
-// TestGen_PinChecksumNoticeFollowsDeclaredArches runs `cocoon gen` on embedded
-// plugins pinned through cocoon.lock whose checksum `cocoon lock` cannot
-// record. The amd64-only android-studio and flutter declare
-// upstream_checksum = true: without a checksum they get an info note naming
-// amd64 only and no unverified-download warning; with checksum_amd64 set,
-// nothing.
+// TestGen_PinChecksumNoticeFollowsDeclaredArches runs `cocoon gen` on an
+// amd64-only project plugin pinned through cocoon.lock whose checksum `cocoon
+// lock` cannot record and that declares upstream_checksum = true: without a
+// checksum it gets an info note naming amd64 only and no unverified-download
+// warning; with checksum_amd64 set, nothing.
 func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 	const (
-		studioPin  = "2026.1.4.8-quail4-patch1"
-		flutterPin = "3.44.1"
+		id         = "upstreamed"
+		pin        = "1.2.3"
 		infoAmd64  = "when building for amd64 the install step verifies the download against the checksum the upstream publishes"
 		unverified = "WITHOUT verification"
+		pluginTOML = "[metadata]\nname = \"U\"\ndescription = \"d\"\nurl = \"https://example.com\"\ndefault = false\narches = [\"amd64\"]\n" +
+			"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+			"[version]\nversion_capable = true\nupstream_checksum = true\n"
 	)
-	amd64Sum := " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n"
 	cases := []struct {
-		name, id, pin, options string
-		want, notWant          []string
+		name, options string
+		want, notWant []string
 	}{
-		{"android-studio/checksum_amd64_set", "android-studio", studioPin, "\n[plugins.options]\nandroid-studio" + amd64Sum, nil, []string{"INFO:", unverified}},
-		{"android-studio/no_checksum", "android-studio", studioPin, "", []string{"INFO: 'android-studio'", infoAmd64}, []string{unverified, "arm64"}},
-		{"flutter/checksum_amd64_set", "flutter", flutterPin, "\n[plugins.options]\nflutter" + amd64Sum, nil, []string{"INFO:", unverified}},
-		{"flutter/no_checksum", "flutter", flutterPin, "", []string{"INFO: 'flutter'", infoAmd64}, []string{unverified, "arm64"}},
+		{
+			"checksum_amd64_set", "\n[plugins.options]\n" + id + " = { checksum_amd64 = \"" + strings.Repeat("a", 64) + "\" }\n",
+			nil,
+			[]string{"INFO: '" + id + "'", unverified},
+		},
+		{"no_checksum", "", []string{"INFO: '" + id + "'", infoAmd64}, []string{unverified, "arm64"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1286,14 +1289,23 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 			t.Setenv("HOME", home)
 			pinEnglish(t)
 			t.Chdir(work)
+			pluginDir := filepath.Join(work, ".cocoon", "plugins", id)
+			if err := os.MkdirAll(pluginDir, 0o755); err != nil {
+				t.Fatalf("mkdir plugin: %v", err)
+			}
+			for name, body := range map[string]string{"plugin.toml": pluginTOML, "install.archive.sh": "#!/usr/bin/env bash\n"} {
+				if err := os.WriteFile(filepath.Join(pluginDir, name), []byte(body), 0o600); err != nil {
+					t.Fatalf("write %s: %v", name, err)
+				}
+			}
 
-			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+tc.id+"="+tc.pin+`"]`) + tc.options
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+id+"="+pin+`"]`) + tc.options
 			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
 				t.Fatalf("write workspace.toml: %v", err)
 			}
-			hash := lockfile.ComputeInputsHash(map[string]string{tc.id: "=" + tc.pin})
-			lock := "lock_version = 1\ninputs_hash = '" + hash + "'\n\n[[plugins]]\nid = '" + tc.id + "'\nrequested = '=" + tc.pin +
-				"'\nversion = '" + tc.pin + "'\n"
+			hash := lockfile.ComputeInputsHash(map[string]string{id: "=" + pin})
+			lock := "lock_version = 1\ninputs_hash = '" + hash + "'\n\n[[plugins]]\nid = '" + id + "'\nrequested = '=" + pin +
+				"'\nversion = '" + pin + "'\n"
 			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
 				t.Fatalf("write cocoon.lock: %v", err)
 			}

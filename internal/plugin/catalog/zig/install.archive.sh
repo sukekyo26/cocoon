@@ -9,7 +9,7 @@
 #                      shasum in ziglang.org's index.json
 #
 # The download URL and its shasum are resolved through ziglang.org's
-# index.json so we stay compatible with both pre-0.14 and 0.14+ asset naming.
+# index.json so we stay compatible with the asset naming before and since 0.14.1.
 set -euo pipefail
 
 ARCH="$(dpkg --print-architecture)"
