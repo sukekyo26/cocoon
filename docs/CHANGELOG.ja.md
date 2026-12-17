@@ -22,7 +22,8 @@ cocoon の主要な変更を記録します。フォーマットは
   分からないとき、初めての lock は止まり、`--upgrade` は lock 済みの版を残して警告する。
   手で書いた版の公開日は見ない。自作のプラグインの公開日は、`plugin.toml` の
   `[version.source.releases]` に書いた取り先から読む。latest の種類が `json-list` なら、
-  `date_field` に書いた欄から読む。
+  `date_field` に書いた欄から読む。`[version.source.releases]` を書いた `plugin.toml` は
+  古い cocoon では拒否される。
 
 - `plugin.toml` の latest の種類に `json-list` を追加。`json-list` の checksum の一覧から
   最新の版を探す。使った `plugin.toml` は古い cocoon では拒否される。
