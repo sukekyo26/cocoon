@@ -271,7 +271,7 @@ func githubRefusal(cause error, subject string) error {
 }
 
 // manualError is a failure followed by the settings that lock the plugin without
-// asking the upstream.
+// the upstream.
 type manualError struct {
 	failure error
 	lines   string

@@ -87,6 +87,20 @@ func TestLock_PinWithoutChecksumAsksOnce(t *testing.T) {
 	}
 }
 
+// TestLock_LatestWithoutChecksumNotAskedAbout pins that the version "latest"
+// finds, which is a release already, is not asked about.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_LatestWithoutChecksumNotAskedAbout(t *testing.T) {
+	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": noChecksumTOML(t)})
+	latestURL := demoReleases + "latest"
+	up := swapRecorder(t, upstream{"GET " + latestURL: 200})
+	out, err := runLockCmd(t)
+	require.NoError(t, err, out)
+	require.Equal(t, "1.2.3", demoEntry(t, lockPath).Version)
+	require.Equal(t, []string{latestURL}, up.asked)
+}
+
 // TestLock_PinWithoutChecksumUnconfirmed pins that failing to ask does not stop
 // the command, that the next plugin is then not asked about, and that one warning
 // names both and the reason.

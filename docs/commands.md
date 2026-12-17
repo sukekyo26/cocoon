@@ -192,7 +192,7 @@ For `zig`, write `"zig"` or `"zig=latest"` to get the `master` dev build. `"zig=
 
 ### Locking without the upstream
 
-A plugin that is already in `cocoon.lock` is not asked for again, so plain `cocoon lock`, `cocoon gen` and a build with the lock work when its upstream cannot be reached. To get a first lock on a machine that cannot reach it, run `cocoon lock` on one that can, and share `cocoon.lock`. Or write the version in `[plugins].enable` and its checksum in `[plugins.options]`; `cocoon lock` then asks nothing for that plugin. For one with no checksum to record, the version is enough: `cocoon lock` tries to confirm that it exists, and when it cannot, locks it with a warning. For a plugin this works for, the error that stops it names what to write:
+A plugin that is already in `cocoon.lock` is not asked for again, so plain `cocoon lock`, `cocoon gen` and a build with the lock work when its upstream cannot be reached. To get a first lock on a machine that cannot reach it, run `cocoon lock` on one that can, and share `cocoon.lock`. Or write the version in `[plugins].enable` and its checksum in `[plugins.options]`; `cocoon lock` then asks nothing for that plugin. For one with no checksum to record, the version is enough. If its latest version is a GitHub release, `cocoon lock` still tries to confirm that the version exists, and when it cannot ask, locks it with a warning. For a plugin this works for, the error that stops it names what to write:
 
 ```toml
 [plugins]
