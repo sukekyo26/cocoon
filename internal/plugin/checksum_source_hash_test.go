@@ -46,6 +46,7 @@ func TestChecksumSourceHash_ChangesWithWhereChecksumsComeFrom(t *testing.T) {
 		{name: "arch_dropped", mutate: func(s *plugin.VersionSource) { delete(s.Arch, "arm64") }, changes: true},
 		{name: "latest_url", mutate: func(s *plugin.VersionSource) { s.Latest.URL += "?m=text" }},
 		{name: "latest_type", mutate: func(s *plugin.VersionSource) { s.Latest = plugin.LatestSpec{Type: "github-release", Repo: "a/b"} }},
+		{name: "latest_channels", mutate: func(s *plugin.VersionSource) { s.Latest.Channels = []string{"Release"} }},
 		{name: "strip_prefix", mutate: func(s *plugin.VersionSource) { s.Latest.StripPrefix = "v" }},
 	}
 	for _, tc := range cases {

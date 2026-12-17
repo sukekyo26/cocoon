@@ -18,13 +18,6 @@ script_dir="$(cd "$(dirname "$0")" && pwd)"
 catalog="$script_dir/../internal/plugin/catalog"
 roundtrip="$script_dir/docker-roundtrip.sh"
 
-# Versions of the plugins without a [version.source.latest] that cannot be in
-# docker-roundtrip.sh's pin_entries: the image build there runs without a lock,
-# and android-studio's install script cannot verify an older release by itself.
-lock_only_pins=(
-  android-studio=2026.1.4.8-quail4-patch1
-)
-
 pin_entries=()
 eval "$(sed -n '/^pin_entries=($/,/^)$/p' "$roundtrip")"
 if [ "${#pin_entries[@]}" -eq 0 ]; then
@@ -49,7 +42,7 @@ version_of() {
     echo latest
     return
   fi
-  for entry in "${pin_entries[@]}" "${lock_only_pins[@]}"; do
+  for entry in "${pin_entries[@]}"; do
     if [ "${entry%%=*}" = "$1" ]; then
       echo "${entry#*=}"
       return

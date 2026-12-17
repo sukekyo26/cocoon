@@ -15,19 +15,17 @@ import (
 // [version.source.latest] because their upstream exposes no machine-readable "latest"
 // cocoon can resolve to a reproducible version: aws-cli's download URL is an
 // unversioned alias, android-sdk's build number is only in the SDK repository
-// XML (no [version.source.latest] type reads it), android-studio's version/codename
-// are only on an HTML page, flutter keys releases by commit hash, and zig's only floating key is the
+// XML (no [version.source.latest] type reads it), flutter keys releases by commit hash, and zig's only floating key is the
 // rolling "master" dev build. `cocoon lock` does not error on "latest" for
 // these — it skips them (records no lock entry) and `cocoon gen` installs the
 // latest at build time, non-reproducibly (warned by UnlockedLatestPlugins).
 // Their install scripts must resolve the latest from an empty $PIN. Pin an
 // exact version to make them reproducible.
 var noLatestPlugins = map[string]bool{
-	"aws-cli":        true,
-	"android-sdk":    true,
-	"android-studio": true,
-	"flutter":        true,
-	"zig":            true,
+	"aws-cli":     true,
+	"android-sdk": true,
+	"flutter":     true,
+	"zig":         true,
 }
 
 // TestCatalog_VersionSourceCoverage asserts that every version_capable catalog
@@ -64,9 +62,9 @@ func TestCatalog_VersionSourceCoverage(t *testing.T) {
 					"version_capable plugin %q must declare [version.source.latest] or be in noLatestPlugins, not both", id)
 				if src := p.Version.Source; src.ResolvesLatest() {
 					dated := src.Latest.Type == plugin.LatestGitHubRelease || src.Latest.Type == plugin.LatestTab ||
-						src.Releases != (plugin.ReleasesSpec{})
+						src.Releases != (plugin.ReleasesSpec{}) || src.Latest.DateField != ""
 					require.Truef(t, dated,
-						"plugin %q must tell when a version was published: add [version.source.releases]", id)
+						"plugin %q must tell when a version was published: add [version.source.releases], or date_field to a json-list latest", id)
 				}
 				// p.Validate covers the source schema (kinds, https URLs, arch map).
 				require.NoErrorf(t, p.Validate(path), "%s [version.source] is invalid", id)

@@ -19,9 +19,23 @@ cocoon の主要な変更を記録します。フォーマットは
   乗っ取られて公開されたばかりの版が lock に入らない。条件に合う版が無い、または公開日が
   分からないとき、初めての lock は止まり、`--upgrade` は lock 済みの版を残して警告する。
   手で書いた版の公開日は見ない。自作のプラグインの公開日は、`plugin.toml` の
-  `[version.source.releases]` に書いた取り先から読む。
+  `[version.source.releases]` に書いた取り先から読む。latest の種類が `json-list` なら、
+  `date_field` に書いた欄から読む。
+
+- `plugin.toml` の latest の種類に `json-list` を追加。`json-list` の checksum の一覧から
+  最新の版を探す。使った `plugin.toml` は古い cocoon では拒否される。
 
 ### 変更
+
+- **BREAKING**: `cocoon lock` が、今まで飛ばしていた `latest` の `android-studio` を
+  記録するよう変更。これが無い `cocoon.lock` では `cocoon gen` が止まるので、
+  `cocoon lock` を 1 回実行する。`cocoon lock --upgrade` でも最新に上がる。リリースの
+  一覧につながらないときは、飛ばさずに `cocoon lock` が止まる。
+
+- `android-studio` プラグインが、最新の版と SHA-256 を、Google のダウンロードページでなく
+  JetBrains が公開しているリリースの一覧から取るよう変更。古い版を pin
+  しても、lock なしのビルドが止まらなくなる。新しい版が一覧に載るまで数時間かかり、
+  それまでにその版を pin するなら `checksum_amd64` が要る。`jq` も入るようになる。
 
 - `cocoon lock` が上流への問い合わせに失敗したときの誤りを、次に何をすればよいかを
   言う文に変更。日本語でも出る。上流に無い版なら `[plugins].enable` の版を確かめる。

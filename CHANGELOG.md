@@ -19,9 +19,25 @@ adheres to [Semantic Versioning](https://semver.org/).
   ago, so a release that was just hijacked does not get into the lock. When no
   version is old enough or the date is unknown, a first lock stops, and `--upgrade`
   keeps the locked version and warns. Pinned versions are not checked. A plugin of
-  your own tells the dates with `[version.source.releases]` in its `plugin.toml`.
+  your own tells the dates with `[version.source.releases]` in its `plugin.toml`,
+  or with `date_field` when its latest type is `json-list`.
+
+- Add the latest type `json-list` to `plugin.toml`, which finds the latest version
+  in the list of a `json-list` checksum. A `plugin.toml` that uses it is rejected by
+  an older cocoon.
 
 ### Changed
+
+- **BREAKING**: Change `cocoon lock` to record the latest `android-studio`, which it
+  skipped until now. `cocoon gen` stops on a `cocoon.lock` without it: run
+  `cocoon lock` once. `cocoon lock --upgrade` moves it to the latest too. When the
+  list of releases cannot be reached, `cocoon lock` stops instead of skipping it.
+
+- Change the `android-studio` plugin to find the latest version and the SHA-256 in
+  the list of releases that JetBrains publishes, not on Google's download page. A
+  build without a lock no longer stops on a pin of an older release. A new release
+  is in the list some hours later; until then a pin of it needs `checksum_amd64`.
+  The plugin now also installs `jq`.
 
 - Change the error of `cocoon lock` when a request to the upstream fails, to say
   what to do, also in Japanese. A version the upstream does not have: check the

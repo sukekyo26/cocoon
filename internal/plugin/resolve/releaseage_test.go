@@ -322,6 +322,70 @@ func TestPickLatest_ListURLLimit(t *testing.T) {
 	require.ErrorContains(t, err, "decode the list of versions")
 }
 
+// TestPickLatest_JSONList pins the dates of a json-list latest: a day counts from
+// its end, and an older version comes from the same list, of the same channels,
+// with a date and a file of its own. The list is fetched once, also for the
+// checksum.
+func TestPickLatest_JSONList(t *testing.T) {
+	t.Parallel()
+	const linux = "-linux.tar.gz"
+	dated := func(date, release string) string {
+		return strings.Replace(release, "{", `{"date": "`+date+`", `, 1)
+	}
+	newest := studioRelease("2026.2.3.6", "Release", "android-studio-rabbit3"+linux)
+	patch11 := studioRelease("2026.2.2.11", "Patch", "android-studio-rabbit2-patch3"+linux)
+	patch9 := studioRelease("2026.2.2.9", "Patch", "android-studio-rabbit2-patch1"+linux)
+	const fresh, old = "December 16, 2026", "December 1, 2026"
+	cases := []struct {
+		name, list, want string
+		unknown          bool
+	}{
+		{"the day ended a week ago", studioReleases(dated("December 9, 2026", newest)), "2026.2.3.6-rabbit3", false},
+		{"it did not yet", studioReleases(dated("December 10, 2026", newest), dated("December 9, 2026", patch11)), "2026.2.2.11-rabbit2-patch3", false},
+		{"highest number, in any order", studioReleases(dated(old, patch9), dated(old, patch11), dated(fresh, newest)), "2026.2.2.11-rabbit2-patch3", false},
+		{"older one too new", studioReleases(dated(fresh, newest), dated(fresh, patch11), dated(old, patch9)), "2026.2.2.9-rabbit2-patch1", false},
+		{"older one without a date", studioReleases(dated(fresh, newest), patch11, dated(old, patch9)), "2026.2.2.9-rabbit2-patch1", false},
+		{"older one twice", studioReleases(dated(fresh, newest), dated(old, patch11), dated(old, patch11), dated(old, patch9)), "2026.2.2.9-rabbit2-patch1", false},
+		{
+			"older one is a preview", studioReleases(dated(fresh, newest),
+				dated(old, studioRelease("2026.2.3.5", "RC", "android-studio-rabbit3-rc1"+linux)), dated(old, patch9)),
+			"2026.2.2.9-rabbit2-patch1", false,
+		},
+		{
+			"older one without a file", studioReleases(dated(fresh, newest),
+				dated(old, studioRelease("2026.2.2.11", "Patch", "android-studio-2026.2.2.11"+linux)), dated(old, patch9)),
+			"2026.2.2.9-rabbit2-patch1", false,
+		},
+		{"none left", studioReleases(dated(fresh, newest), dated(old, studioRelease("2025.2.2.7", "Patch", "android-studio-2025.2.2.7"+linux))), "", false},
+		{"no date", studioReleases(newest, dated(old, patch9)), "", true},
+		{"another form of date", studioReleases(dated("2026-12-01", newest), dated(old, patch9)), "", true},
+		{"date not text", studioReleases(strings.Replace(newest, "{", `{"date": 20261201, `, 1)), "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			src := studioLatest()
+			src.Latest.DateField = "date"
+			f := &countingGets{mapFetcher: mapFetcher{bodies: map[string]string{listURL: tc.list}}}
+			r := resolve.New(f)
+			req := resolve.Request{ID: "demo", Source: src, IsLatest: true, Arches: []string{"amd64"}}
+			got, err := r.PickLatest(t.Context(), req, week, pickNow)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got.Version)
+			require.Equal(t, "2026.2.3.6-rabbit3", got.Latest.Version)
+			require.Equal(t, tc.unknown, got.Latest.Published.IsZero())
+			if tc.want != "" {
+				req.Version = got.Version
+				res, err := r.Resolve(t.Context(), req)
+				require.NoError(t, err)
+				require.Equal(t, tc.want, res.Version)
+				require.NotNil(t, res.ChecksumAMD64)
+			}
+			require.Equal(t, 1, f.gets)
+		})
+	}
+}
+
 // TestPickLatest_ListedReleaseHasChecksum pins that the checksum of a version
 // taken from the list is read from that list, without another request.
 func TestPickLatest_ListedReleaseHasChecksum(t *testing.T) {
@@ -359,6 +423,25 @@ func TestPickLatest_Errors(t *testing.T) {
 	require.Equal(t, "demo", failed.ID)
 }
 
+// TestPickLatest_DayIsShownAsIs pins that counting from the end of a day does
+// not move the date shown to the next one.
+func TestPickLatest_DayIsShownAsIs(t *testing.T) {
+	t.Parallel()
+	studio := studioLatest()
+	studio.Latest.DateField = "date"
+	tab := &plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestTab, URL: demoTab}}
+	release := studioRelease("2026.2.3.6", "Release", "android-studio-rabbit3-linux.tar.gz")
+	f := countGets{mapFetcher{bodies: map[string]string{
+		listURL: studioReleases(strings.Replace(release, "{", `{"date": "December 7, 2026", `, 1)),
+		demoTab: "version\tdate\nv26.15.0\t2026-12-07\n",
+	}}, map[string]int{}}
+	for _, src := range []*plugin.VersionSource{studio, tab} {
+		got, err := pick(t, src, f)
+		require.NoError(t, err)
+		require.Equal(t, "2026-12-07", got.Latest.Published.UTC().Format(time.DateOnly))
+	}
+}
+
 func TestNewer(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -370,6 +453,10 @@ func TestNewer(t *testing.T) {
 		{"1.0", "1.0.0", false},
 		{"1.2.936.0", "1.2.896.0", true},
 		{"2.0.0", "1.0.0-rc1", false},
+		{"2.0.0-rc1", "1.0.0", false},
+		{"2026.2.2.11-rabbit2-patch3", "2026.2.2.9-rabbit2-patch1", true},
+		{"2026.2.2.9-rabbit2-patch1", "2026.2.2.11-rabbit2-patch3", false},
+		{"2026.2.2.9-b", "2026.2.2.9-a", false},
 		{"2024b", "2024a", false},
 	}
 	for _, tc := range cases {

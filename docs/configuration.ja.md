@@ -423,7 +423,7 @@ enable = [
 利用可能なプラグイン一覧は `cocoon plugin list` で確認できます (埋め込み + ユーザー / プロジェクト上書き含む)。
 
 一部のプラグインは上流が machine-readable な「latest」を公開していません
-（`aws-cli` / `android-sdk` / `android-studio` / `flutter` / `zig` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
+（`aws-cli` / `android-sdk` / `flutter` / `zig` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
 `latest` のままだと `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
 `"flutter=3.44.1"`）。
@@ -522,7 +522,7 @@ codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 プラグインは、どのアーキテクチャでも同じファイルを落とすので、checksum は 1 つでよい
 （`android-sdk = { checksum_amd64 = "<64-hex>" }`）。
 
-`flutter`・`zig`・`android-studio` も、手書きの checksum は要りません。pin した版に
+`flutter`・`zig`・`android-studio` も、手書きの checksum は要りません。その版に
 ついて上流の一覧が載せている値を、`cocoon lock` が記録します。一覧に無い版では
 `cocoon lock` が止まるので、そのときだけ手書きします。
 
@@ -602,7 +602,8 @@ GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎる�
 - 日付は上流が示すものです。GitHub のリリース・`go`・`dart` では、公開の後に差し替えたファイルは新しい
   ものとして数えます。`kubectl`・`terraform`・`session-manager-plugin`・`cocoon` は別の
   場所から落とし、見るのは GitHub のリリースの日付だけなので、その場所での差し替えには
-  気付けません。
+  気付けません。`android-studio` は版・日付・checksum を 1 つの一覧から読むので、その中身が
+  後から変わっても気付けません。
 
 ---
 

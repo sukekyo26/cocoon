@@ -93,8 +93,10 @@ func (r *Resolver) datedLatest(ctx context.Context, req Request) (Release, older
 			return highestBelow(rows, latest, cutoff), nil
 		}
 		return rows[0], older, nil
+	case plugin.LatestJSONList:
+		return r.latestJSONList(ctx, req.Source)
 	default:
-		version, err := r.resolveLatest(ctx, l)
+		version, err := r.resolveLatest(ctx, req.Source)
 		if err != nil {
 			return Release{}, nil, err
 		}
@@ -191,7 +193,7 @@ func (r *Resolver) olderListed(req Request) olderFunc {
 		}
 		found := map[string]bool{}
 		collectVersions(doc, src.StripPrefix, src.StripSuffix, found)
-		maps.DeleteFunc(found, func(version string, _ bool) bool { return !Newer(latest, version) })
+		maps.DeleteFunc(found, func(version string, _ bool) bool { return !higher(latest, version) })
 		versions := slices.SortedFunc(maps.Keys(found), func(a, b string) int { return release.Compare(b, a) })
 		for _, version := range versions[:min(len(versions), maxDatedVersions)] {
 			published, err := r.filesPublished(ctx, req, version)
@@ -248,10 +250,10 @@ func (g githubRelease) published() time.Time {
 func highestBelow(releases []Release, latest string, cutoff time.Time) string {
 	best := ""
 	for _, rel := range releases {
-		if rel.Published.IsZero() || rel.Published.After(cutoff) || !Newer(latest, rel.Version) {
+		if rel.Published.IsZero() || rel.Published.After(cutoff) || !higher(latest, rel.Version) {
 			continue
 		}
-		if best == "" || Newer(rel.Version, best) {
+		if best == "" || higher(rel.Version, best) {
 			best = rel.Version
 		}
 	}
@@ -260,8 +262,23 @@ func highestBelow(releases []Release, latest string, cutoff time.Time) string {
 
 var rxNumericVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
 
-// Newer reports whether a is a higher version than b. It is false when either is
-// not dotted numbers, which have no order known here.
+// Newer reports whether a is a higher version than b. Of two versions of the form
+// "<number>-<codename>" it compares the numbers. With only one of them, such as a
+// prerelease and a release, it is false, as for any other version that is not
+// dotted numbers: they have no order known here.
+// LIMIT: an android-studio preview has a codename too, so one pinned by hand stays
+// in the lock after going back to "latest" while its number is above the version
+// chosen. If that bothers anyone, keep only a version of the list's channels.
 func Newer(a, b string) bool {
+	numberA, _, okA := strings.Cut(a, "-")
+	numberB, _, okB := strings.Cut(b, "-")
+	if okA && okB {
+		return higher(numberA, numberB)
+	}
+	return higher(a, b)
+}
+
+// higher is Newer for dotted numbers only, so that a prerelease is never chosen.
+func higher(a, b string) bool {
 	return rxNumericVersion.MatchString(a) && rxNumericVersion.MatchString(b) && release.Compare(a, b) > 0
 }
