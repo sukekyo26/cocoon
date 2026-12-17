@@ -43,7 +43,7 @@ cocoon の主要な変更を記録します。フォーマットは
   設定するか時間を置く。`GITHUB_TOKEN` が無効なら、直すか外す。今までは HTTP の状態
   だけで、同じ URL が 2 回以上出ていた。止まる条件と exit code は変わらない。
 
-- `cocoon lock` が上流から版や checksum を取れないときの誤りを、上流に聞かずに lock
+- `cocoon lock` が上流から版や checksum を取れないときの誤りを、上流なしで lock
   するために `[plugins].enable` と `[plugins.options]` に書くものを示す文に変更。
   それでは lock できないとき、例えば `installer` の方法の `rtk` と `copilot-cli` では
   示さない。この 2 つで上流に無い版を書いたときの誤りは、checksum を書くよう言わなくなる。

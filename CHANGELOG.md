@@ -48,7 +48,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Change the error of `cocoon lock` when it cannot get a version or a checksum from
   the upstream, to name what to write in `[plugins].enable` and `[plugins.options]`
-  to lock without asking it. Nothing is named where that would not work, such as
+  to lock without it. Nothing is named where that would not work, such as
   for `rtk` and `copilot-cli` with the `installer` method. For those two, the error
   about a version the upstream does not have no longer says to write a checksum.
 

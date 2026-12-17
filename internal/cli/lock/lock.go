@@ -286,7 +286,7 @@ func (e *manualError) Localize(cat *i18n.Catalog) string {
 func (e *manualError) Unwrap() error { return e.failure }
 
 // manualLines returns, a line each, the settings the config file lacks for s to
-// be locked without asking the upstream, or "" when there are none to write.
+// be locked without the upstream, or "" when there are none to write.
 func manualLines(s generate.LockSpec, req resolve.Request) string {
 	src := s.Plugin.Version.Source
 	var lines strings.Builder
