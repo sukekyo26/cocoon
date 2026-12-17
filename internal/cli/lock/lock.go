@@ -174,10 +174,10 @@ func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
 	if failed.VersionMissing && !latest {
 		// The pin as written: req.Version may be the normalized one of the lock.
 		pin := s.Override.Pin
-		switch s.Plugin.Version.Source.Checksum.Type {
-		case plugin.ChecksumGitHubAsset, plugin.ChecksumDownload:
-			// The release or the file itself is missing: with a checksum written by
-			// hand the lock would pass and the build fail.
+		switch {
+		case !s.ManualChecksum, checksumOfFile(s.Plugin):
+			// A checksum written by hand is refused, or, as the release or the file
+			// itself is missing, the lock would pass with it and the build fail.
 			return clihelpers.FailureWrap(cause, "err_lockcmd_version_missing", subject, pin)
 		default:
 			return clihelpers.FailureWrap(cause, "err_lockcmd_version_or_checksum_missing", subject, pin)
@@ -186,19 +186,38 @@ func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
 	if failed.VersionMissing && !req.IsLatest {
 		return clihelpers.FailureWrap(cause, "err_lockcmd_locked_version_missing", subject, req.Version)
 	}
+	if refusal := githubRefusal(cause, subject); refusal != nil {
+		return refusal
+	}
+	failure := clihelpers.FailureWrap(err, "")
 	var status *resolve.StatusError
-	if errors.As(cause, &status) {
-		return statusFailure(status, cause, subject)
-	}
 	var transport *url.Error
-	if errors.As(cause, &transport) {
-		return clihelpers.FailureWrap(cause, "err_lockcmd_request_failed", subject)
+	if errors.As(cause, &status) || errors.As(cause, &transport) {
+		failure = clihelpers.FailureWrap(cause, "err_lockcmd_request_failed", subject)
 	}
-	return clihelpers.FailureWrap(err, "")
+	lines := manualLines(s, req)
+	// Without the file upstream, the lock would pass and the build fail.
+	noFile := errors.Is(cause, resolve.ErrChecksumNotFound) || (failed.VersionMissing && checksumOfFile(s.Plugin))
+	if lines == "" || noFile {
+		return failure
+	}
+	return &manualError{failure: failure, lines: lines}
 }
 
-// statusFailure is the failure of a response that is not about a missing version.
-func statusFailure(status *resolve.StatusError, cause error, subject string) error {
+// checksumOfFile reports whether the checksum of p is asked of the release or the
+// file itself, not of a checksum file, so that a 404 means there is no file.
+func checksumOfFile(p *plugin.Plugin) bool {
+	source := p.Version.Source.Checksum.Type
+	return source == plugin.ChecksumGitHubAsset || source == plugin.ChecksumDownload
+}
+
+// githubRefusal is the failure of a GitHub API response that refused the request,
+// nil for any other cause.
+func githubRefusal(cause error, subject string) error {
+	var status *resolve.StatusError
+	if !errors.As(cause, &status) {
+		return nil
+	}
 	refused := status.Code == http.StatusForbidden || status.Code == http.StatusTooManyRequests
 	switch {
 	case status.TokenSent && status.Code == http.StatusUnauthorized:
@@ -208,8 +227,54 @@ func statusFailure(status *resolve.StatusError, cause error, subject string) err
 	case status.FromGitHubAPI() && refused:
 		return clihelpers.FailureWrap(cause, "err_lockcmd_github_refused", subject)
 	default:
-		return clihelpers.FailureWrap(cause, "err_lockcmd_request_failed", subject)
+		return nil
 	}
+}
+
+// manualError is a failure followed by the settings that lock the plugin without
+// asking the upstream.
+type manualError struct {
+	failure error
+	lines   string
+}
+
+func (e *manualError) Error() string { return e.Localize(i18n.English()) }
+
+func (e *manualError) Localize(cat *i18n.Catalog) string {
+	return cat.Msg("err_lockcmd_manual", e.failure, e.lines)
+}
+
+func (e *manualError) Unwrap() error { return e.failure }
+
+// manualLines returns, a line each, the settings the config file lacks for s to
+// be locked without asking the upstream, or "" when there are none to write.
+func manualLines(s generate.LockSpec, req resolve.Request) string {
+	src := s.Plugin.Version.Source
+	var lines strings.Builder
+	if s.Requested == config.VersionSpecLatest {
+		version := req.Version // known when only the checksum is missing
+		if version == "" {
+			version = "<version>"
+			if src.Latest.Type == plugin.LatestJSONList &&
+				strings.Contains(src.Checksum.AssetPaths[0], "${version_after_dash}") {
+				version = "<version>-<codename>"
+			}
+		}
+		fmt.Fprintf(&lines, "\n  [plugins].enable: \"%s=%s\"", s.ID, version)
+	}
+	// Not req.Arches, which can have the arches whose checksum is written already.
+	arches := s.ChecksumArches()
+	if !src.ResolvesChecksum() || len(arches) == 0 {
+		return lines.String()
+	}
+	if !s.ManualChecksum {
+		return ""
+	}
+	if s.Plugin.Version.SharesChecksum() {
+		arches = arches[:1]
+	}
+	fmt.Fprintf(&lines, "\n  [plugins.options].%s: checksum_%s", s.ID, strings.Join(arches, ", checksum_"))
+	return lines.String()
 }
 
 // computedChecksums returns the checksums the existing entry of s computed from
