@@ -1,6 +1,7 @@
 package lockcli //nolint:testpackage // swaps the unexported defaultFetcher
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,7 @@ var jsonListPlugins = []struct {
 	{
 		id: "android-studio", pin: "2026.1.4.8-quail4-patch1",
 		list: "https://jb.gg/android-studio-releases-list.json",
-		body: `{"content":{"item":[{"download":[{"link":"https://edgedl.me.gvt1.com/android/studio/ide-zips/` +
+		body: `{"content":{"version":"427","item":[{"version":"2026.1.4.8","channel":"Patch","download":[{"link":"https://edgedl.me.gvt1.com/android/studio/ide-zips/` +
 			`2026.1.4.8/android-studio-quail4-patch1-linux.tar.gz","checksum":"` + hexA + `"}]}]}}`,
 		wantAMD64: hexA,
 	},
@@ -125,13 +126,73 @@ func TestLock_JSONListHandWrittenChecksum(t *testing.T) {
 	}
 }
 
-// TestLock_JSONListLatestIsSkipped pins that "latest" stays unlocked and asks
-// nothing.
+// TestLock_AndroidStudioLatest pins that "latest" is locked from the list, that a
+// lock without the entry, as cocoon wrote before, stops cocoon gen until then,
+// and that a list that cannot be read leaves the lock as it was.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_AndroidStudioLatest(t *testing.T) {
+	studio := jsonListPlugins[1]
+	require.Equal(t, "android-studio", studio.id)
+	lockPath := seedProject(t, `"android-studio"`, nil)
+	require.NoError(t, lockfile.Save(lockPath, &lockfile.Lock{
+		LockVersion: lockfile.Version, InputsHash: lockfile.ComputeInputsHash(map[string]string{}),
+	}))
+	require.ErrorIs(t, runGenCmd(), clihelpers.ErrUsage)
+
+	before := readFile(t, lockPath)
+	for body, want := range map[string]error{"<html>": resolve.ErrListFormat, `{"content":{"item":[]}}`: resolve.ErrListFormat} {
+		swapFetcher(t, &countingFetcher{bodies: map[string]string{studio.list: body}})
+		_, err := runLockCmd(t)
+		require.ErrorIs(t, err, clihelpers.ErrFailure)
+		require.ErrorIs(t, err, want)
+		require.Equal(t, before, readFile(t, lockPath))
+	}
+
+	f := &countingFetcher{bodies: map[string]string{studio.list: studio.body}}
+	swapFetcher(t, f)
+	_, err := runLockCmd(t)
+	require.NoError(t, err)
+	require.Equal(t, 1, f.calls)
+	l, err := lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok := l.Find("android-studio")
+	require.True(t, ok)
+	require.Equal(t, "latest", entry.Requested)
+	require.Equal(t, studio.pin, entry.Version)
+	require.Equal(t, studio.wantAMD64, entry.ChecksumAMD64)
+	require.Empty(t, entry.ChecksumARM64)
+
+	swapFetcher(t, failingFetcher{t: t})
+	_, err = runLockCmd(t)
+	require.NoError(t, err)
+	require.NoError(t, runGenCmd("--locked"))
+	dockerfile := readFile(t, ".devcontainer/Dockerfile")
+	require.Contains(t, dockerfile, `PIN="`+studio.pin+`"`)
+	require.Contains(t, dockerfile, `CHECKSUM_AMD64="`+studio.wantAMD64+`"`)
+
+	newer := strings.NewReplacer("2026.1.4.8", "2026.2.3.6", "quail4-patch1", "rabbit3", hexA, hexB).Replace(studio.body)
+	swapFetcher(t, &countingFetcher{bodies: map[string]string{studio.list: newer}})
+	_, err = runLockCmd(t, "--upgrade")
+	require.NoError(t, err)
+	l, err = lockfile.Load(lockPath)
+	require.NoError(t, err)
+	entry, ok = l.Find("android-studio")
+	require.True(t, ok)
+	require.Equal(t, "2026.2.3.6-rabbit3", entry.Version)
+	require.Equal(t, hexB, entry.ChecksumAMD64)
+}
+
+// TestLock_JSONListLatestIsSkipped pins that "latest" of a plugin without a
+// [version.source.latest] stays unlocked and asks nothing.
 //
 //nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_JSONListLatestIsSkipped(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en")
 	for _, tc := range jsonListPlugins {
+		if tc.id == "android-studio" { // TestLock_AndroidStudioLatest
+			continue
+		}
 		t.Run(tc.id, func(t *testing.T) {
 			lockPath := seedProject(t, `"`+tc.id+`"`, nil)
 			swapFetcher(t, failingFetcher{t: t})

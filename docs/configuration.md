@@ -424,7 +424,7 @@ enable = [
 Run `cocoon plugin list` to see every available plugin (embedded + user / project overlays).
 
 A few plugins' upstreams expose no machine-readable "latest" (`aws-cli`,
-`android-sdk`, `android-studio`, `flutter`, `zig` — see [`cocoon lock`](commands.md#sourceless-plugins));
+`android-sdk`, `flutter`, `zig` — see [`cocoon lock`](commands.md#sourceless-plugins));
 `cocoon lock` skips these on `latest` (the build then resolves the latest
 non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"flutter=3.44.1"`) when you need a reproducible build.
@@ -530,7 +530,7 @@ declares `shared_checksum` downloads one file for every architecture and needs
 one checksum (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
 
 `flutter`, `zig` and `android-studio` need no hand-recorded checksum either:
-`cocoon lock` records the one their upstream lists for the pinned version. Write
+`cocoon lock` records the one their upstream lists for the version. Write
 one for a version the list does not have, which stops `cocoon lock` otherwise.
 
 A `checksum_*` value must be 64 lowercase hex characters, and goes with one
