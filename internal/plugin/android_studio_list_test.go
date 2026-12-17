@@ -111,7 +111,7 @@ func TestAndroidStudioLatestMatchesLock(t *testing.T) {
 		{"version_renamed", strings.ReplaceAll(studioList, `"version"`, `"number"`), ""},
 		{"previews_only", strings.NewReplacer(`"Patch"`, `"Beta"`, `"Release"`, `"Canary"`).Replace(studioList), ""},
 		{"odd_version", strings.Replace(studioList, `"version": "2025.2.3.9"`, `"version": "2025.2.x"`, 1), ""},
-		{"newest_twice", strings.Replace(studioList, `"version": "2026.2.2.9"`, `"version": "2026.2.2.11"`, 1), ""},
+		{"newest_twice", strings.NewReplacer("2026.2.2.9", "2026.2.2.11", "rabbit2-patch1", "rabbit2-patch3").Replace(studioList), ""},
 		{"newest_without_a_linux_file", strings.Replace(studioList, newest, "android-studio-rabbit2-patch3-windows.zip", 1), ""},
 		{"newest_without_a_codename", strings.Replace(studioList, newest, "android-studio-2026.2.2.11-linux.tar.gz", 1), ""},
 		{"file_of_another_version", strings.Replace(studioList, "ide-zips/2026.2.2.11/", "ide-zips/2026.2.2.12/", 1), ""},
