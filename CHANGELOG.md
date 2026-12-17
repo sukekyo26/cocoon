@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add the `device:<path>` form to `group_add` in `[container]`. When the container
+  starts, it looks up the GID of a device that `devices` maps, such as
+  `device:/dev/kvm`, and adds the user to that group, so `cocoon.toml` no longer
+  needs the host's GID. Names and numbers work as before. For an existing
+  container, run `cocoon gen`, then `manage.sh build` and `manage.sh up`.
+
 ## [0.20.4] - 2026-12-17
 
 ### Added

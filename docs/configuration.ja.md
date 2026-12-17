@@ -88,7 +88,7 @@ devcontainer = true
 | `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` | ベースイメージ。DockerHub の **正式名称** をそのまま記述します (`go` ではなく `golang`)。設定ファイルだけ見れば FROM 行が一意に決まり、cocoon 側のエイリアス解決は不要。 |
 | `image_version` | string | プレーンな Docker タグ: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止 | イメージタグ (例: `26.04` / `24-bookworm-slim` / `1.26-bookworm`)。下表は `cocoon init` で提示される推奨候補で、**正しい形式であれば上流レジストリが公開している任意のタグを受理**します。パッチや新マイナーが出た日にすぐ pin できます (例: `1.26.4-bookworm` を cocoon リリースを待たずに使う)。 |
 | `docker_socket` | bool | — | `/var/run/docker.sock` をマウントして docker-in-docker を有効化。`docker-cli` プラグインと併用してコンテナ内にクライアントを用意すること。コンテナの中から別の cocoon プロジェクトを起動するときは[下の節](#コンテナの中から別のプロジェクトを起動する)を参照。デフォルト `false`。 |
-| `group_add` | `[]string` | 各エントリはグループ名 (`^[a-z_][a-z0-9_-]*\$?$`) または数値 GID | コンテナユーザーが参加する補助グループ (Compose `group_add:`)。ユーザーは数値 `UID:GID` で動くためイメージの `/etc/group` のグループは実行時に適用されず、本フィールドが必要。グループ**名**はイメージの `/etc/group` に既存である必要があるが、数値 GID は対応するエントリ不要。 |
+| `group_add` | `[]string` | 各エントリはグループ名 (`^[a-z_][a-z0-9_-]*\$?$`)、数値 GID、`device:<パス>` のどれか | コンテナユーザーが参加する補助グループ。名前と数値は Compose の `group_add:` に渡る。グループ**名**はイメージの `/etc/group` に既存である必要があるが、数値 GID は対応するエントリ不要。`device:<パス>` は、`devices` で渡したデバイスのグループを起動時に調べて追加する。[下の節](#デバイスのグループに入る)を参照。 |
 | `devices` | `[]string` | `HOST:CONTAINER[:rwm]`、両パスとも絶対 | ホストのデバイスをコンテナにマップ (Compose `devices:`)。例: GPU レンダリング用の `/dev/dri`。CDI 構文は非対応。 |
 | `ipc` | string | `none` \| `host` \| `private` \| `shareable` \| `service:<名前>` \| `container:<名前>` | IPC 名前空間モード (Compose `ipc:`)。`host` は大きな共有メモリセグメントを与え、ML 用途でよく必要になる。 |
 | `gpus` | string | `all` | GPU アクセスを要求 (Compose `gpus:`)。現状はリテラル `all` のみサポート。 |
@@ -128,11 +128,33 @@ image_version = "12"
 # image = "node"
 # image_version = "24-bookworm-slim"
 
-# group_add = ["audio", "dialout"]
+# group_add = ["audio", "device:/dev/dri/renderD128"]
 # devices   = ["/dev/dri:/dev/dri"]
 # ipc       = "host"
 # gpus      = "all"
 ```
+
+### デバイスのグループに入る
+
+`devices` で渡しただけでは、コンテナユーザーはデバイスを開けないことがあります。`/dev/kvm` のようなデバイスは、持ち主のグループに入っているユーザーだけが開けるためです。グループの GID はホストごとに違うので、`group_add` に `device:<コンテナの中のパス>` と書き、起動時に調べさせます。
+
+```toml
+[container]
+devices   = ["/dev/kvm:/dev/kvm"]
+group_add = ["device:/dev/kvm"]
+```
+
+- `cocoon.toml` にも生成物にもホストの GID は入らないので、`.devcontainer/` を GID の違うマシンと共有できます。
+- 書けるのは `devices` のコンテナ側のパスか、その下のパスです。`devices = ["/dev/dri:/dev/dri"]` なら `device:/dev/dri/renderD128` と書けます。
+- ディレクトリ（`device:/dev/dri`）は `cocoon gen` を通りますが、起動時に飛ばします。デバイスを 1 つずつ書いてください。
+
+次のときも起動は続き、entrypoint がログに 1 行出します。コンテナが立ち上がったのにデバイスを開けないときは、`docker logs <service_name>` を見てください。
+
+| ログの内容 | 意味 |
+|---|---|
+| `not a device node in the container` | ディレクトリか、コンテナに無いパス。グループは付かない。 |
+| `its GID is 0` / `its GID is 65534` | デバイスが root のグループのものか、rootless Docker で GID が見えない。グループは付かない。ユーザーが開けないなら、ホストの udev の規則でデバイスに専用のグループを付け、コンテナを作り直す。 |
+| `its GID 44 is the group video in the container` | その GID は、コンテナでは既に別の名前のグループのもの。ユーザーはそのグループに入り、**そのグループに許されたことも全部できるようになる**。 |
 
 ### コンテナの中から別のプロジェクトを起動する
 

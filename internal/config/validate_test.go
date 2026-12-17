@@ -1665,6 +1665,59 @@ func TestValidate_ContainerGroupAddRejectsBadEntries(t *testing.T) {
 	}
 }
 
+func TestValidate_ContainerGroupAddDevice(t *testing.T) {
+	t.Parallel()
+	const notMapped = "is not mapped by [container].devices"
+	cases := []struct {
+		name, devices, entry string
+		want                 string // "" means accepted
+	}{
+		{"same-path", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm", ""},
+		{"with-perms", `"/dev/kvm:/dev/kvm:rw"`, "device:/dev/kvm", ""},
+		{"second-entry", `"/dev/fuse:/dev/fuse", "/dev/kvm:/dev/kvm"`, "device:/dev/kvm", ""},
+		{"below-a-directory", `"/dev/dri:/dev/dri"`, "device:/dev/dri/renderD128", ""},
+		{"below-a-directory-with-slash", `"/dev/dri:/dev/dri/"`, "device:/dev/dri/renderD128", ""},
+		{"directory", `"/dev/dri:/dev/dri"`, "device:/dev/dri", ""},
+		{"trailing-slash", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm/", ""},
+		{"container-side", `"/dev/ttyUSB0:/dev/modem"`, "device:/dev/modem", ""},
+		{"host-side", `"/dev/ttyUSB0:/dev/modem"`, "device:/dev/ttyUSB0", notMapped},
+		{"shared-name-prefix", `"/dev/dri:/dev/dri"`, "device:/dev/dri2", notMapped},
+		{"above-the-mapped-path", `"/dev/dri/card0:/dev/dri/card0"`, "device:/dev/dri", notMapped},
+		{"no-devices", "", "device:/dev/kvm", notMapped},
+		{"broken-devices-entry", `"/dev/kvm"`, "device:/dev/kvm", notMapped},
+		{"empty-path", `"/dev/kvm:/dev/kvm"`, "device:", "is not an absolute path"},
+		{"relative", `"/dev/kvm:/dev/kvm"`, "device:dev/kvm", "is not an absolute path"},
+		{"dot-dot", `"/dev/kvm:/dev/kvm"`, "device:/dev/dri/../kvm", "has a . or .. segment"},
+		{"double-slash", `"/dev/kvm:/dev/kvm"`, "device:/dev//kvm", "has an empty segment"},
+		{"colon", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm:/dev/fuse", "has a character"},
+		{"space", `"/dev/kvm:/dev/kvm"`, "device:/dev/kvm ", "has a character"},
+		{"newline", `"/dev/kvm:/dev/kvm"`, `device:/dev/kvm\n`, "has a character"},
+		{"uppercase-prefix", `"/dev/kvm:/dev/kvm"`, "Device:/dev/kvm", "must be a group name"},
+		{"space-after-prefix", `"/dev/kvm:/dev/kvm"`, "device: /dev/kvm", "is not an absolute path"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, containerWorkspace("devices = ["+tc.devices+"]\ngroup_add = [\"audio\", \"992\", \""+tc.entry+"\"]\n"))
+			if tc.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, "group_add.2")
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
+}
+
+// TestValidate_GroupAddDeviceIgnoresSidecarDevices pins that a device only a
+// sidecar maps does not satisfy the main container's group_add.
+func TestValidate_GroupAddDeviceIgnoresSidecarDevices(t *testing.T) {
+	t.Parallel()
+	err := loadWS(t, containerWorkspace("group_add = [\"device:/dev/kvm\"]\n")+
+		"\n[services.emu]\nimage = \"redroid/redroid:13\"\ndevices = [\"/dev/kvm:/dev/kvm\"]\n")
+	require.ErrorContains(t, err, "is not mapped by [container].devices")
+}
+
 func TestValidate_ContainerDevicesAcceptsValid(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

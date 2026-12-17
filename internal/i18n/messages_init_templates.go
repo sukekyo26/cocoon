@@ -64,6 +64,7 @@ var messagesEN_initTemplates = map[string]string{
 		"# docker_socket = true",
 	"init_toml_template_container_group_add": "# group_add — extra supplementary groups (name or numeric GID) the container user joins.\n" +
 		"#   docker_socket = true additionally appends the host docker group.\n" +
+		"#   \"device:/dev/dri/renderD128\" joins the group of a device that devices maps, looked up at start-up.\n" +
 		"# group_add = [\"audio\", \"dialout\"]",
 	"init_toml_template_container_devices": "# devices — map host devices into the container (HOST:CONTAINER[:rwm]).\n" +
 		"# devices = [\"/dev/dri:/dev/dri\"]",
@@ -244,6 +245,7 @@ var messagesJA_initTemplates = map[string]string{
 		"# docker_socket = true",
 	"init_toml_template_container_group_add": "# group_add — コンテナユーザーが参加する補助グループ (グループ名 または 数値 GID)。\n" +
 		"#   docker_socket = true のときはホストの docker グループも自動で追加される。\n" +
+		"#   \"device:/dev/dri/renderD128\" は、devices で渡したデバイスのグループを起動時に調べて追加する。\n" +
 		"# group_add = [\"audio\", \"dialout\"]",
 	"init_toml_template_container_devices": "# devices — ホストのデバイスをコンテナにマップ (HOST:CONTAINER[:rwm])。\n" +
 		"# devices = [\"/dev/dri:/dev/dri\"]",

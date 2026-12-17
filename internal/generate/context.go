@@ -264,13 +264,35 @@ func (c *WorkspaceContext) SecurityOptions() []string {
 	return c.WS.Container.SecurityOpt.ComposeArgs()
 }
 
-// GroupAdd returns the user-configured Compose `group_add:` list. Never
-// returns nil.
+// GroupAdd returns the group names and GIDs of [container].group_add for
+// Compose `group_add:`, without the "device:<path>" entries (GroupAddDevices).
+// Never returns nil.
 func (c *WorkspaceContext) GroupAdd() []string {
-	if c.WS == nil || c.WS.Container.GroupAdd == nil {
-		return []string{}
+	out := []string{}
+	if c.WS == nil {
+		return out
 	}
-	return c.WS.Container.GroupAdd
+	for _, g := range c.WS.Container.GroupAdd {
+		if _, isDevice := config.GroupAddDevicePath(g); !isDevice {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// GroupAddDevices returns the container paths of the "device:<path>" entries of
+// [container].group_add. Never returns nil.
+func (c *WorkspaceContext) GroupAddDevices() []string {
+	out := []string{}
+	if c.WS == nil {
+		return out
+	}
+	for _, g := range c.WS.Container.GroupAdd {
+		if p, isDevice := config.GroupAddDevicePath(g); isDevice {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // Devices never returns nil.
@@ -400,6 +422,11 @@ func (c *WorkspaceContext) UserEnv() map[string]string {
 // in [env], so TZ never appears twice.
 func (c *WorkspaceContext) BuildEnvironment() []string {
 	out := []string{"CONTAINER_SERVICE_NAME=" + c.ServiceName()}
+	if devices := c.GroupAddDevices(); len(devices) > 0 {
+		// Here, not a Dockerfile ENV: that one sits before the plugin installs,
+		// so adding a device would rebuild them all.
+		out = append(out, "COCOON_GROUP_DEVICES="+strings.Join(devices, ":"))
+	}
 	envMap := c.UserEnv()
 	for _, k := range c.envOrder() {
 		out = append(out, k+"="+envMap[k])
