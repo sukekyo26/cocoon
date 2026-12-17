@@ -2,7 +2,10 @@ package lockcli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -100,7 +103,7 @@ func buildLock(
 		res, err := resolver.Resolve(ctx, req)
 		if err != nil {
 			// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
-			return nil, nil, clihelpers.FailureWrap(err, "")
+			return nil, nil, resolveFailure(err, s, req)
 		}
 		entries = append(entries, toLockPlugin(s, res))
 		if len(res.Computed) > 0 {
@@ -119,6 +122,42 @@ func buildLock(
 		InputsHash:  lockfile.ComputeInputsHash(requestedByID(specs)),
 		Plugins:     entries,
 	}, without, nil
+}
+
+// resolveFailure says what to do about a failed resolution of s, asked as req,
+// where the cause tells. The wording stays a possibility when it has others.
+func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
+	var failed *resolve.Error
+	if !errors.As(err, &failed) {
+		return clihelpers.FailureWrap(err, "")
+	}
+	subject, cause := failed.Subject(), failed.Err
+	latest := s.Requested == config.VersionSpecLatest
+	if failed.VersionMissing && !latest {
+		// The pin as written: req.Version may be the normalized one of the lock.
+		return clihelpers.FailureWrap(cause, "err_lockcmd_version_missing", subject, s.Override.Pin)
+	}
+	if failed.VersionMissing && !req.IsLatest {
+		return clihelpers.FailureWrap(cause, "err_lockcmd_locked_version_missing", subject, req.Version)
+	}
+	var status *resolve.StatusError
+	if errors.As(cause, &status) {
+		refused := status.Code == http.StatusForbidden || status.Code == http.StatusTooManyRequests
+		switch {
+		case status.TokenSent && status.Code == http.StatusUnauthorized:
+			return clihelpers.FailureWrap(cause, "err_lockcmd_github_unauthorized", subject)
+		case status.TokenSent && refused:
+			return clihelpers.FailureWrap(cause, "err_lockcmd_github_refused_auth", subject)
+		case status.FromGitHubAPI() && refused:
+			return clihelpers.FailureWrap(cause, "err_lockcmd_github_refused", subject)
+		}
+		return clihelpers.FailureWrap(cause, "err_lockcmd_request_failed", subject)
+	}
+	var transport *url.Error
+	if errors.As(cause, &transport) {
+		return clihelpers.FailureWrap(cause, "err_lockcmd_request_failed", subject)
+	}
+	return clihelpers.FailureWrap(err, "")
 }
 
 // computedChecksums returns the checksums the existing entry of s computed from

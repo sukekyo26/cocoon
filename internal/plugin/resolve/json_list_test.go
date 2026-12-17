@@ -101,8 +101,8 @@ func TestResolve_JSONList(t *testing.T) {
 }
 
 // TestResolve_JSONListFails pins that a list without the version, or one that
-// cannot be read as declared, is an error with a way out and never "the upstream
-// publishes no checksum", which --download would then compute.
+// cannot be read as declared, is an error and never "the upstream publishes no
+// checksum", which --download would then compute.
 func TestResolve_JSONListFails(t *testing.T) {
 	t.Parallel()
 	const entry = `[{"file": %s, "sum": %s}]`
@@ -115,7 +115,7 @@ func TestResolve_JSONListFails(t *testing.T) {
 		wantText            string
 	}{
 		{"version_not_listed", flutterList, "9.9.9", flutterSource, resolve.ErrNotListed, listURL + ` has no "9.9.9" for x86_64`},
-		{"other_channel_only", strings.ReplaceAll(flutterList, "stable/", "beta/"), "2.5.0", flutterSource, resolve.ErrNotListed, "check the version"},
+		{"other_channel_only", strings.ReplaceAll(flutterList, "stable/", "beta/"), "2.5.0", flutterSource, resolve.ErrNotListed, ""},
 		{"part_of_a_directory_name", fmt.Sprintf(entry, `"https://x.test/subdir/x-1.0.tgz"`, `"`+digest(1)+`"`), "1.0", demo, resolve.ErrNotListed, ""},
 		{"longer_file_name", fmt.Sprintf(entry, `"https://x.test/dir/x-1.0.tgz.sig"`, `"`+digest(1)+`"`), "1.0", demo, resolve.ErrNotListed, ""},
 		{"version_without_dash", studioList, "2025.3.1.5", studioSource, resolve.ErrNotListed, ""},
