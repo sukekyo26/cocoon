@@ -13,6 +13,7 @@ services:
         - "USERNAME=testuser"
     environment:
       - "CONTAINER_SERVICE_NAME=snapshot-test"
+      - "COCOON_GROUP_DEVICES=/dev/dri/renderD128"
     volumes:
       - type: bind
         source: "../.."

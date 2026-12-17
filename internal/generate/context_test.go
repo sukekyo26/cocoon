@@ -450,10 +450,18 @@ func TestWorkspaceContext_GroupAdd(t *testing.T) {
 		name     string
 		groupAdd []string
 		want     []string
+		devices  []string
 	}{
-		{"empty", nil, []string{}},
-		{"single", []string{"audio"}, []string{"audio"}},
-		{"name-and-gid", []string{"audio", "992"}, []string{"audio", "992"}},
+		{"empty", nil, []string{}, []string{}},
+		{"single", []string{"audio"}, []string{"audio"}, []string{}},
+		{"name-and-gid", []string{"audio", "992"}, []string{"audio", "992"}, []string{}},
+		{"only-devices", []string{"device:/dev/kvm"}, []string{}, []string{"/dev/kvm"}},
+		{
+			"mixed",
+			[]string{"device:/dev/kvm", "audio", "device:/dev/dri/renderD128/", "992"},
+			[]string{"audio", "992"},
+			[]string{"/dev/kvm", "/dev/dri/renderD128"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -467,6 +475,9 @@ func TestWorkspaceContext_GroupAdd(t *testing.T) {
 			}
 			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
 				t.Errorf("GroupAdd() = %v, want %v", got, tc.want)
+			}
+			if dev := c.GroupAddDevices(); dev == nil || !slices.Equal(dev, tc.devices) {
+				t.Errorf("GroupAddDevices() = %#v, want %v", dev, tc.devices)
 			}
 		})
 	}

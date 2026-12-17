@@ -476,7 +476,7 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 		c.Sudo.validate(a.At("sudo"))
 	}
 	validateSkel(a.At("skel"), c.Skel)
-	validateGroupAdd(a.At("group_add"), c.GroupAdd)
+	validateGroupAdd(a.At("group_add"), c.GroupAdd, c.Devices)
 	validateDevices(a.At("devices"), c.Devices)
 	if c.Gpus != nil {
 		validateGpus(a.At("gpus"), *c.Gpus)
@@ -486,8 +486,10 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 // validateGroupAdd accepts a group name (rxGroupName) or a numeric GID. A
 // name must resolve in the image's /etc/group at runtime; a numeric GID is
 // passed straight through as a supplemental GID and needs no matching entry.
-// Only the syntactic shape is checked here.
-func validateGroupAdd(a *Accumulator, groups []string) {
+// Only the syntactic shape is checked here. A "device:<path>" entry must name a
+// container path of devices or one below it; whether it is a node or a directory
+// is known only in the running container, where docker-entrypoint.sh checks it.
+func validateGroupAdd(a *Accumulator, groups, devices []string) {
 	if HasDuplicates(groups) {
 		a.AddCode("err_field_duplicate_entries", nil)
 	}
@@ -496,10 +498,43 @@ func validateGroupAdd(a *Accumulator, groups []string) {
 		switch {
 		case g == "":
 			a.AddCode("err_field_must_not_be_empty", nil, idx)
+		case strings.HasPrefix(g, groupAddDevicePrefix):
+			devPath := strings.TrimPrefix(g, groupAddDevicePrefix)
+			if code := ContainerPathProblem(devPath); code != "" {
+				a.AddCode(code, []any{devPath}, idx)
+			} else if !mappedByDevices(path.Clean(devPath), devices) {
+				a.AddCode("err_field_group_add_device_not_mapped", []any{devPath}, idx)
+			}
 		case !rxGroupName.MatchString(g) && !rxGID.MatchString(g):
 			a.AddCode("err_field_group_add_name_or_gid", []any{rxGroupName.String()}, idx)
 		}
 	}
+}
+
+const groupAddDevicePrefix = "device:"
+
+// GroupAddDevicePath returns the cleaned container path of a "device:<path>"
+// group_add entry, or false for a group name or GID. The path keeps
+// ContainerPathProblem's rules once the config passed validation.
+func GroupAddDevicePath(entry string) (string, bool) {
+	p, ok := strings.CutPrefix(entry, groupAddDevicePrefix)
+	if !ok {
+		return "", false
+	}
+	return path.Clean(p), true
+}
+
+// mappedByDevices reports whether p is the container path of a devices entry or
+// below one: a mapped directory such as /dev/dri brings its nodes.
+func mappedByDevices(p string, devices []string) bool {
+	return slices.ContainsFunc(devices, func(d string) bool {
+		parts := strings.Split(d, ":")
+		if len(parts) < 2 {
+			return false
+		}
+		target := path.Clean(parts[1])
+		return p == target || strings.HasPrefix(p, target+"/")
+	})
 }
 
 // validateDevices checks Compose `devices:` entries of the form

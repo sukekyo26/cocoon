@@ -318,6 +318,45 @@ func TestGenerate_DockerSocketNoUserNoGroupAdd(t *testing.T) {
 	}
 }
 
+// TestGenerate_GroupAddDevice pins that a "device:<path>" entry reaches the
+// entrypoint as COCOON_GROUP_DEVICES and never Compose's group_add, which would
+// take it for a group name.
+func TestGenerate_GroupAddDevice(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name             string
+		groupAdd         []string
+		wantEnv          bool
+		wantGroups, deny string
+	}{
+		{"only devices", []string{"device:/dev/kvm", "device:/dev/dri/card0"}, true, "", "group_add:"},
+		{"mixed", []string{"device:/dev/kvm", "audio", "device:/dev/dri/card0", "992"}, true, "    group_add:\n      - \"audio\"\n      - \"992\"\n    devices:", "device:/"},
+		{"no device", []string{"audio"}, false, "    group_add:\n      - \"audio\"\n    devices:", "COCOON_GROUP_DEVICES"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := &config.Workspace{Container: config.ContainerSpec{
+				ServiceName: "dev", Username: "dev", Image: "ubuntu", ImageVersion: "24.04",
+				GroupAdd: tc.groupAdd, Devices: []string{"/dev/kvm:/dev/kvm", "/dev/dri:/dev/dri"},
+			}}
+			got, err := compose.Generate(&generate.WorkspaceContext{WS: ws}, compose.Options{})
+			if err != nil {
+				t.Fatalf("generate: %v", err)
+			}
+			if has := strings.Contains(got, `- "COCOON_GROUP_DEVICES=/dev/kvm:/dev/dri/card0"`); has != tc.wantEnv {
+				t.Errorf("COCOON_GROUP_DEVICES present = %v, want %v:\n%s", has, tc.wantEnv, got)
+			}
+			if !strings.Contains(got, tc.wantGroups) {
+				t.Errorf("want %q in:\n%s", tc.wantGroups, got)
+			}
+			if strings.Contains(got, tc.deny) {
+				t.Errorf("must not contain %q:\n%s", tc.deny, got)
+			}
+		})
+	}
+}
+
 // TestGenerate_PasswordSudo pins the build-secret wiring for password sudo:
 // the service build references the secret (short syntax) and a top-level
 // secrets: block sources it from the gitignored .env.local. The default

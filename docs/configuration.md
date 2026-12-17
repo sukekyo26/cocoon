@@ -88,7 +88,7 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 | `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
 | `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
 | `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. To start another cocoon project from inside, see [below](#starting-another-project-from-inside-the-container). Default `false`. |
-| `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`) or numeric GID | Supplementary groups the container user joins (Compose `group_add:`). Required because the user runs as a numeric `UID:GID`, so groups baked into the image's `/etc/group` are not applied at runtime. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. |
+| `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`), numeric GID or `device:<path>` | Supplementary groups the container user joins. Names and GIDs go to Compose `group_add:`. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. `device:<path>` joins the group of a device that `devices` maps, looked up at start-up; see [below](#joining-a-devices-group). |
 | `devices` | `[]string` | `HOST:CONTAINER[:rwm]`; both paths absolute | Host devices mapped into the container (Compose `devices:`), e.g. `/dev/dri` for GPU rendering. CDI device syntax is not supported. |
 | `ipc` | string | `none` \| `host` \| `private` \| `shareable` \| `service:<name>` \| `container:<name>` | IPC namespace mode (Compose `ipc:`). `host` exposes a large shared-memory segment, often needed by ML workloads. |
 | `gpus` | string | `all` | Request GPU access (Compose `gpus:`). Only the literal `all` is currently supported. |
@@ -128,11 +128,33 @@ image_version = "12"
 # image = "node"
 # image_version = "24-bookworm-slim"
 
-# group_add = ["audio", "dialout"]
+# group_add = ["audio", "device:/dev/dri/renderD128"]
 # devices   = ["/dev/dri:/dev/dri"]
 # ipc       = "host"
 # gpus      = "all"
 ```
+
+### Joining a device's group
+
+Mapping a device with `devices` is not always enough for the container user to open it: a device such as `/dev/kvm` opens only for members of the group that owns it. That group's GID differs per host, so write `device:<path in the container>` in `group_add` and let the container look it up when it starts.
+
+```toml
+[container]
+devices   = ["/dev/kvm:/dev/kvm"]
+group_add = ["device:/dev/kvm"]
+```
+
+- No host GID ends up in `cocoon.toml` or the generated files, so machines with different GIDs can share `.devcontainer/`.
+- The path must be the container side of a `devices` entry, or a path below it. With `devices = ["/dev/dri:/dev/dri"]` you can write `device:/dev/dri/renderD128`.
+- A directory (`device:/dev/dri`) passes `cocoon gen` but is skipped at start-up. List the devices one by one.
+
+In the cases below the container still starts, and the entrypoint logs one line. If the container is up but the device does not open, look at `docker logs <service_name>`.
+
+| Log line | Meaning |
+|---|---|
+| `not a device node in the container` | A directory, or a path the container does not have. No group is added. |
+| `its GID is 0` / `its GID is 65534` | The device belongs to root's group, or rootless Docker hides its GID. No group is added. If the user cannot open the device, give it a group of its own with a udev rule on the host, then recreate the container. |
+| `its GID 44 is the group video in the container` | The container already has a group with that GID. The user joins it and **can now do everything that group may do**. |
 
 ### Starting another project from inside the container
 

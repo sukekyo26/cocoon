@@ -26,6 +26,7 @@ image_version = "1.93-bookworm"
 
 # group_add — extra supplementary groups (name or numeric GID) the container user joins.
 #   docker_socket = true additionally appends the host docker group.
+#   "device:/dev/dri/renderD128" joins the group of a device that devices maps, looked up at start-up.
 # group_add = ["audio", "dialout"]
 
 # devices — map host devices into the container (HOST:CONTAINER[:rwm]).
