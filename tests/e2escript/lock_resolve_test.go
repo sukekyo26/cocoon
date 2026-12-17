@@ -33,7 +33,8 @@ func repoRoot(t *testing.T) string {
 func runLockResolve(t *testing.T, root, cocoon string, args ...string) (int, string) {
 	t.Helper()
 	argv := append([]string{filepath.Join(root, lockResolvePath)}, args...)
-	cmd := exec.CommandContext(t.Context(), "bash", argv...)	cmd.Env = []string{"COCOON=" + cocoon, "TMPDIR=" + t.TempDir(), "PATH=" + os.Getenv("PATH")}
+	cmd := exec.CommandContext(t.Context(), "bash", argv...)
+	cmd.Env = []string{"COCOON=" + cocoon, "TMPDIR=" + t.TempDir(), "PATH=" + os.Getenv("PATH")}
 	out, err := combinedOutput(cmd)
 	var exit *exec.ExitError
 	switch {
