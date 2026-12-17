@@ -377,13 +377,16 @@ A versioned plugin agrees to:
     `<version>-<codename>` pin. A version the list does not have stops
     `cocoon lock`.
     With that checksum, `[version.source.latest]` may be `type = "json-list"`
-    too (`android-studio`): of the objects in the same list that have both
+    too (`android-studio`, `flutter`): of the objects in the same list that have both
     `version_field` and `channel_field`, it takes the highest version whose
     channel is in `channels`, and the codename from the file that matches
     `asset_paths`, which must then be a single entry without `${arch}`.
     `cocoon lock` stops when that version cannot be read, rather than lock an
-    older one. With `date_field`, the field that has the day each version was
-    published, such as `December 7, 2026`,
+    older one. A version that is not dotted numbers, such as `v1.12.13+hotfix.9`,
+    is never taken: it is ignored when its number is below the highest version,
+    and stops `cocoon lock` otherwise. With `date_field`, the field that has when
+    each version was published, such as `December 7, 2026` or
+    `2026-12-10T23:52:27Z`,
     [`min_release_age_days`](configuration.md#min_release_age_days) works too.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.

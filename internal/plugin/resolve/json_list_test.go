@@ -165,6 +165,15 @@ func studioLatest() *plugin.VersionSource {
 	return &src
 }
 
+func flutterLatest() *plugin.VersionSource {
+	src := *flutterSource
+	src.Latest = plugin.LatestSpec{
+		Type: plugin.LatestJSONList, VersionField: "version", ChannelField: "channel", Channels: []string{"stable"},
+		DateField: "release_date",
+	}
+	return &src
+}
+
 // studioRelease is one release of a studioList, its Linux file being name.
 func studioRelease(version, channel, name string) string {
 	return fmt.Sprintf(`{"version": %q, "channel": %q, "download": [{"link": "https://h.test/ide-zips/%s/%s", "checksum": %q}]}`,
@@ -211,17 +220,69 @@ func TestResolve_JSONListLatest(t *testing.T) {
 // TestResolve_JSONListLatestWithoutCodename pins a version that is the pin as it is.
 func TestResolve_JSONListLatestWithoutCodename(t *testing.T) {
 	t.Parallel()
-	src := *flutterSource
-	src.Latest = plugin.LatestSpec{
-		Type: plugin.LatestJSONList, VersionField: "version", ChannelField: "channel", Channels: []string{"stable"},
-	}
 	r := resolve.New(mapFetcher{bodies: map[string]string{listURL: `{"releases": [
 		{"channel": "beta", "version": "3.14.0-0.1.pre", "archive": "beta/linux/flutter_linux_3.14.0-0.1.pre-beta.tar.xz", "sha256": "` + digest(1) + `"},
 		{"channel": "stable", "version": "3.13.9", "archive": "stable/linux/flutter_linux_3.13.9-stable.tar.xz", "sha256": "` + digest(2) + `"}]}`}})
-	got, err := r.Resolve(t.Context(), resolve.Request{ID: "demo", Source: &src, IsLatest: true, Arches: []string{"amd64"}})
+	got, err := r.Resolve(t.Context(), resolve.Request{ID: "demo", Source: flutterLatest(), IsLatest: true, Arches: []string{"amd64"}})
 	require.NoError(t, err)
 	require.Equal(t, "3.13.9", got.Version)
 	require.Equal(t, ptr(digest(2)), got.ChecksumAMD64)
+}
+
+// TestResolve_JSONListOtherForms pins that a version that is not dotted numbers is
+// ignored when its number is below the newest, wherever it is in the list, and
+// stops the resolution when it may be the newest.
+func TestResolve_JSONListOtherForms(t *testing.T) {
+	t.Parallel()
+	resolveLatest := func(t *testing.T, entries ...string) (resolve.Resolved, error) {
+		t.Helper()
+		r := resolve.New(mapFetcher{bodies: map[string]string{listURL: "[" + strings.Join(entries, ",") + "]"}})
+		return r.Resolve(t.Context(), resolve.Request{ID: "demo", Source: flutterLatest(), IsLatest: true, Arches: []string{"amd64"}})
+	}
+	entry := func(version string) string {
+		return fmt.Sprintf(`{"channel": "stable", "version": %s, "archive": "stable/linux/flutter_linux_%s-stable.tar.xz", "sha256": %q}`,
+			version, strings.Trim(version, `"`), digest(1))
+	}
+	newest, older := entry(`"3.50.3"`), entry(`"3.50.2"`)
+	for _, tc := range []struct {
+		version string
+		ignored bool
+	}{
+		{`"v1.12.13+hotfix.9"`, true},
+		{`"v1.5.4-hotfix.2"`, true},
+		{`"v1.2.1"`, true},
+		{`"3.50.2+hotfix.1"`, true},
+		{`"v3.9.0"`, true},
+		{`"v3.50.3"`, false},
+		{`"3.50.3+hotfix.1"`, false},
+		{`"v3.50.4"`, false},
+		{`"v3.51.0"`, false},
+		{`"3.51.0+hotfix.1"`, false},
+		{`"next"`, false},
+		{`"3.49.x"`, false},
+		{`""`, false},
+		{`1`, false},
+		{`null`, false},
+	} {
+		for name, entries := range map[string][]string{
+			"first": {entry(tc.version), newest, older},
+			"last":  {older, newest, entry(tc.version)},
+		} {
+			t.Run(tc.version+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				got, err := resolveLatest(t, entries...)
+				if !tc.ignored {
+					require.ErrorIs(t, err, resolve.ErrListFormat)
+					require.ErrorContains(t, err, "which is not dotted numbers")
+					return
+				}
+				require.NoError(t, err)
+				require.Equal(t, "3.50.3", got.Version)
+			})
+		}
+	}
+	_, err := resolveLatest(t, entry(`"v1.2.1"`))
+	require.ErrorIs(t, err, resolve.ErrListFormat)
 }
 
 // TestResolve_JSONListLatestFails pins that a newest release that cannot be read

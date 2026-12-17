@@ -439,11 +439,16 @@ func (r *Resolver) tabReleases(ctx context.Context, l plugin.LatestSpec) ([]Rele
 // listFix is what to do when a json-list cannot be read as declared.
 const listFix = "update cocoon"
 
-var rxDottedNumbers = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
+var (
+	rxDottedNumbers = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
+	// rxOtherForm finds the number in a version such as "v1.12.13+hotfix.9".
+	rxOtherForm = regexp.MustCompile(`^v?([0-9]+(?:\.[0-9]+)*)(?:[-+].*)?$`)
+)
 
 // latestJSONList returns the newest release of the list with its date, and how
 // to find an older one there. It never falls back to an older version by itself:
-// the newest one must be readable, or a change of the list would go unnoticed.
+// the newest one must be readable, or a change of the list would go unnoticed. A
+// version that is not dotted numbers is ignored only when it is surely older.
 func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource) (Release, olderFunc, error) {
 	l, listURL := src.Latest, src.Checksum.ManifestURL
 	none := Release{Version: "", Published: time.Time{}}
@@ -461,7 +466,7 @@ func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource
 	for _, entry := range entries {
 		v, _ := entry[l.VersionField].(string) //nolint:errcheck // "" fails the match
 		if !rxDottedNumbers.MatchString(v) {
-			return none, nil, unexpected("has the version %v, which is not dotted numbers", entry[l.VersionField])
+			continue
 		}
 		order := 1
 		if newest != nil {
@@ -471,6 +476,12 @@ func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource
 			newest, number = entry, v
 		}
 		tied = order == 0 || (tied && order < 0)
+	}
+	for _, entry := range entries {
+		v, _ := entry[l.VersionField].(string) //nolint:errcheck // "" is not older
+		if !rxDottedNumbers.MatchString(v) && !olderForm(v, number) {
+			return none, nil, unexpected("has the version %v, which is not dotted numbers", entry[l.VersionField])
+		}
 	}
 	if newest == nil {
 		return none, nil, unexpected("has no release with %q in %q", l.ChannelField, l.Channels)
@@ -486,6 +497,13 @@ func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource
 		return olderListedEntry(src, entries, number, cutoff), nil
 	}
 	return Release{Version: version, Published: listedDate(newest, l)}, older, nil
+}
+
+// olderForm reports whether v, a version that is not dotted numbers, has a number
+// below newest. It is false when v has none, or newest is "".
+func olderForm(v, newest string) bool {
+	m := rxOtherForm.FindStringSubmatch(v)
+	return m != nil && newest != "" && release.Compare(m[1], newest) < 0
 }
 
 // olderListedEntry finds the highest version of entries below the number latest
@@ -520,9 +538,12 @@ func listedVersion(src *plugin.VersionSource, entry map[string]any, number strin
 }
 
 // listedDate returns when entry was published, the zero time when the list does
-// not tell.
+// not tell. A day without a time counts from its end.
 func listedDate(entry map[string]any, l plugin.LatestSpec) time.Time {
 	date, _ := entry[l.DateField].(string) //nolint:errcheck // "" is no date
+	if at, err := time.Parse(time.RFC3339, date); err == nil {
+		return at
+	}
 	return endOfDay("January 2, 2006", date)
 }
 
