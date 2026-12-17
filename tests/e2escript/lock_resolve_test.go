@@ -204,6 +204,25 @@ func TestLockResolve_ChecksTheLock(t *testing.T) {
 	}
 }
 
+// TestLockResolve_GoesOnAfterABadLock pins that a lock that fails the check is
+// reported and does not keep the rest from being tried.
+func TestLockResolve_GoesOnAfterABadLock(t *testing.T) {
+	t.Parallel()
+	root := lockResolveTree(t, fakePins, map[string]string{"bad": latestManifest, "good": noneManifest})
+	cocoon := filepath.Join(root, "cocoon")
+	writeFake(t, cocoon, "#!/bin/sh\nid=$(basename \"$PWD\")\n"+
+		"printf \"id = '%s'\\nchecksum_unavailable = ['amd64']\\n\" \"$id\" >cocoon.lock\n")
+	exit, out := runLockResolve(t, root, cocoon)
+	if exit != 1 {
+		t.Errorf("exit = %d, want 1", exit)
+	}
+	for _, want := range []string{"::error::lock-resolve: bad: the upstream gave no checksum", "ok: good=latest", "1 plugin(s) failed: bad\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+}
+
 // TestLockResolve_LocksWhatListPrints pins that each plugin is locked at the
 // version and with the flag --list prints, and that one failure does not keep
 // the rest from being tried.
