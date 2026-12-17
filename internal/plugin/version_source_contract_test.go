@@ -15,19 +15,17 @@ import (
 // [version.source.latest] because their upstream exposes no machine-readable "latest"
 // cocoon can resolve to a reproducible version: aws-cli's download URL is an
 // unversioned alias, android-sdk's build number is only in the SDK repository
-// XML (no [version.source.latest] type reads it), android-studio's version/codename
-// are only on an HTML page, flutter keys releases by commit hash, and zig's only floating key is the
+// XML (no [version.source.latest] type reads it), flutter keys releases by commit hash, and zig's only floating key is the
 // rolling "master" dev build. `cocoon lock` does not error on "latest" for
 // these — it skips them (records no lock entry) and `cocoon gen` installs the
 // latest at build time, non-reproducibly (warned by UnlockedLatestPlugins).
 // Their install scripts must resolve the latest from an empty $PIN. Pin an
 // exact version to make them reproducible.
 var noLatestPlugins = map[string]bool{
-	"aws-cli":        true,
-	"android-sdk":    true,
-	"android-studio": true,
-	"flutter":        true,
-	"zig":            true,
+	"aws-cli":     true,
+	"android-sdk": true,
+	"flutter":     true,
+	"zig":         true,
 }
 
 // TestCatalog_VersionSourceCoverage asserts that every version_capable catalog

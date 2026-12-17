@@ -184,9 +184,23 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 
 ### Sourceless plugins
 
-A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias), **`android-studio`** (HTML-scraped version and release codename), **`flutter`** (release keyed by a commit hash) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. On `latest` (or unpinned), `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"flutter=3.44.1"`) to make them reproducible — `cocoon lock` then records the pin.
+A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias), **`flutter`** (release keyed by a commit hash) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. On `latest` (or unpinned), `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"flutter=3.44.1"`) to make them reproducible — `cocoon lock` then records the pin.
 
 For `zig`, write `"zig"` or `"zig=latest"` to get the `master` dev build. `"zig=master"` stops `cocoon lock`: that build and its checksum change daily. Zig 0.5.0 and older stop it too, as they have no arm64 build: use 0.6.0 or newer, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
+
+### Locking without the upstream
+
+A plugin that is already in `cocoon.lock` is not asked for again, so plain `cocoon lock`, `cocoon gen` and a build with the lock work when its upstream cannot be reached. To get a first lock on a machine that cannot reach it, run `cocoon lock` on one that can, and share `cocoon.lock`. Or write the version in `[plugins].enable` and its checksum in `[plugins.options]`; `cocoon lock` then asks nothing for that plugin:
+
+```toml
+[plugins]
+enable = ["android-studio=<version>-<codename>"]
+
+[plugins.options]
+android-studio = { checksum_amd64 = "<64-hex>" }
+```
+
+A plugin that installs on both architectures needs `checksum_arm64` too. Where a checksum is not accepted is in [`[plugins.options]`](configuration.md#pluginsoptions).
 
 ### Examples
 
