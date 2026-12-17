@@ -23,7 +23,7 @@ func TestHTTPFetcher_Get(t *testing.T) {
 			_, _ = w.Write([]byte("v1.2.3\n")) //nolint:errcheck // test mock server response
 		}))
 		t.Cleanup(srv.Close)
-		body, err := resolve.HTTPFetcher{}.Get(context.Background(), srv.URL)
+		body, err := resolve.HTTPFetcher{Client: srv.Client()}.Get(context.Background(), srv.URL)
 		require.NoError(t, err)
 		require.Equal(t, "v1.2.3\n", string(body))
 	})
@@ -34,7 +34,7 @@ func TestHTTPFetcher_Get(t *testing.T) {
 			_, _ = w.Write(make([]byte, 33<<20)) //nolint:errcheck // 33 MiB > maxBody; client closes early so a broken pipe is expected
 		}))
 		t.Cleanup(srv.Close)
-		_, err := resolve.HTTPFetcher{}.Get(context.Background(), srv.URL)
+		_, err := resolve.HTTPFetcher{Client: srv.Client()}.Get(context.Background(), srv.URL)
 		require.ErrorIs(t, err, resolve.ErrBodyTooLarge)
 	})
 
@@ -44,7 +44,7 @@ func TestHTTPFetcher_Get(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}))
 		t.Cleanup(srv.Close)
-		_, err := resolve.HTTPFetcher{}.Get(context.Background(), srv.URL)
+		_, err := resolve.HTTPFetcher{Client: srv.Client()}.Get(context.Background(), srv.URL)
 		require.ErrorIs(t, err, resolve.ErrHTTPStatus)
 	})
 
@@ -56,11 +56,22 @@ func TestHTTPFetcher_Get(t *testing.T) {
 			_, _ = w.Write([]byte("ok")) //nolint:errcheck // test mock server response
 		}))
 		t.Cleanup(srv.Close)
-		_, err := resolve.HTTPFetcher{}.Get(context.Background(), srv.URL)
+		_, err := resolve.HTTPFetcher{Client: srv.Client()}.Get(context.Background(), srv.URL)
 		require.NoError(t, err)
 		// GitHub rejects an empty User-Agent (403); assert cocoon identifies itself.
 		require.Contains(t, gotUA, "cocoon")
 	})
+}
+
+// TestHTTPFetcher_NilClientUsesDefault sends nothing, as the context is already
+// canceled: every httptest.Server.Close closes the idle connections of
+// http.DefaultTransport, which can break a parallel test that sends through it.
+func TestHTTPFetcher_NilClientUsesDefault(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := resolve.HTTPFetcher{}.Get(ctx, "http://127.0.0.1")
+	require.ErrorIs(t, err, context.Canceled)
 }
 
 // TestHTTPFetcher_Modified pins that the date comes from one HEAD request, and
@@ -82,7 +93,7 @@ func TestHTTPFetcher_Modified(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	var f resolve.HTTPFetcher
+	f := resolve.HTTPFetcher{Client: srv.Client()}
 	got, err := f.Modified(t.Context(), srv.URL+"/dated")
 	require.NoError(t, err)
 	require.Equal(t, date, got.UTC().Format(http.TimeFormat))

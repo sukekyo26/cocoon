@@ -25,11 +25,10 @@ import (
 // TestDownloadFile covers the three states of the binary/SHA256SUMS
 // fetch: a 2xx body landing on disk verbatim, a non-2xx status mapped to
 // release.ErrHTTPStatus, and a transport failure surfaced as an error.
+//
+//nolint:paralleltest // downloadFile uses http.DefaultTransport, whose idle connections every parallel srv.Close would close
 func TestDownloadFile(t *testing.T) {
-	t.Parallel()
-
 	t.Run("happy path writes body", func(t *testing.T) {
-		t.Parallel()
 		const payload = "cocoon-binary-bytes\x00\x01"
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(payload)) //nolint:errcheck // test mock server response
@@ -50,7 +49,6 @@ func TestDownloadFile(t *testing.T) {
 	})
 
 	t.Run("non-2xx maps to ErrHTTPStatus", func(t *testing.T) {
-		t.Parallel()
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 		}))
@@ -63,7 +61,6 @@ func TestDownloadFile(t *testing.T) {
 	})
 
 	t.Run("transport failure surfaces an error", func(t *testing.T) {
-		t.Parallel()
 		srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 		url := srv.URL
 		srv.Close() // close so the connection is refused
