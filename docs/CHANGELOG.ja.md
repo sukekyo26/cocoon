@@ -6,6 +6,11 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `[workspace]` に `plugin_scripts` を追加。既定の `"files"` は、プラグインの install
+  スクリプトを `.devcontainer/plugins/` に書く。`"inline"` は Dockerfile の中に書く。
+
 ### 変更
 
 - **BREAKING**: `cocoon gen` が、有効なプラグインの install スクリプトを Dockerfile に
@@ -14,10 +19,12 @@ cocoon の主要な変更を記録します。フォーマットは
   いるなら `plugins/` もコミットする。このディレクトリが無いと Dockerfile はビルド
   できないので、`.gitignore` や `.dockerignore` で除かない。無効にしたプラグインの
   スクリプトは `cocoon gen` が消す。次のビルドで、プラグインを入れ直す。
+  1 枚の Dockerfile のままがよければ、`[workspace]` に `plugin_scripts = "inline"` と書く。
 
 - プラグインの install スクリプトの走らせ方を変更。標準入力は空になり、`$0` は
   スクリプトのパスになる。今までは、標準入力を読むコマンドがスクリプトの残りを
-  読み込んでしまい、残りが実行されなかった。`COCOON_PLUGIN_EOF` だけの行も書ける。
+  読み込んでしまい、残りが実行されなかった。`COCOON_PLUGIN_EOF` だけの行も
+  書ける（`plugin_scripts = "inline"` のときを除く）。
 
 ## [0.20.5] - 2026-12-17
 

@@ -1,6 +1,21 @@
 package dockerfile
 
-import "strings"
+import (
+	"errors"
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/sukekyo26/cocoon/internal/generate"
+)
+
+// ErrHeredocCollision is returned when a plugin install script that goes into
+// the Dockerfile has a line equal to scriptHeredocDelim, which would end its
+// heredoc early.
+var ErrHeredocCollision = errors.New("dockerfile: plugin install script collides with heredoc delimiter")
+
+const scriptHeredocDelim = "COCOON_PLUGIN_EOF"
 
 // Script is a plugin install script the Dockerfile runs. Path is
 // slash-separated and relative to generate.PluginScriptsDir.
@@ -27,4 +42,27 @@ func IsGeneratedScript(body string) bool {
 	first, rest, _ := strings.Cut(body, "\n")
 	second, _, _ := strings.Cut(rest, "\n")
 	return first == scriptMarker || second == scriptMarker
+}
+
+// scriptCopies returns the COPY lines that fill the plugin-scripts stage: one
+// for the whole generate.PluginScriptsDir or, when inline, one heredoc per
+// script. It is empty without scripts.
+func scriptCopies(scripts []Script, inline bool) (string, error) {
+	if len(scripts) == 0 {
+		return "", nil
+	}
+	if !inline {
+		return "COPY --chmod=755 " + generate.PluginScriptsDir + " /", nil
+	}
+	copies := make([]string, 0, len(scripts))
+	for _, s := range scripts {
+		body := strings.TrimSuffix(s.Body, "\n")
+		if slices.Contains(strings.Split(body, "\n"), scriptHeredocDelim) {
+			return "", fmt.Errorf("%w: plugin %q has the line %s in %s; "+
+				"set plugin_scripts = \"files\" in [workspace], or change that line of the script",
+				ErrHeredocCollision, path.Dir(s.Path), scriptHeredocDelim, path.Base(s.Path))
+		}
+		copies = append(copies, "COPY --chmod=755 <<'"+scriptHeredocDelim+"' /"+s.Path+"\n"+body+"\n"+scriptHeredocDelim)
+	}
+	return strings.Join(copies, "\n"), nil
 }

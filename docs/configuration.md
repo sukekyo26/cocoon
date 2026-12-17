@@ -65,6 +65,7 @@ Generation-wide knobs. All fields optional; defaults apply when omitted.
 | `mount_root` | string | `"."` | `"."` mounts the project root; a chain of `".."` segments mounts an ancestor that many levels up (`".."` = parent so sibling repos are visible, `"../.."` = grandparent, …). Only `"."` or a pure `".."` chain is accepted. |
 | `dir` | string | `"workspace"` | In-container workdir parent under `/home/<user>/`. Slashes allowed for nested paths (e.g. `"work/myproject"`). Useful when a tool like AWS SAM expects a specific in-container path. Allowed chars: `[A-Za-z0-9._+-]` per segment; no leading/trailing slash, no empty, `.` or `..` segments. |
 | `devcontainer` | bool | `true` | Emit `.devcontainer/devcontainer.json` for VS Code Reopen-in-Container. |
+| `plugin_scripts` | string | `"files"` | Where `cocoon gen` puts the plugin install scripts. `"files"`: in `.devcontainer/plugins/`, so a diff of the Dockerfile and a diff of the scripts stay apart. `"inline"`: in the Dockerfile, which then builds without `plugins/`. The image is the same either way. |
 
 ```toml
 [workspace]

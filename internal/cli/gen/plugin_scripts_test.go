@@ -1,10 +1,15 @@
 package gencli_test
 
 import (
+	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 )
 
 // TestGen_PluginScriptsOutput pins what gen prints of the plugin scripts: one
@@ -49,5 +54,54 @@ func TestGen_PluginScriptsOutput(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(work, ".devcontainer", "plugins")); !os.IsNotExist(err) {
 		t.Errorf("plugins/ is left: %v", err)
+	}
+}
+
+// TestGen_PluginScriptsSetting pins the switch between the two forms: going
+// inline deletes plugins/, coming back restores it.
+func TestGen_PluginScriptsSetting(t *testing.T) {
+	// No t.Parallel(): t.Setenv blocks parallel execution.
+	work := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	pinEnglish(t)
+	setConfig := func(value string) {
+		t.Helper()
+		body := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["starship", "uv"]`, 1)
+		body = strings.Replace(body, "[workspace]\n", "[workspace]\nplugin_scripts = \""+value+"\"\n", 1)
+		if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(work, ".devcontainer")
+
+	setConfig("files")
+	runGenIn(t, work)
+	first := readTree(t, out)
+
+	setConfig("inline")
+	stdout := runGenIn(t, work)
+	if strings.Contains(stdout, "wrote .devcontainer/plugins") || strings.Count(stdout, "removed .devcontainer/plugins/") != 3 {
+		t.Errorf("want the 3 scripts deleted and none written:\n%s", stdout)
+	}
+	if _, err := os.Stat(filepath.Join(out, "plugins")); !os.IsNotExist(err) {
+		t.Errorf("plugins/ is left: %v", err)
+	}
+
+	setConfig("files")
+	runGenIn(t, work)
+	if again := readTree(t, out); !maps.Equal(again, first) {
+		t.Errorf("back to files gives other files: %v", slices.Sorted(maps.Keys(again)))
+	}
+
+	setConfig("both")
+	var stderr bytes.Buffer
+	cmd := gencli.NewCommand(&bytes.Buffer{}, &stderr)
+	cmd.SetArgs(nil)
+	err := cmd.Execute()
+	if err == nil || !strings.Contains(err.Error()+stderr.String(), `plugin_scripts must be "files" or "inline" (got "both")`) {
+		t.Errorf("err = %v\n%s", err, stderr.String())
+	}
+	if again := readTree(t, out); !maps.Equal(again, first) {
+		t.Error("a config that fails changed the files")
 	}
 }

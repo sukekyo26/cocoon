@@ -302,7 +302,8 @@ the project layer) is not supported yet.
 
 ## Environment variables passed to install scripts
 
-`cocoon gen` writes both scripts to `.devcontainer/plugins/<id>/`, and the
+`cocoon gen` writes both scripts to `.devcontainer/plugins/<id>/` (or into the
+Dockerfile, with `plugin_scripts = "inline"` in `[workspace]`), and the
 Dockerfile mounts each into its `RUN` and runs `bash` on the file. Standard
 input is empty, and the file is mounted read-only outside `/tmp`. BuildKit and
 `/bin/sh` do not touch the body — no `${VAR}` substitution happens before

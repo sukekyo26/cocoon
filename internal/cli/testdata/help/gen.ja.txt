@@ -6,7 +6,8 @@ cocoon gen — .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 生成物を .devcontainer/ 配下に書き出します。プラグインの install スクリプトは
 .devcontainer/plugins/ に書き、生成する Dockerfile がそれをマウントするので、
 ビルドにプロジェクトツリー外の外部コンテキストは不要です。無効にした
-プラグインのスクリプトは削除します。
+プラグインのスクリプトは削除します。[workspace] に plugin_scripts = "inline" と
+書くと、スクリプトを Dockerfile 自体に書きます。
 
 cocoon.lock があるときは、設定ファイルと一致していなければなりません
 （cocoon lock --check と同じ検査）。一致しなければ gen は止まり、何も書きません。

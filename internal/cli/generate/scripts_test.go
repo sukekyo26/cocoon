@@ -3,8 +3,10 @@ package generatecli_test
 import (
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -297,6 +299,66 @@ func TestBuildArtifacts_ScriptsComeFirst(t *testing.T) {
 				t.Errorf("plugin-scripts stage present = %v with %d scripts", has, len(tc.want))
 			}
 		})
+	}
+}
+
+// TestBuildArtifacts_PluginScripts pins each value of plugin_scripts: "files" is
+// the default, and "inline" moves the same scripts into the stage and changes
+// no other line of the Dockerfile.
+func TestBuildArtifacts_PluginScripts(t *testing.T) {
+	t.Parallel()
+	catalog := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	dir := t.TempDir()
+	build := func(name, workspace string) (dockerfile string, scripts map[string]string) {
+		t.Helper()
+		wsPath := filepath.Join(dir, name+".toml")
+		body := workspace + tomlBase("svc", "dev", []string{"uv", "starship", "rust"})
+		if err := os.WriteFile(wsPath, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		scripts = map[string]string{}
+		for _, a := range buildArts(t, wsPath, catalog) {
+			if a.IsPluginScript() {
+				scripts[strings.TrimPrefix(a.Rel, ".devcontainer/plugins/")] = a.Body
+			}
+			if a.Rel == ".devcontainer/Dockerfile" {
+				dockerfile = a.Body
+			}
+		}
+		return dockerfile, scripts
+	}
+
+	unset, scripts := build("unset", "")
+	if len(scripts) < 4 {
+		t.Fatalf("scripts = %q, want those of three plugins", scripts)
+	}
+	files, filesScripts := build("files", "[workspace]\nplugin_scripts = \"files\"\n\n")
+	if files != unset || !maps.Equal(filesScripts, scripts) {
+		t.Error("\"files\" and the default differ")
+	}
+
+	inline, none := build("inline", "[workspace]\nplugin_scripts = \"inline\"\n\n")
+	if len(none) != 0 {
+		t.Errorf("inline still writes %q", none)
+	}
+	copies := regexp.MustCompile(`(?ms)^COPY --chmod=755 <<'COCOON_PLUGIN_EOF' /(\S+)\n(.*?)^COCOON_PLUGIN_EOF\n`)
+	got := map[string]string{}
+	for _, m := range copies.FindAllStringSubmatch(inline, -1) {
+		got[m[1]] = m[2]
+	}
+	if !maps.Equal(got, scripts) {
+		t.Errorf("inline scripts = %q, want %q", got, scripts)
+	}
+	mounted := map[string]bool{}
+	for _, m := range regexp.MustCompile(`from=plugin-scripts,source=([^,]+),`).FindAllStringSubmatch(inline, -1) {
+		mounted[m[1]] = true
+	}
+	if want := slices.Sorted(maps.Keys(scripts)); !slices.Equal(slices.Sorted(maps.Keys(mounted)), want) {
+		t.Errorf("inline mounts %v, want %v", mounted, want)
+	}
+	rest := copies.ReplaceAllString(inline, "")
+	if want := strings.Replace(files, "COPY --chmod=755 .devcontainer/plugins /\n", "", 1); rest != want {
+		t.Errorf("inline changes more than the stage:\n%s", rest)
 	}
 }
 

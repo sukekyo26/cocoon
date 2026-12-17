@@ -92,7 +92,9 @@ cocoon init --yes \
 
 Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts go into `.devcontainer/plugins/<id>/`, which the generated Dockerfile mounts, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible. The lock must match the config file — the same check as [`cocoon lock --check`](#cocoon-lock): when it does not (a pin, an enabled plugin, a `[plugins.options]` value or where a plugin fetches its checksums changed since the last `cocoon lock`), or the lock is malformed, `cocoon gen` stops with the same message and exit code 2 and writes nothing. Re-run `cocoon lock`, then `cocoon gen`. Without a lock file, `cocoon gen` runs as before.
 
-When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Dockerfile does not build without it. A `.dockerignore` at the project root must not leave it out either, or the build stops with `"/.devcontainer/plugins": not found`. If yours leaves out everything (`*`) or every `plugins` directory (`**/plugins`), add these lines after that:
+With [`plugin_scripts = "inline"`](configuration.md#workspace) in `[workspace]`, the scripts go into the Dockerfile instead, there is no `plugins/`, and the notes below on `plugins/` do not apply, except that `cocoon gen` deletes the scripts it wrote there before. A script with the line `COCOON_PLUGIN_EOF` then stops `cocoon gen`.
+
+When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Dockerfile does not build without it. A `.dockerignore` at the project root must not leave it out either, or the build stops with `"/.devcontainer/plugins": not found`. If yours leaves out everything (`*`) or every `plugins` directory (`**/plugins`), add these lines after that, or set `plugin_scripts = "inline"` if you cannot change the file:
 
 ```text
 !.devcontainer/docker-entrypoint.sh

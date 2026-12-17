@@ -180,7 +180,8 @@ plugin catalog (embedded < user < project), and writes the generated
 artifacts under .devcontainer/. Plugin install scripts go into
 .devcontainer/plugins/, which the generated Dockerfile mounts, so the
 build needs no external context beyond the project tree. Scripts of
-plugins you disable are deleted.
+plugins you disable are deleted. With plugin_scripts = "inline" in
+[workspace], the scripts go into the Dockerfile itself.
 
 When a cocoon.lock is present, it must match the config file (the same
 check as cocoon lock --check); otherwise gen stops and writes nothing.
@@ -455,7 +456,8 @@ CI など非対話実行では --yes に加えて --service-name / --username
 生成物を .devcontainer/ 配下に書き出します。プラグインの install スクリプトは
 .devcontainer/plugins/ に書き、生成する Dockerfile がそれをマウントするので、
 ビルドにプロジェクトツリー外の外部コンテキストは不要です。無効にした
-プラグインのスクリプトは削除します。
+プラグインのスクリプトは削除します。[workspace] に plugin_scripts = "inline" と
+書くと、スクリプトを Dockerfile 自体に書きます。
 
 cocoon.lock があるときは、設定ファイルと一致していなければなりません
 （cocoon lock --check と同じ検査）。一致しなければ gen は止まり、何も書きません。

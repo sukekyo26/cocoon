@@ -1,6 +1,10 @@
 package dockerfile //nolint:testpackage // exercises unexported markScript directly.
 
-import "testing"
+import (
+	"errors"
+	"strings"
+	"testing"
+)
 
 // TestMarkScript pins where the marker goes, that the rest of the script is
 // kept verbatim, and that IsGeneratedScript finds it.
@@ -44,6 +48,64 @@ func TestIsGeneratedScript_NotCocoons(t *testing.T) {
 			t.Parallel()
 			if IsGeneratedScript(body) {
 				t.Errorf("IsGeneratedScript(%q) = true", body)
+			}
+		})
+	}
+}
+
+// TestScriptCopies pins the COPY lines of each form: the inline delimiter is
+// always on a line of its own, and the body is otherwise verbatim.
+func TestScriptCopies(t *testing.T) {
+	t.Parallel()
+	one := func(body string) []Script { return []Script{{"a/install.apt.sh", body}} }
+	const head = "COPY --chmod=755 <<'COCOON_PLUGIN_EOF' /a/install.apt.sh\n"
+	cases := []struct {
+		name    string
+		scripts []Script
+		inline  bool
+		want    string
+	}{
+		{"files", one("echo a\n"), false, "COPY --chmod=755 .devcontainer/plugins /"},
+		{"files_delimiter_line", one("COCOON_PLUGIN_EOF\n"), false, "COPY --chmod=755 .devcontainer/plugins /"},
+		{"files_none", nil, false, ""},
+		{"inline_none", nil, true, ""},
+		{"inline", one("echo \"$X\" \\\\ \\\n  b\n"), true, head + "echo \"$X\" \\\\ \\\n  b\nCOCOON_PLUGIN_EOF"},
+		{"inline_no_trailing_newline", one("echo a"), true, head + "echo a\nCOCOON_PLUGIN_EOF"},
+		{"inline_blank_lines_at_end", one("echo a\n\n\n"), true, head + "echo a\n\n\nCOCOON_PLUGIN_EOF"},
+		{"inline_delimiter_in_line", one(" COCOON_PLUGIN_EOF\n"), true, head + " COCOON_PLUGIN_EOF\nCOCOON_PLUGIN_EOF"},
+		{"inline_two", []Script{{"a/install.apt.sh", "a\n"}, {"b/install_user.sh", "b\n"}}, true, head + "a\nCOCOON_PLUGIN_EOF\n" +
+			"COPY --chmod=755 <<'COCOON_PLUGIN_EOF' /b/install_user.sh\nb\nCOCOON_PLUGIN_EOF"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := scriptCopies(tc.scripts, tc.inline)
+			if err != nil || got != tc.want {
+				t.Errorf("scriptCopies = %q, %v, want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// TestScriptCopies_Collision pins that an inline script cannot end its own
+// heredoc, and that the error says how to go on.
+func TestScriptCopies_Collision(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{
+		"middle":              "a\nCOCOON_PLUGIN_EOF\nb\n",
+		"last":                "a\nCOCOON_PLUGIN_EOF\n",
+		"no_trailing_newline": "a\nCOCOON_PLUGIN_EOF",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := scriptCopies([]Script{{"ok/install.apt.sh", "a\n"}, {"bad/install.apt.sh", body}}, true)
+			if !errors.Is(err, ErrHeredocCollision) {
+				t.Fatalf("err = %v, want ErrHeredocCollision", err)
+			}
+			for _, want := range []string{`plugin "bad"`, "install.apt.sh", `plugin_scripts = "files"`} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("err = %v, want %q in it", err, want)
+				}
 			}
 		})
 	}

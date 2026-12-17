@@ -287,7 +287,7 @@ build-arg 経由の値) に加えて、次の値が渡される:
 ## install スクリプトに渡される環境変数
 
 `cocoon gen` は `install.<name>.sh` も `install_user.sh` も `.devcontainer/plugins/<id>/`
-に書き、Dockerfile がそれぞれを `RUN` にマウントして、そのファイルを `bash` で走らせる。
+（`[workspace]` に `plugin_scripts = "inline"` と書けば Dockerfile の中）に書き、Dockerfile がそれぞれを `RUN` にマウントして、そのファイルを `bash` で走らせる。
 標準入力は空で、ファイルは `/tmp` の外に読み取り専用でマウントされる。BuildKit と
 `/bin/sh` は本体に触れない — bash より前に `${VAR}` の置換は **行われない**。**bash がスクリプトを実行する時点で、
 自身の環境変数を使って `$VAR` を展開する。** プラグイン作者は `${USERNAME}`

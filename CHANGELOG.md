@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add `plugin_scripts` to `[workspace]`. `"files"`, the default, writes the
+  install scripts of the plugins to `.devcontainer/plugins/`. `"inline"` writes
+  them into the Dockerfile.
+
 ### Changed
 
 - **BREAKING**: Change `cocoon gen` to write the install scripts of the enabled
@@ -14,11 +20,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   and if you commit `.devcontainer/`, commit `plugins/` too. The Dockerfile no
   longer builds without that directory: a `.gitignore` or `.dockerignore` must
   not leave it out. `cocoon gen` deletes the scripts of plugins you disable.
-  The next build installs the plugins again.
+  The next build installs the plugins again. To keep a single Dockerfile, set
+  `plugin_scripts = "inline"` in `[workspace]`.
 
 - Change how plugin install scripts run: standard input is now empty, and `$0` is
   the script's path. A command that read standard input used to swallow the rest
-  of the script. A script may now have the line `COCOON_PLUGIN_EOF`.
+  of the script. A script may now have the line `COCOON_PLUGIN_EOF`, except with
+  `plugin_scripts = "inline"`.
 
 ## [0.20.5] - 2026-12-17
 
