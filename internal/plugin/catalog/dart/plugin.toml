@@ -27,6 +27,11 @@ type = "json-field"
 url = "https://storage.googleapis.com/dart-archive/channels/stable/release/latest/VERSION"
 field = "version"
 
+[version.source.releases]
+list_url = "https://storage.googleapis.com/storage/v1/b/dart-archive/o?prefix=channels/stable/release/&delimiter=/&fields=prefixes"
+strip_prefix = "channels/stable/release/"
+strip_suffix = "/"
+
 [version.source.checksum]
 type = "sidecar"
 asset_url = "https://storage.googleapis.com/dart-archive/channels/stable/release/${version}/sdk/dartsdk-linux-${arch}-release.zip"

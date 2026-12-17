@@ -107,7 +107,20 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `text` | `url` | `strip_prefix` | レスポンスの **1 行目** をバージョンとして読む |
 | `json-field` | `url`, `field = "dotted.path"` | `strip_prefix` | JSON を取得し dotted path のフィールドを読む |
 | `tab` | `url` | `lts_only` | Node の `dist/index.tab` 形式。`lts_only = true` で LTS のみ対象 |
-| `json-list` | `version_field`, `channel_field`, `channels` | — | `checksum`（`json-list` に限る）の一覧から、`channel_field` が `channels` のどれかである中で番号が最大の版を選ぶ。`asset_paths` は `${arch}` を含まないもの 1 つだけ。コードネームは `asset_paths` の `${version_after_dash}` の所から取る |
+| `json-list` | `version_field`, `channel_field`, `channels` | `date_field` | `checksum`（`json-list` に限る）の一覧から、`channel_field` が `channels` のどれかである中で番号が最大の版を選ぶ。`asset_paths` は `${arch}` を含まないもの 1 つだけ。コードネームは `asset_paths` の `${version_after_dash}` の所から取る。`date_field` は公開日（`December 7, 2026` の形）の欄で、`[lockfile].min_release_age_days` が使う。catalog のプラグインでは contract test が求める |
+
+### `[version.source.releases]` — 版の公開日の取り先
+
+`latest.type` が `text` か `json-field` のときだけ書ける（`github-release` と `tab` は自分で公開日を
+持つ）。次のどちらか 1 つを書く。
+
+- `repo = "owner/name"`：GitHub のリリースのうち、タグが `strip_prefix`（任意）+ 版のものの公開日を読む。
+- `list_url`：版の一覧の JSON。`strip_prefix` と `strip_suffix`（どちらも任意）に挟まれた文字列を、深さを
+  問わず版として拾い、`checksum.asset_url` のファイルの `Last-Modified` を公開日とする（`go`・`dart`）。
+  `checksum.type` が `sidecar` か `download` のときだけ書ける。
+
+使うのは `[lockfile].min_release_age_days` を設定したときだけ。無いと、その設定の下で
+初めての `cocoon lock` が止まる。catalog のプラグインでは contract test が求める。
 
 ### `[version.source.checksum]` — `type` 別
 

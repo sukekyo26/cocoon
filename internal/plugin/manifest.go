@@ -176,6 +176,7 @@ func (v Version) VerifiesByChecksum() bool {
 // where the upstream tag carries one.
 type VersionSource struct {
 	Latest   LatestSpec        `toml:"latest"`
+	Releases ReleasesSpec      `toml:"releases,omitempty"`
 	Checksum ChecksumSpec      `toml:"checksum"`
 	Arch     map[string]string `toml:"arch,omitempty"`
 }
@@ -261,6 +262,25 @@ type LatestSpec struct {
 	VersionField string   `toml:"version_field,omitempty"`
 	ChannelField string   `toml:"channel_field,omitempty"`
 	Channels     []string `toml:"channels,omitempty"`
+	// DateField is the day a release of a LatestJSONList was published, such as
+	// "December 7, 2026". It is read only under [lockfile].min_release_age_days.
+	DateField string `toml:"date_field,omitempty"`
+}
+
+// ReleasesSpec mirrors [version.source.releases]: where to read which versions
+// there are and when they were published, for a Latest that gives only the newest
+// version (text and json-field). It is read only under
+// [lockfile].min_release_age_days. One of Repo and ListURL is set.
+type ReleasesSpec struct {
+	// Repo is a GitHub repository; the tag of a release is StripPrefix followed
+	// by the version.
+	Repo string `toml:"repo,omitempty"`
+	// ListURL is a JSON document with every version as a string, at any depth,
+	// between StripPrefix and StripSuffix. A version was published when its files
+	// at Checksum.AssetURL last changed (Last-Modified).
+	ListURL     string `toml:"list_url,omitempty"`
+	StripPrefix string `toml:"strip_prefix,omitempty"`
+	StripSuffix string `toml:"strip_suffix,omitempty"`
 }
 
 // Checksum-fetch kinds for [version.source.checksum].type.

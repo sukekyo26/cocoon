@@ -31,7 +31,7 @@ func TestHTTPFetcher_Get(t *testing.T) {
 	t.Run("oversized_body_fails_fast", func(t *testing.T) {
 		t.Parallel()
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write(make([]byte, 9<<20)) //nolint:errcheck // 9 MiB > maxBody; client closes early so a broken pipe is expected
+			_, _ = w.Write(make([]byte, 33<<20)) //nolint:errcheck // 33 MiB > maxBody; client closes early so a broken pipe is expected
 		}))
 		t.Cleanup(srv.Close)
 		_, err := resolve.HTTPFetcher{}.Get(context.Background(), srv.URL)
@@ -61,4 +61,36 @@ func TestHTTPFetcher_Get(t *testing.T) {
 		// GitHub rejects an empty User-Agent (403); assert cocoon identifies itself.
 		require.Contains(t, gotUA, "cocoon")
 	})
+}
+
+// TestHTTPFetcher_Modified pins that the date comes from one HEAD request, and
+// that a server that does not tell is no error, unlike one that refuses.
+func TestHTTPFetcher_Modified(t *testing.T) {
+	t.Parallel()
+	const date = "Tue, 08 Dec 2026 16:47:09 GMT"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			t.Errorf("method = %s, want HEAD", r.Method)
+		}
+		switch r.URL.Path {
+		case "/dated":
+			w.Header().Set("Last-Modified", date)
+		case "/garbled":
+			w.Header().Set("Last-Modified", "yesterday")
+		case "/missing":
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	var f resolve.HTTPFetcher
+	got, err := f.Modified(t.Context(), srv.URL+"/dated")
+	require.NoError(t, err)
+	require.Equal(t, date, got.UTC().Format(http.TimeFormat))
+	for _, path := range []string{"/undated", "/garbled"} {
+		got, err = f.Modified(t.Context(), srv.URL+path)
+		require.NoError(t, err)
+		require.True(t, got.IsZero())
+	}
+	_, err = f.Modified(t.Context(), srv.URL+"/missing")
+	require.ErrorIs(t, err, resolve.ErrNotFound)
 }

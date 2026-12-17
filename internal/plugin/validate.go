@@ -129,6 +129,7 @@ func (s *VersionSource) validate(a *config.Accumulator, verify string) {
 	if s.ResolvesLatest() || !s.ResolvesChecksum() {
 		s.Latest.validate(a.At("latest"))
 	}
+	s.validateReleases(a.At("releases"))
 	s.Checksum.validate(a.At("checksum"), verify)
 	if s.Checksum.Type == ChecksumGitHubAsset && s.Latest.Type != LatestGitHubRelease {
 		a.AddCode("err_pval_checksum_github_needs_latest", nil, "checksum", "type")
@@ -146,6 +147,28 @@ func (s *VersionSource) validate(a *config.Accumulator, verify string) {
 	}
 }
 
+func (s *VersionSource) validateReleases(a *config.Accumulator) {
+	if s.Releases == (ReleasesSpec{}) { //nolint:exhaustruct_v5 // the zero value is an absent table
+		return
+	}
+	if (s.Releases.Repo == "") == (s.Releases.ListURL == "") {
+		a.AddCode("err_pval_releases_one_source", nil)
+	}
+	if s.Releases.ListURL != "" {
+		validateSourceURL(a, s.Releases.ListURL, "list_url")
+		// The types that validate asset_url and download from it.
+		fromAssetURL := s.Checksum.Type == ChecksumSidecar || s.Checksum.Type == ChecksumDownload
+		if !fromAssetURL || !strings.Contains(s.Checksum.AssetURL, "${version}") {
+			a.AddCode("err_pval_releases_list_needs_asset_url", nil, "list_url")
+		}
+	} else if s.Releases.StripSuffix != "" {
+		a.AddCode("err_pval_releases_suffix_needs_list", nil, "strip_suffix")
+	}
+	if s.Latest.Type != LatestText && s.Latest.Type != LatestJSONField {
+		a.AddCode("err_pval_releases_latest_type", []any{LatestText, LatestJSONField})
+	}
+}
+
 func (s *VersionSource) usesArch() bool {
 	return hasArch(s.Latest.URL) ||
 		hasArch(s.Checksum.AssetURL) ||
@@ -157,6 +180,9 @@ func (s *VersionSource) usesArch() bool {
 func hasArch(tmpl string) bool { return strings.Contains(tmpl, "${arch}") }
 
 func (l *LatestSpec) validate(a *config.Accumulator) {
+	if l.DateField != "" && l.Type != LatestJSONList {
+		a.AddCode("err_pval_latest_date_field_type", nil, "date_field")
+	}
 	switch l.Type {
 	case LatestGitHubRelease:
 		if l.Repo == "" {

@@ -538,23 +538,72 @@ override 値はインラインバージョンと同じ文字制約に従いま�
 
 ## `[lockfile]`
 
-任意。lock ファイル名を変更します。`cocoon lock` が書き込み、`cocoon gen` が
+任意。lock ファイルの設定です。lock ファイルは `cocoon lock` が書き込み、`cocoon gen` が
 読み込みます。いずれも探索された設定ファイルと同じ場所です。
 
 | フィールド | 型 | デフォルト | 説明 |
 |---|---|---|---|
 | `name` | string | `cocoon.lock` | lock ファイルの basename。`[A-Za-z0-9._-]` の単一ファイル名のみ — `/` 不可（lock は常に設定ファイルの隣に置かれる）、`.` / `..` 不可、`cocoon.toml` / `workspace.toml` 不可（いずれも設定ファイルを上書きするため）。 |
+| `min_release_age_days` | integer | 制限なし | 公開から何日経った版を、`cocoon lock` が `"latest"` として選んでよいか。1〜365。[下記](#min_release_age_days)を参照。 |
 
 ```toml
 [lockfile]
 name = "deps.lock"
+min_release_age_days = 7
 ```
 
-セクションを省略すればデフォルトの `cocoon.lock` のまま。名前は lock の
+`name` を省略すればデフォルトの `cocoon.lock` のまま。名前は lock の
 `inputs_hash` に含まれないため、変えても `cocoon gen` / `cocoon lock --check` に対して
 lock が古くはなりません。ファイルも同じ名前に変えてください: 変えないと `cocoon gen` は
 lock を見つけられず lock 無しで作り、`cocoon gen --locked` と `cocoon lock --check` は
 lock が無いとして止まります。
+
+### `min_release_age_days`
+
+盗まれたアカウントで公開された版は、数日のうちに見つかって取り下げられることが
+多くあります。`min_release_age_days = 7` と書くと、`cocoon lock` と
+`cocoon lock --upgrade` は、公開から 7 日（7 × 24 時間）以上経った中でいちばん新しい版を
+`"latest"` として選びます。
+
+```text
+ロックしました uv 0.13.13（最新の 0.13.17 は 2026-12-16 の公開で、まだ 7 日経っていません）
+```
+
+そういう版が見つからないとき、または最新の版がいつ公開されたかを上流が示さないとき
+（公開日の取り先を[宣言](plugins.ja.md#バージョン対応プラグインversion_capable--true)していない自作の
+プラグイン）は、次のとおりです。
+
+- まだ lock していないプラグインと、手で書いた版から戻したプラグイン
+  （`"uv=0.13.17"` を lock した後に `"uv"` へ戻したとき）では、`cocoon lock` は
+  `--upgrade` を付けても止まり、lock ファイルを変えません。`[plugins].enable` で版を
+  指定してください。
+- `"latest"` から lock した版なら、`cocoon lock --upgrade` はその版を残して警告します。選ぶはずの版より
+  lock 済みの版が新しいときも残します。上流の最新より大きい版（上流が取り下げた版）は
+  残しません。
+
+日数を待たずに修正版を入れるには、`"uv=0.13.17"` と版を書きます。手で書いた版の公開日は
+見ません。後で `"uv"` に戻しても、その版より古い版にはなりません。
+日数を満たす版がまだ無ければ止まるので、それまでは版を書いたままにしてください。
+
+この設定は `inputs_hash` に含まれず、既に lock にある版はそのまま残ります。それも
+選び直すには、lock ファイルを消して `cocoon lock` を実行してください。
+
+GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎるプラグインの多くは 1〜2 回、
+30 日を設定した codex では最大 9 回です。多くのプラグインを有効にするなら
+`GITHUB_TOKEN` を設定してください。トークン無しでは 1 時間に 60 回までです。
+
+守れないもの:
+
+- 手で書いた版と、既に lock にある版。
+- lock を使わずに入るもの: lock できないプラグイン（`claude-code`・`rust` など）、apt の
+  パッケージ、lock 無しで `cocoon gen` したときの `"latest"`。ビルドは最新を入れます。
+- 設定した日数のうちに誰も気付かない攻撃。
+- 時計のずれ: 日数はマシンの時計で数えるため、進んでいると新しい版が通ります。
+- 日付は上流が示すものです。GitHub のリリース・`go`・`dart` では、公開の後に差し替えたファイルは新しい
+  ものとして数えます。`kubectl`・`terraform`・`session-manager-plugin`・`cocoon` は別の
+  場所から落とし、見るのは GitHub のリリースの日付だけなので、その場所での差し替えには
+  気付けません。`android-studio` は版・日付・checksum を 1 つの一覧から読むので、その中身が
+  後から変わっても気付けません。
 
 ---
 

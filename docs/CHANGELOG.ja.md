@@ -14,6 +14,14 @@ cocoon の主要な変更を記録します。フォーマットは
   今までどおり。既にあるコンテナでは、`cocoon gen` の後に `manage.sh build`、
   `manage.sh up` の順に実行する。
 
+- `[lockfile]` に `min_release_age_days` を追加。`min_release_age_days = 7` と書くと、
+  `cocoon lock` は、公開から 7 日以上経った中でいちばん新しい版を `"latest"` として選ぶ。
+  乗っ取られて公開されたばかりの版が lock に入らない。条件に合う版が無い、または公開日が
+  分からないとき、初めての lock は止まり、`--upgrade` は lock 済みの版を残して警告する。
+  手で書いた版の公開日は見ない。自作のプラグインの公開日は、`plugin.toml` の
+  `[version.source.releases]` に書いた取り先から読む。latest の種類が `json-list` なら、
+  `date_field` に書いた欄から読む。
+
 - `plugin.toml` の latest の種類に `json-list` を追加。`json-list` の checksum の一覧から
   最新の版を探す。使った `plugin.toml` は古い cocoon では拒否される。
 

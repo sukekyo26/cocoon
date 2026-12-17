@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/stretchr/testify/require"
@@ -60,6 +61,9 @@ func (f listFetcher) Get(_ context.Context, url string) ([]byte, error) {
 }
 func (listFetcher) SHA256(context.Context, string) (string, error) { return "", errUnreachable }
 func (listFetcher) Size(context.Context, string) (int64, error)    { return 0, errUnreachable }
+func (listFetcher) Modified(context.Context, string) (time.Time, error) {
+	return time.Time{}, errUnreachable
+}
 
 // runStudioInstall runs the install script up to the checksum check of the
 // download. got is the URL downloaded and the checksum expected of it, "" when

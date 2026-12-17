@@ -63,8 +63,9 @@ const (
 	// deadline so a stalled upstream cannot freeze `cocoon lock`.
 	defaultTimeout = 30 * time.Second
 	// maxBody bounds a response read so a hostile or misconfigured endpoint
-	// cannot exhaust memory; version indexes and checksum files are tiny.
-	maxBody = 8 << 20 // 8 MiB
+	// cannot exhaust memory. A page of GitHub releases with many assets (codex)
+	// takes about 7 MB.
+	maxBody = 32 << 20 // 32 MiB
 	// userAgent identifies cocoon to upstreams. GitHub's REST API rejects a
 	// request with no User-Agent (403), so relying on the implicit Go default
 	// is fragile; send a stable, identifying string on every request.
@@ -89,6 +90,9 @@ type Fetcher interface {
 	// Size returns the size in bytes of the file SHA256 would download, without
 	// downloading it.
 	Size(ctx context.Context, url string) (int64, error)
+	// Modified returns when the file at url last changed, without downloading it,
+	// or the zero time when the server does not tell.
+	Modified(ctx context.Context, url string) (time.Time, error)
 }
 
 // HTTPFetcher is the production Fetcher. A nil Client uses http.DefaultClient.
@@ -136,6 +140,23 @@ func (f HTTPFetcher) Size(ctx context.Context, url string) (int64, error) {
 		return 0, fmt.Errorf("%w: %s", ErrNoSize, url)
 	}
 	return resp.ContentLength, nil
+}
+
+// Modified asks with one HEAD request. A missing or unreadable Last-Modified is
+// the zero time.
+func (f HTTPFetcher) Modified(ctx context.Context, url string) (time.Time, error) {
+	ctx, cancel := withDefaultTimeout(ctx)
+	defer cancel()
+	resp, err := f.do(ctx, http.MethodHead, url, identity)
+	if err != nil {
+		return time.Time{}, err
+	}
+	_ = resp.Body.Close()
+	modified, err := http.ParseTime(resp.Header.Get("Last-Modified"))
+	if err != nil {
+		return time.Time{}, nil
+	}
+	return modified, nil
 }
 
 // withDefaultTimeout gives ctx the defaultTimeout when it has no deadline.

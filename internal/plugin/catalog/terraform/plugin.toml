@@ -26,6 +26,10 @@ type = "json-field"
 url = "https://checkpoint-api.hashicorp.com/v1/check/terraform"
 field = "current_version"
 
+[version.source.releases]
+repo = "hashicorp/terraform"
+strip_prefix = "v"
+
 [version.source.checksum]
 type = "none"
 

@@ -382,9 +382,22 @@ A versioned plugin agrees to:
     channel is in `channels`, and the codename from the file that matches
     `asset_paths`, which must then be a single entry without `${arch}`.
     `cocoon lock` stops when that version cannot be read, rather than lock an
-    older one.
+    older one. With `date_field`, the field that has the day each version was
+    published, such as `December 7, 2026`,
+    [`min_release_age_days`](configuration.md#min_release_age_days) works too.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.
+    When `latest.type` is `text` or `json-field`, add
+    `[version.source.releases]` with the GitHub repository in `repo` (and
+    `strip_prefix`, such as `"v"`, when its tags have one), so that
+    [`min_release_age_days`](configuration.md#min_release_age_days) can tell
+    when a version was published. When the versions are not on GitHub, write
+    `list_url` instead of `repo`: a JSON document that has every version as a
+    string, between `strip_prefix` and `strip_suffix`. The date of a version is
+    then the `Last-Modified` of its files at `checksum.asset_url`, which must
+    have `${version}`, with `checksum.type` `sidecar` or `download` (see `go` and
+    `dart`). An override of a built-in plugin needs its
+    own copy: layers of the same id are not merged.
     `cocoon lock` also cannot record a checksum the upstream does publish
     when the plugin has no `[version.source]` or the resolver cannot read
     the upstream's format. If such a plugin's script still verifies against

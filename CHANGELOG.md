@@ -14,6 +14,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   needs the host's GID. Names and numbers work as before. For an existing
   container, run `cocoon gen`, then `manage.sh build` and `manage.sh up`.
 
+- Add `min_release_age_days` to `[lockfile]`. With `min_release_age_days = 7`,
+  `cocoon lock` takes for `"latest"` the newest version published at least 7 days
+  ago, so a release that was just hijacked does not get into the lock. When no
+  version is old enough or the date is unknown, a first lock stops, and `--upgrade`
+  keeps the locked version and warns. Pinned versions are not checked. A plugin of
+  your own tells the dates with `[version.source.releases]` in its `plugin.toml`,
+  or with `date_field` when its latest type is `json-list`.
+
 - Add the latest type `json-list` to `plugin.toml`, which finds the latest version
   in the list of a `json-list` checksum. A `plugin.toml` that uses it is rejected by
   an older cocoon.
