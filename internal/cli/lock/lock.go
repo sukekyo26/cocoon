@@ -174,8 +174,8 @@ func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
 	if failed.VersionMissing && !latest {
 		// The pin as written: req.Version may be the normalized one of the lock.
 		pin := s.Override.Pin
-		switch source := s.Plugin.Version.Source.Checksum.Type; {
-		case !s.ManualChecksum, source == plugin.ChecksumGitHubAsset, source == plugin.ChecksumDownload:
+		switch {
+		case !s.ManualChecksum, checksumOfFile(s.Plugin):
 			// A checksum written by hand is refused, or, as the release or the file
 			// itself is missing, the lock would pass with it and the build fail.
 			return clihelpers.FailureWrap(cause, "err_lockcmd_version_missing", subject, pin)
@@ -197,10 +197,18 @@ func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
 	}
 	lines := manualLines(s, req)
 	// Without the file upstream, the lock would pass and the build fail.
-	if lines == "" || errors.Is(cause, resolve.ErrChecksumNotFound) {
+	noFile := errors.Is(cause, resolve.ErrChecksumNotFound) || (failed.VersionMissing && checksumOfFile(s.Plugin))
+	if lines == "" || noFile {
 		return failure
 	}
 	return &manualError{failure: failure, lines: lines}
+}
+
+// checksumOfFile reports whether the checksum of p is asked of the release or the
+// file itself, not of a checksum file, so that a 404 means there is no file.
+func checksumOfFile(p *plugin.Plugin) bool {
+	source := p.Version.Source.Checksum.Type
+	return source == plugin.ChecksumGitHubAsset || source == plugin.ChecksumDownload
 }
 
 // githubRefusal is the failure of a GitHub API response that refused the request,

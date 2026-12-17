@@ -217,6 +217,26 @@ func TestLock_ManualLinesKnownVersion(t *testing.T) {
 	})
 }
 
+// TestLock_ManualLinesChosenFileMissing pins that a version chosen by its age is
+// not named when its file does not exist: the build would fail after the lock.
+//
+//nolint:paralleltest // mutates defaultFetcher and clock globals + cwd/HOME.
+func TestLock_ManualLinesChosenFileMissing(t *testing.T) {
+	swapClock(t)
+	toml := strings.NewReplacer(`type = "sidecar"`, `type = "download"`, "suffix = \".sha256\"\n", "").Replace(demoPluginTOML)
+	for _, args := range [][]string{nil, {"--download"}} {
+		seedProjectExtra(t, `"demo"`, minAgeTOML, map[string]string{"demo": toml})
+		f := agedFetcher("1.9.0")
+		f.sizes = map[string]int64{
+			"https://dl.acme.test/demo-1.9.0-amd64.bin": 0, "https://dl.acme.test/demo-1.9.0-arm64.bin": 0,
+		}
+		swapFetcher(t, f)
+		_, err := runLockCmd(t, args...)
+		require.ErrorIs(t, err, resolve.ErrNotFound)
+		require.Empty(t, manualPart(t, err, i18n.LangEN), args)
+	}
+}
+
 // TestResolveFailure_NoManualLines pins that a failure of a plugin whose config
 // lacks nothing stays on one line, as a pin without a checksum.
 func TestResolveFailure_NoManualLines(t *testing.T) {
