@@ -63,8 +63,9 @@ const (
 	// deadline so a stalled upstream cannot freeze `cocoon lock`.
 	defaultTimeout = 30 * time.Second
 	// maxBody bounds a response read so a hostile or misconfigured endpoint
-	// cannot exhaust memory; version indexes and checksum files are tiny.
-	maxBody = 8 << 20 // 8 MiB
+	// cannot exhaust memory. A page of GitHub releases with many assets (codex)
+	// takes about 7 MB.
+	maxBody = 32 << 20 // 32 MiB
 	// userAgent identifies cocoon to upstreams. GitHub's REST API rejects a
 	// request with no User-Agent (403), so relying on the implicit Go default
 	// is fragile; send a stable, identifying string on every request.

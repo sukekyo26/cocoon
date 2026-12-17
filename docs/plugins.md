@@ -378,6 +378,12 @@ A versioned plugin agrees to:
     `cocoon lock`.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.
+    When `latest.type` is `text` or `json-field`, add
+    `[version.source.releases]` with the GitHub repository in `repo` (and
+    `strip_prefix`, such as `"v"`, when its tags have one), so that
+    [`min_release_age_days`](configuration.md#min_release_age_days) can tell
+    when a version was published. An override of a built-in plugin needs its
+    own copy: layers of the same id are not merged.
     `cocoon lock` also cannot record a checksum the upstream does publish
     when the plugin has no `[version.source]` or the resolver cannot read
     the upstream's format. If such a plugin's script still verifies against

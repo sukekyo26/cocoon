@@ -366,6 +366,8 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	}
 }
 
+const maxReleaseAgeDays = 365
+
 // validate checks [lockfile].name is a single safe basename. An unset or empty
 // name defaults to DefaultLockFileName (matching [workspace].dir's "empty =
 // default" policy), so only a non-empty value is checked. The charset reuses
@@ -373,7 +375,12 @@ func (w *Workspace) runValidate(a *Accumulator) {
 // file and cannot traverse out); "." / ".." and either config filename
 // (cocoon.toml / workspace.toml) are rejected explicitly — the latter would
 // overwrite the user's own config.
+//
+// min_release_age_days has a maximum so that a typo is noticed.
 func (l *LockFileSpec) validate(a *Accumulator) {
+	if d := l.MinReleaseAgeDays; d != nil && (*d < 1 || *d > maxReleaseAgeDays) {
+		a.AddCode("err_field_lockfile_min_age_range", []any{maxReleaseAgeDays, *d}, "min_release_age_days")
+	}
 	if l.Name == nil || *l.Name == "" {
 		return
 	}

@@ -175,6 +175,7 @@ func (v Version) VerifiesByChecksum() bool {
 // where the upstream tag carries one.
 type VersionSource struct {
 	Latest   LatestSpec        `toml:"latest"`
+	Releases ReleasesSpec      `toml:"releases,omitempty"`
 	Checksum ChecksumSpec      `toml:"checksum"`
 	Arch     map[string]string `toml:"arch,omitempty"`
 }
@@ -251,6 +252,15 @@ type LatestSpec struct {
 	StripPrefix string `toml:"strip_prefix,omitempty"`
 	Field       string `toml:"field,omitempty"`
 	LTSOnly     bool   `toml:"lts_only,omitempty"`
+}
+
+// ReleasesSpec mirrors [version.source.releases]: the GitHub releases to read
+// when a version was published, for a Latest that gives only the version (text
+// and json-field). The tag is StripPrefix followed by the version. It is read
+// only under [lockfile].min_release_age_days.
+type ReleasesSpec struct {
+	Repo        string `toml:"repo"`
+	StripPrefix string `toml:"strip_prefix,omitempty"`
 }
 
 // Checksum-fetch kinds for [version.source.checksum].type.

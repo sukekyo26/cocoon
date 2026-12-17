@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -1570,6 +1571,48 @@ func TestValidate_LockFileName(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// TestValidate_LockFileMinReleaseAge pins the range of min_release_age_days.
+// What is not an integer is refused by the TOML decoder, before the range.
+func TestValidate_LockFileMinReleaseAge(t *testing.T) {
+	t.Parallel()
+	const outOfRange = "min_release_age_days must be between 1 and 365"
+	cases := []struct {
+		value, wantErr, notErr string
+	}{
+		{"1", "", ""},
+		{"7", "", ""},
+		{"365", "", ""},
+		{"0", outOfRange, ""},
+		{"-1", outOfRange, ""},
+		{"366", outOfRange, ""},
+		{"7.5", "cannot decode TOML float", outOfRange},
+		{"\"7\"", "cannot decode TOML string", outOfRange},
+	}
+	for _, tc := range cases {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, minimalWorkspace()+"\n[lockfile]\nmin_release_age_days = "+tc.value+"\n")
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.wantErr)
+			if tc.notErr != "" {
+				require.NotContains(t, err.Error(), tc.notErr)
+			}
+		})
+	}
+}
+
+func TestLockFileSpec_MinReleaseAge(t *testing.T) {
+	t.Parallel()
+	var nilSpec *config.LockFileSpec
+	require.Zero(t, nilSpec.MinReleaseAge())
+	require.Zero(t, (&config.LockFileSpec{}).MinReleaseAge())
+	days := 7
+	require.Equal(t, 168*time.Hour, (&config.LockFileSpec{MinReleaseAgeDays: &days}).MinReleaseAge())
 }
 
 func TestValidate_PortsOutOfRange(t *testing.T) {

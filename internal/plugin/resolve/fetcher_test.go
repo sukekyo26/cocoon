@@ -31,7 +31,7 @@ func TestHTTPFetcher_Get(t *testing.T) {
 	t.Run("oversized_body_fails_fast", func(t *testing.T) {
 		t.Parallel()
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write(make([]byte, 9<<20)) //nolint:errcheck // 9 MiB > maxBody; client closes early so a broken pipe is expected
+			_, _ = w.Write(make([]byte, 33<<20)) //nolint:errcheck // 33 MiB > maxBody; client closes early so a broken pipe is expected
 		}))
 		t.Cleanup(srv.Close)
 		_, err := resolve.HTTPFetcher{}.Get(context.Background(), srv.URL)

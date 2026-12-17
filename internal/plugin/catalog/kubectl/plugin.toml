@@ -19,6 +19,10 @@ type = "text"
 url = "https://dl.k8s.io/release/stable.txt"
 strip_prefix = "v"
 
+[version.source.releases]
+repo = "kubernetes/kubernetes"
+strip_prefix = "v"
+
 [version.source.checksum]
 type = "sidecar"
 asset_url = "https://dl.k8s.io/release/v${version}/bin/linux/${arch}/kubectl"

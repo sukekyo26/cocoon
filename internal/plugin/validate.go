@@ -129,12 +129,25 @@ func (s *VersionSource) validate(a *config.Accumulator, verify string) {
 	if s.ResolvesLatest() || !s.ResolvesChecksum() {
 		s.Latest.validate(a.At("latest"))
 	}
+	s.validateReleases(a.At("releases"))
 	s.Checksum.validate(a.At("checksum"), verify)
 	if s.Checksum.Type == ChecksumGitHubAsset && s.Latest.Type != LatestGitHubRelease {
 		a.AddCode("err_pval_checksum_github_needs_latest", nil, "checksum", "type")
 	}
 	if s.usesArch() && len(s.Arch) == 0 {
 		a.AddCode("err_pval_arch_required", nil, "arch")
+	}
+}
+
+func (s *VersionSource) validateReleases(a *config.Accumulator) {
+	if s.Releases == (ReleasesSpec{}) { //nolint:exhaustruct_v5 // the zero value is an absent table
+		return
+	}
+	if s.Releases.Repo == "" {
+		a.AddCode("err_pval_releases_repo_required", nil, "repo")
+	}
+	if s.Latest.Type != LatestText && s.Latest.Type != LatestJSONField {
+		a.AddCode("err_pval_releases_latest_type", []any{LatestText, LatestJSONField})
 	}
 }
 

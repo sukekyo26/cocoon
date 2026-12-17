@@ -356,6 +356,11 @@ versioned プラグインは次の契約を守る:
     一覧に無い版では `cocoon lock` が止まる。
     `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを
     lock する。
+    `latest.type` が `text` か `json-field` なら、`[version.source.releases]` の
+    `repo` に GitHub のリポジトリを書く（タグに接頭辞があれば `strip_prefix = "v"`
+    のように書く）。[`min_release_age_days`](configuration.ja.md#min_release_age_days) が
+    版の公開日を調べるのに使う。組み込みのプラグインの上書きにも写す。同じ id の層は
+    合わせない。
     上流が checksum を公開していても、プラグインに `[version.source]` が
     無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は
     記録できない。そのプラグインのスクリプトが上流の値で検証し、取れなければ

@@ -18,6 +18,10 @@ version_capable = true
 type = "text"
 url = "https://sukekyo26.github.io/cocoon/VERSION"
 
+[version.source.releases]
+repo = "sukekyo26/cocoon"
+strip_prefix = "v"
+
 [version.source.checksum]
 type = "shasums-file"
 manifest_url = "https://sukekyo26.github.io/cocoon/v${version}/SHA256SUMS"

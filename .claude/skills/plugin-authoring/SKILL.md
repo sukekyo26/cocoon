@@ -108,6 +108,13 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `json-field` | `url`, `field = "dotted.path"` | `strip_prefix` | JSON を取得し dotted path のフィールドを読む |
 | `tab` | `url` | `lts_only` | Node の `dist/index.tab` 形式。`lts_only = true` で LTS のみ対象 |
 
+### `[version.source.releases]` — 版の公開日の取り先
+
+`latest.type` が `text` か `json-field` のときだけ書ける（`github-release` と `tab` は自分で公開日を
+持つ）。`repo = "owner/name"`（必須）の GitHub のリリースのうち、タグが `strip_prefix`（任意）+ 版の
+ものの公開日を読む。使うのは `[lockfile].min_release_age_days` を設定したときだけ。無いと、その設定の下で
+初めての `cocoon lock` が止まる。catalog のプラグインでは contract test が求める。
+
 ### `[version.source.checksum]` — `type` 別
 
 | `type` | 必須キー | 任意キー | 動作 |
