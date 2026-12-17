@@ -191,7 +191,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ### 上流につながらないときの lock
 
-`cocoon.lock` にもうあるプラグインは、上流に聞き直さない。上流につながらなくても、`--upgrade` などを付けない `cocoon lock`、`cocoon gen`、lock を使ったビルドは動く。つながらないマシンで初めて lock するには、つながるマシンで `cocoon lock` を実行し、`cocoon.lock` を共有する。または、`[plugins].enable` に版を、`[plugins.options]` にその checksum を書く。そのプラグインについて `cocoon lock` は何も聞かなくなる:
+`cocoon.lock` にもうあるプラグインは、上流に聞き直さない。上流につながらなくても、`--upgrade` などを付けない `cocoon lock`、`cocoon gen`、lock を使ったビルドは動く。つながらないマシンで初めて lock するには、つながるマシンで `cocoon lock` を実行し、`cocoon.lock` を共有する。または、`[plugins].enable` に版を、`[plugins.options]` にその checksum を書く。そのプラグインについて `cocoon lock` は何も聞かなくなる。この書き方で済むプラグインなら、止まったときの誤りの文が、書くものを示す:
 
 ```toml
 [plugins]

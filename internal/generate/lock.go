@@ -17,6 +17,8 @@ type LockSpec struct {
 	Requested string
 	Override  config.PluginVersionOverride
 	Plugin    *plugin.Plugin
+	// ManualChecksum reports whether [plugins.options] may have its checksum.
+	ManualChecksum bool
 }
 
 // LockSpecs returns the enabled version_capable plugins cocoon.lock records, in
@@ -40,7 +42,10 @@ func (c *WorkspaceContext) LockSpecs() (specs []LockSpec, skipped []string) {
 			skipped = append(skipped, id)
 			continue
 		}
-		specs = append(specs, LockSpec{ID: id, Requested: requested, Override: ov, Plugin: p})
+		specs = append(specs, LockSpec{
+			ID: id, Requested: requested, Override: ov, Plugin: p,
+			ManualChecksum: plugin.TakesManualChecksum(id, p, c.WS.Plugins.Methods),
+		})
 	}
 	return specs, skipped
 }

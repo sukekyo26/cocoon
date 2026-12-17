@@ -420,8 +420,8 @@ func (r *Resolver) tabReleases(ctx context.Context, l plugin.LatestSpec) ([]Rele
 	return rows, nil
 }
 
-// latestFix is what to do when a json-list does not give the latest version.
-const latestFix = "update cocoon, or pin a version and write its checksum in [plugins.options]"
+// listFix is what to do when a json-list cannot be read as declared.
+const listFix = "update cocoon"
 
 var rxDottedNumbers = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
 
@@ -431,12 +431,12 @@ var rxDottedNumbers = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
 func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource) (Release, olderFunc, error) {
 	l, listURL := src.Latest, src.Checksum.ManifestURL
 	none := Release{Version: "", Published: time.Time{}}
-	doc, err := r.jsonList(ctx, listURL, latestFix)
+	doc, err := r.jsonList(ctx, listURL)
 	if err != nil {
 		return none, nil, err
 	}
 	unexpected := func(format string, args ...any) error {
-		return fmt.Errorf("%w: %s %s: %s", ErrListFormat, listURL, fmt.Sprintf(format, args...), latestFix)
+		return fmt.Errorf("%w: %s %s: %s", ErrListFormat, listURL, fmt.Sprintf(format, args...), listFix)
 	}
 	var newest map[string]any
 	var number string
@@ -683,9 +683,8 @@ func (r *Resolver) checksumShasums(
 	return "", fmt.Errorf("%q: %w", want, ErrChecksumNotFound)
 }
 
-// jsonList returns the decoded list at listURL, fetched once per Resolver. fix
-// is what to do when it is not JSON.
-func (r *Resolver) jsonList(ctx context.Context, listURL, fix string) (any, error) {
+// jsonList returns the decoded list at listURL, fetched once per Resolver.
+func (r *Resolver) jsonList(ctx context.Context, listURL string) (any, error) {
 	if doc, ok := r.lists[listURL]; ok {
 		return doc, nil
 	}
@@ -695,7 +694,7 @@ func (r *Resolver) jsonList(ctx context.Context, listURL, fix string) (any, erro
 	}
 	var doc any
 	if err := json.Unmarshal(body, &doc); err != nil {
-		return nil, fmt.Errorf("%w: %s: %w: %s", ErrListFormat, listURL, err, fix)
+		return nil, fmt.Errorf("%w: %s: %w: %s", ErrListFormat, listURL, err, listFix)
 	}
 	r.lists[listURL] = doc
 	return doc, nil
@@ -704,8 +703,7 @@ func (r *Resolver) jsonList(ctx context.Context, listURL, fix string) (any, erro
 func (r *Resolver) checksumJSONList(
 	ctx context.Context, c plugin.ChecksumSpec, version, arch string,
 ) (string, error) {
-	const fix = "update cocoon, or write the checksum in [plugins.options]"
-	doc, err := r.jsonList(ctx, c.ManifestURL, fix)
+	doc, err := r.jsonList(ctx, c.ManifestURL)
 	if err != nil {
 		return "", err
 	}
@@ -715,7 +713,7 @@ func (r *Resolver) checksumJSONList(
 	}
 	entry, hasField := findEntry(doc, c.AssetField, paths)
 	if !hasField {
-		return "", fmt.Errorf("%w: %s has no %q: %s", ErrListFormat, c.ManifestURL, c.AssetField, fix)
+		return "", fmt.Errorf("%w: %s has no %q: %s", ErrListFormat, c.ManifestURL, c.AssetField, listFix)
 	}
 	if entry == nil {
 		return "", fmt.Errorf(
@@ -725,7 +723,7 @@ func (r *Resolver) checksumJSONList(
 	sum, err := validateHash(listed)
 	if err != nil {
 		return "", fmt.Errorf("%w: %s, %q of %q: %w: %s",
-			ErrListFormat, c.ManifestURL, c.ChecksumField, version, err, fix)
+			ErrListFormat, c.ManifestURL, c.ChecksumField, version, err, listFix)
 	}
 	return sum, nil
 }
