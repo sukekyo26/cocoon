@@ -184,12 +184,12 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen: %v\n%s%s", err, stdout.String(), stderr.String())
 	}
-	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", "Dockerfile"))
+	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", "plugins", "linked", "install.binary.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(body), "echo linked-plugin-marker") {
-		t.Errorf("Dockerfile lacks the linked plugin's install script:\n%s", body)
+		t.Errorf("not the linked plugin's install script:\n%s", body)
 	}
 }
 

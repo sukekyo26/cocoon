@@ -155,6 +155,45 @@ func TestWorkspace_ValidateAcceptsValidMountRoot(t *testing.T) {
 	}
 }
 
+func TestWorkspaceSpec_PluginScripts(t *testing.T) {
+	t.Parallel()
+
+	if (*config.WorkspaceSpec)(nil).InlinePluginScripts() {
+		t.Error("no [workspace] section: want files")
+	}
+	for _, tc := range []struct {
+		value         string
+		inline, valid bool
+	}{
+		{"", false, true},
+		{"files", false, true},
+		{"inline", true, true},
+		{"Inline", false, false},
+		{"inline ", false, false},
+		{"both", false, false},
+	} {
+		ws := &config.Workspace{
+			Workspace: &config.WorkspaceSpec{PluginScripts: tc.value},
+			Container: config.ContainerSpec{
+				ServiceName:  "dev",
+				Username:     "shogo",
+				Image:        "ubuntu",
+				ImageVersion: "24.04",
+			},
+		}
+		if got := ws.Workspace.InlinePluginScripts(); got != tc.inline {
+			t.Errorf("%q: InlinePluginScripts() = %v", tc.value, got)
+		}
+		err := ws.Validate("test.toml")
+		if (err == nil) != tc.valid {
+			t.Errorf("%q: Validate() = %v, want valid = %v", tc.value, err, tc.valid)
+		}
+		if err != nil && !strings.Contains(err.Error(), "plugin_scripts") {
+			t.Errorf("%q: error does not name the key: %v", tc.value, err)
+		}
+	}
+}
+
 func TestWorkspaceSpec_DirOrDefault(t *testing.T) {
 	t.Parallel()
 

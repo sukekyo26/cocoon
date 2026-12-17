@@ -47,9 +47,8 @@ name: Plugin E2E
 #
 # Each amd64 leg also runs the build-free Trivy gates (`just trivy-static`)
 # over the .devcontainer/ it generated. `trivy image` is not run here —
-# base-image CVEs are e2e.yml's job — and plugin install scripts are
-# inlined verbatim into the Dockerfile as quoted heredocs, so scanning that
-# one file covers the plugin completely.
+# base-image CVEs are e2e.yml's job. The misconfig scan reads the Dockerfile
+# alone; the secret scan covers the plugin's scripts in plugins/ too.
 #
 # Each selected plugin builds twice: PIN_MODE=pinned (reproducible
 # baseline) and PIN_MODE=latest (floats to upstream LATEST to catch
@@ -306,15 +305,14 @@ jobs:
           done
 
       # Build-free Trivy gates. The single preset removes each image right
-      # after its rc check, so `trivy image` is not run here — but the
-      # plugin's install script is inlined verbatim into the generated
-      # Dockerfile as a quoted heredoc, so the misconfig and secret scans
-      # cover this plugin completely from that one file. The loop above
+      # after its rc check, so `trivy image` is not run here. The misconfig
+      # scan reads the generated Dockerfile, and the secret scan the plugin's
+      # install scripts beside it too. The loop above
       # leaves its last (latest) generation on disk; the runs differ only in
       # version strings, the login shell and [apt].packages, so one scan is
       # enough.
       # amd64 only: generation is host-independent, so the arm64 leg would
-      # produce a byte-identical Dockerfile.
+      # produce a byte-identical .devcontainer/.
       - name: Trivy misconfig + secret (gating)
         if: matrix.arch == 'amd64'
         run: just trivy-static

@@ -99,6 +99,21 @@ type WorkspaceSpec struct {
 	// Pointer so the loader can distinguish "field omitted" (defaults true)
 	// from an explicit `devcontainer = false`.
 	DevContainer *bool `toml:"devcontainer,omitempty"`
+
+	// PluginScripts is where `cocoon gen` puts the plugin install scripts:
+	// PluginScriptsFiles (the default when empty) or PluginScriptsInline.
+	PluginScripts string `toml:"plugin_scripts,omitempty"`
+}
+
+// The values of [workspace].plugin_scripts.
+const (
+	PluginScriptsFiles  = "files"  // .devcontainer/plugins/, which the Dockerfile copies
+	PluginScriptsInline = "inline" // in the Dockerfile itself
+)
+
+// InlinePluginScripts is safe on a nil receiver and defaults to false.
+func (w *WorkspaceSpec) InlinePluginScripts() bool {
+	return w != nil && w.PluginScripts == PluginScriptsInline
 }
 
 func (w *WorkspaceSpec) MountRootOrDefault() string {

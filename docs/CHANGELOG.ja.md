@@ -6,6 +6,28 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-18
+
+### 追加
+
+- `[workspace]` に `plugin_scripts` を追加。既定の `"files"` は、プラグインの install
+  スクリプトを `.devcontainer/plugins/` に書く。`"inline"` は Dockerfile の中に書く。
+
+### 変更
+
+- **BREAKING**: `cocoon gen` が、有効なプラグインの install スクリプトを Dockerfile に
+  入れず、`.devcontainer/plugins/<id>/` に書くよう変更。差分で、イメージの変更と
+  スクリプトの変更が分かれる。`cocoon gen` を実行し、`.devcontainer/` をコミットして
+  いるなら `plugins/` もコミットする。このディレクトリが無いと Dockerfile はビルド
+  できないので、`.gitignore` や `.dockerignore` で除かない。無効にしたプラグインの
+  スクリプトは `cocoon gen` が消す。次のビルドで、プラグインを入れ直す。
+  1 枚の Dockerfile のままがよければ、`[workspace]` に `plugin_scripts = "inline"` と書く。
+
+- プラグインの install スクリプトの走らせ方を変更。標準入力は空になり、`$0` は
+  スクリプトのパスになる。今までは、標準入力を読むコマンドがスクリプトの残りを
+  読み込んでしまい、残りが実行されなかった。`COCOON_PLUGIN_EOF` だけの行も
+  書ける（`plugin_scripts = "inline"` のときを除く）。
+
 ## [0.20.5] - 2026-12-17
 
 ### 追加
@@ -1798,7 +1820,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0
 [0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5
 [0.20.4]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3

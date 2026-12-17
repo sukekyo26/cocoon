@@ -35,7 +35,8 @@ cocoon gen    # .devcontainer/ をフルで再生成
 
 | ファイル | 役割 |
 |---|---|
-| `Dockerfile` | 有効化された各プラグインを `bash` heredoc でインライン化したマルチステージビルド |
+| `Dockerfile` | 有効化された各プラグインの install スクリプトを走らせるマルチステージビルド |
+| `plugins/` | 有効化されたプラグインの install スクリプト。Dockerfile がマウントする |
 | `docker-compose.yml` | サービス + named volumes + ports + 任意のサイドカー |
 | `devcontainer.json` | VS Code Reopen-in-Container 用 (出力しない選択も可) |
 | `docker-entrypoint.sh` | コンテナ起動毎にユーザーをホスト UID/GID へ再マッピングし、イメージ焼き込みバイナリを named volume へ復元 |

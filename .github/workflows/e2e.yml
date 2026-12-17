@@ -39,8 +39,8 @@ name: E2E
 # SupportedImageVersions bumps instead of a red check. The plugin-side
 # counterpart lives in plugin-e2e.yml: that workflow does not run `trivy image`
 # (its single preset removes each image right after its rc check), but
-# plugin install scripts are inlined verbatim into the Dockerfile, so the
-# static gates cover every plugin there without a build.
+# plugin install scripts are in the .devcontainer/ it generates, so the
+# secret scan covers every plugin there without a build.
 #
 # Local WSL2 cannot run these (gcc missing for `-race`); GitHub-hosted
 # ubuntu-latest / ubuntu-24.04-arm both ship docker + buildx out of the

@@ -4,8 +4,8 @@
 // an explicit --workspace path), assembles the layered plugin catalog
 // (embedded < user < project), and writes Dockerfile,
 // docker-compose.yml, and (when [workspace].devcontainer is true)
-// devcontainer.json into .devcontainer/. Plugin install scripts are
-// inlined directly into the generated Dockerfile so the build needs no
+// devcontainer.json into .devcontainer/. Plugin install scripts go into
+// .devcontainer/plugins/, which the Dockerfile mounts, so the build needs no
 // external context beyond the project tree. Container start-up itself
 // is left to the user — `./.devcontainer/manage.sh up` or VS Code's
 // "Reopen in Container" both consume the output.
@@ -122,7 +122,8 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 	// Dockerfile hooks, plugin overrides, …) before the success lines, matching
 	// the order they appeared in when written inline.
 	clihelpers.DrainWarnings(log, cat, ctx.Warnings)
-	if err := generatecli.WriteArtifacts(arts, outDir); err != nil {
+	removed, err := generatecli.WriteArtifacts(arts, outDir)
+	if err != nil {
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
 	if ctx.CertificatesEnabled() {
@@ -143,9 +144,7 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 	warnPasswordSudoMissingSecret(ctx, outDir, log, cat)
 
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
-	for _, a := range arts {
-		log.Success(cat.Msg("gen_wrote", clihelpers.DisplayPath(cwd, filepath.Join(outDir, a.Rel))))
-	}
+	printArtifacts(log, cat, cwd, outDir, arts, removed)
 	managePath := clihelpers.CommandPath(cwd, filepath.Join(outDir, ".devcontainer", "manage.sh"))
 	printNextSteps(log, cat, managePath, ctx.WS.Workspace.DevContainerOrDefault())
 	if ctx.CertificatesEnabled() {
@@ -155,6 +154,31 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 		printHomeFilesNotice(log, cat, ctx.HomeFilesEntries())
 	}
 	return nil
+}
+
+// printArtifacts reports the files written, the plugin scripts in one line as
+// there can be dozens, and each plugin script deleted.
+func printArtifacts(
+	log *logx.Logger, cat *i18n.Catalog, cwd, outDir string, arts []generatecli.Artifact, removed []string,
+) {
+	scripts := 0
+	for _, a := range arts {
+		if a.IsPluginScript() {
+			scripts++
+		}
+	}
+	if scripts > 0 {
+		dir := clihelpers.DisplayPath(cwd, filepath.Join(outDir, generate.PluginScriptsDir))
+		log.Success(cat.Msg("gen_wrote_scripts", dir, scripts))
+	}
+	for _, a := range arts {
+		if !a.IsPluginScript() {
+			log.Success(cat.Msg("gen_wrote", clihelpers.DisplayPath(cwd, filepath.Join(outDir, a.Rel))))
+		}
+	}
+	for _, p := range removed {
+		log.Success(cat.Msg("gen_removed", clihelpers.DisplayPath(cwd, p)))
+	}
 }
 
 func resolveWorkspace(flag string) (string, error) {

@@ -186,8 +186,8 @@ trivy-config dir=devcontainer_dir:
     @command -v trivy >/dev/null 2>&1 || { echo >&2 "trivy not installed; see https://github.com/aquasecurity/trivy/releases or 'brew install trivy'"; exit 1; }
     trivy config --quiet --exit-code 1 --misconfig-scanners dockerfile --ignorefile "{{trivy_ignore}}" "{{dir}}"
 
-# Trivy secret scan of a generated .devcontainer/. Matters most for the
-# Dockerfile: plugin install scripts are inlined verbatim as quoted heredocs,
+# Trivy secret scan of a generated .devcontainer/. Matters most for plugins/:
+# it holds the plugin install scripts verbatim,
 # so a token committed into a catalog install.sh surfaces here. Needs no
 # vulnerability DB. CI gate: any hit exits 1.
 # Scan a generated .devcontainer/ for leaked secrets.
@@ -195,7 +195,7 @@ trivy-secret dir=devcontainer_dir:
     @command -v trivy >/dev/null 2>&1 || { echo >&2 "trivy not installed; see https://github.com/aquasecurity/trivy/releases or 'brew install trivy'"; exit 1; }
     trivy fs --quiet --scanners secret --exit-code 1 --ignorefile "{{trivy_ignore}}" "{{dir}}"
 
-# Both build-free gates in one shot. They read the generated Dockerfile alone,
+# Both build-free gates in one shot. They read the generated files alone,
 # which is what makes them usable from plugin-e2e.yml, where the single preset
 # removes each image right after its rc check.
 # Run both build-free Trivy gates over a generated .devcontainer/.

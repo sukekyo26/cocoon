@@ -6,6 +6,30 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-18
+
+### Added
+
+- Add `plugin_scripts` to `[workspace]`. `"files"`, the default, writes the
+  install scripts of the plugins to `.devcontainer/plugins/`. `"inline"` writes
+  them into the Dockerfile.
+
+### Changed
+
+- **BREAKING**: Change `cocoon gen` to write the install scripts of the enabled
+  plugins to `.devcontainer/plugins/<id>/` instead of putting them in the
+  Dockerfile, so a diff shows the image and the scripts apart. Run `cocoon gen`,
+  and if you commit `.devcontainer/`, commit `plugins/` too. The Dockerfile no
+  longer builds without that directory: a `.gitignore` or `.dockerignore` must
+  not leave it out. `cocoon gen` deletes the scripts of plugins you disable.
+  The next build installs the plugins again. To keep a single Dockerfile, set
+  `plugin_scripts = "inline"` in `[workspace]`.
+
+- Change how plugin install scripts run: standard input is now empty, and `$0` is
+  the script's path. A command that read standard input used to swallow the rest
+  of the script. A script may now have the line `COCOON_PLUGIN_EOF`, except with
+  `plugin_scripts = "inline"`.
+
 ## [0.20.5] - 2026-12-17
 
 ### Added
@@ -1939,7 +1963,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0
 [0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5
 [0.20.4]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/sukekyo26/cocoon/compare/v0.20.2...v0.20.3

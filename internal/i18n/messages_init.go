@@ -142,6 +142,8 @@ var messagesEN_init = map[string]string{
 	"init_next_step_vscode":  `     (or open in VS Code → "Reopen in Container")`,
 	// gen result + next steps
 	"gen_wrote":               "wrote %s",
+	"gen_wrote_scripts":       "wrote %s/ (%d files)",
+	"gen_removed":             "removed %s",
 	"gen_next_header":         "To start the container:",
 	"gen_next_step_compose":   "  %s up",
 	"gen_next_step_vscode":    `  (or open in VS Code → "Reopen in Container")`,
@@ -307,6 +309,8 @@ var messagesJA_init = map[string]string{
 	"init_next_step_vscode":  `     (または VS Code で「Reopen in Container」を実行)`,
 	// gen result + next steps
 	"gen_wrote":               "%s を書き出しました",
+	"gen_wrote_scripts":       "%s/ を書き出しました（%d ファイル）",
+	"gen_removed":             "%s を削除しました",
 	"gen_next_header":         "コンテナを起動するには:",
 	"gen_next_step_compose":   "  %s up",
 	"gen_next_step_vscode":    `  (または VS Code で「Reopen in Container」を実行)`,

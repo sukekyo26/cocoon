@@ -4,8 +4,10 @@ cocoon gen — .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 （.git 境界または $HOME で停止）、
 レイヤー化されたプラグインカタログ（embedded < user < project）を組み立てて、
 生成物を .devcontainer/ 配下に書き出します。プラグインの install スクリプトは
-生成済み Dockerfile に直接埋め込まれるため、ビルドにプロジェクトツリー外の
-外部コンテキストは不要です。
+.devcontainer/plugins/ に書き、生成する Dockerfile がそれをマウントするので、
+ビルドにプロジェクトツリー外の外部コンテキストは不要です。無効にした
+プラグインのスクリプトは削除します。[workspace] に plugin_scripts = "inline" と
+書くと、スクリプトを Dockerfile 自体に書きます。
 
 cocoon.lock があるときは、設定ファイルと一致していなければなりません
 （cocoon lock --check と同じ検査）。一致しなければ gen は止まり、何も書きません。

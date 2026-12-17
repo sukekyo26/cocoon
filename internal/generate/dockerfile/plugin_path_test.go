@@ -12,7 +12,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-var rxRunPath = regexp.MustCompile(` PATH="([^"]*):\$PATH" bash <<'COCOON_PLUGIN_EOF'`)
+var rxRunPath = regexp.MustCompile(` PATH="([^"]*):\$PATH" bash /run/cocoon-install\.sh`)
 
 // runPathAfter returns the PATH prefix of the first install RUN after header
 // ("" when that RUN carries none).
@@ -22,11 +22,11 @@ func runPathAfter(t *testing.T, out, header string) string {
 	if i < 0 {
 		t.Fatalf("no %q in:\n%s", header, out)
 	}
-	run, _, ok := strings.Cut(out[i:], "<<'COCOON_PLUGIN_EOF'")
+	run, _, ok := strings.Cut(out[i:], " bash /run/cocoon-install.sh")
 	if !ok {
 		t.Fatalf("no install RUN after %q", header)
 	}
-	m := rxRunPath.FindStringSubmatch(run + "<<'COCOON_PLUGIN_EOF'")
+	m := rxRunPath.FindStringSubmatch(run + " bash /run/cocoon-install.sh")
 	if m == nil {
 		return ""
 	}
@@ -62,7 +62,7 @@ func TestGeneratePluginInstalls_BuildPathMatchesInstallOrder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "e", "install_user.sh"), []byte("true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		plugins, []string{"c", "a", "d", "f", "b", "e"}, os.DirFS(dir), nil,
 		map[string]config.PluginVersionOverride{}, nil,
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
@@ -95,7 +95,7 @@ func TestGeneratePluginInstalls_NoPathNoEnv(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	seedPluginInstall(t, dir, "a")
-	out, err := generatePluginInstalls(
+	out, _, err := generatePluginInstalls(
 		map[string]*plugin.Plugin{"a": pathPlugin("A", false)}, []string{"a"}, os.DirFS(dir), nil,
 		map[string]config.PluginVersionOverride{}, nil,
 		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},

@@ -65,6 +65,7 @@
 | `mount_root` | string | `"."` | `"."` はプロジェクトルートをマウント。`".."` を連結すると、その段数だけ上の祖先をマウントする（`".."` = 親で兄弟リポも見える、`"../.."` = 2 段上、…）。受け付けるのは `"."` か `".."` のみの連結だけ。 |
 | `dir` | string | `"workspace"` | コンテナ内 workdir の親ディレクトリ (`/home/<user>/` 配下)。スラッシュで多段階層も可 (例: `"work/myproject"`)。AWS SAM などコンテナ内パスをホスト構成に合わせたいツール向け。許容文字はセグメントごとに `[A-Za-z0-9._+-]`。先頭/末尾スラッシュ・空の段・`.`/`..` セグメント禁止。 |
 | `devcontainer` | bool | `true` | VS Code Reopen-in-Container 用の `.devcontainer/devcontainer.json` を生成。 |
+| `plugin_scripts` | string | `"files"` | `cocoon gen` がプラグインの install スクリプトを書く所。`"files"`：`.devcontainer/plugins/`。Dockerfile の差分とスクリプトの差分が分かれる。`"inline"`：Dockerfile の中。`plugins/` 無しでビルドできる。どちらでもイメージは同じ。 |
 
 ```toml
 [workspace]
