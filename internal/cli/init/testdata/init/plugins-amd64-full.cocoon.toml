@@ -154,7 +154,7 @@ enable = [
     "starship=1.21.1",
     "terraform=1.10.5",
     "uv=0.5.7",
-    "zig=0.13.0",
+    "zig=0.17.1",
 ]
 
 # [plugins.methods] — install method picked for plugins that declare multiple methods.
