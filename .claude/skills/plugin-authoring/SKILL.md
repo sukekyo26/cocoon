@@ -116,6 +116,7 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 - `repo = "owner/name"`：GitHub のリリースのうち、タグが `strip_prefix`（任意）+ 版のものの公開日を読む。
 - `list_url`：版の一覧の JSON。`strip_prefix` と `strip_suffix`（どちらも任意）に挟まれた文字列を、深さを
   問わず版として拾い、`checksum.asset_url` のファイルの `Last-Modified` を公開日とする（`go`・`dart`）。
+  `checksum.type` が `sidecar` か `download` のときだけ書ける。
 
 使うのは `[lockfile].min_release_age_days` を設定したときだけ。無いと、その設定の下で
 初めての `cocoon lock` が止まる。catalog のプラグインでは contract test が求める。

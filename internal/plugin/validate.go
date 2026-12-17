@@ -148,7 +148,9 @@ func (s *VersionSource) validateReleases(a *config.Accumulator) {
 	}
 	if s.Releases.ListURL != "" {
 		validateSourceURL(a, s.Releases.ListURL, "list_url")
-		if !strings.Contains(s.Checksum.AssetURL, "${version}") {
+		// The types that validate asset_url and download from it.
+		fromAssetURL := s.Checksum.Type == ChecksumSidecar || s.Checksum.Type == ChecksumDownload
+		if !fromAssetURL || !strings.Contains(s.Checksum.AssetURL, "${version}") {
 			a.AddCode("err_pval_releases_list_needs_asset_url", nil, "list_url")
 		}
 	} else if s.Releases.StripSuffix != "" {

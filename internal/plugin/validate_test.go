@@ -1603,6 +1603,7 @@ func TestValidate_ReleasesListNeedsVersionedFile(t *testing.T) {
 	for name, checksum := range map[string]plugin.ChecksumSpec{
 		"no_file":          {Type: plugin.ChecksumNone},
 		"same_file_always": {Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/latest.tgz"},
+		"unused_asset_url": {Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SUMS", AssetName: "x", AssetURL: "http://x.test/${version}.tgz"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -1611,7 +1612,7 @@ func TestValidate_ReleasesListNeedsVersionedFile(t *testing.T) {
 				Releases: plugin.ReleasesSpec{ListURL: "https://x.test/list.json"},
 				Checksum: checksum,
 			}
-			require.ErrorContains(t, versionSourcePlugin(true, "", &src).Validate("test/plugin.toml"), "needs a checksum.asset_url")
+			require.ErrorContains(t, versionSourcePlugin(true, "", &src).Validate("test/plugin.toml"), "needs checksum.type")
 		})
 	}
 }

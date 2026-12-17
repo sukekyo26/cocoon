@@ -41,8 +41,9 @@ type Pick struct {
 // PickLatest finds the newest version of req.Source that was published at least
 // minAge before now. That is the latest version when it is old enough, else the
 // highest-numbered one below it that passes the same filter (no prerelease, LTS
-// only). Without a date for the latest version it picks none. Every error is an
-// *Error.
+// only). Without a date for the latest version it picks none. With
+// releases.list_url, a version is as old as its newest file for req.Arches, which
+// is then every arch the plugin installs on. Every error is an *Error.
 func (r *Resolver) PickLatest(ctx context.Context, req Request, minAge time.Duration, now time.Time) (Pick, error) {
 	fail := func(err error) (Pick, error) {
 		return Pick{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: err}
@@ -175,7 +176,8 @@ func (r *Resolver) filesPublished(ctx context.Context, req Request, version stri
 // olderListed reads the versions of releases.list_url and asks for the dates of
 // their files, highest version first, until one qualifies.
 // LIMIT: only the first page of the list is read. The one of dart has about 200
-// entries of the 1000 a page holds; follow nextPageToken when it fills up.
+// entries of the 1000 a page holds. When it fills up, the higher versions may be
+// missing: add nextPageToken to the fields its list_url asks for, and follow it.
 func (r *Resolver) olderListed(req Request) olderFunc {
 	return func(ctx context.Context, latest string, cutoff time.Time) (string, error) {
 		src := req.Source.Releases

@@ -31,6 +31,8 @@ type agedChoice struct {
 // above the latest version, which the upstream then took back.
 func (b *builder) chooseAged(ctx context.Context, s generate.LockSpec, req resolve.Request) (agedChoice, error) {
 	minAge := b.opts.minReleaseAge
+	// The build also downloads the files whose checksum is written by hand.
+	req.Arches = s.Plugin.ChecksumArches()
 	pick, err := b.resolver.PickLatest(ctx, req, minAge, clock())
 	if err != nil {
 		return agedChoice{}, resolveFailure(err, s, req)

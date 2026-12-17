@@ -34,6 +34,8 @@ type countingFetcher struct {
 	bodies map[string]string
 	calls  int
 	sizes  map[string]int64
+	// modified holds the dates of the files, by URL.
+	modified map[string]time.Time
 	// downloads lists the URLs hashed, also counted in calls.
 	downloads []string
 }
@@ -71,8 +73,14 @@ func (f *countingFetcher) Size(_ context.Context, url string) (int64, error) {
 	return 0, fmt.Errorf("countingFetcher: no size for %s", url)
 }
 
-// Modified is not stubbed: the demo plugin has its dates on GitHub.
+// Modified serves the date stubbed in modified for url.
 func (f *countingFetcher) Modified(_ context.Context, url string) (time.Time, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if date, ok := f.modified[url]; ok {
+		return date, nil
+	}
 	return time.Time{}, fmt.Errorf("countingFetcher: no date for %s", url)
 }
 

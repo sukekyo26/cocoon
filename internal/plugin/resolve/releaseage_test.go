@@ -223,8 +223,8 @@ func TestPickLatest_ListURL(t *testing.T) {
 	}{
 		{"old enough reads no list", "", map[string]string{file("2.0.0", "x64"): old, file("2.0.0", "arm64"): "2026-12-10T12:00:00Z"}, nil, "2.0.0", false, nil},
 		{
-			"highest number between the prefix and the suffix", versions,
-			map[string]string{file("2.0.0", "x64"): old, file("2.0.0", "arm64"): fresh, file("1.10.0", "x64"): old, file("1.10.0", "arm64"): old},
+			"highest number between the prefix and the suffix, exactly the age", versions,
+			map[string]string{file("2.0.0", "x64"): old, file("2.0.0", "arm64"): fresh, file("1.10.0", "x64"): old, file("1.10.0", "arm64"): "2026-12-10T12:00:00Z"},
 			nil, "1.10.0", false, nil,
 		},
 		{

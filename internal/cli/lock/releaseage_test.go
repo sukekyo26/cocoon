@@ -230,6 +230,50 @@ func TestLock_MinReleaseAgeLeavesTheRest(t *testing.T) {
 	})
 }
 
+// TestLock_MinReleaseAgeManualChecksums pins that the dates of all files count
+// for a plugin with releases.list_url, also of those whose checksum is written
+// in [plugins.options] and so not fetched.
+//
+//nolint:paralleltest // mutates defaultFetcher and clock globals + cwd/HOME.
+func TestLock_MinReleaseAgeManualChecksums(t *testing.T) {
+	swapClock(t)
+	const listURL = "https://dl.acme.test/list.json"
+	toml := strings.Replace(demoTextTOML, "[version.source.checksum]",
+		"[version.source.releases]\nlist_url = \""+listURL+"\"\n\n[version.source.checksum]", 1)
+	const amd64, arm64 = `checksum_amd64 = "` + hexA + `"`, `checksum_arm64 = "` + hexB + `"`
+	fresh := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	old := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name, options    string
+		amd64At, arm64At time.Time // of 2.0.0
+		want             string
+	}{
+		{"both written, old enough", amd64 + ", " + arm64, old, old, "2.0.0"},
+		{"both written, too new", amd64 + ", " + arm64, fresh, fresh, "1.9.0"},
+		{"amd64 written and replaced", amd64, fresh, old, "1.9.0"},
+		{"arm64 written and replaced", arm64, old, fresh, "1.9.0"},
+		{"amd64 written, old enough", amd64, old, old, "2.0.0"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			proj := seedProjectExtra(t, `"demo"`, "\n[plugins.options]\ndemo = { "+tc.options+" }\n"+minAgeTOML, map[string]string{"demo": toml})
+			f := agedFetcher("1.9.0")
+			f.bodies[demoTextURL] = "2.0.0\n"
+			f.bodies[listURL] = `["1.9.0","2.0.0"]`
+			f.modified = map[string]time.Time{
+				"https://dl.acme.test/demo-2.0.0-amd64.bin": tc.amd64At, "https://dl.acme.test/demo-2.0.0-arm64.bin": tc.arm64At,
+				"https://dl.acme.test/demo-1.9.0-amd64.bin": old, "https://dl.acme.test/demo-1.9.0-arm64.bin": old,
+			}
+			swapFetcher(t, f)
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			l, err := lockfile.Load(proj + "/cocoon.lock")
+			require.NoError(t, err)
+			require.Equal(t, tc.want, l.Plugins[0].Version)
+		})
+	}
+}
+
 // TestLock_MinReleaseAgeRefused pins that a refused request for the date stops
 // the command, also with --upgrade, with the message of the request limit.
 func TestLock_MinReleaseAgeRefused(t *testing.T) {
