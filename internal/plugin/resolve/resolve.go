@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/release"
 )
 
 // Resolution sentinels (exported, errors.Is-matchable).
@@ -156,11 +157,13 @@ type Resolver struct {
 	// releases keeps every GitHub release fetched, by releaseKey, so that
 	// finding the latest version and reading its checksums is one request.
 	releases map[string]githubRelease
+	// lists keeps every json-list fetched, by URL, for the same reason.
+	lists map[string]any
 }
 
 // New returns a Resolver backed by fetch.
 func New(fetch Fetcher) *Resolver {
-	return &Resolver{fetch: fetch, releases: map[string]githubRelease{}}
+	return &Resolver{fetch: fetch, releases: map[string]githubRelease{}, lists: map[string]any{}}
 }
 
 // get asks the injected Fetcher, whose error already names the URL.
@@ -185,7 +188,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolved, error) {
 		if !req.Source.ResolvesLatest() {
 			return Resolved{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: ErrLatestUnsupported}
 		}
-		v, err := r.resolveLatest(ctx, req.Source.Latest)
+		v, err := r.resolveLatest(ctx, req.Source)
 		if err != nil {
 			return Resolved{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: err}
 		}
@@ -300,7 +303,8 @@ type artifact struct {
 	size int64
 }
 
-func (r *Resolver) resolveLatest(ctx context.Context, l plugin.LatestSpec) (string, error) {
+func (r *Resolver) resolveLatest(ctx context.Context, src *plugin.VersionSource) (string, error) {
+	l := src.Latest
 	switch l.Type {
 	case plugin.LatestGitHubRelease:
 		return r.latestGitHub(ctx, l)
@@ -310,6 +314,8 @@ func (r *Resolver) resolveLatest(ctx context.Context, l plugin.LatestSpec) (stri
 		return r.latestJSON(ctx, l)
 	case plugin.LatestTab:
 		return r.latestTab(ctx, l)
+	case plugin.LatestJSONList:
+		return r.latestJSONList(ctx, src)
 	default:
 		return "", fmt.Errorf("%q: %w", l.Type, ErrUnknownLatestType)
 	}
@@ -411,6 +417,117 @@ func (r *Resolver) tabReleases(ctx context.Context, l plugin.LatestSpec) ([]Rele
 		return nil, err
 	}
 	return rows, nil
+}
+
+// latestFix is what to do when a json-list does not give the latest version.
+const latestFix = "update cocoon, or pin a version and write its checksum in [plugins.options]"
+
+var rxDottedNumbers = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
+
+// latestJSONList never falls back to an older version: the newest one must be
+// readable, or a change of the list would go unnoticed.
+func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource) (string, error) {
+	l, listURL := src.Latest, src.Checksum.ManifestURL
+	doc, err := r.jsonList(ctx, listURL, latestFix)
+	if err != nil {
+		return "", err
+	}
+	unexpected := func(format string, args ...any) error {
+		return fmt.Errorf("%w: %s %s: %s", ErrListFormat, listURL, fmt.Sprintf(format, args...), latestFix)
+	}
+	var newest map[string]any
+	var version string
+	tied := false
+	for _, entry := range listedReleases(doc, l) {
+		v, _ := entry[l.VersionField].(string) //nolint:errcheck // "" fails the match
+		if !rxDottedNumbers.MatchString(v) {
+			return "", unexpected("has the version %v, which is not dotted numbers", entry[l.VersionField])
+		}
+		order := 1
+		if newest != nil {
+			order = release.Compare(v, version)
+		}
+		if order > 0 {
+			newest, version = entry, v
+		}
+		tied = order == 0 || (tied && order < 0)
+	}
+	if newest == nil {
+		return "", unexpected("has no release with %q in %q", l.ChannelField, l.Channels)
+	}
+	if tied {
+		return "", unexpected("has version %s more than once", version)
+	}
+	assetPath := src.Checksum.AssetPaths[0]
+	codename, ok := findCodename(newest, src.Checksum.AssetField, assetPattern(assetPath, version))
+	if !ok {
+		return "", unexpected("has no file %q for version %s", assetPath, version)
+	}
+	if codename == "" {
+		return version, nil
+	}
+	return version + "-" + codename, nil
+}
+
+// listedReleases returns the objects under node that have both fields of l, with
+// a channel of l.Channels. An object with one of them only, such as the version
+// of the list itself, is not a release.
+func listedReleases(node any, l plugin.LatestSpec) []map[string]any {
+	var found []map[string]any
+	switch n := node.(type) {
+	case map[string]any:
+		_, hasVersion := n[l.VersionField]
+		channel, hasChannel := n[l.ChannelField]
+		if hasVersion && hasChannel {
+			if c, ok := channel.(string); ok && slices.Contains(l.Channels, c) {
+				found = append(found, n)
+			}
+		}
+		for _, child := range n {
+			found = append(found, listedReleases(child, l)...)
+		}
+	case []any:
+		for _, child := range n {
+			found = append(found, listedReleases(child, l)...)
+		}
+	}
+	return found
+}
+
+// assetPattern matches the files of version that tmpl, an asset_paths entry
+// without ${arch}, names. Its group is the codename, in the characters the
+// install scripts take in a pin.
+func assetPattern(tmpl, version string) *regexp.Regexp {
+	path := regexp.QuoteMeta(strings.NewReplacer(
+		"${version}", version, "${version_before_dash}", version,
+	).Replace(tmpl))
+	path = strings.ReplaceAll(path, regexp.QuoteMeta("${version_after_dash}"), "([a-z0-9-]+)")
+	return regexp.MustCompile("^(?:.*/)?" + path + "$")
+}
+
+// findCodename looks under node for a string field that matches pattern, and
+// returns its group, "" when the pattern has none.
+func findCodename(node any, field string, pattern *regexp.Regexp) (codename string, ok bool) {
+	var children []any
+	switch n := node.(type) {
+	case map[string]any:
+		if v, isText := n[field].(string); isText {
+			if m := pattern.FindStringSubmatch(v); m != nil {
+				return strings.Join(m[1:], ""), true
+			}
+		}
+		for _, k := range slices.Sorted(maps.Keys(n)) {
+			children = append(children, n[k])
+		}
+	case []any:
+		children = n
+	}
+	for _, child := range children {
+		if codename, ok = findCodename(child, field, pattern); ok {
+			return codename, true
+		}
+	}
+	return "", false
 }
 
 func (r *Resolver) resolveChecksum(
@@ -515,17 +632,31 @@ func (r *Resolver) checksumShasums(
 	return "", fmt.Errorf("%q: %w", want, ErrChecksumNotFound)
 }
 
+// jsonList returns the decoded list at listURL, fetched once per Resolver. fix
+// is what to do when it is not JSON.
+func (r *Resolver) jsonList(ctx context.Context, listURL, fix string) (any, error) {
+	if doc, ok := r.lists[listURL]; ok {
+		return doc, nil
+	}
+	body, err := r.get(ctx, listURL)
+	if err != nil {
+		return nil, err
+	}
+	var doc any
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return nil, fmt.Errorf("%w: %s: %w: %s", ErrListFormat, listURL, err, fix)
+	}
+	r.lists[listURL] = doc
+	return doc, nil
+}
+
 func (r *Resolver) checksumJSONList(
 	ctx context.Context, c plugin.ChecksumSpec, version, arch string,
 ) (string, error) {
-	body, err := r.get(ctx, c.ManifestURL)
+	const fix = "update cocoon, or write the checksum in [plugins.options]"
+	doc, err := r.jsonList(ctx, c.ManifestURL, fix)
 	if err != nil {
 		return "", err
-	}
-	const fix = "update cocoon, or write the checksum in [plugins.options]"
-	var doc any
-	if err = json.Unmarshal(body, &doc); err != nil {
-		return "", fmt.Errorf("%w: %s: %w: %s", ErrListFormat, c.ManifestURL, err, fix)
 	}
 	paths := make([]string, 0, len(c.AssetPaths))
 	for _, p := range c.AssetPaths {

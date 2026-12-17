@@ -376,6 +376,13 @@ A versioned plugin agrees to:
     may use `${version_before_dash}` and `${version_after_dash}` for a
     `<version>-<codename>` pin. A version the list does not have stops
     `cocoon lock`.
+    With that checksum, `[version.source.latest]` may be `type = "json-list"`
+    too (`android-studio`): of the objects in the same list that have both
+    `version_field` and `channel_field`, it takes the highest version whose
+    channel is in `channels`, and the codename from the file that matches
+    `asset_paths`, which must then be a single entry without `${arch}`.
+    `cocoon lock` stops when that version cannot be read, rather than lock an
+    older one.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.
     When `latest.type` is `text` or `json-field`, add
@@ -540,15 +547,19 @@ Use these embedded plugins as templates when writing your own:
   `"android-studio=<version>-<codename>"` (e.g.
   `"android-studio=2026.1.4.8-quail4-patch1"`; both parts are in the
   `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` URL on the
-  [archive page](https://developer.android.com/studio/archive)). `cocoon lock`
-  records the SHA-256 of a pinned version, from the list of every release that
-  JetBrains publishes; for a new release not listed there yet, set
-  `checksum_amd64` in `[plugins.options].android-studio`. With neither, only the
-  current release can be verified, against the /studio download table, and any
-  other build fails before the download. The error suggests `curl -fsSL <tarball URL> | sha256sum`; that hashes
-  the file the server sends now, unchecked against any published value, and
-  only lets later builds notice if the file changes. Pin a version before
-  setting `checksum_amd64`: without a pin, the next release no longer matches.
+  [archive page](https://developer.android.com/studio/archive)). The latest version
+  and the SHA-256 come from the
+  [list of every release](https://jb.gg/android-studio-releases-list.json) that
+  JetBrains publishes, both in `cocoon lock` and in a build without a lock.
+  The latest is the newest of its `Release` and `Patch` channels, as on
+  [the download page](https://developer.android.com/studio); a new release is
+  in the list some hours later. When the list lacks the version or cannot be
+  reached, `cocoon lock` stops, and so does a build without a lock, before the
+  download. To go on without the list, pin the version and set its SHA-256,
+  which the download page shows for the current release, as `checksum_amd64` in
+  `[plugins.options].android-studio`. Without a pin, that value stops matching
+  at the next release. With the version in `cocoon.lock`, neither `cocoon gen`
+  nor the build reads the list.
   Launch it with `android-studio`. The plugin does not forward the display:
   bind-mount your host's X11 / Wayland socket with `[[mounts]]` and set
   `DISPLAY` / `WAYLAND_DISPLAY` in `[env]` for your environment. No CJK fonts

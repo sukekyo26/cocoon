@@ -107,6 +107,7 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `text` | `url` | `strip_prefix` | レスポンスの **1 行目** をバージョンとして読む |
 | `json-field` | `url`, `field = "dotted.path"` | `strip_prefix` | JSON を取得し dotted path のフィールドを読む |
 | `tab` | `url` | `lts_only` | Node の `dist/index.tab` 形式。`lts_only = true` で LTS のみ対象 |
+| `json-list` | `version_field`, `channel_field`, `channels` | — | `checksum`（`json-list` に限る）の一覧から、`channel_field` が `channels` のどれかである中で番号が最大の版を選ぶ。`asset_paths` は `${arch}` を含まないもの 1 つだけ。コードネームは `asset_paths` の `${version_after_dash}` の所から取る |
 
 ### `[version.source.releases]` — 版の公開日の取り先
 

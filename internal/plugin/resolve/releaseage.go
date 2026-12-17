@@ -94,7 +94,7 @@ func (r *Resolver) datedLatest(ctx context.Context, req Request) (Release, older
 		}
 		return rows[0], older, nil
 	default:
-		version, err := r.resolveLatest(ctx, l)
+		version, err := r.resolveLatest(ctx, req.Source)
 		if err != nil {
 			return Release{}, nil, err
 		}

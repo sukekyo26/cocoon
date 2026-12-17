@@ -1,6 +1,7 @@
 package resolve_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -153,4 +154,131 @@ func TestResolve_JSONListFetchError(t *testing.T) {
 	_, err := r.Resolve(t.Context(), resolve.Request{ID: "demo", Source: flutterSource, Version: "2.5.0", Arches: []string{"amd64"}})
 	require.ErrorIs(t, err, resolve.ErrNotFound)
 	require.NotErrorIs(t, err, resolve.ErrNotListed)
+}
+
+// studioLatest is studioSource with a latest.
+func studioLatest() *plugin.VersionSource {
+	src := *studioSource
+	src.Latest = plugin.LatestSpec{
+		Type: plugin.LatestJSONList, VersionField: "version", ChannelField: "channel", Channels: []string{"Release", "Patch"},
+	}
+	return &src
+}
+
+// studioRelease is one release of a studioList, its Linux file being name.
+func studioRelease(version, channel, name string) string {
+	return fmt.Sprintf(`{"version": %q, "channel": %q, "download": [{"link": "https://h.test/ide-zips/%s/%s", "checksum": %q}]}`,
+		version, channel, version, name, digest(len(version)))
+}
+
+func studioReleases(releases ...string) string {
+	return `{"content": {"version": "427", "item": [` + strings.Join(releases, ",") + `]}}`
+}
+
+// TestResolve_JSONListLatest pins which release is the latest, and that the list
+// is fetched once for it and its checksum.
+func TestResolve_JSONListLatest(t *testing.T) {
+	t.Parallel()
+	const linux = "-linux.tar.gz"
+	rc := studioRelease("2026.3.1.7", "RC", "android-studio-stingray1-rc1"+linux)
+	patch11 := studioRelease("2026.2.2.11", "Patch", "android-studio-rabbit2-patch3"+linux)
+	patch9 := studioRelease("2026.2.2.9", "Patch", "android-studio-rabbit2-patch1"+linux)
+	stable := studioRelease("2026.2.2.8", "Release", "android-studio-rabbit2"+linux)
+	for _, tc := range []struct {
+		name, list, want string
+	}{
+		{"preview_first", studioReleases(rc, patch11, patch9, stable), "2026.2.2.11-rabbit2-patch3"},
+		{"any_order", studioReleases(stable, patch9, patch11, rc), "2026.2.2.11-rabbit2-patch3"},
+		{"release_newer_than_patch", studioReleases(patch11, studioRelease("2026.2.3.6", "Release", "android-studio-rabbit3"+linux)), "2026.2.3.6-rabbit3"},
+		{"old_release_twice", studioReleases(stable, stable, patch9), "2026.2.2.9-rabbit2-patch1"},
+		{"odd_version_of_a_preview", studioReleases(studioRelease("2027.x", "Canary", "x"), stable), "2026.2.2.8-rabbit2"},
+		{"names_without_codename_before", studioList, "2026.1.4.8-quail4-patch1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := &countingGets{mapFetcher: mapFetcher{bodies: map[string]string{listURL: tc.list}}}
+			got, err := resolve.New(f).Resolve(t.Context(), resolve.Request{
+				ID: "demo", Source: studioLatest(), IsLatest: true, Arches: []string{"amd64"},
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got.Version)
+			require.NotNil(t, got.ChecksumAMD64)
+			require.Equal(t, 1, f.gets)
+		})
+	}
+}
+
+// TestResolve_JSONListLatestWithoutCodename pins a version that is the pin as it is.
+func TestResolve_JSONListLatestWithoutCodename(t *testing.T) {
+	t.Parallel()
+	src := *flutterSource
+	src.Latest = plugin.LatestSpec{
+		Type: plugin.LatestJSONList, VersionField: "version", ChannelField: "channel", Channels: []string{"stable"},
+	}
+	r := resolve.New(mapFetcher{bodies: map[string]string{listURL: `{"releases": [
+		{"channel": "beta", "version": "3.14.0-0.1.pre", "archive": "beta/linux/flutter_linux_3.14.0-0.1.pre-beta.tar.xz", "sha256": "` + digest(1) + `"},
+		{"channel": "stable", "version": "3.13.9", "archive": "stable/linux/flutter_linux_3.13.9-stable.tar.xz", "sha256": "` + digest(2) + `"}]}`}})
+	got, err := r.Resolve(t.Context(), resolve.Request{ID: "demo", Source: &src, IsLatest: true, Arches: []string{"amd64"}})
+	require.NoError(t, err)
+	require.Equal(t, "3.13.9", got.Version)
+	require.Equal(t, ptr(digest(2)), got.ChecksumAMD64)
+}
+
+// TestResolve_JSONListLatestFails pins that a newest release that cannot be read
+// stops the resolution instead of giving an older one.
+func TestResolve_JSONListLatestFails(t *testing.T) {
+	t.Parallel()
+	older := studioRelease("2026.2.2.8", "Release", "android-studio-rabbit2-linux.tar.gz")
+	newest := studioRelease("2026.2.3.6", "Release", "android-studio-rabbit3-linux.tar.gz")
+	for _, tc := range []struct {
+		name, list, wantText string
+	}{
+		{"not_json", "<html>", "invalid character"},
+		{"empty_body", "", "unexpected end"},
+		{"no_release", "[]", "has no release"},
+		{"previews_only", studioReleases(studioRelease("2026.3.1.7", "RC", "x")), "has no release"},
+		{"channel_renamed", strings.ReplaceAll(studioReleases(newest, older), `"channel"`, `"track"`), "has no release"},
+		{"version_renamed", strings.ReplaceAll(studioReleases(newest, older), `"version"`, `"number"`), "has no release"},
+		{"version_not_numbers", studioReleases(studioRelease("2026.2.3-x", "Release", "y"), older), "2026.2.3-x"},
+		{"version_not_text", studioReleases(`{"version": 2026, "channel": "Release"}`, older), "2026"},
+		{"newest_twice", studioReleases(newest, older, newest), "more than once"},
+		{"newest_without_a_linux_file", studioReleases(studioRelease("2026.2.3.6", "Release", "android-studio-rabbit3-mac.dmg"), older), "has no file"},
+		{"newest_named_by_version", studioReleases(studioRelease("2026.2.3.6", "Release", "android-studio-2026.2.3.6-linux.tar.gz"), older), "has no file"},
+		{"codename_in_capitals", studioReleases(studioRelease("2026.2.3.6", "Release", "android-studio-Rabbit3-linux.tar.gz"), older), "has no file"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := resolve.New(mapFetcher{bodies: map[string]string{listURL: tc.list}})
+			_, err := r.Resolve(t.Context(), resolve.Request{
+				ID: "demo", Source: studioLatest(), IsLatest: true, Arches: []string{"amd64"},
+			})
+			require.ErrorIs(t, err, resolve.ErrListFormat)
+			require.ErrorContains(t, err, tc.wantText)
+			require.ErrorContains(t, err, listURL)
+			require.ErrorContains(t, err, "pin a version")
+			var failed *resolve.Error
+			require.ErrorAs(t, err, &failed)
+			require.False(t, failed.VersionMissing)
+		})
+	}
+}
+
+// TestResolve_JSONListLatestFetchError pins that a list that cannot be fetched
+// is the fetch error.
+func TestResolve_JSONListLatestFetchError(t *testing.T) {
+	t.Parallel()
+	r := resolve.New(mapFetcher{errs: map[string]error{listURL: resolve.ErrNotFound}})
+	_, err := r.Resolve(t.Context(), resolve.Request{ID: "demo", Source: studioLatest(), IsLatest: true, Arches: []string{"amd64"}})
+	require.ErrorIs(t, err, resolve.ErrNotFound)
+	require.NotErrorIs(t, err, resolve.ErrListFormat)
+}
+
+type countingGets struct {
+	mapFetcher
+	gets int
+}
+
+func (f *countingGets) Get(ctx context.Context, url string) ([]byte, error) {
+	f.gets++
+	return f.mapFetcher.Get(ctx, url)
 }

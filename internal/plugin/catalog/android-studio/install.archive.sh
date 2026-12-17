@@ -3,9 +3,9 @@
 #
 # Inputs (env):
 #   PIN            : "<version>-<codename>" (e.g. "2026.1.4.8-quail4-patch1");
-#                    empty = latest (scraped from https://developer.android.com/studio)
-#   CHECKSUM_AMD64 : sha256 of the Linux tarball; empty = use the SHA-256 the
-#                    /studio page lists when it offers the same file, else fail
+#                    empty = the newest stable release in LIST_URL
+#   CHECKSUM_AMD64 : sha256 of the Linux tarball; empty = the one in LIST_URL,
+#                    else fail
 #   CHECKSUM_ARM64 : unused (Android Studio for Linux is x86_64 only)
 set -euo pipefail
 
@@ -16,70 +16,72 @@ if [ "$ARCH" != "amd64" ]; then
   exit 1
 fi
 
-# The /studio page is the only upstream index: it links the current Linux
-# tarball and lists its SHA-256 in the download table. It is fetched even for
-# a pinned version, to reuse the listed checksum when the pin is current.
-STUDIO_HTML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-  https://developer.android.com/studio | tr -d '\n') || STUDIO_HTML=""
+# Every release with its SHA-256, kept by JetBrains: Google has no such list.
+LIST_URL="https://jb.gg/android-studio-releases-list.json"
+
+# stop_at_list <reason>: the list does not give what the build needs.
+stop_at_list() {
+  echo "ERROR: cannot read the Android Studio releases in ${LIST_URL}: $1." >&2
+  echo "       To build without the list, pin a version (\"android-studio=<version>-<codename>\"," >&2
+  echo "       see https://developer.android.com/studio/archive) and set its SHA-256 as" >&2
+  echo "       checksum_amd64 in [plugins.options].android-studio." >&2
+  exit 1
+}
+
+CHECKSUM="${CHECKSUM_AMD64:-}"
+if [ -z "$PIN" ] || [ -z "$CHECKSUM" ]; then
+  LIST=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors "$LIST_URL") ||
+    stop_at_list "the download failed"
+fi
+
+if [ -z "$PIN" ]; then
+  # The same choice as [version.source.latest] in plugin.toml. jq 1.6 exits 0
+  # on an empty input, so the output is checked too.
+  PIN=$(jq -r '
+    def numbers: split(".") | map(tonumber);
+    [.. | objects | select(has("version") and has("channel"))
+      | select(.channel == "Release" or .channel == "Patch")]
+    | if all(.[]; .version | type == "string" and test("^[0-9]+(\\.[0-9]+)*$")) then .
+      else error("a version is not dotted numbers") end
+    | (map(.version | numbers) | max) as $newest
+    | map(select((.version | numbers) == $newest))
+    | if length == 1 then .[0] else error("no single newest stable release") end
+    | .version as $version
+    | [.. | objects | .link | strings
+        | capture("/ide-zips/(?<version>[0-9.]+)/android-studio-(?<codename>[a-z0-9-]+)-linux\\.tar\\.gz$")
+        | select(.version == $version) | .codename][0]
+    | if . then "\($version)-\(.)" else error("no Linux tarball for \($version)") end
+  ' <<<"$LIST") || PIN=""
+  [ -n "$PIN" ] || stop_at_list "no newest stable release found, so its format may have changed"
+fi
 
 # The tarball name carries the release codename, not the version, so both are
 # needed to build the URL (the version-only name 404s). The version has no
 # "-", so the first "-" of the pin separates the two.
-if [ -n "$PIN" ]; then
-  if ! grep -qE '^[0-9.]+-[a-z0-9-]+$' <<<"$PIN"; then
-    echo "ERROR: android-studio pin \"${PIN}\" is not <version>-<codename>." >&2
-    echo "       Pin as \"android-studio=2026.1.4.8-quail4-patch1\": the version and codename" >&2
-    echo "       are the two parts of .../ide-zips/<version>/android-studio-<codename>-linux.tar.gz" >&2
-    echo "       at https://developer.android.com/studio/archive." >&2
-    exit 1
-  fi
-  VERSION="${PIN%%-*}"
-  CODENAME="${PIN#*-}"
-else
-  LATEST=$(printf '%s' "$STUDIO_HTML" |
-    grep -oE 'ide-zips/[0-9.]+/android-studio-[a-z0-9-]+-linux\.tar\.gz' | head -n 1 |
-    sed -n 's#ide-zips/\([0-9.]*\)/android-studio-\([a-z0-9-]*\)-linux\.tar\.gz#\1-\2#p') || true
-  if [ -z "$LATEST" ]; then
-    echo "ERROR: failed to resolve the latest Android Studio Linux tarball from https://developer.android.com/studio." >&2
-    echo "       Pin explicitly in the enable array: \"android-studio=<version>-<codename>\"" >&2
-    echo "       (e.g. \"android-studio=2026.1.4.8-quail4-patch1\"; see https://developer.android.com/studio/archive)." >&2
-    exit 1
-  fi
-  VERSION="${LATEST%%-*}"
-  CODENAME="${LATEST#*-}"
-fi
-TARBALL="android-studio-${CODENAME}-linux.tar.gz"
-
-# Checksum precedence: the user's checksum_amd64, else the SHA-256 the /studio
-# download table lists for this exact file name (only the current release).
-# With neither, stop before the ~1.5 GB download rather than install unverified.
-CHECKSUM="${CHECKSUM_AMD64:-}"
-if [ -z "$CHECKSUM" ]; then
-  CHECKSUM=$(printf '%s' "$STUDIO_HTML" |
-    grep -oE ">${TARBALL//./\\.}</button>[[:space:]]*</td>[[:space:]]*<td>[^<]*</td>[[:space:]]*<td>[0-9a-f]{64}</td>" |
-    head -n 1 | grep -oE '[0-9a-f]{64}') || true
-fi
-URL="https://dl.google.com/android/studio/ide-zips/${VERSION}/${TARBALL}"
-if [ -z "$CHECKSUM" ]; then
-  if [ -z "$STUDIO_HTML" ]; then
-    REASON="could not fetch https://developer.android.com/studio"
-  else
-    REASON="https://developer.android.com/studio lists no SHA-256 for ${TARBALL}: not the current release, or the page layout changed"
-  fi
-  echo "ERROR: cannot verify Android Studio ${VERSION} (${REASON})." >&2
-  if [ -z "$PIN" ]; then
-    echo "       Pin a version (\"android-studio=${VERSION}-${CODENAME}\"), then run \`cocoon lock\`" >&2
-    echo "       and \`cocoon gen\`. If cocoon lock does not list it, set checksum_amd64 in" >&2
-    echo "       [plugins.options].android-studio with the pin; without one it stops matching" >&2
-    echo "       at the next release." >&2
-  else
-    echo "       Run \`cocoon lock\`, which records the SHA-256 of any release, then \`cocoon gen\`." >&2
-    echo "       If it does not list this one, set checksum_amd64 in [plugins.options].android-studio." >&2
-  fi
-  echo "       To get a value: curl -fsSL ${URL} | sha256sum" >&2
-  echo "       That hashes the file the server sends now, unchecked against any published" >&2
-  echo "       value; it only lets later builds notice if the file changes." >&2
+if ! grep -qE '^[0-9.]+-[a-z0-9-]+$' <<<"$PIN"; then
+  echo "ERROR: android-studio pin \"${PIN}\" is not <version>-<codename>." >&2
+  echo "       Pin as \"android-studio=2026.1.4.8-quail4-patch1\": the version and codename" >&2
+  echo "       are the two parts of .../ide-zips/<version>/android-studio-<codename>-linux.tar.gz" >&2
+  echo "       at https://developer.android.com/studio/archive." >&2
   exit 1
+fi
+VERSION="${PIN%%-*}"
+TARBALL="android-studio-${PIN#*-}-linux.tar.gz"
+URL="https://dl.google.com/android/studio/ide-zips/${VERSION}/${TARBALL}"
+
+# Stop before the ~1.5 GB download rather than install unverified.
+if [ -z "$CHECKSUM" ]; then
+  CHECKSUM=$(jq -r --arg path "/ide-zips/${VERSION}/${TARBALL}" \
+    '[.. | objects | select(.link | strings | endswith($path)) | .checksum][0] // "none"' <<<"$LIST") || CHECKSUM=""
+  [ -n "$CHECKSUM" ] || stop_at_list "its format may have changed"
+  if ! grep -qE '^[0-9a-f]{64}$' <<<"$CHECKSUM"; then
+    echo "ERROR: cannot verify Android Studio ${PIN}: ${LIST_URL}" >&2
+    echo "       lists no SHA-256 for ${TARBALL}. Check the version. A release of the last few" >&2
+    echo "       hours may not be listed yet: wait, or set checksum_amd64 in" >&2
+    echo "       [plugins.options].android-studio. The current release's SHA-256 is at" >&2
+    echo "       https://developer.android.com/studio." >&2
+    exit 1
+  fi
 fi
 
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \

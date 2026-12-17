@@ -185,9 +185,23 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ### source なしプラグイン
 
-一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias)、**`android-studio`** (HTML スクレイプのバージョンとリリースのコードネーム)、**`flutter`** (コミットハッシュをキーとするリリース)、**`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。`latest` (または未 pin) のとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"flutter=3.44.1"`)。その後 `cocoon lock` が pin を記録する。
+一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias)、**`flutter`** (コミットハッシュをキーとするリリース)、**`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。`latest` (または未 pin) のとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"flutter=3.44.1"`)。その後 `cocoon lock` が pin を記録する。
 
 `zig` で `master` の開発ビルドを使うには、`"zig"` か `"zig=latest"` と書く。`"zig=master"` では `cocoon lock` が止まる。このビルドと checksum は毎日変わるため。Zig 0.5.0 以前も、arm64 のビルドが無いので止まる。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書く。
+
+### 上流につながらないときの lock
+
+`cocoon.lock` にもうあるプラグインは、上流に聞き直さない。上流につながらなくても、`--upgrade` などを付けない `cocoon lock`、`cocoon gen`、lock を使ったビルドは動く。つながらないマシンで初めて lock するには、つながるマシンで `cocoon lock` を実行し、`cocoon.lock` を共有する。または、`[plugins].enable` に版を、`[plugins.options]` にその checksum を書く。そのプラグインについて `cocoon lock` は何も聞かなくなる:
+
+```toml
+[plugins]
+enable = ["android-studio=<version>-<codename>"]
+
+[plugins.options]
+android-studio = { checksum_amd64 = "<64-hex>" }
+```
+
+両方のアーキテクチャに入るプラグインでは `checksum_arm64` も要る。checksum を書けないプラグインは [`[plugins.options]`](configuration.ja.md#pluginsoptions) を参照。
 
 ### 例
 
