@@ -180,6 +180,9 @@ func (s *VersionSource) usesArch() bool {
 func hasArch(tmpl string) bool { return strings.Contains(tmpl, "${arch}") }
 
 func (l *LatestSpec) validate(a *config.Accumulator) {
+	if l.DateField != "" && l.Type != LatestJSONList {
+		a.AddCode("err_pval_latest_date_field_type", nil, "date_field")
+	}
 	switch l.Type {
 	case LatestGitHubRelease:
 		if l.Repo == "" {

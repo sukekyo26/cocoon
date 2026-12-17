@@ -106,6 +106,7 @@ func TestLock_MinReleaseAge(t *testing.T) {
 		{"upgrade, took it back and no date", demoTextTOML, "latest 2.1.0", nil, "", false, "demo: cannot tell when"},
 		{"from a pin, the pin is newer", demoPluginTOML, "=1.9.5 1.9.5", []string{"1.9.0"}, "1.9.5", true, "Kept demo 1.9.5"},
 		{"from a pin, the pin is older", demoPluginTOML, "=1.8.0 1.8.0", []string{"1.9.0"}, "1.9.0", false, "Locked demo 1.9.0"},
+		{"from a pin of a prerelease", demoPluginTOML, "=1.9.0-rc1 1.9.0-rc1", []string{"1.8.0"}, "1.8.0", false, "Locked demo 1.8.0"},
 		{"from a pin, none old enough", demoPluginTOML, "=1.9.5 1.9.5", nil, "", false, "demo: no version published"},
 		{"from a pin, no date", demoTextTOML, "=1.9.5 1.9.5", nil, "", false, "demo: cannot tell when"},
 	}
@@ -228,6 +229,55 @@ func TestLock_MinReleaseAgeLeavesTheRest(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, calls, f.calls)
 	})
+}
+
+// TestLock_MinReleaseAgeAndroidStudio pins, for the embedded plugin, that
+// --upgrade compares versions with a codename by their numbers: it keeps one
+// newer than the version that is old enough, and not one the upstream took back.
+//
+//nolint:paralleltest // mutates defaultFetcher and clock globals + cwd/HOME.
+func TestLock_MinReleaseAgeAndroidStudio(t *testing.T) {
+	swapClock(t)
+	t.Setenv("WORKSPACE_LANG", "en")
+	studio := func(version, codename, date string) string {
+		return `{"version":"` + version + `","channel":"Patch","date":"` + date + `","download":[{"link":"https://h.test/ide-zips/` +
+			version + "/android-studio-" + codename + `-linux.tar.gz","checksum":"` + hexA + `"}]}`
+	}
+	list := func(releases ...string) *countingFetcher {
+		return &countingFetcher{bodies: map[string]string{
+			jsonListPlugins[1].list: `{"content":{"item":[` + strings.Join(releases, ",") + "]}}",
+		}}
+	}
+	newest := studio("2026.2.3.6", "rabbit3", "December 15, 2026")
+	patch11 := studio("2026.2.2.11", "rabbit2-patch3", "December 14, 2026")
+	patch9 := studio("2026.2.2.9", "rabbit2-patch1", "November 5, 2026")
+	for _, tc := range []struct {
+		name          string
+		before, after *countingFetcher
+		want, message string
+	}{
+		{"the locked one is newer", list(patch11), list(newest, patch11, patch9), "2026.2.2.11-rabbit2-patch3", "Kept android-studio 2026.2.2.11-rabbit2-patch3"},
+		{"taken back", list(newest), list(patch11, patch9), "2026.2.2.9-rabbit2-patch1", "Locked android-studio 2026.2.2.9-rabbit2-patch1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lockPath := seedProject(t, `"android-studio"`, nil)
+			swapFetcher(t, tc.before)
+			_, err := runLockCmd(t)
+			require.NoError(t, err)
+			toml, err := os.ReadFile("workspace.toml")
+			require.NoError(t, err)
+			//nolint:gosec // test path under t.TempDir
+			require.NoError(t, os.WriteFile("workspace.toml", append(toml, minAgeTOML...), 0o600))
+			swapFetcher(t, tc.after)
+			out, err := runLockCmd(t, "--upgrade")
+			require.NoError(t, err)
+			require.Contains(t, out, tc.message)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, l.Plugins[0].Version)
+			require.Equal(t, 1, tc.after.calls)
+		})
+	}
 }
 
 // TestLock_MinReleaseAgeManualChecksums pins that the dates of all files count

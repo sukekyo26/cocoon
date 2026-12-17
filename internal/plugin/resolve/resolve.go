@@ -315,7 +315,8 @@ func (r *Resolver) resolveLatest(ctx context.Context, src *plugin.VersionSource)
 	case plugin.LatestTab:
 		return r.latestTab(ctx, l)
 	case plugin.LatestJSONList:
-		return r.latestJSONList(ctx, src)
+		rel, _, err := r.latestJSONList(ctx, src)
+		return rel.Version, err
 	default:
 		return "", fmt.Errorf("%q: %w", l.Type, ErrUnknownLatestType)
 	}
@@ -424,49 +425,99 @@ const latestFix = "update cocoon, or pin a version and write its checksum in [pl
 
 var rxDottedNumbers = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
 
-// latestJSONList never falls back to an older version: the newest one must be
-// readable, or a change of the list would go unnoticed.
-func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource) (string, error) {
+// latestJSONList returns the newest release of the list with its date, and how
+// to find an older one there. It never falls back to an older version by itself:
+// the newest one must be readable, or a change of the list would go unnoticed.
+func (r *Resolver) latestJSONList(ctx context.Context, src *plugin.VersionSource) (Release, olderFunc, error) {
 	l, listURL := src.Latest, src.Checksum.ManifestURL
+	none := Release{Version: "", Published: time.Time{}}
 	doc, err := r.jsonList(ctx, listURL, latestFix)
 	if err != nil {
-		return "", err
+		return none, nil, err
 	}
 	unexpected := func(format string, args ...any) error {
 		return fmt.Errorf("%w: %s %s: %s", ErrListFormat, listURL, fmt.Sprintf(format, args...), latestFix)
 	}
 	var newest map[string]any
-	var version string
+	var number string
 	tied := false
-	for _, entry := range listedReleases(doc, l) {
+	entries := listedReleases(doc, l)
+	for _, entry := range entries {
 		v, _ := entry[l.VersionField].(string) //nolint:errcheck // "" fails the match
 		if !rxDottedNumbers.MatchString(v) {
-			return "", unexpected("has the version %v, which is not dotted numbers", entry[l.VersionField])
+			return none, nil, unexpected("has the version %v, which is not dotted numbers", entry[l.VersionField])
 		}
 		order := 1
 		if newest != nil {
-			order = release.Compare(v, version)
+			order = release.Compare(v, number)
 		}
 		if order > 0 {
-			newest, version = entry, v
+			newest, number = entry, v
 		}
 		tied = order == 0 || (tied && order < 0)
 	}
 	if newest == nil {
-		return "", unexpected("has no release with %q in %q", l.ChannelField, l.Channels)
+		return none, nil, unexpected("has no release with %q in %q", l.ChannelField, l.Channels)
 	}
 	if tied {
-		return "", unexpected("has version %s more than once", version)
+		return none, nil, unexpected("has version %s more than once", number)
 	}
-	assetPath := src.Checksum.AssetPaths[0]
-	codename, ok := findCodename(newest, src.Checksum.AssetField, assetPattern(assetPath, version))
+	version, ok := listedVersion(src, newest, number)
 	if !ok {
-		return "", unexpected("has no file %q for version %s", assetPath, version)
+		return none, nil, unexpected("has no file %q for version %s", src.Checksum.AssetPaths[0], number)
 	}
+	older := func(_ context.Context, _ string, cutoff time.Time) (string, error) {
+		return olderListedEntry(src, entries, number, cutoff), nil
+	}
+	return Release{Version: version, Published: listedDate(newest, l)}, older, nil
+}
+
+// olderListedEntry finds the highest version of entries below the number latest
+// published by cutoff, or "". One listed twice, or without a file, is left out.
+func olderListedEntry(src *plugin.VersionSource, entries []map[string]any, latest string, cutoff time.Time) string {
+	versions := map[string]string{} // by number, "" for one to leave out
+	candidates := make([]Release, 0, len(entries))
+	for _, entry := range entries {
+		number, _ := entry[src.Latest.VersionField].(string) //nolint:errcheck // latestJSONList checked it
+		_, twice := versions[number]
+		version, ok := listedVersion(src, entry, number)
+		if twice || !ok {
+			versions[number] = ""
+			continue
+		}
+		versions[number] = version
+		candidates = append(candidates, Release{Version: number, Published: listedDate(entry, src.Latest)})
+	}
+	candidates = slices.DeleteFunc(candidates, func(c Release) bool { return versions[c.Version] == "" })
+	return versions[highestBelow(candidates, latest, cutoff)]
+}
+
+// listedVersion returns the version that names the file of entry: its number,
+// with the codename of the file when asset_paths has one. It is not ok when entry
+// has no such file.
+func listedVersion(src *plugin.VersionSource, entry map[string]any, number string) (version string, ok bool) {
+	codename, ok := findCodename(entry, src.Checksum.AssetField, assetPattern(src.Checksum.AssetPaths[0], number))
 	if codename == "" {
-		return version, nil
+		return number, ok
 	}
-	return version + "-" + codename, nil
+	return number + "-" + codename, ok
+}
+
+// listedDate returns when entry was published, the zero time when the list does
+// not tell.
+func listedDate(entry map[string]any, l plugin.LatestSpec) time.Time {
+	date, _ := entry[l.DateField].(string) //nolint:errcheck // "" is no date
+	return endOfDay("January 2, 2006", date)
+}
+
+// endOfDay is the last moment, in UTC, of the day text, as a day has no time and
+// must not count too early, or the zero time when text is not of layout.
+func endOfDay(layout, text string) time.Time {
+	day, err := time.Parse(layout, strings.TrimSpace(text))
+	if err != nil {
+		return time.Time{}
+	}
+	return day.AddDate(0, 0, 1).Add(-time.Nanosecond)
 }
 
 // listedReleases returns the objects under node that have both fields of l, with
@@ -769,10 +820,7 @@ func parseTab(body []byte, ltsOnly bool) []Release {
 		}
 		row := Release{Version: strings.TrimPrefix(strings.TrimSpace(cols[0]), "v"), Published: time.Time{}}
 		if len(cols) > 1 {
-			if day, err := time.Parse(time.DateOnly, strings.TrimSpace(cols[1])); err == nil {
-				// A day has no time: count from its end, so never too early.
-				row.Published = day.AddDate(0, 0, 1)
-			}
+			row.Published = endOfDay(time.DateOnly, cols[1])
 		}
 		rows = append(rows, row)
 	}

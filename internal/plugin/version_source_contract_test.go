@@ -62,9 +62,9 @@ func TestCatalog_VersionSourceCoverage(t *testing.T) {
 					"version_capable plugin %q must declare [version.source.latest] or be in noLatestPlugins, not both", id)
 				if src := p.Version.Source; src.ResolvesLatest() {
 					dated := src.Latest.Type == plugin.LatestGitHubRelease || src.Latest.Type == plugin.LatestTab ||
-						src.Releases != (plugin.ReleasesSpec{})
+						src.Releases != (plugin.ReleasesSpec{}) || src.Latest.DateField != ""
 					require.Truef(t, dated,
-						"plugin %q must tell when a version was published: add [version.source.releases]", id)
+						"plugin %q must tell when a version was published: add [version.source.releases], or date_field to a json-list latest", id)
 				}
 				// p.Validate covers the source schema (kinds, https URLs, arch map).
 				require.NoErrorf(t, p.Validate(path), "%s [version.source] is invalid", id)

@@ -613,7 +613,8 @@ What it does not cover:
 - Dates are what the upstream says. For GitHub releases, `go` and `dart`, a file replaced
   after the release counts as new. `kubectl`, `terraform`, `session-manager-plugin` and
   `cocoon` are downloaded from elsewhere, and only their GitHub release is checked,
-  so a file replaced there is not noticed.
+  so a file replaced there is not noticed. Nor is a changed entry in the list
+  `android-studio` reads its versions, dates and checksums from.
 
 ---
 

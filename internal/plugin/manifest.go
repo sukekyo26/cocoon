@@ -262,6 +262,9 @@ type LatestSpec struct {
 	VersionField string   `toml:"version_field,omitempty"`
 	ChannelField string   `toml:"channel_field,omitempty"`
 	Channels     []string `toml:"channels,omitempty"`
+	// DateField is the day a release of a LatestJSONList was published, such as
+	// "December 7, 2026". It is read only under [lockfile].min_release_age_days.
+	DateField string `toml:"date_field,omitempty"`
 }
 
 // ReleasesSpec mirrors [version.source.releases]: where to read which versions

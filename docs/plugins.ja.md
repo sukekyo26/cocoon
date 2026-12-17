@@ -359,7 +359,9 @@ versioned プラグインは次の契約を守る:
     持つオブジェクトのうち、channel が `channels` にある中で番号がいちばん大きい版を選び、
     コードネームは `asset_paths` に合うファイルの名前から取る。このとき `asset_paths` は、
     `${arch}` を含まないもの 1 つだけにする。その版を読めなければ、古い版を lock せずに
-    `cocoon lock` が止まる。
+    `cocoon lock` が止まる。版の公開日を `December 7, 2026` の形で持つ欄の名前を
+    `date_field` に書けば、
+    [`min_release_age_days`](configuration.ja.md#min_release_age_days) も使える。
     `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを
     lock する。
     `latest.type` が `text` か `json-field` なら、`[version.source.releases]` の

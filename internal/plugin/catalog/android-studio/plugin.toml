@@ -58,6 +58,7 @@ type = "json-list"
 version_field = "version"
 channel_field = "channel"
 channels = ["Release", "Patch"]
+date_field = "date"
 
 # Google lists the SHA-256 of the current release only; this list, which
 # JetBrains keeps for plugin authors, has every release. Its links name another

@@ -382,7 +382,9 @@ A versioned plugin agrees to:
     channel is in `channels`, and the codename from the file that matches
     `asset_paths`, which must then be a single entry without `${arch}`.
     `cocoon lock` stops when that version cannot be read, rather than lock an
-    older one.
+    older one. With `date_field`, the field that has the day each version was
+    published, such as `December 7, 2026`,
+    [`min_release_age_days`](configuration.md#min_release_age_days) works too.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.
     When `latest.type` is `text` or `json-field`, add

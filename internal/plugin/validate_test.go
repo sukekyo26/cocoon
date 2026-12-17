@@ -1750,6 +1750,7 @@ func TestValidate_JSONListLatest(t *testing.T) {
 				"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n", pathsAt, "err_pval_latest_list_asset_paths",
 		},
 		{"no_asset_paths", version + channel + channels + list, pathsAt, "err_pval_field_required"},
+		{"date_field", version + channel + channels + "date_field = \"date\"\n" + list + onePath, "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1757,6 +1758,17 @@ func TestValidate_JSONListLatest(t *testing.T) {
 			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
 		})
 	}
+}
+
+// TestValidate_DateFieldNeedsJSONList pins that the other types, which would
+// ignore date_field, reject it.
+func TestValidate_DateFieldNeedsJSONList(t *testing.T) {
+	t.Parallel()
+	src := plugin.VersionSource{
+		Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v", DateField: "date"},
+		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
+	}
+	require.ErrorContains(t, versionSourcePlugin(true, "", &src).Validate("test/plugin.toml"), `is only for latest.type = "json-list"`)
 }
 
 // TestValidate_SharedChecksum pins where [version].shared_checksum may be
