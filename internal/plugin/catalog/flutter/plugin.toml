@@ -40,13 +40,17 @@ FLUTTER_ROOT = "/usr/local/flutter"
 
 [version]
 version_capable = true
-# The install script verifies against the sha256 that releases_linux.json lists
-# for the release when no checksum_amd64 is set, and fails if it lists none.
-upstream_checksum = true
 
-# No [version.source]: Flutter's releases_linux.json exposes the stable release
-# as a commit hash, and the human version (e.g. "3.44.1") lives in a releases[]
-# array element matched by that hash — not a simple dotted field cocoon can
-# resolve. Flutter is therefore sourceless: `cocoon lock` skips "latest" for it
-# (install.archive.sh resolves the latest stable from an empty $PIN at gen time,
-# non-reproducibly); pin a version (`"flutter=3.44.1"`) for a reproducible build.
+# No [version.source.latest]: Flutter's releases_linux.json exposes the stable
+# release as a commit hash, and the human version (e.g. "3.44.1") lives in a
+# releases[] array element matched by that hash — not a simple dotted field
+# cocoon can resolve. So `cocoon lock` skips "latest" (install.archive.sh
+# resolves the latest stable from an empty $PIN at gen time, non-reproducibly);
+# pin a version (`"flutter=3.44.1"`) for a reproducible build.
+[version.source.checksum]
+type = "json-list"
+manifest_url = "https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json"
+# The channel is part of the path: beta and dev list some of the same versions.
+asset_paths = ["stable/linux/flutter_linux_${version}-stable.tar.xz"]
+asset_field = "archive"
+checksum_field = "sha256"

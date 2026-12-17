@@ -92,7 +92,7 @@ func TestPluginContracts(t *testing.T) {
 	specs := []spec{
 		{
 			id: "android-studio", name: "Android Studio",
-			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "config",
+			requiresRoot: true, versionCapable: true, firstVolume: "config",
 			mustContain: []string{
 				"developer.android.com/studio", "dl.google.com/android/studio/ide-zips",
 				"-linux.tar.gz", "sha256sum -c -", "CHECKSUM_AMD64",
@@ -257,7 +257,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id: "flutter", name: "Flutter",
-			requiresRoot: true, versionCapable: true, upstreamChecksum: true, firstVolume: "pub-cache",
+			requiresRoot: true, versionCapable: true, firstVolume: "pub-cache",
 			mustContain: []string{
 				"flutter_infra_release", "FLUTTER_ROOT", "sha256sum -c -",
 				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
@@ -485,7 +485,7 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id:           "zig", // metadata.name not asserted (kept loose to mirror old test).
-			requiresRoot: true, versionCapable: true, upstreamChecksum: true,
+			requiresRoot: true, versionCapable: true,
 			mustContain:    []string{"ziglang.org", "retry 3", "sha256sum -c -", ".shasum", `packages = ["jq", "xz-utils"]`},
 			mustNotContain: noPlaceholders,
 		},

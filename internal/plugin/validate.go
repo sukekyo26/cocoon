@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -141,7 +142,8 @@ func (s *VersionSource) usesArch() bool {
 	return strings.Contains(s.Latest.URL, "${arch}") ||
 		strings.Contains(s.Checksum.AssetURL, "${arch}") ||
 		strings.Contains(s.Checksum.ManifestURL, "${arch}") ||
-		strings.Contains(s.Checksum.AssetName, "${arch}")
+		strings.Contains(s.Checksum.AssetName, "${arch}") ||
+		slices.ContainsFunc(s.Checksum.AssetPaths, func(p string) bool { return strings.Contains(p, "${arch}") })
 }
 
 func (l *LatestSpec) validate(a *config.Accumulator) {
@@ -177,11 +179,15 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 		c.validateAssetName(a)
 	case ChecksumDownload:
 		validateSourceURL(a, c.AssetURL, "asset_url")
+	case ChecksumJSONList:
+		c.validateJSONList(a)
 	case "":
 		a.AddCode("err_pval_checksum_type_required", nil, "type")
 	default:
 		a.AddCode("err_pval_checksum_type_oneof",
-			[]any{c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile, ChecksumGitHubAsset, ChecksumDownload}, "type")
+			[]any{
+				c.Type, ChecksumNone, ChecksumSidecar, ChecksumShasumsFile, ChecksumGitHubAsset, ChecksumDownload, ChecksumJSONList,
+			}, "type")
 	}
 	if c.Type != "" && c.Type != ChecksumNone && verify == VerifyPGP {
 		a.AddCode("err_pval_checksum_none_for_pgp", nil, "type")
@@ -198,13 +204,36 @@ func (c *ChecksumSpec) validateAssetName(a *config.Accumulator) {
 	validateTemplatePlaceholders(a, c.AssetName, "asset_name")
 }
 
+func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
+	validateSourceURL(a, c.ManifestURL, "manifest_url")
+	if len(c.AssetPaths) == 0 {
+		a.AddCode("err_pval_field_required", nil, "asset_paths")
+	}
+	for i, p := range c.AssetPaths {
+		at := a.At("asset_paths")
+		if p == "" {
+			at.AddCode("err_pval_field_required", nil, strconv.Itoa(i))
+			continue
+		}
+		validateTemplatePlaceholders(at, p, strconv.Itoa(i), "${version_before_dash}", "${version_after_dash}")
+	}
+	if c.AssetField == "" {
+		a.AddCode("err_pval_field_required", nil, "asset_field")
+	}
+	if c.ChecksumField == "" {
+		a.AddCode("err_pval_field_required", nil, "checksum_field")
+	}
+}
+
 // validateTemplatePlaceholders rejects any ${...} the resolver does not expand
-// (only ${version} / ${arch}) in a template-expanded field, so a typo fails at
-// plugin.toml load instead of with a confusing lock-time fetch / not-found.
-func validateTemplatePlaceholders(a *config.Accumulator, raw, field string) {
+// (only ${version} / ${arch}, and extra where the field takes more) in a
+// template-expanded field, so a typo fails at plugin.toml load instead of with
+// a confusing lock-time fetch / not-found.
+func validateTemplatePlaceholders(a *config.Accumulator, raw, field string, extra ...string) {
+	known := append([]string{"${version}", "${arch}"}, extra...)
 	for _, ph := range rxTemplatePlaceholder.FindAllString(raw, -1) {
-		if ph != "${version}" && ph != "${arch}" {
-			a.AddCode("err_pval_unknown_placeholder", []any{ph}, field)
+		if !slices.Contains(known, ph) {
+			a.AddCode("err_pval_unknown_placeholder", []any{ph, strings.Join(known, ", ")}, field)
 		}
 	}
 }

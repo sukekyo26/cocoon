@@ -186,6 +186,8 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias)、**`android-studio`** (HTML スクレイプのバージョンとリリースのコードネーム)、**`flutter`** (コミットハッシュをキーとするリリース)、**`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。`latest` (または未 pin) のとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"flutter=3.44.1"`)。その後 `cocoon lock` が pin を記録する。
 
+`zig` で `master` の開発ビルドを使うには、`"zig"` か `"zig=latest"` と書く。`"zig=master"` では `cocoon lock` が止まる。このビルドと checksum は毎日変わるため。Zig 0.5.0 以前も、arm64 のビルドが無いので止まる。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書く。
+
 ### 例
 
 ```console

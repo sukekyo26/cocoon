@@ -34,6 +34,11 @@ var (
 	// ErrBadChecksum is returned when a fetched checksum is not 64 hex chars
 	// (e.g. a CDN served HTML on a 200) — fail loud, never lock garbage.
 	ErrBadChecksum = errors.New("resolve: fetched value is not a 64-char hex sha256")
+	// ErrNotListed is returned when a json-list has no entry for the version and
+	// arch, which does not mean "no checksum": the version may not exist.
+	ErrNotListed = errors.New("resolve: version not listed upstream")
+	// ErrListFormat is returned when a json-list cannot be read as declared.
+	ErrListFormat = errors.New("resolve: upstream list has an unexpected format")
 	// ErrEmptyVersion is returned when the upstream yields no version string.
 	ErrEmptyVersion = errors.New("resolve: upstream returned an empty version")
 )
@@ -342,6 +347,8 @@ func (r *Resolver) resolveChecksum(
 		sum, err = r.checksumSidecar(ctx, src.Checksum, version, archToken)
 	case plugin.ChecksumShasumsFile:
 		sum, err = r.checksumShasums(ctx, src.Checksum, version, archToken)
+	case plugin.ChecksumJSONList:
+		sum, err = r.checksumJSONList(ctx, src.Checksum, version, archToken)
 	case plugin.ChecksumGitHubAsset:
 		return r.githubAsset(ctx, src, version, archToken)
 	case plugin.ChecksumDownload:
@@ -423,10 +430,79 @@ func (r *Resolver) checksumShasums(
 	return "", fmt.Errorf("%q: %w", want, ErrChecksumNotFound)
 }
 
-// expand substitutes the ${version} / ${arch} placeholders literally (no
-// shell), so a malformed template cannot inject anything beyond a 404.
+func (r *Resolver) checksumJSONList(
+	ctx context.Context, c plugin.ChecksumSpec, version, arch string,
+) (string, error) {
+	body, err := r.get(ctx, c.ManifestURL)
+	if err != nil {
+		return "", err
+	}
+	const fix = "update cocoon, or write the checksum in [plugins.options]"
+	var doc any
+	if err = json.Unmarshal(body, &doc); err != nil {
+		return "", fmt.Errorf("%w: %s: %w: %s", ErrListFormat, c.ManifestURL, err, fix)
+	}
+	paths := make([]string, 0, len(c.AssetPaths))
+	for _, p := range c.AssetPaths {
+		paths = append(paths, expand(p, version, arch))
+	}
+	entry, hasField := findEntry(doc, c.AssetField, paths)
+	if !hasField {
+		return "", fmt.Errorf("%w: %s has no %q: %s", ErrListFormat, c.ManifestURL, c.AssetField, fix)
+	}
+	if entry == nil {
+		return "", fmt.Errorf(
+			"%w: %s has no %q for %s: check the version in [plugins].enable, or write the checksum in [plugins.options]",
+			ErrNotListed, c.ManifestURL, version, arch)
+	}
+	listed, _ := entry[c.ChecksumField].(string) //nolint:errcheck // "" fails validateHash
+	sum, err := validateHash(listed)
+	if err != nil {
+		return "", fmt.Errorf("%w: %s, %q of %q: %w: %s",
+			ErrListFormat, c.ManifestURL, c.ChecksumField, version, err, fix)
+	}
+	return sum, nil
+}
+
+// findEntry returns the first object under node whose string field is, or ends
+// in "/" and, one of paths, or nil. The first wins because Flutter lists a
+// release it rebuilt twice, newest first. hasField reports whether any object
+// seen has the field, which tells a missing version from a changed format.
+func findEntry(node any, field string, paths []string) (entry map[string]any, hasField bool) {
+	var children []any
+	switch n := node.(type) {
+	case map[string]any:
+		if v, ok := n[field].(string); ok {
+			hasField = true
+			if slices.ContainsFunc(paths, func(p string) bool { return v == p || strings.HasSuffix(v, "/"+p) }) {
+				return n, true
+			}
+		}
+		for _, k := range slices.Sorted(maps.Keys(n)) {
+			children = append(children, n[k])
+		}
+	case []any:
+		children = n
+	}
+	for _, child := range children {
+		found, has := findEntry(child, field, paths)
+		if found != nil {
+			return found, true
+		}
+		hasField = hasField || has
+	}
+	return nil, hasField
+}
+
+// expand substitutes the placeholders literally (no shell), so a malformed
+// template cannot inject anything beyond a 404. ${version_after_dash} is empty
+// for a version without a "-".
 func expand(tmpl, version, arch string) string {
-	return strings.NewReplacer("${version}", version, "${arch}", arch).Replace(tmpl)
+	before, after, _ := strings.Cut(version, "-")
+	return strings.NewReplacer(
+		"${version}", version, "${arch}", arch,
+		"${version_before_dash}", before, "${version_after_dash}", after,
+	).Replace(tmpl)
 }
 
 func stripPrefix(v, prefix string) string {

@@ -1581,23 +1581,75 @@ func TestValidate_GitHubAssetChecksum(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
-			path := dir + "/plugin.toml"
-			require.NoError(t, os.WriteFile(path, []byte(head+tc.body), 0o600))
-			require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
-			_, err := plugin.Load(path)
-			if tc.wantCode == "" {
-				require.NoError(t, err)
-				return
-			}
-			var ve *config.ValidationError
-			require.ErrorAs(t, err, &ve)
-			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
-			require.Equal(t, tc.wantCode, ve.Errors[0].Code)
-			require.Equal(t, tc.wantLoc, ve.Errors[0].LocString())
-			for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
-				require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
-			}
+			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
+		})
+	}
+}
+
+// requireLoads loads toml as a plugin with one archive method and checks that
+// it is accepted (wantCode ""), or rejected with that one mistake at wantLoc.
+func requireLoads(t *testing.T, toml, wantLoc, wantCode string) {
+	t.Helper()
+	dir := t.TempDir()
+	path := dir + "/plugin.toml"
+	require.NoError(t, os.WriteFile(path, []byte(toml), 0o600))
+	require.NoError(t, os.WriteFile(dir+"/install.archive.sh", []byte("#!/usr/bin/env bash\n"), 0o600))
+	_, err := plugin.Load(path)
+	if wantCode == "" {
+		require.NoError(t, err)
+		return
+	}
+	var ve *config.ValidationError
+	require.ErrorAs(t, err, &ve)
+	require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+	require.Equal(t, wantCode, ve.Errors[0].Code)
+	require.Equal(t, wantLoc, ve.Errors[0].LocString())
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		require.NotContains(t, ve.Errors[0].Localize(i18n.New(lang)), "%!")
+	}
+}
+
+// TestValidate_JSONListChecksum pins what checksum.type = "json-list" needs, and
+// that only its asset_paths take the placeholders for the parts of the version.
+func TestValidate_JSONListChecksum(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\n[version.source.checksum]\ntype = \"json-list\"\n"
+	const (
+		url    = "manifest_url = \"https://example.com/list.json\"\n"
+		paths  = "asset_paths = [\"x-${version}.tgz\"]\n"
+		file   = "asset_field = \"file\"\n"
+		sum    = "checksum_field = \"sum\"\n"
+		arches = "[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+		at     = "version.source.checksum."
+	)
+	cases := []struct {
+		name, body, wantLoc, wantCode string
+	}{
+		{"ok", url + paths + file + sum, "", ""},
+		{
+			"every_placeholder",
+			url + "asset_paths = [\"a\", \"${version}/${arch}/${version_before_dash}/${version_after_dash}\"]\n" + file + sum + arches, "", "",
+		},
+		{"no_manifest_url", paths + file + sum, at + "manifest_url", "err_pval_field_required"},
+		{"insecure_manifest_url", "manifest_url = \"http://example.com/x\"\n" + paths + file + sum, at + "manifest_url", "err_pval_field_https"},
+		{
+			"version_part_in_manifest_url",
+			"manifest_url = \"https://example.com/${version_before_dash}\"\n" + paths + file + sum, at + "manifest_url", "err_pval_unknown_placeholder",
+		},
+		{"no_asset_paths", url + file + sum, at + "asset_paths", "err_pval_field_required"},
+		{"empty_asset_paths", url + "asset_paths = []\n" + file + sum, at + "asset_paths", "err_pval_field_required"},
+		{"blank_asset_path", url + "asset_paths = [\"x\", \"\"]\n" + file + sum, at + "asset_paths.1", "err_pval_field_required"},
+		{"unknown_placeholder", url + "asset_paths = [\"x\", \"${pin}\"]\n" + file + sum, at + "asset_paths.1", "err_pval_unknown_placeholder"},
+		{"no_asset_field", url + paths + sum, at + "asset_field", "err_pval_field_required"},
+		{"no_checksum_field", url + paths + file, at + "checksum_field", "err_pval_field_required"},
+		{"arch_table_missing", url + "asset_paths = [\"x-${arch}\"]\n" + file + sum, "version.source.arch", "err_pval_arch_required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
 		})
 	}
 }

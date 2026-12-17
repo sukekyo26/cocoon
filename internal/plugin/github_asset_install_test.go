@@ -75,3 +75,62 @@ func TestChecksumSourceNamesTheInstalledFile(t *testing.T) {
 	require.NotZero(t, checked[plugin.ChecksumGitHubAsset])
 	require.NotZero(t, checked[plugin.ChecksumDownload])
 }
+
+// TestJSONListNamesTheInstalledFile is TestChecksumSourceNamesTheInstalledFile
+// for a json-list plugin, whose script may ask the upstream before the download:
+// the fake curl answers that with listBody and stops at the first "-o".
+//
+//nolint:paralleltest // stubtest.Write refuses parallel tests
+func TestJSONListNamesTheInstalledFile(t *testing.T) {
+	const version = "1.2.3-code"
+	listBody := map[string]string{
+		"android-studio": "",
+		"flutter":        "",
+		"zig": `{"` + version + `":{"x86_64-linux":{"tarball":"https://h.test/download/` + version + `/zig-x86_64-linux-` + version + `.tar.xz"},` +
+			`"aarch64-linux":{"tarball":"https://h.test/download/` + version + `/zig-aarch64-linux-` + version + `.tar.xz"}}}`,
+	}
+	catalog := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	entries, err := os.ReadDir(catalog)
+	require.NoError(t, err)
+	checked := 0
+	for _, e := range entries {
+		data, err := os.ReadFile(filepath.Join(catalog, e.Name(), "plugin.toml"))
+		require.NoError(t, err)
+		var p plugin.Plugin
+		require.NoError(t, toml.Unmarshal(data, &p))
+		src := p.Version.Source
+		if src == nil || src.Checksum.Type != plugin.ChecksumJSONList {
+			continue
+		}
+		checked++
+		body, ok := listBody[e.Name()]
+		require.True(t, ok, "add %s to listBody", e.Name())
+		for _, arch := range p.ChecksumArches() {
+			t.Run(e.Name()+"/"+arch, func(t *testing.T) {
+				bin, home := t.TempDir(), t.TempDir()
+				urls := filepath.Join(home, "urls")
+				stubtest.Write(t, bin, map[string]string{
+					"dpkg": "#!/bin/sh\necho " + arch + "\n",
+					"curl": "#!/bin/sh\nurl= out=\nfor a; do case \"$a\" in https://*) url=$a ;; -o) out=1 ;; esac; done\n" +
+						"[ -n \"$out\" ] || { printf '%s' \"$LIST\"; exit 0; }\necho \"$url\" >\"$URLS\"\nexit 1\n",
+				})
+				//nolint:gosec // repo-internal script
+				cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(catalog, e.Name(), "install."+p.Install.DefaultMethod+".sh"))
+				cmd.Dir = home
+				sum := strings.Repeat("a", 64)
+				cmd.Env = []string{
+					"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "URLS=" + urls, "LIST=" + body, "PIN=" + version,
+					"CHECKSUM_AMD64=" + sum, "CHECKSUM_ARM64=" + sum,
+				}
+				out, err := cmd.CombinedOutput()
+				require.Error(t, err, "the fake curl must stop the script; output:\n%s", out)
+				got, err := os.ReadFile(urls)
+				require.NoError(t, err, "nothing was downloaded; output:\n%s", out)
+				want := strings.NewReplacer("${version}", version, "${arch}", src.Arch[arch],
+					"${version_before_dash}", "1.2.3", "${version_after_dash}", "code").Replace(src.Checksum.AssetPaths[0])
+				require.True(t, strings.HasSuffix(string(got), "/"+want+"\n"), "downloads %s, want .../%s", got, want)
+			})
+		}
+	}
+	require.Equal(t, len(listBody), checked)
+}

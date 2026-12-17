@@ -24,6 +24,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   `cocoon lock` leaves it unverified with a warning. On `latest`, `cocoon lock`
   still skips the plugin.
 
+- Add the SHA-256 of `android-studio`, `flutter` and `zig` to what `cocoon lock`
+  records, when you pin a version. It comes from the list of releases that
+  JetBrains, Flutter and Zig publish, so an `android-studio` pin keeps building
+  after a newer release ships. A version the list does not have stops
+  `cocoon lock`. On `latest`, `cocoon lock` still skips these plugins.
+
 - Add the checksum type `github-asset` to `plugin.toml`, for a plugin released on
   GitHub without a checksum file. A `plugin.toml` that uses it is rejected by an
   older cocoon.
@@ -33,6 +39,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   `[version.source.latest]` may now be left out of a source with a checksum. An
   older cocoon rejects a `plugin.toml` that does either.
 
+- Add the checksum type `json-list` to `plugin.toml`, for an upstream that lists
+  its releases and their SHA-256 in one JSON document. A `plugin.toml` that uses
+  it is rejected by an older cocoon.
+
 ### Changed
 
 - **BREAKING**: Change `cocoon.lock` to `lock_version = 2`. An older cocoon cannot
@@ -40,8 +50,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   version still reads a `lock_version = 1` lock, and `cocoon lock` rewrites it as 2.
 
 - **BREAKING**: Change `cocoon gen` to stop on a `cocoon.lock` that has
-  `android-sdk`, `aws-sam-cli`, `codex`, `fnm`, `shellcheck` or `shfmt` without a
-  checksum. Run `cocoon lock` once; it keeps the locked versions.
+  `android-sdk`, `android-studio`, `aws-sam-cli`, `codex`, `flutter`, `fnm`,
+  `shellcheck`, `shfmt` or `zig` without a checksum. Run `cocoon lock` once; it
+  keeps the locked versions.
+
+- **BREAKING**: Change `cocoon lock` to stop on two kinds of `zig` pin, whose
+  checksums it cannot record.
+  - `zig=master`, a build that changes daily: write `zig` or `zig=latest`, which
+    installs the same build.
+  - Zig 0.5.0 and older, which have no arm64 build: use 0.6.0 or newer, or write
+    `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
 
 - Change `[plugins.options]` to take `checksum_amd64` and `checksum_arm64` also for
   a plugin whose checksum `cocoon lock` records; it used to be an error. The
