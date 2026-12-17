@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
@@ -211,7 +212,7 @@ func TestLockResolve_GoesOnAfterABadLock(t *testing.T) {
 	root := lockResolveTree(t, fakePins, map[string]string{"bad": latestManifest, "good": noneManifest})
 	cocoon := filepath.Join(root, "cocoon")
 	writeFake(t, cocoon, "#!/bin/sh\nid=$(basename \"$PWD\")\n"+
-		"printf \"id = '%s'\\nchecksum_unavailable = ['amd64']\\n\" \"$id\" >cocoon.lock\n")
+		"printf \"id = '%s'\\nversion = '1'\\nchecksum_unavailable = ['amd64']\\n\" \"$id\" >cocoon.lock\n")
 	exit, out := runLockResolve(t, root, cocoon)
 	if exit != 1 {
 		t.Errorf("exit = %d, want 1", exit)
@@ -221,6 +222,100 @@ func TestLockResolve_GoesOnAfterABadLock(t *testing.T) {
 			t.Errorf("output missing %q:\n%s", want, out)
 		}
 	}
+}
+
+// TestLockResolve_ReleaseDates pins what the lock under min_release_age_days has
+// to show. The fake cocoon answers by its days, "" being the lock without them.
+func TestLockResolve_ReleaseDates(t *testing.T) {
+	t.Parallel()
+	ago := func(days int) string { return time.Now().UTC().AddDate(0, 0, -days).Format(time.DateOnly) }
+	none := func(days int) string { return "none " + ago(days) }
+	cases := []struct {
+		name      string
+		answers   map[string]string // by days
+		wantCalls string
+		wantOut   string // "" when the plugin is to pass
+	}{
+		{"older-version", map[string]string{"": "lock 2", "365": "lock 1"}, "- 365", ""},
+		{"none-of-365-days", map[string]string{"": "lock 2", "365": none(10), "11": "lock 1"}, "- 365 11", ""},
+		{"published-today", map[string]string{"": "lock 2", "365": none(0), "1": "lock 1"}, "- 365 1", ""},
+		{"none-older-at-all", map[string]string{"": "lock 2", "365": none(10), "11": none(10)}, "- 365 11", "= 365, then 11 (the latest is of " + ago(10) + "): none, latest of " + ago(10)},
+		{"never-above-365", map[string]string{"": "lock 2", "365": none(365)}, "- 365 365", "= 365, then 365 (the latest is of " + ago(365) + ")"},
+		{"still-the-latest", map[string]string{"": "lock 2", "365": none(10), "11": "lock 2"}, "- 365 11", "= 11 chose the latest, 2, of " + ago(10)},
+		{"date-unknown", map[string]string{"": "lock 2", "365": "fail unknown date"}, "- 365", "= 365: unknown date"},
+		{"lock-without-a-version", map[string]string{"": "lock 2", "365": "true"}, "- 365", "= 365: no version in the lock"},
+		{"lock-fails-without-days", map[string]string{"": "fail 404", "365": "lock 1"}, "-", "cocoon lock failed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := lockResolveTree(t, fakePins, map[string]string{"p": noneManifest})
+			cocoon, calls := filepath.Join(root, "cocoon"), filepath.Join(root, "calls")
+			writeFake(t, cocoon, datedCocoon(calls, tc.answers))
+			exit, out := runLockResolve(t, root, cocoon)
+			if tc.wantOut == "" {
+				if exit != 0 || !strings.Contains(out, "chose 1\n") || strings.Contains(out, "::error::") {
+					t.Errorf("exit = %d, want 0, version 1 named and no error\n%s", exit, out)
+				}
+			} else if exit != 1 || !strings.Contains(out, "::error::lock-resolve: p: ") || !strings.Contains(out, tc.wantOut) {
+				t.Errorf("exit = %d, want 1 and %q\n%s", exit, tc.wantOut, out)
+			}
+			got, err := os.ReadFile(calls)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(strings.Fields(string(got)), " "); got != tc.wantCalls {
+				t.Errorf("days of the calls = %q, want %q", got, tc.wantCalls)
+			}
+		})
+	}
+}
+
+// TestLockResolve_LatestOlderThanTheLimit pins that the list of older versions
+// going unread is said, not passed over in silence.
+func TestLockResolve_LatestOlderThanTheLimit(t *testing.T) {
+	t.Parallel()
+	root := lockResolveTree(t, fakePins, map[string]string{"p": noneManifest})
+	cocoon := filepath.Join(root, "cocoon")
+	writeFake(t, cocoon, datedCocoon(filepath.Join(root, "calls"), map[string]string{"": "lock 2", "365": "lock 2"}))
+	exit, out := runLockResolve(t, root, cocoon)
+	if exit != 0 || !strings.Contains(out, "only the date of the latest checked") {
+		t.Errorf("exit = %d, want 0 and the unread list named\n%s", exit, out)
+	}
+}
+
+// TestLockResolve_PinnedVersionHasNoDates pins that a plugin without a latest is
+// locked once, as min_release_age_days does not apply to it.
+func TestLockResolve_PinnedVersionHasNoDates(t *testing.T) {
+	t.Parallel()
+	pinnedNone := "[version.source.checksum]\ntype = \"none\"\n"
+	root := lockResolveTree(t, fakePins, map[string]string{"listed": pinnedNone})
+	cocoon, calls := filepath.Join(root, "cocoon"), filepath.Join(root, "calls")
+	writeFake(t, cocoon, datedCocoon(calls, map[string]string{"": "lock 2.0"}))
+	exit, out := runLockResolve(t, root, cocoon)
+	got, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exit != 0 || string(got) != "-\n" {
+		t.Errorf("exit = %d, calls = %q, want 0 and one lock without days\n%s", exit, got, out)
+	}
+}
+
+// datedCocoon is a cocoon that appends its days to the file calls and runs the
+// answer for them: "lock <version>", "none <date of the latest>" or "fail <why>".
+func datedCocoon(calls string, answers map[string]string) string {
+	var arms strings.Builder
+	for days, answer := range answers {
+		arms.WriteString("'" + days + "') " + answer + " ;;\n")
+	}
+	return "#!/bin/sh\n" +
+		"lock() { printf \"id = '%s'\\nversion = '%s'\\n\" \"${PWD##*/}\" \"$1\" >cocoon.lock; }\n" +
+		"fail() { echo \"$*\" >&2; exit 1; }\n" +
+		"none() { fail \"none, latest of $1\"; }\n" +
+		"days=$(sed -n 's/^min_release_age_days = //p' cocoon.toml)\n" +
+		"echo \"${days:--}\" >>'" + calls + "'\n" +
+		": >cocoon.lock\ncase \"$days\" in\n" + arms.String() + "*) fail \"asked for $days days\" ;;\nesac\n"
 }
 
 // TestLockResolve_LocksWhatListPrints pins that each plugin is locked at the

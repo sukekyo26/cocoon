@@ -4,7 +4,9 @@ name: Lock Resolve
 # plugin that declares a [version.source.latest] or a [version.source.checksum],
 # proving each plugin's resolver declaration (latest discovery + per-arch
 # checksum fetch) actually works. A plugin without a latest is locked at a
-# pinned version.
+# pinned version. One with a latest is locked again under
+# [lockfile].min_release_age_days, proving that the dates its versions were
+# published on, and the list of older ones, can still be read.
 # This is the only place the resolver (internal/plugin/resolve) is exercised
 # end-to-end — its unit tests inject a fake Fetcher. plugin-e2e.yml's
 # PIN_MODE=latest verifies the *install script's* build-time fetch, a separate
@@ -69,7 +71,7 @@ jobs:
           tool: just
       - name: Build cocoon binary
         run: just build
-      - name: Lock each plugin and check the recorded checksums
+      - name: Lock each plugin and check the recorded checksums and the release dates
         env:
           # The resolver fetcher reads GITHUB_TOKEN to lift the api.github.com
           # rate limit (internal/plugin/resolve/fetcher.go).
