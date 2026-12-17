@@ -1557,11 +1557,12 @@ func TestValidate_SourceWithoutLatest(t *testing.T) {
 	}
 }
 
-// TestValidate_Releases pins that [version.source.releases] names a repository
-// and goes only with a latest that gives no date.
+// TestValidate_Releases pins that [version.source.releases] names one
+// source, and goes only with a latest that gives no date.
 func TestValidate_Releases(t *testing.T) {
 	t.Parallel()
 	text := plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}
+	const list = "https://x.test/list.json"
 	cases := []struct {
 		name         string
 		latest       plugin.LatestSpec
@@ -1571,20 +1572,47 @@ func TestValidate_Releases(t *testing.T) {
 		{"text", text, plugin.ReleasesSpec{Repo: "o/r", StripPrefix: "v"}, ""},
 		{"json_field", plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://x.test/v", Field: "f"}, plugin.ReleasesSpec{Repo: "o/r"}, ""},
 		{"left_out", text, plugin.ReleasesSpec{}, ""},
-		{"no_repo", text, plugin.ReleasesSpec{StripPrefix: "v"}, "repo is required"},
+		{"no_repo", text, plugin.ReleasesSpec{StripPrefix: "v"}, "needs one of repo"},
+		{"list", text, plugin.ReleasesSpec{ListURL: list, StripPrefix: "v", StripSuffix: "/"}, ""},
+		{"repo_and_list", text, plugin.ReleasesSpec{Repo: "o/r", ListURL: list}, "needs one of repo"},
+		{"list_not_https", text, plugin.ReleasesSpec{ListURL: "http://x.test/list.json"}, "list_url"},
+		{"suffix_with_repo", text, plugin.ReleasesSpec{Repo: "o/r", StripSuffix: "/"}, "is only for list_url"},
 		{"github_release", plugin.LatestSpec{Type: plugin.LatestGitHubRelease, Repo: "o/r"}, plugin.ReleasesSpec{Repo: "o/r"}, "is only for latest.type"},
 		{"tab", plugin.LatestSpec{Type: plugin.LatestTab, URL: "https://x.test/v"}, plugin.ReleasesSpec{Repo: "o/r"}, "is only for latest.type"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			src := plugin.VersionSource{Latest: tc.latest, Releases: tc.releases, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
+			src := plugin.VersionSource{Latest: tc.latest, Releases: tc.releases, Checksum: plugin.ChecksumSpec{
+				Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/${version}.tgz",
+			}}
 			err := versionSourcePlugin(true, "", &src).Validate("test/plugin.toml")
 			if tc.wantContains == "" {
 				require.NoError(t, err)
 				return
 			}
 			require.ErrorContains(t, err, tc.wantContains)
+		})
+	}
+}
+
+// TestValidate_ReleasesListNeedsVersionedFile pins that a list goes with a file
+// per version, whose date it is.
+func TestValidate_ReleasesListNeedsVersionedFile(t *testing.T) {
+	t.Parallel()
+	for name, checksum := range map[string]plugin.ChecksumSpec{
+		"no_file":          {Type: plugin.ChecksumNone},
+		"same_file_always": {Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/latest.tgz"},
+		"unused_asset_url": {Type: plugin.ChecksumShasumsFile, ManifestURL: "https://x.test/SUMS", AssetName: "x", AssetURL: "http://x.test/${version}.tgz"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := plugin.VersionSource{
+				Latest:   plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"},
+				Releases: plugin.ReleasesSpec{ListURL: "https://x.test/list.json"},
+				Checksum: checksum,
+			}
+			require.ErrorContains(t, versionSourcePlugin(true, "", &src).Validate("test/plugin.toml"), "needs checksum.type")
 		})
 	}
 }

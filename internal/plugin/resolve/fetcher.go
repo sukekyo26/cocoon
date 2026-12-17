@@ -90,6 +90,9 @@ type Fetcher interface {
 	// Size returns the size in bytes of the file SHA256 would download, without
 	// downloading it.
 	Size(ctx context.Context, url string) (int64, error)
+	// Modified returns when the file at url last changed, without downloading it,
+	// or the zero time when the server does not tell.
+	Modified(ctx context.Context, url string) (time.Time, error)
 }
 
 // HTTPFetcher is the production Fetcher. A nil Client uses http.DefaultClient.
@@ -137,6 +140,23 @@ func (f HTTPFetcher) Size(ctx context.Context, url string) (int64, error) {
 		return 0, fmt.Errorf("%w: %s", ErrNoSize, url)
 	}
 	return resp.ContentLength, nil
+}
+
+// Modified asks with one HEAD request. A missing or unreadable Last-Modified is
+// the zero time.
+func (f HTTPFetcher) Modified(ctx context.Context, url string) (time.Time, error) {
+	ctx, cancel := withDefaultTimeout(ctx)
+	defer cancel()
+	resp, err := f.do(ctx, http.MethodHead, url, identity)
+	if err != nil {
+		return time.Time{}, err
+	}
+	_ = resp.Body.Close()
+	modified, err := http.ParseTime(resp.Header.Get("Last-Modified"))
+	if err != nil {
+		return time.Time{}, nil
+	}
+	return modified, nil
 }
 
 // withDefaultTimeout gives ctx the defaultTimeout when it has no deadline.

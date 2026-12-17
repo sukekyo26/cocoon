@@ -143,8 +143,18 @@ func (s *VersionSource) validateReleases(a *config.Accumulator) {
 	if s.Releases == (ReleasesSpec{}) { //nolint:exhaustruct_v5 // the zero value is an absent table
 		return
 	}
-	if s.Releases.Repo == "" {
-		a.AddCode("err_pval_releases_repo_required", nil, "repo")
+	if (s.Releases.Repo == "") == (s.Releases.ListURL == "") {
+		a.AddCode("err_pval_releases_one_source", nil)
+	}
+	if s.Releases.ListURL != "" {
+		validateSourceURL(a, s.Releases.ListURL, "list_url")
+		// The types that validate asset_url and download from it.
+		fromAssetURL := s.Checksum.Type == ChecksumSidecar || s.Checksum.Type == ChecksumDownload
+		if !fromAssetURL || !strings.Contains(s.Checksum.AssetURL, "${version}") {
+			a.AddCode("err_pval_releases_list_needs_asset_url", nil, "list_url")
+		}
+	} else if s.Releases.StripSuffix != "" {
+		a.AddCode("err_pval_releases_suffix_needs_list", nil, "strip_suffix")
 	}
 	if s.Latest.Type != LatestText && s.Latest.Type != LatestJSONField {
 		a.AddCode("err_pval_releases_latest_type", []any{LatestText, LatestJSONField})

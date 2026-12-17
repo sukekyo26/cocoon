@@ -382,7 +382,12 @@ A versioned plugin agrees to:
     `[version.source.releases]` with the GitHub repository in `repo` (and
     `strip_prefix`, such as `"v"`, when its tags have one), so that
     [`min_release_age_days`](configuration.md#min_release_age_days) can tell
-    when a version was published. An override of a built-in plugin needs its
+    when a version was published. When the versions are not on GitHub, write
+    `list_url` instead of `repo`: a JSON document that has every version as a
+    string, between `strip_prefix` and `strip_suffix`. The date of a version is
+    then the `Last-Modified` of its files at `checksum.asset_url`, which must
+    have `${version}`, with `checksum.type` `sidecar` or `download` (see `go` and
+    `dart`). An override of a built-in plugin needs its
     own copy: layers of the same id are not merged.
     `cocoon lock` also cannot record a checksum the upstream does publish
     when the plugin has no `[version.source]` or the resolver cannot read
