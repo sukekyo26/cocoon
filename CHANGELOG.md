@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING**: Remove the GitHub Pages mirror (`https://sukekyo26.github.io/cocoon/`)
+  and `COCOON_PAGES_BASE` of `install.sh`. cocoon is now published only on GitHub
+  Releases. If you use that URL or that variable, install with the first command in
+  the README. The `cocoon` plugin now downloads from GitHub Releases too: if you
+  enable it, update cocoon and run `cocoon gen` (with a `cocoon.lock`, run
+  `cocoon lock` first). A Dockerfile from an older cocoon that installs the plugin no
+  longer builds once the mirror is gone.
+
 ## [0.21.0] - 2026-12-18
 
 ### Added
