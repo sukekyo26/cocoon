@@ -165,10 +165,10 @@ func TestPluginContracts(t *testing.T) {
 			id: "cocoon", name: "cocoon",
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
-				"cocoon", "sukekyo26.github.io/cocoon",
+				"cocoon", "github.com/sukekyo26/cocoon/releases/download",
 				"sha256sum -c -", "retry 3", "tlsv1.2", "PIN", "SHA256SUMS",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), "api.github.com", "| jq ", "raw.githubusercontent.com"),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
 		{
 			id: "codex", name: "OpenAI Codex CLI",

@@ -76,17 +76,12 @@ Docker は未使用のイメージ・ボリューム・ビルドキャッシュ�
 # 既定: ビルド済みバイナリを SHA256 検証付きでインストール。
 curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh
 
-# 代替: 同じバイナリを GitHub Pages ミラー (`*.github.io`) 経由で取得。
-# `*.github.io` には到達できるが `raw.githubusercontent.com` /
-# `api.github.com` には到達できない環境で利用してください。
-curl -fsSL https://sukekyo26.github.io/cocoon/install.sh | \
-  COCOON_PAGES_BASE=https://sukekyo26.github.io/cocoon sh
+# 版を指定する場合。
+curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.21.0 sh
 
 # ソースビルド (Go 1.27 以上)
 go install github.com/sukekyo26/cocoon/cmd/cocoon@latest
 ```
-
-Pages ミラーは各リリースタグを `https://sukekyo26.github.io/cocoon/v<tag>/` (例: `/v0.7.4/`) に発行し、リリースのたびに `/latest/` と `/VERSION` を更新します。`COCOON_VERSION=0.7.4 sh` のように既存のバージョン pin もそのまま使えます。リポジトリを fork して独自ミラーをホストする場合は、初回のみ **Settings → Pages → Source: GitHub Actions** を有効化してください。以降は `pages.yml` ワークフローがリリースごとに自動デプロイします。
 
 ## クイックスタート
 
