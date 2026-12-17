@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-18
+
 ### Removed
 
 - **BREAKING**: Remove the GitHub Pages mirror (`https://sukekyo26.github.io/cocoon/`)
@@ -1973,7 +1975,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...HEAD
+[0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0
 [0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5
 [0.20.4]: https://github.com/sukekyo26/cocoon/compare/v0.20.3...v0.20.4
