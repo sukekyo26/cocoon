@@ -88,7 +88,9 @@ func TestLock_ManualLinesLockOffline(t *testing.T) {
 					options = "\n[plugins.options]\n" + id + " = { " + strings.ReplaceAll(m[2], ",", sum+",") + sum + " }\n"
 				}
 				seedProjectExtra(t, manual, options+extra, nil)
-				swapFetcher(t, failingFetcher{t: t})
+				if !version.Source.ChecksPin() { // else it asks, and locks without an answer
+					swapFetcher(t, failingFetcher{t: t})
+				}
 				_, err = runLockCmd(t)
 				require.NoError(t, err, part)
 				require.NoError(t, runGenCmd("--locked"))
@@ -103,8 +105,8 @@ func TestLock_ManualLinesLockOffline(t *testing.T) {
 //nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_ManualLines(t *testing.T) {
 	const (
-		en      = "To lock without asking the upstream, write this in the config file:\n"
-		ja      = "上流に聞かずに lock するには、設定ファイルに次を書いてください:\n"
+		en      = "To lock without the upstream, write this in the config file:\n"
+		ja      = "上流なしで lock するには、設定ファイルに次を書いてください:\n"
 		amd64   = `checksum_amd64 = "` + hexA + `"`
 		both    = "\n[plugins.options]\njust = { " + amd64 + `, checksum_arm64 = "` + hexB + "\" }\n"
 		binary  = "\n[plugins.methods]\nrtk = \"binary\"\n"

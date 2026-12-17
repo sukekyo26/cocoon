@@ -194,6 +194,14 @@ func (s *VersionSource) ResolvesChecksum() bool {
 	return s != nil && s.Checksum.Type != "" && s.Checksum.Type != ChecksumNone
 }
 
+// ChecksPin reports whether `cocoon lock` asks GitHub if a pinned version
+// exists: the versions are GitHub releases, and there is no checksum to fetch,
+// which would tell. Releases.Repo does not count, as such an upstream can offer a
+// version days before its GitHub release.
+func (s *VersionSource) ChecksPin() bool {
+	return s != nil && !s.ResolvesChecksum() && s.Latest.Type == LatestGitHubRelease
+}
+
 // ChecksumSourceHash returns the SHA256 of where `cocoon lock` fetches the
 // checksums from ([version.source.checksum] and [version.source.arch], and for
 // github-asset the repository and tag prefix), or "" when the source resolves no

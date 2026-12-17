@@ -373,6 +373,12 @@ versioned プラグインは次の契約を守る:
     `checksum.type` は `sidecar` か `download`）のファイルの `Last-Modified` から読む
     （`go`・`dart` が例）。組み込みのプラグインの上書きにも写す。同じ id の層は
     合わせない。
+    `latest.type` が `github-release` で `checksum.type` が `none` なら、`cocoon lock` は
+    新しい pin ごとに、タグが `strip_prefix` + 版のリリースがあるかを GitHub に尋ね、
+    無ければ止まる。非公開のリポジトリでは `GITHUB_TOKEN` を設定する（無いと GitHub は
+    リリースが無いと答える）。リリースの無いタグからも入れる、古いタグの接頭辞が違う、
+    または GitHub のリリースより先に配布されるプラグインでは、`[version.source]` を
+    外す。pin は尋ねずに lock され、`latest` は lock されなくなる。
     上流が checksum を公開していても、プラグインに `[version.source]` が
     無い場合や、resolver が上流の形式を読めない場合は、`cocoon lock` は
     記録できない。そのプラグインのスクリプトが上流の値で検証し、取れなければ

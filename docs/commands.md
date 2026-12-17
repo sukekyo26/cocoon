@@ -157,6 +157,7 @@ Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin 
 - The lock file is named `cocoon.lock` by default; set [`[lockfile].name`](configuration.md#lockfile) in the config file to use a different basename (both `cocoon lock` and `cocoon gen` honor it).
 - `cocoon lock` downloads no plugin file unless you pass `--download`. When the upstream publishes no SHA-256 for a version (GitHub has none for files uploaded before June 2025), the version is still locked, `cocoon lock` warns that it stays unverified, and the build downloads it without verification. `cocoon lock --download` downloads such files once, computes their SHA-256 and records it. Nothing confirms that first download; the recorded value makes every later build get the same file.
 - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests per hour without a token. Set `GITHUB_TOKEN` to raise the limit. An invalid or expired token stops `cocoon lock`, also where it would work without one.
+- A new pin of a plugin whose latest version is a GitHub release, and which has no checksum to record (such as `mise` and `uv`), is checked with one request to the GitHub API: when the version has no release, `cocoon lock` stops. When GitHub cannot be asked (no connection, the request limit, an invalid token), the pin is locked all the same, and one warning names the versions that were not confirmed.
 - Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves `"latest"` constraints to the current newest release (with `min_release_age_days`, as above); exact pins never change.
 
 ### `cocoon.lock`
@@ -191,7 +192,7 @@ For `zig`, write `"zig"` or `"zig=latest"` to get the `master` dev build. `"zig=
 
 ### Locking without the upstream
 
-A plugin that is already in `cocoon.lock` is not asked for again, so plain `cocoon lock`, `cocoon gen` and a build with the lock work when its upstream cannot be reached. To get a first lock on a machine that cannot reach it, run `cocoon lock` on one that can, and share `cocoon.lock`. Or write the version in `[plugins].enable` and its checksum in `[plugins.options]`; `cocoon lock` then asks nothing for that plugin. For a plugin this works for, the error that stops it names what to write:
+A plugin that is already in `cocoon.lock` is not asked for again, so plain `cocoon lock`, `cocoon gen` and a build with the lock work when its upstream cannot be reached. To get a first lock on a machine that cannot reach it, run `cocoon lock` on one that can, and share `cocoon.lock`. Or write the version in `[plugins].enable` and its checksum in `[plugins.options]`; `cocoon lock` then asks nothing for that plugin. For one with no checksum to record, the version is enough. If its latest version is a GitHub release, `cocoon lock` still tries to confirm that the version exists, and when it cannot ask, locks it with a warning. For a plugin this works for, the error that stops it names what to write:
 
 ```toml
 [plugins]

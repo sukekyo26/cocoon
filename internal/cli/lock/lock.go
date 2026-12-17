@@ -50,8 +50,15 @@ type unverified struct {
 	bytes       int64
 }
 
+// unconfirmed are the pins locked without knowing that the version exists, as
+// "<id> <version>", and the failure that kept cocoon lock from asking.
+type unconfirmed struct {
+	pins  []string
+	cause error
+}
+
 // buildLock locks each plugin and assembles the new lock. It also returns the
-// plugins left unverified, in enable order.
+// plugins left unverified, in enable order, and the pins left unconfirmed.
 func buildLock(
 	ctx context.Context,
 	specs []generate.LockSpec,
@@ -59,14 +66,17 @@ func buildLock(
 	opts lockOptions,
 	log *logx.Logger,
 	cat *i18n.Catalog,
-) (*lockfile.Lock, []unverified, error) {
-	b := builder{resolver: resolve.New(defaultFetcher), existing: existing, opts: opts, log: log, cat: cat}
+) (*lockfile.Lock, []unverified, unconfirmed, error) {
+	b := builder{
+		resolver: resolve.New(defaultFetcher), existing: existing, opts: opts, log: log, cat: cat,
+		unconfirmed: unconfirmed{pins: nil, cause: nil},
+	}
 	entries := make([]lockfile.LockPlugin, 0, len(specs))
 	var without []unverified
 	for _, s := range specs {
 		entry, missing, err := b.lockPlugin(ctx, s)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, unconfirmed{}, err
 		}
 		entries = append(entries, entry)
 		if len(missing.arches) > 0 {
@@ -77,7 +87,7 @@ func buildLock(
 		LockVersion: lockfile.Version,
 		InputsHash:  lockfile.ComputeInputsHash(requestedByID(specs)),
 		Plugins:     entries,
-	}, without, nil
+	}, without, b.unconfirmed, nil
 }
 
 // builder is what locking one plugin needs besides the plugin.
@@ -87,6 +97,8 @@ type builder struct {
 	opts     lockOptions
 	log      *logx.Logger
 	cat      *i18n.Catalog
+	// unconfirmed collects over the plugins.
+	unconfirmed unconfirmed
 }
 
 // lockPlugin returns the entry of s, reusing an unchanged existing one unless
@@ -141,6 +153,12 @@ func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile
 		// again at the locked version, not a newer one.
 		req.Version, req.IsLatest = reused.Version, false
 	}
+	// Not req.IsLatest, which is false for a locked version too.
+	if !reuse && s.Requested != config.VersionSpecLatest && req.Source.ChecksPin() {
+		if err := b.confirmPin(ctx, s, req); err != nil {
+			return none, unverified{}, err
+		}
+	}
 	res, err := b.resolver.Resolve(ctx, req)
 	if err != nil {
 		// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
@@ -154,6 +172,27 @@ func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile
 	return toLockPlugin(s, res), unverified{
 		id: s.ID, version: res.Version, arches: res.Unavailable, bytes: res.UnavailableBytes,
 	}, nil
+}
+
+// confirmPin fails when the version pinned for s does not exist. Being unable to
+// ask is no failure, as no setting would lock the pin without asking. The pins
+// after it are not asked about either, so that a host that does not answer
+// is waited for once.
+func (b *builder) confirmPin(ctx context.Context, s generate.LockSpec, req resolve.Request) error {
+	if b.unconfirmed.cause == nil {
+		err := b.resolver.CheckPin(ctx, req)
+		if err == nil {
+			return nil
+		}
+		failure := resolveFailure(err, s, req)
+		var failed *resolve.Error
+		if errors.As(err, &failed) && failed.VersionMissing {
+			return failure
+		}
+		b.unconfirmed.cause = failure
+	}
+	b.unconfirmed.pins = append(b.unconfirmed.pins, s.ID+" "+s.Override.Pin)
+	return nil
 }
 
 // reusable reports whether entry, of the version s is to have, needs no request.
@@ -175,7 +214,7 @@ func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
 		// The pin as written: req.Version may be the normalized one of the lock.
 		pin := s.Override.Pin
 		switch {
-		case !s.ManualChecksum, checksumOfFile(s.Plugin):
+		case !s.ManualChecksum, checksumOfFile(s.Plugin), !s.Plugin.Version.Source.ResolvesChecksum():
 			// A checksum written by hand is refused, or, as the release or the file
 			// itself is missing, the lock would pass with it and the build fail.
 			return clihelpers.FailureWrap(cause, "err_lockcmd_version_missing", subject, pin)
@@ -232,7 +271,7 @@ func githubRefusal(cause error, subject string) error {
 }
 
 // manualError is a failure followed by the settings that lock the plugin without
-// asking the upstream.
+// the upstream.
 type manualError struct {
 	failure error
 	lines   string
@@ -247,7 +286,7 @@ func (e *manualError) Localize(cat *i18n.Catalog) string {
 func (e *manualError) Unwrap() error { return e.failure }
 
 // manualLines returns, a line each, the settings the config file lacks for s to
-// be locked without asking the upstream, or "" when there are none to write.
+// be locked without the upstream, or "" when there are none to write.
 func manualLines(s generate.LockSpec, req resolve.Request) string {
 	src := s.Plugin.Version.Source
 	var lines strings.Builder
@@ -302,6 +341,14 @@ func warnUnverified(log *logx.Logger, cat *i18n.Catalog, without []unverified) {
 			continue
 		}
 		log.Warn(cat.Msg("lock_unverified_size", u.id, u.version, arches, megabytes(u.bytes)))
+	}
+}
+
+// warnUnconfirmed names the pins whose version may not exist, and why it is not
+// known.
+func warnUnconfirmed(log *logx.Logger, cat *i18n.Catalog, u unconfirmed) {
+	if len(u.pins) > 0 {
+		log.Warn(cat.Msg("lock_unconfirmed", strings.Join(u.pins, ", "), u.cause))
 	}
 }
 

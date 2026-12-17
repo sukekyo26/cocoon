@@ -101,7 +101,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if err != nil {
 		return err
 	}
-	lock, without, err := buildLock(ctx, requested, existing, opts, log, cat)
+	lock, without, unasked, err := buildLock(ctx, requested, existing, opts, log, cat)
 	if err != nil {
 		return err
 	}
@@ -110,6 +110,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	}
 	log.Success(cat.Msg("lock_wrote", lockPath, len(lock.Plugins)))
 	warnUnverified(log, cat, without)
+	warnUnconfirmed(log, cat, unasked)
 	return nil
 }
 
