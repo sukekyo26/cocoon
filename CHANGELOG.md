@@ -14,6 +14,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   needs the host's GID. Names and numbers work as before. For an existing
   container, run `cocoon gen`, then `manage.sh build` and `manage.sh up`.
 
+### Changed
+
+- Change the error of `cocoon lock` when a request to the upstream fails, to say
+  what to do, also in Japanese. A version the upstream does not have: check the
+  version in `[plugins].enable`. A 403 or 429 from the GitHub API, which may be
+  its request limit: set `GITHUB_TOKEN`, or wait. An invalid `GITHUB_TOKEN`: fix
+  or unset it. Until now it was the HTTP status, with the URL more than once. What
+  stops the command and the exit code stay the same.
+
 ## [0.20.4] - 2026-12-17
 
 ### Added
