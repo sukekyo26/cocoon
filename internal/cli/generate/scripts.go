@@ -41,10 +41,10 @@ func checkScriptDirs(arts []Artifact, outDir string) error {
 	return nil
 }
 
-// removeStaleScripts deletes the plugin scripts under outDir that cocoon wrote
-// and arts does not have, with the directories that leaves empty. It follows
-// no symlink and keeps every file without cocoon's marker.
-func removeStaleScripts(arts []Artifact, outDir string) ([]string, error) {
+// staleScripts returns the plugin scripts under outDir that cocoon wrote and
+// arts does not have, which removeStaleScripts deletes. It only reads: it
+// follows no symlink and passes over every file without cocoon's marker.
+func staleScripts(arts []Artifact, outDir string) ([]string, error) {
 	keep := map[string]bool{}
 	for _, a := range arts {
 		keep[filepath.Join(outDir, a.Rel)] = true
@@ -61,30 +61,26 @@ func removeStaleScripts(arts []Artifact, outDir string) ([]string, error) {
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	var removed []string
+	var stale []string
 	for _, p := range plugins {
 		if !p.IsDir() {
 			continue
 		}
-		dir := filepath.Join(root, p.Name())
-		gone, err := removeStaleIn(dir, keep)
-		removed = append(removed, gone...)
+		found, err := staleIn(filepath.Join(root, p.Name()), keep)
 		if err != nil {
-			return removed, err
+			return nil, err
 		}
+		stale = append(stale, found...)
 	}
-	if len(removed) > 0 {
-		return removed, removeIfEmpty(root)
-	}
-	return nil, nil
+	return stale, nil
 }
 
-func removeStaleIn(dir string, keep map[string]bool) ([]string, error) {
+func staleIn(dir string, keep map[string]bool) ([]string, error) {
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	var removed []string
+	var stale []string
 	for _, f := range files {
 		target := filepath.Join(dir, f.Name())
 		if keep[target] || !f.Type().IsRegular() || !isScriptName(f.Name()) {
@@ -92,20 +88,39 @@ func removeStaleIn(dir string, keep map[string]bool) ([]string, error) {
 		}
 		body, err := os.ReadFile(target)
 		if err != nil {
-			return removed, clihelpers.FailureWrap(err, "")
+			return nil, clihelpers.FailureWrap(err, "")
 		}
-		if !dockerfile.IsGeneratedScript(string(body)) {
-			continue
+		if dockerfile.IsGeneratedScript(string(body)) {
+			stale = append(stale, target)
 		}
+	}
+	return stale, nil
+}
+
+// removeStaleScripts deletes the scripts staleScripts finds, with the
+// directories that leaves empty, and returns the paths it deleted.
+func removeStaleScripts(arts []Artifact, outDir string) ([]string, error) {
+	stale, err := staleScripts(arts, outDir)
+	if err != nil || len(stale) == 0 {
+		return nil, err
+	}
+	var removed []string
+	for _, target := range stale {
 		if err := os.Remove(target); err != nil {
 			return removed, clihelpers.FailureWrap(err, "")
 		}
 		removed = append(removed, target)
 	}
-	if len(removed) > 0 {
-		return removed, removeIfEmpty(dir)
+	// staleScripts lists each plugin directory's scripts together, so a change
+	// of directory ends the previous one.
+	for i, target := range removed {
+		if i+1 == len(removed) || filepath.Dir(removed[i+1]) != filepath.Dir(target) {
+			if err := removeIfEmpty(filepath.Dir(target)); err != nil {
+				return removed, err
+			}
+		}
 	}
-	return nil, nil
+	return removed, removeIfEmpty(filepath.Join(outDir, generate.PluginScriptsDir))
 }
 
 func isScriptName(name string) bool {

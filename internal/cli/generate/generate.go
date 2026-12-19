@@ -166,6 +166,98 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 	return arts, nil
 }
 
+// DiffKind is how a file under outDir differs from what WriteArtifacts would
+// leave there.
+type DiffKind int
+
+const (
+	// DiffChanged is a file whose content differs.
+	DiffChanged DiffKind = iota + 1
+	// DiffMissing is a file that is not there.
+	DiffMissing
+	// DiffMode is a file whose owner execute bit differs, the one permission
+	// git records.
+	DiffMode
+	// DiffNotRegular is a symlink or other non-regular file, not a directory,
+	// where a file is written.
+	DiffNotRegular
+	// DiffStale is a plugin script cocoon wrote that WriteArtifacts deletes.
+	DiffStale
+)
+
+// Difference is a path under outDir that WriteArtifacts would change.
+type Difference struct {
+	Path string
+	Kind DiffKind
+}
+
+// CheckArtifacts compares arts with what is under outDir and returns what
+// WriteArtifacts would change, in the order it writes, then the scripts it
+// deletes. It writes nothing and follows no symlink at an artifact's path. It
+// fails as WriteArtifacts does when a directory for the plugin scripts is a
+// symlink or a file, and when a directory is where an artifact goes.
+func CheckArtifacts(arts []Artifact, outDir string) ([]Difference, error) {
+	if err := checkScriptDirs(arts, outDir); err != nil {
+		return nil, err
+	}
+	var diffs []Difference
+	for _, a := range arts {
+		target := filepath.Join(outDir, a.Rel)
+		kind, err := checkArtifact(a, target)
+		if err != nil {
+			return nil, err
+		}
+		if kind != 0 {
+			diffs = append(diffs, Difference{Path: target, Kind: kind})
+		}
+	}
+	stale, err := staleScripts(arts, outDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range stale {
+		diffs = append(diffs, Difference{Path: p, Kind: DiffStale})
+	}
+	return diffs, nil
+}
+
+// checkArtifact returns how target differs from a, or 0 when it does not.
+func checkArtifact(a Artifact, target string) (DiffKind, error) {
+	info, err := os.Lstat(target)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return DiffMissing, nil
+	case err != nil:
+		return 0, clihelpers.FailureWrap(err, "")
+	case info.IsDir():
+		// WriteArtifacts cannot rename a file over a directory, so cocoon gen
+		// would not fix this either.
+		return 0, clihelpers.FailureErr("err_gen_check_artifact_dir", target)
+	case !info.Mode().IsRegular():
+		return DiffNotRegular, nil
+	}
+	body, err := os.ReadFile(target)
+	if err != nil {
+		return 0, clihelpers.FailureWrap(err, "")
+	}
+	if string(body) != a.Body {
+		return DiffChanged, nil
+	}
+	// git writes a file with 0666 or 0777 masked by the umask, so only the
+	// owner execute bit is the same on every checkout.
+	if info.Mode().Perm()&0o100 != artifactMode(a)&0o100 {
+		return DiffMode, nil
+	}
+	return 0, nil
+}
+
+func artifactMode(a Artifact) fs.FileMode {
+	if a.Mode == 0 {
+		return 0o644
+	}
+	return a.Mode
+}
+
 // WriteArtifacts atomically lays the artifact set down under outDir, then
 // deletes the plugin scripts cocoon wrote before that are not in arts, and
 // returns their paths. Each artifact uses its own Mode (defaulting to 0o644
@@ -180,11 +272,7 @@ func WriteArtifacts(arts []Artifact, outDir string) (removed []string, err error
 		if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
 			return nil, clihelpers.FailureWrap(mkErr, "err_generate_mkdir", target)
 		}
-		mode := a.Mode
-		if mode == 0 {
-			mode = 0o644
-		}
-		if wErr := fsx.AtomicWriteFile(target, []byte(a.Body), mode); wErr != nil {
+		if wErr := fsx.AtomicWriteFile(target, []byte(a.Body), artifactMode(a)); wErr != nil {
 			return nil, clihelpers.FailureWrap(wErr, "err_generate_write", target)
 		}
 	}

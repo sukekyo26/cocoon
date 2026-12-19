@@ -19,6 +19,14 @@ var cliRuntimeEN = map[string]string{
 	"selfupdate_downloading":     "downloading %s...",
 	"selfupdate_updated":         "updated cocoon to %s at %s",
 
+	// gen --check.
+	"gen_check_up_to_date":  "%s matches the config file (%d files)",
+	"gen_check_changed":     "%s (changed)",
+	"gen_check_missing":     "%s (missing)",
+	"gen_check_mode":        "%s (execute permission differs)",
+	"gen_check_not_regular": "%s (not a regular file)",
+	"gen_check_stale":       "%s (cocoon gen deletes it)",
+
 	// lock.
 	"lock_nothing_to_lock":           "no lockable plugins; nothing to lock",
 	"lock_up_to_date":                "%s is up to date (%d plugin(s))",
@@ -63,6 +71,14 @@ var cliRuntimeJA = map[string]string{
 	"selfupdate_newer_available": "新しいリリース %s が利用可能です。インストールするには --check-only なしで再実行してください",
 	"selfupdate_downloading":     "%s をダウンロードしています...",
 	"selfupdate_updated":         "cocoon を %s に更新しました (%s)",
+
+	// gen --check.
+	"gen_check_up_to_date":  "%s は設定ファイルと一致しています (%d 個のファイル)",
+	"gen_check_changed":     "%s（中身が違う）",
+	"gen_check_missing":     "%s（無い）",
+	"gen_check_mode":        "%s（実行の権限が違う）",
+	"gen_check_not_regular": "%s（通常のファイルでない）",
+	"gen_check_stale":       "%s（cocoon gen が消す）",
 
 	// lock.
 	"lock_nothing_to_lock":           "lock 可能なプラグインがありません。lock する対象がありません",

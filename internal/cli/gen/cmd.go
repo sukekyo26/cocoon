@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -45,6 +46,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		workspaceFlag string
 		outputFlag    string
 		locked        bool
+		check         bool
 	)
 	cmd := &cobra.Command{
 		Use:           "gen",
@@ -54,12 +56,13 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return runGen(stdout, stderr, workspaceFlag, outputFlag, locked)
+			return runGen(stdout, stderr, workspaceFlag, outputFlag, locked, check)
 		},
 	}
 	cmd.Flags().StringVar(&workspaceFlag, "workspace", "", cat.Msg("flag_gen_workspace_usage"))
 	cmd.Flags().StringVar(&outputFlag, "output", "", cat.Msg("flag_gen_output_usage"))
 	cmd.Flags().BoolVar(&locked, "locked", false, cat.Msg("flag_gen_locked_usage"))
+	cmd.Flags().BoolVar(&check, "check", false, cat.Msg("flag_gen_check_usage"))
 	clihelpers.AttachHelpAlias(cmd)
 	cmd.AddCommand(newWorkspaceCmd(stdout, stderr))
 	return cmd
@@ -101,7 +104,7 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 	return outDir, ctx, nil
 }
 
-func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked bool) error {
+func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, check bool) error {
 	cat := i18n.New(i18n.Detect())
 	log := logx.New(stdout, stderr)
 	outDir, ctx, err := loadGenContext(workspaceFlag, outputFlag)
@@ -122,6 +125,9 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 	// Dockerfile hooks, plugin overrides, …) before the success lines, matching
 	// the order they appeared in when written inline.
 	clihelpers.DrainWarnings(log, cat, ctx.Warnings)
+	if check {
+		return checkGen(ctx, log, cat, outDir, arts)
+	}
 	removed, err := generatecli.WriteArtifacts(arts, outDir)
 	if err != nil {
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
@@ -154,6 +160,66 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked b
 		printHomeFilesNotice(log, cat, ctx.HomeFilesEntries())
 	}
 	return nil
+}
+
+// checkGen is runGen with --check: it reports what writing arts and the
+// .gitignore line would change under outDir, and writes nothing, neither
+// there nor on the host.
+func checkGen(
+	ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n.Catalog, outDir string, arts []generatecli.Artifact,
+) error {
+	diffs, err := generatecli.CheckArtifacts(arts, outDir)
+	if err != nil {
+		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
+	}
+	if ctx.PasswordSudoEnabled() {
+		path := filepath.Join(outDir, ".devcontainer", ".gitignore")
+		has, hasErr := fsx.HasGitignoreEntry(path, generate.SudoPasswordSecretFile)
+		switch {
+		case errors.Is(hasErr, fs.ErrNotExist):
+			diffs = append(diffs, generatecli.Difference{Path: path, Kind: generatecli.DiffMissing})
+		case hasErr != nil:
+			return clihelpers.FailureWrap(hasErr, "")
+		case !has:
+			diffs = append(diffs, generatecli.Difference{Path: path, Kind: generatecli.DiffChanged})
+		}
+	}
+	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
+	dir := clihelpers.DisplayPath(cwd, filepath.Join(outDir, ".devcontainer"))
+	if len(diffs) > 0 {
+		return clihelpers.UsageErr("err_gen_check_differs", dir, diffList{cwd: cwd, diffs: diffs})
+	}
+	log.Success(cat.Msg("gen_check_up_to_date", dir, len(arts)))
+	return nil
+}
+
+// diffList renders one line per difference, in the language of the catalog
+// the error is shown in.
+type diffList struct {
+	cwd   string
+	diffs []generatecli.Difference
+}
+
+func (l diffList) Localize(cat *i18n.Catalog) string {
+	lines := make([]string, 0, len(l.diffs))
+	for _, d := range l.diffs {
+		p := clihelpers.DisplayPath(l.cwd, d.Path)
+		var line string
+		switch d.Kind {
+		case generatecli.DiffChanged:
+			line = cat.Msg("gen_check_changed", p)
+		case generatecli.DiffMissing:
+			line = cat.Msg("gen_check_missing", p)
+		case generatecli.DiffMode:
+			line = cat.Msg("gen_check_mode", p)
+		case generatecli.DiffNotRegular:
+			line = cat.Msg("gen_check_not_regular", p)
+		case generatecli.DiffStale:
+			line = cat.Msg("gen_check_stale", p)
+		}
+		lines = append(lines, "  "+line)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // printArtifacts reports the files written, the plugin scripts in one line as

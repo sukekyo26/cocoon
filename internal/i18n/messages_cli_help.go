@@ -195,6 +195,7 @@ After generation, start the container yourself:
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
+	"flag_gen_check_usage":     "write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)",
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -471,6 +472,7 @@ cocoon lock を走らせてから gen し直してください。
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
+	"flag_gen_check_usage":     "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）",
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",
