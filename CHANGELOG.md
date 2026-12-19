@@ -13,6 +13,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   `--image` help, the image errors and the image comment `cocoon init` writes
   list `debian` first too.
 
+### Fixed
+
+- Fix `cocoon init` showing no options in the shell alias bundle picker, and
+  leaving the last options of the apt category and plugin pickers out of view.
+
 ## [0.21.1] - 2026-12-18
 
 ### Removed
