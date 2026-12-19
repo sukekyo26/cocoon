@@ -1,6 +1,7 @@
 package initcli
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
 )
@@ -40,6 +41,14 @@ func (f *fitMultiSelect) WithTheme(t huh.Theme) huh.Field {
 	return f
 }
 
+// Update keeps the wrapper in the group: huh's Group swaps a field for what
+// its Update returns, and MultiSelect returns itself, which would drop
+// WithWidth on the next resize.
+func (f *fitMultiSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
+	_, cmd := f.MultiSelect.Update(msg)
+	return f, cmd
+}
+
 // WithWidth mirrors huh's own title and description wrapping to size the field.
 func (f *fitMultiSelect) WithWidth(width int) huh.Field {
 	f.MultiSelect.WithWidth(width)
@@ -49,9 +58,16 @@ func (f *fitMultiSelect) WithWidth(width int) huh.Field {
 	// Option rows render one line each; the height does not depend on dark/light.
 	styles := f.theme.Theme(true).Focused
 	limit := width - styles.Base.GetHorizontalFrameSize()
-	height := lipgloss.Height(styles.Title.Render(lipgloss.Wrap(f.title, limit, ",.-; "))) +
-		lipgloss.Height(styles.Description.Render(lipgloss.Wrap(f.description, limit, ",.-; "))) +
-		f.options
-	f.Height(height)
+	f.Height(renderedHeight(styles.Title, f.title, limit) +
+		renderedHeight(styles.Description, f.description, limit) +
+		f.options)
 	return f
+}
+
+// renderedHeight is 0 for empty text, as huh does not render an empty title or description.
+func renderedHeight(style lipgloss.Style, text string, limit int) int {
+	if text == "" {
+		return 0
+	}
+	return lipgloss.Height(style.Render(lipgloss.Wrap(text, limit, ",.-; ")))
 }

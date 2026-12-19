@@ -63,3 +63,28 @@ func TestMultiSelects_ShowEveryOption(t *testing.T) {
 		}
 	}
 }
+
+// TestFitMultiSelect_KeepsEveryOptionAcrossResizes pins that the wrapper stays
+// in the form after Update: narrowing the terminal wraps the description onto
+// more lines, and only the wrapper grows the field to keep the options shown.
+func TestFitMultiSelect_KeepsEveryOptionAcrossResizes(t *testing.T) {
+	t.Parallel()
+	cat := i18n.New(i18n.LangJA)
+	var target []string
+	form := huh.NewForm(huh.NewGroup(aliasBundlesMultiSelect(cat, &target)))
+	form.Init()
+	for _, width := range []int{120, 40, 30} {
+		model, _ := form.Update(tea.WindowSizeMsg{Width: width, Height: 100})
+		rendered, ok := model.(*huh.Form)
+		if !ok {
+			t.Fatalf("Update returned %T, want *huh.Form", model)
+		}
+		form = rendered
+		view := form.View()
+		for _, b := range aliasbundles.AliasBundles {
+			if !strings.Contains(view, b.Label) {
+				t.Errorf("option %q not shown after resizing to width %d:\n%s", b.Label, width, view)
+			}
+		}
+	}
+}
