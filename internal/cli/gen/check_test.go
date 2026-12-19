@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -360,22 +361,48 @@ func TestGenCheck_SymlinkedPluginsDirFails(t *testing.T) {
 	}
 }
 
-// TestGenCheck_DirectoryInPlaceOfAFileFails pins that a directory where gen
-// writes a file stops --check with a failure (exit code 1) that says to remove
-// it: cocoon gen cannot replace it, so it is not a difference gen fixes.
+// TestGen_BlockedTargetFailsAsCheck pins that where gen cannot write — a
+// directory at an artifact or at the password-sudo .gitignore, a file at
+// .devcontainer — cocoon gen and --check fail (exit code 1) with the same
+// error that says to remove it, and gen writes nothing.
 //
 //nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
-func TestGenCheck_DirectoryInPlaceOfAFileFails(t *testing.T) {
-	work := setupGenCheck(t, checkWorkspaceTOML)
-	p := devPath(work, "Dockerfile")
-	mustDo(t, os.Remove(p))
-	mustDo(t, os.MkdirAll(filepath.Join(p, "sub"), 0o755))
-	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrFailure", err)
-	}
-	if !strings.Contains(err.Error(), p+" is a directory") || !strings.Contains(err.Error(), "remove it") {
-		t.Errorf("error does not name the directory and say to remove it: %v", err)
+func TestGen_BlockedTargetFailsAsCheck(t *testing.T) {
+	for _, tc := range []struct {
+		name, rel, want string
+		file            bool
+	}{
+		{"directory at an artifact", "Dockerfile", " is a directory where", false},
+		{"directory at the .gitignore", ".gitignore", " is a directory where", false},
+		{".devcontainer is a file", "", " is not a directory, but", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			work := setupGenCheck(t, checkWorkspaceTOML)
+			p := devPath(work, tc.rel)
+			mustDo(t, os.RemoveAll(p))
+			if tc.file {
+				mustDo(t, os.WriteFile(p, []byte("x"), 0o600))
+			} else {
+				mustDo(t, os.MkdirAll(filepath.Join(p, "sub"), 0o755))
+			}
+			before := snapshot(t, work)
+			_, _, genErr := runGenArgs(t)
+			_, _, checkErr := runGenArgs(t, "--check")
+			for name, err := range map[string]error{"gen": genErr, "gen --check": checkErr} {
+				if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+					t.Fatalf("%s: err = %v, want ErrFailure", name, err)
+				}
+				if !strings.HasPrefix(err.Error(), p+tc.want) || !strings.Contains(err.Error(), "remove it") {
+					t.Errorf("%s: error does not name %s and say to remove it: %v", name, p, err)
+				}
+			}
+			if genErr.Error() != checkErr.Error() {
+				t.Errorf("errors differ:\ngen:     %v\n--check: %v", genErr, checkErr)
+			}
+			if after := snapshot(t, work); !maps.Equal(after, before) {
+				t.Errorf("gen wrote before failing:\n%v\nhad:\n%v", after, before)
+			}
+		})
 	}
 }
 

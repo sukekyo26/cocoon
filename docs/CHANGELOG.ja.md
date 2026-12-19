@@ -33,6 +33,11 @@ cocoon の主要な変更を記録します。フォーマットは
   修正（`cocoon lock x` が `unknown command "x" for "cocoon lock"` と出ていた）。英語か日本語で、
   引数を取らないことと余った引数、要る引数の数と使い方の行、または `cocoon`・`cocoon gen`・
   `cocoon plugin` では、知らないサブコマンドであることと一覧の見方を言う。
+- `cocoon gen` が、ファイルを書く所（生成するファイルや、sudo password のときの
+  `.devcontainer/.gitignore`）にディレクトリがあるときや、`.devcontainer` や `--output` の先が
+  ディレクトリでないときに、rename・mkdir・read の生の誤りで、ときに `.devcontainer/` の一部を
+  書いた後で止まっていたのを修正。何も書かずに、そのパスを挙げ、消してから `cocoon gen` を
+  実行するよう言って止まる。文は `cocoon gen --check` と同じ。
 
 ## [0.21.1] - 2026-12-18
 

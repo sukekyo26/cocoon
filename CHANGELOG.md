@@ -37,6 +37,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   the command takes no arguments and which are extra, how many arguments it takes with
   its usage line, or, for `cocoon`, `cocoon gen` and `cocoon plugin`, that the subcommand
   is unknown and where to list them.
+- Fix `cocoon gen` stopping with a raw rename, mkdir or read error, at times after
+  writing part of `.devcontainer/`, when a directory is where it writes a file (a
+  generated file, or `.devcontainer/.gitignore` with password sudo) or when
+  `.devcontainer` or the `--output` directory is not a directory. It now writes
+  nothing, names the path and says to remove it and run `cocoon gen`, with the same
+  message as `cocoon gen --check`.
 
 ## [0.21.1] - 2026-12-18
 
