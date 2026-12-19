@@ -109,6 +109,7 @@ cocoon init --yes \
 |---|---|---|
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。 |
 | `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: プロジェクトルート — 設定ファイルのディレクトリ。それが `.cocoon` なら 1 つ上)。 |
+| `--check` | bool | 何も書かず、`.devcontainer/` を `cocoon gen` の書く内容と比べ、違えば終了コード 2。[CI で `.devcontainer/` を確かめる](#ci-で-devcontainer-を確かめる) を参照。 |
 | `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、有効なプラグインが `cocoon.lock` エントリ無しで `"latest"` を使うとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
 
 ### 例
@@ -119,6 +120,36 @@ cocoon gen
 
 # 別の場所の設定ファイルを指定
 cocoon gen --workspace ./infra/cocoon.toml --output ./infra
+```
+
+### CI で `.devcontainer/` を確かめる
+
+`cocoon gen --check` は `cocoon gen` と同じ手順で生成し、書き出す代わりに `.devcontainer/` のファイルと比べる。`.devcontainer/` には何も書かず、`~/.cocoon/certs/` も `[home_files]` のファイルも作らない。一致すれば 1 行を出して終了コード 0。違えば、違うファイルを並べて終了コード 2 で終わる。`cocoon gen` を実行し、結果をコミットする。
+
+```text
+cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon gen` を実行し、結果をコミットしてください:
+  .devcontainer/Dockerfile（中身が違う）
+  .devcontainer/manage.sh（無い）
+```
+
+並ぶのは、`cocoon gen` を打てば変わるファイル:
+
+- 中身が違う（「中身が違う」）、無い（「無い」）、`cocoon gen` がファイルを書く所にシンボリックリンクかディレクトリがある（「通常のファイルでない」）。
+- 所有者の実行の権限が違う（「実行の権限が違う」）。ほかの権限は比べない。git が記録するのは実行できるかどうかだけ。
+- `.devcontainer/plugins/` のスクリプトで、`cocoon gen` が消すもの（「cocoon gen が消す」）。
+- `[container.sudo] mode = "password"` のとき、`.devcontainer/.gitignore` が無いか、`.env.local` の行が無い。
+
+`.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べない。設定ファイルと一致しない `cocoon.lock` では、`cocoon gen` と同じく止まる（終了コード 2）。`--locked` も同じ。読めないファイルがあるときや、`plugins/` がシンボリックリンクかファイルのときは終了コード 1 で止まる。
+
+結果を決めるのは、設定ファイル・`cocoon.lock`・プラグイン・cocoon の版と、機械の 2 つ:
+
+- `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` は、プロジェクトのディレクトリ名から決まる。`cocoon gen` を実行したディレクトリと同じ名前のディレクトリに checkout する（GitHub Actions はリポジトリ名を使う）。
+- `~/.cocoon/plugins/<id>/` で上書きしたプラグインがあると、その機械では生成物が変わる。
+
+CI では、生成物を作ったのと同じ版の cocoon を使う。別の版は違う内容を書くことがある。`cocoon.lock` のエントリ無しで `"latest"` を使うプラグインは、ビルドのときに版を決めるので、新しい版が出ても結果は変わらない。
+
+```bash
+cocoon gen --check --locked
 ```
 
 ### TLS 証明書

@@ -6,6 +6,12 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `cocoon gen --check` を追加。何も書かずに `.devcontainer/` を `cocoon gen` の書く内容と比べ、
+  違えば違うファイルを並べて終了コード 2 で終わる。手で直したファイルや `cocoon gen` のし忘れに
+  CI で気付ける。
+
 ### 変更
 
 - ベースイメージの一覧で、既定の `debian` を先頭に並べるよう変更。`cocoon init` の
