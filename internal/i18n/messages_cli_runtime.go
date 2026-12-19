@@ -72,7 +72,6 @@ var cliRuntimeJA = map[string]string{
 	"selfupdate_downloading":     "%s をダウンロードしています...",
 	"selfupdate_updated":         "cocoon を %s に更新しました (%s)",
 
-	// lock.
 	// gen --check.
 	"gen_check_up_to_date":  "%s は設定ファイルと一致しています (%d 個のファイル)",
 	"gen_check_changed":     "%s（中身が違う）",
@@ -81,6 +80,7 @@ var cliRuntimeJA = map[string]string{
 	"gen_check_not_regular": "%s（通常のファイルでない）",
 	"gen_check_stale":       "%s（cocoon gen が消す）",
 
+	// lock.
 	"lock_nothing_to_lock":           "lock 可能なプラグインがありません。lock する対象がありません",
 	"lock_up_to_date":                "%s は最新です (%d 個のプラグイン)",
 	"lock_reused":                    "再利用しました %s %s",
