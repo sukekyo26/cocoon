@@ -134,12 +134,12 @@ cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon 
 
 並ぶのは、`cocoon gen` を打てば変わるファイル:
 
-- 中身が違う（「中身が違う」）、無い（「無い」）、`cocoon gen` がファイルを書く所にシンボリックリンクかディレクトリがある（「通常のファイルでない」）。
+- 中身が違う（「中身が違う」）、無い（「無い」）、`cocoon gen` がファイルを書く所に、シンボリックリンクなど通常のファイルでない物（ディレクトリを除く）がある（「通常のファイルでない」）。
 - 所有者の実行の権限が違う（「実行の権限が違う」）。ほかの権限は比べない。git が記録するのは実行できるかどうかだけ。
 - `.devcontainer/plugins/` のスクリプトで、`cocoon gen` が消すもの（「cocoon gen が消す」）。
 - `[container.sudo] mode = "password"` のとき、`.devcontainer/.gitignore` が無いか、`.env.local` の行が無い。
 
-`.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べない。設定ファイルと一致しない `cocoon.lock` では、`cocoon gen` と同じく止まる（終了コード 2）。`--locked` も同じ。読めないファイルがあるときや、`plugins/` がシンボリックリンクかファイルのときは終了コード 1 で止まる。
+`.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べない。設定ファイルと一致しない `cocoon.lock` では、`cocoon gen` と同じく止まる（終了コード 2）。`--locked` も同じ。読めないファイルがあるときや、`plugins/` がシンボリックリンクかファイルのときは終了コード 1 で止まる。`cocoon gen` がファイルを書く所にディレクトリがあるときも同じ。`cocoon gen` もこれを置き換えられないので、ディレクトリを消してから `cocoon gen` を実行する。
 
 結果を決めるのは、設定ファイル・`cocoon.lock`・プラグイン・cocoon の版と、機械の 2 つ:
 

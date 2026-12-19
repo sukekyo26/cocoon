@@ -134,12 +134,12 @@ cocoon: .devcontainer differs from what `cocoon gen` writes; run `cocoon gen` an
 
 A file is listed when `cocoon gen` would change it:
 
-- Its content differs (`changed`), it is not there (`missing`), or a symbolic link or a directory is where `cocoon gen` writes a file (`not a regular file`).
+- Its content differs (`changed`), it is not there (`missing`), or a symbolic link or another file that is not a regular one (not a directory) is where `cocoon gen` writes a file (`not a regular file`).
 - Its owner execute permission differs (`execute permission differs`). Other permission bits are not compared: git records only whether a file is executable.
 - It is a script in `.devcontainer/plugins/` that `cocoon gen` deletes (`cocoon gen deletes it`).
 - With `[container.sudo] mode = "password"`, `.devcontainer/.gitignore` is missing or lacks the `.env.local` line.
 
-Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 2), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1.
+Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 2), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1. So does a directory where `cocoon gen` writes a file, which `cocoon gen` cannot replace either: remove the directory, then run `cocoon gen`.
 
 The result depends on the config file, `cocoon.lock`, the plugins and the cocoon version, and on two things of the machine:
 
