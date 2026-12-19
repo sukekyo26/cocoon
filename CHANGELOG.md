@@ -8,8 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Change the base image picker of `cocoon init` to list `debian`, the default,
-  first, so the cursor starts on the top row.
+- Change the base image lists to put `debian`, the default, first: the base image
+  picker of `cocoon init` now opens with the cursor on the top row, and the
+  `--image` help, the image errors and the image comment `cocoon init` writes
+  list `debian` first too.
 
 ## [0.21.1] - 2026-12-18
 
