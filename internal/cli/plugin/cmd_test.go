@@ -41,7 +41,7 @@ func TestPluginAdd_NoLongerRegistered(t *testing.T) {
 // `cocoon plugin remove` subcommand. Same shape as the add test
 // above; the name mirrors it. The args intentionally omit the old
 // `--scope` flag so cobra reaches the unknown-subcommand path
-// (rejectUnknownSubcommand) instead of failing earlier on an
+// (clihelpers.NoArgs on the parent) instead of failing earlier on an
 // unrecognised flag at the parent `plugin` level.
 //
 //nolint:paralleltest // t.Setenv on HOME forbids t.Parallel.

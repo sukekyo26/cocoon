@@ -28,7 +28,11 @@ cocoon の主要な変更を記録します。フォーマットは
 - `cocoon gen`・`cocoon lock`・`cocoon init`・`cocoon self-update` などが、打ち方の誤り
   （知らないフラグ、値の無いフラグや型の違う値、引数の数の誤り、知らないサブコマンド）で、
   終了コード 2 でなく 1 で終わっていたのを修正。`cocoon plugin` と同じく、どのコマンドも 2 で
-  終わる。出る文は変わらない。
+  終わる。
+- 引数の数の誤りの文が、言語によらず英語で出て、余った引数を知らないコマンドと言っていたのを
+  修正（`cocoon lock x` が `unknown command "x" for "cocoon lock"` と出ていた）。英語か日本語で、
+  引数を取らないことと余った引数、要る引数の数と使い方の行、または `cocoon`・`cocoon gen`・
+  `cocoon plugin`・`cocoon completion` では、知らないサブコマンドであることと一覧の見方を言う。
 
 ## [0.21.1] - 2026-12-18
 

@@ -4,12 +4,64 @@ package cli //nolint:testpackage // unexported skip-policy helper
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"testing"
 
 	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
+
+	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
+
+// TestEveryCommandChecksArgsWithLocalizedError walks the whole tree, cobra's
+// completion and help commands included, so a new command that keeps
+// cobra.NoArgs / ExactArgs (English only) or sets no Args at all fails here.
+func TestEveryCommandChecksArgsWithLocalizedError(t *testing.T) {
+	t.Parallel()
+	root := newRootCommand("dev", io.Discard, io.Discard)
+	en, ja := i18n.New(i18n.LangEN), i18n.New(i18n.LangJA)
+	seen := map[string]bool{}
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		path := c.CommandPath()
+		seen[path] = true
+		switch {
+		case c.Args != nil:
+			for _, args := range [][]string{nil, {"x", "x", "x", "x", "x"}} {
+				err := c.Args(c, args)
+				if err == nil {
+					continue
+				}
+				if !errors.Is(err, clihelpers.ErrUsage) {
+					t.Errorf("%s with %d args: err = %v, want ErrUsage", path, len(args), err)
+				}
+				var loc i18n.Localizer
+				if !errors.As(err, &loc) {
+					t.Errorf("%s with %d args: err = %v, want an i18n.Localizer", path, len(args), err)
+					continue
+				}
+				if msg := loc.Localize(en); msg == loc.Localize(ja) {
+					t.Errorf("%s with %d args: %q is the same in en and ja; use clihelpers.NoArgs or ExactArgs",
+						path, len(args), msg)
+				}
+			}
+		case c.Name() != "help" && path != "cocoon plugin scaffold":
+			t.Errorf("%s has no Args, so it accepts any argument; set clihelpers.NoArgs or ExactArgs", path)
+		}
+		for _, child := range c.Commands() {
+			walk(child)
+		}
+	}
+	walk(root)
+	for _, want := range []string{"cocoon lock", "cocoon plugin pin", "cocoon completion bash", "cocoon help"} {
+		if !seen[want] {
+			t.Errorf("walk did not reach %s", want)
+		}
+	}
+}
 
 func TestShouldSkipUpdateCheck_EnvOptOut(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "1")

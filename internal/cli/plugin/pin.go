@@ -29,7 +29,7 @@ func newPinCmd(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "pin <id> <ref>",
 		Short:         cat.Msg("cmd_plugin_pin_short"),
 		Long:          cat.Msg("cmd_plugin_pin_long"),
-		Args:          cobra.ExactArgs(2),
+		Args:          clihelpers.ExactArgs(2),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, args []string) error {

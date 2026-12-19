@@ -30,7 +30,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   commands exiting with code 1 instead of 2 on a usage error: an unknown flag, a
   flag without its value or with a value of the wrong type, the wrong number of
   arguments, or an unknown subcommand. Every command now exits with 2 on these, as
-  `cocoon plugin` already did. The messages are unchanged.
+  `cocoon plugin` already did.
+- Fix the error for the wrong number of arguments being in English whatever the
+  language, and calling an extra argument an unknown command (`cocoon lock x` said
+  `unknown command "x" for "cocoon lock"`). It now says, in English or Japanese, that
+  the command takes no arguments and which are extra, how many arguments it takes with
+  its usage line, or, for `cocoon`, `cocoon gen`, `cocoon plugin` and `cocoon completion`,
+  that the subcommand is unknown and where to list them.
 
 ## [0.21.1] - 2026-12-18
 

@@ -22,7 +22,7 @@ func newShowCmd(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "show <id>",
 		Short:         cat.Msg("cmd_plugin_show_short"),
 		Long:          cat.Msg("cmd_plugin_show_long"),
-		Args:          cobra.ExactArgs(1),
+		Args:          clihelpers.ExactArgs(1),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, args []string) error {

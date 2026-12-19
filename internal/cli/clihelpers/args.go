@@ -1,0 +1,36 @@
+package clihelpers
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/spf13/cobra"
+)
+
+// NoArgs is cobra.NoArgs with a localized usage error. Under a command with
+// visible subcommands the first argument is reported as an unknown
+// subcommand; elsewhere every argument is reported as extra.
+func NoArgs(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	if cmd.HasAvailableSubCommands() {
+		return UsageErr("err_cli_unknown_subcommand", cmd.CommandPath(), args[0])
+	}
+	quoted := make([]string, len(args))
+	for i, a := range args {
+		quoted[i] = strconv.Quote(a)
+	}
+	return UsageErr("err_cli_args_none", cmd.CommandPath(), strings.Join(quoted, ", "))
+}
+
+// ExactArgs is cobra.ExactArgs with a localized usage error that names the
+// expected count and the command's usage line.
+func ExactArgs(n int) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if len(args) == n {
+			return nil
+		}
+		return UsageErr("err_cli_args_count", cmd.CommandPath(), n, len(args), cmd.UseLine())
+	}
+}
