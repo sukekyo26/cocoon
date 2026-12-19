@@ -51,6 +51,10 @@ func installScriptCorpus(t *testing.T, dir, id string) string {
 	return b.String()
 }
 
+// rcAppendRe finds a direct append to the rc file, which cocoon_rc_add
+// replaces in the catalog.
+var rcAppendRe = regexp.MustCompile(`>>\s*"?\$\{?RC_FILE`)
+
 // TestPluginContracts replaces the per-plugin Bash tests previously living
 // under tests/unit/plugins/. For every plugin in plugins/<id>/ it asserts:
 //
@@ -134,7 +138,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"bun", "BUN_INSTALL", `/home/${USERNAME}/.bun/bin`, "tlsv1.2", "retry 3",
 				"bun.sh/install", "bun.com/install",
-				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
+				"cocoon_rc_add", "RC_SYNTAX", "set -gx",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
@@ -274,7 +278,7 @@ func TestPluginContracts(t *testing.T) {
 				"libatomic1", `FNM_DIR = "/home/${USERNAME}/.fnm"`,
 				// node for shells that read no rc file
 				"/home/${USERNAME}/.fnm/aliases/default/bin",
-				`"$RC_FILE"`, "LOGIN_SHELL", "fnm env --use-on-cd --shell",
+				"cocoon_rc_add", "LOGIN_SHELL", "fnm env --use-on-cd --shell",
 				// per-shell symlinks stay out of the ~/.local volume
 				"(XDG_RUNTIME_DIR=/tmp", "env XDG_RUNTIME_DIR=/tmp",
 				// bash and zsh cache where they found node; drop it after each fnm
@@ -323,7 +327,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, versionCapable: true, firstVolume: "mise",
 			mustContain: []string{
 				"mise", `/home/${USERNAME}/.mise/shims`, "tlsv1.2", "retry 3", "mise.run",
-				"MISE_VERSION", "MISE_DATA_DIR", `"$RC_FILE"`, "LOGIN_SHELL", "mise activate",
+				"MISE_VERSION", "MISE_DATA_DIR", "cocoon_rc_add", "LOGIN_SHELL", "mise activate",
 				`packages = ["libatomic1"]`,
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
@@ -373,7 +377,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"proto", "PROTO_HOME", `/home/${USERNAME}/.proto/shims`,
 				"tlsv1.2", "retry 3", "moonrepo.dev/install/proto.sh",
-				`"$RC_FILE"`, "RC_SYNTAX", "set -gx",
+				"cocoon_rc_add", "RC_SYNTAX", "set -gx",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
@@ -385,7 +389,7 @@ func TestPluginContracts(t *testing.T) {
 				`packages = ["gcc", "libc6-dev"]`,
 			},
 			// rustup writes the rc lines itself; a second copy here duplicates them.
-			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "env.fish", "--no-modify-path"},
+			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "cocoon_rc_add", "env.fish", "--no-modify-path"},
 		},
 		{
 			id: "kubectl", name: "kubectl",
@@ -471,7 +475,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true, firstVolume: "config",
 			mustContain: []string{
 				"starship", "sha256sum", ".sha256", "tlsv1.2", "retry 3",
-				`"$RC_FILE"`, "LOGIN_SHELL", "starship init",
+				"cocoon_rc_add", "LOGIN_SHELL", "starship init",
 			},
 			mustNotContain: append(append([]string{}, noApiNoJq...), `>> ~/.bashrc`),
 		},
@@ -556,6 +560,9 @@ func TestPluginContracts(t *testing.T) {
 				content += "\n" + string(extra)
 			}
 
+			if loc := rcAppendRe.FindString(content); loc != "" {
+				t.Errorf("plugin %s install scripts append to $RC_FILE with %q; add the line with cocoon_rc_add", s.id, loc)
+			}
 			for _, want := range s.mustContain {
 				if !strings.Contains(content, want) {
 					t.Errorf("plugin %s install scripts missing %q", s.id, want)

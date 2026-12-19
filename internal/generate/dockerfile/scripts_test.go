@@ -2,6 +2,9 @@ package dockerfile //nolint:testpackage // exercises unexported markScript direc
 
 import (
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -17,6 +20,16 @@ func TestMarkScript(t *testing.T) {
 		{"no_shebang", "# note\necho hi\n", m + "# note\necho hi\n"},
 		{"no_trailing_newline", "#!/bin/bash\necho hi", "#!/bin/bash\n" + m + "echo hi"},
 		{"empty", "", m},
+		{"calls_rc_add", "#!/bin/bash\ncocoon_rc_add 'x'\n", "#!/bin/bash\n" + m + rcAddFunc + "cocoon_rc_add 'x'\n"},
+		{"calls_rc_add_no_shebang", "if true; then\n  cocoon_rc_add 'x'\nfi\n", m + rcAddFunc + "if true; then\n  cocoon_rc_add 'x'\nfi\n"},
+		{
+			"rc_add_in_comment_only", "#!/bin/bash\n# e.g. cocoon_rc_add 'x'\n  #   cocoon_rc_add 'y'\n:\n",
+			"#!/bin/bash\n" + m + "# e.g. cocoon_rc_add 'x'\n  #   cocoon_rc_add 'y'\n:\n",
+		},
+		{
+			"rc_add_in_comment_and_call", "#!/bin/bash\n# cocoon_rc_add adds it once\ncocoon_rc_add 'x'\n",
+			"#!/bin/bash\n" + m + rcAddFunc + "# cocoon_rc_add adds it once\ncocoon_rc_add 'x'\n",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -106,6 +119,105 @@ func TestScriptCopies_Collision(t *testing.T) {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("err = %v, want %q in it", err, want)
 				}
+			}
+		})
+	}
+}
+
+// runRCAdd runs rcAddFunc in bash once per call, each with the given
+// arguments after the shell code prelude, against rc, and returns the exit
+// code of the first call that failed (0 when none did). A call that changes
+// the caller's IFS fails.
+func runRCAdd(t *testing.T, rc, prelude string, calls [][]string) int {
+	t.Helper()
+	for _, args := range calls {
+		script := rcAddFunc + "\n" + prelude + "\nifs=$IFS\ncocoon_rc_add \"$@\"\nrc=$?\n" +
+			"[ \"$IFS\" = \"$ifs\" ] || { echo 'cocoon_rc_add: changed IFS' >&2; exit 9; }\nexit $rc"
+		cmd := exec.CommandContext(t.Context(), "bash", append([]string{"-c", script, "bash"}, args...)...) //nolint:gosec // the test's own fixed arguments
+		cmd.Env = append(os.Environ(), "RC_FILE="+rc)
+		out, err := cmd.CombinedOutput()
+		if err == nil {
+			continue
+		}
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			t.Fatalf("run bash: %v", err)
+		}
+		if !strings.HasPrefix(string(out), "cocoon_rc_add: ") {
+			t.Errorf("stderr = %q, want a cocoon_rc_add: reason", out)
+		}
+		return exit.ExitCode()
+	}
+	return 0
+}
+
+// TestRCAdd pins what cocoon_rc_add counts as the same line (the whole line,
+// blanks at either end aside) and what it writes, and that it stops on
+// anything but one single-line argument without touching the rc file.
+func TestRCAdd(t *testing.T) {
+	t.Parallel()
+	const l = `eval "$(starship init bash)"`
+	one := func(arg string) [][]string { return [][]string{{arg}} }
+	cases := []struct {
+		name    string
+		rc      *string // nil: no file
+		prelude string  // run before the calls, as the calling script
+		calls   [][]string
+		want    string
+		exit    int
+	}{
+		{"same", new(l + "\n"), "", one(l), l + "\n", 0},
+		{"same_blanks_around", new("  " + l + " \t\n"), "", one(l), "  " + l + " \t\n", 0},
+		{"arg_blanks_around", new(l + "\n"), "", one(" \t" + l + "  "), l + "\n", 0},
+		{
+			"same_indented_in_if", new("if [ -n \"$WORK\" ]; then\n  " + l + "\nfi\n"), "", one(l),
+			"if [ -n \"$WORK\" ]; then\n  " + l + "\nfi\n", 0,
+		},
+		{"same_last_line_no_newline", new("a\n" + l), "", one(l), "a\n" + l, 0},
+		{"commented_out", new("# " + l + "\n"), "", one(l), "# " + l + "\n" + l + "\n", 0},
+		{"longer_line", new(l + " # mine\n"), "", one(l), l + " # mine\n" + l + "\n", 0},
+		{
+			"inner_blanks_differ", new(`eval  "$(starship init bash)"` + "\n"), "", one(l),
+			`eval  "$(starship init bash)"` + "\n" + l + "\n", 0,
+		},
+		{"regex_like", new("export A=1x2\n"), "", one("export A=1.2"), "export A=1x2\nexport A=1.2\n", 0},
+		{"backslash_kept", new("x\\y\n"), "", one(`x\y`), "x\\y\n", 0},
+		{"backslash_differs", new("xy\n"), "", one(`x\y`), "xy\nx\\y\n", 0},
+		{"no_newline_at_end", new("alias x=y"), "", one(l), "alias x=y\n" + l + "\n", 0},
+		{"empty_file", new(""), "", one(l), l + "\n", 0},
+		{"no_file", nil, "", one(l), l + "\n", 0},
+		{"written_as_given", new("a\n"), "", one("  " + l), "a\n  " + l + "\n", 0},
+		{"twice", nil, "", [][]string{{l}, {l}}, l + "\n", 0},
+		{"two_lines", new("a\n"), "", one("x\ny"), "a\n", 1},
+		{"blanks_only", new("a\n"), "", one(" \t "), "a\n", 1},
+		{"empty_arg", new("a\n"), "", one(""), "a\n", 1},
+		{"no_arg", new("a\n"), "", [][]string{{}}, "a\n", 1},
+		{"two_args", new("a\n"), "", [][]string{{"export", "FOO=1"}}, "a\n", 1},
+		{
+			"caller_ifs_newline_tab", new("if x; then\n  export U=1\nfi\n"), "IFS=$'\\n\\t'", one("export U=1"),
+			"if x; then\n  export U=1\nfi\n", 0,
+		},
+		{"caller_ifs_comma", new("  export U=1\n"), "IFS=,", one("export U=1"), "  export U=1\n", 0},
+		{"caller_ifs_empty", new("  export U=1\n"), "IFS=", one("export U=1"), "  export U=1\n", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rc := filepath.Join(t.TempDir(), ".bashrc")
+			if tc.rc != nil {
+				if err := os.WriteFile(rc, []byte(*tc.rc), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := runRCAdd(t, rc, tc.prelude, tc.calls); got != tc.exit {
+				t.Errorf("exit = %d, want %d", got, tc.exit)
+			}
+			got, err := os.ReadFile(rc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Errorf("rc = %q, want %q", got, tc.want)
 			}
 		})
 	}

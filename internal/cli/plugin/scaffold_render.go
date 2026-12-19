@@ -269,10 +269,11 @@ rm /tmp/{{ .ID }}.tar.gz
 `, nil)
 
 var installUserTmpl = tmplx.MustParse("install_user.sh", `#!/usr/bin/env bash
-# Configure {{ .Name }} for the user's bash shell.
+# Configure {{ .Name }} for the user's shell.
 #
-# TODO: append shell init lines to ~/.bashrc, e.g.:
-#   echo 'eval "$(yourtool init bash)"' >> ~/.bashrc
+# TODO: add the shell's init lines to $RC_FILE with cocoon_rc_add, which
+# cocoon gen defines; it skips a line the file already has. e.g.:
+#   cocoon_rc_add "eval \"\$(yourtool init $LOGIN_SHELL)\""
 # Add "# shellcheck disable=SC2016" right before the line if you use single
 # quotes around an expression that intentionally must not be expanded.
 set -euo pipefail

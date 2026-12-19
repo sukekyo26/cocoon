@@ -18,6 +18,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   picker of `cocoon init` now opens with the cursor on the top row, and the
   `--image` help, the image errors and the image comment `cocoon init` writes
   list `debian` first too.
+- Change the bun, fnm, mise, proto and starship plugins to add each rc line only
+  when the rc file does not have it yet, so a line that a `[[container.skel]]`
+  dotfile already has is no longer added twice. They use the new `cocoon_rc_add`,
+  which `cocoon gen` defines in each install script that calls it, so your own
+  plugins can call it too (see the plugins guide).
 
 ### Fixed
 

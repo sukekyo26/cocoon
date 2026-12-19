@@ -204,7 +204,7 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 | 状況 | 選択 |
 |---|---|
 | `requires_root = false`、rc 編集なし | `install.<name>.sh` のみ |
-| `requires_root = false`、rc 編集あり（`PATH` は除く。`[install].path` に書く） | `install.<name>.sh` のみ — 中で `$RC_FILE` に書く |
+| `requires_root = false`、rc 編集あり（`PATH` は除く。`[install].path` に書く） | `install.<name>.sh` のみ — 中で `cocoon_rc_add` で `$RC_FILE` に行を足す |
 | `requires_root = true`、`apt-get` / `/usr/local/bin` のみ | `install.<name>.sh` のみ |
 | `requires_root = true`、rc 編集 / `~/.config/<tool>` 書込 / `<tool> init` | `install.<name>.sh` **と** `install_user.sh` |
 
@@ -212,10 +212,10 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 
 | プラグイン | `install.<name>.sh` の役割 | `install_user.sh` の役割 |
 |---|---|---|
-| starship（実在）              | `/usr/local/bin/starship` を root で配置                          | `$RC_FILE` に `eval "$(starship init …)"` を user で追記 |
+| starship（実在）              | `/usr/local/bin/starship` を root で配置                          | `$RC_FILE` に `eval "$(starship init …)"` を `cocoon_rc_add` で user で足す |
 | fzf（仮想例）                 | `apt-get install fzf` (root)                                       | `git clone https://github.com/junegunn/fzf.git ~/.fzf && ~/.fzf/install --bash` (user) |
 | oh-my-zsh（仮想例）           | `apt-get install zsh` (root)                                       | 上流インストーラを実行して `~/.oh-my-zsh` を user で展開 |
-| miniconda（仮想例）           | `/opt/conda` を root で展開                                       | `conda init bash` で `$RC_FILE` に複数行のブロックを user で追記 |
+| miniconda（仮想例）           | `/opt/conda` を root で展開                                       | `conda init bash` で `$RC_FILE` に複数行のブロックを user で追記（ツール自身が書く行は `cocoon_rc_add` を通らない） |
 
 rc 編集も user 所有 config の書き込みも要らないなら `install_user.sh`
 は不要。実際、現行 catalog で使っているのは starship 1 個だけ。
@@ -318,6 +318,36 @@ build-arg 経由の値) に加えて、次の値が渡される:
 
 ホスト側での評価は一切行われない — bash はビルド環境内で本体を実行し、
 その環境変数は上記 2 ソースから組み立てられる。
+
+### rc ファイルに行を足す
+
+`$RC_FILE` に行を足すときは、`>>` でなく `cocoon_rc_add` を使う:
+
+```bash
+if [ "$RC_SYNTAX" = "fish" ]; then
+  cocoon_rc_add "mytool init fish | source"
+else
+  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
+fi
+```
+
+`cocoon_rc_add LINE` は、`$RC_FILE` に前後の空白を除いて `LINE` と同じ行が
+無いときだけ、`LINE` を足す。`if`・`case`・関数の中に字下げされた同じ行も、
+既にあるとみなす。そのため、`[[container.skel]]` の dotfiles やツール自身の
+インストーラーが書いた行は 2 回入らない。コメントにした行（`# eval …`）は
+同じ行とみなさない。`LINE` は渡したとおりに書き、ファイルの末尾に改行が
+無ければ先に改行を足し、ファイルが無ければ作る。
+
+1 回の呼び出しに 1 行を、引用符で囲んだ 1 つの引数で渡す。行ごとに判定する
+ので、何行にもわたる設定（`if …; then …; fi`）は 1 行に書く。引数が 1 つで
+ない呼び出しと、改行を含む行・空白だけの行は、理由を出して 1 を返す。
+`set -e` のスクリプト（`cocoon plugin scaffold` の雛形はそう）では、それで
+ビルドが止まる。
+
+`cocoon gen` は、この関数を（コメントでない行で）呼ぶ install スクリプトの頭に
+定義を書き足す。`.devcontainer/plugins/<id>/` でも `plugin_scripts = "inline"`
+でも同じなので、どの層のプラグインからも呼べる。cocoon の外で走らせた
+スクリプトには、この関数は無い。
 
 ## バージョン対応プラグイン（`version_capable = true`）
 

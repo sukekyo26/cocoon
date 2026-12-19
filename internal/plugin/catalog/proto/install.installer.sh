@@ -17,8 +17,8 @@ fi
 
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
   # shellcheck disable=SC2016
-  echo 'set -gx PROTO_HOME $HOME/.proto' >>"$RC_FILE"
+  cocoon_rc_add 'set -gx PROTO_HOME $HOME/.proto'
 else
   # shellcheck disable=SC2016
-  echo 'export PROTO_HOME="$HOME/.proto"' >>"$RC_FILE"
+  cocoon_rc_add 'export PROTO_HOME="$HOME/.proto"'
 fi

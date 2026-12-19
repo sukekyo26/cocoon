@@ -17,6 +17,10 @@ cocoon の主要な変更を記録します。フォーマットは
 - ベースイメージの一覧で、既定の `debian` を先頭に並べるよう変更。`cocoon init` の
   ベースイメージの選択はカーソルが一番上の行から始まり、`--image` のヘルプ、image の誤りの文、
   `cocoon init` が書く image のコメントも `debian` から並ぶ。
+- bun・fnm・mise・proto・starship プラグインが rc に行を足すのを、その行がまだ無いときだけに
+  するよう変更。`[[container.skel]]` の dotfiles に既にある行が 2 回入らなくなる。新しい
+  `cocoon_rc_add` を使い、`cocoon gen` がこれを呼ぶ install スクリプトに定義を書き足すので、
+  自作プラグインからも呼べる（プラグインのガイドを参照）。
 
 ### 修正
 
