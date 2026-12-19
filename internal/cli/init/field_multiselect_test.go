@@ -51,7 +51,9 @@ func fieldRows(view string) (options, blank int) {
 
 // TestMultiSelects_FitEveryWidth pins that fitMultiSelect sizes each picker
 // to exactly its title, description and options: too few rows hide the last
-// options, too many leave empty rows inside the field.
+// options, too many leave empty rows inside the field. The plugin picker goes
+// through the same wrapper with more options, so it samples every tenth
+// width to keep the race run short.
 func TestMultiSelects_FitEveryWidth(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
@@ -61,10 +63,11 @@ func TestMultiSelects_FitEveryWidth(t *testing.T) {
 			name    string
 			field   func(*[]string) huh.Field
 			options int
+			step    int
 		}{
-			{"alias", func(v *[]string) huh.Field { return aliasBundlesMultiSelect(cat, v) }, len(aliasbundles.AliasBundles)},
-			{"apt", func(v *[]string) huh.Field { return aptMultiSelect(cat, v) }, len(aptcategories.AptCategories)},
-			{"plugins", func(v *[]string) huh.Field { return pluginsMultiSelect(cat, plugins, "", v) }, len(plugins)},
+			{"alias", func(v *[]string) huh.Field { return aliasBundlesMultiSelect(cat, v) }, len(aliasbundles.AliasBundles), 1},
+			{"apt", func(v *[]string) huh.Field { return aptMultiSelect(cat, v) }, len(aptcategories.AptCategories), 1},
+			{"plugins", func(v *[]string) huh.Field { return pluginsMultiSelect(cat, plugins, "", v) }, len(plugins), 10},
 		}
 		for _, tc := range cases {
 			t.Run(string(lang)+"/"+tc.name, func(t *testing.T) {
@@ -72,7 +75,7 @@ func TestMultiSelects_FitEveryWidth(t *testing.T) {
 				if tc.options == 0 {
 					t.Fatal("no options to check")
 				}
-				for width := 20; width <= 140; width++ {
+				for width := 20; width <= 140; width += tc.step {
 					var target []string
 					form := huh.NewForm(huh.NewGroup(tc.field(&target)))
 					form.Init()
