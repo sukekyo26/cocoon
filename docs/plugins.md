@@ -216,7 +216,7 @@ write the user's shell setup there.
 | Situation | Pick |
 |---|---|
 | `requires_root = false`; no rc edit needed | `install.<name>.sh` only |
-| `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — write to `$RC_FILE` from inside `install.<name>.sh` |
+| `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — add the lines to `$RC_FILE` with `cocoon_rc_add` from inside `install.<name>.sh` |
 | `requires_root = true`; only `apt-get` / `/usr/local/bin` work | `install.<name>.sh` only |
 | `requires_root = true`; rc edit / `~/.config/<tool>` write / `<tool> init` | `install.<name>.sh` **and** `install_user.sh` |
 
@@ -224,10 +224,10 @@ write the user's shell setup there.
 
 | Plugin | `install.<name>.sh` does | `install_user.sh` does |
 |---|---|---|
-| starship (real)              | downloads & places `/usr/local/bin/starship` (root)        | appends `eval "$(starship init …)"` to `$RC_FILE` (user) |
+| starship (real)              | downloads & places `/usr/local/bin/starship` (root)        | adds `eval "$(starship init …)"` to `$RC_FILE` with `cocoon_rc_add` (user) |
 | fzf (hypothetical)           | `apt-get install fzf` (root)                               | `git clone https://github.com/junegunn/fzf.git ~/.fzf && ~/.fzf/install --bash` (user) |
 | oh-my-zsh (hypothetical)     | `apt-get install zsh` (root)                               | runs the upstream installer to populate `~/.oh-my-zsh` (user) |
-| miniconda (hypothetical)     | extracts `/opt/conda` (root)                               | `conda init bash` writes a multi-line block into `$RC_FILE` (user) |
+| miniconda (hypothetical)     | extracts `/opt/conda` (root)                               | `conda init bash` writes a multi-line block into `$RC_FILE` (user); lines a tool writes itself do not go through `cocoon_rc_add` |
 
 If there is no rc edit and no user-owned config to write, you don't
 need `install_user.sh`. The current catalog reflects this: starship
@@ -339,6 +339,36 @@ bash's environment for that step is composed from two sources:
 Nothing on the developer's host machine evaluates the script — bash
 runs the body inside the build environment, with the env composed as
 above.
+
+### Adding lines to the rc file
+
+Add a line to `$RC_FILE` with `cocoon_rc_add`, not with `>>`:
+
+```bash
+if [ "$RC_SYNTAX" = "fish" ]; then
+  cocoon_rc_add "mytool init fish | source"
+else
+  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
+fi
+```
+
+`cocoon_rc_add LINE` appends `LINE` to `$RC_FILE` unless a line of the file
+is already `LINE`, blanks at either end aside; a line indented inside an
+`if`, a `case` or a function counts too. A line that a dotfile from
+`[[container.skel]]` or the tool's own installer has written is then not
+written twice; a commented-out line (`# eval …`) is not the same line. It
+writes `LINE` as given, after a newline when the file does not end in one,
+and creates the file when there is none.
+
+Give one line per call, quoted as one argument. Each line is checked on its
+own, so write a setting that takes several lines (`if …; then …; fi`) on one
+line. A call with other than one argument, or a line with a newline in it or
+with nothing but blanks, stops the build.
+
+`cocoon gen` defines the function at the top of each install script that
+calls it (on a line other than a comment), in `.devcontainer/plugins/<id>/`
+and with `plugin_scripts = "inline"` alike, so a plugin in any layer can call
+it. A script run outside cocoon has no such function.
 
 ## Versioned plugins (`version_capable = true`)
 

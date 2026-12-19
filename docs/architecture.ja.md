@@ -59,7 +59,7 @@ flowchart TB
     scripts --> dockerfile["Dockerfile RUN --mount=type=bind ..."]
 ```
 
-ジェネレータは有効化された各プラグインの `install.<category>.sh` (および存在すれば `install_user.sh`) を LayeredFS から直接読み込み、生成物だと示すコメントを 1 行足すほかはそのまま `.devcontainer/plugins/<id>/` に書きます。Dockerfile はこのディレクトリを専用の段 (`plugin-scripts`) にコピーし、install の `RUN` ごとにスクリプトを 1 つずつ bind mount します。そのため、Dockerfile の差分はイメージの構造を、`plugins/` の差分はスクリプトを示し、スクリプトはイメージに残りません。スクリプトを変えると、その `RUN` とそれより後の層が作り直されます。段の `COPY --chmod` により、ホストでの権限によらずコンテナのユーザーがスクリプトを読めます。`cocoon gen` は Dockerfile を書いた後、設定がもう使わない、印のあるスクリプトを消します。`[workspace] plugin_scripts = "inline"` では、段がスクリプトを 1 つずつ `COPY` の heredoc で持ち、`plugins/` は書きません。install の `RUN` は同じです。スクリプト固有の env (PIN / CHECKSUM_* / RC_FILE 等) は同じ `RUN` 行に並べることで、後段のレイヤに `ENV` として漏らさず当該ステップに閉じ込めます。ホスト側のキャッシュディレクトリは作りません — ビルドはプロジェクトツリー以外を必要としないため、ホストでも dev コンテナ内でも同じように `cocoon gen` が動作します。
+ジェネレータは有効化された各プラグインの `install.<category>.sh` (および存在すれば `install_user.sh`) を LayeredFS から直接読み込み、生成物だと示すコメントを 1 行（`cocoon_rc_add` を呼ぶスクリプトでは、その後にこの関数の定義も）足すほかはそのまま `.devcontainer/plugins/<id>/` に書きます。Dockerfile はこのディレクトリを専用の段 (`plugin-scripts`) にコピーし、install の `RUN` ごとにスクリプトを 1 つずつ bind mount します。そのため、Dockerfile の差分はイメージの構造を、`plugins/` の差分はスクリプトを示し、スクリプトはイメージに残りません。スクリプトを変えると、その `RUN` とそれより後の層が作り直されます。段の `COPY --chmod` により、ホストでの権限によらずコンテナのユーザーがスクリプトを読めます。`cocoon gen` は Dockerfile を書いた後、設定がもう使わない、印のあるスクリプトを消します。`[workspace] plugin_scripts = "inline"` では、段がスクリプトを 1 つずつ `COPY` の heredoc で持ち、`plugins/` は書きません。install の `RUN` は同じです。スクリプト固有の env (PIN / CHECKSUM_* / RC_FILE 等) は同じ `RUN` 行に並べることで、後段のレイヤに `ENV` として漏らさず当該ステップに閉じ込めます。ホスト側のキャッシュディレクトリは作りません — ビルドはプロジェクトツリー以外を必要としないため、ホストでも dev コンテナ内でも同じように `cocoon gen` が動作します。
 
 ## ジェネレータパイプライン
 
