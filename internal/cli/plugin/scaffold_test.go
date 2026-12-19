@@ -473,6 +473,7 @@ func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, blocked, want, keep, keepBody string
+		args                                []string
 		setup                               func(t *testing.T, dir string)
 	}{
 		{
@@ -482,6 +483,21 @@ func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
 			setup: func(t *testing.T, dir string) {
 				t.Helper()
 				if err := os.MkdirAll(filepath.Join(dir, "demo", "install.apt.sh", "sub"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "demo", "plugin.toml"), []byte("old\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "directory at install_user.sh", blocked: "demo/install_user.sh",
+			want: " is a directory where `cocoon plugin scaffold` writes a file",
+			keep: "demo/plugin.toml", keepBody: "old\n",
+			args: []string{"--with-install-user"},
+			setup: func(t *testing.T, dir string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Join(dir, "demo", "install_user.sh", "sub"), 0o755); err != nil {
 					t.Fatal(err)
 				}
 				if err := os.WriteFile(filepath.Join(dir, "demo", "plugin.toml"), []byte("old\n"), 0o600); err != nil {
@@ -505,11 +521,11 @@ func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			tc.setup(t, dir)
-			_, _, err := runCmd(t,
+			_, _, err := runCmd(t, append([]string{
 				"scaffold", "demo", "--plugins-dir", dir, "--template", "apt",
 				"--name", "Demo", "--description", "Demo plugin", "--url", "https://example.com",
 				"--non-interactive", "--force",
-			)
+			}, tc.args...)...)
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("err = %v, want ErrFailure", err)
 			}

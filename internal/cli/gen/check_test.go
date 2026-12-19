@@ -464,3 +464,44 @@ func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
 		})
 	}
 }
+
+// TestGen_HomeFileMadeByGenFails pins that a [home_files] entry that gen
+// itself makes as a directory (~/.cocoon/certs with [certificates] on) stops
+// gen, though nothing was there when gen checked the host.
+func TestGen_HomeFileMadeByGenFails(t *testing.T) {
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	mustDo(t, os.MkdirAll(home, 0o755))
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	body := strings.Replace(checkWorkspaceTOML, `files = [".gitconfig"]`, `files = [".cocoon/certs"]`, 1)
+	mustDo(t, os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600))
+	_, _, err := runGenArgs(t)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen: err = %v, want ErrFailure", err)
+	}
+	want := filepath.Join(home, ".cocoon", "certs") + " is a directory where `cocoon gen` writes a file; remove it, then run `cocoon gen`"
+	if err.Error() != want {
+		t.Errorf("gen: err = %q, want %q", err.Error(), want)
+	}
+}
+
+// TestGen_HomeFileSymlinkToDirectoryPasses pins that a [home_files] entry
+// that is a symlink to a directory is left as it is: gen does not follow it.
+//
+//nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
+func TestGen_HomeFileSymlinkToDirectoryPasses(t *testing.T) {
+	work := setupGenCheck(t, checkWorkspaceTOML)
+	p := filepath.Join(work, "home", ".gitconfig")
+	mustDo(t, os.RemoveAll(p))
+	dir := filepath.Join(work, "elsewhere")
+	mustDo(t, os.MkdirAll(dir, 0o755))
+	mustDo(t, os.Symlink(dir, p))
+	if _, stderr, err := runGenArgs(t); err != nil {
+		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr)
+	}
+	if fi, err := os.Lstat(p); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("%s is no longer the symlink (err = %v)", p, err)
+	}
+}

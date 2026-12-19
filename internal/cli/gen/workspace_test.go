@@ -527,3 +527,41 @@ func TestGenWorkspace_DirectoryAtTargetFails(t *testing.T) {
 		t.Errorf("err = %q, want %q", err.Error(), want)
 	}
 }
+
+// TestGenWorkspace_SymlinkToDirectoryAtTargetIsReplaced pins that a symlink to
+// a directory where gen workspace writes the .code-workspace is not followed:
+// the file replaces the symlink and the directory is left alone.
+func TestGenWorkspace_SymlinkToDirectoryAtTargetIsReplaced(t *testing.T) {
+	// No t.Parallel(): t.Setenv blocks parallel execution.
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+	dir := filepath.Join(work, "elsewhere")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(work, "ws-stack.code-workspace")
+	if err := os.Symlink(dir, target); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := gencli.NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{"workspace"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen workspace: %v", err)
+	}
+	if fi, err := os.Lstat(target); err != nil || !fi.Mode().IsRegular() {
+		t.Errorf("%s is not a regular file (err = %v)", target, err)
+	}
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		t.Errorf("%s is not left as a directory (err = %v)", dir, err)
+	}
+}

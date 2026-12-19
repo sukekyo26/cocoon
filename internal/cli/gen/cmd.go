@@ -437,8 +437,8 @@ func printCertNotice(log *logx.Logger, cat *i18n.Catalog) {
 }
 
 // ensureHomeFiles touches each [home_files] entry (mode 0600), because
-// `docker compose up` stops on a missing one. It leaves whatever is there as it
-// is, a symlink included: checkHostTargets has already refused a directory.
+// `docker compose up` stops on a missing one. It leaves a file or a symlink
+// there as it is, and stops on a directory.
 // When run inside a container the host is unreachable, so we warn but
 // still try (contained loops where HOME matches still work).
 func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n.Catalog) error {
@@ -459,6 +459,9 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		switch {
 		case statErr == nil && info.Mode()&os.ModeSymlink != 0:
 			continue
+		case statErr == nil && info.IsDir():
+			// checkHostTargets refuses it first; this catches one made after it, such as ~/.cocoon/certs.
+			return clihelpers.TargetErr(&fsx.TargetError{Path: path, NotDir: false}, generatecli.GenCommand)
 		case statErr == nil:
 			continue
 		case !errors.Is(statErr, os.ErrNotExist):

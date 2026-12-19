@@ -1204,21 +1204,35 @@ func TestRunInit_InDotCocoonWritesSkelUnderRoot(t *testing.T) {
 // fails naming the path and saying to remove it, before writing cocoon.toml.
 func TestRunInit_SkelBlockedWritesNothing(t *testing.T) {
 	for _, tc := range []struct {
-		name, blocked, want string
-		file                bool
+		name, blocked, want, kind string
 	}{
-		{"directory at the skel file", ".cocoon/skel/npmrc", " is a directory where `cocoon init` writes a file", false},
-		{"file at the skel directory", ".cocoon/skel", " is not a directory, but `cocoon init` makes a directory there", true},
+		{"directory at the skel file", ".cocoon/skel/npmrc", " is a directory where `cocoon init` writes a file", "dir"},
+		{"symlink to a directory at the skel file", ".cocoon/skel/npmrc", " is a directory where `cocoon init` writes a file", "link"},
+		{"file at the skel directory", ".cocoon/skel", " is not a directory, but `cocoon init` makes a directory there", "file"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pinEnglish(t)
 			work := t.TempDir()
 			t.Chdir(work)
 			blocked := filepath.Join(work, filepath.FromSlash(tc.blocked))
-			if tc.file {
+			switch tc.kind {
+			case "file":
 				writeFileT(t, blocked, "x")
-			} else if err := os.MkdirAll(filepath.Join(blocked, "sub"), 0o755); err != nil {
-				t.Fatal(err)
+			case "link":
+				dir := filepath.Join(work, "elsewhere")
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Dir(blocked), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(dir, blocked); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				if err := os.MkdirAll(filepath.Join(blocked, "sub"), 0o755); err != nil {
+					t.Fatal(err)
+				}
 			}
 			cmd := NewCommand(io.Discard, io.Discard)
 			cmd.SetArgs(nodeInitArgs())
