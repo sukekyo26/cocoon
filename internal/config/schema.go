@@ -243,7 +243,7 @@ func (c *ContainerSpec) DockerSocketEnabled() bool {
 // deb.debian.org. apt-mirror rewriting keys off this distinction via the
 // ImageOSFamily classification — see aptMirrorOriginHosts in
 // internal/generate/dockerfile/dockerfile.go.
-var SupportedImages = []string{"ubuntu", "debian", "node", "python", "golang", "rust"}
+var SupportedImages = []string{"debian", "ubuntu", "node", "python", "golang", "rust"}
 
 // SupportedShells is the closed set of login shells `cocoon init` can pick
 // and that [container.shell].default validates against. The Dockerfile and

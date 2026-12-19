@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Change the base image picker of `cocoon init` to list `debian`, the default,
+  first, so the cursor starts on the top row.
+
 ## [0.21.1] - 2026-12-18
 
 ### Removed

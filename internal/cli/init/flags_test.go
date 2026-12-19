@@ -10,6 +10,15 @@ import (
 	"github.com/sukekyo26/cocoon/internal/config"
 )
 
+// TestDefaultImage_LeadsSupportedImages pins that the image picker opens with
+// the cursor on the first row: huh puts the cursor on the preset value.
+func TestDefaultImage_LeadsSupportedImages(t *testing.T) {
+	t.Parallel()
+	if got := config.SupportedImages[0]; got != defaultImage {
+		t.Fatalf("SupportedImages[0] = %q, want the default image %q", got, defaultImage)
+	}
+}
+
 func TestApplyFlags_AllValid(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)

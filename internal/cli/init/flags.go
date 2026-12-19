@@ -333,6 +333,10 @@ func applyDefaults(ans initAnswers, plugins map[string]*plugin.Plugin) (initAnsw
 	return ans, nil
 }
 
+// defaultImage is the base image init picks when none is given. It leads
+// config.SupportedImages so the interactive picker opens on it at the top.
+const defaultImage = "debian"
+
 // applyIdentityDefaults fills the image / shell-related fields. The
 // image-path-fix toggle defaults to true for language images so `--yes`
 // scripts inherit the same safe-by-default behavior the interactive
@@ -340,7 +344,7 @@ func applyDefaults(ans initAnswers, plugins map[string]*plugin.Plugin) (initAnsw
 // is false there.
 func applyIdentityDefaults(ans *initAnswers) {
 	if !ans.ImageSet {
-		ans.Image, ans.ImageSet = "debian", true
+		ans.Image, ans.ImageSet = defaultImage, true
 	}
 	if !ans.ImageVersionSet {
 		ans.ImageVersion, ans.ImageVersionSet = defaultImageVersion(ans.Image), true

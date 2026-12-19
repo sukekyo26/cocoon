@@ -136,7 +136,7 @@ image_version = "24.04"`,
 	}
 	require.NotNilf(t, got, "no os migration error in: %v", v.Errors)
 	msg := got.Localize(i18n.English())
-	require.Contains(t, msg, `image = "<fill in: ubuntu | debian | node | python | golang | rust>"`)
+	require.Contains(t, msg, `image = "<fill in: debian | ubuntu | node | python | golang | rust>"`)
 	require.Contains(t, msg, `image_version = "24.04"`)
 }
 

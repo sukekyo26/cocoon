@@ -79,7 +79,7 @@ var messagesEN_init = map[string]string{
 	"init_toml_section_container": "# [container] — image identity.\n" +
 		"#   service_name: docker-compose `services:` <key>. Used by `docker compose exec <name>`.\n" +
 		"#   username / image / image_version: in-container account and FROM <image>:<image_version>.\n" +
-		"#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust.",
+		"#   image candidates (DockerHub canonical names): debian, ubuntu, node, python, golang, rust.",
 	"init_toml_section_container_shell": "# [container.shell] — login shell + per-shell rc injection.\n" +
 		"#   default: bash | zsh | fish. The generator picks ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish.\n" +
 		"#   aliases / env: appended to the rc file inside the image at build time.\n" +
@@ -248,7 +248,7 @@ var messagesJA_init = map[string]string{
 	"init_toml_section_container": "# [container] — イメージの素性。\n" +
 		"#   service_name: docker-compose の `services:` <キー>。`docker compose exec <名前>` で使う。\n" +
 		"#   username / image / image_version: コンテナ内ユーザー名と FROM <image>:<image_version>。\n" +
-		"#   image 候補 (DockerHub 正式名称): ubuntu, debian, node, python, golang, rust。",
+		"#   image 候補 (DockerHub 正式名称): debian, ubuntu, node, python, golang, rust。",
 	"init_toml_section_container_shell": "# [container.shell] — ログインシェル + シェル別 rc 注入。\n" +
 		"#   default: bash | zsh | fish。生成系が ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish を選ぶ。\n" +
 		"#   aliases / env: イメージビルド時に rc ファイルへ追記される。\n" +
