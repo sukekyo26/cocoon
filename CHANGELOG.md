@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Change the base image lists to put `debian`, the default, first: the base image
+  picker of `cocoon init` now opens with the cursor on the top row, and the
+  `--image` help, the image errors and the image comment `cocoon init` writes
+  list `debian` first too.
+
 ### Fixed
 
 - Fix `cocoon init` showing no options in the shell alias bundle picker, and

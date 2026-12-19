@@ -228,6 +228,9 @@ func (c *ContainerSpec) DockerSocketEnabled() bool {
 // can build a Dockerfile for. Validation, the interactive picker and the
 // Dockerfile template all key off this list.
 //
+// The order is the order every list of images is shown in. The first entry
+// is the image `cocoon init` defaults to, so its picker opens on the top row.
+//
 // Each id is the **canonical DockerHub image name** — exactly what appears
 // in the FROM line — so users can read the config file and know which
 // image is pulled without any cocoon-side aliasing:
@@ -243,7 +246,7 @@ func (c *ContainerSpec) DockerSocketEnabled() bool {
 // deb.debian.org. apt-mirror rewriting keys off this distinction via the
 // ImageOSFamily classification — see aptMirrorOriginHosts in
 // internal/generate/dockerfile/dockerfile.go.
-var SupportedImages = []string{"ubuntu", "debian", "node", "python", "golang", "rust"}
+var SupportedImages = []string{"debian", "ubuntu", "node", "python", "golang", "rust"}
 
 // SupportedShells is the closed set of login shells `cocoon init` can pick
 // and that [container.shell].default validates against. The Dockerfile and
