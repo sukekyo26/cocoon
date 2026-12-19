@@ -9,8 +9,8 @@ set -euo pipefail
 
 shell="${LOGIN_SHELL:-bash}"
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
-  echo "starship init ${shell} | source" >>"$RC_FILE"
+  cocoon_rc_add "starship init ${shell} | source"
 else
   # shellcheck disable=SC2016
-  echo "eval \"\$(starship init ${shell})\"" >>"$RC_FILE"
+  cocoon_rc_add "eval \"\$(starship init ${shell})\""
 fi

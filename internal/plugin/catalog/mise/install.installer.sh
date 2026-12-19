@@ -19,7 +19,7 @@ fi
 shell="${LOGIN_SHELL:-bash}"
 if [ "$shell" = "fish" ]; then
   # shellcheck disable=SC2016
-  echo '$HOME/.local/bin/mise activate fish | source' >>"$RC_FILE"
+  cocoon_rc_add '$HOME/.local/bin/mise activate fish | source'
 else
-  echo "eval \"\$(\$HOME/.local/bin/mise activate ${shell})\"" >>"$RC_FILE"
+  cocoon_rc_add "eval \"\$(\$HOME/.local/bin/mise activate ${shell})\""
 fi
