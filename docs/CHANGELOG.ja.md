@@ -32,7 +32,7 @@ cocoon の主要な変更を記録します。フォーマットは
 - 引数の数の誤りの文が、言語によらず英語で出て、余った引数を知らないコマンドと言っていたのを
   修正（`cocoon lock x` が `unknown command "x" for "cocoon lock"` と出ていた）。英語か日本語で、
   引数を取らないことと余った引数、要る引数の数と使い方の行、または `cocoon`・`cocoon gen`・
-  `cocoon plugin`・`cocoon completion` では、知らないサブコマンドであることと一覧の見方を言う。
+  `cocoon plugin` では、知らないサブコマンドであることと一覧の見方を言う。
 
 ## [0.21.1] - 2026-12-18
 

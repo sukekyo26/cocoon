@@ -35,8 +35,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   language, and calling an extra argument an unknown command (`cocoon lock x` said
   `unknown command "x" for "cocoon lock"`). It now says, in English or Japanese, that
   the command takes no arguments and which are extra, how many arguments it takes with
-  its usage line, or, for `cocoon`, `cocoon gen`, `cocoon plugin` and `cocoon completion`,
-  that the subcommand is unknown and where to list them.
+  its usage line, or, for `cocoon`, `cocoon gen` and `cocoon plugin`, that the subcommand
+  is unknown and where to list them.
 
 ## [0.21.1] - 2026-12-18
 
