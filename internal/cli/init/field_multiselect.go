@@ -8,8 +8,8 @@ import (
 // fitMultiSelect sizes a huh.MultiSelect so every option row stays visible.
 // huh v2.0.3 sizes the options viewport, when no height is set, as the
 // options' line count minus the title and description lines, so a short
-// list under a wrapped description shows no options at all (upstream PR
-// charmbracelet/huh#831). WithWidth sets the full height instead; a terminal
+// list under a wrapped description shows no options at all. WithWidth sets
+// the full height instead; a terminal
 // shorter than that still shrinks it through Group.WithHeight.
 // Remove this wrapper once huh sizes the viewport itself.
 type fitMultiSelect struct {
