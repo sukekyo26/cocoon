@@ -228,6 +228,9 @@ func (c *ContainerSpec) DockerSocketEnabled() bool {
 // can build a Dockerfile for. Validation, the interactive picker and the
 // Dockerfile template all key off this list.
 //
+// The order is the order every list of images is shown in. The first entry
+// is the image `cocoon init` defaults to, so its picker opens on the top row.
+//
 // Each id is the **canonical DockerHub image name** — exactly what appears
 // in the FROM line — so users can read the config file and know which
 // image is pulled without any cocoon-side aliasing:
