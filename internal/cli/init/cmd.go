@@ -28,7 +28,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "init",
 		Short:         cat.Msg("cmd_init_short"),
 		Long:          cat.Msg("cmd_init_long"),
-		Args:          cobra.NoArgs,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {

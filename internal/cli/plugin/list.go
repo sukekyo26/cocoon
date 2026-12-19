@@ -23,7 +23,7 @@ func newListCmd(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "list",
 		Short:         cat.Msg("cmd_plugin_list_short"),
 		Long:          cat.Msg("cmd_plugin_list_long"),
-		Args:          cobra.NoArgs,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {

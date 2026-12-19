@@ -41,7 +41,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "lock",
 		Short:         cat.Msg("cmd_lock_short"),
 		Long:          cat.Msg("cmd_lock_long"),
-		Args:          cobra.NoArgs,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(c *cobra.Command, _ []string) error {

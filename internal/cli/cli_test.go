@@ -62,11 +62,11 @@ func TestExecuteUnknownCommand(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for unknown command, got nil")
 	}
-	if !strings.Contains(err.Error(), "unknown command") {
+	if !strings.Contains(err.Error(), "unknown subcommand \"bogus\" for `cocoon`") {
 		t.Fatalf("unexpected error text: %v", err)
 	}
-	if !errors.Is(err, clihelpers.ErrUsage) || !errors.Is(err, cli.ErrUnknownCommand) {
-		t.Fatalf("err = %v, want both ErrUsage and ErrUnknownCommand", err)
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
 	}
 }
 

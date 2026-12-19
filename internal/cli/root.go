@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"time"
@@ -34,17 +33,14 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 		Short:         cat.Msg("cmd_root_short"),
 		Long:          cat.Msg("cmd_root_long"),
 		Version:       version,
-		Args:          cobra.ArbitraryArgs, // RunE handles unknown args explicitly.
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
 			maybeNotifyUpdate(cmd, version, stderr)
 		},
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return cmd.Help()
-			}
-			return clihelpers.UsageWrap(fmt.Errorf("%w: %q (try `cocoon help`)", ErrUnknownCommand, args[0]), "")
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmd.Help()
 		},
 	}
 	root.SetOut(stdout)
@@ -70,9 +66,10 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 	// English defaults.
 	root.InitDefaultCompletionCmd()
 	root.InitDefaultHelpCmd()
+	// Before wrapArgsAsUsage: it replaces the completion subtree's Args.
+	clihelpers.LocalizeAutoCompletion(root, cat)
 	wrapArgsAsUsage(root)
 	clihelpers.ApplyI18nHelp(root, cat)
-	clihelpers.LocalizeAutoCompletion(root, cat)
 	clihelpers.LocalizeAutoHelpCmd(root, cat)
 	return root
 }
@@ -161,7 +158,7 @@ func newVersionSubcommand(version string, stdout io.Writer, cat *i18n.Catalog) *
 	return &cobra.Command{
 		Use:           "version",
 		Short:         cat.Msg("cmd_version_short"),
-		Args:          cobra.NoArgs,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {

@@ -40,8 +40,8 @@ func localizeBuiltinFlags(cmd *cobra.Command, cat *i18n.Catalog) {
 
 // LocalizeAutoCompletion overrides the Short / Long doc on the
 // cobra-managed `completion` subtree (auto-registered when
-// DisableDefaultCmd is false). The subtree's behaviour and flag
-// compatibility are preserved; only display text is touched.
+// DisableDefaultCmd is false) and swaps its cobra.NoArgs for NoArgs so a
+// stray argument gets a localized error. Flags are left as cobra made them.
 func LocalizeAutoCompletion(root *cobra.Command, cat *i18n.Catalog) {
 	completion, _, err := root.Find([]string{"completion"})
 	if err != nil || completion == nil || completion.Name() != "completion" {
@@ -49,7 +49,9 @@ func LocalizeAutoCompletion(root *cobra.Command, cat *i18n.Catalog) {
 	}
 	completion.Short = cat.Msg("cmd_completion_short")
 	completion.Long = cat.Msg("cmd_completion_long")
+	completion.Args = NoArgs
 	for _, shell := range completion.Commands() {
+		shell.Args = NoArgs
 		key := "cmd_completion_" + shell.Name()
 		// Catalog.Msg falls back to the key itself when neither language
 		// table has the entry; we treat that sentinel as "no translation

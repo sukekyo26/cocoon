@@ -52,7 +52,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "gen",
 		Short:         cat.Msg("cmd_gen_short"),
 		Long:          cat.Msg("cmd_gen_long"),
-		Args:          cobra.NoArgs,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {

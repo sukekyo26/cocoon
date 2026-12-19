@@ -29,7 +29,7 @@ func newWorkspaceCmd(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "workspace",
 		Short:         cat.Msg("cmd_gen_workspace_short"),
 		Long:          cat.Msg("cmd_gen_workspace_long"),
-		Args:          cobra.NoArgs,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {
