@@ -363,7 +363,8 @@ and creates the file when there is none.
 Give one line per call, quoted as one argument. Each line is checked on its
 own, so write a setting that takes several lines (`if …; then …; fi`) on one
 line. A call with other than one argument, or a line with a newline in it or
-with nothing but blanks, stops the build.
+with nothing but blanks, prints why and returns 1, which stops the build in a
+script with `set -e` (as the `cocoon plugin scaffold` scripts have).
 
 `cocoon gen` defines the function at the top of each install script that
 calls it (on a line other than a comment), in `.devcontainer/plugins/<id>/`
