@@ -31,6 +31,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   flag without its value or with a value of the wrong type, the wrong number of
   arguments, or an unknown subcommand. Every command now exits with 2 on these, as
   `cocoon plugin` already did. The messages are unchanged.
+- Fix `cocoon gen` stopping with a raw rename, mkdir or read error, at times after
+  writing part of `.devcontainer/`, when a directory is where it writes a file (a
+  generated file, or `.devcontainer/.gitignore` with password sudo) or when
+  `.devcontainer` or the `--output` directory is not a directory. It now writes
+  nothing, names the path and says to remove it and run `cocoon gen`, with the same
+  message as `cocoon gen --check`.
 
 ## [0.21.1] - 2026-12-18
 
