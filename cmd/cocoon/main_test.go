@@ -28,6 +28,11 @@ func TestRunUsageErrorsExitTwo(t *testing.T) {
 		{[]string{"plugin", "show"}, 2, "`cocoon plugin show`"},
 		{[]string{"completion", "bash", "x"}, 2, "`cocoon completion bash`"},
 		{[]string{"nope"}, 2, `"nope"`},
+		{[]string{"help", "nope"}, 2, `"nope"`},
+		{[]string{"help", "gen", "nope"}, 2, "`cocoon gen`"},
+		{[]string{"gen", "help", "nope"}, 2, "`cocoon gen help`"},
+		{[]string{"lock", "help", "x"}, 2, "`cocoon lock help`"},
+		{[]string{"completion", "nope"}, 2, "`cocoon completion`"},
 		{[]string{"version"}, 0, ""},
 	}
 	for _, tc := range cases {
@@ -93,6 +98,26 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 			"unknown subcommand \"nope\" for `cocoon` (see `cocoon --help`)",
 			"`cocoon` に \"nope\" というサブコマンドはありません（一覧は `cocoon --help`）",
 		},
+		{
+			[]string{"help", "nope"},
+			"unknown subcommand \"nope\" for `cocoon` (see `cocoon --help`)",
+			"`cocoon` に \"nope\" というサブコマンドはありません（一覧は `cocoon --help`）",
+		},
+		{
+			[]string{"help", "gen", "workspace", "x"},
+			"unknown subcommand \"x\" for `cocoon gen workspace` (see `cocoon gen workspace --help`)",
+			"`cocoon gen workspace` に \"x\" というサブコマンドはありません（一覧は `cocoon gen workspace --help`）",
+		},
+		{
+			[]string{"gen", "help", "nope"},
+			"`cocoon gen help` takes no arguments (extra: \"nope\")",
+			"`cocoon gen help` は引数を取りません（\"nope\" が余っています）",
+		},
+		{
+			[]string{"completion", "nope"},
+			"unknown subcommand \"nope\" for `cocoon completion` (see `cocoon completion --help`)",
+			"`cocoon completion` に \"nope\" というサブコマンドはありません（一覧は `cocoon completion --help`）",
+		},
 	}
 	for _, lang := range []string{"en", "ja"} {
 		t.Setenv("WORKSPACE_LANG", lang)
@@ -108,7 +133,59 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 			if got := strings.TrimSpace(stderr.String()); got != "cocoon: "+want {
 				t.Errorf("%s %v: stderr = %q, want %q", lang, tc.args, got, "cocoon: "+want)
 			}
+			if stdout.Len() != 0 {
+				t.Errorf("%s %v: stdout = %q, want nothing (no help beside the error)", lang, tc.args, stdout.String())
+			}
 		}
+	}
+}
+
+// A help topic that names a command, and --help with anything after it, still
+// print that command's help and exit 0.
+func TestRunHelpOfKnownTopicExitsZero(t *testing.T) {
+	t.Setenv("WORKSPACE_LANG", "en")
+	const (
+		root       = "cocoon — project-aware container workspace generator"
+		gen        = "cocoon gen — generate .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}"
+		completion = "Generate the autocompletion script for cocoon for the specified shell."
+	)
+	cases := []struct {
+		args      []string
+		wantFirst string
+	}{
+		{[]string{"help"}, root},
+		{[]string{"help", "gen"}, gen},
+		{[]string{"help", "gen", "workspace"}, "cocoon gen workspace — generate a VS Code .code-workspace file"},
+		{[]string{"help", "help"}, "Help provides help for any command in the application."},
+		{[]string{"gen", "help"}, gen},
+		{[]string{"plugin", "help"}, "cocoon plugin — inspect and author cocoon plugins"},
+		{[]string{"completion"}, completion},
+		{[]string{"completion", "help"}, completion},
+		{[]string{"help", "completion", "help"}, "Show usage for this command"},
+		{[]string{"gen", "--help", "x"}, gen},
+		{[]string{"nope", "--help"}, root},
+	}
+	for _, tc := range cases {
+		var stdout, stderr bytes.Buffer
+		if got := run(tc.args, &stdout, &stderr); got != 0 {
+			t.Errorf("%v: exit code = %d, want 0 (stderr %q)", tc.args, got, stderr.String())
+		}
+		if got, _, _ := strings.Cut(stdout.String(), "\n"); got != tc.wantFirst {
+			t.Errorf("%v: first line = %q, want %q", tc.args, got, tc.wantFirst)
+		}
+	}
+}
+
+// Shell completion of help topics walks the same tree, so it must still offer
+// the subcommands after the help command got its Args.
+func TestRunCompletesHelpTopics(t *testing.T) {
+	t.Parallel()
+	var stdout, stderr bytes.Buffer
+	if got := run([]string{"__complete", "help", "g"}, &stdout, &stderr); got != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr %q)", got, stderr.String())
+	}
+	if !strings.HasPrefix(stdout.String(), "gen\t") {
+		t.Errorf("stdout = %q, want it to offer gen first", stdout.String())
 	}
 }
 

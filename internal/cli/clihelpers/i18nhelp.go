@@ -41,7 +41,10 @@ func localizeBuiltinFlags(cmd *cobra.Command, cat *i18n.Catalog) {
 // LocalizeAutoCompletion overrides the Short / Long doc on the
 // cobra-managed `completion` subtree (auto-registered when
 // DisableDefaultCmd is false) and swaps its cobra.NoArgs for NoArgs so a
-// stray argument gets a localized error. Flags are left as cobra made them.
+// stray argument gets a localized error. cobra leaves `completion` without a
+// Run, which prints its help before Args runs, so it gets a RunE that prints
+// the help, and the hidden `help` alias the rest of the tree has. Flags are
+// left as cobra made them.
 func LocalizeAutoCompletion(root *cobra.Command, cat *i18n.Catalog) {
 	completion, _, err := root.Find([]string{"completion"})
 	if err != nil || completion == nil || completion.Name() != "completion" {
@@ -63,17 +66,22 @@ func LocalizeAutoCompletion(root *cobra.Command, cat *i18n.Catalog) {
 			shell.Long = long
 		}
 	}
+	completion.RunE = func(cmd *cobra.Command, _ []string) error {
+		return cmd.Help()
+	}
+	AttachHelpAlias(completion)
 }
 
 // LocalizeAutoHelpCmd overrides the Short / Long doc on the cobra-managed
-// `help` subcommand (auto-registered by InitDefaultHelpCmd). Like
-// LocalizeAutoCompletion it preserves cobra's behaviour and only touches
-// the display text.
+// `help` subcommand (auto-registered by InitDefaultHelpCmd) and gives it Args
+// that reject a topic naming no command; cobra's own Run then never reaches
+// its English "Unknown help topic" branch.
 func LocalizeAutoHelpCmd(root *cobra.Command, cat *i18n.Catalog) {
 	help, _, err := root.Find([]string{"help"})
 	if err != nil || help == nil || help.Name() != "help" {
 		return
 	}
+	help.Args = helpTopicArgs
 	help.Short = cat.Msg("cmd_help_subcommand_short")
 	help.Long = cat.Msg("cmd_help_subcommand_long", root.Name())
 }

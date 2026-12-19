@@ -24,6 +24,20 @@ func NoArgs(cmd *cobra.Command, args []string) error {
 	return UsageErr("err_cli_args_none", cmd.CommandPath(), strings.Join(quoted, ", "))
 }
 
+// helpTopicArgs is the Args of cobra's help command: every argument must name
+// a command under the root, so a misspelt topic is a usage error instead of
+// the help of whatever command the known prefix reaches.
+func helpTopicArgs(cmd *cobra.Command, args []string) error {
+	found, rest, err := cmd.Root().Find(args)
+	if err != nil {
+		return UsageWrap(err, "")
+	}
+	if len(rest) > 0 {
+		return UsageErr("err_cli_unknown_subcommand", found.CommandPath(), rest[0])
+	}
+	return nil
+}
+
 // ExactArgs is cobra.ExactArgs with a localized usage error that names the
 // expected count and the command's usage line.
 func ExactArgs(n int) cobra.PositionalArgs {
