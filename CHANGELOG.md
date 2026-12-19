@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add `cocoon gen --check`. It compares `.devcontainer/` with what `cocoon gen` writes,
+  without writing anything, and exits 2 listing each file that differs. Run it in CI to
+  catch a hand-edited file or a forgotten `cocoon gen`.
+
 ### Changed
 
 - Change the base image lists to put `debian`, the default, first: the base image

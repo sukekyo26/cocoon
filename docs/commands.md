@@ -109,6 +109,7 @@ When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Docke
 |---|---|---|
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
 | `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). |
+| `--check` | bool | Write nothing: compare `.devcontainer/` with what `cocoon gen` writes, and exit 2 when they differ. See [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci). |
 | `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when any enabled plugin uses `"latest"` without a `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
 
 ### Examples
@@ -119,6 +120,36 @@ cocoon gen
 
 # Specify a config file elsewhere
 cocoon gen --workspace ./infra/cocoon.toml --output ./infra
+```
+
+### Checking `.devcontainer/` in CI
+
+`cocoon gen --check` runs the same steps as `cocoon gen` and compares the result with the files under `.devcontainer/` instead of writing them. It writes nothing under `.devcontainer/`, and does not create `~/.cocoon/certs/` or the `[home_files]` files. When the files match, it prints one line and exits 0. When they differ, it lists each file and exits 2: run `cocoon gen` and commit the result.
+
+```text
+cocoon: .devcontainer differs from what `cocoon gen` writes; run `cocoon gen` and commit the result:
+  .devcontainer/Dockerfile (changed)
+  .devcontainer/manage.sh (missing)
+```
+
+A file is listed when `cocoon gen` would change it:
+
+- Its content differs (`changed`), it is not there (`missing`), or a symbolic link or another file that is not a regular one (not a directory) is where `cocoon gen` writes a file (`not a regular file`).
+- Its owner execute permission differs (`execute permission differs`). Other permission bits are not compared: git records only whether a file is executable.
+- It is a script in `.devcontainer/plugins/` that `cocoon gen` deletes (`cocoon gen deletes it`).
+- With `[container.sudo] mode = "password"`, `.devcontainer/.gitignore` is missing or lacks the `.env.local` line.
+
+Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 2), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1. So does a directory where `cocoon gen` writes a file, which `cocoon gen` cannot replace either: remove the directory, then run `cocoon gen`.
+
+The result depends on the config file, `cocoon.lock`, the plugins and the cocoon version, and on two things of the machine:
+
+- `.devcontainer/.env` sets `COMPOSE_PROJECT_NAME` from the name of the project directory. Check the repository out in a directory with the same name as where you ran `cocoon gen` (GitHub Actions uses the repository's name).
+- A plugin overridden in `~/.cocoon/plugins/<id>/` gives other files on that machine.
+
+In CI, use the cocoon version the files were generated with: another version may write them differently. A plugin on `"latest"` without a `cocoon.lock` entry does not change the result when a new version comes out, as the build resolves it.
+
+```bash
+cocoon gen --check --locked
 ```
 
 ### TLS certificates

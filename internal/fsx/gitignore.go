@@ -25,10 +25,8 @@ func EnsureGitignoreEntry(path, pattern, comment string) (bool, error) {
 		if readErr != nil {
 			return false, fmt.Errorf("fsx: read %s: %w", path, readErr)
 		}
-		for _, line := range strings.Split(string(existing), "\n") {
-			if strings.TrimSpace(line) == pattern {
-				return false, nil // already ignored — preserve the file as-is
-			}
+		if hasLine(existing, pattern) {
+			return false, nil // already ignored — preserve the file as-is
 		}
 		var b strings.Builder
 		b.Write(existing)
@@ -44,6 +42,26 @@ func EnsureGitignoreEntry(path, pattern, comment string) (bool, error) {
 	default:
 		return false, fmt.Errorf("fsx: stat %s: %w", path, err)
 	}
+}
+
+// HasGitignoreEntry reports whether the .gitignore at path has pattern as its
+// own (trimmed) line, the test EnsureGitignoreEntry skips its write on. A
+// missing file is an error that errors.Is matches with fs.ErrNotExist.
+func HasGitignoreEntry(path, pattern string) (bool, error) {
+	existing, err := os.ReadFile(path)
+	if err != nil {
+		return false, fmt.Errorf("fsx: read %s: %w", path, err)
+	}
+	return hasLine(existing, pattern), nil
+}
+
+func hasLine(content []byte, pattern string) bool {
+	for line := range strings.SplitSeq(string(content), "\n") {
+		if strings.TrimSpace(line) == pattern {
+			return true
+		}
+	}
+	return false
 }
 
 func writeGitignoreEntry(b *strings.Builder, pattern, comment string) {
