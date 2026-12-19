@@ -152,19 +152,21 @@ func TestHelpTopicArgsRejectsUnknownTopic(t *testing.T) {
 			"`app` に \"nope\" というサブコマンドはありません（一覧は `app --help`）",
 		},
 		{
-			[]string{"parent", "nope"},
+			[]string{"parent", "nope", "x"},
 			"unknown subcommand \"nope\" for `app parent` (see `app parent --help`)",
 			"`app parent` に \"nope\" というサブコマンドはありません（一覧は `app parent --help`）",
 		},
+		// Under a command with no subcommands there is no list to point to:
+		// the words are extra arguments of the help topic.
 		{
 			[]string{"parent", "leaf", "x", "y"},
-			"unknown subcommand \"x\" for `app parent leaf` (see `app parent leaf --help`)",
-			"`app parent leaf` に \"x\" というサブコマンドはありません（一覧は `app parent leaf --help`）",
+			"`app help parent leaf` takes no arguments (extra: \"x\", \"y\")",
+			"`app help parent leaf` は引数を取りません（\"x\", \"y\" が余っています）",
 		},
 		{
 			[]string{"help", "nope"},
-			"unknown subcommand \"nope\" for `app help` (see `app help --help`)",
-			"`app help` に \"nope\" というサブコマンドはありません（一覧は `app help --help`）",
+			"`app help help` takes no arguments (extra: \"nope\")",
+			"`app help help` は引数を取りません（\"nope\" が余っています）",
 		},
 	}
 	for _, tc := range cases {

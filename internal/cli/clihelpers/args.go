@@ -17,25 +17,35 @@ func NoArgs(cmd *cobra.Command, args []string) error {
 	if cmd.HasAvailableSubCommands() {
 		return UsageErr("err_cli_unknown_subcommand", cmd.CommandPath(), args[0])
 	}
-	quoted := make([]string, len(args))
-	for i, a := range args {
+	return argsNoneErr(cmd.CommandPath(), args)
+}
+
+func argsNoneErr(path string, extra []string) error {
+	quoted := make([]string, len(extra))
+	for i, a := range extra {
 		quoted[i] = strconv.Quote(a)
 	}
-	return UsageErr("err_cli_args_none", cmd.CommandPath(), strings.Join(quoted, ", "))
+	return UsageErr("err_cli_args_none", path, strings.Join(quoted, ", "))
 }
 
 // helpTopicArgs is the Args of cobra's help command: every argument must name
 // a command under the root, so a misspelt topic is a usage error instead of
-// the help of whatever command the known prefix reaches.
+// the help of whatever command the known prefix reaches. Words after a
+// command with no subcommands are reported as extra arguments of
+// `<root> help <that command>`, as NoArgs reports them.
 func helpTopicArgs(cmd *cobra.Command, args []string) error {
 	found, rest, err := cmd.Root().Find(args)
 	if err != nil {
 		return UsageWrap(err, "")
 	}
-	if len(rest) > 0 {
+	if len(rest) == 0 {
+		return nil
+	}
+	if found.HasAvailableSubCommands() {
 		return UsageErr("err_cli_unknown_subcommand", found.CommandPath(), rest[0])
 	}
-	return nil
+	topic := strings.TrimPrefix(found.CommandPath(), cmd.Root().CommandPath())
+	return argsNoneErr(cmd.CommandPath()+topic, rest)
 }
 
 // ExactArgs is cobra.ExactArgs with a localized usage error that names the

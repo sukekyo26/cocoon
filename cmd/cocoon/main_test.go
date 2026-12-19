@@ -105,8 +105,8 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 		},
 		{
 			[]string{"help", "gen", "workspace", "x"},
-			"unknown subcommand \"x\" for `cocoon gen workspace` (see `cocoon gen workspace --help`)",
-			"`cocoon gen workspace` に \"x\" というサブコマンドはありません（一覧は `cocoon gen workspace --help`）",
+			"`cocoon help gen workspace` takes no arguments (extra: \"x\")",
+			"`cocoon help gen workspace` は引数を取りません（\"x\" が余っています）",
 		},
 		{
 			[]string{"gen", "help", "nope"},
@@ -186,6 +186,20 @@ func TestRunCompletesHelpTopics(t *testing.T) {
 	}
 	if !strings.HasPrefix(stdout.String(), "gen\t") {
 		t.Errorf("stdout = %q, want it to offer gen first", stdout.String())
+	}
+}
+
+// After `<cmd> help` nothing can follow, so the shell must not offer file names.
+func TestRunCompletesNoFilesAfterHelpAlias(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"completion", "help", ""}, {"gen", "help", ""}} {
+		var stdout, stderr bytes.Buffer
+		if got := run(append([]string{"__complete"}, args...), &stdout, &stderr); got != 0 {
+			t.Fatalf("%v: exit code = %d, want 0 (stderr %q)", args, got, stderr.String())
+		}
+		if got := strings.TrimSpace(stdout.String()); got != ":4" {
+			t.Errorf("%v: stdout = %q, want only the NoFileComp directive :4", args, got)
+		}
 	}
 }
 

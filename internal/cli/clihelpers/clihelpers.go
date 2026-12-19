@@ -23,12 +23,14 @@ func AttachHelpAlias(cmd *cobra.Command) {
 	}
 	cat := i18n.New(i18n.Detect())
 	cmd.AddCommand(&cobra.Command{
-		Use:           "help",
-		Short:         cat.Msg("cmd_help_alias_short"),
-		Hidden:        true,
-		Args:          NoArgs,
-		SilenceUsage:  true,
-		SilenceErrors: true,
+		Use:    "help",
+		Short:  cat.Msg("cmd_help_alias_short"),
+		Hidden: true,
+		Args:   NoArgs,
+		// Without it, the shell offers file names after `<cmd> help`.
+		ValidArgsFunction: cobra.NoFileCompletions,
+		SilenceUsage:      true,
+		SilenceErrors:     true,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if parent := c.Parent(); parent != nil {
 				return parent.Help()

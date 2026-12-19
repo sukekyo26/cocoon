@@ -66,12 +66,11 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 	// English defaults.
 	root.InitDefaultCompletionCmd()
 	root.InitDefaultHelpCmd()
-	// Before wrapArgsAsUsage: they replace the completion subtree's and the
-	// help command's Args.
+	// Before wrapArgsAsUsage: it replaces the completion subtree's Args.
 	clihelpers.LocalizeAutoCompletion(root, cat)
-	clihelpers.LocalizeAutoHelpCmd(root, cat)
 	wrapArgsAsUsage(root)
 	clihelpers.ApplyI18nHelp(root, cat)
+	clihelpers.LocalizeAutoHelpCmd(root, cat)
 	return root
 }
 
