@@ -283,7 +283,9 @@ func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed [
 // or to nothing) at outDir or at a directory they go into above the plugin
 // scripts directory. checkScriptDirs checks that directory and those below it.
 // Directories above are checked first, as the later checks cannot lstat a path
-// under a file.
+// under a file. others are checked through a symlink: the caller reads and
+// appends to them where they are, while an artifact's rename replaces the
+// symlink itself.
 func checkTargets(arts []Artifact, outDir string, others []string) error {
 	rels := make([]string, 0, len(arts)+len(others))
 	for _, a := range arts {
@@ -298,17 +300,30 @@ func checkTargets(arts []Artifact, outDir string, others []string) error {
 	if err := checkScriptDirs(arts, outDir); err != nil {
 		return err
 	}
-	for _, rel := range rels {
-		target := filepath.Join(outDir, rel)
-		info, err := os.Lstat(target)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-		case err != nil:
-			return clihelpers.FailureWrap(err, "")
-		case info.IsDir():
-			// fsx.AtomicWriteFile cannot rename a file over a directory.
-			return clihelpers.FailureErr("err_generate_artifact_dir", target)
+	for _, a := range arts {
+		if err := checkTarget(filepath.Join(outDir, a.Rel), os.Lstat); err != nil {
+			return err
 		}
+	}
+	for _, rel := range others {
+		if err := checkTarget(filepath.Join(outDir, rel), os.Stat); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTarget fails when stat finds a directory at target. A missing target is
+// fine: it is written.
+func checkTarget(target string, stat func(string) (fs.FileInfo, error)) error {
+	info, err := stat(target)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return clihelpers.FailureWrap(err, "")
+	case info.IsDir():
+		// Neither a rename nor an append can put a file over a directory.
+		return clihelpers.FailureErr("err_generate_artifact_dir", target)
 	}
 	return nil
 }

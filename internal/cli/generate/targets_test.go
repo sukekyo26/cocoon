@@ -20,7 +20,11 @@ const gitignoreRel = ".devcontainer/.gitignore"
 // than a directory at outDir or .devcontainer.
 func TestCheckTargets_Blocked(t *testing.T) {
 	t.Parallel()
-	const isDir, notDir = " is a directory where", " is not a directory, but"
+	const (
+		isDir     = " is a directory where"
+		notDir    = " is not a directory, but"
+		scriptDir = " is a symbolic link or a file, and cocoon gen needs a directory of its own"
+	)
 	symlink := func(t *testing.T, oldname, newname string) {
 		t.Helper()
 		if err := os.Symlink(oldname, newname); err != nil {
@@ -46,6 +50,16 @@ func TestCheckTargets_Blocked(t *testing.T) {
 			t.Helper()
 			mustMkdir(t, filepath.Join(out, ".devcontainer", ".gitignore"))
 		}, gitignoreRel, isDir},
+		{"others is a symlink to a directory", false, func(t *testing.T, root, out string) {
+			t.Helper()
+			mustMkdir(t, filepath.Join(root, "g"))
+			mustMkdir(t, filepath.Join(out, ".devcontainer"))
+			symlink(t, filepath.Join(root, "g"), filepath.Join(out, ".devcontainer", ".gitignore"))
+		}, gitignoreRel, isDir},
+		{".devcontainer/plugins is a file", true, func(t *testing.T, _, out string) {
+			t.Helper()
+			seedFiles(t, out, map[string]string{".devcontainer/plugins": "x"})
+		}, ".devcontainer/plugins", scriptDir},
 		{".devcontainer is a file", false, func(t *testing.T, _, out string) {
 			t.Helper()
 			seedFiles(t, out, map[string]string{".devcontainer": "x"})
@@ -93,8 +107,12 @@ func TestCheckTargets_Blocked(t *testing.T) {
 				if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 					t.Fatalf("%s err = %v, want ErrFailure", name, err)
 				}
-				if !strings.HasPrefix(err.Error(), bad+tc.want) || !strings.Contains(err.Error(), "remove it") {
-					t.Errorf("%s err = %q, want %q… saying to remove it", name, err, bad+tc.want)
+				advice := "remove it"
+				if tc.want == scriptDir {
+					advice = "move it away"
+				}
+				if !strings.HasPrefix(err.Error(), bad+tc.want) || !strings.Contains(err.Error(), advice) {
+					t.Errorf("%s err = %q, want %q… saying to %s", name, err, bad+tc.want, advice)
 				}
 			}
 			if writeErr.Error() != checkErr.Error() {
