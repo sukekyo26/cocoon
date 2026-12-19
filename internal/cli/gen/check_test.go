@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
@@ -159,11 +160,18 @@ func TestGenCheck_ReportsDifferences(t *testing.T) {
 			mustDo(t, os.Remove(p))
 			mustDo(t, os.Symlink(copyPath, p))
 		}, ".devcontainer/Dockerfile (not a regular file)"},
-		{"directory in place of a file", func(t *testing.T, work string) {
+		{"fifo in place of a file", func(t *testing.T, work string) {
 			t.Helper()
 			p := devPath(work, "Dockerfile")
 			mustDo(t, os.Remove(p))
-			mustDo(t, os.Mkdir(p, 0o755))
+			mustDo(t, syscall.Mkfifo(p, 0o600))
+		}, ".devcontainer/Dockerfile (not a regular file)"},
+		{"symlink to a directory", func(t *testing.T, work string) {
+			t.Helper()
+			p := devPath(work, "Dockerfile")
+			mustDo(t, os.Remove(p))
+			mustDo(t, os.Mkdir(filepath.Join(work, "elsewhere"), 0o755))
+			mustDo(t, os.Symlink(filepath.Join(work, "elsewhere"), p))
 		}, ".devcontainer/Dockerfile (not a regular file)"},
 		{"gitignore line removed", func(t *testing.T, work string) {
 			t.Helper()
@@ -349,6 +357,25 @@ func TestGenCheck_SymlinkedPluginsDirFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), plugins) {
 		t.Errorf("error does not name %s: %v", plugins, err)
+	}
+}
+
+// TestGenCheck_DirectoryInPlaceOfAFileFails pins that a directory where gen
+// writes a file stops --check with a failure (exit code 1) that says to remove
+// it: cocoon gen cannot replace it, so it is not a difference gen fixes.
+//
+//nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
+func TestGenCheck_DirectoryInPlaceOfAFileFails(t *testing.T) {
+	work := setupGenCheck(t, checkWorkspaceTOML)
+	p := devPath(work, "Dockerfile")
+	mustDo(t, os.Remove(p))
+	mustDo(t, os.MkdirAll(filepath.Join(p, "sub"), 0o755))
+	_, _, err := runGenArgs(t, "--check")
+	if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrFailure", err)
+	}
+	if !strings.Contains(err.Error(), p+" is a directory") || !strings.Contains(err.Error(), "remove it") {
+		t.Errorf("error does not name the directory and say to remove it: %v", err)
 	}
 }
 

@@ -178,8 +178,8 @@ const (
 	// DiffMode is a file whose owner execute bit differs, the one permission
 	// git records.
 	DiffMode
-	// DiffNotRegular is a symlink, directory or other non-regular file where a
-	// file is written.
+	// DiffNotRegular is a symlink or other non-regular file, not a directory,
+	// where a file is written.
 	DiffNotRegular
 	// DiffStale is a plugin script cocoon wrote that WriteArtifacts deletes.
 	DiffStale
@@ -195,7 +195,7 @@ type Difference struct {
 // WriteArtifacts would change, in the order it writes, then the scripts it
 // deletes. It writes nothing and follows no symlink at an artifact's path. It
 // fails as WriteArtifacts does when a directory for the plugin scripts is a
-// symlink or a file.
+// symlink or a file, and when a directory is where an artifact goes.
 func CheckArtifacts(arts []Artifact, outDir string) ([]Difference, error) {
 	if err := checkScriptDirs(arts, outDir); err != nil {
 		return nil, err
@@ -229,6 +229,10 @@ func checkArtifact(a Artifact, target string) (DiffKind, error) {
 		return DiffMissing, nil
 	case err != nil:
 		return 0, clihelpers.FailureWrap(err, "")
+	case info.IsDir():
+		// WriteArtifacts cannot rename a file over a directory, so cocoon gen
+		// would not fix this either.
+		return 0, clihelpers.FailureErr("err_gen_check_artifact_dir", target)
 	case !info.Mode().IsRegular():
 		return DiffNotRegular, nil
 	}

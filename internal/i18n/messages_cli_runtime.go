@@ -73,6 +73,7 @@ var cliRuntimeJA = map[string]string{
 	"selfupdate_updated":         "cocoon を %s に更新しました (%s)",
 
 	// lock.
+	// gen --check.
 	"gen_check_up_to_date":  "%s は設定ファイルと一致しています (%d 個のファイル)",
 	"gen_check_changed":     "%s（中身が違う）",
 	"gen_check_missing":     "%s（無い）",
