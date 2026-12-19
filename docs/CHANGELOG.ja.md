@@ -33,6 +33,13 @@ cocoon の主要な変更を記録します。フォーマットは
   修正（`cocoon lock x` が `unknown command "x" for "cocoon lock"` と出ていた）。英語か日本語で、
   引数を取らないことと余った引数、要る引数の数と使い方の行、または `cocoon`・`cocoon gen`・
   `cocoon plugin` では、知らないサブコマンドであることと一覧の見方を言う。
+- `cocoon help` に知らない話題を付けたとき（`cocoon help nope`・`cocoon help gen nope`）、
+  `cocoon <コマンド> help` の後に何かを付けたとき（`cocoon gen help nope`）、`cocoon completion`
+  に知らないシェルを付けたとき（`cocoon completion nope`）に、別のコマンドのヘルプを出して
+  終了コード 0 で終わっていたのを修正。英語か日本語で、どの名前が知らないか余っているかを言い、
+  2 で終わる。`cocoon help <コマンド>`・`cocoon <コマンド> help`・`cocoon completion`・`--help`
+  は今までどおりヘルプを出す。`cocoon completion --help` には `cocoon completion [flags]` と
+  `help` の行が加わる。
 - `cocoon gen` が、ファイルを書く所（生成するファイルや、sudo password のときの
   `.devcontainer/.gitignore`）にディレクトリがあるときや、`.devcontainer` や `--output` の先が
   ディレクトリでないときに、rename・mkdir・read の生の誤りで、ときに `.devcontainer/` の一部を

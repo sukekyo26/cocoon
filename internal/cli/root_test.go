@@ -17,8 +17,9 @@ import (
 )
 
 // TestEveryCommandChecksArgsWithLocalizedError walks the whole tree, cobra's
-// completion and help commands included, so a new command that keeps
-// cobra.NoArgs / ExactArgs (English only) or sets no Args at all fails here.
+// completion and help commands and the hidden help aliases included, so a new
+// command that keeps cobra.NoArgs / ExactArgs (English only), sets no Args at
+// all, or has no Run (cobra then prints help without calling Args) fails here.
 func TestEveryCommandChecksArgsWithLocalizedError(t *testing.T) {
 	t.Parallel()
 	root := newRootCommand("dev", io.Discard, io.Discard)
@@ -28,6 +29,9 @@ func TestEveryCommandChecksArgsWithLocalizedError(t *testing.T) {
 	walk = func(c *cobra.Command) {
 		path := c.CommandPath()
 		seen[path] = true
+		if !c.Runnable() {
+			t.Errorf("%s has no Run, so cobra prints its help and never checks its args", path)
+		}
 		switch {
 		case c.Args != nil:
 			for _, args := range [][]string{nil, {"x", "x", "x", "x", "x"}} {
@@ -48,7 +52,7 @@ func TestEveryCommandChecksArgsWithLocalizedError(t *testing.T) {
 						path, len(args), msg)
 				}
 			}
-		case c.Name() != "help" && path != "cocoon plugin scaffold":
+		case path != "cocoon plugin scaffold":
 			t.Errorf("%s has no Args, so it accepts any argument; set clihelpers.NoArgs or ExactArgs", path)
 		}
 		for _, child := range c.Commands() {
@@ -56,7 +60,7 @@ func TestEveryCommandChecksArgsWithLocalizedError(t *testing.T) {
 		}
 	}
 	walk(root)
-	for _, want := range []string{"cocoon lock", "cocoon plugin pin", "cocoon completion bash", "cocoon help"} {
+	for _, want := range []string{"cocoon lock", "cocoon plugin pin", "cocoon completion bash", "cocoon help", "cocoon gen help", "cocoon completion help"} {
 		if !seen[want] {
 			t.Errorf("walk did not reach %s", want)
 		}

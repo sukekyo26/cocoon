@@ -461,13 +461,13 @@ cocoon バイナリのバージョン (ビルド時 `-X main.Version` 注入) �
 
 ## `cocoon help [command]`
 
-Cobra 標準。指定コマンドのヘルプを表示。`cocoon help <command>` は `cocoon <command> --help` と等価。
+Cobra 標準。指定コマンドのヘルプを表示。`cocoon help <command>` は `cocoon <command> --help` と等価。コマンドを名指さない話題 (`cocoon help nope`・`cocoon help gen nope`) は使い方の誤り (終了コード 2)。
 
 ---
 
 ## `cocoon completion {bash,zsh,fish,powershell}`
 
-Cobra 標準。シェル補完スクリプトを生成:
+Cobra 標準。シェル補完スクリプトを生成。知らないシェル (`cocoon completion nope`) は使い方の誤り (終了コード 2):
 
 ```bash
 # bash (システム全体)

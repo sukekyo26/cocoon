@@ -461,13 +461,13 @@ Print the cocoon binary version (set at build time via `-X main.Version`).
 
 ## `cocoon help [command]`
 
-Cobra builtin. Prints help for the given command. `cocoon help <command>` is equivalent to `cocoon <command> --help`.
+Cobra builtin. Prints help for the given command. `cocoon help <command>` is equivalent to `cocoon <command> --help`. A topic that names no command (`cocoon help nope`, `cocoon help gen nope`) is a usage error (exit code 2).
 
 ---
 
 ## `cocoon completion {bash,zsh,fish,powershell}`
 
-Cobra builtin. Generates shell completion scripts:
+Cobra builtin. Generates shell completion scripts; an unknown shell (`cocoon completion nope`) is a usage error (exit code 2):
 
 ```bash
 # bash (system-wide)
