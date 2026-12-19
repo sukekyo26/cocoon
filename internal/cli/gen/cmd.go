@@ -128,7 +128,7 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, 
 	if check {
 		return checkGen(ctx, log, cat, outDir, arts)
 	}
-	removed, err := generatecli.WriteArtifacts(arts, outDir)
+	removed, err := generatecli.WriteArtifacts(arts, outDir, sudoGitignoreRels(ctx)...)
 	if err != nil {
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
@@ -168,12 +168,12 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, 
 func checkGen(
 	ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n.Catalog, outDir string, arts []generatecli.Artifact,
 ) error {
-	diffs, err := generatecli.CheckArtifacts(arts, outDir)
+	diffs, err := generatecli.CheckArtifacts(arts, outDir, sudoGitignoreRels(ctx)...)
 	if err != nil {
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
 	if ctx.PasswordSudoEnabled() {
-		path := filepath.Join(outDir, ".devcontainer", ".gitignore")
+		path := filepath.Join(outDir, filepath.FromSlash(sudoGitignoreRel))
 		has, hasErr := fsx.HasGitignoreEntry(path, generate.SudoPasswordSecretFile)
 		switch {
 		case errors.Is(hasErr, fs.ErrNotExist):
@@ -347,6 +347,19 @@ func warnDockerCLIWithoutSocket(ctx *generate.WorkspaceContext, log *logx.Logger
 	}
 }
 
+// sudoGitignoreRel is the .gitignore, relative to outDir, that gen upserts
+// the .env.local line into when password sudo is on.
+const sudoGitignoreRel = ".devcontainer/.gitignore"
+
+// sudoGitignoreRels returns the files gen writes besides the artifacts, for
+// WriteArtifacts and CheckArtifacts to check before anything is written.
+func sudoGitignoreRels(ctx *generate.WorkspaceContext) []string {
+	if !ctx.PasswordSudoEnabled() {
+		return nil
+	}
+	return []string{sudoGitignoreRel}
+}
+
 // ensureSudoGitignore upserts the .env.local ignore line into
 // .devcontainer/.gitignore when password sudo is enabled, preserving any
 // existing user rules (it appends rather than overwriting, so a user-managed
@@ -358,7 +371,7 @@ func ensureSudoGitignore(
 	if !ctx.PasswordSudoEnabled() {
 		return nil
 	}
-	path := filepath.Join(outDir, ".devcontainer", ".gitignore")
+	path := filepath.Join(outDir, filepath.FromSlash(sudoGitignoreRel))
 	changed, err := fsx.EnsureGitignoreEntry(
 		path, generate.SudoPasswordSecretFile, generate.SudoPasswordGitignoreComment)
 	if err != nil {

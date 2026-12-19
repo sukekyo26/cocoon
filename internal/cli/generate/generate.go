@@ -10,7 +10,9 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -194,10 +196,10 @@ type Difference struct {
 // CheckArtifacts compares arts with what is under outDir and returns what
 // WriteArtifacts would change, in the order it writes, then the scripts it
 // deletes. It writes nothing and follows no symlink at an artifact's path. It
-// fails as WriteArtifacts does when a directory for the plugin scripts is a
-// symlink or a file, and when a directory is where an artifact goes.
-func CheckArtifacts(arts []Artifact, outDir string) ([]Difference, error) {
-	if err := checkScriptDirs(arts, outDir); err != nil {
+// fails as WriteArtifacts does, with the same error, where WriteArtifacts
+// cannot write arts or others (checkTargets). others are compared with nothing.
+func CheckArtifacts(arts []Artifact, outDir string, others ...string) ([]Difference, error) {
+	if err := checkTargets(arts, outDir, others); err != nil {
 		return nil, err
 	}
 	var diffs []Difference
@@ -229,10 +231,6 @@ func checkArtifact(a Artifact, target string) (DiffKind, error) {
 		return DiffMissing, nil
 	case err != nil:
 		return 0, clihelpers.FailureWrap(err, "")
-	case info.IsDir():
-		// WriteArtifacts cannot rename a file over a directory, so cocoon gen
-		// would not fix this either.
-		return 0, clihelpers.FailureErr("err_gen_check_artifact_dir", target)
 	case !info.Mode().IsRegular():
 		return DiffNotRegular, nil
 	}
@@ -261,10 +259,11 @@ func artifactMode(a Artifact) fs.FileMode {
 // WriteArtifacts atomically lays the artifact set down under outDir, then
 // deletes the plugin scripts cocoon wrote before that are not in arts, and
 // returns their paths. Each artifact uses its own Mode (defaulting to 0o644
-// when unset). It writes nothing when a directory for the plugin scripts is a
-// symlink or a file.
-func WriteArtifacts(arts []Artifact, outDir string) (removed []string, err error) {
-	if err := checkScriptDirs(arts, outDir); err != nil {
+// when unset). others are the paths, relative to outDir, of the other files
+// the caller writes there after arts; they are checked as arts are, and not
+// written. It writes nothing when checkTargets fails.
+func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed []string, err error) {
+	if err := checkTargets(arts, outDir, others); err != nil {
 		return nil, err
 	}
 	for _, a := range arts {
@@ -277,4 +276,72 @@ func WriteArtifacts(arts []Artifact, outDir string) (removed []string, err error
 		}
 	}
 	return removeStaleScripts(arts, outDir)
+}
+
+// checkTargets fails where arts or others cannot be written: a directory at
+// one's path, or something other than a directory (a file, or a symlink to one
+// or to nothing) at outDir or at a directory they go into above the plugin
+// scripts directory. checkScriptDirs checks that directory and those below it.
+// Directories above are checked first, as the later checks cannot lstat a path
+// under a file.
+func checkTargets(arts []Artifact, outDir string, others []string) error {
+	rels := make([]string, 0, len(arts)+len(others))
+	for _, a := range arts {
+		rels = append(rels, a.Rel)
+	}
+	rels = append(rels, others...)
+	for _, rel := range rels {
+		if err := checkParentDirs(outDir, rel); err != nil {
+			return err
+		}
+	}
+	if err := checkScriptDirs(arts, outDir); err != nil {
+		return err
+	}
+	for _, rel := range rels {
+		target := filepath.Join(outDir, rel)
+		info, err := os.Lstat(target)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return clihelpers.FailureWrap(err, "")
+		case info.IsDir():
+			// fsx.AtomicWriteFile cannot rename a file over a directory.
+			return clihelpers.FailureErr("err_generate_artifact_dir", target)
+		}
+	}
+	return nil
+}
+
+// checkParentDirs checks outDir and the directories from it down to the one
+// rel goes into, stopping at the first missing one and at the plugin scripts
+// directory. Unlike checkScriptDirs it follows a symlink: gen writes only
+// files of fixed names there and deletes nothing.
+func checkParentDirs(outDir, rel string) error {
+	dirs := []string{outDir}
+	if d := path.Dir(rel); d != "." {
+		parts := strings.Split(d, "/")
+		for i := range parts {
+			if strings.Join(parts[:i+1], "/") == generate.PluginScriptsDir {
+				break
+			}
+			dirs = append(dirs, filepath.Join(outDir, filepath.FromSlash(strings.Join(parts[:i+1], "/"))))
+		}
+	}
+	for _, dir := range dirs {
+		if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+			return nil
+		} else if err != nil {
+			return clihelpers.FailureWrap(err, "")
+		}
+		info, err := os.Stat(dir)
+		switch {
+		case err == nil && info.IsDir():
+		case err == nil, errors.Is(err, fs.ErrNotExist):
+			return clihelpers.FailureErr("err_generate_not_dir", dir)
+		default:
+			return clihelpers.FailureWrap(err, "")
+		}
+	}
+	return nil
 }
