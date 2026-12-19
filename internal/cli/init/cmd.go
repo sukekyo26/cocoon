@@ -63,6 +63,13 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	return cmd
 }
 
+// initCommand is the command named in the errors where init cannot write.
+const initCommand = "cocoon init"
+
+// collectAnswersFn is a test seam: the sudo password prompt reads only from a
+// terminal, so tests of the password seed replace the answers.
+var collectAnswersFn = collectAnswers
+
 func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) error {
 	if flags.Devcontainer && flags.NoDevcontainer {
 		return clihelpers.UsageErr("err_initcmd_devcontainer_conflict")
@@ -90,13 +97,16 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 		return clihelpers.FailureErr("err_initcmd_plugin_load", cat.Msg("init_err_plugin_load_fmt", err))
 	}
 
-	ans, err := collectAnswers(flags, cat, plugins)
+	ans, err := collectAnswersFn(flags, cat, plugins)
 	if err != nil {
 		return err
 	}
 
 	skel, err := skelFileToWrite(root, imagePathFixSkelFor(ans.Image, ans.ImagePathFix), flags.Force)
 	if err != nil {
+		return err
+	}
+	if err := checkSudoSeedTargets(root, ans); err != nil {
 		return err
 	}
 
@@ -182,6 +192,9 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 		return nil, nil //nolint:nilnil // nil skel: nothing to write.
 	}
 	p := filepath.Join(root, filepath.FromSlash(skel.Source))
+	if err := clihelpers.TargetErr(fsx.CheckFileTarget(p, true), initCommand); err != nil {
+		return nil, err
+	}
 	got, err := os.ReadFile(p)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -218,11 +231,34 @@ func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content s
 	return nil
 }
 
-// seedSudoPasswordIfRequested seeds .env.local only when password sudo was
-// chosen interactively (a password was collected). `--yes --sudo password`
-// sets the mode but collects no password, so it leaves the file to the user.
+// seedsSudoPassword reports whether init seeds .env.local: only when password
+// sudo was chosen interactively (a password was collected). `--yes --sudo
+// password` sets the mode but collects no password, so it leaves the file to
+// the user.
+func seedsSudoPassword(ans initAnswers) bool {
+	return ans.Sudo == config.SudoModePassword && ans.SudoPassword != ""
+}
+
+// checkSudoSeedTargets fails, before init writes anything, where
+// seedSudoPasswordEnvLocal cannot write the .gitignore or .env.local. Both are
+// checked through a symlink: the .gitignore is read and appended to there, and
+// .env.local's O_EXCL create refuses any symlink as one that already exists.
+func checkSudoSeedTargets(root string, ans initAnswers) error {
+	if !seedsSudoPassword(ans) {
+		return nil
+	}
+	devDir := filepath.Join(root, ".devcontainer")
+	for _, name := range []string{".gitignore", generate.SudoPasswordSecretFile} {
+		if err := clihelpers.TargetErr(fsx.CheckFileTarget(filepath.Join(devDir, name), true), initCommand); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// seedSudoPasswordIfRequested seeds .env.local when seedsSudoPassword.
 func seedSudoPasswordIfRequested(cfgPath string, ans initAnswers, log *logx.Logger, cat *i18n.Catalog) error {
-	if ans.Sudo != config.SudoModePassword || ans.SudoPassword == "" {
+	if !seedsSudoPassword(ans) {
 		return nil
 	}
 	return seedSudoPasswordEnvLocal(config.ProjectRoot(cfgPath), ans.SudoPassword, log, cat)
