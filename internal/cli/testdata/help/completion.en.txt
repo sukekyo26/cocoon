@@ -2,11 +2,13 @@ Generate the autocompletion script for cocoon for the specified shell.
 See each sub-command's help for details on how to use the generated script.
 
 Usage:
+  cocoon completion [flags]
   cocoon completion [command]
 
 Available Commands:
   bash        Generate the autocompletion script for bash
   fish        Generate the autocompletion script for fish
+  help        Show usage for this command
   powershell  Generate the autocompletion script for powershell
   zsh         Generate the autocompletion script for zsh
 

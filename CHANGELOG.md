@@ -42,6 +42,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   the command takes no arguments and which are extra, how many arguments it takes with
   its usage line, or, for `cocoon`, `cocoon gen` and `cocoon plugin`, that the subcommand
   is unknown and where to list them.
+- Fix `cocoon help` with an unknown topic (`cocoon help nope`, `cocoon help gen nope`),
+  `cocoon <command> help` followed by anything (`cocoon gen help nope`), and
+  `cocoon completion` with an unknown shell (`cocoon completion nope`) printing the help of
+  another command and exiting 0. They now say, in English or Japanese, which name is
+  unknown or extra, and exit 2. `cocoon help <command>`, `cocoon <command> help`,
+  `cocoon completion` and `--help` still print the help; `cocoon completion --help` now
+  lists `cocoon completion [flags]` and `help` too.
 - Fix `cocoon gen` stopping with a raw rename, mkdir or read error, at times after
   writing part of `.devcontainer/`, when a directory is where it writes a file (a
   generated file, or `.devcontainer/.gitignore` with password sudo) or when
