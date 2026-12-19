@@ -829,11 +829,9 @@ func TestGen_HomeFiles_PreservesExistingFileMode(t *testing.T) {
 	}
 }
 
-// TestGen_HomeFiles_RejectsExistingDirectory verifies that when a
-// home_files entry already exists as a directory on the host (typically
-// because a prior `docker compose up` ran while the file was missing and
-// Docker auto-created it), `cocoon gen` fails with ErrFailure and the
-// stderr message points the user at the `rm -rf` recovery path.
+// TestGen_HomeFiles_RejectsExistingDirectory pins that when a [home_files]
+// entry is a directory on the host, cocoon gen fails with ErrFailure, naming
+// it and saying to remove it, before it writes .devcontainer.
 func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
@@ -857,14 +855,15 @@ func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	err := cmd.Execute()
-	if err == nil {
-		t.Fatalf("expected gen to fail when home_files entry is a directory")
-	}
 	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Errorf("expected ErrFailure, got %v", err)
+		t.Fatalf("err = %v, want ErrFailure", err)
 	}
-	if !strings.Contains(stderr.String(), "rm -rf "+target) {
-		t.Errorf("stderr should suggest `rm -rf %s`:\n%s", target, stderr.String())
+	want := target + " is a directory where `cocoon gen` writes a file; remove it, then run `cocoon gen`"
+	if err.Error() != want {
+		t.Errorf("err = %q, want %q", err.Error(), want)
+	}
+	if _, statErr := os.Lstat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf(".devcontainer was written before gen failed (lstat err = %v)", statErr)
 	}
 }
 

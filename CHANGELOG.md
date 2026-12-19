@@ -55,6 +55,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   `.devcontainer` or the `--output` directory is not a directory. It now writes
   nothing, names the path and says to remove it and run `cocoon gen`, with the same
   message as `cocoon gen --check`.
+- Fix `cocoon gen workspace`, `cocoon plugin scaffold`, `cocoon init`, and `cocoon gen` for
+  `[home_files]` and `~/.cocoon/certs`, stopping with a raw rename, mkdir, lstat or read
+  error, at times after writing some files, when a directory is where they write a file
+  or a file is where they make a directory. They now write nothing, name the path and
+  say to remove it and run the command again. `cocoon init` no longer ends with exit
+  code 0 without saving the sudo password you typed when `.devcontainer/.env.local` is
+  a directory. `cocoon gen --check` still does not look at `[home_files]` or
+  `~/.cocoon/certs`.
 
 ## [0.21.1] - 2026-12-18
 

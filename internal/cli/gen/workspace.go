@@ -80,6 +80,9 @@ func runGenWorkspace(
 	if err != nil {
 		return mapWorkspaceErr(err, cat)
 	}
+	if err := clihelpers.TargetErr(fsx.CheckFileTarget(target, false), "cocoon gen workspace"); err != nil {
+		return err
+	}
 	if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
 		return clihelpers.FailureWrap(mkErr, "err_genws_mkdir", target)
 	}

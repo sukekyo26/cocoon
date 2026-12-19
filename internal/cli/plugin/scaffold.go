@@ -18,6 +18,9 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
+// scaffoldCommand is the command named in the errors where scaffold cannot write.
+const scaffoldCommand = "cocoon plugin scaffold"
+
 var (
 	errInputRequired = errors.New("required")
 	errInvalidURL    = errors.New("must start with https:// and contain no whitespace")
@@ -289,12 +292,18 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 	}
 	opts.pluginsDir = pluginsDir
 	dir := filepath.Join(opts.pluginsDir, opts.id)
+	if targetErr := clihelpers.TargetErr(fsx.CheckDirTarget(dir), scaffoldCommand); targetErr != nil {
+		return targetErr
+	}
 	dirExisted, err := dirExists(dir)
 	if err != nil {
 		return clihelpers.FailureWrap(err, "")
 	}
 	if dirExisted && !opts.force {
 		return clihelpers.FailureErr("plugin_scaffold_dir_exists", dir)
+	}
+	if err := checkScaffoldFiles(dir, opts); err != nil {
+		return err
 	}
 	if mkErr := os.MkdirAll(dir, 0o755); mkErr != nil {
 		return clihelpers.FailureWrap(mkErr, "")
@@ -353,6 +362,22 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 	}
 
 	log.Info(cat.Msg("plugin_scaffold_done", dir, len(written)))
+	return nil
+}
+
+// checkScaffoldFiles checks every file scaffold writes before it writes any:
+// with --force, a write that fails part way leaves the files written before it
+// in a directory cleanup keeps.
+func checkScaffoldFiles(dir string, opts scaffoldOpts) error {
+	files := []string{"plugin.toml", installScriptName(opts.template)}
+	if opts.withInstallUser {
+		files = append(files, "install_user.sh")
+	}
+	for _, name := range files {
+		if err := clihelpers.TargetErr(fsx.CheckFileTarget(filepath.Join(dir, name), false), scaffoldCommand); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

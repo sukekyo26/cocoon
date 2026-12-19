@@ -49,6 +49,13 @@ cocoon の主要な変更を記録します。フォーマットは
   ディレクトリでないときに、rename・mkdir・read の生の誤りで、ときに `.devcontainer/` の一部を
   書いた後で止まっていたのを修正。何も書かずに、そのパスを挙げ、消してから `cocoon gen` を
   実行するよう言って止まる。文は `cocoon gen --check` と同じ。
+- `cocoon gen workspace`・`cocoon plugin scaffold`・`cocoon init` と、`cocoon gen` の
+  `[home_files]`・`~/.cocoon/certs` の準備が、ファイルを書く所にディレクトリが、ディレクトリを
+  作る所にファイルがあるときに、rename・mkdir・lstat・read の生の誤りで、ときに一部のファイルを
+  書いた後で止まっていたのを修正。何も書かずに、そのパスを挙げ、消してからそのコマンドを実行する
+  よう言って止まる。`.devcontainer/.env.local` がディレクトリのとき、`cocoon init` が入力した
+  sudo パスワードを保存せずに終了コード 0 で終わることも無くなった。`cocoon gen --check` は
+  今までどおり `[home_files]` と `~/.cocoon/certs` を見ない。
 
 ## [0.21.1] - 2026-12-18
 

@@ -160,6 +160,7 @@ linters:
         - .FailureErr(
         - .UsageWrap(
         - .FailureWrap(
+        - .TargetErr(
     sloglint:
       no-mixed-args: true
       kv-only: false

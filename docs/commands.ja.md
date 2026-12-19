@@ -124,7 +124,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 
 ### CI で `.devcontainer/` を確かめる
 
-`cocoon gen --check` は `cocoon gen` と同じ手順で生成し、書き出す代わりに `.devcontainer/` のファイルと比べる。`.devcontainer/` には何も書かず、`~/.cocoon/certs/` も `[home_files]` のファイルも作らない。一致すれば 1 行を出して終了コード 0。違えば、違うファイルを並べて終了コード 2 で終わる。`cocoon gen` を実行し、結果をコミットする。
+`cocoon gen --check` は `cocoon gen` と同じ手順で生成し、書き出す代わりに `.devcontainer/` のファイルと比べる。`.devcontainer/` には何も書かず、`~/.cocoon/certs/` も `[home_files]` のファイルも作らず、見もしない。それらの所をふさぐ物（`[home_files]` のファイルの所のディレクトリ、`~/.cocoon/certs` の所のファイル）で `cocoon gen` は止まるが、`--check` は止まらない。一致すれば 1 行を出して終了コード 0。違えば、違うファイルを並べて終了コード 2 で終わる。`cocoon gen` を実行し、結果をコミットする。
 
 ```text
 cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon gen` を実行し、結果をコミットしてください:
