@@ -33,8 +33,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/logx"
 )
 
-var errCertsPathNotDirectory = errors.New("cocoon certs path exists but is not a directory")
-
 // dockerCLIPluginID is the catalog id of the Docker CLI plugin. Enabling it
 // without docker_socket leaves the in-container client with no daemon to
 // reach; warnDockerCLIWithoutSocket flags that combination.
@@ -127,6 +125,9 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, 
 	clihelpers.DrainWarnings(log, cat, ctx.Warnings)
 	if check {
 		return checkGen(ctx, log, cat, outDir, arts)
+	}
+	if hostErr := checkHostTargets(ctx); hostErr != nil {
+		return hostErr
 	}
 	removed, err := generatecli.WriteArtifacts(arts, outDir, sudoGitignoreRels(ctx)...)
 	if err != nil {
@@ -272,6 +273,34 @@ func resolveWorkspace(flag string) (string, error) {
 	return found, nil
 }
 
+// checkHostTargets fails, before gen writes anything, where it cannot make
+// ~/.cocoon/certs or a [home_files] file. gen --check does not call it: it
+// compares .devcontainer/, not the host.
+func checkHostTargets(ctx *generate.WorkspaceContext) error {
+	files := ctx.HomeFilesEntries()
+	if !ctx.CertificatesEnabled() && len(files) == 0 {
+		return nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return clihelpers.FailureWrap(fmt.Errorf("resolve home dir: %w", err), "")
+	}
+	if ctx.CertificatesEnabled() {
+		certs := filepath.Join(home, generate.CertsHostPathRelative)
+		if err := clihelpers.TargetErr(fsx.CheckDirTarget(certs), generatecli.GenCommand); err != nil {
+			return err
+		}
+	}
+	for _, rel := range files {
+		// ensureHomeFiles leaves a symlink as it is, so one to a directory is fine.
+		err := clihelpers.TargetErr(fsx.CheckFileTarget(filepath.Join(home, rel), false), generatecli.GenCommand)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ensureUserCertsDir mkdirs ~/.cocoon/certs (0700) so additional_contexts
 // resolves before the build starts. Idempotent: re-runs stay quiet.
 func ensureUserCertsDir(log *logx.Logger, cat *i18n.Catalog) error {
@@ -280,14 +309,8 @@ func ensureUserCertsDir(log *logx.Logger, cat *i18n.Catalog) error {
 		return fmt.Errorf("resolve home dir: %w", err)
 	}
 	dir := filepath.Join(home, generate.CertsHostPathRelative)
-	info, err := os.Stat(dir)
-	switch {
-	case err == nil && info.IsDir():
+	if info, statErr := os.Stat(dir); statErr == nil && info.IsDir() {
 		return nil
-	case err == nil && !info.IsDir():
-		return fmt.Errorf("%s: %w", dir, errCertsPathNotDirectory)
-	case !os.IsNotExist(err):
-		return fmt.Errorf("stat %s: %w", dir, err)
 	}
 	if mkErr := os.MkdirAll(dir, 0o700); mkErr != nil {
 		return fmt.Errorf("mkdir %s: %w", dir, mkErr)
@@ -414,8 +437,8 @@ func printCertNotice(log *logx.Logger, cat *i18n.Catalog) {
 }
 
 // ensureHomeFiles touches each [home_files] entry (mode 0600), because
-// `docker compose up` stops on a missing one. Idempotent on regular files;
-// directories collide with ErrHomeFileIsDirectory; symlinks are trusted.
+// `docker compose up` stops on a missing one. It leaves whatever is there as it
+// is, a symlink included: checkHostTargets has already refused a directory.
 // When run inside a container the host is unreachable, so we warn but
 // still try (contained loops where HOME matches still work).
 func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n.Catalog) error {
@@ -436,9 +459,6 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		switch {
 		case statErr == nil && info.Mode()&os.ModeSymlink != 0:
 			continue
-		case statErr == nil && info.IsDir():
-			log.Warn(cat.Msg("gen_home_files_is_directory", path, path))
-			return fmt.Errorf("%s: %w", path, generate.ErrHomeFileIsDirectory)
 		case statErr == nil:
 			continue
 		case !errors.Is(statErr, os.ErrNotExist):

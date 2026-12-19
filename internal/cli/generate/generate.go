@@ -10,9 +10,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
-	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -278,22 +276,28 @@ func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed [
 	return removeStaleScripts(arts, outDir)
 }
 
+// GenCommand is the command named in the errors of checkTargets.
+const GenCommand = "cocoon gen"
+
 // checkTargets fails where arts or others cannot be written: a directory at
 // one's path, or something other than a directory (a file, or a symlink to one
-// or to nothing) at outDir or at a directory they go into above the plugin
-// scripts directory. checkScriptDirs checks that directory and those below it.
-// Directories above are checked first, as the later checks cannot lstat a path
-// under a file. others are checked through a symlink: the caller reads and
-// appends to them where they are, while an artifact's rename replaces the
-// symlink itself.
+// or to nothing) at the nearest path above it that exists, outDir and
+// .devcontainer included. The artifacts outside the plugin scripts directory
+// go first: they always include one in .devcontainer, which then fails before
+// checkScriptDirs would lstat a path under a file. others are checked through
+// a symlink: the caller reads and appends to them where they are, while an
+// artifact's rename replaces the symlink itself.
 func checkTargets(arts []Artifact, outDir string, others []string) error {
-	rels := make([]string, 0, len(arts)+len(others))
 	for _, a := range arts {
-		rels = append(rels, a.Rel)
+		if a.IsPluginScript() {
+			continue
+		}
+		if err := checkTarget(filepath.Join(outDir, a.Rel), false); err != nil {
+			return err
+		}
 	}
-	rels = append(rels, others...)
-	for _, rel := range rels {
-		if err := checkParentDirs(outDir, rel); err != nil {
+	for _, rel := range others {
+		if err := checkTarget(filepath.Join(outDir, rel), true); err != nil {
 			return err
 		}
 	}
@@ -301,62 +305,16 @@ func checkTargets(arts []Artifact, outDir string, others []string) error {
 		return err
 	}
 	for _, a := range arts {
-		if err := checkTarget(filepath.Join(outDir, a.Rel), os.Lstat); err != nil {
-			return err
+		if !a.IsPluginScript() {
+			continue
 		}
-	}
-	for _, rel := range others {
-		if err := checkTarget(filepath.Join(outDir, rel), os.Stat); err != nil {
+		if err := checkTarget(filepath.Join(outDir, a.Rel), false); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkTarget fails when stat finds a directory at target. A missing target is
-// fine: it is written.
-func checkTarget(target string, stat func(string) (fs.FileInfo, error)) error {
-	info, err := stat(target)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-	case err != nil:
-		return clihelpers.FailureWrap(err, "")
-	case info.IsDir():
-		// Neither a rename nor an append can put a file over a directory.
-		return clihelpers.FailureErr("err_generate_artifact_dir", target)
-	}
-	return nil
-}
-
-// checkParentDirs checks outDir and the directories from it down to the one
-// rel goes into, stopping at the first missing one and at the plugin scripts
-// directory. Unlike checkScriptDirs it follows a symlink: gen writes only
-// files of fixed names there and deletes nothing.
-func checkParentDirs(outDir, rel string) error {
-	dirs := []string{outDir}
-	if d := path.Dir(rel); d != "." {
-		parts := strings.Split(d, "/")
-		for i := range parts {
-			if strings.Join(parts[:i+1], "/") == generate.PluginScriptsDir {
-				break
-			}
-			dirs = append(dirs, filepath.Join(outDir, filepath.FromSlash(strings.Join(parts[:i+1], "/"))))
-		}
-	}
-	for _, dir := range dirs {
-		if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
-			return nil
-		} else if err != nil {
-			return clihelpers.FailureWrap(err, "")
-		}
-		info, err := os.Stat(dir)
-		switch {
-		case err == nil && info.IsDir():
-		case err == nil, errors.Is(err, fs.ErrNotExist):
-			return clihelpers.FailureErr("err_generate_not_dir", dir)
-		default:
-			return clihelpers.FailureWrap(err, "")
-		}
-	}
-	return nil
+func checkTarget(target string, follow bool) error {
+	return clihelpers.TargetErr(fsx.CheckFileTarget(target, follow), GenCommand)
 }

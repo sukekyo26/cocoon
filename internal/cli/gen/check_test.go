@@ -423,3 +423,44 @@ func TestGenCheck_Output(t *testing.T) {
 		t.Errorf("gen --check in the emptied project: err = %v, want the files missing", err)
 	}
 }
+
+// TestGen_HostTargetBlockedFailsBeforeWriting pins that where gen cannot make
+// ~/.cocoon/certs or a [home_files] file, it fails (exit code 1) before it
+// writes anything, naming the path and saying to remove it, while gen --check,
+// which compares .devcontainer/ and not the host, still passes.
+//
+//nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
+func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
+	for _, tc := range []struct {
+		name, rel, want string
+		file            bool
+	}{
+		{"file at ~/.cocoon/certs", ".cocoon/certs", " is not a directory, but `cocoon gen` makes a directory there", true},
+		{"directory at a [home_files] file", ".gitconfig", " is a directory where `cocoon gen` writes a file", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			work := setupGenCheck(t, checkWorkspaceTOML)
+			p := filepath.Join(work, "home", filepath.FromSlash(tc.rel))
+			mustDo(t, os.RemoveAll(p))
+			if tc.file {
+				mustDo(t, os.WriteFile(p, []byte("x"), 0o600))
+			} else {
+				mustDo(t, os.MkdirAll(filepath.Join(p, "sub"), 0o755))
+			}
+			before := snapshot(t, work)
+			_, _, err := runGenArgs(t)
+			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("gen: err = %v, want ErrFailure", err)
+			}
+			if !strings.HasPrefix(err.Error(), p+tc.want) || !strings.Contains(err.Error(), "remove it") {
+				t.Errorf("gen: error does not name %s and say to remove it: %v", p, err)
+			}
+			if after := snapshot(t, work); !maps.Equal(after, before) {
+				t.Errorf("gen wrote before failing:\n%v\nhad:\n%v", after, before)
+			}
+			if _, _, err := runGenArgs(t, "--check"); err != nil {
+				t.Errorf("gen --check looked at the host: %v", err)
+			}
+		})
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -491,5 +492,38 @@ func TestGenWorkspace_IgnoresLockFile(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(work, "ws-stack.code-workspace")); err != nil {
 		t.Errorf("ws-stack.code-workspace not written: %v", err)
+	}
+}
+
+// TestGenWorkspace_DirectoryAtTargetFails pins that a directory where gen
+// workspace writes the .code-workspace stops it with a failure that names the
+// path and says to remove it, not with the raw rename error.
+func TestGenWorkspace_DirectoryAtTargetFails(t *testing.T) {
+	// No t.Parallel(): t.Setenv blocks parallel execution.
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+	target := filepath.Join(work, "ws-stack.code-workspace")
+	if err := os.MkdirAll(filepath.Join(target, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := gencli.NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{"workspace"})
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
+	}
+	want := target + " is a directory where `cocoon gen workspace` writes a file; remove it, then run `cocoon gen workspace`"
+	if err.Error() != want {
+		t.Errorf("err = %q, want %q", err.Error(), want)
 	}
 }
