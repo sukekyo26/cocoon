@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix `cocoon init` showing no options in the shell alias bundle picker, and
+  leaving the last options of the apt category and plugin pickers out of view.
+
 ## [0.21.1] - 2026-12-18
 
 ### Removed

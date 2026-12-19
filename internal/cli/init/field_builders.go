@@ -267,28 +267,20 @@ func formatPathFixVolumes(volumes []pathFixVolume) string {
 	return sb.String()
 }
 
-func aptMultiSelect(cat *i18n.Catalog, target *[]string) *huh.MultiSelect[string] {
+func aptMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {
 	options := make([]huh.Option[string], len(aptcategories.AptCategories))
 	for i, c := range aptcategories.AptCategories {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.Description), c.ID)
 	}
-	return huh.NewMultiSelect[string]().
-		Title(cat.Msg("init_prompt_apt")).
-		Description(cat.Msg("init_desc_apt")).
-		Options(options...).
-		Value(target)
+	return newFitMultiSelect(cat.Msg("init_prompt_apt"), cat.Msg("init_desc_apt"), options, target)
 }
 
-func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *huh.MultiSelect[string] {
+func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {
 	options := make([]huh.Option[string], len(aliasbundles.AliasBundles))
 	for i, b := range aliasbundles.AliasBundles {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", b.Label, b.Description), b.ID)
 	}
-	return huh.NewMultiSelect[string]().
-		Title(cat.Msg("init_prompt_alias_bundles")).
-		Description(cat.Msg("init_desc_alias_bundles")).
-		Options(options...).
-		Value(target)
+	return newFitMultiSelect(cat.Msg("init_prompt_alias_bundles"), cat.Msg("init_desc_alias_bundles"), options, target)
 }
 
 // portsInput accepts blank input (renderer emits the commented template).
@@ -328,7 +320,7 @@ func portsInputValidator(cat *i18n.Catalog) func(string) error {
 // picker entirely.
 func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
 	excludeID string, target *[]string,
-) *huh.MultiSelect[string] {
+) *fitMultiSelect {
 	ids := slices.Sorted(maps.Keys(plugins))
 	options := make([]huh.Option[string], 0, len(ids))
 	for _, id := range ids {
@@ -337,9 +329,5 @@ func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
 		}
 		options = append(options, huh.NewOption(formatPluginLabel(id, plugins[id]), id))
 	}
-	return huh.NewMultiSelect[string]().
-		Title(cat.Msg("init_prompt_plugins")).
-		Description(cat.Msg("init_desc_plugins")).
-		Options(options...).
-		Value(target)
+	return newFitMultiSelect(cat.Msg("init_prompt_plugins"), cat.Msg("init_desc_plugins"), options, target)
 }

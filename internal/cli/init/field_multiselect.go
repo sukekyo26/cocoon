@@ -1,0 +1,57 @@
+package initcli
+
+import (
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
+)
+
+// fitMultiSelect sizes a huh.MultiSelect so every option row stays visible.
+// huh v2.0.3 sizes the options viewport, when no height is set, as the
+// options' line count minus the title and description lines, so a short
+// list under a wrapped description shows no options at all (upstream PR
+// charmbracelet/huh#831). WithWidth sets the full height instead; a terminal
+// shorter than that still shrinks it through Group.WithHeight.
+// Remove this wrapper once huh sizes the viewport itself.
+type fitMultiSelect struct {
+	*huh.MultiSelect[string]
+	title, description string
+	options            int
+	theme              huh.Theme
+}
+
+func newFitMultiSelect(title, description string, options []huh.Option[string], target *[]string) *fitMultiSelect {
+	return &fitMultiSelect{
+		MultiSelect: huh.NewMultiSelect[string]().
+			Title(title).
+			Description(description).
+			Options(options...).
+			Value(target),
+		title:       title,
+		description: description,
+		options:     len(options),
+		theme:       huh.ThemeFunc(huh.ThemeCharm),
+	}
+}
+
+// WithTheme records the theme so WithWidth measures with the styles huh renders with.
+func (f *fitMultiSelect) WithTheme(t huh.Theme) huh.Field {
+	f.theme = t
+	f.MultiSelect.WithTheme(t)
+	return f
+}
+
+// WithWidth mirrors huh's own title and description wrapping to size the field.
+func (f *fitMultiSelect) WithWidth(width int) huh.Field {
+	f.MultiSelect.WithWidth(width)
+	if width <= 0 {
+		return f
+	}
+	// Option rows render one line each; the height does not depend on dark/light.
+	styles := f.theme.Theme(true).Focused
+	limit := width - styles.Base.GetHorizontalFrameSize()
+	height := lipgloss.Height(styles.Title.Render(lipgloss.Wrap(f.title, limit, ",.-; "))) +
+		lipgloss.Height(styles.Description.Render(lipgloss.Wrap(f.description, limit, ",.-; "))) +
+		f.options
+	f.Height(height)
+	return f
+}
