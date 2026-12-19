@@ -55,7 +55,8 @@ func (f *fitMultiSelect) WithWidth(width int) huh.Field {
 	if width <= 0 {
 		return f
 	}
-	// Option rows render one line each; the height does not depend on dark/light.
+	// LIMIT: counts one line per option; on a narrow terminal an option row wraps and the
+	// last rows need scrolling. The height does not depend on dark/light.
 	styles := f.theme.Theme(true).Focused
 	limit := width - styles.Base.GetHorizontalFrameSize()
 	f.Height(renderedHeight(styles.Title, f.title, limit) +
