@@ -124,7 +124,7 @@ cocoon gen --workspace ./infra/cocoon.toml --output ./infra
 
 ### Checking `.devcontainer/` in CI
 
-`cocoon gen --check` runs the same steps as `cocoon gen` and compares the result with the files under `.devcontainer/` instead of writing them. It writes nothing under `.devcontainer/`, and does not create `~/.cocoon/certs/` or the `[home_files]` files. When the files match, it prints one line and exits 0. When they differ, it lists each file and exits 2: run `cocoon gen` and commit the result.
+`cocoon gen --check` runs the same steps as `cocoon gen` and compares the result with the files under `.devcontainer/` instead of writing them. It writes nothing under `.devcontainer/`, and does not create `~/.cocoon/certs/` or the `[home_files]` files, nor look at them: something in their way (a directory where a `[home_files]` file goes, a file at `~/.cocoon/certs`) stops `cocoon gen`, not `--check`. When the files match, it prints one line and exits 0. When they differ, it lists each file and exits 2: run `cocoon gen` and commit the result.
 
 ```text
 cocoon: .devcontainer differs from what `cocoon gen` writes; run `cocoon gen` and commit the result:
