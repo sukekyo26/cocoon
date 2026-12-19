@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -114,6 +115,66 @@ func TestGeneratePluginInstalls_ScriptsMatchMounts(t *testing.T) {
 	}
 	if n := strings.Count(out, " bash /run/cocoon-install.sh"); n != len(want) {
 		t.Errorf("%d RUNs, want %d:\n%s", n, len(want), out)
+	}
+}
+
+// TestGeneratePluginInstalls_RCAdd pins that a plugin script calling
+// cocoon_rc_add, from any layer, runs with its definition in both the file
+// gen writes and the inline heredoc, adding its line to the rc file once
+// however often it runs, and that a script that does not call it is left as
+// it was.
+func TestGeneratePluginInstalls_RCAdd(t *testing.T) {
+	t.Parallel()
+	one := &plugin.Plugin{Install: plugin.Install{
+		DefaultMethod: "binary",
+		Methods:       map[string]plugin.InstallMethod{"binary": {}},
+	}}
+	const calls = "#!/bin/bash\nset -euo pipefail\ncocoon_rc_add 'export P=1'\n"
+	const mentions = "# TODO: cocoon_rc_add a line\n:\n"
+	fsys := fstest.MapFS{
+		"p/install.binary.sh": {Data: []byte(calls)},
+		"q/install.binary.sh": {Data: []byte(mentions)},
+	}
+	_, scripts, err := generatePluginInstalls(
+		map[string]*plugin.Plugin{"p": one, "q": one}, []string{"p", "q"}, fsys, nil,
+		map[string]config.PluginVersionOverride{}, map[string]string{},
+		shellEnv{rcFileAbs: "/r", rcSyntax: "posix", loginShell: "bash"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(scripts) != 2 || scripts[0].Path != "p/install.binary.sh" || scripts[1].Path != "q/install.binary.sh" {
+		t.Fatalf("scripts = %q", scripts)
+	}
+	if want := scriptMarker + "\n" + mentions; scripts[1].Body != want {
+		t.Errorf("script that only mentions cocoon_rc_add = %q, want %q", scripts[1].Body, want)
+	}
+	inline, err := scriptCopies(scripts, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := "COPY --chmod=755 <<'" + scriptHeredocDelim + "' /p/install.binary.sh\n"
+	_, heredoc, ok := strings.Cut(inline, head)
+	if !ok {
+		t.Fatalf("no heredoc for p in:\n%s", inline)
+	}
+	heredoc, _, _ = strings.Cut(heredoc, "\n"+scriptHeredocDelim+"\n")
+	for name, body := range map[string]string{"files": scripts[0].Body, "inline": heredoc + "\n"} {
+		rc := filepath.Join(t.TempDir(), ".bashrc")
+		for range 2 {
+			cmd := exec.CommandContext(t.Context(), "bash", "-c", body)
+			cmd.Env = append(os.Environ(), "RC_FILE="+rc)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%s: run p's script: %v\n%s", name, err, out)
+			}
+		}
+		got, err := os.ReadFile(rc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != "export P=1\n" {
+			t.Errorf("%s: rc after two runs = %q, want the line once", name, got)
+		}
 	}
 }
 
