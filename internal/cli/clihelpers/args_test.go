@@ -194,8 +194,8 @@ func TestHelpTopicArgsKeepsFindError(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrUsage) {
 		t.Fatalf("err = %v, want ErrUsage", err)
 	}
-	if !strings.Contains(err.Error(), `"nope"`) {
-		t.Errorf("err = %q, want it to name \"nope\"", err)
+	if !strings.Contains(err.Error(), `unknown command "nope"`) {
+		t.Errorf("err = %q, want cobra's own error, not one built from the leftover", err)
 	}
 }
 
