@@ -40,9 +40,6 @@ func newWorkspaceCmd(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&outputFlag, "output", "", cat.Msg("flag_gen_workspace_output_usage"))
 	cmd.Flags().StringVar(&nameFlag, "name", "", cat.Msg("flag_gen_workspace_name_usage"))
 	cmd.Flags().StringArrayVar(&folderFlags, "folder", nil, cat.Msg("flag_gen_workspace_folder_usage"))
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return clihelpers.UsageWrap(err, "")
-	})
 	clihelpers.AttachHelpAlias(cmd)
 	return cmd
 }

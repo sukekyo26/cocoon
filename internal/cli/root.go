@@ -44,11 +44,16 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 			if len(args) == 0 {
 				return cmd.Help()
 			}
-			return fmt.Errorf("%w: %q (try `cocoon help`)", ErrUnknownCommand, args[0])
+			return clihelpers.UsageWrap(fmt.Errorf("%w: %q (try `cocoon help`)", ErrUnknownCommand, args[0]), "")
 		},
 	}
 	root.SetOut(stdout)
 	root.SetErr(stderr)
+	// Every subcommand inherits this through cobra's parent lookup, so a flag
+	// parse error anywhere in the tree exits 2.
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return clihelpers.UsageWrap(err, "")
+	})
 	root.AddCommand(
 		initcli.NewCommand(stdout, stderr),
 		gencli.NewCommand(stdout, stderr),
@@ -65,10 +70,30 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 	// English defaults.
 	root.InitDefaultCompletionCmd()
 	root.InitDefaultHelpCmd()
+	wrapArgsAsUsage(root)
 	clihelpers.ApplyI18nHelp(root, cat)
 	clihelpers.LocalizeAutoCompletion(root, cat)
 	clihelpers.LocalizeAutoHelpCmd(root, cat)
 	return root
+}
+
+// wrapArgsAsUsage classifies every positional-argument check failure as
+// ErrUsage: cobra returns Args errors as-is, with no hook like
+// SetFlagErrorFunc. Call it after the completion and help commands exist so
+// they are wrapped too; the hidden __complete command that cobra adds inside
+// Execute stays unwrapped.
+func wrapArgsAsUsage(c *cobra.Command) {
+	if check := c.Args; check != nil {
+		c.Args = func(cmd *cobra.Command, args []string) error {
+			if err := check(cmd, args); err != nil {
+				return clihelpers.UsageWrap(err, "")
+			}
+			return nil
+		}
+	}
+	for _, child := range c.Commands() {
+		wrapArgsAsUsage(child)
+	}
 }
 
 // addLeafHelpAlias is a catch-all pass that decorates every leaf command

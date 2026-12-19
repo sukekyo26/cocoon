@@ -2,10 +2,12 @@ package cli_test
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/cli"
+	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 )
 
 func TestExecuteVersion(t *testing.T) {
@@ -62,6 +64,9 @@ func TestExecuteUnknownCommand(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "unknown command") {
 		t.Fatalf("unexpected error text: %v", err)
+	}
+	if !errors.Is(err, clihelpers.ErrUsage) || !errors.Is(err, cli.ErrUnknownCommand) {
+		t.Fatalf("err = %v, want both ErrUsage and ErrUnknownCommand", err)
 	}
 }
 

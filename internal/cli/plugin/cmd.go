@@ -24,9 +24,6 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	}
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return clihelpers.UsageWrap(err, "")
-	})
 	cmd.AddCommand(
 		newListCmd(stdout, stderr),
 		newShowCmd(stdout, stderr),
@@ -99,9 +96,6 @@ func newScaffoldCmd(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().BoolVar(&opts.nonInteractive, "non-interactive", false,
 		cat.Msg("flag_plugin_scaffold_cmd_non_interactive_usage"))
 	cmd.Flags().BoolVar(&opts.force, "force", false, cat.Msg("flag_plugin_scaffold_cmd_force_usage"))
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return clihelpers.UsageWrap(err, "")
-	})
 	return cmd
 }
 

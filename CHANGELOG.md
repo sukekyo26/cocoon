@@ -26,6 +26,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Fix the description of the `cocoon init` base image picker naming only `golang`
   and `rust` as images that disable the matching plugin: picking `node` disables
   the `node` plugin too.
+- Fix `cocoon gen`, `cocoon lock`, `cocoon init`, `cocoon self-update` and other
+  commands exiting with code 1 instead of 2 on a usage error: an unknown flag, a
+  flag without its value or with a value of the wrong type, the wrong number of
+  arguments, or an unknown subcommand. Every command now exits with 2 on these, as
+  `cocoon plugin` already did. The messages are unchanged.
 
 ## [0.21.1] - 2026-12-18
 
