@@ -95,7 +95,7 @@ cocoon gen                                               # .devcontainer/ を生
 ## `cocoon init` で聞かれること
 
 1. コンテナの **サービス名** と **ユーザー名**
-2. **ベースイメージ** — `ubuntu` / `debian` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
+2. **ベースイメージ** — `debian` / `ubuntu` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
 3. **イメージバージョン** — 推奨候補からの選択、または任意の Docker タグを直接入力
 4. **user-local インストール先 / PATH の自動設定** (言語イメージ選択時のみ) — `[container.shell.env]` と `[container.env]` に追加して `npm install -g` / `pip` / `go install` / `cargo install` を `sudo` なしで動かす。`node` / `python` / `golang` / `rust` で既定 on。詳細は [`docs/configuration.ja.md#言語イメージ向け-path-自動設定`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照
 5. **ログインシェル** — `bash` / `zsh` / `fish`
