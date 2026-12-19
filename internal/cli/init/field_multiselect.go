@@ -10,14 +10,14 @@ import (
 // huh v2.0.3 sizes the options viewport, when no height is set, as the
 // options' line count minus the title and description lines, so a short
 // list under a wrapped description shows no options at all. WithWidth sets
-// the full height instead; a terminal
-// shorter than that still shrinks it through Group.WithHeight.
-// Remove this wrapper once huh sizes the viewport itself.
+// the full height instead; a terminal shorter than that still shrinks it
+// through Group.WithHeight.
+// Remove this wrapper once huh sizes the viewport itself
+// (TestHuhMultiSelect_StillHidesOptions fails then).
 type fitMultiSelect struct {
 	*huh.MultiSelect[string]
 	title, description string
 	options            int
-	theme              huh.Theme
 }
 
 func newFitMultiSelect(title, description string, options []huh.Option[string], target *[]string) *fitMultiSelect {
@@ -30,15 +30,7 @@ func newFitMultiSelect(title, description string, options []huh.Option[string], 
 		title:       title,
 		description: description,
 		options:     len(options),
-		theme:       huh.ThemeFunc(huh.ThemeCharm),
 	}
-}
-
-// WithTheme records the theme so WithWidth measures with the styles huh renders with.
-func (f *fitMultiSelect) WithTheme(t huh.Theme) huh.Field {
-	f.theme = t
-	f.MultiSelect.WithTheme(t)
-	return f
 }
 
 // Update keeps the wrapper in the group: huh's Group swaps a field for what
@@ -55,9 +47,10 @@ func (f *fitMultiSelect) WithWidth(width int) huh.Field {
 	if width <= 0 {
 		return f
 	}
-	// LIMIT: counts one line per option; on a narrow terminal an option row wraps and the
-	// last rows need scrolling. The height does not depend on dark/light.
-	styles := f.theme.Theme(true).Focused
+	// LIMIT: measures with ThemeCharm, the theme huh falls back to; set a theme on the Form and this must use it too.
+	// LIMIT: counts one line per option; an option row wider than the field wraps when huh renders it, so the
+	// field grows past this height and, on a short terminal, the cursor row can leave the screen.
+	styles := huh.ThemeCharm(true).Focused
 	limit := width - styles.Base.GetHorizontalFrameSize()
 	f.Height(renderedHeight(styles.Title, f.title, limit) +
 		renderedHeight(styles.Description, f.description, limit) +

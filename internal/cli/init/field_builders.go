@@ -27,9 +27,10 @@ func identInput(cat *i18n.Catalog, titleKey, descKey, charsKey string,
 		Value(target)
 }
 
-// Select/MultiSelect helpers omit Height() intentionally: explicit Height(len+2)
-// breaks when title+description wraps to two lines (cursor stuck under a
-// scrolling viewport); huh's default already covers our options count.
+// Select helpers omit Height() intentionally: explicit Height(len+2) breaks
+// when title+description wraps to two lines (cursor stuck under a scrolling
+// viewport), and huh sizes a Select's viewport to its options. MultiSelect
+// helpers go through newFitMultiSelect, which sets the height huh needs.
 
 func imageSelect(cat *i18n.Catalog, target *string) *huh.Select[string] {
 	options := make([]huh.Option[string], len(config.SupportedImages))
