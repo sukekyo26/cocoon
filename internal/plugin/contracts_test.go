@@ -51,6 +51,10 @@ func installScriptCorpus(t *testing.T, dir, id string) string {
 	return b.String()
 }
 
+// rcAppendRe finds a direct append to the rc file, which cocoon_rc_add
+// replaces in the catalog.
+var rcAppendRe = regexp.MustCompile(`>>\s*"?\$\{?RC_FILE`)
+
 // TestPluginContracts replaces the per-plugin Bash tests previously living
 // under tests/unit/plugins/. For every plugin in plugins/<id>/ it asserts:
 //
@@ -62,10 +66,6 @@ func installScriptCorpus(t *testing.T, dir, id string) string {
 //     (legacy {{...}} placeholders, brittle deps like jq / api.github.com)
 //
 // Adding a new plugin only requires adding a row here.
-// rcAppendRe finds a direct append to the rc file, which cocoon_rc_add
-// replaces in the catalog.
-var rcAppendRe = regexp.MustCompile(`>>\s*"?\$\{?RC_FILE`)
-
 func TestPluginContracts(t *testing.T) {
 	t.Parallel()
 
