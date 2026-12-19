@@ -2,7 +2,7 @@
 # cocoon_rc_add LINE: append LINE to "$RC_FILE" unless a line of the file is
 # already LINE, blanks at either end aside. Added by cocoon gen.
 cocoon_rc_add() {
-  local want have
+  local want have IFS=$' \t\n'
   if [ "$#" -ne 1 ]; then
     echo "cocoon_rc_add: give the line as one quoted argument, got $# arguments: $*" >&2
     return 1
