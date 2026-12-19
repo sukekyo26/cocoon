@@ -5,8 +5,33 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
+
+// TestImageDescNamesEveryPluginProvidingImage keeps the init_desc_image
+// sentence about disabled plugins in step with config.ImageProvidesPlugin,
+// because that sentence names the images by hand.
+func TestImageDescNamesEveryPluginProvidingImage(t *testing.T) {
+	t.Parallel()
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		desc := i18n.New(lang).Msg("init_desc_image")
+		var pluginSentences []string
+		for _, s := range strings.FieldsFunc(desc, func(r rune) bool { return r == '.' || r == '。' }) {
+			if strings.Contains(s, "cocoon") {
+				pluginSentences = append(pluginSentences, s)
+			}
+		}
+		if len(pluginSentences) != 1 {
+			t.Fatalf("%v: want exactly one sentence mentioning the cocoon plugin, got %q", lang, pluginSentences)
+		}
+		for image := range config.ImageProvidesPlugin {
+			if !strings.Contains(pluginSentences[0], image) {
+				t.Errorf("%v: %q does not name image %q from config.ImageProvidesPlugin", lang, pluginSentences[0], image)
+			}
+		}
+	}
+}
 
 // TestFormatPathFixEntries pins the [container.shell.env] preview layout:
 // a 2-space indent, keys left-padded to the widest entry, and the value
