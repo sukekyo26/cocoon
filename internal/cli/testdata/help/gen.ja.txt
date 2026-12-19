@@ -28,6 +28,7 @@ cocoon lock を走らせてから gen し直してください。
   workspace   設定ファイルから <name>.code-workspace をプロジェクトルートに生成
 
 フラグ:
+      --check              何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）
   -h, --help               gen のヘルプを表示
       --locked             lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）
       --output string      生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）
