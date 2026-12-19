@@ -17,6 +17,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Fix `cocoon init` showing no options in the shell alias bundle picker, and
   leaving the last options of the apt category and plugin pickers out of view.
+- Fix the description of the `cocoon init` base image picker naming only `golang`
+  and `rust` as images that disable the matching plugin: picking `node` disables
+  the `node` plugin too.
 - Fix `cocoon gen`, `cocoon lock`, `cocoon init`, `cocoon self-update` and other
   commands exiting with code 1 instead of 2 on a usage error: an unknown flag, a
   flag without its value or with a value of the wrong type, the wrong number of
