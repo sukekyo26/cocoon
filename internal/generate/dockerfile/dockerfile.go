@@ -255,8 +255,8 @@ ENV LC_ALL={{ .LocaleLang }}
 # to the host owner at container start.
 {{ template "cocoonEnv" . }}
 # Ensure the active login shell's rc file exists before any later RUN
-# (plugin install scripts, cert env exports, completion init) appends to it
-# via >> "$RC_FILE". It sits directly in $HOME, outside every volume.
+# (plugin install scripts, cert env exports, completion init) adds lines to
+# it. It sits directly in $HOME, outside every volume.
 RUN {{ .FragmentChecks.PreUser }}mkdir -p "$(dirname "$HOME/{{ .RCFilePath }}")" && touch "$HOME/{{ .RCFilePath }}"
 {{- with .PluginPathRCLine }} && \
     printf '%s\n' '{{ . }}' >>"$HOME/{{ $.RCFilePath }}"
