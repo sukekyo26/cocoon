@@ -857,20 +857,30 @@ func localizeJA(t *testing.T, err error) string {
 
 // TestGen_HomeFiles_RejectsExistingDirectory pins that when a [home_files]
 // entry is a directory on the host, empty or not, cocoon gen fails with
-// ErrFailure on that entry before it writes .devcontainer, saying that an entry
-// is a single file and pointing to [[mounts]], and leaves the directory as it is.
+// ErrFailure on that entry, by its own number, before it writes .devcontainer,
+// saying that an entry is a single file and pointing to [[mounts]], and leaves
+// the directory as it is.
 func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
-	for _, full := range []bool{false, true} {
-		t.Run(map[bool]string{false: "empty", true: "full"}[full], func(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		rel   string
+		entry int
+		full  bool
+	}{
+		{"empty", ".claude.json", 0, false},
+		{"full", ".claude.json", 0, true},
+		{"second entry", ".gemini/oauth_creds.json", 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			// No t.Parallel(): t.Setenv blocks parallel execution.
 			work := t.TempDir()
 			home := filepath.Join(work, "home")
 			t.Setenv("HOME", home)
 			pinEnglish(t)
 			t.Chdir(work)
-			target := filepath.Join(home, ".claude.json")
+			target := filepath.Join(home, filepath.FromSlash(tc.rel))
 			mustDo(t, os.MkdirAll(target, 0o755))
-			if full {
+			if tc.full {
 				mustDo(t, os.WriteFile(filepath.Join(target, "note"), []byte("keep"), 0o600))
 			}
 			cfg := filepath.Join(work, "workspace.toml")
@@ -880,16 +890,16 @@ func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 				t.Fatalf("err = %v, want ErrFailure", err)
 			}
-			if want := homeFileIsDirEN(cfg, 0, target); err.Error() != want {
+			if want := homeFileIsDirEN(cfg, tc.entry, target); err.Error() != want {
 				t.Errorf("err = %q, want %q", err.Error(), want)
 			}
-			if got, want := localizeJA(t, err), homeFileIsDirJA(cfg, 0, target); got != want {
+			if got, want := localizeJA(t, err), homeFileIsDirJA(cfg, tc.entry, target); got != want {
 				t.Errorf("ja = %q, want %q", got, want)
 			}
 			if _, statErr := os.Lstat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
 				t.Errorf(".devcontainer was written before gen failed (lstat err = %v)", statErr)
 			}
-			if full {
+			if tc.full {
 				if body, readErr := os.ReadFile(filepath.Join(target, "note")); readErr != nil || string(body) != "keep" {
 					t.Errorf("the file in the directory changed: %q, %v", body, readErr)
 				}
