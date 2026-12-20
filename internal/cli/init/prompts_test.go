@@ -41,6 +41,22 @@ func TestPluginsMultiSelect_BuildsForEveryExcludeID(t *testing.T) {
 	}
 }
 
+// An aborted prompt (Ctrl-C / Esc) is a cancellation (exit code 130), as in
+// cocoon plugin scaffold; any other prompt error is a failure.
+func TestFormErr(t *testing.T) {
+	t.Parallel()
+	if err := formErr(nil); err != nil {
+		t.Errorf("formErr(nil) = %v, want nil", err)
+	}
+	aborted := formErr(huh.ErrUserAborted)
+	if !errors.Is(aborted, clihelpers.ErrCanceled) || errors.Is(aborted, clihelpers.ErrUsage) {
+		t.Errorf("formErr(ErrUserAborted) = %v, want ErrCanceled and not ErrUsage", aborted)
+	}
+	if other := formErr(errors.New("tty gone")); !errors.Is(other, clihelpers.ErrFailure) {
+		t.Errorf("formErr(other) = %v, want ErrFailure", other)
+	}
+}
+
 // withFakePrompt swaps the package-level runSingleFieldForm seam for the
 // duration of the test and restores it via t.Cleanup. fake replaces the
 // real huh.Form.Run, so tests can exercise prompt-orchestrator branching
