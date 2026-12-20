@@ -752,7 +752,7 @@ readonly = true
 
 `target` の `${USERNAME}` は `cocoon gen` が `[container].username` に置き換える。`source` はホストのパスなのでそのまま書き、中の `${…}` は `[env]` の値と同じく Docker Compose がホストのシェル、次に `.devcontainer/.env` から補間する。ホストのシェルに別の `USERNAME` があると、`source` と `target` の `${USERNAME}` が別の値になりうる。
 
-Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` と `cocoon lock` が止める。プラグインの volume と同じパスの `target` は、その volume の代わりになる。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync の写しはそこを飛ばすのでホストのファイルはそのままで、イメージにあるそのプラグインのファイル（道具そのもの）がコンテナに無いことを `cocoon gen` が警告する。マウントの中のマウントは構わないが、ホーム全体（`/home/${USERNAME}`）の `target` はイメージのホームのファイルと image-sync の写しを隠し、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。
+Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` と `cocoon lock` が止める。プラグインの volume と同じパスの `target` は、その volume の代わりになる。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync の写しはそこを飛ばすのでホストのファイルはそのままで、イメージにあるそのプラグインのファイル（道具そのもの）がコンテナに無いことを `cocoon gen` が警告する。マウントの中のマウントは構わないが（[`[home_files]`](#home_files) のファイルの中は除く。ファイルの中には何もマウントできない）、ホーム全体（`/home/${USERNAME}`）の `target` はイメージのホームのファイルと image-sync の写しを隠し、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。
 
 ---
 
@@ -822,6 +822,8 @@ files = [".gitconfig", ".claude.json"]
 ```
 
 項は [`[[mounts]]`](#mounts) の `target` と同じ決まりに従います。ただしプラグインの volume の代わりにはなりません。volume のディレクトリにファイルは重ねられないので、ディレクトリは `[[mounts]]` で共有してください。
+
+項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値が項の下にあるときと、作業ディレクトリが項の下にあるとき（`[workspace].dir` を変えてください）は、`cocoon gen` と `cocoon lock` が止まります。ディレクトリを共有するなら `[[mounts]]` を使ってください。
 
 **ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次の 2 つが、前もって空のファイルを作ります (mode `0600`):
 

@@ -59,6 +59,15 @@ cocoon の主要な変更を記録します。フォーマットは
 - `.cocoon` がディレクトリでなくファイルのとき、`cocoon init`・`cocoon gen`・`cocoon lock`・
   `cocoon plugin` の各コマンドが `.cocoon` の権限を直すよう言っていたのを修正。`.cocoon` が
   ディレクトリでないことを言い、消すか名前を変えるよう言う。
+- `[home_files]` の項が別の項の下にあると（`files = [".foo", ".foo/bar"]`）、`cocoon gen`
+  が `.devcontainer/` と `[home_files]` のファイルを書いた後で、生の
+  `lstat … not a directory` の誤りで止まっていたのを修正。`cocoon gen`・
+  `cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check`
+  は、何も書く前に両方の項を言って止まる。`docker compose up` がマウントできない、
+  `[home_files]` の項の下の `[[mounts]]` の target・`[volumes]` の値・作業ディレクトリも
+  同じ。ホストの `~/.foo` がディレクトリへの symlink で、今まで `cocoon gen` が通っていた
+  `files = [".foo", ".foo/bar"]` も止まる。`.foo` だけを書くか、ディレクトリを
+  `[[mounts]]` で共有する。
 
 ## [0.21.1] - 2026-12-18
 
