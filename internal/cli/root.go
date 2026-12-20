@@ -47,9 +47,7 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 	root.SetErr(stderr)
 	// Every subcommand inherits this through cobra's parent lookup, so a flag
 	// parse error anywhere in the tree exits 2.
-	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return clihelpers.UsageWrap(err, "")
-	})
+	root.SetFlagErrorFunc(clihelpers.FlagError)
 	root.AddCommand(
 		initcli.NewCommand(stdout, stderr),
 		gencli.NewCommand(stdout, stderr),
