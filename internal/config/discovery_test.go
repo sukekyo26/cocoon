@@ -2,12 +2,14 @@ package config_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
 func TestDiscover_FindsRootWorkspaceToml(t *testing.T) {
@@ -327,5 +329,85 @@ func TestDiscover_UnreadableDotCocoonSaysWhatToFix(t *testing.T) {
 	msg := err.Error()
 	if strings.Count(msg, probed) != 1 || !strings.Contains(msg, "fix the permissions of "+dot) {
 		t.Errorf("err = %q, want %s named once and the fix for %s", msg, probed, dot)
+	}
+}
+
+// TestDiscover_DotCocoonNotADirectory pins the error when .cocoon is not a
+// directory: it names .cocoon and says to remove or rename it, not to fix
+// permissions, and discovery still stops even with a cocoon.toml beside it.
+// A candidate that is a symlink through a file keeps the permissions error.
+func TestDiscover_DotCocoonNotADirectory(t *testing.T) {
+	t.Parallel()
+	const enMsg = "%s is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again"
+	const jaMsg = "%s はディレクトリではありませんが、cocoon はこの中で設定ファイルを探します。これを消すか名前を変えてから、もう一度実行してください"
+	cases := []struct {
+		name    string
+		make    func(t *testing.T, root string)
+		notDir  string // relative to root; "" expects the permissions error
+		withTop bool
+	}{
+		{name: "file", notDir: ".cocoon", make: func(t *testing.T, root string) {
+			t.Helper()
+			mustWrite(t, filepath.Join(root, ".cocoon"), "")
+		}},
+		{name: "file beside cocoon.toml", notDir: ".cocoon", withTop: true, make: func(t *testing.T, root string) {
+			t.Helper()
+			mustWrite(t, filepath.Join(root, ".cocoon"), "")
+		}},
+		{name: "symlink to a file", notDir: ".cocoon", make: func(t *testing.T, root string) {
+			t.Helper()
+			mustWrite(t, filepath.Join(root, "f"), "")
+			mustSymlink(t, "f", filepath.Join(root, ".cocoon"))
+		}},
+		{name: "candidate links through a file", notDir: "", make: func(t *testing.T, root string) {
+			t.Helper()
+			mustWrite(t, filepath.Join(root, "f"), "")
+			if err := os.Mkdir(filepath.Join(root, ".cocoon"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mustSymlink(t, filepath.Join("..", "f", "x"), filepath.Join(root, ".cocoon", "cocoon.toml"))
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			if tc.withTop {
+				mustWrite(t, filepath.Join(root, "cocoon.toml"), "")
+			}
+			tc.make(t, root)
+			_, err := config.Discover(root)
+			if err == nil {
+				t.Fatal("want an error")
+			}
+			if tc.notDir == "" {
+				dot := filepath.Join(root, ".cocoon")
+				if !strings.Contains(err.Error(), "fix the permissions of "+dot) {
+					t.Errorf("err = %q, want the fix for %s", err, dot)
+				}
+				return
+			}
+			p := filepath.Join(root, tc.notDir)
+			if got, want := err.Error(), fmt.Sprintf(enMsg, p); got != want {
+				t.Errorf("err = %q, want %q", got, want)
+			}
+			var loc i18n.Localizer
+			if !errors.As(err, &loc) {
+				t.Fatalf("err %T does not localize", err)
+			}
+			if got, want := loc.Localize(i18n.New(i18n.LangJA)), fmt.Sprintf(jaMsg, p); got != want {
+				t.Errorf("ja = %q, want %q", got, want)
+			}
+			if _, cerr := config.CheckSingleConfig(root); cerr == nil || cerr.Error() != err.Error() {
+				t.Errorf("CheckSingleConfig err = %v, want %q", cerr, err)
+			}
+		})
+	}
+}
+
+func mustSymlink(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatalf("symlink %s: %v", link, err)
 	}
 }
