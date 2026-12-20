@@ -283,7 +283,7 @@ func TestCheckMounts_RejectsMountUnderHomeFile(t *testing.T) {
 				ws.Volumes = map[string]string{"d": home(".foo/data")}
 			},
 			code: "err_mount_under_home_file", loc: "volumes.d",
-			args: []any{"/home/u/.foo/data", "home_files.files.0", "/home/u/.foo"},
+			args: []any{home(".foo/data"), "home_files.files.0", "/home/u/.foo"},
 		},
 		{
 			name:  "workspace-default-dir",
@@ -394,6 +394,59 @@ func TestCheckMounts_CocoonDirCaseEveryEntry(t *testing.T) {
 	}
 	if !reflect.DeepEqual(errs, want) {
 		t.Errorf("errors = %+v, want %+v", errs, want)
+	}
+}
+
+// TestCheckMounts_HomeFileCase pins the [home_files] entries that meet only
+// with the letter case folded: the later of two same paths, and the entry under
+// another in either order, get one error each; one under another as written is
+// left to the under-file error.
+func TestCheckMounts_HomeFileCase(t *testing.T) {
+	t.Parallel()
+	at := func(i int, code, p string, j int, other string) config.FieldError {
+		return config.FieldError{
+			Loc: []string{"home_files", "files", strconv.Itoa(i)}, Code: code,
+			Args: []any{"/home/u/" + p, "home_files.files." + strconv.Itoa(j), "/home/u/" + other},
+		}
+	}
+	const same, below = "err_mount_home_file_case_same", "err_mount_home_file_case_under"
+	cases := []struct {
+		name  string
+		files []string
+		want  []config.FieldError
+	}{
+		{name: "same", files: []string{".FOO", ".foo"}, want: []config.FieldError{at(1, same, ".foo", 0, ".FOO")}},
+		{name: "same-three", files: []string{".foo", ".Foo", ".FOO"}, want: []config.FieldError{
+			at(1, same, ".Foo", 0, ".foo"), at(2, same, ".FOO", 0, ".foo"),
+		}},
+		{name: "under", files: []string{".foo", ".FOO/bar"}, want: []config.FieldError{at(1, below, ".FOO/bar", 0, ".foo")}},
+		{name: "under-first", files: []string{".FOO/bar", ".foo"}, want: []config.FieldError{at(0, below, ".FOO/bar", 1, ".foo")}},
+		{name: "under-as-written", files: []string{".foo", ".foo/BAR"}, want: []config.FieldError{{
+			Loc: []string{"home_files", "files", "1"}, Code: "err_mount_under_home_file",
+			Args: []any{"/home/u/.foo/BAR", "home_files.files.0", "/home/u/.foo"},
+		}}},
+		{name: "prefix-sharing", files: []string{".foo", ".FOOx/bar"}},
+		{name: "cocoon-left-out", files: []string{".Cocoon", ".COCOON"}, want: []config.FieldError{
+			{Loc: []string{"home_files", "files", "0"}, Code: caseCode, Args: []any{"~/.Cocoon"}},
+			{Loc: []string{"home_files", "files", "1"}, Code: caseCode, Args: []any{"~/.COCOON"}},
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			ws.HomeFiles = &config.HomeFilesSpec{Files: tc.files}
+			err := compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"})
+			if len(tc.want) == 0 {
+				if err != nil {
+					t.Fatalf("CheckMounts = %v, want nil", err)
+				}
+				return
+			}
+			if errs := fieldErrors(t, err); !reflect.DeepEqual(errs, tc.want) {
+				t.Errorf("errors = %+v, want %+v", errs, tc.want)
+			}
+		})
 	}
 }
 
@@ -598,6 +651,81 @@ func TestGenerate_SkelDirSourceOverlap(t *testing.T) {
 				t.Fatalf("errors = %+v, want err_mount_skel_dir_overlap at home_files.files.0", errs)
 			}
 		})
+	}
+}
+
+// TestGenerate_SkelUnreadableNotJudged pins that the skel target checks that
+// read below a source leave a path they cannot read unjudged: a target inside
+// a file of another entry's source, and a file source at ~/.cocoon, stop while
+// the directory above that file can be listed and pass once it cannot, as they
+// did before those checks.
+func TestGenerate_SkelUnreadableNotJudged(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root bypasses directory permission bits")
+	}
+	t.Parallel()
+	buildDir := t.TempDir()
+	locked := filepath.Join(buildDir, "s", "d", "locked")
+	if err := os.MkdirAll(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(locked, "x"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, code string
+		skel       []config.SkelEntry
+	}{
+		{
+			name: "inside-a-file", code: "err_skel_inside_image_file",
+			skel: []config.SkelEntry{{Source: "s/d", Target: ".sdd"}, {Source: "s/d", Target: ".sdd/locked/x/y"}},
+		},
+		{name: "file-at-a-dir", code: "err_skel_file_on_dir", skel: []config.SkelEntry{{Source: "s/d/locked/x", Target: ".cocoon"}}},
+	}
+	run := func(skel []config.SkelEntry) error {
+		ws := overlapWS()
+		ws.Container.Skel = skel
+		return runOverlap(t, ws, buildDir).err
+	}
+	for _, tc := range cases {
+		if errs := fieldErrors(t, run(tc.skel)); len(errs) != 1 || errs[0].Code != tc.code {
+			t.Errorf("%s, readable: errors = %+v, want one %s", tc.name, errs, tc.code)
+		}
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) }) //nolint:errcheck // best-effort cleanup
+	for _, tc := range cases {
+		if err := run(tc.skel); err != nil {
+			t.Errorf("%s, unreadable: Generate() error = %v, want nil", tc.name, err)
+		}
+	}
+}
+
+// TestVolumeInsideFileNamesWrittenTarget pins that a [volumes] value inside a
+// file of the image is named as written, at load and at gen.
+func TestVolumeInsideFileNamesWrittenTarget(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.Volumes = map[string]string{"v": home(".bashrc/x")}
+	errs := fieldErrors(t, compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}))
+	if len(errs) != 1 || errs[0].Code != "err_mount_inside_image_file" || errs[0].Args[0] != home(".bashrc/x") {
+		t.Errorf("load: errors = %+v, want one err_mount_inside_image_file naming %s", errs, home(".bashrc/x"))
+	}
+	buildDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(buildDir, "s"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(buildDir, "s", "f"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ws = overlapWS()
+	ws.Container.Skel = []config.SkelEntry{{Source: "s/f", Target: ".a"}}
+	ws.Volumes = map[string]string{"v": home(".a/x")}
+	errs = fieldErrors(t, runOverlap(t, ws, buildDir).err)
+	if len(errs) != 1 || errs[0].Code != "err_mount_inside_image_file" || errs[0].Args[0] != home(".a/x") {
+		t.Errorf("gen: errors = %+v, want one err_mount_inside_image_file naming %s", errs, home(".a/x"))
 	}
 }
 

@@ -27,6 +27,7 @@ const (
 	kindRC          // the shell's rc file in the image
 	kindSkelDefault // a file /etc/skel gives every home
 	kindSkelTarget  // a [[container.skel]] target
+	kindSkelFile    // a file inside a [[container.skel]] directory
 	numKinds        = iota
 )
 
@@ -54,6 +55,8 @@ func (k mountKind) String() string {
 		return "skel_default"
 	case kindSkelTarget:
 		return "skel_target"
+	case kindSkelFile:
+		return "skel_file"
 	}
 	return "mount_kind_" + strconv.Itoa(int(k))
 }
@@ -77,8 +80,7 @@ type Place struct {
 }
 
 // Places lists the places of Place from the values cocoon writes them with, so
-// the tests that pair each with its cells see a place added here. No rule
-// reads skelDefaults: only the cells use those places.
+// the tests that pair each with its cells see a place added here.
 func Places() []Place {
 	var out []Place
 	for _, p := range slices.Sorted(maps.Keys(reservedMountPaths)) {
@@ -110,6 +112,7 @@ type mountEntry struct {
 	loc      []string // config key; nil for reserved places and plugin volumes
 	plugin   string   // plugin name of a kindPluginVolume
 	pluginID string   // plugin id of a kindPluginVolume, as [plugins].enable names it
+	skel     int      // index of the [[container.skel]] entry of a kindSkelTarget or kindSkelFile
 }
 
 func (e mountEntry) key() string { return strings.Join(e.loc, ".") }
@@ -133,7 +136,7 @@ func under(p, base string) bool {
 }
 
 func newEntry(target string, kind mountKind, loc []string, pluginName string) mountEntry {
-	return mountEntry{target: target, kind: kind, loc: loc, plugin: pluginName, pluginID: ""}
+	return mountEntry{target: target, kind: kind, loc: loc, plugin: pluginName, pluginID: "", skel: 0}
 }
 
 // collectMounts lists every runtime mount of the main service in the order
@@ -167,17 +170,33 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 }
 
 // imageFiles lists the files the image has in the home that the place rules
-// know: the shell's rc file.
+// know by the config alone: the shell's rc file, then the files /etc/skel
+// gives every home. A path that is both is the rc file.
+// LIMIT: knows only the shell's rc file, the three files /etc/skel has in every supported image
+// (.bashrc, .profile, .bash_logout) and what the [[container.skel]] sources put. A file a
+// [dockerfile] step or a plugin writes in the home, and a dir the generated Dockerfile makes
+// itself (~/.local/state, ~/.local/share/fish), are not seen, so a mount or a skel target
+// there stops the build or the start. A /etc/skel that [dockerfile].pre_user_setup changes is
+// not seen either way: a file it adds is missed, and one it removes still counts, so a mount
+// or a skel target there is refused even where it might work. Declare such files (a plugin
+// manifest field) once one is reported.
 func imageFiles(ctx *generate.WorkspaceContext) []mountEntry {
-	rc := path.Clean("/home/" + ctx.Username() + "/" + ctx.RCFilePath())
-	return []mountEntry{newEntry(rc, kindRC, nil, "")}
+	home := "/home/" + ctx.Username()
+	rc := path.Clean(home + "/" + ctx.RCFilePath())
+	out := []mountEntry{newEntry(rc, kindRC, nil, "")}
+	for _, f := range skelDefaults {
+		if p := home + "/" + f; p != rc {
+			out = append(out, newEntry(p, kindSkelDefault, nil, ""))
+		}
+	}
+	return out
 }
 
 // isFile reports the places that hold a single file, so nothing can be
 // mounted inside them.
 func (e mountEntry) isFile() bool {
 	switch e.kind {
-	case kindHomeFile, kindDockerSocket, kindRC, kindSkelDefault:
+	case kindHomeFile, kindDockerSocket, kindRC, kindSkelDefault, kindSkelFile:
 		return true
 	case kindWorkspace, kindReserved, kindPluginVolume, kindVolume, kindMount, kindSkelTarget:
 	}

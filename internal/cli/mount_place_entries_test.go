@@ -22,9 +22,9 @@ const mountEntryPluginTOML = "[metadata]\nname = \"px\"\ndescription = \"cell\"\
 // TestMountPlaces_EntryPoints pins which commands stop on a mount place, one
 // cell of each stage (the mount place cells are internal/cli/generate's
 // TestMountPlaceCells): the config file's checks, the plugins' and
-// CheckMounts stop all five, the skel checks of Generate (those that read
-// the skel sources in the build context among them) only gen and
-// gen --check, and the host checks only gen. "" is a pass (gen --check
+// CheckMounts (a bind that hides a skel file among them) stop all five, the
+// skel checks of Generate, which read the skel sources in the build context,
+// only gen and gen --check, and the host checks only gen. "" is a pass (gen --check
 // passes when it reaches the comparison with .devcontainer/).
 func TestMountPlaces_EntryPoints(t *testing.T) {
 	entries := [][]string{{"gen"}, {"gen", "--check"}, {"gen", "workspace", "--folder", "."}, {"lock"}, {"lock", "--check"}}
@@ -48,7 +48,7 @@ func TestMountPlaces_EntryPoints(t *testing.T) {
 		},
 		{
 			name: "skel", toml: "\n[[container.skel]]\nsource = 'skelsrc/f'\ntarget = '.skf1'\n\n[plugins]\nenable = []\n\n[[mounts]]\nsource = './src'\ntarget = '/home/${USERNAME}/.skf1'\n",
-			want: []string{"err_mount_skel_hidden", "err_mount_skel_hidden", "", "", ""},
+			want: []string{"err_mount_skel_hidden", "err_mount_skel_hidden", "err_mount_skel_hidden", "err_mount_skel_hidden", "err_mount_skel_hidden"},
 		},
 		{
 			name: "skel_source", toml: "\n[[container.skel]]\nsource = 'skeldir'\ntarget = '.sdd'\n\n[plugins]\nenable = []\n\n[[mounts]]\nsource = './src'\ntarget = '/home/${USERNAME}/.sdd/inner'\n",
@@ -60,7 +60,7 @@ func TestMountPlaces_EntryPoints(t *testing.T) {
 		},
 		{
 			name: "image_sync", toml: "\n[plugins]\nenable = []\n\n[[mounts]]\nsource = './src'\ntarget = '/home/${USERNAME}/.image-sync/x'\n",
-			want: []string{"", "", "", "", ""},
+			want: []string{"err_mount_reserved", "err_mount_reserved", "err_mount_reserved", "err_mount_reserved", "err_mount_reserved"},
 		},
 	}
 	for _, tc := range cases {
