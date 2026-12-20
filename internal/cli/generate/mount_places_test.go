@@ -1,0 +1,676 @@
+package generatecli_test
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/warn"
+)
+
+// The mount place cells: every kind of mount the config writes (V [volumes],
+// M [[mounts]] target, H [home_files], P a plugin volume, W [workspace].dir)
+// against every place cocoon knows, at the same path, inside it and above it,
+// plus the rows the grid cannot spell (letter case, spellings, shells,
+// refresh_volumes, sidecars). mountPlaceWant pins today's answer of each: a
+// cell built with no answer, or an answer no cell builds, fails the test, so
+// a new kind or place cannot pass without one.
+
+const cellHome = "/home/alice"
+
+type cellConfig struct {
+	wsDir     string
+	sock      bool
+	shell     string
+	skel      [][2]string // source, target
+	enable    []string
+	plugins   map[string][]string // project plugins: id -> volumes
+	volumes   map[string]string
+	mounts    []string // targets; the source is ./src
+	homeFiles []string
+	sidecar   string // TOML appended as is
+}
+
+func newCellConfig() *cellConfig {
+	return &cellConfig{plugins: map[string][]string{}, volumes: map[string]string{}}
+}
+
+func (c *cellConfig) plugin(id string, vols ...string) {
+	c.enable = append(c.enable, id)
+	if vols != nil {
+		c.plugins[id] = vols
+	}
+}
+
+func (c *cellConfig) toml() string {
+	var b strings.Builder
+	b.WriteString("[workspace]\nmount_root = \"..\"\ndevcontainer = true\n")
+	if c.wsDir != "" {
+		fmt.Fprintf(&b, "dir = '%s'\n", c.wsDir)
+	}
+	b.WriteString("\n[container]\nservice_name = \"demo\"\nusername = \"alice\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n")
+	if c.sock {
+		b.WriteString("docker_socket = true\n")
+	}
+	if c.shell != "" {
+		fmt.Fprintf(&b, "\n[container.shell]\ndefault = %q\n", c.shell)
+	}
+	for _, s := range c.skel {
+		fmt.Fprintf(&b, "\n[[container.skel]]\nsource = '%s'\ntarget = '%s'\n", s[0], s[1])
+	}
+	quoted := make([]string, len(c.enable))
+	for i, id := range c.enable {
+		quoted[i] = fmt.Sprintf("%q", id)
+	}
+	fmt.Fprintf(&b, "\n[plugins]\nenable = [%s]\n\n[apt]\npackages = []\n", strings.Join(quoted, ", "))
+	if len(c.volumes) > 0 {
+		b.WriteString("\n[volumes]\n")
+		for _, k := range slices.Sorted(maps.Keys(c.volumes)) {
+			fmt.Fprintf(&b, "%s = '%s'\n", k, c.volumes[k])
+		}
+	}
+	for _, m := range c.mounts {
+		fmt.Fprintf(&b, "\n[[mounts]]\nsource = './src'\ntarget = '%s'\n", m)
+	}
+	if len(c.homeFiles) > 0 {
+		fmt.Fprintf(&b, "\n[home_files]\nfiles = ['%s']\n", strings.Join(c.homeFiles, "', '"))
+	}
+	b.WriteString(c.sidecar)
+	return b.String()
+}
+
+const cellPluginTOML = "[metadata]\nname = %q\ndescription = \"cell\"\nurl = \"https://example.com\"\ndefault = false\n\n" +
+	"[install]\nrequires_root = false\ndefault_method = \"installer\"\nvolumes = [%s]\n\n" +
+	"[install.methods.installer]\ndescription = \"cell\"\n\n[version]\nversion_capable = false\n"
+
+// write lays the cell out as a project: the config file, its project plugins
+// and the skel sources the build context holds.
+func (c *cellConfig) write(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{"cocoon.toml": c.toml(), "skelsrc/f": "x\n", "skeldir/inner": "x\n"}
+	for id, vols := range c.plugins {
+		quoted := make([]string, len(vols))
+		for i, v := range vols {
+			quoted[i] = "'" + v + "'"
+		}
+		files[".cocoon/plugins/"+id+"/plugin.toml"] = fmt.Sprintf(cellPluginTOML, id, strings.Join(quoted, ", "))
+		files[".cocoon/plugins/"+id+"/install.installer.sh"] = "#!/usr/bin/env bash\nset -euo pipefail\n"
+	}
+	for rel, body := range files {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return filepath.Join(dir, "cocoon.toml")
+}
+
+// inHome writes a container path below the home with the placeholder.
+func inHome(p string) string {
+	if rest, ok := strings.CutPrefix(p, cellHome); ok {
+		return "/home/${USERNAME}" + rest
+	}
+	return p
+}
+
+func relHome(p string) (string, bool) {
+	return strings.CutPrefix(p, cellHome+"/")
+}
+
+type mountPlace struct {
+	key   string
+	p0    string
+	in    string // the path inside, when not p0 + "/sub"
+	setup func(*cellConfig)
+	// one is the place at one depth below the home, for a plugin volume at
+	// the same path (a plugin volume is one segment below the home).
+	one  *mountPlace
+	noUp bool
+}
+
+func mountPlaces() []mountPlace {
+	none := func(*cellConfig) {}
+	outside := func(p string) mountPlace {
+		return mountPlace{key: "out" + strings.ReplaceAll(p, "/", "_"), p0: p, setup: none, noUp: p != "/var/lib/dpkg"}
+	}
+	return []mountPlace{
+		{key: "local", p0: cellHome + "/.local", setup: none},
+		{key: "cocoon", p0: cellHome + "/.cocoon", setup: none},
+		{key: "imgsync", p0: cellHome + "/.image-sync", setup: none},
+		{key: "rc", p0: cellHome + "/.bashrc", setup: none},
+		{key: "imgfile", p0: cellHome + "/.profile", setup: none},
+		{key: "pvol", p0: cellHome + "/.pv", setup: func(c *cellConfig) { c.plugin("pv", "/home/${USERNAME}/.pv") }},
+		{
+			key: "hf", p0: cellHome + "/.hd/hf", setup: func(c *cellConfig) { c.homeFiles = append(c.homeFiles, ".hd/hf") },
+			one: &mountPlace{p0: cellHome + "/.hf1", setup: func(c *cellConfig) { c.homeFiles = append(c.homeFiles, ".hf1") }},
+		},
+		{
+			key: "mnt", p0: cellHome + "/.md/mnt", setup: func(c *cellConfig) { c.mounts = append(c.mounts, "/home/${USERNAME}/.md/mnt") },
+			one: &mountPlace{p0: cellHome + "/.mnt1", setup: func(c *cellConfig) { c.mounts = append(c.mounts, "/home/${USERNAME}/.mnt1") }},
+		},
+		{
+			key: "vol", p0: cellHome + "/.vd/vol", setup: func(c *cellConfig) { c.volumes["placevol"] = "/home/${USERNAME}/.vd/vol" },
+			one: &mountPlace{p0: cellHome + "/.vol1", setup: func(c *cellConfig) { c.volumes["placevol"] = "/home/${USERNAME}/.vol1" }},
+		},
+		{
+			key: "ws", p0: cellHome + "/wd/ws", setup: func(c *cellConfig) { c.wsDir = "wd/ws" },
+			one: &mountPlace{p0: cellHome + "/ws1", setup: func(c *cellConfig) { c.wsDir = "ws1" }},
+		},
+		{key: "home", p0: cellHome, in: cellHome + "/.x", setup: none},
+		{
+			key: "skelf", p0: cellHome + "/.sd/skf", setup: func(c *cellConfig) { c.skel = append(c.skel, [2]string{"skelsrc/f", ".sd/skf"}) },
+			one: &mountPlace{p0: cellHome + "/.skf1", setup: func(c *cellConfig) { c.skel = append(c.skel, [2]string{"skelsrc/f", ".skf1"}) }},
+		},
+		{key: "skeld", p0: cellHome + "/.sdd", in: cellHome + "/.sdd/inner", setup: func(c *cellConfig) { c.skel = append(c.skel, [2]string{"skeldir", ".sdd"}) }},
+		{key: "sock", p0: "/var/run/docker.sock", setup: func(c *cellConfig) { c.sock = true }},
+		outside("/etc"), outside("/usr"), outside("/var/lib/dpkg"), outside("/tmp"), outside("/opt/data"), outside("/"),
+	}
+}
+
+// mountKinds put a mount of their kind at container path p; false when the
+// kind cannot be written there ([home_files] and the workspace are relative
+// to the home).
+var mountKinds = []struct {
+	key string
+	put func(c *cellConfig, p string) bool
+}{
+	{"V", func(c *cellConfig, p string) bool { c.volumes["subj"] = inHome(p); return true }},
+	{"M", func(c *cellConfig, p string) bool { c.mounts = append(c.mounts, inHome(p)); return true }},
+	{"H", func(c *cellConfig, p string) bool {
+		rel, ok := relHome(p)
+		c.homeFiles = append(c.homeFiles, rel)
+		return ok
+	}},
+	{"P", func(c *cellConfig, p string) bool { c.plugin("px", inHome(p)); return true }},
+	{"W", func(c *cellConfig, p string) bool {
+		rel, ok := relHome(p)
+		c.wsDir = rel
+		return ok
+	}},
+}
+
+type mountCell struct {
+	name string
+	cfg  *cellConfig // nil: the kind cannot be written there
+}
+
+func gridCells() []mountCell {
+	var cells []mountCell
+	for _, pl := range mountPlaces() {
+		for _, pos := range []string{"same", "in", "up"} {
+			for _, k := range mountKinds {
+				p := map[string]string{"same": pl.p0, "in": pl.p0 + "/sub", "up": path.Dir(pl.p0)}[pos]
+				switch {
+				case pos == "in" && pl.in != "":
+					p = pl.in
+				case pos == "in" && pl.p0 == "/":
+					p = "/x"
+				case pos == "up" && pl.key == "home":
+					p = "/home"
+				}
+				if pos == "up" && (pl.noUp || p == cellHome || p == "/") || k.key == "W" && pl.key == "ws" {
+					continue
+				}
+				c := newCellConfig()
+				if k.key == "P" && pos == "same" && pl.one != nil {
+					pl.one.setup(c)
+					p = pl.one.p0
+				} else {
+					pl.setup(c)
+				}
+				cell := mountCell{name: k.key + "-" + pl.key + "-" + pos, cfg: c}
+				if !k.put(c, p) {
+					cell.cfg = nil
+				}
+				cells = append(cells, cell)
+			}
+		}
+	}
+	return cells
+}
+
+func extraCells() []mountCell {
+	cell := func(name string, f func(c *cellConfig)) mountCell {
+		c := newCellConfig()
+		f(c)
+		return mountCell{name: name, cfg: c}
+	}
+	hf := func(files ...string) func(*cellConfig) {
+		return func(c *cellConfig) { c.homeFiles = files }
+	}
+	vol := func(v string) func(*cellConfig) {
+		return func(c *cellConfig) { c.volumes["subj"] = v }
+	}
+	mnt := func(targets ...string) func(*cellConfig) {
+		return func(c *cellConfig) { c.mounts = targets }
+	}
+	return []mountCell{
+		// letter case
+		cell("case-H-foo-FOObar", hf(".foo", ".FOO/bar")),
+		cell("case-H-FOO-foo", hf(".FOO", ".foo")),
+		cell("case-H-COCOON", hf(".COCOON")),
+		cell("case-H-Cocoon-certs", hf(".Cocoon/certs")),
+		cell("case-H-Local-x", hf(".Local/x")),
+		cell("case-H-ImageSync-x", hf(".Image-Sync/x")),
+		cell("case-H-BASHRC", hf(".BASHRC")),
+		cell("case-V-Local", vol("/home/${USERNAME}/.Local")),
+		cell("case-M-COCOON", mnt("/home/${USERNAME}/.COCOON")),
+		cell("case-M-ImageSync-x", mnt("/home/${USERNAME}/.Image-Sync/x")),
+		cell("case-H-hf-M-upper", func(c *cellConfig) { c.homeFiles = []string{".foo"}; c.mounts = []string{"/home/${USERNAME}/.FOO/bar"} }),
+		cell("case-W-COCOON", func(c *cellConfig) { c.wsDir = ".COCOON" }),
+		// spellings
+		cell("sp-V-local-slash", vol("/home/${USERNAME}/.local/")),
+		cell("sp-V-local-literal", vol("/home/alice/.local")),
+		cell("sp-V-local-dotdot", vol("/home/${USERNAME}/x/../.local")),
+		cell("sp-V-local-dslash", vol("/home/${USERNAME}//.local")),
+		cell("sp-V-dollar", vol("/home/$$USERNAME/.local")),
+		cell("sp-M-cocoon-slash", mnt("/home/${USERNAME}/.cocoon/")),
+		cell("sp-M-cocoon-literal", mnt("/home/alice/.cocoon")),
+		cell("sp-M-imgsync-in-literal", mnt("/home/alice/.image-sync/x")),
+		cell("sp-M-vol-same-slash", func(c *cellConfig) {
+			c.volumes["placevol"] = "/home/${USERNAME}/.vd/vol"
+			c.mounts = []string{"/home/${USERNAME}/.vd/vol/"}
+		}),
+		cell("sp-M-hf-same-literal", func(c *cellConfig) { c.homeFiles = []string{".hd/hf"}; c.mounts = []string{"/home/alice/.hd/hf"} }),
+		cell("sp-V-V-same-mixed", func(c *cellConfig) {
+			c.volumes["placevol"] = "/home/${USERNAME}/.vd/vol"
+			c.volumes["subj"] = "/home/alice/.vd/vol/"
+		}),
+		cell("sp-M-ws-literal", mnt("/home/alice/workspace")),
+		cell("sp-H-local-slash", hf(".local/x/")),
+		cell("sp-H-dot", hf("./.bashrc")),
+		cell("sp-P-local-slash", func(c *cellConfig) { c.plugin("px", "/home/${USERNAME}/.local/") }),
+		cell("sp-P-literal", func(c *cellConfig) { c.plugin("px", "/home/alice/.pv") }),
+		cell("sp-W-slash", func(c *cellConfig) { c.wsDir = "workspace/" }),
+		cell("sp-W-dot", func(c *cellConfig) { c.wsDir = "./ws" }),
+		// shells and the image's other home files
+		cell("rc-zsh-V", func(c *cellConfig) { c.shell = "zsh"; c.volumes["subj"] = "/home/${USERNAME}/.zshrc" }),
+		cell("rc-fish-V", func(c *cellConfig) { c.shell = "fish"; c.volumes["subj"] = "/home/${USERNAME}/.cocoonrc.fish" }),
+		cell("rc-zsh-V-bashrc", func(c *cellConfig) { c.shell = "zsh"; c.volumes["subj"] = "/home/${USERNAME}/.bashrc" }),
+		cell("rc-fish-M", func(c *cellConfig) { c.shell = "fish"; c.mounts = []string{"/home/${USERNAME}/.config/fish"} }),
+		cell("rc-profile-V", vol("/home/${USERNAME}/.profile")),
+		cell("rc-zsh-P", func(c *cellConfig) { c.shell = "zsh"; c.plugin("px", "/home/${USERNAME}/.zshrc") }),
+		cell("rc-fish-P", func(c *cellConfig) { c.shell = "fish"; c.plugin("px", "/home/${USERNAME}/.cocoonrc.fish") }),
+		cell("rc-bash-logout-V", vol("/home/${USERNAME}/.bash_logout")),
+		cell("rc-bash-logout-H-in", hf(".bash_logout/x")),
+		// refresh_volumes (bun)
+		cell("refresh-M-same", func(c *cellConfig) { c.plugin("bun"); c.mounts = []string{"/home/${USERNAME}/.bun"} }),
+		cell("refresh-V-in", func(c *cellConfig) { c.plugin("bun"); c.volumes["subj"] = "/home/${USERNAME}/.bun/x" }),
+		// sidecars: another container, without cocoon's places
+		cell("side-mount-local", func(c *cellConfig) {
+			c.sidecar = "\n[services.db]\nimage = \"postgres:16\"\n\n[[services.db.mounts]]\nsource = './src'\ntarget = '/home/alice/.local'\n"
+		}),
+		cell("side-vol-cocoon", func(c *cellConfig) {
+			c.sidecar = "\n[services.db]\nimage = \"postgres:16\"\nvolumes = { data = '/home/alice/.cocoon' }\n"
+		}),
+	}
+}
+
+// runMountCell loads the cell the way every command loads a workspace, then
+// generates as cocoon gen does. It returns "<stage> <code@loc>... <warning>...",
+// the stage being config (the config file's own checks), load (the plugins
+// and CheckMounts), generate, or pass.
+func runMountCell(t *testing.T, c *cellConfig) string {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	cfgPath := c.write(t)
+	if _, err := config.LoadWorkspace(cfgPath); err != nil {
+		return "config" + fieldErrs(t, err)
+	}
+	ctx, err := generatecli.LoadWorkspaceContext(cfgPath)
+	if err != nil {
+		return "load" + fieldErrs(t, err)
+	}
+	got := "pass"
+	if _, err := generatecli.BuildArtifacts(ctx); err != nil {
+		got = "generate" + fieldErrs(t, err)
+	}
+	for _, w := range ctx.Warnings.All() {
+		if w.Code != warn.PluginOverridden {
+			got += " " + w.Code
+		}
+	}
+	return got
+}
+
+func fieldErrs(t *testing.T, err error) string {
+	t.Helper()
+	var ve *config.ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("err = %v, want a *config.ValidationError", err)
+	}
+	var b strings.Builder
+	for _, e := range ve.Errors {
+		fmt.Fprintf(&b, " %s@%s", e.Code, strings.Join(e.Loc, "."))
+	}
+	return b.String()
+}
+
+// TestMountPlaceCells pins today's answer of every mount place cell
+// (mountPlaceWant). "unwritable" marks a kind that cannot be written there.
+//
+//nolint:paralleltest // t.Setenv.
+func TestMountPlaceCells(t *testing.T) {
+	built := map[string]bool{}
+	for _, cell := range append(gridCells(), extraCells()...) {
+		if built[cell.name] {
+			t.Fatalf("two cells are named %s", cell.name)
+		}
+		built[cell.name] = true
+		want, ok := mountPlaceWant[cell.name]
+		if !ok {
+			t.Errorf("cell %s has no answer in mountPlaceWant: add the one it should have", cell.name)
+			continue
+		}
+		t.Run(cell.name, func(t *testing.T) {
+			got := "unwritable"
+			if cell.cfg != nil {
+				got = runMountCell(t, cell.cfg)
+			}
+			if got != want {
+				t.Errorf("got  %q\nwant %q", got, want)
+			}
+		})
+	}
+	for _, name := range slices.Sorted(maps.Keys(mountPlaceWant)) {
+		if !built[name] {
+			t.Errorf("mountPlaceWant has %s, which no cell builds", name)
+		}
+	}
+}
+
+// mountPlaceWant is today's answer of each cell (TestMountPlaceCells).
+var mountPlaceWant = map[string]string{
+	"V-local-same":            "load err_mount_reserved@volumes.subj",
+	"M-local-same":            "load err_mount_reserved@mounts.0.target",
+	"H-local-same":            "load err_mount_reserved@home_files.files.0",
+	"P-local-same":            "load err_mount_reserved_plugin@plugins.enable",
+	"W-local-same":            "load err_mount_reserved@workspace.dir",
+	"V-local-in":              "load err_volume_inside_cocoon_volume@volumes.subj",
+	"M-local-in":              "pass",
+	"H-local-in":              "pass",
+	"P-local-in":              "load err_pval_volume_pattern@install.volumes.0",
+	"W-local-in":              "pass",
+	"V-cocoon-same":           "load err_mount_reserved@volumes.subj",
+	"M-cocoon-same":           "load err_mount_reserved@mounts.0.target",
+	"H-cocoon-same":           "load err_mount_reserved@home_files.files.0",
+	"P-cocoon-same":           "load err_mount_reserved_plugin@plugins.enable",
+	"W-cocoon-same":           "load err_mount_reserved@workspace.dir",
+	"V-cocoon-in":             "load err_volume_inside_cocoon_volume@volumes.subj",
+	"M-cocoon-in":             "pass",
+	"H-cocoon-in":             "load err_mount_home_file_in_cocoon_dir@home_files.files.0",
+	"P-cocoon-in":             "load err_pval_volume_pattern@install.volumes.0",
+	"W-cocoon-in":             "pass",
+	"V-imgsync-same":          "load err_mount_reserved@volumes.subj",
+	"M-imgsync-same":          "load err_mount_reserved@mounts.0.target",
+	"H-imgsync-same":          "load err_mount_reserved@home_files.files.0",
+	"P-imgsync-same":          "load err_mount_reserved_plugin@plugins.enable",
+	"W-imgsync-same":          "load err_mount_reserved@workspace.dir",
+	"V-imgsync-in":            "load err_mount_reserved@volumes.subj",
+	"M-imgsync-in":            "pass",
+	"H-imgsync-in":            "pass",
+	"P-imgsync-in":            "load err_pval_volume_pattern@install.volumes.0",
+	"W-imgsync-in":            "pass",
+	"V-rc-same":               "load err_volume_rc_file@volumes.subj",
+	"M-rc-same":               "pass warn_rc_hidden",
+	"H-rc-same":               "pass warn_rc_hidden",
+	"P-rc-same":               "pass",
+	"W-rc-same":               "pass warn_rc_hidden",
+	"V-rc-in":                 "pass",
+	"M-rc-in":                 "pass",
+	"H-rc-in":                 "pass",
+	"P-rc-in":                 "load err_pval_volume_pattern@install.volumes.0",
+	"W-rc-in":                 "pass",
+	"V-imgfile-same":          "pass",
+	"M-imgfile-same":          "pass",
+	"H-imgfile-same":          "pass",
+	"P-imgfile-same":          "pass",
+	"W-imgfile-same":          "pass",
+	"V-imgfile-in":            "pass",
+	"M-imgfile-in":            "pass",
+	"H-imgfile-in":            "pass",
+	"P-imgfile-in":            "load err_pval_volume_pattern@install.volumes.0",
+	"W-imgfile-in":            "pass",
+	"V-pvol-same":             "pass warn_volume_dup_workspace",
+	"M-pvol-same":             "pass",
+	"H-pvol-same":             "load err_mount_home_file_plugin_volume@home_files.files.0",
+	"P-pvol-same":             "pass",
+	"W-pvol-same":             "load err_mount_workspace_plugin_volume@workspace.dir",
+	"V-pvol-in":               "load err_volume_inside_plugin_volume@volumes.subj",
+	"M-pvol-in":               "pass",
+	"H-pvol-in":               "pass",
+	"P-pvol-in":               "load err_pval_volume_pattern@install.volumes.0",
+	"W-pvol-in":               "pass",
+	"V-hf-same":               "load err_mount_same_target@home_files.files.0",
+	"M-hf-same":               "load err_mount_same_target@home_files.files.0",
+	"H-hf-same":               "config err_field_files_duplicate_entries@home_files.files",
+	"P-hf-same":               "load err_mount_home_file_plugin_volume@home_files.files.0",
+	"W-hf-same":               "load err_mount_same_target@home_files.files.0",
+	"V-hf-in":                 "load err_mount_under_home_file@volumes.subj",
+	"M-hf-in":                 "load err_mount_under_home_file@mounts.0.target",
+	"H-hf-in":                 "load err_mount_under_home_file@home_files.files.1",
+	"P-hf-in":                 "load err_pval_volume_pattern@install.volumes.0",
+	"W-hf-in":                 "load err_mount_home_file_holds_workspace@home_files.files.0",
+	"V-hf-up":                 "pass",
+	"M-hf-up":                 "pass",
+	"H-hf-up":                 "load err_mount_under_home_file@home_files.files.0",
+	"P-hf-up":                 "pass",
+	"W-hf-up":                 "pass",
+	"V-mnt-same":              "load err_mount_same_target@mounts.0.target",
+	"M-mnt-same":              "load err_mount_same_target@mounts.1.target",
+	"H-mnt-same":              "load err_mount_same_target@home_files.files.0",
+	"P-mnt-same":              "pass",
+	"W-mnt-same":              "load err_mount_same_target@mounts.0.target",
+	"V-mnt-in":                "pass",
+	"M-mnt-in":                "pass",
+	"H-mnt-in":                "pass",
+	"P-mnt-in":                "load err_pval_volume_pattern@install.volumes.0",
+	"W-mnt-in":                "pass",
+	"V-mnt-up":                "pass",
+	"M-mnt-up":                "pass",
+	"H-mnt-up":                "load err_mount_under_home_file@mounts.0.target",
+	"P-mnt-up":                "pass",
+	"W-mnt-up":                "pass",
+	"V-vol-same":              "pass warn_volume_dup_workspace",
+	"M-vol-same":              "load err_mount_same_target@mounts.0.target",
+	"H-vol-same":              "load err_mount_same_target@home_files.files.0",
+	"P-vol-same":              "pass warn_volume_dup_workspace",
+	"W-vol-same":              "load err_mount_same_target@volumes.placevol",
+	"V-vol-in":                "pass",
+	"M-vol-in":                "pass",
+	"H-vol-in":                "pass",
+	"P-vol-in":                "load err_pval_volume_pattern@install.volumes.0",
+	"W-vol-in":                "pass",
+	"V-vol-up":                "pass",
+	"M-vol-up":                "pass",
+	"H-vol-up":                "load err_mount_under_home_file@volumes.placevol",
+	"P-vol-up":                "load err_volume_inside_plugin_volume@volumes.placevol",
+	"W-vol-up":                "pass",
+	"V-ws-same":               "load err_mount_same_target@volumes.subj",
+	"M-ws-same":               "load err_mount_same_target@mounts.0.target",
+	"H-ws-same":               "load err_mount_same_target@home_files.files.0",
+	"P-ws-same":               "load err_mount_workspace_plugin_volume@workspace.dir",
+	"V-ws-in":                 "pass",
+	"M-ws-in":                 "pass",
+	"H-ws-in":                 "pass",
+	"P-ws-in":                 "load err_pval_volume_pattern@install.volumes.0",
+	"V-ws-up":                 "pass",
+	"M-ws-up":                 "pass",
+	"H-ws-up":                 "load err_mount_home_file_holds_workspace@home_files.files.0",
+	"P-ws-up":                 "pass",
+	"V-home-same":             "config err_field_volume_outside_home@volumes.subj",
+	"M-home-same":             "pass warn_rc_hidden",
+	"H-home-same":             "unwritable",
+	"P-home-same":             "load err_pval_volume_pattern@install.volumes.0",
+	"W-home-same":             "unwritable",
+	"V-home-in":               "pass",
+	"M-home-in":               "pass",
+	"H-home-in":               "pass",
+	"P-home-in":               "pass",
+	"W-home-in":               "pass",
+	"V-home-up":               "config err_field_volume_outside_home@volumes.subj",
+	"M-home-up":               "pass warn_rc_hidden",
+	"H-home-up":               "unwritable",
+	"P-home-up":               "load err_pval_volume_pattern@install.volumes.0",
+	"W-home-up":               "unwritable",
+	"V-skelf-same":            "pass warn_skel_in_volume",
+	"M-skelf-same":            "generate err_mount_skel_hidden@container.skel.0.target",
+	"H-skelf-same":            "generate err_mount_skel_hidden@container.skel.0.target",
+	"P-skelf-same":            "pass warn_skel_in_volume",
+	"W-skelf-same":            "generate err_mount_skel_hidden@container.skel.0.target",
+	"V-skelf-in":              "pass",
+	"M-skelf-in":              "pass",
+	"H-skelf-in":              "pass",
+	"P-skelf-in":              "load err_pval_volume_pattern@install.volumes.0",
+	"W-skelf-in":              "pass",
+	"V-skelf-up":              "pass warn_skel_in_volume",
+	"M-skelf-up":              "generate err_mount_skel_hidden@container.skel.0.target",
+	"H-skelf-up":              "generate err_mount_skel_hidden@container.skel.0.target",
+	"P-skelf-up":              "pass warn_skel_in_volume",
+	"W-skelf-up":              "generate err_mount_skel_hidden@container.skel.0.target",
+	"V-skeld-same":            "pass warn_skel_in_volume",
+	"M-skeld-same":            "generate err_mount_skel_hidden@container.skel.0.target",
+	"H-skeld-same":            "generate err_mount_skel_hidden@container.skel.0.target",
+	"P-skeld-same":            "pass warn_skel_in_volume",
+	"W-skeld-same":            "generate err_mount_skel_hidden@container.skel.0.target",
+	"V-skeld-in":              "pass warn_skel_in_volume",
+	"M-skeld-in":              "generate err_mount_skel_dir_overlap@mounts.0.target",
+	"H-skeld-in":              "generate err_mount_skel_dir_overlap@home_files.files.0",
+	"P-skeld-in":              "load err_pval_volume_pattern@install.volumes.0",
+	"W-skeld-in":              "generate err_mount_skel_dir_overlap@workspace.dir",
+	"V-sock-same":             "config err_field_volume_outside_home@volumes.subj",
+	"M-sock-same":             "load err_mount_same_target@mounts.0.target",
+	"H-sock-same":             "unwritable",
+	"P-sock-same":             "load err_pval_volume_pattern@install.volumes.0",
+	"W-sock-same":             "unwritable",
+	"V-sock-in":               "config err_field_volume_outside_home@volumes.subj",
+	"M-sock-in":               "pass",
+	"H-sock-in":               "unwritable",
+	"P-sock-in":               "load err_pval_volume_pattern@install.volumes.0",
+	"W-sock-in":               "unwritable",
+	"V-sock-up":               "config err_field_volume_outside_home@volumes.subj",
+	"M-sock-up":               "pass",
+	"H-sock-up":               "unwritable",
+	"P-sock-up":               "load err_pval_volume_pattern@install.volumes.0",
+	"W-sock-up":               "unwritable",
+	"V-out_etc-same":          "config err_field_volume_outside_home@volumes.subj",
+	"M-out_etc-same":          "pass",
+	"H-out_etc-same":          "unwritable",
+	"P-out_etc-same":          "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_etc-same":          "unwritable",
+	"V-out_etc-in":            "config err_field_volume_outside_home@volumes.subj",
+	"M-out_etc-in":            "pass",
+	"H-out_etc-in":            "unwritable",
+	"P-out_etc-in":            "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_etc-in":            "unwritable",
+	"V-out_usr-same":          "config err_field_volume_outside_home@volumes.subj",
+	"M-out_usr-same":          "pass",
+	"H-out_usr-same":          "unwritable",
+	"P-out_usr-same":          "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_usr-same":          "unwritable",
+	"V-out_usr-in":            "config err_field_volume_outside_home@volumes.subj",
+	"M-out_usr-in":            "pass",
+	"H-out_usr-in":            "unwritable",
+	"P-out_usr-in":            "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_usr-in":            "unwritable",
+	"V-out_var_lib_dpkg-same": "config err_field_volume_outside_home@volumes.subj",
+	"M-out_var_lib_dpkg-same": "pass",
+	"H-out_var_lib_dpkg-same": "unwritable",
+	"P-out_var_lib_dpkg-same": "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_var_lib_dpkg-same": "unwritable",
+	"V-out_var_lib_dpkg-in":   "config err_field_volume_outside_home@volumes.subj",
+	"M-out_var_lib_dpkg-in":   "pass",
+	"H-out_var_lib_dpkg-in":   "unwritable",
+	"P-out_var_lib_dpkg-in":   "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_var_lib_dpkg-in":   "unwritable",
+	"V-out_var_lib_dpkg-up":   "config err_field_volume_outside_home@volumes.subj",
+	"M-out_var_lib_dpkg-up":   "pass",
+	"H-out_var_lib_dpkg-up":   "unwritable",
+	"P-out_var_lib_dpkg-up":   "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_var_lib_dpkg-up":   "unwritable",
+	"V-out_tmp-same":          "config err_field_volume_outside_home@volumes.subj",
+	"M-out_tmp-same":          "pass",
+	"H-out_tmp-same":          "unwritable",
+	"P-out_tmp-same":          "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_tmp-same":          "unwritable",
+	"V-out_tmp-in":            "config err_field_volume_outside_home@volumes.subj",
+	"M-out_tmp-in":            "pass",
+	"H-out_tmp-in":            "unwritable",
+	"P-out_tmp-in":            "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_tmp-in":            "unwritable",
+	"V-out_opt_data-same":     "config err_field_volume_outside_home@volumes.subj",
+	"M-out_opt_data-same":     "pass",
+	"H-out_opt_data-same":     "unwritable",
+	"P-out_opt_data-same":     "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_opt_data-same":     "unwritable",
+	"V-out_opt_data-in":       "config err_field_volume_outside_home@volumes.subj",
+	"M-out_opt_data-in":       "pass",
+	"H-out_opt_data-in":       "unwritable",
+	"P-out_opt_data-in":       "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_opt_data-in":       "unwritable",
+	"V-out_-same":             "config err_field_container_path_empty_segment@volumes.subj",
+	"M-out_-same":             "config err_field_container_path_empty_segment@mounts.0.target",
+	"H-out_-same":             "unwritable",
+	"P-out_-same":             "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_-same":             "unwritable",
+	"V-out_-in":               "config err_field_volume_outside_home@volumes.subj",
+	"M-out_-in":               "pass",
+	"H-out_-in":               "unwritable",
+	"P-out_-in":               "load err_pval_volume_pattern@install.volumes.0",
+	"W-out_-in":               "unwritable",
+	"case-H-foo-FOObar":       "pass",
+	"case-H-FOO-foo":          "pass",
+	"case-H-COCOON":           "load err_mount_home_file_in_cocoon_dir_case@home_files.files.0",
+	"case-H-Cocoon-certs":     "load err_mount_home_file_in_cocoon_dir_case@home_files.files.0",
+	"case-H-Local-x":          "pass",
+	"case-H-ImageSync-x":      "pass",
+	"case-H-BASHRC":           "pass",
+	"case-V-Local":            "pass",
+	"case-M-COCOON":           "pass",
+	"case-M-ImageSync-x":      "pass",
+	"case-H-hf-M-upper":       "pass",
+	"case-W-COCOON":           "pass",
+	"sp-V-local-slash":        "load err_mount_reserved@volumes.subj",
+	"sp-V-local-literal":      "load err_mount_reserved@volumes.subj",
+	"sp-V-local-dotdot":       "config err_field_container_path_dot_segment@volumes.subj",
+	"sp-V-local-dslash":       "config err_field_container_path_empty_segment@volumes.subj",
+	"sp-V-dollar":             "config err_field_container_path_charset@volumes.subj",
+	"sp-M-cocoon-slash":       "load err_mount_reserved@mounts.0.target",
+	"sp-M-cocoon-literal":     "load err_mount_reserved@mounts.0.target",
+	"sp-M-imgsync-in-literal": "pass",
+	"sp-M-vol-same-slash":     "load err_mount_same_target@mounts.0.target",
+	"sp-M-hf-same-literal":    "load err_mount_same_target@home_files.files.0",
+	"sp-V-V-same-mixed":       "pass warn_volume_dup_workspace",
+	"sp-M-ws-literal":         "load err_mount_same_target@mounts.0.target",
+	"sp-H-local-slash":        "config err_field_home_files_entry_trailing_slash@home_files.files.0",
+	"sp-H-dot":                "config err_field_rel_path_dot_segment@home_files.files.0",
+	"sp-P-local-slash":        "load err_pval_volume_pattern@install.volumes.0",
+	"sp-P-literal":            "load err_pval_volume_pattern@install.volumes.0",
+	"sp-W-slash":              "config err_field_rel_path_empty_segment@workspace.dir",
+	"sp-W-dot":                "config err_field_rel_path_dot_segment@workspace.dir",
+	"rc-zsh-V":                "load err_volume_rc_file@volumes.subj",
+	"rc-fish-V":               "load err_volume_rc_file@volumes.subj",
+	"rc-zsh-V-bashrc":         "pass",
+	"rc-fish-M":               "pass",
+	"rc-profile-V":            "pass",
+	"refresh-M-same":          "pass warn_refresh_volume_mounted",
+	"refresh-V-in":            "load err_volume_inside_plugin_volume@volumes.subj",
+	"side-mount-local":        "pass",
+	"side-vol-cocoon":         "pass",
+	"rc-zsh-P":                "pass",
+	"rc-fish-P":               "pass",
+	"rc-bash-logout-V":        "pass",
+	"rc-bash-logout-H-in":     "pass",
+}
