@@ -37,8 +37,11 @@
 | `--username <name>` | string | コンテナ内ユーザー名 (`--yes` 指定時必須)。 |
 | `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
 | `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理 (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
+| `--image-path-fix` | bool | 言語イメージの [PATH 自動設定](configuration.ja.md#言語イメージ向け-path-自動設定)を強制有効化。`--image` が `node`・`python`・`golang`・`rust` のどれかであること（これらでは既定で有効）。そうでなければ `cocoon init` は止まる。 |
+| `--no-image-path-fix` | bool | PATH 自動設定をスキップ。`--image` が `node`・`python`・`golang`・`rust` のどれかであること。そうでなければ `cocoon init` は止まる。 |
 | `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh` \| `fish`。 |
-| `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート) または `".."` (親)。 |
+| `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート、既定)、`".."` (親)、または `/` でつないだもっと多くの `..` (`"../.."`)。 |
+| `--dir <path>` | string | `/home/<user>/` 配下のコンテナ内 workdir の親 (既定 `"workspace"`)。[`[workspace].dir`](configuration.ja.md#workspace) と同じ値を取る (例: `"work/myproject"`)。 |
 | `--devcontainer` | bool | `.devcontainer/devcontainer.json` 出力を強制有効化。 |
 | `--no-devcontainer` | bool | `.devcontainer/devcontainer.json` をスキップ。 |
 | `--certificates` | bool | `[certificates] enable = true` を強制有効化（`~/.cocoon/certs/` の自動取り込み）。 |
@@ -47,6 +50,7 @@
 | `--apt-categories <ids>` | string | カンマ区切り apt カテゴリ ID (プロンプトをスキップ)。 |
 | `--plugins <ids>` | string | カンマ区切りで有効化するプラグイン ID。 |
 | `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。checksum なし。 |
+| `--plugin-methods <id>=<method>,...` | string | カンマ区切りの `<id>=<method>` でインストール方式を選び、`[plugins.methods]` に書く。各 `<id>` は `--plugins` にも含まれ、`<method>` はそのプラグインが `[install.methods]` に宣言したものであること。 |
 | `--alias-bundles <ids>` | string | カンマ区切りエイリアスバンドル ID (例: `git,ls`)。 |
 | `--ports <values>` | string | カンマ区切りの docker-compose short-form ポートマッピング (例: `3000:3000,5432:5432`)。`[ports].forward` で扱う全形式を受理: コンテナ単独 `3000`、範囲 `3000-3005:3000-3005`、IPv4/IPv6 バインド `127.0.0.1:8001:8001` / `[::1]:80:80`、プロトコル `6060:6060/udp`。プロンプトをスキップ。空 / 未指定の場合はアクティブな `[ports]` ブロックを書かない（コメント雛形のみ残り、後から有効化できる）。 |
 | `--force` | bool | 既存の設定ファイル（`cocoon.toml` か `.cocoon/cocoon.toml`・`.cocoon/workspace.toml`）をその場で上書きし、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）も上書き。 |
@@ -431,7 +435,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`。 |
 | `--with-install-user` | `install_user.sh` も生成 (`install.<category>.sh` の後に非特権ユーザーで走る)。 |
 | `--non-interactive` | プロンプトをスキップ (上記すべて要指定)。 |
-| `--force` | `<plugins-dir>/<id>/` が既存なら上書き。 |
+| `--force` | `<plugins-dir>/<id>/` が既にあるとき、scaffold が書くファイルを同じ名前のファイルに上書きする。ディレクトリのほかのファイル（別のテンプレートの install スクリプトを含む）は残る。`<plugins-dir>/<id>` がファイルなら `--force` でも止まるので、先に消す。 |
 
 **落とし穴:**
 
@@ -500,6 +504,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | コード | 意味 |
 |---|---|
 | `0` | 成功 |
-| `1` | 失敗 (`ErrFailure` ラップ) |
-| `2` | usage エラー (`ErrUsage` ラップ) |
+| `1` | 失敗 (`ErrFailure` ラップ)。設定ファイルの誤り (cocoon が断る値、TOML として読めない書き方)、cocoon が読めない・書けないファイルなど |
+| `2` | usage エラー (`ErrUsage` ラップ)。フラグの誤り、設定ファイルが見つからないときなど。コマンドの実行を促すときも: `cocoon gen --check` が違うファイルを見つけた (`cocoon gen` を実行)、lock ファイルが設定ファイルと一致しない、または `--locked`・`cocoon lock --check` で lock ファイルが無い (`cocoon lock` を実行)。 |
 | `100` | `cocoon self-update --check-only`: 更新あり |
+| `130` | `cocoon init` か `cocoon plugin scaffold` のプロンプトを中断した (Ctrl-C) |

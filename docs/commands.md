@@ -37,8 +37,11 @@ Generate `cocoon.toml` in the current directory. An existing config file of the 
 | `--username <name>` | string | In-container user (required with `--yes`). |
 | `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
 | `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
+| `--image-path-fix` | bool | Force-enable the [PATH auto-injection](configuration.md#language-image-path-auto-injection) of a language image. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
+| `--no-image-path-fix` | bool | Skip the PATH auto-injection. Needs `--image` set to `node`, `python`, `golang` or `rust`; `cocoon init` stops otherwise. |
 | `--shell <id>` | string | Container login shell: `bash` \| `zsh` \| `fish`. |
-| `--mount-root <path>` | string | Mount range: `"."` (the project root) or `".."` (parent). |
+| `--mount-root <path>` | string | Mount range: `"."` (the project root, default), `".."` (parent), or more `..` joined with `/` (`"../.."`). |
+| `--dir <path>` | string | In-container workdir parent under `/home/<user>/` (default `"workspace"`). Takes the values of [`[workspace].dir`](configuration.md#workspace), such as `"work/myproject"`. |
 | `--devcontainer` | bool | Force-enable `.devcontainer/devcontainer.json` output. |
 | `--no-devcontainer` | bool | Skip `.devcontainer/devcontainer.json`. |
 | `--certificates` | bool | Force-enable `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`). |
@@ -47,6 +50,7 @@ Generate `cocoon.toml` in the current directory. An existing config file of the 
 | `--apt-categories <ids>` | string | Comma-separated apt category IDs (skips the prompt). |
 | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |
 | `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); no checksums. |
+| `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]`. |
 | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
 | `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Skips the prompt. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
 | `--force` | bool | Overwrite the existing config file in place (`cocoon.toml`, or `.cocoon/cocoon.toml` / `.cocoon/workspace.toml`), and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
@@ -431,12 +435,12 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`. |
 | `--with-install-user` | Also generate `install_user.sh` (runs as the unprivileged user after `install.<category>.sh`). |
 | `--non-interactive` | Skip prompts; require all fields above. |
-| `--force` | Overwrite `<plugins-dir>/<id>/` if it already exists. |
+| `--force` | When `<plugins-dir>/<id>/` already exists, write the scaffold's files over the ones of the same name. Other files in the directory stay, including the install script of another template. A file at `<plugins-dir>/<id>` stops the scaffold even with `--force`: remove it first. |
 
 **Gotchas:**
 
 - Without `--plugins-dir` and outside a cocoon project (no discoverable config file), scaffold refuses with an actionable error rather than silently writing to `./plugins/<id>/`.
-- `--template binary` implies `--version-capable`; the scaffold rejects `binary` without `--version-capable`.
+- `--template binary` requires `--version-capable`; the scaffold rejects `binary` without `--version-capable`.
 - After scaffolding, the generated `plugin.toml` is reloaded under the same strict validator the runtime uses; if it fails (bad name, missing or malformed `url`, etc.), the directory is rolled back.
 - Like overlays from `add`, a scaffolded plugin still needs to be listed in `[plugins].enable` to take effect at `gen` time.
 
@@ -500,6 +504,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Failure (`ErrFailure`-wrapped) |
-| `2` | Usage error (`ErrUsage`-wrapped) |
+| `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write |
+| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag or no config file found. Also what asks you to run a command: `cocoon gen --check` finds files that differ (run `cocoon gen`), and the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`). |
 | `100` | `cocoon self-update --check-only`: an update is available |
+| `130` | A prompt of `cocoon init` or `cocoon plugin scaffold` was canceled (Ctrl-C) |
