@@ -22,7 +22,8 @@ const mountEntryPluginTOML = "[metadata]\nname = \"px\"\ndescription = \"cell\"\
 // TestMountPlaces_EntryPoints pins which commands stop on a mount place, one
 // cell of each stage (the mount place cells are internal/cli/generate's
 // TestMountPlaceCells): the config file's checks, the plugins' and
-// CheckMounts stop all five, the skel checks of Generate only gen and
+// CheckMounts stop all five, the skel checks of Generate (those that read
+// the skel sources in the build context among them) only gen and
 // gen --check, and the host checks only gen. "" is a pass (gen --check
 // passes when it reaches the comparison with .devcontainer/).
 func TestMountPlaces_EntryPoints(t *testing.T) {
@@ -50,6 +51,10 @@ func TestMountPlaces_EntryPoints(t *testing.T) {
 			want: []string{"err_mount_skel_hidden", "err_mount_skel_hidden", "", "", ""},
 		},
 		{
+			name: "skel_source", toml: "\n[[container.skel]]\nsource = 'skeldir'\ntarget = '.sdd'\n\n[plugins]\nenable = []\n\n[[mounts]]\nsource = './src'\ntarget = '/home/${USERNAME}/.sdd/inner'\n",
+			want: []string{"err_mount_skel_dir_overlap", "err_mount_skel_dir_overlap", "", "", ""},
+		},
+		{
 			name: "host", toml: "\n[plugins]\nenable = []\n\n[home_files]\nfiles = ['.x']\n", homeDir: ".x",
 			want: []string{"err_home_file_is_dir", "", "", "", ""},
 		},
@@ -67,6 +72,7 @@ func TestMountPlaces_EntryPoints(t *testing.T) {
 				pinMountEntryEnglish(t)
 				writeDriftFile(t, filepath.Join(proj, "cocoon.toml"), mountEntryBase+tc.toml)
 				writeDriftFile(t, filepath.Join(proj, "skelsrc", "f"), "x\n")
+				writeDriftFile(t, filepath.Join(proj, "skeldir", "inner"), "x\n")
 				if tc.plugin {
 					dir := filepath.Join(proj, ".cocoon", "plugins", "px")
 					writeDriftFile(t, filepath.Join(dir, "plugin.toml"), mountEntryPluginTOML)
