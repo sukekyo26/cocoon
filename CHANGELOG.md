@@ -63,6 +63,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   code 0 without saving the sudo password you typed when `.devcontainer/.env.local` is
   a directory. `cocoon gen --check` still does not look at `[home_files]` or
   `~/.cocoon/certs`.
+- Fix `cocoon init`, `cocoon gen`, `cocoon lock` and the `cocoon plugin` commands saying
+  to fix the permissions of `.cocoon` when `.cocoon` is a file, not a directory. They now
+  name it, say that it is not a directory, and say to remove or rename it.
 
 ## [0.21.1] - 2026-12-18
 
