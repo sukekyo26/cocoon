@@ -25,18 +25,7 @@ func checkScript(t *testing.T) string {
 // returns the script's exit code and combined output.
 func runCheck(t *testing.T, shell string, home, skel map[string]string) (int, string) {
 	t.Helper()
-	homeDir, skelDir := t.TempDir(), t.TempDir()
-	for dir, files := range map[string]map[string]string{homeDir: home, skelDir: skel} {
-		for name, body := range files {
-			p := filepath.Join(dir, name)
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	homeDir, skelDir := writeTree(t, home), writeTree(t, skel)
 	cmd := exec.CommandContext(t.Context(), "bash", checkScript(t), shell) //nolint:gosec // repo-internal script and a test-chosen shell name
 	cmd.Env = []string{"HOME=" + homeDir, "SKEL_DIR=" + skelDir, "PATH=" + os.Getenv("PATH")}
 	out, err := combinedOutput(cmd)
