@@ -77,6 +77,21 @@ func writeSamplePlugin(t *testing.T, dir, id string) {
 	require.NoError(t, os.WriteFile(filepath.Join(pluginDir, "install.installer.sh"), scriptBody, 0o600))
 }
 
+// TestLoad_BrokenLegacyInstallShIsAbsent pins that a legacy install.sh that is
+// a broken symbolic link reads as absent, as it cannot run: the plugin loads
+// from its plugin.toml path and from a layer.
+func TestLoad_BrokenLegacyInstallShIsAbsent(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeSamplePlugin(t, dir, "sample")
+	require.NoError(t, os.Symlink("gone", filepath.Join(dir, "sample", "install.sh")))
+	_, err := plugin.Load(filepath.Join(dir, "sample", "plugin.toml"))
+	require.NoError(t, err)
+	layered := newLayered(t, makeEmbedded(), "", dir)
+	_, err = plugin.LoadEnabledFromFS(layered, []string{"sample"}, "/work/cocoon.toml", "")
+	require.NoError(t, err)
+}
+
 // TestLoadEnabledFromFS_MissingPluginsAreOneConfigError pins that every enabled
 // id without a plugin.toml is reported, in enable order, as one
 // *config.ValidationError on the config path at plugins.enable.<index>.
