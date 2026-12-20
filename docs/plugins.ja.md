@@ -15,12 +15,13 @@
 ## プラグインとは
 
 プラグインは Dockerfile ジェネレータが取り込む自己完結したインストーラ。
-必須は `plugin.toml` 1 ファイルだけで、追加で 2 つのシェルスクリプトを
-持てる:
+プラグインを説明し、インストール方式（method）を 1 つ以上宣言する
+`plugin.toml` と、シェルスクリプトを持つ:
 
-- `install.<name>.sh` は `docker build` 中に実行される。`[install].requires_root`
-  に応じて root または非特権ユーザーで動く。
-- `install_user.sh` は **常に非特権ユーザー** として `install.<name>.sh` の後に
+- `install.<name>.sh` は `plugin.toml` が宣言する method ごとに 1 つ必須で、
+  `docker build` 中に実行される（選ばれた 1 つの method だけ）。
+  `[install].requires_root` に応じて root または非特権ユーザーで動く。
+- `install_user.sh`（任意）は **常に非特権ユーザー** として `install.<name>.sh` の後に
   実行される。root インストールとユーザー設定を分離する必要がある
   特殊ケースのためだけに存在する（後述の「`install.<name>.sh` と `install_user.sh` の使い分け」を参照）。
 
@@ -218,7 +219,7 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 | miniconda（仮想例）           | `/opt/conda` を root で展開                                       | `conda init bash` で `$RC_FILE` に複数行のブロックを user で追記（ツール自身が書く行は `cocoon_rc_add` を通らない） |
 
 rc 編集も user 所有 config の書き込みも要らないなら `install_user.sh`
-は不要。実際、現行 catalog で使っているのは starship 1 個だけ。
+は不要で、catalog のプラグインの多くは持たない。
 
 ## 複数インストール方式（`[install.methods]`）
 
@@ -520,14 +521,13 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   も設定すること。
 - **`proto`** — `installer` メソッド。upstream installer に任せる
   最小構成だが `$PIN` で版指定はする。
-- **`starship`** — `binary` メソッド、かつ catalog 内で唯一
-  `install_user.sh` を持つ。root → user 境界の見本として両ファイルを併読する。
+- **`starship`** — `binary` メソッドで、`install_user.sh` も持つ。
+  root → user 境界の見本として両ファイルを併読する。
 - **`lazygit`** — `binary` メソッド、`[install.env]` 無し。
   versioned プラグインの最小構成。
-- **`copilot-cli`** — 2 メソッド (`installer` + `binary`) を持つ唯一の
-  catalog プラグイン。`install.installer.sh` / `install.binary.sh` を
-  併読すると、multi-method 専用の `$COCOON_INSTALL_METHOD` fail-fast
-  パターンが見られる。
+- **`copilot-cli`** — 2 メソッド (`installer` + `binary`) を持つ。
+  `install.installer.sh` / `install.binary.sh` を併読すると、multi-method 専用の
+  `$COCOON_INSTALL_METHOD` fail-fast パターンが見られる。
 - **`android-sdk`** — `archive` メソッド。ZIP を取得した上で同じ RUN 内で
   追加のインストーラ (`sdkmanager`) を走らせる例。`[install.extra_versions]`
   の参考にもなる: `commandline-tools` の `pin` とは独立に platform /
