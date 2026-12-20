@@ -99,7 +99,9 @@ cocoon の主要な変更を記録します。フォーマットは
   `[home_files]` の項で、何も書く前に止まる。今まで `cocoon gen` がそこに空のファイルを
   作って通していた `.cocoon/certs/x`・`.cocoon/plugins/foo`・`.cocoon/.shellrc` なども止まる
   ので、`[home_files]` から消す。`~/.cocoon/.shellrc` をコンテナと共有するなら `[[mounts]]`
-  を使う。
+  を使う。大文字・小文字だけが違う項（`.Cocoon/certs`、`.COCOON`）も、大文字と小文字を
+  区別しないファイルシステム（macOS の既定）では `~/.cocoon` かその中になるので、どの
+  ホストでも止まる。
 
 ## [0.21.1] - 2026-12-18
 
