@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
@@ -39,24 +38,26 @@ func chmodRestored(t *testing.T, p string, mode os.FileMode) {
 	})
 }
 
-// homeFilePermissionEN is the start of the error on [home_files] entry i of
-// cfg when your user cannot write to dir (or enter it) on the way to p.
+// homeFilePermissionEN is the error on [home_files] entry i of cfg when your
+// user cannot write to dir (or enter it) on the way to p.
 func homeFilePermissionEN(cfg string, i int, dir, p string, enter bool) string {
-	head := "Your user cannot write to " + dir
+	head, fix := "Your user cannot write to "+dir, "Let your user write to it (`chmod u+w`; "
 	if enter {
-		head = "Your user cannot enter the directory " + dir
+		head, fix = "Your user cannot enter the directory "+dir, "Let your user enter it (`chmod u+x`; "
 	}
 	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + head +
-		" (permission denied). So cocoon cannot write the [home_files] file " + p + "."
+		" (permission denied). So cocoon cannot write the [home_files] file " + p + ". " +
+		fix + "if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`."
 }
 
 func homeFilePermissionJA(cfg string, i int, dir, p string, enter bool) string {
-	head := "あなたのユーザーは " + dir + " に書けません"
+	head, fix := "あなたのユーザーは "+dir+" に書けません", "あなたのユーザーが書けるようにしてください（`chmod u+w`。"
 	if enter {
-		head = "あなたのユーザーはディレクトリ " + dir + " に入れません"
+		head, fix = "あなたのユーザーはディレクトリ "+dir+" に入れません", "あなたのユーザーが入れるようにしてください（`chmod u+x`。"
 	}
 	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + head +
-		"（permission denied）。そのため、cocoon は " + p + "（[home_files] のファイル）を書けません。"
+		"（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） " + p + " を書けません。" +
+		fix + "root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。"
 }
 
 func assertNoDevcontainer(t *testing.T, work string) {
@@ -159,8 +160,8 @@ func TestGen_HomeFilePermission(t *testing.T) {
 			if tc.lang == "ja" {
 				got = localizeJA(t, err)
 			}
-			if !strings.HasPrefix(got, want) || !strings.Contains(got, "sudo chown") {
-				t.Errorf("gen: err =\n%s\nwant it to start with\n%s\nand say to chown", got, want)
+			if got != want {
+				t.Errorf("gen: err =\n%s\nwant\n%s", got, want)
 			}
 			assertNoDevcontainer(t, work)
 		})
@@ -215,8 +216,8 @@ func TestGen_HostPermissionOutsideHome(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("gen: err = %v, want ErrFailure", err)
 			}
-			if !strings.HasPrefix(err.Error(), want) {
-				t.Errorf("gen: err = %q, want it to start with %q", err, want)
+			if err.Error() != want {
+				t.Errorf("gen: err = %q, want %q", err, want)
 			}
 			assertNoDevcontainer(t, work)
 		})
@@ -240,8 +241,11 @@ func TestGen_CertsLinkNamesTheDirectoryBehindIt(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("gen: err = %v, want ErrFailure", err)
 	}
-	if want := "Your user cannot enter the directory " + locked + " (permission denied)."; !strings.HasPrefix(err.Error(), want) {
-		t.Errorf("gen: err = %q, want it to start with %q", err.Error(), want)
+	want := "Your user cannot enter the directory " + locked + " (permission denied). " +
+		"So cocoon cannot read the certificates directory ([certificates]) " + filepath.Join(home, ".cocoon", "certs") + ". " +
+		"Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run `cocoon gen`."
+	if err.Error() != want {
+		t.Errorf("gen: err = %q, want %q", err.Error(), want)
 	}
 	assertNoDevcontainer(t, work)
 }
@@ -272,17 +276,19 @@ func TestGen_CertsDirPermission(t *testing.T) {
 			}
 			certs := filepath.Join(home, ".cocoon", "certs")
 			want := "Your user cannot write to " + denied + " (permission denied). " +
-				"So cocoon cannot make the certificates directory ([certificates]) " + certs + "."
+				"So cocoon cannot make the certificates directory ([certificates]) " + certs + ". " +
+				"Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run `cocoon gen`."
 			if tc.lang == "ja" {
-				want = "あなたのユーザーは " + denied + " に書けません（permission denied）。そのため、cocoon は " + certs +
-					"（[certificates] の証明書のディレクトリ）を作れません。"
+				want = "あなたのユーザーは " + denied + " に書けません（permission denied）。そのため、cocoon は証明書のディレクトリ（[certificates]） " +
+					certs + " を作れません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。" +
+					"その後 `cocoon gen` を実行してください。"
 			}
 			got := err.Error()
 			if tc.lang == "ja" {
 				got = localizeJA(t, err)
 			}
-			if !strings.HasPrefix(got, want) || !strings.Contains(got, "sudo chown") {
-				t.Errorf("gen: err =\n%s\nwant it to start with\n%s\nand say to chown", got, want)
+			if got != want {
+				t.Errorf("gen: err =\n%s\nwant\n%s", got, want)
 			}
 			assertNoDevcontainer(t, work)
 		})

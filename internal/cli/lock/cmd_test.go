@@ -402,7 +402,7 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 			wantEN: "Your user cannot read %s (permission denied). So cocoon cannot read it as the lock file. " +
 				"Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). " +
 				"Then run `cocoon lock`.",
-			wantJA: "あなたのユーザーは %s を読めません（permission denied）。そのため、cocoon はこれ（ロックファイル）を読めません。" +
+			wantJA: "あなたのユーザーは %s を読めません（permission denied）。そのため、cocoon はこれをロックファイルとして読めません。" +
 				"あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。" +
 				"その後 `cocoon lock` を実行してください。",
 			permission: true,
@@ -412,7 +412,7 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 			class: clihelpers.ErrFailure,
 			wantEN: "%s is a directory, not a file. So cocoon cannot read it as the lock file. Remove or rename it. " +
 				"Then run `cocoon lock`.",
-			wantJA: "%s はファイルでなく、ディレクトリです。そのため、cocoon はこれ（ロックファイル）を読めません。消すか、名前を変えてください。" +
+			wantJA: "%s はファイルでなく、ディレクトリです。そのため、cocoon はこれをロックファイルとして読めません。消すか、名前を変えてください。" +
 				"その後 `cocoon lock` を実行してください。",
 		},
 		{

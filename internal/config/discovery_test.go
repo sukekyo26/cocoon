@@ -342,7 +342,7 @@ func TestDiscover_DotCocoonNotADirectory(t *testing.T) {
 	const (
 		notDirEN = "%[1]s/.cocoon is not a directory. So cocoon cannot read the config file %[1]s/.cocoon/cocoon.toml. " +
 			"Remove or rename %[1]s/.cocoon, or make it a directory. Then run the command again."
-		notDirJA = "%[1]s/.cocoon はディレクトリではありません。そのため、cocoon は %[1]s/.cocoon/cocoon.toml（設定ファイル）を読めません。" +
+		notDirJA = "%[1]s/.cocoon はディレクトリではありません。そのため、cocoon は設定ファイル %[1]s/.cocoon/cocoon.toml を読めません。" +
 			"%[1]s/.cocoon を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。"
 	)
 	cases := []struct {
@@ -364,7 +364,7 @@ func TestDiscover_DotCocoonNotADirectory(t *testing.T) {
 			wantEN: "%[1]s/.cocoon is a symbolic link to f, which is a file, not a directory. " +
 				"So cocoon cannot read the config file %[1]s/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.",
 			wantJA: "%[1]s/.cocoon は f へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。" +
-				"そのため、cocoon は %[1]s/.cocoon/cocoon.toml（設定ファイル）を読めません。リンクを直すか、消してください。その後、もう一度実行してください。",
+				"そのため、cocoon は設定ファイル %[1]s/.cocoon/cocoon.toml を読めません。リンクを直すか、消してください。その後、もう一度実行してください。",
 			make: func(t *testing.T, root string) {
 				t.Helper()
 				mustWrite(t, filepath.Join(root, "f"), "")
@@ -376,7 +376,7 @@ func TestDiscover_DotCocoonNotADirectory(t *testing.T) {
 			wantEN: "%[1]s/.cocoon/cocoon.toml is a symbolic link to ../f/x, which is a file, not a directory. " +
 				"So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.",
 			wantJA: "%[1]s/.cocoon/cocoon.toml は ../f/x へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。" +
-				"そのため、cocoon はこれ（設定ファイル）を読めません。リンクを直すか、消してください。その後、もう一度実行してください。",
+				"そのため、cocoon はこれを設定ファイルとして読めません。リンクを直すか、消してください。その後、もう一度実行してください。",
 			make: func(t *testing.T, root string) {
 				t.Helper()
 				mustWrite(t, filepath.Join(root, "f"), "")
