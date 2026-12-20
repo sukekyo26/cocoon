@@ -42,6 +42,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   the command takes no arguments and which are extra, how many arguments it takes with
   its usage line, or, for `cocoon`, `cocoon gen` and `cocoon plugin`, that the subcommand
   is unknown and where to list them.
+- Fix the error for a flag being pflag's English whatever the language, down to Go's
+  own text (`cocoon lock --check=maybe` said `invalid argument "maybe" for "--check"
+  flag: strconv.ParseBool: parsing "maybe": invalid syntax`). It now says, in English or
+  Japanese, which flag is unknown (and, for `-check`, that one dash takes one-letter
+  flags and a long flag takes two), that a flag needs a value, that a flag takes true or
+  false, or that the flag is not written as one. The exit code stays 2.
 - Fix `cocoon help` with an unknown topic (`cocoon help nope`, `cocoon help gen nope`),
   `cocoon <command> help` followed by anything (`cocoon gen help nope`), and
   `cocoon completion` with an unknown shell (`cocoon completion nope`) printing the help of
