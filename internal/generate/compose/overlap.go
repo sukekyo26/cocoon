@@ -20,9 +20,9 @@ import (
 
 // CheckMounts refuses the mount places the config alone decides: the place
 // rules of checkPlaces (a [volumes] value inside a volume of cocoon's
-// (~/.local, ~/.cocoon) or of an enabled plugin, at or inside ~/.image-sync,
-// at a reserved place, or at the shell's rc file, as a volume cannot sit on a
-// file), two mounts with one target (checkMountOverlaps), a mount below a
+// (~/.local, ~/.cocoon) or of an enabled plugin, at a reserved place, or at
+// the shell's rc file, as a volume cannot sit on a file; any mount inside
+// ~/.image-sync, where the image keeps its snapshots), two mounts with one target (checkMountOverlaps), a mount below a
 // [home_files] file (checkUnderFiles) and a [home_files] entry inside
 // ~/.cocoon, in any letter case (checkHomeFileCase). A [volumes] value at a
 // plugin volume is left to the volume merge, whose errors (a plugin volume at

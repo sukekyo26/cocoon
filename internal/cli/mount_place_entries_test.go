@@ -60,7 +60,7 @@ func TestMountPlaces_EntryPoints(t *testing.T) {
 		},
 		{
 			name: "image_sync", toml: "\n[plugins]\nenable = []\n\n[[mounts]]\nsource = './src'\ntarget = '/home/${USERNAME}/.image-sync/x'\n",
-			want: []string{"", "", "", "", ""},
+			want: []string{"err_mount_reserved", "err_mount_reserved", "err_mount_reserved", "err_mount_reserved", "err_mount_reserved"},
 		},
 	}
 	for _, tc := range cases {

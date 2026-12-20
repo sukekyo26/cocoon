@@ -53,7 +53,7 @@ func TestCheckMounts(t *testing.T) {
 		{name: "mount-in-local", value: home(".local/share/foo/cache"), mounts: []string{home(".local/share/foo")}},
 		{name: "local-in-home-mount", value: home(".local/share"), mounts: []string{"/home/" + dollarUser}, code: "err_volume_inside_cocoon_volume", arg: "~/.local"},
 		{name: "plugin-volume-in-home-mount", value: home(".bun/cache"), plugins: []string{"bun"}, mounts: []string{"/home/" + dollarUser}, code: "err_volume_inside_plugin_volume", arg: "~/.bun"},
-		{name: "image-sync-in-mount", value: home(".image-sync/x/y"), mounts: []string{home(".image-sync/x")}, code: "err_mount_reserved"},
+		{name: "image-sync-in-mount", value: home(".image-sync/x/y"), mounts: []string{"/home/" + dollarUser}, code: "err_mount_reserved"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

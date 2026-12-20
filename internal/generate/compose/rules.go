@@ -38,9 +38,6 @@ var exceptions = []exception{
 	{rule: ruleReservedSame, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
 	// planVolumes refuses it (err_mount_reserved_plugin).
 	{rule: ruleReservedSame, subj: []mountKind{kindPluginVolume}, at: nil},
-	// LIMIT: not refused, though the Dockerfile's mkdir -p makes ~/.image-sync
-	// the user's. Drop the row to refuse it.
-	{rule: ruleInImageSync, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
 	// A bind may sit inside a volume, and a plugin volume is one segment below
 	// the home (its manifest check), so inside no other volume.
 	{rule: ruleInVolume, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile, kindPluginVolume}, at: nil},
