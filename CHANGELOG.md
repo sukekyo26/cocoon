@@ -161,13 +161,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   anything on a `[[mounts]]` target, a `[home_files]` entry or the workspace inside
   `~/.image-sync`; on any mount inside a file in the container (the shell's rc file, the
   `~/.bashrc`, `~/.profile` and `~/.bash_logout` that `/etc/skel` gives every home, and
-  `/var/run/docker.sock`); and on a `[volumes]` value, a plugin's volume or the workspace
-  at the rc file or a file `/etc/skel` gives. `cocoon gen` and `cocoon gen --check`, which
-  read the `[[container.skel]]` sources, stop the same way at a `[[container.skel]]`
-  target that is a file and at a file a `[[container.skel]]` directory puts: on a mount
-  inside it, and on a `[volumes]` value or a plugin's volume at it. A `[[mounts]]` target
-  or a `[home_files]` entry at the rc file or a file `/etc/skel` gives still passes, as
-  its host file takes the place of the image's. The five commands also stop on a bind that
+  `/var/run/docker.sock`); on a `[volumes]` value at a file `/etc/skel` gives other than
+  the shell's rc file; and on a plugin's volume or the workspace at the rc file or a file
+  `/etc/skel` gives. `cocoon gen` and `cocoon gen --check`, which read the
+  `[[container.skel]]` sources, stop the same way at a `[[container.skel]]` target that is
+  a file and at a file a `[[container.skel]]` directory puts: on a mount inside it, and on
+  a `[volumes]` value or a plugin's volume at it. A `[[mounts]]` target or a
+  `[home_files]` entry at the rc file or a file `/etc/skel` gives still passes, as its
+  host file takes the place of the image's. The five commands also stop on a bind that
   hides a `[[container.skel]]` file, which only `cocoon gen` and `cocoon gen --check`
   stopped on, and the error for a `[volumes]` value at the shell's rc file now says that
   the image build stops, not the container start. A `[[container.skel]]` target inside the

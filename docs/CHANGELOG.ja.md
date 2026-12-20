@@ -149,24 +149,24 @@ cocoon の主要な変更を記録します。フォーマットは
   置き場の中のマウントを通していたのを修正。`~/.image-sync` の中の `[[mounts]]` の target・
   `[home_files]` の項・作業ディレクトリ、コンテナの中のファイル（シェルの rc ファイル、
   `/etc/skel` がどのホームにも置く `~/.bashrc`・`~/.profile`・`~/.bash_logout`、
-  `/var/run/docker.sock`）の中のマウント、rc ファイルや `/etc/skel` が置くファイルの場所の
-  `[volumes]` の値・プラグインの volume・作業ディレクトリで、`cocoon gen`・
-  `cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が何も
-  書く前に止まる。`[[container.skel]]` の source を読む `cocoon gen` と `cocoon gen --check`
-  は、ファイルの `[[container.skel]]` の target と、`[[container.skel]]` のディレクトリが
-  置くファイルでも同じく、その中のマウントと、その場所の `[volumes]` の値・プラグインの
-  volume で止まる。rc ファイルや `/etc/skel` が置くファイルの場所の `[[mounts]]` の target・
-  `[home_files]` の項は、ホストのファイルがイメージのファイルの代わりになるので今まで
-  どおり通る。5 つのコマンドは、`[[container.skel]]` のファイルを隠すバインドでも
-  止まる（今までは `cocoon gen` と `cocoon gen --check` だけ）。シェルの rc ファイルの場所の
-  `[volumes]` の値の誤りは、コンテナの起動でなくイメージの build が止まると言うように
-  なった。rc ファイルや `/etc/skel` が置くファイルの中と、`~/.image-sync` とその中の
-  `[[container.skel]]` の target でも止まる。`cocoon gen` と `cocoon gen --check` は、target
-  がそのファイルかほかの項のファイルのときのディレクトリの source、ほかの項のファイルの中の
-  target、target が `~/.local`・`~/.cocoon`・ほかの項の source が置くディレクトリのときの
-  ファイルの source でも止まる。イメージの build が止まるため。`~/.local`・`~/.cocoon` の
-  ディレクトリと、rc ファイルや `/etc/skel` が置くファイルの場所のファイルは今まで
-  どおり通る。
+  `/var/run/docker.sock`）の中のマウント、rc ファイルでない `/etc/skel` が置くファイルの
+  場所の `[volumes]` の値、rc ファイルや `/etc/skel` が置くファイルの場所のプラグインの
+  volume・作業ディレクトリで、`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・
+  `cocoon lock`・`cocoon lock --check` が何も書く前に止まる。`[[container.skel]]` の source
+  を読む `cocoon gen` と `cocoon gen --check` は、ファイルの `[[container.skel]]` の target
+  と、`[[container.skel]]` のディレクトリが置くファイルでも同じく、その中のマウントと、その
+  場所の `[volumes]` の値・プラグインの volume で止まる。rc ファイルや `/etc/skel` が
+  置くファイルの場所の `[[mounts]]` の target・`[home_files]` の項は、ホストのファイルが
+  イメージのファイルの代わりになるので今までどおり通る。5 つのコマンドは、
+  `[[container.skel]]` のファイルを隠すバインドでも止まる（今までは `cocoon gen` と
+  `cocoon gen --check` だけ）。シェルの rc ファイルの場所の `[volumes]` の値の誤りは、
+  コンテナの起動でなくイメージの build が止まると言うようになった。rc ファイルや `/etc/skel`
+  が置くファイルの中と、`~/.image-sync` とその中の `[[container.skel]]` の target でも
+  止まる。`cocoon gen` と `cocoon gen --check` は、target がそのファイルかほかの項の
+  ファイルのときのディレクトリの source、ほかの項のファイルの中の target、target が
+  `~/.local`・`~/.cocoon`・ほかの項の source が置くディレクトリのときのファイルの source
+  でも止まる。イメージの build が止まるため。`~/.local`・`~/.cocoon` のディレクトリと、rc
+  ファイルや `/etc/skel` が置くファイルの場所のファイルは今までどおり通る。
 
 ## [0.21.1] - 2026-12-18
 
