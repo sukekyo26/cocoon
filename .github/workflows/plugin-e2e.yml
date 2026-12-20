@@ -41,9 +41,10 @@ name: Plugin E2E
 #     root's, so check-root-owned.sh has something to catch) — a harness regression breaks ALL plugin
 #     builds, too costly to find only after a release. If nothing relevant
 #     changed it selects nothing, so build is skipped and the PR pays only
-#     the detect step. (Other generator changes under internal/generate/ are
-#     not detected here: the weekly run builds main, so they are first built
-#     in Docker after a release.)
+#     the detect step. (Other changes to the generator code that writes the
+#     plugins' install steps are not detected here: the weekly run builds
+#     main, so a plugin build first runs them after a release. The rest of
+#     the generator is built on every PR by e2e.yml's zero-plugin image.)
 #   - schedule:     every plugin on main, the default branch — the weekly
 #     upstream-drift canary.
 #   - workflow_dispatch: one plugin (inputs.plugin) or all (empty).

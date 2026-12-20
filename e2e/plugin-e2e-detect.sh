@@ -71,8 +71,8 @@ case "$event" in
     # workflow, or the cocoon_rc_add definition, which marks every plugin's
     # script), smoke one representative plugin ('helm'; its tarball is not
     # root's): a harness regression breaks ALL plugin builds — or silently
-    # false-greens them — and the weekly run builds main, so it would
-    # surface only after a release. If nothing relevant changed, select
+    # false-greens them — and the weekly run builds main, so a plugin build
+    # would first catch it after a release. If nothing relevant changed, select
     # nothing so build is skipped and the PR pays only the detect step.
     diff="$(cat)"
     changed=()

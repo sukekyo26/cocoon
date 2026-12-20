@@ -125,6 +125,14 @@ func TestPluginE2EDetect(t *testing.T) {
 			changed: []string{"internal/generate/pluginscripts.go"}, want: []string{},
 		},
 		{
+			name: "a path that only starts with a definition builds nothing", event: "pull_request",
+			changed: []string{scripts + ".orig"}, want: []string{},
+		},
+		{
+			name: "a path that only ends with a definition builds nothing", event: "pull_request",
+			changed: []string{"vendor/" + rcAdd}, want: []string{},
+		},
+		{
 			name: "a changed caller is built once", event: "pull_request",
 			changed: []string{catalogPath + "/alpha/plugin.toml", rcAdd}, want: callers,
 		},
