@@ -21,6 +21,14 @@ cocoon の主要な変更を記録します。フォーマットは
   するよう変更。`[[container.skel]]` の dotfiles に既にある行が 2 回入らなくなる。新しい
   `cocoon_rc_add` を使い、`cocoon gen` がこれを呼ぶ install スクリプトに定義を書き足すので、
   自作プラグインからも呼べる（プラグインのガイドを参照）。
+- `[lockfile].name` を、`.lock` で終わる名前（大文字・小文字は問わない。`"deps.lock"`・
+  `"Deps.LOCK"`）だけにするよう変更。今まで `"Cocoon.toml"`・`"WORKSPACE.toml"`・
+  `"ws.code-workspace"` のような名前も通り、`cocoon lock` が lock で設定ファイル（大文字と小文字を
+  区別しないファイルシステム、macOS の既定で）や `cocoon gen workspace` の書く `.code-workspace` を
+  置き換えていた。`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
+  `cocoon lock --check` は、`.lock` で終わらない名前（`"deps.lck"`・`"lockfile"`・
+  `"cocoon.lock.bak"`）で、どのホストでも止まる。`.lock` で終わる名前に変え、lock ファイルの
+  名前もそれに変えるか、`cocoon lock` をやり直す。
 
 ### 修正
 

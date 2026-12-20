@@ -23,6 +23,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   dotfile already has is no longer added twice. They use the new `cocoon_rc_add`,
   which `cocoon gen` defines in each install script that calls it, so your own
   plugins can call it too (see the plugins guide).
+- Change `[lockfile].name` to take only a name that ends in `.lock`, in any letter case
+  (`"deps.lock"`, `"Deps.LOCK"`). A name such as `"Cocoon.toml"`, `"WORKSPACE.toml"` or
+  `"ws.code-workspace"` used to pass, and `cocoon lock` wrote the lock over your config file
+  (where the file system ignores case, the macOS default) or over the `.code-workspace` that
+  `cocoon gen workspace` writes. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`,
+  `cocoon lock` and `cocoon lock --check` now stop on a name that does not end in `.lock`
+  (`"deps.lck"`, `"lockfile"`, `"cocoon.lock.bak"`), on every host. Change it to a name that
+  ends in `.lock`, then rename your lock file to it or run `cocoon lock` again.
 
 ### Fixed
 

@@ -552,7 +552,7 @@ Optional. Settings of the lock file, which `cocoon lock` writes and
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `name` | string | `cocoon.lock` | Lock file basename. Must be a single filename of `[A-Za-z0-9._-]` — no `/` (so the lock always lands next to the config file), no `.` / `..`, and not `cocoon.toml` or `workspace.toml` (either would overwrite your config). |
+| `name` | string | `cocoon.lock` | Lock file basename. Must be a single filename of `[A-Za-z0-9._-]` that ends in `.lock`, in any letter case (`deps.lock`, `Deps.LOCK`) — no `/` (so the lock always lands next to the config file), and not `.` / `..`. Ending in `.lock` keeps the lock off your config file, the `<name>.code-workspace` file that `cocoon gen workspace` writes, and the `.cocoon` and `.devcontainer` directories, as none of them ends in `.lock`. The answer does not depend on the host, so `Cocoon.toml`, which a file system that ignores case (the macOS default) takes for your config file, is refused on Linux too. |
 | `min_release_age_days` | integer | no limit | How many days ago a version must have been published for `cocoon lock` to take it for `"latest"`: 1 to 365. See [below](#min_release_age_days). |
 
 ```toml
