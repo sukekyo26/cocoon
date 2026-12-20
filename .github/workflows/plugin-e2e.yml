@@ -24,12 +24,16 @@ name: Plugin E2E
 #   - pull_request: runs on EVERY PR (no paths filter) so the stable
 #     `Plugin E2E result` job, which the rulesets require, always
 #     reports. detect (e2e/plugin-e2e-detect.sh) keeps the work small — it
-#     builds only the plugins whose internal/plugin/catalog/<id>/ files
-#     changed and, when the cocoon_rc_add definition
+#     builds only (1) the plugins whose internal/plugin/catalog/<id>/ files
+#     changed; (2) when the cocoon_rc_add definition
 #     (internal/generate/dockerfile/rcadd.sh or scripts.go) changed, the
 #     catalog plugins that call cocoon_rc_add, as it runs only in their
-#     builds. If none is left but the harness every build runs through
-#     changed (e2e/docker-roundtrip.sh,
+#     builds; (3) when a generator file that writes the plugins' install
+#     steps changed (a non-test .go directly under
+#     internal/generate/dockerfile/, or a file listed in
+#     e2e/plugin-e2e-generator-files.txt), a few representative plugins
+#     that take the main kinds of install step. If none is left but the
+#     harness every build runs through changed (e2e/docker-roundtrip.sh,
 #     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh,
 #     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
 #     e2e/check-install-prefix.sh,
@@ -41,10 +45,10 @@ name: Plugin E2E
 #     root's, so check-root-owned.sh has something to catch) — a harness regression breaks ALL plugin
 #     builds, too costly to find only after a release. If nothing relevant
 #     changed it selects nothing, so build is skipped and the PR pays only
-#     the detect step. (Other changes to the generator code that writes the
-#     plugins' install steps are not detected here: the weekly run builds
-#     main, so a plugin build first runs them after a release. The rest of
-#     the generator is built on every PR by e2e.yml's zero-plugin image.)
+#     the detect step. (The rest of the generator is built on every PR by
+#     e2e.yml's zero-plugin image. A generator change outside the files
+#     above that only a plugin build runs is first built by the weekly run,
+#     which builds main, after a release.)
 #   - schedule:     every plugin on main, the default branch — the weekly
 #     upstream-drift canary.
 #   - workflow_dispatch: one plugin (inputs.plugin) or all (empty).
@@ -227,9 +231,9 @@ jobs:
             echo "plugin-e2e failed: detect=$DETECT_RESULT" >&2
             exit 1
           fi
-          # build is skipped only when detect selected nothing (a PR that
-          # touched no plugin dir and no harness file); any other pairing
-          # means the selected builds did not all succeed.
+          # build is skipped only when detect selected nothing (a PR for
+          # which detect picks no plugin); any other pairing means the
+          # selected builds did not all succeed.
           case "$ANY:$BUILD_RESULT" in
             true:success | false:skipped) echo "plugin-e2e OK (build=$BUILD_RESULT)" ;;
             *)
