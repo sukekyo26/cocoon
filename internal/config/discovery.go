@@ -133,8 +133,9 @@ func firstCandidate(dir string, rels ...string) (string, error) {
 // Walking stops at the first of:
 //
 //   - a directory containing a .git directory or file (worktrees);
-//   - $HOME, also reached in other letter case (sameDirOtherCase), so cocoon
-//     never wanders into shared parents above the user;
+//   - $HOME, also written with a trailing "/" ("/home/dev/") or reached in
+//     other letter case (sameDirOtherCase), so cocoon never wanders into
+//     shared parents above the user;
 //   - the filesystem root.
 //
 // When nothing is found, Discover returns "" with a nil error so callers
@@ -148,6 +149,10 @@ func Discover(cwd string) (string, error) {
 		return "", fmt.Errorf("resolve cwd: %w", err)
 	}
 	home, _ := os.UserHomeDir() //nolint:errcheck // empty home just disables the boundary; not fatal
+	if home != "" {
+		// probeDir compares it with the walk's Abs form: "/home/dev/" must match "/home/dev".
+		home = filepath.Clean(home)
+	}
 
 	for dir := abs; ; {
 		if !isDotCocoonDir(dir) {

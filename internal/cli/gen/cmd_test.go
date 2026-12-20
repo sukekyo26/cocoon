@@ -1950,3 +1950,34 @@ func TestGen_WarnsSkelInVolume(t *testing.T) {
 		t.Errorf("docker-compose.yml not written: %v", statErr)
 	}
 }
+
+// TestGen_StopsAtHomeWithTrailingSlash pins that gen and gen --check, run below
+// a $HOME written with a trailing "/", stop at $HOME and say no config file was
+// found, instead of reading the one above $HOME and writing beside it.
+func TestGen_StopsAtHomeWithTrailingSlash(t *testing.T) {
+	for _, args := range [][]string{{"--check"}, {}} {
+		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
+			base := t.TempDir()
+			cwd := filepath.Join(base, "home", "x")
+			if err := os.MkdirAll(cwd, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(base, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("HOME", filepath.Join(base, "home")+string(filepath.Separator))
+			pinEnglish(t)
+			t.Chdir(cwd)
+			_, _, err := runGenArgs(t, args...)
+			if !errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrUsage", err)
+			}
+			if want := "no cocoon.toml or workspace.toml found in " + cwd + " "; !strings.Contains(err.Error(), want) {
+				t.Errorf("err = %q, want it to contain %q", err.Error(), want)
+			}
+			if _, err := os.Stat(filepath.Join(base, ".devcontainer")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("%s/.devcontainer: stat err = %v, want it absent", base, err)
+			}
+		})
+	}
+}

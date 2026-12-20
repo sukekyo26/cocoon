@@ -128,6 +128,12 @@ cocoon の主要な変更を記録します。フォーマットは
   `.cocoon` からと同じに動く。2 つの綴りが同じディレクトリを指すとき（Linux の
   シンボリックリンクなど）はどれも同じ。設定ファイルの探索は、別の綴りで辿った
   ホームディレクトリでも止まる。
+- `HOME` が `/` で終わる（`HOME=/home/dev/`。`//`・`/./` も）と、設定ファイルの探索が
+  ホームディレクトリで止まらなかったのを修正。その下で走らせた `cocoon gen` は、ホーム
+  ディレクトリより上の `cocoon.toml` か `workspace.toml` を読み、その隣に `.devcontainer/` を
+  書いていた。`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
+  `cocoon lock --check`・`cocoon plugin` の各コマンドは、`/` が無いときと同じくホーム
+  ディレクトリで止まる。
 
 ## [0.21.1] - 2026-12-18
 
