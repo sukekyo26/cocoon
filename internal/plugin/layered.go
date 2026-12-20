@@ -175,16 +175,19 @@ func (l *LayeredFS) Sources() map[string]string {
 }
 
 // LogOverrides records one "plugin <id> overridden by <source>" note in sink
-// for every id whose winning layer is not the embedded catalog and whose entry
-// there is a plugin directory. sink may be
-// nil (no-op). Notes are recorded in stable id order.
+// for every id whose owner is a plugin directory that hides a plugin of the
+// same id in a lower layer ([LayeredFS.HiddenLayer]); an id no lower layer has
+// is new, not an override. sink may be nil (no-op). Notes are recorded in
+// stable id order.
 func (l *LayeredFS) LogOverrides(sink *warn.Sink) {
 	overridden := make([]string, 0, len(l.sources))
-	for id, src := range l.sources {
-		if _, notDir := l.notDirs[id]; src == SourceEmbedded || notDir {
+	for id := range l.sources {
+		if _, notDir := l.notDirs[id]; notDir {
 			continue
 		}
-		overridden = append(overridden, id)
+		if hidden, _ := l.HiddenLayer(id); hidden != "" {
+			overridden = append(overridden, id)
+		}
 	}
 	sort.Strings(overridden)
 	for _, id := range overridden {

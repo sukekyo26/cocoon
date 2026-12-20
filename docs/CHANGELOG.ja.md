@@ -134,6 +134,11 @@ cocoon の主要な変更を記録します。フォーマットは
   書いていた。`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
   `cocoon lock --check`・`cocoon plugin` の各コマンドは、`/` が無いときと同じくホーム
   ディレクトリで止まる。
+- `cocoon gen`・`cocoon gen --check`・`cocoon lock`・`cocoon lock --check` が、下の層に同じ id の
+  無い自作プラグインにも「情報: プラグイン <id> は project によって上書きされます」（user も）と
+  出していたのを修正。下の層（組み込み、project のプラグインなら user も）にある同じ id の
+  プラグインを置き換えるときだけ出す。user のプラグインで `cocoon.lock` がマシンごとに変わり
+  うることを知らせる文も、自作プラグインを上書きと呼ばなくなった。
 
 ## [0.21.1] - 2026-12-18
 
