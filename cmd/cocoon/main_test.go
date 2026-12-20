@@ -49,7 +49,8 @@ func TestRunUsageErrorsExitTwo(t *testing.T) {
 	}
 }
 
-// The wrong number of arguments is told in the user's language, with exit code 2.
+// The wrong number of arguments is told in the user's language, with exit code 2,
+// --help or not.
 //
 //nolint:paralleltest // t.Setenv selects the message language.
 func TestRunArgsErrorsInBothLanguages(t *testing.T) {
@@ -97,6 +98,16 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 			[]string{"nope"},
 			"unknown subcommand \"nope\" for `cocoon` (see `cocoon --help`)",
 			"`cocoon` に \"nope\" というサブコマンドはありません（一覧は `cocoon --help`）",
+		},
+		{
+			[]string{"nope", "--help"},
+			"unknown subcommand \"nope\" for `cocoon` (see `cocoon --help`)",
+			"`cocoon` に \"nope\" というサブコマンドはありません（一覧は `cocoon --help`）",
+		},
+		{
+			[]string{"gen", "--help", "x"},
+			"unknown subcommand \"x\" for `cocoon gen` (see `cocoon gen --help`)",
+			"`cocoon gen` に \"x\" というサブコマンドはありません（一覧は `cocoon gen --help`）",
 		},
 		{
 			[]string{"help", "nope"},
@@ -272,8 +283,8 @@ func TestRunFlagErrorsInBothLanguages(t *testing.T) {
 	}
 }
 
-// A help topic that names a command, and --help with anything after it, still
-// print that command's help and exit 0.
+// A help topic or a help word that names a command prints that command's help
+// and exits 0.
 func TestRunHelpOfKnownTopicExitsZero(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "en")
 	const (
@@ -294,8 +305,6 @@ func TestRunHelpOfKnownTopicExitsZero(t *testing.T) {
 		{[]string{"completion"}, completion},
 		{[]string{"completion", "help"}, completion},
 		{[]string{"help", "completion", "help"}, "Show usage for this command"},
-		{[]string{"gen", "--help", "x"}, gen},
-		{[]string{"nope", "--help"}, root},
 	}
 	for _, tc := range cases {
 		var stdout, stderr bytes.Buffer
