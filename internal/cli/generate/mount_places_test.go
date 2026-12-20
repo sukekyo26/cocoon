@@ -410,6 +410,23 @@ func extraCells() []mountCell {
 			c.mounts = []string{"/home/${USERNAME}/.x", "/home/${USERNAME}/.x"}
 			c.homeFiles = []string{".x"}
 		}),
+		cell("form-H-M-under-M-M-same", func(c *cellConfig) {
+			c.homeFiles = []string{".foo"}
+			c.mounts = []string{"/home/${USERNAME}/.foo/x", "/home/${USERNAME}/.y", "/home/${USERNAME}/.y"}
+		}),
+		cell("form-H-cocoon-case-P-local", func(c *cellConfig) {
+			c.homeFiles = []string{".Cocoon/x"}
+			c.plugin("px", "/home/${USERNAME}/.local")
+		}),
+		cell("form-M-rc-V-V-same", func(c *cellConfig) {
+			c.mounts = []string{"/home/${USERNAME}/.bashrc"}
+			c.volumes["va"] = "/home/${USERNAME}/.vv"
+			c.volumes["vb"] = "/home/${USERNAME}/.vv"
+		}),
+		cell("form-skelf-cocoon-M-rc", func(c *cellConfig) {
+			c.skel = append(c.skel, [2]string{"skelsrc/f", ".cocoon/f"})
+			c.mounts = []string{"/home/${USERNAME}/.bashrc"}
+		}),
 		cell("form-skel-npmrc-M", func(c *cellConfig) {
 			c.skel = [][2]string{{"skelsrc/f", ".npmrc"}}
 			c.mounts = []string{"/home/${USERNAME}/.npmrc"}
@@ -907,4 +924,8 @@ var mountPlaceWant = map[string]string{
 	"skelf-imgsync-in":                "pass",
 	"skeld-imgsync-same":              "pass",
 	"skeld-imgsync-in":                "pass",
+	"form-H-M-under-M-M-same":         "load err_mount_same_target@mounts.2.target err_mount_under_home_file@mounts.0.target",
+	"form-H-cocoon-case-P-local":      "load err_mount_home_file_in_cocoon_dir_case@home_files.files.0 err_mount_reserved_plugin@plugins.enable",
+	"form-M-rc-V-V-same":              "pass warn_rc_hidden warn_volume_dup_workspace",
+	"form-skelf-cocoon-M-rc":          "pass warn_skel_in_volume warn_rc_hidden",
 }
