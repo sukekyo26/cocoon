@@ -61,14 +61,13 @@ func assertNoDevcontainer(t *testing.T, work string) {
 // TestGen_HomeFilePermission pins that a [home_files] file gen cannot create
 // for lack of permission stops gen before it writes .devcontainer/, naming the
 // entry and the directory that refuses it: the nearest one in HOME that gen
-// can see, or where it points when it is a symbolic link.
-//
-//nolint:paralleltest // setupPermissionGen uses t.Setenv + t.Chdir
+// can see, or HOME as written when HOME is a symbolic link.
 func TestGen_HomeFilePermission(t *testing.T) {
 	const hosts = ".config/gh/hosts.yml"
 	for _, tc := range []struct {
 		name, files, entry, lang string
 		index                    int
+		homeLink                 bool
 		setup                    func(t *testing.T, home string)
 		denied                   func(home string) string
 	}{
@@ -114,21 +113,9 @@ func TestGen_HomeFilePermission(t *testing.T) {
 			denied: func(home string) string { return filepath.Join(home, ".config") },
 		},
 		{
-			name: "symbolic link to a directory it cannot write", files: `".config/gh/hosts.yml"`, entry: hosts, lang: "en",
-			setup: func(t *testing.T, home string) {
-				t.Helper()
-				ro := filepath.Join(filepath.Dir(home), "ro")
-				mustDo(t, os.Mkdir(ro, 0o755))
-				chmodRestored(t, ro, 0o500)
-				mustDo(t, os.Symlink("../ro", filepath.Join(home, ".config")))
-			},
-			denied: func(home string) string {
-				ro, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(home), "ro"))
-				if err != nil {
-					return err.Error()
-				}
-				return ro
-			},
+			name: "HOME is a symbolic link", files: `".gitconfig"`, entry: ".gitconfig", lang: "en", homeLink: true,
+			setup:  func(t *testing.T, home string) { t.Helper(); chmodRestored(t, home, 0o500) },
+			denied: func(home string) string { return home },
 		},
 		{
 			name: "in Japanese", files: `".config/gh/hosts.yml"`, entry: hosts, lang: "ja",
@@ -145,6 +132,12 @@ func TestGen_HomeFilePermission(t *testing.T) {
 			mustDo(t, os.Mkdir(home, 0o755))
 			work := setupPermissionGen(t, minimalWorkspaceTOML+"\n[home_files]\nfiles = ["+tc.files+"]\n", home)
 			tc.setup(t, home)
+			if tc.homeLink {
+				link := filepath.Join(work, "homelink")
+				mustDo(t, os.Symlink("home", link))
+				t.Setenv("HOME", link)
+				home = link
+			}
 			_, _, err := runGenArgs(t)
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("gen: err = %v, want ErrFailure", err)
@@ -166,30 +159,76 @@ func TestGen_HomeFilePermission(t *testing.T) {
 	}
 }
 
-// TestGen_HomeFilePermission_OutsideHome pins that gen does not look above
-// HOME for the directory to name: with HOME missing below a directory it
-// cannot write, it keeps the raw error and does not say to chown that one.
-func TestGen_HomeFilePermission_OutsideHome(t *testing.T) {
-	ro := filepath.Join(t.TempDir(), "ro")
-	mustDo(t, os.Mkdir(ro, 0o755))
-	home := filepath.Join(ro, "home")
-	work := filepath.Dir(ro)
-	setupPermissionGen(t, minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".gitconfig\"]\n", filepath.Join(work, "x"))
-	t.Setenv("HOME", home)
-	chmodRestored(t, ro, 0o500)
-	_, _, err := runGenArgs(t)
-	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Fatalf("gen: err = %v, want ErrFailure", err)
+// TestGen_HostPermissionRawError pins that gen names no directory, and says
+// to chown none, where the one it would name is not one to change: above HOME
+// (HOME missing below a directory it cannot write, with or without a trailing
+// slash), a symbolic link on the way (its target may be anywhere), or past
+// ~/.cocoon/certs itself when that is a symbolic link. It keeps the raw error
+// and still writes no .devcontainer/.
+func TestGen_HostPermissionRawError(t *testing.T) {
+	const hosts = "\n[home_files]\nfiles = [\".config/gh/hosts.yml\"]\n"
+	for _, tc := range []struct {
+		name, toml string
+		// setup makes the host under root and returns HOME and the error.
+		setup func(t *testing.T, root string) (home, want string)
+	}{
+		{"HOME missing", "\n[home_files]\nfiles = [\".gitconfig\"]\n", func(t *testing.T, root string) (string, string) {
+			t.Helper()
+			ro := filepath.Join(root, "ro")
+			mustDo(t, os.Mkdir(ro, 0o755))
+			chmodRestored(t, ro, 0o500)
+			home := filepath.Join(ro, "home")
+			return home, "mkdir parent of " + filepath.Join(home, ".gitconfig") + ": mkdir " + home + ": permission denied"
+		}},
+		{"HOME missing, with a trailing slash", "\n[home_files]\nfiles = [\".gitconfig\"]\n", func(t *testing.T, root string) (string, string) {
+			t.Helper()
+			ro := filepath.Join(root, "ro")
+			mustDo(t, os.Mkdir(ro, 0o755))
+			chmodRestored(t, ro, 0o500)
+			home := filepath.Join(ro, "home")
+			return home + "/", "mkdir parent of " + filepath.Join(home, ".gitconfig") + ": mkdir " + home + ": permission denied"
+		}},
+		{"symbolic link on the way", hosts, func(t *testing.T, root string) (string, string) {
+			t.Helper()
+			home := filepath.Join(root, "home")
+			ro := filepath.Join(root, "ro")
+			mustDo(t, os.Mkdir(home, 0o755))
+			mustDo(t, os.Mkdir(ro, 0o755))
+			chmodRestored(t, ro, 0o500)
+			mustDo(t, os.Symlink("../ro", filepath.Join(home, ".config")))
+			gh := filepath.Join(home, ".config", "gh")
+			return home, "mkdir parent of " + filepath.Join(gh, "hosts.yml") + ": mkdir " + gh + ": permission denied"
+		}},
+		{"~/.cocoon/certs is a symbolic link", "\n[certificates]\nenable = true\n", func(t *testing.T, root string) (string, string) {
+			t.Helper()
+			home := filepath.Join(root, "home")
+			locked := filepath.Join(root, "locked")
+			mustDo(t, os.MkdirAll(filepath.Join(home, ".cocoon"), 0o755))
+			mustDo(t, os.MkdirAll(filepath.Join(locked, "certs"), 0o755))
+			chmodRestored(t, locked, 0o000)
+			certs := filepath.Join(home, ".cocoon", "certs")
+			mustDo(t, os.Symlink("../../locked/certs", certs))
+			return home, "fsx: stat " + certs + ": permission denied"
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			work := setupPermissionGen(t, minimalWorkspaceTOML+tc.toml, filepath.Join(root, "x"))
+			home, want := tc.setup(t, root)
+			t.Setenv("HOME", home)
+			_, _, err := runGenArgs(t)
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("gen: err = %v, want ErrFailure", err)
+			}
+			if err.Error() != want {
+				t.Errorf("gen: err = %q, want %q", err, want)
+			}
+			if strings.Contains(err.Error(), "sudo chown") {
+				t.Errorf("gen says to chown: %v", err)
+			}
+			assertNoDevcontainer(t, work)
+		})
 	}
-	p := filepath.Join(home, ".gitconfig")
-	want := "mkdir parent of " + p + ": mkdir " + home + ": permission denied"
-	if err.Error() != want {
-		t.Errorf("gen: err = %q, want %q", err, want)
-	}
-	if strings.Contains(err.Error(), "sudo chown") {
-		t.Errorf("gen says to chown a directory above HOME: %v", err)
-	}
-	assertNoDevcontainer(t, work)
 }
 
 // TestGen_CertsDirPermission pins that ~/.cocoon/certs gen cannot make for

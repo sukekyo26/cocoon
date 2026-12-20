@@ -92,9 +92,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   it says that an entry is a single file and that `[[mounts]]` shares a directory, and to
   delete it with `rmdir` only when it is an empty directory Docker made. For the path on the
   way, it says to make it a directory (or fix where its symbolic link points) or to fix the
-  entry. For a directory your user cannot write to or enter, it names it (where a symbolic
-  link points, for a link) and says to let your user write to and enter it, with
-  `sudo chown` if root owns it, or to fix the entry. `cocoon gen --check` still does not look
+  entry. For a directory your user cannot write to or enter, it names it and says to let
+  your user write to and enter it, with `sudo chown` if root owns it, or to fix the entry. `cocoon gen --check` still does not look
   at the host's `[home_files]` paths.
 - Fix `cocoon init`, `cocoon gen`, `cocoon lock` and the `cocoon plugin` commands saying
   to fix the permissions of `.cocoon` when `.cocoon` is a file, not a directory. They now

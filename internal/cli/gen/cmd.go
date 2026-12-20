@@ -344,24 +344,26 @@ func certsDirErr(home, dir string, err error) error {
 
 // deniedDir returns, when err is a permission error in making path under
 // home, the directory that refuses it: the nearest one above path, up to home,
-// that Lstat reaches, or where it points when it is a symbolic link.
-// LIMIT: ok is false above home (a HOME that is missing or cannot be entered)
-// and past a link it cannot resolve; the caller then keeps the raw error.
+// that Lstat reaches, when it is a directory or home itself.
+// LIMIT: ok is false, and the caller keeps the raw error, when path is there
+// (the error is past it), when that nearest one is a symbolic link (its target
+// may be outside home), above home (a HOME that is missing or cannot be
+// entered), and at the root.
 func deniedDir(home, path string, err error) (string, bool) {
 	if !errors.Is(err, fs.ErrPermission) {
 		return "", false
 	}
+	if _, lerr := os.Lstat(path); lerr == nil {
+		return "", false
+	}
 	home = filepath.Clean(home)
 	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
+		root := dir == filepath.Dir(dir)
 		info, lerr := os.Lstat(dir)
-		if lerr == nil {
-			if info.Mode()&fs.ModeSymlink == 0 {
-				return dir, true
-			}
-			target, rerr := filepath.EvalSymlinks(dir)
-			return target, rerr == nil
-		}
-		if dir == home || dir == filepath.Dir(dir) {
+		switch {
+		case lerr == nil:
+			return dir, !root && (dir == home || info.IsDir())
+		case dir == home || root:
 			return "", false
 		}
 	}
