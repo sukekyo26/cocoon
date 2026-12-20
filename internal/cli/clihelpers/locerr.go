@@ -21,7 +21,7 @@ import (
 // FailureWrap); they keep err113 happy (no literal fmt.Errorf at the call site)
 // and set every field for exhaustruct.
 type LocError struct {
-	sentinel error  // ErrUsage / ErrFailure — classification anchor for errors.Is
+	sentinel error  // ErrUsage / ErrFailure / ErrCanceled — classification anchor for errors.Is
 	key      string // i18n catalog key; "" means "render the cause only"
 	args     []any  // render-time args (data, not pre-formatted)
 	cause    error  // optional wrapped cause; may be nil
@@ -118,6 +118,12 @@ func UsageErr(key string, args ...any) error {
 // FailureErr builds an ErrFailure-classified LocError (exit code 1) with no cause.
 func FailureErr(key string, args ...any) error {
 	return &LocError{sentinel: ErrFailure, key: key, args: args, cause: nil}
+}
+
+// CanceledErr builds the ErrCanceled-classified LocError (exit code 130) of a
+// prompt the user aborted.
+func CanceledErr() error {
+	return &LocError{sentinel: ErrCanceled, key: "err_prompt_canceled", args: nil, cause: nil}
 }
 
 // UsageWrap wraps cause as an ErrUsage-classified LocError. key may be "" for a

@@ -120,7 +120,7 @@ func (huhPrompter) Run(groups []*huh.Group) error {
 	form := huh.NewForm(groups...)
 	if err := form.Run(); err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
-			return clihelpers.ErrCanceled
+			return clihelpers.CanceledErr()
 		}
 		return fmt.Errorf("plugin scaffold: prompt: %w", err)
 	}

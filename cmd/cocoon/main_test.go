@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 )
 
 func TestRunUsageErrorsExitTwo(t *testing.T) {
@@ -356,5 +358,24 @@ func TestRunFailureAfterValidInvocationExitsOne(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if got := run([]string{"gen"}, &stdout, &stderr); got != 1 {
 		t.Fatalf("exit code = %d, want 1 (stderr %q)", got, stderr.String())
+	}
+}
+
+// A canceled prompt exits 130 and says so in the user's language.
+func TestExitCodeCanceled(t *testing.T) {
+	for _, tc := range []struct{ lang, want string }{
+		{"en", "cocoon: canceled"},
+		{"ja", "cocoon: 中断しました"},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", tc.lang)
+			var stderr bytes.Buffer
+			if got := exitCode(clihelpers.CanceledErr(), &stderr); got != 130 {
+				t.Fatalf("exit code = %d, want 130", got)
+			}
+			if !strings.Contains(stderr.String(), tc.want) {
+				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), tc.want)
+			}
+		})
 	}
 }
