@@ -419,6 +419,19 @@ func extraCells() []mountCell {
 			c.homeFiles = []string{".Cocoon/x"}
 			c.plugin("px", "/home/${USERNAME}/.local")
 		}),
+		cell("form-skelf-rcx-M-rc-P-local", func(c *cellConfig) {
+			c.skel = [][2]string{{"skelsrc/f", ".bashrc/x"}}
+			c.mounts = []string{"/home/${USERNAME}/.bashrc"}
+			c.plugin("px", "/home/${USERNAME}/.local")
+		}),
+		cell("form-H-case-skelf-H", func(c *cellConfig) {
+			c.homeFiles = []string{".Foo", ".foo"}
+			c.skel = [][2]string{{"skelsrc/f", ".Foo"}}
+		}),
+		cell("form-skelf-skelf-in-V-same", func(c *cellConfig) {
+			c.skel = [][2]string{{"skelsrc/f", ".a"}, {"skelsrc/g", ".a/b"}}
+			c.volumes["subj"] = "/home/${USERNAME}/.a/b"
+		}),
 		cell("form-M-rc-V-V-same", func(c *cellConfig) {
 			c.mounts = []string{"/home/${USERNAME}/.bashrc"}
 			c.volumes["va"] = "/home/${USERNAME}/.vv"
@@ -948,28 +961,33 @@ var mountPlaceWant = map[string]string{
 	"skeld-imgsync-in":                "load err_skel_in_image_sync@container.skel.0.target",
 	"form-H-M-under-M-M-same":         "load err_mount_same_target@mounts.2.target err_mount_under_home_file@mounts.0.target",
 	"form-H-cocoon-case-P-local":      "load err_mount_home_file_in_cocoon_dir_case@home_files.files.0 err_mount_reserved_plugin@plugins.enable",
-	"form-M-rc-V-V-same":              "pass warn_rc_hidden warn_volume_dup_workspace",
-	"form-skelf-cocoon-M-rc":          "pass warn_skel_in_volume warn_rc_hidden",
-	"V-skdf-same":                     "generate err_volume_on_image_file@volumes.subj",
-	"M-skdf-same":                     "generate err_mount_skel_dir_overlap@mounts.0.target",
-	"H-skdf-same":                     "generate err_mount_skel_dir_overlap@home_files.files.0",
-	"P-skdf-same":                     "load err_pval_volume_pattern@install.volumes.0",
-	"W-skdf-same":                     "generate err_mount_skel_dir_overlap@workspace.dir",
-	"V-skdf-in":                       "generate err_mount_inside_image_file@volumes.subj",
-	"M-skdf-in":                       "generate err_mount_inside_image_file@mounts.0.target",
-	"H-skdf-in":                       "generate err_mount_inside_image_file@home_files.files.0",
-	"P-skdf-in":                       "load err_pval_volume_pattern@install.volumes.0",
-	"W-skdf-in":                       "generate err_mount_inside_image_file@workspace.dir",
-	"V-skdf-up":                       "pass warn_skel_in_volume",
-	"M-skdf-up":                       "load err_mount_skel_hidden@container.skel.0.target",
-	"H-skdf-up":                       "load err_mount_skel_hidden@container.skel.0.target",
-	"P-skdf-up":                       "pass warn_skel_in_volume",
-	"W-skdf-up":                       "load err_mount_skel_hidden@container.skel.0.target",
-	"skellink-inner2-M-in":            "generate err_mount_skel_dir_overlap@mounts.0.target",
-	"skelf-skeldir2-inner2-first":     "generate err_skel_file_on_dir@container.skel.0.target",
-	"skelf-skeldir2-inner2-after":     "generate err_skel_file_on_dir@container.skel.1.target",
-	"skelf-local-state":               "pass",
-	"skeld-zshrc-bash":                "pass",
-	"skelf-zshrc-in-bash":             "pass",
-	"skeld-profile-preuser":           "generate err_skel_dir_on_image_file@container.skel.0.target",
+	"form-skelf-rcx-M-rc-P-local": "load err_mount_skel_hidden@container.skel.0.target " +
+		"err_skel_inside_image_file@container.skel.0.target err_mount_reserved_plugin@plugins.enable",
+	"form-H-case-skelf-H": "load err_mount_home_file_case_same@home_files.files.1 err_mount_skel_hidden@container.skel.0.target",
+	"form-skelf-skelf-in-V-same": "generate err_mount_inside_image_file@volumes.subj err_volume_on_image_file@volumes.subj " +
+		"err_skel_inside_image_file@container.skel.1.target",
+	"form-M-rc-V-V-same":          "pass warn_rc_hidden warn_volume_dup_workspace",
+	"form-skelf-cocoon-M-rc":      "pass warn_skel_in_volume warn_rc_hidden",
+	"V-skdf-same":                 "generate err_volume_on_image_file@volumes.subj",
+	"M-skdf-same":                 "generate err_mount_skel_dir_overlap@mounts.0.target",
+	"H-skdf-same":                 "generate err_mount_skel_dir_overlap@home_files.files.0",
+	"P-skdf-same":                 "load err_pval_volume_pattern@install.volumes.0",
+	"W-skdf-same":                 "generate err_mount_skel_dir_overlap@workspace.dir",
+	"V-skdf-in":                   "generate err_mount_inside_image_file@volumes.subj",
+	"M-skdf-in":                   "generate err_mount_inside_image_file@mounts.0.target",
+	"H-skdf-in":                   "generate err_mount_inside_image_file@home_files.files.0",
+	"P-skdf-in":                   "load err_pval_volume_pattern@install.volumes.0",
+	"W-skdf-in":                   "generate err_mount_inside_image_file@workspace.dir",
+	"V-skdf-up":                   "pass warn_skel_in_volume",
+	"M-skdf-up":                   "load err_mount_skel_hidden@container.skel.0.target",
+	"H-skdf-up":                   "load err_mount_skel_hidden@container.skel.0.target",
+	"P-skdf-up":                   "pass warn_skel_in_volume",
+	"W-skdf-up":                   "load err_mount_skel_hidden@container.skel.0.target",
+	"skellink-inner2-M-in":        "generate err_mount_skel_dir_overlap@mounts.0.target",
+	"skelf-skeldir2-inner2-first": "generate err_skel_file_on_dir@container.skel.0.target",
+	"skelf-skeldir2-inner2-after": "generate err_skel_file_on_dir@container.skel.1.target",
+	"skelf-local-state":           "pass",
+	"skeld-zshrc-bash":            "pass",
+	"skelf-zshrc-in-bash":         "pass",
+	"skeld-profile-preuser":       "generate err_skel_dir_on_image_file@container.skel.0.target",
 }
