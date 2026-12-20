@@ -69,7 +69,9 @@ func placeError(
 	written := writtenTarget(ctx, v)
 	for _, f := range files {
 		if v.target == f.target && !excepted(ruleOnFile, v.kind, f.kind) {
-			return onFileError(v, written, f, home)
+			if e := onFileError(v, written, f, home); e != nil {
+				return e
+			}
 		}
 	}
 	if reservedBroken(v, entries, ctx.ContainerPath(imageSyncPath)) {
