@@ -16,13 +16,13 @@ func TestRunUsageErrorsExitTwo(t *testing.T) {
 		wantCode   int
 		wantStderr string
 	}{
-		{[]string{"gen", "--nope"}, 2, "unknown flag: --nope"},
-		{[]string{"gen", "workspace", "--nope"}, 2, "unknown flag: --nope"},
-		{[]string{"-z"}, 2, "unknown shorthand flag: 'z' in -z"},
-		{[]string{"init", "--dir"}, 2, "flag needs an argument: --dir"},
-		{[]string{"plugin", "scaffold", "--name"}, 2, "flag needs an argument: --name"},
-		{[]string{"lock", "--check=maybe"}, 2, `invalid argument "maybe" for "--check" flag`},
-		{[]string{"completion", "bash", "--nope"}, 2, "unknown flag: --nope"},
+		{[]string{"gen", "--nope"}, 2, "--nope"},
+		{[]string{"gen", "workspace", "--nope"}, 2, "--nope"},
+		{[]string{"-z"}, 2, "-z"},
+		{[]string{"init", "--dir"}, 2, "--dir"},
+		{[]string{"plugin", "scaffold", "--name"}, 2, "--name"},
+		{[]string{"lock", "--check=maybe"}, 2, `"maybe"`},
+		{[]string{"completion", "bash", "--nope"}, 2, "--nope"},
 		{[]string{"lock", "x"}, 2, "`cocoon lock`"},
 		{[]string{"gen", "nope"}, 2, "`cocoon gen`"},
 		{[]string{"plugin", "show"}, 2, "`cocoon plugin show`"},
@@ -135,6 +135,133 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 			}
 			if stdout.Len() != 0 {
 				t.Errorf("%s %v: stdout = %q, want nothing (no help beside the error)", lang, tc.args, stdout.String())
+			}
+		}
+	}
+}
+
+// A flag error is told in the user's language, naming the flag as typed, with
+// exit code 2 and none of pflag's English.
+//
+//nolint:paralleltest // t.Setenv selects the message language.
+func TestRunFlagErrorsInBothLanguages(t *testing.T) {
+	cases := []struct {
+		args   []string
+		wantEN string
+		wantJA string
+	}{
+		{
+			[]string{"lock", "--nope"},
+			"unknown flag --nope for `cocoon lock` (see `cocoon lock --help`)",
+			"`cocoon lock` に --nope というフラグはありません（一覧は `cocoon lock --help`）",
+		},
+		{
+			[]string{"lock", "-x"},
+			"unknown flag -x for `cocoon lock` (see `cocoon lock --help`)",
+			"`cocoon lock` に -x というフラグはありません（一覧は `cocoon lock --help`）",
+		},
+		{
+			[]string{"lock", "-hx"},
+			"unknown flag -x for `cocoon lock` (see `cocoon lock --help`)",
+			"`cocoon lock` に -x というフラグはありません（一覧は `cocoon lock --help`）",
+		},
+		{
+			[]string{"lock", "-xh"},
+			"unknown flag -x in -xh for `cocoon lock` (after one dash, each letter is a flag of its own; write a long flag with two dashes, as --name; see `cocoon lock --help`)",
+			"`cocoon lock` に -x というフラグはありません（-xh の先頭。- 1 本の後ろは 1 文字ずつのフラグです。長い名前は --名前 と書きます。一覧は `cocoon lock --help`）",
+		},
+		{
+			[]string{"lock", "-check"},
+			"unknown flag -c in -check for `cocoon lock` (after one dash, each letter is a flag of its own; write a long flag with two dashes, as --name; see `cocoon lock --help`)",
+			"`cocoon lock` に -c というフラグはありません（-check の先頭。- 1 本の後ろは 1 文字ずつのフラグです。長い名前は --名前 と書きます。一覧は `cocoon lock --help`）",
+		},
+		{
+			[]string{"lock", "-help"},
+			"unknown flag -e in -elp for `cocoon lock` (after one dash, each letter is a flag of its own; write a long flag with two dashes, as --name; see `cocoon lock --help`)",
+			"`cocoon lock` に -e というフラグはありません（-elp の先頭。- 1 本の後ろは 1 文字ずつのフラグです。長い名前は --名前 と書きます。一覧は `cocoon lock --help`）",
+		},
+		{
+			[]string{"lock", "-h="},
+			"unknown flag -= for `cocoon lock` (see `cocoon lock --help`)",
+			"`cocoon lock` に -= というフラグはありません（一覧は `cocoon lock --help`）",
+		},
+		{
+			[]string{"--nope", "lock"},
+			"unknown flag --nope for `cocoon` (see `cocoon --help`)",
+			"`cocoon` に --nope というフラグはありません（一覧は `cocoon --help`）",
+		},
+		{
+			[]string{"help", "--nope"},
+			"unknown flag --nope for `cocoon help` (see `cocoon help --help`)",
+			"`cocoon help` に --nope というフラグはありません（一覧は `cocoon help --help`）",
+		},
+		{
+			[]string{"lock", "help", "--nope"},
+			"unknown flag --nope for `cocoon lock help` (see `cocoon lock help --help`)",
+			"`cocoon lock help` に --nope というフラグはありません（一覧は `cocoon lock help --help`）",
+		},
+		{
+			[]string{"init", "--dir"},
+			"--dir of `cocoon init` needs a value (write --dir=<value>)",
+			"`cocoon init` の --dir には値が要ります（--dir=<値> と書きます）",
+		},
+		{
+			[]string{"gen", "workspace", "--folder"},
+			"--folder of `cocoon gen workspace` needs a value (write --folder=<value>)",
+			"`cocoon gen workspace` の --folder には値が要ります（--folder=<値> と書きます）",
+		},
+		{
+			[]string{"lock", "--check=maybe"},
+			"--check of `cocoon lock` takes true or false, not \"maybe\" (--check alone means true)",
+			"`cocoon lock` の --check に \"maybe\" は使えません。true か false を書きます（--check だけなら true）",
+		},
+		{
+			[]string{"lock", "--check="},
+			"--check of `cocoon lock` takes true or false, not \"\" (--check alone means true)",
+			"`cocoon lock` の --check に \"\" は使えません。true か false を書きます（--check だけなら true）",
+		},
+		{
+			[]string{"lock", "-h=maybe"},
+			"--help of `cocoon lock` takes true or false, not \"maybe\" (--help alone means true)",
+			"`cocoon lock` の --help に \"maybe\" は使えません。true か false を書きます（--help だけなら true）",
+		},
+		{
+			[]string{"--version=no"},
+			"--version of `cocoon` takes true or false, not \"no\" (--version alone means true)",
+			"`cocoon` の --version に \"no\" は使えません。true か false を書きます（--version だけなら true）",
+		},
+		{
+			[]string{"completion", "bash", "--no-descriptions=maybe"},
+			"--no-descriptions of `cocoon completion bash` takes true or false, not \"maybe\" (--no-descriptions alone means true)",
+			"`cocoon completion bash` の --no-descriptions に \"maybe\" は使えません。true か false を書きます（--no-descriptions だけなら true）",
+		},
+		{
+			[]string{"lock", "---x"},
+			"bad flag syntax \"---x\" for `cocoon lock` (write --name, or one letter after -)",
+			"`cocoon lock` に渡した \"---x\" はフラグの形になっていません（--名前 か、- の後に 1 文字で書きます）",
+		},
+		{
+			[]string{"lock", "--=x"},
+			"bad flag syntax \"--=x\" for `cocoon lock` (write --name, or one letter after -)",
+			"`cocoon lock` に渡した \"--=x\" はフラグの形になっていません（--名前 か、- の後に 1 文字で書きます）",
+		},
+	}
+	for _, lang := range []string{"en", "ja"} {
+		t.Setenv("WORKSPACE_LANG", lang)
+		for _, tc := range cases {
+			want := tc.wantEN
+			if lang == "ja" {
+				want = tc.wantJA
+			}
+			var stdout, stderr bytes.Buffer
+			if got := run(tc.args, &stdout, &stderr); got != 2 {
+				t.Errorf("%s %v: exit code = %d, want 2", lang, tc.args, got)
+			}
+			if got := strings.TrimSpace(stderr.String()); got != "cocoon: "+want {
+				t.Errorf("%s %v: stderr = %q, want %q", lang, tc.args, got, "cocoon: "+want)
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("%s %v: stdout = %q, want nothing", lang, tc.args, stdout.String())
 			}
 		}
 	}
