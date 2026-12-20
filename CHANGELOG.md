@@ -119,6 +119,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   share `~/.cocoon/.shellrc` with the container, use `[[mounts]]`. An entry that differs
   only in letter case (`.Cocoon/certs`, `.COCOON`) stops too, on every host: where the
   file system ignores case (the macOS default), it is `~/.cocoon` or inside it.
+- Fix `cocoon gen` writing `.devcontainer/` inside `.cocoon/` when run from
+  `<root>/.cocoon` entered in other letter case (`cd .COCOON`) on a host whose file
+  system ignores case (the macOS default). It took `.COCOON` for the project root, so it
+  also named the Compose project `cocoon` and did not read the plugins in
+  `<root>/.cocoon/plugins/`. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`,
+  `cocoon lock`, `cocoon lock --check`, `cocoon init` and the `cocoon plugin` commands
+  now work there as they do from `.cocoon`, wherever the two spellings name one
+  directory (such as through a symbolic link on Linux). The search for the config file
+  also stops at your home directory reached in other letter case.
 
 ## [0.21.1] - 2026-12-18
 

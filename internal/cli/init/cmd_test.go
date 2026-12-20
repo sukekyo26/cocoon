@@ -12,6 +12,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx/fsxtest"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -73,21 +74,22 @@ func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
 	}
 }
 
-// TestRunInit_NextStepsFromDotCocoon pins that init run inside .cocoon/ names
-// the manage.sh that `cocoon gen` writes under the project root.
+// TestRunInit_NextStepsFromDotCocoon pins that init run inside .cocoon/ (also
+// spelled .COCOON, where the file system says it is .cocoon) names the
+// manage.sh that `cocoon gen` writes under the project root.
 func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
-	for _, lang := range []string{"en", "ja"} {
-		t.Run(lang, func(t *testing.T) {
-			t.Setenv("WORKSPACE_LANG", lang)
+	for _, tc := range []struct{ lang, dot string }{{"en", ".cocoon"}, {"ja", ".cocoon"}, {"en", ".COCOON"}, {"ja", ".COCOON"}} {
+		t.Run(tc.lang+" "+tc.dot, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", tc.lang)
 			root, err := filepath.EvalSymlinks(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
-			dot := filepath.Join(root, ".cocoon")
-			if err := os.Mkdir(dot, 0o755); err != nil {
+			if err := os.Mkdir(filepath.Join(root, ".cocoon"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			t.Chdir(dot)
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
+			t.Chdir(filepath.Join(root, tc.dot))
 
 			var stdout strings.Builder
 			cmd := NewCommand(&stdout, io.Discard)
@@ -1078,6 +1080,10 @@ func TestRunInit_ConfigTable(t *testing.T) {
 		{name: "in .cocoon: root workspace force", seed: []string{rw}, cwd: ".cocoon", force: true, want: want{write: rw}},
 		{name: "in .cocoon: dot cocoon force", seed: []string{dc}, cwd: ".cocoon", force: true, want: want{write: dc}},
 		{name: "in .cocoon: both force", seed: []string{rc, dc}, cwd: ".cocoon", force: true, want: want{two: true}},
+		{name: "in .COCOON: none", cwd: ".COCOON", want: want{write: dc}},
+		{name: "in .COCOON: root cocoon", seed: []string{rc}, cwd: ".COCOON", want: want{exists: rc}},
+		{name: "in .COCOON: root cocoon force", seed: []string{rc}, cwd: ".COCOON", force: true, want: want{write: rc}},
+		{name: "in .COCOON: both force", seed: []string{rc, dc}, cwd: ".COCOON", force: true, want: want{two: true}},
 		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{write: rc}},
 		{name: "in .cocoon: dot cocoon is a directory", seed: []string{dc + "/"}, cwd: ".cocoon", force: true, want: want{notFile: dc}},
 		{name: "root cocoon is a directory", seed: []string{rc + "/"}, force: true, want: want{notFile: rc}},
@@ -1089,6 +1095,7 @@ func TestRunInit_ConfigTable(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil {
 				t.Fatal(err)
 			}
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
 			seeded := map[string]bool{}
 			for _, s := range tc.seed {
 				if strings.HasSuffix(s, "/") {

@@ -9,13 +9,15 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx/fsxtest"
 )
 
 // TestPluginList_DotCocoonConfigReadsRootLayer pins that with the config in
 // <root>/.cocoon/, the project layer is <root>/.cocoon/plugins (not
-// <root>/.cocoon/.cocoon/plugins), from <root> and from inside .cocoon/.
+// <root>/.cocoon/.cocoon/plugins), from <root>, from inside .cocoon/ and from
+// .COCOON where the file system says it is .cocoon.
 func TestPluginList_DotCocoonConfigReadsRootLayer(t *testing.T) {
-	for _, cwd := range []string{".", ".cocoon"} {
+	for _, cwd := range []string{".", ".cocoon", ".COCOON"} {
 		t.Run(cwd, func(t *testing.T) {
 			withIsolatedHome(t)
 			root := t.TempDir()
@@ -24,6 +26,7 @@ func TestPluginList_DotCocoonConfigReadsRootLayer(t *testing.T) {
 				t.Fatal(err)
 			}
 			seedWorkspace(t, filepath.Join(root, ".cocoon"), "[plugins]\nenable = []\n")
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
 			toml := "[metadata]\nname = \"uv (project)\"\ndescription = \"x\"\ndefault = false\n\n[install]\nrequires_root = false\n\n[version]\nversion_capable = false\n"
 			if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(toml), 0o600); err != nil {
 				t.Fatal(err)
