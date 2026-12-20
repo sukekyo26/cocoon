@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -220,19 +221,17 @@ func TestPluginE2EDetect(t *testing.T) {
 	}
 	// Each listed file, the generator directory's files, and a renamed one
 	// (git diff lists only its new name).
-	dir := []string{"plugins.go", "dockerfile.go", "install.go"}
-	for _, p := range generatorFiles(t) {
-		cases = append(cases, detectCase{
+	paths := generatorFiles(t)
+	for _, f := range []string{"plugins.go", "dockerfile.go", "install.go"} {
+		paths = append(paths, "internal/generate/dockerfile/"+f)
+	}
+	generated := make([]detectCase, 0, len(paths))
+	for _, p := range paths {
+		generated = append(generated, detectCase{
 			name: p + " builds the representatives", event: "pull_request", changed: []string{p}, want: generatorReps,
 		})
 	}
-	for _, f := range dir {
-		p := "internal/generate/dockerfile/" + f
-		cases = append(cases, detectCase{
-			name: p + " builds the representatives", event: "pull_request", changed: []string{p}, want: generatorReps,
-		})
-	}
-	for _, tc := range cases {
+	for _, tc := range slices.Concat(cases, generated) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			tree := tc.tree
