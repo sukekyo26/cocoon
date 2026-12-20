@@ -70,13 +70,22 @@ adheres to [Semantic Versioning](https://semver.org/).
   nothing, names the path and says to remove it and run `cocoon gen`, with the same
   message as `cocoon gen --check`.
 - Fix `cocoon gen workspace`, `cocoon plugin scaffold`, `cocoon init`, and `cocoon gen` for
-  `[home_files]` and `~/.cocoon/certs`, stopping with a raw rename, mkdir, lstat or read
-  error, at times after writing some files, when a directory is where they write a file
-  or a file is where they make a directory. They now write nothing, name the path and
-  say to remove it and run the command again. `cocoon init` no longer ends with exit
-  code 0 without saving the sudo password you typed when `.devcontainer/.env.local` is
-  a directory. `cocoon gen --check` still does not look at `[home_files]` or
-  `~/.cocoon/certs`.
+  `~/.cocoon/certs`, stopping with a raw rename, mkdir, lstat or read error, at times after
+  writing some files, when a directory is where they write a file or a file is where they
+  make a directory. They now write nothing, name the path and say to remove it and run the
+  command again. `cocoon init` no longer ends with exit code 0 without saving the sudo
+  password you typed when `.devcontainer/.env.local` is a directory. `cocoon gen --check`
+  still does not look at the host's `[home_files]` paths or `~/.cocoon/certs`.
+- Fix `cocoon gen` writing `.devcontainer/`, then telling you to remove a directory that
+  `[home_files]` lists, such as `~/.ssh`, with `rm -rf`, and stopping with a raw
+  `lstat … not a directory` error after writing `.devcontainer/` when something other than
+  a directory is on the way to an entry (a file `~/.gitconfig` for `.gitconfig/x`). It now
+  stops before writing anything and names the entry, as `home_files.files.0`. For a
+  directory, it says that an entry is a single file and that `[[mounts]]` shares a
+  directory, and to delete it with `rmdir` only when it is an empty directory Docker made.
+  For the path on the way, it says to make it a directory (or fix where its symbolic link
+  points) or to fix the entry. `cocoon gen --check` still does not look at the host's
+  `[home_files]` paths.
 - Fix `cocoon init`, `cocoon gen`, `cocoon lock` and the `cocoon plugin` commands saying
   to fix the permissions of `.cocoon` when `.cocoon` is a file, not a directory. They now
   name it, say that it is not a directory, and say to remove or rename it.

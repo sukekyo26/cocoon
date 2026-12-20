@@ -426,17 +426,18 @@ func TestGenCheck_Output(t *testing.T) {
 
 // TestGen_HostTargetBlockedFailsBeforeWriting pins that where gen cannot make
 // ~/.cocoon/certs or a [home_files] file, it fails (exit code 1) before it
-// writes anything, naming the path and saying to remove it, while gen --check,
-// which compares .devcontainer/ and not the host, still passes.
+// writes anything, naming the path; it says to remove ~/.cocoon/certs, cocoon's
+// own, but not a [home_files] path, the user's. gen --check, which compares
+// .devcontainer/ and not the host, still passes.
 //
 //nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
 func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
 	for _, tc := range []struct {
-		name, rel, want string
-		file            bool
+		name, rel, entry, want string
+		file                   bool
 	}{
-		{"file at ~/.cocoon/certs", ".cocoon/certs", " is not a directory, but `cocoon gen` makes a directory there", true},
-		{"directory at a [home_files] file", ".gitconfig", " is a directory where `cocoon gen` writes a file", false},
+		{"file at ~/.cocoon/certs", ".cocoon/certs", "", " is not a directory, but `cocoon gen` makes a directory there", true},
+		{"directory at a [home_files] file", ".gitconfig", "home_files.files.0: ", " is a directory, but a [home_files] entry is a single file", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			work := setupGenCheck(t, checkWorkspaceTOML)
@@ -452,8 +453,15 @@ func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 				t.Fatalf("gen: err = %v, want ErrFailure", err)
 			}
-			if !strings.HasPrefix(err.Error(), p+tc.want) || !strings.Contains(err.Error(), "remove it") {
-				t.Errorf("gen: error does not name %s and say to remove it: %v", p, err)
+			prefix := p + tc.want
+			if tc.entry != "" {
+				prefix = filepath.Join(work, "workspace.toml") + ": " + tc.entry + prefix
+			}
+			if !strings.HasPrefix(err.Error(), prefix) {
+				t.Errorf("gen: err = %q, want it to start with %q", err.Error(), prefix)
+			}
+			if removeIt := strings.Contains(err.Error(), "remove it"); removeIt != (tc.entry == "") {
+				t.Errorf("gen: says to remove it = %v, want %v: %v", removeIt, tc.entry == "", err)
 			}
 			if after := snapshot(t, work); !maps.Equal(after, before) {
 				t.Errorf("gen wrote before failing:\n%v\nhad:\n%v", after, before)
@@ -484,7 +492,7 @@ func TestGen_HomeFileMadeByGenFails(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("gen: err = %v, want ErrFailure", err)
 	}
-	want := filepath.Join(home, ".foo", "certs") + " is a directory where `cocoon gen` writes a file; remove it, then run `cocoon gen`"
+	want := homeFileIsDirEN(filepath.Join(work, "workspace.toml"), 0, filepath.Join(home, ".foo", "certs"))
 	if err.Error() != want {
 		t.Errorf("gen: err = %q, want %q", err.Error(), want)
 	}
