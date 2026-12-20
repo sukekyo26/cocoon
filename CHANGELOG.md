@@ -107,7 +107,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   certificates, with or without `[certificates]`. This also stops entries such as
   `.cocoon/certs/x`, `.cocoon/plugins/foo` and `.cocoon/.shellrc`, which `cocoon gen` used
   to accept by creating an empty file there: remove them from `[home_files]`, and to
-  share `~/.cocoon/.shellrc` with the container, use `[[mounts]]`.
+  share `~/.cocoon/.shellrc` with the container, use `[[mounts]]`. An entry that differs
+  only in letter case (`.Cocoon/certs`, `.COCOON`) stops too, on every host: where the
+  file system ignores case (the macOS default), it is `~/.cocoon` or inside it.
 
 ## [0.21.1] - 2026-12-18
 
