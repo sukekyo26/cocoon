@@ -110,7 +110,10 @@ cocoon の主要な変更を記録します。フォーマットは
   `[home_files]` の項の下の `[[mounts]]` の target・`[volumes]` の値・作業ディレクトリも
   同じ。ホストの `~/.foo` がディレクトリへの symlink で、今まで `cocoon gen` が通っていた
   `files = [".foo", ".foo/bar"]` も止まる。`.foo` だけを書くか、ディレクトリを
-  `[[mounts]]` で共有する。
+  `[[mounts]]` で共有する。大文字・小文字だけが違う項（`.foo` と `.FOO`、`.FOO/bar` と
+  `.foo/BAR`）や、大文字・小文字を変えると別の項の下になる項（`.foo` と `.FOO/bar`）も、
+  大文字と小文字を区別しないファイルシステム（macOS の既定）では 1 つのファイルか、一方がも
+  う一方の中になるので、どのホストでも止まる。
 - `[certificates]` を有効にして `[home_files]` に `.cocoon/certs` を書くと、`cocoon gen` が
   証明書のディレクトリ `~/.cocoon/certs` を消せと言っていたのを修正。そのディレクトリが
   まだ無いときは、`.devcontainer/` とそのディレクトリを書いた後で言っていた。`cocoon gen`・
@@ -142,6 +145,22 @@ cocoon の主要な変更を記録します。フォーマットは
   出していたのを修正。下の層（組み込み、project のプラグインなら user も）にある同じ id の
   プラグインを置き換えるときだけ出す。user のプラグインで `cocoon.lock` がマシンごとに変わり
   うることを知らせる文も、自作プラグインを上書きと呼ばなくなった。
+- `cocoon gen` が、イメージの build かコンテナの起動を止めるマウントや、イメージの写しの
+  置き場の中のマウントを通していたのを修正。`~/.image-sync` の中の `[[mounts]]` の target・
+  `[home_files]` の項・作業ディレクトリ、コンテナの中のファイル（シェルの rc ファイル、
+  `/etc/skel` がどのホームにも置く `~/.bashrc`・`~/.profile`・`~/.bash_logout`、
+  `/var/run/docker.sock`）の中のマウント、rc ファイルや `/etc/skel` が置くファイルの場所の
+  `[volumes]` の値・プラグインの volume・作業ディレクトリで、`cocoon gen`・
+  `cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が何も
+  書く前に止まる。`[[container.skel]]` の source を読む `cocoon gen` と `cocoon gen --check`
+  は、ファイルの `[[container.skel]]` の target と、`[[container.skel]]` のディレクトリが
+  置くファイルでも同じく、その中のマウントと、その場所の `[volumes]` の値・プラグインの
+  volume で止まる。rc ファイルや `/etc/skel` が置くファイルの場所の `[[mounts]]` の target・
+  `[home_files]` の項は、ホストのファイルがイメージのファイルの代わりになるので今まで
+  どおり通る。5 つのコマンドは、`[[container.skel]]` のファイルを隠すバインドでも
+  止まる（今までは `cocoon gen` と `cocoon gen --check` だけ）。シェルの rc ファイルの場所の
+  `[volumes]` の値の誤りは、コンテナの起動でなくイメージの build が止まると言うように
+  なった。
 
 ## [0.21.1] - 2026-12-18
 

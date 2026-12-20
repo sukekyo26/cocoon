@@ -117,7 +117,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   `[volumes]` value or the workspace under a `[home_files]` entry, which
   `docker compose up` could not mount. This stops `files = [".foo", ".foo/bar"]` also
   where the host's `~/.foo` is a symbolic link to a directory, which `cocoon gen` used
-  to accept: list only `.foo`, or share the directory with `[[mounts]]`.
+  to accept: list only `.foo`, or share the directory with `[[mounts]]`. An entry that
+  differs from another only in letter case (`.foo` and `.FOO`, `.FOO/bar` and `.foo/BAR`),
+  or that is under another in other letter case (`.foo` and `.FOO/bar`), stops too, on
+  every host: where the file system ignores case (the macOS default), they are one file,
+  or one is inside the other.
 - Fix `cocoon gen` telling you to remove `~/.cocoon/certs`, the directory of your
   certificates, when `[certificates]` is enabled and `[home_files]` lists `.cocoon/certs`;
   when that directory did not exist yet, it said so only after writing `.devcontainer/`
@@ -151,6 +155,22 @@ adheres to [Semantic Versioning](https://semver.org/).
   it: a built-in plugin, or, for a project plugin, a user plugin. The note that a user plugin
   can make `cocoon.lock` differ by machine no longer calls a plugin of your own an override
   either.
+- Fix `cocoon gen` accepting mounts that stop the image build or the container start, or
+  that sit among the image snapshots. `cocoon gen`, `cocoon gen --check`,
+  `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` now stop before writing
+  anything on a `[[mounts]]` target, a `[home_files]` entry or the workspace inside
+  `~/.image-sync`; on any mount inside a file in the container (the shell's rc file, the
+  `~/.bashrc`, `~/.profile` and `~/.bash_logout` that `/etc/skel` gives every home, and
+  `/var/run/docker.sock`); and on a `[volumes]` value, a plugin's volume or the workspace
+  at the rc file or a file `/etc/skel` gives. `cocoon gen` and `cocoon gen --check`, which
+  read the `[[container.skel]]` sources, stop the same way at a `[[container.skel]]`
+  target that is a file and at a file a `[[container.skel]]` directory puts: on a mount
+  inside it, and on a `[volumes]` value or a plugin's volume at it. A `[[mounts]]` target
+  or a `[home_files]` entry at the rc file or a file `/etc/skel` gives still passes, as
+  its host file takes the place of the image's. The five commands also stop on a bind that
+  hides a `[[container.skel]]` file, which only `cocoon gen` and `cocoon gen --check`
+  stopped on, and the error for a `[volumes]` value at the shell's rc file now says that
+  the image build stops, not the container start.
 
 ## [0.21.1] - 2026-12-18
 
