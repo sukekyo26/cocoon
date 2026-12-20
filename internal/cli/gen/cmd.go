@@ -185,7 +185,7 @@ func checkGen(
 		path := filepath.Join(outDir, filepath.FromSlash(sudoGitignoreRel))
 		has, hasErr := fsx.HasGitignoreEntry(path, generate.SudoPasswordSecretFile)
 		switch {
-		case errors.Is(hasErr, fs.ErrNotExist):
+		case fsx.Is(hasErr, fsx.KindMissing, fsx.KindBrokenLink):
 			diffs = append(diffs, generatecli.Difference{Path: path, Kind: generatecli.DiffMissing})
 		case hasErr != nil:
 			return clihelpers.FailureWrap(hasErr, "")

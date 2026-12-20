@@ -133,6 +133,11 @@ func TestCheck(t *testing.T) {
 			target: readFile, kind: fsx.KindLinkThroughFile, at: "l", link: "<r>/f",
 		},
 		{
+			name:   "link through a file",
+			shape:  func(f *fx) string { f.file("f"); return f.link("f/x", "l") },
+			target: readFile, kind: fsx.KindLinkThroughFile, link: "f/x",
+		},
+		{
 			name: "broken link for a dir", shape: func(f *fx) string { return f.link("none", "l") },
 			target: makeDir, kind: fsx.KindBrokenLink, link: "none", op: fsx.OpMkdir,
 		},
@@ -150,6 +155,11 @@ func TestCheck(t *testing.T) {
 		{
 			name: "directory not entered", perm: true, shape: func(f *fx) string { f.closed("d", 0o600); return f.p("d", "x") },
 			target: readFile, kind: fsx.KindUnsearchable, at: "d",
+		},
+		{
+			name: "directory not entered past a link", perm: true,
+			shape:  func(f *fx) string { f.dir("c/d"); f.closed("c", 0o600); return f.link("c/d", "l") },
+			target: makeDir, kind: fsx.KindUnsearchable, at: "c",
 		},
 		{
 			name: "too long", shape: func(f *fx) string { return f.p(strings.Repeat("a", 256)) },

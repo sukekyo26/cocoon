@@ -162,9 +162,8 @@ func TestGen_HomeFilePermission(t *testing.T) {
 // TestGen_HostPermissionRawError pins that gen names no directory, and says
 // to chown none, where the one it would name is not one to change: above HOME
 // (HOME missing below a directory it cannot write, with or without a trailing
-// slash), a symbolic link on the way (its target may be anywhere), or past
-// ~/.cocoon/certs itself when that is a symbolic link. It keeps the raw error
-// and still writes no .devcontainer/.
+// slash), or a symbolic link on the way (its target may be anywhere). It
+// keeps the raw error and still writes no .devcontainer/.
 func TestGen_HostPermissionRawError(t *testing.T) {
 	const hosts = "\n[home_files]\nfiles = [\".config/gh/hosts.yml\"]\n"
 	for _, tc := range []struct {
@@ -199,17 +198,6 @@ func TestGen_HostPermissionRawError(t *testing.T) {
 			gh := filepath.Join(home, ".config", "gh")
 			return home, "mkdir parent of " + filepath.Join(gh, "hosts.yml") + ": mkdir " + gh + ": permission denied"
 		}},
-		{"~/.cocoon/certs is a symbolic link", "\n[certificates]\nenable = true\n", func(t *testing.T, root string) (string, string) {
-			t.Helper()
-			home := filepath.Join(root, "home")
-			locked := filepath.Join(root, "locked")
-			mustDo(t, os.MkdirAll(filepath.Join(home, ".cocoon"), 0o755))
-			mustDo(t, os.MkdirAll(filepath.Join(locked, "certs"), 0o755))
-			chmodRestored(t, locked, 0o000)
-			certs := filepath.Join(home, ".cocoon", "certs")
-			mustDo(t, os.Symlink("../../locked/certs", certs))
-			return home, "fsx: stat " + certs + ": permission denied"
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -229,6 +217,29 @@ func TestGen_HostPermissionRawError(t *testing.T) {
 			assertNoDevcontainer(t, work)
 		})
 	}
+}
+
+// TestGen_CertsLinkNamesTheDirectoryBehindIt pins that gen names the directory
+// your user cannot enter on the way to the target of a symbolic link
+// ~/.cocoon/certs, and writes no .devcontainer/.
+func TestGen_CertsLinkNamesTheDirectoryBehindIt(t *testing.T) {
+	root := t.TempDir()
+	work := setupPermissionGen(t, minimalWorkspaceTOML+"\n[certificates]\nenable = true\n", filepath.Join(root, "x"))
+	home := filepath.Join(root, "home")
+	locked := filepath.Join(root, "locked")
+	mustDo(t, os.MkdirAll(filepath.Join(home, ".cocoon"), 0o755))
+	mustDo(t, os.MkdirAll(filepath.Join(locked, "certs"), 0o755))
+	chmodRestored(t, locked, 0o000)
+	mustDo(t, os.Symlink("../../locked/certs", filepath.Join(home, ".cocoon", "certs")))
+	t.Setenv("HOME", home)
+	_, _, err := runGenArgs(t)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen: err = %v, want ErrFailure", err)
+	}
+	if want := "Your user cannot enter the directory " + locked + " (permission denied)."; !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("gen: err = %q, want it to start with %q", err.Error(), want)
+	}
+	assertNoDevcontainer(t, work)
 }
 
 // TestGen_CertsDirPermission pins that ~/.cocoon/certs gen cannot make for

@@ -1243,27 +1243,27 @@ B1/other/gen-ws	1	-	-	cocoon: <r>/out is not a directory, but `cocoon gen worksp
 B1/broken_link/gen	1	-	-	cocoon: <r>/out is not a directory, but `cocoon gen` makes a directory there; remove it, then run `cocoon gen`
 B1/broken_link/gen-check	1	-	-	cocoon: <r>/out is not a directory, but `cocoon gen` makes a directory there; remove it, then run `cocoon gen`
 B1/broken_link/gen-ws	1	-	-	cocoon: <r>/out is not a directory, but `cocoon gen workspace` makes a directory there; remove it, then run `cocoon gen workspace`
-B1/loop/gen	1	-	R2	cocoon: fsx: lstat <r>/out/.devcontainer/docker-compose.yml: too many levels of symbolic links
-B1/loop/gen-check	1	-	R2	cocoon: fsx: lstat <r>/out/.devcontainer/docker-compose.yml: too many levels of symbolic links
-B1/loop/gen-ws	1	-	R2	cocoon: fsx: lstat <r>/out/p.code-workspace: too many levels of symbolic links
+B1/loop/gen	1	-	-	cocoon: <r>/out is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+B1/loop/gen-check	1	-	-	cocoon: <r>/out is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+B1/loop/gen-ws	1	-	-	cocoon: <r>/out is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 B1/good_link/gen	0	home/.cfg,home/.cfg/foo,home/.cocoon/certs,out.real/.devcontainer,out.real/.devcontainer/.env,out.real/.devcontainer/.gitignore,out.real/.devcontainer/Dockerfile,out.real/.devcontainer/devcontainer.json,out.real/.devcontainer/docker-compose.yml,out.real/.devcontainer/docker-entrypoint.sh,out.real/.devcontainer/manage.sh,out.real/.devcontainer/plugins,out.real/.devcontainer/plugins/myp,out.real/.devcontainer/plugins/myp/install.installer.sh,out.real/.devcontainer/plugins/myu,out.real/.devcontainer/plugins/myu/install.installer.sh	-	WARNING: password sudo is enabled but <r>/out/.devcontainer/.env.local is missing or empty; `docker compose build` will fail until it contains a single line `SUDO_PASSWORD=<your-password>` (it is gitignored and read at build time via a Docker build secret).
 B1/good_link/gen-check	2	-	-	<r>/out/.devcontainer/.gitignore (missing)
 B1/good_link/gen-ws	0	out.real/p.code-workspace	-	-
-B1/through_file/gen	1	-	R2	cocoon: fsx: stat <r>/out: not a directory
-B1/through_file/gen-check	1	-	R2	cocoon: fsx: stat <r>/out: not a directory
-B1/through_file/gen-ws	1	-	R2	cocoon: fsx: stat <r>/out: not a directory
+B1/through_file/gen	1	-	-	cocoon: <r>/out is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+B1/through_file/gen-check	1	-	-	cocoon: <r>/out is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+B1/through_file/gen-ws	1	-	-	cocoon: <r>/out is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 B1/unreadable/gen	0	home/.cfg,home/.cfg/foo,home/.cocoon/certs,out/.devcontainer,out/.devcontainer/.env,out/.devcontainer/.gitignore,out/.devcontainer/Dockerfile,out/.devcontainer/devcontainer.json,out/.devcontainer/docker-compose.yml,out/.devcontainer/docker-entrypoint.sh,out/.devcontainer/manage.sh,out/.devcontainer/plugins,out/.devcontainer/plugins/myp,out/.devcontainer/plugins/myp/install.installer.sh,out/.devcontainer/plugins/myu,out/.devcontainer/plugins/myu/install.installer.sh	-	WARNING: password sudo is enabled but <r>/out/.devcontainer/.env.local is missing or empty; `docker compose build` will fail until it contains a single line `SUDO_PASSWORD=<your-password>` (it is gitignored and read at build time via a Docker build secret).
 B1/unreadable/gen-check	2	-	-	<r>/out/.devcontainer/.gitignore (missing)
 B1/unreadable/gen-ws	0	out/p.code-workspace	-	-
-B1/unsearchable/gen	1	-	R2	cocoon: fsx: lstat <r>/out/.devcontainer/docker-compose.yml: permission denied
-B1/unsearchable/gen-check	1	-	R2	cocoon: fsx: lstat <r>/out/.devcontainer/docker-compose.yml: permission denied
-B1/unsearchable/gen-ws	1	-	R2	cocoon: fsx: lstat <r>/out/p.code-workspace: permission denied
+B1/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/out (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B1/unsearchable/gen-check	1	-	-	cocoon: Your user cannot enter the directory <r>/out (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B1/unsearchable/gen-ws	1	-	-	cocoon: Your user cannot enter the directory <r>/out (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 B1/unwritable/gen	1	home/.cfg,home/.cfg/foo,home/.cocoon/certs	R3	cocoon: mkdir <r>/out/.devcontainer/plugins/myp/install.installer.sh: mkdir <r>/out/.devcontainer: permission denied
 B1/unwritable/gen-check	2	-	-	<r>/out/.devcontainer/.gitignore (missing)
-B1/unwritable/gen-ws	1	-	R2	cocoon: write <r>/out/p.code-workspace: fsx: create temp: open <r>/out/.cocoon-tmp-*: permission denied
-B1/toolong/gen	1	-	R2	cocoon: fsx: lstat <r>/<256>/.devcontainer/docker-compose.yml: file name too long
-B1/toolong/gen-check	1	-	R2	cocoon: fsx: lstat <r>/<256>/.devcontainer/docker-compose.yml: file name too long
-B1/toolong/gen-ws	1	-	R2	cocoon: fsx: lstat <r>/<256>/p.code-workspace: file name too long
+B1/unwritable/gen-ws	1	-	-	cocoon: write <r>/out/p.code-workspace: Your user cannot write to <r>/out (permission denied). Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B1/toolong/gen	1	-	-	cocoon: <r>/<256>/.devcontainer/docker-compose.yml is longer than the file system allows. Use a shorter path. Then run the command again.
+B1/toolong/gen-check	1	-	-	cocoon: <r>/<256>/.devcontainer/docker-compose.yml is longer than the file system allows. Use a shorter path. Then run the command again.
+B1/toolong/gen-ws	1	-	-	cocoon: <r>/<256>/p.code-workspace is longer than the file system allows. Use a shorter path. Then run the command again.
 B2/normal/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B2/normal/gen-check	0	-	-	-
 B2/normal/init	0	home/p/cocoon.toml	-	-
@@ -1276,22 +1276,22 @@ B2/other/init	0	home/p/cocoon.toml	-	-
 B2/broken_link/gen	1	-	-	cocoon: <r>/home/p/.devcontainer is not a directory, but `cocoon gen` makes a directory there; remove it, then run `cocoon gen`
 B2/broken_link/gen-check	1	-	-	cocoon: <r>/home/p/.devcontainer is not a directory, but `cocoon gen` makes a directory there; remove it, then run `cocoon gen`
 B2/broken_link/init	0	home/p/cocoon.toml	-	-
-B2/loop/gen	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: too many levels of symbolic links
-B2/loop/gen-check	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: too many levels of symbolic links
+B2/loop/gen	1	-	-	cocoon: <r>/home/p/.devcontainer is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+B2/loop/gen-check	1	-	-	cocoon: <r>/home/p/.devcontainer is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 B2/loop/init	0	home/p/cocoon.toml	-	-
 B2/good_link/gen	0	home/.cfg,home/.cfg/foo,home/.cocoon/certs,home/p/.devcontainer.real/.env,home/p/.devcontainer.real/Dockerfile,home/p/.devcontainer.real/devcontainer.json,home/p/.devcontainer.real/docker-compose.yml,home/p/.devcontainer.real/docker-entrypoint.sh,home/p/.devcontainer.real/manage.sh,home/p/.devcontainer.real/plugins/myp/install.installer.sh,home/p/.devcontainer.real/plugins/myu/install.installer.sh	-	-
 B2/good_link/gen-check	0	-	-	-
 B2/good_link/init	0	home/p/cocoon.toml	-	-
-B2/through_file/gen	1	-	R2	cocoon: fsx: stat <r>/home/p/.devcontainer: not a directory
-B2/through_file/gen-check	1	-	R2	cocoon: fsx: stat <r>/home/p/.devcontainer: not a directory
+B2/through_file/gen	1	-	-	cocoon: <r>/home/p/.devcontainer is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+B2/through_file/gen-check	1	-	-	cocoon: <r>/home/p/.devcontainer is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 B2/through_file/init	0	home/p/cocoon.toml	-	-
 B2/unreadable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B2/unreadable/gen-check	0	-	-	-
 B2/unreadable/init	0	home/p/cocoon.toml	-	-
-B2/unsearchable/gen	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
-B2/unsearchable/gen-check	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
+B2/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B2/unsearchable/gen-check	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 B2/unsearchable/init	0	home/p/cocoon.toml	-	-
-B2/unwritable/gen	1	home/.cfg,home/.cfg/foo,home/.cocoon/certs,home/p/.devcontainer/plugins/myp/install.installer.sh,home/p/.devcontainer/plugins/myu/install.installer.sh	R3	cocoon: write <r>/home/p/.devcontainer/docker-compose.yml: fsx: create temp: open <r>/home/p/.devcontainer/.cocoon-tmp-*: permission denied
+B2/unwritable/gen	1	home/.cfg,home/.cfg/foo,home/.cocoon/certs,home/p/.devcontainer/plugins/myp/install.installer.sh,home/p/.devcontainer/plugins/myu/install.installer.sh	R3	cocoon: write <r>/home/p/.devcontainer/docker-compose.yml: Your user cannot write to <r>/home/p/.devcontainer (permission denied). Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 B2/unwritable/gen-check	0	-	-	-
 B2/unwritable/init	0	home/p/cocoon.toml	-	-
 B3/normal/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
@@ -1314,8 +1314,8 @@ B3/fifo/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B3/fifo/gen-check	2	-	-	.devcontainer/Dockerfile (not a regular file)
 B3/unreadable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B3/unreadable/gen-check	1	-	R2	cocoon: open <r>/home/p/.devcontainer/Dockerfile: permission denied
-B3/unsearchable/gen	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
-B3/unsearchable/gen-check	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
+B3/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B3/unsearchable/gen-check	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 B3/unwritable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B3/unwritable/gen-check	0	-	-	-
 B4/normal/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
@@ -1360,8 +1360,8 @@ B5/fifo/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B5/fifo/gen-check	2	-	-	.devcontainer/plugins/myp/install.installer.sh (not a regular file)
 B5/unreadable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B5/unreadable/gen-check	1	-	R2	cocoon: open <r>/home/p/.devcontainer/plugins/myp/install.installer.sh: permission denied
-B5/unsearchable/gen	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/plugins/myp/install.installer.sh: permission denied
-B5/unsearchable/gen-check	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/plugins/myp/install.installer.sh: permission denied
+B5/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer/plugins/myp (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B5/unsearchable/gen-check	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer/plugins/myp (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 B5/unwritable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B5/unwritable/gen-check	0	-	-	-
 B6/normal/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
@@ -1374,18 +1374,18 @@ B6/parent_file/gen	1	-	-	cocoon: <r>/home/p/.devcontainer is not a directory, bu
 B6/parent_file/gen-check	1	-	-	cocoon: <r>/home/p/.devcontainer is not a directory, but `cocoon gen` makes a directory there; remove it, then run `cocoon gen`
 B6/broken_link/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs,home/p/.devcontainer/.gitignore	-	-
 B6/broken_link/gen-check	2	-	-	.devcontainer/.gitignore (missing)
-B6/loop/gen	1	-	R2	cocoon: fsx: stat <r>/home/p/.devcontainer/.gitignore: too many levels of symbolic links
-B6/loop/gen-check	1	-	R2	cocoon: fsx: stat <r>/home/p/.devcontainer/.gitignore: too many levels of symbolic links
+B6/loop/gen	1	-	-	cocoon: <r>/home/p/.devcontainer/.gitignore is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+B6/loop/gen-check	1	-	-	cocoon: <r>/home/p/.devcontainer/.gitignore is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 B6/good_link/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B6/good_link/gen-check	0	-	-	-
-B6/through_file/gen	1	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	R3	cocoon: fsx: stat <r>/home/p/.devcontainer/.gitignore: stat <r>/home/p/.devcontainer/.gitignore: not a directory
-B6/through_file/gen-check	1	-	R2	cocoon: fsx: read <r>/home/p/.devcontainer/.gitignore: open <r>/home/p/.devcontainer/.gitignore: not a directory
+B6/through_file/gen	1	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	R3	cocoon: <r>/home/p/.devcontainer/.gitignore is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+B6/through_file/gen-check	1	-	-	cocoon: <r>/home/p/.devcontainer/.gitignore is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 B6/fifo/gen	timeout	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	R2	-
 B6/fifo/gen-check	timeout	-	R2	-
-B6/unreadable/gen	1	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	R3	cocoon: fsx: read <r>/home/p/.devcontainer/.gitignore: open <r>/home/p/.devcontainer/.gitignore: permission denied
-B6/unreadable/gen-check	1	-	R2	cocoon: fsx: read <r>/home/p/.devcontainer/.gitignore: open <r>/home/p/.devcontainer/.gitignore: permission denied
-B6/unsearchable/gen	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
-B6/unsearchable/gen-check	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
+B6/unreadable/gen	1	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	R3	cocoon: Your user cannot read <r>/home/p/.devcontainer/.gitignore (permission denied). Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B6/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/.devcontainer/.gitignore (permission denied). Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B6/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B6/unsearchable/gen-check	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 B6/unwritable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B6/unwritable/gen-check	0	-	-	-
 B7/normal/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
@@ -1408,8 +1408,8 @@ B7/fifo/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	R4	WARNING: pas
 B7/fifo/gen-check	0	-	-	-
 B7/unreadable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	R4	-
 B7/unreadable/gen-check	0	-	-	-
-B7/unsearchable/gen	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
-B7/unsearchable/gen-check	1	-	R2	cocoon: fsx: lstat <r>/home/p/.devcontainer/docker-compose.yml: permission denied
+B7/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+B7/unsearchable/gen-check	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.devcontainer (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 B7/unwritable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 B7/unwritable/gen-check	0	-	-	-
 B8/normal/gen-ws	0	home/p/p.code-workspace	-	-
@@ -1422,7 +1422,7 @@ B8/through_file/gen-ws	0	home/p/p.code-workspace	-	-
 B8/fifo/gen-ws	0	home/p/p.code-workspace	-	-
 B8/unreadable/gen-ws	0	home/p/p.code-workspace	-	-
 B8/unwritable/gen-ws	0	home/p/p.code-workspace	-	-
-B8/toolong/gen-ws	1	-	R2	cocoon: fsx: lstat <r>/home/p/<256>.code-workspace: file name too long
+B8/toolong/gen-ws	1	-	-	cocoon: <r>/home/p/<256>.code-workspace is longer than the file system allows. Use a shorter path. Then run the command again.
 C1/normal/gen	0	gen:all	-	-
 C1/normal/gen-check	0	-	-	-
 C1/normal/lock	0	home/p/cocoon.lock	-	-
@@ -1537,7 +1537,7 @@ D1/loop/list	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins
 D1/loop/show	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to plugins, which cannot be opened; fix the link, or remove it
 D1/loop/pin	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to plugins, which cannot be opened; fix the link, or remove it
 D1/loop/pin-write	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to plugins, which cannot be opened; fix the link, or remove it
-D1/loop/scaffold	1	-	R2	cocoon: fsx: stat <r>/home/p/.cocoon/plugins/newp: too many levels of symbolic links
+D1/loop/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 D1/good_link/gen	0	gen:all	-	-
 D1/good_link/gen-check	0	-	-	-
 D1/good_link/gen-ws	0	home/p/p.code-workspace	-	-
@@ -1557,7 +1557,7 @@ D1/through_file/list	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon
 D1/through_file/show	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to <r>/f/x, which cannot be opened; fix the link, or remove it
 D1/through_file/pin	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to <r>/f/x, which cannot be opened; fix the link, or remove it
 D1/through_file/pin-write	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to <r>/f/x, which cannot be opened; fix the link, or remove it
-D1/through_file/scaffold	1	-	R2	cocoon: fsx: stat <r>/home/p/.cocoon/plugins: not a directory
+D1/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 D1/unreadable/gen	1	-	-	cocoon: cannot read the plugin layer directory <r>/home/p/.cocoon/plugins (permission denied); fix its permissions, or remove it
 D1/unreadable/gen-check	1	-	-	cocoon: cannot read the plugin layer directory <r>/home/p/.cocoon/plugins (permission denied); fix its permissions, or remove it
 D1/unreadable/gen-ws	1	-	-	cocoon: cannot read the plugin layer directory <r>/home/p/.cocoon/plugins (permission denied); fix its permissions, or remove it
@@ -1577,7 +1577,7 @@ D1/unsearchable/list	1	-	-	cocoon: cannot read the plugin layer directory <r>/ho
 D1/unsearchable/show	1	-	-	cocoon: cannot read the plugin layer directory <r>/home/p/.cocoon/plugins (permission denied); fix its permissions, or remove it
 D1/unsearchable/pin	1	-	-	cocoon: cannot read the plugin layer directory <r>/home/p/.cocoon/plugins (permission denied); fix its permissions, or remove it
 D1/unsearchable/pin-write	1	-	-	cocoon: cannot read the plugin layer directory <r>/home/p/.cocoon/plugins (permission denied); fix its permissions, or remove it
-D1/unsearchable/scaffold	1	-	R2	cocoon: fsx: stat <r>/home/p/.cocoon/plugins/newp: permission denied
+D1/unsearchable/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon/plugins (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 D1/unwritable/gen	0	gen:all	-	-
 D1/unwritable/gen-check	0	-	-	-
 D1/unwritable/gen-ws	0	home/p/p.code-workspace	-	-
@@ -2388,7 +2388,7 @@ E1/parent_file/gen	1	-	-	cocoon: <r>/home/.cocoon is not a directory, so the plu
 E1/parent_file/gen-check	1	-	-	cocoon: <r>/home/.cocoon is not a directory, so the plugin layer directory <r>/home/.cocoon/plugins cannot be read; remove <r>/home/.cocoon, or make it a directory
 E1/broken_link/gen	1	-	-	cocoon: <r>/home/.cocoon/certs is not a directory, but `cocoon gen` makes a directory there; remove it, then run `cocoon gen`
 E1/broken_link/gen-check	0	-	-	-
-E1/loop/gen	1	-	R2	cocoon: fsx: stat <r>/home/.cocoon/certs: too many levels of symbolic links
+E1/loop/gen	1	-	-	cocoon: <r>/home/.cocoon/certs is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 E1/loop/gen-check	0	-	-	-
 E1/good_link/gen	0	gen:all	-	-
 E1/good_link/gen-check	0	-	-	-
@@ -2424,7 +2424,7 @@ E2/unsearchable/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: yo
 E2/unsearchable/gen-check	0	-	-	-
 E2/unwritable/gen	0	gen:all	-	-
 E2/unwritable/gen-check	0	-	-	-
-E2/toolong/gen	1	-	R2	cocoon: fsx: lstat <r>/home/.cfg/<256>: file name too long
+E2/toolong/gen	1	-	-	cocoon: <r>/home/.cfg/<256> is longer than the file system allows. Use a shorter path. Then run the command again.
 E2/toolong/gen-check	2	-	-	.devcontainer/devcontainer.json (changed)
 E2/devnull/gen	0	gen:all	-	-
 E2/devnull/gen-check	0	-	-	-
@@ -2447,7 +2447,7 @@ E3/broken_link/gen-check	0	-	-	-
 E3/broken_link/init	0	home/p/.cocoon/skel/npmrc,home/p/cocoon.toml	-	-
 E3/loop/gen	0	gen:all	R4	-
 E3/loop/gen-check	0	-	-	-
-E3/loop/init	1	-	R2	cocoon: fsx: stat <r>/home/p/.cocoon/skel/npmrc: too many levels of symbolic links
+E3/loop/init	1	-	-	cocoon: <r>/home/p/.cocoon/skel/npmrc is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 E3/good_link/gen	0	gen:all	-	-
 E3/good_link/gen-check	0	-	-	-
 E3/good_link/init	0	home/p/cocoon.toml	-	-
@@ -2462,7 +2462,7 @@ E3/unreadable/gen-check	0	-	-	-
 E3/unreadable/init	1	-	R2	cocoon: open <r>/home/p/.cocoon/skel/npmrc: permission denied
 E3/unsearchable/gen	0	gen:all	R4	-
 E3/unsearchable/gen-check	0	-	-	-
-E3/unsearchable/init	1	-	R2	cocoon: fsx: stat <r>/home/p/.cocoon/skel/npmrc: permission denied
+E3/unsearchable/init	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon/skel (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 E3/unwritable/gen	0	gen:all	-	-
 E3/unwritable/gen-check	0	-	-	-
 E3/unwritable/init	0	home/p/cocoon.toml	-	-
@@ -2470,13 +2470,13 @@ F1/normal/scaffold	0	pd,pd/newp,pd/newp/install.installer.sh,pd/newp/plugin.toml
 F1/missing/scaffold	0	pd,pd/newp,pd/newp/install.installer.sh,pd/newp/plugin.toml	-	-
 F1/other/scaffold	1	-	-	cocoon: <r>/pd is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
 F1/broken_link/scaffold	1	-	-	cocoon: <r>/pd is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
-F1/loop/scaffold	1	-	R2	cocoon: fsx: stat <r>/pd/newp: too many levels of symbolic links
+F1/loop/scaffold	1	-	-	cocoon: <r>/pd is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 F1/good_link/scaffold	0	pd.real/newp,pd.real/newp/install.installer.sh,pd.real/newp/plugin.toml	-	-
-F1/through_file/scaffold	1	-	R2	cocoon: fsx: stat <r>/pd: not a directory
+F1/through_file/scaffold	1	-	-	cocoon: <r>/pd is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 F1/unreadable/scaffold	0	pd/newp,pd/newp/install.installer.sh,pd/newp/plugin.toml	-	-
-F1/unsearchable/scaffold	1	-	R2	cocoon: fsx: stat <r>/pd/newp: permission denied
+F1/unsearchable/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/pd (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 F1/unwritable/scaffold	1	-	R2	cocoon: mkdir <r>/pd/newp: permission denied
-F1/toolong/scaffold	1	-	R2	cocoon: fsx: stat <r>/<256>/newp: file name too long
+F1/toolong/scaffold	1	-	-	cocoon: <r>/<256>/newp is longer than the file system allows. Use a shorter path. Then run the command again.
 F2/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 F2/normal/scaffold-force	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 F2/missing/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
@@ -2487,8 +2487,8 @@ F2/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins is not a direct
 F2/parent_file/scaffold-force	1	-	-	cocoon: <r>/home/p/.cocoon/plugins is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
 F2/broken_link/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
 F2/broken_link/scaffold-force	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
-F2/loop/scaffold	1	-	R2	cocoon: fsx: stat <r>/home/p/.cocoon/plugins/newp: too many levels of symbolic links
-F2/loop/scaffold-force	1	-	R2	cocoon: fsx: stat <r>/home/p/.cocoon/plugins/newp: too many levels of symbolic links
+F2/loop/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+F2/loop/scaffold-force	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 F2/good_link/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp already exists; pass --force to overwrite
 F2/good_link/scaffold-force	0	home/p/.cocoon/plugins/newp.real/install.installer.sh,home/p/.cocoon/plugins/newp.real/plugin.toml	-	-
 F2/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
@@ -2496,9 +2496,9 @@ F2/through_file/scaffold-force	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp is 
 F2/unreadable/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp already exists; pass --force to overwrite
 F2/unreadable/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 F2/unsearchable/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp already exists; pass --force to overwrite
-F2/unsearchable/scaffold-force	1	-	R2	cocoon: fsx: lstat <r>/home/p/.cocoon/plugins/newp/plugin.toml: permission denied
+F2/unsearchable/scaffold-force	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon/plugins/newp (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 F2/unwritable/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp already exists; pass --force to overwrite
-F2/unwritable/scaffold-force	1	-	R2	cocoon: write <r>/home/p/.cocoon/plugins/newp/plugin.toml: fsx: create temp: open <r>/home/p/.cocoon/plugins/newp/.cocoon-tmp-*: permission denied
+F2/unwritable/scaffold-force	1	-	-	cocoon: Your user cannot write to <r>/home/p/.cocoon/plugins/newp (permission denied). Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 F3/normal/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 F3/missing/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 F3/other/scaffold-force	1	-	-	cocoon: <r>/home/p/.cocoon/plugins/newp/plugin.toml is a directory where `cocoon plugin scaffold` writes a file; remove it, then run `cocoon plugin scaffold`
@@ -2509,5 +2509,5 @@ F3/good_link/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,h
 F3/through_file/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 F3/fifo/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 F3/unreadable/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-F3/unsearchable/scaffold-force	1	-	R2	cocoon: fsx: lstat <r>/home/p/.cocoon/plugins/newp/plugin.toml: permission denied
+F3/unsearchable/scaffold-force	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon/plugins/newp (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 F3/unwritable/scaffold-force	0	home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-

@@ -52,6 +52,16 @@ func useChmod(t *testing.T, fn func(string, os.FileMode) error) {
 
 var errInjected = errors.New("injected")
 
+// assertInjected checks that err is a *PathError of KindOther that keeps the
+// injected error to show.
+func assertInjected(t *testing.T, err error) {
+	t.Helper()
+	var pe *PathError
+	if !errors.As(err, &pe) || pe.Kind != KindOther || !errors.Is(pe.Err, errInjected) {
+		t.Errorf("err = %v, want a *PathError of KindOther keeping errInjected", err)
+	}
+}
+
 //nolint:paralleltest // mutates package-level seams (createTempFn)
 func TestAtomicWriteFileWriteError(t *testing.T) {
 	dir := t.TempDir()
@@ -62,12 +72,7 @@ func TestAtomicWriteFileWriteError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if !errors.Is(err, errInjected) {
-		t.Errorf("err = %v, want errors.Is errInjected", err)
-	}
-	if !strings.HasPrefix(err.Error(), "fsx: write:") {
-		t.Errorf("err prefix = %q, want fsx: write:", err.Error())
-	}
+	assertInjected(t, err)
 	if !fake.closed {
 		t.Error("fake file should be closed after write failure")
 	}
@@ -83,12 +88,7 @@ func TestAtomicWriteFileSyncError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if !errors.Is(err, errInjected) {
-		t.Errorf("err = %v, want errors.Is errInjected", err)
-	}
-	if !strings.HasPrefix(err.Error(), "fsx: sync:") {
-		t.Errorf("err prefix = %q, want fsx: sync:", err.Error())
-	}
+	assertInjected(t, err)
 	if !fake.closed {
 		t.Error("fake file should be closed after sync failure")
 	}
@@ -104,12 +104,7 @@ func TestAtomicWriteFileCloseError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if !errors.Is(err, errInjected) {
-		t.Errorf("err = %v, want errors.Is errInjected", err)
-	}
-	if !strings.HasPrefix(err.Error(), "fsx: close:") {
-		t.Errorf("err prefix = %q, want fsx: close:", err.Error())
-	}
+	assertInjected(t, err)
 	if string(fake.written) != "payload" {
 		t.Errorf("written = %q, want payload (Write should run before Close)", fake.written)
 	}
@@ -125,12 +120,7 @@ func TestAtomicWriteFileChmodError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if !errors.Is(err, errInjected) {
-		t.Errorf("err = %v, want errors.Is errInjected", err)
-	}
-	if !strings.HasPrefix(err.Error(), "fsx: chmod:") {
-		t.Errorf("err prefix = %q, want fsx: chmod:", err.Error())
-	}
+	assertInjected(t, err)
 
 	if _, statErr := os.Stat(target); !errors.Is(statErr, os.ErrNotExist) {
 		t.Errorf("target file should not exist after chmod failure, stat err = %v", statErr)

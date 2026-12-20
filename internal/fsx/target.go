@@ -2,7 +2,6 @@ package fsx
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -40,7 +39,7 @@ func CheckFileTarget(path string, follow bool) error {
 	case err == nil:
 		return nil
 	case !missing(err):
-		return fmt.Errorf("fsx: %w", err)
+		return Classify(path, OpCreate, err)
 	}
 	return checkAbove(path)
 }
@@ -55,7 +54,7 @@ func CheckDirTarget(path string) error {
 	case err == nil:
 		return &TargetError{Path: path, NotDir: true}
 	case !missing(err):
-		return fmt.Errorf("fsx: %w", err)
+		return Classify(path, OpMkdir, err)
 	}
 	if _, lerr := os.Lstat(path); lerr == nil {
 		// A dangling symlink: MkdirAll cannot make a directory through it.
@@ -76,7 +75,7 @@ func checkAbove(path string) error {
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("fsx: %w", err)
+			return Classify(dir, OpRead, err)
 		}
 		info, err := os.Stat(dir)
 		switch {
@@ -85,7 +84,7 @@ func checkAbove(path string) error {
 		case err == nil, errors.Is(err, fs.ErrNotExist):
 			return &TargetError{Path: dir, NotDir: true}
 		default:
-			return fmt.Errorf("fsx: %w", err)
+			return Classify(dir, OpRead, err)
 		}
 	}
 }

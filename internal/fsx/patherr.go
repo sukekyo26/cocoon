@@ -318,7 +318,7 @@ func walkMissing(path string) (kind Kind, at, link string) {
 }
 
 // walkNotDir reads ENOTDIR: the first entry from the top that is a file where a
-// directory is needed, or a link to one.
+// directory is needed, or a link to one or through one.
 func walkNotDir(path string) (kind Kind, at, link string) {
 	all := prefixes(path)
 	for i, p := range all {
@@ -328,7 +328,7 @@ func walkNotDir(path string) (kind Kind, at, link string) {
 		}
 		last := i == len(all)-1
 		if isLink(info) {
-			if t, err := os.Stat(p); err == nil && !t.IsDir() {
+			if t, err := os.Stat(p); (err == nil && !t.IsDir()) || errors.Is(err, syscall.ENOTDIR) {
 				return KindLinkThroughFile, p, readlink(p)
 			}
 			continue
@@ -351,14 +351,11 @@ func walkLoop(path string) (at, link string) {
 }
 
 // walkPermission reads EACCES and EPERM: the first directory from the top your
-// user cannot enter; else, by op, path cannot be read, its directory cannot be
-// written to, or path cannot be written.
+// user cannot enter, also past a link; else, by op, path cannot be read, its
+// directory cannot be written to, or path cannot be written.
 func walkPermission(path string, op Op) (Kind, string) {
-	all := prefixes(path)
-	for _, p := range all[:len(all)-1] {
-		if syscall.Access(p, accessX) != nil {
-			return KindUnsearchable, p
-		}
+	if dir, ok := firstUnsearchable(path, maxLinks); ok {
+		return KindUnsearchable, dir
 	}
 	switch op {
 	case OpCreate, OpMkdir:
@@ -372,6 +369,40 @@ func walkPermission(path string, op Op) (Kind, string) {
 
 // accessX is X_OK for access(2), which package syscall does not name.
 const accessX = 0x1
+
+// maxLinks bounds the links firstUnsearchable follows, as the kernel bounds a
+// lookup (ELOOP); a loop gives up instead of recursing forever.
+const maxLinks = 40
+
+// firstUnsearchable returns the first directory from the top that your user
+// cannot enter on the way to path: a directory above path, or one on the way
+// to the target of a link above path or at path itself.
+func firstUnsearchable(path string, links int) (string, bool) {
+	all := prefixes(path)
+	for i, p := range all {
+		info, err := os.Lstat(p)
+		if err != nil {
+			return "", false
+		}
+		if isLink(info) {
+			if links == 0 || syscall.Access(p, accessX) == nil {
+				continue
+			}
+			target := readlink(p)
+			if !filepath.IsAbs(target) {
+				target = filepath.Join(filepath.Dir(p), target)
+			}
+			if dir, ok := firstUnsearchable(target, links-1); ok {
+				return dir, true
+			}
+			continue
+		}
+		if i < len(all)-1 && syscall.Access(p, accessX) != nil {
+			return p, true
+		}
+	}
+	return "", false
+}
 
 // nearestDir is the nearest directory above path that exists: where cocoon
 // makes path.
