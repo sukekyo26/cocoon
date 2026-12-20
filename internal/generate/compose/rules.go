@@ -29,24 +29,12 @@ type exception struct {
 
 // exceptions lists where a rule does not apply, each row with its reason.
 var exceptions = []exception{
-	// The host file takes the place of the image's; a bind that hides the rc
-	// file warns (checkImageFiles).
-	{rule: ruleOnFile, subj: []mountKind{kindMount, kindHomeFile}, at: []mountKind{kindRC, kindSkelDefault}},
-	// LIMIT: not refused, though the image build stops. Drop the row to refuse it.
-	{rule: ruleOnFile, subj: []mountKind{kindWorkspace, kindPluginVolume}, at: nil},
 	// checkMountOverlaps names the place with them, in its order.
 	{rule: ruleReservedSame, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
 	// planVolumes refuses it (err_mount_reserved_plugin).
 	{rule: ruleReservedSame, subj: []mountKind{kindPluginVolume}, at: nil},
-	// LIMIT: not refused, though the Dockerfile's mkdir -p makes ~/.image-sync
-	// the user's. Drop the row to refuse it.
-	{rule: ruleInImageSync, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
-	// A bind may sit inside a volume, and a plugin volume is one segment below
-	// the home (its manifest check), so inside no other volume.
-	{rule: ruleInVolume, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile, kindPluginVolume}, at: nil},
-	// LIMIT: not refused, though the image build or the container start stops.
-	// Drop the row to refuse it.
-	{rule: ruleUnderFile, subj: nil, at: []mountKind{kindDockerSocket, kindRC}},
+	// A bind may sit inside a volume.
+	{rule: ruleInVolume, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
 }
 
 // excepted reports whether an exception frees a mount of kind subj from rule
@@ -78,16 +66,15 @@ func checkPlaces(ctx *generate.WorkspaceContext, entries, files []mountEntry, ho
 func placeError(
 	ctx *generate.WorkspaceContext, v mountEntry, entries, files []mountEntry, home string,
 ) *config.FieldError {
-	written := v.target
-	if v.kind == kindVolume {
-		written = ctx.CustomVolumes()[v.loc[1]]
-	}
+	written := writtenTarget(ctx, v)
 	for _, f := range files {
 		if v.target == f.target && !excepted(ruleOnFile, v.kind, f.kind) {
-			return fieldError(v.loc, "err_volume_rc_file", written, "~"+strings.TrimPrefix(f.target, home))
+			if e := onFileError(v, written, f, home); e != nil {
+				return e
+			}
 		}
 	}
-	if reservedBroken(v, entries, home) {
+	if reservedBroken(v, entries, ctx.ContainerPath(imageSyncPath)) {
 		return fieldError(v.loc, "err_mount_reserved", written)
 	}
 	holder := innermostHolder(v, entries)
@@ -100,15 +87,73 @@ func placeError(
 		return fieldError(v.loc, "err_volume_inside_cocoon_volume", written, place)
 	case kindPluginVolume:
 		return fieldError(v.loc, "err_volume_inside_plugin_volume", written, place, holder.pluginID)
-	case kindWorkspace, kindDockerSocket, kindVolume, kindMount, kindHomeFile, kindRC, kindSkelDefault, kindSkelTarget:
+	case kindWorkspace, kindDockerSocket, kindVolume, kindMount, kindHomeFile,
+		kindRC, kindSkelDefault, kindSkelTarget, kindSkelFile:
 	}
 	return nil
 }
 
+// writtenTarget is v's target as the config writes it: a [volumes] value
+// keeps its /home/${USERNAME}.
+func writtenTarget(ctx *generate.WorkspaceContext, v mountEntry) string {
+	if v.kind == kindVolume {
+		return ctx.CustomVolumes()[v.loc[1]]
+	}
+	return v.target
+}
+
+// onFileError refuses v, a volume or the workspace, at f, a file of the image
+// (ruleOnFile): a directory cannot sit on a file, so the image would not build.
+func onFileError(v mountEntry, written string, f mountEntry, home string) *config.FieldError {
+	switch v.kind {
+	case kindVolume:
+		return fieldError(v.loc, "err_volume_on_image_file", written, tilde(f.target, home), fileNote(f))
+	case kindPluginVolume:
+		return fieldError(pluginLoc, "err_mount_plugin_on_image_file", v.pluginID, tilde(f.target, home), fileNote(f))
+	case kindWorkspace:
+		return fieldError(v.loc, "err_mount_workspace_on_image_file", v.target, tilde(f.target, home), fileNote(f))
+	case kindMount, kindHomeFile:
+		// The host file takes the place of the image's; a bind that hides the
+		// rc file warns (checkImageFiles).
+	case kindReserved, kindDockerSocket, kindRC, kindSkelDefault, kindSkelTarget, kindSkelFile:
+	}
+	return nil
+}
+
+// pluginLoc is where the errors of a plugin's volume point: the plugin is
+// enabled there.
+var pluginLoc = []string{"plugins", "enable"}
+
+// tilde writes p below the home as ~/….
+func tilde(p, home string) string {
+	if rest, ok := strings.CutPrefix(p, home+"/"); ok {
+		return "~/" + rest
+	}
+	return p
+}
+
+// fileNote says what file of the image f is, as a phrase the catalog renders
+// in the error's language.
+func fileNote(f mountEntry) config.FieldError {
+	switch f.kind {
+	case kindRC:
+		return *fieldError(nil, "image_file_rc")
+	case kindSkelDefault:
+		return *fieldError(nil, "image_file_skel_default")
+	case kindDockerSocket:
+		return *fieldError(nil, "image_file_docker_socket")
+	case kindSkelTarget:
+		return *fieldError(nil, "image_file_skel", f.skel)
+	case kindSkelFile:
+		return *fieldError(nil, "image_file_skel_file", f.skel)
+	case kindWorkspace, kindReserved, kindPluginVolume, kindVolume, kindMount, kindHomeFile:
+	}
+	return *fieldError(nil, "image_file_rc")
+}
+
 // reservedBroken reports v at a reserved place (ruleReservedSame) or inside
 // ~/.image-sync (ruleInImageSync).
-func reservedBroken(v mountEntry, entries []mountEntry, home string) bool {
-	imageSync := home + "/.image-sync"
+func reservedBroken(v mountEntry, entries []mountEntry, imageSync string) bool {
 	return slices.ContainsFunc(entries, func(e mountEntry) bool {
 		if e.kind != kindReserved {
 			return false
@@ -125,7 +170,7 @@ func reservedBroken(v mountEntry, entries []mountEntry, home string) bool {
 // the outermost; at one depth the [home_files] entry, listed first, wins. The
 // workspace's goes on the [home_files] entry, as [workspace].dir may be left
 // to its default.
-func checkUnderFiles(entries, files []mountEntry) []config.FieldError {
+func checkUnderFiles(ctx *generate.WorkspaceContext, entries, files []mountEntry, home string) []config.FieldError {
 	holders := append(slices.Clone(entries), files...)
 	var errs []config.FieldError
 	for _, e := range entries {
@@ -140,10 +185,15 @@ func checkUnderFiles(entries, files []mountEntry) []config.FieldError {
 		}
 		switch {
 		case outer == nil:
+		case outer.kind != kindHomeFile:
+			place := tilde(outer.target, home)
+			errs = append(errs,
+				*fieldError(e.loc, "err_mount_inside_image_file", writtenTarget(ctx, e), place, fileNote(*outer)))
 		case e.kind == kindWorkspace:
 			errs = append(errs, *fieldError(outer.loc, "err_mount_home_file_holds_workspace", outer.target, e.target))
 		default:
-			errs = append(errs, *fieldError(e.loc, "err_mount_under_home_file", e.target, outer.key(), outer.target))
+			errs = append(errs,
+				*fieldError(e.loc, "err_mount_under_home_file", writtenTarget(ctx, e), outer.key(), outer.target))
 		}
 	}
 	return errs
