@@ -1,14 +1,13 @@
 package generatecli
 
 import (
-	"errors"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
 )
@@ -30,9 +29,9 @@ func checkScriptDirs(arts []Artifact, outDir string) error {
 			dir := filepath.Join(outDir, rel)
 			info, err := os.Lstat(dir)
 			switch {
-			case errors.Is(err, fs.ErrNotExist):
+			case fsx.Is(err, fsx.KindMissing):
 			case err != nil:
-				return clihelpers.FailureWrap(err, "")
+				return dirErr(dir, fsx.OpMkdir, err)
 			case !info.IsDir():
 				return clihelpers.FailureErr("err_generate_script_dir", dir)
 			}
@@ -51,15 +50,15 @@ func staleScripts(arts []Artifact, outDir string) ([]string, error) {
 	}
 	root := filepath.Join(outDir, generate.PluginScriptsDir)
 	info, err := os.Lstat(root)
-	if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.IsDir()) {
+	if fsx.Is(err, fsx.KindMissing) || (err == nil && !info.IsDir()) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, clihelpers.FailureWrap(err, "")
+		return nil, dirErr(root, fsx.OpRead, err)
 	}
 	plugins, err := os.ReadDir(root)
 	if err != nil {
-		return nil, clihelpers.FailureWrap(err, "")
+		return nil, dirErr(root, fsx.OpRead, err)
 	}
 	var stale []string
 	for _, p := range plugins {
@@ -78,7 +77,7 @@ func staleScripts(arts []Artifact, outDir string) ([]string, error) {
 func staleIn(dir string, keep map[string]bool) ([]string, error) {
 	files, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, clihelpers.FailureWrap(err, "")
+		return nil, dirErr(dir, fsx.OpRead, err)
 	}
 	var stale []string
 	for _, f := range files {
@@ -86,9 +85,9 @@ func staleIn(dir string, keep map[string]bool) ([]string, error) {
 		if keep[target] || !f.Type().IsRegular() || !isScriptName(f.Name()) {
 			continue
 		}
-		body, err := os.ReadFile(target)
+		body, err := fsx.ReadFile(target)
 		if err != nil {
-			return nil, clihelpers.FailureWrap(err, "")
+			return nil, clihelpers.TargetErr(err, fsx.RoleGenerated, GenCommand)
 		}
 		if dockerfile.IsGeneratedScript(string(body)) {
 			stale = append(stale, target)
@@ -107,7 +106,7 @@ func removeStaleScripts(arts []Artifact, outDir string) ([]string, error) {
 	var removed []string
 	for _, target := range stale {
 		if err := os.Remove(target); err != nil {
-			return removed, clihelpers.FailureWrap(err, "")
+			return removed, clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, err), fsx.RoleGenerated, GenCommand)
 		}
 		removed = append(removed, target)
 	}
@@ -130,13 +129,19 @@ func isScriptName(name string) bool {
 func removeIfEmpty(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return clihelpers.FailureWrap(err, "")
+		return dirErr(dir, fsx.OpRead, err)
 	}
 	if len(entries) > 0 {
 		return nil
 	}
 	if err := os.Remove(dir); err != nil {
-		return clihelpers.FailureWrap(err, "")
+		return dirErr(dir, fsx.OpCreate, err)
 	}
 	return nil
+}
+
+// dirErr is the failure for err from op on dir, a directory under the output
+// directory that cocoon reads or makes.
+func dirErr(dir string, op fsx.Op, err error) error {
+	return clihelpers.TargetErr(fsx.Classify(dir, op, err), fsx.RoleOutputDir, GenCommand)
 }

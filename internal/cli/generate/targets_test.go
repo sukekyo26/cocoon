@@ -21,8 +21,9 @@ const gitignoreRel = ".devcontainer/.gitignore"
 func TestCheckTargets_Blocked(t *testing.T) {
 	t.Parallel()
 	const (
-		isDir     = " is a directory where"
-		notDir    = " is not a directory, but"
+		isDir     = " is a directory, not a file. So cocoon cannot write"
+		notDir    = " is not a directory. So cocoon cannot write"
+		badLink   = " is a symbolic link to "
 		scriptDir = " is a symbolic link or a file, and cocoon gen needs a directory of its own"
 	)
 	symlink := func(t *testing.T, oldname, newname string) {
@@ -73,12 +74,12 @@ func TestCheckTargets_Blocked(t *testing.T) {
 			seedFiles(t, root, map[string]string{"f": "x"})
 			mustMkdir(t, out)
 			symlink(t, filepath.Join(root, "f"), filepath.Join(out, ".devcontainer"))
-		}, ".devcontainer", notDir},
+		}, ".devcontainer", badLink},
 		{".devcontainer is a dangling symlink", true, func(t *testing.T, root, out string) {
 			t.Helper()
 			mustMkdir(t, out)
 			symlink(t, filepath.Join(root, "gone"), filepath.Join(out, ".devcontainer"))
-		}, ".devcontainer", notDir},
+		}, ".devcontainer", badLink},
 		{"outDir is a file", true, func(t *testing.T, root, _ string) {
 			t.Helper()
 			seedFiles(t, root, map[string]string{"out": "x"})
@@ -107,9 +108,12 @@ func TestCheckTargets_Blocked(t *testing.T) {
 				if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 					t.Fatalf("%s err = %v, want ErrFailure", name, err)
 				}
-				advice := "remove it"
-				if tc.want == scriptDir {
+				advice := "Remove or rename"
+				switch tc.want {
+				case scriptDir:
 					advice = "move it away"
+				case badLink:
+					advice = "Fix the link"
 				}
 				if !strings.HasPrefix(err.Error(), bad+tc.want) || !strings.Contains(err.Error(), advice) {
 					t.Errorf("%s err = %q, want %q… saying to %s", name, err, bad+tc.want, advice)

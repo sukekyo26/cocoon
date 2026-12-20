@@ -111,13 +111,13 @@ func isVersionStart(b byte) bool {
 // path means a transient I/O failure cannot persist the pin without the
 // matching method or vice-versa — either both land or neither does.
 func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, spec, method string) error {
-	cwd, cwdErr := os.Getwd()
+	cwd, cwdErr := clihelpers.Getwd()
 	if cwdErr != nil {
-		return clihelpers.FailureWrap(cwdErr, "err_pin_getwd")
+		return cwdErr
 	}
 	wsPath, dErr := config.Discover(cwd)
 	if dErr != nil {
-		return clihelpers.FailureWrap(dErr, "err_pin_discover")
+		return clihelpers.FailureWrap(dErr, "")
 	}
 	if wsPath == "" {
 		return clihelpers.UsageErr("err_pin_write_needs_workspace")

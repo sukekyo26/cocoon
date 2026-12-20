@@ -128,7 +128,7 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir, hostD
 			a.AddCode("err_pval_method_sh_not_file", []any{name}, "install", "methods", name)
 		}
 	}
-	// A stat failure that is not fs.ErrNotExist (e.g. permission denied,
+	// A stat failure other than a missing file or a broken link (e.g. permission denied,
 	// I/O error) must also block the plugin — otherwise a legacy
 	// install.sh could slip through whenever its directory entry can't be
 	// stat'd, silently rendering a Dockerfile that runs forbidden

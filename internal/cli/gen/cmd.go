@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -152,7 +151,7 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, 
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
 	if err := ensureSudoGitignore(ctx, outDir, log, cat); err != nil {
-		return clihelpers.FailureWrap(err, "")
+		return clihelpers.TargetErr(err, fsx.RoleGitignore, generatecli.GenCommand)
 	}
 
 	warnDockerCLIWithoutSocket(ctx, log, cat)
@@ -188,7 +187,7 @@ func checkGen(
 		case fsx.Is(hasErr, fsx.KindMissing, fsx.KindBrokenLink):
 			diffs = append(diffs, generatecli.Difference{Path: path, Kind: generatecli.DiffMissing})
 		case hasErr != nil:
-			return clihelpers.FailureWrap(hasErr, "")
+			return clihelpers.TargetErr(hasErr, fsx.RoleGitignore, generatecli.GenCommand)
 		case !has:
 			diffs = append(diffs, generatecli.Difference{Path: path, Kind: generatecli.DiffChanged})
 		}
@@ -267,13 +266,13 @@ func resolveWorkspace(flag string) (string, error) {
 		}
 		return abs, nil
 	}
-	cwd, err := os.Getwd()
+	cwd, err := clihelpers.Getwd()
 	if err != nil {
-		return "", clihelpers.FailureWrap(err, "")
+		return "", err
 	}
 	found, err := config.Discover(cwd)
 	if err != nil {
-		return "", clihelpers.FailureWrap(err, "err_gen_discover_workspace")
+		return "", clihelpers.FailureWrap(err, "")
 	}
 	if found == "" {
 		return "", clihelpers.UsageErr("err_gen_workspace_not_found", cwd)
@@ -295,78 +294,38 @@ func checkHostTargets(ctx *generate.WorkspaceContext) error {
 	}
 	if ctx.CertificatesEnabled() {
 		certs := filepath.Join(home, generate.CertsHostPathRelative)
-		if err := certsDirErr(home, certs, fsx.CheckDirTarget(certs)); err != nil {
-			return err
+		err := fsx.Check(certs, fsx.Target{Want: fsx.WantDir, There: fsx.ThereRead, Missing: fsx.MissingCreate})
+		if err != nil {
+			return clihelpers.TargetErr(err, fsx.RoleCerts, generatecli.GenCommand)
 		}
 	}
 	for i, rel := range files {
 		path := filepath.Join(home, rel)
-		// ensureHomeFiles leaves a symlink as it is, so one to a directory is fine.
-		if err := homeFileTargetErr(ctx, home, i, path, fsx.CheckFileTarget(path, false)); err != nil {
+		if err := homeFileErr(ctx, i, path, fsx.Check(path, homeFileTarget)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// homeFileTargetErr turns a *fsx.TargetError at path, the host file of
-// [home_files] entry i under home, or a permission error that deniedDir places,
-// into an error on that entry. The path is the user's, not cocoon's, so unlike
-// clihelpers.TargetErr it does not say to remove it. Any other error goes
-// through TargetErr; nil stays nil.
-func homeFileTargetErr(ctx *generate.WorkspaceContext, home string, i int, path string, err error) error {
+// homeFileTarget is how a [home_files] file is checked: ensureHomeFiles leaves
+// a symlink there as it is, so one to a directory is fine.
+var homeFileTarget = fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate}
+
+// homeFileErr turns err, why the host file of [home_files] entry i cannot be
+// made at path, into an error on that entry; nil stays nil. A directory at
+// path gets its own fix: Docker makes one for a missing bind source.
+func homeFileErr(ctx *generate.WorkspaceContext, i int, path string, err error) error {
+	if err == nil {
+		return nil
+	}
+	d := fsx.Description{Role: fsx.RoleHomeFile, Flag: "", Entry: false, Command: generatecli.GenCommand, NoRerun: false}
 	loc := []string{"home_files", "files", strconv.Itoa(i)}
-	var fe config.FieldError
-	var te *fsx.TargetError
-	switch {
-	case errors.As(err, &te) && te.NotDir:
-		fe = config.FieldError{Loc: loc, Code: "err_home_file_parent_not_dir", Args: []any{te.Path, path}}
-	case errors.As(err, &te):
+	fe := config.FieldError{Loc: loc, Code: "err_host_path", Args: []any{fsx.Describe(err, d)}}
+	if pe := (*fsx.PathError)(nil); errors.As(err, &pe) && pe.Kind == fsx.KindIsDir && pe.At == path {
 		fe = config.FieldError{Loc: loc, Code: "err_home_file_is_dir", Args: []any{path}}
-	default:
-		dir, ok := deniedDir(home, path, err)
-		if !ok {
-			return clihelpers.TargetErr(err, generatecli.GenCommand)
-		}
-		fe = config.FieldError{Loc: loc, Code: "err_home_file_permission", Args: []any{dir, path}}
 	}
 	return clihelpers.FailureWrap(&config.ValidationError{Path: ctx.ConfigPath, Errors: []config.FieldError{fe}}, "")
-}
-
-// certsDirErr is clihelpers.TargetErr for ~/.cocoon/certs (dir) under home,
-// but names the directory that a permission error comes from (deniedDir).
-func certsDirErr(home, dir string, err error) error {
-	if denied, ok := deniedDir(home, dir, err); ok {
-		return clihelpers.FailureErr("err_certs_dir_permission", denied, dir)
-	}
-	return clihelpers.TargetErr(err, generatecli.GenCommand)
-}
-
-// deniedDir returns, when err is a permission error in making path under
-// home, the directory that refuses it: the nearest one above path, up to home,
-// that Lstat reaches, when it is a directory or home itself.
-// LIMIT: ok is false, and the caller keeps the raw error, when path is there
-// (the error is past it), when that nearest one is a symbolic link (its target
-// may be outside home), above home (a HOME that is missing or cannot be
-// entered), and at the root.
-func deniedDir(home, path string, err error) (string, bool) {
-	if !errors.Is(err, fs.ErrPermission) {
-		return "", false
-	}
-	if _, lerr := os.Lstat(path); lerr == nil {
-		return "", false
-	}
-	home = filepath.Clean(home)
-	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
-		root := dir == filepath.Dir(dir)
-		info, lerr := os.Lstat(dir)
-		switch {
-		case lerr == nil:
-			return dir, !root && (dir == home || info.IsDir())
-		case dir == home || root:
-			return "", false
-		}
-	}
 }
 
 // ensureUserCertsDir mkdirs ~/.cocoon/certs (0700) so additional_contexts
@@ -381,7 +340,7 @@ func ensureUserCertsDir(log *logx.Logger, cat *i18n.Catalog) error {
 		return nil
 	}
 	if mkErr := os.MkdirAll(dir, 0o700); mkErr != nil {
-		return certsDirErr(home, dir, fmt.Errorf("mkdir %s: %w", dir, mkErr))
+		return clihelpers.TargetErr(fsx.Classify(dir, fsx.OpMkdir, mkErr), fsx.RoleCerts, generatecli.GenCommand)
 	}
 	log.Success(cat.Msg("gen_certs_dir_created", dir))
 	return nil
@@ -480,7 +439,7 @@ func ensureSudoGitignore(
 // surfaces the cause early. Only a warning — cocoon does not create the file
 // (it is the user's secret) and does not read its contents; a non-empty file
 // with no usable SUDO_PASSWORD= line is left for the build to reject. Stat
-// errors other than ErrNotExist are ignored: a best-effort nudge, not a gate.
+// errors other than a missing file are ignored: a best-effort nudge, not a gate.
 func warnPasswordSudoMissingSecret(
 	ctx *generate.WorkspaceContext, outDir string, log *logx.Logger, cat *i18n.Catalog,
 ) {
@@ -489,7 +448,7 @@ func warnPasswordSudoMissingSecret(
 	}
 	secret := filepath.Join(outDir, ".devcontainer", generate.SudoPasswordSecretFile)
 	info, err := os.Stat(secret)
-	missing := errors.Is(err, os.ErrNotExist)
+	missing := fsx.Is(err, fsx.KindMissing)
 	empty := err == nil && info.Size() == 0
 	if missing || empty {
 		log.Warn(cat.Msg("gen_password_sudo_missing_secret", secret))
@@ -525,19 +484,20 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		path := filepath.Join(home, rel)
 		info, statErr := os.Lstat(path)
 		switch {
-		case statErr == nil && info.Mode()&os.ModeSymlink != 0:
-			continue
-		case statErr == nil && info.IsDir():
+		case statErr == nil && info.IsDir(): // Lstat: a symlink, to a directory too, is not one
 			// checkHostTargets refuses it first; this catches one made after it, such as
 			// ~/.cocoon/certs reached through a symlink (.foo/certs with ~/.foo -> ~/.cocoon).
-			return homeFileTargetErr(ctx, home, i, path, &fsx.TargetError{Path: path, NotDir: false})
+			if err := homeFileErr(ctx, i, path, fsx.Check(path, homeFileTarget)); err != nil {
+				return err
+			}
+			continue
 		case statErr == nil:
 			continue
-		case !errors.Is(statErr, os.ErrNotExist):
-			return homeFileTargetErr(ctx, home, i, path, fmt.Errorf("lstat %s: %w", path, statErr))
+		case !fsx.Is(statErr, fsx.KindMissing):
+			return homeFileErr(ctx, i, path, fsx.Classify(path, fsx.OpCreate, statErr))
 		}
 		if mkErr := os.MkdirAll(filepath.Dir(path), 0o700); mkErr != nil {
-			return homeFileTargetErr(ctx, home, i, path, fmt.Errorf("mkdir parent of %s: %w", path, mkErr))
+			return homeFileErr(ctx, i, path, fsx.Classify(path, fsx.OpCreate, mkErr))
 		}
 		f, openErr := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if errors.Is(openErr, os.ErrExist) {
@@ -546,7 +506,7 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 			continue
 		}
 		if openErr != nil {
-			return homeFileTargetErr(ctx, home, i, path, fmt.Errorf("create %s: %w", path, openErr))
+			return homeFileErr(ctx, i, path, fsx.Classify(path, fsx.OpCreate, openErr))
 		}
 		if closeErr := f.Close(); closeErr != nil {
 			return fmt.Errorf("close %s: %w", path, closeErr)

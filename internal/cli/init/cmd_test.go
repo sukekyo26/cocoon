@@ -1213,9 +1213,9 @@ func TestRunInit_SkelBlockedWritesNothing(t *testing.T) {
 	for _, tc := range []struct {
 		name, blocked, want, kind string
 	}{
-		{"directory at the skel file", ".cocoon/skel/npmrc", " is a directory where `cocoon init` writes a file", "dir"},
-		{"symlink to a directory at the skel file", ".cocoon/skel/npmrc", " is a directory where `cocoon init` writes a file", "link"},
-		{"file at the skel directory", ".cocoon/skel", " is not a directory, but `cocoon init` makes a directory there", "file"},
+		{"directory at the skel file", ".cocoon/skel/npmrc", " is a directory, not a file. So cocoon cannot write the skel file", "dir"},
+		{"symlink to a directory at the skel file", ".cocoon/skel/npmrc", " is a directory, not a file. So cocoon cannot write the skel file", "link"},
+		{"file at the skel directory", ".cocoon/skel", " is not a directory. So cocoon cannot write the skel file", "file"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pinEnglish(t)
@@ -1247,8 +1247,8 @@ func TestRunInit_SkelBlockedWritesNothing(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("err = %v, want ErrFailure", err)
 			}
-			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.Contains(err.Error(), "remove it") {
-				t.Errorf("error does not name %s and say to remove it: %v", blocked, err)
+			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.Contains(err.Error(), "Remove or rename") {
+				t.Errorf("error does not name %s and say to remove or rename it: %v", blocked, err)
 			}
 			if _, statErr := os.Lstat(filepath.Join(work, config.DefaultConfigFileName)); !errors.Is(statErr, fs.ErrNotExist) {
 				t.Errorf("cocoon.toml was written before init failed (lstat err = %v)", statErr)
@@ -1274,11 +1274,11 @@ func TestRunInit_SudoSeedBlockedWritesNothing(t *testing.T) {
 		name, blocked, want string
 		setup               func(t *testing.T, work string)
 	}{
-		{".gitignore is a directory", ".devcontainer/.gitignore", " is a directory where", func(t *testing.T, work string) {
+		{".gitignore is a directory", ".devcontainer/.gitignore", " is a directory, not a file.", func(t *testing.T, work string) {
 			t.Helper()
 			writeFileT(t, filepath.Join(work, ".devcontainer", ".gitignore", "sub"), "x")
 		}},
-		{".env.local is a symlink to a directory", ".devcontainer/.env.local", " is a directory where", func(t *testing.T, work string) {
+		{".env.local is a symlink to a directory", ".devcontainer/.env.local", " is a directory, not a file.", func(t *testing.T, work string) {
 			t.Helper()
 			writeFileT(t, filepath.Join(work, "d", "f"), "x")
 			writeFileT(t, filepath.Join(work, ".devcontainer", ".gitignore"), "")
@@ -1286,7 +1286,7 @@ func TestRunInit_SudoSeedBlockedWritesNothing(t *testing.T) {
 				t.Skipf("symlink not supported: %v", err)
 			}
 		}},
-		{".devcontainer is a file", ".devcontainer", " is not a directory, but", func(t *testing.T, work string) {
+		{".devcontainer is a file", ".devcontainer", " is not a directory.", func(t *testing.T, work string) {
 			t.Helper()
 			writeFileT(t, filepath.Join(work, ".devcontainer"), "x")
 		}},
@@ -1306,8 +1306,8 @@ func TestRunInit_SudoSeedBlockedWritesNothing(t *testing.T) {
 				t.Fatalf("err = %v, want ErrFailure", err)
 			}
 			blocked := filepath.Join(work, filepath.FromSlash(tc.blocked))
-			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.Contains(err.Error(), "remove it, then run `cocoon init`") {
-				t.Errorf("error does not name %s and say to remove it and run cocoon init: %v", blocked, err)
+			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.HasSuffix(err.Error(), "Then run `cocoon init`.") {
+				t.Errorf("error does not name %s and say to run cocoon init: %v", blocked, err)
 			}
 			if _, statErr := os.Lstat(filepath.Join(work, config.DefaultConfigFileName)); !errors.Is(statErr, fs.ErrNotExist) {
 				t.Errorf("cocoon.toml was written before init failed (lstat err = %v)", statErr)

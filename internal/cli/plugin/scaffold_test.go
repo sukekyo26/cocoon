@@ -478,7 +478,7 @@ func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
 	}{
 		{
 			name: "directory at the install script", blocked: "demo/install.apt.sh",
-			want: " is a directory where `cocoon plugin scaffold` writes a file",
+			want: " is a directory, not a file. So cocoon cannot write the plugin file there.",
 			keep: "demo/plugin.toml", keepBody: "old\n",
 			setup: func(t *testing.T, dir string) {
 				t.Helper()
@@ -492,7 +492,7 @@ func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
 		},
 		{
 			name: "directory at install_user.sh", blocked: "demo/install_user.sh",
-			want: " is a directory where `cocoon plugin scaffold` writes a file",
+			want: " is a directory, not a file. So cocoon cannot write the plugin file there.",
 			keep: "demo/plugin.toml", keepBody: "old\n",
 			args: []string{"--with-install-user"},
 			setup: func(t *testing.T, dir string) {
@@ -507,7 +507,7 @@ func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
 		},
 		{
 			name: "file at the plugin directory", blocked: "demo",
-			want: " is not a directory, but `cocoon plugin scaffold` makes a directory there",
+			want: " is not a directory. So cocoon cannot ",
 			keep: "demo", keepBody: "x",
 			setup: func(t *testing.T, dir string) {
 				t.Helper()
@@ -530,8 +530,8 @@ func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
 				t.Fatalf("err = %v, want ErrFailure", err)
 			}
 			blocked := filepath.Join(dir, filepath.FromSlash(tc.blocked))
-			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.Contains(err.Error(), "remove it") {
-				t.Errorf("error does not name %s and say to remove it: %v", blocked, err)
+			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.Contains(err.Error(), "Remove or rename") {
+				t.Errorf("error does not name %s and say to remove or rename it: %v", blocked, err)
 			}
 			if got := mustRead(t, filepath.Join(dir, filepath.FromSlash(tc.keep))); got != tc.keepBody {
 				t.Errorf("%s was written before scaffold failed: %q", tc.keep, got)

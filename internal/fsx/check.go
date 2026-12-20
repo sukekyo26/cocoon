@@ -30,7 +30,9 @@ func Check(path string, t Target) error {
 	switch {
 	case e.Kind == KindMissing && t.Missing != MissingFail:
 		return nil
-	case e.Kind == KindBrokenLink && e.At == path && t.writesThroughLink():
+	// LIMIT: a link at the path through a file passes as a broken one does, and
+	// the write fails later. Refuse it here once callers check before writing.
+	case (e.Kind == KindBrokenLink || e.Kind == KindLinkThroughFile) && e.At == path && t.writesThroughLink():
 		return nil
 	case t.Missing == MissingCreate && unresolved(e.Kind):
 		e.Op = t.makeOp()

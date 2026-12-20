@@ -160,6 +160,7 @@ linters:
         - .FailureErr(
         - .UsageWrap(
         - .FailureWrap(
+        - clihelpers.Getwd(
         - .TargetErr(
       # fsx returns a *fsx.PathError, which already names the path and says
       # how to fix it; wrapping it again would only repeat the path.

@@ -7,17 +7,6 @@
 #   R4  passes without a word where docker or the image build fails later
 #   U1  a config place that cannot reach a regular file, which every
 #       command that looks for the config file is to stop on
-A1/missing/init R2
-A1/missing/gen R2
-A1/missing/gen-check R2
-A1/missing/gen-ws R2
-A1/missing/lock R2
-A1/missing/lock-check R2
-A1/missing/list R2
-A1/missing/show R2
-A1/missing/pin R2
-A1/missing/pin-write R2
-A1/missing/scaffold R2
 A2/other/init U1
 A2/other/gen U1
 A2/other/gen-check U1
@@ -273,12 +262,7 @@ A13/fifo/init U1
 A13/unreadable/init U1
 B1/unwritable/gen R3
 B2/unwritable/gen R3
-B3/unreadable/gen-check R2
 B4/unreadable/gen R3
-B4/unreadable/gen-check R2
-B4/unsearchable/gen R2
-B4/unsearchable/gen-check R2
-B5/unreadable/gen-check R2
 B6/through_file/gen R3
 B6/fifo/gen R2
 B6/fifo/gen-check R2
@@ -292,7 +276,6 @@ C1/fifo/gen R2
 C1/fifo/gen-check R2
 C1/fifo/lock R2
 C1/fifo/lock-check R2
-D1/unwritable/scaffold R2
 D3/fifo/gen R2
 D3/fifo/gen-check R2
 D3/fifo/gen-ws R2
@@ -321,10 +304,7 @@ E3/parent_file/gen R4
 E3/broken_link/gen R4
 E3/loop/gen R4
 E3/through_file/gen R4
-E3/through_file/init R2
 E3/fifo/gen R4
 E3/fifo/init R2
 E3/unreadable/gen R4
-E3/unreadable/init R2
 E3/unsearchable/gen R4
-F1/unwritable/scaffold R2

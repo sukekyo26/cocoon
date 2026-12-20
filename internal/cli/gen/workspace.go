@@ -80,14 +80,16 @@ func runGenWorkspace(
 	if err != nil {
 		return mapWorkspaceErr(err, cat)
 	}
-	if err := clihelpers.TargetErr(fsx.CheckFileTarget(target, false), "cocoon gen workspace"); err != nil {
-		return err
+	const command = "cocoon gen workspace"
+	err = fsx.Check(target, fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate})
+	if err != nil {
+		return clihelpers.TargetErr(err, fsx.RoleCodeWorkspace, command)
 	}
 	if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
-		return clihelpers.FailureWrap(mkErr, "err_genws_mkdir", target)
+		return clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, mkErr), fsx.RoleCodeWorkspace, command)
 	}
 	if wErr := fsx.AtomicWriteFile(target, []byte(body), 0o644); wErr != nil {
-		return clihelpers.FailureWrap(wErr, "err_genws_write", target)
+		return clihelpers.TargetErr(wErr, fsx.RoleCodeWorkspace, command)
 	}
 
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.

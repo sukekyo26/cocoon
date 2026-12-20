@@ -497,7 +497,7 @@ func TestGenWorkspace_IgnoresLockFile(t *testing.T) {
 
 // TestGenWorkspace_DirectoryAtTargetFails pins that a directory where gen
 // workspace writes the .code-workspace stops it with a failure that names the
-// path and says to remove it, not with the raw rename error.
+// path and says to remove or rename it, not with the raw rename error.
 func TestGenWorkspace_DirectoryAtTargetFails(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
@@ -522,7 +522,8 @@ func TestGenWorkspace_DirectoryAtTargetFails(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("err = %v, want ErrFailure", err)
 	}
-	want := target + " is a directory where `cocoon gen workspace` writes a file; remove it, then run `cocoon gen workspace`"
+	want := target + " is a directory, not a file. So cocoon cannot write the .code-workspace file there. " +
+		"Remove or rename it. Then run `cocoon gen workspace`."
 	if err.Error() != want {
 		t.Errorf("err = %q, want %q", err.Error(), want)
 	}

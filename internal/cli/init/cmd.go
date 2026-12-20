@@ -3,7 +3,6 @@ package initcli
 import (
 	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,9 +81,9 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	}
 	cat := i18n.New(i18n.Detect())
 
-	cwd, err := os.Getwd()
+	cwd, err := clihelpers.Getwd()
 	if err != nil {
-		return clihelpers.FailureWrap(err, "")
+		return err
 	}
 	target, err := initTarget(cwd, flags.Force)
 	if err != nil {
@@ -173,10 +172,10 @@ func initTarget(cwd string, force bool) (string, error) {
 	// other non-file) at the target before anything is written.
 	info, err := os.Stat(target)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case fsx.Is(err, fsx.KindMissing):
 		return target, nil
 	case err != nil:
-		return "", clihelpers.FailureWrap(err, "")
+		return "", clihelpers.TargetErr(fsx.Classify(target, fsx.OpOverwrite, err), fsx.RoleConfig, initCommand)
 	case !info.Mode().IsRegular():
 		return "", clihelpers.UsageErr("err_initcmd_config_not_file", target)
 	}
@@ -192,15 +191,16 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 		return nil, nil //nolint:nilnil // nil skel: nothing to write.
 	}
 	p := filepath.Join(root, filepath.FromSlash(skel.Source))
-	if err := clihelpers.TargetErr(fsx.CheckFileTarget(p, true), initCommand); err != nil {
-		return nil, err
+	err := fsx.Check(p, fsx.Target{Want: fsx.WantFile, There: fsx.ThereOverwrite, Missing: fsx.MissingCreate})
+	if err != nil {
+		return nil, clihelpers.TargetErr(err, fsx.RoleSkelSeed, initCommand)
 	}
-	got, err := os.ReadFile(p)
+	got, err := fsx.ReadFile(p)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink):
 		return skel, nil
 	case err != nil:
-		return nil, clihelpers.FailureWrap(err, "")
+		return nil, clihelpers.TargetErr(err, fsx.RoleSkelSeed, initCommand)
 	case string(got) == skel.Content:
 		return nil, nil //nolint:nilnil // same content: nothing to write.
 	case !force:
@@ -248,9 +248,13 @@ func checkSudoSeedTargets(root string, ans initAnswers) error {
 		return nil
 	}
 	devDir := filepath.Join(root, ".devcontainer")
-	for _, name := range []string{".gitignore", generate.SudoPasswordSecretFile} {
-		if err := clihelpers.TargetErr(fsx.CheckFileTarget(filepath.Join(devDir, name), true), initCommand); err != nil {
-			return err
+	roles := map[string]fsx.Role{".gitignore": fsx.RoleGitignore, generate.SudoPasswordSecretFile: fsx.RoleSudoSecret}
+	for name, role := range roles {
+		err := fsx.Check(filepath.Join(devDir, name), fsx.Target{
+			Want: fsx.WantFile, There: fsx.ThereOverwrite, Missing: fsx.MissingCreate,
+		})
+		if err != nil {
+			return clihelpers.TargetErr(err, role, initCommand)
 		}
 	}
 	return nil
@@ -279,7 +283,7 @@ func seedSudoPasswordEnvLocal(root, password string, log *logx.Logger, cat *i18n
 	// its rules (cocoon gen does the same host-side).
 	if _, err := fsx.EnsureGitignoreEntry(
 		gitignore, generate.SudoPasswordSecretFile, generate.SudoPasswordGitignoreComment); err != nil {
-		return clihelpers.FailureWrap(err, "")
+		return clihelpers.TargetErr(err, fsx.RoleGitignore, initCommand)
 	}
 	envLocal := filepath.Join(devDir, generate.SudoPasswordSecretFile)
 	f, err := os.OpenFile(envLocal, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
