@@ -153,8 +153,6 @@ func TestDiscover_StopsAtHomeInOtherCase(t *testing.T) {
 // trailing "/", "//" or "/./", and that a relative or empty $HOME is no
 // boundary (the config file above is found), with the working directory under
 // the $HOME that a relative one names.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestDiscover_HomeSpelling(t *testing.T) {
 	cases := []struct {
 		name, home string // "<B>" stands for the base directory

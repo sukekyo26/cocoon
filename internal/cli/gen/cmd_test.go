@@ -1954,8 +1954,6 @@ func TestGen_WarnsSkelInVolume(t *testing.T) {
 // TestGen_StopsAtHomeWithTrailingSlash pins that gen and gen --check, run below
 // a $HOME written with a trailing "/", stop at $HOME and say no config file was
 // found, instead of reading the one above $HOME and writing beside it.
-//
-//nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_StopsAtHomeWithTrailingSlash(t *testing.T) {
 	for _, args := range [][]string{{"--check"}, {}} {
 		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
