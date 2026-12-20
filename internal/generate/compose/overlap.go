@@ -103,7 +103,8 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 // rc file (a volume cannot sit on a file), and two mounts with one target
 // (checkMountOverlaps). A [volumes] value at a plugin volume is left to the
 // volume merge, whose errors (a plugin volume at a reserved place, two volumes
-// with one key or Docker name; planVolumes) it returns too. Every command that loads a workspace calls it (cli/generate
+// with one key or Docker name; planVolumes) it returns too, and a mount below a
+// [home_files] file (checkUnderHomeFiles). Every command that loads a workspace calls it (cli/generate
 // LoadContext), so they stop on the same values.
 func CheckMounts(ctx *generate.WorkspaceContext) error {
 	home := "/home/" + ctx.Username()
@@ -121,6 +122,7 @@ func CheckMounts(ctx *generate.WorkspaceContext) error {
 		}
 	}
 	errs = append(errs, checkMountOverlaps(entries)...)
+	errs = append(errs, checkUnderHomeFiles(entries)...)
 	// Generate warns about merged volumes; a nil sink keeps gen from warning twice.
 	_, volErrs := planVolumes(ctx, pluginVols, entries, nil)
 	errs = append(errs, volErrs...)
@@ -197,6 +199,33 @@ func checkMountOverlaps(entries []mountEntry) []config.FieldError {
 			if e := overlapError(a, b); e != nil {
 				add(*e)
 			}
+		}
+	}
+	return errs
+}
+
+// checkUnderHomeFiles refuses a mount below a [home_files] entry: the entry is
+// a single file, so Docker cannot mount anything inside it. Each mount below
+// one gets a single error naming the outermost. The workspace's goes on the
+// [home_files] entry, as [workspace].dir may be left to its default.
+func checkUnderHomeFiles(entries []mountEntry) []config.FieldError {
+	var errs []config.FieldError
+	for _, e := range entries {
+		var outer *mountEntry
+		for i, h := range entries {
+			if h.kind != kindHomeFile || e.target == h.target || !under(e.target, h.target) {
+				continue
+			}
+			if outer == nil || len(h.target) < len(outer.target) {
+				outer = &entries[i]
+			}
+		}
+		switch {
+		case outer == nil:
+		case e.kind == kindWorkspace:
+			errs = append(errs, *fieldError(outer.loc, "err_mount_home_file_holds_workspace", outer.target, e.target))
+		default:
+			errs = append(errs, *fieldError(e.loc, "err_mount_under_home_file", e.target, outer.key(), outer.target))
 		}
 	}
 	return errs
