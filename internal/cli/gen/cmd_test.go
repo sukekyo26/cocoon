@@ -867,6 +867,40 @@ func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
 	}
 }
 
+// TestGen_HomeFiles_RejectsEntryUnderAnother pins that gen stops, before it
+// writes .devcontainer or any [home_files] file, on an entry below another:
+// the outer one is a single file, so nothing can be mounted inside it.
+func TestGen_HomeFiles_RejectsEntryUnderAnother(t *testing.T) {
+	// No t.Parallel(): t.Setenv blocks parallel execution.
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatalf("mkdir home: %v", err)
+	}
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	toml := minimalWorkspaceTOML + "\n[home_files]\nfiles = [\".foo\", \".foo/bar\"]\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(toml), 0o600); err != nil {
+		t.Fatalf("write workspace.toml: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
+	}
+	if !strings.Contains(err.Error(), "home_files.files.1: ") || !strings.Contains(err.Error(), "is under home_files.files.0 (") {
+		t.Errorf("err = %q, want it to say home_files.files.1 is under home_files.files.0", err.Error())
+	}
+	for _, p := range []string{filepath.Join(work, ".devcontainer"), filepath.Join(home, ".foo")} {
+		if _, statErr := os.Lstat(p); !errors.Is(statErr, os.ErrNotExist) {
+			t.Errorf("%s was written before gen failed (lstat err = %v)", p, statErr)
+		}
+	}
+}
+
 // TestGen_HomeFilesAbsent_NoNotice verifies the opt-out invariant: a
 // workspace without [home_files] gets no host-files notice and no
 // host-side file creation.

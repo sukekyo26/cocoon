@@ -763,7 +763,7 @@ readonly = true
 
 `cocoon gen` replaces `${USERNAME}` in `target` with `[container].username`. `source` is a host path and is written as is: Docker Compose interpolates any `${…}` in it, like `[env]` values, from the host shell first and then `.devcontainer/.env`. With a different `USERNAME` in the host shell, `${USERNAME}` in `source` and in `target` can differ.
 
-Docker Compose keeps one mount per container path, so `cocoon gen` and `cocoon lock` refuse a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. At a plugin's `refresh_volumes` dir (`~/.bun` with bun), the image-sync copy skips it, so the host's files stay as they are, and `cocoon gen` warns that the plugin's files from the image (its tool) are not in the container. A mount inside another is fine, but a `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies, and `cocoon gen` warns when a bind hides the shell's rc file.
+Docker Compose keeps one mount per container path, so `cocoon gen` and `cocoon lock` refuse a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. At a plugin's `refresh_volumes` dir (`~/.bun` with bun), the image-sync copy skips it, so the host's files stay as they are, and `cocoon gen` warns that the plugin's files from the image (its tool) are not in the container. A mount inside another is fine, except inside a [`[home_files]`](#home_files) file (nothing can be mounted inside a file), but a `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies, and `cocoon gen` warns when a bind hides the shell's rc file.
 
 ---
 
@@ -849,6 +849,8 @@ files = [".gitconfig", ".claude.json"]
 ```
 
 An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except that it cannot replace a plugin volume: a file cannot be mounted over the volume's directory, so share the directory with `[[mounts]]` instead.
+
+Nothing can be mounted below an entry, since it is a single file: `cocoon gen` and `cocoon lock` refuse another entry, a [`[[mounts]]`](#mounts) `target` or a [`[volumes]`](#volumes) value under it (`.foo/bar` under `.foo`). They also refuse an entry that the workspace is mounted under: remove the entry or change `[workspace].dir`. To share a directory, use `[[mounts]]`.
 
 **How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. Two things create it beforehand, empty and with mode `0600`:
 
