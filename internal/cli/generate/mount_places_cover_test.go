@@ -2,7 +2,9 @@ package generatecli_test
 
 import (
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -108,4 +110,37 @@ func TestMountPlacesCoverBody(t *testing.T) {
 			t.Errorf("kindRows has %q, which compose.PlaceKinds does not name", k)
 		}
 	}
+	for _, k := range []string{"skel_target", "skel_file"} {
+		for _, key := range kindRows[k] {
+			if row, ok := rows[key]; ok && !skelRowBuilds(t, row, k == "skel_file") {
+				t.Errorf("row %s does not put a %s at %s: fix its setup", key, k, row.p0)
+			}
+		}
+	}
+}
+
+// skelRowBuilds reports whether row's setup puts a [[container.skel]] target at
+// row.p0, or with inner a file a skel directory puts there.
+func skelRowBuilds(t *testing.T, row mountPlace, inner bool) bool {
+	t.Helper()
+	c := newCellConfig()
+	row.setup(c)
+	dir := filepath.Dir(c.write(t))
+	for _, s := range c.skel {
+		target := cellHome + "/" + s[1]
+		if !inner {
+			if target == row.p0 {
+				return true
+			}
+			continue
+		}
+		rel, ok := strings.CutPrefix(row.p0, target+"/")
+		if !ok {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(dir, filepath.FromSlash(s[0]), filepath.FromSlash(rel))); err == nil && fi.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
 }

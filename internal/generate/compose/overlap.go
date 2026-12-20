@@ -223,7 +223,7 @@ func checkImageFiles(
 		case e.hidesImageFiles():
 			binds = append(binds, e)
 		case e.kind == kindVolume, e.kind == kindPluginVolume,
-			e.kind == kindReserved && e.target != home+"/.image-sync":
+			e.kind == kindReserved && e.target != ctx.ContainerPath(imageSyncPath):
 			vols = append(vols, e)
 		case e.kind == kindDockerSocket, e.kind == kindReserved:
 		}

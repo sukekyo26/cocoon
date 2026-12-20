@@ -29,9 +29,6 @@ type exception struct {
 
 // exceptions lists where a rule does not apply, each row with its reason.
 var exceptions = []exception{
-	// The host file takes the place of the image's; a bind that hides the rc
-	// file warns (checkImageFiles).
-	{rule: ruleOnFile, subj: []mountKind{kindMount, kindHomeFile}, at: []mountKind{kindRC, kindSkelDefault}},
 	// checkMountOverlaps names the place with them, in its order.
 	{rule: ruleReservedSame, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
 	// planVolumes refuses it (err_mount_reserved_plugin).
@@ -75,7 +72,7 @@ func placeError(
 			return onFileError(v, written, f, home)
 		}
 	}
-	if reservedBroken(v, entries, home) {
+	if reservedBroken(v, entries, ctx.ContainerPath(imageSyncPath)) {
 		return fieldError(v.loc, "err_mount_reserved", written)
 	}
 	holder := innermostHolder(v, entries)
@@ -113,8 +110,10 @@ func onFileError(v mountEntry, written string, f mountEntry, home string) *confi
 		return fieldError(pluginLoc, "err_mount_plugin_on_image_file", v.pluginID, tilde(f.target, home), fileNote(f))
 	case kindWorkspace:
 		return fieldError(v.loc, "err_mount_workspace_on_image_file", v.target, tilde(f.target, home), fileNote(f))
-	case kindReserved, kindDockerSocket, kindMount, kindHomeFile,
-		kindRC, kindSkelDefault, kindSkelTarget, kindSkelFile:
+	case kindMount, kindHomeFile:
+		// The host file takes the place of the image's; a bind that hides the
+		// rc file warns (checkImageFiles).
+	case kindReserved, kindDockerSocket, kindRC, kindSkelDefault, kindSkelTarget, kindSkelFile:
 	}
 	return nil
 }
@@ -152,8 +151,7 @@ func fileNote(f mountEntry) config.FieldError {
 
 // reservedBroken reports v at a reserved place (ruleReservedSame) or inside
 // ~/.image-sync (ruleInImageSync).
-func reservedBroken(v mountEntry, entries []mountEntry, home string) bool {
-	imageSync := home + "/.image-sync"
+func reservedBroken(v mountEntry, entries []mountEntry, imageSync string) bool {
 	return slices.ContainsFunc(entries, func(e mountEntry) bool {
 		if e.kind != kindReserved {
 			return false
