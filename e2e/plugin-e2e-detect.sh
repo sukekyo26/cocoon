@@ -7,10 +7,12 @@
 #   EVENT=workflow_dispatch DISPATCH_PLUGIN=<id> e2e/plugin-e2e-detect.sh
 #
 # Env:    EVENT            pull_request, schedule or workflow_dispatch
-#         DISPATCH_PLUGIN  workflow_dispatch: the one plugin to build (empty = all)
+#         DISPATCH_PLUGIN  workflow_dispatch: the catalog id of the one plugin to
+#                          build (empty = all)
 # Stdin:  pull_request only: the changed paths, one per line
 # Stdout: include=<matrix JSON> and any=true|false, for $GITHUB_OUTPUT
-# Exit:   0 ok, 1 an unknown EVENT or the catalog's scripts could not be read
+# Exit:   0 ok, 1 an unknown EVENT, a DISPATCH_PLUGIN that is not a catalog id,
+#         or the catalog's scripts could not be read
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -56,10 +58,18 @@ case "$event" in
     mapfile -t plugins < <(all_plugins)
     ;;
   workflow_dispatch)
+    mapfile -t plugins < <(all_plugins)
     if [ -n "$dispatch" ]; then
+      # Compare with the ids, not test for $catalog/<name>/: "../catalog/go"
+      # or "go/" is a directory too. An id then goes into the matrix JSON as is.
+      found=""
+      for id in "${plugins[@]}"; do [ "$id" = "$dispatch" ] && found=1; done
+      if [ -z "$found" ]; then
+        printf 'detect: workflow_dispatch plugin %q is not a catalog plugin id; pass the name of a directory in %s/ (ls %s)\n' \
+          "$dispatch" "$catalog" "$catalog" >&2
+        exit 1
+      fi
       plugins=("$dispatch")
-    else
-      mapfile -t plugins < <(all_plugins)
     fi
     ;;
   pull_request)
