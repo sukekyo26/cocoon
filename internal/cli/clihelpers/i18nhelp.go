@@ -6,35 +6,28 @@ import (
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
-// ApplyI18nHelp installs localized help / usage / version templates on
-// cmd and every descendant, and rewrites the cobra-managed `--help` and
-// `--version` flag usage strings. Idempotent; safe to call on the root
+// ApplyI18nHelp installs localized help / usage templates on cmd and every
+// descendant, and rewrites the cobra-managed `--help` flag usage string. Idempotent; safe to call on the root
 // only since the templates inherit through cobra's parent chain — the
 // recursion is defensive so future code that calls SetHelpTemplate on a
 // subcommand cannot accidentally bypass localization.
 func ApplyI18nHelp(cmd *cobra.Command, cat *i18n.Catalog) {
 	cmd.SetHelpTemplate(cat.Msg("help_template_full"))
 	cmd.SetUsageTemplate(cat.Msg("usage_template_full"))
-	cmd.SetVersionTemplate(cat.Msg("version_template_full"))
-	localizeBuiltinFlags(cmd, cat)
+	localizeHelpFlag(cmd, cat)
 	for _, child := range cmd.Commands() {
 		ApplyI18nHelp(child, cat)
 	}
 }
 
-// localizeBuiltinFlags rewrites the cobra-managed `--help` / `--version`
-// flag usage on cmd. cobra adds these lazily during Execute; the explicit
-// Init* calls guarantee the flag exists at help-template time so Lookup
-// does not return nil on a freshly built command. `--version` is created
-// by cobra only when Version is set, so its rewrite is conditional.
-func localizeBuiltinFlags(cmd *cobra.Command, cat *i18n.Catalog) {
+// localizeHelpFlag rewrites the cobra-managed `--help` flag usage on cmd.
+// cobra adds the flag lazily during Execute; InitDefaultHelpFlag makes it
+// exist at help-template time so Lookup does not return nil on a freshly
+// built command.
+func localizeHelpFlag(cmd *cobra.Command, cat *i18n.Catalog) {
 	cmd.InitDefaultHelpFlag()
-	cmd.InitDefaultVersionFlag()
 	if f := cmd.Flags().Lookup("help"); f != nil {
 		f.Usage = cat.Msg("flag_global_help_usage", cmd.Name())
-	}
-	if f := cmd.Flags().Lookup("version"); f != nil {
-		f.Usage = cat.Msg("flag_global_version_usage", cmd.Name())
 	}
 }
 

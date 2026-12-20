@@ -79,20 +79,15 @@ const usageTemplateJA = `使い方:{{if .Runnable}}
 各サブコマンドの詳細は "{{.CommandPath}} [command] --help" で確認できます。{{end}}
 `
 
-// versionTemplateFull keeps cocoon's existing "<version>\n" style, which
-// predates this i18n pass and is shared across en/ja.
-const versionTemplateFull = "{{.Version}}\n"
-
 // messagesEN_cliHelp holds cobra `--help` output for every cocoon
 // subcommand: Short / Long / Example, Flag usages, and the full help /
-// usage / version templates. Keys use a `cmd_<name>_*` /
-// `flag_<cmd>_<flag>_usage` / `help_*` / `usage_*` / `version_*` namespace.
+// usage templates. Keys use a `cmd_<name>_*` /
+// `flag_<cmd>_<flag>_usage` / `help_*` / `usage_*` namespace.
 //
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesEN_cliHelp = map[string]string{
-	"help_template_full":    helpTemplateEN,
-	"usage_template_full":   usageTemplateEN,
-	"version_template_full": versionTemplateFull,
+	"help_template_full":  helpTemplateEN,
+	"usage_template_full": usageTemplateEN,
 
 	"flag_global_help_usage":    "help for %s",
 	"flag_global_version_usage": "version for %s",
@@ -370,9 +365,8 @@ Simply type %s help [path to command] for full details.`,
 
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesJA_cliHelp = map[string]string{
-	"help_template_full":    helpTemplateEN, // structure-only; no literal headers to translate
-	"usage_template_full":   usageTemplateJA,
-	"version_template_full": versionTemplateFull,
+	"help_template_full":  helpTemplateEN, // structure-only; no literal headers to translate
+	"usage_template_full": usageTemplateJA,
 
 	"flag_global_help_usage":    "%s のヘルプを表示",
 	"flag_global_version_usage": "%s のバージョンを表示",
