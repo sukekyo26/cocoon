@@ -127,6 +127,19 @@ func TestPluginContracts(t *testing.T) {
 			mustNotContain: append(append([]string{"developer.android.com/studio"}, noPlaceholders...), noApiNoJq...),
 		},
 		{
+			id: "ast-grep", name: "ast-grep",
+			requiresRoot: true, versionCapable: true,
+			mustContain: []string{
+				"github.com/ast-grep/ast-grep/releases/download",
+				"app-x86_64-unknown-linux-gnu.zip", "app-aarch64-unknown-linux-gnu.zip",
+				"sha256sum -c -", "tlsv1.2", "retry 3", "dpkg --print-architecture",
+				`packages = ["unzip"]`,
+				// only ast-grep: the bundled sg clashes with the OS's /usr/bin/sg
+				"unzip -oq /tmp/ast-grep.zip ast-grep -d /usr/local/bin",
+			},
+			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+		},
+		{
 			id: "aws-cli", name: "AWS CLI v2",
 			requiresRoot: false, versionCapable: true, verify: "pgp", firstVolume: "aws",
 			mustContain:    []string{"AWS", "retry 3", "tlsv1.2", "gpg --batch --verify", "PIN", `packages = ["gnupg", "unzip"]`},

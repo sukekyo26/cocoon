@@ -8,6 +8,9 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 追加
 
+- 新しい `ast-grep` プラグイン（[ast-grep/ast-grep](https://github.com/ast-grep/ast-grep)）。
+  コードを構文で検索・lint・書き換えする道具。入れるのは `ast-grep` だけで、短縮名の `sg` は
+  入れない。
 - `cocoon gen --check` を追加。何も書かずに `.devcontainer/` を `cocoon gen` の書く内容と比べ、
   違えば違うファイルを並べて終了コード 2 で終わる。手で直したファイルや `cocoon gen` のし忘れに
   CI で気付ける。

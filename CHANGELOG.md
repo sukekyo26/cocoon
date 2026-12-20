@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- New `ast-grep` plugin ([ast-grep/ast-grep](https://github.com/ast-grep/ast-grep)), a
+  structural code search, lint and rewrite tool. It installs only `ast-grep`, not
+  the short name `sg`.
 - Add `cocoon gen --check`. It compares `.devcontainer/` with what `cocoon gen` writes,
   without writing anything, and exits 2 listing each file that differs. Run it in CI to
   catch a hand-edited file or a forgotten `cocoon gen`.
