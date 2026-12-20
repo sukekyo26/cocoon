@@ -92,6 +92,19 @@ func TestLoad_BrokenLegacyInstallShIsAbsent(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// TestLoad_LegacyInstallShLoopSaysNoRerunInside pins that the sentence about a
+// legacy install.sh the loader cannot stat, which sits inside the message's
+// parentheses, does not tell to run the command again.
+func TestLoad_LegacyInstallShLoopSaysNoRerunInside(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeSamplePlugin(t, dir, "sample")
+	require.NoError(t, os.Symlink("install.sh", filepath.Join(dir, "sample", "install.sh")))
+	_, err := plugin.Load(filepath.Join(dir, "sample", "plugin.toml"))
+	require.ErrorContains(t, err, "leads back to itself (a loop)")
+	require.NotContains(t, err.Error(), "Then run the command again.")
+}
+
 // TestLoadEnabledFromFS_MissingPluginsAreOneConfigError pins that every enabled
 // id without a plugin.toml is reported, in enable order, as one
 // *config.ValidationError on the config path at plugins.enable.<index>.

@@ -138,7 +138,8 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir, hostD
 	case err == nil:
 		a.AddCode("err_pval_install_sh_removed", nil, "install")
 	case !fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink): // a broken install.sh cannot run either
-		a.AddCode("err_pval_install_sh_stat", []any{err}, "install")
+		// The sentence sits inside this key's parentheses, with advice after it.
+		a.AddCode("err_pval_install_sh_stat", []any{fsx.Describe(err, nestedFileDescription)}, "install")
 	}
 	errs := a.Errors()
 	if len(errs) == 0 {

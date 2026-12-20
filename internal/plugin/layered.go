@@ -268,6 +268,9 @@ var (
 	layerDescription = fsx.Description{Role: fsx.RolePluginLayer, Flag: "", Entry: false, Command: "", NoRerun: false}
 	dirDescription   = fsx.Description{Role: fsx.RolePluginDir, Flag: "", Entry: false, Command: "", NoRerun: false}
 	fileDescription  = fsx.Description{Role: fsx.RolePluginFile, Flag: "", Entry: false, Command: "", NoRerun: false}
+	// nestedFileDescription is fileDescription for a sentence that another
+	// message wraps and follows with its own advice.
+	nestedFileDescription = fsx.Description{Role: fsx.RolePluginFile, Flag: "", Entry: false, Command: "", NoRerun: true}
 )
 
 // entryNotDir returns why the on-disk entry e is not a plugin directory, or
