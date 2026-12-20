@@ -3,8 +3,10 @@ package gencli_test
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -829,41 +831,154 @@ func TestGen_HomeFiles_PreservesExistingFileMode(t *testing.T) {
 	}
 }
 
+// homeFileIsDirEN and homeFileIsDirJA are the error on the [home_files]
+// entry i of cfg whose host path p is a directory.
+func homeFileIsDirEN(cfg string, i int, p string) string {
+	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + p +
+		" is a directory, but a [home_files] entry is a single file: to share a directory, use [[mounts]] instead of this entry." +
+		" If it is an empty directory Docker made, delete it with `rmdir` (`sudo rmdir` if root owns it), then run `cocoon gen`"
+}
+
+func homeFileIsDirJA(cfg string, i int, p string) string {
+	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + p +
+		" はディレクトリですが、[home_files] の項は 1 つのファイルです。ディレクトリを共有するなら、この項の代わりに [[mounts]] を使ってください。" +
+		"Docker が作った空のディレクトリなら、`rmdir`（root の持ち物なら `sudo rmdir`）で消してから `cocoon gen` を実行してください"
+}
+
+// localizeJA renders err as the CLI does in Japanese.
+func localizeJA(t *testing.T, err error) string {
+	t.Helper()
+	var loc i18n.Localizer
+	if !errors.As(err, &loc) {
+		t.Fatalf("err = %v (%T), want an i18n.Localizer", err, err)
+	}
+	return loc.Localize(i18n.New(i18n.LangJA))
+}
+
 // TestGen_HomeFiles_RejectsExistingDirectory pins that when a [home_files]
-// entry is a directory on the host, cocoon gen fails with ErrFailure, naming
-// it and saying to remove it, before it writes .devcontainer.
+// entry is a directory on the host, empty or not, cocoon gen fails with
+// ErrFailure on that entry before it writes .devcontainer, saying that an entry
+// is a single file and pointing to [[mounts]], and leaves the directory as it is.
 func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
+	for _, full := range []bool{false, true} {
+		t.Run(map[bool]string{false: "empty", true: "full"}[full], func(t *testing.T) {
+			// No t.Parallel(): t.Setenv blocks parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+			target := filepath.Join(home, ".claude.json")
+			mustDo(t, os.MkdirAll(target, 0o755))
+			if full {
+				mustDo(t, os.WriteFile(filepath.Join(target, "note"), []byte("keep"), 0o600))
+			}
+			cfg := filepath.Join(work, "workspace.toml")
+			mustDo(t, os.WriteFile(cfg, []byte(homeFilesWorkspaceTOML), 0o600))
+
+			_, _, err := runGenArgs(t)
+			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			if want := homeFileIsDirEN(cfg, 0, target); err.Error() != want {
+				t.Errorf("err = %q, want %q", err.Error(), want)
+			}
+			if got, want := localizeJA(t, err), homeFileIsDirJA(cfg, 0, target); got != want {
+				t.Errorf("ja = %q, want %q", got, want)
+			}
+			if _, statErr := os.Lstat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf(".devcontainer was written before gen failed (lstat err = %v)", statErr)
+			}
+			if full {
+				if body, readErr := os.ReadFile(filepath.Join(target, "note")); readErr != nil || string(body) != "keep" {
+					t.Errorf("the file in the directory changed: %q, %v", body, readErr)
+				}
+			}
+		})
+	}
+}
+
+// TestGen_HomeFiles_ParentNotDirNamesEntry pins that when something other
+// than a directory is on the way to a [home_files] entry on the host (a file, a
+// symlink to a file, a dangling symlink), cocoon gen fails on that entry before
+// it writes anything, saying to make it a directory or fix the entry, and does
+// not touch it.
+func TestGen_HomeFiles_ParentNotDirNamesEntry(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		make func(t *testing.T, home, p string)
+	}{
+		{"file", func(t *testing.T, _, p string) {
+			t.Helper()
+			mustDo(t, os.WriteFile(p, []byte("keep"), 0o600))
+		}},
+		{"symlink to a file", func(t *testing.T, home, p string) {
+			t.Helper()
+			mustDo(t, os.WriteFile(filepath.Join(home, "real"), []byte("keep"), 0o600))
+			mustDo(t, os.Symlink("real", p))
+		}},
+		{"dangling symlink", func(t *testing.T, _, p string) {
+			t.Helper()
+			mustDo(t, os.Symlink("gone", p))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv blocks parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			mustDo(t, os.MkdirAll(home, 0o755))
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+			blocked := filepath.Join(home, ".config")
+			tc.make(t, home, blocked)
+			cfg := filepath.Join(work, "workspace.toml")
+			mustDo(t, os.WriteFile(cfg, []byte(minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".config/gh/hosts.yml\"]\n"), 0o600))
+			before := snapshot(t, work)
+
+			_, _, err := runGenArgs(t)
+			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			entry := filepath.Join(home, ".config", "gh", "hosts.yml")
+			wantEN := cfg + ": home_files.files.0: " + blocked + " is not a directory, so `cocoon gen` cannot create " + entry +
+				" below it: make " + blocked + " a directory (if it is a symbolic link, fix where it points), or fix this entry"
+			if err.Error() != wantEN {
+				t.Errorf("err = %q, want %q", err.Error(), wantEN)
+			}
+			wantJA := cfg + ": home_files.files.0: " + blocked + " はディレクトリではないので、`cocoon gen` はその下に " + entry +
+				" を作れません。" + blocked + " をディレクトリにする（シンボリックリンクならリンク先を直す）か、この項を直してください"
+			if got := localizeJA(t, err); got != wantJA {
+				t.Errorf("ja = %q, want %q", got, wantJA)
+			}
+			if after := snapshot(t, work); !maps.Equal(after, before) {
+				t.Errorf("gen wrote or removed something before failing:\n%v\nhad:\n%v", after, before)
+			}
+		})
+	}
+}
+
+// TestGen_HomeFiles_DirMadeByEarlierEntry pins that a [home_files] entry that
+// an earlier entry's parent made a directory, after gen checked the host, stops
+// gen on the later entry, by its own number.
+func TestGen_HomeFiles_DirMadeByEarlierEntry(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
+	mustDo(t, os.MkdirAll(home, 0o755))
+	mustDo(t, os.Symlink(".", filepath.Join(home, ".l")))
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
+	cfg := filepath.Join(work, "workspace.toml")
+	mustDo(t, os.WriteFile(cfg, []byte(minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".a/x\", \".l/.a\"]\n"), 0o600))
 
-	target := filepath.Join(home, ".claude.json")
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		t.Fatalf("seed directory: %v", err)
-	}
-
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(homeFilesWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	err := cmd.Execute()
+	_, _, err := runGenArgs(t)
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("err = %v, want ErrFailure", err)
 	}
-	want := target + " is a directory where `cocoon gen` writes a file; remove it, then run `cocoon gen`"
-	if err.Error() != want {
+	if want := homeFileIsDirEN(cfg, 1, filepath.Join(home, ".l", ".a")); err.Error() != want {
 		t.Errorf("err = %q, want %q", err.Error(), want)
-	}
-	if _, statErr := os.Lstat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
-		t.Errorf(".devcontainer was written before gen failed (lstat err = %v)", statErr)
 	}
 }
 
