@@ -82,6 +82,15 @@ cocoon の主要な変更を記録します。フォーマットは
   同じ。ホストの `~/.foo` がディレクトリへの symlink で、今まで `cocoon gen` が通っていた
   `files = [".foo", ".foo/bar"]` も止まる。`.foo` だけを書くか、ディレクトリを
   `[[mounts]]` で共有する。
+- `[certificates]` を有効にして `[home_files]` に `.cocoon/certs` を書くと、`cocoon gen` が
+  証明書のディレクトリ `~/.cocoon/certs` を消せと言っていたのを修正。そのディレクトリが
+  まだ無いときは、`.devcontainer/` とそのディレクトリを書いた後で言っていた。`cocoon gen`・
+  `cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` は、
+  `[certificates]` の有無によらず、cocoon が自作プラグインと証明書を置く `~/.cocoon` の中の
+  `[home_files]` の項で、何も書く前に止まる。今まで `cocoon gen` がそこに空のファイルを
+  作って通していた `.cocoon/certs/x`・`.cocoon/plugins/foo`・`.cocoon/.shellrc` なども止まる
+  ので、`[home_files]` から消す。`~/.cocoon/.shellrc` をコンテナと共有するなら `[[mounts]]`
+  を使う。
 
 ## [0.21.1] - 2026-12-18
 

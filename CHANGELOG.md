@@ -89,6 +89,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `docker compose up` could not mount. This stops `files = [".foo", ".foo/bar"]` also
   where the host's `~/.foo` is a symbolic link to a directory, which `cocoon gen` used
   to accept: list only `.foo`, or share the directory with `[[mounts]]`.
+- Fix `cocoon gen` telling you to remove `~/.cocoon/certs`, the directory of your
+  certificates, when `[certificates]` is enabled and `[home_files]` lists `.cocoon/certs`;
+  when that directory did not exist yet, it said so only after writing `.devcontainer/`
+  and the directory. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`,
+  `cocoon lock` and `cocoon lock --check` now stop before writing anything on a
+  `[home_files]` entry inside `~/.cocoon`, where cocoon keeps your plugins and
+  certificates, with or without `[certificates]`. This also stops entries such as
+  `.cocoon/certs/x`, `.cocoon/plugins/foo` and `.cocoon/.shellrc`, which `cocoon gen` used
+  to accept by creating an empty file there: remove them from `[home_files]`, and to
+  share `~/.cocoon/.shellrc` with the container, use `[[mounts]]`.
 
 ## [0.21.1] - 2026-12-18
 

@@ -310,6 +310,60 @@ func TestCheckMounts_RejectsMountUnderHomeFile(t *testing.T) {
 	}
 }
 
+// TestCheckMounts_RejectsHomeFileInCocoonDir pins that a [home_files] entry
+// inside ~/.cocoon is refused, with or without [certificates], while
+// ~/.cocoon itself keeps the reserved-place error and a name that only shares
+// the prefix, or an entry inside ~/.local, passes.
+func TestCheckMounts_RejectsHomeFileInCocoonDir(t *testing.T) {
+	t.Parallel()
+	enabled := true
+	cases := []struct {
+		name  string
+		file  string
+		certs bool
+		want  []config.FieldError
+	}{
+		{name: "certs-on", file: ".cocoon/certs", certs: true},
+		{name: "certs-off", file: ".cocoon/certs"},
+		{name: "in-certs", file: ".cocoon/certs/corp.crt", certs: true},
+		{name: "plugins", file: ".cocoon/plugins/foo"},
+		{name: "config", file: ".cocoon/cocoon.toml"},
+		{name: "shellrc", file: ".cocoon/.shellrc"},
+		{name: "cocoon-itself", file: ".cocoon", want: []config.FieldError{
+			{Loc: []string{"home_files", "files", "0"}, Code: "err_mount_reserved", Args: []any{"/home/u/.cocoon"}},
+		}},
+		{name: "prefix-sharing", file: ".cocoonx/a", want: []config.FieldError{}},
+		{name: "local", file: ".local/share/fish/fish_history", want: []config.FieldError{}},
+		{name: "config-dir", file: ".config/cocoon", want: []config.FieldError{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{tc.file}}
+			if tc.certs {
+				ws.Certificates = &config.CertificatesSpec{Enable: &enabled}
+			}
+			want := tc.want
+			if want == nil {
+				want = []config.FieldError{{
+					Loc: []string{"home_files", "files", "0"}, Code: "err_mount_home_file_in_cocoon_dir", Args: []any{"~/" + tc.file},
+				}}
+			}
+			err := compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"})
+			if len(want) == 0 {
+				if err != nil {
+					t.Fatalf("CheckMounts = %v, want nil", err)
+				}
+				return
+			}
+			if errs := fieldErrors(t, err); !reflect.DeepEqual(errs, want) {
+				t.Errorf("errors = %+v, want %+v", errs, want)
+			}
+		})
+	}
+}
+
 // TestCheckMounts_UnderHomeFileNamesOutermostOnce pins one error per entry
 // below a chain of [home_files] entries, each naming the outermost.
 func TestCheckMounts_UnderHomeFileNamesOutermostOnce(t *testing.T) {
@@ -538,8 +592,8 @@ func TestGenerate_AcceptsNestedAndDistinctMounts(t *testing.T) {
 		{name: "skel-rc-not-a-mount", setup: func(ws *config.Workspace) {
 			ws.Container.Skel = []config.SkelEntry{{Source: "s/bashrc", Target: ".bashrc"}}
 		}},
-		{name: "home_files-in-cocoon-volume", setup: func(ws *config.Workspace) {
-			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".cocoon/.shellrc"}}
+		{name: "home_files-in-local-volume", setup: func(ws *config.Workspace) {
+			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".local/share/fish/fish_history"}}
 		}},
 		{name: "fish-rc-under-plugin-volume", setup: func(ws *config.Workspace) {
 			fish := "fish"
