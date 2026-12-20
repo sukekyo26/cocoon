@@ -32,19 +32,20 @@ var exceptions = []exception{
 	// The host file takes the place of the image's; a bind that hides the rc
 	// file warns (checkImageFiles).
 	{rule: ruleOnFile, subj: []mountKind{kindMount, kindHomeFile}, at: []mountKind{kindRC, kindSkelDefault}},
-	// Not refused yet, though the image build stops.
+	// LIMIT: not refused, though the image build stops. Drop the row to refuse it.
 	{rule: ruleOnFile, subj: []mountKind{kindWorkspace, kindPluginVolume}, at: nil},
 	// checkMountOverlaps names the place with them, in its order.
 	{rule: ruleReservedSame, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
 	// planVolumes refuses it (err_mount_reserved_plugin).
 	{rule: ruleReservedSame, subj: []mountKind{kindPluginVolume}, at: nil},
-	// Not refused yet, though the Dockerfile's mkdir -p makes ~/.image-sync
-	// the user's.
+	// LIMIT: not refused, though the Dockerfile's mkdir -p makes ~/.image-sync
+	// the user's. Drop the row to refuse it.
 	{rule: ruleInImageSync, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
 	// A bind may sit inside a volume, and a plugin volume is one segment below
-	// the home (its manifest check), so inside no other mount.
+	// the home (its manifest check), so inside no other volume.
 	{rule: ruleInVolume, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile, kindPluginVolume}, at: nil},
-	// Not refused yet, though the image build or the container start stops.
+	// LIMIT: not refused, though the image build or the container start stops.
+	// Drop the row to refuse it.
 	{rule: ruleUnderFile, subj: nil, at: []mountKind{kindDockerSocket, kindRC}},
 }
 

@@ -65,8 +65,9 @@ const homeVar = "/home/${USERNAME}"
 // images (debian, ubuntu, and the node, python, golang and rust images on them).
 var skelDefaults = []string{".bash_logout", ".bashrc", ".profile"}
 
-// Place is one place the mount rules know by its path: a reserved dir, the rc
-// file of each shell, a file /etc/skel gives every home, or the Docker socket.
+// Place is one place at a fixed path whose kind the mount rules tell apart: a
+// reserved dir, the rc file of each shell, a file /etc/skel gives every home,
+// or the Docker socket.
 // Path is a container path with the home written as /home/${USERNAME}; Shell
 // names the shell of an rc file.
 type Place struct {
@@ -75,8 +76,9 @@ type Place struct {
 	Shell string
 }
 
-// Places lists the places of Place from the values the rules read, so the
-// tests that pair each with its cells see a place added here.
+// Places lists the places of Place from the values cocoon writes them with, so
+// the tests that pair each with its cells see a place added here. No rule
+// reads skelDefaults: only the cells use those places.
 func Places() []Place {
 	var out []Place
 	for _, p := range slices.Sorted(maps.Keys(reservedMountPaths)) {
