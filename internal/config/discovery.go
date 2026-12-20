@@ -180,8 +180,9 @@ func probeDir(dir, home string) (path string, stop bool, err error) {
 
 // ProjectRoot returns the project root for the config file at cfgPath: the
 // parent of its directory when that directory is its parent's .cocoon
-// (isDotCocoonDir), else its directory. gen, gen workspace, lock and the plugin commands all derive the
-// root from here; cocoon.lock alone stays beside the config file.
+// (isDotCocoonDir), else its directory. gen, gen workspace, lock and the
+// plugin commands all derive the root from here; cocoon.lock alone stays
+// beside the config file.
 func ProjectRoot(cfgPath string) string {
 	dir := filepath.Dir(cfgPath)
 	if isDotCocoonDir(dir) {
