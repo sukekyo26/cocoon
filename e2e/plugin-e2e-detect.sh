@@ -21,6 +21,11 @@ dispatch="${DISPATCH_PLUGIN:-}"
 # The cocoon_rc_add definition cocoon gen writes into the scripts that call it.
 rc_add_def='internal/generate/dockerfile/(rcadd\.sh|scripts\.go)'
 
+# Plugins that between them take the main kinds of install step the generator
+# writes (one plugin per build image): helm (root), bun (not root,
+# [install.env], refresh_volumes, cocoon_rc_add), node (install_user.sh).
+generator_reps=(helm bun node)
+
 all_plugins() {
   local d
   for d in "$catalog"/*/; do basename "$d"; done
@@ -59,9 +64,10 @@ case "$event" in
     ;;
   pull_request)
     # Build the plugins whose own catalog/<id>/ files changed (still on disk —
-    # a deleted plugin must not be built), and, when the cocoon_rc_add
-    # definition changed, the plugins that call it: it runs only in their
-    # builds. If none is left but the harness every build runs through
+    # a deleted plugin must not be built); when the cocoon_rc_add definition
+    # changed, the plugins that call it, as it runs only in their builds; and
+    # when a generator file that writes the plugins' install steps changed,
+    # generator_reps. If none is left but the harness every build runs through
     # changed (docker-roundtrip.sh, check-rc-duplicates.sh,
     # check-login-path.sh, check-noninteractive-path.sh, check-npm-prefix.sh
     # (npm images run it on every PR in e2e.yml; here 'helm' proves it skips
@@ -84,11 +90,33 @@ case "$event" in
       callers="$(rc_add_callers)"
       mapfile -t -O "${#plugins[@]}" plugins < <(printf '%s\n' "$callers" | sed '/^$/d')
     fi
+    # The generator files: every non-test .go directly under
+    # internal/generate/dockerfile/ (a split or renamed one too, as git diff
+    # lists only the new name) and the files listed in
+    # e2e/plugin-e2e-generator-files.txt.
+    gen_files=()
+    while read -r line || [ -n "$line" ]; do
+      case "$line" in '' | '#'*) continue ;; esac
+      gen_files+=("$line")
+    done <e2e/plugin-e2e-generator-files.txt
+    gen_changed=""
+    # No grep -q at the end of the pipe: it could stop the first grep early,
+    # whose SIGPIPE would then fail the pipe under pipefail.
+    if grep -E '^internal/generate/dockerfile/[^/]+\.go$' <<<"$diff" |
+      grep -v '_test\.go$' >/dev/null; then
+      gen_changed=1
+    fi
+    for f in "${gen_files[@]}"; do
+      if grep -qxF "$f" <<<"$diff"; then gen_changed=1; fi
+    done
+    if [ -n "$gen_changed" ]; then
+      plugins+=("${generator_reps[@]}")
+    fi
     if [ "${#plugins[@]}" -gt 0 ]; then
       mapfile -t plugins < <(printf '%s\n' "${plugins[@]}" | sort -u)
     fi
     if grep -qE \
-      "^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/check-mount-parents\.sh|e2e/check-fish-rc-volume\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|e2e/plugin-e2e-detect\.sh|\.github/workflows/plugin-e2e\.yml|${rc_add_def})$" \
+      "^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/check-mount-parents\.sh|e2e/check-fish-rc-volume\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/plugin-e2e-generator-files\.txt|e2e/apt-categories\.txt|e2e/plugin-e2e-detect\.sh|\.github/workflows/plugin-e2e\.yml|${rc_add_def})$" \
       <<<"$diff"; then
       harness_changed=1
     fi

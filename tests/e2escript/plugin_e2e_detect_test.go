@@ -8,11 +8,21 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/e2edata"
 )
 
-const detectPath = "e2e/plugin-e2e-detect.sh"
+const (
+	detectPath        = "e2e/plugin-e2e-detect.sh"
+	generatorListPath = "e2e/plugin-e2e-generator-files.txt"
+)
+
+// generatorReps are the jobs of the plugins detect builds when a generator
+// file changed (generator_reps in plugin-e2e-detect.sh), in its sorted order.
+var generatorReps = []string{"bun/amd64", "bun/arm64", "helm/amd64", "helm/arm64", "node/amd64", "node/arm64"}
 
 // detectCatalog is a catalog with each way a plugin can stand to the
 // cocoon_rc_add definition: helm and plain do not call it, alpha calls it from
@@ -30,16 +40,25 @@ func detectCatalog() map[string]string {
 	}
 }
 
-// detectTree copies plugin-e2e-detect.sh into a new root next to files.
+// detectTree copies plugin-e2e-detect.sh and the repo's list of generator
+// files into a new root next to files.
 func detectTree(t *testing.T, files map[string]string) string {
 	t.Helper()
-	script, err := os.ReadFile(filepath.Join(repoRoot(t), detectPath))
-	if err != nil {
-		t.Fatal(err)
-	}
 	all := maps.Clone(files)
-	all[detectPath] = string(script)
+	for _, p := range []string{detectPath, generatorListPath} {
+		body, err := os.ReadFile(filepath.Join(repoRoot(t), p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		all[p] = string(body)
+	}
 	return writeTree(t, all)
+}
+
+// generatorFiles returns the paths of the repo's list of generator files.
+func generatorFiles(t *testing.T) []string {
+	t.Helper()
+	return e2edata.IDs(t, filepath.Join(repoRoot(t), generatorListPath))
 }
 
 // runDetect runs plugin-e2e-detect.sh under root with changed on stdin and
@@ -104,25 +123,62 @@ func TestPluginE2EDetect(t *testing.T) {
 	onlyHeavyCalls := detectCatalog()
 	delete(onlyHeavyCalls, catalogPath+"/alpha/install.binary.sh")
 	delete(onlyHeavyCalls, catalogPath+"/beta/install_user.sh")
-	cases := []struct {
+	type detectCase struct {
 		name, event, dispatch string
 		tree                  map[string]string
 		changed               []string
 		want                  []string
 		wantStderr            string
-	}{
+	}
+	excludedReps := detectCatalog()
+	excludedReps["e2e/plugin-e2e-exclude.txt"] = "heavy\nnode\n"
+	excludedReps["e2e/arm64-exclude.txt"] = "beta\nbun\n"
+	cases := []detectCase{
 		{
 			name: "rcadd.sh builds the callers", event: "pull_request", changed: []string{rcAdd},
 			want: callers, wantStderr: "skipping heavy",
 		},
-		{name: "scripts.go builds the callers", event: "pull_request", changed: []string{scripts}, want: callers},
 		{
-			name: "other generator file builds nothing", event: "pull_request",
-			changed: []string{"internal/generate/dockerfile/plugins.go"}, want: []string{},
+			name: "scripts.go builds the callers and the representatives", event: "pull_request",
+			changed: []string{scripts}, want: append(append([]string{}, callers...), generatorReps...),
 		},
 		{
-			name: "a path ending in scripts.go builds nothing", event: "pull_request",
-			changed: []string{"internal/generate/pluginscripts.go"}, want: []string{},
+			name: "a path ending in scripts.go builds the representatives, not the callers", event: "pull_request",
+			changed: []string{"internal/generate/pluginscripts.go"}, want: generatorReps,
+		},
+		{
+			name: "a new file in the generator directory builds the representatives", event: "pull_request",
+			changed: []string{"internal/generate/dockerfile/userdirs.go"}, want: generatorReps,
+		},
+		{
+			name: "a test file in the generator directory builds nothing", event: "pull_request",
+			changed: []string{"internal/generate/dockerfile/plugins_test.go"}, want: []string{},
+		},
+		{
+			name: "a file below the generator directory builds nothing", event: "pull_request",
+			changed: []string{"internal/generate/dockerfile/sub/x.go"}, want: []string{},
+		},
+		{
+			name: "a listed path inside another path builds nothing", event: "pull_request",
+			changed: []string{"vendor/internal/plugin/method.go", "internal/plugin/method.go.orig"}, want: []string{},
+		},
+		{
+			name: "an unlisted generate or plugin file builds nothing", event: "pull_request",
+			changed: []string{"internal/generate/compose/compose.go", "internal/plugin/validate.go"}, want: []string{},
+		},
+		{
+			name: "a generator file and a changed plugin add up", event: "pull_request",
+			changed: []string{"internal/generate/dockerfile/plugins.go", catalogPath + "/plain/plugin.toml"},
+			want:    append(append([]string{}, generatorReps...), "plain/amd64", "plain/arm64"),
+		},
+		{
+			name: "the exclusion lists apply to the representatives", event: "pull_request", tree: excludedReps,
+			changed: []string{"internal/generate/dockerfile/plugins.go"},
+			want:    []string{"bun/amd64", "helm/amd64", "helm/arm64"}, wantStderr: "skipping node",
+		},
+		{
+			name: "the generator list smokes helm", event: "pull_request",
+			changed: []string{generatorListPath}, want: []string{"helm/amd64", "helm/arm64"},
 		},
 		{
 			name: "a path that only starts with a definition builds nothing", event: "pull_request",
@@ -162,6 +218,20 @@ func TestPluginE2EDetect(t *testing.T) {
 			want: []string{"heavy/amd64", "heavy/arm64"},
 		},
 	}
+	// Each listed file, the generator directory's files, and a renamed one
+	// (git diff lists only its new name).
+	dir := []string{"plugins.go", "dockerfile.go", "install.go"}
+	for _, p := range generatorFiles(t) {
+		cases = append(cases, detectCase{
+			name: p + " builds the representatives", event: "pull_request", changed: []string{p}, want: generatorReps,
+		})
+	}
+	for _, f := range dir {
+		p := "internal/generate/dockerfile/" + f
+		cases = append(cases, detectCase{
+			name: p + " builds the representatives", event: "pull_request", changed: []string{p}, want: generatorReps,
+		})
+	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -199,6 +269,7 @@ func TestPluginE2EDetectFails(t *testing.T) {
 	cases := []struct {
 		name, event string
 		tree        map[string]string
+		remove      string
 		changed     string
 		wantStderr  string
 	}{
@@ -207,11 +278,21 @@ func TestPluginE2EDetectFails(t *testing.T) {
 			name: "unreadable catalog scripts", event: "pull_request", tree: noScripts,
 			changed: "internal/generate/dockerfile/rcadd.sh", wantStderr: "could not search",
 		},
+		{
+			name: "no generator list", event: "pull_request", tree: detectCatalog(), remove: generatorListPath,
+			changed: "README.md", wantStderr: generatorListPath,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			code, stdout, stderr := runDetect(t, detectTree(t, tc.tree), tc.event, "", tc.changed)
+			root := detectTree(t, tc.tree)
+			if tc.remove != "" {
+				if err := os.Remove(filepath.Join(root, tc.remove)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			code, stdout, stderr := runDetect(t, root, tc.event, "", tc.changed)
 			if code != 1 {
 				t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 			}
@@ -222,5 +303,26 @@ func TestPluginE2EDetectFails(t *testing.T) {
 				t.Errorf("stderr does not have %q:\n%s", tc.wantStderr, stderr)
 			}
 		})
+	}
+}
+
+// TestPluginE2EGeneratorFilesExist keeps the list of generator files from
+// naming a file a rename or a removal took away: detect sees only the new name,
+// so a stale entry would let the change build nothing.
+func TestPluginE2EGeneratorFilesExist(t *testing.T) {
+	t.Parallel()
+	inDir := regexp.MustCompile(`^internal/generate/dockerfile/[^/]+$`)
+	for _, p := range generatorFiles(t) {
+		info, err := os.Stat(filepath.Join(repoRoot(t), p))
+		if err != nil || !info.Mode().IsRegular() {
+			t.Errorf("%s lists %s, which is not a file in the repo (renamed or removed?): %v", generatorListPath, p, err)
+		}
+		if strings.HasSuffix(p, "_test.go") {
+			t.Errorf("%s lists the test file %s", generatorListPath, p)
+		}
+		if inDir.MatchString(p) {
+			t.Errorf("%s lists %s, which detect already counts as a file directly under internal/generate/dockerfile/",
+				generatorListPath, p)
+		}
 	}
 }

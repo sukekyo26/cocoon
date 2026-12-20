@@ -1,0 +1,9 @@
+# Generator files outside internal/generate/dockerfile/ that write the
+# plugins' install steps or decide the values in them. A PR that changes
+# one builds the representative plugins (e2e/plugin-e2e-detect.sh).
+# Every non-test .go directly under internal/generate/dockerfile/ counts
+# without being listed. tests/e2escript checks that each path exists.
+internal/generate/pluginscripts.go
+internal/plugin/envorder.go
+internal/plugin/manifest.go
+internal/plugin/method.go
