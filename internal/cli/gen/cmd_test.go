@@ -1709,80 +1709,90 @@ func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
 }
 
 // TestGen_RejectsHomeFileInCocoonDir pins that gen stops on a [home_files]
-// entry inside ~/.cocoon with the config error, before it writes anything:
-// neither .devcontainer/ nor ~/.cocoon/certs, and a certificate already there
-// stays. The whole error is compared, so a check in gen's host checks (which
-// names no config key) fails it too.
+// entry inside ~/.cocoon, in any letter case, with the config error, before it
+// writes anything: neither .devcontainer/ nor ~/.cocoon/certs, and a
+// certificate already there stays. The whole error is compared, so a check in
+// gen's host checks (which names no config key) fails it too.
 func TestGen_RejectsHomeFileInCocoonDir(t *testing.T) {
-	const extra = "\n[home_files]\nfiles = [\".cocoon/certs\"]\n\n[certificates]\nenable = true\n"
-	msgs := map[string]string{
-		"en": "~/.cocoon/certs is inside ~/.cocoon, where cocoon keeps its own files on the host (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs): `cocoon gen` would put a file among them. Choose a file outside ~/.cocoon, or use [[mounts]] to put a host file at that place in the container",
-		"ja": "~/.cocoon/certs は ~/.cocoon の中にあります。~/.cocoon はホストで cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所で、`cocoon gen` がその中にファイルを作ってしまいます。~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+	msgs := map[string]map[string]string{
+		".cocoon/certs": {
+			"en": "~/.cocoon/certs is inside ~/.cocoon, where cocoon keeps its own files on the host (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs): `cocoon gen` would put a file among them. Choose a file outside ~/.cocoon, or use [[mounts]] to put a host file at that place in the container",
+			"ja": "~/.cocoon/certs は ~/.cocoon の中にあります。~/.cocoon はホストで cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所で、`cocoon gen` がその中にファイルを作ってしまいます。~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+		},
+		".Cocoon/certs": {
+			"en": "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon, whatever its letter case, or use [[mounts]] to put a host file at that place in the container",
+			"ja": "~/.Cocoon/certs は、~/.cocoon かその中のパスと大文字・小文字だけが違います。大文字と小文字を区別しないファイルシステム（macOS の既定）のホストでは同じ場所になり、そこは cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所なので、`cocoon gen` がそこにファイルを作ってしまいます。大文字・小文字の違いも含めて ~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+		},
 	}
-	for _, lang := range []string{"en", "ja"} {
-		for _, withCert := range []bool{false, true} {
-			name := lang + "/empty-home"
-			if withCert {
-				name = lang + "/with-cert"
-			}
-			t.Run(name, func(t *testing.T) {
-				work := t.TempDir()
-				home := filepath.Join(work, "home")
-				certs := filepath.Join(home, ".cocoon", "certs")
-				if err := os.MkdirAll(home, 0o755); err != nil {
-					t.Fatalf("mkdir home: %v", err)
-				}
+	for entry, byLang := range msgs {
+		extra := "\n[home_files]\nfiles = [\"" + entry + "\"]\n\n[certificates]\nenable = true\n"
+		for _, lang := range []string{"en", "ja"} {
+			for _, withCert := range []bool{false, true} {
+				name := entry + "/" + lang + "/empty-home"
 				if withCert {
-					if err := os.MkdirAll(certs, 0o700); err != nil {
-						t.Fatalf("mkdir certs: %v", err)
-					}
-					if err := os.WriteFile(filepath.Join(certs, "corp.crt"), []byte("cert"), 0o600); err != nil {
-						t.Fatalf("write corp.crt: %v", err)
-					}
+					name = entry + "/" + lang + "/with-cert"
 				}
-				t.Setenv("HOME", home)
-				pinEnglish(t)
-				t.Setenv("WORKSPACE_LANG", lang)
-				t.Chdir(work)
-				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+extra), 0o600); err != nil {
-					t.Fatalf("write workspace.toml: %v", err)
-				}
+				t.Run(name, func(t *testing.T) {
+					work := t.TempDir()
+					home := filepath.Join(work, "home")
+					certs := filepath.Join(home, ".cocoon", "certs")
+					if err := os.MkdirAll(home, 0o755); err != nil {
+						t.Fatalf("mkdir home: %v", err)
+					}
+					if withCert {
+						if err := os.MkdirAll(certs, 0o700); err != nil {
+							t.Fatalf("mkdir certs: %v", err)
+						}
+						if err := os.WriteFile(filepath.Join(certs, "corp.crt"), []byte("cert"), 0o600); err != nil {
+							t.Fatalf("write corp.crt: %v", err)
+						}
+					}
+					t.Setenv("HOME", home)
+					pinEnglish(t)
+					t.Setenv("WORKSPACE_LANG", lang)
+					t.Chdir(work)
+					if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+extra), 0o600); err != nil {
+						t.Fatalf("write workspace.toml: %v", err)
+					}
 
-				var stdout, stderr bytes.Buffer
-				cmd := gencli.NewCommand(&stdout, &stderr)
-				cmd.SetArgs(nil)
-				err := cmd.Execute()
-				if !errors.Is(err, clihelpers.ErrFailure) {
-					t.Fatalf("expected ErrFailure, got %v", err)
-				}
-				want := filepath.Join(work, "workspace.toml") + ": home_files.files.0: " + msgs[lang]
-				var loc i18n.Localizer
-				if !errors.As(err, &loc) {
-					t.Fatalf("error %v is not an i18n.Localizer", err)
-				}
-				if got := loc.Localize(i18n.New(i18n.Lang(lang))); got != want {
-					t.Errorf("error = %q, want %q", got, want)
-				}
-				entries, readErr := os.ReadDir(work)
-				if readErr != nil {
-					t.Fatalf("read work dir: %v", readErr)
-				}
-				for _, e := range entries {
-					if e.Name() != "home" && e.Name() != "workspace.toml" {
-						t.Errorf("%s written despite the error", e.Name())
+					var stdout, stderr bytes.Buffer
+					cmd := gencli.NewCommand(&stdout, &stderr)
+					cmd.SetArgs(nil)
+					err := cmd.Execute()
+					if !errors.Is(err, clihelpers.ErrFailure) {
+						t.Fatalf("expected ErrFailure, got %v", err)
 					}
-				}
-				if !withCert {
-					if _, statErr := os.Lstat(filepath.Join(home, ".cocoon")); !os.IsNotExist(statErr) {
-						t.Errorf("~/.cocoon made despite the error (lstat err = %v)", statErr)
+					want := filepath.Join(work, "workspace.toml") + ": home_files.files.0: " + byLang[lang]
+					var loc i18n.Localizer
+					if !errors.As(err, &loc) {
+						t.Fatalf("error %v is not an i18n.Localizer", err)
 					}
-					return
-				}
-				got, readCertErr := os.ReadFile(filepath.Join(certs, "corp.crt"))
-				if readCertErr != nil || string(got) != "cert" {
-					t.Errorf("corp.crt = %q, %v; want it kept", got, readCertErr)
-				}
-			})
+					if got := loc.Localize(i18n.New(i18n.Lang(lang))); got != want {
+						t.Errorf("error = %q, want %q", got, want)
+					}
+					entries, readErr := os.ReadDir(work)
+					if readErr != nil {
+						t.Fatalf("read work dir: %v", readErr)
+					}
+					for _, e := range entries {
+						if e.Name() != "home" && e.Name() != "workspace.toml" {
+							t.Errorf("%s written despite the error", e.Name())
+						}
+					}
+					if !withCert {
+						for _, dir := range []string{".cocoon", ".Cocoon"} {
+							if _, statErr := os.Lstat(filepath.Join(home, dir)); !os.IsNotExist(statErr) {
+								t.Errorf("~/%s made despite the error (lstat err = %v)", dir, statErr)
+							}
+						}
+						return
+					}
+					got, readCertErr := os.ReadFile(filepath.Join(certs, "corp.crt"))
+					if readCertErr != nil || string(got) != "cert" {
+						t.Errorf("corp.crt = %q, %v; want it kept", got, readCertErr)
+					}
+				})
+			}
 		}
 	}
 }

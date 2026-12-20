@@ -12,6 +12,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/compose"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -22,6 +23,10 @@ func home(rel string) string { return "/home/" + dollarUser + "/" + rel }
 
 // overlapWS returns a minimal workspace for the mount-overlap tests: user "u",
 // service "dev", the default nested workspace mount at /home/u/workspace/dev.
+// caseCode is the error for a [home_files] entry that is ~/.cocoon or inside it
+// in other letter case.
+const caseCode = "err_mount_home_file_in_cocoon_dir_case"
+
 func overlapWS() *config.Workspace {
 	return &config.Workspace{
 		Container: config.ContainerSpec{
@@ -313,7 +318,8 @@ func TestCheckMounts_RejectsMountUnderHomeFile(t *testing.T) {
 // TestCheckMounts_RejectsHomeFileInCocoonDir pins that a [home_files] entry
 // inside ~/.cocoon is refused, with or without [certificates], while
 // ~/.cocoon itself keeps the reserved-place error and a name that only shares
-// the prefix, or an entry inside ~/.local, passes.
+// the prefix, or an entry inside ~/.local, passes. An entry whose first segment
+// is .cocoon in other letter case gets its own error.
 func TestCheckMounts_RejectsHomeFileInCocoonDir(t *testing.T) {
 	t.Parallel()
 	enabled := true
@@ -321,6 +327,7 @@ func TestCheckMounts_RejectsHomeFileInCocoonDir(t *testing.T) {
 		name  string
 		file  string
 		certs bool
+		code  string
 		want  []config.FieldError
 	}{
 		{name: "certs-on", file: ".cocoon/certs", certs: true},
@@ -335,6 +342,12 @@ func TestCheckMounts_RejectsHomeFileInCocoonDir(t *testing.T) {
 		{name: "prefix-sharing", file: ".cocoonx/a", want: []config.FieldError{}},
 		{name: "local", file: ".local/share/fish/fish_history", want: []config.FieldError{}},
 		{name: "config-dir", file: ".config/cocoon", want: []config.FieldError{}},
+		{name: "case-certs-on", file: ".Cocoon/certs", certs: true, code: caseCode},
+		{name: "case-upper", file: ".COCOON/x", code: caseCode},
+		{name: "case-itself", file: ".Cocoon", code: caseCode},
+		{name: "case-mixed", file: ".cOcOoN/plugins/foo", code: caseCode},
+		{name: "case-prefix-sharing", file: ".Cocoonx/a", want: []config.FieldError{}},
+		{name: "case-deeper", file: ".config/.Cocoon", want: []config.FieldError{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -346,8 +359,12 @@ func TestCheckMounts_RejectsHomeFileInCocoonDir(t *testing.T) {
 			}
 			want := tc.want
 			if want == nil {
+				code := tc.code
+				if code == "" {
+					code = "err_mount_home_file_in_cocoon_dir"
+				}
 				want = []config.FieldError{{
-					Loc: []string{"home_files", "files", "0"}, Code: "err_mount_home_file_in_cocoon_dir", Args: []any{"~/" + tc.file},
+					Loc: []string{"home_files", "files", "0"}, Code: code, Args: []any{"~/" + tc.file},
 				}}
 			}
 			err := compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"})
@@ -361,6 +378,57 @@ func TestCheckMounts_RejectsHomeFileInCocoonDir(t *testing.T) {
 				t.Errorf("errors = %+v, want %+v", errs, want)
 			}
 		})
+	}
+}
+
+// TestCheckMounts_CocoonDirCaseEveryEntry pins one error per entry when entries
+// inside ~/.cocoon come in both spellings.
+func TestCheckMounts_CocoonDirCaseEveryEntry(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".Cocoon/a", ".cocoon/b"}}
+	errs := fieldErrors(t, compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}))
+	want := []config.FieldError{
+		{Loc: []string{"home_files", "files", "0"}, Code: caseCode, Args: []any{"~/.Cocoon/a"}},
+		{Loc: []string{"home_files", "files", "1"}, Code: "err_mount_home_file_in_cocoon_dir", Args: []any{"~/.cocoon/b"}},
+	}
+	if !reflect.DeepEqual(errs, want) {
+		t.Errorf("errors = %+v, want %+v", errs, want)
+	}
+}
+
+// TestCheckMounts_ContainerPathsKeepCase pins that container paths are still
+// compared as written: in the container, ~/.Cocoon is not cocoon's ~/.cocoon
+// volume and ~/.Local is not ~/.local.
+func TestCheckMounts_ContainerPathsKeepCase(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.Mounts = []config.Mount{{Source: "./x", Target: "/home/${USERNAME}/.Cocoon"}}
+	ws.Volumes = map[string]string{"x": "/home/${USERNAME}/.Local/x"}
+	if err := compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}); err != nil {
+		t.Fatalf("CheckMounts = %v, want nil", err)
+	}
+}
+
+// TestCheckMounts_CocoonDirCaseMessage pins the whole error for an entry that is
+// ~/.cocoon in other letter case, in English and Japanese.
+func TestCheckMounts_CocoonDirCaseMessage(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".Cocoon/certs"}}
+	err := compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"})
+	var loc i18n.Localizer
+	if !errors.As(err, &loc) {
+		t.Fatalf("error %v is not an i18n.Localizer", err)
+	}
+	msgs := map[i18n.Lang]string{
+		i18n.LangEN: "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon, whatever its letter case, or use [[mounts]] to put a host file at that place in the container",
+		i18n.LangJA: "~/.Cocoon/certs は、~/.cocoon かその中のパスと大文字・小文字だけが違います。大文字と小文字を区別しないファイルシステム（macOS の既定）のホストでは同じ場所になり、そこは cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所なので、`cocoon gen` がそこにファイルを作ってしまいます。大文字・小文字の違いも含めて ~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+	}
+	for lang, msg := range msgs {
+		if got, want := loc.Localize(i18n.New(lang)), "cocoon.toml: home_files.files.0: "+msg; got != want {
+			t.Errorf("%s: error = %q, want %q", lang, got, want)
+		}
 	}
 }
 
