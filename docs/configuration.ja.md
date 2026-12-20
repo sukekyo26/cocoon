@@ -544,7 +544,7 @@ override 値はインラインバージョンと同じ文字制約に従いま�
 
 | フィールド | 型 | デフォルト | 説明 |
 |---|---|---|---|
-| `name` | string | `cocoon.lock` | lock ファイルの basename。`[A-Za-z0-9._-]` の単一ファイル名で、`.lock` で終わること（大文字・小文字は問わない。`deps.lock`、`Deps.LOCK`）— `/` 不可（lock は常に設定ファイルの隣に置かれる）、`.` / `..` 不可。`.lock` で終わる決まりは、lock が設定ファイルや、cocoon が同じ場所に置くほかのファイル（`.code-workspace`・`.cocoon` など）を上書きしないため。大文字と小文字を区別しないファイルシステム（macOS の既定）でも重ならないよう、`Cocoon.toml` のような名前もどのホストでも断る。 |
+| `name` | string | `cocoon.lock` | lock ファイルの basename。`[A-Za-z0-9._-]` の単一ファイル名で、`.lock` で終わること（大文字・小文字は問わない。`deps.lock`、`Deps.LOCK`）— `/` 不可（lock は常に設定ファイルの隣に置かれる）、`.` / `..` 不可。`.lock` で終わる決まりは、lock が設定ファイル、`cocoon gen workspace` の書く `<名前>.code-workspace` のファイル、`.cocoon`・`.devcontainer` のディレクトリを上書きしないためのもの（どれも `.lock` で終わらない）。答えはホストで変わらないので、大文字と小文字を区別しないファイルシステム（macOS の既定）では設定ファイルそのものになる `Cocoon.toml` も、Linux で同じく断る。 |
 | `min_release_age_days` | integer | 制限なし | 公開から何日経った版を、`cocoon lock` が `"latest"` として選んでよいか。1〜365。[下記](#min_release_age_days)を参照。 |
 
 ```toml
