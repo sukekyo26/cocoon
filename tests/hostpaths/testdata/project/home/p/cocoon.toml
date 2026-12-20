@@ -1,0 +1,32 @@
+# The project every hostpaths cell starts from: password sudo (so gen writes
+# .devcontainer/.gitignore and reads .env.local), a skel source, a project and
+# a user plugin, certificates, a [home_files] entry and a code workspace.
+[workspace]
+mount_root = "."
+dir = "workspace"
+devcontainer = true
+
+[container]
+service_name = "dev"
+username = "dev"
+image = "node"
+image_version = "26-bookworm-slim"
+
+[container.sudo]
+mode = "password"
+
+[[container.skel]]
+source = ".cocoon/skel/npmrc"
+target = ".npmrc"
+
+[plugins]
+enable = ["myp", "myu"]
+
+[certificates]
+enable = true
+
+[home_files]
+files = [".cfg/foo"]
+
+[code_workspace]
+folders = [{ path = "." }]
