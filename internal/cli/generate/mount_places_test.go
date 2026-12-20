@@ -20,7 +20,9 @@ import (
 // M [[mounts]] target, H [home_files], P a plugin volume, W [workspace].dir)
 // against every place cocoon knows, at the same path, inside it and above it,
 // plus the rows the grid cannot spell (letter case, spellings, shells,
-// refresh_volumes, sidecars). mountPlaceWant pins today's answer of each: a
+// refresh_volumes, sidecars, mounts inside a file, skel targets at and inside
+// image files and reserved dirs) and configs with two errors or more, whose
+// answer lists every error in order. mountPlaceWant pins today's answer of each: a
 // cell built with no answer, or an answer no cell builds, fails the test, so
 // a new kind or place cannot pass without one.
 
@@ -36,7 +38,8 @@ type cellConfig struct {
 	volumes   map[string]string
 	mounts    []string // targets; the source is ./src
 	homeFiles []string
-	sidecar   string // TOML appended as is
+	sidecar   string      // TOML appended as is
+	links     [][2]string // symlinks made in the project: path, link target
 }
 
 func newCellConfig() *cellConfig {
@@ -96,7 +99,9 @@ const cellPluginTOML = "[metadata]\nname = %q\ndescription = \"cell\"\nurl = \"h
 func (c *cellConfig) write(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	files := map[string]string{"cocoon.toml": c.toml(), "skelsrc/f": "x\n", "skeldir/inner": "x\n"}
+	files := map[string]string{
+		"cocoon.toml": c.toml(), "skelsrc/f": "x\n", "skelsrc/g": "x\n", "skeldir/inner": "x\n", "skeldir2/inner2": "x\n",
+	}
 	for id, vols := range c.plugins {
 		quoted := make([]string, len(vols))
 		for i, v := range vols {
@@ -111,6 +116,11 @@ func (c *cellConfig) write(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, l := range c.links {
+		if err := os.Symlink(l[1], filepath.Join(dir, filepath.FromSlash(l[0]))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -151,6 +161,11 @@ func mountPlaces() []mountPlace {
 		{key: "imgsync", p0: cellHome + "/.image-sync", setup: none},
 		{key: "rc", p0: cellHome + "/.bashrc", setup: none},
 		{key: "imgfile", p0: cellHome + "/.profile", setup: none},
+		{key: "rczsh", p0: cellHome + "/.zshrc", setup: func(c *cellConfig) { c.shell = "zsh" }},
+		{key: "rcfish", p0: cellHome + "/.cocoonrc.fish", setup: func(c *cellConfig) { c.shell = "fish" }},
+		// .bashrc as a file /etc/skel gives, with a shell whose rc it is not
+		{key: "skeldefbashrc", p0: cellHome + "/.bashrc", setup: func(c *cellConfig) { c.shell = "zsh" }},
+		{key: "logout", p0: cellHome + "/.bash_logout", setup: none},
 		{key: "pvol", p0: cellHome + "/.pv", setup: func(c *cellConfig) { c.plugin("pv", "/home/${USERNAME}/.pv") }},
 		{
 			key: "hf", p0: cellHome + "/.hd/hf", setup: func(c *cellConfig) { c.homeFiles = append(c.homeFiles, ".hd/hf") },
@@ -256,7 +271,7 @@ func extraCells() []mountCell {
 	mnt := func(targets ...string) func(*cellConfig) {
 		return func(c *cellConfig) { c.mounts = targets }
 	}
-	return []mountCell{
+	return slices.Concat([]mountCell{
 		// letter case
 		cell("case-H-foo-FOObar", hf(".foo", ".FOO/bar")),
 		cell("case-H-FOO-foo", hf(".FOO", ".foo")),
@@ -315,7 +330,145 @@ func extraCells() []mountCell {
 		cell("side-vol-cocoon", func(c *cellConfig) {
 			c.sidecar = "\n[services.db]\nimage = \"postgres:16\"\nvolumes = { data = '/home/alice/.cocoon' }\n"
 		}),
+		// a mount inside a file another mount or an image file puts there
+		cell("rc-H-M-in", func(c *cellConfig) {
+			c.homeFiles = []string{".bashrc"}
+			c.mounts = []string{"/home/${USERNAME}/.bashrc/x"}
+		}),
+		cell("rc-M-V-in", func(c *cellConfig) {
+			c.mounts = []string{"/home/${USERNAME}/.bashrc"}
+			c.volumes["subj"] = "/home/${USERNAME}/.bashrc/x"
+		}),
+		cell("imgfile-M-M-in", mnt("/home/${USERNAME}/.profile", "/home/${USERNAME}/.profile/x")),
+		cell("case-H-foo-Foo-FOO", hf(".foo", ".Foo", ".FOO")),
+		cell("case-H-FOObar-fooBAR", hf(".FOO/bar", ".foo/BAR")),
+		cell("case-H-Cocoon-cocoonx", hf(".Cocoon", ".cocoon/x")),
+		cell("skeld-M-other", func(c *cellConfig) {
+			c.skel = [][2]string{{"skeldir", ".sdd"}}
+			c.mounts = []string{"/home/${USERNAME}/.sdd/other"}
+		}),
+		// inside a file a skel directory puts (.sdd/inner), and skel sources that are symlinks
+		cell("skeldfile-V-in", func(c *cellConfig) {
+			c.skel = [][2]string{{"skeldir", ".sdd"}}
+			c.volumes["subj"] = "/home/${USERNAME}/.sdd/inner/x"
+		}),
+		cell("skeldfile-M-in", func(c *cellConfig) {
+			c.skel = [][2]string{{"skeldir", ".sdd"}}
+			c.mounts = []string{"/home/${USERNAME}/.sdd/inner/x"}
+		}),
+		cell("skeldfile-H-in", func(c *cellConfig) { c.skel = [][2]string{{"skeldir", ".sdd"}}; c.homeFiles = []string{".sdd/inner/x"} }),
+		cell("skeldfile-W-in", func(c *cellConfig) { c.skel = [][2]string{{"skeldir", ".sdd"}}; c.wsDir = ".sdd/inner/x" }),
+		cell("skellink-dir-M-in", func(c *cellConfig) {
+			c.links = [][2]string{{"skellink", "skeldir"}}
+			c.skel = [][2]string{{"skellink", ".sdl"}}
+			c.mounts = []string{"/home/${USERNAME}/.sdl/inner/x"}
+		}),
+		cell("skellink-file-M-in", func(c *cellConfig) {
+			c.links = [][2]string{{"skelsrc/lf", "f"}}
+			c.skel = [][2]string{{"skelsrc/lf", ".lf"}}
+			c.mounts = []string{"/home/${USERNAME}/.lf/x"}
+		}),
+		// configs with two errors or more: every error, in order
+		cell("form-V-cocoonx-W-local", func(c *cellConfig) { c.volumes["subj"] = "/home/${USERNAME}/.cocoon/x"; c.wsDir = ".local" }),
+		cell("form-skeld-M-in-M-same", func(c *cellConfig) {
+			c.skel = [][2]string{{"skeldir", ".sdd"}}
+			c.mounts = []string{"/home/${USERNAME}/.sdd/inner", "/home/${USERNAME}/.sdd"}
+		}),
+		cell("form-skeld-M-same-M-in", func(c *cellConfig) {
+			c.skel = [][2]string{{"skeldir", ".sdd"}}
+			c.mounts = []string{"/home/${USERNAME}/.sdd", "/home/${USERNAME}/.sdd/inner"}
+		}),
+		cell("form-skelf-skeld-M-in-M-same", func(c *cellConfig) {
+			c.skel = [][2]string{{"skelsrc/f", ".zz"}, {"skeldir", ".sdd"}}
+			c.mounts = []string{"/home/${USERNAME}/.sdd/inner", "/home/${USERNAME}/.sdd"}
+		}),
+		cell("form-skelf-skeld-M-f-M-in", func(c *cellConfig) {
+			c.skel = [][2]string{{"skelsrc/f", ".zz"}, {"skeldir", ".sdd"}}
+			c.mounts = []string{"/home/${USERNAME}/.zz", "/home/${USERNAME}/.sdd/inner"}
+		}),
+		cell("form-H-M-V-W-under", func(c *cellConfig) {
+			c.homeFiles = []string{".foo"}
+			c.mounts = []string{"/home/${USERNAME}/.foo/x"}
+			c.volumes["subj"] = "/home/${USERNAME}/.foo/y"
+			c.wsDir = ".foo/w"
+		}),
+		cell("form-V-rc-imgsync-local", func(c *cellConfig) {
+			c.volumes["a"] = "/home/${USERNAME}/.bashrc"
+			c.volumes["b"] = "/home/${USERNAME}/.image-sync/x"
+			c.volumes["c"] = "/home/${USERNAME}/.local/x"
+		}),
+		cell("form-M-local-H-cocoon-W-imgsync", func(c *cellConfig) {
+			c.mounts = []string{"/home/${USERNAME}/.local"}
+			c.homeFiles = []string{".cocoon"}
+			c.wsDir = ".image-sync"
+		}),
+		cell("form-H-cocoon-case-M-under", func(c *cellConfig) {
+			c.homeFiles = []string{".cocoon/x", ".Cocoon/y", ".hd/a"}
+			c.mounts = []string{"/home/${USERNAME}/.hd/a/b"}
+		}),
+		cell("form-M-M-H-same", func(c *cellConfig) {
+			c.mounts = []string{"/home/${USERNAME}/.x", "/home/${USERNAME}/.x"}
+			c.homeFiles = []string{".x"}
+		}),
+		cell("form-H-M-under-M-M-same", func(c *cellConfig) {
+			c.homeFiles = []string{".foo"}
+			c.mounts = []string{"/home/${USERNAME}/.foo/x", "/home/${USERNAME}/.y", "/home/${USERNAME}/.y"}
+		}),
+		cell("form-H-cocoon-case-P-local", func(c *cellConfig) {
+			c.homeFiles = []string{".Cocoon/x"}
+			c.plugin("px", "/home/${USERNAME}/.local")
+		}),
+		cell("form-M-rc-V-V-same", func(c *cellConfig) {
+			c.mounts = []string{"/home/${USERNAME}/.bashrc"}
+			c.volumes["va"] = "/home/${USERNAME}/.vv"
+			c.volumes["vb"] = "/home/${USERNAME}/.vv"
+		}),
+		cell("form-skelf-cocoon-M-rc", func(c *cellConfig) {
+			c.skel = append(c.skel, [2]string{"skelsrc/f", ".cocoon/f"})
+			c.mounts = []string{"/home/${USERNAME}/.bashrc"}
+		}),
+		cell("form-skel-npmrc-M", func(c *cellConfig) {
+			c.skel = [][2]string{{"skelsrc/f", ".npmrc"}}
+			c.mounts = []string{"/home/${USERNAME}/.npmrc"}
+		}),
+	}, skelTargetCells())
+}
+
+// skelTargetCells put a [[container.skel]] target, a file or a directory,
+// at and inside each place an image file or a reserved dir is.
+func skelTargetCells() []mountCell {
+	places := []struct {
+		key, p, shell string
+		other         [2]string // another skel entry the place needs
+	}{
+		{key: "zshrc", p: ".zshrc", shell: "zsh"},
+		{key: "bashrc", p: ".bashrc"},
+		{key: "profile", p: ".profile"},
+		{key: "skf", p: ".a", other: [2]string{"skelsrc/g", ".a"}},
+		{key: "skdf", p: ".sdd/inner", other: [2]string{"skeldir", ".sdd"}},
+		{key: "local", p: ".local"},
+		{key: "cocoon", p: ".cocoon"},
+		{key: "imgsync", p: ".image-sync"},
 	}
+	cells := make([]mountCell, 0, 4*len(places))
+	for _, pl := range places {
+		for _, src := range []struct{ key, path string }{{"f", "skelsrc/f"}, {"d", "skeldir2"}} {
+			for _, pos := range []string{"same", "in"} {
+				c := newCellConfig()
+				c.shell = pl.shell
+				if pl.other[0] != "" {
+					c.skel = append(c.skel, pl.other)
+				}
+				target := pl.p
+				if pos == "in" {
+					target += "/x"
+				}
+				c.skel = append(c.skel, [2]string{src.path, target})
+				cells = append(cells, mountCell{name: "skel" + src.key + "-" + pl.key + "-" + pos, cfg: c})
+			}
+		}
+	}
+	return cells
 }
 
 // runMountCell loads the cell the way every command loads a workspace, then
@@ -673,4 +826,106 @@ var mountPlaceWant = map[string]string{
 	"rc-fish-P":               "pass",
 	"rc-bash-logout-V":        "pass",
 	"rc-bash-logout-H-in":     "pass",
+
+	// rows the grid and the cells above it grew later
+	"V-rczsh-same":                    "load err_volume_rc_file@volumes.subj",
+	"M-rczsh-same":                    "pass warn_rc_hidden",
+	"H-rczsh-same":                    "pass warn_rc_hidden",
+	"P-rczsh-same":                    "pass",
+	"W-rczsh-same":                    "pass warn_rc_hidden",
+	"V-rczsh-in":                      "pass",
+	"M-rczsh-in":                      "pass",
+	"H-rczsh-in":                      "pass",
+	"P-rczsh-in":                      "load err_pval_volume_pattern@install.volumes.0",
+	"W-rczsh-in":                      "pass",
+	"V-rcfish-same":                   "load err_volume_rc_file@volumes.subj",
+	"M-rcfish-same":                   "pass warn_rc_hidden",
+	"H-rcfish-same":                   "pass warn_rc_hidden",
+	"P-rcfish-same":                   "pass",
+	"W-rcfish-same":                   "pass warn_rc_hidden",
+	"V-rcfish-in":                     "pass",
+	"M-rcfish-in":                     "pass",
+	"H-rcfish-in":                     "pass",
+	"P-rcfish-in":                     "load err_pval_volume_pattern@install.volumes.0",
+	"W-rcfish-in":                     "pass",
+	"V-skeldefbashrc-same":            "pass",
+	"M-skeldefbashrc-same":            "pass",
+	"H-skeldefbashrc-same":            "pass",
+	"P-skeldefbashrc-same":            "pass",
+	"W-skeldefbashrc-same":            "pass",
+	"V-skeldefbashrc-in":              "pass",
+	"M-skeldefbashrc-in":              "pass",
+	"H-skeldefbashrc-in":              "pass",
+	"P-skeldefbashrc-in":              "load err_pval_volume_pattern@install.volumes.0",
+	"W-skeldefbashrc-in":              "pass",
+	"V-logout-same":                   "pass",
+	"M-logout-same":                   "pass",
+	"H-logout-same":                   "pass",
+	"P-logout-same":                   "pass",
+	"W-logout-same":                   "pass",
+	"V-logout-in":                     "pass",
+	"M-logout-in":                     "pass",
+	"H-logout-in":                     "pass",
+	"P-logout-in":                     "load err_pval_volume_pattern@install.volumes.0",
+	"W-logout-in":                     "pass",
+	"rc-H-M-in":                       "load err_mount_under_home_file@mounts.0.target",
+	"rc-M-V-in":                       "pass warn_rc_hidden",
+	"imgfile-M-M-in":                  "pass",
+	"case-H-foo-Foo-FOO":              "pass",
+	"case-H-FOObar-fooBAR":            "pass",
+	"case-H-Cocoon-cocoonx":           "load err_mount_home_file_in_cocoon_dir_case@home_files.files.0 err_mount_home_file_in_cocoon_dir@home_files.files.1",
+	"skeld-M-other":                   "pass",
+	"skeldfile-V-in":                  "pass",
+	"skeldfile-M-in":                  "pass",
+	"skeldfile-H-in":                  "pass",
+	"skeldfile-W-in":                  "pass",
+	"skellink-dir-M-in":               "pass",
+	"skellink-file-M-in":              "pass",
+	"form-V-cocoonx-W-local":          "load err_volume_inside_cocoon_volume@volumes.subj err_mount_reserved@workspace.dir",
+	"form-skeld-M-in-M-same":          "generate err_mount_skel_dir_overlap@mounts.0.target err_mount_skel_hidden@container.skel.0.target",
+	"form-skeld-M-same-M-in":          "generate err_mount_skel_hidden@container.skel.0.target",
+	"form-skelf-skeld-M-in-M-same":    "generate err_mount_skel_dir_overlap@mounts.0.target err_mount_skel_hidden@container.skel.1.target",
+	"form-skelf-skeld-M-f-M-in":       "generate err_mount_skel_hidden@container.skel.0.target err_mount_skel_dir_overlap@mounts.1.target",
+	"form-H-M-V-W-under":              "load err_mount_home_file_holds_workspace@home_files.files.0 err_mount_under_home_file@volumes.subj err_mount_under_home_file@mounts.0.target",
+	"form-V-rc-imgsync-local":         "load err_volume_rc_file@volumes.a err_mount_reserved@volumes.b err_volume_inside_cocoon_volume@volumes.c",
+	"form-M-local-H-cocoon-W-imgsync": "load err_mount_reserved@workspace.dir err_mount_reserved@mounts.0.target err_mount_reserved@home_files.files.0",
+	"form-H-cocoon-case-M-under":      "load err_mount_under_home_file@mounts.0.target err_mount_home_file_in_cocoon_dir@home_files.files.0 err_mount_home_file_in_cocoon_dir_case@home_files.files.1",
+	"form-M-M-H-same":                 "load err_mount_same_target@mounts.1.target err_mount_same_target@home_files.files.0",
+	"form-skel-npmrc-M":               "generate err_mount_skel_hidden_npmrc@container.skel.0.target",
+	"skelf-zshrc-same":                "pass",
+	"skelf-zshrc-in":                  "pass",
+	"skeld-zshrc-same":                "pass",
+	"skeld-zshrc-in":                  "pass",
+	"skelf-bashrc-same":               "pass",
+	"skelf-bashrc-in":                 "pass",
+	"skeld-bashrc-same":               "pass",
+	"skeld-bashrc-in":                 "pass",
+	"skelf-profile-same":              "pass",
+	"skelf-profile-in":                "pass",
+	"skeld-profile-same":              "pass",
+	"skeld-profile-in":                "pass",
+	"skelf-skf-same":                  "config err_field_skel_target_duplicates@container.skel.1.target",
+	"skelf-skf-in":                    "pass",
+	"skeld-skf-same":                  "config err_field_skel_target_duplicates@container.skel.1.target",
+	"skeld-skf-in":                    "pass",
+	"skelf-skdf-same":                 "pass",
+	"skelf-skdf-in":                   "pass",
+	"skeld-skdf-same":                 "pass",
+	"skeld-skdf-in":                   "pass",
+	"skelf-local-same":                "pass",
+	"skelf-local-in":                  "pass",
+	"skeld-local-same":                "pass",
+	"skeld-local-in":                  "pass",
+	"skelf-cocoon-same":               "pass warn_skel_in_volume",
+	"skelf-cocoon-in":                 "pass warn_skel_in_volume",
+	"skeld-cocoon-same":               "pass warn_skel_in_volume",
+	"skeld-cocoon-in":                 "pass warn_skel_in_volume",
+	"skelf-imgsync-same":              "pass",
+	"skelf-imgsync-in":                "pass",
+	"skeld-imgsync-same":              "pass",
+	"skeld-imgsync-in":                "pass",
+	"form-H-M-under-M-M-same":         "load err_mount_same_target@mounts.2.target err_mount_under_home_file@mounts.0.target",
+	"form-H-cocoon-case-P-local":      "load err_mount_home_file_in_cocoon_dir_case@home_files.files.0 err_mount_reserved_plugin@plugins.enable",
+	"form-M-rc-V-V-same":              "pass warn_rc_hidden warn_volume_dup_workspace",
+	"form-skelf-cocoon-M-rc":          "pass warn_skel_in_volume warn_rc_hidden",
 }
