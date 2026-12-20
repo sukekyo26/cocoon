@@ -105,7 +105,7 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 // volume merge, whose errors (a plugin volume at a reserved place, two volumes
 // with one key or Docker name; planVolumes) it returns too, and a mount below a
 // [home_files] file (checkUnderHomeFiles), and a [home_files] entry inside
-// ~/.cocoon (checkHomeFilesInCocoonDir). Every command that loads a workspace calls it (cli/generate
+// ~/.cocoon, in any letter case (checkHomeFilesInCocoonDir). Every command that loads a workspace calls it (cli/generate
 // LoadContext), so they stop on the same values.
 func CheckMounts(ctx *generate.WorkspaceContext) error {
 	home := "/home/" + ctx.Username()
@@ -236,15 +236,25 @@ func checkUnderHomeFiles(entries []mountEntry) []config.FieldError {
 // checkHomeFilesInCocoonDir refuses a [home_files] entry inside ~/.cocoon: gen
 // touches the entry on the host, where ~/.cocoon holds cocoon's own files (the
 // user plugins, the [certificates] dir, a config file the discovery reads).
-// ~/.cocoon itself is a reserved place (checkMountOverlaps). The paths are
-// compared as written, so an entry reaching ~/.cocoon through a host symlink
-// is left to gen's host checks.
+// ~/.cocoon itself is a reserved place (checkMountOverlaps). An entry whose
+// first segment is .cocoon in other letter case is refused too, on every host:
+// where the file system ignores case (the macOS default) it is ~/.cocoon. The
+// paths are compared as written, so an entry reaching ~/.cocoon through a host
+// symlink is left to gen's host checks.
 func checkHomeFilesInCocoonDir(entries []mountEntry, home string) []config.FieldError {
 	dir := home + "/.cocoon"
 	var errs []config.FieldError
 	for _, e := range entries {
-		if e.kind == kindHomeFile && e.target != dir && under(e.target, dir) {
-			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_in_cocoon_dir", "~"+strings.TrimPrefix(e.target, home)))
+		if e.kind != kindHomeFile || e.target == dir {
+			continue
+		}
+		place := "~" + strings.TrimPrefix(e.target, home)
+		first, _, _ := strings.Cut(strings.TrimPrefix(e.target, home+"/"), "/")
+		switch {
+		case under(e.target, dir):
+			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_in_cocoon_dir", place))
+		case strings.EqualFold(first, ".cocoon"):
+			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_in_cocoon_dir_case", place))
 		}
 	}
 	return errs
