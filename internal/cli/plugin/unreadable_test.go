@@ -72,10 +72,19 @@ func TestPluginShowPinList_UnloadablePlugin(t *testing.T) {
 		{how: "unknown table", want: "DIR/plugin.toml: (root): unknown fields: "},
 		{how: "syntax error", want: "DIR/plugin.toml: (root): toml decode error at "},
 		{how: "no plugin.toml", want: "DIR has no plugin.toml; add plugin.toml there, or remove the directory"},
-		{how: "file", want: "DIR is not a directory; make it a plugin directory, or remove it"},
-		{how: "broken link", want: "DIR links to DIR-gone, which cannot be opened; fix the link, or remove it"},
-		{how: "plugin.toml is a directory", want: "cannot read DIR/plugin.toml (is a directory); make it a file you can read"},
-		{how: "no permission", want: "cannot read DIR/plugin.toml (permission denied); make it a file you can read"},
+		{how: "file", want: "DIR is not a directory. So cocoon cannot read it as the plugin directory."},
+		{
+			how:  "broken link",
+			want: "DIR is a symbolic link to DIR-gone, which does not exist. So cocoon cannot read it as the plugin directory.",
+		},
+		{
+			how:  "plugin.toml is a directory",
+			want: "DIR/plugin.toml is a directory, not a file. So cocoon cannot read it as the plugin file.",
+		},
+		{
+			how:  "no permission",
+			want: "Your user cannot enter the directory DIR (permission denied). So cocoon cannot read the plugin file DIR/plugin.toml.",
+		},
 	}
 	for _, layer := range []string{"project", "user"} {
 		for _, tc := range cases {

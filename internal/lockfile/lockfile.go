@@ -11,9 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -129,13 +127,15 @@ func (l *Lock) Find(id string) (LockPlugin, bool) {
 	return LockPlugin{}, false //nolint:exhaustruct_v5 // not-found sentinel
 }
 
-// Load reads and validates cocoon.lock at path. A missing file is reported
-// via fs.ErrNotExist (callers treat that as "no lock") rather than a parse
-// error; all other failures are returned.
+// Load reads and validates cocoon.lock at path. A file that cannot be read is
+// a *fsx.PathError for the lock file (a missing one, which callers treat as
+// "no lock", is fsx.KindMissing) rather than a parse error.
 func Load(path string) (*Lock, error) {
-	data, err := os.ReadFile(path)
+	data, err := fsx.ReadFile(path)
 	if err != nil {
-		return nil, config.WrapIO(path, err) //nolint:wrapcheck // WrapIO is the shared path-wrapping helper.
+		return nil, fsx.Describe(err, fsx.Description{
+			Role: fsx.RoleLock, Flag: "", Entry: false, Command: "cocoon lock", NoRerun: false,
+		})
 	}
 	// Checked before the strict decode, which would report a key only a newer
 	// format has as a malformed file. A decode error here is left to that one.
@@ -253,11 +253,6 @@ func ComputeInputsHash(requestedByID map[string]string) string {
 	}
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:])
-}
-
-// IsNotExist reports whether err is the "no lock file" condition.
-func IsNotExist(err error) bool {
-	return errors.Is(err, fs.ErrNotExist)
 }
 
 // PathFor returns the lock file path for ws: the configured (or default)

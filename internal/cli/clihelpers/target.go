@@ -1,24 +1,31 @@
 package clihelpers
 
 import (
-	"errors"
+	"os"
 
 	"github.com/sukekyo26/cocoon/internal/fsx"
 )
 
-// TargetErr turns a *fsx.TargetError from fsx.CheckFileTarget or
-// fsx.CheckDirTarget into a failure that names the path and says to remove it,
-// then run command. Any other error is passed through as a failure; nil stays
-// nil.
-func TargetErr(err error, command string) error {
-	var te *fsx.TargetError
+// TargetErr is a failure that says why the path in err (a *fsx.PathError)
+// cannot be used as role, then to run command again. Any other error is passed
+// through as a failure; nil stays nil.
+func TargetErr(err error, role fsx.Role, command string) error {
+	if err == nil {
+		return nil
+	}
+	d := fsx.Description{Role: role, Flag: "", Entry: false, Command: command, NoRerun: false}
+	return FailureWrap(fsx.Describe(err, d), "")
+}
+
+// Getwd is os.Getwd with a failure that says what to do: cd back when the
+// current directory is gone, or why it cannot be read.
+func Getwd() (string, error) {
+	cwd, err := os.Getwd()
 	switch {
 	case err == nil:
-		return nil
-	case !errors.As(err, &te):
-		return FailureWrap(err, "")
-	case te.NotDir:
-		return FailureErr("err_target_not_dir", te.Path, command)
+		return cwd, nil
+	case fsx.Is(err, fsx.KindMissing):
+		return "", FailureErr("err_cwd_gone")
 	}
-	return FailureErr("err_target_is_dir", te.Path, command)
+	return "", FailureWrap(fsx.Classify(".", fsx.OpRead, err), "")
 }

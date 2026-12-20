@@ -1,8 +1,6 @@
 package fsx
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"strings"
 )
@@ -21,9 +19,9 @@ func EnsureGitignoreEntry(path, pattern, comment string) (bool, error) {
 	info, err := os.Stat(path)
 	switch {
 	case err == nil:
-		existing, readErr := os.ReadFile(path)
+		existing, readErr := ReadFile(path)
 		if readErr != nil {
-			return false, fmt.Errorf("fsx: read %s: %w", path, readErr)
+			return false, readErr
 		}
 		if hasLine(existing, pattern) {
 			return false, nil // already ignored — preserve the file as-is
@@ -34,23 +32,25 @@ func EnsureGitignoreEntry(path, pattern, comment string) (bool, error) {
 			b.WriteByte('\n')
 		}
 		writeGitignoreEntry(&b, pattern, comment)
-		return true, writeErr(path, b.String(), info.Mode().Perm())
-	case errors.Is(err, os.ErrNotExist):
+		return true, AtomicWriteFile(path, []byte(b.String()), info.Mode().Perm())
+	case Is(err, KindMissing):
+		// A broken link reads as missing here too: the new file replaces it.
 		var b strings.Builder
 		writeGitignoreEntry(&b, pattern, comment)
-		return true, writeErr(path, b.String(), 0o644)
+		return true, AtomicWriteFile(path, []byte(b.String()), 0o644)
 	default:
-		return false, fmt.Errorf("fsx: stat %s: %w", path, err)
+		return false, Classify(path, OpRead, err)
 	}
 }
 
 // HasGitignoreEntry reports whether the .gitignore at path has pattern as its
-// own (trimmed) line, the test EnsureGitignoreEntry skips its write on. A
-// missing file is an error that errors.Is matches with fs.ErrNotExist.
+// own (trimmed) line, the test EnsureGitignoreEntry skips its write on. An
+// error is a *PathError: a missing file is KindMissing, a broken link
+// KindBrokenLink.
 func HasGitignoreEntry(path, pattern string) (bool, error) {
-	existing, err := os.ReadFile(path)
+	existing, err := ReadFile(path)
 	if err != nil {
-		return false, fmt.Errorf("fsx: read %s: %w", path, err)
+		return false, err
 	}
 	return hasLine(existing, pattern), nil
 }
@@ -71,11 +71,4 @@ func writeGitignoreEntry(b *strings.Builder, pattern, comment string) {
 	}
 	b.WriteString(pattern)
 	b.WriteByte('\n')
-}
-
-func writeErr(path, body string, perm os.FileMode) error {
-	if err := AtomicWriteFile(path, []byte(body), perm); err != nil {
-		return fmt.Errorf("fsx: write %s: %w", path, err)
-	}
-	return nil
 }

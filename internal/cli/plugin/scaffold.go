@@ -273,10 +273,8 @@ func renderAndWrite(
 	}
 	path := filepath.Join(dir, name)
 	if writeErr := fsx.AtomicWriteFile(path, []byte(body), mode); writeErr != nil {
-		// fsx.AtomicWriteFile errors reference its internal temp file, not the
-		// destination — name the target so failures stay diagnosable.
 		cleanup()
-		return "", clihelpers.FailureWrap(fmt.Errorf("write %s: %w", path, writeErr), "")
+		return "", clihelpers.TargetErr(writeErr, fsx.RolePluginFile, scaffoldCommand)
 	}
 	return path, nil
 }
@@ -292,12 +290,13 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 	}
 	opts.pluginsDir = pluginsDir
 	dir := filepath.Join(opts.pluginsDir, opts.id)
-	if targetErr := clihelpers.TargetErr(fsx.CheckDirTarget(dir), scaffoldCommand); targetErr != nil {
-		return targetErr
+	err = fsx.Check(dir, fsx.Target{Want: fsx.WantDir, There: fsx.ThereUse, Missing: fsx.MissingCreate})
+	if err != nil {
+		return clihelpers.TargetErr(err, fsx.RolePluginDir, scaffoldCommand)
 	}
 	dirExisted, err := dirExists(dir)
 	if err != nil {
-		return clihelpers.FailureWrap(err, "")
+		return clihelpers.TargetErr(err, fsx.RolePluginDir, scaffoldCommand)
 	}
 	if dirExisted && !opts.force {
 		return clihelpers.FailureErr("plugin_scaffold_dir_exists", dir)
@@ -306,7 +305,7 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 		return err
 	}
 	if mkErr := os.MkdirAll(dir, 0o755); mkErr != nil {
-		return clihelpers.FailureWrap(mkErr, "")
+		return clihelpers.TargetErr(fsx.Classify(dir, fsx.OpMkdir, mkErr), fsx.RolePluginDir, scaffoldCommand)
 	}
 
 	data := scaffoldData{
@@ -374,8 +373,11 @@ func checkScaffoldFiles(dir string, opts scaffoldOpts) error {
 		files = append(files, "install_user.sh")
 	}
 	for _, name := range files {
-		if err := clihelpers.TargetErr(fsx.CheckFileTarget(filepath.Join(dir, name), false), scaffoldCommand); err != nil {
-			return err
+		err := fsx.Check(filepath.Join(dir, name), fsx.Target{
+			Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate,
+		})
+		if err != nil {
+			return clihelpers.TargetErr(err, fsx.RolePluginFile, scaffoldCommand)
 		}
 	}
 	return nil
@@ -389,8 +391,8 @@ func dirExists(path string) (bool, error) {
 		}
 		return true, nil
 	}
-	if os.IsNotExist(err) {
+	if fsx.Is(err, fsx.KindMissing) {
 		return false, nil
 	}
-	return false, fmt.Errorf("stat %s: %w", path, err)
+	return false, fsx.Classify(path, fsx.OpRead, err)
 }

@@ -60,11 +60,11 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return fmt.Errorf("stat %s: %w", path, err)
+		return fsx.Describe(fsx.Classify(path, fsx.OpRead, err), configDescription)
 	}
-	body, err := os.ReadFile(path)
+	body, err := fsx.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
+		return fsx.Describe(err, configDescription)
 	}
 	var ws config.Workspace
 	if derr := config.StrictUnmarshal(path, body, &ws); derr != nil {
@@ -77,13 +77,17 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	// AtomicWriteFile replaces a symlink with a regular file; pass the file itself.
 	target, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return fmt.Errorf("resolve %s: %w", path, err)
+		return fsx.Describe(fsx.Classify(path, fsx.OpRead, err), configDescription)
 	}
-	if err := fsx.AtomicWriteFile(target, out, info.Mode().Perm()); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+	err = fsx.AtomicWriteFile(target, out, info.Mode().Perm())
+	if pe := (*fsx.PathError)(nil); errors.As(err, &pe) {
+		pe.Path = path // name the config file the user has; At still names the place to fix
 	}
-	return nil
+	return fsx.Describe(err, configDescription)
 }
+
+// configDescription describes the config file pin --write reads and writes.
+var configDescription = fsx.Description{Role: fsx.RoleConfig, Flag: "", Entry: false, Command: "", NoRerun: false}
 
 // LIMIT: go-toml's decoder is O(n²) in keys (60k keys ≈ 2.8 s a decode, 3 decodes a write), as cocoon gen's load is.
 func upsertPinBytes(src []byte, id, entry, method string) ([]byte, error) {

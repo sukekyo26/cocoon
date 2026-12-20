@@ -225,16 +225,16 @@ func CheckArtifacts(arts []Artifact, outDir string, others ...string) ([]Differe
 func checkArtifact(a Artifact, target string) (DiffKind, error) {
 	info, err := os.Lstat(target)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case fsx.Is(err, fsx.KindMissing):
 		return DiffMissing, nil
 	case err != nil:
-		return 0, clihelpers.FailureWrap(err, "")
+		return 0, clihelpers.TargetErr(fsx.Classify(target, fsx.OpRead, err), fsx.RoleGenerated, GenCommand)
 	case !info.Mode().IsRegular():
 		return DiffNotRegular, nil
 	}
-	body, err := os.ReadFile(target)
+	body, err := fsx.ReadFile(target)
 	if err != nil {
-		return 0, clihelpers.FailureWrap(err, "")
+		return 0, clihelpers.TargetErr(err, fsx.RoleGenerated, GenCommand)
 	}
 	if string(body) != a.Body {
 		return DiffChanged, nil
@@ -267,10 +267,10 @@ func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed [
 	for _, a := range arts {
 		target := filepath.Join(outDir, a.Rel)
 		if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
-			return nil, clihelpers.FailureWrap(mkErr, "err_generate_mkdir", target)
+			return nil, clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, mkErr), fsx.RoleGenerated, GenCommand)
 		}
 		if wErr := fsx.AtomicWriteFile(target, []byte(a.Body), artifactMode(a)); wErr != nil {
-			return nil, clihelpers.FailureWrap(wErr, "err_generate_write", target)
+			return nil, clihelpers.TargetErr(wErr, fsx.RoleGenerated, GenCommand)
 		}
 	}
 	return removeStaleScripts(arts, outDir)
@@ -294,12 +294,12 @@ func CheckTargets(arts []Artifact, outDir string, others []string) error {
 		if a.IsPluginScript() {
 			continue
 		}
-		if err := checkTarget(filepath.Join(outDir, a.Rel), false); err != nil {
+		if err := checkTarget(filepath.Join(outDir, a.Rel), fsx.ThereReplace, fsx.RoleGenerated); err != nil {
 			return err
 		}
 	}
 	for _, rel := range others {
-		if err := checkTarget(filepath.Join(outDir, rel), true); err != nil {
+		if err := checkTarget(filepath.Join(outDir, rel), fsx.ThereOverwrite, fsx.RoleGitignore); err != nil {
 			return err
 		}
 	}
@@ -310,13 +310,14 @@ func CheckTargets(arts []Artifact, outDir string, others []string) error {
 		if !a.IsPluginScript() {
 			continue
 		}
-		if err := checkTarget(filepath.Join(outDir, a.Rel), false); err != nil {
+		if err := checkTarget(filepath.Join(outDir, a.Rel), fsx.ThereReplace, fsx.RoleGenerated); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func checkTarget(target string, follow bool) error {
-	return clihelpers.TargetErr(fsx.CheckFileTarget(target, follow), GenCommand)
+func checkTarget(target string, there fsx.IfThere, role fsx.Role) error {
+	err := fsx.Check(target, fsx.Target{Want: fsx.WantFile, There: there, Missing: fsx.MissingCreate})
+	return clihelpers.TargetErr(err, role, GenCommand)
 }

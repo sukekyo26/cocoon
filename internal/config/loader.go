@@ -3,16 +3,15 @@ package config
 import (
 	"bytes"
 	"errors"
-	"fmt"
-	"io/fs"
 	"maps"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/sukekyo26/cocoon/internal/fsx"
 )
 
 // LoadWorkspace parses and validates a config file. Unknown top-level
@@ -21,9 +20,11 @@ import (
 // PluginVersionOverride.Extra (cross-checked later against the plugin's
 // declared [install.extra_versions]).
 func LoadWorkspace(path string) (*Workspace, error) {
-	data, err := os.ReadFile(path)
+	data, err := fsx.ReadFile(path)
 	if err != nil {
-		return nil, WrapIO(path, err)
+		return nil, fsx.Describe(err, fsx.Description{
+			Role: fsx.RoleConfig, Flag: "", Entry: false, Command: "", NoRerun: false,
+		})
 	}
 	var ws Workspace
 	if err := StrictUnmarshal(path, data, &ws); err != nil {
@@ -343,14 +344,4 @@ func mentionsLegacyPluginVersions(strict *toml.StrictMissingError) bool {
 		}
 	}
 	return false
-}
-
-// WrapIO wraps an os/fs error with the file path so callers can present a
-// stable "ERROR: <path>: <reason>" message. Used by both LoadWorkspace and
-// internal/plugin's loader for a uniform on-disk error format.
-func WrapIO(path string, err error) error {
-	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("%s: file not found: %w", path, err)
-	}
-	return fmt.Errorf("%s: %w", path, err)
 }

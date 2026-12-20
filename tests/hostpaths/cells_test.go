@@ -213,6 +213,16 @@ var shapes = []shape{
 		}
 		return ""
 	}},
+	// The directory above the path is a link to a directory your user cannot
+	// enter: the lookup goes on into the link's target.
+	{name: "parent_link_closed", perm: true, skip: func(r row) bool { return r.id != "A5" && r.id != "E2" }, apply: func(c *cellRun) string {
+		c.ensure()
+		parent := filepath.Dir(c.x)
+		c.must(os.Rename(parent, parent+".real"))
+		c.symlink(filepath.Base(parent)+".real", parent)
+		c.chmod(parent+".real", 0o000)
+		return c.x
+	}},
 	// The [home_files] forms that docker mounts today: they must keep passing.
 	{name: "devnull", skip: notHomeFile, apply: func(c *cellRun) string {
 		c.rm(c.x)

@@ -1,17 +1,15 @@
 package compose
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -576,7 +574,7 @@ func readSkelSource(buildDir, source, rel string) (skelPath, error) {
 	fi, err := stat(filepath.Join(buildDir, filepath.FromSlash(source), filepath.FromSlash(rel)))
 	switch {
 	case err == nil:
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+	case fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink, fsx.KindNotDir, fsx.KindLinkThroughFile):
 		return skelAbsent, nil
 	default:
 		return skelAbsent, fmt.Errorf("compose: read the skel source: %w", err)

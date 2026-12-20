@@ -131,6 +131,11 @@ linters:
           msg: "do not panic; return an error from internal/ packages"
         - pattern: ^fmt\.Print(f|ln)?$
           msg: "do not write to stdout via fmt.Print*; use the App writers or logx"
+        # Only fsx reads errno and the fs sentinels, so "missing" and "no
+        # permission" mean the same everywhere and every message names the
+        # path that is wrong.
+        - pattern: ^(fs|os)\.(ErrNotExist|ErrPermission)$|^os\.(IsNotExist|IsPermission)$|^syscall\.E[A-Z0-9]+$
+          msg: "read a filesystem error with fsx.Is, or make one with fsx.Classify or fsx.NotExist"
       analyze-types: true
       exclude-godoc-examples: true
     depguard:
@@ -161,7 +166,12 @@ linters:
         - .CanceledErr(
         - .UsageWrap(
         - .FailureWrap(
+        - clihelpers.Getwd(
         - .TargetErr(
+      # fsx returns a *fsx.PathError, which already names the path and says
+      # how to fix it; wrapping it again would only repeat the path.
+      ignore-package-globs:
+        - github.com/sukekyo26/cocoon/internal/fsx
     sloglint:
       no-mixed-args: true
       kv-only: false
@@ -199,6 +209,8 @@ linters:
       # call them directly so the rest of the tree can stay forbidigo-clean.
       - path: internal/logx/.*
         text: "do not write to stdout via fmt.Print"
+      - path: internal/fsx/.*
+        text: "read a filesystem error with fsx.Is"
       # internal/setup composes many concerns (TUI, validation, codegen, env
       # writer, repo cloner). exhaustruct_v5 stays exempt because the package
       # builds Options-style structs incrementally; the readability linters

@@ -94,21 +94,31 @@ adheres to [Semantic Versioning](https://semver.org/).
   ends with exit code 0 without saving the sudo password you typed when
   `.devcontainer/.env.local` is a directory. `cocoon gen --check`
   still does not look at the host's `[home_files]` paths or `~/.cocoon/certs`.
+- Fix cocoon commands stopping with a raw error (`layered open …`, `fsx: create temp …`,
+  `getwd: no such file or directory`), or telling you to fix permissions, when a path they
+  read or write is a symbolic link loop, a symbolic link through a file, a broken symbolic
+  link, a file in place of a directory, a directory your user cannot enter or read, a path
+  longer than the file system allows, or on a read-only file system. They now name the
+  path that is wrong (the link, the directory or the file), say what it is and what cocoon
+  could not read or write there, and say how to fix it. When the current directory has
+  been removed, they say so.
 - Fix `cocoon gen` writing `.devcontainer/`, then telling you to remove a directory that
   `[home_files]` lists, such as `~/.ssh`, with `rm -rf`, and stopping with a raw
   `lstat … not a directory` error after writing `.devcontainer/` when something other than
-  a directory is on the way to an entry (a file `~/.gitconfig` for `.gitconfig/x`), or with
-  a raw `mkdir`, `open` or `lstat … permission denied` error when your user cannot write to
-  or enter a directory on the way (a `~/.config` that root owns, for `.config/gh/hosts.yml`).
-  It now stops before writing `.devcontainer/` and names the entry, as `home_files.files.0`.
-  In the first two cases it writes nothing at all; for permission, `~/.cocoon/certs` and the
-  empty files it made for the entries before that one may already be there. For a directory,
-  it says that an entry is a single file and that `[[mounts]]` shares a directory, and to
-  delete it with `rmdir` only when it is an empty directory Docker made. For the path on the
-  way, it says to make it a directory (or fix where its symbolic link points) or to fix the
-  entry. For a directory your user cannot write to or enter, it names it and says to let
-  your user write to and enter it, with `sudo chown` if root owns it, or to fix the entry.
-  `cocoon gen --check` still does not look at the host's `[home_files]` paths.
+  a directory is on the way to an entry (a file `~/.gitconfig` for `.gitconfig/x`), or
+  with a raw `mkdir`, `open` or `lstat … permission denied` error when your user cannot
+  write to or enter a directory on the way (a `~/.config` that root owns, for
+  `.config/gh/hosts.yml`). It now stops before writing `.devcontainer/` and names the
+  entry, as `home_files.files.0`. In the first two cases it writes nothing at all; for
+  permission, `~/.cocoon/certs` and the empty files it made for the entries before that
+  one may already be there. For a directory, it says that an entry is a single file and
+  that `[[mounts]]` shares a directory, and to delete it with `rmdir` only when it is an
+  empty directory Docker made. For something on the way, it names it, says what it is (a
+  file, a broken symbolic link, a symbolic link loop or a symbolic link through a file)
+  and how to fix it, or to change the entry. For a directory your user cannot write to or
+  cannot enter, it names it, says which, and says to let your user write to it or enter it
+  (with `sudo chown` if root owns it), or to change the entry. `cocoon gen --check` still
+  does not look at the host's `[home_files]` paths.
 - Fix `cocoon init`, `cocoon gen`, `cocoon lock` and the `cocoon plugin` commands saying
   to fix the permissions of `.cocoon` when `.cocoon` is a file, not a directory. They now
   name it, say that it is not a directory, and say to remove or rename it.

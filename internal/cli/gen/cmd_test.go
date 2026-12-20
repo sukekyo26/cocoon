@@ -911,26 +911,37 @@ func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
 // TestGen_HomeFiles_ParentNotDirNamesEntry pins that when something other
 // than a directory is on the way to a [home_files] entry on the host (a file, a
 // symlink to a file, a dangling symlink), cocoon gen fails on that entry before
-// it writes anything, saying to make it a directory or fix the entry, and does
-// not touch it.
+// it writes anything, saying what to fix there, and does not touch it.
 func TestGen_HomeFiles_ParentNotDirNamesEntry(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		make func(t *testing.T, home, p string)
+		name         string
+		make         func(t *testing.T, home, p string)
+		isEN, isJA   string // what the blocking path is
+		fixEN, fixJA string // with B for the blocking path
 	}{
-		{"file", func(t *testing.T, _, p string) {
-			t.Helper()
-			mustDo(t, os.WriteFile(p, []byte("keep"), 0o600))
-		}},
-		{"symlink to a file", func(t *testing.T, home, p string) {
-			t.Helper()
-			mustDo(t, os.WriteFile(filepath.Join(home, "real"), []byte("keep"), 0o600))
-			mustDo(t, os.Symlink("real", p))
-		}},
-		{"dangling symlink", func(t *testing.T, _, p string) {
-			t.Helper()
-			mustDo(t, os.Symlink("gone", p))
-		}},
+		{
+			"file", func(t *testing.T, _, p string) {
+				t.Helper()
+				mustDo(t, os.WriteFile(p, []byte("keep"), 0o600))
+			}, " is not a directory.", " はディレクトリではありません。",
+			" Remove or rename B, or make it a directory.", "B を消すか名前を変えるか、ディレクトリにしてください。",
+		},
+		{
+			"symlink to a file", func(t *testing.T, home, p string) {
+				t.Helper()
+				mustDo(t, os.WriteFile(filepath.Join(home, "real"), []byte("keep"), 0o600))
+				mustDo(t, os.Symlink("real", p))
+			}, " is a symbolic link to real, which is a file, not a directory.",
+			" は real へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。",
+			" Fix the link, or remove it.", "リンクを直すか、消してください。",
+		},
+		{
+			"dangling symlink", func(t *testing.T, _, p string) {
+				t.Helper()
+				mustDo(t, os.Symlink("gone", p))
+			}, " is a symbolic link to gone, which does not exist.", " は gone へのシンボリックリンクですが、リンク先がありません。",
+			" Fix the link, or remove it.", "リンクを直すか、消してください。",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// No t.Parallel(): t.Setenv blocks parallel execution.
@@ -951,13 +962,13 @@ func TestGen_HomeFiles_ParentNotDirNamesEntry(t *testing.T) {
 				t.Fatalf("err = %v, want ErrFailure", err)
 			}
 			entry := filepath.Join(home, ".config", "gh", "hosts.yml")
-			wantEN := cfg + ": home_files.files.0: " + blocked + " is not a directory, so `cocoon gen` cannot create " + entry +
-				" below it: make " + blocked + " a directory (if it is a symbolic link, fix where it points), or fix this entry"
+			wantEN := cfg + ": home_files.files.0: " + blocked + tc.isEN + " So cocoon cannot write the [home_files] file " + entry + "." +
+				strings.ReplaceAll(tc.fixEN, "B", blocked) + " Or change this entry. Then run `cocoon gen`."
 			if err.Error() != wantEN {
 				t.Errorf("err = %q, want %q", err.Error(), wantEN)
 			}
-			wantJA := cfg + ": home_files.files.0: " + blocked + " はディレクトリではないので、`cocoon gen` はその下に " + entry +
-				" を作れません。" + blocked + " をディレクトリにする（シンボリックリンクならリンク先を直す）か、この項を直してください"
+			wantJA := cfg + ": home_files.files.0: " + blocked + tc.isJA + "そのため、cocoon はホームに共有するファイル（[home_files]） " + entry + " を書けません。" +
+				strings.ReplaceAll(tc.fixJA, "B", blocked) + "または、この項を直してください。その後 `cocoon gen` を実行してください。"
 			if got := localizeJA(t, err); got != wantJA {
 				t.Errorf("ja = %q, want %q", got, wantJA)
 			}
@@ -1242,6 +1253,22 @@ func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
 	}
 	if !strings.Contains(string(body), ".env.local") {
 		t.Errorf(".gitignore does not ignore .env.local:\n%s", body)
+	}
+}
+
+// TestGenCheck_PasswordSudoBrokenGitignoreIsMissing pins that gen --check
+// reads a .devcontainer/.gitignore that is a broken symbolic link as missing:
+// a difference (exit 2), not a failure.
+//
+//nolint:paralleltest // t.Setenv + t.Chdir
+func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
+	work := genPasswordSudoDir(t, "")
+	gi := filepath.Join(work, ".devcontainer", ".gitignore")
+	mustDo(t, os.Remove(gi))
+	mustDo(t, os.Symlink("gone", gi))
+	_, _, err := runGenArgs(t, "--check")
+	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
+		t.Fatalf("err = %v, want a usage error listing .devcontainer/.gitignore (missing)", err)
 	}
 }
 

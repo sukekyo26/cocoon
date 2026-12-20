@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
@@ -39,16 +38,26 @@ func chmodRestored(t *testing.T, p string, mode os.FileMode) {
 	})
 }
 
-func homeFilePermissionEN(cfg string, i int, dir, p string) string {
-	return cfg + ": home_files.files." + strconv.Itoa(i) + ": your user cannot write to or enter " + dir +
-		" (permission denied), so `cocoon gen` cannot create " + p + ": let your user write to and enter " + dir +
-		" (if root owns it, change its owner with `sudo chown`), or fix this entry"
+// homeFilePermissionEN is the error on [home_files] entry i of cfg when your
+// user cannot write to dir (or enter it) on the way to p.
+func homeFilePermissionEN(cfg string, i int, dir, p string, enter bool) string {
+	head, fix := "Your user cannot write to "+dir, "Let your user write to it (`chmod u+w`; "
+	if enter {
+		head, fix = "Your user cannot enter the directory "+dir, "Let your user enter it (`chmod u+x`; "
+	}
+	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + head +
+		" (permission denied). So cocoon cannot write the [home_files] file " + p + ". " +
+		fix + "if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`."
 }
 
-func homeFilePermissionJA(cfg string, i int, dir, p string) string {
-	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + dir +
-		" の権限が足りない（あなたのユーザーに書き込みか中に入る権限が無い）ので、`cocoon gen` は " + p + " を作れません。" + dir +
-		" にあなたのユーザーが書き込めて中に入れるようにする（root の持ち物なら `sudo chown` で持ち主を変える）か、この項を直してください"
+func homeFilePermissionJA(cfg string, i int, dir, p string, enter bool) string {
+	head, fix := "あなたのユーザーは "+dir+" に書けません", "あなたのユーザーが書けるようにしてください（`chmod u+w`。"
+	if enter {
+		head, fix = "あなたのユーザーはディレクトリ "+dir+" に入れません", "あなたのユーザーが入れるようにしてください（`chmod u+x`。"
+	}
+	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + head +
+		"（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） " + p + " を書けません。" +
+		fix + "root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。"
 }
 
 func assertNoDevcontainer(t *testing.T, work string) {
@@ -60,14 +69,14 @@ func assertNoDevcontainer(t *testing.T, work string) {
 
 // TestGen_HomeFilePermission pins that a [home_files] file gen cannot create
 // for lack of permission stops gen before it writes .devcontainer/, naming the
-// entry and the directory that refuses it: the nearest one in HOME that gen
-// can see, or HOME as written when HOME is a symbolic link.
+// entry and the directory that refuses it: the nearest one that gen can see,
+// or HOME as written when HOME is a symbolic link.
 func TestGen_HomeFilePermission(t *testing.T) {
 	const hosts = ".config/gh/hosts.yml"
 	for _, tc := range []struct {
 		name, files, entry, lang string
 		index                    int
-		homeLink                 bool
+		homeLink, enter          bool
 		setup                    func(t *testing.T, home string)
 		denied                   func(home string) string
 	}{
@@ -90,7 +99,7 @@ func TestGen_HomeFilePermission(t *testing.T) {
 			denied: func(home string) string { return filepath.Join(home, ".config", "gh") },
 		},
 		{
-			name: "lstat below a directory it cannot enter", files: `".config/gh/hosts.yml"`, entry: hosts, lang: "en",
+			name: "lstat below a directory it cannot enter", files: `".config/gh/hosts.yml"`, entry: hosts, lang: "en", enter: true,
 			setup: func(t *testing.T, home string) {
 				t.Helper()
 				mustDo(t, os.MkdirAll(filepath.Join(home, ".config", "gh"), 0o755))
@@ -143,9 +152,9 @@ func TestGen_HomeFilePermission(t *testing.T) {
 				t.Fatalf("gen: err = %v, want ErrFailure", err)
 			}
 			cfg := filepath.Join(work, "workspace.toml")
-			want := homeFilePermissionEN(cfg, tc.index, tc.denied(home), filepath.Join(home, tc.entry))
+			want := homeFilePermissionEN(cfg, tc.index, tc.denied(home), filepath.Join(home, tc.entry), tc.enter)
 			if tc.lang == "ja" {
-				want = homeFilePermissionJA(cfg, tc.index, tc.denied(home), filepath.Join(home, tc.entry))
+				want = homeFilePermissionJA(cfg, tc.index, tc.denied(home), filepath.Join(home, tc.entry), tc.enter)
 			}
 			got := err.Error()
 			if tc.lang == "ja" {
@@ -159,13 +168,11 @@ func TestGen_HomeFilePermission(t *testing.T) {
 	}
 }
 
-// TestGen_HostPermissionRawError pins that gen names no directory, and says
-// to chown none, where the one it would name is not one to change: above HOME
-// (HOME missing below a directory it cannot write, with or without a trailing
-// slash), a symbolic link on the way (its target may be anywhere), or past
-// ~/.cocoon/certs itself when that is a symbolic link. It keeps the raw error
-// and still writes no .devcontainer/.
-func TestGen_HostPermissionRawError(t *testing.T) {
+// TestGen_HostPermissionOutsideHome pins that gen names the directory that
+// refuses a [home_files] file also above HOME (HOME missing below a directory
+// it cannot write, with or without a trailing slash) and through a symbolic
+// link on the way, and still writes no .devcontainer/.
+func TestGen_HostPermissionOutsideHome(t *testing.T) {
 	const hosts = "\n[home_files]\nfiles = [\".config/gh/hosts.yml\"]\n"
 	for _, tc := range []struct {
 		name, toml string
@@ -178,7 +185,7 @@ func TestGen_HostPermissionRawError(t *testing.T) {
 			mustDo(t, os.Mkdir(ro, 0o755))
 			chmodRestored(t, ro, 0o500)
 			home := filepath.Join(ro, "home")
-			return home, "mkdir parent of " + filepath.Join(home, ".gitconfig") + ": mkdir " + home + ": permission denied"
+			return home, homeFilePermissionEN(filepath.Join(root, "workspace.toml"), 0, ro, filepath.Join(home, ".gitconfig"), false)
 		}},
 		{"HOME missing, with a trailing slash", "\n[home_files]\nfiles = [\".gitconfig\"]\n", func(t *testing.T, root string) (string, string) {
 			t.Helper()
@@ -186,7 +193,7 @@ func TestGen_HostPermissionRawError(t *testing.T) {
 			mustDo(t, os.Mkdir(ro, 0o755))
 			chmodRestored(t, ro, 0o500)
 			home := filepath.Join(ro, "home")
-			return home + "/", "mkdir parent of " + filepath.Join(home, ".gitconfig") + ": mkdir " + home + ": permission denied"
+			return home + "/", homeFilePermissionEN(filepath.Join(root, "workspace.toml"), 0, ro, filepath.Join(home, ".gitconfig"), false)
 		}},
 		{"symbolic link on the way", hosts, func(t *testing.T, root string) (string, string) {
 			t.Helper()
@@ -196,19 +203,8 @@ func TestGen_HostPermissionRawError(t *testing.T) {
 			mustDo(t, os.Mkdir(ro, 0o755))
 			chmodRestored(t, ro, 0o500)
 			mustDo(t, os.Symlink("../ro", filepath.Join(home, ".config")))
-			gh := filepath.Join(home, ".config", "gh")
-			return home, "mkdir parent of " + filepath.Join(gh, "hosts.yml") + ": mkdir " + gh + ": permission denied"
-		}},
-		{"~/.cocoon/certs is a symbolic link", "\n[certificates]\nenable = true\n", func(t *testing.T, root string) (string, string) {
-			t.Helper()
-			home := filepath.Join(root, "home")
-			locked := filepath.Join(root, "locked")
-			mustDo(t, os.MkdirAll(filepath.Join(home, ".cocoon"), 0o755))
-			mustDo(t, os.MkdirAll(filepath.Join(locked, "certs"), 0o755))
-			chmodRestored(t, locked, 0o000)
-			certs := filepath.Join(home, ".cocoon", "certs")
-			mustDo(t, os.Symlink("../../locked/certs", certs))
-			return home, "fsx: stat " + certs + ": permission denied"
+			link := filepath.Join(home, ".config")
+			return home, homeFilePermissionEN(filepath.Join(root, "workspace.toml"), 0, link, filepath.Join(link, "gh", "hosts.yml"), false)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -223,12 +219,35 @@ func TestGen_HostPermissionRawError(t *testing.T) {
 			if err.Error() != want {
 				t.Errorf("gen: err = %q, want %q", err, want)
 			}
-			if strings.Contains(err.Error(), "sudo chown") {
-				t.Errorf("gen says to chown: %v", err)
-			}
 			assertNoDevcontainer(t, work)
 		})
 	}
+}
+
+// TestGen_CertsLinkNamesTheDirectoryBehindIt pins that gen names the directory
+// your user cannot enter on the way to the target of a symbolic link
+// ~/.cocoon/certs, and writes no .devcontainer/.
+func TestGen_CertsLinkNamesTheDirectoryBehindIt(t *testing.T) {
+	root := t.TempDir()
+	work := setupPermissionGen(t, minimalWorkspaceTOML+"\n[certificates]\nenable = true\n", filepath.Join(root, "x"))
+	home := filepath.Join(root, "home")
+	locked := filepath.Join(root, "locked")
+	mustDo(t, os.MkdirAll(filepath.Join(home, ".cocoon"), 0o755))
+	mustDo(t, os.MkdirAll(filepath.Join(locked, "certs"), 0o755))
+	chmodRestored(t, locked, 0o000)
+	mustDo(t, os.Symlink("../../locked/certs", filepath.Join(home, ".cocoon", "certs")))
+	t.Setenv("HOME", home)
+	_, _, err := runGenArgs(t)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen: err = %v, want ErrFailure", err)
+	}
+	want := "Your user cannot enter the directory " + locked + " (permission denied). " +
+		"So cocoon cannot read the certificates directory ([certificates]) " + filepath.Join(home, ".cocoon", "certs") + ". " +
+		"Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run `cocoon gen`."
+	if err.Error() != want {
+		t.Errorf("gen: err = %q, want %q", err.Error(), want)
+	}
+	assertNoDevcontainer(t, work)
 }
 
 // TestGen_CertsDirPermission pins that ~/.cocoon/certs gen cannot make for
@@ -256,12 +275,13 @@ func TestGen_CertsDirPermission(t *testing.T) {
 				t.Fatalf("gen: err = %v, want ErrFailure", err)
 			}
 			certs := filepath.Join(home, ".cocoon", "certs")
-			want := "your user cannot write to or enter " + denied + " (permission denied), so `cocoon gen` cannot create " + certs +
-				", the directory [certificates] builds from: let your user write to and enter " + denied +
-				" (if root owns it, change its owner with `sudo chown`), then run `cocoon gen`"
+			want := "Your user cannot write to " + denied + " (permission denied). " +
+				"So cocoon cannot make the certificates directory ([certificates]) " + certs + ". " +
+				"Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run `cocoon gen`."
 			if tc.lang == "ja" {
-				want = denied + " の権限が足りない（あなたのユーザーに書き込みか中に入る権限が無い）ので、`cocoon gen` は [certificates] がビルドに使うディレクトリ " +
-					certs + " を作れません。" + denied + " にあなたのユーザーが書き込めて中に入れるようにして（root の持ち物なら `sudo chown` で持ち主を変える）から `cocoon gen` を実行してください"
+				want = "あなたのユーザーは " + denied + " に書けません（permission denied）。そのため、cocoon は証明書のディレクトリ（[certificates]） " +
+					certs + " を作れません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。" +
+					"その後 `cocoon gen` を実行してください。"
 			}
 			got := err.Error()
 			if tc.lang == "ja" {

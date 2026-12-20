@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/i18n"
@@ -52,53 +51,17 @@ func CheckSingleConfig(dir string) (string, error) {
 	return dot, nil
 }
 
-// unreadableError is a stat failure other than "not found" on a path
-// discovery probes, rendered with the directory whose permissions to fix.
-type unreadableError struct {
-	path string
-	err  error
-}
-
-func (e *unreadableError) Error() string { return e.Localize(i18n.English()) }
-func (e *unreadableError) Localize(c *i18n.Catalog) string {
-	return c.Msg("err_config_path_unreadable", e.path, e.err, filepath.Dir(e.path))
-}
-func (e *unreadableError) Unwrap() error { return e.err }
-
-// notDirError is a probe that failed with ENOTDIR because path, above it, is
-// not a directory (.cocoon is a file): the fix is to remove it, not permissions.
-type notDirError struct {
-	path string
-	err  error
-}
-
-func (e *notDirError) Error() string { return e.Localize(i18n.English()) }
-func (e *notDirError) Localize(c *i18n.Catalog) string {
-	return c.Msg("err_config_path_not_dir", e.path)
-}
-func (e *notDirError) Unwrap() error { return e.err }
-
-// statProbe is os.Stat for a path discovery probes: an absent entry is
-// fs.ErrNotExist as is, a directory above it that is not one a *notDirError,
-// any other failure an *unreadableError naming the path once (the inner
-// *fs.PathError is unwrapped). ENOTDIR from a symlink through a file leaves
-// no such directory, so it stays an *unreadableError.
+// statProbe is os.Stat for a path discovery probes: an absent entry (nothing
+// there, or a broken link) is an error that fsx.Is reads as fsx.KindMissing,
+// any other failure a *fsx.PathError for the config file.
 func statProbe(p string) (fs.FileInfo, error) {
 	info, err := os.Stat(p)
-	if err == nil || errors.Is(err, fs.ErrNotExist) {
-		return info, err //nolint:wrapcheck // fs.ErrNotExist is the documented "absent" signal.
+	if err == nil || fsx.Is(err, fsx.KindMissing) {
+		return info, err //nolint:wrapcheck // the caller reads "absent" with fsx.Is.
 	}
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
-		err = pe.Err
-	}
-	if errors.Is(err, syscall.ENOTDIR) {
-		var te *fsx.TargetError
-		if errors.As(fsx.CheckDirTarget(filepath.Dir(p)), &te) {
-			return nil, &notDirError{path: te.Path, err: err}
-		}
-	}
-	return nil, &unreadableError{path: p, err: err}
+	return nil, fsx.Describe(fsx.Classify(p, fsx.OpRead, err), fsx.Description{
+		Role: fsx.RoleConfig, Flag: "", Entry: false, Command: "", NoRerun: false,
+	})
 }
 
 func firstCandidate(dir string, rels ...string) (string, error) {
@@ -222,13 +185,13 @@ func sameDirOtherCase(a, b string) bool {
 
 // candidateAt returns the absolute path joining dir and rel when the entry
 // exists and is a regular file, and "" when it is absent or a directory. A
-// stat error other than fs.ErrNotExist (a permission or I/O failure) is
+// stat error other than "absent" (a permission or I/O failure, a loop) is
 // returned so Discover surfaces it instead of silently skipping the directory.
 func candidateAt(dir, rel string) (string, error) {
 	p := filepath.Join(dir, rel)
 	info, err := statProbe(p)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
+		if fsx.Is(err, fsx.KindMissing) {
 			return "", nil
 		}
 		return "", err
@@ -240,15 +203,17 @@ func candidateAt(dir, rel string) (string, error) {
 }
 
 // hasGitMarker reports whether dir contains a .git entry (directory or file —
-// git worktrees use a regular file as the marker). A stat error other than
-// fs.ErrNotExist is returned rather than masked as "no marker".
+// git worktrees use a regular file as the marker). Nothing there and a broken
+// link are no marker; any other stat error is returned rather than masked as
+// "no marker".
 func hasGitMarker(dir string) (bool, error) {
 	p := filepath.Join(dir, ".git")
-	if _, err := statProbe(p); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return false, nil
-		}
-		return false, err
+	_, err := os.Stat(p)
+	switch {
+	case err == nil:
+		return true, nil
+	case fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink):
+		return false, nil
 	}
-	return true, nil
+	return false, fsx.Classify(p, fsx.OpRead, err)
 }

@@ -398,16 +398,22 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 	}{
 		{
 			name: "no_permission", make: func(t *testing.T, path string) { t.Helper(); write(t, path, valid, 0) },
-			class:      clihelpers.ErrFailure,
-			wantEN:     "cannot read %s (permission denied); fix its permissions, or remove it and run `cocoon lock`",
-			wantJA:     "%s を読めません（permission denied）。権限を直すか、これを消して `cocoon lock` を実行してください",
+			class: clihelpers.ErrFailure,
+			wantEN: "Your user cannot read %s (permission denied). So cocoon cannot read it as the lock file. " +
+				"Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). " +
+				"Then run `cocoon lock`.",
+			wantJA: "あなたのユーザーは %s を読めません（permission denied）。そのため、cocoon はこれをロックファイルとして読めません。" +
+				"あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。" +
+				"その後 `cocoon lock` を実行してください。",
 			permission: true,
 		},
 		{
 			name: "directory", make: func(t *testing.T, path string) { t.Helper(); require.NoError(t, os.Mkdir(path, 0o755)) },
-			class:  clihelpers.ErrFailure,
-			wantEN: "cannot read %s (is a directory); fix its permissions, or remove it and run `cocoon lock`",
-			wantJA: "%s を読めません（is a directory）。権限を直すか、これを消して `cocoon lock` を実行してください",
+			class: clihelpers.ErrFailure,
+			wantEN: "%s is a directory, not a file. So cocoon cannot read it as the lock file. Remove or rename it. " +
+				"Then run `cocoon lock`.",
+			wantJA: "%s はファイルでなく、ディレクトリです。そのため、cocoon はこれをロックファイルとして読めません。消すか、名前を変えてください。" +
+				"その後 `cocoon lock` を実行してください。",
 		},
 		{
 			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 3\n", 0o600) },

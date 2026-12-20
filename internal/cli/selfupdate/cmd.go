@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
 	"github.com/sukekyo26/cocoon/internal/release"
@@ -142,7 +142,9 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 
 	tmp, err := os.MkdirTemp("", "cocoon-update-")
 	if err != nil {
-		return clihelpers.FailureWrap(err, "err_selfupdate_mktemp")
+		// A name inside TMPDIR, so that the error names TMPDIR, not its parent.
+		at := filepath.Join(os.TempDir(), "cocoon-update-")
+		return clihelpers.FailureWrap(fsx.Classify(at, fsx.OpCreate, err), "err_selfupdate_mktemp")
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 
@@ -179,10 +181,12 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 		// branch handles late-arriving EACCES (immutable bit, SELinux MAC,
 		// preflight↔rename race) by reusing the same hint so the user
 		// still sees actionable remediation rather than a raw syscall error.
-		if errors.Is(err, fs.ErrPermission) {
+		if fsx.Is(err, fsx.KindUnwritable, fsx.KindUnsearchable) {
 			return clihelpers.FailureWrap(err, "err_selfupdate_replace_perm",
 				clihelpers.L("err_selfupdate_dir_hint", selfPath, selfPath), selfPath)
 		}
+		// The failure may be on the download's side (EXDEV, its temporary file),
+		// so the raw cause goes along rather than a sentence about selfPath.
 		return clihelpers.FailureWrap(err, "err_selfupdate_replace", selfPath)
 	}
 
@@ -261,6 +265,9 @@ var (
 // filesystem. Production always uses os.Rename.
 var renameFn = os.Rename
 
+// binaryDescription describes the cocoon binary self-update replaces.
+var binaryDescription = fsx.Description{Role: fsx.RoleBinary, Flag: "", Entry: false, Command: "", NoRerun: false}
+
 // checkInstallDirWritable verifies the parent of selfPath is writable
 // without doing the full network/checksum round-trip. It does a real
 // create-and-remove test rather than guessing from mode bits, so RO
@@ -274,10 +281,10 @@ func checkInstallDirWritable(selfPath string) error {
 	dir := filepath.Dir(selfPath)
 	f, err := os.CreateTemp(dir, ".cocoon-update-preflight-")
 	if err != nil {
-		if errors.Is(err, fs.ErrPermission) {
+		if fsx.Is(err, fsx.KindUnwritable, fsx.KindUnsearchable) {
 			return fmt.Errorf("%w: %s", ErrInstallDirReadOnly, dir)
 		}
-		return fmt.Errorf("preflight write check in %s: %w", dir, err)
+		return fsx.Describe(fsx.Classify(selfPath, fsx.OpOverwrite, err), binaryDescription)
 	}
 	name := f.Name()
 	if cerr := f.Close(); cerr != nil {

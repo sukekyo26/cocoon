@@ -364,7 +364,7 @@ func TestGenCheck_SymlinkedPluginsDirFails(t *testing.T) {
 // TestGen_BlockedTargetFailsAsCheck pins that where gen cannot write — a
 // directory at an artifact or at the password-sudo .gitignore, a file at
 // .devcontainer — cocoon gen and --check fail (exit code 1) with the same
-// error that says to remove it, and gen writes nothing, on the host neither:
+// error that says to remove or rename it, and gen writes nothing, on the host neither:
 // not ~/.cocoon/certs nor the [home_files] file it would otherwise make.
 //
 //nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
@@ -373,9 +373,9 @@ func TestGen_BlockedTargetFailsAsCheck(t *testing.T) {
 		name, rel, want string
 		file            bool
 	}{
-		{"directory at an artifact", "Dockerfile", " is a directory where", false},
-		{"directory at the .gitignore", ".gitignore", " is a directory where", false},
-		{".devcontainer is a file", "", " is not a directory, but", true},
+		{"directory at an artifact", "Dockerfile", " is a directory, not a file.", false},
+		{"directory at the .gitignore", ".gitignore", " is a directory, not a file.", false},
+		{".devcontainer is a file", "", " is not a directory.", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			work := setupGenCheck(t, checkWorkspaceTOML)
@@ -395,8 +395,8 @@ func TestGen_BlockedTargetFailsAsCheck(t *testing.T) {
 				if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 					t.Fatalf("%s: err = %v, want ErrFailure", name, err)
 				}
-				if !strings.HasPrefix(err.Error(), p+tc.want) || !strings.Contains(err.Error(), "remove it") {
-					t.Errorf("%s: error does not name %s and say to remove it: %v", name, p, err)
+				if !strings.HasPrefix(err.Error(), p+tc.want) || !strings.Contains(err.Error(), "Remove or rename") {
+					t.Errorf("%s: error does not name %s and say to remove or rename it: %v", name, p, err)
 				}
 			}
 			if genErr.Error() != checkErr.Error() {
@@ -429,7 +429,7 @@ func TestGenCheck_Output(t *testing.T) {
 
 // TestGen_HostTargetBlockedFailsBeforeWriting pins that where gen cannot make
 // ~/.cocoon/certs or a [home_files] file, it fails (exit code 1) before it
-// writes anything, naming the path; it says to remove ~/.cocoon/certs, cocoon's
+// writes anything, naming the path; it says to remove or rename ~/.cocoon/certs, cocoon's
 // own, but not a [home_files] path, the user's. gen --check, which compares
 // .devcontainer/ and not the host, still passes.
 //
@@ -439,7 +439,7 @@ func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
 		name, rel, entry, want string
 		file                   bool
 	}{
-		{"file at ~/.cocoon/certs", ".cocoon/certs", "", " is not a directory, but `cocoon gen` makes a directory there", true},
+		{"file at ~/.cocoon/certs", ".cocoon/certs", "", " is not a directory. So cocoon cannot read it as the certificates directory", true},
 		{"directory at a [home_files] file", ".gitconfig", "home_files.files.0: ", " is a directory, but a [home_files] entry is a single file", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -463,8 +463,8 @@ func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
 			if !strings.HasPrefix(err.Error(), prefix) {
 				t.Errorf("gen: err = %q, want it to start with %q", err.Error(), prefix)
 			}
-			if removeIt := strings.Contains(err.Error(), "remove it"); removeIt != (tc.entry == "") {
-				t.Errorf("gen: says to remove it = %v, want %v: %v", removeIt, tc.entry == "", err)
+			if removeIt := strings.Contains(err.Error(), "Remove or rename"); removeIt != (tc.entry == "") {
+				t.Errorf("gen: says to remove or rename it = %v, want %v: %v", removeIt, tc.entry == "", err)
 			}
 			if after := snapshot(t, work); !maps.Equal(after, before) {
 				t.Errorf("gen wrote before failing:\n%v\nhad:\n%v", after, before)

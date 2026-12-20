@@ -141,13 +141,13 @@ func resolveWorkspace(flag string) (string, error) {
 		}
 		return abs, nil
 	}
-	cwd, err := os.Getwd()
+	cwd, err := clihelpers.Getwd()
 	if err != nil {
-		return "", clihelpers.FailureWrap(err, "")
+		return "", err
 	}
 	found, err := config.Discover(cwd)
 	if err != nil {
-		return "", clihelpers.FailureWrap(err, "err_lockcmd_discover")
+		return "", clihelpers.FailureWrap(err, "")
 	}
 	if found == "" {
 		return "", clihelpers.UsageErr("err_lockcmd_workspace_not_found", cwd)

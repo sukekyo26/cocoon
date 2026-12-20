@@ -14,6 +14,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -133,8 +134,8 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 
 // TestReadPluginTOML pins the label of each kind of source (the path under
 // pathPrefix, the path in the layer that owns the id, or the path in src) and
-// the error class: fs.ErrNotExist for a missing file, and a *LayerError that
-// names the label for one that cannot be read.
+// the error class: fs.ErrNotExist for a missing file, and an error naming the
+// label for one that cannot be read (a *fsx.PathError for a file on disk).
 func TestReadPluginTOML(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -167,9 +168,12 @@ func TestReadPluginTOML(t *testing.T) {
 				t.Errorf("empty: err = %v, want fs.ErrNotExist", err)
 			}
 			_, label, err = plugin.ReadPluginTOML(s.src, "bad", s.prefix)
-			var le *plugin.LayerError
-			if !errors.As(err, &le) || le.Code != "err_plugin_toml_unreadable" || le.Args[0] != label {
-				t.Errorf("bad: err = %v, want a *LayerError err_plugin_toml_unreadable naming %s", err, label)
+			if !fsx.Is(err, fsx.KindIsDir) || !strings.Contains(err.Error(), label) {
+				t.Errorf("bad: err = %v, want a directory error naming %s", err, label)
+			}
+			var pe *fsx.PathError
+			if onDisk := s.root != ""; errors.As(err, &pe) != onDisk || (onDisk && pe.Role != fsx.RolePluginFile) {
+				t.Errorf("bad: err = %v (%T), want a *fsx.PathError for the plugin file: %v", err, err, onDisk)
 			}
 		})
 	}
