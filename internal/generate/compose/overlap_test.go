@@ -397,6 +397,59 @@ func TestCheckMounts_CocoonDirCaseEveryEntry(t *testing.T) {
 	}
 }
 
+// TestCheckMounts_HomeFileCase pins the [home_files] entries that meet only
+// with the letter case folded: the later of two same paths, and the entry under
+// another in either order, get one error each; one under another as written is
+// left to the under-file error.
+func TestCheckMounts_HomeFileCase(t *testing.T) {
+	t.Parallel()
+	at := func(i int, code, p string, j int, other string) config.FieldError {
+		return config.FieldError{
+			Loc: []string{"home_files", "files", strconv.Itoa(i)}, Code: code,
+			Args: []any{"/home/u/" + p, "home_files.files." + strconv.Itoa(j), "/home/u/" + other},
+		}
+	}
+	const same, below = "err_mount_home_file_case_same", "err_mount_home_file_case_under"
+	cases := []struct {
+		name  string
+		files []string
+		want  []config.FieldError
+	}{
+		{name: "same", files: []string{".FOO", ".foo"}, want: []config.FieldError{at(1, same, ".foo", 0, ".FOO")}},
+		{name: "same-three", files: []string{".foo", ".Foo", ".FOO"}, want: []config.FieldError{
+			at(1, same, ".Foo", 0, ".foo"), at(2, same, ".FOO", 0, ".foo"),
+		}},
+		{name: "under", files: []string{".foo", ".FOO/bar"}, want: []config.FieldError{at(1, below, ".FOO/bar", 0, ".foo")}},
+		{name: "under-first", files: []string{".FOO/bar", ".foo"}, want: []config.FieldError{at(0, below, ".FOO/bar", 1, ".foo")}},
+		{name: "under-as-written", files: []string{".foo", ".foo/BAR"}, want: []config.FieldError{{
+			Loc: []string{"home_files", "files", "1"}, Code: "err_mount_under_home_file",
+			Args: []any{"/home/u/.foo/BAR", "home_files.files.0", "/home/u/.foo"},
+		}}},
+		{name: "prefix-sharing", files: []string{".foo", ".FOOx/bar"}},
+		{name: "cocoon-left-out", files: []string{".Cocoon", ".COCOON"}, want: []config.FieldError{
+			{Loc: []string{"home_files", "files", "0"}, Code: caseCode, Args: []any{"~/.Cocoon"}},
+			{Loc: []string{"home_files", "files", "1"}, Code: caseCode, Args: []any{"~/.COCOON"}},
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			ws.HomeFiles = &config.HomeFilesSpec{Files: tc.files}
+			err := compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"})
+			if len(tc.want) == 0 {
+				if err != nil {
+					t.Fatalf("CheckMounts = %v, want nil", err)
+				}
+				return
+			}
+			if errs := fieldErrors(t, err); !reflect.DeepEqual(errs, tc.want) {
+				t.Errorf("errors = %+v, want %+v", errs, tc.want)
+			}
+		})
+	}
+}
+
 // TestCheckMounts_ContainerPathsKeepCase pins that container paths are still
 // compared as written: in the container, ~/.Cocoon is not cocoon's ~/.cocoon
 // volume and ~/.Local is not ~/.local.

@@ -25,8 +25,9 @@ import (
 // the workspace at a file of the image, the shell's rc file or a file
 // /etc/skel gives every home, as a directory cannot sit on a file), two mounts
 // with one target (checkMountOverlaps), a mount inside a file, a [home_files]
-// entry, the Docker socket or a file of the image (checkUnderFiles), and a
-// [home_files] entry inside ~/.cocoon, in any letter case (checkHomeFileCase).
+// entry, the Docker socket or a file of the image (checkUnderFiles), a
+// [home_files] entry inside ~/.cocoon in any letter case, and two that meet
+// only in other letter case (checkHomeFileCase).
 // A [volumes] value at a plugin volume is left to the volume merge, whose
 // errors (a plugin volume at a reserved place, two volumes with one key or
 // Docker name; planVolumes) it returns too. exceptions lists where a rule does
@@ -101,12 +102,14 @@ func checkMountOverlaps(entries []mountEntry) []config.FieldError {
 // user plugins, the [certificates] dir, a config file the discovery reads).
 // ~/.cocoon itself is a reserved place (checkMountOverlaps). An entry whose
 // first segment is .cocoon in other letter case is refused too, on every host:
-// where the file system ignores case (the macOS default) it is ~/.cocoon. The
-// paths are compared as written, so an entry reaching ~/.cocoon through a host
-// symlink is left to gen's host checks.
+// where the file system ignores case (the macOS default) it is ~/.cocoon. So
+// are two entries that are one file there, or one inside the other
+// (homeFileCaseErrors). The paths are compared as written, so an entry
+// reaching ~/.cocoon through a host symlink is left to gen's host checks.
 func checkHomeFileCase(entries []mountEntry, home string) []config.FieldError {
 	dir := home + "/.cocoon"
 	var errs []config.FieldError
+	var files []mountEntry // the entries outside ~/.cocoon in any letter case
 	for _, e := range entries {
 		if e.kind != kindHomeFile || e.target == dir {
 			continue
@@ -118,6 +121,35 @@ func checkHomeFileCase(entries []mountEntry, home string) []config.FieldError {
 			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_in_cocoon_dir", place))
 		case strings.EqualFold(first, ".cocoon"):
 			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_in_cocoon_dir_case", place))
+		default:
+			files = append(files, e)
+		}
+	}
+	for k, e := range files {
+		errs = append(errs, homeFileCaseErrors(e, files[:k], files)...)
+	}
+	return errs
+}
+
+// homeFileCaseErrors refuses [home_files] entry e where its path meets another
+// entry's only with the letter case folded: the same path as an earlier entry
+// (err_mount_home_file_case_same) or a path under any entry
+// (err_mount_home_file_case_under), each naming the first such entry. A path
+// under another as written is checkUnderFiles', and the same one as written
+// the config's duplicate.
+func homeFileCaseErrors(e mountEntry, earlier, all []mountEntry) []config.FieldError {
+	var errs []config.FieldError
+	for _, o := range earlier {
+		if o.target != e.target && strings.EqualFold(o.target, e.target) {
+			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_case_same", e.target, o.key(), o.target))
+			break
+		}
+	}
+	for _, o := range all {
+		folded := strings.ToLower(e.target)
+		if folded != strings.ToLower(o.target) && under(folded, strings.ToLower(o.target)) && !under(e.target, o.target) {
+			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_case_under", e.target, o.key(), o.target))
+			break
 		}
 	}
 	return errs
