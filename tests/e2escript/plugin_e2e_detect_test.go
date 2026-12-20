@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -218,6 +219,15 @@ func TestPluginE2EDetect(t *testing.T) {
 			name: "dispatch builds a named heavy plugin", event: "workflow_dispatch", dispatch: "heavy",
 			want: []string{"heavy/amd64", "heavy/arm64"},
 		},
+		{
+			name: "dispatch builds a named arm64-excluded plugin on amd64", event: "workflow_dispatch", dispatch: "beta",
+			want: []string{"beta/amd64"},
+		},
+		{
+			name: "dispatch without a plugin builds all but heavy", event: "workflow_dispatch",
+			want:       []string{"alpha/amd64", "alpha/arm64", "beta/amd64", "helm/amd64", "helm/arm64", "plain/amd64", "plain/arm64"},
+			wantStderr: "skipping heavy",
+		},
 	}
 	// Each listed file, the generator directory's files, and a renamed one
 	// (git diff lists only its new name).
@@ -265,13 +275,14 @@ func TestPluginE2EDetectFails(t *testing.T) {
 		"e2e/plugin-e2e-exclude.txt":      "",
 		"e2e/arm64-exclude.txt":           "",
 	}
-	cases := []struct {
-		name, event string
-		tree        map[string]string
-		remove      string
-		changed     string
-		wantStderr  string
-	}{
+	type failCase struct {
+		name, event, dispatch string
+		tree                  map[string]string
+		remove                string
+		changed               string
+		wantStderr            string
+	}
+	cases := []failCase{
 		{name: "unknown event", event: "push", tree: detectCatalog(), wantStderr: "unsupported event: push"},
 		{
 			name: "unreadable catalog scripts", event: "pull_request", tree: noScripts,
@@ -281,8 +292,24 @@ func TestPluginE2EDetectFails(t *testing.T) {
 			name: "no generator list", event: "pull_request", tree: detectCatalog(), remove: generatorListPath,
 			changed: "README.md", wantStderr: generatorListPath,
 		},
+		{
+			name: "dispatch names the value shell-quoted", event: "workflow_dispatch", dispatch: "a\nb", tree: detectCatalog(),
+			wantStderr: "plugin $'a\\nb' is not",
+		},
 	}
-	for _, tc := range cases {
+	// Dispatch names that are not a catalog id: some are a path to a catalog
+	// directory all the same, or would break the matrix JSON.
+	names := []string{
+		"no-such-plugin", "a\"b", "a\nb", "helm\n", " helm", "helm ", "helm/", "../catalog/helm", ".", "..", "*", "hel*",
+	}
+	notIDs := make([]failCase, 0, len(names))
+	for _, name := range names {
+		notIDs = append(notIDs, failCase{
+			name: "dispatch " + strconv.Quote(name), event: "workflow_dispatch", dispatch: name, tree: detectCatalog(),
+			wantStderr: "is not a catalog plugin id; pass the name of a directory in " + catalogPath + "/",
+		})
+	}
+	for _, tc := range slices.Concat(cases, notIDs) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			root := detectTree(t, tc.tree)
@@ -291,7 +318,7 @@ func TestPluginE2EDetectFails(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			code, stdout, stderr := runDetect(t, root, tc.event, "", tc.changed)
+			code, stdout, stderr := runDetect(t, root, tc.event, tc.dispatch, tc.changed)
 			if code != 1 {
 				t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 			}
