@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -21,35 +22,37 @@ import (
 // silently using a lower layer.
 func TestNewLayeredFS_NotDirectoryEntry(t *testing.T) {
 	t.Parallel()
-	const (
-		notDir       = "err_field_plugins_enable_not_dir"
-		brokenTarget = "err_field_plugins_enable_broken_link"
-	)
 	noTarget := func(string, string) string { return "" }
 	shapes := []struct {
 		name   string
 		make   func(t *testing.T, layerDir, outside, id string)
-		code   string
+		kind   fsx.Kind
 		target func(outside, id string) string
 	}{
-		{name: "regular file", make: regularFile, code: notDir, target: noTarget},
-		{name: "empty file", make: emptyFile, code: notDir, target: noTarget},
-		{name: "link to a file", make: linkToFile, code: notDir, target: func(o, _ string) string { return filepath.Join(o, "afile") }},
-		{name: "broken link", make: brokenLink, code: brokenTarget, target: func(o, _ string) string { return filepath.Join(o, "nowhere") }},
-		{name: "link to itself", make: selfLink, code: brokenTarget, target: func(_, id string) string { return id }},
+		{name: "regular file", make: regularFile, kind: fsx.KindNotDir, target: noTarget},
+		{name: "empty file", make: emptyFile, kind: fsx.KindNotDir, target: noTarget},
+		{
+			name: "link to a file", make: linkToFile, kind: fsx.KindLinkThroughFile,
+			target: func(o, _ string) string { return filepath.Join(o, "afile") },
+		},
+		{
+			name: "broken link", make: brokenLink, kind: fsx.KindBrokenLink,
+			target: func(o, _ string) string { return filepath.Join(o, "nowhere") },
+		},
+		{name: "link to itself", make: selfLink, kind: fsx.KindLinkLoop, target: func(_, id string) string { return id }},
 	}
 	cases := []struct {
-		name   string
-		id     string // alpha is built in, zulu is not
-		layer  string // layer holding the entry
-		user   bool   // a loadable user plugin of the same id
-		suffix string
+		name  string
+		id    string // alpha is built in, zulu is not
+		layer string // layer holding the entry
+		user  bool   // a loadable user plugin of the same id
+		code  string
 	}{
-		{name: "project hides built-in", id: "alpha", layer: plugin.SourceProject, suffix: "_builtin"},
-		{name: "project hides user", id: "zulu", layer: plugin.SourceProject, user: true, suffix: "_user"},
-		{name: "project only", id: "zulu", layer: plugin.SourceProject},
-		{name: "user hides built-in", id: "alpha", layer: plugin.SourceUser, suffix: "_builtin"},
-		{name: "user only", id: "zulu", layer: plugin.SourceUser},
+		{name: "project hides built-in", id: "alpha", layer: plugin.SourceProject, code: "err_plugin_entry_hides_builtin"},
+		{name: "project hides user", id: "zulu", layer: plugin.SourceProject, user: true, code: "err_plugin_entry_hides_user"},
+		{name: "project only", id: "zulu", layer: plugin.SourceProject, code: "err_plugin_entry_enable"},
+		{name: "user hides built-in", id: "alpha", layer: plugin.SourceUser, code: "err_plugin_entry_hides_builtin"},
+		{name: "user only", id: "zulu", layer: plugin.SourceUser, code: "err_plugin_entry_enable"},
 	}
 	for _, sh := range shapes {
 		for _, tc := range cases {
@@ -74,9 +77,18 @@ func TestNewLayeredFS_NotDirectoryEntry(t *testing.T) {
 				if tc.user {
 					hidden = filepath.Join(dirs[plugin.SourceUser], tc.id)
 				}
-				want := []any{tc.id, filepath.Join(dirs[tc.layer], tc.id), hidden, sh.target(outside, tc.id)}
-				if got := ve.Errors[0]; got.Code != sh.code+tc.suffix || !slices.Equal(got.Args, want) {
-					t.Errorf("FieldError = %s %v, want %s %v", got.Code, got.Args, sh.code+tc.suffix, want)
+				got := ve.Errors[0]
+				if got.Code != tc.code || len(got.Args) != 3 || got.Args[0] != tc.id || got.Args[2] != hidden {
+					t.Fatalf("FieldError = %s %v, want %s [%s <why> %s]", got.Code, got.Args, tc.code, tc.id, hidden)
+				}
+				var pe *fsx.PathError
+				if why, isErr := got.Args[1].(error); !isErr || !errors.As(why, &pe) {
+					t.Fatalf("Args[1] = %v, want a *fsx.PathError", got.Args[1])
+				}
+				entry := filepath.Join(dirs[tc.layer], tc.id)
+				if pe.Kind != sh.kind || pe.At != entry || pe.Link != sh.target(outside, tc.id) || pe.Role != fsx.RolePluginDir {
+					t.Errorf("why = %v at %s link %q role %s, want %v at %s link %q role %s",
+						pe.Kind, pe.At, pe.Link, pe.Role, sh.kind, entry, sh.target(outside, tc.id), fsx.RolePluginDir)
 				}
 			})
 		}
@@ -144,20 +156,20 @@ func TestLogOverrides_SkipsNotDirectoryEntries(t *testing.T) {
 
 // TestNewLayeredFS_LayerDir pins when a project or user layer path counts as
 // absent (nothing there, with a directory as its nearest existing parent) and
-// that any other path that is not a readable directory is a *LayerError
+// that any other path that is not a readable directory is a *fsx.PathError
 // naming the path to fix: the layer, or the parent that hides it.
 func TestNewLayeredFS_LayerDir(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
 		// make prepares root; the layer is root/.cocoon/plugins.
-		make     func(t *testing.T, root string)
-		wantCode string // "" = no error
-		// wantParent is the parent the error names, relative to root; "" when
-		// the error names only the layer.
-		wantParent string
-		wantZulu   bool // the layer is read and owns zulu
-		chmod      bool // relies on permissions (skipped as root)
+		make    func(t *testing.T, root string)
+		wantErr bool
+		kind    fsx.Kind
+		// at is what the error names, relative to root; "" is the layer.
+		at       string
+		wantZulu bool // the layer is read and owns zulu
+		chmod    bool // relies on permissions (skipped as root)
 	}{
 		{name: "nothing there", make: func(*testing.T, string) {}},
 		{name: "parent link to a directory without plugins", make: func(t *testing.T, root string) {
@@ -171,36 +183,36 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 			mkdir(t, filepath.Join(root, ".cocoon"))
 			symlink(t, filepath.Join(root, "dots"), filepath.Join(root, ".cocoon", "plugins"))
 		}},
-		{name: "layer is a file", wantCode: "err_plugin_layer_not_dir", make: func(t *testing.T, root string) {
+		{name: "layer is a file", wantErr: true, kind: fsx.KindNotDir, make: func(t *testing.T, root string) {
 			t.Helper()
 			mkdir(t, filepath.Join(root, ".cocoon"))
 			regularFile(t, filepath.Join(root, ".cocoon"), "", "plugins")
 		}},
-		{name: "layer is a broken link", wantCode: "err_plugin_layer_broken_link", make: func(t *testing.T, root string) {
+		{name: "layer is a broken link", wantErr: true, kind: fsx.KindBrokenLink, make: func(t *testing.T, root string) {
 			t.Helper()
 			mkdir(t, filepath.Join(root, ".cocoon"))
 			symlink(t, filepath.Join(root, "moved"), filepath.Join(root, ".cocoon", "plugins"))
 		}},
-		{name: "layer cannot be read", wantCode: "err_plugin_layer_unreadable", chmod: true, make: func(t *testing.T, root string) {
+		{name: "layer cannot be read", wantErr: true, kind: fsx.KindUnreadable, chmod: true, make: func(t *testing.T, root string) {
 			t.Helper()
 			dir := filepath.Join(root, ".cocoon", "plugins")
 			mkdir(t, dir)
 			chmod(t, dir, 0)
 		}},
-		{name: "parent cannot be searched", wantCode: "err_plugin_layer_parent_unreadable", wantParent: ".cocoon", chmod: true, make: func(t *testing.T, root string) {
+		{name: "parent cannot be searched", wantErr: true, kind: fsx.KindUnsearchable, at: ".cocoon", chmod: true, make: func(t *testing.T, root string) {
 			t.Helper()
 			mkdir(t, filepath.Join(root, ".cocoon", "plugins"))
 			chmod(t, filepath.Join(root, ".cocoon"), 0)
 		}},
-		{name: "nothing there, home cannot be searched", wantCode: "err_plugin_layer_parent_unreadable", wantParent: ".", chmod: true, make: func(t *testing.T, root string) {
+		{name: "nothing there, home cannot be searched", wantErr: true, kind: fsx.KindUnsearchable, at: ".", chmod: true, make: func(t *testing.T, root string) {
 			t.Helper()
 			chmod(t, root, 0)
 		}},
-		{name: "parent is a file", wantCode: "err_plugin_layer_parent_not_dir", wantParent: ".cocoon", make: func(t *testing.T, root string) {
+		{name: "parent is a file", wantErr: true, kind: fsx.KindNotDir, at: ".cocoon", make: func(t *testing.T, root string) {
 			t.Helper()
 			regularFile(t, root, "", ".cocoon")
 		}},
-		{name: "parent is a broken link", wantCode: "err_plugin_layer_parent_broken_link", wantParent: ".cocoon", make: func(t *testing.T, root string) {
+		{name: "parent is a broken link", wantErr: true, kind: fsx.KindBrokenLink, at: ".cocoon", make: func(t *testing.T, root string) {
 			t.Helper()
 			symlink(t, filepath.Join(root, "moved"), filepath.Join(root, ".cocoon"))
 		}},
@@ -220,7 +232,7 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 					userDir, projectDir = dir, ""
 				}
 				layered, err := plugin.NewLayeredFS(makeEmbedded(), userDir, projectDir)
-				if tc.wantCode == "" {
+				if !tc.wantErr {
 					if err != nil {
 						t.Fatalf("err = %v, want none", err)
 					}
@@ -229,21 +241,17 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 					}
 					return
 				}
-				var le *plugin.LayerError
-				if !errors.As(err, &le) || le.Code != tc.wantCode {
-					t.Fatalf("err = %v, want a *LayerError with code %s", err, tc.wantCode)
+				var pe *fsx.PathError
+				if !errors.As(err, &pe) {
+					t.Fatalf("err = %v, want a *fsx.PathError", err)
 				}
-				if le.Args[0] != dir {
-					t.Errorf("Args[0] = %v, want the layer %s", le.Args[0], dir)
+				at := dir
+				if tc.at != "" {
+					at = filepath.Join(root, tc.at)
 				}
-				if tc.wantParent == "" {
-					if len(le.Args) != 2 {
-						t.Errorf("Args = %v, want only the layer and the reason", le.Args)
-					}
-					return
-				}
-				if parent := filepath.Join(root, tc.wantParent); len(le.Args) != 3 || le.Args[2] != parent {
-					t.Errorf("Args = %v, want the parent %s last", le.Args, parent)
+				if pe.Kind != tc.kind || pe.At != at || pe.Path != dir || pe.Role != fsx.RolePluginLayer {
+					t.Errorf("err = %v at %s path %s role %s, want %v at %s path %s role %s",
+						pe.Kind, pe.At, pe.Path, pe.Role, tc.kind, at, dir, fsx.RolePluginLayer)
 				}
 			})
 		}

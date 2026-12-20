@@ -3,11 +3,11 @@ package plugincli
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -69,12 +69,12 @@ func loadPluginFromLayer(layered *plugin.LayeredFS, id string) (*plugin.Plugin, 
 		return nil, clihelpers.FailureErr(code, args...)
 	}
 	data, label, err := plugin.ReadPluginTOML(layered, id, "")
-	if errors.Is(err, fs.ErrNotExist) {
+	if fsx.Is(err, fsx.KindMissing) {
 		code, args := plugin.MissingPluginError(layered, id, false)
 		return nil, clihelpers.FailureErr(code, args...)
 	}
 	if err != nil {
-		return nil, err //nolint:wrapcheck // a *plugin.LayerError already names the file.
+		return nil, err //nolint:wrapcheck // a *fsx.PathError already names the file.
 	}
 	var p plugin.Plugin
 	if uerr := config.StrictUnmarshal(label, data, &p); uerr != nil {

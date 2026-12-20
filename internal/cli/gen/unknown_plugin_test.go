@@ -121,7 +121,7 @@ func TestGen_StopsOnUnreadablePluginTOML(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 		t.Fatalf("err = %v, want ErrFailure (exit 1)", err)
 	}
-	if want := "cannot read " + tomlPath + " (is a directory); make it a file you can read"; !strings.HasPrefix(err.Error(), want) {
+	if want := tomlPath + " is a directory, not a file. So cocoon cannot read it as the plugin file."; !strings.HasPrefix(err.Error(), want) {
 		t.Errorf("err = %q, want it to start with %q", err.Error(), want)
 	}
 }
@@ -217,8 +217,9 @@ func TestGen_NotDirectoryProjectPlugin(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("err = %v, want ErrFailure\n%s%s", err, stdout.String(), stderr.String())
 	}
-	want := filepath.Join(layerDir, "go") + " links to " + filepath.Join(work, "nowhere") +
-		`, which cannot be opened, so it hides the built-in plugin "go"`
+	want := filepath.Join(layerDir, "go") + " is a symbolic link to " + filepath.Join(work, "nowhere") +
+		`, which does not exist. So cocoon cannot read it as the plugin directory. Fix the link, or remove it. ` +
+		`It hides the built-in plugin "go"`
 	if !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %q, want %q", err.Error(), want)
 	}

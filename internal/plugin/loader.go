@@ -12,20 +12,22 @@ import (
 	"strconv"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 )
 
 // Load parses and validates a single plugin TOML file. The parameter is
 // named tomlPath so it does not shadow the imported "path" package.
 func Load(tomlPath string) (*Plugin, error) {
-	data, err := os.ReadFile(tomlPath)
+	data, err := fsx.ReadFile(tomlPath)
 	if err != nil {
-		return nil, config.WrapIO(tomlPath, err) //nolint:wrapcheck // wrapper preserves the renderer-friendly format.
+		return nil, fsx.Describe(err, fileDescription)
 	}
 	p, err := parsePluginTOML(tomlPath, data)
 	if err != nil {
 		return nil, err
 	}
-	if err := validateMethodScripts(tomlPath, p, os.DirFS(filepath.Dir(tomlPath)), "."); err != nil {
+	dir := filepath.Dir(tomlPath)
+	if err := validateMethodScripts(tomlPath, p, os.DirFS(dir), ".", dir); err != nil {
 		return nil, err
 	}
 	return p, nil
@@ -33,27 +35,30 @@ func Load(tomlPath string) (*Plugin, error) {
 
 // ReadPluginTOML reads the plugin.toml of id from src. label names the file in
 // errors: the path on disk under pathPrefix or in the project or user layer that
-// owns id, else "<id>/plugin.toml". A missing file is fs.ErrNotExist (wrapped);
-// any other read failure is a *LayerError that names label.
+// owns id, else "<id>/plugin.toml". A missing file is an error fsx.Is reads
+// as fsx.KindMissing; any other read failure of a file on disk is a
+// *fsx.PathError.
 func ReadPluginTOML(src fs.FS, id, pathPrefix string) (data []byte, label string, err error) {
 	rel := path.Join(id, "plugin.toml")
 	label = rel
-	if pathPrefix != "" {
+	onDisk := pathPrefix != ""
+	if onDisk {
 		label = filepath.Join(pathPrefix, id, "plugin.toml")
 	} else if l, ok := src.(*LayeredFS); ok {
 		if dir := l.PluginDir(id); dir != "" {
-			label = filepath.Join(dir, "plugin.toml")
+			label, onDisk = filepath.Join(dir, "plugin.toml"), true
 		}
 	}
 	data, err = fs.ReadFile(src, rel)
 	switch {
 	case err == nil:
 		return data, label, nil
-	case errors.Is(err, fs.ErrNotExist):
+	case fsx.Is(err, fsx.KindMissing):
 		return nil, label, fmt.Errorf("read %s: %w", label, err)
-	default:
-		return nil, label, &LayerError{Code: "err_plugin_toml_unreadable", Args: []any{label, pathErrCause(err)}}
+	case onDisk:
+		err = fsx.Classify(label, fsx.OpRead, err)
 	}
+	return nil, label, fsx.Describe(err, fileDescription)
 }
 
 // loadFromFS parses and validates data, the plugin.toml of id in src. label
@@ -63,7 +68,7 @@ func loadFromFS(src fs.FS, id, label string, data []byte) (*Plugin, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := validateMethodScripts(label, p, src, id); err != nil {
+	if err := validateMethodScripts(label, p, src, id, ""); err != nil {
 		return nil, err
 	}
 	return p, nil
@@ -95,7 +100,10 @@ func parsePluginTOML(label string, data []byte) (*Plugin, error) {
 // edit the author needs (rather than asking them to read the docs), so a
 // user-overlay plugin that pre-dates this rule gets actionable migration
 // guidance the first time `cocoon gen` rejects it.
-func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir string) error {
+//
+// hostDir is the directory on disk fsys reads, for the errors fsys does not
+// classify itself; "" when it does (LayeredFS) or has none (embedded).
+func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir, hostDir string) error {
 	a := config.NewAccumulator()
 	if len(p.Install.Methods) == 0 {
 		a.AddCode("err_pval_methods_required", nil, "install", "methods")
@@ -107,9 +115,9 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir string
 	names := slices.Sorted(maps.Keys(p.Install.Methods))
 	for _, name := range names {
 		scriptPath := path.Join(scriptDir, "install."+name+".sh")
-		st, statErr := fs.Stat(fsys, scriptPath)
+		st, statErr := stat(fsys, scriptPath, hostDir)
 		switch {
-		case errors.Is(statErr, fs.ErrNotExist):
+		case fsx.Is(statErr, fsx.KindMissing):
 			a.AddCode("err_pval_method_sh_missing", []any{name}, "install", "methods", name)
 		case statErr != nil:
 			// Permission / I/O failures surface as themselves so the
@@ -126,10 +134,10 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir string
 	// stat'd, silently rendering a Dockerfile that runs forbidden
 	// content. Treat anything other than "definitively absent" as a
 	// validation failure.
-	switch _, err := fs.Stat(fsys, path.Join(scriptDir, "install.sh")); {
+	switch _, err := stat(fsys, path.Join(scriptDir, "install.sh"), hostDir); {
 	case err == nil:
 		a.AddCode("err_pval_install_sh_removed", nil, "install")
-	case !errors.Is(err, fs.ErrNotExist):
+	case !fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink): // a broken install.sh cannot run either
 		a.AddCode("err_pval_install_sh_stat", []any{err}, "install")
 	}
 	errs := a.Errors()
@@ -137,6 +145,15 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir string
 		return nil
 	}
 	return &config.ValidationError{Path: label, Errors: errs}
+}
+
+// stat is fs.Stat, with an error of a file under hostDir a *fsx.PathError.
+func stat(fsys fs.FS, name, hostDir string) (fs.FileInfo, error) {
+	st, err := fs.Stat(fsys, name)
+	if err != nil && hostDir != "" {
+		err = fsx.Describe(fsx.Classify(filepath.Join(hostDir, filepath.FromSlash(name)), fsx.OpRead, err), fileDescription)
+	}
+	return st, err
 }
 
 // ErrNilPluginsFS lets callers distinguish "forgot to wire PluginsFS" from
@@ -163,7 +180,7 @@ func LoadEnabledFromFS(
 			continue
 		}
 		data, label, err := ReadPluginTOML(src, id, pathPrefix)
-		if errors.Is(err, fs.ErrNotExist) {
+		if fsx.Is(err, fsx.KindMissing) {
 			code, args := MissingPluginError(src, id, true)
 			missing.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
 			continue
@@ -213,31 +230,28 @@ func MissingPluginError(src fs.FS, id string, fromEnable bool) (code string, arg
 // entry that owns id in src is not a plugin directory (a file, a link to a
 // file, a broken link); ok is false otherwise. Like a directory without
 // plugin.toml, such an entry hides a plugin of the same id in a lower layer.
-// Args are the id, the entry, the hidden user plugin's directory and the
-// link's target. fromEnable is as in [MissingPluginError].
+// Args are the id, why the entry is not one (a *fsx.PathError) and the hidden
+// user plugin's directory. fromEnable is as in [MissingPluginError].
 func NotDirectoryError(src fs.FS, id string, fromEnable bool) (code string, args []any, ok bool) {
 	l, isLayered := src.(*LayeredFS)
 	if !isLayered {
 		return "", nil, false
 	}
-	nd, found := l.notDirs[id]
+	why, found := l.notDirs[id]
 	if !found {
 		return "", nil, false
-	}
-	code = "err_field_plugins_enable_not_dir"
-	if nd.broken {
-		code = "err_field_plugins_enable_broken_link"
 	}
 	hidden, hiddenDir := l.HiddenLayer(id)
 	switch {
 	case hidden == SourceUser:
-		code += "_user"
+		code = "err_plugin_entry_hides_user"
 	case hidden == SourceEmbedded:
-		code += "_builtin"
-	case !fromEnable && nd.broken:
-		code = "err_plugin_dir_broken_link"
-	case !fromEnable:
-		code = "err_plugin_dir_not_dir"
+		code = "err_plugin_entry_hides_builtin"
+	case fromEnable:
+		code = "err_plugin_entry_enable"
+	default:
+		code = "err_plugin_entry_dir"
 	}
-	return code, []any{id, l.PluginDir(id), hiddenDir, nd.target}, true
+	why = fsx.Describe(why, fsx.Description{Role: fsx.RolePluginDir, Flag: "", Entry: false, Command: "", NoRerun: true})
+	return code, []any{id, why, hiddenDir}, true
 }

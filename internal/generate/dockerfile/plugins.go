@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/tmplx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -27,13 +28,14 @@ var ErrCRLFScript = errors.New("dockerfile: plugin install script has CRLF line 
 // ENV line would be dropped or doubled.
 var ErrEnvKeyOrderMismatch = errors.New("dockerfile: plugin [install.env] keys do not match the decoded table")
 
-// fileExistsInFS returns (false, nil) for missing entries / directories,
-// (false, err) for permission / I/O failures so the caller surfaces them
-// instead of silently dropping the plugin. fsys must be non-nil.
+// fileExistsInFS returns (false, nil) for missing entries (a broken link
+// too) and directories, (false, err) for permission / I/O failures so the
+// caller surfaces them instead of silently dropping the plugin. fsys must be
+// non-nil.
 func fileExistsInFS(fsys fs.FS, name string) (bool, error) {
 	st, err := fs.Stat(fsys, name)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
+		if fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink) {
 			return false, nil
 		}
 		return false, fmt.Errorf("stat %s: %w", name, err)

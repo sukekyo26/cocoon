@@ -138,7 +138,7 @@ func TestPluginShowList_SymlinkedPluginDir(t *testing.T) {
 // what it hides, and list point at show on that id's row, instead of using the
 // built-in plugin.
 func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
-	const want = `is not a directory, so it hides the built-in plugin "go"`
+	const want = `is not a directory. So cocoon cannot read it as the plugin directory.`
 	for _, layer := range []string{"project", "user"} {
 		t.Run(layer, func(t *testing.T) {
 			home := withIsolatedHome(t)
@@ -161,8 +161,9 @@ func TestPluginShowPinList_NotDirectoryEntry(t *testing.T) {
 				if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 					t.Fatalf("%v: err = %v, want ErrFailure (exit 1)\n%s", args, err, out)
 				}
-				if !strings.Contains(err.Error(), entry+" "+want) {
-					t.Errorf("%v: err = %q, want %q", args, err.Error(), entry+" "+want)
+				hides := `It hides the built-in plugin "go"`
+				if msg := err.Error(); !strings.Contains(msg, entry+" "+want) || !strings.Contains(msg, hides) {
+					t.Errorf("%v: err = %q, want %q and %q", args, msg, entry+" "+want, hides)
 				}
 			}
 			out, err := runPluginCmd(t, "list", "--source", layer)
@@ -220,7 +221,8 @@ func TestPluginShow_LayerParentIsFile(t *testing.T) {
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("err = %v, want ErrFailure\n%s", err, out)
 	}
-	if want := parent + " is not a directory, so the plugin layer directory " + filepath.Join(parent, "plugins"); !strings.Contains(err.Error(), want) {
+	want := parent + " is not a directory. So cocoon cannot read the plugin layer directory " + filepath.Join(parent, "plugins")
+	if !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %q, want %q", err.Error(), want)
 	}
 }

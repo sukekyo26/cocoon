@@ -53,23 +53,11 @@ var uncountedMessages = []struct {
 		"err_field_rel_path_empty",
 		"err_field_rel_path_empty_segment",
 	}},
-	{"plugin.NotDirectoryError: builds the key", 4, []string{
-		"err_field_plugins_enable_broken_link",
-		"err_field_plugins_enable_broken_link_builtin",
-		"err_field_plugins_enable_broken_link_user",
-		"err_field_plugins_enable_not_dir",
-		"err_field_plugins_enable_not_dir_builtin",
-		"err_field_plugins_enable_not_dir_user",
-		"err_plugin_dir_broken_link",
-		"err_plugin_dir_not_dir",
-	}},
-	{"plugin.layerDirFS: builds the key", 2, []string{
-		"err_plugin_layer_broken_link",
-		"err_plugin_layer_not_dir",
-	}},
-	{"plugin.missingLayer: builds the key", 3, []string{
-		"err_plugin_layer_parent_broken_link",
-		"err_plugin_layer_parent_not_dir",
+	{"plugin.NotDirectoryError: picks the key", 3, []string{
+		"err_plugin_entry_dir",
+		"err_plugin_entry_enable",
+		"err_plugin_entry_hides_builtin",
+		"err_plugin_entry_hides_user",
 	}},
 	{"plugin.formCode: checkKV adds the line, the table and the fix", 3, []string{
 		"err_pin_form_dotted_key",

@@ -11,11 +11,10 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"syscall"
 	"time"
 
 	"github.com/sukekyo26/cocoon/internal/config"
-	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
@@ -44,29 +43,10 @@ type LayeredFS struct {
 	layers []layeredEntry
 	// sources maps a top-level plugin id to the layer name that owns it.
 	sources map[string]string
-	// notDirs holds the owned ids whose entry is not a plugin directory.
-	notDirs map[string]notDirEntry
+	// notDirs holds the owned ids whose entry is not a plugin directory, and
+	// why (fsx.Check).
+	notDirs map[string]error
 }
-
-// notDirEntry is an owned id's entry that is not a directory. target is the
-// link's target when the entry is a symlink; broken is set when that target
-// cannot be opened.
-type notDirEntry struct {
-	target string
-	broken bool
-}
-
-// LayerError says which layer directory or plugin.toml cannot be read and what
-// to do. Code is an i18n catalog key rendered with Args.
-type LayerError struct {
-	Code string
-	Args []any
-}
-
-func (e *LayerError) Error() string { return e.Localize(i18n.English()) }
-
-// Localize renders the message in cat's language.
-func (e *LayerError) Localize(cat *i18n.Catalog) string { return cat.Msg(e.Code, e.Args...) }
 
 type layeredEntry struct {
 	name string
@@ -79,7 +59,7 @@ type layeredEntry struct {
 // embedded. userDir / projectDir may be empty, or name a path where nothing is
 // and whose nearest existing parent is a directory; those layers are skipped.
 // Any other layer path that is not a readable directory (a file, a broken
-// link, a parent that is a file) is a *LayerError.
+// link, a parent that is a file) is a *fsx.PathError.
 //
 // A layer owns each id whose entry is named like a plugin id
 // (config.IsValidPluginID), whatever the entry is: one that is not a directory
@@ -101,14 +81,14 @@ func NewLayeredFS(embedded fs.FS, userDir, projectDir string) (*LayeredFS, error
 	layers = append(layers, layeredEntry{name: SourceEmbedded, fsys: embedded, dir: ""})
 
 	sources := make(map[string]string)
-	notDirs := make(map[string]notDirEntry)
+	notDirs := make(map[string]error)
 	for _, l := range layers {
 		ents, err := fs.ReadDir(l.fsys, ".")
 		if err != nil {
 			if l.dir == "" {
 				return nil, fmt.Errorf("read the embedded plugin catalog: %w", err)
 			}
-			return nil, &LayerError{Code: "err_plugin_layer_unreadable", Args: []any{l.dir, pathErrCause(err)}}
+			return nil, fsx.Describe(fsx.Classify(l.dir, fsx.OpRead, err), layerDescription)
 		}
 		for _, e := range ents {
 			id := e.Name()
@@ -116,8 +96,8 @@ func NewLayeredFS(embedded fs.FS, userDir, projectDir string) (*LayeredFS, error
 				continue
 			}
 			sources[id] = l.name
-			if nd, isNotDir := entryNotDir(l, e); isNotDir {
-				notDirs[id] = nd
+			if err := entryNotDir(l, e); err != nil {
+				notDirs[id] = err
 			}
 		}
 	}
@@ -208,7 +188,14 @@ func (l *LayeredFS) Open(name string) (fs.File, error) {
 	id := firstSegment(name)
 	target := l.layerFor(id)
 	if target == nil {
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+		return nil, fsx.NotExist("open", name)
+	}
+	if target.dir != "" {
+		f, err := fsx.Open(filepath.Join(target.dir, filepath.FromSlash(name)))
+		if err != nil {
+			return nil, fsx.Describe(err, fileDescription)
+		}
+		return f, nil
 	}
 	f, err := target.fsys.Open(name)
 	if err != nil {
@@ -229,10 +216,15 @@ func (l *LayeredFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	id := firstSegment(name)
 	target := l.layerFor(id)
 	if target == nil {
-		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrNotExist}
+		return nil, fsx.NotExist("readdir", name)
 	}
 	ents, err := fs.ReadDir(target.fsys, name)
-	if err != nil {
+	switch {
+	case err == nil:
+	case target.dir != "":
+		return nil, fsx.Describe(fsx.Classify(filepath.Join(target.dir, filepath.FromSlash(name)), fsx.OpRead, err),
+			dirDescription)
+	default:
 		return nil, fmt.Errorf("layered readdir %s: %w", name, err)
 	}
 	return ents, nil
@@ -269,28 +261,25 @@ func (l *LayeredFS) readRoot() ([]fs.DirEntry, error) {
 	return out, nil
 }
 
-// entryNotDir reports whether e is not a plugin directory: a directory or a
-// symlink that resolves to one, wherever the link points. fs.Stat through the
-// layer's fs.FS follows the link.
-func entryNotDir(l layeredEntry, e fs.DirEntry) (notDirEntry, bool) {
-	if e.IsDir() {
-		return notDirEntry{target: "", broken: false}, false
+// The ways a layer, a plugin directory and a file in it are described: the
+// command that runs into them is not known here, so the fix ends with "run the
+// command again".
+var (
+	layerDescription = fsx.Description{Role: fsx.RolePluginLayer, Flag: "", Entry: false, Command: "", NoRerun: false}
+	dirDescription   = fsx.Description{Role: fsx.RolePluginDir, Flag: "", Entry: false, Command: "", NoRerun: false}
+	fileDescription  = fsx.Description{Role: fsx.RolePluginFile, Flag: "", Entry: false, Command: "", NoRerun: false}
+)
+
+// entryNotDir returns why the on-disk entry e is not a plugin directory, or
+// nil when it is one: a directory or a symlink that resolves to one, wherever
+// the link points. The embedded catalog holds directories only.
+func entryNotDir(l layeredEntry, e fs.DirEntry) error {
+	if e.IsDir() || l.dir == "" {
+		return nil
 	}
-	if e.Type()&fs.ModeSymlink == 0 {
-		return notDirEntry{target: "", broken: false}, true
-	}
-	target, rerr := os.Readlink(filepath.Join(l.dir, e.Name()))
-	if rerr != nil {
-		target = rerr.Error()
-	}
-	info, err := fs.Stat(l.fsys, e.Name())
-	if err != nil {
-		return notDirEntry{target: target, broken: true}, true
-	}
-	if info.IsDir() {
-		return notDirEntry{target: "", broken: false}, false
-	}
-	return notDirEntry{target: target, broken: false}, true
+	return fsx.Check(filepath.Join(l.dir, e.Name()), fsx.Target{
+		Want: fsx.WantDir, There: fsx.ThereRead, Missing: fsx.MissingFail,
+	})
 }
 
 // layerDirFS returns the layer at dir, or nil when the layer is absent: dir is
@@ -299,70 +288,13 @@ func layerDirFS(dir string) (fs.FS, error) {
 	if dir == "" {
 		return nil, nil //nolint:nilnil // no layer configured.
 	}
-	if _, err := os.Lstat(dir); err != nil {
-		return nil, missingLayer(dir, err)
+	if err := fsx.Check(dir, fsx.Target{Want: fsx.WantDir, There: fsx.ThereRead, Missing: fsx.MissingSkip}); err != nil {
+		return nil, fsx.Describe(err, layerDescription)
 	}
-	if code, arg := checkDir(dir); code != "" {
-		return nil, &LayerError{Code: "err_plugin_layer_" + code, Args: []any{dir, arg}}
+	if _, err := os.Stat(dir); err != nil {
+		return nil, nil //nolint:nilnil,nilerr // Check passed: nothing is there, so there is no layer.
 	}
 	return os.DirFS(dir), nil
-}
-
-// missingLayer explains a layer dir that Lstat cannot see (err) from its
-// nearest existing parent. The layer is absent (nil) only when nothing is there
-// and that parent is a directory; a parent that is a file or a broken link, or
-// that cannot be searched, would hide the layer without a word.
-func missingLayer(dir string, err error) error {
-	for p := dir; ; {
-		parent := filepath.Dir(p)
-		if parent == p {
-			return nil
-		}
-		if _, perr := os.Lstat(parent); perr != nil {
-			p, err = parent, perr
-			continue
-		}
-		if !isAbsent(err) {
-			return &LayerError{Code: "err_plugin_layer_parent_unreadable", Args: []any{dir, pathErrCause(err), parent}}
-		}
-		if code, arg := checkDir(parent); code != "" {
-			return &LayerError{Code: "err_plugin_layer_parent_" + code, Args: []any{dir, arg, parent}}
-		}
-		return nil
-	}
-}
-
-// isAbsent reports a path where nothing is: it, or a parent, does not exist
-// (ENOENT) or a parent is not a directory (ENOTDIR).
-func isAbsent(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
-}
-
-// checkDir returns "" when p, which exists, is a directory or a link to one.
-// Otherwise code is "not_dir", "broken_link" (arg: the link's target) or
-// "unreadable" (arg: the stat error).
-func checkDir(p string) (code string, arg any) {
-	info, err := os.Stat(p)
-	switch {
-	case err == nil && info.IsDir():
-		return "", nil
-	case err == nil:
-		return "not_dir", nil
-	}
-	if target, rerr := os.Readlink(p); rerr == nil {
-		return "broken_link", target
-	}
-	return "unreadable", pathErrCause(err)
-}
-
-// pathErrCause drops the *fs.PathError wrapper: the message names the path
-// itself, and os.DirFS reports it as ".".
-func pathErrCause(err error) error {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
-		return pe.Err
-	}
-	return err
 }
 
 func firstSegment(p string) string {
