@@ -136,6 +136,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   now work there as they do from `.cocoon`, wherever the two spellings name one
   directory (such as through a symbolic link on Linux). The search for the config file
   also stops at your home directory reached in other letter case.
+- Fix the search for the config file not stopping at your home directory when `HOME`
+  ends in `/` (`HOME=/home/dev/`, also `//` or `/./`): run below it, `cocoon gen` read a
+  `cocoon.toml` or `workspace.toml` above your home directory and wrote `.devcontainer/`
+  beside it. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock`,
+  `cocoon lock --check` and the `cocoon plugin` commands now stop at your home directory,
+  as they do without the `/`.
 
 ## [0.21.1] - 2026-12-18
 
