@@ -439,7 +439,7 @@ fi
 # without building the heredocs.
 if [ "$PLUGIN_SCRIPTS" = inline ] &&
   { [ -e .devcontainer/plugins ] || ! grep -qF "<<'COCOON_PLUGIN_EOF'" .devcontainer/Dockerfile; }; then
-  echo "PLUGIN_SCRIPTS=inline: the generated Dockerfile does not hold the scripts in COPY heredocs; fix the sed on cocoon.toml above" >&2
+  echo "PLUGIN_SCRIPTS=inline: the generated Dockerfile does not hold the scripts in COPY heredocs; check the sed on cocoon.toml above, or how internal/generate/dockerfile/scripts.go writes the heredocs" >&2
   exit 1
 fi
 
