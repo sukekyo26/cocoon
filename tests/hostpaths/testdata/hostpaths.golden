@@ -690,7 +690,7 @@ A7b/good_link/gen	0	gen:all+home.real/.cfg,home.real/.cfg/foo,home.real/.cocoon/
 A7b/through_file/gen	1	-	-	cocoon: <r>/home is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the plugin layer directory <r>/home/.cocoon/plugins. Fix the link, or remove it. Then run the command again.
 A7b/unreadable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs,p/.devcontainer/plugins/myu	-	-
 A7b/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/home (permission denied). So cocoon cannot read the plugin layer directory <r>/home/.cocoon/plugins. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A7b/unwritable/gen	1	home/.cocoon/certs	R3	cocoon: <r>/p/cocoon.toml: home_files.files.0: Your user cannot write to <r>/home (permission denied). So cocoon cannot write the [home_files] file <r>/home/.cfg/foo. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run `cocoon gen`.
+A7b/unwritable/gen	1	home/.cocoon/certs	R3	cocoon: <r>/p/cocoon.toml: home_files.files.0: Your user cannot write to <r>/home (permission denied). So cocoon cannot write the [home_files] file <r>/home/.cfg/foo. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
 A8/normal/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 A8/normal/gen-check	0	-	-	-
 A8/normal/gen-ws	0	home/p/p.code-workspace	-	-
@@ -2406,7 +2406,7 @@ E2/missing/gen	0	gen:all+home/.cfg/foo	-	-
 E2/missing/gen-check	0	-	-	-
 E2/other/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: <r>/home/.cfg/foo is a directory, but a [home_files] entry is a single file: to share a directory, use [[mounts]] instead of this entry. If it is an empty directory Docker made, delete it with `rmdir` (`sudo rmdir` if root owns it), then run `cocoon gen`
 E2/other/gen-check	0	-	-	-
-E2/parent_file/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: <r>/home/.cfg is not a directory. So cocoon cannot write the [home_files] file <r>/home/.cfg/foo. Remove or rename <r>/home/.cfg, or make it a directory. Then run `cocoon gen`.
+E2/parent_file/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: <r>/home/.cfg is not a directory. So cocoon cannot write the [home_files] file <r>/home/.cfg/foo. Remove or rename <r>/home/.cfg, or make it a directory. Or change this entry. Then run `cocoon gen`.
 E2/parent_file/gen-check	0	-	-	-
 E2/broken_link/gen	0	gen:all	R4	-
 E2/broken_link/gen-check	0	-	-	-
@@ -2420,11 +2420,11 @@ E2/fifo/gen	0	gen:all	-	-
 E2/fifo/gen-check	0	-	-	-
 E2/unreadable/gen	0	gen:all	-	-
 E2/unreadable/gen-check	0	-	-	-
-E2/unsearchable/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: Your user cannot enter the directory <r>/home/.cfg (permission denied). So cocoon cannot write the [home_files] file <r>/home/.cfg/foo. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run `cocoon gen`.
+E2/unsearchable/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: Your user cannot enter the directory <r>/home/.cfg (permission denied). So cocoon cannot write the [home_files] file <r>/home/.cfg/foo. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
 E2/unsearchable/gen-check	0	-	-	-
 E2/unwritable/gen	0	gen:all	-	-
 E2/unwritable/gen-check	0	-	-	-
-E2/toolong/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: <r>/home/.cfg/<256> is longer than the file system allows. So cocoon cannot write the [home_files] file there. Use a shorter path. Then run `cocoon gen`.
+E2/toolong/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: home_files.files.0: <r>/home/.cfg/<256> is longer than the file system allows. So cocoon cannot write the [home_files] file there. Use a shorter path. Or change this entry. Then run `cocoon gen`.
 E2/toolong/gen-check	2	-	-	.devcontainer/devcontainer.json (changed)
 E2/devnull/gen	0	gen:all	-	-
 E2/devnull/gen-check	0	-	-	-

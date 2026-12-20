@@ -319,7 +319,7 @@ func homeFileErr(ctx *generate.WorkspaceContext, i int, path string, err error) 
 	if err == nil {
 		return nil
 	}
-	d := fsx.Description{Role: fsx.RoleHomeFile, Flag: "", Entry: false, Command: generatecli.GenCommand, NoRerun: false}
+	d := fsx.Description{Role: fsx.RoleHomeFile, Flag: "", Entry: true, Command: generatecli.GenCommand, NoRerun: false}
 	loc := []string{"home_files", "files", strconv.Itoa(i)}
 	fe := config.FieldError{Loc: loc, Code: "err_host_path", Args: []any{fsx.Describe(err, d)}}
 	if pe := (*fsx.PathError)(nil); errors.As(err, &pe) && pe.Kind == fsx.KindIsDir && pe.At == path {

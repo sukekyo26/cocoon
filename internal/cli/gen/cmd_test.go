@@ -963,12 +963,12 @@ func TestGen_HomeFiles_ParentNotDirNamesEntry(t *testing.T) {
 			}
 			entry := filepath.Join(home, ".config", "gh", "hosts.yml")
 			wantEN := cfg + ": home_files.files.0: " + blocked + tc.isEN + " So cocoon cannot write the [home_files] file " + entry + "." +
-				strings.ReplaceAll(tc.fixEN, "B", blocked) + " Then run `cocoon gen`."
+				strings.ReplaceAll(tc.fixEN, "B", blocked) + " Or change this entry. Then run `cocoon gen`."
 			if err.Error() != wantEN {
 				t.Errorf("err = %q, want %q", err.Error(), wantEN)
 			}
 			wantJA := cfg + ": home_files.files.0: " + blocked + tc.isJA + "そのため、cocoon は " + entry + "（[home_files] のファイル）を書けません。" +
-				strings.ReplaceAll(tc.fixJA, "B", blocked) + "その後 `cocoon gen` を実行してください。"
+				strings.ReplaceAll(tc.fixJA, "B", blocked) + "または、この項を直してください。その後 `cocoon gen` を実行してください。"
 			if got := localizeJA(t, err); got != wantJA {
 				t.Errorf("ja = %q, want %q", got, wantJA)
 			}
