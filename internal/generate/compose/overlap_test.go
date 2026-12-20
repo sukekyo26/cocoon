@@ -283,7 +283,7 @@ func TestCheckMounts_RejectsMountUnderHomeFile(t *testing.T) {
 				ws.Volumes = map[string]string{"d": home(".foo/data")}
 			},
 			code: "err_mount_under_home_file", loc: "volumes.d",
-			args: []any{"/home/u/.foo/data", "home_files.files.0", "/home/u/.foo"},
+			args: []any{home(".foo/data"), "home_files.files.0", "/home/u/.foo"},
 		},
 		{
 			name:  "workspace-default-dir",
@@ -700,6 +700,32 @@ func TestGenerate_SkelUnreadableNotJudged(t *testing.T) {
 		if err := run(tc.skel); err != nil {
 			t.Errorf("%s, unreadable: Generate() error = %v, want nil", tc.name, err)
 		}
+	}
+}
+
+// TestVolumeInsideFileNamesWrittenTarget pins that a [volumes] value inside a
+// file of the image is named as written, at load and at gen.
+func TestVolumeInsideFileNamesWrittenTarget(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.Volumes = map[string]string{"v": home(".bashrc/x")}
+	errs := fieldErrors(t, compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}))
+	if len(errs) != 1 || errs[0].Code != "err_mount_inside_image_file" || errs[0].Args[0] != home(".bashrc/x") {
+		t.Errorf("load: errors = %+v, want one err_mount_inside_image_file naming %s", errs, home(".bashrc/x"))
+	}
+	buildDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(buildDir, "s"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(buildDir, "s", "f"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ws = overlapWS()
+	ws.Container.Skel = []config.SkelEntry{{Source: "s/f", Target: ".a"}}
+	ws.Volumes = map[string]string{"v": home(".a/x")}
+	errs = fieldErrors(t, runOverlap(t, ws, buildDir).err)
+	if len(errs) != 1 || errs[0].Code != "err_mount_inside_image_file" || errs[0].Args[0] != home(".a/x") {
+		t.Errorf("gen: errors = %+v, want one err_mount_inside_image_file naming %s", errs, home(".a/x"))
 	}
 }
 

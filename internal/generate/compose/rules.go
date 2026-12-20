@@ -168,7 +168,7 @@ func reservedBroken(v mountEntry, entries []mountEntry, imageSync string) bool {
 // the outermost; at one depth the [home_files] entry, listed first, wins. The
 // workspace's goes on the [home_files] entry, as [workspace].dir may be left
 // to its default.
-func checkUnderFiles(entries, files []mountEntry, home string) []config.FieldError {
+func checkUnderFiles(ctx *generate.WorkspaceContext, entries, files []mountEntry, home string) []config.FieldError {
 	holders := append(slices.Clone(entries), files...)
 	var errs []config.FieldError
 	for _, e := range entries {
@@ -185,11 +185,13 @@ func checkUnderFiles(entries, files []mountEntry, home string) []config.FieldErr
 		case outer == nil:
 		case outer.kind != kindHomeFile:
 			place := tilde(outer.target, home)
-			errs = append(errs, *fieldError(e.loc, "err_mount_inside_image_file", e.target, place, fileNote(*outer)))
+			errs = append(errs,
+				*fieldError(e.loc, "err_mount_inside_image_file", writtenTarget(ctx, e), place, fileNote(*outer)))
 		case e.kind == kindWorkspace:
 			errs = append(errs, *fieldError(outer.loc, "err_mount_home_file_holds_workspace", outer.target, e.target))
 		default:
-			errs = append(errs, *fieldError(e.loc, "err_mount_under_home_file", e.target, outer.key(), outer.target))
+			errs = append(errs,
+				*fieldError(e.loc, "err_mount_under_home_file", writtenTarget(ctx, e), outer.key(), outer.target))
 		}
 	}
 	return errs

@@ -41,7 +41,7 @@ func CheckMounts(ctx *generate.WorkspaceContext) error {
 	files := imageFiles(ctx)
 	errs := checkPlaces(ctx, entries, files, home)
 	errs = append(errs, checkMountOverlaps(entries)...)
-	errs = append(errs, checkUnderFiles(entries, files, home)...)
+	errs = append(errs, checkUnderFiles(ctx, entries, files, home)...)
 	errs = append(errs, checkHomeFileCase(entries, home)...)
 	errs = append(errs, checkSkelHidden(ctx, entries, home)...)
 	errs = append(errs, checkSkelPlaces(ctx, files, home)...)
@@ -358,7 +358,7 @@ func checkSkelTarget(
 		for _, f := range append(imageFiles(ctx), files...) {
 			if f.target == target {
 				return []config.FieldError{*fieldError(skelLoc(i), "err_skel_dir_on_image_file",
-					tilde(target, home), tilde(f.target, home), fileNote(f), s.Source)}
+					tilde(target, home), fileNote(f), s.Source)}
 			}
 		}
 	case skelFile:
@@ -427,7 +427,8 @@ func checkSkelFileVolumes(
 		switch {
 		case !ok:
 		case f.target != v.target:
-			errs = append(errs, *fieldError(entryLoc(v), "err_mount_inside_image_file", v.target, place, fileNote(f)))
+			errs = append(errs,
+				*fieldError(entryLoc(v), "err_mount_inside_image_file", writtenTarget(ctx, v), place, fileNote(f)))
 		case v.kind == kindVolume:
 			errs = append(errs, *fieldError(v.loc, "err_volume_on_image_file", writtenTarget(ctx, v), place, fileNote(f)))
 		case f.kind == kindSkelTarget:
