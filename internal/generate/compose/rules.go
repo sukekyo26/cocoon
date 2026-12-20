@@ -1,0 +1,149 @@
+package compose
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/generate"
+)
+
+// rule is one place rule CheckMounts applies to each mount.
+type rule int
+
+const (
+	ruleOnFile       rule = iota // a mount at a file of the image: a volume or the workspace is a directory
+	ruleReservedSame             // a mount at a reserved place
+	ruleInImageSync              // a mount inside ~/.image-sync, where the image keeps its snapshots
+	ruleInVolume                 // a mount inside a volume, which persists it already
+	ruleUnderFile                // a mount inside a file, which cannot hold one
+)
+
+// exception frees the mounts of the kinds subj from a rule at the places of
+// the kinds at; nil is every kind.
+type exception struct {
+	rule rule
+	subj []mountKind
+	at   []mountKind
+}
+
+// exceptions lists where a rule does not apply, each row with its reason.
+var exceptions = []exception{
+	// The host file takes the place of the image's; a bind that hides the rc
+	// file warns (checkImageFiles).
+	{rule: ruleOnFile, subj: []mountKind{kindMount, kindHomeFile}, at: []mountKind{kindRC, kindSkelDefault}},
+	// Not refused yet, though the image build stops.
+	{rule: ruleOnFile, subj: []mountKind{kindWorkspace, kindPluginVolume}, at: nil},
+	// checkMountOverlaps names the place with them, in its order.
+	{rule: ruleReservedSame, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
+	// planVolumes refuses it (err_mount_reserved_plugin).
+	{rule: ruleReservedSame, subj: []mountKind{kindPluginVolume}, at: nil},
+	// Not refused yet, though the Dockerfile's mkdir -p makes ~/.image-sync
+	// the user's.
+	{rule: ruleInImageSync, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile}, at: nil},
+	// A bind may sit inside a volume, and a plugin volume is one segment below
+	// the home (its manifest check), so inside no other mount.
+	{rule: ruleInVolume, subj: []mountKind{kindWorkspace, kindMount, kindHomeFile, kindPluginVolume}, at: nil},
+	// Not refused yet, though the image build or the container start stops.
+	{rule: ruleUnderFile, subj: nil, at: []mountKind{kindDockerSocket, kindRC}},
+}
+
+// excepted reports whether an exception frees a mount of kind subj from rule
+// r at a place of kind at.
+func excepted(r rule, subj, at mountKind) bool {
+	return slices.ContainsFunc(exceptions, func(e exception) bool {
+		return e.rule == r && (e.subj == nil || slices.Contains(e.subj, subj)) && (e.at == nil || slices.Contains(e.at, at))
+	})
+}
+
+// checkPlaces applies the place rules to each mount the config writes, in
+// order, the first rule it breaks giving its one error: a mount at a file of
+// the image (ruleOnFile), at a reserved place or inside ~/.image-sync, and a
+// volume inside a volume of cocoon's or of a plugin (ruleInVolume).
+func checkPlaces(ctx *generate.WorkspaceContext, entries, files []mountEntry, home string) []config.FieldError {
+	var errs []config.FieldError
+	for _, v := range entries {
+		if v.kind == kindReserved || v.kind == kindDockerSocket {
+			continue // places of cocoon's, at fixed paths
+		}
+		if e := placeError(ctx, v, entries, files, home); e != nil {
+			errs = append(errs, *e)
+		}
+	}
+	return errs
+}
+
+// placeError returns the first place rule v breaks, or nil.
+func placeError(
+	ctx *generate.WorkspaceContext, v mountEntry, entries, files []mountEntry, home string,
+) *config.FieldError {
+	written := v.target
+	if v.kind == kindVolume {
+		written = ctx.CustomVolumes()[v.loc[1]]
+	}
+	for _, f := range files {
+		if v.target == f.target && !excepted(ruleOnFile, v.kind, f.kind) {
+			return fieldError(v.loc, "err_volume_rc_file", written, "~"+strings.TrimPrefix(f.target, home))
+		}
+	}
+	if reservedBroken(v, entries, home) {
+		return fieldError(v.loc, "err_mount_reserved", written)
+	}
+	holder := innermostHolder(v, entries)
+	if holder == nil || excepted(ruleInVolume, v.kind, holder.kind) {
+		return nil
+	}
+	place := "~" + strings.TrimPrefix(holder.target, home)
+	switch holder.kind {
+	case kindReserved:
+		return fieldError(v.loc, "err_volume_inside_cocoon_volume", written, place)
+	case kindPluginVolume:
+		return fieldError(v.loc, "err_volume_inside_plugin_volume", written, place, holder.pluginID)
+	case kindWorkspace, kindDockerSocket, kindVolume, kindMount, kindHomeFile, kindRC, kindSkelDefault, kindSkelTarget:
+	}
+	return nil
+}
+
+// reservedBroken reports v at a reserved place (ruleReservedSame) or inside
+// ~/.image-sync (ruleInImageSync).
+func reservedBroken(v mountEntry, entries []mountEntry, home string) bool {
+	imageSync := home + "/.image-sync"
+	return slices.ContainsFunc(entries, func(e mountEntry) bool {
+		if e.kind != kindReserved {
+			return false
+		}
+		if v.target == e.target {
+			return !excepted(ruleReservedSame, v.kind, e.kind)
+		}
+		return e.target == imageSync && under(v.target, imageSync) && !excepted(ruleInImageSync, v.kind, e.kind)
+	})
+}
+
+// checkUnderFiles refuses a mount inside a file (ruleUnderFile): Docker cannot
+// mount anything inside one. Each mount inside one gets a single error naming
+// the outermost; at one depth the [home_files] entry, listed first, wins. The
+// workspace's goes on the [home_files] entry, as [workspace].dir may be left
+// to its default.
+func checkUnderFiles(entries, files []mountEntry) []config.FieldError {
+	holders := append(slices.Clone(entries), files...)
+	var errs []config.FieldError
+	for _, e := range entries {
+		var outer *mountEntry
+		for i, h := range holders {
+			if !h.isFile() || e.target == h.target || !under(e.target, h.target) || excepted(ruleUnderFile, e.kind, h.kind) {
+				continue
+			}
+			if outer == nil || len(h.target) < len(outer.target) {
+				outer = &holders[i]
+			}
+		}
+		switch {
+		case outer == nil:
+		case e.kind == kindWorkspace:
+			errs = append(errs, *fieldError(outer.loc, "err_mount_home_file_holds_workspace", outer.target, e.target))
+		default:
+			errs = append(errs, *fieldError(e.loc, "err_mount_under_home_file", e.target, outer.key(), outer.target))
+		}
+	}
+	return errs
+}
