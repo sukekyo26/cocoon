@@ -654,6 +654,55 @@ func TestGenerate_SkelDirSourceOverlap(t *testing.T) {
 	}
 }
 
+// TestGenerate_SkelUnreadableNotJudged pins that the skel target checks that
+// read below a source leave a path they cannot read unjudged: a target inside
+// a file of another entry's source, and a file source at ~/.cocoon, stop while
+// the directory above that file can be listed and pass once it cannot, as they
+// did before those checks.
+func TestGenerate_SkelUnreadableNotJudged(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root bypasses directory permission bits")
+	}
+	t.Parallel()
+	buildDir := t.TempDir()
+	locked := filepath.Join(buildDir, "s", "d", "locked")
+	if err := os.MkdirAll(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(locked, "x"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, code string
+		skel       []config.SkelEntry
+	}{
+		{
+			name: "inside-a-file", code: "err_skel_inside_image_file",
+			skel: []config.SkelEntry{{Source: "s/d", Target: ".sdd"}, {Source: "s/d", Target: ".sdd/locked/x/y"}},
+		},
+		{name: "file-at-a-dir", code: "err_skel_file_on_dir", skel: []config.SkelEntry{{Source: "s/d/locked/x", Target: ".cocoon"}}},
+	}
+	run := func(skel []config.SkelEntry) error {
+		ws := overlapWS()
+		ws.Container.Skel = skel
+		return runOverlap(t, ws, buildDir).err
+	}
+	for _, tc := range cases {
+		if errs := fieldErrors(t, run(tc.skel)); len(errs) != 1 || errs[0].Code != tc.code {
+			t.Errorf("%s, readable: errors = %+v, want one %s", tc.name, errs, tc.code)
+		}
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) }) //nolint:errcheck // best-effort cleanup
+	for _, tc := range cases {
+		if err := run(tc.skel); err != nil {
+			t.Errorf("%s, unreadable: Generate() error = %v, want nil", tc.name, err)
+		}
+	}
+}
+
 // TestGenerate_MountsReplacePluginVolume pins the one bind exception: a
 // [[mounts]] entry at a plugin volume's place is used instead of the volume,
 // silently, and the volume leaves both the service mounts and the top-level

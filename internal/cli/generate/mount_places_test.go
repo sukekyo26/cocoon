@@ -100,7 +100,7 @@ func (c *cellConfig) write(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"cocoon.toml": c.toml(), "skelsrc/f": "x\n", "skelsrc/g": "x\n", "skeldir/inner": "x\n", "skeldir2/inner2": "x\n",
+		"cocoon.toml": c.toml(), "skelsrc/f": "x\n", "skelsrc/g": "x\n", "skeldir/inner": "x\n", "skeldir2/inner2/g": "x\n",
 	}
 	for id, vols := range c.plugins {
 		quoted := make([]string, len(vols))
@@ -431,6 +431,27 @@ func extraCells() []mountCell {
 		cell("form-skel-npmrc-M", func(c *cellConfig) {
 			c.skel = [][2]string{{"skelsrc/f", ".npmrc"}}
 			c.mounts = []string{"/home/${USERNAME}/.npmrc"}
+		}),
+		// skel targets off the grid: a symlink inside a skel source, a file at a
+		// directory another skel source puts, a dir the generated Dockerfile makes,
+		// another shell's rc file, and a /etc/skel file pre_user_setup removes
+		cell("skellink-inner2-M-in", func(c *cellConfig) {
+			c.links = [][2]string{{"skeldir/link", "../skeldir2/inner2"}}
+			c.skel = [][2]string{{"skeldir", ".sdd"}}
+			c.mounts = []string{"/home/${USERNAME}/.sdd/link/g"}
+		}),
+		cell("skelf-skeldir2-inner2-first", func(c *cellConfig) {
+			c.skel = [][2]string{{"skelsrc/f", ".sdd/inner2"}, {"skeldir2", ".sdd"}}
+		}),
+		cell("skelf-skeldir2-inner2-after", func(c *cellConfig) {
+			c.skel = [][2]string{{"skeldir2", ".sdd"}, {"skelsrc/f", ".sdd/inner2"}}
+		}),
+		cell("skelf-local-state", func(c *cellConfig) { c.skel = [][2]string{{"skelsrc/f", ".local/state"}} }),
+		cell("skeld-zshrc-bash", func(c *cellConfig) { c.skel = [][2]string{{"skeldir2", ".zshrc"}} }),
+		cell("skelf-zshrc-in-bash", func(c *cellConfig) { c.skel = [][2]string{{"skelsrc/f", ".zshrc/x"}} }),
+		cell("skeld-profile-preuser", func(c *cellConfig) {
+			c.skel = [][2]string{{"skeldir2", ".profile"}}
+			c.sidecar = "\n[dockerfile]\npre_user_setup = 'rm /etc/skel/.profile'\n"
 		}),
 	}, skelTargetCells())
 }
@@ -894,37 +915,37 @@ var mountPlaceWant = map[string]string{
 	"form-M-M-H-same":                 "load err_mount_same_target@mounts.1.target err_mount_same_target@home_files.files.0",
 	"form-skel-npmrc-M":               "load err_mount_skel_hidden_npmrc@container.skel.0.target",
 	"skelf-zshrc-same":                "pass",
-	"skelf-zshrc-in":                  "pass",
-	"skeld-zshrc-same":                "pass",
-	"skeld-zshrc-in":                  "pass",
+	"skelf-zshrc-in":                  "load err_skel_inside_image_file@container.skel.0.target",
+	"skeld-zshrc-same":                "generate err_skel_dir_on_image_file@container.skel.0.target",
+	"skeld-zshrc-in":                  "load err_skel_inside_image_file@container.skel.0.target",
 	"skelf-bashrc-same":               "pass",
-	"skelf-bashrc-in":                 "pass",
-	"skeld-bashrc-same":               "pass",
-	"skeld-bashrc-in":                 "pass",
+	"skelf-bashrc-in":                 "load err_skel_inside_image_file@container.skel.0.target",
+	"skeld-bashrc-same":               "generate err_skel_dir_on_image_file@container.skel.0.target",
+	"skeld-bashrc-in":                 "load err_skel_inside_image_file@container.skel.0.target",
 	"skelf-profile-same":              "pass",
-	"skelf-profile-in":                "pass",
-	"skeld-profile-same":              "pass",
-	"skeld-profile-in":                "pass",
+	"skelf-profile-in":                "load err_skel_inside_image_file@container.skel.0.target",
+	"skeld-profile-same":              "generate err_skel_dir_on_image_file@container.skel.0.target",
+	"skeld-profile-in":                "load err_skel_inside_image_file@container.skel.0.target",
 	"skelf-skf-same":                  "config err_field_skel_target_duplicates@container.skel.1.target",
-	"skelf-skf-in":                    "pass",
+	"skelf-skf-in":                    "generate err_skel_inside_image_file@container.skel.1.target",
 	"skeld-skf-same":                  "config err_field_skel_target_duplicates@container.skel.1.target",
-	"skeld-skf-in":                    "pass",
+	"skeld-skf-in":                    "generate err_skel_inside_image_file@container.skel.1.target",
 	"skelf-skdf-same":                 "pass",
-	"skelf-skdf-in":                   "pass",
-	"skeld-skdf-same":                 "pass",
-	"skeld-skdf-in":                   "pass",
-	"skelf-local-same":                "pass",
+	"skelf-skdf-in":                   "generate err_skel_inside_image_file@container.skel.1.target",
+	"skeld-skdf-same":                 "generate err_skel_dir_on_image_file@container.skel.1.target",
+	"skeld-skdf-in":                   "generate err_skel_inside_image_file@container.skel.1.target",
+	"skelf-local-same":                "generate err_skel_file_on_dir@container.skel.0.target",
 	"skelf-local-in":                  "pass",
 	"skeld-local-same":                "pass",
 	"skeld-local-in":                  "pass",
-	"skelf-cocoon-same":               "pass warn_skel_in_volume",
+	"skelf-cocoon-same":               "generate err_skel_file_on_dir@container.skel.0.target",
 	"skelf-cocoon-in":                 "pass warn_skel_in_volume",
 	"skeld-cocoon-same":               "pass warn_skel_in_volume",
 	"skeld-cocoon-in":                 "pass warn_skel_in_volume",
-	"skelf-imgsync-same":              "pass",
-	"skelf-imgsync-in":                "pass",
-	"skeld-imgsync-same":              "pass",
-	"skeld-imgsync-in":                "pass",
+	"skelf-imgsync-same":              "load err_skel_in_image_sync@container.skel.0.target",
+	"skelf-imgsync-in":                "load err_skel_in_image_sync@container.skel.0.target",
+	"skeld-imgsync-same":              "load err_skel_in_image_sync@container.skel.0.target",
+	"skeld-imgsync-in":                "load err_skel_in_image_sync@container.skel.0.target",
 	"form-H-M-under-M-M-same":         "load err_mount_same_target@mounts.2.target err_mount_under_home_file@mounts.0.target",
 	"form-H-cocoon-case-P-local":      "load err_mount_home_file_in_cocoon_dir_case@home_files.files.0 err_mount_reserved_plugin@plugins.enable",
 	"form-M-rc-V-V-same":              "pass warn_rc_hidden warn_volume_dup_workspace",
@@ -944,4 +965,11 @@ var mountPlaceWant = map[string]string{
 	"H-skdf-up":                       "load err_mount_skel_hidden@container.skel.0.target",
 	"P-skdf-up":                       "pass warn_skel_in_volume",
 	"W-skdf-up":                       "load err_mount_skel_hidden@container.skel.0.target",
+	"skellink-inner2-M-in":            "generate err_mount_skel_dir_overlap@mounts.0.target",
+	"skelf-skeldir2-inner2-first":     "generate err_skel_file_on_dir@container.skel.0.target",
+	"skelf-skeldir2-inner2-after":     "generate err_skel_file_on_dir@container.skel.1.target",
+	"skelf-local-state":               "pass",
+	"skeld-zshrc-bash":                "pass",
+	"skelf-zshrc-in-bash":             "pass",
+	"skeld-profile-preuser":           "generate err_skel_dir_on_image_file@container.skel.0.target",
 }

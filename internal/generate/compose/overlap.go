@@ -44,6 +44,7 @@ func CheckMounts(ctx *generate.WorkspaceContext) error {
 	errs = append(errs, checkUnderFiles(entries, files, home)...)
 	errs = append(errs, checkHomeFileCase(entries, home)...)
 	errs = append(errs, checkSkelHidden(ctx, entries, home)...)
+	errs = append(errs, checkSkelPlaces(ctx, files, home)...)
 	// Generate warns about merged volumes; a nil sink keeps gen from warning twice.
 	_, volErrs := planVolumes(ctx, pluginVols, entries, nil)
 	errs = append(errs, volErrs...)
@@ -235,6 +236,7 @@ func checkImageFiles(
 			return nil, err
 		}
 		found = append(found, checkSkelFileVolumes(ctx, home, i, s, vols)...)
+		found = append(found, checkSkelTarget(ctx, home, i, s, vols)...)
 		errs = append(errs, found...)
 		if len(found) == 0 {
 			if err := checkSkelVolume(ctx, home, i, s, vols, synced, warnings); err != nil {
@@ -296,12 +298,110 @@ func checkSkelHidden(ctx *generate.WorkspaceContext, entries []mountEntry, home 
 			if target == home+"/.npmrc" {
 				code = "err_mount_skel_hidden_npmrc"
 			}
-			loc := []string{"container", "skel", strconv.Itoa(i), "target"}
-			errs = append(errs, *fieldError(loc, code, "~"+strings.TrimPrefix(target, home), b.key(), b.target))
+			errs = append(errs, *fieldError(skelLoc(i), code, "~"+strings.TrimPrefix(target, home), b.key(), b.target))
 			break
 		}
 	}
 	return errs
+}
+
+// skelLoc is where an error about the target of skel entry i points.
+func skelLoc(i int) []string { return []string{"container", "skel", strconv.Itoa(i), "target"} }
+
+// checkSkelPlaces refuses a [[container.skel]] target the config alone shows
+// cannot go where it is: inside a file of the image (files), as the image would
+// not build, or at or inside ~/.image-sync, which the image keeps root's for
+// its snapshots. One error per entry.
+func checkSkelPlaces(ctx *generate.WorkspaceContext, files []mountEntry, home string) []config.FieldError {
+	imageSync := ctx.ContainerPath(imageSyncPath)
+	var errs []config.FieldError
+	for i, s := range ctx.SkelEntries() {
+		target := path.Clean(home + "/" + s.Target)
+		if under(target, imageSync) {
+			errs = append(errs, *fieldError(skelLoc(i), "err_skel_in_image_sync", tilde(target, home)))
+			continue
+		}
+		for _, f := range files {
+			if target != f.target && under(target, f.target) {
+				place := tilde(f.target, home)
+				errs = append(errs, *fieldError(skelLoc(i), "err_skel_inside_image_file", tilde(target, home), place, fileNote(f)))
+				break
+			}
+		}
+	}
+	return errs
+}
+
+// checkSkelTarget refuses the target of skel entry i where its source, as the
+// build context holds it, cannot go, as the image would not build or the file
+// would land elsewhere: inside a file another entry puts, a directory at a file
+// of the image or one another entry puts, and a file at a directory (a volume
+// dir of cocoon's among vols, or one another entry's source puts). A source
+// that cannot be read is not judged.
+func checkSkelTarget(
+	ctx *generate.WorkspaceContext, home string, i int, s config.SkelEntry, vols []mountEntry,
+) []config.FieldError {
+	if ctx.BuildContextDir == "" {
+		return nil
+	}
+	kind, err := readSkelSource(ctx.BuildContextDir, s.Source, "")
+	if err != nil {
+		return nil
+	}
+	target := path.Clean(home + "/" + s.Target)
+	files, e := skelTargetAmongEntries(ctx, home, i, s, kind)
+	if e != nil {
+		return []config.FieldError{*e}
+	}
+	switch kind {
+	case skelDir:
+		for _, f := range append(imageFiles(ctx), files...) {
+			if f.target == target {
+				return []config.FieldError{*fieldError(skelLoc(i), "err_skel_dir_on_image_file",
+					tilde(target, home), tilde(f.target, home), fileNote(f), s.Source)}
+			}
+		}
+	case skelFile:
+		for _, v := range vols {
+			if v.kind == kindReserved && v.target == target {
+				return []config.FieldError{*fieldError(skelLoc(i), "err_skel_file_on_dir",
+					tilde(target, home), *fieldError(nil, "dir_cocoon_volume"), s.Source)}
+			}
+		}
+	case skelAbsent, skelOther:
+	}
+	return nil
+}
+
+// skelTargetAmongEntries judges the target of skel entry i, whose source is of
+// kind, against the other entries' sources: an error for a target inside a file
+// one puts, or for a file at a directory one puts; else the files they put at
+// the target.
+func skelTargetAmongEntries(
+	ctx *generate.WorkspaceContext, home string, i int, s config.SkelEntry, kind skelPath,
+) ([]mountEntry, *config.FieldError) {
+	target := path.Clean(home + "/" + s.Target)
+	var files []mountEntry
+	for j, o := range ctx.SkelEntries() {
+		at := path.Clean(home + "/" + o.Target)
+		if j == i || target == at || !under(target, at) {
+			continue
+		}
+		rel := strings.TrimPrefix(target, at+"/")
+		if f, ok := skelFileAt(ctx.BuildContextDir, at, j, o, rel); ok {
+			if f.target != target {
+				return nil, fieldError(skelLoc(i), "err_skel_inside_image_file",
+					tilde(target, home), tilde(f.target, home), fileNote(f))
+			}
+			files = append(files, f)
+			continue
+		}
+		if k, err := readSkelSource(ctx.BuildContextDir, o.Source, rel); kind == skelFile && err == nil && k == skelDir {
+			return nil, fieldError(skelLoc(i), "err_skel_file_on_dir",
+				tilde(target, home), *fieldError(nil, "dir_skel", j), s.Source)
+		}
+	}
+	return files, nil
 }
 
 // checkSkelFileVolumes refuses a volume at or inside a file skel entry i puts:

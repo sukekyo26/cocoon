@@ -389,6 +389,8 @@ target = ".bashrc"
 
 バインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）が項の `target` かその親のディレクトリにあると、ファイルは必ず隠れるので、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が止まります。`source` を読む `cocoon gen` は、`target` のファイルが受けられない物も止めます。その中のマウントと、その場所の [`[volumes]`](#volumes) の値やプラグインの volume（ボリュームはディレクトリ）です。`source` のディレクトリの下で、そのディレクトリが持つファイルの場所とその中のバインドも止めます。
 
+`target` は、イメージの build が止まる場所には置けません。ログインシェルの rc ファイルや `/etc/skel` がどのホームにも置くファイルの中（`.bashrc/x`・`.profile/x`）と、`~/.image-sync` とその中は、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が止めます。`source` を読む `cocoon gen` は、`target` がそのファイルかほかの項のファイルのときのディレクトリの `source`、ほかの項のファイルの中の `target`（ファイル `.a` の下の `.a/b`）、`target` が `~/.local`・`~/.cocoon`・ほかの項の `source` が置くディレクトリ（ディレクトリ `.sdd` が `sub/` を持つときの `.sdd/sub`）のときのファイルの `source` も止めます。`~/.local`・`~/.cocoon` のディレクトリと、rc ファイルや `/etc/skel` が置くファイルの場所のファイルは構いません。イメージのファイルの代わりになります。
+
 そこが名前付きボリューム（[`[volumes]`](#volumes) の項、starship の `~/.config` のようなプラグインのボリューム、`~/.cocoon`）なら、ファイルが届くのは最初の起動だけです。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、ファイルを変えても、ボリュームを消すまで（`.devcontainer/manage.sh clean volumes`。中のデータも消えます）コンテナに届きません。`cocoon gen` が警告します。`~/.local` と、cocoon がイメージから写し直すプラグインのボリュームの下なら、作り直すたびに届きます。作り直すたびに届けたいときは、`target` をボリュームの外に置いてください。
 
 ---

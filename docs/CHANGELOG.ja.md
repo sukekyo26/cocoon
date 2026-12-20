@@ -160,7 +160,13 @@ cocoon の主要な変更を記録します。フォーマットは
   どおり通る。5 つのコマンドは、`[[container.skel]]` のファイルを隠すバインドでも
   止まる（今までは `cocoon gen` と `cocoon gen --check` だけ）。シェルの rc ファイルの場所の
   `[volumes]` の値の誤りは、コンテナの起動でなくイメージの build が止まると言うように
-  なった。
+  なった。rc ファイルや `/etc/skel` が置くファイルの中と、`~/.image-sync` とその中の
+  `[[container.skel]]` の target でも止まる。`cocoon gen` と `cocoon gen --check` は、target
+  がそのファイルかほかの項のファイルのときのディレクトリの source、ほかの項のファイルの中の
+  target、target が `~/.local`・`~/.cocoon`・ほかの項の source が置くディレクトリのときの
+  ファイルの source でも止まる。イメージの build が止まるため。`~/.local`・`~/.cocoon` の
+  ディレクトリと、rc ファイルや `/etc/skel` が置くファイルの場所のファイルは今まで
+  どおり通る。
 
 ## [0.21.1] - 2026-12-18
 

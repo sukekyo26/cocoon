@@ -170,7 +170,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   its host file takes the place of the image's. The five commands also stop on a bind that
   hides a `[[container.skel]]` file, which only `cocoon gen` and `cocoon gen --check`
   stopped on, and the error for a `[volumes]` value at the shell's rc file now says that
-  the image build stops, not the container start.
+  the image build stops, not the container start. A `[[container.skel]]` target inside the
+  rc file or a file `/etc/skel` gives, or at or inside `~/.image-sync`, stops them too.
+  `cocoon gen` and `cocoon gen --check` also stop on a directory source whose target is
+  such a file or another entry's file, on a target inside another entry's file, and on a
+  file source whose target is `~/.local`, `~/.cocoon` or a directory another entry's
+  source puts: the image would not build. A directory at `~/.local` or `~/.cocoon`, and a
+  file at the rc file or a file `/etc/skel` gives, still pass.
 
 ## [0.21.1] - 2026-12-18
 
