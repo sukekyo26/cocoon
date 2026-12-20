@@ -455,7 +455,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 
 ## `cocoon version`
 
-cocoon バイナリのバージョン (ビルド時 `-X main.Version` 注入) を表示。
+cocoon バイナリのバージョン (ビルド時 `-X main.Version` 注入) を表示。`cocoon --version`・`cocoon -v` も同じものを表示。
 
 ---
 

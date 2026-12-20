@@ -455,7 +455,7 @@ Replace the running binary with the latest GitHub release. The new binary is fet
 
 ## `cocoon version`
 
-Print the cocoon binary version (set at build time via `-X main.Version`).
+Print the cocoon binary version (set at build time via `-X main.Version`). `cocoon --version` and `cocoon -v` print the same.
 
 ---
 

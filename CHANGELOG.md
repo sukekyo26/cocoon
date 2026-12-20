@@ -55,8 +55,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   unknown or extra, and exit 2. `cocoon help <command>`, `cocoon <command> help`,
   `cocoon completion` and `--help` still print the help; `cocoon completion --help` now
   lists `cocoon completion [flags]` and `help` too.
-- Fix `cocoon completion bash help` (and `zsh`, `fish`, `powershell`) failing
-  instead of printing the help, as `cocoon lock help` does.
+- Fix `cocoon completion bash help` (and `zsh`, `fish`, `powershell`) ending with an
+  error. It now prints the help, as `cocoon lock help` does.
 - Fix `--help` and `--version` hiding a misspelt command or an extra argument:
   `cocoon gne --help` printed the help of `cocoon`, `cocoon gen x --help` that of
   `cocoon gen`, and `cocoon --version x` the version, all exiting 0. They now print
