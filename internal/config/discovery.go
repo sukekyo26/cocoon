@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/sukekyo26/cocoon/internal/fsx"
@@ -124,15 +125,16 @@ func firstCandidate(dir string, rels ...string) (string, error) {
 //  4. <dir>/.cocoon/workspace.toml
 //
 // A directory holding one of 1-2 and one of 3-4 is an ErrTwoConfigs error
-// (CheckSingleConfig). A directory named .cocoon is skipped whole (no
-// candidates, no .git marker), so from inside <root>/.cocoon the walk reaches
-// <root> and sees the same files. ProjectRoot maps a config file found under
-// .cocoon/ to that same <root>.
+// (CheckSingleConfig). A directory that is its parent's .cocoon (isDotCocoonDir)
+// is skipped whole (no candidates, no .git marker), so from inside
+// <root>/.cocoon the walk reaches <root> and sees the same files. ProjectRoot
+// maps a config file found under .cocoon/ to that same <root>.
 //
 // Walking stops at the first of:
 //
 //   - a directory containing a .git directory or file (worktrees);
-//   - $HOME (so cocoon never wanders into shared parents above the user);
+//   - $HOME, also reached in other letter case (sameDirOtherCase), so cocoon
+//     never wanders into shared parents above the user;
 //   - the filesystem root.
 //
 // When nothing is found, Discover returns "" with a nil error so callers
@@ -148,7 +150,7 @@ func Discover(cwd string) (string, error) {
 	home, _ := os.UserHomeDir() //nolint:errcheck // empty home just disables the boundary; not fatal
 
 	for dir := abs; ; {
-		if filepath.Base(dir) != dotCocoonDir {
+		if !isDotCocoonDir(dir) {
 			path, stop, err := probeDir(dir, home)
 			if err != nil || path != "" || stop {
 				return path, err
@@ -173,19 +175,44 @@ func probeDir(dir, home string) (path string, stop bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	return "", marker || (home != "" && dir == home), nil
+	return "", marker || (home != "" && (dir == home || sameDirOtherCase(dir, home))), nil
 }
 
 // ProjectRoot returns the project root for the config file at cfgPath: the
-// parent of its directory when that directory is named .cocoon, else its
-// directory. gen, gen workspace, lock and the plugin commands all derive the
-// root from here; cocoon.lock alone stays beside the config file.
+// parent of its directory when that directory is its parent's .cocoon
+// (isDotCocoonDir), else its directory. gen, gen workspace, lock and the
+// plugin commands all derive the root from here; cocoon.lock alone stays
+// beside the config file.
 func ProjectRoot(cfgPath string) string {
 	dir := filepath.Dir(cfgPath)
-	if filepath.Base(dir) == dotCocoonDir {
+	if isDotCocoonDir(dir) {
 		return filepath.Dir(dir)
 	}
 	return dir
+}
+
+// isDotCocoonDir reports whether dir is its parent's .cocoon: named so, or
+// the same directory spelled in other letter case.
+func isDotCocoonDir(dir string) bool {
+	return filepath.Base(dir) == dotCocoonDir ||
+		sameDirOtherCase(dir, filepath.Join(filepath.Dir(dir), dotCocoonDir))
+}
+
+// sameDirOtherCase reports whether a and b differ only in letter case and name
+// one directory, as on a file system that ignores case (the macOS default),
+// where the shell keeps the spelling typed in $PWD and os.Getwd returns it. A
+// failed stat answers false, the comparison as written: where os.Getwd
+// returned such a spelling, both stats succeed.
+func sameDirOtherCase(a, b string) bool {
+	if a == b || !strings.EqualFold(a, b) {
+		return false
+	}
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
 }
 
 // candidateAt returns the absolute path joining dir and rel when the entry

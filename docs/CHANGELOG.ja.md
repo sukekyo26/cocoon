@@ -119,6 +119,15 @@ cocoon の主要な変更を記録します。フォーマットは
   を使う。大文字・小文字だけが違う項（`.Cocoon/certs`、`.COCOON`）も、大文字と小文字を
   区別しないファイルシステム（macOS の既定）では `~/.cocoon` かその中になるので、どの
   ホストでも止まる。
+- 大文字と小文字を区別しないファイルシステム（macOS の既定）のホストで、`<root>/.cocoon` に
+  別の綴り（`cd .COCOON`）で入って `cocoon gen` を走らせると、`.devcontainer/` を
+  `.cocoon/` の中に書いていたのを修正。`.COCOON` を根とみなしたので、Compose の
+  プロジェクト名も `cocoon` になり、`<root>/.cocoon/plugins/` のプラグインも読まなかった。
+  `cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
+  `cocoon lock --check`・`cocoon init`・`cocoon plugin` の各コマンドは、そこでも
+  `.cocoon` からと同じに動く。2 つの綴りが同じディレクトリを指すとき（Linux の
+  シンボリックリンクなど）はどれも同じ。設定ファイルの探索は、別の綴りで辿った
+  ホームディレクトリでも止まる。
 
 ## [0.21.1] - 2026-12-18
 

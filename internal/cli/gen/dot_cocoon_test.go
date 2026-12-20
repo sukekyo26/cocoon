@@ -13,6 +13,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx/fsxtest"
 )
 
 // dotCocoonLayoutTOML enables a project-layer plugin and sets the entries read
@@ -119,8 +120,9 @@ func assertSameTree(t *testing.T, want, got string) {
 // generates byte-for-byte what the same config in <root>/ does: .devcontainer/
 // lands in <root> (not .cocoon/), and the project name, project plugin layer,
 // skel and mount sources and the .code-workspace all resolve from <root>,
-// whether gen finds the config from <root>, from inside .cocoon/ or by
-// --workspace, and with --output.
+// whether gen finds the config from <root>, from inside .cocoon/ (also spelled
+// .COCOON, where the file system says it is .cocoon) or by --workspace, and
+// with --output. gen --check then finds .devcontainer/ up to date.
 //
 //nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
@@ -144,36 +146,44 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 		{name: "cwd root", cwd: "."},
 		{name: "cwd .cocoon", cwd: ".cocoon"},
 		{name: "cwd .cocoon/plugins", cwd: ".cocoon/plugins"},
+		{name: "cwd .COCOON", cwd: ".COCOON"},
+		{name: "cwd .COCOON/plugins", cwd: ".COCOON/plugins"},
 		{name: "--workspace", cwd: "..", args: []string{"--workspace", "proj/.cocoon/cocoon.toml"}},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := filepath.Join(base, "p2-"+strconv.Itoa(i), "proj")
 			seedDotCocoonLayout(t, root, true)
-			runGenIn(t, filepath.Join(root, filepath.FromSlash(tc.cwd)), tc.args...)
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
+			cwd := filepath.Join(root, filepath.FromSlash(tc.cwd))
+			runGenIn(t, cwd, tc.args...)
 			assertSameTree(t, filepath.Join(rootForm, ".devcontainer"), filepath.Join(root, ".devcontainer"))
+			runGenIn(t, cwd, append([]string{"--check"}, tc.args...)...)
 			if _, err := os.Stat(filepath.Join(root, ".cocoon", ".devcontainer")); !os.IsNotExist(err) {
 				t.Errorf(".cocoon/.devcontainer exists (stat err = %v)", err)
 			}
 		})
 	}
 
-	t.Run("gen workspace", func(t *testing.T) {
-		root := filepath.Join(base, "p3", "proj")
-		seedDotCocoonLayout(t, root, true)
-		runGenIn(t, filepath.Join(root, ".cocoon"), "workspace")
-		want, err := os.ReadFile(filepath.Join(rootForm, "proj.code-workspace"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := os.ReadFile(filepath.Join(root, "proj.code-workspace"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != string(want) {
-			t.Errorf("code-workspace differs\n--- want ---\n%s\n--- got ---\n%s", want, got)
-		}
-	})
+	for i, dot := range []string{".cocoon", ".COCOON"} {
+		t.Run("gen workspace from "+dot, func(t *testing.T) {
+			root := filepath.Join(base, "p3-"+strconv.Itoa(i), "proj")
+			seedDotCocoonLayout(t, root, true)
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
+			runGenIn(t, filepath.Join(root, dot), "workspace")
+			want, err := os.ReadFile(filepath.Join(rootForm, "proj.code-workspace"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(root, "proj.code-workspace"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != string(want) {
+				t.Errorf("code-workspace differs\n--- want ---\n%s\n--- got ---\n%s", want, got)
+			}
+		})
+	}
 
 	t.Run("--output", func(t *testing.T) {
 		root := filepath.Join(base, "p4", "proj")
