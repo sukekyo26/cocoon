@@ -158,6 +158,7 @@ linters:
         # unwrapped third-party error.
         - .UsageErr(
         - .FailureErr(
+        - .CanceledErr(
         - .UsageWrap(
         - .FailureWrap(
         - .TargetErr(
