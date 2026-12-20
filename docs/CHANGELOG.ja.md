@@ -37,6 +37,12 @@ cocoon の主要な変更を記録します。フォーマットは
   修正（`cocoon lock x` が `unknown command "x" for "cocoon lock"` と出ていた）。英語か日本語で、
   引数を取らないことと余った引数、要る引数の数と使い方の行、または `cocoon`・`cocoon gen`・
   `cocoon plugin` では、知らないサブコマンドであることと一覧の見方を言う。
+- フラグの誤りの文が、言語によらず pflag の英語で、Go の内部の文まで出ていたのを修正
+  （`cocoon lock --check=maybe` が `invalid argument "maybe" for "--check" flag:
+  strconv.ParseBool: parsing "maybe": invalid syntax` と出ていた）。英語か日本語で、知らない
+  フラグの名前（`-check` には、- 1 本の後ろは 1 文字ずつのフラグで、長い名前は -- 2 本と
+  添える）、値が要ること、true か false を取ること、またはフラグの形になっていないことを言う。
+  終了コードは今までどおり 2。
 - `cocoon help` に知らない話題を付けたとき（`cocoon help nope`・`cocoon help gen nope`）、
   `cocoon <コマンド> help` の後に何かを付けたとき（`cocoon gen help nope`）、`cocoon completion`
   に知らないシェルを付けたとき（`cocoon completion nope`）に、別のコマンドのヘルプを出して
