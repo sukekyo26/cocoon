@@ -850,7 +850,7 @@ files = [".gitconfig", ".claude.json"]
 
 An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except that it cannot replace a plugin volume: a file cannot be mounted over the volume's directory, so share the directory with `[[mounts]]` instead.
 
-Nothing can be mounted below an entry, since it is a single file: `cocoon gen` and `cocoon lock` refuse another entry, a [`[[mounts]]`](#mounts) `target` or a [`[volumes]`](#volumes) value under it, and an entry the workspace is under (change `[workspace].dir`). To share a directory, use `[[mounts]]`.
+Nothing can be mounted below an entry, since it is a single file: `cocoon gen` and `cocoon lock` refuse another entry, a [`[[mounts]]`](#mounts) `target` or a [`[volumes]`](#volumes) value under it (`.foo/bar` under `.foo`). They also refuse an entry that the workspace is mounted under: remove the entry or change `[workspace].dir`. To share a directory, use `[[mounts]]`.
 
 **How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. Two things create it beforehand, empty and with mode `0600`:
 

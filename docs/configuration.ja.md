@@ -823,7 +823,7 @@ files = [".gitconfig", ".claude.json"]
 
 項は [`[[mounts]]`](#mounts) の `target` と同じ決まりに従います。ただしプラグインの volume の代わりにはなりません。volume のディレクトリにファイルは重ねられないので、ディレクトリは `[[mounts]]` で共有してください。
 
-項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値が項の下にあるときと、作業ディレクトリが項の下にあるとき（`[workspace].dir` を変えてください）は、`cocoon gen` と `cocoon lock` が止まります。ディレクトリを共有するなら `[[mounts]]` を使ってください。
+項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値が項の下にあると（`.foo` の下の `.foo/bar`）、`cocoon gen` と `cocoon lock` が止まります。作業ディレクトリが項の下にあるときも止まるので、その項を消すか `[workspace].dir` を変えてください。ディレクトリを共有するなら `[[mounts]]` を使ってください。
 
 **ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次の 2 つが、前もって空のファイルを作ります (mode `0600`):
 
