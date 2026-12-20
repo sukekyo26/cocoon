@@ -466,7 +466,7 @@ func ensureSudoGitignore(
 	changed, err := fsx.EnsureGitignoreEntry(
 		path, generate.SudoPasswordSecretFile, generate.SudoPasswordGitignoreComment)
 	if err != nil {
-		return err //nolint:wrapcheck // runGen attaches ErrFailure once.
+		return err // runGen attaches ErrFailure once.
 	}
 	if changed {
 		log.Success(cat.Msg("gen_sudo_gitignore_ensured", path))

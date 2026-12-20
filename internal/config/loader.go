@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/sukekyo26/cocoon/internal/fsx"
 )
 
 // LoadWorkspace parses and validates a config file. Unknown top-level
@@ -21,9 +22,11 @@ import (
 // PluginVersionOverride.Extra (cross-checked later against the plugin's
 // declared [install.extra_versions]).
 func LoadWorkspace(path string) (*Workspace, error) {
-	data, err := os.ReadFile(path)
+	data, err := fsx.ReadFile(path)
 	if err != nil {
-		return nil, WrapIO(path, err)
+		return nil, fsx.Describe(err, fsx.Description{
+			Role: fsx.RoleConfig, Flag: "", Entry: false, Command: "", NoRerun: false,
+		})
 	}
 	var ws Workspace
 	if err := StrictUnmarshal(path, data, &ws); err != nil {

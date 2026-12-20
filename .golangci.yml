@@ -161,6 +161,10 @@ linters:
         - .UsageWrap(
         - .FailureWrap(
         - .TargetErr(
+      # fsx returns a *fsx.PathError, which already names the path and says
+      # how to fix it; wrapping it again would only repeat the path.
+      ignore-package-globs:
+        - github.com/sukekyo26/cocoon/internal/fsx
     sloglint:
       no-mixed-args: true
       kv-only: false

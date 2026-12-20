@@ -1,6 +1,7 @@
 package lockfile_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
@@ -98,7 +100,8 @@ func TestLoad_Errors(t *testing.T) {
 		t.Parallel()
 		_, err := lockfile.Load(filepath.Join(t.TempDir(), "absent.lock"))
 		require.Error(t, err)
-		require.True(t, lockfile.IsNotExist(err), "want IsNotExist, got %v", err)
+		require.True(t, fsx.Is(err, fsx.KindMissing), "want fsx.KindMissing, got %v", err)
+		require.ErrorIs(t, err, fs.ErrNotExist)
 	})
 	// An unknown field is rejected at decode time (config.StrictUnmarshal),
 	// before validate's sentinels come into play, so it surfaces as a

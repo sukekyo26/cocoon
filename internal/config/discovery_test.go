@@ -304,8 +304,8 @@ func mustWrite(t *testing.T, path, body string) {
 }
 
 // TestDiscover_UnreadableDotCocoonSaysWhatToFix pins the error when .cocoon/
-// cannot be searched: it names the probed path once and the directory whose
-// permissions to fix, instead of a doubled "stat X: stat X: ...".
+// cannot be searched: it names the probed path once and .cocoon as the
+// directory your user cannot enter, instead of a doubled "stat X: stat X: ...".
 func TestDiscover_UnreadableDotCocoonSaysWhatToFix(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root bypasses directory permission bits")
@@ -327,46 +327,65 @@ func TestDiscover_UnreadableDotCocoonSaysWhatToFix(t *testing.T) {
 	}
 	probed := filepath.Join(dot, "cocoon.toml")
 	msg := err.Error()
-	if strings.Count(msg, probed) != 1 || !strings.Contains(msg, "fix the permissions of "+dot) {
-		t.Errorf("err = %q, want %s named once and the fix for %s", msg, probed, dot)
+	if strings.Count(msg, probed) != 1 || !strings.HasPrefix(msg, "Your user cannot enter the directory "+dot+" ") {
+		t.Errorf("err = %q, want %s named once and %s as the directory not entered", msg, probed, dot)
 	}
 }
 
 // TestDiscover_DotCocoonNotADirectory pins the error when .cocoon is not a
-// directory: it names .cocoon and says to remove or rename it, not to fix
-// permissions, and discovery still stops even with a cocoon.toml beside it.
-// A candidate that is a symlink through a file keeps the permissions error.
+// directory: it names .cocoon, says what it is and to remove or fix it, not to
+// fix permissions, and discovery still stops even with a cocoon.toml beside
+// it. A candidate that is a symlink through a file is named as such.
 func TestDiscover_DotCocoonNotADirectory(t *testing.T) {
 	t.Parallel()
-	const enMsg = "%s is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again"
-	const jaMsg = "%s はディレクトリではありませんが、cocoon はこの中で設定ファイルを探します。これを消すか名前を変えてから、もう一度実行してください"
+	// %[1]s is the root.
+	const (
+		notDirEN = "%[1]s/.cocoon is not a directory. So cocoon cannot read the config file %[1]s/.cocoon/cocoon.toml. " +
+			"Remove or rename %[1]s/.cocoon, or make it a directory. Then run the command again."
+		notDirJA = "%[1]s/.cocoon はディレクトリではありません。そのため、cocoon は %[1]s/.cocoon/cocoon.toml（設定ファイル）を読めません。" +
+			"%[1]s/.cocoon を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。"
+	)
 	cases := []struct {
-		name    string
-		make    func(t *testing.T, root string)
-		notDir  string // relative to root; "" expects the permissions error
-		withTop bool
+		name           string
+		make           func(t *testing.T, root string)
+		wantEN, wantJA string
+		withTop        bool
 	}{
-		{name: "file", notDir: ".cocoon", make: func(t *testing.T, root string) {
+		{name: "file", wantEN: notDirEN, wantJA: notDirJA, make: func(t *testing.T, root string) {
 			t.Helper()
 			mustWrite(t, filepath.Join(root, ".cocoon"), "")
 		}},
-		{name: "file beside cocoon.toml", notDir: ".cocoon", withTop: true, make: func(t *testing.T, root string) {
+		{name: "file beside cocoon.toml", wantEN: notDirEN, wantJA: notDirJA, withTop: true, make: func(t *testing.T, root string) {
 			t.Helper()
 			mustWrite(t, filepath.Join(root, ".cocoon"), "")
 		}},
-		{name: "symlink to a file", notDir: ".cocoon", make: func(t *testing.T, root string) {
-			t.Helper()
-			mustWrite(t, filepath.Join(root, "f"), "")
-			mustSymlink(t, "f", filepath.Join(root, ".cocoon"))
-		}},
-		{name: "candidate links through a file", notDir: "", make: func(t *testing.T, root string) {
-			t.Helper()
-			mustWrite(t, filepath.Join(root, "f"), "")
-			if err := os.Mkdir(filepath.Join(root, ".cocoon"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			mustSymlink(t, filepath.Join("..", "f", "x"), filepath.Join(root, ".cocoon", "cocoon.toml"))
-		}},
+		{
+			name: "symlink to a file",
+			wantEN: "%[1]s/.cocoon is a symbolic link to f, which is a file, not a directory. " +
+				"So cocoon cannot read the config file %[1]s/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.",
+			wantJA: "%[1]s/.cocoon は f へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。" +
+				"そのため、cocoon は %[1]s/.cocoon/cocoon.toml（設定ファイル）を読めません。リンクを直すか、消してください。その後、もう一度実行してください。",
+			make: func(t *testing.T, root string) {
+				t.Helper()
+				mustWrite(t, filepath.Join(root, "f"), "")
+				mustSymlink(t, "f", filepath.Join(root, ".cocoon"))
+			},
+		},
+		{
+			name: "candidate links through a file",
+			wantEN: "%[1]s/.cocoon/cocoon.toml is a symbolic link to ../f/x, which is a file, not a directory. " +
+				"So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.",
+			wantJA: "%[1]s/.cocoon/cocoon.toml は ../f/x へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。" +
+				"そのため、cocoon はこれ（設定ファイル）を読めません。リンクを直すか、消してください。その後、もう一度実行してください。",
+			make: func(t *testing.T, root string) {
+				t.Helper()
+				mustWrite(t, filepath.Join(root, "f"), "")
+				if err := os.Mkdir(filepath.Join(root, ".cocoon"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				mustSymlink(t, filepath.Join("..", "f", "x"), filepath.Join(root, ".cocoon", "cocoon.toml"))
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -380,22 +399,14 @@ func TestDiscover_DotCocoonNotADirectory(t *testing.T) {
 			if err == nil {
 				t.Fatal("want an error")
 			}
-			if tc.notDir == "" {
-				dot := filepath.Join(root, ".cocoon")
-				if !strings.Contains(err.Error(), "fix the permissions of "+dot) {
-					t.Errorf("err = %q, want the fix for %s", err, dot)
-				}
-				return
-			}
-			p := filepath.Join(root, tc.notDir)
-			if got, want := err.Error(), fmt.Sprintf(enMsg, p); got != want {
+			if got, want := err.Error(), fmt.Sprintf(tc.wantEN, root); got != want {
 				t.Errorf("err = %q, want %q", got, want)
 			}
 			var loc i18n.Localizer
 			if !errors.As(err, &loc) {
 				t.Fatalf("err %T does not localize", err)
 			}
-			if got, want := loc.Localize(i18n.New(i18n.LangJA)), fmt.Sprintf(jaMsg, p); got != want {
+			if got, want := loc.Localize(i18n.New(i18n.LangJA)), fmt.Sprintf(tc.wantJA, root); got != want {
 				t.Errorf("ja = %q, want %q", got, want)
 			}
 			if _, cerr := config.CheckSingleConfig(root); cerr == nil || cerr.Error() != err.Error() {

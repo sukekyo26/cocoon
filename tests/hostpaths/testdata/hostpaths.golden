@@ -53,17 +53,17 @@ A2/broken_link/show	2	-	U1	cocoon: plugin "myp" not found in any layer
 A2/broken_link/pin	0	-	-	-
 A2/broken_link/pin-write	2	-	U1	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
 A2/broken_link/scaffold	2	-	U1	- pass --plugins-dir <path> explicitly.
-A2/loop/init	1	-	R1	cocoon: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A2/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
+A2/loop/init	1	-	-	cocoon: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/loop/scaffold	1	-	-	cocoon: <r>/home/p/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A2/good_link/init	2	-	-	cocoon: <r>/home/p/cocoon.toml already exists; use --force to overwrite
 A2/good_link/gen	0	gen:all	-	-
 A2/good_link/gen-check	0	-	-	-
@@ -75,17 +75,17 @@ A2/good_link/show	0	-	-	-
 A2/good_link/pin	0	-	-	-
 A2/good_link/pin-write	0	home/p/cocoon.toml.real	-	-
 A2/good_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A2/through_file/init	1	-	R1	cocoon: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
-A2/through_file/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/cocoon.toml (not a directory); fix the permissions of <r>/home/p
+A2/through_file/init	1	-	-	cocoon: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A2/through_file/scaffold	1	-	-	cocoon: <r>/home/p/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A2/fifo/init	2	-	U1	cocoon: <r>/home/p/cocoon.toml already exists; use --force to overwrite
 A2/fifo/gen	timeout	-	R2	-
 A2/fifo/gen-check	timeout	-	R2	-
@@ -98,11 +98,11 @@ A2/fifo/pin	0	-	-	-
 A2/fifo/pin-write	timeout	-	R2	-
 A2/fifo/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
 A2/unreadable/init	2	-	U1	cocoon: <r>/home/p/cocoon.toml already exists; use --force to overwrite
-A2/unreadable/gen	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A2/unreadable/gen-check	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A2/unreadable/gen-ws	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A2/unreadable/lock	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A2/unreadable/lock-check	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
+A2/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A2/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A2/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A2/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A2/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A2/unreadable/list	0	-	U1	-
 A2/unreadable/show	0	-	U1	-
 A2/unreadable/pin	0	-	-	-
@@ -163,7 +163,7 @@ A3/broken_link/show	0	-	U1	-
 A3/broken_link/pin	0	-	-	-
 A3/broken_link/pin-write	0	home/p/cocoon.toml	U1	-
 A3/broken_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A3/loop/init	1	-	R1	cocoon: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
+A3/loop/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A3/loop/gen	0	gen:all	U1	-
 A3/loop/gen-check	0	-	U1	-
 A3/loop/gen-ws	0	home/p/p.code-workspace	U1	-
@@ -185,7 +185,7 @@ A3/good_link/show	0	-	-	-
 A3/good_link/pin	0	-	-	-
 A3/good_link/pin-write	0	home/p/cocoon.toml	-	-
 A3/good_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A3/through_file/init	1	-	R1	cocoon: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
+A3/through_file/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A3/through_file/gen	0	gen:all	U1	-
 A3/through_file/gen-check	0	-	U1	-
 A3/through_file/gen-ws	0	home/p/p.code-workspace	U1	-
@@ -251,17 +251,17 @@ A4/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A4/missing/pin	0	-	-	-
 A4/missing/pin-write	0	home/p/cocoon.toml	-	-
 A4/missing/scaffold	0	home/p/.cocoon,home/p/.cocoon/plugins,home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A4/other/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/other/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
+A4/other/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A4/other/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
 A4/broken_link/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but `cocoon init` makes a directory there; remove it, then run `cocoon init`
 A4/broken_link/gen	1	-	-	cocoon: <r>/home/p/.cocoon links to .cocoon.nowhere, which cannot be opened, so the plugin layer directory <r>/home/p/.cocoon/plugins cannot be read; fix the link, or remove it
 A4/broken_link/gen-check	1	-	-	cocoon: <r>/home/p/.cocoon links to .cocoon.nowhere, which cannot be opened, so the plugin layer directory <r>/home/p/.cocoon/plugins cannot be read; fix the link, or remove it
@@ -273,17 +273,17 @@ A4/broken_link/show	1	-	-	cocoon: <r>/home/p/.cocoon links to .cocoon.nowhere, w
 A4/broken_link/pin	1	-	-	cocoon: <r>/home/p/.cocoon links to .cocoon.nowhere, which cannot be opened, so the plugin layer directory <r>/home/p/.cocoon/plugins cannot be read; fix the link, or remove it
 A4/broken_link/pin-write	1	-	-	cocoon: <r>/home/p/.cocoon links to .cocoon.nowhere, which cannot be opened, so the plugin layer directory <r>/home/p/.cocoon/plugins cannot be read; fix the link, or remove it
 A4/broken_link/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
-A4/loop/init	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A4/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
+A4/loop/init	1	-	-	cocoon: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/loop/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
 A4/good_link/init	0	home/p/cocoon.toml	-	-
 A4/good_link/gen	0	gen:all	-	-
 A4/good_link/gen-check	0	-	-	-
@@ -295,17 +295,17 @@ A4/good_link/show	0	-	-	-
 A4/good_link/pin	0	-	-	-
 A4/good_link/pin-write	0	home/p/cocoon.toml	-	-
 A4/good_link/scaffold	0	home/p/.cocoon.real/plugins/newp,home/p/.cocoon.real/plugins/newp/install.installer.sh,home/p/.cocoon.real/plugins/newp/plugin.toml	-	-
-A4/through_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A4/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
+A4/through_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
+A4/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Fix the link, or remove it. Then run the command again.
 A4/unreadable/init	0	home/p/cocoon.toml	-	-
 A4/unreadable/gen	0	gen:all	-	-
 A4/unreadable/gen-check	0	-	-	-
@@ -317,17 +317,17 @@ A4/unreadable/show	0	-	-	-
 A4/unreadable/pin	0	-	-	-
 A4/unreadable/pin-write	0	home/p/cocoon.toml	-	-
 A4/unreadable/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A4/unsearchable/init	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/gen	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/gen-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/lock	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/lock-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/list	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/show	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/pin	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A4/unsearchable/scaffold	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
+A4/unsearchable/init	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/gen	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/gen-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/lock	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/lock-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/list	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/show	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/pin	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A4/unsearchable/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A4/unwritable/init	0	home/p/cocoon.toml	-	-
 A4/unwritable/gen	0	gen:all	-	-
 A4/unwritable/gen-check	0	-	-	-
@@ -372,17 +372,17 @@ A5/other/show	2	-	U1	cocoon: plugin "myp" not found in any layer
 A5/other/pin	0	-	-	-
 A5/other/pin-write	2	-	U1	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
 A5/other/scaffold	2	-	U1	- pass --plugins-dir <path> explicitly.
-A5/parent_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A5/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
+A5/parent_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A5/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
 A5/broken_link/init	0	home/p/cocoon.toml	U1	-
 A5/broken_link/gen	2	-	U1	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
 A5/broken_link/gen-check	2	-	U1	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
@@ -394,17 +394,17 @@ A5/broken_link/show	2	-	U1	cocoon: plugin "myp" not found in any layer
 A5/broken_link/pin	0	-	-	-
 A5/broken_link/pin-write	2	-	U1	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
 A5/broken_link/scaffold	2	-	U1	- pass --plugins-dir <path> explicitly.
-A5/loop/init	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A5/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
+A5/loop/init	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/loop/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A5/good_link/init	2	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml already exists; use --force to overwrite
 A5/good_link/gen	0	gen:all	-	-
 A5/good_link/gen-check	0	-	-	-
@@ -416,17 +416,17 @@ A5/good_link/show	0	-	-	-
 A5/good_link/pin	0	-	-	-
 A5/good_link/pin-write	0	home/p/.cocoon/cocoon.toml.real	-	-
 A5/good_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A5/through_file/init	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A5/through_file/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
+A5/through_file/init	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A5/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A5/fifo/init	2	-	U1	cocoon: <r>/home/p/.cocoon/cocoon.toml already exists; use --force to overwrite
 A5/fifo/gen	timeout	-	R2	-
 A5/fifo/gen-check	timeout	-	R2	-
@@ -439,27 +439,27 @@ A5/fifo/pin	0	-	-	-
 A5/fifo/pin-write	timeout	-	R2	-
 A5/fifo/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
 A5/unreadable/init	2	-	U1	cocoon: <r>/home/p/.cocoon/cocoon.toml already exists; use --force to overwrite
-A5/unreadable/gen	1	-	R2	cocoon: <r>/home/p/.cocoon/cocoon.toml: open <r>/home/p/.cocoon/cocoon.toml: permission denied
-A5/unreadable/gen-check	1	-	R2	cocoon: <r>/home/p/.cocoon/cocoon.toml: open <r>/home/p/.cocoon/cocoon.toml: permission denied
-A5/unreadable/gen-ws	1	-	R2	cocoon: <r>/home/p/.cocoon/cocoon.toml: open <r>/home/p/.cocoon/cocoon.toml: permission denied
-A5/unreadable/lock	1	-	R2	cocoon: <r>/home/p/.cocoon/cocoon.toml: open <r>/home/p/.cocoon/cocoon.toml: permission denied
-A5/unreadable/lock-check	1	-	R2	cocoon: <r>/home/p/.cocoon/cocoon.toml: open <r>/home/p/.cocoon/cocoon.toml: permission denied
+A5/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A5/unreadable/list	0	-	U1	-
 A5/unreadable/show	0	-	U1	-
 A5/unreadable/pin	0	-	-	-
 A5/unreadable/pin-write	1	-	R2	cocoon: read <r>/home/p/.cocoon/cocoon.toml: open <r>/home/p/.cocoon/cocoon.toml: permission denied
 A5/unreadable/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A5/unsearchable/init	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/gen	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/gen-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/lock	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/lock-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/list	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/show	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/pin	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A5/unsearchable/scaffold	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
+A5/unsearchable/init	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/gen	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/gen-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/lock	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/lock-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/list	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/show	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/pin	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A5/unsearchable/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A5/unwritable/init	2	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml already exists; use --force to overwrite
 A5/unwritable/gen	0	gen:all	-	-
 A5/unwritable/gen-check	0	-	-	-
@@ -511,16 +511,16 @@ A6/broken_link/show	0	-	-	-
 A6/broken_link/pin	0	-	-	-
 A6/broken_link/pin-write	0	home/p/cocoon.toml	-	-
 A6/broken_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A6/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A6/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/sub/.git (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
+A6/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+A6/loop/scaffold	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 A6/good_link/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/good_link/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/good_link/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
@@ -531,16 +531,16 @@ A6/good_link/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A6/good_link/pin	0	-	-	-
 A6/good_link/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
 A6/good_link/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
-A6/through_file/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
-A6/through_file/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/sub/.git (not a directory); fix the permissions of <r>/home/p/sub
+A6/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+A6/through_file/scaffold	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 A6/unreadable/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unreadable/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unreadable/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
@@ -701,11 +701,11 @@ A8/missing/gen-check	2	-	R2	cocoon: --workspace <r>/home/p/cocoon.toml: stat <r>
 A8/missing/gen-ws	2	-	R2	cocoon: --workspace <r>/home/p/cocoon.toml: stat <r>/home/p/cocoon.toml: no such file or directory
 A8/missing/lock	2	-	R2	cocoon: --workspace <r>/home/p/cocoon.toml: stat <r>/home/p/cocoon.toml: no such file or directory
 A8/missing/lock-check	2	-	R2	cocoon: --workspace <r>/home/p/cocoon.toml: stat <r>/home/p/cocoon.toml: no such file or directory
-A8/other/gen	1	-	R2	cocoon: <r>/home/p/cocoon.toml: read <r>/home/p/cocoon.toml: is a directory
-A8/other/gen-check	1	-	R2	cocoon: <r>/home/p/cocoon.toml: read <r>/home/p/cocoon.toml: is a directory
-A8/other/gen-ws	1	-	R2	cocoon: <r>/home/p/cocoon.toml: read <r>/home/p/cocoon.toml: is a directory
-A8/other/lock	1	-	R2	cocoon: <r>/home/p/cocoon.toml: read <r>/home/p/cocoon.toml: is a directory
-A8/other/lock-check	1	-	R2	cocoon: <r>/home/p/cocoon.toml: read <r>/home/p/cocoon.toml: is a directory
+A8/other/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
+A8/other/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
+A8/other/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
+A8/other/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
+A8/other/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
 A8/broken_link/gen	2	-	R2	cocoon: --workspace <r>/home/p/cocoon.toml: stat <r>/home/p/cocoon.toml: no such file or directory
 A8/broken_link/gen-check	2	-	R2	cocoon: --workspace <r>/home/p/cocoon.toml: stat <r>/home/p/cocoon.toml: no such file or directory
 A8/broken_link/gen-ws	2	-	R2	cocoon: --workspace <r>/home/p/cocoon.toml: stat <r>/home/p/cocoon.toml: no such file or directory
@@ -731,11 +731,11 @@ A8/fifo/gen-check	timeout	-	R2	-
 A8/fifo/gen-ws	timeout	-	R2	-
 A8/fifo/lock	timeout	-	R2	-
 A8/fifo/lock-check	timeout	-	R2	-
-A8/unreadable/gen	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A8/unreadable/gen-check	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A8/unreadable/gen-ws	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A8/unreadable/lock	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
-A8/unreadable/lock-check	1	-	R2	cocoon: <r>/home/p/cocoon.toml: open <r>/home/p/cocoon.toml: permission denied
+A8/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A8/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A8/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A8/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A8/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A8/unwritable/gen	0	gen:all+home/.cfg,home/.cfg/foo,home/.cocoon/certs	-	-
 A8/unwritable/gen-check	0	-	-	-
 A8/unwritable/gen-ws	0	home/p/p.code-workspace	-	-
@@ -746,17 +746,17 @@ A8/toolong/gen-check	2	-	R2	cocoon: --workspace <r>/home/p/<256>: stat <r>/home/
 A8/toolong/gen-ws	2	-	R2	cocoon: --workspace <r>/home/p/<256>: stat <r>/home/p/<256>: file name too long
 A8/toolong/lock	2	-	R2	cocoon: --workspace <r>/home/p/<256>: stat <r>/home/p/<256>: file name too long
 A8/toolong/lock-check	2	-	R2	cocoon: --workspace <r>/home/p/<256>: stat <r>/home/p/<256>: file name too long
-A9/toolong/init	1	-	R1	cocoon: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
-A9/toolong/scaffold	1	-	R1	cocoon: cannot check <r>/home/<long>/p/.cocoon/cocoon.toml (file name too long); fix the permissions of <r>/home/<long>/p/.cocoon
+A9/toolong/init	1	-	-	cocoon: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/gen	1	-	-	cocoon: discover the config file: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/gen-check	1	-	-	cocoon: discover the config file: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/lock	1	-	-	cocoon: discover the config file: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/lock-check	1	-	-	cocoon: discover the config file: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/list	1	-	-	cocoon: project plugins dir: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/show	1	-	-	cocoon: project plugins dir: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/pin	1	-	-	cocoon: project plugins dir: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
+A9/toolong/scaffold	1	-	-	cocoon: <r>/home/<long>/p/.cocoon/cocoon.toml is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
 A10/normal/gen	0	gen:all	-	-
 A10/normal/gen-check	0	-	-	-
 A10/normal/gen-ws	0	home/p/p.code-workspace	-	-
@@ -797,16 +797,16 @@ A10/broken_link/show	0	-	U1	-
 A10/broken_link/pin	0	-	-	-
 A10/broken_link/pin-write	0	home/p/cocoon.toml	U1	-
 A10/broken_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A10/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
-A10/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/sub/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/sub
+A10/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/loop/scaffold	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A10/good_link/gen	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
 A10/good_link/gen-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
 A10/good_link/gen-ws	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
@@ -817,16 +817,16 @@ A10/good_link/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A10/good_link/pin	0	-	-	-
 A10/good_link/pin-write	0	home/p/sub/cocoon.toml.real	-	-
 A10/good_link/scaffold	0	home/p/sub/.cocoon,home/p/sub/.cocoon/plugins,home/p/sub/.cocoon/plugins/newp,home/p/sub/.cocoon/plugins/newp/install.installer.sh,home/p/sub/.cocoon/plugins/newp/plugin.toml	-	-
-A10/through_file/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
-A10/through_file/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/sub/cocoon.toml (not a directory); fix the permissions of <r>/home/p/sub
+A10/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A10/through_file/scaffold	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A10/fifo/gen	timeout	-	R2	-
 A10/fifo/gen-check	timeout	-	R2	-
 A10/fifo/gen-ws	timeout	-	R2	-
@@ -837,11 +837,11 @@ A10/fifo/show	2	-	U1	cocoon: plugin "myp" not found in any layer
 A10/fifo/pin	0	-	-	-
 A10/fifo/pin-write	timeout	-	R2	-
 A10/fifo/scaffold	0	home/p/sub/.cocoon,home/p/sub/.cocoon/plugins,home/p/sub/.cocoon/plugins/newp,home/p/sub/.cocoon/plugins/newp/install.installer.sh,home/p/sub/.cocoon/plugins/newp/plugin.toml	U1	-
-A10/unreadable/gen	1	-	R2	cocoon: <r>/home/p/sub/cocoon.toml: open <r>/home/p/sub/cocoon.toml: permission denied
-A10/unreadable/gen-check	1	-	R2	cocoon: <r>/home/p/sub/cocoon.toml: open <r>/home/p/sub/cocoon.toml: permission denied
-A10/unreadable/gen-ws	1	-	R2	cocoon: <r>/home/p/sub/cocoon.toml: open <r>/home/p/sub/cocoon.toml: permission denied
-A10/unreadable/lock	1	-	R2	cocoon: <r>/home/p/sub/cocoon.toml: open <r>/home/p/sub/cocoon.toml: permission denied
-A10/unreadable/lock-check	1	-	R2	cocoon: <r>/home/p/sub/cocoon.toml: open <r>/home/p/sub/cocoon.toml: permission denied
+A10/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A10/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A10/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A10/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A10/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A10/unreadable/list	0	-	U1	-
 A10/unreadable/show	2	-	U1	cocoon: plugin "myp" not found in any layer
 A10/unreadable/pin	0	-	-	-
@@ -890,17 +890,17 @@ A11/other/show	0	-	U1	-
 A11/other/pin	0	-	-	-
 A11/other/pin-write	0	home/p/cocoon.toml	U1	-
 A11/other/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A11/parent_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A11/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
+A11/parent_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A11/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
 A11/broken_link/init	0	home/p/cocoon.toml	U1	-
 A11/broken_link/gen	0	gen:all	U1	-
 A11/broken_link/gen-check	0	-	U1	-
@@ -912,17 +912,17 @@ A11/broken_link/show	0	-	U1	-
 A11/broken_link/pin	0	-	-	-
 A11/broken_link/pin-write	0	home/p/cocoon.toml	U1	-
 A11/broken_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A11/loop/init	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A11/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
+A11/loop/init	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/loop/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A11/good_link/init	2	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml already exists; use --force to overwrite
 A11/good_link/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A11/good_link/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
@@ -934,17 +934,17 @@ A11/good_link/show	1	-	-	cocoon: project plugins dir: found two config files, <r
 A11/good_link/pin	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A11/good_link/pin-write	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A11/good_link/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/through_file/init	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A11/through_file/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/workspace.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
+A11/through_file/init	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A11/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A11/fifo/init	2	-	U1	cocoon: <r>/home/p/.cocoon/workspace.toml already exists; use --force to overwrite
 A11/fifo/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A11/fifo/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
@@ -967,17 +967,17 @@ A11/unreadable/show	1	-	-	cocoon: project plugins dir: found two config files, <
 A11/unreadable/pin	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A11/unreadable/pin-write	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A11/unreadable/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unsearchable/init	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/gen	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/gen-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/lock	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/lock-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/list	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/show	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/pin	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A11/unsearchable/scaffold	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
+A11/unsearchable/init	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/gen	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/gen-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/lock	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/lock-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/list	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/show	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/pin	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A11/unsearchable/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A11/unwritable/init	2	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml already exists; use --force to overwrite
 A11/unwritable/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A11/unwritable/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
@@ -1022,17 +1022,17 @@ A12/other/show	0	-	U1	-
 A12/other/pin	0	-	-	-
 A12/other/pin-write	0	home/p/cocoon.toml	U1	-
 A12/other/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A12/parent_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-A12/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
+A12/parent_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+A12/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
 A12/broken_link/init	0	home/p/cocoon.toml	U1	-
 A12/broken_link/gen	0	gen:all	U1	-
 A12/broken_link/gen-check	0	-	U1	-
@@ -1044,17 +1044,17 @@ A12/broken_link/show	0	-	U1	-
 A12/broken_link/pin	0	-	-	-
 A12/broken_link/pin-write	0	home/p/cocoon.toml	U1	-
 A12/broken_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A12/loop/init	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
-A12/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (too many levels of symbolic links); fix the permissions of <r>/home/p/.cocoon
+A12/loop/init	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/loop/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A12/good_link/init	2	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml already exists; use --force to overwrite
 A12/good_link/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/good_link/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
@@ -1066,17 +1066,17 @@ A12/good_link/show	1	-	-	cocoon: project plugins dir: found two config files, <r
 A12/good_link/pin	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/good_link/pin-write	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/good_link/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A12/through_file/init	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
-A12/through_file/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (not a directory); fix the permissions of <r>/home/p/.cocoon
+A12/through_file/init	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A12/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A12/fifo/init	2	-	U1	cocoon: <r>/home/p/.cocoon/cocoon.toml already exists; use --force to overwrite
 A12/fifo/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/fifo/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
@@ -1099,17 +1099,17 @@ A12/unreadable/show	1	-	-	cocoon: project plugins dir: found two config files, <
 A12/unreadable/pin	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/unreadable/pin-write	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/unreadable/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A12/unsearchable/init	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/gen	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/gen-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/lock	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/lock-check	1	-	-	cocoon: discover the config file: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/list	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/show	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/pin	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
-A12/unsearchable/scaffold	1	-	-	cocoon: cannot check <r>/home/p/.cocoon/cocoon.toml (permission denied); fix the permissions of <r>/home/p/.cocoon
+A12/unsearchable/init	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/gen	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/gen-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/gen-ws	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/lock	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/lock-check	1	-	-	cocoon: discover the config file: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/list	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/show	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/pin	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/pin-write	1	-	-	cocoon: project plugins dir: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+A12/unsearchable/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A12/unwritable/init	2	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml already exists; use --force to overwrite
 A12/unwritable/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/unwritable/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
@@ -1165,17 +1165,17 @@ A13/broken_link/show	0	-	U1	-
 A13/broken_link/pin	0	-	-	-
 A13/broken_link/pin-write	0	home/p/.cocoon/cocoon.toml	U1	-
 A13/broken_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	U1	-
-A13/loop/init	1	-	R1	cocoon: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
-A13/loop/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/workspace.toml (too many levels of symbolic links); fix the permissions of <r>/home/p
+A13/loop/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/gen	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/lock	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/list	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/show	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/loop/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A13/good_link/init	0	home/p/cocoon.toml	-	-
 A13/good_link/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A13/good_link/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
@@ -1187,17 +1187,17 @@ A13/good_link/show	1	-	-	cocoon: project plugins dir: found two config files, <r
 A13/good_link/pin	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A13/good_link/pin-write	1	-	-	cocoon: project plugins dir: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A13/good_link/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/through_file/init	1	-	R1	cocoon: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/gen	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/gen-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/gen-ws	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/lock	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/lock-check	1	-	R1	cocoon: discover the config file: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/list	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/show	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/pin	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/pin-write	1	-	R1	cocoon: project plugins dir: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
-A13/through_file/scaffold	1	-	R1	cocoon: cannot check <r>/home/p/workspace.toml (not a directory); fix the permissions of <r>/home/p
+A13/through_file/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
+A13/through_file/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A13/fifo/init	0	home/p/cocoon.toml	U1	-
 A13/fifo/gen	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A13/fifo/gen-check	1	-	-	cocoon: discover the config file: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
@@ -1433,50 +1433,50 @@ C1/missing/gen-check	0	-	-	-
 C1/missing/lock	0	home/p/cocoon.lock	-	-
 C1/missing/lock-check	0	-	-	-
 C1/missing/pin-write	0	home/p/cocoon.toml	-	-
-C1/other/gen	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (is a directory); fix its permissions, or remove it and run `cocoon lock`
-C1/other/gen-check	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (is a directory); fix its permissions, or remove it and run `cocoon lock`
-C1/other/lock	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (is a directory); fix its permissions, or remove it and run `cocoon lock`
-C1/other/lock-check	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (is a directory); fix its permissions, or remove it and run `cocoon lock`
+C1/other/gen	1	-	-	cocoon: <r>/home/p/cocoon.lock is a directory, not a file. So cocoon cannot read it as the lock file. Remove or rename it. Then run `cocoon lock`.
+C1/other/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.lock is a directory, not a file. So cocoon cannot read it as the lock file. Remove or rename it. Then run `cocoon lock`.
+C1/other/lock	1	-	-	cocoon: <r>/home/p/cocoon.lock is a directory, not a file. So cocoon cannot read it as the lock file. Remove or rename it. Then run `cocoon lock`.
+C1/other/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.lock is a directory, not a file. So cocoon cannot read it as the lock file. Remove or rename it. Then run `cocoon lock`.
 C1/other/pin-write	0	home/p/cocoon.toml	-	-
 C1/broken_link/gen	0	gen:all	-	-
 C1/broken_link/gen-check	0	-	-	-
 C1/broken_link/lock	0	home/p/cocoon.lock	-	-
 C1/broken_link/lock-check	0	-	-	-
 C1/broken_link/pin-write	0	home/p/cocoon.toml	-	-
-C1/loop/gen	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (too many levels of symbolic links); fix its permissions, or remove it and run `cocoon lock`
-C1/loop/gen-check	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (too many levels of symbolic links); fix its permissions, or remove it and run `cocoon lock`
-C1/loop/lock	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (too many levels of symbolic links); fix its permissions, or remove it and run `cocoon lock`
-C1/loop/lock-check	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (too many levels of symbolic links); fix its permissions, or remove it and run `cocoon lock`
+C1/loop/gen	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
+C1/loop/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
+C1/loop/lock	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
+C1/loop/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
 C1/loop/pin-write	0	home/p/cocoon.toml	-	-
 C1/good_link/gen	0	gen:all	-	-
 C1/good_link/gen-check	0	-	-	-
 C1/good_link/lock	0	home/p/cocoon.lock	-	-
 C1/good_link/lock-check	0	-	-	-
 C1/good_link/pin-write	0	home/p/cocoon.toml	-	-
-C1/through_file/gen	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (not a directory); fix its permissions, or remove it and run `cocoon lock`
-C1/through_file/gen-check	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (not a directory); fix its permissions, or remove it and run `cocoon lock`
-C1/through_file/lock	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (not a directory); fix its permissions, or remove it and run `cocoon lock`
-C1/through_file/lock-check	1	-	R1	cocoon: cannot read <r>/home/p/cocoon.lock (not a directory); fix its permissions, or remove it and run `cocoon lock`
+C1/through_file/gen	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
+C1/through_file/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
+C1/through_file/lock	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
+C1/through_file/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.lock is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the lock file. Fix the link, or remove it. Then run `cocoon lock`.
 C1/through_file/pin-write	0	home/p/cocoon.toml	-	-
 C1/fifo/gen	timeout	-	R2	-
 C1/fifo/gen-check	timeout	-	R2	-
 C1/fifo/lock	timeout	-	R2	-
 C1/fifo/lock-check	timeout	-	R2	-
 C1/fifo/pin-write	0	home/p/cocoon.toml	-	-
-C1/unreadable/gen	1	-	-	cocoon: cannot read <r>/home/p/cocoon.lock (permission denied); fix its permissions, or remove it and run `cocoon lock`
-C1/unreadable/gen-check	1	-	-	cocoon: cannot read <r>/home/p/cocoon.lock (permission denied); fix its permissions, or remove it and run `cocoon lock`
-C1/unreadable/lock	1	-	-	cocoon: cannot read <r>/home/p/cocoon.lock (permission denied); fix its permissions, or remove it and run `cocoon lock`
-C1/unreadable/lock-check	1	-	-	cocoon: cannot read <r>/home/p/cocoon.lock (permission denied); fix its permissions, or remove it and run `cocoon lock`
+C1/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.lock (permission denied). So cocoon cannot read it as the lock file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+C1/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.lock (permission denied). So cocoon cannot read it as the lock file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+C1/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.lock (permission denied). So cocoon cannot read it as the lock file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+C1/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/cocoon.lock (permission denied). So cocoon cannot read it as the lock file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
 C1/unreadable/pin-write	0	home/p/cocoon.toml	-	-
 C1/unwritable/gen	0	gen:all	-	-
 C1/unwritable/gen-check	0	-	-	-
 C1/unwritable/lock	0	home/p/cocoon.lock	-	-
 C1/unwritable/lock-check	0	-	-	-
 C1/unwritable/pin-write	0	home/p/cocoon.toml	-	-
-C1/toolong/gen	1	-	R1	cocoon: cannot read <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock (file name too long); fix its permissions, or remove it and run `cocoon lock`
-C1/toolong/gen-check	1	-	R1	cocoon: cannot read <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock (file name too long); fix its permissions, or remove it and run `cocoon lock`
-C1/toolong/lock	1	-	R1	cocoon: cannot read <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock (file name too long); fix its permissions, or remove it and run `cocoon lock`
-C1/toolong/lock-check	1	-	R1	cocoon: cannot read <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock (file name too long); fix its permissions, or remove it and run `cocoon lock`
+C1/toolong/gen	1	-	-	cocoon: <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock is longer than the file system allows. So cocoon cannot read it as the lock file. Use a shorter path. Then run `cocoon lock`.
+C1/toolong/gen-check	1	-	-	cocoon: <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock is longer than the file system allows. So cocoon cannot read it as the lock file. Use a shorter path. Then run `cocoon lock`.
+C1/toolong/lock	1	-	-	cocoon: <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock is longer than the file system allows. So cocoon cannot read it as the lock file. Use a shorter path. Then run `cocoon lock`.
+C1/toolong/lock-check	1	-	-	cocoon: <r>/home/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax.lock is longer than the file system allows. So cocoon cannot read it as the lock file. Use a shorter path. Then run `cocoon lock`.
 C1/toolong/pin-write	0	home/p/cocoon.toml	-	-
 D1/normal/gen	0	gen:all	-	-
 D1/normal/gen-check	0	-	-	-
@@ -1508,16 +1508,16 @@ D1/other/show	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugin
 D1/other/pin	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins is not a directory; make it a directory, or remove it
 D1/other/pin-write	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins is not a directory; make it a directory, or remove it
 D1/other/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/plugins is not a directory, but `cocoon plugin scaffold` makes a directory there; remove it, then run `cocoon plugin scaffold`
-D1/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
-D1/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory, but cocoon looks for its config file in it; remove or rename it, then run the command again
+D1/parent_file/gen	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/gen-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/gen-ws	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/lock	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/lock-check	1	-	-	cocoon: discover the config file: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/list	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/show	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/pin	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/pin-write	1	-	-	cocoon: project plugins dir: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
+D1/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
 D1/broken_link/gen	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to plugins.nowhere, which cannot be opened; fix the link, or remove it
 D1/broken_link/gen-check	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to plugins.nowhere, which cannot be opened; fix the link, or remove it
 D1/broken_link/gen-ws	1	-	-	cocoon: the plugin layer directory <r>/home/p/.cocoon/plugins links to plugins.nowhere, which cannot be opened; fix the link, or remove it
