@@ -148,3 +148,43 @@ func TestDiscover_StopsAtHomeInOtherCase(t *testing.T) {
 		})
 	}
 }
+
+// TestDiscover_HomeSpelling pins that the walk stops at $HOME written with a
+// trailing "/", "//" or "/./", and that a relative or empty $HOME is no
+// boundary (the config file above is found), with the working directory under
+// the $HOME that a relative one names.
+//
+//nolint:paralleltest // t.Setenv / t.Chdir.
+func TestDiscover_HomeSpelling(t *testing.T) {
+	cases := []struct {
+		name, home string // "<B>" stands for the base directory
+		found      bool
+	}{
+		{name: "plain", home: "<B>/home"},
+		{name: "trailing /", home: "<B>/home/"},
+		{name: "trailing //", home: "<B>/home//"},
+		{name: "trailing /./", home: "<B>/home/./"},
+		{name: "relative", home: "..", found: true},
+		{name: "empty", home: "", found: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			base := t.TempDir()
+			seedTree(t, base, []string{"cocoon.toml", "home/x/"}, nil)
+			cwd := filepath.Join(base, "home", "x")
+			t.Chdir(cwd)
+			t.Setenv("HOME", strings.ReplaceAll(tc.home, "<B>", base))
+			got, err := config.Discover(cwd)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			want := ""
+			if tc.found {
+				want = filepath.Join(base, "cocoon.toml")
+			}
+			if got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
