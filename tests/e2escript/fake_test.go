@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 	"testing"
 )
@@ -22,6 +23,23 @@ func writeFake(t *testing.T, path, body string) {
 	if err := os.WriteFile(path, []byte(body), 0o700); err != nil { //nolint:gosec // test fake must be executable
 		t.Fatal(err)
 	}
+}
+
+// writeTree writes files (slash-separated paths relative to the root) under a
+// new temp dir and returns it.
+func writeTree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	for name, body := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
 }
 
 // combinedOutput is cmd.CombinedOutput with the fork under forkMu.

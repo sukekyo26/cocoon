@@ -61,17 +61,7 @@ func lockResolveTree(t *testing.T, roundtrip string, manifests map[string]string
 	for id, body := range manifests {
 		files[filepath.Join(catalogPath, id, "plugin.toml")] = body
 	}
-	root := t.TempDir()
-	for name, body := range files {
-		p := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return root
+	return writeTree(t, files)
 }
 
 // TestLockResolve_ListMatchesCatalog checks the shell's reading of the catalog
