@@ -42,8 +42,8 @@ func TestPluginList_DotCocoonConfigReadsRootLayer(t *testing.T) {
 					row = line
 				}
 			}
-			if !strings.Contains(row, "project") {
-				t.Errorf("uv row = %q, want source project\n%s", row, out)
+			if f := strings.Fields(row); len(f) < 2 || f[1] != "project" {
+				t.Errorf("uv row = %q, want SOURCE project\n%s", row, out)
 			}
 		})
 	}
