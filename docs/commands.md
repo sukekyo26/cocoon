@@ -461,7 +461,7 @@ Print the cocoon binary version (set at build time via `-X main.Version`).
 
 ## `cocoon help [command]`
 
-Cobra builtin. Prints help for the given command. `cocoon help <command>` is equivalent to `cocoon <command> --help`. A topic that names no command (`cocoon help nope`, `cocoon help gen nope`) is a usage error (exit code 2).
+Cobra builtin. Prints help for the given command. `cocoon help <command>` is equivalent to `cocoon <command> --help`. A topic that names no command (`cocoon help nope`, `cocoon help gen nope`) is a usage error (exit code 2). So is a word next to `--help` or `--version` that names no command or is more than the command takes (`cocoon nope --help`, `cocoon gen nope --help`, `cocoon --version nope`): the error is the one printed without the flag. With fewer arguments than the command takes, `--help` still prints its help (`cocoon plugin pin go --help`).
 
 ---
 

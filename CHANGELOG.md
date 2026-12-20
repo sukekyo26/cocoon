@@ -55,6 +55,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   unknown or extra, and exit 2. `cocoon help <command>`, `cocoon <command> help`,
   `cocoon completion` and `--help` still print the help; `cocoon completion --help` now
   lists `cocoon completion [flags]` and `help` too.
+- Fix `cocoon completion bash help` (and `zsh`, `fish`, `powershell`) failing
+  instead of printing the help, as `cocoon lock help` does.
+- Fix `--help` and `--version` hiding a misspelt command or an extra argument:
+  `cocoon gne --help` printed the help of `cocoon`, `cocoon gen x --help` that of
+  `cocoon gen`, and `cocoon --version x` the version, all exiting 0. They now print
+  the error they print without `--help` or `--version` (`cocoon gne`, `cocoon gen x`)
+  and exit 2, as `cocoon help gne` does. A command given fewer arguments than it
+  takes still prints its help (`cocoon plugin pin go --help`).
 - Fix `cocoon gen` stopping with a raw rename, mkdir or read error, at times after
   writing part of `.devcontainer/`, when a directory is where it writes a file (a
   generated file, or `.devcontainer/.gitignore` with password sudo) or when
