@@ -69,7 +69,7 @@ cocoon の主要な変更を記録します。フォーマットは
   書いた後で止まっていたのを修正。何も書かずに、そのパスを挙げ、消してからそのコマンドを実行する
   よう言って止まる。`.devcontainer/.env.local` がディレクトリのとき、`cocoon init` が入力した
   sudo パスワードを保存せずに終了コード 0 で終わることも無くなった。`cocoon gen --check` は
-  今までどおり `[home_files]` と `~/.cocoon/certs` を見ない。
+  今までどおりホストの `[home_files]` のパスと `~/.cocoon/certs` を見ない。
 - `cocoon gen` が、`.devcontainer/` を書いた後で、`[home_files]` に書いた `~/.ssh` のような
   ディレクトリを `rm -rf` で消せと言っていたのと、項の途中にディレクトリでない物があると
   （`.gitconfig/x` に対してファイルの `~/.gitconfig`）、`.devcontainer/` を書いた後で生の
@@ -78,7 +78,7 @@ cocoon の主要な変更を記録します。フォーマットは
   ディレクトリの共有には `[[mounts]]` を使うことと、Docker が作った空のディレクトリのとき
   だけ `rmdir` で消すことを言う。途中の物なら、そこをディレクトリにする（シンボリックリンク
   ならリンク先を直す）か、項を直すよう言う。`cocoon gen --check` は今までどおり
-  `[home_files]` を見ない。
+  ホストの `[home_files]` のパスを見ない。
 - `.cocoon` がディレクトリでなくファイルのとき、`cocoon init`・`cocoon gen`・`cocoon lock`・
   `cocoon plugin` の各コマンドが `.cocoon` の権限を直すよう言っていたのを修正。`.cocoon` が
   ディレクトリでないことを言い、消すか名前を変えるよう言う。
