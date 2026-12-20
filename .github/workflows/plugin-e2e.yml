@@ -51,7 +51,8 @@ name: Plugin E2E
 #     which builds main, after a release.)
 #   - schedule:     every plugin on main, the default branch — the weekly
 #     upstream-drift canary.
-#   - workflow_dispatch: one plugin (inputs.plugin) or all (empty).
+#   - workflow_dispatch: one plugin (inputs.plugin, a catalog id; detect
+#     fails on any other name) or all (empty).
 #
 # Plugins in e2e/plugin-e2e-exclude.txt (multi-GB installs) are dropped from
 # the PR, weekly and dispatch-all selections; only an explicit
@@ -120,7 +121,10 @@ jobs:
           # Full history so the PR diff has both endpoint commits locally.
           fetch-depth: 0
       # e2e/plugin-e2e-detect.sh picks the plugins; on a PR it reads the
-      # changed paths.
+      # changed paths. core.quotePath=false passes a non-ASCII path as is, not
+      # quoted, so detect's rules match it.
+      # LIMIT: a path with a newline, tab, " or \ still comes quoted; use -z (and
+      # read NUL-separated paths in detect) if such a path is ever added.
       - id: set
         env:
           EVENT: ${{ github.event_name }}
@@ -130,7 +134,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" = pull_request ]; then
-            git diff --name-only "${BASE_SHA}...${HEAD_SHA}"
+            git -c core.quotePath=false diff --name-only "${BASE_SHA}...${HEAD_SHA}"
           fi | bash e2e/plugin-e2e-detect.sh >>"$GITHUB_OUTPUT"
 
   build:
