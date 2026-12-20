@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"syscall"
+
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
 // Kind is why cocoon cannot use a path.
@@ -141,7 +143,7 @@ type PathError struct {
 	NoRerun        bool   // a warning: no "then run" sentence
 }
 
-func (e *PathError) Error() string { return e.At + ": " + e.Kind.String() }
+func (e *PathError) Error() string { return e.Localize(i18n.English()) }
 
 // Is lets errors.Is(err, fs.ErrNotExist) hold for KindMissing only, as fs.FS
 // asks, and errors.Is(err, fs.ErrPermission) for the three permission kinds.

@@ -41,7 +41,7 @@ func diffPrefixedKeys(src, dst map[string]string) []string {
 	prefixes := []string{
 		"cmd_", "flag_", "help_", "usage_", "version_", "init_",
 		"gen_", "lock_", "selfupdate_", "plugin_",
-		"warn_", "info_", "err_",
+		"warn_", "info_", "err_", "path_",
 	}
 	var missing []string
 	for k := range src {

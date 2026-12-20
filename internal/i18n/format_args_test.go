@@ -96,6 +96,31 @@ var uncountedMessages = []struct {
 	{"generate.UserOverrideHintArgs: returns the values", 3, []string{
 		"lock_user_override_hint",
 	}},
+	{"fsx.PathError.Localize: builds the key from the kind", 3, []string{
+		"path_kind_broken_link",
+		"path_kind_is_dir",
+		"path_kind_link_loop",
+		"path_kind_link_through_file",
+		"path_kind_missing",
+		"path_kind_not_dir",
+		"path_kind_not_regular",
+		"path_kind_other",
+		"path_kind_read_only",
+		"path_kind_too_long",
+		"path_kind_unreadable",
+		"path_kind_unsearchable",
+		"path_kind_unwritable",
+	}},
+	{"fsx.PathError.Localize: builds the key from the op", 1, []string{
+		"path_so_make",
+		"path_so_read",
+		"path_so_write",
+	}},
+	{"fsx.PathError.Localize: builds the key from the op", 2, []string{
+		"path_so_make_at",
+		"path_so_read_at",
+		"path_so_write_at",
+	}},
 }
 
 // TestMessagePlaceholdersMatchInBothLanguages pins that the n-th value is
