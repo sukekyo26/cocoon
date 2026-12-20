@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
@@ -62,9 +64,24 @@ func (e *unreadableError) Localize(c *i18n.Catalog) string {
 }
 func (e *unreadableError) Unwrap() error { return e.err }
 
+// notDirError is a probe that failed with ENOTDIR because path, above it, is
+// not a directory (.cocoon is a file): the fix is to remove it, not permissions.
+type notDirError struct {
+	path string
+	err  error
+}
+
+func (e *notDirError) Error() string { return e.Localize(i18n.English()) }
+func (e *notDirError) Localize(c *i18n.Catalog) string {
+	return c.Msg("err_config_path_not_dir", e.path)
+}
+func (e *notDirError) Unwrap() error { return e.err }
+
 // statProbe is os.Stat for a path discovery probes: an absent entry is
-// fs.ErrNotExist as is, any other failure an *unreadableError naming the
-// path once (the inner *fs.PathError is unwrapped).
+// fs.ErrNotExist as is, a directory above it that is not one a *notDirError,
+// any other failure an *unreadableError naming the path once (the inner
+// *fs.PathError is unwrapped). ENOTDIR from a symlink through a file leaves
+// no such directory, so it stays an *unreadableError.
 func statProbe(p string) (fs.FileInfo, error) {
 	info, err := os.Stat(p)
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
@@ -73,6 +90,12 @@ func statProbe(p string) (fs.FileInfo, error) {
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
 		err = pe.Err
+	}
+	if errors.Is(err, syscall.ENOTDIR) {
+		var te *fsx.TargetError
+		if errors.As(fsx.CheckDirTarget(filepath.Dir(p)), &te) {
+			return nil, &notDirError{path: te.Path, err: err}
+		}
 	}
 	return nil, &unreadableError{path: p, err: err}
 }

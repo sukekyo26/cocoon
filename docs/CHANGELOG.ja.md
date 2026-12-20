@@ -56,6 +56,9 @@ cocoon の主要な変更を記録します。フォーマットは
   よう言って止まる。`.devcontainer/.env.local` がディレクトリのとき、`cocoon init` が入力した
   sudo パスワードを保存せずに終了コード 0 で終わることも無くなった。`cocoon gen --check` は
   今までどおり `[home_files]` と `~/.cocoon/certs` を見ない。
+- `.cocoon` がディレクトリでなくファイルのとき、`cocoon init`・`cocoon gen`・`cocoon lock`・
+  `cocoon plugin` の各コマンドが `.cocoon` の権限を直すよう言っていたのを修正。`.cocoon` が
+  ディレクトリでないことを言い、消すか名前を変えるよう言う。
 
 ## [0.21.1] - 2026-12-18
 
