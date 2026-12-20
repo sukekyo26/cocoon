@@ -105,8 +105,9 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 // volume merge, whose errors (a plugin volume at a reserved place, two volumes
 // with one key or Docker name; planVolumes) it returns too, and a mount below a
 // [home_files] file (checkUnderHomeFiles), and a [home_files] entry inside
-// ~/.cocoon, in any letter case (checkHomeFilesInCocoonDir). Every command that loads a workspace calls it (cli/generate
-// LoadContext), so they stop on the same values.
+// ~/.cocoon, in any letter case (checkHomeFilesInCocoonDir). Every command that
+// loads a workspace calls it (cli/generate LoadContext), so they stop on the
+// same values.
 func CheckMounts(ctx *generate.WorkspaceContext) error {
 	home := "/home/" + ctx.Username()
 	rc := path.Clean(home + "/" + ctx.RCFilePath())
