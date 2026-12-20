@@ -21,12 +21,12 @@ const dollarUser = "$" + "{USERNAME}"
 
 func home(rel string) string { return "/home/" + dollarUser + "/" + rel }
 
-// overlapWS returns a minimal workspace for the mount-overlap tests: user "u",
-// service "dev", the default nested workspace mount at /home/u/workspace/dev.
 // caseCode is the error for a [home_files] entry that is ~/.cocoon or inside it
 // in other letter case.
 const caseCode = "err_mount_home_file_in_cocoon_dir_case"
 
+// overlapWS returns a minimal workspace for the mount-overlap tests: user "u",
+// service "dev", the default nested workspace mount at /home/u/workspace/dev.
 func overlapWS() *config.Workspace {
 	return &config.Workspace{
 		Container: config.ContainerSpec{
@@ -422,8 +422,8 @@ func TestCheckMounts_CocoonDirCaseMessage(t *testing.T) {
 		t.Fatalf("error %v is not an i18n.Localizer", err)
 	}
 	msgs := map[i18n.Lang]string{
-		i18n.LangEN: "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon, whatever its letter case, or use [[mounts]] to put a host file at that place in the container",
-		i18n.LangJA: "~/.Cocoon/certs は、~/.cocoon かその中のパスと大文字・小文字だけが違います。大文字と小文字を区別しないファイルシステム（macOS の既定）のホストでは同じ場所になり、そこは cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所なので、`cocoon gen` がそこにファイルを作ってしまいます。大文字・小文字の違いも含めて ~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+		i18n.LangEN: "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon (another letter case does not take it outside), or use [[mounts]] to put a host file at that place in the container",
+		i18n.LangJA: "~/.Cocoon/certs は、~/.cocoon かその中のパスと大文字・小文字だけが違います。大文字と小文字を区別しないファイルシステム（macOS の既定）のホストでは同じ場所になり、そこは cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所なので、`cocoon gen` がそこにファイルを作ってしまいます。~/.cocoon の外のファイルにするか（大文字・小文字を変えても ~/.cocoon の外にはなりません）、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
 	}
 	for lang, msg := range msgs {
 		if got, want := loc.Localize(i18n.New(lang)), "cocoon.toml: home_files.files.0: "+msg; got != want {
