@@ -32,6 +32,5 @@ func New(version string, stdout, stderr io.Writer) *App {
 func (a *App) Execute(args []string) error {
 	root := newRootCommand(a.version, a.stdout, a.stderr)
 	root.SetArgs(args)
-	//nolint:wrapcheck // sentinel errors from subcommands propagate verbatim for exit-code mapping.
-	return root.Execute()
+	return execute(root)
 }

@@ -65,6 +65,76 @@ func TestEveryCommandChecksArgsWithLocalizedError(t *testing.T) {
 	}
 }
 
+// TestEveryLeafTakesHelpWord walks every leaf, cobra's completion shells
+// included, so a leaf the hidden help alias misses fails here. A leaf is
+// picked by HasAvailableSubCommands: the alias is a hidden subcommand.
+func TestEveryLeafTakesHelpWord(t *testing.T) {
+	t.Parallel()
+	var leaves []string
+	walkCommands(newRootCommand("dev", io.Discard, io.Discard), func(c *cobra.Command) {
+		if !c.Hidden && c.Name() != "help" && !c.HasAvailableSubCommands() {
+			leaves = append(leaves, c.CommandPath())
+		}
+	})
+	for _, want := range []string{"cocoon lock", "cocoon completion bash", "cocoon completion zsh", "cocoon completion fish", "cocoon completion powershell"} {
+		if !slices.Contains(leaves, want) {
+			t.Errorf("walk did not reach %s", want)
+		}
+	}
+	run := func(args []string) string {
+		var out bytes.Buffer
+		root := newRootCommand("dev", &out, io.Discard)
+		root.SetArgs(args)
+		if err := execute(root); err != nil {
+			t.Errorf("%q: err = %v, want nil", args, err)
+		}
+		return out.String()
+	}
+	for _, path := range leaves {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			words := strings.Fields(path)[1:]
+			got := run(append(slices.Clone(words), "help"))
+			want := run(append(slices.Clone(words), "--help"))
+			if want == "" || got != want {
+				t.Errorf("%s help printed %q, want the --help output %q", path, got, want)
+			}
+		})
+	}
+}
+
+// TestEveryCommandRejectsExtraWordWithHelp gives every command that takes no
+// words one, next to --help, so a command whose --help still hides it (a help
+// function set below the root, or a run that skips execute) fails here.
+func TestEveryCommandRejectsExtraWordWithHelp(t *testing.T) {
+	t.Parallel()
+	var paths []string
+	walkCommands(newRootCommand("dev", io.Discard, io.Discard), func(c *cobra.Command) {
+		if c.Args != nil && c.Args(c, nil) == nil && c.Args(c, []string{"cocoon-no-such-word"}) != nil {
+			paths = append(paths, c.CommandPath())
+		}
+	})
+	for _, want := range []string{"cocoon", "cocoon completion bash", "cocoon help", "cocoon lock help"} {
+		if !slices.Contains(paths, want) {
+			t.Errorf("walk did not reach %s", want)
+		}
+	}
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			var out bytes.Buffer
+			root := newRootCommand("dev", &out, io.Discard)
+			root.SetArgs(append(strings.Fields(path)[1:], "cocoon-no-such-word", "--help"))
+			if err := execute(root); !errors.Is(err, clihelpers.ErrUsage) {
+				t.Errorf("err = %v, want ErrUsage", err)
+			}
+			if out.Len() != 0 {
+				t.Errorf("printed %q, want nothing", out.String())
+			}
+		})
+	}
+}
+
 // walkCommands calls fn on c and then on every command under it.
 func walkCommands(c *cobra.Command, fn func(*cobra.Command)) {
 	fn(c)
@@ -89,7 +159,6 @@ func TestEveryFlagErrorIsLocalized(t *testing.T) {
 	walkCommands(newRootCommand("dev", io.Discard, io.Discard), func(c *cobra.Command) {
 		seen[c.CommandPath()] = true
 		c.InitDefaultHelpFlag()
-		c.InitDefaultVersionFlag()
 		if c.Flags().ShorthandLookup("Z") != nil {
 			t.Fatalf("%s defines -Z, which this test uses as an unknown flag", c.CommandPath())
 		}
@@ -183,15 +252,9 @@ func TestShouldSkipUpdateCheck_NonTTYStderr(t *testing.T) {
 // `cocoon --version` parses on the root command (cmd.Name() == "cocoon")
 // so the subcommand-name switch alone does not skip it. The flag-changed
 // branch must catch it instead.
-// `cocoon --version` parses on the root command (cmd.Name() == "cocoon")
-// so the subcommand-name switch alone does not skip it. The flag-changed
-// branch must catch it instead. InitDefaultVersionFlag mirrors what
-// cobra runs internally when Execute encounters a command with Version
-// set; ParseFlags alone would not register it.
 func TestShouldSkipUpdateCheck_VersionFlag(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "")
-	cmd := &cobra.Command{Use: "cocoon", Version: "9.9.9"}
-	cmd.InitDefaultVersionFlag()
+	cmd := newRootCommand("9.9.9", io.Discard, io.Discard)
 	if err := cmd.ParseFlags([]string{"--version"}); err != nil {
 		t.Fatalf("ParseFlags: %v", err)
 	}
@@ -205,8 +268,7 @@ func TestShouldSkipUpdateCheck_VersionFlag(t *testing.T) {
 // flag-changed branch — otherwise the notifier never fires at all.
 func TestShouldSkipUpdateCheck_RootNoVersionFlag(t *testing.T) {
 	t.Setenv("COCOON_NO_UPDATE_CHECK", "")
-	cmd := &cobra.Command{Use: "cocoon", Version: "9.9.9"}
-	cmd.InitDefaultVersionFlag()
+	cmd := newRootCommand("9.9.9", io.Discard, io.Discard)
 	if err := cmd.ParseFlags(nil); err != nil {
 		t.Fatalf("ParseFlags: %v", err)
 	}

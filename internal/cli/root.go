@@ -28,11 +28,11 @@ const updateCheckTimeout = 2 * time.Second
 // tests) are safe.
 func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 	cat := i18n.New(i18n.Detect())
+	var showVersion bool
 	root := &cobra.Command{
 		Use:           "cocoon",
 		Short:         cat.Msg("cmd_root_short"),
 		Long:          cat.Msg("cmd_root_long"),
-		Version:       version,
 		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -40,9 +40,15 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 			maybeNotifyUpdate(cmd, version, stderr)
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if showVersion {
+				return writeVersion(stdout, version)
+			}
 			return cmd.Help()
 		},
 	}
+	// Our own flag rather than cobra's Version: cobra prints the version
+	// before it checks the args, so `cocoon --version nope` would exit 0.
+	root.Flags().BoolVarP(&showVersion, "version", "v", false, cat.Msg("flag_global_version_usage", root.Name()))
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	// Every subcommand inherits this through cobra's parent lookup, so a flag
@@ -56,7 +62,6 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 		plugincli.NewCommand(stdout, stderr),
 		newVersionSubcommand(version, stdout, cat),
 	)
-	addLeafHelpAlias(root)
 	// Eagerly materialize cobra's auto-registered `completion` and `help`
 	// subtrees so ApplyI18nHelp can recurse through them. Cobra normally
 	// registers both lazily during Execute(); without these calls,
@@ -64,11 +69,14 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 	// English defaults.
 	root.InitDefaultCompletionCmd()
 	root.InitDefaultHelpCmd()
+	// After the completion subtree exists, so its shells get the alias too.
+	addLeafHelpAlias(root)
 	// Before wrapArgsAsUsage: it replaces the completion subtree's Args.
 	clihelpers.LocalizeAutoCompletion(root, cat)
 	wrapArgsAsUsage(root)
 	clihelpers.ApplyI18nHelp(root, cat)
 	clihelpers.LocalizeAutoHelpCmd(root, cat)
+	checkArgsBeforeHelp(root)
 	return root
 }
 
@@ -136,8 +144,7 @@ func shouldSkipUpdateCheck(cmd *cobra.Command, stderr io.Writer) bool {
 	case "version", "self-update", "help":
 		return true
 	}
-	// `cocoon --version` runs the root command so the switch above misses
-	// it; cobra auto-registers `version` as a flag.
+	// `cocoon --version` runs the root command, so the switch above misses it.
 	if vf := cmd.Flags().Lookup("version"); vf != nil && vf.Changed {
 		return true
 	}
@@ -150,8 +157,8 @@ func shouldSkipUpdateCheck(cmd *cobra.Command, stderr io.Writer) bool {
 	return !isatty.IsTerminal(f.Fd())
 }
 
-// newVersionSubcommand handles the positional `cocoon version` form;
-// `--version` / `-v` flag forms are wired via SetVersionTemplate.
+// newVersionSubcommand handles the positional `cocoon version` form; the
+// root's `--version` / `-v` flag prints the same through writeVersion.
 func newVersionSubcommand(version string, stdout io.Writer, cat *i18n.Catalog) *cobra.Command {
 	return &cobra.Command{
 		Use:           "version",
@@ -160,11 +167,12 @@ func newVersionSubcommand(version string, stdout io.Writer, cat *i18n.Catalog) *
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			_, err := io.WriteString(stdout, version+"\n")
-			if err != nil {
-				return err //nolint:wrapcheck // top-level write error is already descriptive
-			}
-			return nil
+			return writeVersion(stdout, version)
 		},
 	}
+}
+
+func writeVersion(stdout io.Writer, version string) error {
+	_, err := io.WriteString(stdout, version+"\n")
+	return err //nolint:wrapcheck // top-level write error is already descriptive
 }
