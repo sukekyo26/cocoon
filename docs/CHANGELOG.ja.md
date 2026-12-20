@@ -67,18 +67,27 @@ cocoon の主要な変更を記録します。フォーマットは
   `~/.cocoon/certs` の準備が、ファイルを書く所にディレクトリが、ディレクトリを
   作る所にファイルがあるときに、rename・mkdir・lstat・read の生の誤りで、ときに一部のファイルを
   書いた後で止まっていたのを修正。何も書かずに、そのパスを挙げ、消してからそのコマンドを実行する
-  よう言って止まる。`.devcontainer/.env.local` がディレクトリのとき、`cocoon init` が入力した
-  sudo パスワードを保存せずに終了コード 0 で終わることも無くなった。`cocoon gen --check` は
+  よう言って止まる。`cocoon gen` が `~/.cocoon/certs` を作るディレクトリにあなたのユーザーが
+  書き込めない・中に入れないときも、`.devcontainer/` を書いた後の生の `mkdir … permission denied`
+  の誤りでなく、何も書かずに、そのディレクトリを挙げ、ユーザーが書き込めて中に入れるようにする
+  （root の持ち物なら `sudo chown`）よう言って止まる。`.devcontainer/.env.local` がディレクトリの
+  とき、`cocoon init` が入力した sudo パスワードを保存せずに終了コード 0 で終わることも
+  無くなった。`cocoon gen --check` は
   今までどおりホストの `[home_files]` のパスと `~/.cocoon/certs` を見ない。
 - `cocoon gen` が、`.devcontainer/` を書いた後で、`[home_files]` に書いた `~/.ssh` のような
   ディレクトリを `rm -rf` で消せと言っていたのと、項の途中にディレクトリでない物があると
-  （`.gitconfig/x` に対してファイルの `~/.gitconfig`）、`.devcontainer/` を書いた後で生の
-  `lstat … not a directory` の誤りで止まっていたのを修正。何も書く前に止まり、
-  `home_files.files.0` のように項を挙げる。ディレクトリなら、項は 1 つのファイルで、
-  ディレクトリの共有には `[[mounts]]` を使うことと、Docker が作った空のディレクトリのとき
-  だけ `rmdir` で消すことを言う。途中の物なら、そこをディレクトリにする（シンボリックリンク
-  ならリンク先を直す）か、項を直すよう言う。`cocoon gen --check` は今までどおり
-  ホストの `[home_files]` のパスを見ない。
+  （`.gitconfig/x` に対してファイルの `~/.gitconfig`）`.devcontainer/` を書いた後で生の
+  `lstat … not a directory` の誤りで、項の途中のディレクトリにあなたのユーザーが書き込めない・
+  中に入れないと（`.config/gh/hosts.yml` に対して root の持ち物の `~/.config`）生の `mkdir`・
+  `open`・`lstat … permission denied` の誤りで止まっていたのを修正。`.devcontainer/` を書く前に
+  止まり、`home_files.files.0` のように項を挙げる。ディレクトリとディレクトリでない物では
+  何も書かず、権限のときは `~/.cocoon/certs` と前の項のために作った空のファイルは作った後の
+  ことがある。ディレクトリなら、項は 1 つのファイルで、ディレクトリの共有には `[[mounts]]` を
+  使うことと、Docker が作った空のディレクトリのときだけ `rmdir` で消すことを言う。途中の物
+  なら、そこをディレクトリにする（シンボリックリンクならリンク先を直す）か、項を直すよう言う。
+  書き込めない・入れないディレクトリなら、それ（シンボリックリンクならリンク先）を挙げ、
+  ユーザーが書き込めて中に入れるようにする（root の持ち物なら `sudo chown`）か、項を直すよう
+  言う。`cocoon gen --check` は今までどおりホストの `[home_files]` のパスを見ない。
 - `.cocoon` がディレクトリでなくファイルのとき、`cocoon init`・`cocoon gen`・`cocoon lock`・
   `cocoon plugin` の各コマンドが `.cocoon` の権限を直すよう言っていたのを修正。`.cocoon` が
   ディレクトリでないことを言い、消すか名前を変えるよう言う。
