@@ -17,13 +17,14 @@ modifying a plugin, except
 ## What a plugin is
 
 A plugin is a self-contained installer that the dockerfile generator
-folds into the build. It has one required file — `plugin.toml`,
-which describes the plugin — and up to two optional shell scripts:
+folds into the build. It has a `plugin.toml`, which describes the plugin
+and declares one or more install methods, and shell scripts:
 
-- `install.<name>.sh` runs during `docker build` to install the tool. It
-  may run as root or as the unprivileged user depending on
+- `install.<name>.sh`, one for each method `plugin.toml` declares, runs
+  during `docker build` to install the tool (the build runs the one method
+  chosen). It may run as root or as the unprivileged user depending on
   `[install].requires_root`.
-- `install_user.sh` runs **always** as the unprivileged user
+- `install_user.sh` (optional) runs **always** as the unprivileged user
   after `install.<name>.sh`. It exists to handle the small set of cases
   where root-owned install needs to be paired with user-owned
   configuration (see "`install.<name>.sh` vs `install_user.sh`" below).
@@ -230,8 +231,7 @@ write the user's shell setup there.
 | miniconda (hypothetical)     | extracts `/opt/conda` (root)                               | `conda init bash` writes a multi-line block into `$RC_FILE` (user); lines a tool writes itself do not go through `cocoon_rc_add` |
 
 If there is no rc edit and no user-owned config to write, you don't
-need `install_user.sh`. The current catalog reflects this: starship
-is the only plugin that uses it.
+need `install_user.sh`, and most plugins in the catalog have none.
 
 ## Multiple install methods (`[install.methods]`)
 
@@ -559,15 +559,13 @@ Use these embedded plugins as templates when writing your own:
 - **`proto`** — `installer` method; minimal install script because
   the upstream installer does the work, but with a `$PIN`-respecting
   version selection.
-- **`starship`** — `binary` method and the only plugin in the catalog
-  with `install_user.sh`. Read both files together to understand the
-  root → user split.
+- **`starship`** — `binary` method, with `install_user.sh` too. Read
+  both files together to understand the root → user split.
 - **`lazygit`** — `binary` method, no `[install.env]`. Smallest
   versioned plugin in the catalog.
-- **`copilot-cli`** — the only catalog plugin shipping two methods
-  (`installer` + `binary`). Read both `install.installer.sh` and
-  `install.binary.sh` to see the multi-method `$COCOON_INSTALL_METHOD`
-  fail-fast pattern in action.
+- **`copilot-cli`** — two methods (`installer` + `binary`). Read both
+  `install.installer.sh` and `install.binary.sh` to see the multi-method
+  `$COCOON_INSTALL_METHOD` fail-fast pattern in action.
 - **`android-sdk`** — `archive` method that downloads a ZIP and then
   drives a follow-up installer (`sdkmanager`) inside the same RUN.
   Reference for `[install.extra_versions]`: `api_level` and

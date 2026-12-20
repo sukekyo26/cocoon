@@ -47,7 +47,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   flag without its value or with a value of the wrong type, the wrong number of
   arguments, or an unknown subcommand. Every command now exits with 2 on these, as
   `cocoon plugin` already did.
-- Fix `cocoon init` exiting with code 2 when you cancel a prompt (Ctrl-C or Esc). It
+- Fix `cocoon init` exiting with code 2 when you cancel a prompt (Ctrl-C). It
   now exits with 130, as `cocoon plugin scaffold` does, and both say so in your
   language.
 - Fix the error for the wrong number of arguments being in English whatever the
