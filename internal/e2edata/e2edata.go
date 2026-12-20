@@ -1,5 +1,5 @@
 // Package e2edata reads the e2e data that Go tests share with
-// e2e/docker-roundtrip.sh and plugin-e2e.yml.
+// e2e/docker-roundtrip.sh, e2e/plugin-e2e-detect.sh and plugin-e2e.yml.
 package e2edata
 
 import (

@@ -13,7 +13,8 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-// The e2e data files shared with docker-roundtrip.sh / plugin-e2e.yml.
+// The e2e data files shared with docker-roundtrip.sh, plugin-e2e-detect.sh
+// and plugin-e2e.yml.
 // Relative to this package dir (the go test cwd) the repo root is two
 // levels up.
 const (
@@ -40,11 +41,11 @@ func catalogIDs(t *testing.T) map[string]bool {
 }
 
 // e2eExcludeLists are the shared exclude files: arm64-exclude.txt drops
-// arm64-unsafe plugins from arm64 e2e (plugin-e2e.yml's arm64 matrix and
+// arm64-unsafe plugins from arm64 e2e (plugin-e2e-detect.sh's arm64 matrix and
 // docker-roundtrip.sh arm64-full); arm64-pin-only.txt drops the arm64 latest
 // run of plugins whose latest does not install on arm64;
-// plugin-e2e-exclude.txt drops too-heavy plugins from plugin-e2e.yml's
-// automatic runs.
+// plugin-e2e-exclude.txt drops too-heavy plugins from the automatic runs
+// plugin-e2e-detect.sh picks.
 var e2eExcludeLists = []string{arm64ExcludePath, arm64PinOnlyPath, pluginE2EExcludePath}
 
 // TestE2EExcludeIDsExist guards that every id in each exclude file is a real
