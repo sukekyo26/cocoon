@@ -27,7 +27,8 @@ import (
 // with one target (checkMountOverlaps), a mount inside a file, a [home_files]
 // entry, the Docker socket or a file of the image (checkUnderFiles), a
 // [home_files] entry inside ~/.cocoon in any letter case, and two that meet
-// only in other letter case (checkHomeFileCase).
+// only in other letter case (checkHomeFileCase), and a [[container.skel]]
+// target at or below a bind mount (checkSkelHidden).
 // A [volumes] value at a plugin volume is left to the volume merge, whose
 // errors (a plugin volume at a reserved place, two volumes with one key or
 // Docker name; planVolumes) it returns too. exceptions lists where a rule does
@@ -42,6 +43,7 @@ func CheckMounts(ctx *generate.WorkspaceContext) error {
 	errs = append(errs, checkMountOverlaps(entries)...)
 	errs = append(errs, checkUnderFiles(entries, files, home)...)
 	errs = append(errs, checkHomeFileCase(entries, home)...)
+	errs = append(errs, checkSkelHidden(ctx, entries, home)...)
 	// Generate warns about merged volumes; a nil sink keeps gen from warning twice.
 	_, volErrs := planVolumes(ctx, pluginVols, entries, nil)
 	errs = append(errs, volErrs...)
@@ -205,12 +207,12 @@ func fieldError(loc []string, code string, args ...any) *config.FieldError {
 	return &config.FieldError{Loc: loc, Code: code, Args: args}
 }
 
-// checkImageFiles finds image files a mount hides or cannot sit on: a
-// [[container.skel]] file at or below a bind is an error, a bind below a skel
-// directory is one when the build context holds that file in the skel source,
-// a mount inside a file the source puts and a volume at one are errors, and the
-// shell's rc file at or below a bind is a warning. A skel file in a named volume that is
-// not refreshed from the image is a warning (checkSkelVolume).
+// checkImageFiles finds image files a mount cannot sit on, by what the skel
+// sources in the build context hold: a bind below a skel directory is an error
+// when the source holds that path, a mount inside a file the source puts and a
+// volume at one are errors, and the shell's rc file at or below a bind is a
+// warning. A skel file in a named volume that is not refreshed from the image
+// is a warning (checkSkelVolume).
 func checkImageFiles(
 	ctx *generate.WorkspaceContext, entries []mountEntry, synced map[string]struct{}, warnings *warn.Sink,
 ) ([]config.FieldError, error) {
@@ -250,24 +252,16 @@ func checkImageFiles(
 	return errs, nil
 }
 
-// checkSkelEntry returns the errors for skel entry i against the bind mounts:
-// a bind at or above the target hides it; one below it overlaps a path the
-// source holds, or sits inside a file the entry puts.
+// checkSkelEntry returns the errors for skel entry i against the bind mounts
+// below its target: one overlaps a path the source holds, or sits inside a file
+// the entry puts. A bind at or above the target is CheckMounts' (checkSkelHidden).
 func checkSkelEntry(
 	ctx *generate.WorkspaceContext, home string, i int, s config.SkelEntry, binds []mountEntry,
 ) ([]config.FieldError, error) {
 	target := path.Clean(home + "/" + s.Target)
 	var errs []config.FieldError
 	for _, b := range binds {
-		if under(target, b.target) {
-			code := "err_mount_skel_hidden"
-			if target == home+"/.npmrc" {
-				code = "err_mount_skel_hidden_npmrc"
-			}
-			loc := []string{"container", "skel", strconv.Itoa(i), "target"}
-			return append(errs, *fieldError(loc, code, "~"+strings.TrimPrefix(target, home), b.key(), b.target)), nil
-		}
-		if !under(b.target, target) || ctx.BuildContextDir == "" {
+		if b.target == target || !under(b.target, target) || ctx.BuildContextDir == "" {
 			continue
 		}
 		rel := strings.TrimPrefix(b.target, target+"/")
@@ -285,6 +279,29 @@ func checkSkelEntry(
 		}
 	}
 	return errs, nil
+}
+
+// checkSkelHidden refuses a [[container.skel]] target at or below a bind mount
+// (the workspace, [[mounts]], [home_files]), which always hides it, whatever
+// the source is: one error per entry, naming the first such bind.
+func checkSkelHidden(ctx *generate.WorkspaceContext, entries []mountEntry, home string) []config.FieldError {
+	var errs []config.FieldError
+	for i, s := range ctx.SkelEntries() {
+		target := path.Clean(home + "/" + s.Target)
+		for _, b := range entries {
+			if !b.hidesImageFiles() || !under(target, b.target) {
+				continue
+			}
+			code := "err_mount_skel_hidden"
+			if target == home+"/.npmrc" {
+				code = "err_mount_skel_hidden_npmrc"
+			}
+			loc := []string{"container", "skel", strconv.Itoa(i), "target"}
+			errs = append(errs, *fieldError(loc, code, "~"+strings.TrimPrefix(target, home), b.key(), b.target))
+			break
+		}
+	}
+	return errs
 }
 
 // checkSkelFileVolumes refuses a volume at or inside a file skel entry i puts:
