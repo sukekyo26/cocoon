@@ -223,6 +223,20 @@ func TestClassify(t *testing.T) {
 			_, err := os.OpenFile(p, os.O_WRONLY, 0)
 			return p, fsx.OpOverwrite, err
 		}, kind: fsx.KindUnwritable},
+		{name: "link on the way to a closed directory, read", perm: true, run: func(f *fx) (string, fsx.Op, error) {
+			p := closedThroughLink(f)
+			_, err := os.ReadFile(p)
+			return p, fsx.OpRead, err
+		}, kind: fsx.KindUnsearchable, at: "c"},
+		{name: "link on the way to a closed directory, create", perm: true, run: func(f *fx) (string, fsx.Op, error) {
+			p := closedThroughLink(f)
+			return p, fsx.OpCreate, os.WriteFile(p, []byte("x"), 0o600)
+		}, kind: fsx.KindUnsearchable, at: "c"},
+		{name: "link on the way to a closed directory, overwrite", perm: true, run: func(f *fx) (string, fsx.Op, error) {
+			p := closedThroughLink(f)
+			_, err := os.OpenFile(p, os.O_WRONLY, 0)
+			return p, fsx.OpOverwrite, err
+		}, kind: fsx.KindUnsearchable, at: "c"},
 		{name: "directory read as a file", run: func(f *fx) (string, fsx.Op, error) {
 			p := f.dir("d")
 			_, err := os.ReadFile(p)
@@ -268,6 +282,15 @@ func TestClassify(t *testing.T) {
 			}
 		})
 	}
+}
+
+// closedThroughLink makes l, a link to the directory c your user cannot enter,
+// and returns l/x: the lookup goes into c past the link.
+func closedThroughLink(f *fx) string {
+	f.t.Helper()
+	f.closed("c", 0)
+	f.link("c", "l")
+	return f.p("l", "x")
 }
 
 func TestClassifyKeepsErrnoForOther(t *testing.T) {

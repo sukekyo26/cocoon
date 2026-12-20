@@ -354,7 +354,7 @@ func walkLoop(path string) (at, link string) {
 // user cannot enter, also past a link; else, by op, path cannot be read, its
 // directory cannot be written to, or path cannot be written.
 func walkPermission(path string, op Op) (Kind, string) {
-	if dir, ok := firstUnsearchable(path, maxLinks); ok {
+	if dir, ok := firstUnsearchable(path, maxLinks, false); ok {
 		return KindUnsearchable, dir
 	}
 	switch op {
@@ -376,10 +376,12 @@ const maxLinks = 40
 
 // firstUnsearchable returns the first directory from the top that your user
 // cannot enter on the way to path: a directory above path, or one on the way
-// to the target of a link above path or at path itself.
-func firstUnsearchable(path string, links int) (string, bool) {
+// to the target of a link above path or at path itself. through also asks for
+// path itself, as the lookup goes on past it (a link's target on the way).
+func firstUnsearchable(path string, links int, through bool) (string, bool) {
 	all := prefixes(path)
 	for i, p := range all {
+		on := through || i < len(all)-1 // the lookup goes on past p
 		info, err := os.Lstat(p)
 		if err != nil {
 			return "", false
@@ -392,12 +394,12 @@ func firstUnsearchable(path string, links int) (string, bool) {
 			if !filepath.IsAbs(target) {
 				target = filepath.Join(filepath.Dir(p), target)
 			}
-			if dir, ok := firstUnsearchable(target, links-1); ok {
+			if dir, ok := firstUnsearchable(target, links-1, on); ok {
 				return dir, true
 			}
 			continue
 		}
-		if i < len(all)-1 && syscall.Access(p, accessX) != nil {
+		if on && syscall.Access(p, accessX) != nil {
 			return p, true
 		}
 	}
