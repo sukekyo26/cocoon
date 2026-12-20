@@ -142,6 +142,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   beside it. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock`,
   `cocoon lock --check` and the `cocoon plugin` commands now stop at your home directory,
   as they do without the `/`.
+- Fix `cocoon gen`, `cocoon gen --check`, `cocoon lock` and `cocoon lock --check` saying
+  `INFO: plugin <id> overridden by project` (or `user`) for a plugin of your own whose id
+  no lower layer has. They now say it only when the plugin replaces one of the same id below
+  it: a built-in plugin, or, for a project plugin, a user plugin. The note that a user plugin
+  can make `cocoon.lock` differ by machine no longer calls a plugin of your own an override
+  either.
 
 ## [0.21.1] - 2026-12-18
 

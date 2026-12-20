@@ -598,13 +598,63 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 		}
 		got = append(got, fmt.Sprintf("%v overridden by %v", w.Args[0], w.Args[1]))
 	}
+	// delta is only in the user layer: a new plugin, not an override.
 	want := []string{
 		"alpha overridden by project",
 		"bravo overridden by user",
-		"delta overridden by user",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("LogOverrides = %v, want %v", got, want)
+	}
+}
+
+// TestLogOverrides_NeedsSameIDBelow pins that an id is named only when a lower
+// layer has a plugin of that id (its plugin.toml), and then by the winning layer.
+func TestLogOverrides_NeedsSameIDBelow(t *testing.T) {
+	t.Parallel()
+	const builtin, mine = "alpha", "mytool" // alpha is in makeEmbedded; mytool is not
+	cases := []struct {
+		name          string
+		id            string
+		project, user bool
+		userNoTOML    bool // the user layer has <id>/ without plugin.toml
+		want          []string
+	}{
+		{name: "embedded only", id: builtin, want: []string{}},
+		{name: "project only", id: mine, project: true, want: []string{}},
+		{name: "user only", id: mine, user: true, want: []string{}},
+		{name: "project over embedded", id: builtin, project: true, want: []string{"alpha project"}},
+		{name: "user over embedded", id: builtin, user: true, want: []string{"alpha user"}},
+		{name: "project over user", id: mine, project: true, user: true, want: []string{"mytool project"}},
+		{name: "project over user over embedded", id: builtin, project: true, user: true, want: []string{"alpha project"}},
+		{name: "project over a user dir without plugin.toml", id: mine, project: true, userNoTOML: true, want: []string{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			projectDir, userDir := "", ""
+			if tc.project {
+				projectDir = t.TempDir()
+				writePluginDir(t, projectDir, tc.id, map[string]string{"plugin.toml": "# project\n"})
+			}
+			if tc.user || tc.userNoTOML {
+				userDir = t.TempDir()
+				name := "plugin.toml"
+				if tc.userNoTOML {
+					name = "install.sh"
+				}
+				writePluginDir(t, userDir, tc.id, map[string]string{name: "# user\n"})
+			}
+			sink := warn.New()
+			newLayered(t, makeEmbedded(), userDir, projectDir).LogOverrides(sink)
+			got := make([]string, 0, len(sink.All()))
+			for _, w := range sink.All() {
+				got = append(got, fmt.Sprintf("%v %v", w.Args[0], w.Args[1]))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("LogOverrides = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

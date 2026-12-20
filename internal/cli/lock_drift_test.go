@@ -325,11 +325,13 @@ func TestLockDrift_InSyncLockBakesLockedVersion(t *testing.T) {
 
 // TestLockDrift_GenPrintsLoaderNoticesBeforeStopping pins that gen, like
 // lock --check, prints the loader's notices (a plugin overridden by the project
-// layer explains why the lock no longer matches) before it stops.
+// layer explains why the lock no longer matches) before it stops, and that a
+// project plugin no lower layer has (demo, nosrc, ...) is not called an override.
 //
 //nolint:paralleltest // t.Setenv/t.Chdir.
 func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
 	proj := seedDriftProject(t, `"novc"`, "")
+	writeDriftFile(t, filepath.Join(proj, "home", ".cocoon", "plugins", "novc", "plugin.toml"), driftNotVersionCapableTOML)
 	if err := lockfile.Save(filepath.Join(proj, "cocoon.lock"), driftLock(driftEntry("novc", "=1.0.0", "1.0.0"))); err != nil {
 		t.Fatal(err)
 	}
@@ -339,8 +341,12 @@ func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
 		if !errors.Is(err, clihelpers.ErrUsage) {
 			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
 		}
-		if out := stdout.String() + stderr.String(); !strings.Contains(out, "plugin novc overridden by project") {
+		out := stdout.String() + stderr.String()
+		if !strings.Contains(out, "plugin novc overridden by project") {
 			t.Errorf("%v: output lacks the override notice:\n%s", args, out)
+		}
+		if n := strings.Count(out, "overridden by"); n != 1 {
+			t.Errorf("%v: %d override notices, want only novc's:\n%s", args, n, out)
 		}
 	}
 }
@@ -359,7 +365,7 @@ func TestLockDrift_UserOverrideNamed(t *testing.T) {
 	writeDriftFile(t, filepath.Join(userDir, "install.binary.sh"), "#!/usr/bin/env bash\necho uo\n")
 	projectDir := filepath.Join(proj, ".cocoon", "plugins", "uo")
 	hint := `plugin "uo" is loaded from ` + userDir + " (the user layer, not committed)"
-	moveTo := "move the override to " + projectDir
+	moveTo := "move the directory to " + projectDir
 	lockPath := filepath.Join(proj, "cocoon.lock")
 	if err := lockfile.Save(lockPath, driftLock(driftEntry("uo", "latest", "1.0.0"))); err != nil {
 		t.Fatal(err)
