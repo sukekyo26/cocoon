@@ -195,9 +195,9 @@ type Difference struct {
 // WriteArtifacts would change, in the order it writes, then the scripts it
 // deletes. It writes nothing and follows no symlink at an artifact's path. It
 // fails as WriteArtifacts does, with the same error, where WriteArtifacts
-// cannot write arts or others (checkTargets). others are compared with nothing.
+// cannot write arts or others (CheckTargets). others are compared with nothing.
 func CheckArtifacts(arts []Artifact, outDir string, others ...string) ([]Difference, error) {
-	if err := checkTargets(arts, outDir, others); err != nil {
+	if err := CheckTargets(arts, outDir, others); err != nil {
 		return nil, err
 	}
 	var diffs []Difference
@@ -259,9 +259,9 @@ func artifactMode(a Artifact) fs.FileMode {
 // returns their paths. Each artifact uses its own Mode (defaulting to 0o644
 // when unset). others are the paths, relative to outDir, of the other files
 // the caller writes there after arts; they are checked as arts are, and not
-// written. It writes nothing when checkTargets fails.
+// written. It writes nothing when CheckTargets fails.
 func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed []string, err error) {
-	if err := checkTargets(arts, outDir, others); err != nil {
+	if err := CheckTargets(arts, outDir, others); err != nil {
 		return nil, err
 	}
 	for _, a := range arts {
@@ -276,18 +276,20 @@ func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed [
 	return removeStaleScripts(arts, outDir)
 }
 
-// GenCommand is the command named in the errors of checkTargets.
+// GenCommand is the command named in the errors of CheckTargets.
 const GenCommand = "cocoon gen"
 
-// checkTargets fails where arts or others cannot be written: a directory at
+// CheckTargets fails where arts or others cannot be written: a directory at
 // one's path, or something other than a directory (a file, or a symlink to one
 // or to nothing) at the nearest path above it that exists, outDir and
 // .devcontainer included. The artifacts outside the plugin scripts directory
 // go first: they always include one in .devcontainer, which then fails before
 // checkScriptDirs would lstat a path under a file. others are checked through
 // a symlink: the caller reads and appends to them where they are, while an
-// artifact's rename replaces the symlink itself.
-func checkTargets(arts []Artifact, outDir string, others []string) error {
+// artifact's rename replaces the symlink itself. WriteArtifacts and
+// CheckArtifacts call it first; a caller that writes elsewhere before
+// WriteArtifacts calls it before that too.
+func CheckTargets(arts []Artifact, outDir string, others []string) error {
 	for _, a := range arts {
 		if a.IsPluginScript() {
 			continue

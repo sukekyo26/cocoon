@@ -364,7 +364,8 @@ func TestGenCheck_SymlinkedPluginsDirFails(t *testing.T) {
 // TestGen_BlockedTargetFailsAsCheck pins that where gen cannot write — a
 // directory at an artifact or at the password-sudo .gitignore, a file at
 // .devcontainer — cocoon gen and --check fail (exit code 1) with the same
-// error that says to remove it, and gen writes nothing.
+// error that says to remove it, and gen writes nothing, on the host neither:
+// not ~/.cocoon/certs nor the [home_files] file it would otherwise make.
 //
 //nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
 func TestGen_BlockedTargetFailsAsCheck(t *testing.T) {
@@ -385,6 +386,8 @@ func TestGen_BlockedTargetFailsAsCheck(t *testing.T) {
 			} else {
 				mustDo(t, os.MkdirAll(filepath.Join(p, "sub"), 0o755))
 			}
+			mustDo(t, os.Remove(filepath.Join(work, "home", ".gitconfig")))
+			mustDo(t, os.RemoveAll(filepath.Join(work, "home", ".cocoon")))
 			before := snapshot(t, work)
 			_, _, genErr := runGenArgs(t)
 			_, _, checkErr := runGenArgs(t, "--check")

@@ -73,19 +73,28 @@ adheres to [Semantic Versioning](https://semver.org/).
   `~/.cocoon/certs`, stopping with a raw rename, mkdir, lstat or read error, at times after
   writing some files, when a directory is where they write a file or a file is where they
   make a directory. They now write nothing, name the path and say to remove it and run the
-  command again. `cocoon init` no longer ends with exit code 0 without saving the sudo
-  password you typed when `.devcontainer/.env.local` is a directory. `cocoon gen --check`
+  command again. When your user cannot write to or enter the directory where `cocoon gen`
+  makes `~/.cocoon/certs`, it now writes nothing either, names that directory and says to
+  let your user write to and enter it, with `sudo chown` if root owns it, instead of a raw
+  `mkdir … permission denied` error after writing `.devcontainer/`. `cocoon init` no longer
+  ends with exit code 0 without saving the sudo password you typed when
+  `.devcontainer/.env.local` is a directory. `cocoon gen --check`
   still does not look at the host's `[home_files]` paths or `~/.cocoon/certs`.
 - Fix `cocoon gen` writing `.devcontainer/`, then telling you to remove a directory that
   `[home_files]` lists, such as `~/.ssh`, with `rm -rf`, and stopping with a raw
   `lstat … not a directory` error after writing `.devcontainer/` when something other than
-  a directory is on the way to an entry (a file `~/.gitconfig` for `.gitconfig/x`). It now
-  stops before writing anything and names the entry, as `home_files.files.0`. For a
-  directory, it says that an entry is a single file and that `[[mounts]]` shares a
-  directory, and to delete it with `rmdir` only when it is an empty directory Docker made.
-  For the path on the way, it says to make it a directory (or fix where its symbolic link
-  points) or to fix the entry. `cocoon gen --check` still does not look at the host's
-  `[home_files]` paths.
+  a directory is on the way to an entry (a file `~/.gitconfig` for `.gitconfig/x`), or with
+  a raw `mkdir`, `open` or `lstat … permission denied` error when your user cannot write to
+  or enter a directory on the way (a `~/.config` that root owns, for `.config/gh/hosts.yml`).
+  It now stops before writing `.devcontainer/` and names the entry, as `home_files.files.0`.
+  In the first two cases it writes nothing at all; for permission, `~/.cocoon/certs` and the
+  empty files it made for the entries before that one may already be there. For a directory,
+  it says that an entry is a single file and that `[[mounts]]` shares a directory, and to
+  delete it with `rmdir` only when it is an empty directory Docker made. For the path on the
+  way, it says to make it a directory (or fix where its symbolic link points) or to fix the
+  entry. For a directory your user cannot write to or enter, it names it and says to let
+  your user write to and enter it, with `sudo chown` if root owns it, or to fix the entry.
+  `cocoon gen --check` still does not look at the host's `[home_files]` paths.
 - Fix `cocoon init`, `cocoon gen`, `cocoon lock` and the `cocoon plugin` commands saying
   to fix the permissions of `.cocoon` when `.cocoon` is a file, not a directory. They now
   name it, say that it is not a directory, and say to remove or rename it.
