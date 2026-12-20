@@ -39,6 +39,7 @@ var kindRows = map[string][]string{
 	"rc":            {"rc", "rczsh", "rcfish"},
 	"skel_default":  {"skeldefbashrc", "imgfile", "logout"},
 	"skel_target":   {"skelf", "skeld"},
+	"skel_file":     {"skdf"},
 }
 
 // TestMountPlacesCoverBody ties the mount place cells to the places and kinds
