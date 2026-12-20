@@ -171,6 +171,11 @@ func TestRunFlagErrorsInBothLanguages(t *testing.T) {
 			"`cocoon lock` に -x というフラグはありません（-xh の先頭。- 1 本の後ろは 1 文字ずつのフラグです。長い名前は --名前 と書きます。一覧は `cocoon lock --help`）",
 		},
 		{
+			[]string{"lock", "-c=true"},
+			"unknown flag -c for `cocoon lock` (see `cocoon lock --help`)",
+			"`cocoon lock` に -c というフラグはありません（一覧は `cocoon lock --help`）",
+		},
+		{
 			[]string{"lock", "-check"},
 			"unknown flag -c in -check for `cocoon lock` (after one dash, each letter is a flag of its own; write a long flag with two dashes, as --name; see `cocoon lock --help`)",
 			"`cocoon lock` に -c というフラグはありません（-check の先頭。- 1 本の後ろは 1 文字ずつのフラグです。長い名前は --名前 と書きます。一覧は `cocoon lock --help`）",

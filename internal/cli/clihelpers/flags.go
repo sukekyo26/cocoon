@@ -39,13 +39,14 @@ func FlagError(cmd *cobra.Command, err error) error {
 
 // unknownFlagErr names an unknown flag as typed. pflag keeps only the
 // shorthands from the unknown letter on (-help stops at e and keeps "elp"), so
-// a longer rest is shown with a hint that one dash takes one-letter flags.
+// a longer rest is shown with a hint that one dash takes one-letter flags,
+// unless it is the letter's own value (-c=true).
 func unknownFlagErr(path string, err *pflag.NotExistError) error {
 	rest := err.GetSpecifiedShortnames()
 	switch {
 	case rest == "":
 		return UsageErr("err_cli_flag_unknown", path, "--"+err.GetSpecifiedName())
-	case len(rest) > 1:
+	case len(rest) > 1 && rest[1] != '=':
 		return UsageErr("err_cli_flag_unknown_in_group", path, "-"+err.GetSpecifiedName(), "-"+rest)
 	default:
 		return UsageErr("err_cli_flag_unknown", path, "-"+err.GetSpecifiedName())
