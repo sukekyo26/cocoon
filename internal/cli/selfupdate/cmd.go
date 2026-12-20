@@ -142,7 +142,9 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 
 	tmp, err := os.MkdirTemp("", "cocoon-update-")
 	if err != nil {
-		return clihelpers.FailureWrap(fsx.Classify(os.TempDir(), fsx.OpCreate, err), "err_selfupdate_mktemp")
+		// A name inside TMPDIR, so that the error names TMPDIR, not its parent.
+		at := filepath.Join(os.TempDir(), "cocoon-update-")
+		return clihelpers.FailureWrap(fsx.Classify(at, fsx.OpCreate, err), "err_selfupdate_mktemp")
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 
@@ -183,7 +185,9 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 			return clihelpers.FailureWrap(err, "err_selfupdate_replace_perm",
 				clihelpers.L("err_selfupdate_dir_hint", selfPath, selfPath), selfPath)
 		}
-		return clihelpers.FailureWrap(fsx.Describe(fsx.Classify(selfPath, fsx.OpOverwrite, err), binaryDescription), "")
+		// The failure may be on the download's side (EXDEV, its temporary file),
+		// so the raw cause goes along rather than a sentence about selfPath.
+		return clihelpers.FailureWrap(err, "err_selfupdate_replace", selfPath)
 	}
 
 	log.Success(cat.Msg("selfupdate_updated", latest, selfPath))
