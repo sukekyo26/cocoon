@@ -12,7 +12,9 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/fsx/fsxtest"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -1262,6 +1264,24 @@ func TestRunInit_SkelBlockedWritesNothing(t *testing.T) {
 // symlink, or a file at .devcontainer — init fails naming the path and saying
 // to remove it, before writing cocoon.toml. The password prompt reads only
 // from a terminal, so the answers are replaced.
+// TestCheckSudoSeedTargets_BothWrongNamesGitignore pins that, when the
+// .gitignore and the secret file are both wrong, init always names the
+// .gitignore, so the message does not change from run to run.
+func TestCheckSudoSeedTargets_BothWrongNamesGitignore(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeFileT(t, filepath.Join(root, ".devcontainer", ".gitignore", "sub"), "x")
+	writeFileT(t, filepath.Join(root, ".devcontainer", generate.SudoPasswordSecretFile, "sub"), "x")
+	ans := initAnswers{Sudo: config.SudoModePassword, SudoPassword: "pw"}
+	want := filepath.Join(root, ".devcontainer", ".gitignore")
+	for range 100 {
+		var pe *fsx.PathError
+		if err := checkSudoSeedTargets(root, ans); !errors.As(err, &pe) || pe.Role != fsx.RoleGitignore || pe.Path != want {
+			t.Fatalf("err = %v, want a PathError naming %s as the .gitignore", err, want)
+		}
+	}
+}
+
 func TestRunInit_SudoSeedBlockedWritesNothing(t *testing.T) {
 	orig := collectAnswersFn
 	t.Cleanup(func() { collectAnswersFn = orig })

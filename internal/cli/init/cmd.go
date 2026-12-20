@@ -248,13 +248,17 @@ func checkSudoSeedTargets(root string, ans initAnswers) error {
 		return nil
 	}
 	devDir := filepath.Join(root, ".devcontainer")
-	roles := map[string]fsx.Role{".gitignore": fsx.RoleGitignore, generate.SudoPasswordSecretFile: fsx.RoleSudoSecret}
-	for name, role := range roles {
-		err := fsx.Check(filepath.Join(devDir, name), fsx.Target{
+	// The order is fixed so that, when both are wrong, init names the same one.
+	seeds := []struct {
+		name string
+		role fsx.Role
+	}{{".gitignore", fsx.RoleGitignore}, {generate.SudoPasswordSecretFile, fsx.RoleSudoSecret}}
+	for _, s := range seeds {
+		err := fsx.Check(filepath.Join(devDir, s.name), fsx.Target{
 			Want: fsx.WantFile, There: fsx.ThereOverwrite, Missing: fsx.MissingCreate,
 		})
 		if err != nil {
-			return clihelpers.TargetErr(err, role, initCommand)
+			return clihelpers.TargetErr(err, s.role, initCommand)
 		}
 	}
 	return nil
