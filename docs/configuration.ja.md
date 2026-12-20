@@ -829,7 +829,7 @@ files = [".gitconfig", ".claude.json"]
 
 **ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次の 2 つが、前もって空のファイルを作ります (mode `0600`):
 
-- `cocoon gen` 自体が `~/<rel>` を idempotent に touch する (既存ファイルは触らず、シンボリックリンクは尊重する。そこにディレクトリが、途中のディレクトリの所にファイルがあると、何も書く前に止まり、消すパスを挙げる)。
+- `cocoon gen` 自体が `~/<rel>` を idempotent に touch する (既存ファイルは触らず、シンボリックリンクは尊重する)。そこにディレクトリがあると、何も書く前に止まる。項は 1 つのファイルなので、ディレクトリは [`[[mounts]]`](#mounts) で共有し、ディレクトリを `rmdir` で消すのは Docker が作った空のディレクトリのときだけにする (下を参照)。途中のディレクトリの所にディレクトリでない物があるとき（`.config/gh/hosts.yml` に対してファイルの `~/.config`）も止まるので、そこをディレクトリにする（シンボリックリンクならリンク先を直す）か、項を直す。
 - 生成された `devcontainer.json` の `initializeCommand` で同等の touch を実行するので、VS Code「Reopen in Container」利用時は `cocoon gen` を別途実行する必要はありません。
 
 どちらも通らないとき（cocoon を入れずに、clone したリポジトリで `./.devcontainer/manage.sh up` を実行するなど）は、誤りに出たファイルを自分で作ってください: `touch ~/.gitconfig`。`.config/gh/hosts.yml` のような項は、先に `mkdir -p ~/.config/gh` を実行します。cocoon 0.20.2 以前では、そこに空の**ディレクトリ**を Docker が作っていました。ひとりでには直らないので、空であることを確かめて `rmdir` で消し（root の持ち物なら `sudo` を使う）、ファイルを作ってください。

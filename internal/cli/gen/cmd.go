@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -291,14 +292,31 @@ func checkHostTargets(ctx *generate.WorkspaceContext) error {
 			return err
 		}
 	}
-	for _, rel := range files {
+	for i, rel := range files {
+		path := filepath.Join(home, rel)
 		// ensureHomeFiles leaves a symlink as it is, so one to a directory is fine.
-		err := clihelpers.TargetErr(fsx.CheckFileTarget(filepath.Join(home, rel), false), generatecli.GenCommand)
-		if err != nil {
+		if err := homeFileTargetErr(ctx, i, path, fsx.CheckFileTarget(path, false)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// homeFileTargetErr turns a *fsx.TargetError at path, the host file of
+// [home_files] entry i, into an error on that entry. The path is the user's,
+// not cocoon's, so unlike clihelpers.TargetErr it does not say to remove it.
+// Any other error goes through TargetErr; nil stays nil.
+func homeFileTargetErr(ctx *generate.WorkspaceContext, i int, path string, err error) error {
+	var te *fsx.TargetError
+	if !errors.As(err, &te) {
+		return clihelpers.TargetErr(err, generatecli.GenCommand)
+	}
+	loc := []string{"home_files", "files", strconv.Itoa(i)}
+	fe := config.FieldError{Loc: loc, Code: "err_home_file_is_dir", Args: []any{path}}
+	if te.NotDir {
+		fe = config.FieldError{Loc: loc, Code: "err_home_file_parent_not_dir", Args: []any{te.Path, path}}
+	}
+	return clihelpers.FailureWrap(&config.ValidationError{Path: ctx.ConfigPath, Errors: []config.FieldError{fe}}, "")
 }
 
 // ensureUserCertsDir mkdirs ~/.cocoon/certs (0700) so additional_contexts
@@ -453,7 +471,7 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 	if err != nil {
 		return fmt.Errorf("resolve home dir: %w", err)
 	}
-	for _, rel := range files {
+	for i, rel := range files {
 		path := filepath.Join(home, rel)
 		info, statErr := os.Lstat(path)
 		switch {
@@ -462,7 +480,7 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		case statErr == nil && info.IsDir():
 			// checkHostTargets refuses it first; this catches one made after it, such as
 			// ~/.cocoon/certs reached through a symlink (.foo/certs with ~/.foo -> ~/.cocoon).
-			return clihelpers.TargetErr(&fsx.TargetError{Path: path, NotDir: false}, generatecli.GenCommand)
+			return homeFileTargetErr(ctx, i, path, &fsx.TargetError{Path: path, NotDir: false})
 		case statErr == nil:
 			continue
 		case !errors.Is(statErr, os.ErrNotExist):
