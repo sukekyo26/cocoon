@@ -868,7 +868,7 @@ func TestLock_StopsOnMountOverlap(t *testing.T) {
 		{
 			name:  "home_files-in-cocoon-dir-case",
 			extra: "\n[home_files]\nfiles = [\".Cocoon/certs\"]\n\n[certificates]\nenable = true\n",
-			want:  "home_files.files.0: " + "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon, whatever its letter case, or use [[mounts]] to put a host file at that place in the container",
+			want:  "home_files.files.0: " + "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon (another letter case does not take it outside), or use [[mounts]] to put a host file at that place in the container",
 		},
 	}
 	for _, args := range [][]string{nil, {"--check"}} {

@@ -1720,8 +1720,8 @@ func TestGen_RejectsHomeFileInCocoonDir(t *testing.T) {
 			"ja": "~/.cocoon/certs は ~/.cocoon の中にあります。~/.cocoon はホストで cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所で、`cocoon gen` がその中にファイルを作ってしまいます。~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
 		},
 		".Cocoon/certs": {
-			"en": "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon, whatever its letter case, or use [[mounts]] to put a host file at that place in the container",
-			"ja": "~/.Cocoon/certs は、~/.cocoon かその中のパスと大文字・小文字だけが違います。大文字と小文字を区別しないファイルシステム（macOS の既定）のホストでは同じ場所になり、そこは cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所なので、`cocoon gen` がそこにファイルを作ってしまいます。大文字・小文字の違いも含めて ~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+			"en": "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon (another letter case does not take it outside), or use [[mounts]] to put a host file at that place in the container",
+			"ja": "~/.Cocoon/certs は、~/.cocoon かその中のパスと大文字・小文字だけが違います。大文字と小文字を区別しないファイルシステム（macOS の既定）のホストでは同じ場所になり、そこは cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所なので、`cocoon gen` がそこにファイルを作ってしまいます。~/.cocoon の外のファイルにするか（大文字・小文字を変えても ~/.cocoon の外にはなりません）、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
 		},
 	}
 	for entry, byLang := range msgs {
