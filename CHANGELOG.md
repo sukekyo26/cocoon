@@ -72,6 +72,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Fix `cocoon init`, `cocoon gen`, `cocoon lock` and the `cocoon plugin` commands saying
   to fix the permissions of `.cocoon` when `.cocoon` is a file, not a directory. They now
   name it, say that it is not a directory, and say to remove or rename it.
+- Fix `cocoon gen` writing `.devcontainer/` and a `[home_files]` file, then stopping
+  with a raw `lstat … not a directory` error, when one `[home_files]` entry is under
+  another (`files = [".foo", ".foo/bar"]`). `cocoon gen`, `cocoon gen --check`,
+  `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` now stop before
+  writing anything and name both entries. They also stop on a `[[mounts]]` target, a
+  `[volumes]` value or the workspace under a `[home_files]` entry, which
+  `docker compose up` could not mount. This stops `files = [".foo", ".foo/bar"]` also
+  where the host's `~/.foo` is a symbolic link to a directory, which `cocoon gen` used
+  to accept: list only `.foo`, or share the directory with `[[mounts]]`.
 
 ## [0.21.1] - 2026-12-18
 

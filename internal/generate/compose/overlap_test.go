@@ -236,6 +236,139 @@ func TestCheckMounts_RejectsOverlappingMounts(t *testing.T) {
 	}
 }
 
+// TestCheckMounts_RejectsMountUnderHomeFile pins that nothing may be mounted
+// below a [home_files] entry, a single file: one error per mount below one,
+// naming the outermost entry, on the mount's own key except for the workspace,
+// whose error goes on the [home_files] entry.
+func TestCheckMounts_RejectsMountUnderHomeFile(t *testing.T) {
+	t.Parallel()
+	files := func(f ...string) *config.HomeFilesSpec { return &config.HomeFilesSpec{Files: f} }
+	cases := []struct {
+		name  string
+		setup func(ws *config.Workspace)
+		code  string
+		loc   string
+		args  []any
+	}{
+		{
+			name:  "home_files-outer-first",
+			setup: func(ws *config.Workspace) { ws.HomeFiles = files(".foo", ".foo/bar") },
+			code:  "err_mount_under_home_file", loc: "home_files.files.1",
+			args: []any{"/home/u/.foo/bar", "home_files.files.0", "/home/u/.foo"},
+		},
+		{
+			name:  "home_files-inner-first",
+			setup: func(ws *config.Workspace) { ws.HomeFiles = files(".foo/bar", ".foo") },
+			code:  "err_mount_under_home_file", loc: "home_files.files.0",
+			args: []any{"/home/u/.foo/bar", "home_files.files.1", "/home/u/.foo"},
+		},
+		{
+			name: "mounts",
+			setup: func(ws *config.Workspace) {
+				ws.HomeFiles = files(".foo")
+				ws.Mounts = []config.Mount{{Source: "/a", Target: home(".foo/x")}}
+			},
+			code: "err_mount_under_home_file", loc: "mounts.0.target",
+			args: []any{"/home/u/.foo/x", "home_files.files.0", "/home/u/.foo"},
+		},
+		{
+			name: "volumes",
+			setup: func(ws *config.Workspace) {
+				ws.HomeFiles = files(".foo")
+				ws.Volumes = map[string]string{"d": home(".foo/data")}
+			},
+			code: "err_mount_under_home_file", loc: "volumes.d",
+			args: []any{"/home/u/.foo/data", "home_files.files.0", "/home/u/.foo"},
+		},
+		{
+			name:  "workspace-default-dir",
+			setup: func(ws *config.Workspace) { ws.HomeFiles = files("workspace") },
+			code:  "err_mount_home_file_holds_workspace", loc: "home_files.files.0",
+			args: []any{"/home/u/workspace", "/home/u/workspace/dev"},
+		},
+		{
+			name: "workspace-nested-dir",
+			setup: func(ws *config.Workspace) {
+				ws.Workspace = &config.WorkspaceSpec{Dir: ".foo/ws"}
+				ws.HomeFiles = files(".foo")
+			},
+			code: "err_mount_home_file_holds_workspace", loc: "home_files.files.0",
+			args: []any{"/home/u/.foo", "/home/u/.foo/ws/dev"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			tc.setup(ws)
+			errs := fieldErrors(t, compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}))
+			want := config.FieldError{Loc: strings.Split(tc.loc, "."), Code: tc.code, Args: tc.args}
+			if !reflect.DeepEqual(errs, []config.FieldError{want}) {
+				t.Errorf("errors = %+v, want only %+v", errs, want)
+			}
+		})
+	}
+}
+
+// TestCheckMounts_UnderHomeFileNamesOutermostOnce pins one error per entry
+// below a chain of [home_files] entries, each naming the outermost.
+func TestCheckMounts_UnderHomeFileNamesOutermostOnce(t *testing.T) {
+	t.Parallel()
+	ws := overlapWS()
+	ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".a", ".a/b", ".a/b/c"}}
+	errs := fieldErrors(t, compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}))
+	want := []config.FieldError{
+		{Loc: []string{"home_files", "files", "1"}, Code: "err_mount_under_home_file", Args: []any{"/home/u/.a/b", "home_files.files.0", "/home/u/.a"}},
+		{Loc: []string{"home_files", "files", "2"}, Code: "err_mount_under_home_file", Args: []any{"/home/u/.a/b/c", "home_files.files.0", "/home/u/.a"}},
+	}
+	if !reflect.DeepEqual(errs, want) {
+		t.Errorf("errors = %+v, want %+v", errs, want)
+	}
+}
+
+// TestCheckMounts_AllowsBesideOrInsideDirMount pins what stays allowed: names
+// that only share a prefix with an entry, and an entry below a directory
+// mount (a file inside a directory).
+func TestCheckMounts_AllowsBesideOrInsideDirMount(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		setup func(ws *config.Workspace)
+	}{
+		{
+			name: "prefix-sharing-names",
+			setup: func(ws *config.Workspace) {
+				ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".foo", ".foobar", ".foo-bar"}}
+				ws.Mounts = []config.Mount{{Source: "/a", Target: home(".foo.d/x")}}
+			},
+		},
+		{
+			name: "home_file-in-mount",
+			setup: func(ws *config.Workspace) {
+				ws.Mounts = []config.Mount{{Source: "/a", Target: home(".foo")}}
+				ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".foo/bar"}}
+			},
+		},
+		{
+			name: "home_file-in-volume",
+			setup: func(ws *config.Workspace) {
+				ws.Volumes = map[string]string{"d": home(".data")}
+				ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".data/bar"}}
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := overlapWS()
+			tc.setup(ws)
+			if err := compose.CheckMounts(&generate.WorkspaceContext{WS: ws, Plugins: overlapPlugins(), ConfigPath: "cocoon.toml"}); err != nil {
+				t.Errorf("CheckMounts = %v, want nil", err)
+			}
+		})
+	}
+}
+
 // TestGenerate_RejectsSkelHiddenByBind pins that a skel file under a bind
 // mount (same place or a parent dir) is an error: the bind always hides it.
 func TestGenerate_RejectsSkelHiddenByBind(t *testing.T) {
