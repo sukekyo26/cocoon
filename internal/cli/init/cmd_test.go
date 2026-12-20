@@ -922,6 +922,34 @@ func TestRunInit_NodeImageWritesNpmrcSkel(t *testing.T) {
 	}
 }
 
+// TestRunInit_NpmrcSkelBrokenLinkIsReplaced pins that a skel seed that is a
+// broken symbolic link is no seed yet: init succeeds and writes the seed in
+// the link's place.
+func TestRunInit_NpmrcSkelBrokenLinkIsReplaced(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	p := filepath.Join(work, ".cocoon", "skel", "npmrc")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("gone", p); err != nil {
+		t.Fatal(err)
+	}
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs(nodeInitArgs())
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	fi, err := os.Lstat(p)
+	if err != nil || !fi.Mode().IsRegular() {
+		t.Fatalf("npmrc = %v, %v; want a regular file", fi, err)
+	}
+	if body, err := os.ReadFile(p); err != nil || string(body) != "prefix=${HOME}/.npm-global\n" {
+		t.Errorf("npmrc = %q, %v; want the seed", body, err)
+	}
+}
+
 func TestRunInit_NoImagePathFixWritesNoNpmrcSkel(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()

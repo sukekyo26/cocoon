@@ -1256,6 +1256,22 @@ func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
 	}
 }
 
+// TestGenCheck_PasswordSudoBrokenGitignoreIsMissing pins that gen --check
+// reads a .devcontainer/.gitignore that is a broken symbolic link as missing:
+// a difference (exit 2), not a failure.
+//
+//nolint:paralleltest // t.Setenv + t.Chdir
+func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
+	work := genPasswordSudoDir(t, "")
+	gi := filepath.Join(work, ".devcontainer", ".gitignore")
+	mustDo(t, os.Remove(gi))
+	mustDo(t, os.Symlink("gone", gi))
+	_, _, err := runGenArgs(t, "--check")
+	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
+		t.Fatalf("err = %v, want a usage error listing .devcontainer/.gitignore (missing)", err)
+	}
+}
+
 // TestGen_PasswordSudoPreservesExistingGitignore pins that an existing
 // user-managed .devcontainer/.gitignore keeps its rules — gen upserts the
 // .env.local line rather than overwriting the file.

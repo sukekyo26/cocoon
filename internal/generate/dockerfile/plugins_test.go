@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -466,6 +467,25 @@ func TestFileExistsInFS_Contract(t *testing.T) {
 		// emit-decision logic linear.
 		fsys := fstest.MapFS{"plugins/foo/install.sh/marker": &fstest.MapFile{}}
 		ok, err := fileExistsInFS(fsys, "plugins/foo/install.sh")
+		if err != nil || ok {
+			t.Fatalf("got (%v, %v), want (false, nil)", ok, err)
+		}
+	})
+
+	t.Run("broken_link_returns_false_nil", func(t *testing.T) {
+		t.Parallel()
+		// A layer reports a broken link as a classified PathError, not as
+		// fs.ErrNotExist; it cannot run, so it reads as missing too.
+		link := filepath.Join(t.TempDir(), "install.sh")
+		if err := os.Symlink("gone", link); err != nil {
+			t.Fatal(err)
+		}
+		_, statErr := os.Stat(link)
+		broken := fsx.Classify(link, fsx.OpRead, statErr)
+		if !fsx.Is(broken, fsx.KindBrokenLink) {
+			t.Fatalf("fixture: %v is not a broken link error", broken)
+		}
+		ok, err := fileExistsInFS(errFS{err: broken}, "plugins/foo/install.sh")
 		if err != nil || ok {
 			t.Fatalf("got (%v, %v), want (false, nil)", ok, err)
 		}
