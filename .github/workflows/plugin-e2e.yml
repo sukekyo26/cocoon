@@ -231,9 +231,9 @@ jobs:
             echo "plugin-e2e failed: detect=$DETECT_RESULT" >&2
             exit 1
           fi
-          # build is skipped only when detect selected nothing (a PR that
-          # touched no plugin dir and no harness file); any other pairing
-          # means the selected builds did not all succeed.
+          # build is skipped only when detect selected nothing (a PR for
+          # which detect picks no plugin); any other pairing means the
+          # selected builds did not all succeed.
           case "$ANY:$BUILD_RESULT" in
             true:success | false:skipped) echo "plugin-e2e OK (build=$BUILD_RESULT)" ;;
             *)
