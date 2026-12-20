@@ -1,0 +1,30 @@
+[metadata]
+name = "ast-grep"
+description = "Structural code search, lint and rewrite"
+url = "https://github.com/ast-grep/ast-grep"
+default = false
+
+[apt]
+packages = ["unzip"]
+
+[install]
+requires_root = true
+default_method = "binary"
+
+[install.methods.binary]
+description = "Single ast-grep binary extracted from a GitHub Release zip"
+
+[version]
+version_capable = true
+
+[version.source.latest]
+type = "github-release"
+repo = "ast-grep/ast-grep"
+
+[version.source.checksum]
+type = "github-asset"
+asset_name = "app-${arch}-unknown-linux-gnu.zip"
+
+[version.source.arch]
+amd64 = "x86_64"
+arm64 = "aarch64"
