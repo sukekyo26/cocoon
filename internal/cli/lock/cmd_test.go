@@ -860,6 +860,11 @@ func TestLock_StopsOnMountOverlap(t *testing.T) {
 			extra: "\n[volumes]\ndata = \"/home/${USERNAME}/workspace/dev\"\n",
 			want:  "volumes.data: /home/dev/workspace/dev is also mounted by workspace.dir. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
 		},
+		{
+			name:  "home_files-in-cocoon-dir",
+			extra: "\n[home_files]\nfiles = [\".cocoon/certs\"]\n\n[certificates]\nenable = true\n",
+			want:  "home_files.files.0: " + "~/.cocoon/certs is inside ~/.cocoon, where cocoon keeps its own files on the host (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs): `cocoon gen` would put a file among them. Choose a file outside ~/.cocoon, or use [[mounts]] to put a host file at that place in the container",
+		},
 	}
 	for _, args := range [][]string{nil, {"--check"}} {
 		for _, tc := range cases {

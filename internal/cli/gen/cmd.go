@@ -460,7 +460,8 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		case statErr == nil && info.Mode()&os.ModeSymlink != 0:
 			continue
 		case statErr == nil && info.IsDir():
-			// checkHostTargets refuses it first; this catches one made after it, such as ~/.cocoon/certs.
+			// checkHostTargets refuses it first; this catches one made after it, such as
+			// ~/.cocoon/certs reached through a symlink (.foo/certs with ~/.foo -> ~/.cocoon).
 			return clihelpers.TargetErr(&fsx.TargetError{Path: path, NotDir: false}, generatecli.GenCommand)
 		case statErr == nil:
 			continue

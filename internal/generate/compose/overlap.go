@@ -104,7 +104,8 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 // (checkMountOverlaps). A [volumes] value at a plugin volume is left to the
 // volume merge, whose errors (a plugin volume at a reserved place, two volumes
 // with one key or Docker name; planVolumes) it returns too, and a mount below a
-// [home_files] file (checkUnderHomeFiles). Every command that loads a workspace calls it (cli/generate
+// [home_files] file (checkUnderHomeFiles), and a [home_files] entry inside
+// ~/.cocoon (checkHomeFilesInCocoonDir). Every command that loads a workspace calls it (cli/generate
 // LoadContext), so they stop on the same values.
 func CheckMounts(ctx *generate.WorkspaceContext) error {
 	home := "/home/" + ctx.Username()
@@ -123,6 +124,7 @@ func CheckMounts(ctx *generate.WorkspaceContext) error {
 	}
 	errs = append(errs, checkMountOverlaps(entries)...)
 	errs = append(errs, checkUnderHomeFiles(entries)...)
+	errs = append(errs, checkHomeFilesInCocoonDir(entries, home)...)
 	// Generate warns about merged volumes; a nil sink keeps gen from warning twice.
 	_, volErrs := planVolumes(ctx, pluginVols, entries, nil)
 	errs = append(errs, volErrs...)
@@ -226,6 +228,23 @@ func checkUnderHomeFiles(entries []mountEntry) []config.FieldError {
 			errs = append(errs, *fieldError(outer.loc, "err_mount_home_file_holds_workspace", outer.target, e.target))
 		default:
 			errs = append(errs, *fieldError(e.loc, "err_mount_under_home_file", e.target, outer.key(), outer.target))
+		}
+	}
+	return errs
+}
+
+// checkHomeFilesInCocoonDir refuses a [home_files] entry inside ~/.cocoon: gen
+// touches the entry on the host, where ~/.cocoon holds cocoon's own files (the
+// user plugins, the [certificates] dir, a config file the discovery reads).
+// ~/.cocoon itself is a reserved place (checkMountOverlaps). The paths are
+// compared as written, so an entry reaching ~/.cocoon through a host symlink
+// is left to gen's host checks.
+func checkHomeFilesInCocoonDir(entries []mountEntry, home string) []config.FieldError {
+	dir := home + "/.cocoon"
+	var errs []config.FieldError
+	for _, e := range entries {
+		if e.kind == kindHomeFile && e.target != dir && under(e.target, dir) {
+			errs = append(errs, *fieldError(e.loc, "err_mount_home_file_in_cocoon_dir", "~"+strings.TrimPrefix(e.target, home)))
 		}
 	}
 	return errs
