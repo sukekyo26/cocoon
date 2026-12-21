@@ -448,35 +448,7 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 	if !rxUsername.MatchString(c.Username) {
 		a.AddCode("err_field_username_pattern", []any{rxUsername.String()}, "username")
 	}
-	if c.DeprecatedOs != "" || c.DeprecatedOsVersion != "" {
-		// The migration error already tells the user the exact rewrite, and
-		// running validateImage on top would stack an "image is required" /
-		// "image_version is required" pair on the same field — noise that
-		// buries the actionable snippet. Skip the image check until the legacy
-		// fields are gone; on the next run validateImage will fire normally.
-		//
-		// Echo only what was actually present in the legacy fields. Filling
-		// in a guessed default (e.g. "ubuntu" for missing `os`, "26.04" for
-		// missing `os_version`) would produce a copy/pasteable snippet
-		// that's wrong half the time — `image = "ubuntu"` paired with a
-		// Debian-shaped version, or vice versa. A placeholder makes the
-		// user fill in the missing half themselves.
-		legacyOs := c.DeprecatedOs
-		if legacyOs == "" {
-			legacyOs = "<fill in: " + strings.Join(SupportedImages, " | ") + ">"
-		}
-		legacyVersion := c.DeprecatedOsVersion
-		if legacyVersion == "" {
-			legacyVersion = "<fill in: see docs/configuration.md for the suggestion list>"
-		}
-		a.AddCode(
-			"err_field_os_version_migration",
-			[]any{legacyOs, legacyVersion},
-			"os",
-		)
-	} else {
-		validateImage(a, c.Image, c.ImageVersion)
-	}
+	validateImage(a, c.Image, c.ImageVersion)
 	if c.Shell != nil {
 		c.Shell.validate(a.At("shell"))
 	}

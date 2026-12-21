@@ -124,7 +124,7 @@ func TestScaffoldRejectsInvalidID(t *testing.T) {
 // future refactor that re-introduces ./plugins/<id>/ is caught.
 func TestScaffoldAutoDiscoversWorkspace(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "workspace.toml"), []byte("[plugins]\nenable = []\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "cocoon.toml"), []byte("[plugins]\nenable = []\n"), 0o600); err != nil {
 		t.Fatalf("seed workspace: %v", err)
 	}
 	t.Chdir(root)
@@ -149,7 +149,7 @@ func TestScaffoldAutoDiscoversWorkspace(t *testing.T) {
 	}
 }
 
-// When --plugins-dir is omitted and no workspace.toml is discoverable from
+// When --plugins-dir is omitted and no cocoon.toml is discoverable from
 // cwd, scaffold must surface an actionable error instead of silently writing
 // to ./plugins/<id>/. Regression guard for the v0.1.0 default that left
 // stray plugins directories at the cocoon repo root.

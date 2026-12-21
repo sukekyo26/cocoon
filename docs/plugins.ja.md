@@ -68,9 +68,7 @@ plugins/<id>/
 
 すべてのプラグインは `plugin.toml` に少なくとも 1 つの
 `[install.methods.<name>]` を宣言し、対応する `install.<name>.sh` を
-配置する。**`install.sh` という名前は廃止** — リテラル `install.sh`
-があるとロード時に reject され、エラーメッセージにリネーム手順が
-出る。method を 1 つしか持たないプラグインも `[install.methods.<name>]`
+配置する。method を 1 つしか持たないプラグインも `[install.methods.<name>]`
 を 1 つ宣言する（後述の「method 名のカテゴリ規約」から `<name>` を選ぶ）。
 
 カテゴリ語彙は `cocoon plugin scaffold --template <name>` のフラグ値
@@ -134,7 +132,7 @@ install snippet が出ないだけ。
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | `/home/${USERNAME}/<名前>` 形式のユーザー所有パス。`<名前>` は `A-Z a-z 0-9 . _ -` の 1 段で、`.` 以外の文字を含む（先頭の `.` を除いた名前が Docker の volume の名前にもなるので `+` も不可）。各エントリは `mkdir -p` + `chown` され、永続化のため docker named volume として宣言される。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、プラグインのツールを置くボリュームは `refresh_volumes` にも書く |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | イメージが変わった後の最初のコンテナ起動で、イメージのファイルをボリュームへ写す `volumes` の項 (`~/.local` は常に写す)。利用者がボリュームに足したファイルは残り、何も消さない。イメージが持つファイルは上書きする。ツールそのものを置くボリューム (bun の `~/.bun`) を挙げる。コンテナの中でツールが自分で更新するボリューム (rust の `~/.rustup`) や、利用者が入れるパッケージを置くボリューム (node の `~/.npm-global`) は、上書きすると 2 つの版のファイルが混ざるので挙げない。各項は `volumes` にもあり（よって `volumes` の決まりに従い）、`.image-sync` でないこと。root で走る install がこれらのボリュームの中に作ったものは、ビルドの時にユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちる |
 | `[install]`  | `default_method`  | string             | —     | ✓ | 設定ファイルの `[plugins.methods]` で指定が無いときに採用される method 名。`[install.methods]` のキー名と一致する必要がある。`[install.methods]` 必須化のためこのフィールドも必須 (method 1 つだけのプラグインも 1 エントリ宣言する) |
-| `[install.methods.<name>]` | `description` | string | — | ✓ | `cocoon init` の method ピッカーに表示される一行説明。`<name>` は `^[a-z][a-z0-9_-]*$` に一致し、対応する `install.<name>.sh` がディスクに存在しなければならない。**少なくとも 1 エントリ必須** — legacy `install.sh` は廃止。`<name>` は上記のカテゴリ語彙から選ぶ |
+| `[install.methods.<name>]` | `description` | string | — | ✓ | `cocoon init` の method ピッカーに表示される一行説明。`<name>` は `^[a-z][a-z0-9_-]*$` に一致し、対応する `install.<name>.sh` がディスクに存在しなければならない。**少なくとも 1 エントリ必須**。`<name>` は上記のカテゴリ語彙から選ぶ |
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | ユーザーが上書き可能なサブコンポーネント版を宣言する。`<key>` は `^[a-z][a-z0-9_]*$`；`env` は install スクリプトに渡る変数名（`^[A-Z_][A-Z0-9_]*$`、予約 env 名や `build_args` と衝突不可）；`default` は `[plugins.options].<id>` で key が未指定のときに使われる値。詳細は「サブコンポーネントバージョン」節を参照 |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | true なら install スクリプトが `$PIN` を受け取りバージョン固定できる（後述の「バージョン対応プラグイン」を参照） |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | 整合性検証方式: `"checksum"`（install スクリプトが `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` を検証）または `"pgp"`（スクリプトが同梱署名鍵で in-script 検証し、workspace 側 checksum を取らない）。`version_capable = true` のときのみ意味を持つ |
@@ -461,9 +459,8 @@ extra_packages = { env = "ANDROID_SDK_EXTRA_PACKAGES", default = "", list = true
 
 - **キー名**（`api_level`, `build_tools`）— ユーザーが
   `[plugins.options].<id>` 内に書く名前。`^[a-z][a-z0-9_]*$` に一致。
-  `version` は extra キーとしては拒否される — プラグイン自身のバージョンは
-  `[plugins.options]` ではなく `[plugins].enable` 配列で pin するため、
-  ここでの `version` キーは no-op（ユーザーが上書きできない）になる。
+  `checksum_amd64`・`checksum_arm64` は使えない（`[plugins.options]` では
+  プラグインの checksum を決めるキーなので）。
 - **`env`** — install スクリプトが読む環境変数名。`^[A-Z_][A-Z0-9_]*$`、
   予約 env 名（前述）や `[install].build_args` の名前、`extra_versions`
   内の他の `env` と衝突不可。

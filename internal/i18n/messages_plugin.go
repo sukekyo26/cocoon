@@ -18,15 +18,16 @@ var messagesEN_plugin = map[string]string{
 	"plugin_scaffold_prompt_user_hook_desc": "install_user.sh runs as the unprivileged container user (USERNAME),\n" +
 		"regardless of [install].requires_root.\n" +
 		"\n" +
-		"Use it when install.sh runs as root (requires_root=true) AND the\n" +
-		"plugin needs to write to user-owned files (~/.bashrc,\n" +
+		"Use it when install.<method>.sh runs as root (requires_root=true) AND\n" +
+		"the plugin needs to write to user-owned files (~/.bashrc,\n" +
 		"~/.config/<tool>, ~/.local/share, ...) OR run a setup command as\n" +
 		"the unprivileged user (`<tool> init`, `git clone ~/.<tool>`,\n" +
 		"`conda init bash`, ...).\n" +
 		"\n" +
-		"Skip it when install.sh already runs as user (requires_root=false),\n" +
-		"the plugin only needs ENV vars (use [install].env), or a single\n" +
-		"rc-file line that fits in install.sh itself.\n" +
+		"Skip it when install.<method>.sh already runs as user\n" +
+		"(requires_root=false), the plugin only needs ENV vars (use\n" +
+		"[install].env), or a single rc-file line that fits in\n" +
+		"install.<method>.sh itself.\n" +
 		"\n" +
 		"Examples: yes -> starship (root binary + user rc edit).\n" +
 		"          no  -> go, docker-cli, bun, uv, ... (most catalog plugins).",
@@ -43,7 +44,7 @@ var messagesEN_plugin = map[string]string{
 	"plugin_scaffold_validation_failed": "generated plugin.toml failed strict validation; rolled back",
 	"plugin_scaffold_done":              "OK: scaffolded %s (%d files)",
 	"plugin_scaffold_no_plugins_dir": "scaffold needs a writable plugins dir.\n" +
-		"  - run inside a cocoon project (a cocoon.toml or workspace.toml is discoverable from cwd), or\n" +
+		"  - run inside a cocoon project (a cocoon.toml is discoverable from cwd), or\n" +
 		"  - pass --plugins-dir <path> explicitly.",
 }
 
@@ -60,15 +61,15 @@ var messagesJA_plugin = map[string]string{
 	"plugin_scaffold_prompt_user_hook_desc": "install_user.sh は [install].requires_root の値に関わらず、常に\n" +
 		"非特権ユーザー (USERNAME) で実行される。\n" +
 		"\n" +
-		"必要なケース: install.sh が root で動く (requires_root=true) かつ、\n" +
+		"必要なケース: install.<method>.sh が root で動く (requires_root=true) かつ、\n" +
 		"プラグインが ~/.bashrc / ~/.config/<tool> / ~/.local/share/...\n" +
 		"などユーザー所有ファイルに書き込む、もしくは `<tool> init` や\n" +
 		"`git clone ~/.<tool>` / `conda init bash` のような初期化コマンドを\n" +
 		"非特権ユーザーとして実行したい場合。\n" +
 		"\n" +
-		"不要なケース: install.sh が既に user 権限で動く (requires_root=false) /\n" +
-		"ENV のみで完結する ([install].env で書ける) / 単一行の rc 追記なら\n" +
-		"install.sh 内で済む。\n" +
+		"不要なケース: install.<method>.sh が既に user 権限で動く\n" +
+		"(requires_root=false) / ENV のみで完結する ([install].env で書ける) /\n" +
+		"単一行の rc 追記なら install.<method>.sh 内で済む。\n" +
 		"\n" +
 		"例: yes -> starship (root でバイナリ配置 → user で rc 追記)。\n" +
 		"    no  -> go / docker-cli / bun / uv など (ほとんどのプラグイン)。",
@@ -85,6 +86,6 @@ var messagesJA_plugin = map[string]string{
 	"plugin_scaffold_validation_failed": "生成された plugin.toml が strict 検証に失敗したためロールバックしました",
 	"plugin_scaffold_done":              "OK: %s を生成 (%d ファイル)",
 	"plugin_scaffold_no_plugins_dir": "scaffold には書き込み可能なプラグインディレクトリが必要です。\n" +
-		"  - cocoon プロジェクト内 (cwd から cocoon.toml または workspace.toml が見える場所) で実行するか、\n" +
+		"  - cocoon プロジェクト内 (cwd から cocoon.toml が見える場所) で実行するか、\n" +
 		"  - --plugins-dir <path> を明示的に指定してください。",
 }

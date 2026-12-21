@@ -24,7 +24,7 @@ func TestDefaultAliasBundleIDs(t *testing.T) {
 	t.Parallel()
 
 	// All bundles default OFF: aliases are personal preference and should
-	// not be baked into a generated workspace.toml.
+	// not be baked into a generated cocoon.toml.
 	got := aliasbundles.DefaultAliasBundleIDs()
 	if len(got) != 0 {
 		t.Errorf("default ids: got %v, want []", got)

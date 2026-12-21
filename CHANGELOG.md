@@ -22,6 +22,22 @@ adheres to [Semantic Versioning](https://semver.org/).
   The `cocoon gen` warning, the `cocoon gen --locked` error and the `cocoon lock`
   messages about a plugin without a version no longer say "latest".
 
+### Fixed
+
+- Fix the `[apt.mirror]` note in the `cocoon.toml` that `cocoon init` writes, which told
+  to match a `[container].os` that does not exist: it now says `[container].image`.
+
+### Removed
+
+- **BREAKING**: Remove what was kept for config files and plugins of older versions.
+  cocoon no longer looks for `workspace.toml` or `.cocoon/workspace.toml`: name the file
+  `cocoon.toml`. `os` / `os_version` under `[container]`, a top-level `[shell]` and
+  `[plugins.versions]` now stop `cocoon gen` as unknown keys, and `version` / `pin` in
+  `[plugins.options]` as keys the plugin does not declare, without a note on how to move
+  them. A plugin may now declare `pin` under `[install.extra_versions]`, and a `version`
+  it declares there can be set in `[plugins.options]`. An `install.sh` beside
+  `plugin.toml` is no longer looked at.
+
 ## [0.21.2] - 2026-12-21
 
 ### Added

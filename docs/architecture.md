@@ -37,7 +37,7 @@ For reproducible builds, an optional `cocoon lock` step sits between the two: it
 
 | Component | Path | Role |
 |---|---|---|
-| Discovery | `internal/config/discovery.go` | Walks cwd → `.cocoon/` → parents to locate `cocoon.toml` (falling back to `workspace.toml`), stopping at `.git` or `$HOME`. |
+| Discovery | `internal/config/discovery.go` | Walks cwd → `.cocoon/` → parents to locate `cocoon.toml`, stopping at `.git` or `$HOME`. |
 | Plugin LayeredFS | `internal/plugin/layered.go` | Overlays project / user / embedded plugin trees with priority `project > user > embedded`. |
 | Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | Emit each artifact under `.devcontainer/`. Plugin install scripts are read directly from the LayeredFS and written to `.devcontainer/plugins/`, which the generated Dockerfile mounts. |
 | Workspace generator | `internal/generate/codeworkspace` | Opt-in `cocoon gen workspace` subcommand. Reads `[code_workspace]` from the config file, `~`-expands folder paths and relativizes them against the directory the `.code-workspace` file is written to (the project root by default, or `--output` when set), and writes `<name>.code-workspace` at the project root (not under `.devcontainer/`). |

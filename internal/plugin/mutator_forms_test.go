@@ -204,7 +204,7 @@ func TestUpsertPinEnableForms(t *testing.T) {
 		{name: "refuse_invalid_toml", seed: "[plugins]\nenable = [\"lazygit\"\n", wantGen: true},
 		{name: "refuse_table_defined_twice", seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins]\nenable = [\"jq\"]\n", wantGen: true},
 		{name: "refuse_bom", seed: "\xef\xbb\xbf[plugins]\nenable = [\"lazygit\"]\n", wantGen: true},
-		{name: "refuse_legacy_versions_inline", seed: "[plugins]\nenable = [\"go\"]\nversions = { go = \"=1.22.5\" }\n", wantGen: true},
+		{name: "refuse_unknown_key_inline", seed: "[plugins]\nenable = [\"go\"]\nextra = { go = \"=1.22.5\" }\n", wantGen: true},
 		{
 			name:         "refuse_upper_case_deeper_header",
 			seed:         "[Plugins.options.x]\na = \"1\"\n",
@@ -227,7 +227,7 @@ func TestUpsertPinEnableForms(t *testing.T) {
 			seed:    "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.options]\nlazygit = { x = nan }\n",
 			wantErr: plugin.ErrPinWriteVerify,
 		},
-		{name: "refuse_legacy_versions_dotted", seed: "[plugins]\nenable = [\"go\"]\nversions.go = \"=1.22.5\"\n", wantGen: true},
+		{name: "refuse_unknown_key_dotted", seed: "[plugins]\nenable = [\"go\"]\nextra.go = \"=1.22.5\"\n", wantGen: true},
 		// Versions is toml:"-", so CheckNameCase leaves it to the decoder,
 		// which refuses it as an unknown field, as gen does.
 		{name: "refuse_upper_case_versions", seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.Versions]\ngo = \"=1.22.5\"\n", wantGen: true},

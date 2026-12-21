@@ -93,7 +93,7 @@ var messagesEN_initTemplates = map[string]string{
 
 	// [apt.*] extras (rendered immediately after [apt]).
 	"init_toml_template_apt_mirror": "# [apt.mirror] — rewrite upstream apt URLs to a regional mirror.\n" +
-		"#   Often a multi-fold first-build speedup. Match your [container].os family.\n" +
+		"#   Often a multi-fold first-build speedup. Match the distribution of your [container].image.\n" +
 		"# [apt.mirror]\n" +
 		"# url = \"http://jp.archive.ubuntu.com/ubuntu/\"",
 	"init_toml_template_apt_proxy": "# [apt.proxy] — corporate HTTP/HTTPS proxy for apt-get.\n" +
@@ -272,7 +272,7 @@ var messagesJA_initTemplates = map[string]string{
 
 	// [apt.*] extras
 	"init_toml_template_apt_mirror": "# [apt.mirror] — 上流 apt URL を地域ミラーに書き換え。\n" +
-		"#   初回ビルドが大幅高速化。[container].os ファミリと合わせる。\n" +
+		"#   初回ビルドが大幅高速化。[container].image のディストリビューションと合わせる。\n" +
 		"# [apt.mirror]\n" +
 		"# url = \"http://jp.archive.ubuntu.com/ubuntu/\"",
 	"init_toml_template_apt_proxy": "# [apt.proxy] — apt-get の HTTP/HTTPS プロキシ。\n" +

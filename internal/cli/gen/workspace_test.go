@@ -36,7 +36,7 @@ recommendations = ["golang.go"]
 `
 
 // TestGenWorkspace_DefaultRun verifies the happy path: `cocoon gen
-// workspace` reads workspace.toml, writes <name>.code-workspace at the
+// workspace` reads cocoon.toml, writes <name>.code-workspace at the
 // project root (not under .devcontainer/), and prints the next-step hint.
 // The folders' relative paths are asserted via JSON parse so the test
 // stays robust against whitespace tweaks in the generator.
@@ -51,8 +51,8 @@ func TestGenWorkspace_DefaultRun(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -132,7 +132,7 @@ func TestGenWorkspace_DefaultRun(t *testing.T) {
 
 // TestGenWorkspace_FolderFlagAppendsAndOverridesName covers the
 // "--folder <path>=<name>" CLI surface: a flag-supplied folder lands after
-// the workspace.toml entries and its name is taken from the "=NAME" half.
+// the cocoon.toml entries and its name is taken from the "=NAME" half.
 func TestGenWorkspace_FolderFlagAppendsAndOverridesName(t *testing.T) {
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
@@ -143,8 +143,8 @@ func TestGenWorkspace_FolderFlagAppendsAndOverridesName(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -175,7 +175,7 @@ func TestGenWorkspace_FolderFlagAppendsAndOverridesName(t *testing.T) {
 }
 
 // TestGenWorkspace_NoFoldersReturnsUsage exercises the empty-folders
-// failure path: workspace.toml with no [code_workspace] block at all and
+// failure path: cocoon.toml with no [code_workspace] block at all and
 // no --folder flags must surface ErrNoFolders as an ErrUsage-classified
 // CLI error, not a generic ErrFailure.
 func TestGenWorkspace_NoFoldersReturnsUsage(t *testing.T) {
@@ -188,8 +188,8 @@ func TestGenWorkspace_NoFoldersReturnsUsage(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -224,8 +224,8 @@ func TestGenWorkspace_InvalidNameReturnsUsage(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	cases := []string{"../escape", "with space", "name:colon", "."}
@@ -276,8 +276,8 @@ enable = []
 [code_workspace]
 folders = [{ path = "~/.claude" }]
 `
-	if err := os.WriteFile(filepath.Join(project, "workspace.toml"), []byte(minimal), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(project, "cocoon.toml"), []byte(minimal), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -306,7 +306,7 @@ folders = [{ path = "~/.claude" }]
 // TestGenWorkspace_OutputFlagAnchorsRelPathsOnTargetDir verifies that
 // passing `--output <dir>` writes the .code-workspace under that dir AND
 // relativizes folder paths against it. The previous implementation
-// anchored on the workspace.toml directory regardless of --output, which
+// anchored on the cocoon.toml directory regardless of --output, which
 // produced broken paths whenever the two diverged.
 func TestGenWorkspace_OutputFlagAnchorsRelPathsOnTargetDir(t *testing.T) {
 	root := t.TempDir()
@@ -335,8 +335,8 @@ enable = []
 name = "stack"
 folders = [{ path = "~/.claude" }]
 `
-	if err := os.WriteFile(filepath.Join(project, "workspace.toml"), []byte(minimal), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(project, "cocoon.toml"), []byte(minimal), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -359,7 +359,7 @@ folders = [{ path = "~/.claude" }]
 	// The buggy form (anchored on project, two more "../") would be
 	// "../../../home/alice/.claude". Make sure that did not slip through.
 	if strings.Contains(string(raw), `"../../../home/alice/.claude"`) {
-		t.Errorf("rel path is still anchored on workspace.toml directory; got:\n%s", string(raw))
+		t.Errorf("rel path is still anchored on cocoon.toml directory; got:\n%s", string(raw))
 	}
 }
 
@@ -394,8 +394,8 @@ enable = []
 name = "stack"
 folders = [{ path = "~/.claude" }]
 `
-	if err := os.WriteFile(filepath.Join(project, "workspace.toml"), []byte(minimal), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(project, "cocoon.toml"), []byte(minimal), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -430,8 +430,8 @@ func TestGenWorkspace_NoCodeWorkspaceSectionWithFolderFlagSucceeds(t *testing.T)
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -478,8 +478,8 @@ func TestGenWorkspace_IgnoresLockFile(t *testing.T) {
 	t.Setenv("HOME", filepath.Join(work, "home"))
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte("lock_version = 99\ninputs_hash = 'x'\n"), 0o600); err != nil {
 		t.Fatalf("write cocoon.lock: %v", err)
@@ -508,8 +508,8 @@ func TestGenWorkspace_DirectoryAtTargetFails(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	target := filepath.Join(work, "ws-stack.code-workspace")
 	if err := os.MkdirAll(filepath.Join(target, "sub"), 0o755); err != nil {
@@ -542,8 +542,8 @@ func TestGenWorkspace_SymlinkToDirectoryAtTargetIsReplaced(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	dir := filepath.Join(work, "elsewhere")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

@@ -122,7 +122,7 @@ func TestGenerateGoldenHomeTraversal(t *testing.T) {
 }
 
 // TestGenerateExtraFoldersAppendedAfterTomlList asserts that opts.ExtraFolders
-// (the CLI --folder flag bridge) are appended after the workspace.toml
+// (the CLI --folder flag bridge) are appended after the cocoon.toml
 // folders so the user's declarative order leads.
 func TestGenerateExtraFoldersAppendedAfterTomlList(t *testing.T) {
 	t.Parallel()

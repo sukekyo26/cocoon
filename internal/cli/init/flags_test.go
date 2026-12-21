@@ -217,7 +217,7 @@ func TestApplyFlags_Sudo(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
 	// Each valid --sudo value flows into Sudo/SudoSet; an unknown value is a
-	// usage error (runInit surfaces it before any workspace.toml is written).
+	// usage error (runInit surfaces it before any cocoon.toml is written).
 	for _, mode := range []string{"nopasswd", "password", "none"} {
 		ans, err := applyFlags(&initFlags{Sudo: mode}, plugins)
 		if err != nil || ans.Sudo != mode || !ans.SudoSet {
@@ -370,7 +370,7 @@ func TestApplyImagePathFixFlags_RequiresImage(t *testing.T) {
 // that prevents --image-path-fix / --no-image-path-fix from being a
 // silent no-op against images that have no fix entry (ubuntu, debian).
 // A scripted invocation with a typo'd image name surfaces as ErrUsage
-// instead of writing an inconsistent workspace.toml.
+// instead of writing an inconsistent cocoon.toml.
 func TestApplyImagePathFixFlags_RejectsNonApplicableImage(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)

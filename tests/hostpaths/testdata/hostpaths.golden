@@ -21,15 +21,15 @@ A2/normal/pin	0	-	-	-
 A2/normal/pin-write	0	home/p/cocoon.toml	-	-
 A2/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 A2/missing/init	0	home/p/cocoon.toml	-	-
-A2/missing/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A2/missing/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A2/missing/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A2/missing/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A2/missing/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
+A2/missing/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A2/missing/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A2/missing/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A2/missing/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A2/missing/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
 A2/missing/list	0	-	-	-
 A2/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A2/missing/pin	0	-	-	-
-A2/missing/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A2/missing/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A2/missing/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
 A2/other/init	1	-	-	cocoon: <r>/home/p/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
 A2/other/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
@@ -119,116 +119,6 @@ A2/unwritable/show	0	-	-	-
 A2/unwritable/pin	0	-	-	-
 A2/unwritable/pin-write	0	home/p/cocoon.toml	-	-
 A2/unwritable/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A3/normal/init	0	home/p/cocoon.toml	-	-
-A3/normal/gen	0	gen:all	-	-
-A3/normal/gen-check	0	-	-	-
-A3/normal/gen-ws	0	home/p/p.code-workspace	-	-
-A3/normal/lock	0	home/p/cocoon.lock	-	-
-A3/normal/lock-check	0	-	-	-
-A3/normal/list	0	-	-	-
-A3/normal/show	0	-	-	-
-A3/normal/pin	0	-	-	-
-A3/normal/pin-write	0	home/p/cocoon.toml	-	-
-A3/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A3/missing/init	0	home/p/cocoon.toml	-	-
-A3/missing/gen	0	gen:all	-	-
-A3/missing/gen-check	0	-	-	-
-A3/missing/gen-ws	0	home/p/p.code-workspace	-	-
-A3/missing/lock	0	home/p/cocoon.lock	-	-
-A3/missing/lock-check	0	-	-	-
-A3/missing/list	0	-	-	-
-A3/missing/show	0	-	-	-
-A3/missing/pin	0	-	-	-
-A3/missing/pin-write	0	home/p/cocoon.toml	-	-
-A3/missing/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A3/other/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
-A3/other/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/other/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/broken_link/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A3/broken_link/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/broken_link/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A3/loop/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/loop/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/good_link/init	0	home/p/cocoon.toml	-	-
-A3/good_link/gen	0	gen:all	-	-
-A3/good_link/gen-check	0	-	-	-
-A3/good_link/gen-ws	0	home/p/p.code-workspace	-	-
-A3/good_link/lock	0	home/p/cocoon.lock	-	-
-A3/good_link/lock-check	0	-	-	-
-A3/good_link/list	0	-	-	-
-A3/good_link/show	0	-	-	-
-A3/good_link/pin	0	-	-	-
-A3/good_link/pin-write	0	home/p/cocoon.toml	-	-
-A3/good_link/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A3/through_file/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A3/through_file/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/through_file/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A3/fifo/init	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
-A3/fifo/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/list	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/show	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/fifo/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A3/unreadable/init	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon init`.
-A3/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/list	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/show	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/pin	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/pin-write	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unreadable/scaffold	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A3/unwritable/init	0	home/p/cocoon.toml	-	-
-A3/unwritable/gen	0	gen:all	-	-
-A3/unwritable/gen-check	0	-	-	-
-A3/unwritable/gen-ws	0	home/p/p.code-workspace	-	-
-A3/unwritable/lock	0	home/p/cocoon.lock	-	-
-A3/unwritable/lock-check	0	-	-	-
-A3/unwritable/list	0	-	-	-
-A3/unwritable/show	0	-	-	-
-A3/unwritable/pin	0	-	-	-
-A3/unwritable/pin-write	0	home/p/cocoon.toml	-	-
-A3/unwritable/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 A4/normal/init	0	home/p/cocoon.toml	-	-
 A4/normal/gen	0	gen:all	-	-
 A4/normal/gen-check	0	-	-	-
@@ -351,15 +241,15 @@ A5/normal/pin	0	-	-	-
 A5/normal/pin-write	0	home/p/.cocoon/cocoon.toml	-	-
 A5/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 A5/missing/init	0	home/p/cocoon.toml	-	-
-A5/missing/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A5/missing/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A5/missing/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A5/missing/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
-A5/missing/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p or any parent (try `cocoon init`)
+A5/missing/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A5/missing/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A5/missing/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A5/missing/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
+A5/missing/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
 A5/missing/list	0	-	-	-
 A5/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A5/missing/pin	0	-	-	-
-A5/missing/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A5/missing/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A5/missing/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
 A5/other/init	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
 A5/other/gen	1	-	-	cocoon: <r>/home/p/.cocoon/cocoon.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
@@ -482,15 +372,15 @@ A5/parent_link_closed/show	1	-	-	cocoon: Your user cannot enter the directory <r
 A5/parent_link_closed/pin	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon.real (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A5/parent_link_closed/pin-write	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon.real (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A5/parent_link_closed/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon.real (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A6/normal/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/normal/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/normal/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/normal/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/normal/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/normal/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/normal/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/normal/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/normal/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/normal/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/normal/list	0	-	-	-
 A6/normal/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A6/normal/pin	0	-	-	-
-A6/normal/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A6/normal/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/normal/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
 A6/missing/gen	0	gen:all	-	-
 A6/missing/gen-check	0	-	-	-
@@ -502,15 +392,15 @@ A6/missing/show	0	-	-	-
 A6/missing/pin	0	-	-	-
 A6/missing/pin-write	0	home/p/cocoon.toml	-	-
 A6/missing/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A6/other/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/other/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/other/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/other/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/other/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/other/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/other/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/other/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/other/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/other/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/other/list	0	-	-	-
 A6/other/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A6/other/pin	0	-	-	-
-A6/other/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A6/other/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/other/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
 A6/broken_link/gen	0	gen:all	-	-
 A6/broken_link/gen-check	0	-	-	-
@@ -532,15 +422,15 @@ A6/loop/show	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link that leads bac
 A6/loop/pin	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 A6/loop/pin-write	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 A6/loop/scaffold	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
-A6/good_link/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/good_link/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/good_link/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/good_link/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/good_link/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/good_link/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/good_link/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/good_link/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/good_link/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/good_link/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/good_link/list	0	-	-	-
 A6/good_link/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A6/good_link/pin	0	-	-	-
-A6/good_link/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A6/good_link/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/good_link/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
 A6/through_file/gen	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 A6/through_file/gen-check	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
@@ -552,35 +442,35 @@ A6/through_file/show	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link to <r>
 A6/through_file/pin	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 A6/through_file/pin-write	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 A6/through_file/scaffold	1	-	-	cocoon: <r>/home/p/sub/.git is a symbolic link to <r>/f/x, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
-A6/unreadable/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unreadable/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unreadable/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unreadable/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unreadable/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unreadable/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unreadable/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unreadable/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unreadable/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unreadable/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unreadable/list	0	-	-	-
 A6/unreadable/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A6/unreadable/pin	0	-	-	-
-A6/unreadable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A6/unreadable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/unreadable/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
-A6/unsearchable/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unsearchable/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unsearchable/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unsearchable/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unsearchable/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unsearchable/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unsearchable/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unsearchable/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unsearchable/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unsearchable/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unsearchable/list	0	-	-	-
 A6/unsearchable/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A6/unsearchable/pin	0	-	-	-
-A6/unsearchable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A6/unsearchable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/unsearchable/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
-A6/unwritable/gen	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unwritable/gen-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unwritable/gen-ws	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unwritable/lock	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
-A6/unwritable/lock-check	2	-	-	cocoon: no cocoon.toml or workspace.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unwritable/gen	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unwritable/gen-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unwritable/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unwritable/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
+A6/unwritable/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unwritable/list	0	-	-	-
 A6/unwritable/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A6/unwritable/pin	0	-	-	-
-A6/unwritable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml or workspace.toml); run inside a cocoon project
+A6/unwritable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/unwritable/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
 A7/normal/init	0	p/cocoon.toml	-	-
 A7/normal/gen	0	gen:all	-	-
@@ -868,138 +758,6 @@ A10/unwritable/show	2	-	-	cocoon: plugin "myp" not found in any layer
 A10/unwritable/pin	0	-	-	-
 A10/unwritable/pin-write	0	home/p/sub/cocoon.toml	-	-
 A10/unwritable/scaffold	0	home/p/sub/.cocoon,home/p/sub/.cocoon/plugins,home/p/sub/.cocoon/plugins/newp,home/p/sub/.cocoon/plugins/newp/install.installer.sh,home/p/sub/.cocoon/plugins/newp/plugin.toml	-	-
-A11/normal/init	0	home/p/cocoon.toml	-	-
-A11/normal/gen	0	gen:all	-	-
-A11/normal/gen-check	0	-	-	-
-A11/normal/gen-ws	0	home/p/p.code-workspace	-	-
-A11/normal/lock	0	home/p/cocoon.lock	-	-
-A11/normal/lock-check	0	-	-	-
-A11/normal/list	0	-	-	-
-A11/normal/show	0	-	-	-
-A11/normal/pin	0	-	-	-
-A11/normal/pin-write	0	home/p/cocoon.toml	-	-
-A11/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A11/missing/init	0	home/p/cocoon.toml	-	-
-A11/missing/gen	0	gen:all	-	-
-A11/missing/gen-check	0	-	-	-
-A11/missing/gen-ws	0	home/p/p.code-workspace	-	-
-A11/missing/lock	0	home/p/cocoon.lock	-	-
-A11/missing/lock-check	0	-	-	-
-A11/missing/list	0	-	-	-
-A11/missing/show	0	-	-	-
-A11/missing/pin	0	-	-	-
-A11/missing/pin-write	0	home/p/cocoon.toml	-	-
-A11/missing/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A11/other/init	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
-A11/other/gen	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/gen-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/gen-ws	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/lock	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/lock-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/list	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/show	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/pin	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/pin-write	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/other/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/parent_file/init	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run `cocoon init`.
-A11/parent_file/gen	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/gen-check	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/gen-ws	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/lock	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/lock-check	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/list	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/show	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/pin	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/pin-write	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/parent_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon is not a directory. So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Remove or rename <r>/home/p/.cocoon, or make it a directory. Then run the command again.
-A11/broken_link/init	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A11/broken_link/gen	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/gen-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/gen-ws	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/lock	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/lock-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/list	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/show	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/pin	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/pin-write	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/broken_link/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/init	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A11/loop/gen	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/gen-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/gen-ws	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/lock	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/lock-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/list	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/show	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/pin	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/pin-write	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/loop/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/good_link/init	2	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml already exists; use --force to overwrite
-A11/good_link/gen	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/gen-check	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/gen-ws	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/lock	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/lock-check	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/list	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/show	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/pin	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/pin-write	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/good_link/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/through_file/init	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A11/through_file/gen	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/gen-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/gen-ws	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/lock	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/lock-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/list	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/show	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/pin	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/pin-write	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/through_file/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A11/fifo/init	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
-A11/fifo/gen	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/gen-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/gen-ws	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/lock	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/lock-check	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/list	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/show	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/pin	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/pin-write	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/fifo/scaffold	1	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A11/unreadable/init	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon init`.
-A11/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/list	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/show	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/pin	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/pin-write	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unreadable/scaffold	1	-	-	cocoon: Your user cannot read <r>/home/p/.cocoon/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/init	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run `cocoon init`.
-A11/unsearchable/gen	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/gen-check	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/gen-ws	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/lock	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/lock-check	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/list	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/show	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/pin	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/pin-write	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unsearchable/scaffold	1	-	-	cocoon: Your user cannot enter the directory <r>/home/p/.cocoon (permission denied). So cocoon cannot read the config file <r>/home/p/.cocoon/cocoon.toml. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A11/unwritable/init	2	-	-	cocoon: <r>/home/p/.cocoon/workspace.toml already exists; use --force to overwrite
-A11/unwritable/gen	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/gen-check	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/gen-ws	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/lock	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/lock-check	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/list	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/show	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/pin	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/pin-write	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
-A11/unwritable/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/workspace.toml, and cannot tell which to use; delete or move one of them
 A12/normal/init	0	home/p/cocoon.toml	-	-
 A12/normal/gen	0	gen:all	-	-
 A12/normal/gen-check	0	-	-	-
@@ -1132,116 +890,6 @@ A12/unwritable/show	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml
 A12/unwritable/pin	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/unwritable/pin-write	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 A12/unwritable/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/cocoon.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/normal/init	0	home/p/cocoon.toml	-	-
-A13/normal/gen	0	gen:all	-	-
-A13/normal/gen-check	0	-	-	-
-A13/normal/gen-ws	0	home/p/p.code-workspace	-	-
-A13/normal/lock	0	home/p/.cocoon/cocoon.lock	-	-
-A13/normal/lock-check	0	-	-	-
-A13/normal/list	0	-	-	-
-A13/normal/show	0	-	-	-
-A13/normal/pin	0	-	-	-
-A13/normal/pin-write	0	home/p/.cocoon/cocoon.toml	-	-
-A13/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A13/missing/init	0	home/p/cocoon.toml	-	-
-A13/missing/gen	0	gen:all	-	-
-A13/missing/gen-check	0	-	-	-
-A13/missing/gen-ws	0	home/p/p.code-workspace	-	-
-A13/missing/lock	0	home/p/.cocoon/cocoon.lock	-	-
-A13/missing/lock-check	0	-	-	-
-A13/missing/list	0	-	-	-
-A13/missing/show	0	-	-	-
-A13/missing/pin	0	-	-	-
-A13/missing/pin-write	0	home/p/.cocoon/cocoon.toml	-	-
-A13/missing/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-A13/other/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
-A13/other/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/other/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/broken_link/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A13/broken_link/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/broken_link/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to workspace.toml.nowhere, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A13/loop/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/loop/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/good_link/init	0	home/p/cocoon.toml	-	-
-A13/good_link/gen	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/gen-check	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/gen-ws	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/lock	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/lock-check	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/list	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/show	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/pin	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/pin-write	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/good_link/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/through_file/init	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run `cocoon init`.
-A13/through_file/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/list	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/show	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/through_file/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is a symbolic link to <r>/f/x, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A13/fifo/init	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run `cocoon init`.
-A13/fifo/gen	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/gen-check	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/gen-ws	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/lock	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/lock-check	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/list	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/show	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/pin	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/pin-write	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/fifo/scaffold	1	-	-	cocoon: <r>/home/p/workspace.toml is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
-A13/unreadable/init	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon init`.
-A13/unreadable/gen	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/gen-check	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/lock	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/lock-check	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/list	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/show	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/pin	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/pin-write	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unreadable/scaffold	1	-	-	cocoon: Your user cannot read <r>/home/p/workspace.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A13/unwritable/init	0	home/p/cocoon.toml	-	-
-A13/unwritable/gen	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/gen-check	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/gen-ws	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/lock	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/lock-check	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/list	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/show	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/pin	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/pin-write	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
-A13/unwritable/scaffold	1	-	-	cocoon: found two config files, <r>/home/p/workspace.toml and <r>/home/p/.cocoon/cocoon.toml, and cannot tell which to use; delete or move one of them
 B1/normal/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: container.skel.0.source: <r>/out/.cocoon/skel/npmrc does not exist. So cocoon cannot read it as the [[container.skel]] source. Create it. Or change this entry. Then run the command again.
 B1/normal/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: container.skel.0.source: <r>/out/.cocoon/skel/npmrc does not exist. So cocoon cannot read it as the [[container.skel]] source. Create it. Or change this entry. Then run the command again.
 B1/normal/gen-ws	0	out,out/p.code-workspace	-	-

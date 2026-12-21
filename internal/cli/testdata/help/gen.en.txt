@@ -1,8 +1,7 @@
 cocoon gen — generate .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 
-Discovers cocoon.toml (falling back to workspace.toml) from the current
-directory (walking parent directories until a .git boundary or $HOME),
-assembles the layered
+Discovers cocoon.toml from the current directory (walking parent
+directories until a .git boundary or $HOME), assembles the layered
 plugin catalog (embedded < user < project), and writes the generated
 artifacts under .devcontainer/. Plugin install scripts go into
 .devcontainer/plugins/, which the generated Dockerfile mounts, so the

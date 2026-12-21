@@ -3,24 +3,22 @@
 > [!WARNING]
 > cocoon is in v0.x (alpha). By using it, please understand and accept that the config file schema, the CLI flags, and the plugin contracts may change before 1.0, and that breaking changes can land in any release. See the [CHANGELOG](../CHANGELOG.md) and the README's "Project status" section.
 
-`cocoon.toml` is the single source of truth that drives `cocoon gen` (a legacy `workspace.toml` is accepted too — see [Discovery order](#discovery-order) below). This page documents every section and field accepted by the schema.
+`cocoon.toml` is the single source of truth that drives `cocoon gen` (where it is looked for: [Discovery order](#discovery-order) below). This page documents every section and field accepted by the schema.
 
 `cocoon init` writes a fresh file with sensible defaults plus commented-out templates for opt-in features. For most projects, editing the generated file is enough; this reference covers every accepted field for when you need it.
 
 ## Discovery order
 
-`cocoon gen` walks upward from the current directory looking for a config file. `cocoon.toml` is preferred; `workspace.toml` is accepted as a fallback so existing projects keep working without a rename. At each directory it checks, in order:
+`cocoon gen` walks upward from the current directory looking for a config file. At each directory it checks two places:
 
 1. `<dir>/cocoon.toml`
-2. `<dir>/workspace.toml`
-3. `<dir>/.cocoon/cocoon.toml`
-4. `<dir>/.cocoon/workspace.toml`
+2. `<dir>/.cocoon/cocoon.toml`
 
-It then ascends to the parent directory and repeats, stopping at a `.git` boundary or `$HOME`. The first match wins — a closer directory beats the preferred name in a parent (a child's `workspace.toml` outranks a parent's `cocoon.toml`). When both names exist in the same directory, `cocoon.toml` wins. A directory named `.cocoon` is skipped during the walk, so running from inside `.cocoon/` finds the same file as running from its parent. Pass `--workspace <path>` to `cocoon gen` to override discovery.
+It then ascends to the parent directory and repeats, stopping at a `.git` boundary or `$HOME`. The closest directory that holds one wins. A directory named `.cocoon` is skipped during the walk, so running from inside `.cocoon/` finds the same file as running from its parent. Pass `--workspace <path>` to `cocoon gen` to override discovery.
 
 A config file in `<dir>/.cocoon/` works exactly like one in `<dir>`: the project root is `<dir>` (where `.devcontainer/` and the `.code-workspace` are written, what is mounted, what the Compose project is named after, and what relative paths in the file are read from), and project plugins live in `<dir>/.cocoon/plugins/`. Only `cocoon.lock` stays beside the config file (`<dir>/.cocoon/cocoon.lock`). When `<dir>` holds a config file both directly and in `.cocoon/`, discovery stops with an error naming both: delete or move one of them (or pass `--workspace`).
 
-In every directory the walk passes, each of these places must hold nothing or a regular file your user can read. A directory, a broken symbolic link, a symbolic link loop, a named pipe or a file your user cannot read at one of them stops the commands that look for the config file, even when another place holds a good one: `cocoon gen`, `cocoon gen workspace` and `cocoon lock` without `--workspace`, and the `cocoon plugin` commands (`cocoon plugin scaffold` only without `--plugins-dir`). The error names the place and says how to fix it, and the command exits with code 1. `cocoon init` checks the four places of the project only (the current directory, or its parent when run in `.cocoon`), and stops on them the same way.
+In every directory the walk passes, each of these places must hold nothing or a regular file your user can read. A directory, a broken symbolic link, a symbolic link loop, a named pipe or a file your user cannot read at one of them stops the commands that look for the config file, even when another place holds a good one: `cocoon gen`, `cocoon gen workspace` and `cocoon lock` without `--workspace`, and the `cocoon plugin` commands (`cocoon plugin scaffold` only without `--plugins-dir`). The error names the place and says how to fix it, and the command exits with code 1. `cocoon init` checks the two places of the project only (the current directory, or its parent when run in `.cocoon`), and stops on them the same way.
 
 ## Commands that check the config
 
@@ -41,7 +39,7 @@ For these checks, the sections below write "`cocoon gen`, which reads the `sourc
 | Section | Required? | Purpose |
 |---|---|---|
 | `[workspace]` | optional | Generation-wide knobs (mount range, in-container workdir parent, Dev Container toggle) |
-| `[container]` | **required** | Image identity (service name, username, OS / version) |
+| `[container]` | **required** | Image identity (service name, username, image / version) |
 | `[container.resources]` | optional | Compose resource limits |
 | `[container.shell]` | optional | Login shell + per-shell rc injection |
 | `[container.env]` | optional | Image environment variables (Dockerfile `ENV`) |
@@ -55,6 +53,7 @@ For these checks, the sections below write "`cocoon gen`, which reads the `sourc
 | `[plugins]` | **required** | Enabled plugins (versions pinned inline in `enable`) |
 | `[plugins.methods]` | optional | Per-plugin install-method selection |
 | `[plugins.options]` | optional | Per-plugin subcomponent version knobs |
+| `[lockfile]` | optional | Lock file settings (name, minimum release age) |
 | `[apt]` | optional | Extra apt packages |
 | `[apt.mirror]` | optional | Regional apt mirror |
 | `[apt.proxy]` | optional | apt-get HTTP / HTTPS proxy |
@@ -69,6 +68,7 @@ For these checks, the sections below write "`cocoon gen`, which reads the `sourc
 | `[dockerfile]` | optional | Custom Dockerfile fragments |
 | `[services.<name>]` | optional | Sidecar services |
 | `[devcontainer.*]` | optional | Pass-through fields for `devcontainer.json` |
+| `[code_workspace]` | optional | The `.code-workspace` file `cocoon gen workspace` writes |
 
 ---
 
@@ -448,14 +448,6 @@ version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sou
 resolves the latest non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
 
-> **Migration note.** The old `[plugins.versions]` section was **removed**. A
-> config file that still has it is rejected at load with a hint to move
-> the pins into the `enable` array. Turn an inline-table pin like
-> `go = { pin = "1.23.4" }` into the enable element `"go=1.23.4"`, move any
-> extra keys (e.g. android-sdk's `api_level`) to `[plugins.options]` and
-> per-arch checksums into `cocoon.lock` (written by `cocoon lock`), then delete
-> the `[plugins.versions]` section.
-
 Checksums do **not** live in the config file. Per-arch SHA256 checksums are
 recorded in a `cocoon.lock` file by `cocoon lock`, which also resolves any
 element without a version to a concrete version. When no checksum has been recorded yet,
@@ -504,8 +496,7 @@ Each key is a plugin id in `[plugins].enable` (a key missing from it stops
 `cocoon gen` and `cocoon lock`), and each value is an inline table. Only keys
 the plugin declares under `[install.extra_versions]` are accepted — an unknown key (a typo, or a
 declaration removed upstream) stops `cocoon gen` and `cocoon lock` instead of silently
-falling back to the default. The reserved `version` and `pin` keys are
-**rejected** here (the main version belongs in the `enable` array).
+falling back to the default.
 
 A knob the plugin declares as a **list** takes an array of strings instead of a
 single value. android-sdk's `extra_packages` adds arbitrary `sdkmanager`

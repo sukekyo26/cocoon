@@ -108,7 +108,7 @@ func TestImagePathFixFor_KeyShape(t *testing.T) {
 				gotKeys[i] = e.Key
 			}
 			if !equalStringSlices(gotKeys, tc.wantKeys) {
-				t.Errorf("Entry keys = %v, want %v (order matters — workspace.toml emit order)",
+				t.Errorf("Entry keys = %v, want %v (order matters — cocoon.toml emit order)",
 					gotKeys, tc.wantKeys)
 			}
 			gotEnvKeys := make([]string, len(fix.ContainerEnv))

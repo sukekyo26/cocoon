@@ -59,7 +59,7 @@ func TestDiscover_DotCocoonOtherCase(t *testing.T) {
 		separate bool // needs .COCOON and .cocoon apart
 	}{
 		{name: "cwd .COCOON", files: []string{".cocoon/cocoon.toml"}, links: [][2]string{{".COCOON", ".cocoon"}}, cwd: ".COCOON", want: ".cocoon/cocoon.toml"},
-		{name: "cwd .Cocoon", files: []string{".cocoon/workspace.toml"}, links: [][2]string{{".Cocoon", ".cocoon"}}, cwd: ".Cocoon", want: ".cocoon/workspace.toml"},
+		{name: "cwd .Cocoon", files: []string{".cocoon/cocoon.toml"}, links: [][2]string{{".Cocoon", ".cocoon"}}, cwd: ".Cocoon", want: ".cocoon/cocoon.toml"},
 		{name: "cwd .COCOON/plugins", files: []string{".cocoon/cocoon.toml", ".cocoon/plugins/"}, links: [][2]string{{".COCOON", ".cocoon"}}, cwd: ".COCOON/plugins", want: ".cocoon/cocoon.toml"},
 		{name: "both, cwd .COCOON", files: []string{"cocoon.toml", ".cocoon/cocoon.toml"}, links: [][2]string{{".COCOON", ".cocoon"}}, cwd: ".COCOON", wantTwo: true},
 		{name: ".cocoon a link to .COCOON, cwd .COCOON", files: []string{".COCOON/cocoon.toml"}, links: [][2]string{{".cocoon", ".COCOON"}}, cwd: ".COCOON", want: ".cocoon/cocoon.toml"},

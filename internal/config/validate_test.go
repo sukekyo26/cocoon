@@ -16,7 +16,7 @@ import (
 )
 
 // tomlQuote returns s as a TOML basic-string literal (`"..."`) suitable
-// for embedding adversarial test inputs into a workspace.toml body. The
+// for embedding adversarial test inputs into a cocoon.toml body. The
 // callers in this file only feed characters whose Go-style escape from
 // strconv.Quote happens to overlap with TOML basic-string escapes:
 // \n \t \r \\ \" plus printable ASCII passed verbatim. Callers must
@@ -78,98 +78,28 @@ func TestValidate_OneCharacterSidecarName(t *testing.T) {
 	require.NoError(t, loadWS(t, minimalWorkspace()+"\n[services.d]\nimage = \"redis:7\"\n"))
 }
 
-// TestValidate_LegacyOsRejected pins the migration error message so the
-// rewrite snippet does not silently regress. A workspace.toml that still
-// uses the pre-v0.3 `os = "..." / os_version = "..."` fields must emit a
-// container.os error containing both the new field names (image /
-// image_version) and the original values, so the user can copy the snippet
-// straight from the error and re-run.
-func TestValidate_LegacyOsRejected(t *testing.T) {
+// TestValidate_OldKeysAreUnknown pins that keys of older versions are unknown
+// keys like any other: the decode error with the line marked, and no note on
+// how to move them.
+func TestValidate_OldKeysAreUnknown(t *testing.T) {
 	t.Parallel()
-	body := strings.ReplaceAll(
-		minimalWorkspace(),
-		`image = "ubuntu"
-image_version = "24.04"`,
-		`os = "ubuntu"
-os_version = "24.04"`,
-	)
-	err := loadWS(t, body)
-	require.Error(t, err)
-	var v *config.ValidationError
-	require.ErrorAs(t, err, &v)
-	var got *config.FieldError
-	for i := range v.Errors {
-		if len(v.Errors[i].Loc) > 0 && v.Errors[i].Loc[len(v.Errors[i].Loc)-1] == "os" {
-			got = &v.Errors[i]
-			break
-		}
+	image := "image = \"ubuntu\"\nimage_version = \"24.04\""
+	cases := []struct{ name, body, key string }{
+		{"os", strings.ReplaceAll(minimalWorkspace(), image, "os = \"ubuntu\"\nos_version = \"24.04\""), "os"},
+		{"os_version_only", strings.ReplaceAll(minimalWorkspace(), image, image+"\nos_version = \"24.04\""), "os_version"},
+		{"top_level_shell", minimalWorkspace() + "\n[shell]\naliases = { ll = \"ls -lah\" }\n", "shell"},
+		{"plugins_versions", minimalWorkspace() + "\n[plugins.versions]\ngo = \"1.23.4\"\n", "versions"},
 	}
-	require.NotNilf(t, got, "no os deprecation error in: %v", v.Errors)
-	for _, want := range []string{
-		"os / os_version are no longer supported",
-		`image = "ubuntu"`,
-		`image_version = "24.04"`,
-	} {
-		require.Containsf(t, got.Localize(i18n.English()), want, "migration error must contain %q", want)
-	}
-}
-
-// TestValidate_LegacyOsVersionOnlyListsImages covers os_version without os:
-// the migration snippet's image placeholder lists every supported image.
-func TestValidate_LegacyOsVersionOnlyListsImages(t *testing.T) {
-	t.Parallel()
-	body := strings.ReplaceAll(
-		minimalWorkspace(),
-		`image = "ubuntu"
-image_version = "24.04"`,
-		`os_version = "24.04"`,
-	)
-	err := loadWS(t, body)
-	var v *config.ValidationError
-	require.ErrorAs(t, err, &v)
-	var got *config.FieldError
-	for i := range v.Errors {
-		if v.Errors[i].Code == "err_field_os_version_migration" {
-			got = &v.Errors[i]
-			break
-		}
-	}
-	require.NotNilf(t, got, "no os migration error in: %v", v.Errors)
-	msg := got.Localize(i18n.English())
-	require.Contains(t, msg, `image = "<fill in: debian | ubuntu | node | python | golang | rust>"`)
-	require.Contains(t, msg, `image_version = "24.04"`)
-}
-
-// TestValidate_LegacyOsSuppressesImageErrors verifies that when the legacy
-// `os` / `os_version` fields are present (and image / image_version are
-// therefore missing), the migration error is the only container-image
-// error emitted. Stacking "image is required" / "image_version is required"
-// on top of the migration snippet would bury the actionable rewrite.
-func TestValidate_LegacyOsSuppressesImageErrors(t *testing.T) {
-	t.Parallel()
-	body := strings.ReplaceAll(
-		minimalWorkspace(),
-		`image = "ubuntu"
-image_version = "24.04"`,
-		`os = "ubuntu"
-os_version = "24.04"`,
-	)
-	err := loadWS(t, body)
-	require.Error(t, err)
-	var v *config.ValidationError
-	require.ErrorAs(t, err, &v)
-	for i := range v.Errors {
-		loc := v.Errors[i].Loc
-		if len(loc) == 0 {
-			continue
-		}
-		last := loc[len(loc)-1]
-		if last == "image" && !strings.Contains(v.Errors[i].Localize(i18n.English()), "no longer supported") {
-			t.Errorf("validateImage error must be suppressed while os/os_version is set, got %v: %q", loc, v.Errors[i].Localize(i18n.English()))
-		}
-		if last == "image_version" {
-			t.Errorf("validateImage error must be suppressed while os/os_version is set, got %v: %q", loc, v.Errors[i].Localize(i18n.English()))
-		}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, tc.body)
+			var v *config.ValidationError
+			require.ErrorAs(t, err, &v)
+			require.Len(t, v.Errors, 1, "errors: %v", v.Errors)
+			require.Equal(t, "err_toml_unknown_fields", v.Errors[0].Code)
+			require.Contains(t, v.Errors[0].Localize(i18n.English()), tc.key)
+		})
 	}
 }
 
@@ -328,7 +258,7 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 }
 
 // TestValidate_ImagePluginConflict exercises the cross-section check
-// that rejects workspace.toml files combining a language-runtime base
+// that rejects cocoon.toml files combining a language-runtime base
 // image with the matching cocoon plugin. The conflict pairs come from
 // ImageProvidesPlugin (image="golang" ↔ plugin "go", image="rust" ↔
 // plugin "rust", image="node" ↔ plugin "node"); other combinations (image="python" + uv plugin,
@@ -419,14 +349,6 @@ func TestValidate_ShellInvalidAliasKey(t *testing.T) {
 	body := minimalWorkspace() + "\n[container.shell]\naliases = { \"$bad$\" = \"ls\" }\nenv = {}\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
-}
-
-func TestValidate_LegacyShellSectionGivesMigrationHint(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[shell]\naliases = { ll = \"ls -lah\" }\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "[container.shell]")
 }
 
 func TestValidate_ContainerShellInvalidDefault(t *testing.T) {
@@ -1590,9 +1512,7 @@ func TestValidate_LockFileName(t *testing.T) {
 		{"dot", ".", "err_field_name_dot_dotdot"},
 		{"dotdot", "..", "err_field_name_dot_dotdot"},
 		{"cocoon_collision", "cocoon.toml", suffix},
-		{"workspace_collision", "workspace.toml", suffix},
 		{"cocoon_capital", "Cocoon.toml", suffix},
-		{"workspace_upper", "WORKSPACE.toml", suffix},
 		{"cocoon_upper_ext", "cocoon.TOML", suffix},
 		{"code_workspace", "ws.code-workspace", suffix},
 		{"dot_cocoon", ".cocoon", suffix},
@@ -1700,7 +1620,7 @@ func TestValidate_SidecarMountInvalid(t *testing.T) {
 	require.Contains(t, err.Error(), "source must not be empty")
 }
 
-// containerWorkspace returns a minimal workspace.toml with extra lines
+// containerWorkspace returns a minimal cocoon.toml with extra lines
 // injected inside the [container] section, for exercising flat [container]
 // fields (group_add / devices / ipc / gpus).
 func containerWorkspace(extra string) string {

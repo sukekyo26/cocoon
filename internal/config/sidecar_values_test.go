@@ -28,7 +28,7 @@ func TestValidate_SidecarValueTypes(t *testing.T) {
 		{"ports bad short form", `ports = ["abc"]`, "services.db.ports.0", "err_portfld_short_form_nomatch"},
 		{"ports empty host port", `ports = ["127.0.0.1::6379"]`, "services.db.ports.0", "err_portfld_short_form_nomatch"},
 		{"ports out of range", `ports = ["70000"]`, "services.db.ports.0", "err_portfld_short_form_range"},
-		{"ports int", `ports = [6379]`, "services.db.ports.0", "err_portfld_int_form_removed"},
+		{"ports int", `ports = [6379]`, "services.db.ports.0", "err_portfld_is_number"},
 		{"ports bool", `ports = [true]`, "services.db.ports.0", "err_portfld_must_be_string_or_table"},
 		{"ports date", `ports = [2024-01-02]`, "services.db.ports.0", "err_portfld_must_be_string_or_table"},
 		{"ports nested array", `ports = [["80"]]`, "services.db.ports.0", "err_portfld_must_be_string_or_table"},

@@ -118,7 +118,7 @@ func TestGenerate_OmitsHostSpecificKeys(t *testing.T) {
 }
 
 // TestGenerate_KeepsWorkspaceKeys verifies the team-stable keys — all derived
-// from workspace.toml or the project directory name — survive.
+// from cocoon.toml or the project directory name — survive.
 func TestGenerate_KeepsWorkspaceKeys(t *testing.T) {
 	t.Parallel()
 

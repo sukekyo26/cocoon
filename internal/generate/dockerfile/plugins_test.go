@@ -630,7 +630,7 @@ func seedEnvOnlyPlugin(t *testing.T, pluginsDir, id string) {
 	}
 }
 
-// TestGeneratePluginInstalls_MethodOverride pins that workspace.toml's
+// TestGeneratePluginInstalls_MethodOverride pins that cocoon.toml's
 // [plugins.methods] map selects which install.<method>.sh is embedded
 // and injects the COCOON_INSTALL_METHOD env var into the RUN step.
 func TestGeneratePluginInstalls_MethodOverride(t *testing.T) {

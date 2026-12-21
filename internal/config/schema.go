@@ -34,15 +34,9 @@ func (w *Workspace) HasDevcontainer() bool { return len(w.Devcontainer) > 0 }
 // already establishes.
 const DefaultLockFileName = "cocoon.lock"
 
-// Config filenames discovered by Discover and written by `cocoon init`.
-//
-// DefaultConfigFileName is the basename `cocoon init` writes and Discover
-// prefers. LegacyConfigFileName is the original name, still accepted by
-// Discover as a fallback so existing projects keep working without a rename.
-const (
-	DefaultConfigFileName = "cocoon.toml"
-	LegacyConfigFileName  = "workspace.toml"
-)
+// DefaultConfigFileName is the config file's basename: the one Discover looks
+// for and `cocoon init` writes.
+const DefaultConfigFileName = "cocoon.toml"
 
 // LockFileSpec models the optional [lockfile] section.
 type LockFileSpec struct {
@@ -170,17 +164,6 @@ type ContainerSpec struct {
 	Username     string `toml:"username"`
 	Image        string `toml:"image"`
 	ImageVersion string `toml:"image_version"`
-
-	// DeprecatedOs / DeprecatedOsVersion exist solely so a legacy
-	// config file that still uses `os = "..."` / `os_version = "..."` (the
-	// v0.2.x shape) can be detected and rejected with a migration message
-	// pointing at the new `image` / `image_version` keys. They must not be
-	// read or written outside of validation; do not feed these values into
-	// generators. The `jsonschema:"-"` tag keeps the legacy fields out of
-	// schemas/workspace.schema.json so editor autocomplete does not advertise
-	// keys that the validator rejects.
-	DeprecatedOs        string `toml:"os,omitempty" jsonschema:"-"`
-	DeprecatedOsVersion string `toml:"os_version,omitempty" jsonschema:"-"`
 
 	Resources *Resources          `toml:"resources,omitempty"`
 	Shell     *ContainerShellSpec `toml:"shell,omitempty"`

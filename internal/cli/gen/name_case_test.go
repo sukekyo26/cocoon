@@ -21,8 +21,8 @@ func TestGen_StopsOnUnknownTableInJapanese(t *testing.T) {
 	t.Setenv("WORKSPACE_LANG", "ja")
 	t.Chdir(work)
 	ws := minimalWorkspaceTOML + "\n[containr]\nx = 1\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	var stdout, stderr bytes.Buffer
 	err := gencli.NewCommand(&stdout, &stderr).Execute()
@@ -46,8 +46,8 @@ func TestGen_StopsOnNameCase(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	ws := strings.Replace(minimalWorkspaceTOML, "[container]", "[CONTAINER]", 1)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	var stdout, stderr bytes.Buffer
 	err := gencli.NewCommand(&stdout, &stderr).Execute()

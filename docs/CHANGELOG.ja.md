@@ -19,6 +19,20 @@ cocoon の主要な変更を記録します。フォーマットは
   始まる版で止まり、理由をメッセージの言語で言う。版を書かないプラグインについての
   `cocoon gen` の警告・`cocoon gen --locked` の誤り・`cocoon lock` の文は「latest」と言わなくなった。
 
+### 修正
+
+- `cocoon init` が書く `cocoon.toml` の `[apt.mirror]` の注が、無い `[container].os` に合わせるよう
+  言っていたのを修正。`[container].image` と言うようにした。
+
+### 削除
+
+- **BREAKING**: 前の版の設定ファイルとプラグインのために残していた受け口を削除した。
+  `workspace.toml`・`.cocoon/workspace.toml` は探さない。名前を `cocoon.toml` にする。
+  `[container]` の `os`・`os_version`、最上位の `[shell]`、`[plugins.versions]` は未知のキーとして、
+  `[plugins.options]` の `version`・`pin` はプラグインが宣言していないキーとして `cocoon gen` が
+  止まり、移し方は言わない。プラグインは `[install.extra_versions]` に `pin` を宣言でき、そこに
+  宣言した `version` は `[plugins.options]` で値を書ける。`plugin.toml` の横の `install.sh` は見ない。
+
 ## [0.21.2] - 2026-12-21
 
 ### 追加

@@ -232,7 +232,7 @@ func TestLock_DownloadOnlyWhatIsMissing(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []string{demoFiles + "1.2.3/demo-arm64"}, f.downloads)
 
-		wsPath := filepath.Join(proj, "workspace.toml")
+		wsPath := filepath.Join(proj, "cocoon.toml")
 		require.NoError(t, os.WriteFile(wsPath, []byte(strings.Replace(readFile(t, wsPath), options, "", 1)), 0o600))
 		_, err = runLockCmd(t, "--check")
 		require.ErrorIs(t, err, clihelpers.ErrUsage)
@@ -456,7 +456,7 @@ func TestLock_DownloadOfAMissingVersion(t *testing.T) {
 	require.NoError(t, err)
 	before := readFile(t, lockPath)
 
-	wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+	wsPath := filepath.Join(filepath.Dir(lockPath), "cocoon.toml")
 	ws := strings.Replace(readFile(t, wsPath), "=14742923", "=1", 1)
 	require.NoError(t, os.WriteFile(wsPath, []byte(ws), 0o600))
 	swapFetcher(t, &countingFetcher{sizes: map[string]int64{strings.Replace(sdkZip, "14742923", "1", 1): 0}})

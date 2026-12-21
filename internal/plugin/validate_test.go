@@ -1019,13 +1019,6 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			wantSnippet: "default must not be empty",
 		},
 		{
-			name: "key_reserved_pin",
-			extras: map[string]plugin.ExtraVersionSpec{
-				"pin": {Env: "ANDROID_PIN", Default: "35"},
-			},
-			wantSnippet: `extra_versions key "pin" is reserved`,
-		},
-		{
 			name: "key_reserved_checksum_amd64",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"checksum_amd64": {Env: "ANDROID_CSUM_AMD", Default: "35"},
@@ -1107,6 +1100,25 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			require.Contains(t, err.Error(), tc.wantSnippet)
 		})
 	}
+}
+
+// TestValidate_ExtraVersionsTakePinAndVersion pins that pin and version are
+// extra-version keys like any other: only checksum_amd64 / checksum_arm64 are
+// reserved.
+func TestValidate_ExtraVersionsTakePinAndVersion(t *testing.T) {
+	t.Parallel()
+	p := &plugin.Plugin{
+		Metadata: validMetadata(),
+		Install: plugin.Install{
+			DefaultMethod: "archive",
+			Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+			ExtraVersions: map[string]plugin.ExtraVersionSpec{
+				"pin":     {Env: "MY_PIN", Default: "1"},
+				"version": {Env: "MY_VERSION", Default: "1"},
+			},
+		},
+	}
+	require.NoError(t, p.Validate("test/plugin.toml"))
 }
 
 // TestValidate_InstallVolumes pins the [install].volumes shape: a container

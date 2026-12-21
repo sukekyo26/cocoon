@@ -16,9 +16,9 @@ func TestProjectPluginsDir(t *testing.T) {
 		wsPath string
 		want   string
 	}{
-		{"nested", "/a/b/workspace.toml", filepath.FromSlash("/a/b/.cocoon/plugins")},
-		{"root_level", "/proj/workspace.toml", filepath.FromSlash("/proj/.cocoon/plugins")},
-		{"relative", filepath.FromSlash("rel/workspace.toml"), filepath.FromSlash("rel/.cocoon/plugins")},
+		{"nested", "/a/b/cocoon.toml", filepath.FromSlash("/a/b/.cocoon/plugins")},
+		{"root_level", "/proj/cocoon.toml", filepath.FromSlash("/proj/.cocoon/plugins")},
+		{"relative", filepath.FromSlash("rel/cocoon.toml"), filepath.FromSlash("rel/.cocoon/plugins")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
