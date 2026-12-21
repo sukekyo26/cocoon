@@ -20,12 +20,12 @@ const (
 	LangJA Lang = "ja"
 )
 
-// Detect picks a Lang from environment variables, mirroring lib/i18n.sh.
+// Detect picks a Lang from environment variables.
 //
-// Priority: WORKSPACE_LANG > LC_ALL > LC_MESSAGES > LANG. Any value that
+// Priority: COCOON_LANG > LC_ALL > LC_MESSAGES > LANG. Any value that
 // starts with "ja" selects Japanese; anything else falls back to English.
 func Detect() Lang {
-	for _, name := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, name := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		v := os.Getenv(name)
 		if v == "" {
 			continue

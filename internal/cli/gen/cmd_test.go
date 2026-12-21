@@ -18,14 +18,14 @@ import (
 )
 
 // pinEnglish forces the i18n catalog to English for assertion stability.
-// The cocoon binary picks Japanese when LANG / LC_* / WORKSPACE_LANG starts
+// The cocoon binary picks Japanese when LANG / LC_* / COCOON_LANG starts
 // with "ja"; CI machines and Japanese developer hosts both fit that profile.
 func pinEnglish(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		t.Setenv(k, "")
 	}
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 }
 
 const minimalWorkspaceTOML = `[workspace]
@@ -420,7 +420,7 @@ func TestGen_RejectsVolumeClash(t *testing.T) {
 			}
 			t.Setenv("HOME", home)
 			pinEnglish(t)
-			t.Setenv("WORKSPACE_LANG", tc.lang)
+			t.Setenv("COCOON_LANG", tc.lang)
 			t.Chdir(work)
 
 			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
@@ -1772,7 +1772,7 @@ func TestGen_RejectsHomeFileInCocoonDir(t *testing.T) {
 					}
 					t.Setenv("HOME", home)
 					pinEnglish(t)
-					t.Setenv("WORKSPACE_LANG", lang)
+					t.Setenv("COCOON_LANG", lang)
 					t.Chdir(work)
 					if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML+extra), 0o600); err != nil {
 						t.Fatalf("write cocoon.toml: %v", err)

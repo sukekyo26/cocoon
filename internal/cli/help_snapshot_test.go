@@ -58,14 +58,14 @@ func TestHelpGolden(t *testing.T) {
 }
 
 // pinLocale clears every locale env var that internal/i18n.Detect()
-// inspects and re-sets only WORKSPACE_LANG, so the test stays
+// inspects and re-sets only COCOON_LANG, so the test stays
 // deterministic regardless of host locale.
 func pinLocale(t *testing.T, lang string) {
 	t.Helper()
-	for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		t.Setenv(k, "")
 	}
-	t.Setenv("WORKSPACE_LANG", lang)
+	t.Setenv("COCOON_LANG", lang)
 }
 
 func compareOrUpdate(t *testing.T, goldenPath string, got []byte) {

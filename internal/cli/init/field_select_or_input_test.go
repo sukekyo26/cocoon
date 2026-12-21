@@ -746,7 +746,7 @@ func TestSelectOrInputField_RunAccessibleEOFBeforeAnswer(t *testing.T) {
 // branch blocks on huh.Form.Run(). A verbatim tag answer must commit to the
 // target.
 func TestSelectOrInputField_RunAccessiblePath(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en") // pin locale so the English prompt assertion is deterministic
+	t.Setenv("COCOON_LANG", "en") // pin locale so the English prompt assertion is deterministic
 	var target string
 	f := newSelectOrInputField("image_version", &target, []string{"26.04", "24.04"}, "Other").
 		Validate(func(string) error { return nil })

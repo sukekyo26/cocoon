@@ -82,7 +82,7 @@ func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
 func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
 	for _, tc := range []struct{ lang, dot string }{{"en", ".cocoon"}, {"ja", ".cocoon"}, {"en", ".COCOON"}, {"ja", ".COCOON"}} {
 		t.Run(tc.lang+" "+tc.dot, func(t *testing.T) {
-			t.Setenv("WORKSPACE_LANG", tc.lang)
+			t.Setenv("COCOON_LANG", tc.lang)
 			root, err := filepath.EvalSymlinks(t.TempDir())
 			if err != nil {
 				t.Fatal(err)

@@ -119,10 +119,10 @@ func seedDriftProject(t *testing.T, enable, extra string) string {
 	t.Helper()
 	proj := t.TempDir()
 	t.Setenv("HOME", filepath.Join(proj, "home"))
-	for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		t.Setenv(k, "")
 	}
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	ws := "[container]\nservice_name = \"dev\"\nusername = \"dev\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n\n" +
 		"[plugins]\nenable = [" + enable + "]\n" + extra
 	writeDriftFile(t, filepath.Join(proj, "cocoon.toml"), ws)

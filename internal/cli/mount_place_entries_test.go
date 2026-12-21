@@ -96,10 +96,10 @@ func TestMountPlaces_EntryPoints(t *testing.T) {
 
 func pinMountEntryEnglish(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		t.Setenv(k, "")
 	}
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 }
 
 // mountEntryCode returns the first field error's code, "" for a pass, or the

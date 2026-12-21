@@ -495,7 +495,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 
 | 変数 | 役割 |
 |---|---|
-| `WORKSPACE_LANG` | cocoon プロンプト・インライン TOML コメントの最優先ロケール。 |
+| `COCOON_LANG` | cocoon プロンプト・インライン TOML コメントの最優先ロケール。 |
 | `LC_ALL` / `LC_MESSAGES` / `LANG` | フォールバックロケールチェーン。`ja` で始まる値で日本語選択。 |
 | `COCOON_INSTALL_DIR` | `install.sh` のインストール先 (デフォルト: `$HOME/.local/bin`)。 |
 
