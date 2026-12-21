@@ -105,7 +105,7 @@ func TestGenCheck_MatchesRightAfterGen(t *testing.T) {
 }
 
 // TestGenCheck_ReportsDifferences pins one line per file cocoon gen would
-// change, naming how it differs, and the usage-error class (exit code 2).
+// change, naming how it differs, and the out-of-date class (exit code 3).
 //
 //nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
 func TestGenCheck_ReportsDifferences(t *testing.T) {
@@ -188,8 +188,8 @@ func TestGenCheck_ReportsDifferences(t *testing.T) {
 			work := setupGenCheck(t, checkWorkspaceTOML)
 			tc.mutate(t, work)
 			_, _, err := runGenArgs(t, "--check")
-			if !errors.Is(err, clihelpers.ErrUsage) {
-				t.Fatalf("err = %v, want ErrUsage", err)
+			if !errors.Is(err, clihelpers.ErrOutOfDate) {
+				t.Fatalf("err = %v, want ErrOutOfDate", err)
 			}
 			msg := err.Error()
 			if !strings.Contains(msg, "\n  "+tc.want) {
@@ -307,8 +307,8 @@ func TestGenCheck_WritesNothing(t *testing.T) {
 	before := snapshot(t, work)
 
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrOutOfDate) {
+		t.Fatalf("err = %v, want ErrOutOfDate", err)
 	}
 	after := snapshot(t, work)
 	for p, b := range before {
@@ -334,8 +334,8 @@ func TestGenCheck_LockErrorComesFirst(t *testing.T) {
 	mustDo(t, os.Remove(devPath(work, "manage.sh")))
 	mustDo(t, os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte("not = [toml"), 0o600))
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
 	}
 	if strings.Contains(err.Error(), "manage.sh") || !strings.Contains(err.Error(), "cocoon.lock") {
 		t.Errorf("want the lock error alone, got:\n%v", err)
@@ -422,7 +422,7 @@ func TestGenCheck_Output(t *testing.T) {
 		t.Errorf("gen --check --output out: %v", err)
 	}
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), ".devcontainer/Dockerfile (missing)") {
+	if !errors.Is(err, clihelpers.ErrOutOfDate) || !strings.Contains(err.Error(), ".devcontainer/Dockerfile (missing)") {
 		t.Errorf("gen --check in the emptied project: err = %v, want the files missing", err)
 	}
 }

@@ -482,8 +482,8 @@ func TestGen_RejectsMaliciousLockVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected gen to reject a lock with an unsafe version")
 	}
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("expected ErrUsage (a malformed lock), got %v", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Errorf("expected ErrFailure (a malformed lock), got %v", err)
 	}
 	if !strings.Contains(err.Error(), "unsafe character") {
 		t.Errorf("error should explain the unsafe version, got %q", err.Error())
@@ -1258,7 +1258,7 @@ func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
 
 // TestGenCheck_PasswordSudoBrokenGitignoreIsMissing pins that gen --check
 // reads a .devcontainer/.gitignore that is a broken symbolic link as missing:
-// a difference (exit 2), not a failure.
+// a difference (exit 3), not a failure.
 //
 //nolint:paralleltest // t.Setenv + t.Chdir
 func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
@@ -1267,7 +1267,7 @@ func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
 	mustDo(t, os.Remove(gi))
 	mustDo(t, os.Symlink("gone", gi))
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
+	if !errors.Is(err, clihelpers.ErrOutOfDate) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
 		t.Fatalf("err = %v, want a usage error listing .devcontainer/.gitignore (missing)", err)
 	}
 }
@@ -1372,12 +1372,12 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
-	// --locked: zig is on "latest" with no cocoon.lock entry → usage error naming it.
+	// --locked: zig is on "latest" with no cocoon.lock entry → failure naming it.
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs([]string{"--locked"})
-	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("gen --locked err = %v, want ErrUsage", err)
+	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen --locked err = %v, want ErrFailure", err)
 	} else if !strings.Contains(err.Error(), "zig") {
 		t.Errorf("err should name the unlocked plugin: %v", err)
 	}
@@ -1417,8 +1417,8 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs([]string{"--locked"})
 	err := cmd.Execute()
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("gen --locked err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen --locked err = %v, want ErrFailure", err)
 	}
 	if !strings.Contains(err.Error(), "deps.lock") || strings.Contains(err.Error(), "cocoon.lock") {
 		t.Errorf("error should name deps.lock and not cocoon.lock: %v", err)

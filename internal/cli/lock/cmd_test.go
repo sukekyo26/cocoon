@@ -315,9 +315,9 @@ func TestLock_CheckUpToDateAndDrift(t *testing.T) {
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
 	swapFetcher(t, demoFetcher())
 
-	// --check before any lock exists: missing → usage error.
+	// --check before any lock exists: missing → out of date.
 	_, err := runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 
 	// Write the lock, then --check passes.
 	_, err = runLockCmd(t)
@@ -334,12 +334,12 @@ func TestLock_CheckUpToDateAndDrift(t *testing.T) {
 	//nolint:gosec // test path under t.TempDir
 	require.NoError(t, os.WriteFile(wsPath, mutated, 0o600))
 	_, err = runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 }
 
 // TestLock_MalformedExistingLock pins the recovery contract: `cocoon lock`
 // (write) regenerates over a corrupt existing lock instead of refusing, while
-// `cocoon lock --check` reports it as a usage error CI can gate on.
+// `cocoon lock --check` reports it as a failure CI can gate on.
 func TestLock_MalformedExistingLock(t *testing.T) {
 	t.Setenv("COCOON_LANG", "en") // pin locale so the English "malformed" assertions are deterministic
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
@@ -348,9 +348,9 @@ func TestLock_MalformedExistingLock(t *testing.T) {
 	// A lock with lock_version omitted (decoded as 0) is malformed.
 	require.NoError(t, os.WriteFile(lockPath, []byte("inputs_hash = \"x\"\n"), 0o600))
 
-	// --check: malformed is a usage error (not silently treated as up to date).
+	// --check: malformed is a failure (not silently treated as up to date).
 	out, err := runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage, "out=%s", out)
+	require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
 	require.Contains(t, errOrOut(err, out), "malformed")
 
 	// write: regenerates from scratch (warns, succeeds) and replaces the file.
@@ -376,7 +376,7 @@ func TestLock_MalformedExistingLockInJapanese(t *testing.T) {
 	const window = "2| bogus = 2\n | ~~~~~ このキーは使えません"
 
 	_, err := runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	require.ErrorIs(t, err, clihelpers.ErrFailure)
 	var loc i18n.Localizer
 	require.ErrorAs(t, err, &loc)
 	require.Contains(t, loc.Localize(i18n.New(i18n.LangJA)), window)
@@ -397,7 +397,7 @@ func TestLock_InvalidLockReasonInJapanese(t *testing.T) {
 	const reason = `プラグイン "demo": version が空です`
 
 	_, err := runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	require.ErrorIs(t, err, clihelpers.ErrFailure)
 	var loc i18n.Localizer
 	require.ErrorAs(t, err, &loc)
 	require.Contains(t, loc.Localize(i18n.New(i18n.LangJA)), reason)
@@ -449,7 +449,7 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 		},
 		{
 			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 3\n", 0o600) },
-			class:  clihelpers.ErrUsage,
+			class:  clihelpers.ErrFailure,
 			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v3, this cocoon understands v2); upgrade cocoon",
 			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v3 で、この cocoon が読めるのは v2 までです)。cocoon を更新してください",
 		},
@@ -458,7 +458,7 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 				t.Helper()
 				write(t, path, "lock_version = 3\nnew_key = 'x'\n", 0o600)
 			},
-			class:  clihelpers.ErrUsage,
+			class:  clihelpers.ErrFailure,
 			wantEN: "%[1]s was written by a newer cocoon (%[1]s: unsupported lock_version: file is v3, this cocoon understands v2); upgrade cocoon",
 			wantJA: "%[1]s は新しい cocoon が書いたものです (%[1]s: lock_version が v3 で、この cocoon が読めるのは v2 までです)。cocoon を更新してください",
 		},
@@ -611,7 +611,7 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 	//nolint:gosec // test path under t.TempDir
 	require.NoError(t, os.WriteFile(wsPath, mutated, 0o600))
 	_, err = runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 
 	// Re-locking reuses the resolved version + checksums (no new network) but
 	// refreshes Extra from the current workspace; --check then passes again.
@@ -664,7 +664,7 @@ func TestLock_ManualChecksumIsNotFetched(t *testing.T) {
 	//nolint:gosec // test path under t.TempDir
 	require.NoError(t, os.WriteFile(wsPath, []byte(strings.Replace(string(body), options, "", 1)), 0o600))
 	_, err = runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 	f.bodies[amd64URL] = amd64Body
 	_, err = runLockCmd(t)
 	require.NoError(t, err)
@@ -731,7 +731,7 @@ func TestLock_WidenedArchesRefetchAtLockedVersion(t *testing.T) {
 			swapFetcher(t, f)
 
 			_, err = runLockCmd(t, "--check")
-			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 			require.Contains(t, err.Error(), "arm64")
 
 			out, err = runLockCmd(t)
@@ -1015,10 +1015,10 @@ func TestLock_RelockClearsDrift(t *testing.T) {
 			require.NoError(t, os.WriteFile(wsPath, []byte(mutated), 0o600))
 
 			for _, args := range [][]string{nil, {"--locked"}} {
-				require.ErrorIs(t, runGenCmd(args...), clihelpers.ErrUsage, "gen %v before relock", args)
+				require.ErrorIs(t, runGenCmd(args...), clihelpers.ErrOutOfDate, "gen %v before relock", args)
 			}
 			_, err = runLockCmd(t, "--check")
-			require.ErrorIs(t, err, clihelpers.ErrUsage, "lock --check before relock")
+			require.ErrorIs(t, err, clihelpers.ErrOutOfDate, "lock --check before relock")
 
 			_, err = runLockCmd(t)
 			require.NoError(t, err)
@@ -1029,7 +1029,7 @@ func TestLock_RelockClearsDrift(t *testing.T) {
 			if tc.lockedStillFailsWith == "" {
 				require.NoError(t, err, "gen --locked after relock")
 			} else {
-				require.ErrorIs(t, err, clihelpers.ErrUsage)
+				require.ErrorIs(t, err, clihelpers.ErrFailure)
 				require.Contains(t, err.Error(), tc.lockedStillFailsWith)
 			}
 		})
@@ -1195,9 +1195,9 @@ func TestLock_ChecksumSourceChangeRefetchesAtLockedVersion(t *testing.T) {
 			}}
 			swapFetcher(t, f)
 
-			require.ErrorIs(t, runGenCmd("--locked"), clihelpers.ErrUsage)
+			require.ErrorIs(t, runGenCmd("--locked"), clihelpers.ErrOutOfDate)
 			_, err = runLockCmd(t, "--check")
-			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 			require.Contains(t, err.Error(), `entry for "demo" has no record of its checksum source, or one that differs`)
 
 			out, err := runLockCmd(t)
@@ -1245,7 +1245,7 @@ func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
 			swapFetcher(t, failingFetcher{t: t})
 
 			_, err = runLockCmd(t, "--check")
-			require.ErrorIs(t, err, clihelpers.ErrUsage)
+			require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 			require.Contains(t, err.Error(), `entry for "demo" has no record of its checksum source, or one that differs`)
 
 			out, err := runLockCmd(t)

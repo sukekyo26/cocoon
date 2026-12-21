@@ -7,13 +7,13 @@ cocoon-<os>-<arch> アセットを SHA-256 検証付きでダウンロードし�
 
 終了コード:
   0   既に最新、または置換成功
-  100 (--check-only 時のみ) より新しいバージョンが存在
+  3   (--check-only 時のみ) より新しいバージョンが存在
   1   その他の失敗
 
 使い方:
   cocoon self-update [flags]
 
 フラグ:
-      --check-only   最新なら exit 0、新しいリリースがあれば exit 100。ダウンロードはしない
+      --check-only   最新なら exit 0、新しいリリースがあれば exit 3。ダウンロードはしない
       --force        ローカルが最新でも再インストール
   -h, --help         self-update のヘルプを表示

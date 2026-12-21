@@ -8,7 +8,7 @@ import (
 
 // LocError is a cocoon-authored error whose user-facing text is an i18n catalog
 // key plus render-time args, carrying a classification sentinel (ErrUsage /
-// ErrFailure) so errors.Is keeps mapping exit codes and an optional wrapped
+// ErrOutOfDate / ErrFailure) so errors.Is keeps mapping exit codes and an optional wrapped
 // cause so errors.Is/As still reach inner errors.
 //
 // Error() renders English (the catalog fallback language) so logs, %v, and any
@@ -17,11 +17,11 @@ import (
 // stdlib/3rd-party cause is appended verbatim (English), since cocoon cannot
 // translate text it did not author.
 //
-// Build LocErrors via the constructors (UsageErr / FailureErr / UsageWrap /
-// FailureWrap); they keep err113 happy (no literal fmt.Errorf at the call site)
+// Build LocErrors via the constructors (UsageErr / OutOfDateErr / FailureErr /
+// UsageWrap / FailureWrap); they keep err113 happy (no literal fmt.Errorf at the call site)
 // and set every field for exhaustruct.
 type LocError struct {
-	sentinel error  // ErrUsage / ErrFailure / ErrCanceled — classification anchor for errors.Is
+	sentinel error  // ErrUsage / ErrOutOfDate / ErrFailure / ErrCanceled — classification anchor for errors.Is
 	key      string // i18n catalog key; "" means "render the cause only"
 	args     []any  // render-time args (data, not pre-formatted)
 	cause    error  // optional wrapped cause; may be nil
@@ -113,6 +113,12 @@ func localizeArgs(cat *i18n.Catalog, args []any) []any {
 // UsageErr builds an ErrUsage-classified LocError (exit code 2) with no cause.
 func UsageErr(key string, args ...any) error {
 	return &LocError{sentinel: ErrUsage, key: key, args: args, cause: nil}
+}
+
+// OutOfDateErr builds an ErrOutOfDate-classified LocError (exit code 3) with no
+// cause.
+func OutOfDateErr(key string, args ...any) error {
+	return &LocError{sentinel: ErrOutOfDate, key: key, args: args, cause: nil}
 }
 
 // FailureErr builds an ErrFailure-classified LocError (exit code 1) with no cause.

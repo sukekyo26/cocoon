@@ -328,7 +328,7 @@ func parent(path []ast.Node) ast.Node {
 // valuesFollowKey are the functions that take the key and then its values.
 var valuesFollowKey = []string{
 	"Msg",
-	"UsageErr", "FailureErr", "UsageWrap", "FailureWrap", "L",
+	"UsageErr", "OutOfDateErr", "FailureErr", "UsageWrap", "FailureWrap", "L",
 	"Warn", "Info", "Reason",
 	"decodeError", "fieldError", "invalid", "window",
 }

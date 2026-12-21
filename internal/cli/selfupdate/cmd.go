@@ -41,9 +41,6 @@ const (
 	// link) needs more than 30s to pull 12MB, and tripping the deadline
 	// mid-download surfaces as `context deadline exceeded`.
 	downloadTimeout = 3 * time.Minute
-	// ExitNewerAvailable is the exit code `--check-only` uses to signal a
-	// newer release is available without downloading it.
-	ExitNewerAvailable = 100
 )
 
 func NewCommand(stdout, stderr io.Writer) *cobra.Command {
@@ -120,14 +117,13 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 		return nil
 	}
 	if checkOnly {
-		// stdout: keeps the line on the same stream as the version labels
-		// so grep-on-stdout scripts keep working. Exit code 100 is still
-		// the canonical "newer available" signal.
-		log.Info(cat.Msg("selfupdate_newer_available", latest))
-		// Cancel before os.Exit (gocritic exitAfterDefer).
-		cancel()
-		osExit(ExitNewerAvailable)
-		return nil
+		// --force reaches here with the same version too: only a different
+		// release is out of date.
+		if latest == current {
+			log.Success(cat.Msg("selfupdate_up_to_date"))
+			return nil
+		}
+		return clihelpers.OutOfDateErr("selfupdate_newer_available", latest)
 	}
 
 	assetName := fmt.Sprintf("cocoon-%s-%s", runtime.GOOS, runtime.GOARCH)
@@ -250,14 +246,13 @@ func sha256File(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// fetchLatest / executablePath / osExit are test seams (same pattern as
-// renameFn below). They let runSelfUpdate be exercised end-to-end without
-// a real GitHub Releases roundtrip or terminating the test process.
+// fetchLatest / executablePath are test seams (same pattern as renameFn
+// below). They let runSelfUpdate be exercised end-to-end without a real
+// GitHub Releases roundtrip.
 // Production always points at the std library / package impls.
 var (
 	fetchLatest    = release.FetchLatest
 	executablePath = os.Executable
-	osExit         = os.Exit
 )
 
 // renameFn is a test seam: it lets the EXDEV copy fallback in

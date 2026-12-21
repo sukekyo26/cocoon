@@ -27,6 +27,6 @@ func TestLock_CheckRefusesNameCase(t *testing.T) {
 	require.NoError(t, os.WriteFile(lockPath, []byte(strings.Replace(string(body), "[[plugins]]", "[[Plugins]]", 1)), 0o600))
 
 	out, err := runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage, "out=%s", out)
+	require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
 	require.Contains(t, errOrOut(err, out), "names are case-sensitive: write \"plugins\"")
 }

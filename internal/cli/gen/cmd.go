@@ -90,7 +90,7 @@ func loadGenContext(configFlag, outputFlag string) (
 	// helpers stay deterministic regardless of cwd-at-print-time.
 	outDir, err = filepath.Abs(outDir)
 	if err != nil {
-		return "", nil, clihelpers.UsageWrap(err, "err_gen_resolve_output")
+		return "", nil, clihelpers.FailureWrap(err, "err_gen_resolve_output")
 	}
 	ctx, err = generatecli.LoadWorkspaceContext(wsPath)
 	if err != nil {
@@ -192,7 +192,7 @@ func checkGen(
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
 	dir := clihelpers.DisplayPath(cwd, filepath.Join(outDir, ".devcontainer"))
 	if len(diffs) > 0 {
-		return clihelpers.UsageErr("err_gen_check_differs", dir, diffList{cwd: cwd, diffs: diffs})
+		return clihelpers.OutOfDateErr("err_gen_check_differs", dir, diffList{cwd: cwd, diffs: diffs})
 	}
 	log.Success(cat.Msg("gen_check_up_to_date", dir, len(arts)))
 	return nil
@@ -354,7 +354,7 @@ func printNextSteps(log *logx.Logger, cat *i18n.Catalog, managePath string, devc
 // A lock that is present must match the config file (the same check as
 // `cocoon lock --check`); --locked also requires the lock itself. Then any
 // enabled plugin whose "latest" constraint has no lock entry resolves
-// non-reproducibly at build time: a warning, or with --locked a usage error.
+// non-reproducibly at build time: a warning, or with --locked a failure.
 func applyLock(ctx *generate.WorkspaceContext, locked bool, log *logx.Logger, cat *i18n.Catalog) error {
 	lockPath := lockfile.PathFor(ctx.ConfigPath, ctx.WS)
 	if err := generatecli.LoadLock(ctx, lockPath); err != nil {
@@ -362,7 +362,7 @@ func applyLock(ctx *generate.WorkspaceContext, locked bool, log *logx.Logger, ca
 	}
 	if ctx.Lock != nil || locked {
 		if err := generatecli.CheckLock(ctx, lockPath); err != nil {
-			return err //nolint:wrapcheck // CheckLock attaches ErrUsage
+			return err //nolint:wrapcheck // CheckLock attaches ErrOutOfDate
 		}
 	}
 	unlocked := ctx.UnlockedLatestPlugins()
@@ -371,7 +371,7 @@ func applyLock(ctx *generate.WorkspaceContext, locked bool, log *logx.Logger, ca
 	}
 	lockName := ctx.WS.Lockfile.NameOrDefault()
 	if locked {
-		return clihelpers.UsageErr("err_gen_locked_unresolved", lockName, strings.Join(unlocked, ", "))
+		return clihelpers.FailureErr("err_gen_locked_unresolved", lockName, strings.Join(unlocked, ", "))
 	}
 	for _, id := range unlocked {
 		log.Warn(cat.Msg("gen_unlocked_latest_warning", id, lockName))
