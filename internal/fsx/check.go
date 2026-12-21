@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"syscall"
 )
 
 // Check fails, before cocoon touches path, where t says it would fail: path
@@ -12,16 +14,20 @@ import (
 // t.Want, or nothing is there and t.Missing is MissingFail. The error is a
 // *PathError.
 //
-// It looks at shapes only: it does not ask whether your user may read or
-// write what is there.
+// A file cocoon reads (ThereRead, ThereOverwrite) must also be a regular file
+// your user can read. Check does not ask whether your user may write:
+// CheckWrite does, for a caller about to write.
 func Check(path string, t Target) error {
 	stat := os.Stat
-	if t.There == ThereReplace {
+	if t.There == ThereReplace || t.There == ThereKeep {
 		stat = os.Lstat
 	}
 	info, err := stat(path)
 	if err == nil {
-		return checkType(path, info, t)
+		if typeErr := checkType(path, info, t); typeErr != nil {
+			return typeErr
+		}
+		return checkRead(path, info, t)
 	}
 	var e *PathError
 	if !errors.As(Classify(path, t.thereOp(), err), &e) {
@@ -30,9 +36,7 @@ func Check(path string, t Target) error {
 	switch {
 	case e.Kind == KindMissing && t.Missing != MissingFail:
 		return nil
-	// LIMIT: a link at the path through a file passes as a broken one does, and
-	// the write fails later. Refuse it here once callers check before writing.
-	case (e.Kind == KindBrokenLink || e.Kind == KindLinkThroughFile) && e.At == path && t.writesThroughLink():
+	case e.Kind == KindBrokenLink && e.At == path && t.replacesBrokenLink():
 		return nil
 	case t.Missing == MissingCreate && unresolved(e.Kind):
 		e.Op = t.makeOp()
@@ -40,16 +44,52 @@ func Check(path string, t Target) error {
 	return e
 }
 
-// writesThroughLink reports a file target whose broken link at the path
-// itself counts as nothing there: cocoon follows the link and makes the file
-// at its far end.
-func (t Target) writesThroughLink() bool {
+func checkRead(path string, info fs.FileInfo, t Target) error {
+	switch {
+	case t.Want != WantFile || (t.There != ThereRead && t.There != ThereOverwrite):
+		return nil
+	case !info.Mode().IsRegular():
+		return &PathError{
+			Path: path, At: path, Link: "", Kind: KindNotRegular, Op: OpRead, Err: nil,
+			Role: "", Flag: "", FlagPath: "", Entry: false, Command: "", NoRerun: false,
+		}
+	}
+	return Classify(path, OpRead, syscall.Access(path, accessR))
+}
+
+// CheckWrite is Check, then where cocoon makes or replaces path: the
+// directory that takes the new entry must let your user write to it. Call it
+// only where cocoon writes path.
+//
+// LIMIT: access(2) answers for the real uid, so a process with only
+// CAP_DAC_OVERRIDE, or SELinux, can be refused too much. If that matters,
+// try creating a temporary file instead.
+func CheckWrite(path string, t Target) error {
+	if err := Check(path, t); err != nil {
+		return err
+	}
+	var dir string
+	_, err := os.Lstat(path)
+	switch {
+	case err == nil && (t.There == ThereReplace || t.There == ThereOverwrite):
+		dir = filepath.Dir(path)
+	case err != nil && t.Missing == MissingCreate:
+		dir = nearestDir(path)
+	default:
+		return nil
+	}
+	return Classify(path, t.makeOp(), syscall.Access(dir, accessW|accessX))
+}
+
+// replacesBrokenLink reports a file target whose broken link at the path
+// itself counts as nothing there: the rename replaces the link.
+func (t Target) replacesBrokenLink() bool {
 	return t.Want != WantDir && t.There != ThereReplace && t.Missing == MissingCreate
 }
 
 func (t Target) thereOp() Op {
 	switch t.There {
-	case ThereReplace:
+	case ThereReplace, ThereKeep:
 		return t.makeOp()
 	case ThereOverwrite:
 		return OpOverwrite
@@ -90,7 +130,7 @@ func checkType(path string, info fs.FileInfo, t Target) error {
 	}
 	e := &PathError{
 		Path: path, At: path, Link: "", Kind: kind, Op: t.thereOp(), Err: nil,
-		Role: "", Flag: "", Entry: false, Command: "", NoRerun: false,
+		Role: "", Flag: "", FlagPath: "", Entry: false, Command: "", NoRerun: false,
 	}
 	if l, err := os.Lstat(path); err == nil && isLink(l) && kind == KindNotDir {
 		e.Kind, e.Link = KindLinkThroughFile, readlink(path)

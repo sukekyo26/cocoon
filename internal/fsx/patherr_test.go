@@ -73,6 +73,15 @@ func (f *fx) chmod(p string, mode fs.FileMode) {
 	}
 }
 
+func (f *fx) fifo(rel string) string {
+	f.t.Helper()
+	p := f.p(rel)
+	if err := syscall.Mkfifo(p, 0o600); err != nil {
+		f.t.Skipf("mkfifo: %v", err)
+	}
+	return p
+}
+
 func skipRoot(t *testing.T) {
 	t.Helper()
 	if os.Geteuid() == 0 {
@@ -164,6 +173,30 @@ func TestCheck(t *testing.T) {
 		{
 			name: "too long", shape: func(f *fx) string { return f.p(strings.Repeat("a", 256)) },
 			target: readFile, kind: fsx.KindTooLong,
+		},
+		{name: "named pipe read", shape: func(f *fx) string { return f.fifo("p") }, target: readFile, kind: fsx.KindNotRegular},
+		{name: "named pipe overwritten", shape: func(f *fx) string { return f.fifo("p") }, target: overwrite, kind: fsx.KindNotRegular},
+		{
+			name: "file not read", perm: true, shape: func(f *fx) string { p := f.file("f"); f.chmod(p, 0o000); return p },
+			target: readFile, kind: fsx.KindUnreadable,
+		},
+		{
+			name: "file not read and overwritten", perm: true, shape: func(f *fx) string { p := f.file("f"); f.chmod(p, 0o000); return p },
+			target: overwrite, kind: fsx.KindUnreadable,
+		},
+		{
+			name: "link through a file overwritten", shape: func(f *fx) string { f.file("f"); return f.link("f/x", "l") },
+			target: overwrite, kind: fsx.KindLinkThroughFile, link: "f/x", op: fsx.OpCreate,
+		},
+		{
+			name: "kept file past a directory not entered", perm: true,
+			shape:  func(f *fx) string { f.closed("d", 0o600); return f.p("d", "x") },
+			target: fsx.Target{Want: fsx.WantFile, There: fsx.ThereKeep, Missing: fsx.MissingCreate},
+			kind:   fsx.KindUnsearchable, at: "d", op: fsx.OpCreate,
+		},
+		{
+			name: "kept link to a directory", shape: func(f *fx) string { f.dir("d"); return f.link("d", "l") },
+			target: fsx.Target{Want: fsx.WantFile, There: fsx.ThereKeep, Missing: fsx.MissingCreate}, ok: true,
 		},
 	}
 	for _, tc := range cases {

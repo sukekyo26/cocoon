@@ -52,8 +52,8 @@ missing /p read role en	/p does not exist. So cocoon cannot read the config file
 missing /p read role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を読めません。作ってください。その後、もう一度実行してください。
 missing /p read command en	/p does not exist. So cocoon cannot read the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p read command ja	/p がありません。そのため、cocoon はロックファイル /p/x を読めません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p read flag en	/p does not exist. So cocoon cannot read the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p read flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p read flag en	/p does not exist. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p read flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p read entry en	/p does not exist. So cocoon cannot read the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p read entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p read warning en	/p does not exist. So cocoon cannot read the sudo password file /p/x. Create it.
@@ -64,8 +64,8 @@ missing /p create role en	/p does not exist. So cocoon cannot write the config f
 missing /p create role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を書けません。作ってください。その後、もう一度実行してください。
 missing /p create command en	/p does not exist. So cocoon cannot write the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p create command ja	/p がありません。そのため、cocoon はロックファイル /p/x を書けません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p create flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p create flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p create flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p create flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p create entry en	/p does not exist. So cocoon cannot write the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p create entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p create warning en	/p does not exist. So cocoon cannot write the sudo password file /p/x. Create it.
@@ -76,8 +76,8 @@ missing /p mkdir role en	/p does not exist. So cocoon cannot make the config fil
 missing /p mkdir role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を作れません。作ってください。その後、もう一度実行してください。
 missing /p mkdir command en	/p does not exist. So cocoon cannot make the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p mkdir command ja	/p がありません。そのため、cocoon はロックファイル /p/x を作れません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p mkdir flag en	/p does not exist. So cocoon cannot make the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p mkdir flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p mkdir flag en	/p does not exist. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p mkdir flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p mkdir entry en	/p does not exist. So cocoon cannot make the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p mkdir entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p mkdir warning en	/p does not exist. So cocoon cannot make the sudo password file /p/x. Create it.
@@ -88,8 +88,8 @@ missing /p overwrite role en	/p does not exist. So cocoon cannot write the confi
 missing /p overwrite role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を書けません。作ってください。その後、もう一度実行してください。
 missing /p overwrite command en	/p does not exist. So cocoon cannot write the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p overwrite command ja	/p がありません。そのため、cocoon はロックファイル /p/x を書けません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p overwrite flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p overwrite flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p overwrite flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p overwrite flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p overwrite entry en	/p does not exist. So cocoon cannot write the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p overwrite entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p overwrite warning en	/p does not exist. So cocoon cannot write the sudo password file /p/x. Create it.
@@ -148,8 +148,8 @@ is_dir /p read role en	/p is a directory, not a file. So cocoon cannot read the 
 is_dir /p read role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を読めません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p read command en	/p is a directory, not a file. So cocoon cannot read the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p read command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を読めません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p read flag en	/p is a directory, not a file. So cocoon cannot read the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p read flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を読めません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p read flag en	/p is a directory, not a file. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p read flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p read entry en	/p is a directory, not a file. So cocoon cannot read the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p read entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p read warning en	/p is a directory, not a file. So cocoon cannot read the sudo password file /p/x. Remove or rename it.
@@ -160,8 +160,8 @@ is_dir /p create role en	/p is a directory, not a file. So cocoon cannot write t
 is_dir /p create role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p create command en	/p is a directory, not a file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p create command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p create flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p create flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p create flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p create flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p create entry en	/p is a directory, not a file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p create entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p create warning en	/p is a directory, not a file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
@@ -172,8 +172,8 @@ is_dir /p mkdir role en	/p is a directory, not a file. So cocoon cannot make the
 is_dir /p mkdir role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を作れません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p mkdir command en	/p is a directory, not a file. So cocoon cannot make the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p mkdir command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を作れません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p mkdir flag en	/p is a directory, not a file. So cocoon cannot make the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p mkdir flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を作れません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p mkdir flag en	/p is a directory, not a file. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p mkdir flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p mkdir entry en	/p is a directory, not a file. So cocoon cannot make the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p mkdir entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p mkdir warning en	/p is a directory, not a file. So cocoon cannot make the sudo password file /p/x. Remove or rename it.
@@ -184,8 +184,8 @@ is_dir /p overwrite role en	/p is a directory, not a file. So cocoon cannot writ
 is_dir /p overwrite role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p overwrite command en	/p is a directory, not a file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p overwrite command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p overwrite flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p overwrite flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p overwrite flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p overwrite flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p overwrite entry en	/p is a directory, not a file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p overwrite entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p overwrite warning en	/p is a directory, not a file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
@@ -244,8 +244,8 @@ not_regular /p read role en	/p is not a regular file. So cocoon cannot read the 
 not_regular /p read role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を読めません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p read command en	/p is not a regular file. So cocoon cannot read the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p read command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を読めません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p read flag en	/p is not a regular file. So cocoon cannot read the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p read flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p read flag en	/p is not a regular file. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p read flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p read entry en	/p is not a regular file. So cocoon cannot read the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p read entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p read warning en	/p is not a regular file. So cocoon cannot read the sudo password file /p/x. Remove or rename it.
@@ -256,8 +256,8 @@ not_regular /p create role en	/p is not a regular file. So cocoon cannot write t
 not_regular /p create role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p create command en	/p is not a regular file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p create command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p create flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p create flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p create flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p create flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p create entry en	/p is not a regular file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p create entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p create warning en	/p is not a regular file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
@@ -268,8 +268,8 @@ not_regular /p mkdir role en	/p is not a regular file. So cocoon cannot make the
 not_regular /p mkdir role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を作れません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p mkdir command en	/p is not a regular file. So cocoon cannot make the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p mkdir command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を作れません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p mkdir flag en	/p is not a regular file. So cocoon cannot make the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p mkdir flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p mkdir flag en	/p is not a regular file. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p mkdir flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p mkdir entry en	/p is not a regular file. So cocoon cannot make the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p mkdir entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p mkdir warning en	/p is not a regular file. So cocoon cannot make the sudo password file /p/x. Remove or rename it.
@@ -280,8 +280,8 @@ not_regular /p overwrite role en	/p is not a regular file. So cocoon cannot writ
 not_regular /p overwrite role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p overwrite command en	/p is not a regular file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p overwrite command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p overwrite flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p overwrite flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p overwrite flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p overwrite flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p overwrite entry en	/p is not a regular file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p overwrite entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p overwrite warning en	/p is not a regular file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
@@ -340,8 +340,8 @@ not_dir /p read role en	/p is not a directory. So cocoon cannot read the config 
 not_dir /p read role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p read command en	/p is not a directory. So cocoon cannot read the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p read command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p read flag en	/p is not a directory. So cocoon cannot read the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p read flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p read flag en	/p is not a directory. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p read flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p read entry en	/p is not a directory. So cocoon cannot read the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p read entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p read warning en	/p is not a directory. So cocoon cannot read the sudo password file /p/x. Remove or rename /p, or make it a directory.
@@ -352,8 +352,8 @@ not_dir /p create role en	/p is not a directory. So cocoon cannot write the conf
 not_dir /p create role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p create command en	/p is not a directory. So cocoon cannot write the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p create command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p create flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p create flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p create flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p create flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p create entry en	/p is not a directory. So cocoon cannot write the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p create entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p create warning en	/p is not a directory. So cocoon cannot write the sudo password file /p/x. Remove or rename /p, or make it a directory.
@@ -364,8 +364,8 @@ not_dir /p mkdir role en	/p is not a directory. So cocoon cannot make the config
 not_dir /p mkdir role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p mkdir command en	/p is not a directory. So cocoon cannot make the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p mkdir command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p mkdir flag en	/p is not a directory. So cocoon cannot make the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p mkdir flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p mkdir flag en	/p is not a directory. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p mkdir flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p mkdir entry en	/p is not a directory. So cocoon cannot make the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p mkdir entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p mkdir warning en	/p is not a directory. So cocoon cannot make the sudo password file /p/x. Remove or rename /p, or make it a directory.
@@ -376,8 +376,8 @@ not_dir /p overwrite role en	/p is not a directory. So cocoon cannot write the c
 not_dir /p overwrite role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p overwrite command en	/p is not a directory. So cocoon cannot write the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p overwrite command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p overwrite flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p overwrite flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p overwrite flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p overwrite flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p overwrite entry en	/p is not a directory. So cocoon cannot write the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p overwrite entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p overwrite warning en	/p is not a directory. So cocoon cannot write the sudo password file /p/x. Remove or rename /p, or make it a directory.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
@@ -373,4 +374,47 @@ func buildArts(t *testing.T, wsPath, catalog string) []generatecli.Artifact {
 		t.Fatal(err)
 	}
 	return arts
+}
+
+// TestWriteArtifacts_StaleRemovalBlocked pins that a stale script gen cannot
+// remove — its directory, or the one above a directory it empties, is not
+// writable — stops gen before it writes anything.
+func TestWriteArtifacts_StaleRemovalBlocked(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	for _, tc := range []struct {
+		name, ro string
+		arts     []generatecli.Artifact
+	}{
+		{"script directory", "gone", []generatecli.Artifact{
+			{Rel: ".devcontainer/Dockerfile", Body: "x", Mode: 0}, scriptArt("kept/install.binary.sh"),
+		}},
+		{"directory above an emptied one", "", []generatecli.Artifact{{Rel: ".devcontainer/Dockerfile", Body: "x", Mode: 0}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out := t.TempDir()
+			plugins := filepath.Join(out, ".devcontainer", "plugins")
+			seedFiles(t, plugins, map[string]string{"gone/install.binary.sh": marked, "kept/install.binary.sh": marked})
+			ro := filepath.Join(plugins, tc.ro)
+			if err := os.Chmod(ro, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(ro, 0o755); err != nil {
+					t.Error(err)
+				}
+			})
+			_, err := generatecli.WriteArtifacts(tc.arts, out)
+			var pe *fsx.PathError
+			if !errors.Is(err, clihelpers.ErrFailure) || !errors.As(err, &pe) || pe.Kind != fsx.KindUnwritable || pe.At != ro {
+				t.Fatalf("err = %v, want ErrFailure naming %s as one your user cannot write to", err, ro)
+			}
+			if _, err := os.Lstat(filepath.Join(out, ".devcontainer", "Dockerfile")); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("Dockerfile was written before gen failed (lstat err = %v)", err)
+			}
+		})
+	}
 }

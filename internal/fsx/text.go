@@ -1,6 +1,7 @@
 package fsx
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/i18n"
@@ -45,7 +46,12 @@ func (e *PathError) verb() string {
 // shape needed, the fix is another path; otherwise another path is one more
 // way. An entry of the config file can be changed instead.
 func (e *PathError) fix(cat *i18n.Catalog) []string {
-	byFlag := e.Flag != "" && e.At == e.Path && e.wrongShape()
+	flagPath := e.FlagPath
+	if flagPath == "" {
+		flagPath = e.Path
+	}
+	flagged := e.Flag != "" && atOrBelow(e.Path, flagPath) && atOrBelow(flagPath, e.At)
+	byFlag := flagged && e.wrongShape()
 	var out []string
 	switch {
 	case byFlag:
@@ -55,7 +61,7 @@ func (e *PathError) fix(cat *i18n.Catalog) []string {
 	default:
 		out = append(out, cat.Msg("path_fix_"+e.fixName()))
 	}
-	if e.Flag != "" && !byFlag {
+	if flagged && !byFlag {
 		out = append(out, cat.Msg("path_fix_or_flag", e.Flag))
 	}
 	if e.Entry {
@@ -83,4 +89,10 @@ func (e *PathError) fixName() string {
 		KindTooLong, KindReadOnly, KindOther, kindCount:
 	}
 	return e.Kind.String()
+}
+
+// atOrBelow reports whether p is dir or a path below it.
+func atOrBelow(p, dir string) bool {
+	rel, err := filepath.Rel(dir, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

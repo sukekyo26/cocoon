@@ -48,12 +48,15 @@ func runGenWorkspace(
 	stdout, stderr io.Writer,
 	workspaceFlag, outputFlag, nameFlag string,
 	folderFlags []string,
-) error {
+) (retErr error) {
 	cat := i18n.New(i18n.Detect())
 	log := logx.New(stdout, stderr)
 	outDir, ctx, err := loadGenContext(workspaceFlag, outputFlag)
 	if err != nil {
 		return err
+	}
+	if outputFlag != "" {
+		defer func() { retErr = fsx.WithFlag(retErr, "--output", outDir) }()
 	}
 	clihelpers.DrainWarnings(log, cat, ctx.Warnings)
 	name, err := resolveWorkspaceName(nameFlag, ctx.WS.CodeWorkspace, ctx.ProjectDir, cat)
@@ -81,7 +84,7 @@ func runGenWorkspace(
 		return mapWorkspaceErr(err, cat)
 	}
 	const command = "cocoon gen workspace"
-	err = fsx.Check(target, fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate})
+	err = fsx.CheckWrite(target, fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate})
 	if err != nil {
 		return clihelpers.TargetErr(err, fsx.RoleCodeWorkspace, command)
 	}

@@ -1,9 +1,11 @@
 package generatecli
 
 import (
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
@@ -144,4 +146,39 @@ func removeIfEmpty(dir string) error {
 // directory that cocoon reads or makes.
 func dirErr(dir string, op fsx.Op, err error) error {
 	return clihelpers.TargetErr(fsx.Classify(dir, op, err), fsx.RoleOutputDir, GenCommand)
+}
+
+// checkStaleRemovals fails where removeStaleScripts could not remove a stale
+// script, or a plugin directory it empties: the directory above it must let
+// your user write to it.
+func checkStaleRemovals(arts []Artifact, outDir string) error {
+	stale, err := staleScripts(arts, outDir)
+	if err != nil {
+		return err
+	}
+	gone := map[string]int{}
+	for _, s := range stale {
+		err := fsx.CheckWrite(s, fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingSkip})
+		if err != nil {
+			return clihelpers.TargetErr(err, fsx.RoleGenerated, GenCommand)
+		}
+		gone[filepath.Dir(s)]++
+	}
+	for _, a := range arts {
+		delete(gone, filepath.Dir(filepath.Join(outDir, a.Rel)))
+	}
+	for _, dir := range slices.Sorted(maps.Keys(gone)) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return dirErr(dir, fsx.OpRead, err)
+		}
+		if len(entries) != gone[dir] {
+			continue
+		}
+		err = fsx.CheckWrite(dir, fsx.Target{Want: fsx.WantDir, There: fsx.ThereReplace, Missing: fsx.MissingSkip})
+		if err != nil {
+			return clihelpers.TargetErr(err, fsx.RoleOutputDir, GenCommand)
+		}
+	}
+	return nil
 }

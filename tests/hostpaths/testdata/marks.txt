@@ -133,7 +133,6 @@ A5/unreadable/init U1
 A5/unreadable/list U1
 A5/unreadable/show U1
 A5/unreadable/scaffold U1
-A7b/unwritable/gen R3
 A8/missing/gen R2
 A8/missing/gen-check R2
 A8/missing/gen-ws R2
@@ -260,18 +259,6 @@ A13/broken_link/pin-write U1
 A13/broken_link/scaffold U1
 A13/fifo/init U1
 A13/unreadable/init U1
-B1/unwritable/gen R3
-B2/unwritable/gen R3
-B4/unreadable/gen R3
-B6/through_file/gen R3
-B6/fifo/gen R2
-B6/fifo/gen-check R2
-B6/unreadable/gen R3
-B7/other/gen R4
-B7/loop/gen R4
-B7/through_file/gen R4
-B7/fifo/gen R4
-B7/unreadable/gen R4
 C1/fifo/gen R2
 C1/fifo/gen-check R2
 C1/fifo/lock R2
@@ -305,6 +292,5 @@ E3/broken_link/gen R4
 E3/loop/gen R4
 E3/through_file/gen R4
 E3/fifo/gen R4
-E3/fifo/init R2
 E3/unreadable/gen R4
 E3/unsearchable/gen R4

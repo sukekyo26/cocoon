@@ -108,3 +108,38 @@ func TestEveryRoleAndKindHasText(t *testing.T) {
 		}
 	}
 }
+
+// TestWithFlagNamesOnlyItsPath pins when the fix names the flag: the error is
+// on the path the flag passed or below it, and what is wrong is that path or
+// a directory above it. A wrong shape there asks for another path only.
+func TestWithFlagNamesOnlyItsPath(t *testing.T) {
+	t.Parallel()
+	const another, orAnother = "Pass another path to --output.", "Or pass another path to --output."
+	for _, tc := range []struct {
+		name           string
+		pe             fsx.PathError
+		flagPath, want string // want: the sentence about --output, "" for none
+	}{
+		{"wrong shape at the flag path", fsx.PathError{Path: "/o", At: "/o", Kind: fsx.KindNotDir}, "/o", another},
+		{"wrong shape above the flag path", fsx.PathError{Path: "/o/x/f", At: "/p", Kind: fsx.KindNotDir}, "/p/o", ""},
+		{"wrong shape above, below it", fsx.PathError{Path: "/p/o/f", At: "/p", Kind: fsx.KindNotDir}, "/p/o", another},
+		{"permission at the root", fsx.PathError{Path: "/nope/out/f", At: "/", Kind: fsx.KindUnwritable}, "/nope/out", orAnother},
+		{"wrong shape at the root", fsx.PathError{Path: "/o/f", At: "/", Kind: fsx.KindNotDir}, "/o", another},
+		{"below the flag path", fsx.PathError{Path: "/o/.devcontainer/f", At: "/o/.devcontainer", Kind: fsx.KindIsDir}, "/o", ""},
+		{"outside the flag path", fsx.PathError{Path: "/h/.cocoon/certs", At: "/h/.cocoon", Kind: fsx.KindUnwritable}, "/h/p/out", ""},
+		{"a sibling with the same prefix", fsx.PathError{Path: "/o2/f", At: "/o2", Kind: fsx.KindUnwritable}, "/o", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			pe := tc.pe
+			msg := fsx.WithFlag(&pe, "--output", tc.flagPath).Error()
+			has := strings.Contains(msg, "--output")
+			if tc.want == "" && has || tc.want != "" && !strings.Contains(msg, tc.want) {
+				t.Fatalf("%s: want %q", msg, tc.want)
+			}
+			if tc.want == another && strings.Contains(msg, "Remove") {
+				t.Fatalf("%s: tells to remove the path passed with --output", msg)
+			}
+		})
+	}
+}
