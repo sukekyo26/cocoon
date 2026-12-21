@@ -4,6 +4,7 @@ package plugincli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -362,5 +363,35 @@ func TestRenderPluginTOML_LoadsAndDeclaresUpstreamChecksum(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestScaffold_NoTerminalStops pins that plugin scaffold without
+// --non-interactive and without a terminal stops before its first prompt with
+// a usage error naming the flags to pass, and writes nothing.
+func TestScaffold_NoTerminalStops(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	t.Setenv("HOME", t.TempDir())
+	work := t.TempDir()
+	t.Chdir(work)
+	orig := ensurePromptable
+	ensurePromptable = func(key string) error { return clihelpers.UsageErr(key) }
+	t.Cleanup(func() { ensurePromptable = orig })
+
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{"scaffold", "myp", "--plugins-dir", filepath.Join(work, "plugins")})
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("plugin scaffold err = %v, want ErrUsage", err)
+	}
+	if !strings.Contains(err.Error(), "Run cocoon plugin scaffold with --non-interactive, --name, --description and --url") {
+		t.Errorf("error should name the flags to pass: %v", err)
+	}
+	entries, readErr := os.ReadDir(work)
+	if readErr != nil {
+		t.Fatalf("read work dir: %v", readErr)
+	}
+	if len(entries) != 0 {
+		t.Errorf("scaffold should write nothing, got %v", entries)
 	}
 }

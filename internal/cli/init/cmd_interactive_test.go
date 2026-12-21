@@ -3,11 +3,15 @@ package initcli
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 )
 
 // The interactive `cocoon init` E2E forces huh's accessible (line-based)
@@ -21,10 +25,39 @@ import (
 // pre-filled by a flag instead.
 
 // setTermDumb forces huh.NewForm down its accessible path so the prompts
-// read stdin line-by-line instead of opening a tty.
+// read stdin line-by-line instead of opening a tty. It stands in for the
+// terminal the accessible prompts need on stdin, which the scripted pipe is not.
 func setTermDumb(t *testing.T) {
 	t.Helper()
 	t.Setenv("TERM", "dumb")
+	orig := ensurePromptable
+	ensurePromptable = func(string) error { return nil }
+	t.Cleanup(func() { ensurePromptable = orig })
+}
+
+// TestRunInit_NoTerminalStops pins that cocoon init without --yes and without
+// a terminal stops before its first prompt with a usage error naming the
+// flags to pass, and writes no cocoon.toml.
+func TestRunInit_NoTerminalStops(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	orig := ensurePromptable
+	ensurePromptable = func(key string) error { return clihelpers.UsageErr(key) }
+	t.Cleanup(func() { ensurePromptable = orig })
+
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{"--service-name", "app"})
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("cocoon init err = %v, want ErrUsage", err)
+	}
+	if !strings.Contains(err.Error(), "Run cocoon init with --yes, --service-name and --username") {
+		t.Errorf("error should name the flags to pass: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(work, "cocoon.toml")); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("cocoon.toml should not be written: stat err = %v", statErr)
+	}
 }
 
 // withScriptedStdin points os.Stdin at a pipe preloaded with script and
