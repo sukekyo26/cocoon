@@ -8,15 +8,6 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **BREAKING**: Change `cocoon init` and `cocoon plugin scaffold` to stop with exit code 2 (was 1)
-  when they would ask a question but have no terminal to read the answer from: no terminal at
-  all (CI, `setsid`), or `TERM=dumb` with an input that is not a terminal. They now name the
-  flags to pass (`--yes` with `--service-name` and `--username`; `--non-interactive` with
-  `--name`, `--description` and `--url`) instead of an error from the prompt library, and
-  write nothing. Piping answers into `TERM=dumb cocoon init` stops too: when the input ran
-  out, it used to write a `cocoon.toml` with an empty service name and user name. Pass the
-  answers as flags with `--yes` instead. With a terminal, the prompts are shown as before,
-  also when the input is redirected.
 - **BREAKING**: Change `[plugins].enable` to take an element in two forms only: `"<id>"`
   (the newest version, which `cocoon lock` freezes) and `"<id>=<version>"` (an exact pin).
   `"go=latest"`, `"go=*"`, `"go==1.23.4"` and an element with a space anywhere
@@ -53,6 +44,15 @@ adheres to [Semantic Versioning](https://semver.org/).
   setting turned on. `--no-devcontainer`, `--no-certificates` and `--no-image-path-fix`
   are gone and stop as unknown flags. `--image-path-fix=false` now stops, like
   `--image-path-fix`, without `--image` or with an image that has no fix.
+- **BREAKING**: Change `cocoon init` and `cocoon plugin scaffold` to stop with exit code 2 (was 1)
+  when they would ask a question but have no terminal to read the answer from: no terminal at
+  all (CI, `setsid`), or `TERM=dumb` with an input that is not a terminal. They now name the
+  flags to pass (`--yes` with `--service-name` and `--username`; `--non-interactive` with
+  `--name`, `--description` and `--url`) instead of an error from the prompt library, and
+  write nothing. Piping answers into `TERM=dumb cocoon init` stops too: when the input ran
+  out, it used to write a `cocoon.toml` with an empty service name and user name. Pass the
+  answers as flags with `--yes` instead. With a terminal, the prompts are shown as before,
+  also when the input is redirected.
 - **BREAKING**: Rename the flag of `cocoon gen`, `cocoon gen workspace` and `cocoon lock` that
   names the config file from `--workspace` to `--config`. It takes the same path and
   checks it the same way, and its errors now name `--config`. `--workspace` is gone and
