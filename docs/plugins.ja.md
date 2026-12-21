@@ -92,7 +92,7 @@ plugins/<id>/
 ## method 名のカテゴリ規約
 
 `[install.methods.<name>]` と対応する `install.<name>.sh` の `<name>`
-は、catalog 全体で **同じ 4 カテゴリ語彙** に揃える。plugin 固有の名前
+は、catalog 全体で **下の表のカテゴリの語彙** に揃える。plugin 固有の名前
 （例: `gh-cli`、`bun-sh`）は設定ファイルの `[plugins.methods]` を
 読むユーザーに毎回 plugin.toml を見せる手間を強いる。
 
@@ -103,11 +103,11 @@ plugins/<id>/
 | `apt`       | apt repository 登録 or .deb 直 install (docker-cli, github-cli, google-chrome) |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
-**catalog の plugin は必ずこの 4 つから選ぶ。** `~/.cocoon/plugins/<id>/`
-や `<workspace>/.cocoon/plugins/<id>/` のカスタムプラグインは、上記 4
+**catalog の plugin は必ずこの表のカテゴリから選ぶ。** `~/.cocoon/plugins/<id>/`
+や `<workspace>/.cocoon/plugins/<id>/` のカスタムプラグインは、上記の
 語彙に当てはまらない真に新しいインストール経路の場合に限り、validator
 の文字種制約 (`^[a-z][a-z0-9_-]*$`) を満たす他の名前も技術的には使える
-— ただしオーバーレイでも 4 語彙を優先することを強く推奨。それ以外は
+— ただしオーバーレイでもこの語彙を優先することを強く推奨。それ以外は
 レビューで指摘する対象。
 
 `[install].volumes` のみを宣言したプラグイン（install hook も env も
@@ -134,7 +134,7 @@ install snippet が出ないだけ。
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | `/home/${USERNAME}/<名前>` 形式のユーザー所有パス。`<名前>` は `A-Z a-z 0-9 . _ -` の 1 段で、`.` 以外の文字を含む（先頭の `.` を除いた名前が Docker の volume の名前にもなるので `+` も不可）。各エントリは `mkdir -p` + `chown` され、永続化のため docker named volume として宣言される。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、プラグインのツールを置くボリュームは `refresh_volumes` にも書く |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | イメージが変わった後の最初のコンテナ起動で、イメージのファイルをボリュームへ写す `volumes` の項 (`~/.local` は常に写す)。利用者がボリュームに足したファイルは残り、何も消さない。イメージが持つファイルは上書きする。ツールそのものを置くボリューム (bun の `~/.bun`) を挙げる。コンテナの中でツールが自分で更新するボリューム (rust の `~/.rustup`) や、利用者が入れるパッケージを置くボリューム (node の `~/.npm-global`) は、上書きすると 2 つの版のファイルが混ざるので挙げない。各項は `volumes` にもあり（よって `volumes` の決まりに従い）、`.image-sync` でないこと。root で走る install がこれらのボリュームの中に作ったものは、ビルドの時にユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちる |
 | `[install]`  | `default_method`  | string             | —     | ✓ | 設定ファイルの `[plugins.methods]` で指定が無いときに採用される method 名。`[install.methods]` のキー名と一致する必要がある。`[install.methods]` 必須化のためこのフィールドも必須 (method 1 つだけのプラグインも 1 エントリ宣言する) |
-| `[install.methods.<name>]` | `description` | string | — | ✓ | `cocoon init` の method ピッカーに表示される一行説明。`<name>` は `^[a-z][a-z0-9_-]*$` に一致し、対応する `install.<name>.sh` がディスクに存在しなければならない。**少なくとも 1 エントリ必須** — legacy `install.sh` は廃止。`<name>` は上記の 4 カテゴリ語彙から選ぶ |
+| `[install.methods.<name>]` | `description` | string | — | ✓ | `cocoon init` の method ピッカーに表示される一行説明。`<name>` は `^[a-z][a-z0-9_-]*$` に一致し、対応する `install.<name>.sh` がディスクに存在しなければならない。**少なくとも 1 エントリ必須** — legacy `install.sh` は廃止。`<name>` は上記のカテゴリ語彙から選ぶ |
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | ユーザーが上書き可能なサブコンポーネント版を宣言する。`<key>` は `^[a-z][a-z0-9_]*$`；`env` は install スクリプトに渡る変数名（`^[A-Z_][A-Z0-9_]*$`、予約 env 名や `build_args` と衝突不可）；`default` は `[plugins.options].<id>` で key が未指定のときに使われる値。詳細は「サブコンポーネントバージョン」節を参照 |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | true なら install スクリプトが `$PIN` を受け取りバージョン固定できる（後述の「バージョン対応プラグイン」を参照） |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | 整合性検証方式: `"checksum"`（install スクリプトが `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` を検証）または `"pgp"`（スクリプトが同梱署名鍵で in-script 検証し、workspace 側 checksum を取らない）。`version_capable = true` のときのみ意味を持つ |

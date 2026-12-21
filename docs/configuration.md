@@ -22,7 +22,7 @@ A config file in `<dir>/.cocoon/` works exactly like one in `<dir>`: the project
 
 ## Commands that check the config
 
-`cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` all read the config file and the enabled plugins, and stop on the same mistakes in them, with any other flags too. This page says "`cocoon gen` and `cocoon lock` refuse it" for all five.
+`cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` all read the config file and the enabled plugins, and stop on the same mistakes in them, with any other flags too. This page says "`cocoon gen` and `cocoon lock` refuse it" for all of them.
 
 The checks below also read files on the host, so not every command runs them:
 
@@ -439,8 +439,8 @@ enable = [
 
 Run `cocoon plugin list` to see every available plugin (embedded + user / project overlays).
 
-A few plugins' upstreams expose no machine-readable "latest" (`aws-cli`,
-`android-sdk`, `zig` — see [`cocoon lock`](commands.md#sourceless-plugins));
+A few plugins have no "latest" that cocoon can resolve to a reproducible
+version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
 `cocoon lock` skips these on `latest` (the build then resolves the latest
 non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
@@ -703,7 +703,7 @@ Third-party apt repositories with signed-by GPG keys. The key is fetched from `k
 |---|---|---|
 | `forward` | array | Either Compose short-form strings or long-form tables. Short form covers `[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]` with numeric ranges (`N-M`) and `tcp`/`udp` protocols. Long form uses the keys `target`, `published`, `host_ip`, `protocol`, `mode`. |
 
-Short-form accepted patterns (all eight are validated by both `cocoon init --ports` and `cocoon gen`):
+Examples of accepted short forms (`cocoon init --ports` and `cocoon gen` check them by the same rules):
 
 ```toml
 [ports]
@@ -716,10 +716,11 @@ forward = [
     "127.0.0.1:8001:8001",             # IPv4 bind:host:container
     "127.0.0.1:5000-5010:5000-5010",   # IPv4 bind:host range:container range
     "6060:6060/udp",                   # host:container/protocol
+    "[::1]:80:80",                     # IPv6 bind:host:container
 ]
 ```
 
-IPv6 binds are also accepted as `[::1]:80:80`. Each numeric component must be in `[1, 65535]`.
+Each numeric component must be in `[1, 65535]`.
 
 ---
 
@@ -750,7 +751,7 @@ The image creates the dirs on the way to each mount under the home (a volume, a 
 
 Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references. `cocoon gen` writes them to the compose file as they are, and Docker Compose resolves them each time it runs: from the environment of the shell that runs `docker compose` first, then from `.devcontainer/.env`. A variable in neither becomes an empty string, with a warning. `cocoon gen` rewrites `.devcontainer/.env`, so set your own variables in the shell, not there. A container keeps the values it was created with: after a change, `docker compose up` (`.devcontainer/manage.sh up`) recreates it with the new ones, while `docker compose restart` does not.
 
-For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the three env tables.
+For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the env tables.
 
 Some names are refused here and in [`[container.env]`](#containerenv), [`[container.shell.env]`](#containershell) and a plugin's `[install.env]`, since each of them reaches the container's environment: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and `COCOON_*`, which cocoon or the container user set, and any `COMPOSE_*` name. Docker Compose reads `COMPOSE_*` from its environment ahead of a project's `.env`, so every `docker compose` run in the container would take the value, also for another project started there: with `COMPOSE_PROJECT_NAME`, that project takes this container's project name, and its `manage.sh clean` stops and removes this container. To set one for a single command, put it before the command (`COMPOSE_PROJECT_NAME=x docker compose …`). Other names reach such a project too: Docker Compose reads any `${…}` its compose file leaves (an `[env]` value, a `[[mounts]]` source) from this container's environment first.
 
@@ -835,8 +836,9 @@ The generated `.devcontainer/` is host-independent and meant to be committed:
 `.env` carries no `UID`/`GID`/`DOCKER_GID`, and `docker-entrypoint.sh` resolves
 the container user's identity from the bind-mounted workspace at container
 start. Commit the whole directory and every teammate builds it as-is — no
-per-host regeneration, no shared cocoon binary. The corporate-CA wiring below
-is the one feature that still needs a host-side step.
+per-host regeneration, no shared cocoon binary. Settings that read files on the
+host, such as the corporate-CA wiring below, [`[home_files]`](#home_files) and
+[`[[mounts]]`](#mounts), still need those files on each teammate's host.
 
 Generated `.devcontainer/*` **cert artifacts** depend on whether the workspace
 opted in. Opted-in workspaces share the same cert-wired artifacts across the
@@ -882,12 +884,12 @@ Nothing can be mounted below an entry, since it is a single file: `cocoon gen` a
 
 An entry cannot be inside `~/.cocoon` (`.cocoon/certs`, `.cocoon/plugins/foo`, `.cocoon/.shellrc`): on the host, cocoon keeps its own files there (your plugins in `~/.cocoon/plugins`, the certificates of [`[certificates]`](#certificates) in `~/.cocoon/certs`), and `cocoon gen` would create a file among them. `cocoon gen` and `cocoon lock` refuse it, with or without `[certificates]`. They also refuse `~/.cocoon` or an entry inside it written in other letter case (`.Cocoon/certs`, `.COCOON`), on every host, as a file system that ignores case (the macOS default) takes it for the same place. Two entries whose paths differ only in letter case (`.foo` and `.FOO`, `.FOO/bar` and `.foo/BAR`), or one under the other in other letter case (`.foo` and `.FOO/bar`), are refused too, on every host, for the same reason: they are one file, or one is inside the other. Apart from these, an entry is compared with its case: `.Local/x` is fine. To put a host file in the container's `~/.cocoon`, such as the personal rc file `~/.cocoon/.shellrc`, use [`[[mounts]]`](#mounts) (`source = "~/.cocoon/.shellrc"`, `target = "/home/${USERNAME}/.cocoon/.shellrc"`) and create the host file yourself: `cocoon gen` does not create a `[[mounts]]` `source`. An entry inside `~/.local` (`.local/share/fish/fish_history`) is fine.
 
-**How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. Two things create it beforehand, empty and with mode `0600`:
+**How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. These create it beforehand, empty and with mode `0600`:
 
 - `cocoon gen` itself touches each entry under `~/` (idempotent — existing files are left untouched). A symbolic link there is left as it is, even one to a directory: `cocoon gen` does not look at what it points to. A directory there stops `cocoon gen` before it writes anything: an entry is a single file, so share a directory with [`[[mounts]]`](#mounts) instead, and delete the directory with `rmdir` only if it is an empty one Docker made (see below). So does something other than a directory where a directory on the way goes (a file `~/.config` for `.config/gh/hosts.yml`): make it a directory (for a symbolic link, fix where it points) or fix the entry.
 - The generated `devcontainer.json` runs the same `touch` via its `initializeCommand`, so VS Code "Reopen in Container" users do not need to invoke `cocoon gen` separately.
 
-Without either (for example `./.devcontainer/manage.sh up` in a fresh clone, with no cocoon installed), create the file the error names yourself: `touch ~/.gitconfig`; for an entry such as `.config/gh/hosts.yml`, first `mkdir -p ~/.config/gh`. Up to cocoon 0.20.2, Docker created an empty **directory** there instead. It is not replaced by itself: check that it is empty, delete it with `rmdir` (use `sudo` if it belongs to root), then create the file.
+Without them (for example `./.devcontainer/manage.sh up` in a fresh clone, with no cocoon installed), create the file the error names yourself: `touch ~/.gitconfig`; for an entry such as `.config/gh/hosts.yml`, first `mkdir -p ~/.config/gh`. Up to cocoon 0.20.2, Docker created an empty **directory** there instead. It is not replaced by itself: check that it is empty, delete it with `rmdir` (use `sudo` if it belongs to root), then create the file.
 
 **Running `cocoon gen` inside a container.** If `/.dockerenv` is detected, `cocoon gen` emits a warning to stderr and still proceeds — the compose source is `${HOME:?…}` so the file does resolve correctly when `docker compose up` is later invoked from the host, but the host-side `touch` will have run inside the inner container, not on the Docker host. Run `cocoon gen` on the host before `docker compose up` to actually create the host files.
 

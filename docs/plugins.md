@@ -99,8 +99,8 @@ declaration is only emitted alongside a hook, so a plugin built around
 ## Method name categories
 
 Method names (the `<name>` in `[install.methods.<name>]` and the
-corresponding `install.<name>.sh` filename) follow a 4-category
-convention so the config file `[plugins.methods]` table reads the
+corresponding `install.<name>.sh` filename) follow the categories
+below so the config file `[plugins.methods]` table reads the
 same way across the catalog. Plugin-specific names (e.g. `gh-cli`,
 `bun-sh`) make users look up plugin.toml to figure out what they
 picked.
@@ -112,11 +112,11 @@ picked.
 | `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) |
 | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
 
-**Catalog plugins must use one of these four words.** Custom plugins
+**Catalog plugins must use one of these category names.** Custom plugins
 under `~/.cocoon/plugins/<id>/` or `<workspace>/.cocoon/plugins/<id>/`
 may use any name matching the validator's pattern
 `^[a-z][a-z0-9_-]*$` when a genuinely novel install path doesn't fit,
-but the four-word vocabulary above is strongly recommended even for
+but the category names above are strongly recommended even for
 overlays — anything outside it is an authoring mistake to be flagged
 in review.
 
@@ -144,7 +144,7 @@ of the install phase and the named-volume declaration in
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | Per-user paths `/home/${USERNAME}/<name>`, where `<name>` is one segment of `A-Z a-z 0-9 . _ -` with a character other than `.` (it also names the Docker volume, which drops the leading dots and takes no `+`); each one is `mkdir -p`'d, `chown`'d, and declared as a docker named volume so its contents persist across rebuilds. Docker copies the image's files into a named volume only while the volume is empty, so a volume that holds the plugin's tool also needs `refresh_volumes`. |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | The `volumes` entries whose files from the image are copied into the volume on the first container start after the image changes (`~/.local` always is). Files the user added to the volume are kept and nothing is deleted; files the image provides are overwritten. List a volume that holds the tool itself (bun's `~/.bun`); leave out volumes a tool updates by itself inside the container (rust's `~/.rustup`) or that hold packages the user installs (node's `~/.npm-global`), where overwriting would mix files of two versions. Each entry must also be in `volumes` (and so follow its rule) and must not be `.image-sync`. What a root install creates in these volumes becomes the user's at build time, with setuid and setgid bits and file capabilities dropped. |
 | `[install]`  | `default_method`  | string             | —     | ✓ | Name of the method picked when the config file's `[plugins.methods]` does not pin one. Must be a key under `[install.methods]`. Required because `[install.methods]` is now mandatory (single-method plugins still declare one entry). |
-| `[install.methods.<name>]` | `description` | string | — | ✓ | One-line description shown in `cocoon init`'s method picker. `<name>` matches `^[a-z][a-z0-9_-]*$` and must have a matching `install.<name>.sh` file on disk. **At least one method entry is required** per plugin; the legacy `install.sh` shape is no longer supported. Pick `<name>` from the 4 category words (see "Method name categories"). |
+| `[install.methods.<name>]` | `description` | string | — | ✓ | One-line description shown in `cocoon init`'s method picker. `<name>` matches `^[a-z][a-z0-9_-]*$` and must have a matching `install.<name>.sh` file on disk. **At least one method entry is required** per plugin; the legacy `install.sh` shape is no longer supported. Pick `<name>` from the category words (see "Method name categories"). |
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | Declare a user-overridable subcomponent version. `<key>` matches `^[a-z][a-z0-9_]*$`; `env` is the variable name passed to the install script (`^[A-Z_][A-Z0-9_]*$`, must not collide with reserved env names or `build_args`); `default` is used when `[plugins.options].<id>` does not set the key. See "Subcomponent versions" below. |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | If true, the install script accepts `$PIN` for version pinning (see "Versioned plugins" below). |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | Integrity mechanism: `"checksum"` (the install script verifies `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64`) or `"pgp"` (the script verifies a bundled signature in-script and takes no per-workspace checksum). Only meaningful when `version_capable = true`. |

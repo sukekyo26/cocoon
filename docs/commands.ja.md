@@ -145,7 +145,7 @@ cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon 
 
 `.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べない。設定ファイルと一致しない `cocoon.lock` では、`cocoon gen` と同じく止まる（終了コード 2）。`--locked` も同じ。読めないファイルがあるときや、`plugins/` がシンボリックリンクかファイルのときは終了コード 1 で止まる。`cocoon gen` がファイルを書く所にディレクトリがあるときも同じ。`cocoon gen` もこれを置き換えられないので、ディレクトリを消してから `cocoon gen` を実行する。
 
-結果を決めるのは、設定ファイル・`cocoon.lock`・プラグイン・cocoon の版と、機械の 2 つ:
+結果を決めるのは、設定ファイル・`cocoon.lock`・プラグイン・cocoon の版と、機械の次の事情:
 
 - `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` は、プロジェクトのディレクトリ名から決まる。`cocoon gen` を実行したディレクトリと同じ名前のディレクトリに checkout する（GitHub Actions はリポジトリ名を使う）。
 - `~/.cocoon/plugins/<id>/` で上書きしたプラグインがあると、その機械では生成物が変わる。
@@ -398,7 +398,7 @@ $ cocoon plugin pin go 1.23.4 --write
 
 ### `cocoon plugin scaffold <id>`
 
-**目的:** 4 種類のテンプレート (catalog method 名語彙) から `plugin.toml` + `install.<category>.sh` 雛形を含む新規 `<id>/` ディレクトリを生成する。新規 project / user スコーププラグインの初期化用。
+**目的:** catalog の method 名のカテゴリ（`installer`・`binary`・`apt`・`archive`。[method 名のカテゴリ規約](plugins.ja.md#method-名のカテゴリ規約) を参照）と同じ名前のテンプレートから `plugin.toml` + `install.<category>.sh` 雛形を含む新規 `<id>/` ディレクトリを生成する。新規 project / user スコーププラグインの初期化用。
 
 **例:**
 
