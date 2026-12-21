@@ -290,7 +290,7 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 	}
 	opts.pluginsDir = pluginsDir
 	dir := filepath.Join(opts.pluginsDir, opts.id)
-	err = fsx.Check(dir, fsx.Target{Want: fsx.WantDir, There: fsx.ThereUse, Missing: fsx.MissingCreate})
+	err = fsx.CheckWrite(dir, fsx.Target{Want: fsx.WantDir, There: fsx.ThereUse, Missing: fsx.MissingCreate})
 	if err != nil {
 		return clihelpers.TargetErr(err, fsx.RolePluginDir, scaffoldCommand)
 	}
@@ -373,7 +373,7 @@ func checkScaffoldFiles(dir string, opts scaffoldOpts) error {
 		files = append(files, "install_user.sh")
 	}
 	for _, name := range files {
-		err := fsx.Check(filepath.Join(dir, name), fsx.Target{
+		err := fsx.CheckWrite(filepath.Join(dir, name), fsx.Target{
 			Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate,
 		})
 		if err != nil {

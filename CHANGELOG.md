@@ -111,10 +111,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   with a raw `mkdir`, `open` or `lstat … permission denied` error when your user cannot
   write to or enter a directory on the way (a `~/.config` that root owns, for
   `.config/gh/hosts.yml`). It now stops before writing `.devcontainer/` and names the
-  entry, as `home_files.files.0`. In the first two cases it writes nothing at all; for
-  permission, `~/.cocoon/certs` and the empty files it made for the entries before that
-  one may already be there. For a directory, it says that an entry is a single file and
-  that `[[mounts]]` shares a directory, and to delete it with `rmdir` only when it is an
+  entry, as `home_files.files.0`. It writes nothing at all. For a directory, it says
+  that an entry is a single file and that `[[mounts]]` shares a directory, and to delete it with `rmdir` only when it is an
   empty directory Docker made. For something on the way, it names it, says what it is (a
   file, a broken symbolic link, a symbolic link loop or a symbolic link through a file)
   and how to fix it, or to change the entry. For a directory your user cannot write to or
@@ -194,6 +192,29 @@ adheres to [Semantic Versioning](https://semver.org/).
   file source whose target is `~/.local`, `~/.cocoon` or a directory another entry's
   source puts: the image would not build. A directory at `~/.local` or `~/.cocoon`, and a
   file at the rc file or a file `/etc/skel` gives, still pass.
+- Fix `cocoon gen` writing `~/.cocoon/certs`, `[home_files]` files and part of
+  `.devcontainer/` before it stops, when your user cannot write to `.devcontainer`, the
+  `--output` directory, the home directory or a `.devcontainer/plugins` directory it
+  removes an old install script from, cannot read `.devcontainer/plugins`, or
+  `.devcontainer/.gitignore` cannot be read or is a symbolic link through a file. It now
+  checks before writing anything and writes nothing. `cocoon gen` and `cocoon init` also
+  stop, instead of waiting forever or replacing it, when `.devcontainer/.gitignore` or a
+  `.cocoon/skel` file that `cocoon init` writes is not a regular file (a named pipe, a
+  device, or a symbolic link to one), and `cocoon init`, when you choose password
+  sudo, stops naming `.devcontainer/.env.local` instead of saying it already exists and
+  going on when it is a symbolic link through a file. When the `--output` path is the one
+  that is wrong, the error says to pass another path to `--output` instead of telling you
+  to remove it.
+- Fix `cocoon gen` saying nothing, or that the file is missing or empty, when
+  `.devcontainer/.env.local`, from which the image build reads the sudo password with
+  password sudo, is a directory, a named pipe or another file that is not a regular file,
+  a symbolic link loop, a broken symbolic link, a symbolic link through a file or a file
+  your user cannot read. It now warns that the build cannot use it, naming the path and
+  how to fix it, and still exits 0.
+- Fix `cocoon init` and `cocoon lock` stopping with a raw error
+  (`write …/cocoon.toml: open …: permission denied`) or without saying which file, when
+  they cannot write `cocoon.toml`, a `.cocoon/skel` file or `cocoon.lock`. They now say
+  which file and how to fix it.
 
 ## [0.21.1] - 2026-12-18
 

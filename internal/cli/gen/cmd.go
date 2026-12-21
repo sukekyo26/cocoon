@@ -102,12 +102,15 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 	return outDir, ctx, nil
 }
 
-func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, check bool) error {
+func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, check bool) (retErr error) {
 	cat := i18n.New(i18n.Detect())
 	log := logx.New(stdout, stderr)
 	outDir, ctx, err := loadGenContext(workspaceFlag, outputFlag)
 	if err != nil {
 		return err
+	}
+	if outputFlag != "" {
+		defer func() { retErr = fsx.WithFlag(retErr, "--output", outDir) }()
 	}
 	if lockErr := applyLock(ctx, locked, log, cat); lockErr != nil {
 		// The loader's notices (e.g. a plugin overridden by a layer) explain
@@ -126,15 +129,9 @@ func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, 
 	if check {
 		return checkGen(ctx, log, cat, outDir, arts)
 	}
-	if hostErr := checkHostTargets(ctx); hostErr != nil {
-		return hostErr
-	}
-	// Both sides are checked before either is written, so a refusal writes
-	// nothing; the host goes first so a permission error there does not stop gen
-	// after it has written .devcontainer/.
 	others := sudoGitignoreRels(ctx)
-	if checkErr := generatecli.CheckTargets(arts, outDir, others); checkErr != nil {
-		return checkErr //nolint:wrapcheck // ErrFailure already attached by generatecli
+	if checkErr := checkWriteTargets(ctx, arts, outDir, others); checkErr != nil {
+		return checkErr
 	}
 	if ctx.CertificatesEnabled() {
 		if certsErr := ensureUserCertsDir(log, cat); certsErr != nil {
@@ -280,6 +277,27 @@ func resolveWorkspace(flag string) (string, error) {
 	return found, nil
 }
 
+// checkWriteTargets fails where gen cannot write what it writes. Both sides
+// are checked before either is written, so a refusal writes nothing; the host
+// goes first so a permission error there does not stop gen after it has
+// written .devcontainer/.
+func checkWriteTargets(
+	ctx *generate.WorkspaceContext, arts []generatecli.Artifact, outDir string, others []string,
+) error {
+	if err := checkHostTargets(ctx); err != nil {
+		return err
+	}
+	if err := generatecli.CheckTargets(arts, outDir, others); err != nil {
+		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
+	}
+	if !ctx.PasswordSudoEnabled() {
+		return nil
+	}
+	path := filepath.Join(outDir, filepath.FromSlash(sudoGitignoreRel))
+	err := fsx.CheckGitignoreEntry(path, generate.SudoPasswordSecretFile)
+	return clihelpers.TargetErr(err, fsx.RoleGitignore, generatecli.GenCommand)
+}
+
 // checkHostTargets fails, before gen writes anything, where it cannot make
 // ~/.cocoon/certs or a [home_files] file. gen --check does not call it: it
 // compares .devcontainer/, not the host.
@@ -294,14 +312,14 @@ func checkHostTargets(ctx *generate.WorkspaceContext) error {
 	}
 	if ctx.CertificatesEnabled() {
 		certs := filepath.Join(home, generate.CertsHostPathRelative)
-		err := fsx.Check(certs, fsx.Target{Want: fsx.WantDir, There: fsx.ThereRead, Missing: fsx.MissingCreate})
+		err := fsx.CheckWrite(certs, fsx.Target{Want: fsx.WantDir, There: fsx.ThereRead, Missing: fsx.MissingCreate})
 		if err != nil {
 			return clihelpers.TargetErr(err, fsx.RoleCerts, generatecli.GenCommand)
 		}
 	}
 	for i, rel := range files {
 		path := filepath.Join(home, rel)
-		if err := homeFileErr(ctx, i, path, fsx.Check(path, homeFileTarget)); err != nil {
+		if err := homeFileErr(ctx, i, path, fsx.CheckWrite(path, homeFileTarget)); err != nil {
 			return err
 		}
 	}
@@ -310,7 +328,7 @@ func checkHostTargets(ctx *generate.WorkspaceContext) error {
 
 // homeFileTarget is how a [home_files] file is checked: ensureHomeFiles leaves
 // a symlink there as it is, so one to a directory is fine.
-var homeFileTarget = fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate}
+var homeFileTarget = fsx.Target{Want: fsx.WantFile, There: fsx.ThereKeep, Missing: fsx.MissingCreate}
 
 // homeFileErr turns err, why the host file of [home_files] entry i cannot be
 // made at path, into an error on that entry; nil stays nil. A directory at
@@ -438,8 +456,9 @@ func ensureSudoGitignore(
 // `[ ! -s "$secret" ]` guard, which fails the build in both cases. This
 // surfaces the cause early. Only a warning — cocoon does not create the file
 // (it is the user's secret) and does not read its contents; a non-empty file
-// with no usable SUDO_PASSWORD= line is left for the build to reject. Stat
-// errors other than a missing file are ignored: a best-effort nudge, not a gate.
+// with no usable SUDO_PASSWORD= line is left for the build to reject. A path
+// the build cannot read as a file (a directory, a named pipe, a bad link, a
+// file your user cannot read) gets its own warning, naming how to fix it.
 func warnPasswordSudoMissingSecret(
 	ctx *generate.WorkspaceContext, outDir string, log *logx.Logger, cat *i18n.Catalog,
 ) {
@@ -447,6 +466,12 @@ func warnPasswordSudoMissingSecret(
 		return
 	}
 	secret := filepath.Join(outDir, ".devcontainer", generate.SudoPasswordSecretFile)
+	usable := fsx.Target{Want: fsx.WantFile, There: fsx.ThereRead, Missing: fsx.MissingSkip}
+	if err := fsx.Check(secret, usable); err != nil {
+		d := fsx.Description{Role: "", Flag: "", Entry: false, Command: "", NoRerun: true}
+		log.Warn(cat.Msg("gen_password_sudo_secret_unusable", fsx.Describe(err, d)))
+		return
+	}
 	info, err := os.Stat(secret)
 	missing := fsx.Is(err, fsx.KindMissing)
 	empty := err == nil && info.Size() == 0
@@ -487,7 +512,7 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		case statErr == nil && info.IsDir(): // Lstat: a symlink, to a directory too, is not one
 			// checkHostTargets refuses it first; this catches one made after it, such as
 			// ~/.cocoon/certs reached through a symlink (.foo/certs with ~/.foo -> ~/.cocoon).
-			if err := homeFileErr(ctx, i, path, fsx.Check(path, homeFileTarget)); err != nil {
+			if err := homeFileErr(ctx, i, path, fsx.CheckWrite(path, homeFileTarget)); err != nil {
 				return err
 			}
 			continue

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
@@ -292,5 +293,47 @@ func TestGen_CertsDirPermission(t *testing.T) {
 			}
 			assertNoDevcontainer(t, work)
 		})
+	}
+}
+
+// TestGen_KeepsExistingHomeFileInReadOnlyDirectory pins that gen does not ask
+// to write to the directory of a [home_files] file that is already there: it
+// leaves the file as it is.
+//
+//nolint:paralleltest // sets HOME and the working directory.
+func TestGen_KeepsExistingHomeFileInReadOnlyDirectory(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	gh := filepath.Join(home, ".config", "gh")
+	mustDo(t, os.MkdirAll(gh, 0o755))
+	mustDo(t, os.WriteFile(filepath.Join(gh, "hosts.yml"), nil, 0o600))
+	setupPermissionGen(t, minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".config/gh/hosts.yml\"]\n", home)
+	chmodRestored(t, gh, 0o555)
+	if _, _, err := runGenArgs(t); err != nil {
+		t.Fatalf("gen: %v", err)
+	}
+}
+
+// TestGen_UnwritableOutputWritesNothing pins that an --output directory your
+// user cannot write to stops gen before it makes any [home_files] file, and
+// the fix names --output as another way.
+//
+//nolint:paralleltest // sets HOME and the working directory.
+func TestGen_UnwritableOutputWritesNothing(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	mustDo(t, os.Mkdir(home, 0o755))
+	work := setupPermissionGen(t, minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".gitconfig\"]\n", home)
+	out := filepath.Join(work, "out")
+	mustDo(t, os.Mkdir(out, 0o755))
+	chmodRestored(t, out, 0o555)
+	_, _, err := runGenArgs(t, "--output", out)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen: err = %v, want ErrFailure", err)
+	}
+	if want := "Your user cannot write to " + out + " (permission denied)."; !strings.HasPrefix(err.Error(), want) ||
+		!strings.Contains(err.Error(), "Or pass another path to --output.") {
+		t.Errorf("gen: err = %v\nwant it to start with %q and name --output", err, want)
+	}
+	if _, err := os.Lstat(filepath.Join(home, ".gitconfig")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("~/.gitconfig was made before gen failed (lstat err = %v)", err)
 	}
 }

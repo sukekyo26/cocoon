@@ -13,6 +13,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
@@ -373,4 +374,81 @@ func buildArts(t *testing.T, wsPath, catalog string) []generatecli.Artifact {
 		t.Fatal(err)
 	}
 	return arts
+}
+
+// TestWriteArtifacts_StaleRemovalBlocked pins that a stale script gen cannot
+// remove — its directory, or the one above a directory it empties, is not
+// writable — stops gen before it writes anything, saying it cannot remove it.
+func TestWriteArtifacts_StaleRemovalBlocked(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	for _, tc := range []struct {
+		name, ro, path, want string
+		arts                 []generatecli.Artifact
+	}{
+		{"script directory", "gone", "gone/install.binary.sh", "So cocoon cannot remove the generated file ", []generatecli.Artifact{
+			{Rel: ".devcontainer/Dockerfile", Body: "x", Mode: 0}, scriptArt("kept/install.binary.sh"),
+		}},
+		{
+			"directory above an emptied one", "", "gone", "So cocoon cannot remove the output directory ",
+			[]generatecli.Artifact{{Rel: ".devcontainer/Dockerfile", Body: "x", Mode: 0}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out := t.TempDir()
+			plugins := filepath.Join(out, ".devcontainer", "plugins")
+			seedFiles(t, plugins, map[string]string{"gone/install.binary.sh": marked, "kept/install.binary.sh": marked})
+			ro := filepath.Join(plugins, tc.ro)
+			if err := os.Chmod(ro, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(ro, 0o755); err != nil {
+					t.Error(err)
+				}
+			})
+			_, err := generatecli.WriteArtifacts(tc.arts, out)
+			var pe *fsx.PathError
+			if !errors.Is(err, clihelpers.ErrFailure) || !errors.As(err, &pe) || pe.Kind != fsx.KindUnwritable || pe.At != ro {
+				t.Fatalf("err = %v, want ErrFailure naming %s as one your user cannot write to", err, ro)
+			}
+			if want := tc.want + filepath.Join(plugins, tc.path) + "."; !strings.Contains(err.Error(), want) {
+				t.Errorf("err = %v, want it to say %q", err, want)
+			}
+			if _, err := os.Lstat(filepath.Join(out, ".devcontainer", "Dockerfile")); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("Dockerfile was written before gen failed (lstat err = %v)", err)
+			}
+		})
+	}
+}
+
+// TestWriteArtifacts_MethodChangeKeepsDirectory pins that a plugin directory
+// that loses a stale script but gets a new one is not counted as emptied, so
+// plugins/ need not be writable.
+func TestWriteArtifacts_MethodChangeKeepsDirectory(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	out := t.TempDir()
+	plugins := filepath.Join(out, ".devcontainer", "plugins")
+	seedFiles(t, plugins, map[string]string{"kept/install.apt.sh": marked})
+	if err := os.Chmod(plugins, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(plugins, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	removed, err := generatecli.WriteArtifacts([]generatecli.Artifact{scriptArt("kept/install.binary.sh")}, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{filepath.Join(plugins, "kept", "install.apt.sh")}; !slices.Equal(removed, want) {
+		t.Errorf("removed = %q, want %q", removed, want)
+	}
 }

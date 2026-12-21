@@ -254,3 +254,52 @@ func TestHasGitignoreEntry(t *testing.T) {
 		}
 	})
 }
+
+// TestCheckGitignoreEntry pins that CheckGitignoreEntry asks for write
+// permission only where EnsureGitignoreEntry would write: in a directory your
+// user cannot write to, a .gitignore that has the line passes.
+func TestCheckGitignoreEntry(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	for _, tc := range []struct {
+		name, body string
+		exists     bool
+		wantErr    bool
+	}{
+		{name: "has the line", body: "x\n.env.local\n", exists: true},
+		{name: "lacks the line", body: "x\n", exists: true, wantErr: true},
+		{name: "missing", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			p := filepath.Join(dir, ".gitignore")
+			if tc.exists {
+				if err := os.WriteFile(p, []byte(tc.body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Chmod(dir, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(dir, 0o755); err != nil {
+					t.Error(err)
+				}
+			})
+			err := fsx.CheckGitignoreEntry(p, ".env.local")
+			if !tc.wantErr {
+				if err != nil {
+					t.Fatalf("CheckGitignoreEntry = %v, want nil", err)
+				}
+				return
+			}
+			var pe *fsx.PathError
+			if !errors.As(err, &pe) || pe.Kind != fsx.KindUnwritable || pe.At != dir {
+				t.Fatalf("CheckGitignoreEntry = %v, want %s as one your user cannot write to", err, dir)
+			}
+		})
+	}
+}

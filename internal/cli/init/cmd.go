@@ -191,20 +191,22 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 		return nil, nil //nolint:nilnil // nil skel: nothing to write.
 	}
 	p := filepath.Join(root, filepath.FromSlash(skel.Source))
-	err := fsx.Check(p, fsx.Target{Want: fsx.WantFile, There: fsx.ThereOverwrite, Missing: fsx.MissingCreate})
-	if err != nil {
+	t := fsx.Target{Want: fsx.WantFile, There: fsx.ThereOverwrite, Missing: fsx.MissingCreate}
+	if err := fsx.Check(p, t); err != nil {
 		return nil, clihelpers.TargetErr(err, fsx.RoleSkelSeed, initCommand)
 	}
 	got, err := fsx.ReadFile(p)
 	switch {
 	case fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink):
-		return skel, nil
 	case err != nil:
 		return nil, clihelpers.TargetErr(err, fsx.RoleSkelSeed, initCommand)
 	case string(got) == skel.Content:
 		return nil, nil //nolint:nilnil // same content: nothing to write.
 	case !force:
 		return nil, clihelpers.UsageErr("err_initcmd_skel_exists", p)
+	}
+	if err := fsx.CheckWrite(p, t); err != nil {
+		return nil, clihelpers.TargetErr(err, fsx.RoleSkelSeed, initCommand)
 	}
 	return skel, nil
 }
@@ -217,15 +219,19 @@ func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content s
 	if skel != nil {
 		p := filepath.Join(root, filepath.FromSlash(skel.Source))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", p)
+			return clihelpers.TargetErr(fsx.Classify(p, fsx.OpCreate, err), fsx.RoleSkelSeed, initCommand)
 		}
 		if err := fsx.AtomicWriteFile(p, []byte(skel.Content), 0o644); err != nil {
-			return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", p)
+			return clihelpers.TargetErr(err, fsx.RoleSkelSeed, initCommand)
 		}
 		log.Success(cat.Msg("init_wrote", p))
 	}
 	if err := os.WriteFile(target, []byte(content), 0o644); err != nil { //nolint:gosec // cocoon.toml is user-readable.
-		return clihelpers.FailureWrap(err, "err_initcmd_write_workspace", target)
+		op := fsx.OpCreate
+		if _, statErr := os.Stat(target); statErr == nil {
+			op = fsx.OpOverwrite
+		}
+		return clihelpers.TargetErr(fsx.Classify(target, op, err), fsx.RoleConfig, initCommand)
 	}
 	log.Success(cat.Msg("init_wrote", target))
 	return nil
@@ -240,28 +246,22 @@ func seedsSudoPassword(ans initAnswers) bool {
 }
 
 // checkSudoSeedTargets fails, before init writes anything, where
-// seedSudoPasswordEnvLocal cannot write the .gitignore or .env.local. Both are
-// checked through a symlink: the .gitignore is read and appended to there, and
-// .env.local's O_EXCL create refuses any symlink as one that already exists.
+// seedSudoPasswordEnvLocal cannot write the .gitignore or .env.local: the
+// .gitignore is read through a symlink and written when it lacks the entry,
+// and .env.local is left as it is when anything is there, but made in its
+// directory otherwise.
 func checkSudoSeedTargets(root string, ans initAnswers) error {
 	if !seedsSudoPassword(ans) {
 		return nil
 	}
 	devDir := filepath.Join(root, ".devcontainer")
-	// The order is fixed so that, when both are wrong, init names the same one.
-	seeds := []struct {
-		name string
-		role fsx.Role
-	}{{".gitignore", fsx.RoleGitignore}, {generate.SudoPasswordSecretFile, fsx.RoleSudoSecret}}
-	for _, s := range seeds {
-		err := fsx.Check(filepath.Join(devDir, s.name), fsx.Target{
-			Want: fsx.WantFile, There: fsx.ThereOverwrite, Missing: fsx.MissingCreate,
-		})
-		if err != nil {
-			return clihelpers.TargetErr(err, s.role, initCommand)
-		}
+	if err := fsx.CheckGitignoreEntry(filepath.Join(devDir, ".gitignore"), generate.SudoPasswordSecretFile); err != nil {
+		return clihelpers.TargetErr(err, fsx.RoleGitignore, initCommand)
 	}
-	return nil
+	err := fsx.CheckWrite(filepath.Join(devDir, generate.SudoPasswordSecretFile), fsx.Target{
+		Want: fsx.WantFile, There: fsx.ThereUse, Missing: fsx.MissingCreate,
+	})
+	return clihelpers.TargetErr(err, fsx.RoleSudoSecret, initCommand)
 }
 
 // seedSudoPasswordIfRequested seeds .env.local when seedsSudoPassword.

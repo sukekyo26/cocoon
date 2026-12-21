@@ -43,6 +43,20 @@ func EnsureGitignoreEntry(path, pattern, comment string) (bool, error) {
 	}
 }
 
+// CheckGitignoreEntry fails where cocoon cannot use the .gitignore at path:
+// Check, which also wants a regular file it can read, then CheckWrite when
+// EnsureGitignoreEntry(path, pattern, …) would write (pattern is not there yet).
+func CheckGitignoreEntry(path, pattern string) error {
+	t := Target{Want: WantFile, There: ThereOverwrite, Missing: MissingCreate}
+	if err := Check(path, t); err != nil {
+		return err
+	}
+	if has, err := HasGitignoreEntry(path, pattern); err == nil && has {
+		return nil
+	}
+	return CheckWrite(path, t)
+}
+
 // HasGitignoreEntry reports whether the .gitignore at path has pattern as its
 // own (trimmed) line, the test EnsureGitignoreEntry skips its write on. An
 // error is a *PathError: a missing file is KindMissing, a broken link

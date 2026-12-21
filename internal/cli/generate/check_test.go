@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 )
 
 // TestCheckArtifacts_ContentShapes pins that the comparison is byte for byte
@@ -75,5 +76,32 @@ func TestCheckArtifacts_StaleMatchesWriteArtifacts(t *testing.T) {
 	}
 	if len(stale) != 3 || !slices.Equal(stale, removed) {
 		t.Errorf("stale = %v, removed = %v; want the same 3", stale, removed)
+	}
+}
+
+// TestCheckArtifacts_DoesNotAskForWrite pins that gen --check passes on an
+// output directory your user cannot write to (a read-only checkout), where
+// WriteArtifacts stops.
+func TestCheckArtifacts_DoesNotAskForWrite(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	out := t.TempDir()
+	if err := os.Chmod(out, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(out, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	arts := []generatecli.Artifact{{Rel: ".devcontainer/Dockerfile", Body: "x", Mode: 0}}
+	diffs, err := generatecli.CheckArtifacts(arts, out, ".devcontainer/.gitignore")
+	if err != nil || len(diffs) != 1 {
+		t.Fatalf("CheckArtifacts = %v, %v, want the Dockerfile as new", diffs, err)
+	}
+	if _, err := generatecli.WriteArtifacts(arts, out); !fsx.Is(err, fsx.KindUnwritable) {
+		t.Fatalf("WriteArtifacts = %v, want %s as one your user cannot write to", err, out)
 	}
 }

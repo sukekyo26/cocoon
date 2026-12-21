@@ -228,7 +228,9 @@ func Save(path string, l *Lock) error {
 		return err
 	}
 	if err := fsx.AtomicWriteFile(path, data, 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return fsx.Describe(err, fsx.Description{
+			Role: fsx.RoleLock, Flag: "", Entry: false, Command: "cocoon lock", NoRerun: false,
+		})
 	}
 	return nil
 }

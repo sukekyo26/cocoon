@@ -46,14 +46,26 @@ missing /p/x overwrite entry en	/p/x does not exist. So cocoon cannot write the 
 missing /p/x overwrite entry ja	/p/x がありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p/x overwrite warning en	/p/x does not exist. So cocoon cannot write the sudo password file there. Create it.
 missing /p/x overwrite warning ja	/p/x がありません。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。作ってください。
+missing /p/x remove bare en	/p/x does not exist. Create it. Then run the command again.
+missing /p/x remove bare ja	/p/x がありません。作ってください。その後、もう一度実行してください。
+missing /p/x remove role en	/p/x does not exist. So cocoon cannot remove the config file there. Create it. Then run the command again.
+missing /p/x remove role ja	/p/x がありません。そのため、cocoon は設定ファイルをここから消せません。作ってください。その後、もう一度実行してください。
+missing /p/x remove command en	/p/x does not exist. So cocoon cannot remove the lock file there. Create it. Then run `cocoon lock`.
+missing /p/x remove command ja	/p/x がありません。そのため、cocoon はロックファイルをここから消せません。作ってください。その後 `cocoon lock` を実行してください。
+missing /p/x remove flag en	/p/x does not exist. So cocoon cannot remove the output directory there. Pass another path to --output. Then run `cocoon gen`.
+missing /p/x remove flag ja	/p/x がありません。そのため、cocoon は出力先のディレクトリをここから消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p/x remove entry en	/p/x does not exist. So cocoon cannot remove the [home_files] file there. Create it. Or change this entry. Then run `cocoon gen`.
+missing /p/x remove entry ja	/p/x がありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+missing /p/x remove warning en	/p/x does not exist. So cocoon cannot remove the sudo password file there. Create it.
+missing /p/x remove warning ja	/p/x がありません。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。作ってください。
 missing /p read bare en	/p does not exist. Create it. Then run the command again.
 missing /p read bare ja	/p がありません。作ってください。その後、もう一度実行してください。
 missing /p read role en	/p does not exist. So cocoon cannot read the config file /p/x. Create it. Then run the command again.
 missing /p read role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を読めません。作ってください。その後、もう一度実行してください。
 missing /p read command en	/p does not exist. So cocoon cannot read the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p read command ja	/p がありません。そのため、cocoon はロックファイル /p/x を読めません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p read flag en	/p does not exist. So cocoon cannot read the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p read flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p read flag en	/p does not exist. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p read flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p read entry en	/p does not exist. So cocoon cannot read the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p read entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p read warning en	/p does not exist. So cocoon cannot read the sudo password file /p/x. Create it.
@@ -64,8 +76,8 @@ missing /p create role en	/p does not exist. So cocoon cannot write the config f
 missing /p create role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を書けません。作ってください。その後、もう一度実行してください。
 missing /p create command en	/p does not exist. So cocoon cannot write the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p create command ja	/p がありません。そのため、cocoon はロックファイル /p/x を書けません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p create flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p create flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p create flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p create flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p create entry en	/p does not exist. So cocoon cannot write the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p create entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p create warning en	/p does not exist. So cocoon cannot write the sudo password file /p/x. Create it.
@@ -76,8 +88,8 @@ missing /p mkdir role en	/p does not exist. So cocoon cannot make the config fil
 missing /p mkdir role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を作れません。作ってください。その後、もう一度実行してください。
 missing /p mkdir command en	/p does not exist. So cocoon cannot make the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p mkdir command ja	/p がありません。そのため、cocoon はロックファイル /p/x を作れません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p mkdir flag en	/p does not exist. So cocoon cannot make the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p mkdir flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p mkdir flag en	/p does not exist. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p mkdir flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p mkdir entry en	/p does not exist. So cocoon cannot make the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p mkdir entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p mkdir warning en	/p does not exist. So cocoon cannot make the sudo password file /p/x. Create it.
@@ -88,12 +100,24 @@ missing /p overwrite role en	/p does not exist. So cocoon cannot write the confi
 missing /p overwrite role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を書けません。作ってください。その後、もう一度実行してください。
 missing /p overwrite command en	/p does not exist. So cocoon cannot write the lock file /p/x. Create it. Then run `cocoon lock`.
 missing /p overwrite command ja	/p がありません。そのため、cocoon はロックファイル /p/x を書けません。作ってください。その後 `cocoon lock` を実行してください。
-missing /p overwrite flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Create it. Or pass another path to --output. Then run `cocoon gen`.
-missing /p overwrite flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。作ってください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p overwrite flag en	/p does not exist. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p overwrite flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 missing /p overwrite entry en	/p does not exist. So cocoon cannot write the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
 missing /p overwrite entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 missing /p overwrite warning en	/p does not exist. So cocoon cannot write the sudo password file /p/x. Create it.
 missing /p overwrite warning ja	/p がありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。作ってください。
+missing /p remove bare en	/p does not exist. Create it. Then run the command again.
+missing /p remove bare ja	/p がありません。作ってください。その後、もう一度実行してください。
+missing /p remove role en	/p does not exist. So cocoon cannot remove the config file /p/x. Create it. Then run the command again.
+missing /p remove role ja	/p がありません。そのため、cocoon は設定ファイル /p/x を消せません。作ってください。その後、もう一度実行してください。
+missing /p remove command en	/p does not exist. So cocoon cannot remove the lock file /p/x. Create it. Then run `cocoon lock`.
+missing /p remove command ja	/p がありません。そのため、cocoon はロックファイル /p/x を消せません。作ってください。その後 `cocoon lock` を実行してください。
+missing /p remove flag en	/p does not exist. So cocoon cannot remove the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+missing /p remove flag ja	/p がありません。そのため、cocoon は出力先のディレクトリ /p/x を消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+missing /p remove entry en	/p does not exist. So cocoon cannot remove the [home_files] file /p/x. Create it. Or change this entry. Then run `cocoon gen`.
+missing /p remove entry ja	/p がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。作ってください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+missing /p remove warning en	/p does not exist. So cocoon cannot remove the sudo password file /p/x. Create it.
+missing /p remove warning ja	/p がありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。作ってください。
 is_dir /p/x read bare en	/p/x is a directory, not a file. Remove or rename it. Then run the command again.
 is_dir /p/x read bare ja	/p/x はファイルでなく、ディレクトリです。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p/x read role en	/p/x is a directory, not a file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
@@ -142,14 +166,26 @@ is_dir /p/x overwrite entry en	/p/x is a directory, not a file. So cocoon cannot
 is_dir /p/x overwrite entry ja	/p/x はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p/x overwrite warning en	/p/x is a directory, not a file. So cocoon cannot write the sudo password file there. Remove or rename it.
 is_dir /p/x overwrite warning ja	/p/x はファイルでなく、ディレクトリです。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。消すか、名前を変えてください。
+is_dir /p/x remove bare en	/p/x is a directory, not a file. Remove or rename it. Then run the command again.
+is_dir /p/x remove bare ja	/p/x はファイルでなく、ディレクトリです。消すか、名前を変えてください。その後、もう一度実行してください。
+is_dir /p/x remove role en	/p/x is a directory, not a file. So cocoon cannot remove the config file there. Remove or rename it. Then run the command again.
+is_dir /p/x remove role ja	/p/x はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイルをここから消せません。消すか、名前を変えてください。その後、もう一度実行してください。
+is_dir /p/x remove command en	/p/x is a directory, not a file. So cocoon cannot remove the lock file there. Remove or rename it. Then run `cocoon lock`.
+is_dir /p/x remove command ja	/p/x はファイルでなく、ディレクトリです。そのため、cocoon はロックファイルをここから消せません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
+is_dir /p/x remove flag en	/p/x is a directory, not a file. So cocoon cannot remove the output directory there. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p/x remove flag ja	/p/x はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリをここから消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p/x remove entry en	/p/x is a directory, not a file. So cocoon cannot remove the [home_files] file there. Remove or rename it. Or change this entry. Then run `cocoon gen`.
+is_dir /p/x remove entry ja	/p/x はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+is_dir /p/x remove warning en	/p/x is a directory, not a file. So cocoon cannot remove the sudo password file there. Remove or rename it.
+is_dir /p/x remove warning ja	/p/x はファイルでなく、ディレクトリです。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。消すか、名前を変えてください。
 is_dir /p read bare en	/p is a directory, not a file. Remove or rename it. Then run the command again.
 is_dir /p read bare ja	/p はファイルでなく、ディレクトリです。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p read role en	/p is a directory, not a file. So cocoon cannot read the config file /p/x. Remove or rename it. Then run the command again.
 is_dir /p read role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を読めません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p read command en	/p is a directory, not a file. So cocoon cannot read the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p read command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を読めません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p read flag en	/p is a directory, not a file. So cocoon cannot read the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p read flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を読めません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p read flag en	/p is a directory, not a file. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p read flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p read entry en	/p is a directory, not a file. So cocoon cannot read the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p read entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p read warning en	/p is a directory, not a file. So cocoon cannot read the sudo password file /p/x. Remove or rename it.
@@ -160,8 +196,8 @@ is_dir /p create role en	/p is a directory, not a file. So cocoon cannot write t
 is_dir /p create role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p create command en	/p is a directory, not a file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p create command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p create flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p create flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p create flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p create flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p create entry en	/p is a directory, not a file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p create entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p create warning en	/p is a directory, not a file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
@@ -172,8 +208,8 @@ is_dir /p mkdir role en	/p is a directory, not a file. So cocoon cannot make the
 is_dir /p mkdir role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を作れません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p mkdir command en	/p is a directory, not a file. So cocoon cannot make the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p mkdir command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を作れません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p mkdir flag en	/p is a directory, not a file. So cocoon cannot make the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p mkdir flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を作れません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p mkdir flag en	/p is a directory, not a file. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p mkdir flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p mkdir entry en	/p is a directory, not a file. So cocoon cannot make the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p mkdir entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p mkdir warning en	/p is a directory, not a file. So cocoon cannot make the sudo password file /p/x. Remove or rename it.
@@ -184,12 +220,24 @@ is_dir /p overwrite role en	/p is a directory, not a file. So cocoon cannot writ
 is_dir /p overwrite role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 is_dir /p overwrite command en	/p is a directory, not a file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 is_dir /p overwrite command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-is_dir /p overwrite flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-is_dir /p overwrite flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p overwrite flag en	/p is a directory, not a file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p overwrite flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 is_dir /p overwrite entry en	/p is a directory, not a file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 is_dir /p overwrite entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 is_dir /p overwrite warning en	/p is a directory, not a file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
 is_dir /p overwrite warning ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。消すか、名前を変えてください。
+is_dir /p remove bare en	/p is a directory, not a file. Remove or rename it. Then run the command again.
+is_dir /p remove bare ja	/p はファイルでなく、ディレクトリです。消すか、名前を変えてください。その後、もう一度実行してください。
+is_dir /p remove role en	/p is a directory, not a file. So cocoon cannot remove the config file /p/x. Remove or rename it. Then run the command again.
+is_dir /p remove role ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は設定ファイル /p/x を消せません。消すか、名前を変えてください。その後、もう一度実行してください。
+is_dir /p remove command en	/p is a directory, not a file. So cocoon cannot remove the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
+is_dir /p remove command ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はロックファイル /p/x を消せません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
+is_dir /p remove flag en	/p is a directory, not a file. So cocoon cannot remove the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+is_dir /p remove flag ja	/p はファイルでなく、ディレクトリです。そのため、cocoon は出力先のディレクトリ /p/x を消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+is_dir /p remove entry en	/p is a directory, not a file. So cocoon cannot remove the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
+is_dir /p remove entry ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+is_dir /p remove warning en	/p is a directory, not a file. So cocoon cannot remove the sudo password file /p/x. Remove or rename it.
+is_dir /p remove warning ja	/p はファイルでなく、ディレクトリです。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。消すか、名前を変えてください。
 not_regular /p/x read bare en	/p/x is not a regular file. Remove or rename it. Then run the command again.
 not_regular /p/x read bare ja	/p/x は通常のファイルではありません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p/x read role en	/p/x is not a regular file. So cocoon cannot read it as the config file. Remove or rename it. Then run the command again.
@@ -238,14 +286,26 @@ not_regular /p/x overwrite entry en	/p/x is not a regular file. So cocoon cannot
 not_regular /p/x overwrite entry ja	/p/x は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p/x overwrite warning en	/p/x is not a regular file. So cocoon cannot write the sudo password file there. Remove or rename it.
 not_regular /p/x overwrite warning ja	/p/x は通常のファイルではありません。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。消すか、名前を変えてください。
+not_regular /p/x remove bare en	/p/x is not a regular file. Remove or rename it. Then run the command again.
+not_regular /p/x remove bare ja	/p/x は通常のファイルではありません。消すか、名前を変えてください。その後、もう一度実行してください。
+not_regular /p/x remove role en	/p/x is not a regular file. So cocoon cannot remove the config file there. Remove or rename it. Then run the command again.
+not_regular /p/x remove role ja	/p/x は通常のファイルではありません。そのため、cocoon は設定ファイルをここから消せません。消すか、名前を変えてください。その後、もう一度実行してください。
+not_regular /p/x remove command en	/p/x is not a regular file. So cocoon cannot remove the lock file there. Remove or rename it. Then run `cocoon lock`.
+not_regular /p/x remove command ja	/p/x は通常のファイルではありません。そのため、cocoon はロックファイルをここから消せません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
+not_regular /p/x remove flag en	/p/x is not a regular file. So cocoon cannot remove the output directory there. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p/x remove flag ja	/p/x は通常のファイルではありません。そのため、cocoon は出力先のディレクトリをここから消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p/x remove entry en	/p/x is not a regular file. So cocoon cannot remove the [home_files] file there. Remove or rename it. Or change this entry. Then run `cocoon gen`.
+not_regular /p/x remove entry ja	/p/x は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+not_regular /p/x remove warning en	/p/x is not a regular file. So cocoon cannot remove the sudo password file there. Remove or rename it.
+not_regular /p/x remove warning ja	/p/x は通常のファイルではありません。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。消すか、名前を変えてください。
 not_regular /p read bare en	/p is not a regular file. Remove or rename it. Then run the command again.
 not_regular /p read bare ja	/p は通常のファイルではありません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p read role en	/p is not a regular file. So cocoon cannot read the config file /p/x. Remove or rename it. Then run the command again.
 not_regular /p read role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を読めません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p read command en	/p is not a regular file. So cocoon cannot read the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p read command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を読めません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p read flag en	/p is not a regular file. So cocoon cannot read the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p read flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p read flag en	/p is not a regular file. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p read flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p read entry en	/p is not a regular file. So cocoon cannot read the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p read entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p read warning en	/p is not a regular file. So cocoon cannot read the sudo password file /p/x. Remove or rename it.
@@ -256,8 +316,8 @@ not_regular /p create role en	/p is not a regular file. So cocoon cannot write t
 not_regular /p create role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p create command en	/p is not a regular file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p create command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p create flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p create flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p create flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p create flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p create entry en	/p is not a regular file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p create entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p create warning en	/p is not a regular file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
@@ -268,8 +328,8 @@ not_regular /p mkdir role en	/p is not a regular file. So cocoon cannot make the
 not_regular /p mkdir role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を作れません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p mkdir command en	/p is not a regular file. So cocoon cannot make the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p mkdir command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を作れません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p mkdir flag en	/p is not a regular file. So cocoon cannot make the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p mkdir flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p mkdir flag en	/p is not a regular file. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p mkdir flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p mkdir entry en	/p is not a regular file. So cocoon cannot make the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p mkdir entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p mkdir warning en	/p is not a regular file. So cocoon cannot make the sudo password file /p/x. Remove or rename it.
@@ -280,12 +340,24 @@ not_regular /p overwrite role en	/p is not a regular file. So cocoon cannot writ
 not_regular /p overwrite role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を書けません。消すか、名前を変えてください。その後、もう一度実行してください。
 not_regular /p overwrite command en	/p is not a regular file. So cocoon cannot write the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
 not_regular /p overwrite command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を書けません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
-not_regular /p overwrite flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Remove or rename it. Or pass another path to --output. Then run `cocoon gen`.
-not_regular /p overwrite flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。消すか、名前を変えてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p overwrite flag en	/p is not a regular file. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p overwrite flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_regular /p overwrite entry en	/p is not a regular file. So cocoon cannot write the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
 not_regular /p overwrite entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_regular /p overwrite warning en	/p is not a regular file. So cocoon cannot write the sudo password file /p/x. Remove or rename it.
 not_regular /p overwrite warning ja	/p は通常のファイルではありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。消すか、名前を変えてください。
+not_regular /p remove bare en	/p is not a regular file. Remove or rename it. Then run the command again.
+not_regular /p remove bare ja	/p は通常のファイルではありません。消すか、名前を変えてください。その後、もう一度実行してください。
+not_regular /p remove role en	/p is not a regular file. So cocoon cannot remove the config file /p/x. Remove or rename it. Then run the command again.
+not_regular /p remove role ja	/p は通常のファイルではありません。そのため、cocoon は設定ファイル /p/x を消せません。消すか、名前を変えてください。その後、もう一度実行してください。
+not_regular /p remove command en	/p is not a regular file. So cocoon cannot remove the lock file /p/x. Remove or rename it. Then run `cocoon lock`.
+not_regular /p remove command ja	/p は通常のファイルではありません。そのため、cocoon はロックファイル /p/x を消せません。消すか、名前を変えてください。その後 `cocoon lock` を実行してください。
+not_regular /p remove flag en	/p is not a regular file. So cocoon cannot remove the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_regular /p remove flag ja	/p は通常のファイルではありません。そのため、cocoon は出力先のディレクトリ /p/x を消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_regular /p remove entry en	/p is not a regular file. So cocoon cannot remove the [home_files] file /p/x. Remove or rename it. Or change this entry. Then run `cocoon gen`.
+not_regular /p remove entry ja	/p は通常のファイルではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。消すか、名前を変えてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+not_regular /p remove warning en	/p is not a regular file. So cocoon cannot remove the sudo password file /p/x. Remove or rename it.
+not_regular /p remove warning ja	/p は通常のファイルではありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。消すか、名前を変えてください。
 not_dir /p/x read bare en	/p/x is not a directory. Remove or rename /p/x, or make it a directory. Then run the command again.
 not_dir /p/x read bare ja	/p/x はディレクトリではありません。/p/x を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p/x read role en	/p/x is not a directory. So cocoon cannot read it as the config file. Remove or rename /p/x, or make it a directory. Then run the command again.
@@ -334,14 +406,26 @@ not_dir /p/x overwrite entry en	/p/x is not a directory. So cocoon cannot write 
 not_dir /p/x overwrite entry ja	/p/x はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。/p/x を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p/x overwrite warning en	/p/x is not a directory. So cocoon cannot write the sudo password file there. Remove or rename /p/x, or make it a directory.
 not_dir /p/x overwrite warning ja	/p/x はディレクトリではありません。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。/p/x を消すか名前を変えるか、ディレクトリにしてください。
+not_dir /p/x remove bare en	/p/x is not a directory. Remove or rename /p/x, or make it a directory. Then run the command again.
+not_dir /p/x remove bare ja	/p/x はディレクトリではありません。/p/x を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
+not_dir /p/x remove role en	/p/x is not a directory. So cocoon cannot remove the config file there. Remove or rename /p/x, or make it a directory. Then run the command again.
+not_dir /p/x remove role ja	/p/x はディレクトリではありません。そのため、cocoon は設定ファイルをここから消せません。/p/x を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
+not_dir /p/x remove command en	/p/x is not a directory. So cocoon cannot remove the lock file there. Remove or rename /p/x, or make it a directory. Then run `cocoon lock`.
+not_dir /p/x remove command ja	/p/x はディレクトリではありません。そのため、cocoon はロックファイルをここから消せません。/p/x を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
+not_dir /p/x remove flag en	/p/x is not a directory. So cocoon cannot remove the output directory there. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p/x remove flag ja	/p/x はディレクトリではありません。そのため、cocoon は出力先のディレクトリをここから消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p/x remove entry en	/p/x is not a directory. So cocoon cannot remove the [home_files] file there. Remove or rename /p/x, or make it a directory. Or change this entry. Then run `cocoon gen`.
+not_dir /p/x remove entry ja	/p/x はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。/p/x を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+not_dir /p/x remove warning en	/p/x is not a directory. So cocoon cannot remove the sudo password file there. Remove or rename /p/x, or make it a directory.
+not_dir /p/x remove warning ja	/p/x はディレクトリではありません。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。/p/x を消すか名前を変えるか、ディレクトリにしてください。
 not_dir /p read bare en	/p is not a directory. Remove or rename /p, or make it a directory. Then run the command again.
 not_dir /p read bare ja	/p はディレクトリではありません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p read role en	/p is not a directory. So cocoon cannot read the config file /p/x. Remove or rename /p, or make it a directory. Then run the command again.
 not_dir /p read role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p read command en	/p is not a directory. So cocoon cannot read the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p read command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p read flag en	/p is not a directory. So cocoon cannot read the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p read flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p read flag en	/p is not a directory. So cocoon cannot read the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p read flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を読めません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p read entry en	/p is not a directory. So cocoon cannot read the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p read entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を読めません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p read warning en	/p is not a directory. So cocoon cannot read the sudo password file /p/x. Remove or rename /p, or make it a directory.
@@ -352,8 +436,8 @@ not_dir /p create role en	/p is not a directory. So cocoon cannot write the conf
 not_dir /p create role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p create command en	/p is not a directory. So cocoon cannot write the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p create command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p create flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p create flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p create flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p create flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p create entry en	/p is not a directory. So cocoon cannot write the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p create entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p create warning en	/p is not a directory. So cocoon cannot write the sudo password file /p/x. Remove or rename /p, or make it a directory.
@@ -364,8 +448,8 @@ not_dir /p mkdir role en	/p is not a directory. So cocoon cannot make the config
 not_dir /p mkdir role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p mkdir command en	/p is not a directory. So cocoon cannot make the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p mkdir command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p mkdir flag en	/p is not a directory. So cocoon cannot make the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p mkdir flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p mkdir flag en	/p is not a directory. So cocoon cannot make the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p mkdir flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を作れません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p mkdir entry en	/p is not a directory. So cocoon cannot make the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p mkdir entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を作れません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p mkdir warning en	/p is not a directory. So cocoon cannot make the sudo password file /p/x. Remove or rename /p, or make it a directory.
@@ -376,12 +460,24 @@ not_dir /p overwrite role en	/p is not a directory. So cocoon cannot write the c
 not_dir /p overwrite role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
 not_dir /p overwrite command en	/p is not a directory. So cocoon cannot write the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
 not_dir /p overwrite command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
-not_dir /p overwrite flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Remove or rename /p, or make it a directory. Or pass another path to --output. Then run `cocoon gen`.
-not_dir /p overwrite flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p overwrite flag en	/p is not a directory. So cocoon cannot write the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p overwrite flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を書けません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
 not_dir /p overwrite entry en	/p is not a directory. So cocoon cannot write the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
 not_dir /p overwrite entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 not_dir /p overwrite warning en	/p is not a directory. So cocoon cannot write the sudo password file /p/x. Remove or rename /p, or make it a directory.
 not_dir /p overwrite warning ja	/p はディレクトリではありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。/p を消すか名前を変えるか、ディレクトリにしてください。
+not_dir /p remove bare en	/p is not a directory. Remove or rename /p, or make it a directory. Then run the command again.
+not_dir /p remove bare ja	/p はディレクトリではありません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
+not_dir /p remove role en	/p is not a directory. So cocoon cannot remove the config file /p/x. Remove or rename /p, or make it a directory. Then run the command again.
+not_dir /p remove role ja	/p はディレクトリではありません。そのため、cocoon は設定ファイル /p/x を消せません。/p を消すか名前を変えるか、ディレクトリにしてください。その後、もう一度実行してください。
+not_dir /p remove command en	/p is not a directory. So cocoon cannot remove the lock file /p/x. Remove or rename /p, or make it a directory. Then run `cocoon lock`.
+not_dir /p remove command ja	/p はディレクトリではありません。そのため、cocoon はロックファイル /p/x を消せません。/p を消すか名前を変えるか、ディレクトリにしてください。その後 `cocoon lock` を実行してください。
+not_dir /p remove flag en	/p is not a directory. So cocoon cannot remove the output directory /p/x. Pass another path to --output. Then run `cocoon gen`.
+not_dir /p remove flag ja	/p はディレクトリではありません。そのため、cocoon は出力先のディレクトリ /p/x を消せません。--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+not_dir /p remove entry en	/p is not a directory. So cocoon cannot remove the [home_files] file /p/x. Remove or rename /p, or make it a directory. Or change this entry. Then run `cocoon gen`.
+not_dir /p remove entry ja	/p はディレクトリではありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。/p を消すか名前を変えるか、ディレクトリにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+not_dir /p remove warning en	/p is not a directory. So cocoon cannot remove the sudo password file /p/x. Remove or rename /p, or make it a directory.
+not_dir /p remove warning ja	/p はディレクトリではありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。/p を消すか名前を変えるか、ディレクトリにしてください。
 broken_link /p/x read bare en	/p/x is a symbolic link to /p/l, which does not exist. Fix the link, or remove it. Then run the command again.
 broken_link /p/x read bare ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。リンクを直すか、消してください。その後、もう一度実行してください。
 broken_link /p/x read role en	/p/x is a symbolic link to /p/l, which does not exist. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
@@ -430,6 +526,18 @@ broken_link /p/x overwrite entry en	/p/x is a symbolic link to /p/l, which does 
 broken_link /p/x overwrite entry ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 broken_link /p/x overwrite warning en	/p/x is a symbolic link to /p/l, which does not exist. So cocoon cannot write the sudo password file there. Fix the link, or remove it.
 broken_link /p/x overwrite warning ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。リンクを直すか、消してください。
+broken_link /p/x remove bare en	/p/x is a symbolic link to /p/l, which does not exist. Fix the link, or remove it. Then run the command again.
+broken_link /p/x remove bare ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。リンクを直すか、消してください。その後、もう一度実行してください。
+broken_link /p/x remove role en	/p/x is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the config file there. Fix the link, or remove it. Then run the command again.
+broken_link /p/x remove role ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon は設定ファイルをここから消せません。リンクを直すか、消してください。その後、もう一度実行してください。
+broken_link /p/x remove command en	/p/x is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the lock file there. Fix the link, or remove it. Then run `cocoon lock`.
+broken_link /p/x remove command ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はロックファイルをここから消せません。リンクを直すか、消してください。その後 `cocoon lock` を実行してください。
+broken_link /p/x remove flag en	/p/x is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the output directory there. Fix the link, or remove it. Or pass another path to --output. Then run `cocoon gen`.
+broken_link /p/x remove flag ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon は出力先のディレクトリをここから消せません。リンクを直すか、消してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+broken_link /p/x remove entry en	/p/x is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the [home_files] file there. Fix the link, or remove it. Or change this entry. Then run `cocoon gen`.
+broken_link /p/x remove entry ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+broken_link /p/x remove warning en	/p/x is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the sudo password file there. Fix the link, or remove it.
+broken_link /p/x remove warning ja	/p/x は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。リンクを直すか、消してください。
 broken_link /p read bare en	/p is a symbolic link to /p/l, which does not exist. Fix the link, or remove it. Then run the command again.
 broken_link /p read bare ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。リンクを直すか、消してください。その後、もう一度実行してください。
 broken_link /p read role en	/p is a symbolic link to /p/l, which does not exist. So cocoon cannot read the config file /p/x. Fix the link, or remove it. Then run the command again.
@@ -478,6 +586,18 @@ broken_link /p overwrite entry en	/p is a symbolic link to /p/l, which does not 
 broken_link /p overwrite entry ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 broken_link /p overwrite warning en	/p is a symbolic link to /p/l, which does not exist. So cocoon cannot write the sudo password file /p/x. Fix the link, or remove it.
 broken_link /p overwrite warning ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。リンクを直すか、消してください。
+broken_link /p remove bare en	/p is a symbolic link to /p/l, which does not exist. Fix the link, or remove it. Then run the command again.
+broken_link /p remove bare ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。リンクを直すか、消してください。その後、もう一度実行してください。
+broken_link /p remove role en	/p is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the config file /p/x. Fix the link, or remove it. Then run the command again.
+broken_link /p remove role ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon は設定ファイル /p/x を消せません。リンクを直すか、消してください。その後、もう一度実行してください。
+broken_link /p remove command en	/p is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the lock file /p/x. Fix the link, or remove it. Then run `cocoon lock`.
+broken_link /p remove command ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はロックファイル /p/x を消せません。リンクを直すか、消してください。その後 `cocoon lock` を実行してください。
+broken_link /p remove flag en	/p is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the output directory /p/x. Fix the link, or remove it. Or pass another path to --output. Then run `cocoon gen`.
+broken_link /p remove flag ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon は出力先のディレクトリ /p/x を消せません。リンクを直すか、消してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+broken_link /p remove entry en	/p is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the [home_files] file /p/x. Fix the link, or remove it. Or change this entry. Then run `cocoon gen`.
+broken_link /p remove entry ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+broken_link /p remove warning en	/p is a symbolic link to /p/l, which does not exist. So cocoon cannot remove the sudo password file /p/x. Fix the link, or remove it.
+broken_link /p remove warning ja	/p は /p/l へのシンボリックリンクですが、リンク先がありません。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。リンクを直すか、消してください。
 link_loop /p/x read bare en	/p/x is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 link_loop /p/x read bare ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。リンクを直すか、消してください。その後、もう一度実行してください。
 link_loop /p/x read role en	/p/x is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
@@ -526,6 +646,18 @@ link_loop /p/x overwrite entry en	/p/x is a symbolic link that leads back to its
 link_loop /p/x overwrite entry ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 link_loop /p/x overwrite warning en	/p/x is a symbolic link that leads back to itself (a loop). So cocoon cannot write the sudo password file there. Fix the link, or remove it.
 link_loop /p/x overwrite warning ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。リンクを直すか、消してください。
+link_loop /p/x remove bare en	/p/x is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+link_loop /p/x remove bare ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。リンクを直すか、消してください。その後、もう一度実行してください。
+link_loop /p/x remove role en	/p/x is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the config file there. Fix the link, or remove it. Then run the command again.
+link_loop /p/x remove role ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon は設定ファイルをここから消せません。リンクを直すか、消してください。その後、もう一度実行してください。
+link_loop /p/x remove command en	/p/x is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the lock file there. Fix the link, or remove it. Then run `cocoon lock`.
+link_loop /p/x remove command ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はロックファイルをここから消せません。リンクを直すか、消してください。その後 `cocoon lock` を実行してください。
+link_loop /p/x remove flag en	/p/x is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the output directory there. Fix the link, or remove it. Or pass another path to --output. Then run `cocoon gen`.
+link_loop /p/x remove flag ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon は出力先のディレクトリをここから消せません。リンクを直すか、消してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+link_loop /p/x remove entry en	/p/x is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the [home_files] file there. Fix the link, or remove it. Or change this entry. Then run `cocoon gen`.
+link_loop /p/x remove entry ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+link_loop /p/x remove warning en	/p/x is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the sudo password file there. Fix the link, or remove it.
+link_loop /p/x remove warning ja	/p/x は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。リンクを直すか、消してください。
 link_loop /p read bare en	/p is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
 link_loop /p read bare ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。リンクを直すか、消してください。その後、もう一度実行してください。
 link_loop /p read role en	/p is a symbolic link that leads back to itself (a loop). So cocoon cannot read the config file /p/x. Fix the link, or remove it. Then run the command again.
@@ -574,6 +706,18 @@ link_loop /p overwrite entry en	/p is a symbolic link that leads back to itself 
 link_loop /p overwrite entry ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 link_loop /p overwrite warning en	/p is a symbolic link that leads back to itself (a loop). So cocoon cannot write the sudo password file /p/x. Fix the link, or remove it.
 link_loop /p overwrite warning ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。リンクを直すか、消してください。
+link_loop /p remove bare en	/p is a symbolic link that leads back to itself (a loop). Fix the link, or remove it. Then run the command again.
+link_loop /p remove bare ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。リンクを直すか、消してください。その後、もう一度実行してください。
+link_loop /p remove role en	/p is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the config file /p/x. Fix the link, or remove it. Then run the command again.
+link_loop /p remove role ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon は設定ファイル /p/x を消せません。リンクを直すか、消してください。その後、もう一度実行してください。
+link_loop /p remove command en	/p is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the lock file /p/x. Fix the link, or remove it. Then run `cocoon lock`.
+link_loop /p remove command ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はロックファイル /p/x を消せません。リンクを直すか、消してください。その後 `cocoon lock` を実行してください。
+link_loop /p remove flag en	/p is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the output directory /p/x. Fix the link, or remove it. Or pass another path to --output. Then run `cocoon gen`.
+link_loop /p remove flag ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon は出力先のディレクトリ /p/x を消せません。リンクを直すか、消してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+link_loop /p remove entry en	/p is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the [home_files] file /p/x. Fix the link, or remove it. Or change this entry. Then run `cocoon gen`.
+link_loop /p remove entry ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+link_loop /p remove warning en	/p is a symbolic link that leads back to itself (a loop). So cocoon cannot remove the sudo password file /p/x. Fix the link, or remove it.
+link_loop /p remove warning ja	/p は、たどると自分に戻るシンボリックリンクです（輪）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。リンクを直すか、消してください。
 link_through_file /p/x read bare en	/p/x is a symbolic link to /p/l, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 link_through_file /p/x read bare ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。リンクを直すか、消してください。その後、もう一度実行してください。
 link_through_file /p/x read role en	/p/x is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
@@ -622,6 +766,18 @@ link_through_file /p/x overwrite entry en	/p/x is a symbolic link to /p/l, which
 link_through_file /p/x overwrite entry ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 link_through_file /p/x overwrite warning en	/p/x is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot write the sudo password file there. Fix the link, or remove it.
 link_through_file /p/x overwrite warning ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。リンクを直すか、消してください。
+link_through_file /p/x remove bare en	/p/x is a symbolic link to /p/l, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+link_through_file /p/x remove bare ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。リンクを直すか、消してください。その後、もう一度実行してください。
+link_through_file /p/x remove role en	/p/x is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the config file there. Fix the link, or remove it. Then run the command again.
+link_through_file /p/x remove role ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon は設定ファイルをここから消せません。リンクを直すか、消してください。その後、もう一度実行してください。
+link_through_file /p/x remove command en	/p/x is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the lock file there. Fix the link, or remove it. Then run `cocoon lock`.
+link_through_file /p/x remove command ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はロックファイルをここから消せません。リンクを直すか、消してください。その後 `cocoon lock` を実行してください。
+link_through_file /p/x remove flag en	/p/x is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the output directory there. Fix the link, or remove it. Or pass another path to --output. Then run `cocoon gen`.
+link_through_file /p/x remove flag ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon は出力先のディレクトリをここから消せません。リンクを直すか、消してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+link_through_file /p/x remove entry en	/p/x is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the [home_files] file there. Fix the link, or remove it. Or change this entry. Then run `cocoon gen`.
+link_through_file /p/x remove entry ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+link_through_file /p/x remove warning en	/p/x is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the sudo password file there. Fix the link, or remove it.
+link_through_file /p/x remove warning ja	/p/x は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。リンクを直すか、消してください。
 link_through_file /p read bare en	/p is a symbolic link to /p/l, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
 link_through_file /p read bare ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。リンクを直すか、消してください。その後、もう一度実行してください。
 link_through_file /p read role en	/p is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot read the config file /p/x. Fix the link, or remove it. Then run the command again.
@@ -670,6 +826,18 @@ link_through_file /p overwrite entry en	/p is a symbolic link to /p/l, which is 
 link_through_file /p overwrite entry ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 link_through_file /p overwrite warning en	/p is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot write the sudo password file /p/x. Fix the link, or remove it.
 link_through_file /p overwrite warning ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。リンクを直すか、消してください。
+link_through_file /p remove bare en	/p is a symbolic link to /p/l, which is a file, not a directory. Fix the link, or remove it. Then run the command again.
+link_through_file /p remove bare ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。リンクを直すか、消してください。その後、もう一度実行してください。
+link_through_file /p remove role en	/p is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the config file /p/x. Fix the link, or remove it. Then run the command again.
+link_through_file /p remove role ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon は設定ファイル /p/x を消せません。リンクを直すか、消してください。その後、もう一度実行してください。
+link_through_file /p remove command en	/p is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the lock file /p/x. Fix the link, or remove it. Then run `cocoon lock`.
+link_through_file /p remove command ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はロックファイル /p/x を消せません。リンクを直すか、消してください。その後 `cocoon lock` を実行してください。
+link_through_file /p remove flag en	/p is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the output directory /p/x. Fix the link, or remove it. Or pass another path to --output. Then run `cocoon gen`.
+link_through_file /p remove flag ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon は出力先のディレクトリ /p/x を消せません。リンクを直すか、消してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+link_through_file /p remove entry en	/p is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the [home_files] file /p/x. Fix the link, or remove it. Or change this entry. Then run `cocoon gen`.
+link_through_file /p remove entry ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。リンクを直すか、消してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+link_through_file /p remove warning en	/p is a symbolic link to /p/l, which is a file, not a directory. So cocoon cannot remove the sudo password file /p/x. Fix the link, or remove it.
+link_through_file /p remove warning ja	/p は /p/l へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。リンクを直すか、消してください。
 unreadable /p/x read bare en	Your user cannot read /p/x (permission denied). Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 unreadable /p/x read bare ja	あなたのユーザーは /p/x を読めません（permission denied）。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
 unreadable /p/x read role en	Your user cannot read /p/x (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
@@ -718,6 +886,18 @@ unreadable /p/x overwrite entry en	Your user cannot read /p/x (permission denied
 unreadable /p/x overwrite entry ja	あなたのユーザーは /p/x を読めません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
 unreadable /p/x overwrite warning en	Your user cannot read /p/x (permission denied). So cocoon cannot write the sudo password file there. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`).
 unreadable /p/x overwrite warning ja	あなたのユーザーは /p/x を読めません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。
+unreadable /p/x remove bare en	Your user cannot read /p/x (permission denied). Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unreadable /p/x remove bare ja	あなたのユーザーは /p/x を読めません（permission denied）。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unreadable /p/x remove role en	Your user cannot read /p/x (permission denied). So cocoon cannot remove the config file there. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unreadable /p/x remove role ja	あなたのユーザーは /p/x を読めません（permission denied）。そのため、cocoon は設定ファイルをここから消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unreadable /p/x remove command en	Your user cannot read /p/x (permission denied). So cocoon cannot remove the lock file there. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+unreadable /p/x remove command ja	あなたのユーザーは /p/x を読めません（permission denied）。そのため、cocoon はロックファイルをここから消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後 `cocoon lock` を実行してください。
+unreadable /p/x remove flag en	Your user cannot read /p/x (permission denied). So cocoon cannot remove the output directory there. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Or pass another path to --output. Then run `cocoon gen`.
+unreadable /p/x remove flag ja	あなたのユーザーは /p/x を読めません（permission denied）。そのため、cocoon は出力先のディレクトリをここから消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+unreadable /p/x remove entry en	Your user cannot read /p/x (permission denied). So cocoon cannot remove the [home_files] file there. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
+unreadable /p/x remove entry ja	あなたのユーザーは /p/x を読めません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
+unreadable /p/x remove warning en	Your user cannot read /p/x (permission denied). So cocoon cannot remove the sudo password file there. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`).
+unreadable /p/x remove warning ja	あなたのユーザーは /p/x を読めません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。
 unreadable /p read bare en	Your user cannot read /p (permission denied). Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 unreadable /p read bare ja	あなたのユーザーは /p を読めません（permission denied）。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
 unreadable /p read role en	Your user cannot read /p (permission denied). So cocoon cannot read the config file /p/x. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
@@ -766,6 +946,18 @@ unreadable /p overwrite entry en	Your user cannot read /p (permission denied). S
 unreadable /p overwrite entry ja	あなたのユーザーは /p を読めません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
 unreadable /p overwrite warning en	Your user cannot read /p (permission denied). So cocoon cannot write the sudo password file /p/x. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`).
 unreadable /p overwrite warning ja	あなたのユーザーは /p を読めません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。
+unreadable /p remove bare en	Your user cannot read /p (permission denied). Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unreadable /p remove bare ja	あなたのユーザーは /p を読めません（permission denied）。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unreadable /p remove role en	Your user cannot read /p (permission denied). So cocoon cannot remove the config file /p/x. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unreadable /p remove role ja	あなたのユーザーは /p を読めません（permission denied）。そのため、cocoon は設定ファイル /p/x を消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unreadable /p remove command en	Your user cannot read /p (permission denied). So cocoon cannot remove the lock file /p/x. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+unreadable /p remove command ja	あなたのユーザーは /p を読めません（permission denied）。そのため、cocoon はロックファイル /p/x を消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。その後 `cocoon lock` を実行してください。
+unreadable /p remove flag en	Your user cannot read /p (permission denied). So cocoon cannot remove the output directory /p/x. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Or pass another path to --output. Then run `cocoon gen`.
+unreadable /p remove flag ja	あなたのユーザーは /p を読めません（permission denied）。そのため、cocoon は出力先のディレクトリ /p/x を消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+unreadable /p remove entry en	Your user cannot read /p (permission denied). So cocoon cannot remove the [home_files] file /p/x. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
+unreadable /p remove entry ja	あなたのユーザーは /p を読めません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
+unreadable /p remove warning en	Your user cannot read /p (permission denied). So cocoon cannot remove the sudo password file /p/x. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`).
+unreadable /p remove warning ja	あなたのユーザーは /p を読めません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。
 unsearchable /p/x read bare en	Your user cannot enter the directory /p/x (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 unsearchable /p/x read bare ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
 unsearchable /p/x read role en	Your user cannot enter the directory /p/x (permission denied). So cocoon cannot read it as the config file. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
@@ -814,6 +1006,18 @@ unsearchable /p/x overwrite entry en	Your user cannot enter the directory /p/x (
 unsearchable /p/x overwrite entry ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
 unsearchable /p/x overwrite warning en	Your user cannot enter the directory /p/x (permission denied). So cocoon cannot write the sudo password file there. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`).
 unsearchable /p/x overwrite warning ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。
+unsearchable /p/x remove bare en	Your user cannot enter the directory /p/x (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unsearchable /p/x remove bare ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unsearchable /p/x remove role en	Your user cannot enter the directory /p/x (permission denied). So cocoon cannot remove the config file there. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unsearchable /p/x remove role ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。そのため、cocoon は設定ファイルをここから消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unsearchable /p/x remove command en	Your user cannot enter the directory /p/x (permission denied). So cocoon cannot remove the lock file there. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+unsearchable /p/x remove command ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。そのため、cocoon はロックファイルをここから消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後 `cocoon lock` を実行してください。
+unsearchable /p/x remove flag en	Your user cannot enter the directory /p/x (permission denied). So cocoon cannot remove the output directory there. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Or pass another path to --output. Then run `cocoon gen`.
+unsearchable /p/x remove flag ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。そのため、cocoon は出力先のディレクトリをここから消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+unsearchable /p/x remove entry en	Your user cannot enter the directory /p/x (permission denied). So cocoon cannot remove the [home_files] file there. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
+unsearchable /p/x remove entry ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
+unsearchable /p/x remove warning en	Your user cannot enter the directory /p/x (permission denied). So cocoon cannot remove the sudo password file there. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`).
+unsearchable /p/x remove warning ja	あなたのユーザーはディレクトリ /p/x に入れません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。
 unsearchable /p read bare en	Your user cannot enter the directory /p (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 unsearchable /p read bare ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
 unsearchable /p read role en	Your user cannot enter the directory /p (permission denied). So cocoon cannot read the config file /p/x. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
@@ -862,6 +1066,18 @@ unsearchable /p overwrite entry en	Your user cannot enter the directory /p (perm
 unsearchable /p overwrite entry ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
 unsearchable /p overwrite warning en	Your user cannot enter the directory /p (permission denied). So cocoon cannot write the sudo password file /p/x. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`).
 unsearchable /p overwrite warning ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。
+unsearchable /p remove bare en	Your user cannot enter the directory /p (permission denied). Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unsearchable /p remove bare ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unsearchable /p remove role en	Your user cannot enter the directory /p (permission denied). So cocoon cannot remove the config file /p/x. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unsearchable /p remove role ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。そのため、cocoon は設定ファイル /p/x を消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unsearchable /p remove command en	Your user cannot enter the directory /p (permission denied). So cocoon cannot remove the lock file /p/x. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+unsearchable /p remove command ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。そのため、cocoon はロックファイル /p/x を消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。その後 `cocoon lock` を実行してください。
+unsearchable /p remove flag en	Your user cannot enter the directory /p (permission denied). So cocoon cannot remove the output directory /p/x. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Or pass another path to --output. Then run `cocoon gen`.
+unsearchable /p remove flag ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。そのため、cocoon は出力先のディレクトリ /p/x を消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+unsearchable /p remove entry en	Your user cannot enter the directory /p (permission denied). So cocoon cannot remove the [home_files] file /p/x. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
+unsearchable /p remove entry ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
+unsearchable /p remove warning en	Your user cannot enter the directory /p (permission denied). So cocoon cannot remove the sudo password file /p/x. Let your user enter it (`chmod u+x`; if root owns it, change its owner with `sudo chown`).
+unsearchable /p remove warning ja	あなたのユーザーはディレクトリ /p に入れません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。あなたのユーザーが入れるようにしてください（`chmod u+x`。root の持ち物なら `sudo chown` で持ち主を変える）。
 unwritable /p/x read bare en	Your user cannot write to /p/x (permission denied). Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 unwritable /p/x read bare ja	あなたのユーザーは /p/x に書けません（permission denied）。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
 unwritable /p/x read role en	Your user cannot write to /p/x (permission denied). So cocoon cannot read it as the config file. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
@@ -910,6 +1126,18 @@ unwritable /p/x overwrite entry en	Your user cannot write to /p/x (permission de
 unwritable /p/x overwrite entry ja	あなたのユーザーは /p/x に書けません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
 unwritable /p/x overwrite warning en	Your user cannot write to /p/x (permission denied). So cocoon cannot write the sudo password file there. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`).
 unwritable /p/x overwrite warning ja	あなたのユーザーは /p/x に書けません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。
+unwritable /p/x remove bare en	Your user cannot write to /p/x (permission denied). Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unwritable /p/x remove bare ja	あなたのユーザーは /p/x に書けません（permission denied）。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unwritable /p/x remove role en	Your user cannot write to /p/x (permission denied). So cocoon cannot remove the config file there. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unwritable /p/x remove role ja	あなたのユーザーは /p/x に書けません（permission denied）。そのため、cocoon は設定ファイルをここから消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unwritable /p/x remove command en	Your user cannot write to /p/x (permission denied). So cocoon cannot remove the lock file there. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+unwritable /p/x remove command ja	あなたのユーザーは /p/x に書けません（permission denied）。そのため、cocoon はロックファイルをここから消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後 `cocoon lock` を実行してください。
+unwritable /p/x remove flag en	Your user cannot write to /p/x (permission denied). So cocoon cannot remove the output directory there. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Or pass another path to --output. Then run `cocoon gen`.
+unwritable /p/x remove flag ja	あなたのユーザーは /p/x に書けません（permission denied）。そのため、cocoon は出力先のディレクトリをここから消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+unwritable /p/x remove entry en	Your user cannot write to /p/x (permission denied). So cocoon cannot remove the [home_files] file there. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
+unwritable /p/x remove entry ja	あなたのユーザーは /p/x に書けません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
+unwritable /p/x remove warning en	Your user cannot write to /p/x (permission denied). So cocoon cannot remove the sudo password file there. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`).
+unwritable /p/x remove warning ja	あなたのユーザーは /p/x に書けません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。
 unwritable /p read bare en	Your user cannot write to /p (permission denied). Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
 unwritable /p read bare ja	あなたのユーザーは /p に書けません（permission denied）。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
 unwritable /p read role en	Your user cannot write to /p (permission denied). So cocoon cannot read the config file /p/x. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
@@ -958,6 +1186,18 @@ unwritable /p overwrite entry en	Your user cannot write to /p (permission denied
 unwritable /p overwrite entry ja	あなたのユーザーは /p に書けません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
 unwritable /p overwrite warning en	Your user cannot write to /p (permission denied). So cocoon cannot write the sudo password file /p/x. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`).
 unwritable /p overwrite warning ja	あなたのユーザーは /p に書けません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。
+unwritable /p remove bare en	Your user cannot write to /p (permission denied). Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unwritable /p remove bare ja	あなたのユーザーは /p に書けません（permission denied）。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unwritable /p remove role en	Your user cannot write to /p (permission denied). So cocoon cannot remove the config file /p/x. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run the command again.
+unwritable /p remove role ja	あなたのユーザーは /p に書けません（permission denied）。そのため、cocoon は設定ファイル /p/x を消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後、もう一度実行してください。
+unwritable /p remove command en	Your user cannot write to /p (permission denied). So cocoon cannot remove the lock file /p/x. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Then run `cocoon lock`.
+unwritable /p remove command ja	あなたのユーザーは /p に書けません（permission denied）。そのため、cocoon はロックファイル /p/x を消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。その後 `cocoon lock` を実行してください。
+unwritable /p remove flag en	Your user cannot write to /p (permission denied). So cocoon cannot remove the output directory /p/x. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Or pass another path to --output. Then run `cocoon gen`.
+unwritable /p remove flag ja	あなたのユーザーは /p に書けません（permission denied）。そのため、cocoon は出力先のディレクトリ /p/x を消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+unwritable /p remove entry en	Your user cannot write to /p (permission denied). So cocoon cannot remove the [home_files] file /p/x. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`). Or change this entry. Then run `cocoon gen`.
+unwritable /p remove entry ja	あなたのユーザーは /p に書けません（permission denied）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。または、この項を直してください。その後 `cocoon gen` を実行してください。
+unwritable /p remove warning en	Your user cannot write to /p (permission denied). So cocoon cannot remove the sudo password file /p/x. Let your user write to it (`chmod u+w`; if root owns it, change its owner with `sudo chown`).
+unwritable /p remove warning ja	あなたのユーザーは /p に書けません（permission denied）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。あなたのユーザーが書けるようにしてください（`chmod u+w`。root の持ち物なら `sudo chown` で持ち主を変える）。
 too_long /p/x read bare en	/p/x is longer than the file system allows. Use a shorter path. Then run the command again.
 too_long /p/x read bare ja	/p/x は、ファイルシステムが許すより長いパスです。短いパスにしてください。その後、もう一度実行してください。
 too_long /p/x read role en	/p/x is longer than the file system allows. So cocoon cannot read it as the config file. Use a shorter path. Then run the command again.
@@ -1006,6 +1246,18 @@ too_long /p/x overwrite entry en	/p/x is longer than the file system allows. So 
 too_long /p/x overwrite entry ja	/p/x は、ファイルシステムが許すより長いパスです。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。短いパスにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 too_long /p/x overwrite warning en	/p/x is longer than the file system allows. So cocoon cannot write the sudo password file there. Use a shorter path.
 too_long /p/x overwrite warning ja	/p/x は、ファイルシステムが許すより長いパスです。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。短いパスにしてください。
+too_long /p/x remove bare en	/p/x is longer than the file system allows. Use a shorter path. Then run the command again.
+too_long /p/x remove bare ja	/p/x は、ファイルシステムが許すより長いパスです。短いパスにしてください。その後、もう一度実行してください。
+too_long /p/x remove role en	/p/x is longer than the file system allows. So cocoon cannot remove the config file there. Use a shorter path. Then run the command again.
+too_long /p/x remove role ja	/p/x は、ファイルシステムが許すより長いパスです。そのため、cocoon は設定ファイルをここから消せません。短いパスにしてください。その後、もう一度実行してください。
+too_long /p/x remove command en	/p/x is longer than the file system allows. So cocoon cannot remove the lock file there. Use a shorter path. Then run `cocoon lock`.
+too_long /p/x remove command ja	/p/x は、ファイルシステムが許すより長いパスです。そのため、cocoon はロックファイルをここから消せません。短いパスにしてください。その後 `cocoon lock` を実行してください。
+too_long /p/x remove flag en	/p/x is longer than the file system allows. So cocoon cannot remove the output directory there. Use a shorter path. Or pass another path to --output. Then run `cocoon gen`.
+too_long /p/x remove flag ja	/p/x は、ファイルシステムが許すより長いパスです。そのため、cocoon は出力先のディレクトリをここから消せません。短いパスにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+too_long /p/x remove entry en	/p/x is longer than the file system allows. So cocoon cannot remove the [home_files] file there. Use a shorter path. Or change this entry. Then run `cocoon gen`.
+too_long /p/x remove entry ja	/p/x は、ファイルシステムが許すより長いパスです。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。短いパスにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+too_long /p/x remove warning en	/p/x is longer than the file system allows. So cocoon cannot remove the sudo password file there. Use a shorter path.
+too_long /p/x remove warning ja	/p/x は、ファイルシステムが許すより長いパスです。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。短いパスにしてください。
 too_long /p read bare en	/p is longer than the file system allows. Use a shorter path. Then run the command again.
 too_long /p read bare ja	/p は、ファイルシステムが許すより長いパスです。短いパスにしてください。その後、もう一度実行してください。
 too_long /p read role en	/p is longer than the file system allows. So cocoon cannot read the config file /p/x. Use a shorter path. Then run the command again.
@@ -1054,6 +1306,18 @@ too_long /p overwrite entry en	/p is longer than the file system allows. So coco
 too_long /p overwrite entry ja	/p は、ファイルシステムが許すより長いパスです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。短いパスにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 too_long /p overwrite warning en	/p is longer than the file system allows. So cocoon cannot write the sudo password file /p/x. Use a shorter path.
 too_long /p overwrite warning ja	/p は、ファイルシステムが許すより長いパスです。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。短いパスにしてください。
+too_long /p remove bare en	/p is longer than the file system allows. Use a shorter path. Then run the command again.
+too_long /p remove bare ja	/p は、ファイルシステムが許すより長いパスです。短いパスにしてください。その後、もう一度実行してください。
+too_long /p remove role en	/p is longer than the file system allows. So cocoon cannot remove the config file /p/x. Use a shorter path. Then run the command again.
+too_long /p remove role ja	/p は、ファイルシステムが許すより長いパスです。そのため、cocoon は設定ファイル /p/x を消せません。短いパスにしてください。その後、もう一度実行してください。
+too_long /p remove command en	/p is longer than the file system allows. So cocoon cannot remove the lock file /p/x. Use a shorter path. Then run `cocoon lock`.
+too_long /p remove command ja	/p は、ファイルシステムが許すより長いパスです。そのため、cocoon はロックファイル /p/x を消せません。短いパスにしてください。その後 `cocoon lock` を実行してください。
+too_long /p remove flag en	/p is longer than the file system allows. So cocoon cannot remove the output directory /p/x. Use a shorter path. Or pass another path to --output. Then run `cocoon gen`.
+too_long /p remove flag ja	/p は、ファイルシステムが許すより長いパスです。そのため、cocoon は出力先のディレクトリ /p/x を消せません。短いパスにしてください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+too_long /p remove entry en	/p is longer than the file system allows. So cocoon cannot remove the [home_files] file /p/x. Use a shorter path. Or change this entry. Then run `cocoon gen`.
+too_long /p remove entry ja	/p は、ファイルシステムが許すより長いパスです。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。短いパスにしてください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+too_long /p remove warning en	/p is longer than the file system allows. So cocoon cannot remove the sudo password file /p/x. Use a shorter path.
+too_long /p remove warning ja	/p は、ファイルシステムが許すより長いパスです。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。短いパスにしてください。
 read_only /p/x read bare en	/p/x is on a read-only file system. Use a place you can write to, or remount it read-write. Then run the command again.
 read_only /p/x read bare ja	/p/x は読み取り専用のファイルシステムにあります。書ける場所を使うか、書けるようにマウントし直してください。その後、もう一度実行してください。
 read_only /p/x read role en	/p/x is on a read-only file system. So cocoon cannot read it as the config file. Use a place you can write to, or remount it read-write. Then run the command again.
@@ -1102,6 +1366,18 @@ read_only /p/x overwrite entry en	/p/x is on a read-only file system. So cocoon 
 read_only /p/x overwrite entry ja	/p/x は読み取り専用のファイルシステムにあります。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。書ける場所を使うか、書けるようにマウントし直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 read_only /p/x overwrite warning en	/p/x is on a read-only file system. So cocoon cannot write the sudo password file there. Use a place you can write to, or remount it read-write.
 read_only /p/x overwrite warning ja	/p/x は読み取り専用のファイルシステムにあります。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。書ける場所を使うか、書けるようにマウントし直してください。
+read_only /p/x remove bare en	/p/x is on a read-only file system. Use a place you can write to, or remount it read-write. Then run the command again.
+read_only /p/x remove bare ja	/p/x は読み取り専用のファイルシステムにあります。書ける場所を使うか、書けるようにマウントし直してください。その後、もう一度実行してください。
+read_only /p/x remove role en	/p/x is on a read-only file system. So cocoon cannot remove the config file there. Use a place you can write to, or remount it read-write. Then run the command again.
+read_only /p/x remove role ja	/p/x は読み取り専用のファイルシステムにあります。そのため、cocoon は設定ファイルをここから消せません。書ける場所を使うか、書けるようにマウントし直してください。その後、もう一度実行してください。
+read_only /p/x remove command en	/p/x is on a read-only file system. So cocoon cannot remove the lock file there. Use a place you can write to, or remount it read-write. Then run `cocoon lock`.
+read_only /p/x remove command ja	/p/x は読み取り専用のファイルシステムにあります。そのため、cocoon はロックファイルをここから消せません。書ける場所を使うか、書けるようにマウントし直してください。その後 `cocoon lock` を実行してください。
+read_only /p/x remove flag en	/p/x is on a read-only file system. So cocoon cannot remove the output directory there. Use a place you can write to, or remount it read-write. Or pass another path to --output. Then run `cocoon gen`.
+read_only /p/x remove flag ja	/p/x は読み取り専用のファイルシステムにあります。そのため、cocoon は出力先のディレクトリをここから消せません。書ける場所を使うか、書けるようにマウントし直してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+read_only /p/x remove entry en	/p/x is on a read-only file system. So cocoon cannot remove the [home_files] file there. Use a place you can write to, or remount it read-write. Or change this entry. Then run `cocoon gen`.
+read_only /p/x remove entry ja	/p/x は読み取り専用のファイルシステムにあります。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。書ける場所を使うか、書けるようにマウントし直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+read_only /p/x remove warning en	/p/x is on a read-only file system. So cocoon cannot remove the sudo password file there. Use a place you can write to, or remount it read-write.
+read_only /p/x remove warning ja	/p/x は読み取り専用のファイルシステムにあります。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。書ける場所を使うか、書けるようにマウントし直してください。
 read_only /p read bare en	/p is on a read-only file system. Use a place you can write to, or remount it read-write. Then run the command again.
 read_only /p read bare ja	/p は読み取り専用のファイルシステムにあります。書ける場所を使うか、書けるようにマウントし直してください。その後、もう一度実行してください。
 read_only /p read role en	/p is on a read-only file system. So cocoon cannot read the config file /p/x. Use a place you can write to, or remount it read-write. Then run the command again.
@@ -1150,6 +1426,18 @@ read_only /p overwrite entry en	/p is on a read-only file system. So cocoon cann
 read_only /p overwrite entry ja	/p は読み取り専用のファイルシステムにあります。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。書ける場所を使うか、書けるようにマウントし直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 read_only /p overwrite warning en	/p is on a read-only file system. So cocoon cannot write the sudo password file /p/x. Use a place you can write to, or remount it read-write.
 read_only /p overwrite warning ja	/p は読み取り専用のファイルシステムにあります。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。書ける場所を使うか、書けるようにマウントし直してください。
+read_only /p remove bare en	/p is on a read-only file system. Use a place you can write to, or remount it read-write. Then run the command again.
+read_only /p remove bare ja	/p は読み取り専用のファイルシステムにあります。書ける場所を使うか、書けるようにマウントし直してください。その後、もう一度実行してください。
+read_only /p remove role en	/p is on a read-only file system. So cocoon cannot remove the config file /p/x. Use a place you can write to, or remount it read-write. Then run the command again.
+read_only /p remove role ja	/p は読み取り専用のファイルシステムにあります。そのため、cocoon は設定ファイル /p/x を消せません。書ける場所を使うか、書けるようにマウントし直してください。その後、もう一度実行してください。
+read_only /p remove command en	/p is on a read-only file system. So cocoon cannot remove the lock file /p/x. Use a place you can write to, or remount it read-write. Then run `cocoon lock`.
+read_only /p remove command ja	/p は読み取り専用のファイルシステムにあります。そのため、cocoon はロックファイル /p/x を消せません。書ける場所を使うか、書けるようにマウントし直してください。その後 `cocoon lock` を実行してください。
+read_only /p remove flag en	/p is on a read-only file system. So cocoon cannot remove the output directory /p/x. Use a place you can write to, or remount it read-write. Or pass another path to --output. Then run `cocoon gen`.
+read_only /p remove flag ja	/p は読み取り専用のファイルシステムにあります。そのため、cocoon は出力先のディレクトリ /p/x を消せません。書ける場所を使うか、書けるようにマウントし直してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+read_only /p remove entry en	/p is on a read-only file system. So cocoon cannot remove the [home_files] file /p/x. Use a place you can write to, or remount it read-write. Or change this entry. Then run `cocoon gen`.
+read_only /p remove entry ja	/p は読み取り専用のファイルシステムにあります。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。書ける場所を使うか、書けるようにマウントし直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+read_only /p remove warning en	/p is on a read-only file system. So cocoon cannot remove the sudo password file /p/x. Use a place you can write to, or remount it read-write.
+read_only /p remove warning ja	/p は読み取り専用のファイルシステムにあります。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。書ける場所を使うか、書けるようにマウントし直してください。
 other /p/x read bare en	Cannot use /p/x (input/output error). Fix the cause above. Then run the command again.
 other /p/x read bare ja	/p/x を使えません（input/output error）。上の原因を直してください。その後、もう一度実行してください。
 other /p/x read role en	Cannot use /p/x (input/output error). So cocoon cannot read it as the config file. Fix the cause above. Then run the command again.
@@ -1198,6 +1486,18 @@ other /p/x overwrite entry en	Cannot use /p/x (input/output error). So cocoon ca
 other /p/x overwrite entry ja	/p/x を使えません（input/output error）。そのため、cocoon はホームに共有するファイル（[home_files]）をここに書けません。上の原因を直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 other /p/x overwrite warning en	Cannot use /p/x (input/output error). So cocoon cannot write the sudo password file there. Fix the cause above.
 other /p/x overwrite warning ja	/p/x を使えません（input/output error）。そのため、cocoon はパスワードのファイル（sudo 用）をここに書けません。上の原因を直してください。
+other /p/x remove bare en	Cannot use /p/x (input/output error). Fix the cause above. Then run the command again.
+other /p/x remove bare ja	/p/x を使えません（input/output error）。上の原因を直してください。その後、もう一度実行してください。
+other /p/x remove role en	Cannot use /p/x (input/output error). So cocoon cannot remove the config file there. Fix the cause above. Then run the command again.
+other /p/x remove role ja	/p/x を使えません（input/output error）。そのため、cocoon は設定ファイルをここから消せません。上の原因を直してください。その後、もう一度実行してください。
+other /p/x remove command en	Cannot use /p/x (input/output error). So cocoon cannot remove the lock file there. Fix the cause above. Then run `cocoon lock`.
+other /p/x remove command ja	/p/x を使えません（input/output error）。そのため、cocoon はロックファイルをここから消せません。上の原因を直してください。その後 `cocoon lock` を実行してください。
+other /p/x remove flag en	Cannot use /p/x (input/output error). So cocoon cannot remove the output directory there. Fix the cause above. Or pass another path to --output. Then run `cocoon gen`.
+other /p/x remove flag ja	/p/x を使えません（input/output error）。そのため、cocoon は出力先のディレクトリをここから消せません。上の原因を直してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+other /p/x remove entry en	Cannot use /p/x (input/output error). So cocoon cannot remove the [home_files] file there. Fix the cause above. Or change this entry. Then run `cocoon gen`.
+other /p/x remove entry ja	/p/x を使えません（input/output error）。そのため、cocoon はホームに共有するファイル（[home_files]）をここから消せません。上の原因を直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+other /p/x remove warning en	Cannot use /p/x (input/output error). So cocoon cannot remove the sudo password file there. Fix the cause above.
+other /p/x remove warning ja	/p/x を使えません（input/output error）。そのため、cocoon はパスワードのファイル（sudo 用）をここから消せません。上の原因を直してください。
 other /p read bare en	Cannot use /p (input/output error). Fix the cause above. Then run the command again.
 other /p read bare ja	/p を使えません（input/output error）。上の原因を直してください。その後、もう一度実行してください。
 other /p read role en	Cannot use /p (input/output error). So cocoon cannot read the config file /p/x. Fix the cause above. Then run the command again.
@@ -1246,3 +1546,15 @@ other /p overwrite entry en	Cannot use /p (input/output error). So cocoon cannot
 other /p overwrite entry ja	/p を使えません（input/output error）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を書けません。上の原因を直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
 other /p overwrite warning en	Cannot use /p (input/output error). So cocoon cannot write the sudo password file /p/x. Fix the cause above.
 other /p overwrite warning ja	/p を使えません（input/output error）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を書けません。上の原因を直してください。
+other /p remove bare en	Cannot use /p (input/output error). Fix the cause above. Then run the command again.
+other /p remove bare ja	/p を使えません（input/output error）。上の原因を直してください。その後、もう一度実行してください。
+other /p remove role en	Cannot use /p (input/output error). So cocoon cannot remove the config file /p/x. Fix the cause above. Then run the command again.
+other /p remove role ja	/p を使えません（input/output error）。そのため、cocoon は設定ファイル /p/x を消せません。上の原因を直してください。その後、もう一度実行してください。
+other /p remove command en	Cannot use /p (input/output error). So cocoon cannot remove the lock file /p/x. Fix the cause above. Then run `cocoon lock`.
+other /p remove command ja	/p を使えません（input/output error）。そのため、cocoon はロックファイル /p/x を消せません。上の原因を直してください。その後 `cocoon lock` を実行してください。
+other /p remove flag en	Cannot use /p (input/output error). So cocoon cannot remove the output directory /p/x. Fix the cause above. Or pass another path to --output. Then run `cocoon gen`.
+other /p remove flag ja	/p を使えません（input/output error）。そのため、cocoon は出力先のディレクトリ /p/x を消せません。上の原因を直してください。または、--output に別のパスを渡してください。その後 `cocoon gen` を実行してください。
+other /p remove entry en	Cannot use /p (input/output error). So cocoon cannot remove the [home_files] file /p/x. Fix the cause above. Or change this entry. Then run `cocoon gen`.
+other /p remove entry ja	/p を使えません（input/output error）。そのため、cocoon はホームに共有するファイル（[home_files]） /p/x を消せません。上の原因を直してください。または、この項を直してください。その後 `cocoon gen` を実行してください。
+other /p remove warning en	Cannot use /p (input/output error). So cocoon cannot remove the sudo password file /p/x. Fix the cause above.
+other /p remove warning ja	/p を使えません（input/output error）。そのため、cocoon はパスワードのファイル（sudo 用） /p/x を消せません。上の原因を直してください。

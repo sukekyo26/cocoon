@@ -102,11 +102,13 @@ var uncountedMessages = []struct {
 	{"fsx.PathError.Localize: builds the key from the op", 1, []string{
 		"path_so_make",
 		"path_so_read",
+		"path_so_remove",
 		"path_so_write",
 	}},
 	{"fsx.PathError.Localize: builds the key from the op", 2, []string{
 		"path_so_make_at",
 		"path_so_read_at",
+		"path_so_remove_at",
 		"path_so_write_at",
 	}},
 }

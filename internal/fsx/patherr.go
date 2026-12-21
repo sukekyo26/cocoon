@@ -55,6 +55,7 @@ const (
 	OpCreate              // make a file in its parent (create, rename)
 	OpMkdir               // make a directory in its parent
 	OpOverwrite           // write the file in place
+	OpRemove              // remove an entry from its parent
 )
 
 // Want is the type cocoon needs at the path.
@@ -75,7 +76,9 @@ const (
 	ThereRead      IfThere = iota // cocoon reads it: reachable and of Want
 	ThereUse                      // docker uses it: reachable and of Want
 	ThereReplace                  // cocoon renames over it: a link at the path itself is replaced, not followed
-	ThereOverwrite                // cocoon writes it in place
+	ThereOverwrite                // cocoon reads it (through a link), then renames a new file over the path itself
+	ThereKeep                     // cocoon leaves it as it is, a link too
+	ThereRemove                   // cocoon removes it: a link at the path itself is removed, not followed
 )
 
 // IfMissing is what cocoon does when nothing is there.
@@ -137,7 +140,8 @@ type PathError struct {
 	Op             Op
 	Err            error // the errno, shown by KindOther
 	Role           Role
-	Flag           string // the flag that passed Path, as "--output"
+	Flag           string // the flag that passed FlagPath, as "--output"
+	FlagPath       string // the path the flag passed; "" is Path
 	Entry          bool   // Path comes from a config entry
 	Command        string // the command to run after the fix; "" is "the command again"
 	NoRerun        bool   // a warning: no "then run" sentence
@@ -176,6 +180,15 @@ func Describe(err error, d Description) error {
 	c := *pe
 	c.Role, c.Flag, c.Entry, c.Command, c.NoRerun = d.Role, d.Flag, d.Entry, d.Command, d.NoRerun
 	return &c
+}
+
+// WithFlag sets, in place, the flag that passed flagPath on the *PathError in err.
+func WithFlag(err error, flag, flagPath string) error {
+	var pe *PathError
+	if flag != "" && errors.As(err, &pe) {
+		pe.Flag, pe.FlagPath = flag, flagPath
+	}
+	return err
 }
 
 // Is reports whether err is of one of kinds. A *PathError answers by its Kind.
@@ -235,7 +248,7 @@ func Classify(path string, op Op, err error) error {
 	}
 	e := &PathError{
 		Path: path, At: path, Link: "", Kind: KindOther, Op: op, Err: errnoOf(err),
-		Role: "", Flag: "", Entry: false, Command: "", NoRerun: false,
+		Role: "", Flag: "", FlagPath: "", Entry: false, Command: "", NoRerun: false,
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -358,7 +371,7 @@ func walkPermission(path string, op Op) (Kind, string) {
 		return KindUnsearchable, dir
 	}
 	switch op {
-	case OpCreate, OpMkdir:
+	case OpCreate, OpMkdir, OpRemove:
 		return KindUnwritable, nearestDir(path)
 	case OpOverwrite:
 		return KindUnwritable, path
@@ -367,8 +380,12 @@ func walkPermission(path string, op Op) (Kind, string) {
 	return KindUnreadable, path
 }
 
-// accessX is X_OK for access(2), which package syscall does not name.
-const accessX = 0x1
+// The modes of access(2), which package syscall does not name.
+const (
+	accessX = 0x1
+	accessW = 0x2
+	accessR = 0x4
+)
 
 // maxLinks bounds the links firstUnsearchable follows, as the kernel bounds a
 // lookup (ELOOP); a loop gives up instead of recursing forever.
