@@ -143,6 +143,46 @@ func walkCommands(c *cobra.Command, fn func(*cobra.Command)) {
 	}
 }
 
+// TestEveryHelpTextIsLocalized walks the whole tree, cobra's completion and
+// help commands and the hidden help aliases included, in en and ja, so a
+// Short, Long or flag usage that cobra adds (or a key missing from the ja
+// table) and that stays the same in both languages fails here.
+//
+//nolint:paralleltest // t.Setenv pins the language newRootCommand detects.
+func TestEveryHelpTextIsLocalized(t *testing.T) {
+	texts := func(lang string) map[string]string {
+		for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+			t.Setenv(k, "")
+		}
+		t.Setenv("WORKSPACE_LANG", lang)
+		out := map[string]string{}
+		walkCommands(newRootCommand("dev", io.Discard, io.Discard), func(c *cobra.Command) {
+			path := c.CommandPath()
+			out[path+" Short"] = c.Short
+			out[path+" Long"] = c.Long
+			c.Flags().VisitAll(func(f *pflag.Flag) {
+				out[path+" --"+f.Name] = f.Usage
+			})
+		})
+		return out
+	}
+	en, ja := texts("en"), texts("ja")
+	for _, want := range []string{"cocoon completion zsh Long", "cocoon completion fish --no-descriptions", "cocoon help Short", "cocoon --version", "cocoon lock help --help"} {
+		if _, ok := en[want]; !ok {
+			t.Errorf("walk did not reach %s", want)
+		}
+	}
+	for key, msgEN := range en {
+		msgJA, ok := ja[key]
+		switch {
+		case !ok:
+			t.Errorf("%s exists in en but not in ja", key)
+		case msgEN != "" && msgEN == msgJA:
+			t.Errorf("%s is the same in en and ja: %q", key, msgEN)
+		}
+	}
+}
+
 // TestEveryFlagErrorIsLocalized feeds every command a flag error of each kind
 // pflag returns, and one for each of its flags, so a command or a flag type
 // whose parse error would print pflag's English in both languages fails here.

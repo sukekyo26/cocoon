@@ -1,13 +1,13 @@
-Generate the autocompletion script for the bash shell.
+bash 向けの補完スクリプトを生成します。
 
-This script depends on the 'bash-completion' package.
-If it is not installed already, you can install it via your OS's package manager.
+このスクリプトは 'bash-completion' パッケージを使います。
+まだ入っていなければ、OS のパッケージマネージャーで入れてください。
 
-To load completions in your current shell session:
+今のシェルのセッションで補完を読み込むには:
 
 	source <(cocoon completion bash)
 
-To load completions for every new session, execute once:
+新しいセッションでも毎回読み込むには、一度だけ次を実行します:
 
 #### Linux:
 
@@ -17,11 +17,11 @@ To load completions for every new session, execute once:
 
 	cocoon completion bash > $(brew --prefix)/etc/bash_completion.d/cocoon
 
-You will need to start a new shell for this setup to take effect.
+設定を反映するには、新しいシェルを起動してください。
 
 使い方:
   cocoon completion bash
 
 フラグ:
   -h, --help              bash のヘルプを表示
-      --no-descriptions   disable completion descriptions
+      --no-descriptions   補完候補の説明を出さない
