@@ -201,7 +201,7 @@ var cliErrEN = map[string]string{
 	"err_field_url_http_scheme":                    "url must start with http:// or https://",
 	"err_field_username_pattern":                   "username does not match %s",
 	"err_field_volume_reserved_local":              "[services.%s].volumes uses reserved name \"local\". Pick another volume key.",
-	"err_gen_locked_unresolved":                    "plugins without a pinned version have no %s entry, which `cocoon lock` cannot write as their latest version cannot be determined automatically: %s; set a version in [plugins].enable (\"<id>=<version>\") and run `cocoon lock` (or drop --locked)",
+	"err_gen_locked_unresolved":                    "plugins without a pinned version have no %s entry, which `cocoon lock` cannot write because their latest version cannot be determined automatically: %s; set a version in [plugins].enable (\"<id>=<version>\") and run `cocoon lock` (or drop --locked)",
 	"err_gen_check_differs":                        "%s differs from what `cocoon gen` writes; run `cocoon gen` and commit the result:\n%s",
 	"err_gen_project_name_empty":                   "the directory name %q (%s) has no letter a-z (in either case) or digit 0-9, so it gives no Docker Compose project name (a-z, 0-9, \"_\", \"-\", starting with a letter or digit); rename the directory to include one, or move the project into such a directory, and re-run `cocoon gen`",
 	"err_gen_resolve_output":                       "resolve --output",
