@@ -279,7 +279,7 @@ packages = [
 # ports = ["5432:5432"]
 
 # [devcontainer.*] — VS Code Dev Container customizations merged into devcontainer.json.
-#   Ignored when [workspace] devcontainer = false. Common: VS Code extensions list.
+#   Cannot be combined with [workspace] devcontainer = false. Common: VS Code extensions list.
 # [devcontainer.customizations.vscode]
 # extensions = [
 #     "ms-azuretools.vscode-docker",

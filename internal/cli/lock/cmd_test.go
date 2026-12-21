@@ -251,6 +251,25 @@ func TestLock_ConfigFlagNotAConfigFile(t *testing.T) {
 	}
 }
 
+// TestLock_DevcontainerSettingsWithDevcontainerFalse pins that lock and
+// lock --check stop on [devcontainer] settings with devcontainer = false.
+func TestLock_DevcontainerSettingsWithDevcontainerFalse(t *testing.T) {
+	for _, args := range [][]string{nil, {"--check"}} {
+		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
+			t.Setenv("COCOON_LANG", "en")
+			lockPath := filepath.Join(seedProjectExtra(t, "",
+				"\n[workspace]\ndevcontainer = false\n\n[devcontainer.customizations.vscode]\nextensions = [\"a.b\"]\n",
+				nil), config.DefaultLockFileName)
+			_, err := runLockCmd(t, args...)
+			require.ErrorIs(t, err, clihelpers.ErrFailure)
+			require.Contains(t, err.Error(), "workspace.devcontainer: [devcontainer] settings cannot be combined")
+			require.Contains(t, err.Error(), "devcontainer = true")
+			_, statErr := os.Stat(lockPath)
+			require.ErrorIs(t, statErr, os.ErrNotExist)
+		})
+	}
+}
+
 func runLockCmd(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
