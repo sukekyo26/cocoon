@@ -73,7 +73,7 @@ When run without `--yes`, prompts are shown one screen at a time:
 12. apt categories (multi-select)
 13. plugins (multi-select)
 
-On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal larger, or answer with flags (`--sudo`, `--alias-bundles`, `--apt-categories`, `--plugins`) instead.
+On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--apt-categories`, `--plugins`).
 
 ### Examples
 
