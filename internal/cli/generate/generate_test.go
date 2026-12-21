@@ -97,8 +97,7 @@ packages = []
 				{path: ".devcontainer/docker-compose.yml", mustContain: []string{"svc-all"}, mustNotContain: []string{"{{"}},
 				{path: ".devcontainer/.env", mustContain: []string{
 					"CONTAINER_SERVICE_NAME=svc-all", "USERNAME=alice",
-					"IMAGE=ubuntu", "IMAGE_VERSION=24.04",
-				}, mustNotContain: []string{"UID=", "GID=", "DOCKER_GID="}},
+				}, mustNotContain: []string{"UID=", "GID=", "DOCKER_GID=", "IMAGE="}},
 				{path: ".devcontainer/docker-entrypoint.sh", mustContain: []string{
 					"#!/bin/bash", "$HOME\"/.image-sync/stamps/", "setpriv",
 				}},
