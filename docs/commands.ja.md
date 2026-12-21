@@ -28,7 +28,7 @@
 
 カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここか `.cocoon/` の `cocoon.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
 
-答えを決めるフラグを渡すと、その問いは出ない。`--yes` はすべての問いを飛ばす。`--yes` が無いとき、`--sudo password` はパスワードを尋ねる。
+答えを決めるフラグを渡すと、その問いは出ない。`--yes` はすべての問いを飛ばす。bool のフラグで「しない」は `=false` で書く（`--devcontainer=false`）。空白で区切ると `false` は余った引数になり、`cocoon init` は止まる。`--yes` が無いとき、`--sudo password` はパスワードを尋ねる。
 
 ### フラグ
 
@@ -39,15 +39,12 @@
 | `--username <name>` | string | コンテナ内ユーザー名 (`--yes` 指定時必須)。 |
 | `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
 | `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理 (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
-| `--image-path-fix` | bool | 言語イメージの [PATH 自動設定](configuration.ja.md#言語イメージ向け-path-自動設定)を強制有効化。`--image` が `node`・`python`・`golang`・`rust` のどれかであること（これらでは既定で有効）。そうでなければ `cocoon init` は止まる。 |
-| `--no-image-path-fix` | bool | PATH 自動設定をスキップ。`--image` が `node`・`python`・`golang`・`rust` のどれかであること。そうでなければ `cocoon init` は止まる。 |
+| `--image-path-fix` | bool | 言語イメージの [PATH 自動設定](configuration.ja.md#言語イメージ向け-path-自動設定)を有効にする。`--image-path-fix=false` で無効にする。`--image` が `node`・`python`・`golang`・`rust` のどれかであること（これらでは既定で有効）。そうでなければ `cocoon init` は止まる。 |
 | `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh` \| `fish`。 |
 | `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート、既定)、`".."` (親)、または `/` でつないだもっと多くの `..` (`"../.."`)。 |
 | `--dir <path>` | string | `/home/<user>/` 配下のコンテナ内 workdir の親 (既定 `"workspace"`)。[`[workspace].dir`](configuration.ja.md#workspace) と同じ値を取る (例: `"work/myproject"`)。 |
-| `--devcontainer` | bool | `.devcontainer/devcontainer.json` 出力を強制有効化。 |
-| `--no-devcontainer` | bool | `.devcontainer/devcontainer.json` をスキップ。 |
-| `--certificates` | bool | `[certificates] enable = true` を強制有効化（`~/.cocoon/certs/` の自動取り込み）。 |
-| `--no-certificates` | bool | `[certificates]` セクション省略を強制（デフォルト）。 |
+| `--devcontainer` | bool | `.devcontainer/devcontainer.json` を出力する（既定で有効）。`--devcontainer=false` で出力しない。 |
+| `--certificates` | bool | `[certificates] enable = true` を書く（`~/.cocoon/certs/` の自動取り込み）。`--certificates=false` でセクションを省く（既定）。 |
 | `--sudo <mode>` | string | コンテナ内 sudo の方針: `nopasswd`（既定・パスワード不要）/ `password`（`.devcontainer/.env.local` の `SUDO_PASSWORD` を build secret 経由で要求）/ `none`（`no_new_privileges = true`・sudo 無効化）。対話で `password` を選ぶとパスワードを尋ねて `.env.local`（0600）を生成。 |
 | `--apt-categories <ids>` | string | カンマ区切り apt カテゴリ ID。 |
 | `--plugins <ids>` | string | カンマ区切りで有効化するプラグイン ID。 |
