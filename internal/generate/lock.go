@@ -56,17 +56,21 @@ type LockDrift struct {
 	Code string
 	Args []any
 	// UserOverride is the directory of the user-layer plugin the drift is about
-	// when it is a kind a layer can cause (an entry missing, left over, without
-	// a checksum or locked from another checksum source); "" otherwise. The
-	// user layer is not committed, so another machine may lock that plugin
-	// differently.
+	// when the config file enables it and the drift is a kind a layer can cause
+	// (an entry missing, left over, without a checksum or locked from another
+	// checksum source); "" otherwise. The user layer is not committed, so
+	// another machine may lock that plugin differently.
 	UserOverride string
 }
 
-// UserOverrideDir returns the on-disk directory of plugin id when the user
-// layer (~/.cocoon/plugins/) owns it, or "" when another layer does or
-// PluginsFS is not layered.
+// UserOverrideDir returns the on-disk directory of plugin id when the config
+// file enables id and the user layer (~/.cocoon/plugins/) owns it, or "" when
+// id is not enabled (no layer's plugin of it is loaded), another layer owns it
+// or PluginsFS is not layered.
 func (c *WorkspaceContext) UserOverrideDir(id string) string {
+	if _, enabled := c.Plugins[id]; !enabled {
+		return ""
+	}
 	l, ok := c.PluginsFS.(*plugin.LayeredFS)
 	if !ok || l.Source(id) != plugin.SourceUser {
 		return ""
@@ -80,8 +84,8 @@ func (c *WorkspaceContext) UserOverrideDir(id string) string {
 // declares is not a mismatch: the build does not use it. With nothing to lock,
 // an absent lock matches. Per-plugin mismatches are reported before the
 // whole-lock one, in enable order, so the message names the plugin that
-// changed. A drift about a plugin the user layer owns carries its directory in
-// UserOverride (see [LockDrift]).
+// changed. A drift about an enabled plugin the user layer owns carries its
+// directory in UserOverride (see [LockDrift]).
 func (c *WorkspaceContext) LockDrift(lockPath string) *LockDrift {
 	specs, _ := c.LockSpecs()
 	if c.Lock == nil {
