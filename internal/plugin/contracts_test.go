@@ -23,9 +23,8 @@ import (
 // most once. The broader `install*.sh` glob would otherwise also pick up
 // `install_user.sh` and double-count it.
 //
-// The legacy `install.sh` shape is rejected by the loader (validateMethodScripts);
-// only the `install.<method>.sh` form is valid in the catalog. The glob
-// `install.*.sh` matches it directly without further branching.
+// A catalog plugin's scripts are its methods' install.<method>.sh, which the
+// glob `install.*.sh` matches directly.
 func installScriptCorpus(t *testing.T, dir, id string) string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, "install.*.sh"))

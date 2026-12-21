@@ -310,7 +310,7 @@ To enable an embedded plugin, just add its id to `[plugins].enable` in the confi
 
 Overlays are read at `gen` time only; placing files in `~/.cocoon/plugins/<id>/` does not enable a plugin on its own — `[plugins].enable` is the activation list.
 
-> Authoring a plugin? See [`docs/plugins.md`](plugins.md) for the full `plugin.toml` schema, the `install.sh` / `install_user.sh` rules, and the version-pin contract.
+> Authoring a plugin? See [`docs/plugins.md`](plugins.md) for the full `plugin.toml` schema, the `install.<method>.sh` / `install_user.sh` rules, and the version-pin contract.
 
 ### `cocoon plugin list`
 

@@ -310,7 +310,7 @@ cocoon プラグインの参照と作成支援。プラグインは 3 層に分�
 
 overlay は `gen` 時にのみ参照される。`~/.cocoon/plugins/<id>/` にファイルを置いただけでは有効化されず、`[plugins].enable` への追加が必須。
 
-> プラグインを書く・改修するなら [`docs/plugins.ja.md`](plugins.ja.md) を参照 — `plugin.toml` の全フィールド、`install.sh` / `install_user.sh` の使い分け、バージョン pin の契約がまとまっている。
+> プラグインを書く・改修するなら [`docs/plugins.ja.md`](plugins.ja.md) を参照 — `plugin.toml` の全フィールド、`install.<method>.sh` / `install_user.sh` の使い分け、バージョン pin の契約がまとまっている。
 
 ### `cocoon plugin list`
 

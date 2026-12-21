@@ -244,8 +244,7 @@ func TestPin_WriteRequiresWorkspace(t *testing.T) {
 // seedMethodPlugin drops a user-overlay plugin with two declared
 // [install.methods] entries so pin --method has something to validate
 // against. Install scripts are intentionally omitted — pin only reads
-// plugin.toml; the loader's exclusivity check (install.sh forbidden
-// when [install.methods] declared) is exercised by loader_test.go.
+// plugin.toml.
 func seedMethodPlugin(t *testing.T, home string) {
 	t.Helper()
 	dir := filepath.Join(home, ".cocoon", "plugins", "multi-method")

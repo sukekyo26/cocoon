@@ -110,8 +110,7 @@ func TestCheckNameCase_Layout(t *testing.T) {
 }
 
 // TestStrictUnmarshal_LeavesOtherErrorsToDecoder pins that names no field
-// folds to, toml:"-" fields, and syntax errors keep the decoder's messages
-// (and the migration hints built on them).
+// folds to, toml:"-" fields, and syntax errors keep the decoder's messages.
 func TestStrictUnmarshal_LeavesOtherErrorsToDecoder(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ name, doc, want string }{
