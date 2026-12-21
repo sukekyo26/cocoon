@@ -118,7 +118,7 @@ When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Docke
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd). It must be a regular file your user can read: anything else, a pipe or a process substitution (`<(…)`) too, is a usage error (exit code 2). |
 | `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). It is also the build context, so a [`[[container.skel]]`](configuration.md#containerskel) `source` is read from there: put it there. |
 | `--check` | bool | Write nothing: compare `.devcontainer/` with what `cocoon gen` writes, and exit 2 when they differ. See [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci). |
-| `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when any enabled plugin uses `"latest"` without a `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
+| `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when an enabled plugin without a pinned version has no `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
 
 ### Examples
 
@@ -154,7 +154,7 @@ The result depends on the config file, `cocoon.lock`, the plugins and the cocoon
 - `.devcontainer/.env` sets `COMPOSE_PROJECT_NAME` from the name of the project directory. Check the repository out in a directory with the same name as where you ran `cocoon gen` (GitHub Actions uses the repository's name).
 - A plugin overridden in `~/.cocoon/plugins/<id>/` gives other files on that machine.
 
-In CI, use the cocoon version the files were generated with: another version may write them differently. A plugin on `"latest"` without a `cocoon.lock` entry does not change the result when a new version comes out, as the build resolves it.
+In CI, use the cocoon version the files were generated with: another version may write them differently. A plugin without a pinned version and without a `cocoon.lock` entry does not change the result when a new version comes out, as the build resolves it.
 
 ```bash
 cocoon gen --check --locked
@@ -200,15 +200,15 @@ See [`[code_workspace]` in `configuration.md`](configuration.md#code_workspace) 
 
 Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin to a concrete version (plus per-arch SHA256 checksums) over the network, and write `cocoon.lock` next to the config file. `cocoon gen` then consumes `cocoon.lock` offline so the generated `.devcontainer/` is reproducible — same plugin versions, same checksums, no network call at generation time.
 
-- A `"latest"` constraint is frozen to the newest release. An `"=x.y.z"` exact pin keeps its version and gains recorded per-arch checksums.
-- With [`[lockfile].min_release_age_days`](configuration.md#min_release_age_days), `"latest"` is the newest release published at least that many days ago.
+- A plugin without a pinned version is frozen to the newest release. A pinned version (`"<id>=x.y.z"`) keeps its version and gains recorded per-arch checksums.
+- With [`[lockfile].min_release_age_days`](configuration.md#min_release_age_days), a plugin without a pinned version is frozen to the newest release published at least that many days ago.
 - Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, a `[plugins.options]` value, or where a plugin fetches its checksums (`[version.source.checksum]` or `[version.source.arch]` in its `plugin.toml`, including a new cocoon whose built-in plugin changed them). Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network, and a changed checksum source is fetched again at the locked version.
 - A plugin overridden in `~/.cocoon/plugins/<id>/` (the user layer) is not committed, yet it decides whether that plugin can be locked, which checksums it needs and where they are fetched from, so a committed lock can go stale on machines without the override. When a drift involves such a plugin, `cocoon gen`, `cocoon lock --check` and `cocoon lock` name it; to share one lock, move the override to the project layer (`.cocoon/plugins/<id>/`), which is committed.
 - The lock file is named `cocoon.lock` by default; set [`[lockfile].name`](configuration.md#lockfile) in the config file to use a different basename (both `cocoon lock` and `cocoon gen` honor it).
 - `cocoon lock` downloads no plugin file unless you pass `--download`. When the upstream publishes no SHA-256 for a version (GitHub has none for files uploaded before June 2025), the version is still locked, `cocoon lock` warns that it stays unverified, and the build downloads it without verification. `cocoon lock --download` downloads such files once, computes their SHA-256 and records it. Nothing confirms that first download; the recorded value makes every later build get the same file.
 - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests per hour without a token. Set `GITHUB_TOKEN` to raise the limit. An invalid or expired token stops `cocoon lock`, also where it would work without one.
 - A new pin of a plugin whose latest version is a GitHub release, and which has no checksum to record (such as `mise` and `uv`), is checked with one request to the GitHub API: when the version has no release, `cocoon lock` stops. When GitHub cannot be asked (no connection, the request limit, an invalid token), the pin is locked all the same, and one warning names the versions that were not confirmed.
-- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves `"latest"` constraints to the current newest release (with `min_release_age_days`, as above); exact pins never change.
+- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves the plugins without a pinned version to the current newest release (with `min_release_age_days`, as above); pinned versions never change.
 
 ### `cocoon.lock`
 
@@ -217,7 +217,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | Field | Meaning |
 |---|---|
 | `id` | Plugin id. |
-| `requested` | The config file constraint that produced the entry (`"latest"` or `"=x.y.z"`). |
+| `requested` | How the entry was locked: `"latest"` for an element without a version, `"=x.y.z"` for a pinned one. |
 | `version` | The concrete resolved version. |
 | `checksum_amd64` / `checksum_arm64` | Per-arch SHA256 of the downloaded artifact. Omitted for plugins without a checksum to record (e.g. `verify = "pgp"` or `| bash` installers), for an architecture in `checksum_unavailable` or with a hand-written checksum in `[plugins.options]`, and for an architecture the plugin leaves out of `[metadata].arches`. |
 | `checksum_computed` | The architectures whose checksum `cocoon lock --download` computed from the downloaded file, not one the upstream publishes. |
@@ -232,7 +232,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | `--workspace <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
 | `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
 | `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. |
-| `--upgrade` | bool | Re-resolve `"latest"` constraints to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Exact pins are untouched. |
+| `--upgrade` | bool | Re-resolve the plugins without a pinned version to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. |
 
 ### Sourceless plugins
 

@@ -435,8 +435,8 @@ A versioned plugin agrees to:
     private repository, set `GITHUB_TOKEN`: without it GitHub answers that there is
     no release. Remove `[version.source]` if the plugin also installs from tags
     without a release, if old tags have another prefix, or if versions come out
-    before their GitHub release: a pin is then locked without asking, and `latest`
-    is no longer locked.
+    before their GitHub release: a pin is then locked without asking, and the
+    plugin without a pinned version is no longer locked.
     `cocoon lock` also cannot record a checksum the upstream does publish
     when the plugin has no `[version.source]` or the resolver cannot read
     the upstream's format. If such a plugin's script still verifies against
