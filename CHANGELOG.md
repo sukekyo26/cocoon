@@ -26,6 +26,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   without a word. `cocoon gen` (with `--check` too), `cocoon gen workspace` and `cocoon lock`
   now stop and say to remove the `[devcontainer]` tables or set `devcontainer = true`. A
   table with no keys (`[devcontainer]` alone) still passes.
+- **BREAKING**: Change `cocoon gen` and `cocoon lock` to check `[container.resources]`. A size
+  (`shm_size`, `memory`) must be written as Compose reads it, `stop_grace_period` with only the
+  units `h`, `m`, `s`, `ms`, `us` or `ns`, and a value must be above 0, except `-1` for `pids_limit` (no limit) and 0 for
+  `stop_grace_period` (no wait). `cpus` must be from 0.00001, below which Docker sets no limit, to
+  3.4e38, above which Compose cannot read the file. `nofile_soft` must be at most `nofile_hard`,
+  a side left out counting as its default. Any value used to pass, so a broken one stopped only
+  `docker compose` or the container start, or set no limit without a word. `cocoon gen` (with
+  `--check` too), `cocoon gen workspace` and `cocoon lock` now stop, name the field and give an
+  example. An empty `shm_size` or `stop_grace_period` now takes the default, as an empty
+  `memory` already did, instead of a value Compose cannot read. The configuration docs now list
+  all seven fields with the defaults cocoon writes.
 - **BREAKING**: Change `cocoon init`'s `--devcontainer`, `--certificates` and
   `--image-path-fix` to say both answers in one flag each: `--x` (or `--x=true`) turns it
   on and `--x=false` turns it off; leaving it out asks, or takes the default with `--yes`.

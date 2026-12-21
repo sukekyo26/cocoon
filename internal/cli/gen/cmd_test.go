@@ -667,6 +667,33 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	}
 }
 
+// TestGen_ResourcesRefusesBrokenValue pins that gen, gen --check and gen
+// workspace stop on a [container.resources] value Compose does not read.
+func TestGen_ResourcesRefusesBrokenValue(t *testing.T) {
+	body := minimalWorkspaceTOML +
+		"\n[container.resources]\nshm_size = \"abc\"\n" +
+		"\n[code_workspace]\nfolders = [{ path = \".\" }]\n"
+	for _, args := range [][]string{nil, {"--check"}, {"workspace"}} {
+		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			pinEnglish(t)
+			t.Chdir(work)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
+			}
+			_, _, err := runGenArgs(t, args...)
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			want := `container.resources.shm_size: "abc" is not a size above 0 that Compose reads`
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q does not contain %q", err.Error(), want)
+			}
+		})
+	}
+}
+
 // TestGen_DevcontainerSettingsWithDevcontainerFalse pins that gen, gen --check
 // and gen workspace stop on [devcontainer] settings with devcontainer = false,
 // before writing anything.
