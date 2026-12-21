@@ -32,6 +32,17 @@ adheres to [Semantic Versioning](https://semver.org/).
   names the config file from `--workspace` to `--config`. It takes the same path and
   checks it the same way, and its errors now name `--config`. `--workspace` is gone and
   stops as an unknown flag (exit code 2).
+- **BREAKING**: Change the exit code of a check that finds something out of date to 3:
+  `cocoon gen --check` finding files that differ, a lock file that does not match the
+  config file (`cocoon gen`, `cocoon gen --locked`, `cocoon lock --check`) or is missing
+  (`--locked`, `cocoon lock --check`), and `cocoon self-update --check-only` finding a
+  newer release. These used to exit 2, the code of a wrong flag or argument, and
+  `--check-only` 100. `--check-only` now prints that line to stderr, and with `--force`
+  exits 0 when the release is the same. A lock file cocoon cannot read (malformed, or
+  written by a newer cocoon), `cocoon gen --locked` stopping on a plugin with no version
+  and nowhere to look one up, `cocoon plugin pin --write` refusing a config file it cannot
+  rewrite, and a removed current directory with `--config` or `--output` now
+  exit 1 instead of 2.
 - **BREAKING**: Change the environment variable cocoon reads first to pick the language of
   its messages from `WORKSPACE_LANG` to `COCOON_LANG`. The order is now `COCOON_LANG`,
   `LC_ALL`, `LC_MESSAGES`, `LANG`. `WORKSPACE_LANG` is no longer read: set

@@ -95,7 +95,7 @@ cocoon init --yes \
 
 ## `cocoon gen`
 
-Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts go into `.devcontainer/plugins/<id>/`, which the generated Dockerfile mounts, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible. The lock must match the config file — the same check as [`cocoon lock --check`](#cocoon-lock): when it does not (a pin, an enabled plugin, a `[plugins.options]` value or where a plugin fetches its checksums changed since the last `cocoon lock`), or the lock is malformed, `cocoon gen` stops with the same message and exit code 2 and writes nothing. Re-run `cocoon lock`, then `cocoon gen`. Without a lock file, `cocoon gen` runs as before.
+Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts go into `.devcontainer/plugins/<id>/`, which the generated Dockerfile mounts, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible. The lock must match the config file — the same check as [`cocoon lock --check`](#cocoon-lock): when it does not (a pin, an enabled plugin, a `[plugins.options]` value or where a plugin fetches its checksums changed since the last `cocoon lock`), `cocoon gen` stops with the same message and exit code 3 and writes nothing. A malformed lock stops it too, with exit code 1. Re-run `cocoon lock`, then `cocoon gen`. Without a lock file, `cocoon gen` runs as before.
 
 With [`plugin_scripts = "inline"`](configuration.md#workspace) in `[workspace]`, the scripts go into the Dockerfile instead, there is no `plugins/`, and the notes below on `plugins/` do not apply, except that `cocoon gen` deletes the scripts it wrote there before. A script with the line `COCOON_PLUGIN_EOF` then stops `cocoon gen`.
 
@@ -114,7 +114,7 @@ When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Docke
 |---|---|---|
 | `--config <path>` | string | Path to the config file (default: discovered from cwd). It must be a regular file your user can read: anything else, a pipe or a process substitution (`<(…)`) too, is a usage error (exit code 2). |
 | `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). It is also the build context, so a [`[[container.skel]]`](configuration.md#containerskel) `source` is read from there: put it there. |
-| `--check` | bool | Write nothing: compare `.devcontainer/` with what `cocoon gen` writes, and exit 2 when they differ. See [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci). |
+| `--check` | bool | Write nothing: compare `.devcontainer/` with what `cocoon gen` writes, and exit 3 when they differ. See [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci). |
 | `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when an enabled plugin without a pinned version has no `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
 
 ### Examples
@@ -129,7 +129,7 @@ cocoon gen --config ./infra/cocoon.toml --output ./infra
 
 ### Checking `.devcontainer/` in CI
 
-`cocoon gen --check` runs the same steps as `cocoon gen` and compares the result with the files under `.devcontainer/` instead of writing them. It writes nothing under `.devcontainer/`, and does not create `~/.cocoon/certs/` or the `[home_files]` files, nor look at them: something in their way (a directory where a `[home_files]` file goes, a file at `~/.cocoon/certs`) stops `cocoon gen`, not `--check`. When the files match, it prints one line and exits 0. When they differ, it lists each file and exits 2: run `cocoon gen` and commit the result.
+`cocoon gen --check` runs the same steps as `cocoon gen` and compares the result with the files under `.devcontainer/` instead of writing them. It writes nothing under `.devcontainer/`, and does not create `~/.cocoon/certs/` or the `[home_files]` files, nor look at them: something in their way (a directory where a `[home_files]` file goes, a file at `~/.cocoon/certs`) stops `cocoon gen`, not `--check`. When the files match, it prints one line and exits 0. When they differ, it lists each file and exits 3: run `cocoon gen` and commit the result. `cocoon gen` can then still stop on what `--check` does not look at, as above.
 
 ```text
 cocoon: .devcontainer differs from what `cocoon gen` writes; run `cocoon gen` and commit the result:
@@ -144,7 +144,7 @@ A file is listed when `cocoon gen` would change it:
 - It is a script in `.devcontainer/plugins/` that `cocoon gen` deletes (`cocoon gen deletes it`).
 - With `[container.sudo] mode = "password"`, `.devcontainer/.gitignore` is missing or lacks the `.env.local` line.
 
-Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 2), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1. So does a directory where `cocoon gen` writes a file, which `cocoon gen` cannot replace either: remove the directory, then run `cocoon gen`.
+Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 3), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1. So does a directory where `cocoon gen` writes a file, which `cocoon gen` cannot replace either: remove the directory, then run `cocoon gen`.
 
 The result depends on the config file, `cocoon.lock`, the plugins and the cocoon version, and on these things of the machine:
 
@@ -227,7 +227,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 | Flag | Type | Description |
 |---|---|---|
 | `--config <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
-| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
+| `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits 3 on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
 | `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. |
 | `--upgrade` | bool | Re-resolve the plugins without a pinned version to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. |
 
@@ -393,7 +393,7 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 - Checksums are not pinned here. They are recorded in `cocoon.lock` by `cocoon lock`; until then the install script's fallback verifies each download against the checksum the upstream publishes with the release.
 - `--write` requires a discoverable config file from cwd. Without `--write`, the command needs no config file: it reads the plugin layers to check the id, and also the project's (`.cocoon/plugins`) when it finds a config file. It looks for one as the other commands do, so a wrong config place on the way (see [Discovery order](configuration.md#discovery-order)) stops it, also outside a project.
 - `--write` reads the config file as `cocoon gen` does. When gen cannot read it (not valid TOML, unknown tables or keys, or values of the wrong type), `--write` stops with gen's error and leaves the file unchanged. Values only gen's later checks refuse (an empty `username`, a version range in `enable`) do not stop `--write`.
-- `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, or dotted keys such as `plugins.enable = …`) or lists an id twice in `enable`, `--write` refuses with a usage error that names the key, the line and the form to write instead, and leaves the file unchanged.
+- `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, or dotted keys such as `plugins.enable = …`) or lists an id twice in `enable`, `--write` stops with exit code 1, names the key, the line and the form to write instead, and leaves the file unchanged.
 - When the config file is a symlink, `--write` rewrites the file it leads to and keeps the symlink. If that file's directory is not writable, it stops and changes nothing.
 
 ### `cocoon plugin scaffold <id>`
@@ -451,7 +451,7 @@ Replace the running binary with the latest GitHub release. The new binary is fet
 
 | Flag | Description |
 |---|---|
-| `--check-only` | Report whether an update is available without downloading. Exit 100 means an update exists. |
+| `--check-only` | Report whether an update is available without downloading. Exit 3 means an update exists. |
 | `--force` | Re-install even when already at the latest version. |
 
 ---
@@ -503,7 +503,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write |
-| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, or a `--config` value that is not a regular file your user can read (a pipe is not). Also what asks you to run a command: `cocoon gen --check` finds files that differ (run `cocoon gen`), and the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`). |
-| `100` | `cocoon self-update --check-only`: an update is available |
+| `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write. Also a lock file cocoon cannot read: malformed (run `cocoon lock` to write it again) or written by a newer cocoon (upgrade cocoon) |
+| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, or a `--config` value that is not a regular file your user can read (a pipe is not) |
+| `3` | Out of date (`ErrOutOfDate`-wrapped): cocoon read the config file and the lock file, and what it checked does not match. `cocoon gen --check` finds files that differ (run `cocoon gen`), the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`), or `cocoon self-update --check-only` finds a newer release. The command it names does not promise to pass: `cocoon gen` can still stop on what `--check` does not look at (see [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci)) |
 | `130` | A prompt of `cocoon init` or `cocoon plugin scaffold` was canceled (Ctrl-C) |

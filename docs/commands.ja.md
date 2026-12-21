@@ -95,7 +95,7 @@ cocoon init --yes \
 
 ## `cocoon gen`
 
-設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは `.devcontainer/plugins/<id>/` に書き、生成する Dockerfile がそれをマウントするため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。lock は設定ファイルと一致していなければならない — [`cocoon lock --check`](#cocoon-lock) と同じ検査。一致しないとき (前回の `cocoon lock` の後に pin・有効なプラグイン・`[plugins.options]` の値・プラグインの checksum の取り先を変えた) や lock が壊れているとき、`cocoon gen` は同じ文・終了コード 2 で止まり、何も書かない。`cocoon lock` を走らせ直してから `cocoon gen` する。lock ファイルが無ければ `cocoon gen` は今までどおり動く。
+設定ファイルを読み、レイヤード FS (project ∪ user ∪ embedded) でプラグインカタログを解決し、`.devcontainer/` を出力。プラグインの install スクリプトは `.devcontainer/plugins/<id>/` に書き、生成する Dockerfile がそれをマウントするため、ビルドはプロジェクトツリー以外を必要としない。生成は完全オフライン: [`cocoon.lock`](#cocoon-lock) があれば、ロック済みプラグインの解決バージョンと arch ごとの checksum が Dockerfile (`PIN` / `CHECKSUM_*`) に焼き込まれ、ビルドが再現可能になる。lock は設定ファイルと一致していなければならない — [`cocoon lock --check`](#cocoon-lock) と同じ検査。一致しないとき (前回の `cocoon lock` の後に pin・有効なプラグイン・`[plugins.options]` の値・プラグインの checksum の取り先を変えた)、`cocoon gen` は同じ文・終了コード 3 で止まり、何も書かない。lock が壊れているときも、終了コード 1 で止まる。`cocoon lock` を走らせ直してから `cocoon gen` する。lock ファイルが無ければ `cocoon gen` は今までどおり動く。
 
 `[workspace]` に [`plugin_scripts = "inline"`](configuration.ja.md#workspace) と書くと、スクリプトは代わりに Dockerfile に入り、`plugins/` は無くなる。下の `plugins/` の注意は当てはまらないが、前にそこへ書いたスクリプトは `cocoon gen` が消す。このとき、`COCOON_PLUGIN_EOF` だけの行があるスクリプトでは `cocoon gen` が止まる。
 
@@ -114,7 +114,7 @@ cocoon init --yes \
 |---|---|---|
 | `--config <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。あなたのユーザーが読める通常のファイルでなければならない。ほかの物（パイプやプロセス置換 `<(…)` も）は usage エラー（終了コード 2）。 |
 | `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: プロジェクトルート — 設定ファイルのディレクトリ。それが `.cocoon` なら 1 つ上)。build context でもあるので、[`[[container.skel]]`](configuration.ja.md#containerskel) の `source` はそこから読む。そこに置く。 |
-| `--check` | bool | 何も書かず、`.devcontainer/` を `cocoon gen` の書く内容と比べ、違えば終了コード 2。[CI で `.devcontainer/` を確かめる](#ci-で-devcontainer-を確かめる) を参照。 |
+| `--check` | bool | 何も書かず、`.devcontainer/` を `cocoon gen` の書く内容と比べ、違えば終了コード 3。[CI で `.devcontainer/` を確かめる](#ci-で-devcontainer-を確かめる) を参照。 |
 | `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、版を固定していない有効なプラグインに `cocoon.lock` の記録が無いとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
 
 ### 例
@@ -129,7 +129,7 @@ cocoon gen --config ./infra/cocoon.toml --output ./infra
 
 ### CI で `.devcontainer/` を確かめる
 
-`cocoon gen --check` は `cocoon gen` と同じ手順で生成し、書き出す代わりに `.devcontainer/` のファイルと比べる。`.devcontainer/` には何も書かず、`~/.cocoon/certs/` も `[home_files]` のファイルも作らず、見もしない。それらの所をふさぐ物（`[home_files]` のファイルの所のディレクトリ、`~/.cocoon/certs` の所のファイル）で `cocoon gen` は止まるが、`--check` は止まらない。一致すれば 1 行を出して終了コード 0。違えば、違うファイルを並べて終了コード 2 で終わる。`cocoon gen` を実行し、結果をコミットする。
+`cocoon gen --check` は `cocoon gen` と同じ手順で生成し、書き出す代わりに `.devcontainer/` のファイルと比べる。`.devcontainer/` には何も書かず、`~/.cocoon/certs/` も `[home_files]` のファイルも作らず、見もしない。それらの所をふさぐ物（`[home_files]` のファイルの所のディレクトリ、`~/.cocoon/certs` の所のファイル）で `cocoon gen` は止まるが、`--check` は止まらない。一致すれば 1 行を出して終了コード 0。違えば、違うファイルを並べて終了コード 3 で終わる。`cocoon gen` を実行し、結果をコミットする。そのとき `cocoon gen` が、上のとおり `--check` の見ない物で止まることはある。
 
 ```text
 cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon gen` を実行し、結果をコミットしてください:
@@ -144,7 +144,7 @@ cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon 
 - `.devcontainer/plugins/` のスクリプトで、`cocoon gen` が消すもの（「cocoon gen が消す」）。
 - `[container.sudo] mode = "password"` のとき、`.devcontainer/.gitignore` が無いか、`.env.local` の行が無い。
 
-`.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べない。設定ファイルと一致しない `cocoon.lock` では、`cocoon gen` と同じく止まる（終了コード 2）。`--locked` も同じ。読めないファイルがあるときや、`plugins/` がシンボリックリンクかファイルのときは終了コード 1 で止まる。`cocoon gen` がファイルを書く所にディレクトリがあるときも同じ。`cocoon gen` もこれを置き換えられないので、ディレクトリを消してから `cocoon gen` を実行する。
+`.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べない。設定ファイルと一致しない `cocoon.lock` では、`cocoon gen` と同じく止まる（終了コード 3）。`--locked` も同じ。読めないファイルがあるときや、`plugins/` がシンボリックリンクかファイルのときは終了コード 1 で止まる。`cocoon gen` がファイルを書く所にディレクトリがあるときも同じ。`cocoon gen` もこれを置き換えられないので、ディレクトリを消してから `cocoon gen` を実行する。
 
 結果を決めるのは、設定ファイル・`cocoon.lock`・プラグイン・cocoon の版と、機械の次の事情:
 
@@ -227,7 +227,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | フラグ | 型 | 説明 |
 |---|---|---|
 | `--config <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。[`cocoon gen`](#cocoon-gen) と同じ。 |
-| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (`cocoon lock` が checksum を取れるプラグインのとき。エントリの `checksum_unavailable` にあるものは除く)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。`--download` とは一緒に使えない。 |
+| `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は終了コード 3 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (`cocoon lock` が checksum を取れるプラグインのとき。エントリの `checksum_unavailable` にあるものは除く)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。`--download` とは一緒に使えない。 |
 | `--download` | bool | 上流が SHA-256 を公開していないファイルを落とし、計算して記録する。まだ無い checksum だけを、lock 済みの版で計算する。先に最新リリースへ上げるなら `--upgrade` と一緒に使う。 |
 | `--upgrade` | bool | 版を固定していないプラグインを現在の最新リリース（[`min_release_age_days`](configuration.ja.md#min_release_age_days) を設定したときは、日数を満たす中で最新のもの）へ再解決する。固定した版は触らない。 |
 
@@ -393,7 +393,7 @@ $ cocoon plugin pin go 1.23.4 --write
 - checksum はここでは pin しない。checksum は `cocoon lock` が `cocoon.lock` に記録する。それまでは install スクリプトの fallback が上流のリリース公開 checksum とダウンロードを照合する。
 - `--write` は cwd から設定ファイルを発見できる必要がある。`--write` 無しなら設定ファイルは要らない。id を確かめるためにプラグインの層を読み、設定ファイルが見つかればプロジェクトの層（`.cocoon/plugins`）も読む。設定ファイルはほかのコマンドと同じく探すので、途中の設定の置き場が誤っていると（[探索順序](configuration.ja.md#探索順序)）、プロジェクトの外でも止まる。
 - `--write` は設定ファイルを `cocoon gen` と同じく読む。gen が読めないとき (TOML として読めない、未知のテーブルやキー、型の誤った値) は、gen と同じ誤りで止まり、ファイルは変えない。gen の後の検査だけが断る値 (空の `username`、`enable` の版の範囲指定) では `--write` は止まらない。
-- `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー) のときと、`enable` に同じ id が 2 回あるときは、どのキーを何行目でどの形に書き直せばよいかを言って usage error で止まり、ファイルは変えない。
+- `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー) のときと、`enable` に同じ id が 2 回あるときは、どのキーを何行目でどの形に書き直せばよいかを言って終了コード 1 で止まり、ファイルは変えない。
 - 設定ファイルがシンボリックリンクなら、`--write` はリンク先のファイルを書き換え、リンクは残す。リンク先のディレクトリに書けなければ止まり、何も変えない。
 
 ### `cocoon plugin scaffold <id>`
@@ -451,7 +451,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 
 | フラグ | 説明 |
 |---|---|
-| `--check-only` | ダウンロードせず更新の有無のみ確認。終了コード 100 は更新あり。 |
+| `--check-only` | ダウンロードせず更新の有無のみ確認。終了コード 3 は更新あり。 |
 | `--force` | 既に最新でも再インストール。 |
 
 ---
@@ -503,7 +503,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | コード | 意味 |
 |---|---|
 | `0` | 成功 |
-| `1` | 失敗 (`ErrFailure` ラップ)。設定ファイルの誤り (cocoon が断る値、TOML として読めない書き方)、cocoon が読めない・書けないファイルなど |
-| `2` | usage エラー (`ErrUsage` ラップ)。フラグの誤り、設定ファイルが見つからない、`--config` の値があなたのユーザーが読める通常のファイルでない（パイプも不可）ときなど。コマンドの実行を促すときも: `cocoon gen --check` が違うファイルを見つけた (`cocoon gen` を実行)、lock ファイルが設定ファイルと一致しない、または `--locked`・`cocoon lock --check` で lock ファイルが無い (`cocoon lock` を実行)。 |
-| `100` | `cocoon self-update --check-only`: 更新あり |
+| `1` | 失敗 (`ErrFailure` ラップ)。設定ファイルの誤り (cocoon が断る値、TOML として読めない書き方)、cocoon が読めない・書けないファイルなど。cocoon が読めない lock ファイルも: 壊れている (`cocoon lock` で書き直す)、新しい cocoon が書いた (cocoon を上げる) |
+| `2` | usage エラー (`ErrUsage` ラップ)。フラグの誤り、設定ファイルが見つからない、`--config` の値があなたのユーザーが読める通常のファイルでない（パイプも不可）ときなど |
+| `3` | 古い (`ErrOutOfDate` ラップ)。設定ファイルと lock ファイルを読めたうえで、確かめた結果が合わない: `cocoon gen --check` が違うファイルを見つけた (`cocoon gen` を実行)、lock ファイルが設定ファイルと一致しない、または `--locked`・`cocoon lock --check` で lock ファイルが無い (`cocoon lock` を実行)、`cocoon self-update --check-only` が新しいリリースを見つけた。言われたコマンドを実行すれば必ず通る、とは限らない: `cocoon gen` は `--check` の見ない物で止まることがある ([CI で `.devcontainer/` を確かめる](#ci-で-devcontainer-を確かめる) を参照) |
 | `130` | `cocoon init` か `cocoon plugin scaffold` のプロンプトを中断した (Ctrl-C) |
