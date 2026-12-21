@@ -28,7 +28,7 @@ Reference for every command exposed by the `cocoon` binary.
 
 Generate `cocoon.toml` in the current directory. An existing config file of the project (`cocoon.toml` here or in `.cocoon/`) is refused unless `--force`, which rewrites that file in place; with config files both here and in `.cocoon/`, init stops. Run in a directory named `.cocoon`, the project root is its parent, and files init writes besides the config (the image path fix's skel file, `.devcontainer/.env.local`) go under the project root.
 
-A flag that sets an answer skips the prompt for it, and `--yes` skips them all. A bool flag says no with `=false` (`--devcontainer=false`); with a space, `false` is an extra argument and `cocoon init` stops. Without `--yes`, `--sudo password` still asks for the password. Without a terminal to read the answers from (in CI, or with `TERM=dumb` and an input that is not a terminal), `cocoon init` asks nothing and stops with exit code 2: pass `--yes` with `--service-name` and `--username`.
+A flag that sets an answer skips the prompt for it, and `--yes` skips them all. A bool flag says no with `=false` (`--devcontainer=false`); with a space, `false` is an extra argument and `cocoon init` stops. Without `--yes`, `--sudo password` still asks for the password. With a question left to ask and no terminal to read the answer from (in CI, or with `TERM=dumb` and an input that is not a terminal), `cocoon init` asks nothing and stops with exit code 2: pass `--yes` with `--service-name` and `--username`.
 
 ### Flags
 
@@ -433,7 +433,7 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `--version-capable` | Generate `$PIN` / `$CHECKSUM_*` boilerplate. |
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`. |
 | `--with-install-user` | Also generate `install_user.sh` (runs as the unprivileged user after `install.<category>.sh`). |
-| `--non-interactive` | Skip prompts; require all fields above. Without a terminal to read the answers from, scaffold stops (exit code 2) unless this is given. |
+| `--non-interactive` | Skip prompts; require all fields above. With a question left to ask and no terminal to read the answer from, scaffold stops (exit code 2) unless this is given. |
 | `--force` | When `<plugins-dir>/<id>/` already exists, write the scaffold's files over the ones of the same name. Other files in the directory stay, including the install script of another template. A file at `<plugins-dir>/<id>` stops the scaffold even with `--force`: remove it first. |
 
 **Gotchas:**

@@ -28,7 +28,7 @@
 
 カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここか `.cocoon/` の `cocoon.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
 
-答えを決めるフラグを渡すと、その問いは出ない。`--yes` はすべての問いを飛ばす。bool のフラグで「しない」は `=false` で書く（`--devcontainer=false`）。空白で区切ると `false` は余った引数になり、`cocoon init` は止まる。`--yes` が無いとき、`--sudo password` はパスワードを尋ねる。答えを読む端末が無いとき（CI や、`TERM=dumb` で入力が端末でないとき）、`cocoon init` は何も尋ねずに終了コード 2 で止まる。`--yes` と `--service-name`・`--username` を付ける。
+答えを決めるフラグを渡すと、その問いは出ない。`--yes` はすべての問いを飛ばす。bool のフラグで「しない」は `=false` で書く（`--devcontainer=false`）。空白で区切ると `false` は余った引数になり、`cocoon init` は止まる。`--yes` が無いとき、`--sudo password` はパスワードを尋ねる。尋ねる問いが残っていて、答えを読む端末が無いとき（CI や、`TERM=dumb` で入力が端末でないとき）、`cocoon init` は何も尋ねずに終了コード 2 で止まる。`--yes` と `--service-name`・`--username` を付ける。
 
 ### フラグ
 
@@ -433,7 +433,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 | `--version-capable` | `$PIN` / `$CHECKSUM_*` の雛形を生成。 |
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`。 |
 | `--with-install-user` | `install_user.sh` も生成 (`install.<category>.sh` の後に非特権ユーザーで走る)。 |
-| `--non-interactive` | プロンプトをスキップ (上記すべて要指定)。答えを読む端末が無いときは、これを付けないと scaffold は止まる（終了コード 2）。 |
+| `--non-interactive` | プロンプトをスキップ (上記すべて要指定)。尋ねる問いが残っていて、答えを読む端末が無いときは、これを付けないと scaffold は止まる（終了コード 2）。 |
 | `--force` | `<plugins-dir>/<id>/` が既にあるとき、scaffold が書くファイルを同じ名前のファイルに上書きする。ディレクトリのほかのファイル（別のテンプレートの install スクリプトを含む）は残る。`<plugins-dir>/<id>` がファイルなら `--force` でも止まるので、先に消す。 |
 
 **落とし穴:**
