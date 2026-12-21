@@ -21,7 +21,8 @@ var ErrUnknownMethod = errors.New("unknown install method")
 // ErrDefaultMethodUndeclared is returned by ResolveMethod when the plugin's
 // default_method is not one of its [install.methods] (Methods empty,
 // default_method empty or undeclared). The loader refuses such a plugin, so
-// only a *Plugin built in code reaches it; callers add the plugin id.
+// only a *Plugin built in code reaches it. The generator stops on it, naming
+// the plugin; the settings and checksum-warning callers skip the plugin.
 var ErrDefaultMethodUndeclared = errors.New("default_method is not declared in [install.methods]")
 
 // ResolveMethod selects which install.<name>.sh to use for the plugin
