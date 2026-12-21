@@ -13,7 +13,7 @@ devcontainer = false
 # [container] — image identity.
 #   service_name: docker-compose `services:` <key>. Used by `docker compose exec <name>`.
 #   username / image / image_version: in-container account and FROM <image>:<image_version>.
-#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust.
+#   image candidates (DockerHub canonical names): debian, ubuntu, node, python, golang, rust.
 [container]
 service_name = "dev"
 username = "dev"
@@ -117,6 +117,7 @@ default = "bash"
 [plugins]
 enable = [
     "android-sdk=14742923",
+    "ast-grep=0.45.3",
     "aws-cli=2.34.48",
     "aws-sam-cli=1.160.1",
     "azure-cli",

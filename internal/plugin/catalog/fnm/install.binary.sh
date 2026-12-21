@@ -67,11 +67,10 @@ rm /tmp/fnm.zip
 shell="${LOGIN_SHELL:-bash}"
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
   # shellcheck disable=SC2016
-  echo 'env XDG_RUNTIME_DIR=/tmp $HOME/.local/bin/fnm env --use-on-cd --shell fish | source' >>"$RC_FILE"
+  cocoon_rc_add 'env XDG_RUNTIME_DIR=/tmp $HOME/.local/bin/fnm env --use-on-cd --shell fish | source'
 else
-  echo "eval \"\$(XDG_RUNTIME_DIR=/tmp \$HOME/.local/bin/fnm env --use-on-cd --shell ${shell})\"" >>"$RC_FILE"
-  cat >>"$RC_FILE" <<'RC'
-# bash and zsh remember where they found node: forget it, or the first fnm install and use in a shell go unseen.
-fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }
-RC
+  cocoon_rc_add "eval \"\$(XDG_RUNTIME_DIR=/tmp \$HOME/.local/bin/fnm env --use-on-cd --shell ${shell})\""
+  cocoon_rc_add '# bash and zsh remember where they found node: forget it, or the first fnm install and use in a shell go unseen.'
+  # shellcheck disable=SC2016
+  cocoon_rc_add 'fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }'
 fi

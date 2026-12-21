@@ -366,15 +366,21 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	}
 }
 
-const maxReleaseAgeDays = 365
+const (
+	maxReleaseAgeDays = 365
+	lockFileSuffix    = ".lock"
+)
 
 // validate checks [lockfile].name is a single safe basename. An unset or empty
 // name defaults to DefaultLockFileName (matching [workspace].dir's "empty =
 // default" policy), so only a non-empty value is checked. The charset reuses
 // rxCodeWorkspaceName (no slash, so the lock always lands beside the config
-// file and cannot traverse out); "." / ".." and either config filename
-// (cocoon.toml / workspace.toml) are rejected explicitly — the latter would
-// overwrite the user's own config.
+// file and cannot traverse out); "." / ".." are rejected explicitly; and the
+// name must end in ".lock" in any letter case, so the lock never lands on the
+// config file or another file cocoon keeps beside it (a .code-workspace,
+// .cocoon, .devcontainer). Case is ignored because a file system that ignores
+// case (the macOS default) makes "Cocoon.toml" the config file, and the answer
+// must not depend on the host, so gen --check and lock agree everywhere.
 //
 // min_release_age_days has a maximum so that a typo is noticed.
 func (l *LockFileSpec) validate(a *Accumulator) {
@@ -390,8 +396,8 @@ func (l *LockFileSpec) validate(a *Accumulator) {
 		a.AddCode("err_field_lockfile_name_charset", nil, "name")
 	case name == "." || name == "..":
 		a.AddCode("err_field_name_dot_dotdot", nil, "name")
-	case name == DefaultConfigFileName || name == LegacyConfigFileName:
-		a.AddCode("err_field_lockfile_name_config", nil, "name")
+	case !strings.HasSuffix(strings.ToLower(name), lockFileSuffix):
+		a.AddCode("err_field_lockfile_name_suffix", nil, "name")
 	}
 }
 

@@ -37,11 +37,11 @@ func TestCheckMounts(t *testing.T) {
 		{name: "inside-disabled-plugin", value: home(".config/foo")},
 		{name: "at-refresh-plugin", value: home(".bun"), plugins: []string{"bun"}},
 		{name: "at-plugin", value: home(".config"), plugins: []string{"gh"}},
-		{name: "rc-bash", value: home(".bashrc"), code: "err_volume_rc_file", arg: "~/.bashrc"},
-		{name: "rc-zsh", value: home(".zshrc"), shell: "zsh", code: "err_volume_rc_file", arg: "~/.zshrc"},
-		{name: "rc-fish", value: home(".cocoonrc.fish"), shell: "fish", code: "err_volume_rc_file", arg: "~/.cocoonrc.fish"},
+		{name: "rc-bash", value: home(".bashrc"), code: "err_volume_on_image_file", arg: "~/.bashrc"},
+		{name: "rc-zsh", value: home(".zshrc"), shell: "zsh", code: "err_volume_on_image_file", arg: "~/.zshrc"},
+		{name: "rc-fish", value: home(".cocoonrc.fish"), shell: "fish", code: "err_volume_on_image_file", arg: "~/.cocoonrc.fish"},
 		{name: "other-shell-rc-bash", value: home(".zshrc")},
-		{name: "other-shell-rc-fish", value: home(".bashrc"), shell: "fish"},
+		{name: "skel-default-bashrc-fish", value: home(".bashrc"), shell: "fish", code: "err_volume_on_image_file", arg: "~/.bashrc"},
 		{name: "workspace-nested", value: home("workspace/dev"), shown: "/home/u/workspace/dev", code: "err_mount_same_target", arg: "workspace.dir"},
 		{name: "workspace-parent-mount", value: home("workspace"), shown: "/home/u/workspace", mountRoot: "..", code: "err_mount_same_target", arg: "workspace.dir"},
 		{name: "above-workspace-nested", value: home("workspace")},
@@ -53,7 +53,7 @@ func TestCheckMounts(t *testing.T) {
 		{name: "mount-in-local", value: home(".local/share/foo/cache"), mounts: []string{home(".local/share/foo")}},
 		{name: "local-in-home-mount", value: home(".local/share"), mounts: []string{"/home/" + dollarUser}, code: "err_volume_inside_cocoon_volume", arg: "~/.local"},
 		{name: "plugin-volume-in-home-mount", value: home(".bun/cache"), plugins: []string{"bun"}, mounts: []string{"/home/" + dollarUser}, code: "err_volume_inside_plugin_volume", arg: "~/.bun"},
-		{name: "image-sync-in-mount", value: home(".image-sync/x/y"), mounts: []string{home(".image-sync/x")}, code: "err_mount_reserved"},
+		{name: "image-sync-in-mount", value: home(".image-sync/x/y"), mounts: []string{"/home/" + dollarUser}, code: "err_mount_reserved"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

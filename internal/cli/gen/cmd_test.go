@@ -3,8 +3,10 @@ package gencli_test
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -829,12 +831,182 @@ func TestGen_HomeFiles_PreservesExistingFileMode(t *testing.T) {
 	}
 }
 
-// TestGen_HomeFiles_RejectsExistingDirectory verifies that when a
-// home_files entry already exists as a directory on the host (typically
-// because a prior `docker compose up` ran while the file was missing and
-// Docker auto-created it), `cocoon gen` fails with ErrFailure and the
-// stderr message points the user at the `rm -rf` recovery path.
+// homeFileIsDirEN and homeFileIsDirJA are the error on the [home_files]
+// entry i of cfg whose host path p is a directory.
+func homeFileIsDirEN(cfg string, i int, p string) string {
+	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + p +
+		" is a directory, but a [home_files] entry is a single file: to share a directory, use [[mounts]] instead of this entry." +
+		" If it is an empty directory Docker made, delete it with `rmdir` (`sudo rmdir` if root owns it), then run `cocoon gen`"
+}
+
+func homeFileIsDirJA(cfg string, i int, p string) string {
+	return cfg + ": home_files.files." + strconv.Itoa(i) + ": " + p +
+		" はディレクトリですが、[home_files] の項は 1 つのファイルです。ディレクトリを共有するなら、この項の代わりに [[mounts]] を使ってください。" +
+		"Docker が作った空のディレクトリなら、`rmdir`（root の持ち物なら `sudo rmdir`）で消してから `cocoon gen` を実行してください"
+}
+
+// localizeJA renders err as the CLI does in Japanese.
+func localizeJA(t *testing.T, err error) string {
+	t.Helper()
+	var loc i18n.Localizer
+	if !errors.As(err, &loc) {
+		t.Fatalf("err = %v (%T), want an i18n.Localizer", err, err)
+	}
+	return loc.Localize(i18n.New(i18n.LangJA))
+}
+
+// TestGen_HomeFiles_RejectsExistingDirectory pins that when a [home_files]
+// entry is a directory on the host, empty or not, cocoon gen fails with
+// ErrFailure on that entry, by its own number, before it writes .devcontainer,
+// saying that an entry is a single file and pointing to [[mounts]], and leaves
+// the directory as it is.
 func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		rel   string
+		entry int
+		full  bool
+	}{
+		{"empty", ".claude.json", 0, false},
+		{"full", ".claude.json", 0, true},
+		{"second entry", ".gemini/oauth_creds.json", 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv blocks parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+			target := filepath.Join(home, filepath.FromSlash(tc.rel))
+			mustDo(t, os.MkdirAll(target, 0o755))
+			if tc.full {
+				mustDo(t, os.WriteFile(filepath.Join(target, "note"), []byte("keep"), 0o600))
+			}
+			cfg := filepath.Join(work, "workspace.toml")
+			mustDo(t, os.WriteFile(cfg, []byte(homeFilesWorkspaceTOML), 0o600))
+
+			_, _, err := runGenArgs(t)
+			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			if want := homeFileIsDirEN(cfg, tc.entry, target); err.Error() != want {
+				t.Errorf("err = %q, want %q", err.Error(), want)
+			}
+			if got, want := localizeJA(t, err), homeFileIsDirJA(cfg, tc.entry, target); got != want {
+				t.Errorf("ja = %q, want %q", got, want)
+			}
+			if _, statErr := os.Lstat(filepath.Join(work, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf(".devcontainer was written before gen failed (lstat err = %v)", statErr)
+			}
+			if tc.full {
+				if body, readErr := os.ReadFile(filepath.Join(target, "note")); readErr != nil || string(body) != "keep" {
+					t.Errorf("the file in the directory changed: %q, %v", body, readErr)
+				}
+			}
+		})
+	}
+}
+
+// TestGen_HomeFiles_ParentNotDirNamesEntry pins that when something other
+// than a directory is on the way to a [home_files] entry on the host (a file, a
+// symlink to a file, a dangling symlink), cocoon gen fails on that entry before
+// it writes anything, saying what to fix there, and does not touch it.
+func TestGen_HomeFiles_ParentNotDirNamesEntry(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		make         func(t *testing.T, home, p string)
+		isEN, isJA   string // what the blocking path is
+		fixEN, fixJA string // with B for the blocking path
+	}{
+		{
+			"file", func(t *testing.T, _, p string) {
+				t.Helper()
+				mustDo(t, os.WriteFile(p, []byte("keep"), 0o600))
+			}, " is not a directory.", " はディレクトリではありません。",
+			" Remove or rename B, or make it a directory.", "B を消すか名前を変えるか、ディレクトリにしてください。",
+		},
+		{
+			"symlink to a file", func(t *testing.T, home, p string) {
+				t.Helper()
+				mustDo(t, os.WriteFile(filepath.Join(home, "real"), []byte("keep"), 0o600))
+				mustDo(t, os.Symlink("real", p))
+			}, " is a symbolic link to real, which is a file, not a directory.",
+			" は real へのシンボリックリンクですが、リンク先はディレクトリでなくファイルです。",
+			" Fix the link, or remove it.", "リンクを直すか、消してください。",
+		},
+		{
+			"dangling symlink", func(t *testing.T, _, p string) {
+				t.Helper()
+				mustDo(t, os.Symlink("gone", p))
+			}, " is a symbolic link to gone, which does not exist.", " は gone へのシンボリックリンクですが、リンク先がありません。",
+			" Fix the link, or remove it.", "リンクを直すか、消してください。",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// No t.Parallel(): t.Setenv blocks parallel execution.
+			work := t.TempDir()
+			home := filepath.Join(work, "home")
+			mustDo(t, os.MkdirAll(home, 0o755))
+			t.Setenv("HOME", home)
+			pinEnglish(t)
+			t.Chdir(work)
+			blocked := filepath.Join(home, ".config")
+			tc.make(t, home, blocked)
+			cfg := filepath.Join(work, "workspace.toml")
+			mustDo(t, os.WriteFile(cfg, []byte(minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".config/gh/hosts.yml\"]\n"), 0o600))
+			before := snapshot(t, work)
+
+			_, _, err := runGenArgs(t)
+			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			entry := filepath.Join(home, ".config", "gh", "hosts.yml")
+			wantEN := cfg + ": home_files.files.0: " + blocked + tc.isEN + " So cocoon cannot write the [home_files] file " + entry + "." +
+				strings.ReplaceAll(tc.fixEN, "B", blocked) + " Or change this entry. Then run `cocoon gen`."
+			if err.Error() != wantEN {
+				t.Errorf("err = %q, want %q", err.Error(), wantEN)
+			}
+			wantJA := cfg + ": home_files.files.0: " + blocked + tc.isJA + "そのため、cocoon はホームに共有するファイル（[home_files]） " + entry + " を書けません。" +
+				strings.ReplaceAll(tc.fixJA, "B", blocked) + "または、この項を直してください。その後 `cocoon gen` を実行してください。"
+			if got := localizeJA(t, err); got != wantJA {
+				t.Errorf("ja = %q, want %q", got, wantJA)
+			}
+			if after := snapshot(t, work); !maps.Equal(after, before) {
+				t.Errorf("gen wrote or removed something before failing:\n%v\nhad:\n%v", after, before)
+			}
+		})
+	}
+}
+
+// TestGen_HomeFiles_DirMadeByEarlierEntry pins that a [home_files] entry that
+// an earlier entry's parent made a directory, after gen checked the host, stops
+// gen on the later entry, by its own number.
+func TestGen_HomeFiles_DirMadeByEarlierEntry(t *testing.T) {
+	// No t.Parallel(): t.Setenv blocks parallel execution.
+	work := t.TempDir()
+	home := filepath.Join(work, "home")
+	mustDo(t, os.MkdirAll(home, 0o755))
+	mustDo(t, os.Symlink(".", filepath.Join(home, ".l")))
+	t.Setenv("HOME", home)
+	pinEnglish(t)
+	t.Chdir(work)
+	cfg := filepath.Join(work, "workspace.toml")
+	mustDo(t, os.WriteFile(cfg, []byte(minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".a/x\", \".l/.a\"]\n"), 0o600))
+
+	_, _, err := runGenArgs(t)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
+	}
+	if want := homeFileIsDirEN(cfg, 1, filepath.Join(home, ".l", ".a")); err.Error() != want {
+		t.Errorf("err = %q, want %q", err.Error(), want)
+	}
+}
+
+// TestGen_HomeFiles_RejectsEntryUnderAnother pins that gen stops, before it
+// writes .devcontainer or any [home_files] file, on an entry below another:
+// the outer one is a single file, so nothing can be mounted inside it.
+func TestGen_HomeFiles_RejectsEntryUnderAnother(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
@@ -844,27 +1016,24 @@ func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-
-	target := filepath.Join(home, ".claude.json")
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		t.Fatalf("seed directory: %v", err)
-	}
-
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(homeFilesWorkspaceTOML), 0o600); err != nil {
+	toml := minimalWorkspaceTOML + "\n[home_files]\nfiles = [\".foo\", \".foo/bar\"]\n"
+	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(toml), 0o600); err != nil {
 		t.Fatalf("write workspace.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	err := cmd.Execute()
-	if err == nil {
-		t.Fatalf("expected gen to fail when home_files entry is a directory")
-	}
 	if !errors.Is(err, clihelpers.ErrFailure) {
-		t.Errorf("expected ErrFailure, got %v", err)
+		t.Fatalf("err = %v, want ErrFailure", err)
 	}
-	if !strings.Contains(stderr.String(), "rm -rf "+target) {
-		t.Errorf("stderr should suggest `rm -rf %s`:\n%s", target, stderr.String())
+	if !strings.Contains(err.Error(), "home_files.files.1: ") || !strings.Contains(err.Error(), "is under home_files.files.0 (") {
+		t.Errorf("err = %q, want it to say home_files.files.1 is under home_files.files.0", err.Error())
+	}
+	for _, p := range []string{filepath.Join(work, ".devcontainer"), filepath.Join(home, ".foo")} {
+		if _, statErr := os.Lstat(p); !errors.Is(statErr, os.ErrNotExist) {
+			t.Errorf("%s was written before gen failed (lstat err = %v)", p, statErr)
+		}
 	}
 }
 
@@ -1084,6 +1253,22 @@ func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
 	}
 	if !strings.Contains(string(body), ".env.local") {
 		t.Errorf(".gitignore does not ignore .env.local:\n%s", body)
+	}
+}
+
+// TestGenCheck_PasswordSudoBrokenGitignoreIsMissing pins that gen --check
+// reads a .devcontainer/.gitignore that is a broken symbolic link as missing:
+// a difference (exit 2), not a failure.
+//
+//nolint:paralleltest // t.Setenv + t.Chdir
+func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
+	work := genPasswordSudoDir(t, "")
+	gi := filepath.Join(work, ".devcontainer", ".gitignore")
+	mustDo(t, os.Remove(gi))
+	mustDo(t, os.Symlink("gone", gi))
+	_, _, err := runGenArgs(t, "--check")
+	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
+		t.Fatalf("err = %v, want a usage error listing .devcontainer/.gitignore (missing)", err)
 	}
 }
 
@@ -1442,10 +1627,12 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 	cases := []struct {
 		name    string
 		fileIn  string // "out" or "config"
-		wantErr bool
+		wantLoc string // the entry the refusal names
 	}{
-		{name: "file-in-output-dir", fileIn: "out", wantErr: true},
-		{name: "file-only-beside-config", fileIn: "config", wantErr: false},
+		{name: "file-in-output-dir", fileIn: "out", wantLoc: "home_files.files.0"},
+		// The image build reads the source from the build context, the
+		// output directory, so one only beside the config file is not there.
+		{name: "file-only-beside-config", fileIn: "config", wantLoc: "container.skel.0.source"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1479,17 +1666,11 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 			cmd := gencli.NewCommand(&stdout, &stderr)
 			cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
 			err := cmd.Execute()
-			if !tc.wantErr {
-				if err != nil {
-					t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
-				}
-				return
-			}
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("gen err = %v, want ErrFailure", err)
 			}
-			if !strings.Contains(err.Error(), "home_files.files.0") {
-				t.Errorf("gen err = %v, want it to name home_files.files.0", err)
+			if !strings.Contains(err.Error(), tc.wantLoc) {
+				t.Errorf("gen err = %v, want it to name %s", err, tc.wantLoc)
 			}
 			if _, statErr := os.Stat(filepath.Join(outDir, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
 				t.Errorf("gen wrote .devcontainer/ before failing: %v", statErr)
@@ -1546,6 +1727,95 @@ func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
 					}
 				}
 			})
+		}
+	}
+}
+
+// TestGen_RejectsHomeFileInCocoonDir pins that gen stops on a [home_files]
+// entry inside ~/.cocoon, in any letter case, with the config error, before it
+// writes anything: neither .devcontainer/ nor ~/.cocoon/certs, and a
+// certificate already there stays. The whole error is compared, so a check in
+// gen's host checks (which names no config key) fails it too.
+func TestGen_RejectsHomeFileInCocoonDir(t *testing.T) {
+	msgs := map[string]map[string]string{
+		".cocoon/certs": {
+			"en": "~/.cocoon/certs is inside ~/.cocoon, where cocoon keeps its own files on the host (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs): `cocoon gen` would put a file among them. Choose a file outside ~/.cocoon, or use [[mounts]] to put a host file at that place in the container",
+			"ja": "~/.cocoon/certs は ~/.cocoon の中にあります。~/.cocoon はホストで cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所で、`cocoon gen` がその中にファイルを作ってしまいます。~/.cocoon の外のファイルにするか、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+		},
+		".Cocoon/certs": {
+			"en": "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon (another letter case does not take it outside), or use [[mounts]] to put a host file at that place in the container",
+			"ja": "~/.Cocoon/certs は、~/.cocoon かその中のパスと大文字・小文字だけが違います。大文字と小文字を区別しないファイルシステム（macOS の既定）のホストでは同じ場所になり、そこは cocoon が自分のファイル（~/.cocoon/plugins の自作プラグイン、[certificates] の ~/.cocoon/certs の証明書）を置く場所なので、`cocoon gen` がそこにファイルを作ってしまいます。~/.cocoon の外のファイルにするか（大文字・小文字を変えても ~/.cocoon の外にはなりません）、コンテナのその場所にホストのファイルを置くなら [[mounts]] を使ってください",
+		},
+	}
+	for entry, byLang := range msgs {
+		extra := "\n[home_files]\nfiles = [\"" + entry + "\"]\n\n[certificates]\nenable = true\n"
+		for _, lang := range []string{"en", "ja"} {
+			for _, withCert := range []bool{false, true} {
+				name := entry + "/" + lang + "/empty-home"
+				if withCert {
+					name = entry + "/" + lang + "/with-cert"
+				}
+				t.Run(name, func(t *testing.T) {
+					work := t.TempDir()
+					home := filepath.Join(work, "home")
+					certs := filepath.Join(home, ".cocoon", "certs")
+					if err := os.MkdirAll(home, 0o755); err != nil {
+						t.Fatalf("mkdir home: %v", err)
+					}
+					if withCert {
+						if err := os.MkdirAll(certs, 0o700); err != nil {
+							t.Fatalf("mkdir certs: %v", err)
+						}
+						if err := os.WriteFile(filepath.Join(certs, "corp.crt"), []byte("cert"), 0o600); err != nil {
+							t.Fatalf("write corp.crt: %v", err)
+						}
+					}
+					t.Setenv("HOME", home)
+					pinEnglish(t)
+					t.Setenv("WORKSPACE_LANG", lang)
+					t.Chdir(work)
+					if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+extra), 0o600); err != nil {
+						t.Fatalf("write workspace.toml: %v", err)
+					}
+
+					var stdout, stderr bytes.Buffer
+					cmd := gencli.NewCommand(&stdout, &stderr)
+					cmd.SetArgs(nil)
+					err := cmd.Execute()
+					if !errors.Is(err, clihelpers.ErrFailure) {
+						t.Fatalf("expected ErrFailure, got %v", err)
+					}
+					want := filepath.Join(work, "workspace.toml") + ": home_files.files.0: " + byLang[lang]
+					var loc i18n.Localizer
+					if !errors.As(err, &loc) {
+						t.Fatalf("error %v is not an i18n.Localizer", err)
+					}
+					if got := loc.Localize(i18n.New(i18n.Lang(lang))); got != want {
+						t.Errorf("error = %q, want %q", got, want)
+					}
+					entries, readErr := os.ReadDir(work)
+					if readErr != nil {
+						t.Fatalf("read work dir: %v", readErr)
+					}
+					for _, e := range entries {
+						if e.Name() != "home" && e.Name() != "workspace.toml" {
+							t.Errorf("%s written despite the error", e.Name())
+						}
+					}
+					if !withCert {
+						for _, dir := range []string{".cocoon", ".Cocoon"} {
+							if _, statErr := os.Lstat(filepath.Join(home, dir)); !os.IsNotExist(statErr) {
+								t.Errorf("~/%s made despite the error (lstat err = %v)", dir, statErr)
+							}
+						}
+						return
+					}
+					got, readCertErr := os.ReadFile(filepath.Join(certs, "corp.crt"))
+					if readCertErr != nil || string(got) != "cert" {
+						t.Errorf("corp.crt = %q, %v; want it kept", got, readCertErr)
+					}
+				})
+			}
 		}
 	}
 }
@@ -1701,5 +1971,36 @@ func TestGen_WarnsSkelInVolume(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(work, ".devcontainer", "docker-compose.yml")); statErr != nil {
 		t.Errorf("docker-compose.yml not written: %v", statErr)
+	}
+}
+
+// TestGen_StopsAtHomeWithTrailingSlash pins that gen and gen --check, run below
+// a $HOME written with a trailing "/", stop at $HOME and say no config file was
+// found, instead of reading the one above $HOME and writing beside it.
+func TestGen_StopsAtHomeWithTrailingSlash(t *testing.T) {
+	for _, args := range [][]string{{"--check"}, {}} {
+		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
+			base := t.TempDir()
+			cwd := filepath.Join(base, "home", "x")
+			if err := os.MkdirAll(cwd, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(base, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("HOME", filepath.Join(base, "home")+string(filepath.Separator))
+			pinEnglish(t)
+			t.Chdir(cwd)
+			_, _, err := runGenArgs(t, args...)
+			if !errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrUsage", err)
+			}
+			if want := "no cocoon.toml or workspace.toml found in " + cwd + " "; !strings.Contains(err.Error(), want) {
+				t.Errorf("err = %q, want it to contain %q", err.Error(), want)
+			}
+			if _, err := os.Stat(filepath.Join(base, ".devcontainer")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("%s/.devcontainer: stat err = %v, want it absent", base, err)
+			}
+		})
 	}
 }

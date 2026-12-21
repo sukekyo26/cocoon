@@ -464,3 +464,78 @@ func assertExecutable(t *testing.T, path string) {
 		t.Errorf("%s is not executable (mode=%o)", path, st.Mode().Perm())
 	}
 }
+
+// TestScaffoldBlockedTargetWritesNothing pins that where scaffold cannot write
+// — a directory at one of its files, or a file where the plugin directory
+// goes — it fails naming the path and saying to remove it, before writing any
+// file.
+func TestScaffoldBlockedTargetWritesNothing(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, blocked, want, keep, keepBody string
+		args                                []string
+		setup                               func(t *testing.T, dir string)
+	}{
+		{
+			name: "directory at the install script", blocked: "demo/install.apt.sh",
+			want: " is a directory, not a file. So cocoon cannot write the plugin file there.",
+			keep: "demo/plugin.toml", keepBody: "old\n",
+			setup: func(t *testing.T, dir string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Join(dir, "demo", "install.apt.sh", "sub"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "demo", "plugin.toml"), []byte("old\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "directory at install_user.sh", blocked: "demo/install_user.sh",
+			want: " is a directory, not a file. So cocoon cannot write the plugin file there.",
+			keep: "demo/plugin.toml", keepBody: "old\n",
+			args: []string{"--with-install-user"},
+			setup: func(t *testing.T, dir string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Join(dir, "demo", "install_user.sh", "sub"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "demo", "plugin.toml"), []byte("old\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "file at the plugin directory", blocked: "demo",
+			want: " is not a directory. So cocoon cannot ",
+			keep: "demo", keepBody: "x",
+			setup: func(t *testing.T, dir string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, "demo"), []byte("x"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			tc.setup(t, dir)
+			_, _, err := runCmd(t, append([]string{
+				"scaffold", "demo", "--plugins-dir", dir, "--template", "apt",
+				"--name", "Demo", "--description", "Demo plugin", "--url", "https://example.com",
+				"--non-interactive", "--force",
+			}, tc.args...)...)
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			blocked := filepath.Join(dir, filepath.FromSlash(tc.blocked))
+			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.Contains(err.Error(), "Remove or rename") {
+				t.Errorf("error does not name %s and say to remove or rename it: %v", blocked, err)
+			}
+			if got := mustRead(t, filepath.Join(dir, filepath.FromSlash(tc.keep))); got != tc.keepBody {
+				t.Errorf("%s was written before scaffold failed: %q", tc.keep, got)
+			}
+		})
+	}
+}

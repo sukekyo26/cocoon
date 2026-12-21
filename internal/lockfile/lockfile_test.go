@@ -1,6 +1,7 @@
 package lockfile_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 )
@@ -98,7 +100,8 @@ func TestLoad_Errors(t *testing.T) {
 		t.Parallel()
 		_, err := lockfile.Load(filepath.Join(t.TempDir(), "absent.lock"))
 		require.Error(t, err)
-		require.True(t, lockfile.IsNotExist(err), "want IsNotExist, got %v", err)
+		require.True(t, fsx.Is(err, fsx.KindMissing), "want fsx.KindMissing, got %v", err)
+		require.ErrorIs(t, err, fs.ErrNotExist)
 	})
 	// An unknown field is rejected at decode time (config.StrictUnmarshal),
 	// before validate's sentinels come into play, so it surfaces as a
@@ -325,4 +328,25 @@ func TestPathFor(t *testing.T) {
 	require.Equal(t,
 		filepath.Join("proj", "custom.lock"),
 		lockfile.PathFor(wsPath, &config.Workspace{Lockfile: &config.LockFileSpec{Name: &name}}))
+}
+
+// TestSave_UnwritableDirectory pins that Save names the lock file and the
+// directory your user cannot write to, and the command to run then.
+func TestSave_UnwritableDirectory(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	dir := t.TempDir()
+	require.NoError(t, os.Chmod(dir, 0o555))
+	t.Cleanup(func() { require.NoError(t, os.Chmod(dir, 0o755)) })
+	path := filepath.Join(dir, "cocoon.lock")
+	err := lockfile.Save(path, sampleLock())
+	var pe *fsx.PathError
+	require.ErrorAs(t, err, &pe)
+	require.Equal(t, fsx.KindUnwritable, pe.Kind)
+	require.Equal(t, fsx.RoleLock, pe.Role)
+	require.Equal(t, path, pe.Path)
+	require.Contains(t, err.Error(), "So cocoon cannot write the lock file "+path+".")
+	require.True(t, strings.HasSuffix(err.Error(), "Then run `cocoon lock`."), err.Error())
 }

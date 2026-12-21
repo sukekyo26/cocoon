@@ -136,7 +136,7 @@ image_version = "24.04"`,
 	}
 	require.NotNilf(t, got, "no os migration error in: %v", v.Errors)
 	msg := got.Localize(i18n.English())
-	require.Contains(t, msg, `image = "<fill in: ubuntu | debian | node | python | golang | rust>"`)
+	require.Contains(t, msg, `image = "<fill in: debian | ubuntu | node | python | golang | rust>"`)
 	require.Contains(t, msg, `image_version = "24.04"`)
 }
 
@@ -1542,33 +1542,56 @@ func TestLockFileSpec_NameOrDefault(t *testing.T) {
 }
 
 // TestValidate_LockFileName pins the [lockfile].name guard by category: a
-// plain basename is accepted; a slash, "." / "..", or either config filename
-// ("cocoon.toml" / "workspace.toml") are rejected (the last two would
-// overwrite the user's own config).
+// basename ending in ".lock" in any letter case is accepted; a slash and
+// "." / ".." keep their own errors; anything else not ending in ".lock" is
+// rejected, whether it is a config filename in any letter case, another file
+// cocoon keeps beside the config, or a plain name.
 func TestValidate_LockFileName(t *testing.T) {
 	t.Parallel()
+	const suffix = "err_field_lockfile_name_suffix"
 	cases := []struct {
-		name, value string
-		wantErr     bool
+		name, value, code string
 	}{
-		{"plain", "custom.lock", false},
-		{"slash", "sub/custom.lock", true},
-		{"dot", ".", true},
-		{"dotdot", "..", true},
-		{"cocoon_collision", "cocoon.toml", true},
-		{"workspace_collision", "workspace.toml", true},
+		{"plain", "custom.lock", ""},
+		{"default", "cocoon.lock", ""},
+		{"my_lock", "my.lock", ""},
+		{"upper_suffix", "Deps.LOCK", ""},
+		{"config_name_prefix", "cocoon.toml.lock", ""},
+		{"suffix_only", ".lock", ""},
+		{"suffix_only_upper", ".LOCK", ""},
+		{"dot_then_suffix", "..lock", ""},
+		{"slash", "sub/custom.lock", "err_field_lockfile_name_charset"},
+		{"space", "my lock.lock", "err_field_lockfile_name_charset"},
+		{"dot", ".", "err_field_name_dot_dotdot"},
+		{"dotdot", "..", "err_field_name_dot_dotdot"},
+		{"cocoon_collision", "cocoon.toml", suffix},
+		{"workspace_collision", "workspace.toml", suffix},
+		{"cocoon_capital", "Cocoon.toml", suffix},
+		{"workspace_upper", "WORKSPACE.toml", suffix},
+		{"cocoon_upper_ext", "cocoon.TOML", suffix},
+		{"code_workspace", "ws.code-workspace", suffix},
+		{"dot_cocoon", ".cocoon", suffix},
+		{"devcontainer", ".devcontainer", suffix},
+		{"other_ext", "deps.lck", suffix},
+		{"no_ext", "lockfile", suffix},
+		{"lock_not_last", "cocoon.lock.bak", suffix},
+		{"lock_without_dot", "cocoonlock", suffix},
+		{"trailing_dot", "cocoon.lock.", suffix},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := minimalWorkspace() + "\n[lockfile]\nname = \"" + tc.value + "\"\n"
 			err := loadWS(t, body)
-			if tc.wantErr {
-				require.Error(t, err)
+			if tc.code == "" {
+				require.NoError(t, err)
 				return
 			}
-			require.NoError(t, err)
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, tc.code, verr.Errors[0].Code)
+			require.Equal(t, []string{"lockfile", "name"}, verr.Errors[0].Loc)
 		})
 	}
 }

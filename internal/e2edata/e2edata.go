@@ -1,5 +1,5 @@
 // Package e2edata reads the e2e data that Go tests share with
-// e2e/docker-roundtrip.sh and plugin-e2e.yml.
+// e2e/docker-roundtrip.sh, e2e/plugin-e2e-detect.sh and plugin-e2e.yml.
 package e2edata
 
 import (
@@ -60,7 +60,7 @@ func PinEntries(t *testing.T, path string) []string {
 
 func read(t *testing.T, path string) string {
 	t.Helper()
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:forbidigo // the E2E data file of this repo, not a host path
 	if err != nil {
 		t.Fatal(err)
 	}

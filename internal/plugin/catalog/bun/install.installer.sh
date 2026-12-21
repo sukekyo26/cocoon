@@ -21,8 +21,8 @@ fi
 
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
   # shellcheck disable=SC2016
-  echo 'set -gx BUN_INSTALL $HOME/.bun' >>"$RC_FILE"
+  cocoon_rc_add 'set -gx BUN_INSTALL $HOME/.bun'
 else
   # shellcheck disable=SC2016
-  echo 'export BUN_INSTALL="$HOME/.bun"' >>"$RC_FILE"
+  cocoon_rc_add 'export BUN_INSTALL="$HOME/.bun"'
 fi

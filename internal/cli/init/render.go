@@ -62,7 +62,7 @@ func writeWorkspaceSection(sb *strings.Builder, cat *i18n.Catalog, s containerSp
 // writeContainerSection emits the [container] block followed by the
 // commented-out templates for its opt-in extras.
 func writeContainerSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) {
-	sb.WriteString(cat.Msg("init_toml_section_container"))
+	sb.WriteString(cat.Msg("init_toml_section_container", strings.Join(config.SupportedImages, ", ")))
 	sb.WriteByte('\n')
 	sb.WriteString("[container]\n")
 	fmt.Fprintf(sb, "service_name = %q\n", s.ServiceName)

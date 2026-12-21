@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx/fsxtest"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
@@ -218,6 +220,39 @@ func TestLock_CheckPassesWithNoVersionCapablePlugins(t *testing.T) {
 	require.Contains(t, out, "nothing to lock")
 }
 
+// TestLock_WorkspaceFlagNotAConfigFile pins that lock, like gen, takes a
+// --workspace value that is a directory or a named pipe as a usage error
+// naming --workspace, without waiting on the pipe.
+func TestLock_WorkspaceFlagNotAConfigFile(t *testing.T) {
+	for _, shape := range []string{"directory", "named pipe"} {
+		t.Run(shape, func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			t.Setenv("WORKSPACE_LANG", "en")
+			t.Chdir(work)
+			p := filepath.Join(work, "cfg")
+			if shape == "directory" {
+				require.NoError(t, os.Mkdir(p, 0o755))
+			} else if err := syscall.Mkfifo(p, 0o600); err != nil {
+				t.Skipf("mkfifo: %v", err)
+			}
+			done := make(chan error, 1)
+			go func() {
+				_, err := runLockCmd(t, "--workspace", p)
+				done <- err
+			}()
+			select {
+			case err := <-done:
+				require.ErrorIs(t, err, clihelpers.ErrUsage)
+				require.Contains(t, err.Error(), "--workspace")
+				require.Contains(t, err.Error(), p)
+			case <-time.After(10 * time.Second):
+				t.Fatal("lock did not return: it waits on the named pipe")
+			}
+		})
+	}
+}
+
 func runLockCmd(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
@@ -397,16 +432,22 @@ func TestLock_StopsOnLockItMustNotReplace(t *testing.T) {
 	}{
 		{
 			name: "no_permission", make: func(t *testing.T, path string) { t.Helper(); write(t, path, valid, 0) },
-			class:      clihelpers.ErrFailure,
-			wantEN:     "cannot read %s (permission denied); fix its permissions, or remove it and run `cocoon lock`",
-			wantJA:     "%s を読めません（permission denied）。権限を直すか、これを消して `cocoon lock` を実行してください",
+			class: clihelpers.ErrFailure,
+			wantEN: "Your user cannot read %s (permission denied). So cocoon cannot read it as the lock file. " +
+				"Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). " +
+				"Then run `cocoon lock`.",
+			wantJA: "あなたのユーザーは %s を読めません（permission denied）。そのため、cocoon はこれをロックファイルとして読めません。" +
+				"あなたのユーザーが読めるようにしてください（`chmod u+r`、ディレクトリなら `u+x` も。root の持ち物なら `sudo chown` で持ち主を変える）。" +
+				"その後 `cocoon lock` を実行してください。",
 			permission: true,
 		},
 		{
 			name: "directory", make: func(t *testing.T, path string) { t.Helper(); require.NoError(t, os.Mkdir(path, 0o755)) },
-			class:  clihelpers.ErrFailure,
-			wantEN: "cannot read %s (is a directory); fix its permissions, or remove it and run `cocoon lock`",
-			wantJA: "%s を読めません（is a directory）。権限を直すか、これを消して `cocoon lock` を実行してください",
+			class: clihelpers.ErrFailure,
+			wantEN: "%s is a directory, not a file. So cocoon cannot read it as the lock file. Remove or rename it. " +
+				"Then run `cocoon lock`.",
+			wantJA: "%s はファイルでなく、ディレクトリです。そのため、cocoon はこれをロックファイルとして読めません。消すか、名前を変えてください。" +
+				"その後 `cocoon lock` を実行してください。",
 		},
 		{
 			name: "newer_cocoon", make: func(t *testing.T, path string) { t.Helper(); write(t, path, "lock_version = 3\n", 0o600) },
@@ -860,6 +901,16 @@ func TestLock_StopsOnMountOverlap(t *testing.T) {
 			extra: "\n[volumes]\ndata = \"/home/${USERNAME}/workspace/dev\"\n",
 			want:  "volumes.data: /home/dev/workspace/dev is also mounted by workspace.dir. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
 		},
+		{
+			name:  "home_files-in-cocoon-dir",
+			extra: "\n[home_files]\nfiles = [\".cocoon/certs\"]\n\n[certificates]\nenable = true\n",
+			want:  "home_files.files.0: " + "~/.cocoon/certs is inside ~/.cocoon, where cocoon keeps its own files on the host (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs): `cocoon gen` would put a file among them. Choose a file outside ~/.cocoon, or use [[mounts]] to put a host file at that place in the container",
+		},
+		{
+			name:  "home_files-in-cocoon-dir-case",
+			extra: "\n[home_files]\nfiles = [\".Cocoon/certs\"]\n\n[certificates]\nenable = true\n",
+			want:  "home_files.files.0: " + "~/.Cocoon/certs differs from ~/.cocoon or a path inside it only in letter case: on a host whose file system ignores case (the macOS default) it is that path, where cocoon keeps its own files (your plugins in ~/.cocoon/plugins, the certificates of [certificates] in ~/.cocoon/certs), and `cocoon gen` would put a file there. Choose a file outside ~/.cocoon (another letter case does not take it outside), or use [[mounts]] to put a host file at that place in the container",
+		},
 	}
 	for _, args := range [][]string{nil, {"--check"}} {
 		for _, tc := range cases {
@@ -1218,25 +1269,33 @@ func TestLock_ChecksumSourceToNoneDropsChecksumsWithoutNetwork(t *testing.T) {
 
 // TestLock_DotCocoonConfigLocksBesideIt pins that a config in <proj>/.cocoon/
 // reads the project plugin layer at <proj>/.cocoon/plugins and writes / checks
-// cocoon.lock beside the config (<proj>/.cocoon/cocoon.lock), not in <proj>.
-//
-//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+// cocoon.lock beside the config (<proj>/.cocoon/cocoon.lock), not in <proj>,
+// from <proj>, from inside .cocoon/ and from .COCOON where the file system
+// says it is .cocoon.
 func TestLock_DotCocoonConfigLocksBesideIt(t *testing.T) {
-	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
-	require.NoError(t, os.Rename(filepath.Join(proj, "workspace.toml"), filepath.Join(proj, ".cocoon", "workspace.toml")))
-	swapFetcher(t, demoFetcher())
+	for _, cwd := range []string{".", ".cocoon", ".COCOON"} {
+		t.Run(cwd, func(t *testing.T) {
+			proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
+			require.NoError(t, os.Rename(filepath.Join(proj, "workspace.toml"), filepath.Join(proj, ".cocoon", "workspace.toml")))
+			fsxtest.LinkOtherCase(t, proj, ".cocoon", ".COCOON")
+			t.Chdir(filepath.Join(proj, cwd))
+			swapFetcher(t, demoFetcher())
 
-	out, err := runLockCmd(t)
-	require.NoError(t, err, "out=%s", out)
-	l, err := lockfile.Load(filepath.Join(proj, ".cocoon", config.DefaultLockFileName))
-	require.NoError(t, err)
-	_, ok := l.Find("demo")
-	require.True(t, ok)
-	_, rootErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
-	require.True(t, os.IsNotExist(rootErr), "cocoon.lock must not be written in the project root")
+			lockPath := filepath.Join(proj, ".cocoon", config.DefaultLockFileName)
+			out, err := runLockCmd(t)
+			require.NoError(t, err, "out=%s", out)
+			require.Contains(t, out, lockPath)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			_, ok := l.Find("demo")
+			require.True(t, ok)
+			_, rootErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
+			require.True(t, os.IsNotExist(rootErr), "cocoon.lock must not be written in the project root")
 
-	out, err = runLockCmd(t, "--check")
-	require.NoError(t, err, "out=%s", out)
+			out, err = runLockCmd(t, "--check")
+			require.NoError(t, err, "out=%s", out)
+		})
+	}
 }
 
 // TestLock_StopsOnTwoConfigs pins that lock stops with ErrTwoConfigs (exit 1)

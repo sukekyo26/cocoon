@@ -6,6 +6,271 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-21
+
+### Added
+
+- New `ast-grep` plugin ([ast-grep/ast-grep](https://github.com/ast-grep/ast-grep)), a
+  structural code search, lint and rewrite tool. It installs only `ast-grep`, not
+  the short name `sg`.
+- Add `cocoon gen --check`. It compares `.devcontainer/` with what `cocoon gen` writes,
+  without writing anything, and exits 2 listing each file that differs. Run it in CI to
+  catch a hand-edited file or a forgotten `cocoon gen`.
+
+### Changed
+
+- Change the base image lists to put `debian`, the default, first: the base image
+  picker of `cocoon init` now opens with the cursor on the top row, and the
+  `--image` help, the image errors and the image comment `cocoon init` writes
+  list `debian` first too.
+- Change the bun, fnm, mise, proto and starship plugins to add each rc line only
+  when the rc file does not have it yet, so a line that a `[[container.skel]]`
+  dotfile already has is no longer added twice. They use the new `cocoon_rc_add`,
+  which `cocoon gen` defines in each install script that calls it, so your own
+  plugins can call it too (see the plugins guide).
+- Change `[lockfile].name` to take only a name that ends in `.lock`, in any letter case
+  (`"deps.lock"`, `"Deps.LOCK"`). A name such as `"Cocoon.toml"`, `"WORKSPACE.toml"` or
+  `"ws.code-workspace"` used to pass, and `cocoon lock` wrote the lock over your config file
+  (where the file system ignores case, the macOS default) or over the `.code-workspace` that
+  `cocoon gen workspace` writes. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`,
+  `cocoon lock` and `cocoon lock --check` now stop on a name that does not end in `.lock`
+  (`"deps.lck"`, `"lockfile"`, `"cocoon.lock.bak"`), on every host. Change it to a name that
+  ends in `.lock`, then rename your lock file to it or run `cocoon lock` again.
+
+### Fixed
+
+- Fix `cocoon init` showing no options in the shell alias bundle picker, and
+  leaving the last options of the apt category and plugin pickers out of view.
+- Fix the prompts of `cocoon init` and `cocoon plugin scaffold` losing their title
+  line when the prompt is just taller than the terminal, as the plugin picker is on
+  an 80x24 terminal. Fix the multi-select pickers of `cocoon init` also breaking a
+  long option onto the next line, which pushed the cursor row out of view: a long
+  option now ends with `…` at the edge of the terminal, and `/` still matches its
+  whole text. A very small terminal can still hide a prompt's title or options.
+- Fix the description of the `cocoon init` base image picker naming only `golang`
+  and `rust` as images that disable the matching plugin: picking `node` disables
+  the `node` plugin too.
+- Fix `cocoon gen`, `cocoon lock`, `cocoon init`, `cocoon self-update` and other
+  commands exiting with code 1 instead of 2 on a usage error: an unknown flag, a
+  flag without its value or with a value of the wrong type, the wrong number of
+  arguments, or an unknown subcommand. Every command now exits with 2 on these, as
+  `cocoon plugin` already did.
+- Fix `cocoon init` exiting with code 2 when you cancel a prompt (Ctrl-C). It
+  now exits with 130, as `cocoon plugin scaffold` does, and both say so in your
+  language.
+- Fix the error for the wrong number of arguments being in English whatever the
+  language, and calling an extra argument an unknown command (`cocoon lock x` said
+  `unknown command "x" for "cocoon lock"`). It now says, in English or Japanese, that
+  the command takes no arguments and which are extra, how many arguments it takes with
+  its usage line, or, for `cocoon`, `cocoon gen` and `cocoon plugin`, that the subcommand
+  is unknown and where to list them.
+- Fix the error for a flag being pflag's English whatever the language, down to Go's
+  own text (`cocoon lock --check=maybe` said `invalid argument "maybe" for "--check"
+  flag: strconv.ParseBool: parsing "maybe": invalid syntax`). It now says, in English or
+  Japanese, which flag is unknown (and, for `-check`, that one dash takes one-letter
+  flags and a long flag takes two), that a flag needs a value, that a flag takes true or
+  false, or that the flag is not written as one. The exit code stays 2.
+- Fix `cocoon help` with an unknown topic (`cocoon help nope`, `cocoon help gen nope`),
+  `cocoon <command> help` followed by anything (`cocoon gen help nope`), and
+  `cocoon completion` with an unknown shell (`cocoon completion nope`) printing the help of
+  another command and exiting 0. They now say, in English or Japanese, which name is
+  unknown or extra, and exit 2. `cocoon help <command>`, `cocoon <command> help`,
+  `cocoon completion` and `--help` still print the help; `cocoon completion --help` now
+  lists `cocoon completion [flags]` and `help` too.
+- Fix `cocoon completion bash help` (and `zsh`, `fish`, `powershell`) ending with an
+  error. It now prints the help, as `cocoon lock help` does.
+- Fix `cocoon completion bash --help` (and `zsh`, `fish`, `powershell`) printing its
+  description and the `--no-descriptions` flag in English when the language is Japanese.
+- Fix `--help` and `--version` hiding a misspelt command or an extra argument:
+  `cocoon gne --help` printed the help of `cocoon`, `cocoon gen x --help` that of
+  `cocoon gen`, and `cocoon --version x` the version, all exiting 0. They now print
+  the error they print without `--help` or `--version` (`cocoon gne`, `cocoon gen x`)
+  and exit 2, as `cocoon help gne` does. A command given fewer arguments than it
+  takes still prints its help (`cocoon plugin pin go --help`).
+- Fix `cocoon gen` stopping with a raw rename, mkdir or read error, at times after
+  writing part of `.devcontainer/`, when a directory is where it writes a file (a
+  generated file, or `.devcontainer/.gitignore` with password sudo) or when
+  `.devcontainer` or the `--output` directory is not a directory. It now writes
+  nothing, names the path and says to remove it and run `cocoon gen`, with the same
+  message as `cocoon gen --check`.
+- Fix `cocoon gen workspace`, `cocoon plugin scaffold`, `cocoon init`, and `cocoon gen` for
+  `~/.cocoon/certs`, stopping with a raw rename, mkdir, lstat or read error, at times after
+  writing some files, when a directory is where they write a file or a file is where they
+  make a directory. They now write nothing, name the path and say to remove it and run the
+  command again. When your user cannot write to or enter the directory where `cocoon gen`
+  makes `~/.cocoon/certs`, it now writes nothing either, names that directory and says to
+  let your user write to and enter it, with `sudo chown` if root owns it, instead of a raw
+  `mkdir … permission denied` error after writing `.devcontainer/`. `cocoon init` no longer
+  ends with exit code 0 without saving the sudo password you typed when
+  `.devcontainer/.env.local` is a directory. `cocoon gen --check`
+  still does not look at the host's `[home_files]` paths or `~/.cocoon/certs`.
+- Fix cocoon commands stopping with a raw error (`layered open …`, `fsx: create temp …`,
+  `getwd: no such file or directory`), or telling you to fix permissions, when a path they
+  read or write is a symbolic link loop, a symbolic link through a file, a broken symbolic
+  link, a file in place of a directory, a directory your user cannot enter or read, a path
+  longer than the file system allows, or on a read-only file system. They now name the
+  path that is wrong (the link, the directory or the file), say what it is and what cocoon
+  could not read or write there, and say how to fix it. When the current directory has
+  been removed, they say so.
+- Fix `cocoon gen` writing `.devcontainer/`, then telling you to remove a directory that
+  `[home_files]` lists, such as `~/.ssh`, with `rm -rf`, and stopping with a raw
+  `lstat … not a directory` error after writing `.devcontainer/` when something other than
+  a directory is on the way to an entry (a file `~/.gitconfig` for `.gitconfig/x`), or
+  with a raw `mkdir`, `open` or `lstat … permission denied` error when your user cannot
+  write to or enter a directory on the way (a `~/.config` that root owns, for
+  `.config/gh/hosts.yml`). It now stops before writing `.devcontainer/` and names the
+  entry, as `home_files.files.0`. It writes nothing at all. For a directory, it says
+  that an entry is a single file and that `[[mounts]]` shares a directory, and to delete it with `rmdir` only when it is an
+  empty directory Docker made. For something on the way, it names it, says what it is (a
+  file, a broken symbolic link, a symbolic link loop or a symbolic link through a file)
+  and how to fix it, or to change the entry. For a directory your user cannot write to or
+  cannot enter, it names it, says which, and says to let your user write to it or enter it
+  (with `sudo chown` if root owns it), or to change the entry. `cocoon gen --check` still
+  does not look at the host's `[home_files]` paths.
+- Fix `cocoon init`, `cocoon gen`, `cocoon lock` and the `cocoon plugin` commands saying
+  to fix the permissions of `.cocoon` when `.cocoon` is a file, not a directory. They now
+  name it, say that it is not a directory, and say to remove or rename it.
+- Fix `cocoon gen` writing `.devcontainer/` and a `[home_files]` file, then stopping
+  with a raw `lstat … not a directory` error, when one `[home_files]` entry is under
+  another (`files = [".foo", ".foo/bar"]`). `cocoon gen`, `cocoon gen --check`,
+  `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` now stop before
+  writing anything and name both entries. They also stop on a `[[mounts]]` target, a
+  `[volumes]` value or the workspace under a `[home_files]` entry, which
+  `docker compose up` could not mount. This stops `files = [".foo", ".foo/bar"]` also
+  where the host's `~/.foo` is a symbolic link to a directory, which `cocoon gen` used
+  to accept: list only `.foo`, or share the directory with `[[mounts]]`. An entry that
+  differs from another only in letter case (`.foo` and `.FOO`, `.FOO/bar` and `.foo/BAR`),
+  or that is under another in other letter case (`.foo` and `.FOO/bar`), stops too, on
+  every host: where the file system ignores case (the macOS default), they are one file,
+  or one is inside the other.
+- Fix `cocoon gen` telling you to remove `~/.cocoon/certs`, the directory of your
+  certificates, when `[certificates]` is enabled and `[home_files]` lists `.cocoon/certs`;
+  when that directory did not exist yet, it said so only after writing `.devcontainer/`
+  and the directory. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`,
+  `cocoon lock` and `cocoon lock --check` now stop before writing anything on a
+  `[home_files]` entry inside `~/.cocoon`, where cocoon keeps your plugins and
+  certificates, with or without `[certificates]`. This also stops entries such as
+  `.cocoon/certs/x`, `.cocoon/plugins/foo` and `.cocoon/.shellrc`, which `cocoon gen` used
+  to accept by creating an empty file there: remove them from `[home_files]`, and to
+  share `~/.cocoon/.shellrc` with the container, use `[[mounts]]`. An entry that differs
+  only in letter case (`.Cocoon/certs`, `.COCOON`) stops too, on every host: where the
+  file system ignores case (the macOS default), it is `~/.cocoon` or inside it.
+- Fix `cocoon gen` writing `.devcontainer/` inside `.cocoon/` when run from
+  `<root>/.cocoon` entered in other letter case (`cd .COCOON`) on a host whose file
+  system ignores case (the macOS default). It took `.COCOON` for the project root, so it
+  also named the Compose project `cocoon` and did not read the plugins in
+  `<root>/.cocoon/plugins/`. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`,
+  `cocoon lock`, `cocoon lock --check`, `cocoon init` and the `cocoon plugin` commands
+  now work there as they do from `.cocoon`, wherever the two spellings name one
+  directory (such as through a symbolic link on Linux). The search for the config file
+  also stops at your home directory reached in other letter case.
+- Fix the search for the config file not stopping at your home directory when `HOME`
+  ends in `/` (`HOME=/home/dev/`, also `//` or `/./`): run below it, `cocoon gen` read a
+  `cocoon.toml` or `workspace.toml` above your home directory and wrote `.devcontainer/`
+  beside it. `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock`,
+  `cocoon lock --check` and the `cocoon plugin` commands now stop at your home directory,
+  as they do without the `/`.
+- Fix `cocoon gen`, `cocoon gen --check`, `cocoon lock` and `cocoon lock --check` saying
+  `INFO: plugin <id> overridden by project` (or `user`) for a plugin that replaces nothing:
+  one of your own whose id no lower layer has, or one `[plugins].enable` does not list. They
+  now say it only when an enabled plugin replaces one of the same id below it: a built-in
+  plugin, or, for a project plugin, a user plugin. The note that a user plugin can make
+  `cocoon.lock` differ by machine no longer calls a plugin of your own an override either,
+  and no longer names a plugin `[plugins].enable` does not list.
+- Fix `cocoon gen` accepting mounts that stop the image build or the container start, or
+  that sit among the image snapshots. `cocoon gen`, `cocoon gen --check`,
+  `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` now stop before writing
+  anything on a `[[mounts]]` target, a `[home_files]` entry or the workspace inside
+  `~/.image-sync`; on any mount inside a file in the container (the shell's rc file, the
+  `~/.bashrc`, `~/.profile` and `~/.bash_logout` that `/etc/skel` gives every home, and
+  `/var/run/docker.sock`); on a `[volumes]` value at a file `/etc/skel` gives other than
+  the shell's rc file; and on a plugin's volume or the workspace at the rc file or a file
+  `/etc/skel` gives. `cocoon gen` and `cocoon gen --check`, which read the
+  `[[container.skel]]` sources, stop the same way at a `[[container.skel]]` target that is
+  a file and at a file a `[[container.skel]]` directory puts: on a mount inside it, and on
+  a `[volumes]` value or a plugin's volume at it. A `[[mounts]]` target or a
+  `[home_files]` entry at the rc file or a file `/etc/skel` gives still passes, as its
+  host file takes the place of the image's. The five commands also stop on a bind that
+  hides a `[[container.skel]]` file, which only `cocoon gen` and `cocoon gen --check`
+  stopped on, and the error for a `[volumes]` value at the shell's rc file now says that
+  the image build stops, not the container start. A `[[container.skel]]` target inside the
+  rc file or a file `/etc/skel` gives, or at or inside `~/.image-sync`, stops them too.
+  `cocoon gen` and `cocoon gen --check` also stop on a directory source whose target is
+  such a file or another entry's file, on a target inside another entry's file, and on a
+  file source whose target is `~/.local`, `~/.cocoon` or a directory another entry's
+  source puts: the image would not build. A directory at `~/.local` or `~/.cocoon`, and a
+  file at the rc file or a file `/etc/skel` gives, still pass.
+- Fix `cocoon gen` writing `~/.cocoon/certs`, `[home_files]` files and part of
+  `.devcontainer/` before it stops, when your user cannot write to `.devcontainer`, the
+  `--output` directory, the home directory or a `.devcontainer/plugins` directory it
+  removes an old install script from, cannot read `.devcontainer/plugins`, or
+  `.devcontainer/.gitignore` cannot be read or is a symbolic link through a file. It now
+  checks before writing anything and writes nothing. `cocoon gen` and `cocoon init` also
+  stop, instead of waiting forever or replacing it, when `.devcontainer/.gitignore` or a
+  `.cocoon/skel` file that `cocoon init` writes is not a regular file (a named pipe, a
+  device, or a symbolic link to one), and `cocoon init`, when you choose password
+  sudo, stops naming `.devcontainer/.env.local` instead of saying it already exists and
+  going on when it is a symbolic link through a file. When the `--output` path is the one
+  that is wrong, the error says to pass another path to `--output` instead of telling you
+  to remove it.
+- Fix `cocoon gen` saying nothing, or that the file is missing or empty, when
+  `.devcontainer/.env.local`, from which the image build reads the sudo password with
+  password sudo, is a directory, a named pipe or another file that is not a regular file,
+  a symbolic link loop, a broken symbolic link, a symbolic link through a file or a file
+  your user cannot read. It now warns that the build cannot use it, naming the path and
+  how to fix it, and still exits 0.
+- Fix `cocoon init` and `cocoon lock` stopping with a raw error
+  (`write …/cocoon.toml: open …: permission denied`) or without saying which file, when
+  they cannot write `cocoon.toml`, a `.cocoon/skel` file or `cocoon.lock`. They now say
+  which file and how to fix it.
+- Fix cocoon commands passing over a wrong `cocoon.toml` or `workspace.toml` (also in
+  `.cocoon/`): a directory, a broken symbolic link, a named pipe or a file your user
+  cannot read, in the project or in a directory above it that the search for the config
+  file reaches. Depending on the command and on what was wrong, cocoon said that no config
+  file or no project plugin was found, waited forever for a named pipe, went on without
+  the project's plugins or without reading the wrong file, or used another config file it
+  found and exited 0; `cocoon init` said that a named pipe or a file your user cannot read
+  already exists and to use `--force` to overwrite it; and `cocoon init` and
+  `cocoon plugin scaffold` wrote their files anyway, `cocoon init` even at the other end
+  of a broken symbolic link. Every command that looks for the config file now names the
+  wrong place, says what it is and how to fix it, and exits 1 without writing anything,
+  and `cocoon init` does the same for the places in the project.
+- Fix cocoon commands waiting forever when `cocoon.lock`, or a `plugin.toml` or install
+  script in `.cocoon/plugins` or `~/.cocoon/plugins`, is a named pipe. They now name it,
+  say that it is not a regular file, and exit 1; `cocoon plugin list` shows that plugin as
+  one it cannot load, as it does for a `plugin.toml` your user cannot read.
+- Fix `--workspace` taking paths that are not a config file your user can read: a
+  directory or a file your user cannot read exited with code 1; nothing there, a broken
+  symbolic link or a path through a file stopped with a raw `stat` error; a named pipe
+  nothing writes to waited forever; and a pipe or a process substitution
+  (`--workspace <(…)`, or `--workspace /dev/stdin` fed by a pipe) was read as the config
+  file. `--workspace` now takes only a regular file your user can read
+  (a `/dev/stdin` fed from a file is still read); for anything else it exits 2,
+  names the path, says what it is and says to pass another path.
+- Fix `cocoon gen` passing a `[[container.skel]]` `source` that the image build cannot
+  copy as your system sees it: one that does not exist, is a broken symbolic link or a
+  symbolic link loop, goes through a symbolic link that the image build follows elsewhere
+  than your system does (one that is absolute, climbs above the build context or has `..`
+  after a name, as the image build reads the build context as `/`), or that your user
+  cannot read, also a file or directory inside it. The image build stopped on these,
+  copied another file than the one your system sees, or copied a file your user cannot
+  read as an empty file. `cocoon gen` and `cocoon gen --check` also stopped with a raw
+  `lstat` error when a mount sat inside a `source` directory your user cannot enter. Both
+  now stop before writing anything, name the entry (`container.skel.0.source`) and the
+  path, and say how to fix it. With `cocoon gen --output`, the `source` is read from the
+  output directory, the build context, as the image build reads it.
+- Fix `cocoon gen` passing a `~/.cocoon/certs` your user cannot read or enter: the image
+  build stopped when it cannot be entered, and left out your certificates without a word
+  when it cannot be read. It now stops before writing anything and says how to fix it.
+- Fix `cocoon gen` passing a `[home_files]` file that is a broken symbolic link, a
+  symbolic link loop or a symbolic link through a file, which stopped `docker compose up`
+  with `bind source path does not exist`. It now stops before writing anything and names
+  the entry. A symbolic link that leads to a file or a directory still passes, also one
+  your user cannot follow.
+- Fix `cocoon init` writing `.cocoon/skel/npmrc` and then stopping when it cannot write
+  `cocoon.toml` (the project directory is read-only, or `--force` meets a read-only
+  `cocoon.toml`). It now checks `cocoon.toml` first and writes nothing.
+
 ## [0.21.1] - 2026-12-18
 
 ### Removed
@@ -1975,7 +2240,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...HEAD
+[0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0
 [0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5

@@ -3,10 +3,13 @@ package initcli
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -35,6 +38,22 @@ func TestPluginsMultiSelect_BuildsForEveryExcludeID(t *testing.T) {
 				t.Fatal("pluginsMultiSelect returned nil")
 			}
 		})
+	}
+}
+
+// An aborted prompt (Ctrl-C / Esc) is a cancellation (exit code 130), as in
+// cocoon plugin scaffold; any other prompt error is a failure.
+func TestFormErr(t *testing.T) {
+	t.Parallel()
+	if err := formErr(nil); err != nil {
+		t.Errorf("formErr(nil) = %v, want nil", err)
+	}
+	aborted := formErr(huh.ErrUserAborted)
+	if !errors.Is(aborted, clihelpers.ErrCanceled) || errors.Is(aborted, clihelpers.ErrUsage) {
+		t.Errorf("formErr(ErrUserAborted) = %v, want ErrCanceled and not ErrUsage", aborted)
+	}
+	if other := formErr(errors.New("tty gone")); !errors.Is(other, clihelpers.ErrFailure) {
+		t.Errorf("formErr(other) = %v, want ErrFailure", other)
 	}
 }
 
@@ -208,6 +227,39 @@ func TestPromptIdentityAndImage_ImageDefaultsToDebian(t *testing.T) {
 	}
 	if !ans.ImageSet {
 		t.Error("ImageSet must be true after the orchestrator runs the image prompt")
+	}
+}
+
+// TestPromptIdentityAndImage_ImagePickerStartsOnFirstRow pins that the image
+// picker opens with the cursor on its first row: huh puts the cursor on the
+// preset value, so the default image must be the first option.
+//
+//nolint:paralleltest // mutates the package-level runSingleFieldForm seam
+func TestPromptIdentityAndImage_ImagePickerStartsOnFirstRow(t *testing.T) {
+	var view string
+	withFakePrompt(t, func(f huh.Field) error {
+		if view == "" {
+			view = ansi.Strip(f.View())
+		}
+		return nil
+	})
+
+	ans := fullyPopulatedAnswers()
+	ans.ImageSet = false
+	ans.Image = ""
+
+	if err := promptIdentityAndImage(&ans, i18n.New(i18n.LangEN)); err != nil {
+		t.Fatalf("promptIdentityAndImage: %v", err)
+	}
+	var rows []string
+	for line := range strings.SplitSeq(view, "\n") {
+		row := strings.TrimSpace(strings.TrimPrefix(line, "┃"))
+		if slices.Contains(config.SupportedImages, strings.TrimPrefix(row, "> ")) {
+			rows = append(rows, row)
+		}
+	}
+	if want := "> " + defaultImage; len(rows) == 0 || rows[0] != want {
+		t.Fatalf("option rows = %q, want the first to be %q\n%s", rows, want, view)
 	}
 }
 

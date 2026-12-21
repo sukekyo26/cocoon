@@ -15,12 +15,13 @@
 ## プラグインとは
 
 プラグインは Dockerfile ジェネレータが取り込む自己完結したインストーラ。
-必須は `plugin.toml` 1 ファイルだけで、追加で 2 つのシェルスクリプトを
-持てる:
+プラグインを説明し、インストール方式（method）を 1 つ以上宣言する
+`plugin.toml` と、シェルスクリプトを持つ:
 
-- `install.<name>.sh` は `docker build` 中に実行される。`[install].requires_root`
-  に応じて root または非特権ユーザーで動く。
-- `install_user.sh` は **常に非特権ユーザー** として `install.<name>.sh` の後に
+- `install.<name>.sh` は `plugin.toml` が宣言する method ごとに 1 つ必須で、
+  `docker build` 中に実行される（選ばれた 1 つの method だけ）。
+  `[install].requires_root` に応じて root または非特権ユーザーで動く。
+- `install_user.sh`（任意）は **常に非特権ユーザー** として `install.<name>.sh` の後に
   実行される。root インストールとユーザー設定を分離する必要がある
   特殊ケースのためだけに存在する（後述の「`install.<name>.sh` と `install_user.sh` の使い分け」を参照）。
 
@@ -91,7 +92,7 @@ plugins/<id>/
 ## method 名のカテゴリ規約
 
 `[install.methods.<name>]` と対応する `install.<name>.sh` の `<name>`
-は、catalog 全体で **同じ 4 カテゴリ語彙** に揃える。plugin 固有の名前
+は、catalog 全体で **下の表のカテゴリの語彙** に揃える。plugin 固有の名前
 （例: `gh-cli`、`bun-sh`）は設定ファイルの `[plugins.methods]` を
 読むユーザーに毎回 plugin.toml を見せる手間を強いる。
 
@@ -102,11 +103,11 @@ plugins/<id>/
 | `apt`       | apt repository 登録 or .deb 直 install (docker-cli, github-cli, google-chrome) |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
-**catalog の plugin は必ずこの 4 つから選ぶ。** `~/.cocoon/plugins/<id>/`
-や `<workspace>/.cocoon/plugins/<id>/` のカスタムプラグインは、上記 4
+**catalog の plugin は必ずこの表のカテゴリから選ぶ。** `~/.cocoon/plugins/<id>/`
+や `<workspace>/.cocoon/plugins/<id>/` のカスタムプラグインは、上記の
 語彙に当てはまらない真に新しいインストール経路の場合に限り、validator
 の文字種制約 (`^[a-z][a-z0-9_-]*$`) を満たす他の名前も技術的には使える
-— ただしオーバーレイでも 4 語彙を優先することを強く推奨。それ以外は
+— ただしオーバーレイでもこの語彙を優先することを強く推奨。それ以外は
 レビューで指摘する対象。
 
 `[install].volumes` のみを宣言したプラグイン（install hook も env も
@@ -133,7 +134,7 @@ install snippet が出ないだけ。
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | `/home/${USERNAME}/<名前>` 形式のユーザー所有パス。`<名前>` は `A-Z a-z 0-9 . _ -` の 1 段で、`.` 以外の文字を含む（先頭の `.` を除いた名前が Docker の volume の名前にもなるので `+` も不可）。各エントリは `mkdir -p` + `chown` され、永続化のため docker named volume として宣言される。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、プラグインのツールを置くボリュームは `refresh_volumes` にも書く |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | イメージが変わった後の最初のコンテナ起動で、イメージのファイルをボリュームへ写す `volumes` の項 (`~/.local` は常に写す)。利用者がボリュームに足したファイルは残り、何も消さない。イメージが持つファイルは上書きする。ツールそのものを置くボリューム (bun の `~/.bun`) を挙げる。コンテナの中でツールが自分で更新するボリューム (rust の `~/.rustup`) や、利用者が入れるパッケージを置くボリューム (node の `~/.npm-global`) は、上書きすると 2 つの版のファイルが混ざるので挙げない。各項は `volumes` にもあり（よって `volumes` の決まりに従い）、`.image-sync` でないこと。root で走る install がこれらのボリュームの中に作ったものは、ビルドの時にユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちる |
 | `[install]`  | `default_method`  | string             | —     | ✓ | 設定ファイルの `[plugins.methods]` で指定が無いときに採用される method 名。`[install.methods]` のキー名と一致する必要がある。`[install.methods]` 必須化のためこのフィールドも必須 (method 1 つだけのプラグインも 1 エントリ宣言する) |
-| `[install.methods.<name>]` | `description` | string | — | ✓ | `cocoon init` の method ピッカーに表示される一行説明。`<name>` は `^[a-z][a-z0-9_-]*$` に一致し、対応する `install.<name>.sh` がディスクに存在しなければならない。**少なくとも 1 エントリ必須** — legacy `install.sh` は廃止。`<name>` は上記の 4 カテゴリ語彙から選ぶ |
+| `[install.methods.<name>]` | `description` | string | — | ✓ | `cocoon init` の method ピッカーに表示される一行説明。`<name>` は `^[a-z][a-z0-9_-]*$` に一致し、対応する `install.<name>.sh` がディスクに存在しなければならない。**少なくとも 1 エントリ必須** — legacy `install.sh` は廃止。`<name>` は上記のカテゴリ語彙から選ぶ |
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | ユーザーが上書き可能なサブコンポーネント版を宣言する。`<key>` は `^[a-z][a-z0-9_]*$`；`env` は install スクリプトに渡る変数名（`^[A-Z_][A-Z0-9_]*$`、予約 env 名や `build_args` と衝突不可）；`default` は `[plugins.options].<id>` で key が未指定のときに使われる値。詳細は「サブコンポーネントバージョン」節を参照 |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | true なら install スクリプトが `$PIN` を受け取りバージョン固定できる（後述の「バージョン対応プラグイン」を参照） |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | 整合性検証方式: `"checksum"`（install スクリプトが `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` を検証）または `"pgp"`（スクリプトが同梱署名鍵で in-script 検証し、workspace 側 checksum を取らない）。`version_capable = true` のときのみ意味を持つ |
@@ -204,7 +205,7 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 | 状況 | 選択 |
 |---|---|
 | `requires_root = false`、rc 編集なし | `install.<name>.sh` のみ |
-| `requires_root = false`、rc 編集あり（`PATH` は除く。`[install].path` に書く） | `install.<name>.sh` のみ — 中で `$RC_FILE` に書く |
+| `requires_root = false`、rc 編集あり（`PATH` は除く。`[install].path` に書く） | `install.<name>.sh` のみ — 中で `cocoon_rc_add` で `$RC_FILE` に行を足す |
 | `requires_root = true`、`apt-get` / `/usr/local/bin` のみ | `install.<name>.sh` のみ |
 | `requires_root = true`、rc 編集 / `~/.config/<tool>` 書込 / `<tool> init` | `install.<name>.sh` **と** `install_user.sh` |
 
@@ -212,13 +213,13 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 
 | プラグイン | `install.<name>.sh` の役割 | `install_user.sh` の役割 |
 |---|---|---|
-| starship（実在）              | `/usr/local/bin/starship` を root で配置                          | `$RC_FILE` に `eval "$(starship init …)"` を user で追記 |
+| starship（実在）              | `/usr/local/bin/starship` を root で配置                          | `$RC_FILE` に `eval "$(starship init …)"` を `cocoon_rc_add` で user で足す |
 | fzf（仮想例）                 | `apt-get install fzf` (root)                                       | `git clone https://github.com/junegunn/fzf.git ~/.fzf && ~/.fzf/install --bash` (user) |
 | oh-my-zsh（仮想例）           | `apt-get install zsh` (root)                                       | 上流インストーラを実行して `~/.oh-my-zsh` を user で展開 |
-| miniconda（仮想例）           | `/opt/conda` を root で展開                                       | `conda init bash` で `$RC_FILE` に複数行のブロックを user で追記 |
+| miniconda（仮想例）           | `/opt/conda` を root で展開                                       | `conda init bash` で `$RC_FILE` に複数行のブロックを user で追記（ツール自身が書く行は `cocoon_rc_add` を通らない） |
 
 rc 編集も user 所有 config の書き込みも要らないなら `install_user.sh`
-は不要。実際、現行 catalog で使っているのは starship 1 個だけ。
+は不要で、catalog のプラグインの多くは持たない。
 
 ## 複数インストール方式（`[install.methods]`）
 
@@ -318,6 +319,36 @@ build-arg 経由の値) に加えて、次の値が渡される:
 
 ホスト側での評価は一切行われない — bash はビルド環境内で本体を実行し、
 その環境変数は上記 2 ソースから組み立てられる。
+
+### rc ファイルに行を足す
+
+`$RC_FILE` に行を足すときは、`>>` でなく `cocoon_rc_add` を使う:
+
+```bash
+if [ "$RC_SYNTAX" = "fish" ]; then
+  cocoon_rc_add "mytool init fish | source"
+else
+  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
+fi
+```
+
+`cocoon_rc_add LINE` は、`$RC_FILE` に前後の空白を除いて `LINE` と同じ行が
+無いときだけ、`LINE` を足す。`if`・`case`・関数の中に字下げされた同じ行も、
+既にあるとみなす。そのため、`[[container.skel]]` の dotfiles やツール自身の
+インストーラーが書いた行は 2 回入らない。コメントにした行（`# eval …`）は
+同じ行とみなさない。`LINE` は渡したとおりに書き、ファイルの末尾に改行が
+無ければ先に改行を足し、ファイルが無ければ作る。
+
+1 回の呼び出しに 1 行を、引用符で囲んだ 1 つの引数で渡す。行ごとに判定する
+ので、何行にもわたる設定（`if …; then …; fi`）は 1 行に書く。引数が 1 つで
+ない呼び出しと、改行を含む行・空白だけの行は、理由を出して 1 を返す。
+`set -e` のスクリプト（`cocoon plugin scaffold` の雛形はそう）では、それで
+ビルドが止まる。
+
+`cocoon gen` は、この関数を（コメントでない行で）呼ぶ install スクリプトの頭に
+定義を書き足す。`.devcontainer/plugins/<id>/` でも `plugin_scripts = "inline"`
+でも同じなので、どの層のプラグインからも呼べる。cocoon の外で走らせた
+スクリプトには、この関数は無い。
 
 ## バージョン対応プラグイン（`version_capable = true`）
 
@@ -490,14 +521,13 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   も設定すること。
 - **`proto`** — `installer` メソッド。upstream installer に任せる
   最小構成だが `$PIN` で版指定はする。
-- **`starship`** — `binary` メソッド、かつ catalog 内で唯一
-  `install_user.sh` を持つ。root → user 境界の見本として両ファイルを併読する。
+- **`starship`** — `binary` メソッドで、`install_user.sh` も持つ。
+  root → user 境界の見本として両ファイルを併読する。
 - **`lazygit`** — `binary` メソッド、`[install.env]` 無し。
   versioned プラグインの最小構成。
-- **`copilot-cli`** — 2 メソッド (`installer` + `binary`) を持つ唯一の
-  catalog プラグイン。`install.installer.sh` / `install.binary.sh` を
-  併読すると、multi-method 専用の `$COCOON_INSTALL_METHOD` fail-fast
-  パターンが見られる。
+- **`copilot-cli`** — 2 メソッド (`installer` + `binary`) を持つ。
+  `install.installer.sh` / `install.binary.sh` を併読すると、multi-method 専用の
+  `$COCOON_INSTALL_METHOD` fail-fast パターンが見られる。
 - **`android-sdk`** — `archive` メソッド。ZIP を取得した上で同じ RUN 内で
   追加のインストーラ (`sdkmanager`) を走らせる例。`[install.extra_versions]`
   の参考にもなる: `commandline-tools` の `pin` とは独立に platform /

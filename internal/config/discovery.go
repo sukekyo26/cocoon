@@ -3,10 +3,11 @@ package config
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
@@ -49,42 +50,21 @@ func CheckSingleConfig(dir string) (string, error) {
 	return dot, nil
 }
 
-// unreadableError is a stat failure other than "not found" on a path
-// discovery probes, rendered with the directory whose permissions to fix.
-type unreadableError struct {
-	path string
-	err  error
-}
-
-func (e *unreadableError) Error() string { return e.Localize(i18n.English()) }
-func (e *unreadableError) Localize(c *i18n.Catalog) string {
-	return c.Msg("err_config_path_unreadable", e.path, e.err, filepath.Dir(e.path))
-}
-func (e *unreadableError) Unwrap() error { return e.err }
-
-// statProbe is os.Stat for a path discovery probes: an absent entry is
-// fs.ErrNotExist as is, any other failure an *unreadableError naming the
-// path once (the inner *fs.PathError is unwrapped).
-func statProbe(p string) (fs.FileInfo, error) {
-	info, err := os.Stat(p)
-	if err == nil || errors.Is(err, fs.ErrNotExist) {
-		return info, err //nolint:wrapcheck // fs.ErrNotExist is the documented "absent" signal.
-	}
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
-		err = pe.Err
-	}
-	return nil, &unreadableError{path: p, err: err}
-}
-
+// firstCandidate returns the first of rels under dir that holds a config
+// file. Every place is checked, so a wrong one stops discovery even when an
+// earlier place holds a good config file.
 func firstCandidate(dir string, rels ...string) (string, error) {
+	found := ""
 	for _, rel := range rels {
 		p, err := candidateAt(dir, rel)
-		if err != nil || p != "" {
-			return p, err
+		if err != nil {
+			return "", err
+		}
+		if found == "" {
+			found = p
 		}
 	}
-	return "", nil
+	return found, nil
 }
 
 // Discover returns the absolute path to the closest config file reachable
@@ -101,31 +81,38 @@ func firstCandidate(dir string, rels ...string) (string, error) {
 //  4. <dir>/.cocoon/workspace.toml
 //
 // A directory holding one of 1-2 and one of 3-4 is an ErrTwoConfigs error
-// (CheckSingleConfig). A directory named .cocoon is skipped whole (no
-// candidates, no .git marker), so from inside <root>/.cocoon the walk reaches
-// <root> and sees the same files. ProjectRoot maps a config file found under
-// .cocoon/ to that same <root>.
+// (CheckSingleConfig). A directory that is its parent's .cocoon (isDotCocoonDir)
+// is skipped whole (no candidates, no .git marker), so from inside
+// <root>/.cocoon the walk reaches <root> and sees the same files. ProjectRoot
+// maps a config file found under .cocoon/ to that same <root>.
 //
 // Walking stops at the first of:
 //
 //   - a directory containing a .git directory or file (worktrees);
-//   - $HOME (so cocoon never wanders into shared parents above the user);
+//   - $HOME, also written with a trailing "/" ("/home/dev/") or reached in
+//     other letter case (sameDirOtherCase), so cocoon never wanders into
+//     shared parents above the user;
 //   - the filesystem root.
 //
 // When nothing is found, Discover returns "" with a nil error so callers
 // can decide how to respond (typically: ask the user to run `cocoon init`).
-// A non-nil error is returned only for filesystem-level failures — an
-// os.Stat that fails for a reason other than the entry being absent (a
-// permission or I/O error while probing a candidate path or a .git marker).
+// A non-nil error is returned for a place of 1-4 in a walked directory that
+// holds something other than a regular file your user can read (candidateAt),
+// even when another place holds a good config file, and for a .git marker
+// that cannot be probed.
 func Discover(cwd string) (string, error) {
 	abs, err := filepath.Abs(cwd)
 	if err != nil {
 		return "", fmt.Errorf("resolve cwd: %w", err)
 	}
 	home, _ := os.UserHomeDir() //nolint:errcheck // empty home just disables the boundary; not fatal
+	if home != "" {
+		// probeDir compares it with the walk's Abs form: "/home/dev/" must match "/home/dev".
+		home = filepath.Clean(home)
+	}
 
 	for dir := abs; ; {
-		if filepath.Base(dir) != dotCocoonDir {
+		if !isDotCocoonDir(dir) {
 			path, stop, err := probeDir(dir, home)
 			if err != nil || path != "" || stop {
 				return path, err
@@ -150,50 +137,75 @@ func probeDir(dir, home string) (path string, stop bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	return "", marker || (home != "" && dir == home), nil
+	return "", marker || (home != "" && (dir == home || sameDirOtherCase(dir, home))), nil
 }
 
 // ProjectRoot returns the project root for the config file at cfgPath: the
-// parent of its directory when that directory is named .cocoon, else its
-// directory. gen, gen workspace, lock and the plugin commands all derive the
-// root from here; cocoon.lock alone stays beside the config file.
+// parent of its directory when that directory is its parent's .cocoon
+// (isDotCocoonDir), else its directory. gen, gen workspace, lock and the
+// plugin commands all derive the root from here; cocoon.lock alone stays
+// beside the config file.
 func ProjectRoot(cfgPath string) string {
 	dir := filepath.Dir(cfgPath)
-	if filepath.Base(dir) == dotCocoonDir {
+	if isDotCocoonDir(dir) {
 		return filepath.Dir(dir)
 	}
 	return dir
 }
 
-// candidateAt returns the absolute path joining dir and rel when the entry
-// exists and is a regular file, and "" when it is absent or a directory. A
-// stat error other than fs.ErrNotExist (a permission or I/O failure) is
-// returned so Discover surfaces it instead of silently skipping the directory.
+// isDotCocoonDir reports whether dir is its parent's .cocoon: named so, or
+// the same directory spelled in other letter case.
+func isDotCocoonDir(dir string) bool {
+	return filepath.Base(dir) == dotCocoonDir ||
+		sameDirOtherCase(dir, filepath.Join(filepath.Dir(dir), dotCocoonDir))
+}
+
+// sameDirOtherCase reports whether a and b differ only in letter case and name
+// one directory, as on a file system that ignores case (the macOS default),
+// where the shell keeps the spelling typed in $PWD and os.Getwd returns it. A
+// failed stat answers false, the comparison as written: where os.Getwd
+// returned such a spelling, both stats succeed.
+func sameDirOtherCase(a, b string) bool {
+	if a == b || !strings.EqualFold(a, b) {
+		return false
+	}
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
+}
+
+// candidateAt returns the absolute path joining dir and rel when a regular
+// file your user can read is there, and "" when nothing is. Anything else (a
+// directory, a broken link, a loop, a named pipe, a file your user cannot
+// read) is a *fsx.PathError naming it, so discovery stops there instead of
+// passing it over.
 func candidateAt(dir, rel string) (string, error) {
 	p := filepath.Join(dir, rel)
-	info, err := statProbe(p)
+	err := fsx.Check(p, fsx.Target{Want: fsx.WantFile, There: fsx.ThereRead, Missing: fsx.MissingSkip})
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", nil
-		}
-		return "", err
+		return "", fsx.Describe(err, fsx.Description{Role: fsx.RoleConfig, Entry: false, Command: "", NoRerun: false})
 	}
-	if info.IsDir() {
-		return "", nil
+	if _, err := os.Stat(p); err != nil {
+		return "", nil //nolint:nilerr // Check passed: nothing is there.
 	}
 	return p, nil
 }
 
 // hasGitMarker reports whether dir contains a .git entry (directory or file —
-// git worktrees use a regular file as the marker). A stat error other than
-// fs.ErrNotExist is returned rather than masked as "no marker".
+// git worktrees use a regular file as the marker). Nothing there and a broken
+// link are no marker; any other stat error is returned rather than masked as
+// "no marker".
 func hasGitMarker(dir string) (bool, error) {
 	p := filepath.Join(dir, ".git")
-	if _, err := statProbe(p); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return false, nil
-		}
-		return false, err
+	_, err := os.Stat(p)
+	switch {
+	case err == nil:
+		return true, nil
+	case fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink):
+		return false, nil
 	}
-	return true, nil
+	return false, fsx.Classify(p, fsx.OpRead, err)
 }

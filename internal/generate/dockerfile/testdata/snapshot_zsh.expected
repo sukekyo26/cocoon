@@ -176,8 +176,8 @@ ENV COCOON_WORKSPACE="/home/testuser/workspace"
 ENV COCOON_BIND_PATHS="/home/testuser/workspace"
 
 # Ensure the active login shell's rc file exists before any later RUN
-# (plugin install scripts, cert env exports, completion init) appends to it
-# via >> "$RC_FILE". It sits directly in $HOME, outside every volume.
+# (plugin install scripts, cert env exports, completion init) adds lines to
+# it. It sits directly in $HOME, outside every volume.
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell rc setup, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
     if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell rc setup, not 'testuser'. Build with ./.devcontainer/manage.sh build, which passes USERNAME as a build argument." >&2; exit 1; fi && \

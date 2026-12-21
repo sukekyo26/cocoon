@@ -55,7 +55,7 @@ func promptIdentityAndImage(ans *initAnswers, cat *i18n.Catalog) error {
 	}
 	if !ans.ImageSet {
 		if ans.Image == "" {
-			ans.Image = "debian"
+			ans.Image = defaultImage
 		}
 		if err := runSingleFieldForm(imageSelect(cat, &ans.Image)); err != nil {
 			return err
@@ -238,13 +238,18 @@ func promptPluginsWithRetry(cat *i18n.Catalog, plugins map[string]*plugin.Plugin
 // can replace it with a no-op (or counter) and exercise the surrounding
 // prompt flow's branching logic without a real TTY.
 var runSingleFieldForm = func(field huh.Field) error {
-	if err := huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMapWithoutPrevHelp()).Run(); err != nil {
-		if errors.Is(err, huh.ErrUserAborted) {
-			return clihelpers.UsageErr("err_initprompts_aborted")
-		}
-		return clihelpers.FailureWrap(err, "err_initprompts_prompt")
+	return formErr(clihelpers.FitToTerminal(huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMapWithoutPrevHelp())).Run())
+}
+
+// formErr classifies the error of a prompt form's Run.
+func formErr(err error) error {
+	if err == nil {
+		return nil
 	}
-	return nil
+	if errors.Is(err, huh.ErrUserAborted) {
+		return clihelpers.CanceledErr()
+	}
+	return clihelpers.FailureWrap(err, "err_initprompts_prompt")
 }
 
 // keyMapWithoutPrevHelp strips the Shift+Tab "back" help text from every

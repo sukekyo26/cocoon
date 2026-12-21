@@ -6,6 +6,250 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-21
+
+### 追加
+
+- 新しい `ast-grep` プラグイン（[ast-grep/ast-grep](https://github.com/ast-grep/ast-grep)）。
+  コードを構文で検索・lint・書き換えする道具。入れるのは `ast-grep` だけで、短縮名の `sg` は
+  入れない。
+- `cocoon gen --check` を追加。何も書かずに `.devcontainer/` を `cocoon gen` の書く内容と比べ、
+  違えば違うファイルを並べて終了コード 2 で終わる。手で直したファイルや `cocoon gen` のし忘れに
+  CI で気付ける。
+
+### 変更
+
+- ベースイメージの一覧で、既定の `debian` を先頭に並べるよう変更。`cocoon init` の
+  ベースイメージの選択はカーソルが一番上の行から始まり、`--image` のヘルプ、image の誤りの文、
+  `cocoon init` が書く image のコメントも `debian` から並ぶ。
+- bun・fnm・mise・proto・starship プラグインが rc に行を足すのを、その行がまだ無いときだけに
+  するよう変更。`[[container.skel]]` の dotfiles に既にある行が 2 回入らなくなる。新しい
+  `cocoon_rc_add` を使い、`cocoon gen` がこれを呼ぶ install スクリプトに定義を書き足すので、
+  自作プラグインからも呼べる（プラグインのガイドを参照）。
+- `[lockfile].name` を、`.lock` で終わる名前（大文字・小文字は問わない。`"deps.lock"`・
+  `"Deps.LOCK"`）だけにするよう変更。今まで `"Cocoon.toml"`・`"WORKSPACE.toml"`・
+  `"ws.code-workspace"` のような名前も通り、`cocoon lock` が lock で設定ファイル（大文字と小文字を
+  区別しないファイルシステム、macOS の既定で）や `cocoon gen workspace` の書く `.code-workspace` を
+  置き換えていた。`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
+  `cocoon lock --check` は、`.lock` で終わらない名前（`"deps.lck"`・`"lockfile"`・
+  `"cocoon.lock.bak"`）で、どのホストでも止まる。`.lock` で終わる名前に変え、lock ファイルの
+  名前もそれに変えるか、`cocoon lock` をやり直す。
+
+### 修正
+
+- `cocoon init` のシェルエイリアスバンドルの選択で、候補が 1 つも表示されなかったのを
+  修正。apt カテゴリとプラグインの選択でも、末尾の候補が表示されなかった。
+- `cocoon init` と `cocoon plugin scaffold` の問いが端末より少しだけ高いとき（80×24 の
+  端末でのプラグインの選択など）、題の行が表示されなかったのを修正。`cocoon init` の
+  複数選択でも、長い候補が次の行に折り返し、カーソルの行が画面の外に出ていた。長い候補は
+  端末の端で `…` で終わり、`/` の絞り込みは候補の全文に当たる。ごく小さな端末では、今も
+  問いの題や候補が隠れることがある。
+- `cocoon init` のベースイメージの選択の説明文が、対応するプラグインを無効にするイメージを
+  `golang` と `rust` だけと言っていたのを修正。`node` を選んでも `node` プラグインが
+  無効になる。
+- `cocoon gen`・`cocoon lock`・`cocoon init`・`cocoon self-update` などが、打ち方の誤り
+  （知らないフラグ、値の無いフラグや型の違う値、引数の数の誤り、知らないサブコマンド）で、
+  終了コード 2 でなく 1 で終わっていたのを修正。`cocoon plugin` と同じく、どのコマンドも 2 で
+  終わる。
+- `cocoon init` の問いを中断（Ctrl-C）すると、終了コード 2 で終わっていたのを修正。
+  `cocoon plugin scaffold` と同じく 130 で終わり、どちらも中断したことを利用者の言語で出す。
+- 引数の数の誤りの文が、言語によらず英語で出て、余った引数を知らないコマンドと言っていたのを
+  修正（`cocoon lock x` が `unknown command "x" for "cocoon lock"` と出ていた）。英語か日本語で、
+  引数を取らないことと余った引数、要る引数の数と使い方の行、または `cocoon`・`cocoon gen`・
+  `cocoon plugin` では、知らないサブコマンドであることと一覧の見方を言う。
+- フラグの誤りの文が、言語によらず pflag の英語で、Go の内部の文まで出ていたのを修正
+  （`cocoon lock --check=maybe` が `invalid argument "maybe" for "--check" flag:
+  strconv.ParseBool: parsing "maybe": invalid syntax` と出ていた）。英語か日本語で、知らない
+  フラグの名前（`-check` には、- 1 本の後ろは 1 文字ずつのフラグで、長い名前は -- 2 本と
+  添える）、値が要ること、true か false を取ること、またはフラグの形になっていないことを言う。
+  終了コードは今までどおり 2。
+- `cocoon help` に知らない話題を付けたとき（`cocoon help nope`・`cocoon help gen nope`）、
+  `cocoon <コマンド> help` の後に何かを付けたとき（`cocoon gen help nope`）、`cocoon completion`
+  に知らないシェルを付けたとき（`cocoon completion nope`）に、別のコマンドのヘルプを出して
+  終了コード 0 で終わっていたのを修正。英語か日本語で、どの名前が知らないか余っているかを言い、
+  2 で終わる。`cocoon help <コマンド>`・`cocoon <コマンド> help`・`cocoon completion`・`--help`
+  は今までどおりヘルプを出す。`cocoon completion --help` には `cocoon completion [flags]` と
+  `help` の行が加わる。
+- `cocoon completion bash help`（`zsh`・`fish`・`powershell` も）が誤りで止まっていたのを
+  修正。`cocoon lock help` と同じくヘルプを出す。
+- 言語が日本語のとき、`cocoon completion bash --help`（`zsh`・`fish`・`powershell` も）の
+  説明と `--no-descriptions` フラグの説明が英語のままだったのを修正。
+- `--help` と `--version` が、打ち間違えたコマンド名や余分な引数を見逃していたのを修正。
+  `cocoon gne --help` は `cocoon` の、`cocoon gen x --help` は `cocoon gen` のヘルプを、
+  `cocoon --version x` は版を出し、どれも終了コード 0 で終わっていた。`--help`・`--version`
+  を付けないとき（`cocoon gne`・`cocoon gen x`）と同じ誤りを出し、`cocoon help gne` と
+  同じく終了コード 2 で終わる。引数が足りないだけなら、今までどおりヘルプを出す
+  （`cocoon plugin pin go --help`）。
+- `cocoon gen` が、ファイルを書く所（生成するファイルや、sudo password のときの
+  `.devcontainer/.gitignore`）にディレクトリがあるときや、`.devcontainer` や `--output` の先が
+  ディレクトリでないときに、rename・mkdir・read の生の誤りで、ときに `.devcontainer/` の一部を
+  書いた後で止まっていたのを修正。何も書かずに、そのパスを挙げ、消してから `cocoon gen` を
+  実行するよう言って止まる。文は `cocoon gen --check` と同じ。
+- `cocoon gen workspace`・`cocoon plugin scaffold`・`cocoon init` と、`cocoon gen` の
+  `~/.cocoon/certs` の準備が、ファイルを書く所にディレクトリが、ディレクトリを
+  作る所にファイルがあるときに、rename・mkdir・lstat・read の生の誤りで、ときに一部のファイルを
+  書いた後で止まっていたのを修正。何も書かずに、そのパスを挙げ、消してからそのコマンドを実行する
+  よう言って止まる。`cocoon gen` が `~/.cocoon/certs` を作るディレクトリにあなたのユーザーが
+  書き込めない・中に入れないときも、`.devcontainer/` を書いた後の生の `mkdir … permission denied`
+  の誤りでなく、何も書かずに、そのディレクトリを挙げ、ユーザーが書き込めて中に入れるようにする
+  （root の持ち物なら `sudo chown`）よう言って止まる。`.devcontainer/.env.local` がディレクトリの
+  とき、`cocoon init` が入力した sudo パスワードを保存せずに終了コード 0 で終わることも
+  無くなった。`cocoon gen --check` は
+  今までどおりホストの `[home_files]` のパスと `~/.cocoon/certs` を見ない。
+- cocoon のコマンドが読み書きするパスが、輪になったシンボリックリンク、ファイルを通るシンボリックリンク、
+  壊れたシンボリックリンク、ディレクトリの所にあるファイル、あなたのユーザーが入れない・読めない
+  ディレクトリ、ファイルシステムが許すより長いパス、読み取り専用のファイルシステムのとき、生の誤り
+  （`layered open …`・`fsx: create temp …`・`getwd: no such file or directory`）で止まったり、
+  権限を直せと言ったりしていたのを修正。どのパスがどうなっているか（リンク・ディレクトリ・ファイル）、
+  そのため cocoon が何を読めない・書けないか、どう直すかを言う。今のディレクトリが消えたときは、
+  そう言う。
+- `cocoon gen` が、`.devcontainer/` を書いた後で、`[home_files]` に書いた `~/.ssh` のような
+  ディレクトリを `rm -rf` で消せと言っていたのと、項の途中にディレクトリでない物があると
+  （`.gitconfig/x` に対してファイルの `~/.gitconfig`）`.devcontainer/` を書いた後で生の
+  `lstat … not a directory` の誤りで、項の途中のディレクトリにあなたのユーザーが書き込めない・
+  中に入れないと（`.config/gh/hosts.yml` に対して root の持ち物の `~/.config`）生の `mkdir`・
+  `open`・`lstat … permission denied` の誤りで止まっていたのを修正。`.devcontainer/` を書く前に
+  止まり、`home_files.files.0` のように項を挙げる。何も書かない。ディレクトリなら、項は 1 つのファイルで、ディレクトリの共有には `[[mounts]]` を
+  使うことと、Docker が作った空のディレクトリのときだけ `rmdir` で消すことを言う。途中の物
+  なら、それを挙げ、何なのか（ファイル・壊れたシンボリックリンク・輪になったシンボリックリンク・
+  ファイルを通るシンボリックリンク）と直し方を言うか、項を直すよう言う。書き込めない・入れない
+  ディレクトリなら、それを挙げ、どちらかを言い、ユーザーが書けるか入れるようにする（root の
+  持ち物なら `sudo chown`）か、項を直すよう言う。`cocoon gen --check` は今までどおり
+  ホストの `[home_files]` のパスを見ない。
+- `.cocoon` がディレクトリでなくファイルのとき、`cocoon init`・`cocoon gen`・`cocoon lock`・
+  `cocoon plugin` の各コマンドが `.cocoon` の権限を直すよう言っていたのを修正。`.cocoon` が
+  ディレクトリでないことを言い、消すか名前を変えるよう言う。
+- `[home_files]` の項が別の項の下にあると（`files = [".foo", ".foo/bar"]`）、`cocoon gen`
+  が `.devcontainer/` と `[home_files]` のファイルを書いた後で、生の
+  `lstat … not a directory` の誤りで止まっていたのを修正。`cocoon gen`・
+  `cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check`
+  は、何も書く前に両方の項を言って止まる。`docker compose up` がマウントできない、
+  `[home_files]` の項の下の `[[mounts]]` の target・`[volumes]` の値・作業ディレクトリも
+  同じ。ホストの `~/.foo` がディレクトリへの symlink で、今まで `cocoon gen` が通っていた
+  `files = [".foo", ".foo/bar"]` も止まる。`.foo` だけを書くか、ディレクトリを
+  `[[mounts]]` で共有する。大文字・小文字だけが違う項（`.foo` と `.FOO`、`.FOO/bar` と
+  `.foo/BAR`）や、大文字・小文字を変えると別の項の下になる項（`.foo` と `.FOO/bar`）も、
+  大文字と小文字を区別しないファイルシステム（macOS の既定）では 1 つのファイルか、一方がも
+  う一方の中になるので、どのホストでも止まる。
+- `[certificates]` を有効にして `[home_files]` に `.cocoon/certs` を書くと、`cocoon gen` が
+  証明書のディレクトリ `~/.cocoon/certs` を消せと言っていたのを修正。そのディレクトリが
+  まだ無いときは、`.devcontainer/` とそのディレクトリを書いた後で言っていた。`cocoon gen`・
+  `cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` は、
+  `[certificates]` の有無によらず、cocoon が自作プラグインと証明書を置く `~/.cocoon` の中の
+  `[home_files]` の項で、何も書く前に止まる。今まで `cocoon gen` がそこに空のファイルを
+  作って通していた `.cocoon/certs/x`・`.cocoon/plugins/foo`・`.cocoon/.shellrc` なども止まる
+  ので、`[home_files]` から消す。`~/.cocoon/.shellrc` をコンテナと共有するなら `[[mounts]]`
+  を使う。大文字・小文字だけが違う項（`.Cocoon/certs`、`.COCOON`）も、大文字と小文字を
+  区別しないファイルシステム（macOS の既定）では `~/.cocoon` かその中になるので、どの
+  ホストでも止まる。
+- 大文字と小文字を区別しないファイルシステム（macOS の既定）のホストで、`<root>/.cocoon` に
+  別の綴り（`cd .COCOON`）で入って `cocoon gen` を走らせると、`.devcontainer/` を
+  `.cocoon/` の中に書いていたのを修正。`.COCOON` を根とみなしたので、Compose の
+  プロジェクト名も `cocoon` になり、`<root>/.cocoon/plugins/` のプラグインも読まなかった。
+  `cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
+  `cocoon lock --check`・`cocoon init`・`cocoon plugin` の各コマンドは、そこでも
+  `.cocoon` からと同じに動く。2 つの綴りが同じディレクトリを指すとき（Linux の
+  シンボリックリンクなど）はどれも同じ。設定ファイルの探索は、別の綴りで辿った
+  ホームディレクトリでも止まる。
+- `HOME` が `/` で終わる（`HOME=/home/dev/`。`//`・`/./` も）と、設定ファイルの探索が
+  ホームディレクトリで止まらなかったのを修正。その下で走らせた `cocoon gen` は、ホーム
+  ディレクトリより上の `cocoon.toml` か `workspace.toml` を読み、その隣に `.devcontainer/` を
+  書いていた。`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
+  `cocoon lock --check`・`cocoon plugin` の各コマンドは、`/` が無いときと同じくホーム
+  ディレクトリで止まる。
+- `cocoon gen`・`cocoon gen --check`・`cocoon lock`・`cocoon lock --check` が、何も置き換えて
+  いないプラグイン（下の層に同じ id の無い自作プラグインや、`[plugins].enable` に無いプラグイン）
+  にも「情報: プラグイン <id> は project によって上書きされます」（user も）と出していたのを修正。
+  有効なプラグインが、下の層（組み込み、project のプラグインなら user も）にある同じ id の
+  プラグインを置き換えるときだけ出す。user のプラグインで `cocoon.lock` がマシンごとに変わり
+  うることを知らせる文も、自作プラグインを上書きと呼ばなくなり、`[plugins].enable` に無い
+  プラグインの名を挙げなくなった。
+- `cocoon gen` が、イメージの build かコンテナの起動を止めるマウントや、イメージの写しの
+  置き場の中のマウントを通していたのを修正。`~/.image-sync` の中の `[[mounts]]` の target・
+  `[home_files]` の項・作業ディレクトリ、コンテナの中のファイル（シェルの rc ファイル、
+  `/etc/skel` がどのホームにも置く `~/.bashrc`・`~/.profile`・`~/.bash_logout`、
+  `/var/run/docker.sock`）の中のマウント、rc ファイルでない `/etc/skel` が置くファイルの
+  場所の `[volumes]` の値、rc ファイルや `/etc/skel` が置くファイルの場所のプラグインの
+  volume・作業ディレクトリで、`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・
+  `cocoon lock`・`cocoon lock --check` が何も書く前に止まる。`[[container.skel]]` の source
+  を読む `cocoon gen` と `cocoon gen --check` は、ファイルの `[[container.skel]]` の target
+  と、`[[container.skel]]` のディレクトリが置くファイルでも同じく、その中のマウントと、その
+  場所の `[volumes]` の値・プラグインの volume で止まる。rc ファイルや `/etc/skel` が
+  置くファイルの場所の `[[mounts]]` の target・`[home_files]` の項は、ホストのファイルが
+  イメージのファイルの代わりになるので今までどおり通る。5 つのコマンドは、
+  `[[container.skel]]` のファイルを隠すバインドでも止まる（今までは `cocoon gen` と
+  `cocoon gen --check` だけ）。シェルの rc ファイルの場所の `[volumes]` の値の誤りは、
+  コンテナの起動でなくイメージの build が止まると言うようになった。rc ファイルや `/etc/skel`
+  が置くファイルの中と、`~/.image-sync` とその中の `[[container.skel]]` の target でも
+  止まる。`cocoon gen` と `cocoon gen --check` は、target がそのファイルかほかの項の
+  ファイルのときのディレクトリの source、ほかの項のファイルの中の target、target が
+  `~/.local`・`~/.cocoon`・ほかの項の source が置くディレクトリのときのファイルの source
+  でも止まる。イメージの build が止まるため。`~/.local`・`~/.cocoon` のディレクトリと、rc
+  ファイルや `/etc/skel` が置くファイルの場所のファイルは今までどおり通る。
+- `.devcontainer`・`--output` のディレクトリ・ホームディレクトリ・古い install スクリプトを
+  消す `.devcontainer/plugins` のディレクトリにあなたのユーザーが書けないとき、
+  `.devcontainer/plugins` を読めないとき、`.devcontainer/.gitignore` を読めないかファイルを
+  通るシンボリックリンクのとき、`cocoon gen` が `~/.cocoon/certs`・`[home_files]` のファイル・
+  `.devcontainer/` の一部を書いてから止まっていたのを修正。何かを書く前に確かめ、何も書かずに
+  止まる。`.devcontainer/.gitignore` や `cocoon init` が書く `.cocoon/skel` のファイルが通常の
+  ファイルでない（名前付きパイプ・デバイス、またはそれへのシンボリックリンク）ときも、
+  `cocoon gen`・`cocoon init` は待ち続けたり置き換えたりせずに止まる。password sudo を
+  選んだ `cocoon init` は、`.devcontainer/.env.local` がファイルを通るシンボリックリンクの
+  とき、「already exists」と言って進まずに、それを挙げて止まる。`--output` のパスそのものが
+  誤りのときは、消せと言わず、`--output` に別のパスを渡すよう言う。
+- password sudo で、イメージの build が sudo のパスワードを読む `.devcontainer/.env.local` が、
+  ディレクトリ・名前付きパイプなどの通常のファイルでない物・輪になったシンボリックリンク・
+  壊れたシンボリックリンク・ファイルを通るシンボリックリンク・あなたのユーザーが読めない
+  ファイルのとき、`cocoon gen` が何も言わないか、無いか空だと言っていたのを修正。build が
+  それを使えないことを、パスと直し方とともに警告で言う。終了コードは 0 のまま。
+- `cocoon init`・`cocoon lock` が `cocoon.toml`・`.cocoon/skel` のファイル・`cocoon.lock` を
+  書けないとき、生の誤り（`write …/cocoon.toml: open …: permission denied`）で、またはどの
+  ファイルかを言わずに止まっていたのを修正。どのファイルか、どう直すかを言う。
+- cocoon のコマンドが、誤った `cocoon.toml`・`workspace.toml`（`.cocoon/` の中も）を飛ばし
+  ていたのを修正。誤りとは、プロジェクトか、設定ファイルの探索が届く上のディレクトリにある、
+  ディレクトリ・壊れたシンボリックリンク・名前付きパイプ・あなたのユーザーが読めないファイ
+  ル。コマンドと誤りの形によって、設定ファイルやプロジェクトのプラグインが無いと言う、名前
+  付きパイプで待ち続ける、プロジェクトのプラグインなしで、または誤ったファイルを読まずに進
+  む、見つけたほかの設定ファイルを使って終了コード 0 で終わる、のどれかになり、
+  `cocoon init` は名前付きパイプやあなたのユーザーが読めないファイルを、すでにあるので
+  `--force` で上書きするよう言い、`cocoon init` と `cocoon plugin scaffold` はそれでもファ
+  イルを書いていた（`cocoon init` は壊れたシンボリックリンクの先にも）。設定ファイルを探す
+  コマンドはどれも、誤った置き場を挙げ、何がどうなっているかと直し方を言い、何も書かずに終
+  了コード 1 で止まる。`cocoon init` も、プロジェクトの置き場について同じようにする。
+- `cocoon.lock`、`.cocoon/plugins`・`~/.cocoon/plugins` の `plugin.toml`・install スクリプ
+  トが名前付きパイプのとき、cocoon のコマンドが待ち続けていたのを修正。それを挙げ、通常の
+  ファイルでないと言い、終了コード 1 で止まる。`cocoon plugin list` は、あなたのユーザーが
+  読めない `plugin.toml` と同じく、そのプラグインを読み込めない物として出す。
+- `--workspace` が、あなたのユーザーが読める設定ファイルでないパスを受けていたのを修正。ディ
+  レクトリと読めないファイルは終了コード 1 で止まり、何も無いパス・壊れたシンボリックリン
+  ク・ファイルを通るパスは生の `stat` の誤りで止まり、書き手のいない名前付きパイプは待ち続
+  け、パイプとプロセス置換（`--workspace <(…)`、パイプをつないだ `--workspace /dev/stdin`）
+  は設定ファイルとして読んでいた。`--workspace` はあなたのユーザーが読める通常のファイルだ
+  けを受け（ファイルをつないだ `/dev/stdin` は今までどおり読む）、ほかは終了コード 2 で、
+  パスと何がどうなっているかを挙げ、別のパスを渡すよう言う。
+- イメージの build があなたのシステムの見るとおりには写せない `[[container.skel]]` の
+  `source` を `cocoon gen` が通していたのを修正。無い・壊れたシンボリックリンク・輪になっ
+  たシンボリックリンク・イメージの build があなたのシステムと違う所へたどるシンボリックリ
+  ンク（絶対パス、build context の上へ出る、名前の後に `..` がある。イメージの build は
+  build context を `/` として読むため）を通る・あなたのユーザーが読めない（中のファイルや
+  ディレクトリも）`source` で、イメージの build が止まるか、あなたのシステムが見る物とは別
+  のファイルを写すか、読めないファイルを空のファイルとして写していた。`source` のディレク
+  トリにあなたのユーザーが入れず、その中にマウントがあるときは、`cocoon gen` と
+  `cocoon gen --check` が生の `lstat` の誤りで止まっていた。どちらも何かを書く前に止まり、
+  項（`container.skel.0.source`）とパスを挙げて直し方を言う。`cocoon gen --output` では、
+  イメージの build と同じく、`source` を出力先のディレクトリ（build context）から読む。
+- あなたのユーザーが読めない・入れない `~/.cocoon/certs` を `cocoon gen` が通していたのを
+  修正。入れないとイメージの build が止まり、読めないと証明書が何も言わずに入らなかった。
+  何かを書く前に止まり、直し方を言う。
+- 壊れたシンボリックリンク・輪になったシンボリックリンク・ファイルを通るシンボリックリンク
+  の `[home_files]` のファイルを `cocoon gen` が通していたのを修正。`docker compose up` が
+  `bind source path does not exist` で止まっていた。何かを書く前に止まり、項を挙げる。ファ
+  イルやディレクトリへ届くシンボリックリンクは、あなたのユーザーがたどれないものも含めて今
+  までどおり通る。
+- `cocoon init` が、`cocoon.toml` を書けないとき（プロジェクトのディレクトリが書き込めない、
+  `--force` で `cocoon.toml` が読み取り専用）、`.cocoon/skel/npmrc` を書いてから止まってい
+  たのを修正。先に `cocoon.toml` を確かめ、何も書かずに止まる。
+
 ## [0.21.1] - 2026-12-18
 
 ### 削除
@@ -1832,7 +2076,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...HEAD
+[0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0
 [0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5

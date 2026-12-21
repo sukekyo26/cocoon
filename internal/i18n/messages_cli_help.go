@@ -79,20 +79,15 @@ const usageTemplateJA = `使い方:{{if .Runnable}}
 各サブコマンドの詳細は "{{.CommandPath}} [command] --help" で確認できます。{{end}}
 `
 
-// versionTemplateFull keeps cocoon's existing "<version>\n" style, which
-// predates this i18n pass and is shared across en/ja.
-const versionTemplateFull = "{{.Version}}\n"
-
 // messagesEN_cliHelp holds cobra `--help` output for every cocoon
 // subcommand: Short / Long / Example, Flag usages, and the full help /
-// usage / version templates. Keys use a `cmd_<name>_*` /
-// `flag_<cmd>_<flag>_usage` / `help_*` / `usage_*` / `version_*` namespace.
+// usage templates. Keys use a `cmd_<name>_*` /
+// `flag_<cmd>_<flag>_usage` / `help_*` / `usage_*` namespace.
 //
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesEN_cliHelp = map[string]string{
-	"help_template_full":    helpTemplateEN,
-	"usage_template_full":   usageTemplateEN,
-	"version_template_full": versionTemplateFull,
+	"help_template_full":  helpTemplateEN,
+	"usage_template_full": usageTemplateEN,
 
 	"flag_global_help_usage":    "help for %s",
 	"flag_global_version_usage": "version for %s",
@@ -195,6 +190,7 @@ After generation, start the container yourself:
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
+	"flag_gen_check_usage":     "write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)",
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -360,6 +356,72 @@ See each sub-command's help for details on how to use the generated script.
 	"cmd_completion_zsh_short":        "Generate the autocompletion script for zsh",
 	"cmd_completion_fish_short":       "Generate the autocompletion script for fish",
 	"cmd_completion_powershell_short": "Generate the autocompletion script for powershell",
+	"cmd_completion_bash_long": `Generate the autocompletion script for the bash shell.
+
+This script depends on the 'bash-completion' package.
+If it is not installed already, you can install it via your OS's package manager.
+
+To load completions in your current shell session:
+
+	source <(cocoon completion bash)
+
+To load completions for every new session, execute once:
+
+#### Linux:
+
+	cocoon completion bash > /etc/bash_completion.d/cocoon
+
+#### macOS:
+
+	cocoon completion bash > $(brew --prefix)/etc/bash_completion.d/cocoon
+
+You will need to start a new shell for this setup to take effect.
+`,
+	"cmd_completion_zsh_long": `Generate the autocompletion script for the zsh shell.
+
+If shell completion is not already enabled in your environment you will need
+to enable it.  You can execute the following once:
+
+	echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+To load completions in your current shell session:
+
+	source <(cocoon completion zsh)
+
+To load completions for every new session, execute once:
+
+#### Linux:
+
+	cocoon completion zsh > "${fpath[1]}/_cocoon"
+
+#### macOS:
+
+	cocoon completion zsh > $(brew --prefix)/share/zsh/site-functions/_cocoon
+
+You will need to start a new shell for this setup to take effect.
+`,
+	"cmd_completion_fish_long": `Generate the autocompletion script for the fish shell.
+
+To load completions in your current shell session:
+
+	cocoon completion fish | source
+
+To load completions for every new session, execute once:
+
+	cocoon completion fish > ~/.config/fish/completions/cocoon.fish
+
+You will need to start a new shell for this setup to take effect.
+`,
+	"cmd_completion_powershell_long": `Generate the autocompletion script for powershell.
+
+To load completions in your current shell session:
+
+	cocoon completion powershell | Out-String | Invoke-Expression
+
+To load completions for every new session, add the output of the above command
+to your powershell profile.
+`,
+	"flag_completion_no_descriptions_usage": "disable completion descriptions",
 
 	// cobra auto-registered `help` subcommand
 	"cmd_help_subcommand_short": "Help about any command",
@@ -369,9 +431,8 @@ Simply type %s help [path to command] for full details.`,
 
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesJA_cliHelp = map[string]string{
-	"help_template_full":    helpTemplateEN, // structure-only; no literal headers to translate
-	"usage_template_full":   usageTemplateJA,
-	"version_template_full": versionTemplateFull,
+	"help_template_full":  helpTemplateEN, // structure-only; no literal headers to translate
+	"usage_template_full": usageTemplateJA,
 
 	"flag_global_help_usage":    "%s のヘルプを表示",
 	"flag_global_version_usage": "%s のバージョンを表示",
@@ -471,6 +532,7 @@ cocoon lock を走らせてから gen し直してください。
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
+	"flag_gen_check_usage":     "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）",
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",
@@ -634,6 +696,72 @@ cocoon-<os>-<arch> アセットを SHA-256 検証付きでダウンロードし�
 	"cmd_completion_zsh_short":        "zsh 向けの補完スクリプトを生成",
 	"cmd_completion_fish_short":       "fish 向けの補完スクリプトを生成",
 	"cmd_completion_powershell_short": "powershell 向けの補完スクリプトを生成",
+	"cmd_completion_bash_long": `bash 向けの補完スクリプトを生成します。
+
+このスクリプトは 'bash-completion' パッケージを使います。
+まだ入っていなければ、OS のパッケージマネージャーで入れてください。
+
+今のシェルのセッションで補完を読み込むには:
+
+	source <(cocoon completion bash)
+
+新しいセッションでも毎回読み込むには、一度だけ次を実行します:
+
+#### Linux:
+
+	cocoon completion bash > /etc/bash_completion.d/cocoon
+
+#### macOS:
+
+	cocoon completion bash > $(brew --prefix)/etc/bash_completion.d/cocoon
+
+設定を反映するには、新しいシェルを起動してください。
+`,
+	"cmd_completion_zsh_long": `zsh 向けの補完スクリプトを生成します。
+
+シェルの補完がまだ有効になっていなければ、有効にする必要があります。
+一度だけ次を実行します:
+
+	echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+今のシェルのセッションで補完を読み込むには:
+
+	source <(cocoon completion zsh)
+
+新しいセッションでも毎回読み込むには、一度だけ次を実行します:
+
+#### Linux:
+
+	cocoon completion zsh > "${fpath[1]}/_cocoon"
+
+#### macOS:
+
+	cocoon completion zsh > $(brew --prefix)/share/zsh/site-functions/_cocoon
+
+設定を反映するには、新しいシェルを起動してください。
+`,
+	"cmd_completion_fish_long": `fish 向けの補完スクリプトを生成します。
+
+今のシェルのセッションで補完を読み込むには:
+
+	cocoon completion fish | source
+
+新しいセッションでも毎回読み込むには、一度だけ次を実行します:
+
+	cocoon completion fish > ~/.config/fish/completions/cocoon.fish
+
+設定を反映するには、新しいシェルを起動してください。
+`,
+	"cmd_completion_powershell_long": `powershell 向けの補完スクリプトを生成します。
+
+今のシェルのセッションで補完を読み込むには:
+
+	cocoon completion powershell | Out-String | Invoke-Expression
+
+新しいセッションでも毎回読み込むには、上のコマンドの出力を
+powershell のプロファイルに追加してください。
+`,
+	"flag_completion_no_descriptions_usage": "補完候補の説明を出さない",
 
 	// cobra auto-registered `help` subcommand
 	"cmd_help_subcommand_short": "任意のコマンドのヘルプを表示",

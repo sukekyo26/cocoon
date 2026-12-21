@@ -20,6 +20,22 @@ It then ascends to the parent directory and repeats, stopping at a `.git` bounda
 
 A config file in `<dir>/.cocoon/` works exactly like one in `<dir>`: the project root is `<dir>` (where `.devcontainer/` and the `.code-workspace` are written, what is mounted, what the Compose project is named after, and what relative paths in the file are read from), and project plugins live in `<dir>/.cocoon/plugins/`. Only `cocoon.lock` stays beside the config file (`<dir>/.cocoon/cocoon.lock`). When `<dir>` holds a config file both directly and in `.cocoon/`, discovery stops with an error naming both: delete or move one of them (or pass `--workspace`).
 
+In every directory the walk passes, each of these places must hold nothing or a regular file your user can read. A directory, a broken symbolic link, a symbolic link loop, a named pipe or a file your user cannot read at one of them stops the commands that look for the config file, even when another place holds a good one: `cocoon gen`, `cocoon gen workspace` and `cocoon lock` without `--workspace`, and the `cocoon plugin` commands (`cocoon plugin scaffold` only without `--plugins-dir`). The error names the place and says how to fix it, and the command exits with code 1. `cocoon init` checks the four places of the project only (the current directory, or its parent when run in `.cocoon`), and stops on them the same way.
+
+## Commands that check the config
+
+`cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` all read the config file and the enabled plugins, and stop on the same mistakes in them, with any other flags too. This page says "`cocoon gen` and `cocoon lock` refuse it" for all of them.
+
+The checks below also read files on the host, so not every command runs them:
+
+| Check | `cocoon gen` | `cocoon gen --check` | `gen workspace`, `lock`, `lock --check` |
+|---|---|---|---|
+| What a [`[[container.skel]]`](#containerskel) `source` holds, and that it is there, your user can read it and all in it, and a symbolic link at the `source` itself or at a directory on the way to it is relative, with any `..` only at its start, and stays in the build context | yes | yes | no |
+| What is at a [`[home_files]`](#home_files) entry in your home | yes | no | no |
+| Whether your user can read and enter [`[certificates]`](#certificates)' `~/.cocoon/certs` | yes | no | no |
+
+For these checks, the sections below write "`cocoon gen`, which reads the `source`" for `cocoon gen` and `cocoon gen --check`, and "`cocoon gen`" for `cocoon gen` alone, without `--check`.
+
 ## Section index
 
 | Section | Required? | Purpose |
@@ -63,7 +79,7 @@ Generation-wide knobs. All fields optional; defaults apply when omitted.
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `mount_root` | string | `"."` | `"."` mounts the project root; a chain of `".."` segments mounts an ancestor that many levels up (`".."` = parent so sibling repos are visible, `"../.."` = grandparent, …). Only `"."` or a pure `".."` chain is accepted. |
-| `dir` | string | `"workspace"` | In-container workdir parent under `/home/<user>/`. Slashes allowed for nested paths (e.g. `"work/myproject"`). Useful when a tool like AWS SAM expects a specific in-container path. Allowed chars: `[A-Za-z0-9._+-]` per segment; no leading/trailing slash, no empty, `.` or `..` segments. |
+| `dir` | string | `"workspace"` | In-container workdir parent under `/home/<user>/`. Slashes allowed for nested paths (e.g. `"work/myproject"`). Useful when a tool like AWS SAM expects a specific in-container path. Allowed chars: `[A-Za-z0-9._+-]` per segment; no leading/trailing slash, no empty, `.` or `..` segments. The workspace mount follows the place rules of a [`[[mounts]]`](#mounts) `target`: `cocoon gen` and `cocoon lock` refuse a `dir` inside `~/.image-sync`, or at or inside a file in the image (`.bashrc`, `.profile`), as the image would not build. |
 | `devcontainer` | bool | `true` | Emit `.devcontainer/devcontainer.json` for VS Code Reopen-in-Container. |
 | `plugin_scripts` | string | `"files"` | Where `cocoon gen` puts the plugin install scripts. `"files"`: in `.devcontainer/plugins/`, so a diff of the Dockerfile and a diff of the scripts stay apart. `"inline"`: in the Dockerfile, which then builds without `plugins/`. The image is the same either way. |
 
@@ -86,7 +102,7 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 |---|---|---|---|
 | `service_name` | string | `^[a-z][a-z0-9_-]+$` (2 or more characters) | Compose `services:` key and `container_name`, which Compose refuses at one character. Used as `docker compose exec <service_name>`. |
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | Linux user created inside the container. The name of the base image's uid 1000 account (`ubuntu` on ubuntu:24.04, `node` on the node images) works too: that account is replaced. A name the image uses for another id (`root`, `daemon`, `users`) stops the build. |
-| `image` | string | `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
+| `image` | string | `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
 | `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
 | `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. To start another cocoon project from inside, see [below](#starting-another-project-from-inside-the-container). Default `false`. |
 | `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`), numeric GID or `device:<path>` | Supplementary groups the container user joins. Names and GIDs go to Compose `group_add:`. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. `device:<path>` joins the group of a device that `devices` maps, looked up at start-up; see [below](#joining-a-devices-group). |
@@ -223,9 +239,9 @@ The interactive shell therefore lists the dir twice, which is harmless. A plugin
 
 For `golang` and `rust`, `[container.env]` also sets the tool's install root (`GOPATH`, `CARGO_INSTALL_ROOT`) to a dir in the user's home that a named volume keeps. `go install` and `cargo install` then land there from every shell, scripts and `docker exec` included, and survive a rebuild; a script or Makefile that reads `$GOPATH` sees the same dir. Root sees these variables too: an install run as root writes root-owned files there, and the user's next install fails with permission denied once a dir it writes to is root's (for example, a root `go install` before the user's first one makes `~/go/bin` root's). Install these tools as the user; to repair, run `sudo chown -R "$(id -un)": ~/go` (or `~/.cargo`) in the container, or, without `sudo`, `docker exec -u root <container> chown -R <user>: /home/<user>/go` from the host.
 
-npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` refuses `.npmrc` in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
+npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` and `cocoon lock` refuse `.npmrc` when it is in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
 
-The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, why `[container.env]` appends, and what the install root does for root) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags require `--image` to be set, since the fix is image-specific).
+The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, why `[container.env]` appends, and what the install root does for root) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags need `--image` set to `node`, `python`, `golang` or `rust`, the images the fix is for).
 
 | `[container].image` | `[container.shell.env]` entries auto-added | `[container.env]` entries auto-added |
 |---|---|---|
@@ -236,7 +252,7 @@ The interactive prompt previews the exact keys / values before asking, and the g
 
 `ubuntu` and `debian` do not surface the prompt — they have no language runtime to fix up. `rust` sets `CARGO_INSTALL_ROOT` rather than `CARGO_HOME`: rustup updates itself in `$CARGO_HOME/bin`, so `CARGO_HOME` stays the image's `/usr/local/cargo`, with rustup and `cargo build`'s registry cache (not in a volume, so a rebuild empties the cache). Only `cargo install`'s output goes to `~/.cargo`.
 
-> **Inline `env = { ... }` and `[container.shell.env]` cannot coexist.** TOML treats them as conflicting definitions of the same `env` key under `[container.shell]` and the parser will reject the file at `cocoon gen` time (`toml: key env should be a table, not a value`). Once the auto-injected subsection is present, append further env keys *inside* that subsection rather than uncommenting the inline-form hint above. The generated config file carries the same warning in two places (the `[container.shell]` env example block and the auto-comment above the auto-injected subsection) so the constraint stays visible whichever block you edit first.
+> **Inline `env = { ... }` and `[container.shell.env]` cannot coexist.** TOML treats them as conflicting definitions of the same `env` key under `[container.shell]`, so `cocoon gen` and `cocoon lock` refuse the file (`toml: key env should be a table, not a value`). Once the auto-injected subsection is present, append further env keys *inside* that subsection rather than uncommenting the inline-form hint above. The generated config file carries the same warning in two places (the `[container.shell]` env example block and the auto-comment above the auto-injected subsection) so the constraint stays visible whichever block you edit first.
 
 Enabling the matching cocoon plugin (`node` / `go` / `rust`) for the same image is already rejected as a conflict, so the auto-injection only ever pairs with images you are using *without* the cocoon plugin overlay.
 
@@ -365,8 +381,8 @@ it via its `# syntax=` line).
 
 `mode = "password"` is mutually exclusive with `[container.security_opt]
 no_new_privileges = true` (the latter blocks setuid escalation, so the password
-could never be used); `cocoon gen` rejects the combination. To disable sudo
-entirely, use `no_new_privileges` instead — there is no `mode = "none"`. If you
+could never be used); `cocoon gen` and `cocoon lock` refuse the combination. To
+disable sudo entirely, use `no_new_privileges` instead — there is no `mode = "none"`. If you
 later switch away from password mode, delete the now-unused
 `.devcontainer/.gitignore` by hand (cocoon stops regenerating it but does not
 remove it).
@@ -377,10 +393,10 @@ Dotfiles seeded into the new user's home via `/etc/skel`. Repeatable.
 
 | Field | Type | Validation |
 |---|---|---|
-| `source` | string | Project-root-relative; each segment made only of `[A-Za-z0-9._+-]`, with no leading `/` or `-` and no empty, `.` or `..` segment. |
+| `source` | string | Relative to the build context: the project root, or the output directory with `cocoon gen --output`. Each segment made only of `[A-Za-z0-9._+-]`, with no leading `/` or `-` and no empty, `.` or `..` segment. The image build reads the build context as `/`, so a symbolic link at the `source` itself or at a directory on the way to it from the build context must be relative, with any `..` only at its start, and never lead above the build context; otherwise the build follows it elsewhere than your system does. `cocoon gen`, which reads the `source`, stops when it does not exist, your user cannot read it or something in it, or a link there is not such a link. |
 | `target` | string | `/etc/skel`-relative; same rules, and no trailing `/`. |
 
-Both paths go unquoted into the generated Dockerfile `COPY` line, where `$`, wildcards (`*`, `?`) and quotes change what is copied, so `cocoon gen` refuses any character outside that set. To seed a file whose name has one, put it in a directory and name the directory as `source`: the names inside it are not checked.
+Both paths go unquoted into the generated Dockerfile `COPY` line, where `$`, wildcards (`*`, `?`) and quotes change what is copied, so `cocoon gen` and `cocoon lock` refuse any character outside that set. To seed a file whose name has one, put it in a directory and name the directory as `source`: the names inside it are not checked.
 
 ```toml
 [[container.skel]]
@@ -388,7 +404,9 @@ source = ".cocoon/skel/example.bashrc"
 target = ".bashrc"
 ```
 
-A bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or the workspace) at an entry's `target` or one of its parent directories always hides the file, so `cocoon gen` refuses it. So does a bind below a `source` directory over a file that directory holds.
+A bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or the workspace) at an entry's `target` or one of its parent directories always hides the file, so `cocoon gen` and `cocoon lock` refuse it. `cocoon gen`, which reads the `source`, also refuses what a file at the `target` cannot take: a mount inside it, and a [`[volumes]`](#volumes) value or a plugin's volume at it (a volume is a directory). For a file a `source` directory puts, it refuses any mount at or inside it: a bind, a `[volumes]` value or a plugin's volume.
+
+A `target` cannot go where the image would not build. `cocoon gen` and `cocoon lock` refuse one inside the login shell's rc file or a file `/etc/skel` gives every home (`.bashrc/x`, `.profile/x`), and one at or inside `~/.image-sync`. `cocoon gen`, which reads the `source`, also refuses a directory `source` whose `target` is such a file or another entry's file, a `target` inside another entry's file (`.a/b` under a file `.a`), and a file `source` whose `target` is `~/.local`, `~/.cocoon` or a directory another entry's `source` puts (`.sdd/sub` where a directory `.sdd` has `sub/`). A directory at `~/.local` or `~/.cocoon` is fine, as is a file at the rc file or a file `/etc/skel` gives: it takes the place of the image's.
 
 A named volume there (a [`[volumes]`](#volumes) entry, a plugin's volume such as starship's `~/.config`, or `~/.cocoon`) gets the file only on the first start: Docker fills a named volume from the image only while the volume is empty, so a changed file reaches the container only once the volume is removed (`.devcontainer/manage.sh clean volumes`, which deletes its data). `cocoon gen` warns about it. Below `~/.local` and the plugin volumes cocoon refreshes from the image, a rebuild brings the file each time. To have every rebuild bring it, put the `target` outside the volume.
 
@@ -424,14 +442,14 @@ enable = [
 
 Run `cocoon plugin list` to see every available plugin (embedded + user / project overlays).
 
-A few plugins' upstreams expose no machine-readable "latest" (`aws-cli`,
-`android-sdk`, `zig` — see [`cocoon lock`](commands.md#sourceless-plugins));
+A few plugins have no "latest" that cocoon can resolve to a reproducible
+version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
 `cocoon lock` skips these on `latest` (the build then resolves the latest
 non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
 
 > **Migration note.** The old `[plugins.versions]` section was **removed**. A
-> the config file that still has it is rejected at load with a hint to move
+> config file that still has it is rejected at load with a hint to move
 > the pins into the `enable` array. Turn an inline-table pin like
 > `go = { pin = "1.23.4" }` into the enable element `"go=1.23.4"`, move any
 > extra keys (e.g. android-sdk's `api_level`) to `[plugins.options]` and
@@ -548,11 +566,11 @@ each flows into the Dockerfile RUN-prefix `KEY="..."` env pair. See the
 ## `[lockfile]`
 
 Optional. Settings of the lock file, which `cocoon lock` writes and
-`cocoon gen` reads, both alongside the discovered config file.
+`cocoon gen` reads in the directory of the discovered config file.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `name` | string | `cocoon.lock` | Lock file basename. Must be a single filename of `[A-Za-z0-9._-]` — no `/` (so the lock always lands next to the config file), no `.` / `..`, and not `cocoon.toml` or `workspace.toml` (either would overwrite your config). |
+| `name` | string | `cocoon.lock` | Lock file basename. Must be a single filename of `[A-Za-z0-9._-]` that ends in `.lock`, in any letter case (`deps.lock`, `Deps.LOCK`) — no `/` (so the lock always lands next to the config file), and not `.` / `..`. Ending in `.lock` keeps the lock off your config file, the `<name>.code-workspace` file that `cocoon gen workspace` writes, and the `.cocoon` and `.devcontainer` directories, as none of them ends in `.lock`. The answer does not depend on the host, so `Cocoon.toml`, which a file system that ignores case (the macOS default) takes for your config file, is refused on Linux too. |
 | `min_release_age_days` | integer | no limit | How many days ago a version must have been published for `cocoon lock` to take it for `"latest"`: 1 to 365. See [below](#min_release_age_days). |
 
 ```toml
@@ -563,9 +581,11 @@ min_release_age_days = 7
 
 Omit `name` to keep the default `cocoon.lock`. The name is not part of the
 lock's `inputs_hash`, so changing it does not make the lock out of date for
-`cocoon gen` or `cocoon lock --check`. Rename the file along with it: otherwise
-`cocoon gen` finds no lock and builds without it, and `cocoon gen --locked` and
-`cocoon lock --check` stop because the lock is missing.
+`cocoon gen` or `cocoon lock --check`. Rename the file along with it, as every
+command looks only for the file of the new name: otherwise `cocoon gen` finds
+no lock and builds without it, `cocoon gen --locked` and `cocoon lock --check`
+stop because the lock is missing, and `cocoon lock` writes a new lock, choosing
+every `"latest"` version again. cocoon leaves the file of the old name as it is.
 
 ### `min_release_age_days`
 
@@ -578,22 +598,33 @@ taken back within days. With `min_release_age_days = 7`, `cocoon lock` and
 Locked uv 0.13.13 (the latest, 0.13.17, was published on 2026-12-16, less than 7 day(s) ago)
 ```
 
-When no such version is found, or the upstream does not tell when its latest
-version was published (a plugin of your own that does not
-[declare it](plugins.md#versioned-plugins-version_capable--true)):
+`cocoon lock` chooses a version for `"latest"` when the plugin is not in the
+lock yet, when its entry in the lock was locked from a pin (you went from
+`"uv=0.13.17"` back to `"uv"`), and with `--upgrade`. Otherwise it keeps the
+entry without looking at the dates. To choose, it compares the newest version
+published at least the days ago (the aged version), the upstream's latest
+version, and the version in the lock. A version in the lock above the
+upstream's latest (one the upstream took back) counts as none.
 
-- `cocoon lock` stops, and leaves the lock file as it is, for a plugin that is not
-  locked yet, and for one whose entry in the lock is of a pin (you went from
-  `"uv=0.13.17"` back to `"uv"`), also with `--upgrade`. Set a version in
-  `[plugins].enable`.
-- For a version that was locked from `"latest"`, `cocoon lock --upgrade` keeps it
-  and warns. It also keeps it
-  when it is newer than the version it would take. A locked version above the
-  latest one, which the upstream took back, is not kept.
+| Aged version | Version in the lock | `cocoon lock` |
+|---|---|---|
+| is the latest | any | locks the latest |
+| below the latest | newer than the aged version | keeps the locked one and warns |
+| below the latest | none, or not newer than the aged version | locks the aged version |
+| none, or the upstream does not tell when its latest was published | locked from `"latest"` | keeps the locked one and warns |
+| none, or the upstream does not tell when its latest was published | none, or locked from a pin | stops, and leaves the lock file as it is: set a version in `[plugins].enable` |
+
+The upstream does not tell the date for a plugin of your own that does not
+[declare it](plugins.md#versioned-plugins-version_capable--true).
 
 To take a fix before the days have passed, pin it: `"uv=0.13.17"`. A pin is never
-checked. Going back to `"uv"` later does not lock an older version than the pin; it
-stops while no version is old enough, so keep the pin until then.
+checked. When you go back to `"uv"`, the next `cocoon lock` chooses by the table,
+with the pinned version as the one in the lock: it keeps the pin while no newer
+version is old enough, and locks an older one only when the upstream took the pin
+back. It stops while no version at all is old enough, so keep the pin until then.
+Once it keeps or locks a version, the entry counts as locked from `"latest"`: a
+later `cocoon lock` keeps it without looking at the dates, so run
+`cocoon lock --upgrade` to move to a newer version once one is old enough.
 
 The setting is not part of `inputs_hash`, and a version already in the lock stays.
 To choose those again too, delete the lock file and run `cocoon lock`.
@@ -675,7 +706,7 @@ Third-party apt repositories with signed-by GPG keys. The key is fetched from `k
 |---|---|---|
 | `forward` | array | Either Compose short-form strings or long-form tables. Short form covers `[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]` with numeric ranges (`N-M`) and `tcp`/`udp` protocols. Long form uses the keys `target`, `published`, `host_ip`, `protocol`, `mode`. |
 
-Short-form accepted patterns (all eight are validated by both `cocoon init --ports` and `cocoon gen`):
+Examples of accepted short forms (`cocoon init --ports` and `cocoon gen` check them by the same rules):
 
 ```toml
 [ports]
@@ -688,10 +719,11 @@ forward = [
     "127.0.0.1:8001:8001",             # IPv4 bind:host:container
     "127.0.0.1:5000-5010:5000-5010",   # IPv4 bind:host range:container range
     "6060:6060/udp",                   # host:container/protocol
+    "[::1]:80:80",                     # IPv6 bind:host:container
 ]
 ```
 
-IPv6 binds are also accepted as `[::1]:80:80`. Each numeric component must be in `[1, 65535]`.
+Each numeric component must be in `[1, 65535]`.
 
 ---
 
@@ -699,7 +731,7 @@ IPv6 binds are also accepted as `[::1]:80:80`. Each numeric component must be in
 
 Named Docker volumes mapped under the container's home. Format: `<volume-name> = <path inside container>`.
 
-A volume name is made of `[A-Za-z0-9._-]` and does not start with `.`: it goes bare in front of the docker-compose volume spec, where a leading `.` makes it a host path. A sidecar's `volumes` key may start with `.`, as its volume is named `<sidecar>_<key>`. Every volume of the generated compose needs its own name: a `[volumes]` key equal to a sidecar's `<sidecar>_<key>`, to a plugin's volume at another place, or to `local` or `cocoon` (cocoon's own) stops `cocoon gen`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check`, and so does a sidecar volume whose Docker name `<sidecar>_<key>` equals `<service_name>_<name>` of the main service.
+A volume name is made of `[A-Za-z0-9._-]` and does not start with `.`: it goes bare in front of the docker-compose volume spec, where a leading `.` makes it a host path. A sidecar's `volumes` key may start with `.`, as its volume is named `<sidecar>_<key>`. Every volume of the generated compose needs its own name: a `[volumes]` key equal to a sidecar's `<sidecar>_<key>`, to a plugin's volume at another place, or to `local` or `cocoon` (cocoon's own) stops `cocoon gen` and `cocoon lock`, and so does a sidecar volume whose Docker name `<sidecar>_<key>` equals `<service_name>_<name>` of the main service.
 
 ```toml
 [volumes]
@@ -708,11 +740,11 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 `cocoon gen` replaces `${USERNAME}` in the path with `[container].username`, so a `USERNAME` exported in the host shell does not change it.
 
-Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` refuses any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow this path rule too, but not the home rule below.
+Each value is a container path: absolute, each segment made only of `[A-Za-z0-9._+-]` and the `${USERNAME}` placeholder, with no empty, `.` or `..` segment (one trailing `/` is fine). `cocoon gen` and `cocoon lock` refuse any other value, as the path goes unquoted into the generated Dockerfile `RUN` line and the docker-compose volume spec. A `[[mounts]]` `target` and a sidecar's `volumes` values and `mounts` targets follow this path rule too, but not the home rule below.
 
 A value must be a dir below the home (`/home/${USERNAME}/…`, or the same path with the literal user name). `cocoon gen` and `cocoon lock` refuse the home itself (`/home/${USERNAME}`), a dir above it (`/home`) and any place outside it (`/var/lib/docker`, `/opt/data`, `/tmp`). Docker fills a named volume from the image only while the volume is empty, so after the first start a rebuilt image would no longer reach what the volume covers: in the home, the shell's rc file, the [`[[container.skel]]`](#containerskel) files and the image-sync copies into `~/.local` and plugin volumes; outside it, the packages, apt's records and cocoon's setup. To keep a place outside the home, use a bind mount in [`[[mounts]]`](#mounts).
 
-A value must also stay clear of the places cocoon and the plugins keep. `cocoon gen`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` refuse a value inside a volume of cocoon's (`~/.local`, `~/.cocoon`) or of an enabled plugin (`~/.config/foo` with starship): the place already persists across rebuilds, so it needs no entry, and the copy from the image into the outer volume would skip it. A value on a bind mount inside such a volume (the workspace, a `[[mounts]]` target) passes: the nearest mount around it decides. To keep it apart, put it outside, such as `/home/${USERNAME}/.my-tool`. They also refuse `~/.local`, `~/.cocoon`, `~/.image-sync` and any place inside `~/.image-sync`, the workspace itself, and the shell's rc file (`~/.bashrc`, `~/.zshrc` or `~/.cocoonrc.fish`): a volume cannot sit on a file, so the container would not start. The rc file is the one file in the home cocoon always writes; at another file the image has (`~/.profile`), Docker stops the container at start. A value at a plugin's volume (`~/.config` with starship) joins that volume, with a warning.
+A value must also stay clear of the places cocoon and the plugins keep. `cocoon gen` and `cocoon lock` refuse a value inside a volume of cocoon's (`~/.local`, `~/.cocoon`) or of an enabled plugin (`~/.config/foo` with starship): the place already persists across rebuilds, so it needs no entry, and the copy from the image into the outer volume would skip it. A value on a bind mount inside such a volume (the workspace, a `[[mounts]]` target) passes: the nearest mount around it decides. A value inside another `[volumes]` value passes too: each is a volume of its own. To keep it apart, put it outside, such as `/home/${USERNAME}/.my-tool`. They also refuse `~/.local`, `~/.cocoon`, `~/.image-sync` and any place inside `~/.image-sync`, the workspace itself, and a file in the image or any place inside one: the shell's rc file (`~/.bashrc`, `~/.zshrc` or `~/.cocoonrc.fish`) and the files `/etc/skel` gives every home (`~/.bashrc`, `~/.profile`, `~/.bash_logout`). A volume is a directory and cannot sit on a file or inside one, so the image would not build. `cocoon gen`, which reads the [`[[container.skel]]`](#containerskel) sources, refuses a value at or inside an entry's `target` that is a file, or a file an entry's directory puts, too. At another file the image has, such as one a `[dockerfile]` step or a plugin writes, the image build stops. A value at a plugin's volume (`~/.config` with starship) joins that volume, with a warning.
 
 The image creates the dirs on the way to each mount under the home (a volume, a `[[mounts]]` target, a `[home_files]` file, the workspace) owned by the user. A volume that already exists keeps the dirs Docker makes in it for a mount added later root-owned: recreate the volume (`.devcontainer/manage.sh clean volumes`, which deletes its data) or `chown` them with `docker exec -u root`.
 
@@ -722,7 +754,7 @@ The image creates the dirs on the way to each mount under the home (a volume, a 
 
 Environment variables passed into the container. Keys match `^[A-Za-z_][A-Za-z0-9_]*$`. Values may include `${VAR}` references. `cocoon gen` writes them to the compose file as they are, and Docker Compose resolves them each time it runs: from the environment of the shell that runs `docker compose` first, then from `.devcontainer/.env`. A variable in neither becomes an empty string, with a warning. `cocoon gen` rewrites `.devcontainer/.env`, so set your own variables in the shell, not there. A container keeps the values it was created with: after a change, `docker compose up` (`.devcontainer/manage.sh up`) recreates it with the new ones, while `docker compose restart` does not.
 
-For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the three env tables.
+For a value built into the image (such as an appended `PATH`), use [`[container.env]`](#containerenv); the [table there](#containerenv) compares the env tables.
 
 Some names are refused here and in [`[container.env]`](#containerenv), [`[container.shell.env]`](#containershell) and a plugin's `[install.env]`, since each of them reaches the container's environment: `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and `COCOON_*`, which cocoon or the container user set, and any `COMPOSE_*` name. Docker Compose reads `COMPOSE_*` from its environment ahead of a project's `.env`, so every `docker compose` run in the container would take the value, also for another project started there: with `COMPOSE_PROJECT_NAME`, that project takes this container's project name, and its `manage.sh clean` stops and removes this container. To set one for a single command, put it before the command (`COMPOSE_PROJECT_NAME=x docker compose …`). Other names reach such a project too: Docker Compose reads any `${…}` its compose file leaves (an `[env]` value, a `[[mounts]]` source) from this container's environment first.
 
@@ -763,7 +795,7 @@ readonly = true
 
 `cocoon gen` replaces `${USERNAME}` in `target` with `[container].username`. `source` is a host path and is written as is: Docker Compose interpolates any `${…}` in it, like `[env]` values, from the host shell first and then `.devcontainer/.env`. With a different `USERNAME` in the host shell, `${USERNAME}` in `source` and in `target` can differ.
 
-Docker Compose keeps one mount per container path, so `cocoon gen` and `cocoon lock` refuse a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. At a plugin's `refresh_volumes` dir (`~/.bun` with bun), the image-sync copy skips it, so the host's files stay as they are, and `cocoon gen` warns that the plugin's files from the image (its tool) are not in the container. A mount inside another is fine, but a `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies, and `cocoon gen` warns when a bind hides the shell's rc file.
+Docker Compose keeps one mount per container path, so `cocoon gen` and `cocoon lock` refuse a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. At a plugin's `refresh_volumes` dir (`~/.bun` with bun), the image-sync copy skips it, so the host's files stay as they are, and `cocoon gen` warns that the plugin's files from the image (its tool) are not in the container. A mount inside another is fine, except inside `~/.image-sync`, where the image keeps its snapshots, and inside a file: a [`[home_files]`](#home_files) entry, the shell's rc file, a file `/etc/skel` gives every home (`~/.bashrc`, `~/.profile`, `~/.bash_logout`) or `/var/run/docker.sock`. `cocoon gen` and `cocoon lock` refuse a `target` there: nothing can be mounted inside a file, so the image would not build or the container would not start. `cocoon gen`, which reads the [`[[container.skel]]`](#containerskel) sources, refuses a `target` inside an entry's `target` that is a file, or inside a file an entry's directory puts, too. A `target` at the rc file or a file `/etc/skel` gives is fine when its `source` is a file: the host's file takes its place (a directory there stops the container start), and `cocoon gen` warns when a bind hides the shell's rc file. A `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies.
 
 ---
 
@@ -791,6 +823,10 @@ When enabled, drop PEM-formatted `.crt` / `.cer` files into **`~/.cocoon/certs/`
 on the host. They are picked up at container build time and merged into the
 trust store automatically.
 
+`cocoon gen` stops before it writes anything when your user cannot read or enter
+`~/.cocoon/certs/`: the build would stop when it cannot be entered, and leave the
+certificates out when it cannot be read.
+
 ```sh
 mkdir -p ~/.cocoon/certs
 cp /path/to/corp-ca.crt ~/.cocoon/certs/
@@ -807,8 +843,9 @@ The generated `.devcontainer/` is host-independent and meant to be committed:
 `.env` carries no `UID`/`GID`/`DOCKER_GID`, and `docker-entrypoint.sh` resolves
 the container user's identity from the bind-mounted workspace at container
 start. Commit the whole directory and every teammate builds it as-is — no
-per-host regeneration, no shared cocoon binary. The corporate-CA wiring below
-is the one feature that still needs a host-side step.
+per-host regeneration, no shared cocoon binary. Settings that read files on the
+host, such as the corporate-CA wiring below, [`[home_files]`](#home_files) and
+[`[[mounts]]`](#mounts), still need those files on each teammate's host.
 
 Generated `.devcontainer/*` **cert artifacts** depend on whether the workspace
 opted in. Opted-in workspaces share the same cert-wired artifacts across the
@@ -850,12 +887,16 @@ files = [".gitconfig", ".claude.json"]
 
 An entry follows the same rules as a [`[[mounts]]`](#mounts) `target`, except that it cannot replace a plugin volume: a file cannot be mounted over the volume's directory, so share the directory with `[[mounts]]` instead.
 
-**How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. Two things create it beforehand, empty and with mode `0600`:
+Nothing can be mounted below an entry, since it is a single file: `cocoon gen` and `cocoon lock` refuse another entry, a [`[[mounts]]`](#mounts) `target` or a [`[volumes]`](#volumes) value under it (`.foo/bar` under `.foo`). They also refuse an entry that the workspace is mounted under: remove the entry or change `[workspace].dir`. To share a directory, use `[[mounts]]`. An entry follows the place rules of a `[[mounts]]` `target` too: `cocoon gen` and `cocoon lock` refuse one inside `~/.image-sync`, or inside a file in the container (`.bashrc/x`, `.profile/x`).
 
-- `cocoon gen` itself touches each entry under `~/` (idempotent — existing files are left untouched, existing directories are surfaced as an error pointing at `rm -rf <path>` for recovery, symlinks are trusted as-is).
+An entry cannot be inside `~/.cocoon` (`.cocoon/certs`, `.cocoon/plugins/foo`, `.cocoon/.shellrc`): on the host, cocoon keeps its own files there (your plugins in `~/.cocoon/plugins`, the certificates of [`[certificates]`](#certificates) in `~/.cocoon/certs`), and `cocoon gen` would create a file among them. `cocoon gen` and `cocoon lock` refuse it, with or without `[certificates]`. They also refuse `~/.cocoon` or an entry inside it written in other letter case (`.Cocoon/certs`, `.COCOON`), on every host, as a file system that ignores case (the macOS default) takes it for the same place. Two entries whose paths differ only in letter case (`.foo` and `.FOO`, `.FOO/bar` and `.foo/BAR`), or one under the other in other letter case (`.foo` and `.FOO/bar`), are refused too, on every host, for the same reason: they are one file, or one is inside the other. Apart from these, an entry is compared with its case: `.Local/x` is fine. To put a host file in the container's `~/.cocoon`, such as the personal rc file `~/.cocoon/.shellrc`, use [`[[mounts]]`](#mounts) (`source = "~/.cocoon/.shellrc"`, `target = "/home/${USERNAME}/.cocoon/.shellrc"`) and create the host file yourself: `cocoon gen` does not create a `[[mounts]]` `source`. An entry inside `~/.local` (`.local/share/fish/fish_history`) is fine.
+
+**How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. These create it beforehand, empty and with mode `0600`:
+
+- `cocoon gen` itself touches each entry under `~/` (idempotent — existing files are left untouched). A symbolic link there is left as it is, even one to a directory or one your user cannot follow. One that leads nowhere (a broken symbolic link, a symbolic link loop or a symbolic link through a file) stops `cocoon gen` before it writes anything, as `docker compose up` would stop on it: fix the link or the entry. A directory there stops `cocoon gen` before it writes anything: an entry is a single file, so share a directory with [`[[mounts]]`](#mounts) instead, and delete the directory with `rmdir` only if it is an empty one Docker made (see below). So does something other than a directory where a directory on the way goes (a file `~/.config` for `.config/gh/hosts.yml`): make it a directory (for a symbolic link, fix where it points) or fix the entry.
 - The generated `devcontainer.json` runs the same `touch` via its `initializeCommand`, so VS Code "Reopen in Container" users do not need to invoke `cocoon gen` separately.
 
-Without either (for example `./.devcontainer/manage.sh up` in a fresh clone, with no cocoon installed), create the file the error names yourself: `touch ~/.gitconfig`; for an entry such as `.config/gh/hosts.yml`, first `mkdir -p ~/.config/gh`. Up to cocoon 0.20.2, Docker created an empty **directory** there instead. It is not replaced by itself: check that it is empty, delete it with `rmdir` (use `sudo` if it belongs to root), then create the file.
+Without them (for example `./.devcontainer/manage.sh up` in a fresh clone, with no cocoon installed), create the file the error names yourself: `touch ~/.gitconfig`; for an entry such as `.config/gh/hosts.yml`, first `mkdir -p ~/.config/gh`. Up to cocoon 0.20.2, Docker created an empty **directory** there instead. It is not replaced by itself: check that it is empty, delete it with `rmdir` (use `sudo` if it belongs to root), then create the file.
 
 **Running `cocoon gen` inside a container.** If `/.dockerenv` is detected, `cocoon gen` emits a warning to stderr and still proceeds — the compose source is `${HOME:?…}` so the file does resolve correctly when `docker compose up` is later invoked from the host, but the host-side `touch` will have run inside the inner container, not on the Docker host. Run `cocoon gen` on the host before `docker compose up` to actually create the host files.
 

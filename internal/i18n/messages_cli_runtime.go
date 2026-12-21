@@ -19,6 +19,14 @@ var cliRuntimeEN = map[string]string{
 	"selfupdate_downloading":     "downloading %s...",
 	"selfupdate_updated":         "updated cocoon to %s at %s",
 
+	// gen --check.
+	"gen_check_up_to_date":  "%s matches the config file (%d files)",
+	"gen_check_changed":     "%s (changed)",
+	"gen_check_missing":     "%s (missing)",
+	"gen_check_mode":        "%s (execute permission differs)",
+	"gen_check_not_regular": "%s (not a regular file)",
+	"gen_check_stale":       "%s (cocoon gen deletes it)",
+
 	// lock.
 	"lock_nothing_to_lock":           "no lockable plugins; nothing to lock",
 	"lock_up_to_date":                "%s is up to date (%d plugin(s))",
@@ -36,7 +44,7 @@ var cliRuntimeEN = map[string]string{
 	"lock_unconfirmed":               "Locked without confirming that the version exists: %s. Running `cocoon lock` again does not check it. If a version is wrong, the image build fails (%v)",
 	"lock_wrote":                     "Wrote %s (%d plugin(s))",
 	"lock_ignoring_malformed":        "ignoring malformed %s (%v); regenerating from scratch",
-	"lock_user_override_hint":        "plugin %q is loaded from %s (the user layer, not committed), so a machine without this override locks it differently; to share the lock file, move the override to %s",
+	"lock_user_override_hint":        "plugin %q is loaded from %s (the user layer, not committed), so a machine without that directory locks it differently; to share the lock file, move the directory to %s",
 	"lock_skipped_sourceless_latest": "Skipped %s: its latest version cannot be determined automatically, so \"latest\" cannot be locked; cocoon gen installs the latest at build time (not reproducible). To lock it, set a version in [plugins].enable: \"%s=<version>\"",
 
 	// plugin pin.
@@ -64,6 +72,14 @@ var cliRuntimeJA = map[string]string{
 	"selfupdate_downloading":     "%s をダウンロードしています...",
 	"selfupdate_updated":         "cocoon を %s に更新しました (%s)",
 
+	// gen --check.
+	"gen_check_up_to_date":  "%s は設定ファイルと一致しています (%d 個のファイル)",
+	"gen_check_changed":     "%s（中身が違う）",
+	"gen_check_missing":     "%s（無い）",
+	"gen_check_mode":        "%s（実行の権限が違う）",
+	"gen_check_not_regular": "%s（通常のファイルでない）",
+	"gen_check_stale":       "%s（cocoon gen が消す）",
+
 	// lock.
 	"lock_nothing_to_lock":           "lock 可能なプラグインがありません。lock する対象がありません",
 	"lock_up_to_date":                "%s は最新です (%d 個のプラグイン)",
@@ -81,7 +97,7 @@ var cliRuntimeJA = map[string]string{
 	"lock_unconfirmed":               "版があるか確かめられないまま lock しました: %s。もう一度 `cocoon lock` しても確かめ直しません。版が誤っていると、イメージのビルドで失敗します（%v）",
 	"lock_wrote":                     "%s を書き出しました (%d 個のプラグイン)",
 	"lock_ignoring_malformed":        "破損した %s を無視します (%v)。最初から再生成します",
-	"lock_user_override_hint":        "プラグイン %q は %s（user 層。コミットされません）から読まれるため、この上書きの無いマシンでは lock の中身が変わります。lock ファイルを共有するには、上書きを %s に移してください。",
+	"lock_user_override_hint":        "プラグイン %q は %s（user 層。コミットされません）から読まれるため、このディレクトリの無いマシンでは lock の中身が変わります。lock ファイルを共有するには、このディレクトリを %s に移してください。",
 	"lock_skipped_sourceless_latest": "%s をスキップ: 最新バージョンを自動で特定できないため \"latest\" を lock できません。cocoon gen がビルド時に最新を導入します（再現性なし）。lock するには [plugins].enable でバージョンを指定してください: \"%s=<version>\"",
 
 	// plugin pin.

@@ -12,8 +12,12 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
+	"github.com/sukekyo26/cocoon/internal/fsx/fsxtest"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
+	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
 // runInit tests cannot use t.Parallel() because t.Chdir mutates process
@@ -72,21 +76,22 @@ func TestRunInit_NextStepsStartWithManageScript(t *testing.T) {
 	}
 }
 
-// TestRunInit_NextStepsFromDotCocoon pins that init run inside .cocoon/ names
-// the manage.sh that `cocoon gen` writes under the project root.
+// TestRunInit_NextStepsFromDotCocoon pins that init run inside .cocoon/ (also
+// spelled .COCOON, where the file system says it is .cocoon) names the
+// manage.sh that `cocoon gen` writes under the project root.
 func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
-	for _, lang := range []string{"en", "ja"} {
-		t.Run(lang, func(t *testing.T) {
-			t.Setenv("WORKSPACE_LANG", lang)
+	for _, tc := range []struct{ lang, dot string }{{"en", ".cocoon"}, {"ja", ".cocoon"}, {"en", ".COCOON"}, {"ja", ".COCOON"}} {
+		t.Run(tc.lang+" "+tc.dot, func(t *testing.T) {
+			t.Setenv("WORKSPACE_LANG", tc.lang)
 			root, err := filepath.EvalSymlinks(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
-			dot := filepath.Join(root, ".cocoon")
-			if err := os.Mkdir(dot, 0o755); err != nil {
+			if err := os.Mkdir(filepath.Join(root, ".cocoon"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			t.Chdir(dot)
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
+			t.Chdir(filepath.Join(root, tc.dot))
 
 			var stdout strings.Builder
 			cmd := NewCommand(&stdout, io.Discard)
@@ -917,6 +922,34 @@ func TestRunInit_NodeImageWritesNpmrcSkel(t *testing.T) {
 	}
 }
 
+// TestRunInit_NpmrcSkelBrokenLinkIsReplaced pins that a skel seed that is a
+// broken symbolic link is no seed yet: init succeeds and writes the seed in
+// the link's place.
+func TestRunInit_NpmrcSkelBrokenLinkIsReplaced(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	p := filepath.Join(work, ".cocoon", "skel", "npmrc")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("gone", p); err != nil {
+		t.Fatal(err)
+	}
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs(nodeInitArgs())
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	fi, err := os.Lstat(p)
+	if err != nil || !fi.Mode().IsRegular() {
+		t.Fatalf("npmrc = %v, %v; want a regular file", fi, err)
+	}
+	if body, err := os.ReadFile(p); err != nil || string(body) != "prefix=${HOME}/.npm-global\n" {
+		t.Errorf("npmrc = %q, %v; want the seed", body, err)
+	}
+}
+
 func TestRunInit_NoImagePathFixWritesNoNpmrcSkel(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -1033,7 +1066,8 @@ func readFileT(t *testing.T, p string) string {
 // TestRunInit_ConfigTable pins init's decision for every pairing of a root
 // config (none / cocoon.toml / workspace.toml) and a .cocoon/ one, with and
 // without --force, from the root and from inside .cocoon/: where it writes,
-// "already exists" (usage), ErrTwoConfigs, or a non-file target. Seeded files
+// "already exists" (usage), ErrTwoConfigs, or a config place that is a
+// directory, which stops init (failure) as it stops discovery. Seeded files
 // stay unchanged unless rewritten, no other config file appears, and nothing
 // (not even the skel) is written on a refusal, so Discover never ends up with
 // two config files after init.
@@ -1077,7 +1111,11 @@ func TestRunInit_ConfigTable(t *testing.T) {
 		{name: "in .cocoon: root workspace force", seed: []string{rw}, cwd: ".cocoon", force: true, want: want{write: rw}},
 		{name: "in .cocoon: dot cocoon force", seed: []string{dc}, cwd: ".cocoon", force: true, want: want{write: dc}},
 		{name: "in .cocoon: both force", seed: []string{rc, dc}, cwd: ".cocoon", force: true, want: want{two: true}},
-		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{write: rc}},
+		{name: "in .COCOON: none", cwd: ".COCOON", want: want{write: dc}},
+		{name: "in .COCOON: root cocoon", seed: []string{rc}, cwd: ".COCOON", want: want{exists: rc}},
+		{name: "in .COCOON: root cocoon force", seed: []string{rc}, cwd: ".COCOON", force: true, want: want{write: rc}},
+		{name: "in .COCOON: both force", seed: []string{rc, dc}, cwd: ".COCOON", force: true, want: want{two: true}},
+		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{notFile: dc}},
 		{name: "in .cocoon: dot cocoon is a directory", seed: []string{dc + "/"}, cwd: ".cocoon", force: true, want: want{notFile: dc}},
 		{name: "root cocoon is a directory", seed: []string{rc + "/"}, force: true, want: want{notFile: rc}},
 	}
@@ -1088,6 +1126,7 @@ func TestRunInit_ConfigTable(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(root, ".cocoon"), 0o755); err != nil {
 				t.Fatal(err)
 			}
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
 			seeded := map[string]bool{}
 			for _, s := range tc.seed {
 				if strings.HasSuffix(s, "/") {
@@ -1117,8 +1156,8 @@ func TestRunInit_ConfigTable(t *testing.T) {
 					t.Fatalf("err = %v, want ErrUsage naming %s", err, tc.want.exists)
 				}
 			case tc.want.notFile != "":
-				if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "not a regular file") {
-					t.Fatalf("err = %v, want ErrUsage: not a regular file", err)
+				if !errors.Is(err, clihelpers.ErrFailure) || !strings.Contains(err.Error(), filepath.Join(root, tc.want.notFile)+" is a directory") {
+					t.Fatalf("err = %v, want ErrFailure: %s is a directory", err, tc.want.notFile)
 				}
 			case tc.want.two:
 				if !errors.Is(err, config.ErrTwoConfigs) || !errors.Is(err, clihelpers.ErrFailure) {
@@ -1195,5 +1234,319 @@ func TestRunInit_InDotCocoonWritesSkelUnderRoot(t *testing.T) {
 	readFileT(t, filepath.Join(root, ".cocoon", "skel", "npmrc"))
 	if _, err := os.Stat(filepath.Join(dotDir, ".cocoon")); !os.IsNotExist(err) {
 		t.Errorf(".cocoon/.cocoon exists (err = %v)", err)
+	}
+}
+
+// TestRunInit_SkelBlockedWritesNothing pins that where init cannot write the
+// skel file — a directory there, or a file where its directory goes — init
+// fails naming the path and saying to remove it, before writing cocoon.toml.
+func TestRunInit_SkelBlockedWritesNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name, blocked, want, kind string
+	}{
+		{"directory at the skel file", ".cocoon/skel/npmrc", " is a directory, not a file. So cocoon cannot write the skel file", "dir"},
+		{"symlink to a directory at the skel file", ".cocoon/skel/npmrc", " is a directory, not a file. So cocoon cannot write the skel file", "link"},
+		{"file at the skel directory", ".cocoon/skel", " is not a directory. So cocoon cannot write the skel file", "file"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pinEnglish(t)
+			work := t.TempDir()
+			t.Chdir(work)
+			blocked := filepath.Join(work, filepath.FromSlash(tc.blocked))
+			switch tc.kind {
+			case "file":
+				writeFileT(t, blocked, "x")
+			case "link":
+				dir := filepath.Join(work, "elsewhere")
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Dir(blocked), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(dir, blocked); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				if err := os.MkdirAll(filepath.Join(blocked, "sub"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs(nodeInitArgs())
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.Contains(err.Error(), "Remove or rename") {
+				t.Errorf("error does not name %s and say to remove or rename it: %v", blocked, err)
+			}
+			if _, statErr := os.Lstat(filepath.Join(work, config.DefaultConfigFileName)); !errors.Is(statErr, fs.ErrNotExist) {
+				t.Errorf("cocoon.toml was written before init failed (lstat err = %v)", statErr)
+			}
+		})
+	}
+}
+
+// TestRunInit_SudoSeedBlockedWritesNothing pins that where init cannot seed the
+// password-sudo .gitignore or .env.local — a directory there or behind a
+// symlink, or a file at .devcontainer — init fails naming the path and saying
+// to remove it, before writing cocoon.toml. The password prompt reads only
+// from a terminal, so the answers are replaced.
+// TestCheckSudoSeedTargets_BothWrongNamesGitignore pins that, when the
+// .gitignore and the secret file are both wrong, init always names the
+// .gitignore, so the message does not change from run to run.
+func TestCheckSudoSeedTargets_BothWrongNamesGitignore(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeFileT(t, filepath.Join(root, ".devcontainer", ".gitignore", "sub"), "x")
+	writeFileT(t, filepath.Join(root, ".devcontainer", generate.SudoPasswordSecretFile, "sub"), "x")
+	ans := initAnswers{Sudo: config.SudoModePassword, SudoPassword: "pw"}
+	want := filepath.Join(root, ".devcontainer", ".gitignore")
+	for range 100 {
+		var pe *fsx.PathError
+		if err := checkSudoSeedTargets(root, ans); !errors.As(err, &pe) || pe.Role != fsx.RoleGitignore || pe.Path != want {
+			t.Fatalf("err = %v, want a PathError naming %s as the .gitignore", err, want)
+		}
+	}
+}
+
+func TestRunInit_SudoSeedBlockedWritesNothing(t *testing.T) {
+	orig := collectAnswersFn
+	t.Cleanup(func() { collectAnswersFn = orig })
+	collectAnswersFn = func(flags *initFlags, cat *i18n.Catalog, plugins map[string]*plugin.Plugin) (initAnswers, error) {
+		ans, err := orig(flags, cat, plugins)
+		ans.SudoPassword = "s3cret-pw"
+		return ans, err
+	}
+	for _, tc := range []struct {
+		name, blocked, want string
+		setup               func(t *testing.T, work string)
+	}{
+		{".gitignore is a directory", ".devcontainer/.gitignore", " is a directory, not a file.", func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, filepath.Join(work, ".devcontainer", ".gitignore", "sub"), "x")
+		}},
+		{".env.local is a symlink to a directory", ".devcontainer/.env.local", " is a directory, not a file.", func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, filepath.Join(work, "d", "f"), "x")
+			writeFileT(t, filepath.Join(work, ".devcontainer", ".gitignore"), "")
+			if err := os.Symlink(filepath.Join(work, "d"), filepath.Join(work, ".devcontainer", ".env.local")); err != nil {
+				t.Skipf("symlink not supported: %v", err)
+			}
+		}},
+		{".devcontainer is a file", ".devcontainer", " is not a directory.", func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, filepath.Join(work, ".devcontainer"), "x")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pinEnglish(t)
+			work := t.TempDir()
+			t.Chdir(work)
+			tc.setup(t, work)
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs([]string{
+				"--yes", "--service-name", "svc", "--username", "dev",
+				"--image", "ubuntu", "--image-version", "24.04", "--sudo", "password",
+			})
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			blocked := filepath.Join(work, filepath.FromSlash(tc.blocked))
+			if !strings.HasPrefix(err.Error(), blocked+tc.want) || !strings.HasSuffix(err.Error(), "Then run `cocoon init`.") {
+				t.Errorf("error does not name %s and say to run cocoon init: %v", blocked, err)
+			}
+			if _, statErr := os.Lstat(filepath.Join(work, config.DefaultConfigFileName)); !errors.Is(statErr, fs.ErrNotExist) {
+				t.Errorf("cocoon.toml was written before init failed (lstat err = %v)", statErr)
+			}
+		})
+	}
+}
+
+// TestRunInit_ConfigWriteErrorNamesTheFile pins that init names cocoon.toml as
+// the config file it cannot write, and the directory when it would make the
+// file there, instead of a raw error, and that it writes nothing, not even the
+// skel file in a .cocoon/ it can write to.
+func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any file")
+	}
+	for _, tc := range []struct {
+		name   string
+		setup  func(t *testing.T, work string)
+		extra  []string
+		denied func(work string) string
+		want   func(work string) string
+	}{
+		{
+			name: "existing file it cannot write", extra: []string{"--force"},
+			setup: func(t *testing.T, work string) {
+				t.Helper()
+				p := filepath.Join(work, config.DefaultConfigFileName)
+				writeFileT(t, p, "x")
+				chmodT(t, p, 0o444)
+			},
+			denied: func(work string) string { return filepath.Join(work, config.DefaultConfigFileName) },
+			want:   func(string) string { return " (permission denied). So cocoon cannot write the config file there." },
+		},
+		{
+			name: "directory it cannot write",
+			setup: func(t *testing.T, work string) {
+				t.Helper()
+				if err := os.Mkdir(filepath.Join(work, ".cocoon"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				chmodT(t, work, 0o555)
+			},
+			denied: func(work string) string { return work },
+			want: func(work string) string {
+				return " (permission denied). So cocoon cannot write the config file " + filepath.Join(work, config.DefaultConfigFileName) + "."
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pinEnglish(t)
+			work := t.TempDir()
+			t.Chdir(work)
+			tc.setup(t, work)
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs(nodeInitArgs(tc.extra...))
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			want := "Your user cannot write to " + tc.denied(work) + tc.want(work)
+			if !strings.HasPrefix(err.Error(), want) || !strings.HasSuffix(err.Error(), "Then run `cocoon init`.") {
+				t.Errorf("err = %v\nwant it to start with %q and say to run cocoon init", err, want)
+			}
+			if _, statErr := os.Lstat(filepath.Join(work, ".cocoon", "skel")); !errors.Is(statErr, fs.ErrNotExist) {
+				t.Errorf("the skel was written before init failed (lstat err = %v)", statErr)
+			}
+		})
+	}
+}
+
+func chmodT(t *testing.T, p string, mode os.FileMode) {
+	t.Helper()
+	if err := os.Chmod(p, mode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(p, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// TestRunInit_SudoSeedShapes pins what interactive init does with the
+// password-sudo seeds when something is already there: a broken link at the
+// .gitignore is replaced with a file, a .env.local that is a broken link or
+// a file your user cannot read is left as it is, and one that is a link
+// through a file, or a .gitignore lacking the line or a missing .env.local in
+// a .devcontainer your user cannot write to, stops init before it writes
+// cocoon.toml.
+func TestRunInit_SudoSeedShapes(t *testing.T) {
+	orig := collectAnswersFn
+	t.Cleanup(func() { collectAnswersFn = orig })
+	collectAnswersFn = func(flags *initFlags, cat *i18n.Catalog, plugins map[string]*plugin.Plugin) (initAnswers, error) {
+		ans, err := orig(flags, cat, plugins)
+		ans.SudoPassword = "s3cret-pw"
+		return ans, err
+	}
+	dev := func(work string, rel ...string) string {
+		return filepath.Join(append([]string{work, ".devcontainer"}, rel...)...)
+	}
+	for _, tc := range []struct {
+		name  string
+		perm  bool
+		setup func(t *testing.T, work string)
+		want  func(work string) string // the start of the error; "" for none
+	}{
+		{name: ".gitignore is a broken link", setup: func(t *testing.T, work string) {
+			t.Helper()
+			mkdirAllT(t, dev(work))
+			symlinkInitT(t, filepath.Join(work, "gone"), dev(work, ".gitignore"))
+		}},
+		{name: ".env.local is a broken link", setup: func(t *testing.T, work string) {
+			t.Helper()
+			mkdirAllT(t, dev(work))
+			symlinkInitT(t, filepath.Join(work, "gone"), dev(work, ".env.local"))
+		}},
+		{name: ".env.local cannot be read", perm: true, setup: func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, dev(work, ".env.local"), "x")
+			chmodT(t, dev(work, ".env.local"), 0o000)
+		}},
+		{name: ".env.local is a link through a file", setup: func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, filepath.Join(work, "f"), "x")
+			mkdirAllT(t, dev(work))
+			symlinkInitT(t, filepath.Join(work, "f", "x"), dev(work, ".env.local"))
+		}, want: func(work string) string { return dev(work, ".env.local") + " is a symbolic link to " }},
+		{name: ".gitignore lacks the line in a .devcontainer it cannot write", perm: true, setup: func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, dev(work, ".gitignore"), "x\n")
+			writeFileT(t, dev(work, ".env.local"), "SUDO_PASSWORD=pw\n")
+			chmodT(t, dev(work), 0o555)
+		}, want: func(work string) string { return "Your user cannot write to " + dev(work) + " (permission denied)." }},
+		{name: ".gitignore has the line, no .env.local, in a .devcontainer it cannot write", perm: true, setup: func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, dev(work, ".gitignore"), ".env.local\n")
+			chmodT(t, dev(work), 0o555)
+		}, want: func(work string) string { return "Your user cannot write to " + dev(work) + " (permission denied)." }},
+		{name: ".gitignore has the line in a .devcontainer it cannot write", perm: true, setup: func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, dev(work, ".gitignore"), ".env.local\n")
+			writeFileT(t, dev(work, ".env.local"), "SUDO_PASSWORD=pw\n")
+			chmodT(t, dev(work), 0o555)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.perm && os.Geteuid() == 0 {
+				t.Skip("root reads and writes any file")
+			}
+			pinEnglish(t)
+			work := t.TempDir()
+			t.Chdir(work)
+			tc.setup(t, work)
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs([]string{
+				"--yes", "--service-name", "svc", "--username", "dev",
+				"--image", "ubuntu", "--image-version", "24.04", "--sudo", "password",
+			})
+			err := cmd.Execute()
+			_, statErr := os.Lstat(filepath.Join(work, config.DefaultConfigFileName))
+			if tc.want == nil {
+				if err != nil || statErr != nil {
+					t.Fatalf("init = %v (cocoon.toml lstat err = %v), want it to pass", err, statErr)
+				}
+				if info, lerr := os.Lstat(dev(work, ".gitignore")); lerr != nil || !info.Mode().IsRegular() {
+					t.Errorf(".gitignore is not a regular file after init (err = %v)", lerr)
+				}
+				return
+			}
+			if !errors.Is(err, clihelpers.ErrFailure) || !strings.HasPrefix(err.Error(), tc.want(work)) {
+				t.Fatalf("err = %v, want ErrFailure starting with %q", err, tc.want(work))
+			}
+			if !errors.Is(statErr, fs.ErrNotExist) {
+				t.Errorf("cocoon.toml was written before init failed (lstat err = %v)", statErr)
+			}
+		})
+	}
+}
+
+func mkdirAllT(t *testing.T, p string) {
+	t.Helper()
+	if err := os.MkdirAll(p, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func symlinkInitT(t *testing.T, oldname, newname string) {
+	t.Helper()
+	if err := os.Symlink(oldname, newname); err != nil {
+		t.Skipf("symlink not supported: %v", err)
 	}
 }

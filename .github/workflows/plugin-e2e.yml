@@ -23,23 +23,36 @@ name: Plugin E2E
 # One matrix, three triggers, gated by a change-detection step (detect):
 #   - pull_request: runs on EVERY PR (no paths filter) so the stable
 #     `Plugin E2E result` job, which the rulesets require, always
-#     reports. detect keeps the work small — it builds only the plugins whose
-#     internal/plugin/catalog/<id>/ files changed. If none changed but the
-#     harness every build runs through did (e2e/docker-roundtrip.sh,
+#     reports. detect (e2e/plugin-e2e-detect.sh) keeps the work small — it
+#     builds only (1) the plugins whose internal/plugin/catalog/<id>/ files
+#     changed; (2) when the cocoon_rc_add definition
+#     (internal/generate/dockerfile/rcadd.sh or scripts.go) changed, the
+#     catalog plugins that call cocoon_rc_add, as it runs only in their
+#     builds; (3) when a generator file that writes the plugins' install
+#     steps changed (a non-test .go directly under
+#     internal/generate/dockerfile/, or a file listed in
+#     e2e/plugin-e2e-generator-files.txt), a few representative plugins
+#     that take the main kinds of install step. If none is left but the
+#     harness every build runs through changed (e2e/docker-roundtrip.sh,
 #     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh,
 #     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
 #     e2e/check-install-prefix.sh,
 #     e2e/check-root-owned.sh, e2e/check-login-env.sh,
 #     e2e/check-mount-parents.sh, e2e/check-fish-rc-volume.sh, the shared data
-#     files, or this workflow), it
+#     files, e2e/plugin-e2e-detect.sh, this workflow, or the cocoon_rc_add
+#     definition), it
 #     smoke-builds one representative plugin ('helm', whose tarball is not
 #     root's, so check-root-owned.sh has something to catch) — a harness regression breaks ALL plugin
-#     builds, too costly to find only on the weekly run. If nothing relevant
+#     builds, too costly to find only after a release. If nothing relevant
 #     changed it selects nothing, so build is skipped and the PR pays only
-#     the detect step. (Generator changes under internal/generate/ are not
-#     detected here and rely on the weekly run.)
-#   - schedule:     every plugin — the weekly upstream-drift canary.
-#   - workflow_dispatch: one plugin (inputs.plugin) or all (empty).
+#     the detect step. (The rest of the generator is built on every PR by
+#     e2e.yml's zero-plugin image. A generator change outside the files
+#     above that only a plugin build runs is first built by the weekly run,
+#     which builds main, after a release.)
+#   - schedule:     every plugin on main, the default branch — the weekly
+#     upstream-drift canary.
+#   - workflow_dispatch: one plugin (inputs.plugin, a catalog id; detect
+#     fails on any other name) or all (empty).
 #
 # Plugins in e2e/plugin-e2e-exclude.txt (multi-GB installs) are dropped from
 # the PR, weekly and dispatch-all selections; only an explicit
@@ -58,7 +71,10 @@ name: Plugin E2E
 # mode is enough as the installer script is fetched fresh either way. One
 # latest build per arch (zsh on amd64, bash on arm64) leaves out the default
 # apt categories, so a package the plugin needs but does not list in its
-# [apt].packages fails it. arm64 entries are skipped for plugins in e2e/arm64-exclude.txt
+# [apt].packages fails it. The latest bash build on amd64 sets
+# [workspace].plugin_scripts = "inline", so the Dockerfile that holds the
+# install scripts in COPY heredocs is built too; the other builds take them
+# from .devcontainer/plugins/. arm64 entries are skipped for plugins in e2e/arm64-exclude.txt
 # (install.sh hard-codes amd64 or fails fast on arm64), and build only the
 # pinned version for plugins in e2e/arm64-pin-only.txt (latest does not
 # install on arm64).
@@ -104,6 +120,11 @@ jobs:
         with:
           # Full history so the PR diff has both endpoint commits locally.
           fetch-depth: 0
+      # e2e/plugin-e2e-detect.sh picks the plugins; on a PR it reads the
+      # changed paths. core.quotePath=false passes a non-ASCII path as is, not
+      # quoted, so detect's rules match it.
+      # LIMIT: a path with a newline, tab, " or \ still comes quoted; use -z (and
+      # read NUL-separated paths in detect) if such a path is ever added.
       - id: set
         env:
           EVENT: ${{ github.event_name }}
@@ -112,130 +133,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          catalog=internal/plugin/catalog
-
-          all_plugins() {
-            local d
-            for d in "$catalog"/*/; do basename "$d"; done
-          }
-
-          # Resolve the plugin set for this trigger.
-          plugins=()
-          harness_changed=""
-          case "$EVENT" in
-            schedule)
-              mapfile -t plugins < <(all_plugins)
-              ;;
-            workflow_dispatch)
-              if [ -n "$DISPATCH_PLUGIN" ]; then
-                plugins=("$DISPATCH_PLUGIN")
-              else
-                mapfile -t plugins < <(all_plugins)
-              fi
-              ;;
-            pull_request)
-              # Runs on every PR (no paths filter) so the required Plugin E2E
-              # result job always reports. Build the plugins whose own catalog/<id>/
-              # files changed (still on disk — a deleted plugin must not be
-              # built). If none changed but the harness every build runs
-              # through did (docker-roundtrip.sh, check-rc-duplicates.sh,
-              # check-login-path.sh, check-noninteractive-path.sh,
-              # check-npm-prefix.sh (npm images run it on every PR in
-              # e2e.yml; here 'helm' proves it skips without npm),
-              # check-install-prefix.sh (likewise for go and cargo),
-              # check-root-owned.sh, check-login-env.sh,
-              # check-mount-parents.sh, check-fish-rc-volume.sh, the shared data
-              # files, or this
-              # workflow), smoke one
-              # representative plugin ('helm'; its tarball is not root's): a
-              # harness regression breaks ALL plugin builds — or silently
-              # false-greens them — which is too costly to discover only on
-              # the weekly run. If nothing relevant changed, select nothing
-              # so build is skipped and the PR pays only this detect step.
-              diff="$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")"
-              changed=()
-              mapfile -t changed < <(
-                printf '%s\n' "$diff" |
-                  sed -nE "s#^${catalog}/([^/]+)/.*#\1#p" | sort -u
-              )
-              for id in "${changed[@]}"; do
-                [ -d "$catalog/$id" ] && plugins+=("$id")
-              done
-              if grep -qE \
-                '^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/check-mount-parents\.sh|e2e/check-fish-rc-volume\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/apt-categories\.txt|\.github/workflows/plugin-e2e\.yml)$' \
-                <<<"$diff"; then
-                harness_changed=1
-              fi
-              ;;
-            *)
-              echo "unsupported event: $EVENT" >&2
-              exit 1
-              ;;
-          esac
-
-          # Plugins too heavy for the automatic runs (e.g. a multi-GB IDE),
-          # listed in e2e/plugin-e2e-exclude.txt and validated against the
-          # catalog by internal/plugin/e2e_exclude_test.go. Only an explicit
-          # workflow_dispatch plugin still builds them, for one-off checks.
-          if [ -z "$DISPATCH_PLUGIN" ]; then
-            heavy=()
-            while read -r line || [ -n "$line" ]; do
-              case "$line" in '' | '#'*) continue ;; esac
-              heavy+=("$line")
-            done <e2e/plugin-e2e-exclude.txt
-            kept=()
-            for id in "${plugins[@]}"; do
-              skip=""
-              for h in "${heavy[@]}"; do [ "$h" = "$id" ] && skip=1; done
-              if [ -n "$skip" ]; then
-                echo "detect: skipping $id (e2e/plugin-e2e-exclude.txt)" >&2
-              else
-                kept+=("$id")
-              fi
-            done
-            plugins=("${kept[@]}")
-          fi
-          # Smoke after the exclusion, so a PR touching only an excluded
-          # plugin plus the harness still builds 'helm'.
-          if [ "${#plugins[@]}" -eq 0 ] && [ -n "$harness_changed" ]; then
-            plugins=(helm)
-          fi
-
-          # arm64-unsafe plugins (install.sh amd64-only / fails fast on
-          # arm64), shared with e2e/docker-roundtrip.sh and validated
-          # against the catalog by internal/plugin/e2e_exclude_test.go.
-          exclude=()
-          while read -r line || [ -n "$line" ]; do
-            case "$line" in '' | '#'*) continue ;; esac
-            exclude+=("$line")
-          done <e2e/arm64-exclude.txt
-          is_excluded() {
-            local p
-            for p in "${exclude[@]}"; do [ "$p" = "$1" ] && return 0; done
-            return 1
-          }
-
-          # One matrix entry per (plugin, arch). amd64 always; arm64 unless
-          # the plugin is excluded.
-          entries=()
-          for id in "${plugins[@]}"; do
-            entries+=("{\"plugin\":\"$id\",\"arch\":\"amd64\",\"runs-on\":\"ubuntu-latest\"}")
-            if ! is_excluded "$id"; then
-              entries+=("{\"plugin\":\"$id\",\"arch\":\"arm64\",\"runs-on\":\"ubuntu-24.04-arm\"}")
-            fi
-          done
-
-          include="[$(
-            IFS=,
-            echo "${entries[*]}"
-          )]"
-          echo "include=$include" >>"$GITHUB_OUTPUT"
-          if [ "${#entries[@]}" -gt 0 ]; then
-            echo "any=true" >>"$GITHUB_OUTPUT"
-          else
-            echo "any=false" >>"$GITHUB_OUTPUT"
-          fi
-          echo "detect: ${#plugins[@]} plugin(s) -> ${#entries[@]} job(s)" >&2
+          if [ "$EVENT" = pull_request ]; then
+            git -c core.quotePath=false diff --name-only "${BASE_SHA}...${HEAD_SHA}"
+          fi | bash e2e/plugin-e2e-detect.sh >>"$GITHUB_OUTPUT"
 
   build:
     needs: detect
@@ -262,7 +162,7 @@ jobs:
       - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
       # trivy has no version pin of its own: install-action resolves an
       # omitted version from its own release, so the SHA above pins both.
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: just,trivy
       - name: Build cocoon binary
@@ -283,8 +183,11 @@ jobs:
           # plugin-apt-only (PLUGIN_APT_ONLY in docker-roundtrip.sh) catches a
           # package the plugin needs but does not list. It goes with zsh on
           # amd64: fish pulls in python3, procps and more, which would hide one.
+          # inline (PLUGIN_SCRIPTS in docker-roundtrip.sh) builds the Dockerfile
+          # that holds the scripts in COPY heredocs. The image is the same, and
+          # the other runs build the scripts from .devcontainer/plugins/.
           if [ "$ARCH" = amd64 ]; then
-            runs=("pinned bash" "latest bash" "latest zsh plugin-apt-only" "latest fish")
+            runs=("pinned bash" "latest bash inline" "latest zsh plugin-apt-only" "latest fish")
           else
             runs=("pinned bash" "latest bash plugin-apt-only")
             # Plugins whose latest does not install on arm64 build only their
@@ -297,10 +200,33 @@ jobs:
               fi
             done <"$GITHUB_WORKSPACE/e2e/arm64-pin-only.txt"
           fi
+          # run_opts sets apt and scripts from the words after a run's shell.
+          run_opts() {
+            local opt words
+            apt="" scripts=""
+            read -r -a words <<<"$1"
+            for opt in "${words[@]}"; do
+              case "$opt" in
+                plugin-apt-only) apt=1 ;;
+                inline) scripts=inline ;;
+                *)
+                  echo "unknown run option: $opt" >&2
+                  return 1
+                  ;;
+              esac
+            done
+          }
+          # Check every run before the first build, so a mistyped option
+          # fails at once instead of after the runs before it.
           for run in "${runs[@]}"; do
-            read -r mode shell apt <<<"$run"
-            echo "::group::${PLUGIN} (${mode}, ${shell}${apt:+, $apt})"
-            PIN_MODE="$mode" LOGIN_SHELL="$shell" PLUGIN_APT_ONLY="$apt" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
+            read -r _ _ opts <<<"$run"
+            run_opts "$opts"
+          done
+          for run in "${runs[@]}"; do
+            read -r mode shell opts <<<"$run"
+            run_opts "$opts"
+            echo "::group::${PLUGIN} (${mode}, ${shell}${opts:+, $opts})"
+            PIN_MODE="$mode" LOGIN_SHELL="$shell" PLUGIN_APT_ONLY="$apt" PLUGIN_SCRIPTS="$scripts" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
             echo "::endgroup::"
           done
 
@@ -308,9 +234,9 @@ jobs:
       # after its rc check, so `trivy image` is not run here. The misconfig
       # scan reads the generated Dockerfile, and the secret scan the plugin's
       # install scripts beside it too. The loop above
-      # leaves its last (latest) generation on disk; the runs differ only in
-      # version strings, the login shell and [apt].packages, so one scan is
-      # enough.
+      # leaves its last (latest, files) generation on disk; the runs differ only
+      # in version strings, the login shell, [apt].packages and where the
+      # scripts live, so one scan is enough.
       # amd64 only: generation is host-independent, so the arm64 leg would
       # produce a byte-identical .devcontainer/.
       - name: Trivy misconfig + secret (gating)
@@ -338,9 +264,9 @@ jobs:
             echo "plugin-e2e failed: detect=$DETECT_RESULT" >&2
             exit 1
           fi
-          # build is skipped only when detect selected nothing (a PR that
-          # touched no plugin dir and no harness file); any other pairing
-          # means the selected builds did not all succeed.
+          # build is skipped only when detect selected nothing (a PR for
+          # which detect picks no plugin); any other pairing means the
+          # selected builds did not all succeed.
           case "$ANY:$BUILD_RESULT" in
             true:success | false:skipped) echo "plugin-e2e OK (build=$BUILD_RESULT)" ;;
             *)

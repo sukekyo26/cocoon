@@ -29,7 +29,7 @@ func newWorkspaceCmd(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "workspace",
 		Short:         cat.Msg("cmd_gen_workspace_short"),
 		Long:          cat.Msg("cmd_gen_workspace_long"),
-		Args:          cobra.NoArgs,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {
@@ -40,9 +40,6 @@ func newWorkspaceCmd(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&outputFlag, "output", "", cat.Msg("flag_gen_workspace_output_usage"))
 	cmd.Flags().StringVar(&nameFlag, "name", "", cat.Msg("flag_gen_workspace_name_usage"))
 	cmd.Flags().StringArrayVar(&folderFlags, "folder", nil, cat.Msg("flag_gen_workspace_folder_usage"))
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return clihelpers.UsageWrap(err, "")
-	})
 	clihelpers.AttachHelpAlias(cmd)
 	return cmd
 }
@@ -51,12 +48,15 @@ func runGenWorkspace(
 	stdout, stderr io.Writer,
 	workspaceFlag, outputFlag, nameFlag string,
 	folderFlags []string,
-) error {
+) (retErr error) {
 	cat := i18n.New(i18n.Detect())
 	log := logx.New(stdout, stderr)
 	outDir, ctx, err := loadGenContext(workspaceFlag, outputFlag)
 	if err != nil {
 		return err
+	}
+	if outputFlag != "" {
+		defer func() { retErr = fsx.WithFlag(retErr, "--output", outDir) }()
 	}
 	clihelpers.DrainWarnings(log, cat, ctx.Warnings)
 	name, err := resolveWorkspaceName(nameFlag, ctx.WS.CodeWorkspace, ctx.ProjectDir, cat)
@@ -83,11 +83,16 @@ func runGenWorkspace(
 	if err != nil {
 		return mapWorkspaceErr(err, cat)
 	}
+	const command = "cocoon gen workspace"
+	err = fsx.CheckWrite(target, fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate})
+	if err != nil {
+		return clihelpers.TargetErr(err, fsx.RoleCodeWorkspace, command)
+	}
 	if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
-		return clihelpers.FailureWrap(mkErr, "err_genws_mkdir", target)
+		return clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, mkErr), fsx.RoleCodeWorkspace, command)
 	}
 	if wErr := fsx.AtomicWriteFile(target, []byte(body), 0o644); wErr != nil {
-		return clihelpers.FailureWrap(wErr, "err_genws_write", target)
+		return clihelpers.TargetErr(wErr, fsx.RoleCodeWorkspace, command)
 	}
 
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.

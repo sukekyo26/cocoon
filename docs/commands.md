@@ -28,6 +28,8 @@ Reference for every command exposed by the `cocoon` binary.
 
 Generate `cocoon.toml` in the current directory. An existing config file of the project (`cocoon.toml` here, or `cocoon.toml` / `workspace.toml` in `.cocoon/`) is refused unless `--force`, which rewrites that file in place; with config files both here and in `.cocoon/`, init stops. Run in a directory named `.cocoon`, the project root is its parent, and files init writes besides the config (the image path fix's skel file, `.devcontainer/.env.local`) go under the project root.
 
+A flag that sets an answer skips the prompt for it, and `--yes` skips them all. Without `--yes`, `--sudo password` still asks for the password.
+
 ### Flags
 
 | Flag | Type | Description |
@@ -35,20 +37,24 @@ Generate `cocoon.toml` in the current directory. An existing config file of the 
 | `--yes` | bool | Skip prompts. `--service-name` and `--username` become required. |
 | `--service-name <name>` | string | Compose service name (required with `--yes`). |
 | `--username <name>` | string | In-container user (required with `--yes`). |
-| `--image <id>` | string | Base image (DockerHub canonical name): `ubuntu` \| `debian` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
+| `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
 | `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
+| `--image-path-fix` | bool | Force-enable the [PATH auto-injection](configuration.md#language-image-path-auto-injection) of a language image. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
+| `--no-image-path-fix` | bool | Skip the PATH auto-injection. Needs `--image` set to `node`, `python`, `golang` or `rust`; `cocoon init` stops otherwise. |
 | `--shell <id>` | string | Container login shell: `bash` \| `zsh` \| `fish`. |
-| `--mount-root <path>` | string | Mount range: `"."` (the project root) or `".."` (parent). |
+| `--mount-root <path>` | string | Mount range: `"."` (the project root, default), `".."` (parent), or more `..` joined with `/` (`"../.."`). |
+| `--dir <path>` | string | In-container workdir parent under `/home/<user>/` (default `"workspace"`). Takes the values of [`[workspace].dir`](configuration.md#workspace), such as `"work/myproject"`. |
 | `--devcontainer` | bool | Force-enable `.devcontainer/devcontainer.json` output. |
 | `--no-devcontainer` | bool | Skip `.devcontainer/devcontainer.json`. |
 | `--certificates` | bool | Force-enable `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`). |
 | `--no-certificates` | bool | Force-disable; omit the `[certificates]` section (default). |
 | `--sudo <mode>` | string | In-container sudo policy: `nopasswd` (default, passwordless), `password` (requires `SUDO_PASSWORD` from `.devcontainer/.env.local`, applied via a build secret), or `none` (`no_new_privileges = true`, disables sudo). Interactive `password` prompts for the password and writes `.env.local` (0600). |
-| `--apt-categories <ids>` | string | Comma-separated apt category IDs (skips the prompt). |
+| `--apt-categories <ids>` | string | Comma-separated apt category IDs. |
 | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |
 | `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); no checksums. |
+| `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]`. |
 | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
-| `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Skips the prompt. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
+| `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
 | `--force` | bool | Overwrite the existing config file in place (`cocoon.toml`, or `.cocoon/cocoon.toml` / `.cocoon/workspace.toml`), and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
 
 ### Interactive flow
@@ -64,10 +70,12 @@ When run without `--yes`, prompts are shown one screen at a time:
 7. mount range
 8. devcontainer y/n
 9. certificates y/n (opt in to host TLS auto-bake from `~/.cocoon/certs/`; default no)
-10. secure y/n (preset `no_new_privileges = true`, disabling in-container `sudo`; default no)
+10. sudo policy: `nopasswd` (default, passwordless), `password`, or `none` (`no_new_privileges = true`); choosing `password` also asks for the password
 11. port forwards (comma-separated docker-compose short forms; blank to skip — the commented-out `[ports]` template stays for later opt-in)
 12. apt categories (multi-select)
 13. plugins (multi-select)
+
+On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--apt-categories`, `--plugins`).
 
 ### Examples
 
@@ -107,8 +115,9 @@ When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Docke
 
 | Flag | Type | Description |
 |---|---|---|
-| `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
-| `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). |
+| `--workspace <path>` | string | Path to the config file (default: discovered from cwd). It must be a regular file your user can read: anything else, a pipe or a process substitution (`<(…)`) too, is a usage error (exit code 2). |
+| `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). It is also the build context, so a [`[[container.skel]]`](configuration.md#containerskel) `source` is read from there: put it there. |
+| `--check` | bool | Write nothing: compare `.devcontainer/` with what `cocoon gen` writes, and exit 2 when they differ. See [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci). |
 | `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when any enabled plugin uses `"latest"` without a `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
 
 ### Examples
@@ -119,6 +128,36 @@ cocoon gen
 
 # Specify a config file elsewhere
 cocoon gen --workspace ./infra/cocoon.toml --output ./infra
+```
+
+### Checking `.devcontainer/` in CI
+
+`cocoon gen --check` runs the same steps as `cocoon gen` and compares the result with the files under `.devcontainer/` instead of writing them. It writes nothing under `.devcontainer/`, and does not create `~/.cocoon/certs/` or the `[home_files]` files, nor look at them: something in their way (a directory where a `[home_files]` file goes, a file at `~/.cocoon/certs`) stops `cocoon gen`, not `--check`. When the files match, it prints one line and exits 0. When they differ, it lists each file and exits 2: run `cocoon gen` and commit the result.
+
+```text
+cocoon: .devcontainer differs from what `cocoon gen` writes; run `cocoon gen` and commit the result:
+  .devcontainer/Dockerfile (changed)
+  .devcontainer/manage.sh (missing)
+```
+
+A file is listed when `cocoon gen` would change it:
+
+- Its content differs (`changed`), it is not there (`missing`), or a symbolic link or another file that is not a regular one (not a directory) is where `cocoon gen` writes a file (`not a regular file`).
+- Its owner execute permission differs (`execute permission differs`). Other permission bits are not compared: git records only whether a file is executable.
+- It is a script in `.devcontainer/plugins/` that `cocoon gen` deletes (`cocoon gen deletes it`).
+- With `[container.sudo] mode = "password"`, `.devcontainer/.gitignore` is missing or lacks the `.env.local` line.
+
+Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 2), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1. So does a directory where `cocoon gen` writes a file, which `cocoon gen` cannot replace either: remove the directory, then run `cocoon gen`.
+
+The result depends on the config file, `cocoon.lock`, the plugins and the cocoon version, and on these things of the machine:
+
+- `.devcontainer/.env` sets `COMPOSE_PROJECT_NAME` from the name of the project directory. Check the repository out in a directory with the same name as where you ran `cocoon gen` (GitHub Actions uses the repository's name).
+- A plugin overridden in `~/.cocoon/plugins/<id>/` gives other files on that machine.
+
+In CI, use the cocoon version the files were generated with: another version may write them differently. A plugin on `"latest"` without a `cocoon.lock` entry does not change the result when a new version comes out, as the build resolves it.
+
+```bash
+cocoon gen --check --locked
 ```
 
 ### TLS certificates
@@ -135,7 +174,7 @@ Generate a VS Code `.code-workspace` file from the `[code_workspace]` section of
 
 | Flag | Type | Description |
 |---|---|---|
-| `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
+| `--workspace <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
 | `--output <dir>` | string | Project root to write the `.code-workspace` under (default: the project root). |
 | `--name <basename>` | string | Output file basename without `.code-workspace` (default: `[code_workspace].name` or project directory basename). Validated as a single path segment. |
 | `--folder <path>[=<name>]` | repeatable | Append a folder after `[code_workspace].folders`. Supports `~` expansion. Pass `=<name>` to override the auto-derived display name. |
@@ -190,7 +229,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 
 | Flag | Type | Description |
 |---|---|---|
-| `--workspace <path>` | string | Path to the config file (default: discovered from cwd). |
+| `--workspace <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
 | `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
 | `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. |
 | `--upgrade` | bool | Re-resolve `"latest"` constraints to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Exact pins are untouched. |
@@ -356,14 +395,14 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 
 - A pin only makes sense for plugins whose `[version].version_capable = true`. For any other plugin, such an element stops `cocoon gen` and `cocoon lock`.
 - Checksums are not pinned here. They are recorded in `cocoon.lock` by `cocoon lock`; until then the install script's fallback verifies each download against the checksum the upstream publishes with the release.
-- `--write` requires a discoverable config file from cwd; without `--write`, the command works from anywhere because it only resolves the layered FS for id validation.
+- `--write` requires a discoverable config file from cwd. Without `--write`, the command needs no config file: it reads the plugin layers to check the id, and also the project's (`.cocoon/plugins`) when it finds a config file. It looks for one as the other commands do, so a wrong config place on the way (see [Discovery order](configuration.md#discovery-order)) stops it, also outside a project.
 - `--write` reads the config file as `cocoon gen` does. When gen cannot read it (not valid TOML, unknown tables or keys, values of the wrong type, or a removed section such as `[plugins.versions]` or a top-level `[shell]`), `--write` stops with gen's error and leaves the file unchanged. For `[plugins.versions]`, move each pin into the `[plugins].enable` array first — turn an inline-table pin like `go = { pin = "1.23.4" }` into the element `"go=1.23.4"` and delete the section — then re-run. Values only gen's later checks refuse (an empty `username`, a version range in `enable`) do not stop `--write`.
 - `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, or dotted keys such as `plugins.enable = …`) or lists an id twice in `enable`, `--write` refuses with a usage error that names the key, the line and the form to write instead, and leaves the file unchanged.
 - When the config file is a symlink, `--write` rewrites the file it leads to and keeps the symlink. If that file's directory is not writable, it stops and changes nothing.
 
 ### `cocoon plugin scaffold <id>`
 
-**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from one of four templates (catalog method-name vocabulary). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
+**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from a template named after a catalog method-name category (`installer`, `binary`, `apt` or `archive`; see [Method name categories](plugins.md#method-name-categories)). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
 
 **Example:**
 
@@ -400,12 +439,12 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`. |
 | `--with-install-user` | Also generate `install_user.sh` (runs as the unprivileged user after `install.<category>.sh`). |
 | `--non-interactive` | Skip prompts; require all fields above. |
-| `--force` | Overwrite `<plugins-dir>/<id>/` if it already exists. |
+| `--force` | When `<plugins-dir>/<id>/` already exists, write the scaffold's files over the ones of the same name. Other files in the directory stay, including the install script of another template. A file at `<plugins-dir>/<id>` stops the scaffold even with `--force`: remove it first. |
 
 **Gotchas:**
 
 - Without `--plugins-dir` and outside a cocoon project (no discoverable config file), scaffold refuses with an actionable error rather than silently writing to `./plugins/<id>/`.
-- `--template binary` implies `--version-capable`; the scaffold rejects `binary` without `--version-capable`.
+- `--template binary` requires `--version-capable`; the scaffold rejects `binary` without `--version-capable`.
 - After scaffolding, the generated `plugin.toml` is reloaded under the same strict validator the runtime uses; if it fails (bad name, missing or malformed `url`, etc.), the directory is rolled back.
 - Like overlays from `add`, a scaffolded plugin still needs to be listed in `[plugins].enable` to take effect at `gen` time.
 
@@ -424,19 +463,19 @@ Replace the running binary with the latest GitHub release. The new binary is fet
 
 ## `cocoon version`
 
-Print the cocoon binary version (set at build time via `-X main.Version`).
+Print the cocoon binary version (set at build time via `-X main.Version`). `cocoon --version` and `cocoon -v` print the same.
 
 ---
 
 ## `cocoon help [command]`
 
-Cobra builtin. Prints help for the given command. `cocoon help <command>` is equivalent to `cocoon <command> --help`.
+Cobra builtin. Prints help for the given command. `cocoon help <command>` is equivalent to `cocoon <command> --help`. A topic that names no command (`cocoon help nope`, `cocoon help gen nope`) is a usage error (exit code 2). So is a word next to `--help` or `--version` that names no command or is more than the command takes (`cocoon nope --help`, `cocoon gen nope --help`, `cocoon --version nope`): the error is the one printed without the flag. With fewer arguments than the command takes, `--help` still prints its help (`cocoon plugin pin go --help`).
 
 ---
 
 ## `cocoon completion {bash,zsh,fish,powershell}`
 
-Cobra builtin. Generates shell completion scripts:
+Cobra builtin. Generates shell completion scripts; an unknown shell (`cocoon completion nope`) is a usage error (exit code 2):
 
 ```bash
 # bash (system-wide)
@@ -469,6 +508,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Failure (`ErrFailure`-wrapped) |
-| `2` | Usage error (`ErrUsage`-wrapped) |
+| `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write |
+| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, or a `--workspace` value that is not a regular file your user can read (a pipe is not). Also what asks you to run a command: `cocoon gen --check` finds files that differ (run `cocoon gen`), and the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`). |
 | `100` | `cocoon self-update --check-only`: an update is available |
+| `130` | A prompt of `cocoon init` or `cocoon plugin scaffold` was canceled (Ctrl-C) |

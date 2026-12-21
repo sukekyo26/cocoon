@@ -14,6 +14,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
@@ -133,8 +134,8 @@ func TestLoadEnabledFromFS_LabelNamesLayerFile(t *testing.T) {
 
 // TestReadPluginTOML pins the label of each kind of source (the path under
 // pathPrefix, the path in the layer that owns the id, or the path in src) and
-// the error class: fs.ErrNotExist for a missing file, and a *LayerError that
-// names the label for one that cannot be read.
+// the error class: fs.ErrNotExist for a missing file, and an error naming the
+// label for one that cannot be read (a *fsx.PathError for a file on disk).
 func TestReadPluginTOML(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -167,9 +168,12 @@ func TestReadPluginTOML(t *testing.T) {
 				t.Errorf("empty: err = %v, want fs.ErrNotExist", err)
 			}
 			_, label, err = plugin.ReadPluginTOML(s.src, "bad", s.prefix)
-			var le *plugin.LayerError
-			if !errors.As(err, &le) || le.Code != "err_plugin_toml_unreadable" || le.Args[0] != label {
-				t.Errorf("bad: err = %v, want a *LayerError err_plugin_toml_unreadable naming %s", err, label)
+			if !fsx.Is(err, fsx.KindIsDir) || !strings.Contains(err.Error(), label) {
+				t.Errorf("bad: err = %v, want a directory error naming %s", err, label)
+			}
+			var pe *fsx.PathError
+			if onDisk := s.root != ""; errors.As(err, &pe) != onDisk || (onDisk && pe.Role != fsx.RolePluginFile) {
+				t.Errorf("bad: err = %v (%T), want a *fsx.PathError for the plugin file: %v", err, err, onDisk)
 			}
 		})
 	}
@@ -589,7 +593,7 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 	layered := newLayered(t, embedded, userDir, projectDir)
 
 	sink := warn.New()
-	layered.LogOverrides(sink)
+	layered.LogOverrides(sink, []string{"delta", "bravo", "alpha"})
 
 	got := make([]string, 0, len(sink.All()))
 	for _, w := range sink.All() {
@@ -598,13 +602,101 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 		}
 		got = append(got, fmt.Sprintf("%v overridden by %v", w.Args[0], w.Args[1]))
 	}
+	// delta is only in the user layer: a new plugin, not an override.
 	want := []string{
 		"alpha overridden by project",
 		"bravo overridden by user",
-		"delta overridden by user",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("LogOverrides = %v, want %v", got, want)
+	}
+}
+
+// TestLogOverrides_OnlyGivenIDs pins that only the ids passed in are named, in
+// id order, that one no layer has or no lower layer has is not, and that ids is
+// left in the order it was passed (callers pass [plugins].enable, whose order is
+// the install order).
+func TestLogOverrides_OnlyGivenIDs(t *testing.T) {
+	t.Parallel()
+	// alpha: project over embedded; bravo: user over embedded; delta: user only.
+	layered := newLayered(t, makeEmbedded(), writeUserOverlay(t), writeProjectOverlay(t))
+	cases := []struct {
+		name string
+		ids  []string
+		want []string
+	}{
+		{name: "nil", ids: nil, want: []string{}},
+		{name: "empty", ids: []string{}, want: []string{}},
+		{name: "one overridden id of two", ids: []string{"ghost", "delta", "bravo"}, want: []string{"bravo user"}},
+		{name: "both, passed out of order", ids: []string{"bravo", "ghost", "alpha"}, want: []string{"alpha project", "bravo user"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			passed := slices.Clone(tc.ids)
+			sink := warn.New()
+			layered.LogOverrides(sink, passed)
+			got := make([]string, 0, len(sink.All()))
+			for _, w := range sink.All() {
+				got = append(got, fmt.Sprintf("%v %v", w.Args[0], w.Args[1]))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("LogOverrides = %v, want %v", got, tc.want)
+			}
+			if !slices.Equal(passed, tc.ids) {
+				t.Errorf("ids = %v after LogOverrides, want %v as passed", passed, tc.ids)
+			}
+		})
+	}
+}
+
+// TestLogOverrides_NeedsSameIDBelow pins that an id is named only when a lower
+// layer has a plugin of that id (its plugin.toml), and then by the winning layer.
+func TestLogOverrides_NeedsSameIDBelow(t *testing.T) {
+	t.Parallel()
+	const builtin, mine = "alpha", "mytool" // alpha is in makeEmbedded; mytool is not
+	cases := []struct {
+		name          string
+		id            string
+		project, user bool
+		userNoTOML    bool // the user layer has <id>/ without plugin.toml
+		want          []string
+	}{
+		{name: "embedded only", id: builtin, want: []string{}},
+		{name: "project only", id: mine, project: true, want: []string{}},
+		{name: "user only", id: mine, user: true, want: []string{}},
+		{name: "project over embedded", id: builtin, project: true, want: []string{"alpha project"}},
+		{name: "user over embedded", id: builtin, user: true, want: []string{"alpha user"}},
+		{name: "project over user", id: mine, project: true, user: true, want: []string{"mytool project"}},
+		{name: "project over user over embedded", id: builtin, project: true, user: true, want: []string{"alpha project"}},
+		{name: "project over a user dir without plugin.toml", id: mine, project: true, userNoTOML: true, want: []string{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			projectDir, userDir := "", ""
+			if tc.project {
+				projectDir = t.TempDir()
+				writePluginDir(t, projectDir, tc.id, map[string]string{"plugin.toml": "# project\n"})
+			}
+			if tc.user || tc.userNoTOML {
+				userDir = t.TempDir()
+				name := "plugin.toml"
+				if tc.userNoTOML {
+					name = "install.sh"
+				}
+				writePluginDir(t, userDir, tc.id, map[string]string{name: "# user\n"})
+			}
+			sink := warn.New()
+			newLayered(t, makeEmbedded(), userDir, projectDir).LogOverrides(sink, []string{tc.id})
+			got := make([]string, 0, len(sink.All()))
+			for _, w := range sink.All() {
+				got = append(got, fmt.Sprintf("%v %v", w.Args[0], w.Args[1]))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("LogOverrides = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

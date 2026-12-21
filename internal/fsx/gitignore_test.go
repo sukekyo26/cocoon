@@ -1,6 +1,8 @@
 package fsx_test
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -212,3 +214,92 @@ func TestEnsureGitignoreEntry_ReadError(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+// TestHasGitignoreEntry pins the line test EnsureGitignoreEntry skips its
+// write on, and that a missing file is fs.ErrNotExist, not "absent".
+func TestHasGitignoreEntry(t *testing.T) {
+	t.Parallel()
+	const pattern = ".env.local"
+	cases := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"own_line", "node_modules/\n.env.local\n", true},
+		{"padded_no_trailing_newline", "  .env.local  ", true},
+		{"empty", "", false},
+		{"inside_another_rule", "foo/.env.local\n!.env.local.example\n", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), ".gitignore")
+			if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := fsx.HasGitignoreEntry(path, pattern)
+			if err != nil || got != tc.want {
+				t.Errorf("HasGitignoreEntry = %v, %v; want %v, nil", got, err, tc.want)
+			}
+			if changed, err := fsx.EnsureGitignoreEntry(path, pattern, ""); err != nil || changed == tc.want {
+				t.Errorf("EnsureGitignoreEntry changed = %v, %v; want %v", changed, err, !tc.want)
+			}
+		})
+	}
+	t.Run("missing", func(t *testing.T) {
+		t.Parallel()
+		_, err := fsx.HasGitignoreEntry(filepath.Join(t.TempDir(), ".gitignore"), pattern)
+		if !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("err = %v, want fs.ErrNotExist", err)
+		}
+	})
+}
+
+// TestCheckGitignoreEntry pins that CheckGitignoreEntry asks for write
+// permission only where EnsureGitignoreEntry would write: in a directory your
+// user cannot write to, a .gitignore that has the line passes.
+func TestCheckGitignoreEntry(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	for _, tc := range []struct {
+		name, body string
+		exists     bool
+		wantErr    bool
+	}{
+		{name: "has the line", body: "x\n.env.local\n", exists: true},
+		{name: "lacks the line", body: "x\n", exists: true, wantErr: true},
+		{name: "missing", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			p := filepath.Join(dir, ".gitignore")
+			if tc.exists {
+				if err := os.WriteFile(p, []byte(tc.body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Chmod(dir, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(dir, 0o755); err != nil {
+					t.Error(err)
+				}
+			})
+			err := fsx.CheckGitignoreEntry(p, ".env.local")
+			if !tc.wantErr {
+				if err != nil {
+					t.Fatalf("CheckGitignoreEntry = %v, want nil", err)
+				}
+				return
+			}
+			var pe *fsx.PathError
+			if !errors.As(err, &pe) || pe.Kind != fsx.KindUnwritable || pe.At != dir {
+				t.Fatalf("CheckGitignoreEntry = %v, want %s as one your user cannot write to", err, dir)
+			}
+		})
+	}
+}

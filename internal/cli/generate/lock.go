@@ -2,10 +2,10 @@ package generatecli
 
 import (
 	"errors"
-	"io/fs"
 	"path/filepath"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -18,14 +18,14 @@ import (
 // any other lock is refused, left to the caller to stop on or regenerate.
 func ReadLock(lockPath string) (l *lockfile.Lock, malformed, err error) {
 	l, loadErr := lockfile.Load(lockPath)
-	var pathErr *fs.PathError
+	var pathErr *fsx.PathError
 	switch {
 	case loadErr == nil:
 		return l, nil, nil
-	case lockfile.IsNotExist(loadErr):
+	case fsx.Is(loadErr, fsx.KindMissing, fsx.KindBrokenLink):
 		return nil, nil, nil
 	case errors.As(loadErr, &pathErr):
-		return nil, nil, clihelpers.FailureErr("err_lock_unreadable", lockPath, pathErr.Err)
+		return nil, nil, clihelpers.FailureWrap(loadErr, "")
 	case errors.Is(loadErr, lockfile.ErrUnsupportedVersion):
 		return nil, nil, clihelpers.UsageErr("err_lock_newer_version", lockPath, loadErr)
 	default:

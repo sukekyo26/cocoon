@@ -1,0 +1,7 @@
+# Cells whose answer today is a known leak or an open decision, one per line:
+# "<row>/<shape>/<command> <mark>". A change that fixes a cell removes its line
+# here in the same change as the golden.
+#   R1  tells the user to fix permissions where permissions are not the cause
+#   R2  a raw error, or waits forever (timeout)
+#   R3  stops after writing part of its output
+#   R4  passes without a word where docker or the image build fails later

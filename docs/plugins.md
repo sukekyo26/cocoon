@@ -17,13 +17,14 @@ modifying a plugin, except
 ## What a plugin is
 
 A plugin is a self-contained installer that the dockerfile generator
-folds into the build. It has one required file — `plugin.toml`,
-which describes the plugin — and up to two optional shell scripts:
+folds into the build. It has a `plugin.toml`, which describes the plugin
+and declares one or more install methods, and shell scripts:
 
-- `install.<name>.sh` runs during `docker build` to install the tool. It
-  may run as root or as the unprivileged user depending on
+- `install.<name>.sh`, one for each method `plugin.toml` declares, runs
+  during `docker build` to install the tool (the build runs the one method
+  chosen). It may run as root or as the unprivileged user depending on
   `[install].requires_root`.
-- `install_user.sh` runs **always** as the unprivileged user
+- `install_user.sh` (optional) runs **always** as the unprivileged user
   after `install.<name>.sh`. It exists to handle the small set of cases
   where root-owned install needs to be paired with user-owned
   configuration (see "`install.<name>.sh` vs `install_user.sh`" below).
@@ -98,8 +99,8 @@ declaration is only emitted alongside a hook, so a plugin built around
 ## Method name categories
 
 Method names (the `<name>` in `[install.methods.<name>]` and the
-corresponding `install.<name>.sh` filename) follow a 4-category
-convention so the config file `[plugins.methods]` table reads the
+corresponding `install.<name>.sh` filename) follow the categories
+below so the config file `[plugins.methods]` table reads the
 same way across the catalog. Plugin-specific names (e.g. `gh-cli`,
 `bun-sh`) make users look up plugin.toml to figure out what they
 picked.
@@ -111,11 +112,11 @@ picked.
 | `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) |
 | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
 
-**Catalog plugins must use one of these four words.** Custom plugins
+**Catalog plugins must use one of these category names.** Custom plugins
 under `~/.cocoon/plugins/<id>/` or `<workspace>/.cocoon/plugins/<id>/`
 may use any name matching the validator's pattern
 `^[a-z][a-z0-9_-]*$` when a genuinely novel install path doesn't fit,
-but the four-word vocabulary above is strongly recommended even for
+but the category names above are strongly recommended even for
 overlays — anything outside it is an authoring mistake to be flagged
 in review.
 
@@ -143,7 +144,7 @@ of the install phase and the named-volume declaration in
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | Per-user paths `/home/${USERNAME}/<name>`, where `<name>` is one segment of `A-Z a-z 0-9 . _ -` with a character other than `.` (it also names the Docker volume, which drops the leading dots and takes no `+`); each one is `mkdir -p`'d, `chown`'d, and declared as a docker named volume so its contents persist across rebuilds. Docker copies the image's files into a named volume only while the volume is empty, so a volume that holds the plugin's tool also needs `refresh_volumes`. |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | The `volumes` entries whose files from the image are copied into the volume on the first container start after the image changes (`~/.local` always is). Files the user added to the volume are kept and nothing is deleted; files the image provides are overwritten. List a volume that holds the tool itself (bun's `~/.bun`); leave out volumes a tool updates by itself inside the container (rust's `~/.rustup`) or that hold packages the user installs (node's `~/.npm-global`), where overwriting would mix files of two versions. Each entry must also be in `volumes` (and so follow its rule) and must not be `.image-sync`. What a root install creates in these volumes becomes the user's at build time, with setuid and setgid bits and file capabilities dropped. |
 | `[install]`  | `default_method`  | string             | —     | ✓ | Name of the method picked when the config file's `[plugins.methods]` does not pin one. Must be a key under `[install.methods]`. Required because `[install.methods]` is now mandatory (single-method plugins still declare one entry). |
-| `[install.methods.<name>]` | `description` | string | — | ✓ | One-line description shown in `cocoon init`'s method picker. `<name>` matches `^[a-z][a-z0-9_-]*$` and must have a matching `install.<name>.sh` file on disk. **At least one method entry is required** per plugin; the legacy `install.sh` shape is no longer supported. Pick `<name>` from the 4 category words (see "Method name categories"). |
+| `[install.methods.<name>]` | `description` | string | — | ✓ | One-line description shown in `cocoon init`'s method picker. `<name>` matches `^[a-z][a-z0-9_-]*$` and must have a matching `install.<name>.sh` file on disk. **At least one method entry is required** per plugin; the legacy `install.sh` shape is no longer supported. Pick `<name>` from the category words (see "Method name categories"). |
 | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | Declare a user-overridable subcomponent version. `<key>` matches `^[a-z][a-z0-9_]*$`; `env` is the variable name passed to the install script (`^[A-Z_][A-Z0-9_]*$`, must not collide with reserved env names or `build_args`); `default` is used when `[plugins.options].<id>` does not set the key. See "Subcomponent versions" below. |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | If true, the install script accepts `$PIN` for version pinning (see "Versioned plugins" below). |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | Integrity mechanism: `"checksum"` (the install script verifies `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64`) or `"pgp"` (the script verifies a bundled signature in-script and takes no per-workspace checksum). Only meaningful when `version_capable = true`. |
@@ -216,7 +217,7 @@ write the user's shell setup there.
 | Situation | Pick |
 |---|---|
 | `requires_root = false`; no rc edit needed | `install.<name>.sh` only |
-| `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — write to `$RC_FILE` from inside `install.<name>.sh` |
+| `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — add the lines to `$RC_FILE` with `cocoon_rc_add` from inside `install.<name>.sh` |
 | `requires_root = true`; only `apt-get` / `/usr/local/bin` work | `install.<name>.sh` only |
 | `requires_root = true`; rc edit / `~/.config/<tool>` write / `<tool> init` | `install.<name>.sh` **and** `install_user.sh` |
 
@@ -224,14 +225,13 @@ write the user's shell setup there.
 
 | Plugin | `install.<name>.sh` does | `install_user.sh` does |
 |---|---|---|
-| starship (real)              | downloads & places `/usr/local/bin/starship` (root)        | appends `eval "$(starship init …)"` to `$RC_FILE` (user) |
+| starship (real)              | downloads & places `/usr/local/bin/starship` (root)        | adds `eval "$(starship init …)"` to `$RC_FILE` with `cocoon_rc_add` (user) |
 | fzf (hypothetical)           | `apt-get install fzf` (root)                               | `git clone https://github.com/junegunn/fzf.git ~/.fzf && ~/.fzf/install --bash` (user) |
 | oh-my-zsh (hypothetical)     | `apt-get install zsh` (root)                               | runs the upstream installer to populate `~/.oh-my-zsh` (user) |
-| miniconda (hypothetical)     | extracts `/opt/conda` (root)                               | `conda init bash` writes a multi-line block into `$RC_FILE` (user) |
+| miniconda (hypothetical)     | extracts `/opt/conda` (root)                               | `conda init bash` writes a multi-line block into `$RC_FILE` (user); lines a tool writes itself do not go through `cocoon_rc_add` |
 
 If there is no rc edit and no user-owned config to write, you don't
-need `install_user.sh`. The current catalog reflects this: starship
-is the only plugin that uses it.
+need `install_user.sh`, and most plugins in the catalog have none.
 
 ## Multiple install methods (`[install.methods]`)
 
@@ -339,6 +339,37 @@ bash's environment for that step is composed from two sources:
 Nothing on the developer's host machine evaluates the script — bash
 runs the body inside the build environment, with the env composed as
 above.
+
+### Adding lines to the rc file
+
+Add a line to `$RC_FILE` with `cocoon_rc_add`, not with `>>`:
+
+```bash
+if [ "$RC_SYNTAX" = "fish" ]; then
+  cocoon_rc_add "mytool init fish | source"
+else
+  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
+fi
+```
+
+`cocoon_rc_add LINE` appends `LINE` to `$RC_FILE` unless a line of the file
+is already `LINE`, blanks at either end aside; a line indented inside an
+`if`, a `case` or a function counts too. A line that a dotfile from
+`[[container.skel]]` or the tool's own installer has written is then not
+written twice; a commented-out line (`# eval …`) is not the same line. It
+writes `LINE` as given, after a newline when the file does not end in one,
+and creates the file when there is none.
+
+Give one line per call, quoted as one argument. Each line is checked on its
+own, so write a setting that takes several lines (`if …; then …; fi`) on one
+line. A call with other than one argument, or a line with a newline in it or
+with nothing but blanks, prints why and returns 1, which stops the build in a
+script with `set -e` (as the `cocoon plugin scaffold` scripts have).
+
+`cocoon gen` defines the function at the top of each install script that
+calls it (on a line other than a comment), in `.devcontainer/plugins/<id>/`
+and with `plugin_scripts = "inline"` alike, so a plugin in any layer can call
+it. A script run outside cocoon has no such function.
 
 ## Versioned plugins (`version_capable = true`)
 
@@ -528,15 +559,13 @@ Use these embedded plugins as templates when writing your own:
 - **`proto`** — `installer` method; minimal install script because
   the upstream installer does the work, but with a `$PIN`-respecting
   version selection.
-- **`starship`** — `binary` method and the only plugin in the catalog
-  with `install_user.sh`. Read both files together to understand the
-  root → user split.
+- **`starship`** — `binary` method, with `install_user.sh` too. Read
+  both files together to understand the root → user split.
 - **`lazygit`** — `binary` method, no `[install.env]`. Smallest
   versioned plugin in the catalog.
-- **`copilot-cli`** — the only catalog plugin shipping two methods
-  (`installer` + `binary`). Read both `install.installer.sh` and
-  `install.binary.sh` to see the multi-method `$COCOON_INSTALL_METHOD`
-  fail-fast pattern in action.
+- **`copilot-cli`** — two methods (`installer` + `binary`). Read both
+  `install.installer.sh` and `install.binary.sh` to see the multi-method
+  `$COCOON_INSTALL_METHOD` fail-fast pattern in action.
 - **`android-sdk`** — `archive` method that downloads a ZIP and then
   drives a follow-up installer (`sdkmanager`) inside the same RUN.
   Reference for `[install.extra_versions]`: `api_level` and

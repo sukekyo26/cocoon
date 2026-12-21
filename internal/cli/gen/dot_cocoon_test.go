@@ -13,6 +13,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx/fsxtest"
 )
 
 // dotCocoonLayoutTOML enables a project-layer plugin and sets the entries read
@@ -119,8 +120,9 @@ func assertSameTree(t *testing.T, want, got string) {
 // generates byte-for-byte what the same config in <root>/ does: .devcontainer/
 // lands in <root> (not .cocoon/), and the project name, project plugin layer,
 // skel and mount sources and the .code-workspace all resolve from <root>,
-// whether gen finds the config from <root>, from inside .cocoon/ or by
-// --workspace, and with --output.
+// whether gen finds the config from <root>, from inside .cocoon/ (also spelled
+// .COCOON, where the file system says it is .cocoon) or by --workspace, and
+// with --output. gen --check then finds .devcontainer/ up to date.
 //
 //nolint:paralleltest // t.Setenv / t.Chdir.
 func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
@@ -131,6 +133,7 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 	seedDotCocoonLayout(t, rootForm, false)
 	runGenIn(t, rootForm)
 	runGenIn(t, rootForm, "workspace")
+	seedSkelInBuildContext(t, filepath.Join(base, "out1"))
 	runGenIn(t, base, "--workspace", filepath.Join(rootForm, "cocoon.toml"), "--output", filepath.Join(base, "out1"))
 	if !strings.Contains(readTree(t, filepath.Join(rootForm, ".devcontainer"))[filepath.Join("plugins", "linked", "install.binary.sh")], "linked-plugin-marker") {
 		t.Fatal("root form did not pick up the project-layer plugin")
@@ -144,40 +147,49 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 		{name: "cwd root", cwd: "."},
 		{name: "cwd .cocoon", cwd: ".cocoon"},
 		{name: "cwd .cocoon/plugins", cwd: ".cocoon/plugins"},
+		{name: "cwd .COCOON", cwd: ".COCOON"},
+		{name: "cwd .COCOON/plugins", cwd: ".COCOON/plugins"},
 		{name: "--workspace", cwd: "..", args: []string{"--workspace", "proj/.cocoon/cocoon.toml"}},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := filepath.Join(base, "p2-"+strconv.Itoa(i), "proj")
 			seedDotCocoonLayout(t, root, true)
-			runGenIn(t, filepath.Join(root, filepath.FromSlash(tc.cwd)), tc.args...)
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
+			cwd := filepath.Join(root, filepath.FromSlash(tc.cwd))
+			runGenIn(t, cwd, tc.args...)
 			assertSameTree(t, filepath.Join(rootForm, ".devcontainer"), filepath.Join(root, ".devcontainer"))
+			runGenIn(t, cwd, append([]string{"--check"}, tc.args...)...)
 			if _, err := os.Stat(filepath.Join(root, ".cocoon", ".devcontainer")); !os.IsNotExist(err) {
 				t.Errorf(".cocoon/.devcontainer exists (stat err = %v)", err)
 			}
 		})
 	}
 
-	t.Run("gen workspace", func(t *testing.T) {
-		root := filepath.Join(base, "p3", "proj")
-		seedDotCocoonLayout(t, root, true)
-		runGenIn(t, filepath.Join(root, ".cocoon"), "workspace")
-		want, err := os.ReadFile(filepath.Join(rootForm, "proj.code-workspace"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := os.ReadFile(filepath.Join(root, "proj.code-workspace"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != string(want) {
-			t.Errorf("code-workspace differs\n--- want ---\n%s\n--- got ---\n%s", want, got)
-		}
-	})
+	for i, dot := range []string{".cocoon", ".COCOON"} {
+		t.Run("gen workspace from "+dot, func(t *testing.T) {
+			root := filepath.Join(base, "p3-"+strconv.Itoa(i), "proj")
+			seedDotCocoonLayout(t, root, true)
+			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
+			runGenIn(t, filepath.Join(root, dot), "workspace")
+			want, err := os.ReadFile(filepath.Join(rootForm, "proj.code-workspace"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(root, "proj.code-workspace"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != string(want) {
+				t.Errorf("code-workspace differs\n--- want ---\n%s\n--- got ---\n%s", want, got)
+			}
+		})
+	}
 
 	t.Run("--output", func(t *testing.T) {
 		root := filepath.Join(base, "p4", "proj")
 		seedDotCocoonLayout(t, root, true)
+		seedSkelInBuildContext(t, filepath.Join(base, "out2"))
 		runGenIn(t, base, "--workspace", filepath.Join(root, ".cocoon", "cocoon.toml"), "--output", filepath.Join(base, "out2"))
 		assertSameTree(t, filepath.Join(base, "out1"), filepath.Join(base, "out2"))
 	})
@@ -214,5 +226,18 @@ func TestGen_StopsOnTwoConfigs(t *testing.T) {
 	runGenIn(t, base, "--workspace", filepath.Join(root, ".cocoon", "cocoon.toml"))
 	if _, err := os.Stat(filepath.Join(root, ".devcontainer", "Dockerfile")); err != nil {
 		t.Errorf("--workspace naming one config should generate: %v", err)
+	}
+}
+
+// seedSkelInBuildContext puts the layout's skel source in outDir: with
+// --output the image build, and so gen, reads it from there.
+func seedSkelInBuildContext(t *testing.T, outDir string) {
+	t.Helper()
+	p := filepath.Join(outDir, ".cocoon", "skel", "demo.rc")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("export DEMO=1\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -20,7 +20,7 @@ var messagesEN_init = map[string]string{
 	"init_err_username_fmt":            "must start with a lowercase letter or _; only lowercase letters, digits, _ and - allowed",
 	"init_err_required":                "required — please enter a value",
 	"init_prompt_image":                "Base image",
-	"init_desc_image":                  "Container base image (DockerHub canonical name). Pick ubuntu/debian for plain Linux, or a language-runtime image (node, python, golang, rust) to skip an apt install step. Picking golang or rust disables the matching cocoon plugin to prevent double-install.",
+	"init_desc_image":                  "Container base image (DockerHub canonical name). Pick ubuntu/debian for plain Linux, or a language-runtime image (node, python, golang, rust) to skip an apt install step. Picking node, golang, or rust disables the matching cocoon plugin to prevent double-install.",
 	"init_prompt_image_version_static": "Image version",
 	"init_desc_image_version_static":   "Type a tag, or press Tab to cycle through curated suggestions (e.g. 1.26-bookworm). Any well-formed tag the upstream registry publishes is accepted. Rules: first character is a letter, digit, or underscore; trailing characters add `.` and `-`; no slash, no colon.",
 	"init_option_other_manual_input":   "Other (manual input)",
@@ -79,7 +79,7 @@ var messagesEN_init = map[string]string{
 	"init_toml_section_container": "# [container] — image identity.\n" +
 		"#   service_name: docker-compose `services:` <key>. Used by `docker compose exec <name>`.\n" +
 		"#   username / image / image_version: in-container account and FROM <image>:<image_version>.\n" +
-		"#   image candidates (DockerHub canonical names): ubuntu, debian, node, python, golang, rust.",
+		"#   image candidates (DockerHub canonical names): %s.",
 	"init_toml_section_container_shell": "# [container.shell] — login shell + per-shell rc injection.\n" +
 		"#   default: bash | zsh | fish. The generator picks ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish.\n" +
 		"#   aliases / env: appended to the rc file inside the image at build time.\n" +
@@ -158,9 +158,9 @@ var messagesEN_init = map[string]string{
 	"gen_home_files_notice_check":           "  Verify these files exist on the host before running `docker compose up`:",
 	"gen_home_files_notice_item":            "    ~/%s",
 	"gen_home_files_in_container_warning":   "WARNING: cocoon gen is running inside a container (/.dockerenv detected); [home_files] entries will be touched in this container's HOME, not the Docker host's. Run `cocoon gen` on the host before `docker compose up`.",
-	"gen_home_files_is_directory":           "%s exists as a directory (likely auto-created by a previous `docker compose up` when the file was missing); remove it with `rm -rf %s` and re-run `cocoon gen`",
 	"gen_unlocked_latest_warning":           "WARNING: plugin %q uses \"latest\" without a %s entry; the build will resolve it non-reproducibly. Run `cocoon lock` to freeze it (or `cocoon gen --locked` to make this an error).",
 	"gen_docker_cli_without_socket_warning": "WARNING: the docker-cli plugin is enabled but [container].docker_socket is not enabled (unset or false); the in-container docker client has no daemon socket to reach, so `docker ...` will fail with \"cannot connect to the Docker daemon\". Add `docker_socket = true` under [container] in your config file, or remove the docker-cli plugin. Ignore this if the container talks to a remote DOCKER_HOST.",
+	"gen_password_sudo_secret_unusable":     "WARNING: password sudo is enabled, but `docker compose build` cannot use the sudo password file. %s",
 	"gen_password_sudo_missing_secret":      "WARNING: password sudo is enabled but %s is missing or empty; `docker compose build` will fail until it contains a single line `SUDO_PASSWORD=<your-password>` (it is gitignored and read at build time via a Docker build secret).",
 	"gen_sudo_gitignore_ensured":            "ensured %s ignores the sudo password secret (.env.local)",
 	// init sudo password seed (.env.local)
@@ -189,7 +189,7 @@ var messagesJA_init = map[string]string{
 	"init_err_username_fmt":            "英小文字または _ で始め、英小文字・数字・_・- のみ使用可です",
 	"init_err_required":                "必須項目です。値を入力してください",
 	"init_prompt_image":                "ベースイメージ",
-	"init_desc_image":                  "コンテナのベースイメージ (DockerHub の正式名称)。Linux のみなら ubuntu/debian を、言語ランタイム入りなら node / python / golang / rust を選ぶと apt 1 ステップ省ける。golang / rust を選んだ場合は同名の cocoon プラグインが無効化される（二重インストール回避）。",
+	"init_desc_image":                  "コンテナのベースイメージ (DockerHub の正式名称)。Linux のみなら ubuntu/debian を、言語ランタイム入りなら node / python / golang / rust を選ぶと apt 1 ステップ省ける。node / golang / rust を選んだ場合は対応する cocoon プラグインが無効化される（二重インストール回避）。",
 	"init_prompt_image_version_static": "イメージのバージョン",
 	"init_option_other_manual_input":   "その他 (手動入力)",
 	"init_err_image_version_fmt":       "Docker タグの形式である必要があります (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止)",
@@ -248,7 +248,7 @@ var messagesJA_init = map[string]string{
 	"init_toml_section_container": "# [container] — イメージの素性。\n" +
 		"#   service_name: docker-compose の `services:` <キー>。`docker compose exec <名前>` で使う。\n" +
 		"#   username / image / image_version: コンテナ内ユーザー名と FROM <image>:<image_version>。\n" +
-		"#   image 候補 (DockerHub 正式名称): ubuntu, debian, node, python, golang, rust。",
+		"#   image 候補 (DockerHub 正式名称): %s。",
 	"init_toml_section_container_shell": "# [container.shell] — ログインシェル + シェル別 rc 注入。\n" +
 		"#   default: bash | zsh | fish。生成系が ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish を選ぶ。\n" +
 		"#   aliases / env: イメージビルド時に rc ファイルへ追記される。\n" +
@@ -325,9 +325,9 @@ var messagesJA_init = map[string]string{
 	"gen_home_files_notice_check":           "  `docker compose up` を実行する前に、ホストで次のファイルが存在することを確認してください:",
 	"gen_home_files_notice_item":            "    ~/%s",
 	"gen_home_files_in_container_warning":   "警告: cocoon gen がコンテナ内 (/.dockerenv を検出) で実行されています。[home_files] エントリは Docker ホストではなくこのコンテナの HOME に対して touch されます。`docker compose up` の前にホスト側で `cocoon gen` を実行してください。",
-	"gen_home_files_is_directory":           "%s がディレクトリとして存在します (以前の `docker compose up` がファイル不在時に自動作成した可能性)。`rm -rf %s` で削除してから `cocoon gen` を再実行してください",
 	"gen_unlocked_latest_warning":           "警告: プラグイン %q は %s のエントリ無しで \"latest\" を使っています。build 時に非再現的に解決されます。`cocoon lock` で凍結してください（`cocoon gen --locked` でエラー化できます）。",
 	"gen_docker_cli_without_socket_warning": "警告: docker-cli プラグインは有効ですが [container].docker_socket が有効化されていません (未設定または false)。コンテナ内の docker クライアントが接続できる daemon ソケットが無いため、`docker ...` は \"cannot connect to the Docker daemon\" で失敗します。設定ファイルの [container] に `docker_socket = true` を追加するか、docker-cli プラグインを外してください。リモートの DOCKER_HOST に接続する構成ならこの警告は無視して構いません。",
+	"gen_password_sudo_secret_unusable":     "警告: password sudo が有効ですが、`docker compose build` は sudo のパスワードのファイルを使えません。%s",
 	"gen_password_sudo_missing_secret":      "警告: password sudo が有効ですが %s が存在しないか空です。`SUDO_PASSWORD=<パスワード>` の 1 行を記述するまで `docker compose build` は失敗します (このファイルは gitignore 対象で、ビルド時に Docker build secret として読まれます)。",
 	"gen_sudo_gitignore_ensured":            "%s が sudo パスワードの secret (.env.local) を無視するようにしました",
 	// init sudo password seed (.env.local)

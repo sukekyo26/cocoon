@@ -2,11 +2,13 @@
 生成スクリプトの使い方は各サブコマンドのヘルプを参照してください。
 
 使い方:
+  cocoon completion [flags]
   cocoon completion [command]
 
 サブコマンド:
   bash        bash 向けの補完スクリプトを生成
   fish        fish 向けの補完スクリプトを生成
+  help        このコマンドの使い方を表示
   powershell  powershell 向けの補完スクリプトを生成
   zsh         zsh 向けの補完スクリプトを生成
 

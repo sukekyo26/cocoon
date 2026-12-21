@@ -15,7 +15,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		Use:           "plugin",
 		Short:         cat.Msg("cmd_plugin_short"),
 		Long:          cat.Msg("cmd_plugin_long"),
-		Args:          rejectUnknownSubcommand,
+		Args:          clihelpers.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -24,9 +24,6 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	}
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return clihelpers.UsageWrap(err, "")
-	})
 	cmd.AddCommand(
 		newListCmd(stdout, stderr),
 		newShowCmd(stdout, stderr),
@@ -34,21 +31,12 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		newScaffoldCmd(stdout, stderr),
 	)
 	// Mirror `cocoon gen`'s legacy positional help alias so `cocoon plugin help`
-	// keeps printing the parent usage instead of being intercepted by
-	// rejectUnknownSubcommand. The recursive addLeafHelpAlias in root only
+	// keeps printing the parent usage instead of being rejected as an
+	// unknown subcommand by clihelpers.NoArgs. The recursive addLeafHelpAlias in root only
 	// attaches the alias on leaf commands, so non-leaf parents like `plugin`
 	// need to attach explicitly.
 	clihelpers.AttachHelpAlias(cmd)
 	return cmd
-}
-
-// rejectUnknownSubcommand returns a clihelpers.ErrUsage-wrapped error when a stray
-// positional appears under a parent that only carries subcommands.
-func rejectUnknownSubcommand(_ *cobra.Command, args []string) error {
-	if len(args) == 0 {
-		return nil
-	}
-	return clihelpers.UsageErr("err_plugincmd_unknown_subcommand", args[0])
 }
 
 func newScaffoldCmd(stdout, stderr io.Writer) *cobra.Command {
@@ -99,9 +87,6 @@ func newScaffoldCmd(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().BoolVar(&opts.nonInteractive, "non-interactive", false,
 		cat.Msg("flag_plugin_scaffold_cmd_non_interactive_usage"))
 	cmd.Flags().BoolVar(&opts.force, "force", false, cat.Msg("flag_plugin_scaffold_cmd_force_usage"))
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return clihelpers.UsageWrap(err, "")
-	})
 	return cmd
 }
 

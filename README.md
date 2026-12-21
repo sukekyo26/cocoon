@@ -95,7 +95,7 @@ cocoon gen                                               # generate .devcontaine
 ## What `cocoon init` asks you
 
 1. **Service name** and **username** for the container
-2. **Base image** — `ubuntu` / `debian` / `node` / `python` / `golang` / `rust` (DockerHub canonical names)
+2. **Base image** — `debian` / `ubuntu` / `node` / `python` / `golang` / `rust` (DockerHub canonical names)
 3. **Image version** — pick a curated suggestion or type any Docker tag directly
 4. **User-local install prefix / PATH** (language images only) — auto-injects `[container.shell.env]` and `[container.env]` so `npm install -g` / `pip` / `go install` / `cargo install` work without `sudo`; defaults to yes for `node` / `python` / `golang` / `rust`. See [`docs/configuration.md#language-image-path-auto-injection`](docs/configuration.md#language-image-path-auto-injection).
 5. **Login shell** — `bash`, `zsh`, or `fish`

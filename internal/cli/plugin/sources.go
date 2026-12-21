@@ -2,12 +2,10 @@ package plugincli
 
 import (
 	"errors"
-	"fmt"
-	"io/fs"
-	"os"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -34,7 +32,7 @@ func resolveLayered() (*plugin.LayeredFS, error) {
 	case projErr != nil:
 		// Surface system errors (Getwd / stat); don't pretend the layer
 		// is just absent.
-		return nil, clihelpers.FailureWrap(projErr, "err_pluginsrc_project_plugins_dir")
+		return nil, clihelpers.FailureWrap(projErr, "")
 	}
 	layered, err := plugin.NewLayeredFS(embedded, userDir, projectDir)
 	if err != nil {
@@ -45,15 +43,15 @@ func resolveLayered() (*plugin.LayeredFS, error) {
 
 // projectPluginsDir returns ErrWorkspaceNotFound when discovery walks all
 // the way up without finding the config file (caller is outside a cocoon
-// project), and a wrapped error for genuine system failures.
+// project), and an error that says what to do for genuine system failures.
 func projectPluginsDir() (string, error) {
-	cwd, err := os.Getwd()
+	cwd, err := clihelpers.Getwd()
 	if err != nil {
-		return "", fmt.Errorf("getwd: %w", err)
+		return "", err
 	}
 	wsPath, err := config.Discover(cwd)
 	if err != nil {
-		return "", fmt.Errorf("discover the config file: %w", err)
+		return "", err //nolint:wrapcheck // a *fsx.PathError or the two-configs error names the path.
 	}
 	if wsPath == "" {
 		return "", ErrWorkspaceNotFound
@@ -69,12 +67,12 @@ func loadPluginFromLayer(layered *plugin.LayeredFS, id string) (*plugin.Plugin, 
 		return nil, clihelpers.FailureErr(code, args...)
 	}
 	data, label, err := plugin.ReadPluginTOML(layered, id, "")
-	if errors.Is(err, fs.ErrNotExist) {
+	if fsx.Is(err, fsx.KindMissing) {
 		code, args := plugin.MissingPluginError(layered, id, false)
 		return nil, clihelpers.FailureErr(code, args...)
 	}
 	if err != nil {
-		return nil, err //nolint:wrapcheck // a *plugin.LayerError already names the file.
+		return nil, err //nolint:wrapcheck // a *fsx.PathError already names the file.
 	}
 	var p plugin.Plugin
 	if uerr := config.StrictUnmarshal(label, data, &p); uerr != nil {

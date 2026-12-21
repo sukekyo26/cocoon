@@ -39,6 +39,11 @@
 #                   and the plugin's own [apt].packages. A package the plugin
 #                   needs but does not list then fails the build or a check,
 #                   instead of coming in with the default categories.
+#   PLUGIN_SCRIPTS  inline: [workspace].plugin_scripts = "inline", so the
+#                   Dockerfile holds the plugins' install scripts in COPY
+#                   heredocs and no .devcontainer/plugins/ is written; the
+#                   build and the checks run on that Dockerfile. Unset
+#                   keeps the default "files".
 #
 # The presets differ in cost / coverage:
 #   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
@@ -149,6 +154,7 @@ done <"$script_dir/apt-categories.txt"
 pin_entries=(
   android-sdk=14742923
   android-studio=2026.1.4.8-quail4-patch1
+  ast-grep=0.45.3
   aws-cli=2.34.48
   aws-sam-cli=1.160.1
   bun=1.3.3
@@ -337,6 +343,15 @@ case "$SUDO_MODE" in
     ;;
 esac
 
+PLUGIN_SCRIPTS="${PLUGIN_SCRIPTS:-}"
+case "$PLUGIN_SCRIPTS" in
+  '' | inline) ;;
+  *)
+    echo "unknown PLUGIN_SCRIPTS: $PLUGIN_SCRIPTS (inline | empty)" >&2
+    exit 1
+    ;;
+esac
+
 # apt categories. minimal and the full presets install EVERY catalog
 # category (apt-categories.txt) so a package missing from the target apt
 # repos — the yq-not-on-jammy class of failure — breaks CI here, not for a
@@ -374,6 +389,10 @@ fi
 # --apt-categories cannot select none (an empty value means the defaults).
 if [ -n "${PLUGIN_APT_ONLY:-}" ]; then
   sed -i '/^\[apt\]/,/^\]/d' cocoon.toml
+fi
+# cocoon init always writes [workspace].
+if [ "$PLUGIN_SCRIPTS" = inline ]; then
+  sed -i '/^\[workspace\]$/a plugin_scripts = "inline"' cocoon.toml
 fi
 # Files only their owner may read in a synced volume, a file a bind mount
 # below it hides, and a dir a root step makes in it, for the image-sync checks after the
@@ -415,6 +434,13 @@ printf '\n[[mounts]]\nsource = "%s"\ntarget = "/home/${USERNAME}/.cocoon-e2e-m/a
 # checking anything.
 if [ -n "${PLUGIN_APT_ONLY:-}" ] && grep -q '^# Project-defined \[apt\]' .devcontainer/Dockerfile; then
   echo "PLUGIN_APT_ONLY: the generated Dockerfile still installs [apt].packages; fix the sed on cocoon.toml above" >&2
+  exit 1
+fi
+# A PLUGIN_SCRIPTS=inline run that builds the scripts from plugins/ would pass
+# without building the heredocs.
+if [ "$PLUGIN_SCRIPTS" = inline ] &&
+  { [ -e .devcontainer/plugins ] || ! grep -qF "<<'COCOON_PLUGIN_EOF'" .devcontainer/Dockerfile; }; then
+  echo "PLUGIN_SCRIPTS=inline: the generated Dockerfile does not hold the scripts in COPY heredocs; check the sed on cocoon.toml above, or how internal/generate/dockerfile/scripts.go writes the heredocs" >&2
   exit 1
 fi
 
@@ -800,7 +826,7 @@ fi
 # stop here.
 if [ -n "${BUILD_ONLY:-}" ]; then
   docker image rm "$image_name" >/dev/null
-  echo "build-only: install RUN, rc and login PATH checks passed for plugin '${PLUGIN}' (${PIN_MODE}, ${LOGIN_SHELL}); skipping runtime round-trip"
+  echo "build-only: install RUN, rc and login PATH checks passed for plugin '${PLUGIN}' (${PIN_MODE}, ${LOGIN_SHELL}${PLUGIN_SCRIPTS:+, inline}); skipping runtime round-trip"
   exit 0
 fi
 

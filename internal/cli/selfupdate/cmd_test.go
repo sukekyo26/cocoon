@@ -383,6 +383,42 @@ func TestRunSelfUpdate_SumsNotFound(t *testing.T) {
 	}
 }
 
+// TestRunSelfUpdate_TempDirNotWritableNamesIt pins that a TMPDIR your user
+// cannot write to is the directory the error names, not its parent.
+func TestRunSelfUpdate_TempDirNotWritableNamesIt(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to any directory")
+	}
+	withSelfUpdateSeams(t)
+	withVersion(t, "1.0.0")
+	assetName := fmt.Sprintf("cocoon-%s-%s", runtime.GOOS, runtime.GOARCH)
+	fetchLatest = func(context.Context, ...release.Option) (*release.Release, error) {
+		return &release.Release{
+			TagName: "v2.0.0",
+			Assets: []release.Asset{
+				{Name: assetName, URL: "http://127.0.0.1:0/asset"},
+				{Name: "SHA256SUMS", URL: "http://127.0.0.1:0/sums"},
+			},
+		}, nil
+	}
+	target := filepath.Join(t.TempDir(), "cocoon")
+	if err := os.WriteFile(target, []byte("old"), 0o755); err != nil { //nolint:gosec // test fixture
+		t.Fatalf("seed target: %v", err)
+	}
+	executablePath = func() (string, error) { return target, nil }
+	tmp := filepath.Join(t.TempDir(), "tmp")
+	if err := os.Mkdir(tmp, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(tmp, 0o700) }) //nolint:errcheck // best-effort, so that TempDir can remove it
+	t.Setenv("TMPDIR", tmp)
+
+	err := runSelfUpdate(context.Background(), &bytes.Buffer{}, &bytes.Buffer{}, false, false)
+	if want := "Your user cannot write to " + tmp + " (permission denied)."; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want it to say %q", err, want)
+	}
+}
+
 // TestRunSelfUpdate_HappyPath walks the full download → verify → replace
 // pipeline. It stands up an httptest server that serves a fake binary
 // and a matching SHA256SUMS, points the seams at it, and asserts that

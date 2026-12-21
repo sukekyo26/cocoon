@@ -8,15 +8,8 @@
 package cli
 
 import (
-	"errors"
 	"io"
 )
-
-// ErrUnknownCommand is kept for backwards compatibility with callers that
-// matched on the legacy hand-written dispatcher's error sentinel. New code
-// should prefer cobra's own error reporting (which contains "unknown command"
-// in its message).
-var ErrUnknownCommand = errors.New("unknown command")
 
 // App is the root command-line application.
 type App struct {
@@ -39,6 +32,5 @@ func New(version string, stdout, stderr io.Writer) *App {
 func (a *App) Execute(args []string) error {
 	root := newRootCommand(a.version, a.stdout, a.stderr)
 	root.SetArgs(args)
-	//nolint:wrapcheck // sentinel errors from subcommands propagate verbatim for exit-code mapping.
-	return root.Execute()
+	return execute(root)
 }
