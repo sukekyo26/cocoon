@@ -243,7 +243,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   nothing writes to waited forever; and a pipe or a process substitution
   (`--workspace <(…)`, or `--workspace /dev/stdin` fed by a pipe) was read as the config
   file. `--workspace` now takes only a regular file your user can read
-  (`--workspace /dev/stdin < cocoon.toml` still works); for anything else it exits 2,
+  (a `/dev/stdin` fed from a file is still read); for anything else it exits 2,
   names the path, says what it is and says to pass another path.
 - Fix `cocoon gen` passing a `[[container.skel]]` `source` that the image build cannot
   copy as your system sees it: one that does not exist, is a broken symbolic link or a
