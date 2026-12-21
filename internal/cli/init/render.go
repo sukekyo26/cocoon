@@ -256,17 +256,13 @@ func writePluginsSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec
 }
 
 // enableEntry formats one [plugins].enable element: a bare id when the plugin
-// is unpinned, else "<id>=<version>" (or "<id>=latest"). ref is the bare
-// version the picker recorded ("" when none).
+// is unpinned, else "<id>=<version>". ref is the bare version the picker or
+// --plugin-versions recorded ("" when none).
 func enableEntry(id, ref string) string {
-	switch ref {
-	case "":
+	if ref == "" {
 		return id
-	case "latest":
-		return id + "=latest"
-	default:
-		return id + "=" + ref
 	}
+	return id + "=" + ref
 }
 
 // writeAptSection emits the [apt] block followed by its commented-out

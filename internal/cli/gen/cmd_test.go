@@ -363,7 +363,7 @@ func TestGen_RejectsUndeclaredPluginSettings(t *testing.T) {
 			pinEnglish(t)
 			t.Chdir(work)
 
-			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`) + tc.extra
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`) + tc.extra
 			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
 				t.Fatalf("write workspace.toml: %v", err)
 			}
@@ -463,7 +463,7 @@ func TestGen_RejectsMaliciousLockVersion(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`)
+	ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`)
 	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
 		t.Fatalf("write workspace.toml: %v", err)
 	}

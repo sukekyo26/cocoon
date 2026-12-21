@@ -82,12 +82,16 @@ check_lock() {
 }
 
 # lock_in locks plugin $2 at version $3 in the new directory $1, with
-# [lockfile].min_release_age_days = $4 if given.
+# [lockfile].min_release_age_days = $4 if given. Version latest is written as
+# the bare id: the config file takes no "<id>=latest".
 lock_in() {
-  local flag
+  local flag entry="$2=$3"
+  if [ "$3" = latest ]; then
+    entry="$2"
+  fi
   mkdir "$1"
-  printf '[container]\nservice_name = "dev"\nusername = "dev"\nimage = "ubuntu"\nimage_version = "24.04"\n\n[plugins]\nenable = ["%s=%s"]\n' \
-    "$2" "$3" >"$1/cocoon.toml"
+  printf '[container]\nservice_name = "dev"\nusername = "dev"\nimage = "ubuntu"\nimage_version = "24.04"\n\n[plugins]\nenable = ["%s"]\n' \
+    "$entry" >"$1/cocoon.toml"
   if [ -n "${4:-}" ]; then
     printf '\n[lockfile]\nmin_release_age_days = %s\n' "$4" >>"$1/cocoon.toml"
   fi

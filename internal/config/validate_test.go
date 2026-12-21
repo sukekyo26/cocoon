@@ -1416,41 +1416,29 @@ func TestValidate_PluginsBadIDChar(t *testing.T) {
 }
 
 // TestValidate_PluginVersionEmptyConstraint pins that a trailing "=" with no
-// version ("go=") is rejected (the user almost certainly meant a bare "go" or
-// "go=latest"), not silently treated as "no pin".
+// version ("go=") is rejected (the user almost certainly meant a bare "go"),
+// not silently treated as "no pin".
 func TestValidate_PluginVersionEmptyConstraint(t *testing.T) {
 	t.Parallel()
 	body := strings.ReplaceAll(minimalWorkspace(), "enable = []", `enable = ["go="]`)
 	err := loadWS(t, body)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not be empty")
+	require.Contains(t, err.Error(), `the version after "=" is empty`)
 }
 
-// TestParseVersionSpec covers the constraint grammar by category: exact pins,
-// latest (and its "*" synonym), and every reject class (range operators, bare
-// versions, empty, bad charset) classified by sentinel via errors.Is.
-func TestParseVersionSpec(t *testing.T) {
+// TestParseVersion covers the bare-version grammar by category: exact pins
+// and every reject class, classified by sentinel via errors.Is.
+func TestParseVersion(t *testing.T) {
 	t.Parallel()
 	t.Run("accepted", func(t *testing.T) {
 		t.Parallel()
-		cases := []struct {
-			name, in, wantSpec, wantPin string
-		}{
-			{"exact", "=1.23.4", "=1.23.4", "1.23.4"},
-			{"exact_v_prefix", "=v1.2.3", "=v1.2.3", "v1.2.3"},
-			{"exact_padded", "  =1.2.3  ", "=1.2.3", "1.2.3"},
-			{"latest", "latest", "latest", ""},
-			{"star_synonym", "*", "latest", ""},
-		}
-		for _, tc := range cases {
-			tc := tc
-			t.Run(tc.name, func(t *testing.T) {
+		for _, in := range []string{"1.23.4", "v1.2.3", "1.23.4-rc1", "0", "_x", "latest1", "LATESTX"} {
+			t.Run(in, func(t *testing.T) {
 				t.Parallel()
-				ov, err := config.ParseVersionSpec(tc.in)
+				ov, err := config.ParseVersion(in)
 				require.NoError(t, err)
-				require.Equal(t, tc.wantSpec, ov.Spec)
-				require.Equal(t, tc.wantPin, ov.Pin)
-				require.Equal(t, tc.wantSpec == config.VersionSpecLatest, ov.IsLatest())
+				require.Equal(t, "="+in, ov.Spec)
+				require.Equal(t, in, ov.Pin)
 			})
 		}
 	})
@@ -1461,7 +1449,20 @@ func TestParseVersionSpec(t *testing.T) {
 			want     error
 		}{
 			{"empty", "", config.ErrVersionSpecEmpty},
-			{"whitespace", "   ", config.ErrVersionSpecEmpty},
+			{"space_only", "   ", config.ErrVersionSpecSpace},
+			{"space_inside", "1.0 0", config.ErrVersionSpecSpace},
+			{"space_leading", " 1.0", config.ErrVersionSpecSpace},
+			{"tab", "1.0\t", config.ErrVersionSpecSpace},
+			{"fullwidth_space", "1.0\u3000", config.ErrVersionSpecSpace},
+			{"latest", "latest", config.ErrVersionSpecLatest},
+			{"latest_upper", "LATEST", config.ErrVersionSpecLatest},
+			{"latest_mixed", "Latest", config.ErrVersionSpecLatest},
+			{"star", "*", config.ErrVersionSpecLatest},
+			{"eq_latest", "=latest", config.ErrVersionSpecLatest},
+			{"eq_star", "==*", config.ErrVersionSpecLatest},
+			{"eq_version", "=1.23.4", config.ErrVersionSpecEquals},
+			{"eq_only", "=", config.ErrVersionSpecEquals},
+			{"eq_eq", "==", config.ErrVersionSpecEquals},
 			{"range_gte", ">=1.20", config.ErrVersionSpecRange},
 			{"range_gt", ">1.0", config.ErrVersionSpecRange},
 			{"range_lte", "<=2.0", config.ErrVersionSpecRange},
@@ -1469,20 +1470,31 @@ func TestParseVersionSpec(t *testing.T) {
 			{"range_caret", "^1.2.3", config.ErrVersionSpecRange},
 			{"range_tilde", "~1.2", config.ErrVersionSpecRange},
 			{"range_neq", "!=1.0", config.ErrVersionSpecRange},
-			{"bare", "1.23.4", config.ErrVersionSpecBare},
-			{"charset_space", "=1.0 0", config.ErrVersionSpecCharset},
-			{"charset_dollar", "=$(x)", config.ErrVersionSpecCharset},
-			{"charset_empty_after_eq", "=", config.ErrVersionSpecCharset},
+			{"charset_bang", "!1.0", config.ErrVersionSpecCharset},
+			{"charset_slash", "1.2/3", config.ErrVersionSpecCharset},
+			{"charset_dollar", "$(x)", config.ErrVersionSpecCharset},
+			{"charset_leading_dot", ".1", config.ErrVersionSpecCharset},
 		}
 		for _, tc := range cases {
-			tc := tc
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
-				_, err := config.ParseVersionSpec(tc.in)
+				_, err := config.ParseVersion(tc.in)
 				require.ErrorIs(t, err, tc.want)
 			})
 		}
 	})
+}
+
+// TestIsLatestWord pins that the CLI's "do not pin" word matches in any case
+// and nothing else.
+func TestIsLatestWord(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]bool{
+		"latest": true, "LATEST": true, "Latest": true,
+		"*": false, "latest1": false, "latest\t": false, "": false, "=latest": false,
+	} {
+		require.Equalf(t, want, config.IsLatestWord(in), "IsLatestWord(%q)", in)
+	}
 }
 
 // TestValidate_PluginsMethodsAccepted pins the happy path: a

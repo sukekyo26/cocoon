@@ -111,7 +111,7 @@ var messagesEN_init = map[string]string{
 	"init_toml_comment_image_path_fix_volumes_removal": "# Removing a line below loses `%s` results on the next container recreation; to delete the volume itself, run e.g. `./.devcontainer/manage.sh clean volumes` or `docker volume rm <name>`.",
 	"init_toml_comment_image_path_fix_volumes_extra":   "# Append extra named volumes under this same [volumes] block — do not open a second [volumes] section (TOML rejects duplicate tables).",
 	"init_toml_section_plugins": "# [plugins] — enable cocoon plugins (run `cocoon plugin list` for the catalog).\n" +
-		"#   Pin a version inline in the enable array (e.g. \"go=1.23.4\", \"node=latest\") for reproducible builds; run `cocoon lock` to freeze latest.",
+		"#   Pin a version inline in the enable array (e.g. \"go=1.23.4\"); an id without a version (\"node\") takes the newest, which `cocoon lock` freezes.",
 	"init_toml_section_plugins_methods": "# [plugins.methods] — install method picked for plugins that declare multiple methods.\n" +
 		"#   Plugins with a single declared method ignore this section.",
 	"init_toml_section_apt": "# [apt] — extra apt packages installed on top of cocoon's minimal base + selected categories.\n" +
@@ -279,7 +279,7 @@ var messagesJA_init = map[string]string{
 	"init_toml_comment_image_path_fix_volumes_removal": "# 行を削除すると、コンテナ再生成時に `%s` の結果が失われる（named volume 自体を消すには `./.devcontainer/manage.sh clean volumes` または `docker volume rm <name>` 等）。",
 	"init_toml_comment_image_path_fix_volumes_extra":   "# 追加の named volume はこの同じ [volumes] ブロックに追記する（2 つ目の [volumes] セクションを開かない。TOML が同一テーブルの二重定義を拒否するため）。",
 	"init_toml_section_plugins": "# [plugins] — cocoon プラグインの有効化（一覧は `cocoon plugin list`）。\n" +
-		"#   再現性が必要なら enable 配列にバージョンをインライン指定（例 \"go=1.23.4\", \"node=latest\"）。`cocoon lock` で latest を凍結。",
+		"#   再現性が必要なら enable 配列にバージョンをインライン指定（例 \"go=1.23.4\"）。版を書かない id（\"node\"）は最新を使い、`cocoon lock` が凍結。",
 	"init_toml_section_plugins_methods": "# [plugins.methods] — 複数のインストール方式を提供するプラグインに対する選択。\n" +
 		"#   方式を 1 つしか持たないプラグインはこのセクションを無視。",
 	"init_toml_section_certificates": "# [certificates] — ホスト側 ~/.cocoon/certs/ の TLS 証明書をコンテナイメージに自動取り込み (opt-in)。\n" +

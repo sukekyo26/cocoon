@@ -637,7 +637,7 @@ func (c *WorkspaceContext) UnlockedLatestPlugins() []string {
 			continue
 		}
 		ov := c.WS.Plugins.Versions[id]
-		if ov.Spec != "" && !ov.IsLatest() {
+		if ov.Spec != "" {
 			continue // exact pin
 		}
 		if c.Lock != nil {

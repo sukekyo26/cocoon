@@ -434,9 +434,9 @@ type Resources struct {
 // extra knobs live in the two side tables.
 //
 // EnableRaw is the TOML-decoded [plugins].enable array. Each element is
-// "<id>" (enable, unpinned), "<id>=<version>" (exact pin) or "<id>=latest"
-// (floating, frozen by `cocoon lock`) — uv/pip-style so a plugin is named
-// once, and array order is the deterministic install order. LoadWorkspace
+// "<id>" (enable, unpinned: the latest, frozen by `cocoon lock`) or
+// "<id>=<version>" (exact pin) — uv/pip-style so a plugin is named once, and
+// array order is the deterministic install order. LoadWorkspace
 // post-processes EnableRaw into Enable (the ordered id list) and seeds the
 // matching Versions[id].Spec/Pin.
 //
@@ -463,10 +463,10 @@ type PluginsSpec struct {
 
 // PluginVersionOverride models the resolved version inputs for one enabled
 // plugin. Spec is the user's version constraint, derived from the
-// [plugins].enable entry: either "=<version>" (an exact pin) or "latest"
-// (frozen to a concrete version by `cocoon lock`). Pin is the concrete
-// version baked into the generated Dockerfile's PIN="..." env — the exact
-// version for an "=<version>" Spec and "" for "latest" (build-time
+// [plugins].enable entry: "=<version>" (an exact pin), or "" for an element
+// without a version (frozen to a concrete version by `cocoon lock`). Pin is
+// the concrete version baked into the generated Dockerfile's PIN="..." env —
+// the exact version for an "=<version>" Spec and "" otherwise (build-time
 // resolution) — and is overwritten by a cocoon.lock entry when one exists.
 // ChecksumAmd64 / ChecksumArm64 normally come from cocoon.lock and are nil
 // until `cocoon lock` records them; a manual value from [plugins.options] wins
@@ -485,12 +485,6 @@ type PluginVersionOverride struct {
 	ChecksumArm64 *string
 	Extra         map[string]string
 	ExtraArrays   map[string]struct{}
-}
-
-// IsLatest reports whether the constraint is the floating "latest" form
-// rather than an exact "=<version>" pin.
-func (o PluginVersionOverride) IsLatest() bool {
-	return o.Spec == VersionSpecLatest
 }
 
 // PortsSpec models [ports]. Each Forward entry is either a docker-compose

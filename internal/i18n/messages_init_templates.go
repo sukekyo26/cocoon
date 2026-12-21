@@ -84,8 +84,8 @@ var messagesEN_initTemplates = map[string]string{
 
 	// [plugins.options] (rendered immediately after [plugins.methods]).
 	"init_toml_template_plugins_options": "# [plugins.options] — extra per-plugin knobs for the enabled plugins above.\n" +
-		"#   Pin versions inline in the enable array (e.g. \"go=1.22.5\", \"starship=latest\");\n" +
-		"#   run `cocoon lock` to freeze \"latest\" and record checksums in cocoon.lock.\n" +
+		"#   Pin versions inline in the enable array (e.g. \"go=1.22.5\"; a bare \"starship\" takes the newest);\n" +
+		"#   run `cocoon lock` to freeze the newest and record checksums in cocoon.lock.\n" +
 		"#   Use this table only for [install.extra_versions] knobs (e.g. android-sdk's\n" +
 		"#   api_level / build_tools).\n" +
 		"# [plugins.options]\n" +
@@ -263,8 +263,8 @@ var messagesJA_initTemplates = map[string]string{
 
 	// [plugins.options]
 	"init_toml_template_plugins_options": "# [plugins.options] — 上で有効化したプラグインの追加設定。\n" +
-		"#   バージョンは enable 配列にインラインで指定（例 \"go=1.22.5\", \"starship=latest\"）。\n" +
-		"#   `cocoon lock` で \"latest\" を凍結し checksum を cocoon.lock に記録。\n" +
+		"#   バージョンは enable 配列にインラインで指定（例 \"go=1.22.5\"。版の無い \"starship\" は最新）。\n" +
+		"#   `cocoon lock` で最新を凍結し checksum を cocoon.lock に記録。\n" +
 		"#   このテーブルは [install.extra_versions] の項目（例 android-sdk の\n" +
 		"#   api_level / build_tools）専用。\n" +
 		"# [plugins.options]\n" +

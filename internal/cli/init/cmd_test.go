@@ -637,6 +637,46 @@ func TestRunInit_PluginVersionsFlagWritesConstraintLines(t *testing.T) {
 	}
 }
 
+// --plugin-versions <id>=latest leaves the plugin unpinned (the bare id), and
+// "*" stops with a usage error.
+func TestRunInit_PluginVersionsLatestWritesBareID(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{
+		"--yes", "--service-name", "myapp", "--username", "dev",
+		"--plugins", "go,starship",
+		"--plugin-versions", "go=latest,starship=1.21.1",
+	})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("init --plugin-versions: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(work, "cocoon.toml"))
+	if err != nil {
+		t.Fatalf("read cocoon.toml: %v", err)
+	}
+	want := "enable = [\n    \"go\",\n    \"starship=1.21.1\",\n]"
+	if !strings.Contains(string(body), want) {
+		t.Errorf("cocoon.toml missing enable array\n--- want ---\n%s\n--- got ---\n%s", want, body)
+	}
+
+	other := t.TempDir()
+	t.Chdir(other)
+	cmd = NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{
+		"--yes", "--service-name", "myapp", "--username", "dev",
+		"--plugins", "go", "--plugin-versions", "go=*",
+	})
+	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("go=*: err = %v, want ErrUsage", err)
+	}
+	if _, err := os.Stat(filepath.Join(other, "cocoon.toml")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("go=*: cocoon.toml must not be written (stat err %v)", err)
+	}
+}
+
 func TestRunInit_PluginVersionsRejectsUnknownPlugin(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()

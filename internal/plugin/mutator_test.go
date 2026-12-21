@@ -13,8 +13,8 @@ import (
 // upsertPin upserts an enable entry alone through the combined writer
 // (method == ""), the same path production uses; the standalone pin writer
 // was removed.
-func upsertPin(path, id, spec string) error {
-	return plugin.UpsertPinAndMethod(path, id, spec, "")
+func upsertPin(path, id, version string) error {
+	return plugin.UpsertPinAndMethod(path, id, version, "")
 }
 
 // TestUpsertPin pins the enable-array upsert across the shapes that matter:
@@ -31,31 +31,50 @@ func TestUpsertPin(t *testing.T) {
 		{
 			name: "empty_file_creates_section",
 			seed: "",
-			id:   "go", spec: "=1.23.4",
+			id:   "go", spec: "1.23.4",
 			want: "[plugins]\nenable = [\n    \"go=1.23.4\",\n]",
 		},
 		{
 			name: "replace_bare_id",
 			seed: "[plugins]\nenable = [\"go\"]\n",
-			id:   "go", spec: "=1.23.4",
+			id:   "go", spec: "1.23.4",
 			want: "[plugins]\nenable = [\"go=1.23.4\"]\n",
 		},
 		{
 			name: "replace_pinned_id",
 			seed: "[plugins]\nenable = [\n    \"go=1.22.0\",\n    \"node=22.0.0\",\n]\n",
-			id:   "go", spec: "=1.24.0",
+			id:   "go", spec: "1.24.0",
 			want: "[plugins]\nenable = [\n    \"go=1.24.0\",\n    \"node=22.0.0\",\n]\n",
 		},
 		{
 			name: "append_new_id",
 			seed: "[plugins]\nenable = [\n    \"node=22.0.0\",\n]\n",
-			id:   "go", spec: "latest",
-			want: "[plugins]\nenable = [\n    \"node=22.0.0\",\n    \"go=latest\",\n]\n",
+			id:   "go", spec: "",
+			want: "[plugins]\nenable = [\n    \"node=22.0.0\",\n    \"go\",\n]\n",
+		},
+		{
+			name: "drop_pin",
+			seed: "[plugins]\nenable = [\"go=1.22.0\", \"node\"]\n",
+			id:   "go", spec: "",
+			want: "[plugins]\nenable = [\"go\", \"node\"]\n",
+		},
+		{
+			// "node=latest" no longer loads; --write is the way to rewrite it.
+			name: "rewrite_latest_element",
+			seed: "[plugins]\nenable = [\"node=latest\"]\n",
+			id:   "node", spec: "",
+			want: "[plugins]\nenable = [\"node\"]\n",
+		},
+		{
+			name: "drop_pin_already_bare",
+			seed: "[plugins]\nenable = [\"go\"]\n",
+			id:   "go", spec: "",
+			want: "[plugins]\nenable = [\"go\"]\n",
 		},
 		{
 			name: "preserves_surrounding_sections",
 			seed: "# top comment\n[plugins]\nenable = [\n    \"go=1.22.0\",\n]\n\n[plugins.methods]\ncopilot-cli = \"binary\"\n",
-			id:   "go", spec: "=1.24.0",
+			id:   "go", spec: "1.24.0",
 			want: "# top comment\n[plugins]\nenable = [\n    \"go=1.24.0\",\n]\n\n[plugins.methods]\ncopilot-cli = \"binary\"\n",
 		},
 	}
@@ -81,18 +100,15 @@ func TestUpsertPin(t *testing.T) {
 	}
 }
 
-func TestUpsertPinRejectsEmptyArgs(t *testing.T) {
+func TestUpsertPinRejectsEmptyID(t *testing.T) {
 	t.Parallel()
 	tmp := t.TempDir()
 	path := filepath.Join(tmp, "ws.toml")
 	if err := os.WriteFile(path, []byte(""), 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := upsertPin(path, "", "=1.0"); !errors.Is(err, plugin.ErrPinLineEmptyID) {
+	if err := upsertPin(path, "", "1.0"); !errors.Is(err, plugin.ErrPinLineEmptyID) {
 		t.Errorf("empty id: got %v, want ErrPinLineEmptyID", err)
-	}
-	if err := upsertPin(path, "go", ""); !errors.Is(err, plugin.ErrPinLineEmptyRef) {
-		t.Errorf("empty spec: got %v, want ErrPinLineEmptyRef", err)
 	}
 }
 
@@ -106,7 +122,7 @@ func TestUpsertPinReplacePreservesWhitespaceBlankLines(t *testing.T) {
 	if err := os.WriteFile(path, body, 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := upsertPin(path, "go", "=1.23.4"); err != nil {
+	if err := upsertPin(path, "go", "1.23.4"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
 	got, err := os.ReadFile(path)
@@ -128,7 +144,7 @@ func TestUpsertPinPreservesTrailingBlankLines(t *testing.T) {
 	if err := os.WriteFile(path, body, 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := upsertPin(path, "go", "=1.23.4"); err != nil {
+	if err := upsertPin(path, "go", "1.23.4"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
 	got, err := os.ReadFile(path)
@@ -151,7 +167,7 @@ enable = ["go"]`) // no trailing \n
 	if err := os.WriteFile(path, body, 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := upsertPin(path, "go", "=1.23.4"); err != nil {
+	if err := upsertPin(path, "go", "1.23.4"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
 	got, err := os.ReadFile(path)
@@ -170,7 +186,7 @@ func TestUpsertPinPreservesFileMode(t *testing.T) {
 	if err := os.WriteFile(path, []byte("[plugins]\nenable = []\n"), 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := upsertPin(path, "go", "=1.23.4"); err != nil {
+	if err := upsertPin(path, "go", "1.23.4"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
 	info, err := os.Stat(path)
@@ -225,19 +241,19 @@ func TestUpsertPinAndMethod(t *testing.T) {
 		{
 			name: "pin_and_method_on_empty_file",
 			seed: "",
-			id:   "copilot-cli", spec: "=1.0.47", method: "binary",
+			id:   "copilot-cli", spec: "1.0.47", method: "binary",
 			want: "[plugins]\nenable = [\n    \"copilot-cli=1.0.47\",\n]\n\n[plugins.methods]\ncopilot-cli = \"binary\"",
 		},
 		{
 			name: "pin_only_when_method_empty",
 			seed: "",
-			id:   "go", spec: "=1.23.4", method: "",
+			id:   "go", spec: "1.23.4", method: "",
 			want: "[plugins]\nenable = [\n    \"go=1.23.4\",\n]",
 		},
 		{
 			name: "replace_both_existing",
 			seed: "[plugins]\nenable = [\n    \"copilot-cli=1.0.46\",\n]\n\n[plugins.methods]\ncopilot-cli = \"gh-cli\"\n",
-			id:   "copilot-cli", spec: "=1.0.47", method: "binary",
+			id:   "copilot-cli", spec: "1.0.47", method: "binary",
 			want: "[plugins]\nenable = [\n    \"copilot-cli=1.0.47\",\n]\n\n[plugins.methods]\ncopilot-cli = \"binary\"\n",
 		},
 	}
@@ -270,14 +286,11 @@ func TestUpsertPinAndMethodRejectsEmptyArgs(t *testing.T) {
 	if err := os.WriteFile(path, []byte(""), 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := plugin.UpsertPinAndMethod(path, "", "=1.0", "binary"); !errors.Is(err, plugin.ErrPinLineEmptyID) {
+	if err := plugin.UpsertPinAndMethod(path, "", "1.0", "binary"); !errors.Is(err, plugin.ErrPinLineEmptyID) {
 		t.Errorf("empty id: got %v, want ErrPinLineEmptyID", err)
 	}
-	if err := plugin.UpsertPinAndMethod(path, "go", "", "binary"); !errors.Is(err, plugin.ErrPinLineEmptyRef) {
-		t.Errorf("empty spec: got %v, want ErrPinLineEmptyRef", err)
-	}
 	// Empty method is the "enable only" path; must succeed, not error.
-	if err := plugin.UpsertPinAndMethod(path, "go", "=1.0", ""); err != nil {
+	if err := plugin.UpsertPinAndMethod(path, "go", "1.0", ""); err != nil {
 		t.Errorf("empty method should be the enable-only path, got error: %v", err)
 	}
 }
@@ -308,7 +321,7 @@ func TestUpsertPinRefusesWhatGenRefuses(t *testing.T) {
 				if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
 					t.Fatalf("seed: %v", err)
 				}
-				err := plugin.UpsertPinAndMethod(path, "go", "=1.23.4", method)
+				err := plugin.UpsertPinAndMethod(path, "go", "1.23.4", method)
 				assertGenDecodeError(t, path, []byte(tc.body), err)
 				got, rerr := os.ReadFile(path)
 				if rerr != nil {
@@ -361,7 +374,7 @@ func TestUpsertPinPassesValueErrors(t *testing.T) {
 			if _, err := config.LoadWorkspace(path); err == nil {
 				t.Fatalf("gen accepts the seed; the case does not test a value error")
 			}
-			if err := upsertPin(path, "go", "=1.23.4"); err != nil {
+			if err := upsertPin(path, "go", "1.23.4"); err != nil {
 				t.Fatalf("upsertPin: %v", err)
 			}
 			got, rerr := os.ReadFile(path)
@@ -386,7 +399,7 @@ func TestUpsertPinPreservesOptions(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := upsertPin(path, "android-sdk", "=14999999"); err != nil {
+	if err := upsertPin(path, "android-sdk", "14999999"); err != nil {
 		t.Fatalf("upsertPin: %v", err)
 	}
 	got, rerr := os.ReadFile(path)

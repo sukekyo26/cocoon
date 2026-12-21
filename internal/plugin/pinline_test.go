@@ -7,24 +7,22 @@ import (
 )
 
 // TestFormatEnableEntry pins the enable-array element formatter by category:
-// an exact "=<version>" spec drops the leading "=", "latest" (and the empty
-// spec) collapse to "<id>=latest", and a "v"-prefixed version round-trips.
+// a bare version is written after "=", a "v"-prefixed version round-trips,
+// and no version ("") is the bare id.
 func TestFormatEnableEntry(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name, id, spec, want string
+		name, id, version, want string
 	}{
-		{"exact", "go", "=1.23.4", "go=1.23.4"},
-		{"exact_v_prefix", "zig", "=v0.14.0", "zig=v0.14.0"},
-		{"latest", "node", "latest", "node=latest"},
-		{"empty_spec_is_latest", "uv", "", "uv=latest"},
+		{"exact", "go", "1.23.4", "go=1.23.4"},
+		{"exact_v_prefix", "zig", "v0.14.0", "zig=v0.14.0"},
+		{"no_version_is_bare_id", "uv", "", "uv"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := plugin.FormatEnableEntry(tc.id, tc.spec); got != tc.want {
-				t.Errorf("FormatEnableEntry(%q, %q) = %q, want %q", tc.id, tc.spec, got, tc.want)
+			if got := plugin.FormatEnableEntry(tc.id, tc.version); got != tc.want {
+				t.Errorf("FormatEnableEntry(%q, %q) = %q, want %q", tc.id, tc.version, got, tc.want)
 			}
 		})
 	}

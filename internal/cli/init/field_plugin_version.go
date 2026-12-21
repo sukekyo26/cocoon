@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
@@ -61,8 +62,9 @@ func promptOnePluginVersion(cat *i18n.Catalog, id, url string) (string, error) {
 	if err := runSingleFieldForm(field); err != nil {
 		return "", err
 	}
-	if picked == pluginVersionLatestSentinel {
+	picked = strings.TrimSpace(picked)
+	if config.IsLatestWord(picked) {
 		return "", nil
 	}
-	return strings.TrimSpace(picked), nil
+	return picked, nil
 }

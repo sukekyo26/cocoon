@@ -97,10 +97,6 @@ func TestCheckSettings(t *testing.T) {
 			name: "pin_not_capable", enable: []string{"go", "docker-cli"}, pins: map[string]string{"docker-cli": "=1.0.0"},
 			want: []want{{"plugins.enable.1", "err_field_plugins_pin_not_capable"}},
 		},
-		{
-			name: "latest_not_capable", enable: []string{"docker-cli"}, pins: map[string]string{"docker-cli": config.VersionSpecLatest},
-			want: []want{{"plugins.enable.0", "err_field_plugins_pin_not_capable"}},
-		},
 		{name: "bare_not_capable", enable: []string{"docker-cli"}},
 		{name: "pin_capable", enable: []string{"go"}, pins: map[string]string{"go": "=1.23.4"}},
 		{
@@ -251,7 +247,7 @@ func TestCheckSettingsListsDeclaredNames(t *testing.T) {
 func TestCheckSettingsEnableIndexIsTheWrittenEntry(t *testing.T) {
 	t.Parallel()
 	body := "[container]\nservice_name = \"dev\"\nusername = \"dev\"\nimage = \"debian\"\nimage_version = \"12\"\n" +
-		"[plugins]\nenable = [\"go=1.23.4\", \"copilot-cli\", \"docker-cli=latest\"]\n"
+		"[plugins]\nenable = [\"go=1.23.4\", \"copilot-cli\", \"docker-cli=1.0\"]\n"
 	path := filepath.Join(t.TempDir(), "cocoon.toml")
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 	ws, err := config.LoadWorkspace(path)

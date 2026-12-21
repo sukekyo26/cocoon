@@ -154,7 +154,7 @@ to drive non-interactively from CI.`,
 	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
 	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
-		"(each <id> must also appear in --plugins)",
+		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
 	"flag_init_plugin_methods_usage": "comma-separated <id>=<method> picks for plugins that declare multiple " +
 		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)",
 	"flag_init_alias_bundles_usage": "comma-separated shell-alias bundle IDs " +
@@ -285,10 +285,10 @@ and the source layer it was read from.`,
 
 By default a ` + "`\"<id>=<ref>\"`" + ` array element is printed to stdout for
 you to add to the [plugins].enable array in your config file. A bare version
-(1.23.4) is written as an exact pin (<id>=1.23.4); pass "latest" to track
-the newest release. With --write the entry is upserted in place (added, or
-the existing <id> element is replaced); the rest of the file is preserved
-verbatim.
+(1.23.4) is written as an exact pin (<id>=1.23.4); pass "latest" to drop the
+pin, and the element is written as "<id>" (the newest release). With --write
+the entry is upserted in place (added, or the existing <id> element is
+replaced); the rest of the file is preserved verbatim.
 
 Versions are frozen to concrete releases — and per-arch SHA256 checksums
 recorded — by ` + "`cocoon lock`" + ` into the lock file; checksums no longer
@@ -497,7 +497,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
 	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
-		"（各 <id> は --plugins にも含めること）",
+		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",
 	"flag_init_plugin_methods_usage": "複数の [install.methods] を持つプラグイン向けの <id>=<method> 選択をカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<method> は宣言済みキーであること）",
 	"flag_init_alias_bundles_usage": "シェルエイリアス bundle ID のカンマ区切り" +
@@ -626,9 +626,9 @@ source レイヤーを表示します。`,
 
 既定では ` + "`\"<id>=<ref>\"`" + ` という配列要素が stdout に出力されるので、
 設定ファイルの [plugins].enable 配列に追加してください。素のバージョン
-(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと最新リリースを
-追従します。--write を付けると in-place で upsert されます (新規追加、または既存の
-<id> 要素を置換)。ファイルの残りは verbatim で保持されます。
+(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと固定を外して
+"<id>" と書かれます (最新リリース)。--write を付けると in-place で upsert
+されます (新規追加、または既存の <id> 要素を置換)。ファイルの残りは verbatim で保持されます。
 
 バージョンの具体リリースへの凍結と arch ごとの SHA256 checksum の記録は
 ` + "`cocoon lock`" + ` が lock ファイルに対して行います。checksum はもう
