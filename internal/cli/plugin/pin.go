@@ -48,7 +48,7 @@ func runPin(stdout, stderr io.Writer, id, ref, method string, write bool) error 
 	}
 	version, specErr := pinVersion(ref)
 	if specErr != nil {
-		return clihelpers.UsageErr("err_pin_invalid_version", id, specErr)
+		return clihelpers.UsageErr("err_pin_invalid_version", id, ref, clihelpers.L(config.VersionReasonKey(specErr)))
 	}
 	layered, err := resolveLayered()
 	if err != nil {

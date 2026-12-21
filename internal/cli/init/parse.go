@@ -22,7 +22,8 @@ var (
 	rxImageVersionInput = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
 )
 
-// versionStringValidator enforces the TOML-safe charset via rxImageVersionInput.
+// versionStringValidator checks a typed version: a plugin version as
+// config.ParseVersion does, an image version against rxImageVersionInput.
 // Upstream existence is intentionally NOT verified. When latestSentinel is
 // non-empty (the plugin picker's "LATEST" row, "leave unpinned"), the word
 // "latest" in any case is accepted unconditionally, typed or picked, and the
@@ -183,7 +184,8 @@ func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled 
 		}
 		ov, err := config.ParseVersion(ref)
 		if err != nil {
-			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_version", token, err)
+			reason := clihelpers.L(config.VersionReasonKey(err))
+			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_version", token, reason)
 		}
 		out[id] = ov.Pin
 	}

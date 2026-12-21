@@ -287,7 +287,7 @@ version = '0.5.11'
 ```
 
 ```bash
-# Refresh "latest" constraints to the newest releases
+# Refresh the plugins without a pinned version to the newest releases
 cocoon lock --upgrade
 
 # CI gate: fail if the committed lock no longer matches the config file

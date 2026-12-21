@@ -1390,8 +1390,8 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen (default) should succeed: %v\nstderr: %s", err, stderr.String())
 	}
-	if !strings.Contains(stdout.String()+stderr.String(), "without a cocoon.lock entry") {
-		t.Errorf("gen should warn about unlocked latest;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	if !strings.Contains(stdout.String()+stderr.String(), "has no pinned version and no cocoon.lock entry") {
+		t.Errorf("gen should warn about an unpinned plugin without a lock entry;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
 	}
 }
 

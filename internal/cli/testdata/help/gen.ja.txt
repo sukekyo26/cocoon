@@ -30,7 +30,7 @@ cocoon lock を走らせてから gen し直してください。
 フラグ:
       --check              何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）
   -h, --help               gen のヘルプを表示
-      --locked             lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）
+      --locked             lock ファイルが無いときや、版を固定していないプラグインに lock ファイルの記録が無いときにも失敗（再現性 CI 用）
       --output string      生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）
       --workspace string   設定ファイルのパス（既定: cwd から探索）
 

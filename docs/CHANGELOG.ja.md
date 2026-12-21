@@ -16,7 +16,8 @@ cocoon の主要な変更を記録します。フォーマットは
   `cocoon plugin pin go latest`・`cocoon init --plugin-versions go=latest`・`cocoon init` の版の
   選択で `latest` と打つと `"go"` を書き、`cocoon plugin pin --write` は今ある `"go=latest"` を
   `"go"` に書き換える。`cocoon plugin pin` と `cocoon init --plugin-versions` は `*` と `=` で
-  始まる版で止まる。
+  始まる版で止まり、理由をメッセージの言語で言う。版を書かないプラグインについての
+  `cocoon gen` の警告・`cocoon gen --locked` の誤り・`cocoon lock` の文は「latest」と言わなくなった。
 
 ## [0.21.2] - 2026-12-21
 

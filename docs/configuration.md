@@ -426,7 +426,8 @@ spelled inline after `=`, on the same element as the id. Each element is one of:
 | `"<id>"` | Enable, unpinned. Resolves to the upstream latest; `cocoon lock` freezes it to a concrete version. |
 | `"<id>=<version>"` | Exact pin. The version is **bare** (e.g. `"go=1.23.4"`, not `"go==1.23.4"`). The install script receives it via `$PIN`. |
 
-Nothing else is accepted, and the error says which of the two to write:
+Nothing else is accepted. Each of these stops `cocoon gen` and `cocoon lock` with an
+error that says what is wrong:
 `"<id>=latest"` and `"<id>=*"` (write `"<id>"`), range operators (`>=`, `^`,
 `~`, `<`, …), a second `=`, and spaces anywhere in the element.
 

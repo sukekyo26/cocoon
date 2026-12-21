@@ -18,7 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   and typing `latest` in the version picker of `cocoon init` now write `"go"`, and
   `cocoon plugin pin --write` turns an existing `"go=latest"` into `"go"`.
   `cocoon plugin pin` and `cocoon init --plugin-versions` now stop on `*` and on a
-  version that starts with `=`.
+  version that starts with `=`, and give the reason in the language of the messages.
+  The `cocoon gen` warning, the `cocoon gen --locked` error and the `cocoon lock`
+  messages about a plugin without a version no longer say "latest".
 
 ## [0.21.2] - 2026-12-21
 

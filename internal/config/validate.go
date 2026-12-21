@@ -1047,7 +1047,7 @@ var (
 	// ErrVersionSpecLatest is returned for "latest" (any case) and "*".
 	ErrVersionSpecLatest = errors.New("not a version")
 	// ErrVersionSpecEquals is returned for a version that starts with "=".
-	ErrVersionSpecEquals = errors.New(`write a single "="`)
+	ErrVersionSpecEquals = errors.New(`the version starts with "="`)
 	// ErrVersionSpecRange is returned for a range operator (>=, <=, >, <, ^,
 	// ~, !=); cocoon pins one exact version.
 	ErrVersionSpecRange = errors.New("version ranges are not supported")
@@ -1061,6 +1061,25 @@ var (
 // file spells that as a bare "<id>".
 func IsLatestWord(s string) bool {
 	return strings.EqualFold(s, VersionSpecLatest)
+}
+
+// VersionReasonKey maps a ParseVersion error to the catalog key of its reason,
+// a statement of what is wrong that a CLI message wraps with its own advice.
+func VersionReasonKey(err error) string {
+	switch {
+	case errors.Is(err, ErrVersionSpecSpace):
+		return "version_reason_space"
+	case errors.Is(err, ErrVersionSpecEmpty):
+		return "version_reason_empty"
+	case errors.Is(err, ErrVersionSpecLatest):
+		return "version_reason_latest"
+	case errors.Is(err, ErrVersionSpecEquals):
+		return "version_reason_equals"
+	case errors.Is(err, ErrVersionSpecRange):
+		return "version_reason_range"
+	default:
+		return "version_reason_charset"
+	}
 }
 
 // ParseVersion parses the bare version of one "<id>=<version>" enable element,

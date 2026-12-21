@@ -1485,6 +1485,19 @@ func TestParseVersion(t *testing.T) {
 	})
 }
 
+// TestVersionReasonKey pins one reason key per ParseVersion failure, found
+// through wrapping.
+func TestVersionReasonKey(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"1 0": "version_reason_space", "": "version_reason_empty", "*": "version_reason_latest",
+		"=1.0": "version_reason_equals", ">=1.0": "version_reason_range", "1/0": "version_reason_charset",
+	} {
+		_, err := config.ParseVersion(in)
+		require.Equalf(t, want, config.VersionReasonKey(err), "VersionReasonKey(ParseVersion(%q))", in)
+	}
+}
+
 // TestIsLatestWord pins that the CLI's "do not pin" word matches in any case
 // and nothing else.
 func TestIsLatestWord(t *testing.T) {

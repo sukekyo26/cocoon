@@ -31,7 +31,7 @@ Available Commands:
 Flags:
       --check              write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)
   -h, --help               help for gen
-      --locked             also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)
+      --locked             also fail when the lock file is missing or a plugin without a pinned version has no lock-file entry (reproducible CI)
       --output string      project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)
       --workspace string   path to the config file (default: discovered from cwd)
 

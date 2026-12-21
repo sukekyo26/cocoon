@@ -677,6 +677,29 @@ func TestRunInit_PluginVersionsLatestWritesBareID(t *testing.T) {
 	}
 }
 
+// --plugin-versions gives the reason of a bad version in the user's language.
+func TestRunInit_PluginVersionsReasonIsLocalized(t *testing.T) {
+	pinEnglish(t)
+	t.Chdir(t.TempDir())
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{
+		"--yes", "--service-name", "myapp", "--username", "dev",
+		"--plugins", "go", "--plugin-versions", "go==1.23.4",
+	})
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	var loc i18n.Localizer
+	if !errors.As(err, &loc) {
+		t.Fatalf("err %T is not localizable", err)
+	}
+	want := `--plugin-versions: "go==1.23.4": 版が "=" で始まっています`
+	if got := loc.Localize(i18n.New(i18n.LangJA)); !strings.Contains(got, want) {
+		t.Errorf("ja err should contain %q: %s", want, got)
+	}
+}
+
 func TestRunInit_PluginVersionsRejectsUnknownPlugin(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()

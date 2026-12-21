@@ -460,8 +460,8 @@ func TestPin_RefForms(t *testing.T) {
 		})
 	}
 	for _, tc := range []struct{ name, ref, want string }{
-		{"star", "*", `"*": not a version`},
-		{"leading_eq", "=1.23.4", `write a single "="`},
+		{"star", "*", `"*": "latest" and "*" are not versions`},
+		{"leading_eq", "=1.23.4", `"=1.23.4": the version starts with "="`},
 		{"range", ">=1.20", "ranges are not supported"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -506,6 +506,27 @@ func TestPin_WriteLatestDropsPin(t *testing.T) {
 				t.Errorf("file = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// pin gives the reason of a bad <ref> in the user's language.
+func TestPin_RefReasonIsLocalized(t *testing.T) {
+	withIsolatedHome(t)
+	dir := t.TempDir()
+	seedWorkspace(t, dir, "[plugins]\nenable = [\"go\"]\n")
+	t.Chdir(dir)
+
+	_, _, err := runPinCmd(t, "go", "*")
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	var loc i18n.Localizer
+	if !errors.As(err, &loc) {
+		t.Fatalf("err %T is not localizable", err)
+	}
+	want := `"go" のバージョンが不正です: "*": "latest"・"*" は版ではありません`
+	if got := loc.Localize(i18n.New(i18n.LangJA)); !strings.Contains(got, want) {
+		t.Errorf("ja err should contain %q: %s", want, got)
 	}
 }
 

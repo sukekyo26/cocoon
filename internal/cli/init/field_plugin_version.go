@@ -13,8 +13,8 @@ import (
 // version_capable plugin. Plugins already pinned via --plugin-versions
 // are skipped so flag values win in non-interactive flows. "LATEST" is
 // encoded as absence from pins (the enable entry is then written bare, with
-// no "=<version>" suffix). Upstream-existence is not verified; the format
-// validator only enforces a TOML-safe charset.
+// no "=<version>" suffix). Upstream-existence is not verified; a typed
+// version is checked as config.ParseVersion checks an enable version.
 func promptPluginVersionsForCapable(
 	cat *i18n.Catalog,
 	plugins map[string]*plugin.Plugin,
