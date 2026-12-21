@@ -20,6 +20,8 @@
 
 `<dir>/.cocoon/` に置いた設定ファイルは `<dir>` に置いたものとまったく同じに動きます。プロジェクトルートは `<dir>` です（`.devcontainer/` と `.code-workspace` の書き出し先、マウントする範囲、Compose のプロジェクト名の元、ファイル内の相対パスの起点）。プロジェクトのプラグインは `<dir>/.cocoon/plugins/` に置きます。`cocoon.lock` だけは設定ファイルの隣（`<dir>/.cocoon/cocoon.lock`）です。`<dir>` の直下と `.cocoon/` の両方に設定ファイルがあると、探索は両方の path を示して止まります。片方を消すか移してください（または `--workspace` で指定します）。
 
+探索が通るどのディレクトリでも、これらの置き場は、何も無いか、あなたのユーザーが読める通常のファイルでなければなりません。どれかにディレクトリ・壊れたシンボリックリンク・輪になったシンボリックリンク・名前付きパイプ・あなたのユーザーが読めないファイルがあると、ほかの置き場に正しい設定ファイルがあっても、設定ファイルを探すコマンドはどれも止まり、その置き場と直し方を言います。
+
 ## 設定を検査するコマンド
 
 `cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` は、どれも設定ファイルと有効なプラグインを読み、その中の同じ誤りで止まります。ほかのフラグを付けても同じです。このページでは、これらをまとめて「`cocoon gen` と `cocoon lock` が止める」と書きます。
@@ -28,8 +30,9 @@
 
 | 検査 | `cocoon gen` | `cocoon gen --check` | `gen workspace`・`lock`・`lock --check` |
 |---|---|---|---|
-| [`[[container.skel]]`](#containerskel) の `source` の中身 | する | する | しない |
+| [`[[container.skel]]`](#containerskel) の `source` の中身と、それがあり、あなたのユーザーが中まで読めて、そこまでの途中のシンボリックリンクが相対で、`..` は先頭だけで、build context の中に留まること | する | する | しない |
 | ホームの [`[home_files]`](#home_files) の項の場所にある物 | する | しない | しない |
+| [`[certificates]`](#certificates) の `~/.cocoon/certs` を、あなたのユーザーが読めて入れるか | する | しない | しない |
 
 これらの検査について、下の節は `cocoon gen` と `cocoon gen --check` を「`source` を読む `cocoon gen`」と書き、`--check` を付けない `cocoon gen` だけを「`cocoon gen`」と書きます。
 
@@ -389,7 +392,7 @@ Dockerfile が `# syntax=` 行で有効化済み）。
 
 | フィールド | 型 | バリデーション |
 |---|---|---|
-| `source` | string | プロジェクトルート相対。各段は `[A-Za-z0-9._+-]` だけ。先頭の `/`・`-` と、空の段・`.`・`..` の段は不可。 |
+| `source` | string | build context（プロジェクトルート。`cocoon gen --output` のときはその出力先）からの相対。各段は `[A-Za-z0-9._+-]` だけ。先頭の `/`・`-` と、空の段・`.`・`..` の段は不可。イメージの build は build context を `/` として読むので、build context から `source` までのシンボリックリンクは、相対で、`..` は先頭だけで、build context の上へ出ないものでなければならない（そうでないと、build はあなたのシステムと違う所へたどる）。無いとき、あなたのユーザーがそれか中の物を読めないとき、途中にそうでないリンクがあるときは、`source` を読む `cocoon gen` が止まる。 |
 | `target` | string | `/etc/skel` 相対。同上、末尾の `/` も不可。 |
 
 どちらのパスも生成される Dockerfile の `COPY` の行に引用なしで入り、`$`・ワイルドカード（`*`・`?`）・引用符は写る物を変えるので、`cocoon gen` と `cocoon lock` はほかの文字を拒む。そういう文字を名前に持つファイルを配るには、ディレクトリに入れてそのディレクトリを `source` に書く。中の名前は検査されない。
@@ -798,6 +801,8 @@ enable = true
 
 有効化時、プライベート CA (TLS インターセプトプロキシ、開発用自己署名 CA 等) をコンテナで信頼させたい場合、PEM 形式の `.crt` / `.cer` ファイルを **`~/.cocoon/certs/`** に置きます。コンテナビルド時に自動的にトラストストアへ取り込まれます。
 
+あなたのユーザーが `~/.cocoon/certs/` を読めない・入れないときは、`cocoon gen` が何も書く前に止まります（入れないと build が止まり、読めないと証明書が入らないため）。
+
 ```sh
 mkdir -p ~/.cocoon/certs
 cp /path/to/corp-ca.crt ~/.cocoon/certs/
@@ -854,7 +859,7 @@ files = [".gitconfig", ".claude.json"]
 
 **ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次のものが、前もって空のファイルを作ります (mode `0600`):
 
-- `cocoon gen` 自体が `~/<rel>` を idempotent に touch する (既存ファイルは触らない)。そこにあるシンボリックリンクは、リンク先がディレクトリでもそのまま使う。`cocoon gen` はリンク先を見ない。そこにディレクトリがあると、何も書く前に止まる。項は 1 つのファイルなので、ディレクトリは [`[[mounts]]`](#mounts) で共有し、ディレクトリを `rmdir` で消すのは Docker が作った空のディレクトリのときだけにする (下を参照)。途中のディレクトリの所にディレクトリでない物があるとき（`.config/gh/hosts.yml` に対してファイルの `~/.config`）も止まるので、そこをディレクトリにする（シンボリックリンクならリンク先を直す）か、項を直す。
+- `cocoon gen` 自体が `~/<rel>` を idempotent に touch する (既存ファイルは触らない)。そこにあるシンボリックリンクは、リンク先がディレクトリでも、あなたのユーザーがたどれなくても、そのまま使う。どこにも届かないリンク（壊れたシンボリックリンク・輪になったシンボリックリンク・ファイルを通るシンボリックリンク）は、`docker compose up` がそこで止まるので、`cocoon gen` が何も書く前に止まる。リンクか項を直す。そこにディレクトリがあると、何も書く前に止まる。項は 1 つのファイルなので、ディレクトリは [`[[mounts]]`](#mounts) で共有し、ディレクトリを `rmdir` で消すのは Docker が作った空のディレクトリのときだけにする (下を参照)。途中のディレクトリの所にディレクトリでない物があるとき（`.config/gh/hosts.yml` に対してファイルの `~/.config`）も止まるので、そこをディレクトリにする（シンボリックリンクならリンク先を直す）か、項を直す。
 - 生成された `devcontainer.json` の `initializeCommand` で同等の touch を実行するので、VS Code「Reopen in Container」利用時は `cocoon gen` を別途実行する必要はありません。
 
 これらを通らないとき（cocoon を入れずに、clone したリポジトリで `./.devcontainer/manage.sh up` を実行するなど）は、誤りに出たファイルを自分で作ってください: `touch ~/.gitconfig`。`.config/gh/hosts.yml` のような項は、先に `mkdir -p ~/.config/gh` を実行します。cocoon 0.20.2 以前では、そこに空の**ディレクトリ**を Docker が作っていました。ひとりでには直らないので、空であることを確かめて `rmdir` で消し（root の持ち物なら `sudo` を使う）、ファイルを作ってください。

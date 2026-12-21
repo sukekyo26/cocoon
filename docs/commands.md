@@ -28,6 +28,8 @@ Reference for every command exposed by the `cocoon` binary.
 
 Generate `cocoon.toml` in the current directory. An existing config file of the project (`cocoon.toml` here, or `cocoon.toml` / `workspace.toml` in `.cocoon/`) is refused unless `--force`, which rewrites that file in place; with config files both here and in `.cocoon/`, init stops. Run in a directory named `.cocoon`, the project root is its parent, and files init writes besides the config (the image path fix's skel file, `.devcontainer/.env.local`) go under the project root.
 
+A flag that sets an answer skips the prompt for it, and `--yes` skips them all. Without `--yes`, `--sudo password` still asks for the password.
+
 ### Flags
 
 | Flag | Type | Description |
@@ -47,12 +49,12 @@ Generate `cocoon.toml` in the current directory. An existing config file of the 
 | `--certificates` | bool | Force-enable `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`). |
 | `--no-certificates` | bool | Force-disable; omit the `[certificates]` section (default). |
 | `--sudo <mode>` | string | In-container sudo policy: `nopasswd` (default, passwordless), `password` (requires `SUDO_PASSWORD` from `.devcontainer/.env.local`, applied via a build secret), or `none` (`no_new_privileges = true`, disables sudo). Interactive `password` prompts for the password and writes `.env.local` (0600). |
-| `--apt-categories <ids>` | string | Comma-separated apt category IDs (skips the prompt). |
+| `--apt-categories <ids>` | string | Comma-separated apt category IDs. |
 | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |
 | `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); no checksums. |
 | `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]`. |
 | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
-| `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Skips the prompt. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
+| `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
 | `--force` | bool | Overwrite the existing config file in place (`cocoon.toml`, or `.cocoon/cocoon.toml` / `.cocoon/workspace.toml`), and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
 
 ### Interactive flow
@@ -393,7 +395,7 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 
 - A pin only makes sense for plugins whose `[version].version_capable = true`. For any other plugin, such an element stops `cocoon gen` and `cocoon lock`.
 - Checksums are not pinned here. They are recorded in `cocoon.lock` by `cocoon lock`; until then the install script's fallback verifies each download against the checksum the upstream publishes with the release.
-- `--write` requires a discoverable config file from cwd; without `--write`, the command works from anywhere because it only resolves the layered FS for id validation.
+- `--write` requires a discoverable config file from cwd. Without `--write`, the command needs no config file: it reads the plugin layers to check the id, and also the project's (`.cocoon/plugins`) when it finds a config file. It looks for one as the other commands do, so a wrong config place on the way (see [Discovery order](configuration.md#discovery-order)) stops it, also outside a project.
 - `--write` reads the config file as `cocoon gen` does. When gen cannot read it (not valid TOML, unknown tables or keys, values of the wrong type, or a removed section such as `[plugins.versions]` or a top-level `[shell]`), `--write` stops with gen's error and leaves the file unchanged. For `[plugins.versions]`, move each pin into the `[plugins].enable` array first — turn an inline-table pin like `go = { pin = "1.23.4" }` into the element `"go=1.23.4"` and delete the section — then re-run. Values only gen's later checks refuse (an empty `username`, a version range in `enable`) do not stop `--write`.
 - `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, or dotted keys such as `plugins.enable = …`) or lists an id twice in `enable`, `--write` refuses with a usage error that names the key, the line and the form to write instead, and leaves the file unchanged.
 - When the config file is a symlink, `--write` rewrites the file it leads to and keeps the symlink. If that file's directory is not writable, it stops and changes nothing.
@@ -507,6 +509,6 @@ cocoon completion powershell | Out-String | Invoke-Expression
 |---|---|
 | `0` | Success |
 | `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write |
-| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag or no config file found. Also what asks you to run a command: `cocoon gen --check` finds files that differ (run `cocoon gen`), and the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`). |
+| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, or a `--workspace` value that is not a regular file your user can read (a pipe is not). Also what asks you to run a command: `cocoon gen --check` finds files that differ (run `cocoon gen`), and the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`). |
 | `100` | `cocoon self-update --check-only`: an update is available |
 | `130` | A prompt of `cocoon init` or `cocoon plugin scaffold` was canceled (Ctrl-C) |
