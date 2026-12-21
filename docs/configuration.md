@@ -202,7 +202,7 @@ Compose resource limits for the service. A field left out, or a string field lef
 |---|---|---|---|
 | `shm_size` | string | `"1gb"` | A size Compose reads: a whole number of bytes, or a number with a unit `b`, `k`, `m`, `g`, `t` or `p`, such as `"2gb"` or `"512m"`. |
 | `pids_limit` | int | `4096` | `-1` for no limit. |
-| `stop_grace_period` | string | `"30s"` | A duration Compose reads, with the units `h`, `m`, `s`, `ms`, `us` or `ns`, such as `"1m30s"`; `"0s"` stops the container without waiting. |
+| `stop_grace_period` | string | `"30s"` | A duration with only the units `h`, `m`, `s`, `ms`, `us` or `ns` (not `d` or `w`), such as `"1m30s"`; `"0s"` stops the container without waiting. |
 | `cpus` | float | not set (no limit) | From `0.00001` (Docker sets no limit below it) to `3.4e38`, such as `2.0` or `0.5`. |
 | `memory` | string | not set (no limit) | A size, as `shm_size`. Written as `mem_limit`. |
 | `nofile_soft` | int | `65536` | At most `nofile_hard`. |

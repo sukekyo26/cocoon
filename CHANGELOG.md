@@ -27,8 +27,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   now stop and say to remove the `[devcontainer]` tables or set `devcontainer = true`. A
   table with no keys (`[devcontainer]` alone) still passes.
 - **BREAKING**: Change `cocoon gen` and `cocoon lock` to check `[container.resources]`. A size
-  (`shm_size`, `memory`) and `stop_grace_period` must be written as Compose reads them, and a
-  value must be above 0, except `-1` for `pids_limit` (no limit) and 0 for
+  (`shm_size`, `memory`) must be written as Compose reads it, `stop_grace_period` with only the
+  units `h`, `m`, `s`, `ms`, `us` or `ns`, and a value must be above 0, except `-1` for `pids_limit` (no limit) and 0 for
   `stop_grace_period` (no wait). `cpus` must be from 0.00001, below which Docker sets no limit, to
   3.4e38, above which Compose cannot read the file. `nofile_soft` must be at most `nofile_hard`,
   a side left out counting as its default. Any value used to pass, so a broken one stopped only

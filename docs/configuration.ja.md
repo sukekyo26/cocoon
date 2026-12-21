@@ -202,7 +202,7 @@ docker_socket = true
 |---|---|---|---|
 | `shm_size` | string | `"1gb"` | Compose が読めるサイズ。バイト数の整数か、数に単位 `b`・`k`・`m`・`g`・`t`・`p` を付ける（例: `"2gb"`、`"512m"`）。 |
 | `pids_limit` | int | `4096` | `-1` で制限なし。 |
-| `stop_grace_period` | string | `"30s"` | Compose が読める期間。単位は `h`・`m`・`s`・`ms`・`us`・`ns`（例: `"1m30s"`）。`"0s"` は待たずにコンテナを止める。 |
+| `stop_grace_period` | string | `"30s"` | 期間。単位は `h`・`m`・`s`・`ms`・`us`・`ns` だけで、`d`・`w` は使えない（例: `"1m30s"`）。`"0s"` は待たずにコンテナを止める。 |
 | `cpus` | float | 書かない（制限なし） | `0.00001`（これより小さいと Docker が制限を付けない）から `3.4e38` まで（例: `2.0`、`0.5`）。 |
 | `memory` | string | 書かない（制限なし） | `shm_size` と同じサイズ。`mem_limit` として書く。 |
 | `nofile_soft` | int | `65536` | `nofile_hard` 以下。 |

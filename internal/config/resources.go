@@ -81,7 +81,8 @@ func (r *Resources) Effective() ResourceLimits {
 	return l
 }
 
-// validate accepts what Compose reads and Docker takes as a limit, above 0,
+// validate accepts sizes Compose reads, Go durations (no d or w) and limits
+// Docker takes, above 0,
 // besides pids_limit -1 (no limit) and a stop_grace_period of 0 (no wait). An
 // empty string field is left to Effective.
 func (r *Resources) validate(a *Accumulator) {
