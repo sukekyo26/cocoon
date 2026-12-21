@@ -1961,6 +1961,48 @@ func TestValidate_PasswordSudoVsNoNewPrivileges(t *testing.T) {
 	require.Truef(t, found, "expected a container.sudo.mode mutual-exclusion error, got: %v", v.Errors)
 }
 
+// TestValidate_DevcontainerDisabled pins that a [devcontainer] key is refused
+// with devcontainer = false (no devcontainer.json takes it), and passes when
+// devcontainer.json is written or the table has no key.
+func TestValidate_DevcontainerDisabled(t *testing.T) {
+	t.Parallel()
+	const (
+		off     = "\n[workspace]\ndevcontainer = false\n"
+		vscode  = "\n[devcontainer.customizations.vscode]\nextensions = [\"a.b\"]\n"
+		wantLoc = "workspace.devcontainer"
+	)
+	cases := []struct {
+		name    string
+		extra   string
+		wantErr bool
+	}{
+		{name: "false with a nested table", extra: off + vscode, wantErr: true},
+		{name: "false with an empty table", extra: off + "\n[devcontainer.customizations]\n", wantErr: true},
+		{name: "false with a top-level key", extra: off + "\n[devcontainer]\npostCreateCommand = \"echo hi\"\n", wantErr: true},
+		{name: "false without the table", extra: off, wantErr: false},
+		{name: "false with a header only", extra: off + "\n[devcontainer]\n", wantErr: false},
+		{name: "true with the table", extra: "\n[workspace]\ndevcontainer = true\n" + vscode, wantErr: false},
+		{name: "key unset with the table", extra: "\n[workspace]\nmount_root = \".\"\n" + vscode, wantErr: false},
+		{name: "no [workspace] with the table", extra: vscode, wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, minimalWorkspace()+tc.extra)
+			if !tc.wantErr {
+				require.NoError(t, err)
+				return
+			}
+			var v *config.ValidationError
+			require.ErrorAs(t, err, &v)
+			require.Len(t, v.Errors, 1)
+			require.Equal(t, "err_field_devcontainer_disabled", v.Errors[0].Code)
+			require.Equal(t, wantLoc, v.Errors[0].LocString())
+			require.Contains(t, v.Errors[0].Localize(i18n.English()), "devcontainer = true")
+		})
+	}
+}
+
 // TestValidate_ContainerEnv pins the [container.env] rules: values become a
 // Dockerfile ENV, so anything the build cannot expand (runtime-only variables,
 // command substitution, ~) or that would break the quoted ENV line is

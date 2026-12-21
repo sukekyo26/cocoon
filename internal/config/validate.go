@@ -334,6 +334,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	w.Plugins.validate(a.At("plugins"))
 	w.validateImagePluginConflict(a.At("container"))
 	w.validatePasswordSudoVsNoNewPrivileges(a.At("container", "sudo"))
+	w.validateDevcontainerDisabled(a.At("workspace"))
 	if w.Container.IPC != nil {
 		w.validateContainerIPC(a.At("container", "ipc"))
 	}
@@ -673,6 +674,14 @@ func (w *Workspace) validateImagePluginConflict(a *Accumulator) {
 		[]any{w.Container.Image, pluginID, pluginID, pluginID},
 		"image",
 	)
+}
+
+// validateDevcontainerDisabled refuses [devcontainer] settings with
+// devcontainer = false, which writes no devcontainer.json to merge them into.
+func (w *Workspace) validateDevcontainerDisabled(a *Accumulator) {
+	if !w.Workspace.DevContainerOrDefault() && w.HasDevcontainer() {
+		a.AddCode("err_field_devcontainer_disabled", nil, "devcontainer")
+	}
 }
 
 // validatePasswordSudoVsNoNewPrivileges rejects combining password sudo with

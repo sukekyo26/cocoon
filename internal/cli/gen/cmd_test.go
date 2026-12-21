@@ -667,6 +667,48 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	}
 }
 
+// TestGen_DevcontainerSettingsWithDevcontainerFalse pins that gen, gen --check
+// and gen workspace stop on [devcontainer] settings with devcontainer = false,
+// before writing anything.
+func TestGen_DevcontainerSettingsWithDevcontainerFalse(t *testing.T) {
+	body := strings.Replace(minimalWorkspaceTOML, "devcontainer = true", "devcontainer = false", 1) +
+		"\n[devcontainer.customizations.vscode]\nextensions = [\"a.b\"]\n" +
+		"\n[code_workspace]\nfolders = [{ path = \".\" }]\n"
+	for _, args := range [][]string{nil, {"--check"}, {"workspace"}} {
+		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			pinEnglish(t)
+			t.Chdir(work)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(args)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			for _, want := range []string{"workspace.devcontainer: [devcontainer] settings cannot be combined", "devcontainer = true"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not contain %q", err.Error(), want)
+				}
+			}
+			entries, readErr := os.ReadDir(work)
+			if readErr != nil {
+				t.Fatalf("read work dir: %v", readErr)
+			}
+			for _, e := range entries {
+				if e.Name() != "cocoon.toml" && e.Name() != "home" {
+					t.Errorf("wrote %s although the config file is refused", e.Name())
+				}
+			}
+		})
+	}
+}
+
 // TestGen_ExplicitConfigAndOutput checks that --config and
 // --output redirect both inputs and outputs without relying on cwd
 // discovery.

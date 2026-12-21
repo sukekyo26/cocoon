@@ -21,6 +21,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   version that starts with `=`, and give the reason in the language of the messages.
   The `cocoon gen` warning, the `cocoon gen --locked` error and the `cocoon lock`
   messages about a plugin without a version no longer say "latest".
+- **BREAKING**: Change `[devcontainer.*]` to be refused together with `[workspace] devcontainer = false`,
+  which writes no `devcontainer.json` to merge them into. The settings used to be dropped
+  without a word. `cocoon gen` (with `--check` too), `cocoon gen workspace` and `cocoon lock`
+  now stop and say to remove the `[devcontainer]` tables or set `devcontainer = true`. A
+  table with no keys (`[devcontainer]` alone) still passes.
 - **BREAKING**: Change `cocoon init`'s `--devcontainer`, `--certificates` and
   `--image-path-fix` to say both answers in one flag each: `--x` (or `--x=true`) turns it
   on and `--x=false` turns it off; leaving it out asks, or takes the default with `--yes`.
