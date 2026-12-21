@@ -39,11 +39,11 @@ func releaseWriter(p string) {
 	}
 }
 
-// TestGen_WorkspaceFlagNotAConfigFile pins that a --workspace value that is
-// not a regular file is a usage error naming --workspace, and that gen
+// TestGen_ConfigFlagNotAConfigFile pins that a --config value that is
+// not a regular file is a usage error naming --config, and that gen
 // neither waits on nor reads a named pipe, with something writing to it or
 // not.
-func TestGen_WorkspaceFlagNotAConfigFile(t *testing.T) {
+func TestGen_ConfigFlagNotAConfigFile(t *testing.T) {
 	for _, shape := range []string{"directory", "named pipe", "named pipe with a writer"} {
 		t.Run(shape, func(t *testing.T) {
 			work := t.TempDir()
@@ -69,9 +69,9 @@ func TestGen_WorkspaceFlagNotAConfigFile(t *testing.T) {
 				}()
 				t.Cleanup(func() { releaseWriter(p) })
 			}
-			err := genWithin(t, "--workspace", p, "--output", filepath.Join(work, "out"))
-			if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "--workspace") || !strings.Contains(err.Error(), p) {
-				t.Fatalf("gen: err = %v, want ErrUsage naming --workspace and %s", err, p)
+			err := genWithin(t, "--config", p, "--output", filepath.Join(work, "out"))
+			if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "--config") || !strings.Contains(err.Error(), p) {
+				t.Fatalf("gen: err = %v, want ErrUsage naming --config and %s", err, p)
 			}
 			if _, statErr := os.Stat(filepath.Join(work, "out")); !errors.Is(statErr, os.ErrNotExist) {
 				t.Errorf("gen wrote the output: %v", statErr)
@@ -80,10 +80,10 @@ func TestGen_WorkspaceFlagNotAConfigFile(t *testing.T) {
 	}
 }
 
-// TestGen_WorkspaceFlagFdOfRegularFile pins that a --workspace path that
+// TestGen_ConfigFlagFdOfRegularFile pins that a --config path that
 // leads to a regular file through /proc/self/fd, the form of
-// --workspace /dev/stdin < cocoon.toml, passes.
-func TestGen_WorkspaceFlagFdOfRegularFile(t *testing.T) {
+// --config /dev/stdin < cocoon.toml, passes.
+func TestGen_ConfigFlagFdOfRegularFile(t *testing.T) {
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
 	mustDo(t, os.Mkdir(home, 0o755))
@@ -100,8 +100,8 @@ func TestGen_WorkspaceFlagFdOfRegularFile(t *testing.T) {
 		t.Skipf("no /proc/self/fd: %v", err)
 	}
 	out := filepath.Join(work, "out")
-	if err := genWithin(t, "--workspace", fd, "--output", out); err != nil {
-		t.Fatalf("gen --workspace %s: %v", fd, err)
+	if err := genWithin(t, "--config", fd, "--output", out); err != nil {
+		t.Fatalf("gen --config %s: %v", fd, err)
 	}
 }
 

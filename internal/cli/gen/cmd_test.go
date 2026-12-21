@@ -667,10 +667,10 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	}
 }
 
-// TestGen_ExplicitWorkspaceAndOutput checks that --workspace and
+// TestGen_ExplicitConfigAndOutput checks that --config and
 // --output redirect both inputs and outputs without relying on cwd
 // discovery.
-func TestGen_ExplicitWorkspaceAndOutput(t *testing.T) {
+func TestGen_ExplicitConfigAndOutput(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
@@ -691,7 +691,7 @@ func TestGen_ExplicitWorkspaceAndOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
+	cmd.SetArgs([]string{"--config", wsPath, "--output", outDir})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
 	}
@@ -1318,7 +1318,7 @@ func TestGen_PasswordSudoWithSecret_NoWarn(t *testing.T) {
 }
 
 // TestGen_MissingWorkspaceReturnsUsage covers the discovery-miss path
-// when cocoon.toml is absent and no --workspace flag is given.
+// when cocoon.toml is absent and no --config flag is given.
 func TestGen_MissingWorkspaceReturnsUsage(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
@@ -1664,7 +1664,7 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			cmd := gencli.NewCommand(&stdout, &stderr)
-			cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
+			cmd.SetArgs([]string{"--config", wsPath, "--output", outDir})
 			err := cmd.Execute()
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("gen err = %v, want ErrFailure", err)

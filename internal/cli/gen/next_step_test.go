@@ -50,7 +50,7 @@ func TestGen_NextStepsRunFromCwd(t *testing.T) {
 		{"subdirectory", "p/cocoon.toml", "p/sub", nil, "p", "<root>/p/.devcontainer/manage.sh"},
 		{"in .devcontainer", "p/cocoon.toml", "p/.devcontainer", nil, "p", "./manage.sh"},
 		{"config in .cocoon", "p/.cocoon/cocoon.toml", "p/.cocoon", nil, "p", "<root>/p/.devcontainer/manage.sh"},
-		{"--workspace", "p/cocoon.toml", ".", []string{"--workspace", "p/cocoon.toml"}, "p", "./p/.devcontainer/manage.sh"},
+		{"--config", "p/cocoon.toml", ".", []string{"--config", "p/cocoon.toml"}, "p", "./p/.devcontainer/manage.sh"},
 		{"--output with a space inside cwd", "p/cocoon.toml", "p", []string{"--output", "in side"}, "p/in side", "'./in side/.devcontainer/manage.sh'"},
 		{"--output with a space outside cwd", "p/cocoon.toml", "p", []string{"--output", "../sp ace"}, "sp ace", "'<root>/sp ace/.devcontainer/manage.sh'"},
 	}

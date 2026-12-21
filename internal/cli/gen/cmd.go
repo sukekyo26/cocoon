@@ -1,7 +1,7 @@
 // Package gencli implements `cocoon gen`, the central generator command.
 //
 // `cocoon gen` discovers the config file from the current directory (or
-// an explicit --workspace path), assembles the layered plugin catalog
+// an explicit --config path), assembles the layered plugin catalog
 // (embedded < user < project), and writes Dockerfile,
 // docker-compose.yml, and (when [workspace].devcontainer is true)
 // devcontainer.json into .devcontainer/. Plugin install scripts go into
@@ -41,10 +41,10 @@ const dockerCLIPluginID = "docker-cli"
 func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	cat := i18n.New(i18n.Detect())
 	var (
-		workspaceFlag string
-		outputFlag    string
-		locked        bool
-		check         bool
+		configFlag string
+		outputFlag string
+		locked     bool
+		check      bool
 	)
 	cmd := &cobra.Command{
 		Use:           "gen",
@@ -54,10 +54,10 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return runGen(stdout, stderr, workspaceFlag, outputFlag, locked, check)
+			return runGen(stdout, stderr, configFlag, outputFlag, locked, check)
 		},
 	}
-	cmd.Flags().StringVar(&workspaceFlag, "workspace", "", cat.Msg("flag_gen_workspace_usage"))
+	cmd.Flags().StringVar(&configFlag, "config", "", cat.Msg("flag_gen_config_usage"))
 	cmd.Flags().StringVar(&outputFlag, "output", "", cat.Msg("flag_gen_output_usage"))
 	cmd.Flags().BoolVar(&locked, "locked", false, cat.Msg("flag_gen_locked_usage"))
 	cmd.Flags().BoolVar(&check, "check", false, cat.Msg("flag_gen_check_usage"))
@@ -66,20 +66,20 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	return cmd
 }
 
-// loadGenContext resolves the config file from workspaceFlag (falling back
+// loadGenContext resolves the config file from configFlag (falling back
 // to discovery from cwd), determines the output directory (defaulting to
 // the project root, config.ProjectRoot), assembles the layered plugin FS
 // (embedded < user < project), and returns a loaded WorkspaceContext.
 // Shared by `cocoon gen` and `cocoon gen workspace` so the discovery
 // rules stay in lockstep.
-func loadGenContext(workspaceFlag, outputFlag string) (
+func loadGenContext(configFlag, outputFlag string) (
 	outDir string,
 	ctx *generate.WorkspaceContext,
 	err error,
 ) {
-	wsPath, err := generatecli.ResolveWorkspace(workspaceFlag)
+	wsPath, err := generatecli.ResolveConfig(configFlag)
 	if err != nil {
-		return "", nil, err //nolint:wrapcheck // ResolveWorkspace attaches the error class
+		return "", nil, err //nolint:wrapcheck // ResolveConfig attaches the error class
 	}
 	outDir = outputFlag
 	if outDir == "" {
@@ -102,10 +102,10 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 	return outDir, ctx, nil
 }
 
-func runGen(stdout, stderr io.Writer, workspaceFlag, outputFlag string, locked, check bool) (retErr error) {
+func runGen(stdout, stderr io.Writer, configFlag, outputFlag string, locked, check bool) (retErr error) {
 	cat := i18n.New(i18n.Detect())
 	log := logx.New(stdout, stderr)
-	outDir, ctx, err := loadGenContext(workspaceFlag, outputFlag)
+	outDir, ctx, err := loadGenContext(configFlag, outputFlag)
 	if err != nil {
 		return err
 	}
