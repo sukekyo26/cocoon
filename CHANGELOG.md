@@ -71,6 +71,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   lists `cocoon completion [flags]` and `help` too.
 - Fix `cocoon completion bash help` (and `zsh`, `fish`, `powershell`) ending with an
   error. It now prints the help, as `cocoon lock help` does.
+- Fix `cocoon completion bash --help` (and `zsh`, `fish`, `powershell`) printing its
+  description and the `--no-descriptions` flag in English when the language is Japanese.
 - Fix `--help` and `--version` hiding a misspelt command or an extra argument:
   `cocoon gne --help` printed the help of `cocoon`, `cocoon gen x --help` that of
   `cocoon gen`, and `cocoon --version x` the version, all exiting 0. They now print

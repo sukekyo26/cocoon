@@ -31,13 +31,12 @@ func localizeHelpFlag(cmd *cobra.Command, cat *i18n.Catalog) {
 	}
 }
 
-// LocalizeAutoCompletion overrides the Short / Long doc on the
-// cobra-managed `completion` subtree (auto-registered when
+// LocalizeAutoCompletion overrides the Short / Long doc and the
+// --no-descriptions usage on the cobra-managed `completion` subtree (auto-registered when
 // DisableDefaultCmd is false) and swaps its cobra.NoArgs for NoArgs so a
 // stray argument gets a localized error. cobra leaves `completion` without a
 // Run, which prints its help before Args runs, so it gets a RunE that prints
-// the help, and the hidden `help` alias the rest of the tree has. Flags are
-// left as cobra made them.
+// the help, and the hidden `help` alias the rest of the tree has.
 func LocalizeAutoCompletion(root *cobra.Command, cat *i18n.Catalog) {
 	completion, _, err := root.Find([]string{"completion"})
 	if err != nil || completion == nil || completion.Name() != "completion" {
@@ -49,14 +48,10 @@ func LocalizeAutoCompletion(root *cobra.Command, cat *i18n.Catalog) {
 	for _, shell := range completion.Commands() {
 		shell.Args = NoArgs
 		key := "cmd_completion_" + shell.Name()
-		// Catalog.Msg falls back to the key itself when neither language
-		// table has the entry; we treat that sentinel as "no translation
-		// available" and leave cobra's English string in place.
-		if short := cat.Msg(key + "_short"); short != key+"_short" {
-			shell.Short = short
-		}
-		if long := cat.Msg(key + "_long"); long != key+"_long" {
-			shell.Long = long
+		shell.Short = cat.Msg(key + "_short")
+		shell.Long = cat.Msg(key + "_long")
+		if f := shell.Flags().Lookup("no-descriptions"); f != nil {
+			f.Usage = cat.Msg("flag_completion_no_descriptions_usage")
 		}
 	}
 	completion.RunE = func(cmd *cobra.Command, _ []string) error {

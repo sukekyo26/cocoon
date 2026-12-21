@@ -356,6 +356,72 @@ See each sub-command's help for details on how to use the generated script.
 	"cmd_completion_zsh_short":        "Generate the autocompletion script for zsh",
 	"cmd_completion_fish_short":       "Generate the autocompletion script for fish",
 	"cmd_completion_powershell_short": "Generate the autocompletion script for powershell",
+	"cmd_completion_bash_long": `Generate the autocompletion script for the bash shell.
+
+This script depends on the 'bash-completion' package.
+If it is not installed already, you can install it via your OS's package manager.
+
+To load completions in your current shell session:
+
+	source <(cocoon completion bash)
+
+To load completions for every new session, execute once:
+
+#### Linux:
+
+	cocoon completion bash > /etc/bash_completion.d/cocoon
+
+#### macOS:
+
+	cocoon completion bash > $(brew --prefix)/etc/bash_completion.d/cocoon
+
+You will need to start a new shell for this setup to take effect.
+`,
+	"cmd_completion_zsh_long": `Generate the autocompletion script for the zsh shell.
+
+If shell completion is not already enabled in your environment you will need
+to enable it.  You can execute the following once:
+
+	echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+To load completions in your current shell session:
+
+	source <(cocoon completion zsh)
+
+To load completions for every new session, execute once:
+
+#### Linux:
+
+	cocoon completion zsh > "${fpath[1]}/_cocoon"
+
+#### macOS:
+
+	cocoon completion zsh > $(brew --prefix)/share/zsh/site-functions/_cocoon
+
+You will need to start a new shell for this setup to take effect.
+`,
+	"cmd_completion_fish_long": `Generate the autocompletion script for the fish shell.
+
+To load completions in your current shell session:
+
+	cocoon completion fish | source
+
+To load completions for every new session, execute once:
+
+	cocoon completion fish > ~/.config/fish/completions/cocoon.fish
+
+You will need to start a new shell for this setup to take effect.
+`,
+	"cmd_completion_powershell_long": `Generate the autocompletion script for powershell.
+
+To load completions in your current shell session:
+
+	cocoon completion powershell | Out-String | Invoke-Expression
+
+To load completions for every new session, add the output of the above command
+to your powershell profile.
+`,
+	"flag_completion_no_descriptions_usage": "disable completion descriptions",
 
 	// cobra auto-registered `help` subcommand
 	"cmd_help_subcommand_short": "Help about any command",
@@ -630,6 +696,72 @@ cocoon-<os>-<arch> アセットを SHA-256 検証付きでダウンロードし�
 	"cmd_completion_zsh_short":        "zsh 向けの補完スクリプトを生成",
 	"cmd_completion_fish_short":       "fish 向けの補完スクリプトを生成",
 	"cmd_completion_powershell_short": "powershell 向けの補完スクリプトを生成",
+	"cmd_completion_bash_long": `bash 向けの補完スクリプトを生成します。
+
+このスクリプトは 'bash-completion' パッケージを使います。
+まだ入っていなければ、OS のパッケージマネージャーで入れてください。
+
+今のシェルのセッションで補完を読み込むには:
+
+	source <(cocoon completion bash)
+
+新しいセッションでも毎回読み込むには、一度だけ次を実行します:
+
+#### Linux:
+
+	cocoon completion bash > /etc/bash_completion.d/cocoon
+
+#### macOS:
+
+	cocoon completion bash > $(brew --prefix)/etc/bash_completion.d/cocoon
+
+設定を反映するには、新しいシェルを起動してください。
+`,
+	"cmd_completion_zsh_long": `zsh 向けの補完スクリプトを生成します。
+
+シェルの補完がまだ有効になっていなければ、有効にする必要があります。
+一度だけ次を実行します:
+
+	echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+今のシェルのセッションで補完を読み込むには:
+
+	source <(cocoon completion zsh)
+
+新しいセッションでも毎回読み込むには、一度だけ次を実行します:
+
+#### Linux:
+
+	cocoon completion zsh > "${fpath[1]}/_cocoon"
+
+#### macOS:
+
+	cocoon completion zsh > $(brew --prefix)/share/zsh/site-functions/_cocoon
+
+設定を反映するには、新しいシェルを起動してください。
+`,
+	"cmd_completion_fish_long": `fish 向けの補完スクリプトを生成します。
+
+今のシェルのセッションで補完を読み込むには:
+
+	cocoon completion fish | source
+
+新しいセッションでも毎回読み込むには、一度だけ次を実行します:
+
+	cocoon completion fish > ~/.config/fish/completions/cocoon.fish
+
+設定を反映するには、新しいシェルを起動してください。
+`,
+	"cmd_completion_powershell_long": `powershell 向けの補完スクリプトを生成します。
+
+今のシェルのセッションで補完を読み込むには:
+
+	cocoon completion powershell | Out-String | Invoke-Expression
+
+新しいセッションでも毎回読み込むには、上のコマンドの出力を
+powershell のプロファイルに追加してください。
+`,
+	"flag_completion_no_descriptions_usage": "補完候補の説明を出さない",
 
 	// cobra auto-registered `help` subcommand
 	"cmd_help_subcommand_short": "任意のコマンドのヘルプを表示",
