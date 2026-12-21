@@ -327,65 +327,6 @@ packages = []
 	}
 }
 
-// TestRun_PluginConflictPropagatesAsFailure exercises the conflict branch in
-// loadContext: plugin "a" declares "b" in metadata.conflicts.
-func TestRun_PluginConflictPropagatesAsFailure(t *testing.T) {
-	t.Parallel()
-	work := t.TempDir()
-
-	pluginsDir := filepath.Join(work, "plugins")
-	tomlBody := func(id, conflictsLine string) string {
-		return `
-[metadata]
-name = "` + id + `"
-description = "demo (https://example.com)"
-default = false
-` + conflictsLine + `
-
-[install]
-requires_root = false
-
-[version]
-version_capable = false
-`
-	}
-	for _, p := range []struct {
-		id, conflicts string
-	}{
-		{"a", `conflicts = ["b"]`},
-		{"b", ""},
-	} {
-		dir := filepath.Join(pluginsDir, p.id)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(tomlBody(p.id, p.conflicts)), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "install.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil { //nolint:gosec // an executable fixture under t.TempDir
-			t.Fatal(err)
-		}
-	}
-
-	wsPath := filepath.Join(work, "cocoon.toml")
-	body := `[container]
-service_name = "dev"
-username = "dev"
-image = "ubuntu"
-image_version = "24.04"
-
-[plugins]
-enable = ["a", "b"]
-`
-	if err := os.WriteFile(wsPath, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := runPipeline(t, wsPath, pluginsDir, work); err == nil {
-		t.Fatal("expected conflict error, got nil")
-	}
-}
-
 func TestRun_MissingPluginsDir(t *testing.T) {
 	t.Parallel()
 	work := t.TempDir()

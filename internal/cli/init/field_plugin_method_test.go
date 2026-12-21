@@ -161,8 +161,7 @@ func TestApplyFlags_PluginMethodsRequiresEnabled(t *testing.T) {
 // back to their DefaultMethod at install time.
 func TestApplyDefaults_PluginMethodsEmpty(t *testing.T) {
 	t.Parallel()
-	plugins := methodFixturePlugins()
-	ans, err := applyDefaults(initAnswers{ServiceName: "svc", Username: "dev"}, plugins)
+	ans, err := applyDefaults(initAnswers{ServiceName: "svc", Username: "dev"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,7 +25,6 @@ const driftSourcedTOML = `[metadata]
 name = "demo"
 description = "lock drift fixture"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false
@@ -60,7 +59,6 @@ const driftSourcelessTOML = `[metadata]
 name = "nosrc"
 description = "lock drift fixture"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false
@@ -78,7 +76,6 @@ const driftNotVersionCapableTOML = `[metadata]
 name = "novc"
 description = "lock drift fixture"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false

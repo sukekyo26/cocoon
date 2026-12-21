@@ -2,7 +2,6 @@
 name = "Azure CLI"
 description = "Microsoft Azure command-line interface (az)"
 url = "https://learn.microsoft.com/cli/azure"
-default = false
 
 [install]
 requires_root = true

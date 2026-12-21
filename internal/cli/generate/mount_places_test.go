@@ -90,7 +90,7 @@ func (c *cellConfig) toml() string {
 	return b.String()
 }
 
-const cellPluginTOML = "[metadata]\nname = %q\ndescription = \"cell\"\nurl = \"https://example.com\"\ndefault = false\n\n" +
+const cellPluginTOML = "[metadata]\nname = %q\ndescription = \"cell\"\nurl = \"https://example.com\"\n\n" +
 	"[install]\nrequires_root = false\ndefault_method = \"installer\"\nvolumes = [%s]\n\n" +
 	"[install.methods.installer]\ndescription = \"cell\"\n\n[version]\nversion_capable = false\n"
 

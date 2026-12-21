@@ -15,7 +15,7 @@ import (
 const mountEntryBase = "[workspace]\nmount_root = \"..\"\ndevcontainer = true\n\n" +
 	"[container]\nservice_name = \"demo\"\nusername = \"alice\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n"
 
-const mountEntryPluginTOML = "[metadata]\nname = \"px\"\ndescription = \"cell\"\nurl = \"https://example.com\"\ndefault = false\n\n" +
+const mountEntryPluginTOML = "[metadata]\nname = \"px\"\ndescription = \"cell\"\nurl = \"https://example.com\"\n\n" +
 	"[install]\nrequires_root = false\ndefault_method = \"installer\"\nvolumes = ['/home/${USERNAME}/.local/sub']\n\n" +
 	"[install.methods.installer]\ndescription = \"cell\"\n\n[version]\nversion_capable = false\n"
 

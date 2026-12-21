@@ -2,7 +2,6 @@
 name = "OpenAI Codex CLI"
 description = "OpenAI's coding agent that runs in your terminal"
 url = "https://github.com/openai/codex"
-default = false
 
 [apt]
 packages = ["bubblewrap"]

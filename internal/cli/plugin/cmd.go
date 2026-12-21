@@ -64,7 +64,6 @@ func newScaffoldCmd(stdout, stderr io.Writer) *cobra.Command {
 			opts.setName = cmd.Flags().Changed("name")
 			opts.setDescription = cmd.Flags().Changed("description")
 			opts.setURL = cmd.Flags().Changed("url")
-			opts.setDefaultEnabled = cmd.Flags().Changed("default")
 			opts.setRequiresRoot = cmd.Flags().Changed("requires-root")
 			opts.setVersionCapable = cmd.Flags().Changed("version-capable")
 			opts.setTemplate = cmd.Flags().Changed("template")
@@ -76,7 +75,6 @@ func newScaffoldCmd(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&opts.name, "name", "", cat.Msg("flag_plugin_scaffold_cmd_name_usage"))
 	cmd.Flags().StringVar(&opts.description, "description", "", cat.Msg("flag_plugin_scaffold_cmd_description_usage"))
 	cmd.Flags().StringVar(&opts.url, "url", "", cat.Msg("flag_plugin_scaffold_cmd_url_usage"))
-	cmd.Flags().BoolVar(&opts.defaultEnabled, "default", false, cat.Msg("flag_plugin_scaffold_cmd_default_usage"))
 	cmd.Flags().BoolVar(&opts.requiresRoot, "requires-root", false,
 		cat.Msg("flag_plugin_scaffold_cmd_requires_root_usage"))
 	cmd.Flags().BoolVar(&opts.versionCapable, "version-capable", false,

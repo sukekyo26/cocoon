@@ -319,3 +319,21 @@ func TestShouldSkipUpdateCheck_RootNoVersionFlag(t *testing.T) {
 		t.Error("expected no skip for plain `cocoon` without --version under a TTY")
 	}
 }
+
+// TestPluginScaffoldHasNoDefaultFlag pins that --default is gone with
+// [metadata].default: it is an unknown flag, a usage error.
+func TestPluginScaffoldHasNoDefaultFlag(t *testing.T) {
+	t.Parallel()
+	root := newRootCommand("dev", io.Discard, io.Discard)
+	root.SetArgs([]string{
+		"plugin", "scaffold", "demo", "--plugins-dir", t.TempDir(), "--non-interactive",
+		"--name", "x", "--description", "x", "--url", "https://x.example.com", "--default",
+	})
+	err := root.Execute()
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	if !strings.Contains(err.Error(), "--default") {
+		t.Errorf("err does not name --default: %v", err)
+	}
+}

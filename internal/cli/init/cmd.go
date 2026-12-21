@@ -322,7 +322,7 @@ func collectAnswers(flags *initFlags, cat *i18n.Catalog, plugins map[string]*plu
 		return ans, err
 	}
 	if flags.AutoYes {
-		ans, err = applyDefaults(ans, plugins)
+		ans, err = applyDefaults(ans)
 	} else {
 		ans, err = promptForMissing(ans, cat, plugins)
 	}

@@ -79,7 +79,6 @@ cocoon plugin scaffold my-tool \
 - `[apt].packages` — 必要な OS パッケージ
 - `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
 - `[install].path` — `PATH` に足すディレクトリ。絶対パスと `${USERNAME}` だけ（`$GOPATH/bin` ではなく `/home/${USERNAME}/go/bin`）。並びは cocoon が決める
-- `[install.build_args]` — Dockerfile の `ARG` 経由で受けたいビルド時変数名（catalog では現在未使用; 自作プラグイン向けの機構）
 - `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup
 - 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install].path` に書く）
 

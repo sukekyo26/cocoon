@@ -105,7 +105,6 @@ const demoPluginTOML = `[metadata]
 name = "demo"
 description = "lock test fixture"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false
@@ -138,7 +137,6 @@ const noSourcePluginTOML = `[metadata]
 name = "nosrc"
 description = "no source fixture"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false
@@ -678,7 +676,7 @@ func TestLock_ManualChecksumIsNotFetched(t *testing.T) {
 // arm64 URL token, so locking it never needs the arm64 sidecar.
 func amd64OnlyDemoTOML(t *testing.T) string {
 	t.Helper()
-	out := strings.Replace(demoPluginTOML, "default = false\n", "default = false\narches = [\"amd64\"]\n", 1)
+	out := strings.Replace(demoPluginTOML, "url = \"https://example.test\"\n", "url = \"https://example.test\"\narches = [\"amd64\"]\n", 1)
 	out = strings.Replace(out, "arm64 = \"arm64\"\n", "", 1)
 	require.NotEqual(t, demoPluginTOML, out)
 	return out
@@ -771,7 +769,7 @@ func TestLock_NarrowedArchesDropChecksum(t *testing.T) {
 			out, err := runLockCmd(t)
 			require.NoError(t, err, "out=%s", out)
 
-			narrowed := strings.Replace(demoPluginTOML, "default = false\n", "default = false\narches = [\""+tc.arch+"\"]\n", 1)
+			narrowed := strings.Replace(demoPluginTOML, "url = \"https://example.test\"\n", "url = \"https://example.test\"\narches = [\""+tc.arch+"\"]\n", 1)
 			require.NotEqual(t, demoPluginTOML, narrowed)
 			pluginToml := filepath.Join(filepath.Dir(lockPath), ".cocoon", "plugins", "demo", "plugin.toml")
 			require.NoError(t, os.WriteFile(pluginToml, []byte(narrowed), 0o600))
@@ -932,7 +930,7 @@ func TestLock_StopsOnMountOverlap(t *testing.T) {
 // does, on two volumes with one key or Docker name and on a plugin volume at a
 // place cocoon mounts itself, without writing the lock.
 func TestLock_StopsOnVolumeNameClash(t *testing.T) {
-	const badVolTOML = "[metadata]\nname = \"Bad Vol\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
+	const badVolTOML = "[metadata]\nname = \"Bad Vol\"\ndescription = \"x\"\nurl = \"https://example.test\"\n\n" +
 		"[install]\nrequires_root = false\nvolumes = [\"/home/${USERNAME}/.local\"]\ndefault_method = \"binary\"\n\n" +
 		"[install.methods.binary]\ndescription = \"x\"\n"
 	cases := []struct {

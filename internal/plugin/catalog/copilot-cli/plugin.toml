@@ -2,7 +2,6 @@
 name = "GitHub Copilot CLI"
 description = "GitHub Copilot in the CLI — AI-powered command-line assistant"
 url = "https://github.com/github/copilot-cli"
-default = false
 
 [install]
 requires_root = false

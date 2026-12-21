@@ -82,11 +82,6 @@ plugins/<id>/
 - `install_user.sh`
 - `[install.env]`
 
-`[install.build_args]` 単独では何も出力されない: `ARG` 宣言は hook の
-直前にしか emit されないため、`build_args` だけのプラグインは
-誰も参照しない `ARG` 名を持つだけになる。`build_args` は
-`install.<name>.sh` または `install_user.sh` から参照されて初めて意味を持つ。
-
 ## method 名のカテゴリ規約
 
 `[install.methods.<name>]` と対応する `install.<name>.sh` の `<name>`
@@ -121,19 +116,16 @@ install snippet が出ないだけ。
 | `[metadata]` | `name`            | string             | —     | ✓ | 表示名。改行やタブなどの制御文字を含まない 1 行 |
 | `[metadata]` | `description`     | string             | —     | ✓ | 短い説明文。上流 URL を埋め込まない — 専用フィールド `url` を使う |
 | `[metadata]` | `url`             | string             | —     | ✓ | 上流プロジェクト URL (`https://...`、空白不可)。`cocoon init` のバージョン入力プロンプト、`cocoon plugin show` の `url:` 行、`cocoon plugin list` の `URL` 列で表示される |
-| `[metadata]` | `default`         | bool               | `false` |   | true なら `cocoon init` のデフォルト選択肢に含まれる |
-| `[metadata]` | `conflicts`       | list of strings    | `[]`  |   | 同時に enable できない id 群 |
 | `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | プラグインが入るアーキテクチャ。`amd64` と `arm64` から 1 つ以上、重複なし。`cocoon gen` はこのアーキテクチャの checksum だけを求め、`cocoon lock` もそれだけを取る。install スクリプトがほかのアーキテクチャで失敗するときに書く (`android-studio` と `flutter` は `["amd64"]`)。そのプラグインは `e2e/arm64-exclude.txt` にも足す。URL の中のアーキテクチャ名の対応表 `[version.source.arch]` とは別物 |
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | `install.<name>.sh` の前に apt-get install されるパッケージ。`cocoon.toml` の `[apt].packages` と同じ検証を受ける。イメージによって名前が違うパッケージは `"a \| b"` と書ける（[`[apt]`](configuration.ja.md#apt) 参照） |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | true なら `install.<name>.sh` を root で実行、false なら非特権ユーザー |
-| `[install]`  | `build_args`      | list of strings    | `[]`  |   | プラグインが消費するビルド時変数名群。ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (`install.<name>.sh` / `install_user.sh` のうち先に走る方の直前) 出力し、両 hook の per-RUN env prefix に `<name>="${<name>}"` を載せる。これにより `install.<name>.sh` も `install_user.sh` も `$<name>` を通常の環境変数として読める。ARG のスコープは stage 全体なので、宣言は 1 回で両 RUN をカバーする。`^[A-Z_][A-Z0-9_]*$` に一致し、cocoon 予約 env 名 (`PIN` / `CHECKSUM_AMD64` / `CHECKSUM_ARM64` / `RC_FILE` / `RC_SYNTAX` / `LOGIN_SHELL` / `TAR_OPTIONS` / `PATH` / `HOME` / `USER` / `USERNAME` / `CONTAINER_SERVICE_NAME` / `COCOON_*` の名前すべて) と衝突しないこと — `build_args` ペアは framework value の後に RUN プレフィックスへ追加されるため、衝突すると silent shadow になる |
 | `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可。`PATH` はここには書けない。ディレクトリは `[install].path` に書く。`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME` と `COCOON_*`・`COMPOSE_*` の名前も書けない。[`[env]`](configuration.ja.md#env) と同じく、前のものは cocoon かコンテナのユーザーが決め、`COMPOSE_*` はコンテナの中で走る `docker compose` が読む。利用者が [`[locale]`](configuration.ja.md#locale) で決める `TZ`・`LANG`・`LANGUAGE`・`LC_*` も書けない |
 | `[install]`  | `path`            | list of strings    | `[]`  |   | プラグインが `PATH` に足すディレクトリ。探す順に並べる。各要素は `A-Z a-z 0-9 . _ + -` と `${USERNAME}`（使える変数はこれだけ）でできた絶対パスで、空の段・`.`・`..` の段と末尾の `/` は使えない。並びは cocoon が決める（[`PATH` に入るプラグインのディレクトリ](#path-に入るプラグインのディレクトリ)）。ツールのディレクトリは `$RC_FILE` ではなくここに書く |
 | `[install]`  | `volumes`         | list of strings    | `[]`  |   | `/home/${USERNAME}/<名前>` 形式のユーザー所有パス。`<名前>` は `A-Z a-z 0-9 . _ -` の 1 段で、`.` 以外の文字を含む（先頭の `.` を除いた名前が Docker の volume の名前にもなるので `+` も不可）。各エントリは `mkdir -p` + `chown` され、永続化のため docker named volume として宣言される。Docker がイメージのファイルを名前付きボリュームへ写すのはボリュームが空のときだけなので、プラグインのツールを置くボリュームは `refresh_volumes` にも書く |
 | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | イメージが変わった後の最初のコンテナ起動で、イメージのファイルをボリュームへ写す `volumes` の項 (`~/.local` は常に写す)。利用者がボリュームに足したファイルは残り、何も消さない。イメージが持つファイルは上書きする。ツールそのものを置くボリューム (bun の `~/.bun`) を挙げる。コンテナの中でツールが自分で更新するボリューム (rust の `~/.rustup`) や、利用者が入れるパッケージを置くボリューム (node の `~/.npm-global`) は、上書きすると 2 つの版のファイルが混ざるので挙げない。各項は `volumes` にもあり（よって `volumes` の決まりに従い）、`.image-sync` でないこと。root で走る install がこれらのボリュームの中に作ったものは、ビルドの時にユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちる |
 | `[install]`  | `default_method`  | string             | —     | ✓ | 設定ファイルの `[plugins.methods]` で指定が無いときに採用される method 名。`[install.methods]` のキー名と一致する必要がある。`[install.methods]` 必須化のためこのフィールドも必須 (method 1 つだけのプラグインも 1 エントリ宣言する) |
 | `[install.methods.<name>]` | `description` | string | — | ✓ | `cocoon init` の method ピッカーに表示される一行説明。`<name>` は `^[a-z][a-z0-9_-]*$` に一致し、対応する `install.<name>.sh` がディスクに存在しなければならない。**少なくとも 1 エントリ必須**。`<name>` は上記のカテゴリ語彙から選ぶ |
-| `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | ユーザーが上書き可能なサブコンポーネント版を宣言する。`<key>` は `^[a-z][a-z0-9_]*$`；`env` は install スクリプトに渡る変数名（`^[A-Z_][A-Z0-9_]*$`、予約 env 名や `build_args` と衝突不可）；`default` は `[plugins.options].<id>` で key が未指定のときに使われる値。詳細は「サブコンポーネントバージョン」節を参照 |
+| `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | ユーザーが上書き可能なサブコンポーネント版を宣言する。`<key>` は `^[a-z][a-z0-9_]*$`；`env` は install スクリプトに渡る変数名（`^[A-Z_][A-Z0-9_]*$`、予約 env 名と衝突不可）；`default` は `[plugins.options].<id>` で key が未指定のときに使われる値。詳細は「サブコンポーネントバージョン」節を参照 |
 | `[version]`  | `version_capable` | bool               | —     | ✓ | true なら install スクリプトが `$PIN` を受け取りバージョン固定できる（後述の「バージョン対応プラグイン」を参照） |
 | `[version]`  | `verify`          | string             | `"checksum"` |   | 整合性検証方式: `"checksum"`（install スクリプトが `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` を検証）または `"pgp"`（スクリプトが同梱署名鍵で in-script 検証し、workspace 側 checksum を取らない）。`version_capable = true` のときのみ意味を持つ |
 | `[version]`  | `upstream_checksum` | bool             | `false` |   | `cocoon lock` がプラグインの checksum を記録できない（`[version.source]` が無い、または `checksum.type = "none"`）が、install スクリプトが `$CHECKSUM_<arch>` が空のときにリリースについて上流が公開する checksum でダウンロードを検証し、取れなければ失敗する場合に `true` にする（`cocoon plugin scaffold` の binary・archive の雛形から作ったプラグイン）。`cocoon gen` は検証なしの警告の代わりに情報を 1 行出す。`[version.source.checksum]` が checksum を解決する場合、`verify = "pgp"` の場合、`version_capable = true` でない場合は拒否する。設定した `plugin.toml` は古い cocoon では拒否される |
@@ -253,8 +245,7 @@ copilot-cli = "binary"  # ここに無いプラグインは default_method を�
 の `default_method` なので、推奨どおりで良ければそのまま Enter で確定。
 
 選ばれたスクリプトには通常の env (`$PIN` / `$CHECKSUM_AMD64` /
-`$CHECKSUM_ARM64` / `$RC_FILE` / `$RC_SYNTAX` / `$LOGIN_SHELL` /
-build-arg 経由の値) に加えて、次の値が渡される:
+`$CHECKSUM_ARM64` / `$RC_FILE` / `$RC_SYNTAX` / `$LOGIN_SHELL`) に加えて、次の値が渡される:
 
 | 変数 | 意味 |
 |---|---|
@@ -312,7 +303,6 @@ build-arg 経由の値) に加えて、次の値が渡される:
 | `PIN`            | per-RUN env、`[version].version_capable = true` のときのみ | 設定ファイルの `[plugins].enable` 配列の `<id>=<version>` 要素の値（例: `"go=1.23.4"` → `PIN="1.23.4"`）。版の無い id で lock エントリも無いときは空で、upstream 最新を使う |
 | `CHECKSUM_AMD64` | per-RUN env、`version_capable = true` かつ `verify = "checksum"` のときのみ | `cocoon.lock` の amd64 アーティファクト `sha256`。`cocoon lock` 実行前は空（その場合スクリプトは上流公開 checksum で検証し、上流が公開していない場合のみ警告）。`verify = "pgp"` プラグインには渡されない |
 | `CHECKSUM_ARM64` | 同上 | arm64 アーティファクトの `sha256` |
-| `<BUILD_ARG>`    | per-RUN env (`ARG` 宣言も併発)、`[install].build_args` に列挙されたときのみ | ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (先に走る hook の直前) 出力し、両 hook の per-RUN prefix に `<name>="${<name>}"` を載せる。Dockerfile は各 prefix 行で値を置換する。catalog プラグインで現在宣言するものは無く、自作プラグイン向けの機構 |
 | `<EXTRA_ENV>`    | per-RUN env、`[install.extra_versions]` で宣言されたときのみ | 宣言された subcomponent 版ごとに 1 つの env が出る。プラグイン側で env 名と default を宣言し、ユーザーは設定ファイルの `[plugins.options].<id>` インラインテーブルに同じキー名を書いて値を上書きできる（例: `android-sdk = { api_level = "36" }`。主バージョンは `[plugins].enable` に `"android-sdk=..."` として別途 pin）。`list = true` で宣言されたつまみは配列を受け取り、空白 1 つで連結される。予約 env 名（上記と `PATH`・`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` の名前）と衝突する env 名は宣言できない。詳細は後述の「サブコンポーネントバージョン」節を参照 |
 
 ホスト側での評価は一切行われない — bash はビルド環境内で本体を実行し、
@@ -462,8 +452,7 @@ extra_packages = { env = "ANDROID_SDK_EXTRA_PACKAGES", default = "", list = true
   `checksum_amd64`・`checksum_arm64` は使えない（`[plugins.options]` では
   プラグインの checksum を決めるキーなので）。
 - **`env`** — install スクリプトが読む環境変数名。`^[A-Z_][A-Z0-9_]*$`、
-  予約 env 名（前述）や `[install].build_args` の名前、`extra_versions`
-  内の他の `env` と衝突不可。
+  予約 env 名（前述）や `extra_versions` 内の他の `env` と衝突不可。
 - **`list`** — 省略可・既定 `false`。単一のバージョン文字列ではなく、
   空白を含まないトークンのリストであることを示す。設定ファイル側は配列で
   書ける（`extra_packages = ["emulator", "system-images;android-36;google_apis;x86_64"]`）。

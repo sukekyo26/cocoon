@@ -103,10 +103,6 @@ func TestGenerate_Snapshot(t *testing.T) {
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
-			if cerr := plugin.CheckConflicts(plugins); cerr != nil {
-				t.Fatalf("plugin conflicts: %v", cerr)
-			}
-
 			ctx := &generate.WorkspaceContext{
 				WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warns,
 			}
@@ -252,10 +248,6 @@ func TestGenerate_CertificatesDisabled_NoAdditionalContexts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
-	if cerr := plugin.CheckConflicts(plugins); cerr != nil {
-		t.Fatalf("plugin conflicts: %v", cerr)
-	}
-
 	ctx := &generate.WorkspaceContext{
 		WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warns,
 	}

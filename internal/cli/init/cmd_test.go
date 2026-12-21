@@ -584,9 +584,7 @@ func TestRunInit_PluginsFlagRejectsUnknown(t *testing.T) {
 }
 
 func TestRunInit_YesNoDefaultPlugins(t *testing.T) {
-	// `--yes` with no --plugins falls back to defaultPluginIDs(); the
-	// embedded catalog ships no `default = true` plugin, so the generated
-	// cocoon.toml enables nothing.
+	// `--yes` with no --plugins enables nothing.
 	pinEnglish(t)
 	work := t.TempDir()
 	t.Chdir(work)

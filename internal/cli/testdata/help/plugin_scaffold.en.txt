@@ -15,7 +15,6 @@ Usage:
   cocoon plugin scaffold <id> [flags]
 
 Flags:
-      --default              mark plugin enabled by default
       --description string   short description (no URL)
       --force                overwrite <plugins-dir>/<id>/ if it already exists
   -h, --help                 help for scaffold

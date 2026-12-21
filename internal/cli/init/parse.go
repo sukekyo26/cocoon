@@ -118,8 +118,7 @@ func parseAliasBundles(raw string) ([]string, error) {
 	return ids, nil
 }
 
-// parsePlugins leaves the conflict check to validatePluginConflicts so the
-// same logic covers both flag and prompt paths. Duplicate ids are rejected:
+// parsePlugins rejects duplicate ids:
 // config validation rejects a `[plugins].enable` list with duplicates, so
 // catching it here keeps init's fail-fast-before-writing contract.
 func parsePlugins(raw string, plugins map[string]*plugin.Plugin) ([]string, error) {

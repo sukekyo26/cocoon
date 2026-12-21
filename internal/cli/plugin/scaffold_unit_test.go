@@ -129,7 +129,6 @@ func TestPromptMissing_AllSetSkipsForm(t *testing.T) {
 		setName:            true,
 		setDescription:     true,
 		setURL:             true,
-		setDefaultEnabled:  true,
 		setRequiresRoot:    true,
 		setVersionCapable:  true,
 		setTemplate:        true,
@@ -157,9 +156,9 @@ func TestPromptMissing_NoneSetBuildsAllGroups(t *testing.T) {
 	if err := promptMissing(opts, cat, p); err != nil {
 		t.Fatalf("err = %v, want nil", err)
 	}
-	const wantGroups = 8
+	const wantGroups = 7
 	if p.groupCnt != wantGroups {
-		t.Errorf("groupCnt = %d, want %d (name, desc, url, default, requires-root, version-capable, template, with-install-user)",
+		t.Errorf("groupCnt = %d, want %d (name, desc, url, requires-root, version-capable, template, with-install-user)",
 			p.groupCnt, wantGroups)
 	}
 }

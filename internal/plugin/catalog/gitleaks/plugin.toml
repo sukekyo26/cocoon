@@ -2,7 +2,6 @@
 name = "gitleaks"
 description = "Secret scanner for git repositories"
 url = "https://github.com/gitleaks/gitleaks"
-default = false
 
 [install]
 requires_root = true

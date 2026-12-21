@@ -2,7 +2,6 @@
 name = "Rust"
 description = "Rust toolchain via rustup — cargo, clippy, rustfmt"
 url = "https://github.com/rust-lang/rustup"
-default = false
 
 [apt]
 # rustc links through cc and needs the C library's startup files.

@@ -238,7 +238,6 @@ const methodOverlayTOML = `[metadata]
 name = "multi"
 description = "two-method fixture"
 url = "https://example.test/multi"
-default = false
 
 [install]
 requires_root = false

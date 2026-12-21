@@ -19,7 +19,6 @@ func TestLoad_Sample(t *testing.T) {
 	p, err := plugin.Load(filepath.Join("testdata", "plugin_sample.toml"))
 	require.NoError(t, err)
 	require.Equal(t, "Sample", p.Metadata.Name)
-	require.False(t, p.Metadata.Default)
 	require.True(t, p.Install.RequiresRoot)
 	require.Equal(t, []string{"/home/${USERNAME}/.sample"}, p.Install.Volumes)
 	require.Equal(t, map[string]string{"SAMPLE_HOME": "/home/${USERNAME}/.sample"}, p.Install.Env)
@@ -171,7 +170,6 @@ const methodTOMLBody = `
 name = "x"
 description = "y"
 url = "https://example.com/x"
-default = false
 
 [install]
 default_method = "official"
@@ -230,7 +228,6 @@ func TestLoad_RequiresInstallMethods(t *testing.T) {
 name = "x"
 description = "y"
 url = "https://example.com/x"
-default = false
 
 [install]
 requires_root = false
@@ -281,6 +278,39 @@ description = "Direct binary"
 			require.ErrorAs(t, err, &ve)
 			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
 			require.Equal(t, tc.code, ve.Errors[0].Code)
+		})
+	}
+}
+
+// TestLoad_DroppedFieldsAreUnknownKeys pins that [metadata] default and
+// conflicts and [install] build_args stop the load as any unknown key does.
+func TestLoad_DroppedFieldsAreUnknownKeys(t *testing.T) {
+	t.Parallel()
+	const metadata = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n"
+	const install = "[install]\nrequires_root = false\ndefault_method = \"binary\"\n"
+	const rest = "[install.methods.binary]\ndescription = \"x\"\n[version]\nversion_capable = false\n"
+	cases := []struct {
+		name string
+		body string
+		key  string
+	}{
+		{"metadata_default", metadata + "default = true\n" + install + rest, "default"},
+		{"metadata_conflicts", metadata + "conflicts = [\"other\"]\n" + install + rest, "conflicts"},
+		{"install_build_args", metadata + install + "build_args = [\"MY_VAL\"]\n" + rest, "build_args"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			tomlPath := filepath.Join(dir, "plugin.toml")
+			require.NoError(t, os.WriteFile(tomlPath, []byte(tc.body), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "install.binary.sh"), []byte("#!/bin/sh\n"), 0o600))
+			_, err := plugin.Load(tomlPath)
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, "err_toml_unknown_fields", ve.Errors[0].Code)
+			require.Contains(t, err.Error(), tc.key)
 		})
 	}
 }

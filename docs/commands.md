@@ -320,10 +320,10 @@ Overlays are read at `gen` time only; placing files in `~/.cocoon/plugins/<id>/`
 
 ```console
 $ cocoon plugin list
-ID           SOURCE    DEFAULT  DESCRIPTION                                             URL
-claude-code  embedded  no       Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
-go           embedded  no       Go programming language                                 https://github.com/golang/go
-my-internal  user      yes      internal CLI                                            https://git.example.com/team/internal-cli
+ID           SOURCE    DESCRIPTION                                             URL
+claude-code  embedded  Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
+go           embedded  Go programming language                                 https://github.com/golang/go
+my-internal  user      internal CLI                                            https://git.example.com/team/internal-cli
 ```
 
 **Flags:**
@@ -347,7 +347,6 @@ source:       embedded
 name:         Go
 description:  Go programming language
 url:          https://github.com/golang/go
-default:      false
 requires_root: true
 version_capable: true
 verify:       checksum
@@ -433,7 +432,6 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `--name <name>` | Display name (e.g. `"GitHub CLI"`). |
 | `--description <text>` | Short description. Do not embed the upstream URL — pass it via `--url`. |
 | `--url <url>` | Upstream project URL (`https://...`, no whitespace). Required under `--non-interactive`. |
-| `--default` | Mark plugin enabled by default. |
 | `--requires-root` | The install script runs as root. |
 | `--version-capable` | Generate `$PIN` / `$CHECKSUM_*` boilerplate. |
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`. |
