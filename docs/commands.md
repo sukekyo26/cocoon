@@ -68,10 +68,12 @@ When run without `--yes`, prompts are shown one screen at a time:
 7. mount range
 8. devcontainer y/n
 9. certificates y/n (opt in to host TLS auto-bake from `~/.cocoon/certs/`; default no)
-10. secure y/n (preset `no_new_privileges = true`, disabling in-container `sudo`; default no)
+10. sudo policy: `nopasswd` (default, passwordless), `password`, or `none` (`no_new_privileges = true`); choosing `password` also asks for the password
 11. port forwards (comma-separated docker-compose short forms; blank to skip — the commented-out `[ports]` template stays for later opt-in)
 12. apt categories (multi-select)
 13. plugins (multi-select)
+
+On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--apt-categories`, `--plugins`).
 
 ### Examples
 
