@@ -41,7 +41,7 @@ A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the wh
 | `devcontainer.json` | VS Code Reopen-in-Container support (skippable) |
 | `docker-entrypoint.sh` | Remaps the container user to the host UID/GID, then restores image-baked binaries, on each start |
 | `manage.sh` | Project-scoped Docker start / build / clean helper (run on the host) |
-| `.env` | `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME`, `USERNAME`, IMAGE / IMAGE_VERSION — host-independent, safe to commit |
+| `.env` | `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME`, `USERNAME` — host-independent, safe to commit |
 
 The same artifacts power both `docker compose up` from the CLI and VS Code's "Reopen in Container".
 
