@@ -134,23 +134,19 @@ Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /
 --dir / --devcontainer / --apt-categories / --plugins / --alias-bundles
 to drive non-interactively from CI.`,
-	"flag_init_yes_usage":             "skip optional prompts; --service-name and --username then required",
-	"flag_init_service_name_usage":    "compose service name (required with --yes)",
-	"flag_init_username_usage":        "in-container user (required with --yes)",
-	"flag_init_image_usage":           "base image: %s",
-	"flag_init_image_version_usage":   "base image tag — any well-formed Docker tag is accepted; --image must also be set",
-	"flag_init_shell_usage":           "container login shell: %s (default: bash)",
-	"flag_init_mount_root_usage":      `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
-	"flag_init_dir_usage":             `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
-	"flag_init_devcontainer_usage":    "force-enable .devcontainer/devcontainer.json output",
-	"flag_init_no_devcontainer_usage": "skip .devcontainer/devcontainer.json output",
-	"flag_init_certificates_usage":    "force-enable [certificates] auto-bake from ~/.cocoon/certs/",
-	"flag_init_no_certificates_usage": "skip the [certificates] section (default off)",
-	"flag_init_sudo_usage":            "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (build secret); none: no_new_privileges = true (disables sudo)",
-	"flag_init_image_path_fix_usage": "force the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust; default on for those)",
-	"flag_init_no_image_path_fix_usage": "skip the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust)",
+	"flag_init_yes_usage":           "skip optional prompts; --service-name and --username then required",
+	"flag_init_service_name_usage":  "compose service name (required with --yes)",
+	"flag_init_username_usage":      "in-container user (required with --yes)",
+	"flag_init_image_usage":         "base image: %s",
+	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag is accepted; --image must also be set",
+	"flag_init_shell_usage":         "container login shell: %s (default: bash)",
+	"flag_init_mount_root_usage":    `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
+	"flag_init_dir_usage":           `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
+	"flag_init_devcontainer_usage":  "generate .devcontainer/devcontainer.json; --devcontainer=false skips it (asked when omitted; on with --yes)",
+	"flag_init_certificates_usage":  "auto-bake [certificates] from ~/.cocoon/certs/; --certificates=false omits the section (asked when omitted; off with --yes)",
+	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (build secret); none: no_new_privileges = true (disables sudo)",
+	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
+		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
 	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
 	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
@@ -475,23 +471,19 @@ CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
 --shell / --mount-root / --dir / --devcontainer / --apt-categories /
 --plugins / --alias-bundles を渡します。`,
-	"flag_init_yes_usage":             "任意プロンプトをスキップ（--service-name と --username が必須になります）",
-	"flag_init_service_name_usage":    "Compose サービス名（--yes 指定時は必須）",
-	"flag_init_username_usage":        "コンテナ内ユーザー名（--yes 指定時は必須）",
-	"flag_init_image_usage":           "ベースイメージ: %s",
-	"flag_init_image_version_usage":   "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
-	"flag_init_shell_usage":           "コンテナのログインシェル: %s（既定: bash）",
-	"flag_init_mount_root_usage":      `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
-	"flag_init_dir_usage":             `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
-	"flag_init_devcontainer_usage":    ".devcontainer/devcontainer.json の生成を強制",
-	"flag_init_no_devcontainer_usage": ".devcontainer/devcontainer.json の生成をスキップ",
-	"flag_init_certificates_usage":    "~/.cocoon/certs/ からの [certificates] 自動取り込みを強制有効化",
-	"flag_init_no_certificates_usage": "[certificates] セクションをスキップ（既定 off）",
-	"flag_init_sudo_usage":            "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（build secret）/ none: no_new_privileges = true（sudo 無効化）",
-	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定を強制有効化" +
-		"（--image=node|python|golang|rust が必須。それらは既定 on）",
-	"flag_init_no_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定をスキップ" +
-		"（--image=node|python|golang|rust が必須）",
+	"flag_init_yes_usage":           "任意プロンプトをスキップ（--service-name と --username が必須になります）",
+	"flag_init_service_name_usage":  "Compose サービス名（--yes 指定時は必須）",
+	"flag_init_username_usage":      "コンテナ内ユーザー名（--yes 指定時は必須）",
+	"flag_init_image_usage":         "ベースイメージ: %s",
+	"flag_init_image_version_usage": "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
+	"flag_init_shell_usage":         "コンテナのログインシェル: %s（既定: bash）",
+	"flag_init_mount_root_usage":    `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
+	"flag_init_dir_usage":           `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
+	"flag_init_devcontainer_usage":  ".devcontainer/devcontainer.json を生成。--devcontainer=false で生成しない（省くと問う。--yes では生成する）",
+	"flag_init_certificates_usage":  "~/.cocoon/certs/ からの [certificates] 自動取り込み。--certificates=false で取り込まない（省くと問う。--yes では取り込まない）",
+	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（build secret）/ none: no_new_privileges = true（sudo 無効化）",
+	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
+		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
 	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
 	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +

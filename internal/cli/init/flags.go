@@ -20,28 +20,30 @@ const sudoChoiceNone = "none"
 var sudoChoices = []string{config.SudoModeNoPasswd, config.SudoModePassword, sudoChoiceNone}
 
 type initFlags struct {
-	AutoYes        bool
-	ServiceName    string
-	Username       string
-	Image          string
-	ImageVersion   string
-	Shell          string
-	MountRoot      string
-	Dir            string
-	Devcontainer   bool
-	NoDevcontainer bool
-	Certificates   bool
-	NoCertificates bool
-	Sudo           string
-	ImagePathFix   bool
-	NoImagePathFix bool
-	AptCategories  string
-	Plugins        string
-	PluginVersions string
-	PluginMethods  string
-	AliasBundles   string
-	Ports          string
-	Force          bool
+	AutoYes      bool
+	ServiceName  string
+	Username     string
+	Image        string
+	ImageVersion string
+	Shell        string
+	MountRoot    string
+	Dir          string
+	Devcontainer bool
+	Certificates bool
+	Sudo         string
+	ImagePathFix bool
+	// The *Set fields record whether the bool flag was typed (cobra's
+	// Changed), so --x=false is told apart from an omitted flag.
+	DevcontainerSet bool
+	CertificatesSet bool
+	ImagePathFixSet bool
+	AptCategories   string
+	Plugins         string
+	PluginVersions  string
+	PluginMethods   string
+	AliasBundles    string
+	Ports           string
+	Force           bool
 }
 
 // initAnswers is what gets written into cocoon.toml. The *Set companions
@@ -197,23 +199,15 @@ func applyImageFlags(flags *initFlags, ans *initAnswers) error {
 	return nil
 }
 
-// applyToggleFlags resolves the --x / --no-x pairs for --devcontainer and
-// --certificates, plus the tri-state --sudo. The mutual-exclusion check
-// happens earlier in runInit, so at most one of each pair is set.
-// (--image-path-fix / --no-image-path-fix is image-gated and lives in
+// applyToggleFlags resolves --devcontainer and --certificates, plus the
+// tri-state --sudo. (--image-path-fix is image-gated and lives in
 // applyImagePathFixFlags below.)
 func applyToggleFlags(flags *initFlags, ans *initAnswers) error {
-	switch {
-	case flags.Devcontainer:
-		ans.Devcontainer, ans.DevcontainerSet = true, true
-	case flags.NoDevcontainer:
-		ans.Devcontainer, ans.DevcontainerSet = false, true
+	if flags.DevcontainerSet {
+		ans.Devcontainer, ans.DevcontainerSet = flags.Devcontainer, true
 	}
-	switch {
-	case flags.Certificates:
-		ans.Certificates, ans.CertificatesSet = true, true
-	case flags.NoCertificates:
-		ans.Certificates, ans.CertificatesSet = false, true
+	if flags.CertificatesSet {
+		ans.Certificates, ans.CertificatesSet = flags.Certificates, true
 	}
 	if flags.Sudo != "" {
 		if !slices.Contains(sudoChoices, flags.Sudo) {
@@ -225,21 +219,21 @@ func applyToggleFlags(flags *initFlags, ans *initAnswers) error {
 	return nil
 }
 
-// applyImagePathFixFlags resolves --image-path-fix / --no-image-path-fix.
+// applyImagePathFixFlags resolves --image-path-fix (true or false).
 // The fix is image-specific, so --image must already be set; an
 // otherwise-valid --image-path-fix with no --image would silently hit
 // the imagePathFixApplies("") false branch and surface as the confusing
 // "--image=\"\" has no fix" message — the explicit --image requirement
 // here mirrors --image-version's same dependency. After that gate, the
-// pair is rejected against images that have no fix entry so a scripted
+// flag is rejected against images that have no fix entry so a scripted
 // invocation against ubuntu/debian cannot silently no-op.
 func applyImagePathFixFlags(flags *initFlags, ans *initAnswers) error {
-	if !flags.ImagePathFix && !flags.NoImagePathFix {
+	if !flags.ImagePathFixSet {
 		return nil
 	}
 	flag := "--image-path-fix"
-	if flags.NoImagePathFix {
-		flag = "--no-image-path-fix"
+	if !flags.ImagePathFix {
+		flag = "--image-path-fix=false"
 	}
 	if !ans.ImageSet {
 		return clihelpers.UsageErr(

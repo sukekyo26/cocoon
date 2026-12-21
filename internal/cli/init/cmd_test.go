@@ -32,7 +32,7 @@ func TestRunInit_YesWritesWorkspaceToml(t *testing.T) {
 	cmd.SetArgs([]string{
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--image", "ubuntu", "--image-version", "24.04",
-		"--mount-root", "..", "--no-devcontainer",
+		"--mount-root", "..", "--devcontainer=false",
 		"--apt-categories", "text-editors",
 	})
 	if err := cmd.Execute(); err != nil {
@@ -116,7 +116,7 @@ func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
 	cmd.SetArgs([]string{
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--image", "ubuntu", "--image-version", "24.04",
-		"--mount-root", "..", "--no-devcontainer",
+		"--mount-root", "..", "--devcontainer=false",
 		"--apt-categories", "agent",
 	})
 	if err := cmd.Execute(); err != nil {
@@ -242,31 +242,58 @@ func TestRunInit_ProceedsWhenLegacyWorkspaceTomlExists(t *testing.T) {
 	}
 }
 
-func TestRunInit_DevcontainerConflict(t *testing.T) {
+// TestRunInit_ToggleFlags pins that each of --devcontainer, --certificates
+// and --image-path-fix is read by whether it was typed: omitted takes the
+// --yes default, --x and --x=true turn it on, and --x=false turns it off.
+func TestRunInit_ToggleFlags(t *testing.T) {
 	pinEnglish(t)
-	work := t.TempDir()
-	t.Chdir(work)
-	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{
-		"--yes", "--service-name", "svc", "--username", "y",
-		"--devcontainer", "--no-devcontainer",
-	})
-	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("conflicting flags should be ErrUsage, got %v", err)
+	type toggle struct {
+		flag     string
+		onNeedle string // in cocoon.toml only when the toggle is on
+		defOn    bool   // the --yes default
 	}
-}
-
-func TestRunInit_CertificatesConflict(t *testing.T) {
-	pinEnglish(t)
-	work := t.TempDir()
-	t.Chdir(work)
-	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{
-		"--yes", "--service-name", "svc", "--username", "y",
-		"--certificates", "--no-certificates",
-	})
-	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("conflicting --certificates flags should be ErrUsage, got %v", err)
+	toggles := []toggle{
+		{"--devcontainer", "\ndevcontainer = true\n", true},
+		{"--certificates", "\n[certificates]\nenable = true\n", false},
+		{"--image-path-fix", "GOPATH = ", true},
+	}
+	forms := []struct {
+		suffix string
+		typed  bool
+		on     bool
+	}{
+		{"", false, false},
+		{"", true, true},
+		{"=true", true, true},
+		{"=false", true, false},
+	}
+	for _, tg := range toggles {
+		for _, fm := range forms {
+			name, want := tg.flag+fm.suffix, fm.on
+			if !fm.typed {
+				name, want = "omitted "+tg.flag, tg.defOn
+			}
+			t.Run(name, func(t *testing.T) {
+				work := t.TempDir()
+				t.Chdir(work)
+				args := []string{"--yes", "--service-name", "dev", "--username", "dev", "--image", "golang"}
+				if fm.typed {
+					args = append(args, tg.flag+fm.suffix)
+				}
+				cmd := NewCommand(io.Discard, io.Discard)
+				cmd.SetArgs(args)
+				if err := cmd.Execute(); err != nil {
+					t.Fatalf("init %v: %v", args, err)
+				}
+				body, err := os.ReadFile(filepath.Join(work, "cocoon.toml"))
+				if err != nil {
+					t.Fatalf("read cocoon.toml: %v", err)
+				}
+				if got := strings.Contains(string(body), tg.onNeedle); got != want {
+					t.Errorf("init %v: %q present = %v, want %v\n--- got ---\n%s", args, tg.onNeedle, got, want, body)
+				}
+			})
+		}
 	}
 }
 
@@ -333,39 +360,34 @@ func TestRunInit_SudoInvalid(t *testing.T) {
 	}
 }
 
-// TestRunInit_ImagePathFixConflict pins the mutual-exclusion check on
-// --image-path-fix / --no-image-path-fix at the cobra wiring layer.
-func TestRunInit_ImagePathFixConflict(t *testing.T) {
-	pinEnglish(t)
-	work := t.TempDir()
-	t.Chdir(work)
-	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{
-		"--yes", "--service-name", "svc", "--username", "y",
-		"--image", "node",
-		"--image-path-fix", "--no-image-path-fix",
-	})
-	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("conflicting --image-path-fix flags should be ErrUsage, got %v", err)
-	}
-}
-
 // TestRunInit_ImagePathFixFlagAgainstNonLanguageImage pins that the
-// flag-against-ubuntu gate fires at the CLI layer, so a script that
-// misses the image guard fails fast instead of writing an inconsistent
-// cocoon.toml.
+// flag-against-ubuntu gate fires at the CLI layer for both values, so a
+// script that misses the image guard fails fast instead of writing an
+// inconsistent cocoon.toml.
 func TestRunInit_ImagePathFixFlagAgainstNonLanguageImage(t *testing.T) {
 	pinEnglish(t)
-	work := t.TempDir()
-	t.Chdir(work)
-	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{
-		"--yes", "--service-name", "svc", "--username", "y",
-		"--image", "ubuntu", "--image-version", "22.04",
-		"--image-path-fix",
-	})
-	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("--image=ubuntu --image-path-fix should be ErrUsage, got %v", err)
+	for _, flag := range []string{"--image-path-fix", "--image-path-fix=true", "--image-path-fix=false"} {
+		t.Run(flag, func(t *testing.T) {
+			work := t.TempDir()
+			t.Chdir(work)
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs([]string{
+				"--yes", "--service-name", "svc", "--username", "y",
+				"--image", "ubuntu", "--image-version", "22.04",
+				flag,
+			})
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("--image=ubuntu %s should be ErrUsage, got %v", flag, err)
+			}
+			want := "--image-path-fix only"
+			if strings.HasSuffix(flag, "=false") {
+				want = "--image-path-fix=false only"
+			}
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q should name %q", err, want)
+			}
+		})
 	}
 }
 
@@ -405,7 +427,7 @@ func TestRunInit_CertificatesFlag(t *testing.T) {
 		},
 		{
 			name:      "explicit-off",
-			extraArgs: []string{"--no-certificates"},
+			extraArgs: []string{"--certificates=false"},
 			mustContain: []string{
 				"opt in to TLS certificate auto-bake",
 				"# enable = true",
@@ -420,7 +442,7 @@ func TestRunInit_CertificatesFlag(t *testing.T) {
 			args := append([]string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 			}, tc.extraArgs...)
 			cmd := NewCommand(io.Discard, io.Discard)
 			cmd.SetArgs(args)
@@ -515,7 +537,7 @@ func TestRunInit_SudoFlag(t *testing.T) {
 			args := append([]string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 			}, tc.extraArgs...)
 			cmd := NewCommand(io.Discard, io.Discard)
 			cmd.SetArgs(args)
@@ -954,7 +976,7 @@ func nodeInitArgs(extra ...string) []string {
 	return append([]string{
 		"--yes", "--service-name", "svc", "--username", "dev",
 		"--image", "node", "--image-version", "22-bookworm-slim",
-		"--mount-root", ".", "--no-devcontainer",
+		"--mount-root", ".", "--devcontainer=false",
 	}, extra...)
 }
 
@@ -1011,17 +1033,17 @@ func TestRunInit_NpmrcSkelBrokenLinkIsReplaced(t *testing.T) {
 	}
 }
 
-func TestRunInit_NoImagePathFixWritesNoNpmrcSkel(t *testing.T) {
+func TestRunInit_ImagePathFixFalseWritesNoNpmrcSkel(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
 	t.Chdir(work)
 	cmd := NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs(nodeInitArgs("--no-image-path-fix"))
+	cmd.SetArgs(nodeInitArgs("--image-path-fix=false"))
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(work, ".cocoon")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf(".cocoon should not exist with --no-image-path-fix, stat err = %v", err)
+		t.Errorf(".cocoon should not exist with --image-path-fix=false, stat err = %v", err)
 	}
 }
 
