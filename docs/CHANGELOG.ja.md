@@ -8,6 +8,13 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- **BREAKING**: `cocoon init` と `cocoon plugin scaffold` が、問いを出すのに答えを読む端末が無いとき
+  （端末がまったく無い CI や `setsid` の下、または `TERM=dumb` で入力が端末でないとき）、終了コード 2
+  （今まで 1）で止まるように変更。問いのライブラリの誤りでなく、付けるフラグ（`--yes` と
+  `--service-name`・`--username`、`--non-interactive` と `--name`・`--description`・`--url`）を言い、
+  何も書かない。`TERM=dumb cocoon init` に答えをパイプで流し込む使い方も止まる（入力が尽きると、
+  service name と user name が空の `cocoon.toml` を書いていた）。代わりに `--yes` と答えのフラグを
+  付ける。端末があれば、入力をリダイレクトしても今どおり問いを出す。
 - **BREAKING**: `[plugins].enable` の要素を 2 つの形だけにした。`"<id>"`（最新。`cocoon lock` が
   固定する）と `"<id>=<版>"`（版の固定）。これまで `"go=latest"`・`"go=*"`・`"go==1.23.4"` と、
   どこかに空白のある要素（`" go"`・`"go = 1.23.4"`）が通り、`"go=LATEST"` や `"go==latest"` は

@@ -115,15 +115,21 @@ func (huhPrompter) Run(groups []*huh.Group) error {
 	if len(groups) == 0 {
 		return nil
 	}
+	if err := ensurePromptable("err_plugin_scaffold_no_tty"); err != nil {
+		return err
+	}
 	form := clihelpers.FitToTerminal(huh.NewForm(groups...))
 	if err := form.Run(); err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
 			return clihelpers.CanceledErr()
 		}
-		return fmt.Errorf("plugin scaffold: prompt: %w", err)
+		return clihelpers.FailureWrap(err, "err_plugin_scaffold_prompt")
 	}
 	return nil
 }
+
+// ensurePromptable is a var so tests can stand in for a terminal.
+var ensurePromptable = clihelpers.EnsurePromptable
 
 // promptMissing fills in any field the user omitted via flags by running an
 // interactive huh form. Fields the user already passed via flags are skipped.

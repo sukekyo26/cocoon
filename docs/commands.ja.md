@@ -28,7 +28,7 @@
 
 カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここか `.cocoon/` の `cocoon.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
 
-答えを決めるフラグを渡すと、その問いは出ない。`--yes` はすべての問いを飛ばす。bool のフラグで「しない」は `=false` で書く（`--devcontainer=false`）。空白で区切ると `false` は余った引数になり、`cocoon init` は止まる。`--yes` が無いとき、`--sudo password` はパスワードを尋ねる。
+答えを決めるフラグを渡すと、その問いは出ない。`--yes` はすべての問いを飛ばす。bool のフラグで「しない」は `=false` で書く（`--devcontainer=false`）。空白で区切ると `false` は余った引数になり、`cocoon init` は止まる。`--yes` が無いとき、`--sudo password` はパスワードを尋ねる。答えを読む端末が無いとき（CI や、`TERM=dumb` で入力が端末でないとき）、`cocoon init` は何も尋ねずに終了コード 2 で止まる。`--yes` と `--service-name`・`--username` を付ける。
 
 ### フラグ
 
@@ -433,7 +433,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 | `--version-capable` | `$PIN` / `$CHECKSUM_*` の雛形を生成。 |
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`。 |
 | `--with-install-user` | `install_user.sh` も生成 (`install.<category>.sh` の後に非特権ユーザーで走る)。 |
-| `--non-interactive` | プロンプトをスキップ (上記すべて要指定)。 |
+| `--non-interactive` | プロンプトをスキップ (上記すべて要指定)。答えを読む端末が無いときは、これを付けないと scaffold は止まる（終了コード 2）。 |
 | `--force` | `<plugins-dir>/<id>/` が既にあるとき、scaffold が書くファイルを同じ名前のファイルに上書きする。ディレクトリのほかのファイル（別のテンプレートの install スクリプトを含む）は残る。`<plugins-dir>/<id>` がファイルなら `--force` でも止まるので、先に消す。 |
 
 **落とし穴:**
@@ -504,6 +504,6 @@ cocoon completion powershell | Out-String | Invoke-Expression
 |---|---|
 | `0` | 成功 |
 | `1` | 失敗 (`ErrFailure` ラップ)。設定ファイルの誤り (cocoon が断る値、TOML として読めない書き方)、cocoon が読めない・書けないファイルなど。cocoon が読めない lock ファイルも: 壊れている (`cocoon lock` で書き直す)、新しい cocoon が書いた (cocoon を上げる) |
-| `2` | usage エラー (`ErrUsage` ラップ)。フラグの誤り、設定ファイルが見つからない、`--config` の値があなたのユーザーが読める通常のファイルでない（パイプも不可）ときなど |
+| `2` | usage エラー (`ErrUsage` ラップ)。フラグの誤り、設定ファイルが見つからない、`--config` の値があなたのユーザーが読める通常のファイルでない（パイプも不可）、`cocoon init` か `cocoon plugin scaffold` が問いを出すのに答えを読む端末が無いときなど |
 | `3` | 古い (`ErrOutOfDate` ラップ)。設定ファイルと lock ファイルを読めたうえで、確かめた結果が合わない: `cocoon gen --check` が違うファイルを見つけた (`cocoon gen` を実行)、lock ファイルが設定ファイルと一致しない、または `--locked`・`cocoon lock --check` で lock ファイルが無い (`cocoon lock` を実行)、`cocoon self-update --check-only` が新しいリリースを見つけた。言われたコマンドを実行すれば必ず通る、とは限らない: `cocoon gen` は `--check` の見ない物で止まることがある ([CI で `.devcontainer/` を確かめる](#ci-で-devcontainer-を確かめる) を参照) |
 | `130` | `cocoon init` か `cocoon plugin scaffold` のプロンプトを中断した (Ctrl-C) |

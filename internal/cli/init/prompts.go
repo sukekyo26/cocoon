@@ -211,8 +211,14 @@ func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[stri
 // can replace it with a no-op (or counter) and exercise the surrounding
 // prompt flow's branching logic without a real TTY.
 var runSingleFieldForm = func(field huh.Field) error {
+	if err := ensurePromptable("err_init_no_tty"); err != nil {
+		return err
+	}
 	return formErr(clihelpers.FitToTerminal(huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMapWithoutPrevHelp())).Run())
 }
+
+// ensurePromptable is a var so tests can stand in for a terminal.
+var ensurePromptable = clihelpers.EnsurePromptable
 
 // formErr classifies the error of a prompt form's Run.
 func formErr(err error) error {
