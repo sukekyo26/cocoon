@@ -399,7 +399,7 @@ func TestRenderWorkspaceToml_ImagePathFix_PerImage(t *testing.T) {
 // TestRenderWorkspaceToml_ImagePathFix_OffEmitsNothing pins that the
 // auto-comment + [container.shell.env] block is silent when ImagePathFix
 // is false even on an image that would otherwise trigger the prompt.
-// Mirror-tests the --no-image-path-fix opt-out path.
+// Mirror-tests the --image-path-fix=false opt-out path.
 func TestRenderWorkspaceToml_ImagePathFix_OffEmitsNothing(t *testing.T) {
 	t.Parallel()
 	cat := i18n.New(i18n.LangEN)
@@ -602,7 +602,7 @@ func TestRenderWorkspaceToml_ImagePathFix_VolumesPython_NotEmitted(t *testing.T)
 }
 
 // TestRenderWorkspaceToml_ImagePathFix_Volumes_OffEmitsCommentedTemplate
-// pins the --no-image-path-fix path: even on an image that would otherwise
+// pins the --image-path-fix=false path: even on an image that would otherwise
 // emit a [volumes] block, the commented template is preserved when the
 // user opts out. Mirrors TestRenderWorkspaceToml_ImagePathFix_OffEmitsNothing
 // for the env side.

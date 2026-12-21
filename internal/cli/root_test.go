@@ -337,3 +337,23 @@ func TestPluginScaffoldHasNoDefaultFlag(t *testing.T) {
 		t.Errorf("err does not name --default: %v", err)
 	}
 }
+
+// TestInitHasNoNegatedToggleFlags pins that the --no-x forms are gone:
+// --devcontainer=false and the like say "off", and --no-x is an unknown flag.
+func TestInitHasNoNegatedToggleFlags(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"--no-devcontainer", "--no-certificates", "--no-image-path-fix"} {
+		t.Run(flag, func(t *testing.T) {
+			t.Parallel()
+			root := newRootCommand("dev", io.Discard, io.Discard)
+			root.SetArgs([]string{"init", "--yes", flag})
+			err := root.Execute()
+			if !errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrUsage", err)
+			}
+			if !strings.Contains(err.Error(), flag) {
+				t.Errorf("err does not name %s: %v", flag, err)
+			}
+		})
+	}
+}

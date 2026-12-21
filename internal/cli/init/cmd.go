@@ -31,6 +31,9 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			flags.DevcontainerSet = cmd.Flags().Changed("devcontainer")
+			flags.CertificatesSet = cmd.Flags().Changed("certificates")
+			flags.ImagePathFixSet = cmd.Flags().Changed("image-path-fix")
 			return runInit(cmd, stdout, stderr, &flags)
 		},
 	}
@@ -45,13 +48,10 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&flags.MountRoot, "mount-root", "", cat.Msg("flag_init_mount_root_usage"))
 	cmd.Flags().StringVar(&flags.Dir, "dir", "", cat.Msg("flag_init_dir_usage"))
 	cmd.Flags().BoolVar(&flags.Devcontainer, "devcontainer", false, cat.Msg("flag_init_devcontainer_usage"))
-	cmd.Flags().BoolVar(&flags.NoDevcontainer, "no-devcontainer", false, cat.Msg("flag_init_no_devcontainer_usage"))
 	cmd.Flags().BoolVar(&flags.Certificates, "certificates", false, cat.Msg("flag_init_certificates_usage"))
-	cmd.Flags().BoolVar(&flags.NoCertificates, "no-certificates", false, cat.Msg("flag_init_no_certificates_usage"))
 	cmd.Flags().StringVar(&flags.Sudo, "sudo", "",
 		cat.Msg("flag_init_sudo_usage", strings.Join(sudoChoices, ", ")))
 	cmd.Flags().BoolVar(&flags.ImagePathFix, "image-path-fix", false, cat.Msg("flag_init_image_path_fix_usage"))
-	cmd.Flags().BoolVar(&flags.NoImagePathFix, "no-image-path-fix", false, cat.Msg("flag_init_no_image_path_fix_usage"))
 	cmd.Flags().StringVar(&flags.AptCategories, "apt-categories", "", cat.Msg("flag_init_apt_categories_usage"))
 	cmd.Flags().StringVar(&flags.Plugins, "plugins", "", cat.Msg("flag_init_plugins_usage"))
 	cmd.Flags().StringVar(&flags.PluginVersions, "plugin-versions", "", cat.Msg("flag_init_plugin_versions_usage"))
@@ -70,15 +70,6 @@ const initCommand = "cocoon init"
 var collectAnswersFn = collectAnswers
 
 func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) error {
-	if flags.Devcontainer && flags.NoDevcontainer {
-		return clihelpers.UsageErr("err_initcmd_devcontainer_conflict")
-	}
-	if flags.Certificates && flags.NoCertificates {
-		return clihelpers.UsageErr("err_initcmd_certificates_conflict")
-	}
-	if flags.ImagePathFix && flags.NoImagePathFix {
-		return clihelpers.UsageErr("err_initcmd_image_path_fix_conflict")
-	}
 	cat := i18n.New(i18n.Detect())
 
 	cwd, err := clihelpers.Getwd()

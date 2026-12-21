@@ -241,7 +241,7 @@ bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` �
 
 npm の入れ先は環境変数にしません。`node` では、`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをユーザーの `~/.npmrc` に写す [`[[container.skel]]`](#containerskel) の項も書きます。これで `npm install -g` は、スクリプトや `docker exec` を含むどのシェルからも `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。`node` プラグインも同じ行を書きます。`.npmrc` をこの項と [`[home_files]`](#home_files) の両方に書くと、マウントがイメージのファイルを必ず隠すので、`cocoon gen` と `cocoon lock` が止まります。ホストの `~/.npmrc` を共有するなら、ホストのファイルに `prefix=${HOME}/.npm-global` を足し（ホストの npm もそれを使うようになります）、`[[container.skel]]` の項と `.cocoon/skel/npmrc` を消してください。`node` プラグインを使うときは、共有したファイルがプラグインの行も隠すので、同じ行を足すか、`--prefix ~/.npm-global` を付けてください。npm は読むときに `${HOME}` を展開するので、`HOME` の無いプロセス（`env -u HOME`）では、入れ先が作業ディレクトリからの相対になります。
 
-対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由、入れ先の変数が root に及ぼすこと）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも、`--image` が自動設定のある `node`・`python`・`golang`・`rust` のどれかであることが必須）。
+対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由、入れ先の変数が root に及ぼすこと）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。外すには `cocoon init --force` で再実行して「いいえ」と答えるか、`--image-path-fix=false` を渡します。スクリプト用途で問わずに入れるには `--image-path-fix` を使います（どちらの書き方も、`--image` が自動設定のある `node`・`python`・`golang`・`rust` のどれかであることが必須）。
 
 | `[container].image` | 自動追加される `[container.shell.env]` のエントリ | 自動追加される `[container.env]` のエントリ |
 |---|---|---|

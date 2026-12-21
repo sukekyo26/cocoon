@@ -18,6 +18,13 @@ cocoon の主要な変更を記録します。フォーマットは
   `"go"` に書き換える。`cocoon plugin pin` と `cocoon init --plugin-versions` は `*` と `=` で
   始まる版で止まり、理由をメッセージの言語で言う。版を書かないプラグインについての
   `cocoon gen` の警告・`cocoon gen --locked` の誤り・`cocoon lock` の文は「latest」と言わなくなった。
+- **BREAKING**: `cocoon init` の `--devcontainer`・`--certificates`・`--image-path-fix` を、
+  1 つのフラグで両方の答えを言う形に変更した。`--x`（か `--x=true`）で有効、`--x=false` で
+  無効にし、書かなければ問う（`--yes` では既定）。これまで `--devcontainer=false` と
+  `--image-path-fix=false` は捨てられ、有効の設定を書いていた。`--no-devcontainer`・
+  `--no-certificates`・`--no-image-path-fix` は無くなり、知らないフラグとして止まる。
+  `--image-path-fix=false` も `--image-path-fix` と同じく、`--image` が無いときと、補正の無い
+  イメージで止まる。
 - **BREAKING**: cocoon がメッセージの言語を決めるときに最初に見る環境変数を `WORKSPACE_LANG` から
   `COCOON_LANG` に変更した。順は `COCOON_LANG`・`LC_ALL`・`LC_MESSAGES`・`LANG`。
   `WORKSPACE_LANG` は読まない。代わりに `COCOON_LANG` を設定する。

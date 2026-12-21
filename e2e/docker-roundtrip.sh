@@ -382,7 +382,7 @@ fi
   --image "$IMAGE" \
   --image-version "$IMAGE_VERSION" \
   --mount-root . \
-  --no-devcontainer \
+  --devcontainer=false \
   --certificates \
   "${apt_cats_arg[@]}" \
   "${extra[@]}"

@@ -21,6 +21,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   version that starts with `=`, and give the reason in the language of the messages.
   The `cocoon gen` warning, the `cocoon gen --locked` error and the `cocoon lock`
   messages about a plugin without a version no longer say "latest".
+- **BREAKING**: Change `cocoon init`'s `--devcontainer`, `--certificates` and
+  `--image-path-fix` to say both answers in one flag each: `--x` (or `--x=true`) turns it
+  on and `--x=false` turns it off; leaving it out asks, or takes the default with `--yes`.
+  `--devcontainer=false` and `--image-path-fix=false` used to be dropped and write the
+  setting turned on. `--no-devcontainer`, `--no-certificates` and `--no-image-path-fix`
+  are gone and stop as unknown flags. `--image-path-fix=false` now stops, like
+  `--image-path-fix`, without `--image` or with an image that has no fix.
 - **BREAKING**: Change the environment variable cocoon reads first to pick the language of
   its messages from `WORKSPACE_LANG` to `COCOON_LANG`. The order is now `COCOON_LANG`,
   `LC_ALL`, `LC_MESSAGES`, `LANG`. `WORKSPACE_LANG` is no longer read: set

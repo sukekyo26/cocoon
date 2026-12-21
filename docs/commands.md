@@ -28,7 +28,7 @@ Reference for every command exposed by the `cocoon` binary.
 
 Generate `cocoon.toml` in the current directory. An existing config file of the project (`cocoon.toml` here or in `.cocoon/`) is refused unless `--force`, which rewrites that file in place; with config files both here and in `.cocoon/`, init stops. Run in a directory named `.cocoon`, the project root is its parent, and files init writes besides the config (the image path fix's skel file, `.devcontainer/.env.local`) go under the project root.
 
-A flag that sets an answer skips the prompt for it, and `--yes` skips them all. Without `--yes`, `--sudo password` still asks for the password.
+A flag that sets an answer skips the prompt for it, and `--yes` skips them all. A bool flag says no with `=false` (`--devcontainer=false`); with a space, `false` is an extra argument and `cocoon init` stops. Without `--yes`, `--sudo password` still asks for the password.
 
 ### Flags
 
@@ -39,15 +39,12 @@ A flag that sets an answer skips the prompt for it, and `--yes` skips them all. 
 | `--username <name>` | string | In-container user (required with `--yes`). |
 | `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
 | `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
-| `--image-path-fix` | bool | Force-enable the [PATH auto-injection](configuration.md#language-image-path-auto-injection) of a language image. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
-| `--no-image-path-fix` | bool | Skip the PATH auto-injection. Needs `--image` set to `node`, `python`, `golang` or `rust`; `cocoon init` stops otherwise. |
+| `--image-path-fix` | bool | Turn on the [PATH auto-injection](configuration.md#language-image-path-auto-injection) of a language image; `--image-path-fix=false` turns it off. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
 | `--shell <id>` | string | Container login shell: `bash` \| `zsh` \| `fish`. |
 | `--mount-root <path>` | string | Mount range: `"."` (the project root, default), `".."` (parent), or more `..` joined with `/` (`"../.."`). |
 | `--dir <path>` | string | In-container workdir parent under `/home/<user>/` (default `"workspace"`). Takes the values of [`[workspace].dir`](configuration.md#workspace), such as `"work/myproject"`. |
-| `--devcontainer` | bool | Force-enable `.devcontainer/devcontainer.json` output. |
-| `--no-devcontainer` | bool | Skip `.devcontainer/devcontainer.json`. |
-| `--certificates` | bool | Force-enable `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`). |
-| `--no-certificates` | bool | Force-disable; omit the `[certificates]` section (default). |
+| `--devcontainer` | bool | Write `.devcontainer/devcontainer.json` (on by default); `--devcontainer=false` skips it. |
+| `--certificates` | bool | Write `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`); `--certificates=false` omits the section (the default). |
 | `--sudo <mode>` | string | In-container sudo policy: `nopasswd` (default, passwordless), `password` (requires `SUDO_PASSWORD` from `.devcontainer/.env.local`, applied via a build secret), or `none` (`no_new_privileges = true`, disables sudo). Interactive `password` prompts for the password and writes `.env.local` (0600). |
 | `--apt-categories <ids>` | string | Comma-separated apt category IDs. |
 | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |

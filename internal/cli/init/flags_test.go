@@ -16,7 +16,7 @@ func TestApplyFlags_AllValid(t *testing.T) {
 	flags := initFlags{
 		AutoYes: true, ServiceName: "myapp", Username: "dev",
 		Image: "ubuntu", ImageVersion: "24.04", MountRoot: "..",
-		Devcontainer: false, NoDevcontainer: true,
+		Devcontainer: false, DevcontainerSet: true,
 		AptCategories: "text-editors,build", Force: false,
 	}
 	ans, err := applyFlags(&flags, plugins)
@@ -198,18 +198,22 @@ func TestApplyFlags_DirRejected(t *testing.T) {
 	}
 }
 
-func TestApplyFlags_DevcontainerExclusivity(t *testing.T) {
+// TestApplyFlags_Devcontainer pins that the typed value is taken, false
+// included, and that an untyped flag leaves the answer for the prompt.
+func TestApplyFlags_Devcontainer(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	// applyFlags itself does not detect the mutual exclusivity — runInit
-	// does. Confirm each flag in isolation produces the matching boolean.
-	ans, err := applyFlags(&initFlags{Devcontainer: true}, plugins)
+	ans, err := applyFlags(&initFlags{Devcontainer: true, DevcontainerSet: true}, plugins)
 	if err != nil || !ans.Devcontainer || !ans.DevcontainerSet {
 		t.Errorf("--devcontainer should set true: %v %+v", err, ans)
 	}
-	ans, err = applyFlags(&initFlags{NoDevcontainer: true}, plugins)
+	ans, err = applyFlags(&initFlags{Devcontainer: false, DevcontainerSet: true}, plugins)
 	if err != nil || ans.Devcontainer || !ans.DevcontainerSet {
-		t.Errorf("--no-devcontainer should set false: %v %+v", err, ans)
+		t.Errorf("--devcontainer=false should set false: %v %+v", err, ans)
+	}
+	ans, err = applyFlags(&initFlags{}, plugins)
+	if err != nil || ans.DevcontainerSet {
+		t.Errorf("an untyped --devcontainer should leave the answer unset: %v %+v", err, ans)
 	}
 }
 
@@ -337,13 +341,13 @@ func TestApplyImagePathFixFlags_RequiresImage(t *testing.T) {
 	}{
 		{
 			name:    "--image-path-fix",
-			mutate:  func(f *initFlags) { f.ImagePathFix = true },
+			mutate:  func(f *initFlags) { f.ImagePathFix, f.ImagePathFixSet = true, true },
 			needles: []string{"--image-path-fix", "requires --image"},
 		},
 		{
-			name:    "--no-image-path-fix",
-			mutate:  func(f *initFlags) { f.NoImagePathFix = true },
-			needles: []string{"--no-image-path-fix", "requires --image"},
+			name:    "--image-path-fix=false",
+			mutate:  func(f *initFlags) { f.ImagePathFixSet = true },
+			needles: []string{"--image-path-fix=false", "requires --image"},
 		},
 	} {
 		t.Run(flag.name, func(t *testing.T) {
@@ -364,7 +368,7 @@ func TestApplyImagePathFixFlags_RequiresImage(t *testing.T) {
 }
 
 // TestApplyImagePathFixFlags_RejectsNonApplicableImage pins the gate
-// that prevents --image-path-fix / --no-image-path-fix from being a
+// that prevents --image-path-fix (true or false) from being a
 // silent no-op against images that have no fix entry (ubuntu, debian).
 // A scripted invocation with a typo'd image name surfaces as ErrUsage
 // instead of writing an inconsistent cocoon.toml.
@@ -372,13 +376,13 @@ func TestApplyImagePathFixFlags_RejectsNonApplicableImage(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
 	for _, image := range []string{"ubuntu", "debian"} {
-		_, err := applyFlags(&initFlags{Image: image, ImagePathFix: true}, plugins)
+		_, err := applyFlags(&initFlags{Image: image, ImagePathFix: true, ImagePathFixSet: true}, plugins)
 		if !errors.Is(err, clihelpers.ErrUsage) {
 			t.Errorf("--image=%s --image-path-fix: want ErrUsage, got %v", image, err)
 		}
-		_, err = applyFlags(&initFlags{Image: image, NoImagePathFix: true}, plugins)
+		_, err = applyFlags(&initFlags{Image: image, ImagePathFixSet: true}, plugins)
 		if !errors.Is(err, clihelpers.ErrUsage) {
-			t.Errorf("--image=%s --no-image-path-fix: want ErrUsage, got %v", image, err)
+			t.Errorf("--image=%s --image-path-fix=false: want ErrUsage, got %v", image, err)
 		}
 	}
 }
@@ -390,7 +394,7 @@ func TestApplyImagePathFixFlags_AcceptsLanguageImages(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
 	for _, image := range []string{"node", "python", "golang", "rust"} {
-		ans, err := applyFlags(&initFlags{Image: image, ImagePathFix: true}, plugins)
+		ans, err := applyFlags(&initFlags{Image: image, ImagePathFix: true, ImagePathFixSet: true}, plugins)
 		if err != nil {
 			t.Errorf("--image=%s --image-path-fix: %v", image, err)
 		}
@@ -398,12 +402,12 @@ func TestApplyImagePathFixFlags_AcceptsLanguageImages(t *testing.T) {
 			t.Errorf("--image=%s --image-path-fix: got fix=%v set=%v",
 				image, ans.ImagePathFix, ans.ImagePathFixSet)
 		}
-		ans, err = applyFlags(&initFlags{Image: image, NoImagePathFix: true}, plugins)
+		ans, err = applyFlags(&initFlags{Image: image, ImagePathFixSet: true}, plugins)
 		if err != nil {
-			t.Errorf("--image=%s --no-image-path-fix: %v", image, err)
+			t.Errorf("--image=%s --image-path-fix=false: %v", image, err)
 		}
 		if ans.ImagePathFix || !ans.ImagePathFixSet {
-			t.Errorf("--image=%s --no-image-path-fix: got fix=%v set=%v",
+			t.Errorf("--image=%s --image-path-fix=false: got fix=%v set=%v",
 				image, ans.ImagePathFix, ans.ImagePathFixSet)
 		}
 	}
@@ -446,7 +450,7 @@ func TestApplyDefaults_ImagePathFix_DefaultsOnForLanguageImages(t *testing.T) {
 }
 
 // TestApplyDefaults_ImagePathFix_PreservesExplicitOptOut pins that an
-// answer pre-populated by --no-image-path-fix is not overridden by the
+// answer pre-populated by --image-path-fix=false is not overridden by the
 // default-on behavior, so applyDefaults' "fill missing" contract holds
 // for this field too.
 func TestApplyDefaults_ImagePathFix_PreservesExplicitOptOut(t *testing.T) {
