@@ -39,6 +39,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Fix `cocoon init` showing no options in the shell alias bundle picker, and
   leaving the last options of the apt category and plugin pickers out of view.
+- Fix the prompts of `cocoon init` and `cocoon plugin scaffold` losing their title
+  line when the prompt is just taller than the terminal, as the plugin picker is on
+  an 80x24 terminal. Fix the multi-select pickers of `cocoon init` also breaking a
+  long option onto the next line, which pushed the cursor row out of view: a long
+  option now ends with `…` at the edge of the terminal, and `/` still matches its
+  whole text. A very small terminal can still hide a prompt's title or options.
 - Fix the description of the `cocoon init` base image picker naming only `golang`
   and `rust` as images that disable the matching plugin: picking `node` disables
   the `node` plugin too.

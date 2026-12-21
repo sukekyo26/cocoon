@@ -238,7 +238,7 @@ func promptPluginsWithRetry(cat *i18n.Catalog, plugins map[string]*plugin.Plugin
 // can replace it with a no-op (or counter) and exercise the surrounding
 // prompt flow's branching logic without a real TTY.
 var runSingleFieldForm = func(field huh.Field) error {
-	return formErr(huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMapWithoutPrevHelp()).Run())
+	return formErr(clihelpers.FitToTerminal(huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMapWithoutPrevHelp())).Run())
 }
 
 // formErr classifies the error of a prompt form's Run.

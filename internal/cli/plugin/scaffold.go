@@ -117,7 +117,7 @@ func (huhPrompter) Run(groups []*huh.Group) error {
 	if len(groups) == 0 {
 		return nil
 	}
-	form := huh.NewForm(groups...)
+	form := clihelpers.FitToTerminal(huh.NewForm(groups...))
 	if err := form.Run(); err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
 			return clihelpers.CanceledErr()
