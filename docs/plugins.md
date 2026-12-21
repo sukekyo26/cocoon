@@ -99,8 +99,8 @@ declaration is only emitted alongside a hook, so a plugin built around
 ## Method name categories
 
 Method names (the `<name>` in `[install.methods.<name>]` and the
-corresponding `install.<name>.sh` filename) follow a 4-category
-convention so the config file `[plugins.methods]` table reads the
+corresponding `install.<name>.sh` filename) follow the categories
+below so the config file `[plugins.methods]` table reads the
 same way across the catalog. Plugin-specific names (e.g. `gh-cli`,
 `bun-sh`) make users look up plugin.toml to figure out what they
 picked.
@@ -112,11 +112,11 @@ picked.
 | `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) |
 | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
 
-**Catalog plugins must use one of these four words.** Custom plugins
+**Catalog plugins must use one of these category names.** Custom plugins
 under `~/.cocoon/plugins/<id>/` or `<workspace>/.cocoon/plugins/<id>/`
 may use any name matching the validator's pattern
 `^[a-z][a-z0-9_-]*$` when a genuinely novel install path doesn't fit,
-but the four-word vocabulary above is strongly recommended even for
+but the category names above are strongly recommended even for
 overlays — anything outside it is an authoring mistake to be flagged
 in review.
 

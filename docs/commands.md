@@ -145,7 +145,7 @@ A file is listed when `cocoon gen` would change it:
 
 Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 2), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1. So does a directory where `cocoon gen` writes a file, which `cocoon gen` cannot replace either: remove the directory, then run `cocoon gen`.
 
-The result depends on the config file, `cocoon.lock`, the plugins and the cocoon version, and on two things of the machine:
+The result depends on the config file, `cocoon.lock`, the plugins and the cocoon version, and on these things of the machine:
 
 - `.devcontainer/.env` sets `COMPOSE_PROJECT_NAME` from the name of the project directory. Check the repository out in a directory with the same name as where you ran `cocoon gen` (GitHub Actions uses the repository's name).
 - A plugin overridden in `~/.cocoon/plugins/<id>/` gives other files on that machine.
@@ -398,7 +398,7 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 
 ### `cocoon plugin scaffold <id>`
 
-**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from one of four templates (catalog method-name vocabulary). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
+**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from a template named after a catalog method-name category (`installer`, `binary`, `apt` or `archive`; see [Method name categories](plugins.md#method-name-categories)). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
 
 **Example:**
 

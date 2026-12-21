@@ -7,7 +7,7 @@
 
 cocoon reads a project-local config file, assembles the relevant plugin assets via a layered file source, and writes a `.devcontainer/` stack. Container lifecycle (build / up / down / exec) is handled by `docker compose` or VS Code Dev Containers.
 
-Three rules drive the design:
+These rules drive the design:
 
 1. **Pure generator.** The output is plain Compose + Dockerfile, so any tool that speaks them works.
 2. **IDE-neutral.** The same `.devcontainer/` runs under both VS Code Dev Containers and CLI-only workflows.
@@ -115,7 +115,7 @@ Only `"."` or a pure `".."` chain is accepted; the generated bind mount always r
 
 ### Persistent state volumes
 
-Two named Docker volumes are mounted unconditionally so user-writable state survives container rebuilds:
+These named Docker volumes are mounted unconditionally so user-writable state survives container rebuilds:
 
 | Volume | Container path | Holds |
 |---|---|---|

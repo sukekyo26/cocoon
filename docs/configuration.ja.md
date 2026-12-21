@@ -22,7 +22,7 @@
 
 ## 設定を検査するコマンド
 
-`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` は、どれも設定ファイルと有効なプラグインを読み、その中の同じ誤りで止まります。ほかのフラグを付けても同じです。このページでは、この 5 つをまとめて「`cocoon gen` と `cocoon lock` が止める」と書きます。
+`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` は、どれも設定ファイルと有効なプラグインを読み、その中の同じ誤りで止まります。ほかのフラグを付けても同じです。このページでは、これらをまとめて「`cocoon gen` と `cocoon lock` が止める」と書きます。
 
 次の検査は設定ファイルのほかにホストのファイルも読むので、走らせるコマンドが限られます。
 
@@ -438,8 +438,8 @@ enable = [
 
 利用可能なプラグイン一覧は `cocoon plugin list` で確認できます (埋め込み + ユーザー / プロジェクト上書き含む)。
 
-一部のプラグインは上流が machine-readable な「latest」を公開していません
-（`aws-cli` / `android-sdk` / `zig` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
+一部のプラグインはcocoon が解決できる「latest」がありません
+（`aws-cli` / `zig` / `android-sdk` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
 `latest` のままだと `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
 `"aws-cli=2.34.48"`）。
@@ -688,7 +688,7 @@ signed-by GPG キー方式のサードパーティ apt リポジトリ。`key_ur
 |---|---|---|
 | `forward` | array | Compose short-form 文字列、または long-form テーブル。short form は `[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]` を網羅し、数値範囲 (`N-M`) と `tcp`/`udp` プロトコルを受理。long form は `target` / `published` / `host_ip` / `protocol` / `mode` キーを持つ。 |
 
-short-form の受理パターン (`cocoon init --ports` と `cocoon gen` の両方で同じ規則で検証):
+short-form で受け付ける形の例 (`cocoon init --ports` と `cocoon gen` が同じ規則で検証):
 
 ```toml
 [ports]
@@ -701,10 +701,11 @@ forward = [
     "127.0.0.1:8001:8001",             # IPv4 バインド:host:container
     "127.0.0.1:5000-5010:5000-5010",   # IPv4 バインド:host 範囲:container 範囲
     "6060:6060/udp",                   # host:container/protocol
+    "[::1]:80:80",                     # IPv6 バインド:host:container
 ]
 ```
 
-IPv6 バインドは `[::1]:80:80` のように指定可能。各数値要素は `[1, 65535]` の範囲内であること。
+各数値要素は `[1, 65535]` の範囲内であること。
 
 ---
 
@@ -735,7 +736,7 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 コンテナへ渡す環境変数。キーは `^[A-Za-z_][A-Za-z0-9_]*$`。値には `${VAR}` を書けます。`cocoon gen` はそのまま compose ファイルに書き、Docker Compose が走るたびに解決します。まず `docker compose` を走らせるシェルの環境、次に `.devcontainer/.env` の値を使います。どちらにも無い変数は、警告が出て空文字になります。`.devcontainer/.env` は `cocoon gen` が書き直すので、自分の変数はそこではなくシェルに置いてください。コンテナは作られたときの値を持ち続けます。値を変えた後は、`docker compose up`（`.devcontainer/manage.sh up`）なら新しい値で作り直され、`docker compose restart` では変わりません。
 
-イメージに焼き込む値（後ろに足す `PATH` など）は [`[container.env]`](#containerenv) を使ってください。[そこの表](#containerenv)で 3 つの環境変数の表を比べています。
+イメージに焼き込む値（後ろに足す `PATH` など）は [`[container.env]`](#containerenv) を使ってください。[そこの表](#containerenv)で環境変数の表を比べています。
 
 次の名前は、ここでも [`[container.env]`](#containerenv)・[`[container.shell.env]`](#containershell)・プラグインの `[install.env]` でも書けません。どれもコンテナの環境に入るためです。cocoon かコンテナのユーザーが決める `HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` と、`COMPOSE_*` の名前すべてです。Docker Compose は `COMPOSE_*` をプロジェクトの `.env` より先に環境から読むので、コンテナの中で走る `docker compose` はどれもその値を使い、そこで起動した別のプロジェクトも同じです。`COMPOSE_PROJECT_NAME` なら、そのプロジェクトはこのコンテナのプロジェクト名になり、その `manage.sh clean` はこのコンテナを止めて消します。1 つのコマンドにだけ渡すときは、コマンドの前に付けてください（`COMPOSE_PROJECT_NAME=x docker compose …`）。ほかの名前もそのようなプロジェクトに届きます。Docker Compose は、compose ファイルに残る `${…}`（`[env]` の値、`[[mounts]] source`）を、まずこのコンテナの環境から読みます。
 
@@ -807,7 +808,7 @@ cp /path/to/corp-ca.crt ~/.cocoon/certs/
 
 ### チーム運用シナリオ
 
-生成される `.devcontainer/` はホスト非依存で、コミットして共有する前提です: `.env` に `UID`/`GID`/`DOCKER_GID` は含まれず、`docker-entrypoint.sh` が起動時にバインドマウントされたワークスペースからコンテナユーザーの identity を解決します。ディレクトリ一式をコミットすれば全員がそのままビルドでき、各自での再生成も cocoon バイナリの共有も不要です。以下の corp CA 配線だけはホスト側の手順が残ります。
+生成される `.devcontainer/` はホスト非依存で、コミットして共有する前提です: `.env` に `UID`/`GID`/`DOCKER_GID` は含まれず、`docker-entrypoint.sh` が起動時にバインドマウントされたワークスペースからコンテナユーザーの identity を解決します。ディレクトリ一式をコミットすれば全員がそのままビルドでき、各自での再生成も cocoon バイナリの共有も不要です。ただし、ホストのファイルを読む設定（以下の corp CA 配線、[`[home_files]`](#home_files)、[`[[mounts]]`](#mounts) など）は、各メンバーのホストにそのファイルが要ります。
 
 cocoon の生成物 `.devcontainer/*` の **cert 配線** は、ワークスペースが `[certificates]` を有効化しているかどうかで内容が変わります。有効化したワークスペースは team 全員で同じ cert 配線付き成果物を共有し、無効化 (デフォルト) のワークスペースは cert 配線ゼロの成果物を共有します。
 
@@ -851,12 +852,12 @@ files = [".gitconfig", ".claude.json"]
 
 項は `~/.cocoon` の中には置けません（`.cocoon/certs`、`.cocoon/plugins/foo`、`.cocoon/.shellrc`）。ホストの `~/.cocoon` には cocoon が自分のファイル（`~/.cocoon/plugins` の自作プラグイン、[`[certificates]`](#certificates) の `~/.cocoon/certs` の証明書）を置いていて、`cocoon gen` がその中にファイルを作ってしまうためです。`[certificates]` の有無によらず `cocoon gen` と `cocoon lock` が止まります。`~/.cocoon` かその中を大文字・小文字だけ変えて書いた項（`.Cocoon/certs`、`.COCOON`）も、ホストの種類によらず止まります。大文字と小文字を区別しないファイルシステム（macOS の既定）では同じ場所になるためです。パスが大文字・小文字だけ違う 2 つの項（`.foo` と `.FOO`、`.FOO/bar` と `.foo/BAR`）や、大文字・小文字を変えると一方がもう一方の下になる項（`.foo` と `.FOO/bar`）も、同じ理由でホストの種類によらず止まります。1 つのファイルになるか、一方がもう一方の中になるためです。これらのほかは大文字・小文字を区別して比べるので、`.Local/x` は構いません。個人用の rc の `~/.cocoon/.shellrc` など、コンテナの `~/.cocoon` にホストのファイルを置くなら、[`[[mounts]]`](#mounts)（`source = "~/.cocoon/.shellrc"`、`target = "/home/${USERNAME}/.cocoon/.shellrc"`）を使い、ホストのファイルは自分で作ってください。`cocoon gen` は `[[mounts]]` の `source` を作りません。`~/.local` の中の項（`.local/share/fish/fish_history`）は構いません。
 
-**ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次の 2 つが、前もって空のファイルを作ります (mode `0600`):
+**ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次のものが、前もって空のファイルを作ります (mode `0600`):
 
 - `cocoon gen` 自体が `~/<rel>` を idempotent に touch する (既存ファイルは触らない)。そこにあるシンボリックリンクは、リンク先がディレクトリでもそのまま使う。`cocoon gen` はリンク先を見ない。そこにディレクトリがあると、何も書く前に止まる。項は 1 つのファイルなので、ディレクトリは [`[[mounts]]`](#mounts) で共有し、ディレクトリを `rmdir` で消すのは Docker が作った空のディレクトリのときだけにする (下を参照)。途中のディレクトリの所にディレクトリでない物があるとき（`.config/gh/hosts.yml` に対してファイルの `~/.config`）も止まるので、そこをディレクトリにする（シンボリックリンクならリンク先を直す）か、項を直す。
 - 生成された `devcontainer.json` の `initializeCommand` で同等の touch を実行するので、VS Code「Reopen in Container」利用時は `cocoon gen` を別途実行する必要はありません。
 
-どちらも通らないとき（cocoon を入れずに、clone したリポジトリで `./.devcontainer/manage.sh up` を実行するなど）は、誤りに出たファイルを自分で作ってください: `touch ~/.gitconfig`。`.config/gh/hosts.yml` のような項は、先に `mkdir -p ~/.config/gh` を実行します。cocoon 0.20.2 以前では、そこに空の**ディレクトリ**を Docker が作っていました。ひとりでには直らないので、空であることを確かめて `rmdir` で消し（root の持ち物なら `sudo` を使う）、ファイルを作ってください。
+これらを通らないとき（cocoon を入れずに、clone したリポジトリで `./.devcontainer/manage.sh up` を実行するなど）は、誤りに出たファイルを自分で作ってください: `touch ~/.gitconfig`。`.config/gh/hosts.yml` のような項は、先に `mkdir -p ~/.config/gh` を実行します。cocoon 0.20.2 以前では、そこに空の**ディレクトリ**を Docker が作っていました。ひとりでには直らないので、空であることを確かめて `rmdir` で消し（root の持ち物なら `sudo` を使う）、ファイルを作ってください。
 
 **コンテナ内で `cocoon gen` を実行した場合**。`/.dockerenv` を検出した場合、`cocoon gen` は stderr に警告を出した上で処理を続行します。compose のソースは `${HOME:?…}` 形式なので後から `docker compose up` をホストで実行すれば bind 自体は正しく解決されますが、touch はコンテナ内の HOME に対して行われている点に注意してください。`docker compose up` を実行する前に必ずホスト側で `cocoon gen` を実行することを推奨します。
 
