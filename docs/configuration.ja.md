@@ -422,19 +422,18 @@ id と同じ要素の `=` の後にインラインで書きます。各要素は
 
 | 要素の形式 | 意味 |
 |---|---|
-| `"<id>"` | 有効化、未 pin。lock / build 時に upstream 最新へ解決。 |
+| `"<id>"` | 有効化、未 pin。upstream 最新へ解決し、`cocoon lock` が具体バージョンへ凍結。 |
 | `"<id>=<version>"` | 厳密 pin。バージョンは **そのまま**（例: `"go=1.23.4"`、`"go==1.23.4"` ではない）。install スクリプトへ `$PIN` 経由で渡る。 |
-| `"<id>=latest"` | 浮動 latest。`cocoon lock` が具体バージョンへ凍結。 |
 
-範囲演算子 (`>=`, `^`, `~`, `<` …) は **非対応** で拒否される — 受理するのは
-そのままの厳密バージョンか `latest` のみ。
+ほかの形は受け付けず、2 つのどちらを書くかを誤りが言う:
+`"<id>=latest"` と `"<id>=*"`（`"<id>"` と書く）、範囲演算子 (`>=`, `^`, `~`, `<` …)、
+2 つ目の `=`、要素のどこかの空白。
 
 ```toml
 [plugins]
 enable = [
     "go=1.23.4",       # 厳密 pin
-    "node=latest",     # 浮動 latest（cocoon lock が凍結）
-    "uv",              # 未 pin、== latest
+    "uv",              # 未 pin: 最新。cocoon lock が凍結
     "github-cli",
 ]
 ```
@@ -443,7 +442,7 @@ enable = [
 
 一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」がありません
 （`aws-cli` / `zig` / `android-sdk` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
-`latest` のままだと `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
+版を書かない要素では `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
 `"aws-cli=2.34.48"`）。
 
@@ -455,7 +454,7 @@ enable = [
 > `[plugins.versions]` セクションを削除してください。
 
 checksum は設定ファイルには **書きません**。per-arch SHA256 checksum は
-`cocoon lock` が `cocoon.lock` ファイルに記録し、同時に `latest` 要素を具体的な
+`cocoon lock` が `cocoon.lock` ファイルに記録し、同時に版を書かない要素を具体的な
 バージョンへ解決します。checksum が未記録のときも、ほとんどの install スクリプトは上流が
 リリースと共に公開する checksum とダウンロードを照合します (trust-on-first-use)。残りは
 検証なしでダウンロードし、版を pin していれば `cocoon gen` が警告します。

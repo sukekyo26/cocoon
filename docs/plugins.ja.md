@@ -311,7 +311,7 @@ build-arg 経由の値) に加えて、次の値が渡される:
 | `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
 | `USERNAME`       | Dockerfile `ARG`、常に | コンテナ内の非特権ユーザー名（生成 Dockerfile 冒頭の `ARG USERNAME` を BuildKit が env に昇格させる） |
-| `PIN`            | per-RUN env、`[version].version_capable = true` のときのみ | 設定ファイルの `[plugins].enable` 配列の `<id>=<version>` 要素の値（例: `"go=1.23.4"` → `PIN="1.23.4"`）。未 pin の id や lock 未生成の `latest` 要素では空で、upstream 最新を使う |
+| `PIN`            | per-RUN env、`[version].version_capable = true` のときのみ | 設定ファイルの `[plugins].enable` 配列の `<id>=<version>` 要素の値（例: `"go=1.23.4"` → `PIN="1.23.4"`）。版の無い id で lock エントリも無いときは空で、upstream 最新を使う |
 | `CHECKSUM_AMD64` | per-RUN env、`version_capable = true` かつ `verify = "checksum"` のときのみ | `cocoon.lock` の amd64 アーティファクト `sha256`。`cocoon lock` 実行前は空（その場合スクリプトは上流公開 checksum で検証し、上流が公開していない場合のみ警告）。`verify = "pgp"` プラグインには渡されない |
 | `CHECKSUM_ARM64` | 同上 | arm64 アーティファクトの `sha256` |
 | `<BUILD_ARG>`    | per-RUN env (`ARG` 宣言も併発)、`[install].build_args` に列挙されたときのみ | ジェネレータは `ARG <name>` 行をプラグインごとに 1 回 (先に走る hook の直前) 出力し、両 hook の per-RUN prefix に `<name>="${<name>}"` を載せる。Dockerfile は各 prefix 行で値を置換する。catalog プラグインで現在宣言するものは無く、自作プラグイン向けの機構 |

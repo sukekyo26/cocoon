@@ -51,7 +51,7 @@ A flag that sets an answer skips the prompt for it, and `--yes` skips them all. 
 | `--sudo <mode>` | string | In-container sudo policy: `nopasswd` (default, passwordless), `password` (requires `SUDO_PASSWORD` from `.devcontainer/.env.local`, applied via a build secret), or `none` (`no_new_privileges = true`, disables sudo). Interactive `password` prompts for the password and writes `.env.local` (0600). |
 | `--apt-categories <ids>` | string | Comma-separated apt category IDs. |
 | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |
-| `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); no checksums. |
+| `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); `<id>=latest` leaves the plugin unpinned (the element `"go"`); no checksums. |
 | `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]`. |
 | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
 | `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
@@ -236,9 +236,9 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 
 ### Sourceless plugins
 
-A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. On `latest` (or unpinned), `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"aws-cli=2.34.48"`) to make them reproducible — `cocoon lock` then records the pin.
+A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. Without a version in the element, `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"aws-cli=2.34.48"`) to make them reproducible — `cocoon lock` then records the pin.
 
-For `zig`, write `"zig"` or `"zig=latest"` to get the `master` dev build. `"zig=master"` stops `cocoon lock`: that build and its checksum change daily. Zig 0.5.0 and older stop it too, as they have no arm64 build: use 0.6.0 or newer, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
+For `zig`, write `"zig"` to get the `master` dev build. `"zig=master"` stops `cocoon lock`: that build and its checksum change daily. Zig 0.5.0 and older stop it too, as they have no arm64 build: use 0.6.0 or newer, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
 
 ### Locking without the upstream
 
@@ -362,7 +362,7 @@ env:
 
 ### `cocoon plugin pin <id> <ref>`
 
-**Purpose:** pin a version for a `version_capable` plugin in the config file's `[plugins].enable` array. The pin is emitted as an array element — `"<id>=<ref>"` — that the plugin's install script reads via `$PIN`. A bare `<ref>` (e.g. `1.23.4`) is written with the version spelled bare (`"go=1.23.4"`); passing `latest` writes `"go=latest"`; a range (`>=`, `^`, …) is rejected with a usage error.
+**Purpose:** pin a version for a `version_capable` plugin in the config file's `[plugins].enable` array. The pin is emitted as an array element — `"<id>=<ref>"` — that the plugin's install script reads via `$PIN`. A bare `<ref>` (e.g. `1.23.4`) is written with the version spelled bare (`"go=1.23.4"`); passing `latest` drops the pin and writes `"go"`; `*`, a leading `=` or a range (`>=`, `^`, …) is rejected with a usage error.
 
 **Example (default — stdout, manual paste):**
 

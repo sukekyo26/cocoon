@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING**: Change `[plugins].enable` to take an element in two forms only: `"<id>"`
+  (the newest version, which `cocoon lock` freezes) and `"<id>=<version>"` (an exact pin).
+  `"go=latest"`, `"go=*"`, `"go==1.23.4"` and an element with a space anywhere
+  (`" go"`, `"go = 1.23.4"`) used to pass, and `"go=LATEST"` or `"go==latest"` pinned a
+  version named "latest" that the upstream does not have. `cocoon gen` and `cocoon lock`
+  now stop on each of them and say which of the two forms to write. Write `"go"` for
+  `"go=latest"`. `cocoon plugin pin go latest`, `cocoon init --plugin-versions go=latest`
+  and typing `latest` in the version picker of `cocoon init` now write `"go"`, and
+  `cocoon plugin pin --write` turns an existing `"go=latest"` into `"go"`.
+  `cocoon plugin pin` and `cocoon init --plugin-versions` now stop on `*` and on a
+  version that starts with `=`.
+
 ## [0.21.2] - 2026-12-21
 
 ### Added

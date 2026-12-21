@@ -423,19 +423,18 @@ spelled inline after `=`, on the same element as the id. Each element is one of:
 
 | Element form | Meaning |
 |---|---|
-| `"<id>"` | Enable, unpinned. Resolves to upstream latest at lock / build time. |
+| `"<id>"` | Enable, unpinned. Resolves to the upstream latest; `cocoon lock` freezes it to a concrete version. |
 | `"<id>=<version>"` | Exact pin. The version is **bare** (e.g. `"go=1.23.4"`, not `"go==1.23.4"`). The install script receives it via `$PIN`. |
-| `"<id>=latest"` | Floating latest, frozen to a concrete version by `cocoon lock`. |
 
-Range operators (`>=`, `^`, `~`, `<`, …) are **not** supported and are rejected
-— only a bare exact version or `latest`.
+Nothing else is accepted, and the error says which of the two to write:
+`"<id>=latest"` and `"<id>=*"` (write `"<id>"`), range operators (`>=`, `^`,
+`~`, `<`, …), a second `=`, and spaces anywhere in the element.
 
 ```toml
 [plugins]
 enable = [
     "go=1.23.4",       # exact pin
-    "node=latest",     # floating latest (cocoon lock freezes it)
-    "uv",              # unpinned, == latest
+    "uv",              # unpinned: the latest, frozen by cocoon lock
     "github-cli",
 ]
 ```
@@ -444,8 +443,8 @@ Run `cocoon plugin list` to see every available plugin (embedded + user / projec
 
 A few plugins have no "latest" that cocoon can resolve to a reproducible
 version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
-`cocoon lock` skips these on `latest` (the build then resolves the latest
-non-reproducibly), so pin an exact version in the `enable` array (e.g.
+`cocoon lock` skips these when the element has no version (the build then
+resolves the latest non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
 
 > **Migration note.** The old `[plugins.versions]` section was **removed**. A
@@ -458,7 +457,7 @@ non-reproducibly), so pin an exact version in the `enable` array (e.g.
 
 Checksums do **not** live in the config file. Per-arch SHA256 checksums are
 recorded in a `cocoon.lock` file by `cocoon lock`, which also resolves any
-`latest` element to a concrete version. When no checksum has been recorded yet,
+element without a version to a concrete version. When no checksum has been recorded yet,
 most install scripts still verify the download against the checksum the upstream
 publishes with the release (trust-on-first-use); the others download it without
 verification, and `cocoon gen` warns about them when you pin a version. Plugins with `verify = "pgp"`
