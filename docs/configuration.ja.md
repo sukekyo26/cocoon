@@ -935,7 +935,7 @@ ports      = ["5555:5555"]
 
 ## `[devcontainer.*]`
 
-`[devcontainer.*]` 配下のすべてが、生成 `devcontainer.json` にそのままマージされます。`[workspace] devcontainer = false` のときは無視。
+`[devcontainer.*]` 配下のすべてが、生成 `devcontainer.json` にそのままマージされます。`devcontainer.json` を書かない `[workspace] devcontainer = false` とは併用できず、`cocoon gen` と `cocoon lock` が止まります。表を消すか、`devcontainer = true` にしてください。
 
 ```toml
 [devcontainer.customizations.vscode]

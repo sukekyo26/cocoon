@@ -18,6 +18,10 @@ cocoon の主要な変更を記録します。フォーマットは
   `"go"` に書き換える。`cocoon plugin pin` と `cocoon init --plugin-versions` は `*` と `=` で
   始まる版で止まり、理由をメッセージの言語で言う。版を書かないプラグインについての
   `cocoon gen` の警告・`cocoon gen --locked` の誤り・`cocoon lock` の文は「latest」と言わなくなった。
+- **BREAKING**: `[devcontainer.*]` を、それを混ぜる `devcontainer.json` を書かない `[workspace] devcontainer = false` と
+  一緒に書くと断るように変更した。これまでは何も言わずに捨てていた。`cocoon gen`（`--check` も）・
+  `cocoon gen workspace`・`cocoon lock` が止まり、`[devcontainer]` の表を消すか `devcontainer = true` に
+  するよう言う。キーの無い表（`[devcontainer]` だけ）は今どおり通る。
 - **BREAKING**: `cocoon init` の `--devcontainer`・`--certificates`・`--image-path-fix` を、
   1 つのフラグで両方の答えを言う形に変更した。`--x`（か `--x=true`）で有効、`--x=false` で
   無効にし、書かなければ問う（`--yes` では既定）。これまで `--devcontainer=false` と
