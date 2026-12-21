@@ -1398,9 +1398,10 @@ enable = ["zig"]
 `
 
 // TestGen_LockedFailsOnUnlockedLatest pins the --locked reproducibility gate:
-// an enabled plugin on "latest" that cocoon lock cannot freeze (zig has no
-// [version.source], so nothing is lockable and no lock is required) is a usage
-// error under --locked, and a warning (but success) without it.
+// an enabled plugin without a version that cocoon lock cannot freeze (zig has no
+// [version.source.latest], so nothing is lockable and no lock is required) is a
+// failure under --locked, and a warning (but success) without it. Both say to
+// set a version, as running cocoon lock alone does not record it.
 func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
@@ -1420,8 +1421,8 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	cmd.SetArgs([]string{"--locked"})
 	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("gen --locked err = %v, want ErrFailure", err)
-	} else if !strings.Contains(err.Error(), "zig") {
-		t.Errorf("err should name the unlocked plugin: %v", err)
+	} else if !strings.Contains(err.Error(), "zig") || !strings.Contains(err.Error(), "set a version in [plugins].enable") {
+		t.Errorf("err should name the unlocked plugin and say to set its version: %v", err)
 	}
 
 	// Default gen: warns but succeeds.
@@ -1432,8 +1433,75 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen (default) should succeed: %v\nstderr: %s", err, stderr.String())
 	}
-	if !strings.Contains(stdout.String()+stderr.String(), "has no pinned version and no cocoon.lock entry") {
-		t.Errorf("gen should warn about an unpinned plugin without a lock entry;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	out := stdout.String() + stderr.String()
+	if !strings.Contains(out, `set a version in [plugins].enable ("zig=<version>")`) || strings.Contains(out, "Run `cocoon lock` to record") {
+		t.Errorf("gen should warn to set zig's version, not only to run cocoon lock;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	}
+}
+
+// TestGen_UnlockedWarningPerKind pins that without a lock, each plugin without
+// a version gets the warning of its kind: go, which cocoon lock records, says to
+// run cocoon lock; aws-cli, which it skips, says to set a version. The lockable
+// ones come first whatever the enable order.
+func TestGen_UnlockedWarningPerKind(t *testing.T) {
+	work := t.TempDir()
+	t.Setenv("HOME", filepath.Join(work, "home"))
+	pinEnglish(t)
+	t.Chdir(work)
+	ws := strings.Replace(lockedTestWorkspaceTOML, `enable = ["zig"]`, `enable = ["aws-cli", "go"]`, 1)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+	}
+	var warnings []string
+	for line := range strings.Lines(stdout.String() + stderr.String()) {
+		if strings.HasPrefix(line, "WARNING: plugin ") {
+			warnings = append(warnings, line)
+		}
+	}
+	if len(warnings) != 2 {
+		t.Fatalf("want 2 plugin warnings, got %d:\n%s", len(warnings), strings.Join(warnings, ""))
+	}
+	if !strings.Contains(warnings[0], `"go"`) || !strings.Contains(warnings[0], "Run `cocoon lock` to record one") {
+		t.Errorf("first warning should tell go to run cocoon lock: %s", warnings[0])
+	}
+	if !strings.Contains(warnings[1], `"aws-cli"`) || !strings.Contains(warnings[1], `set a version in [plugins].enable ("aws-cli=<version>")`) {
+		t.Errorf("second warning should tell aws-cli to set a version: %s", warnings[1])
+	}
+}
+
+// TestGen_PinnedSourcelessPasses pins that doing what the warning says clears
+// it: aws-cli pinned, with the lock cocoon lock writes for the pin, passes
+// gen --locked, and gen warns no more.
+func TestGen_PinnedSourcelessPasses(t *testing.T) {
+	work := t.TempDir()
+	t.Setenv("HOME", filepath.Join(work, "home"))
+	pinEnglish(t)
+	t.Chdir(work)
+	ws := strings.Replace(lockedTestWorkspaceTOML, `enable = ["zig"]`, `enable = ["aws-cli=2.17.0"]`, 1)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
+	}
+	hash := lockfile.ComputeInputsHash(map[string]string{"aws-cli": "=2.17.0"})
+	lock := "lock_version = 1\ninputs_hash = '" + hash + "'\n\n[[plugins]]\nid = 'aws-cli'\nrequested = '=2.17.0'\nversion = '2.17.0'\n"
+	if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
+		t.Fatalf("write cocoon.lock: %v", err)
+	}
+	for _, args := range [][]string{{"--locked"}, nil} {
+		var stdout, stderr bytes.Buffer
+		cmd := gencli.NewCommand(&stdout, &stderr)
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("gen %v: %v\nstderr:\n%s", args, err, stderr.String())
+		}
+		if out := stdout.String() + stderr.String(); strings.Contains(out, "WARNING: plugin") {
+			t.Errorf("gen %v should not warn:\n%s", args, out)
+		}
 	}
 }
 

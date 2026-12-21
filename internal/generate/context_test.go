@@ -645,24 +645,38 @@ func TestEffectivePluginVersions_NoLockEqualsBase(t *testing.T) {
 }
 
 // TestUnlockedLatestPlugins pins the gen reproducibility gate: only enabled
-// version_capable plugins on "latest" with no lock entry are reported. Exact
-// pins and non-version_capable plugins are excluded; a locked latest is too.
+// version_capable plugins without a pinned version or a lock entry are
+// reported, split by whether [version.source.latest] lets cocoon lock record
+// them, each in enable order. Exact pins (with or without a source) and
+// non-version_capable plugins are excluded; a locked latest is too.
 func TestUnlockedLatestPlugins(t *testing.T) {
 	t.Parallel()
-	vc := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
+	sourced := &plugin.Plugin{Version: plugin.Version{
+		VersionCapable: true, Source: &plugin.VersionSource{Latest: plugin.LatestSpec{Type: "text"}},
+	}}
+	sourceless := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
 	nonVC := &plugin.Plugin{Version: plugin.Version{VersionCapable: false}}
 	c := &generate.WorkspaceContext{
 		WS: &config.Workspace{Plugins: config.PluginsSpec{
-			Enable:   []string{"go", "node", "exact", "novc"},
-			Versions: map[string]config.PluginVersionOverride{"exact": {Spec: "=1.0.0", Pin: "1.0.0"}},
+			Enable: []string{"zig", "go", "node", "exact", "exactless", "novc", "aws-cli", "deno"},
+			Versions: map[string]config.PluginVersionOverride{
+				"exact":     {Spec: "=1.0.0", Pin: "1.0.0"},
+				"exactless": {Spec: "=2.0.0", Pin: "2.0.0"},
+			},
 		}},
-		Plugins: map[string]*plugin.Plugin{"go": vc, "node": vc, "exact": vc, "novc": nonVC},
+		Plugins: map[string]*plugin.Plugin{
+			"zig": sourceless, "go": sourced, "node": sourced, "exact": sourced,
+			"exactless": sourceless, "novc": nonVC, "aws-cli": sourceless, "deno": sourced,
+		},
 		Lock: &lockfile.Lock{Plugins: []lockfile.LockPlugin{
 			{ID: "go", Requested: "latest", Version: "1.23.4"},
 		}},
 	}
-	got := c.UnlockedLatestPlugins()
-	if len(got) != 1 || got[0] != "node" {
-		t.Errorf("UnlockedLatestPlugins = %v, want [node]", got)
+	lockable, unlockable := c.UnlockedLatestPlugins()
+	if !slices.Equal(lockable, []string{"node", "deno"}) {
+		t.Errorf("lockable = %v, want [node deno]", lockable)
+	}
+	if !slices.Equal(unlockable, []string{"zig", "aws-cli"}) {
+		t.Errorf("sourceless = %v, want [zig aws-cli]", unlockable)
 	}
 }
