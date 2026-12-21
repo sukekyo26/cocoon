@@ -3,24 +3,22 @@
 > [!WARNING]
 > cocoon は v0.x（alpha）開発段階です。お使いになる場合は、1.0 までに設定ファイルスキーマ・CLI フラグ・プラグイン契約が変更され得ること、各リリースに breaking change が含まれうることをご了承のうえご利用ください。詳細は [CHANGELOG](CHANGELOG.ja.md) と README の「プロジェクトステータス」を参照してください。
 
-`cocoon.toml` は `cocoon gen` の唯一の入力です（後方互換として `workspace.toml` も受理されます。下記「[探索順序](#探索順序)」を参照）。本ページではスキーマが受理する全セクション・全フィールドを説明します。
+`cocoon.toml` は `cocoon gen` の唯一の入力です（探す場所は下記「[探索順序](#探索順序)」）。本ページではスキーマが受理する全セクション・全フィールドを説明します。
 
 `cocoon init` は妥当なデフォルトとコメントアウト済の雛形を含むファイルを書き出すので、多くの場合は生成物を編集するだけで済みます。本リファレンスは必要に応じて参照してください。
 
 ## 探索順序
 
-`cocoon gen` はカレントディレクトリから上方向に設定ファイルを探します。`cocoon.toml` が優先で、`workspace.toml` は既存プロジェクトがリネーム不要で動き続けるためのフォールバックとして受理されます。各ディレクトリで次の順に探します:
+`cocoon gen` はカレントディレクトリから上方向に設定ファイルを探します。各ディレクトリで次の 2 つの置き場を見ます:
 
 1. `<dir>/cocoon.toml`
-2. `<dir>/workspace.toml`
-3. `<dir>/.cocoon/cocoon.toml`
-4. `<dir>/.cocoon/workspace.toml`
+2. `<dir>/.cocoon/cocoon.toml`
 
-その後、親ディレクトリへ上昇して同じ探索を繰り返し、`.git` 境界か `$HOME` で停止します。最初に見つかったものを使うため、より近いディレクトリが親の優先名より勝ちます（子の `workspace.toml` は親の `cocoon.toml` に優先）。同じディレクトリに両方が存在する場合は `cocoon.toml` が勝ちます。名前が `.cocoon` のディレクトリは探索で飛ばすため、`.cocoon/` の中から実行してもその親から実行したときと同じファイルが見つかります。`cocoon gen --workspace <path>` で探索を上書きできます。
+その後、親ディレクトリへ上昇して同じ探索を繰り返し、`.git` 境界か `$HOME` で停止します。設定ファイルのあるいちばん近いディレクトリのものを使います。名前が `.cocoon` のディレクトリは探索で飛ばすため、`.cocoon/` の中から実行してもその親から実行したときと同じファイルが見つかります。`cocoon gen --workspace <path>` で探索を上書きできます。
 
 `<dir>/.cocoon/` に置いた設定ファイルは `<dir>` に置いたものとまったく同じに動きます。プロジェクトルートは `<dir>` です（`.devcontainer/` と `.code-workspace` の書き出し先、マウントする範囲、Compose のプロジェクト名の元、ファイル内の相対パスの起点）。プロジェクトのプラグインは `<dir>/.cocoon/plugins/` に置きます。`cocoon.lock` だけは設定ファイルの隣（`<dir>/.cocoon/cocoon.lock`）です。`<dir>` の直下と `.cocoon/` の両方に設定ファイルがあると、探索は両方の path を示して止まります。片方を消すか移してください（または `--workspace` で指定します）。
 
-探索が通るどのディレクトリでも、これらの置き場は、何も無いか、あなたのユーザーが読める通常のファイルでなければなりません。どれかにディレクトリ・壊れたシンボリックリンク・輪になったシンボリックリンク・名前付きパイプ・あなたのユーザーが読めないファイルがあると、ほかの置き場に正しい設定ファイルがあっても、設定ファイルを探すコマンドは止まります。`--workspace` を付けない `cocoon gen`・`cocoon gen workspace`・`cocoon lock` と、`cocoon plugin` のコマンド（`cocoon plugin scaffold` は `--plugins-dir` を付けないとき）です。その置き場と直し方を言い、終了コード 1 で終わります。`cocoon init` はプロジェクトの 4 つの置き場だけ（今のディレクトリ。`.cocoon` の中で実行したときはその親）を見て、同じように止まります。
+探索が通るどのディレクトリでも、これらの置き場は、何も無いか、あなたのユーザーが読める通常のファイルでなければなりません。どれかにディレクトリ・壊れたシンボリックリンク・輪になったシンボリックリンク・名前付きパイプ・あなたのユーザーが読めないファイルがあると、ほかの置き場に正しい設定ファイルがあっても、設定ファイルを探すコマンドは止まります。`--workspace` を付けない `cocoon gen`・`cocoon gen workspace`・`cocoon lock` と、`cocoon plugin` のコマンド（`cocoon plugin scaffold` は `--plugins-dir` を付けないとき）です。その置き場と直し方を言い、終了コード 1 で終わります。`cocoon init` はプロジェクトの 2 つの置き場だけ（今のディレクトリ。`.cocoon` の中で実行したときはその親）を見て、同じように止まります。
 
 ## 設定を検査するコマンド
 
@@ -41,7 +39,7 @@
 | セクション | 必須? | 役割 |
 |---|---|---|
 | `[workspace]` | optional | 生成全体の挙動 (マウント範囲、コンテナ内 workdir 親、Dev Container 出力切替) |
-| `[container]` | **required** | イメージの素性 (サービス名、ユーザー名、OS / バージョン) |
+| `[container]` | **required** | イメージの素性 (サービス名、ユーザー名、イメージ / バージョン) |
 | `[container.resources]` | optional | Compose のリソース上限 |
 | `[container.shell]` | optional | ログインシェル + シェル別 rc 注入 |
 | `[container.env]` | optional | イメージの環境変数（Dockerfile の `ENV`） |
@@ -55,6 +53,7 @@
 | `[plugins]` | **required** | 有効化するプラグイン（バージョンは `enable` 内にインライン pin） |
 | `[plugins.methods]` | optional | プラグインごとの install method 選択 |
 | `[plugins.options]` | optional | プラグインごとのサブコンポーネント版つまみ |
+| `[lockfile]` | optional | lock ファイルの設定（名前、公開からの最短日数） |
 | `[apt]` | optional | 追加 apt パッケージ |
 | `[apt.mirror]` | optional | 地域 apt ミラー |
 | `[apt.proxy]` | optional | apt-get の HTTP/HTTPS プロキシ |
@@ -69,6 +68,7 @@
 | `[dockerfile]` | optional | Dockerfile への独自フラグメント注入 |
 | `[services.<name>]` | optional | サイドカーサービス |
 | `[devcontainer.*]` | optional | `devcontainer.json` への pass-through |
+| `[code_workspace]` | optional | `cocoon gen workspace` が書く `.code-workspace` ファイル |
 
 ---
 
@@ -446,13 +446,6 @@ enable = [
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
 `"aws-cli=2.34.48"`）。
 
-> **移行メモ。** 旧 `[plugins.versions]` セクションは **削除** されました。残っている
-> 設定ファイルはロード時に拒否され、pin を `enable` 配列へ移すヒントが出ます。
-> `go = { pin = "1.23.4" }` のようなインラインテーブル pin を enable 配列要素
-> `"go=1.23.4"` にし、追加キー（例: android-sdk の `api_level`）は `[plugins.options]`
-> へ、per-arch checksum は `cocoon.lock`（`cocoon lock` が生成）へ移したうえで、
-> `[plugins.versions]` セクションを削除してください。
-
 checksum は設定ファイルには **書きません**。per-arch SHA256 checksum は
 `cocoon lock` が `cocoon.lock` ファイルに記録し、同時に版を書かない要素を具体的な
 バージョンへ解決します。checksum が未記録のときも、ほとんどの install スクリプトは上流が
@@ -498,8 +491,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0" }
 各キーは `[plugins].enable` にあるプラグイン id（無いキーがあると `cocoon gen` と
 `cocoon lock` は止まります）、各値はインラインテーブル。プラグインが
 `[install.extra_versions]` で宣言したキーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に
-黙ってフォールバックせず `cocoon gen` と `cocoon lock` が止まります。予約キー `version` と `pin`
-はここでは **拒否** されます（主バージョンは `enable` 配列に属する）。
+黙ってフォールバックせず `cocoon gen` と `cocoon lock` が止まります。
 
 プラグインが **list** として宣言したつまみは、単一の値ではなく文字列の配列を
 取ります。android-sdk の `extra_packages` は、既定の platform-tools / platform /

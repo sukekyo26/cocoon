@@ -26,7 +26,7 @@
 
 ## `cocoon init`
 
-カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここの `cocoon.toml` か、`.cocoon/` の `cocoon.toml`・`workspace.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
+カレントディレクトリに設定ファイルを生成。プロジェクトに設定ファイルが既にある（ここか `.cocoon/` の `cocoon.toml`）ときは断り、`--force` ならそのファイルをその場で書き直す。ここと `.cocoon/` の両方にあるときは止まる。`.cocoon` という名前のディレクトリで実行すると、プロジェクトルートはその親で、設定のほかに書くファイル（イメージの補正の skel のファイル、`.devcontainer/.env.local`）もプロジェクトルートの下に書く。
 
 答えを決めるフラグを渡すと、その問いは出ない。`--yes` はすべての問いを飛ばす。`--yes` が無いとき、`--sudo password` はパスワードを尋ねる。
 
@@ -55,7 +55,7 @@
 | `--plugin-methods <id>=<method>,...` | string | カンマ区切りの `<id>=<method>` でインストール方式を選び、`[plugins.methods]` に書く。各 `<id>` は `--plugins` にも含まれ、`<method>` はそのプラグインが `[install.methods]` に宣言したものであること。 |
 | `--alias-bundles <ids>` | string | カンマ区切りエイリアスバンドル ID (例: `git,ls`)。 |
 | `--ports <values>` | string | カンマ区切りの docker-compose short-form ポートマッピング (例: `3000:3000,5432:5432`)。`[ports].forward` で扱う全形式を受理: コンテナ単独 `3000`、範囲 `3000-3005:3000-3005`、IPv4/IPv6 バインド `127.0.0.1:8001:8001` / `[::1]:80:80`、プロトコル `6060:6060/udp`。空 / 未指定の場合はアクティブな `[ports]` ブロックを書かない（コメント雛形のみ残り、後から有効化できる）。 |
-| `--force` | bool | 既存の設定ファイル（`cocoon.toml` か `.cocoon/cocoon.toml`・`.cocoon/workspace.toml`）をその場で上書きし、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）も上書き。 |
+| `--force` | bool | 既存の設定ファイル（`cocoon.toml` か `.cocoon/cocoon.toml`）をその場で上書きし、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）も上書き。 |
 
 ### 対話フロー
 
@@ -396,7 +396,7 @@ $ cocoon plugin pin go 1.23.4 --write
 - pin は `[version].version_capable = true` のプラグインでのみ意味を持つ。それ以外のプラグインでは、その要素で `cocoon gen` と `cocoon lock` が止まる。
 - checksum はここでは pin しない。checksum は `cocoon lock` が `cocoon.lock` に記録する。それまでは install スクリプトの fallback が上流のリリース公開 checksum とダウンロードを照合する。
 - `--write` は cwd から設定ファイルを発見できる必要がある。`--write` 無しなら設定ファイルは要らない。id を確かめるためにプラグインの層を読み、設定ファイルが見つかればプロジェクトの層（`.cocoon/plugins`）も読む。設定ファイルはほかのコマンドと同じく探すので、途中の設定の置き場が誤っていると（[探索順序](configuration.ja.md#探索順序)）、プロジェクトの外でも止まる。
-- `--write` は設定ファイルを `cocoon gen` と同じく読む。gen が読めないとき (TOML として読めない、未知のテーブルやキー、型の誤った値、`[plugins.versions]` や最上位の `[shell]` のような廃止したセクション) は、gen と同じ誤りで止まり、ファイルは変えない。`[plugins.versions]` なら、まず各 pin を `[plugins].enable` 配列へ移し — `go = { pin = "1.23.4" }` のようなインラインテーブル pin を要素 `"go=1.23.4"` にしてセクションを消す — 再実行する。gen の後の検査だけが断る値 (空の `username`、`enable` の版の範囲指定) では `--write` は止まらない。
+- `--write` は設定ファイルを `cocoon gen` と同じく読む。gen が読めないとき (TOML として読めない、未知のテーブルやキー、型の誤った値) は、gen と同じ誤りで止まり、ファイルは変えない。gen の後の検査だけが断る値 (空の `username`、`enable` の版の範囲指定) では `--write` は止まらない。
 - `--write` が書き換えるのは、`[plugins]` と `[plugins.methods]` をそれぞれ見出しの表で書いたとき (`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行 1 つの `<id> = "<method>"`) だけ。ほかの書き方 (インラインの表、`plugins.enable = …` のようなドット付きのキー) のときと、`enable` に同じ id が 2 回あるときは、どのキーを何行目でどの形に書き直せばよいかを言って usage error で止まり、ファイルは変えない。
 - 設定ファイルがシンボリックリンクなら、`--write` はリンク先のファイルを書き換え、リンクは残す。リンク先のディレクトリに書けなければ止まり、何も変えない。
 
