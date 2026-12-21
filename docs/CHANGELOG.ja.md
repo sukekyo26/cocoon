@@ -100,9 +100,7 @@ cocoon の主要な変更を記録します。フォーマットは
   `lstat … not a directory` の誤りで、項の途中のディレクトリにあなたのユーザーが書き込めない・
   中に入れないと（`.config/gh/hosts.yml` に対して root の持ち物の `~/.config`）生の `mkdir`・
   `open`・`lstat … permission denied` の誤りで止まっていたのを修正。`.devcontainer/` を書く前に
-  止まり、`home_files.files.0` のように項を挙げる。ディレクトリとディレクトリでない物では
-  何も書かず、権限のときは `~/.cocoon/certs` と前の項のために作った空のファイルは作った後の
-  ことがある。ディレクトリなら、項は 1 つのファイルで、ディレクトリの共有には `[[mounts]]` を
+  止まり、`home_files.files.0` のように項を挙げる。何も書かない。ディレクトリなら、項は 1 つのファイルで、ディレクトリの共有には `[[mounts]]` を
   使うことと、Docker が作った空のディレクトリのときだけ `rmdir` で消すことを言う。途中の物
   なら、それを挙げ、何なのか（ファイル・壊れたシンボリックリンク・輪になったシンボリックリンク・
   ファイルを通るシンボリックリンク）と直し方を言うか、項を直すよう言う。書き込めない・入れない
@@ -179,6 +177,24 @@ cocoon の主要な変更を記録します。フォーマットは
   `~/.local`・`~/.cocoon`・ほかの項の source が置くディレクトリのときのファイルの source
   でも止まる。イメージの build が止まるため。`~/.local`・`~/.cocoon` のディレクトリと、rc
   ファイルや `/etc/skel` が置くファイルの場所のファイルは今までどおり通る。
+- `.devcontainer`・`--output` のディレクトリ・ホームディレクトリ・古い install スクリプトを
+  消す `.devcontainer/plugins` のディレクトリにあなたのユーザーが書けないとき、
+  `.devcontainer/plugins` を読めないとき、`.devcontainer/.gitignore` を読めないかファイルを
+  通るシンボリックリンクのとき、`cocoon gen` が `~/.cocoon/certs`・`[home_files]` のファイル・
+  `.devcontainer/` の一部を書いてから止まっていたのを修正。何かを書く前に確かめ、何も書かずに
+  止まる。`.devcontainer/.gitignore` や `cocoon init` が書く `.cocoon/skel` のファイルが名前
+  付きパイプのときも、`cocoon gen`・`cocoon init` は待ち続けずに止まる。password sudo を
+  選んだ `cocoon init` は、`.devcontainer/.env.local` がファイルを通るシンボリックリンクの
+  とき、「already exists」と言って進まずに、それを挙げて止まる。`--output` のパスそのものが
+  誤りのときは、消せと言わず、`--output` に別のパスを渡すよう言う。
+- password sudo で、イメージの build が sudo のパスワードを読む `.devcontainer/.env.local` が、
+  ディレクトリ・名前付きパイプ・輪になったシンボリックリンク・壊れたシンボリックリンク・
+  ファイルを通るシンボリックリンク・あなたのユーザーが読めないファイルのとき、`cocoon gen` が
+  何も言わないか、無いか空だと言っていたのを修正。build がそれを使えないことを、パスと直し方
+  とともに警告で言う。終了コードは 0 のまま。
+- `cocoon init`・`cocoon lock` が `cocoon.toml`・`.cocoon/skel` のファイル・`cocoon.lock` を
+  書けないとき、生の誤り（`write …/cocoon.toml: open …: permission denied`）で、またはどの
+  ファイルかを言わずに止まっていたのを修正。どのファイルか、どう直すかを言う。
 
 ## [0.21.1] - 2026-12-18
 
