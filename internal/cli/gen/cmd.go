@@ -365,16 +365,20 @@ func applyLock(ctx *generate.WorkspaceContext, locked bool, log *logx.Logger, ca
 			return err //nolint:wrapcheck // CheckLock attaches ErrOutOfDate
 		}
 	}
-	unlocked := ctx.UnlockedLatestPlugins()
-	if len(unlocked) == 0 {
-		return nil
-	}
+	lockable, sourceless := ctx.UnlockedLatestPlugins()
 	lockName := ctx.WS.Lockfile.NameOrDefault()
 	if locked {
-		return clihelpers.FailureErr("err_gen_locked_unresolved", lockName, strings.Join(unlocked, ", "))
+		// CheckLock above has stopped on any lockable one: it needs a lock entry.
+		if len(sourceless) == 0 {
+			return nil
+		}
+		return clihelpers.FailureErr("err_gen_locked_unresolved", lockName, strings.Join(sourceless, ", "))
 	}
-	for _, id := range unlocked {
+	for _, id := range lockable {
 		log.Warn(cat.Msg("gen_unlocked_latest_warning", id, lockName))
+	}
+	for _, id := range sourceless {
+		log.Warn(cat.Msg("gen_sourceless_latest_warning", id, lockName, id))
 	}
 	return nil
 }

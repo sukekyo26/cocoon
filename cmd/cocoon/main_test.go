@@ -418,7 +418,7 @@ func TestRunExitCodesSplitOutOfDateFromFailure(t *testing.T) {
 		{"gen_drift", fmt.Sprintf(exitTestConfig, `"go=1.23.5"`), exitTestGoLock, []string{"gen"}, 3, `but the config file asks "=1.23.5"`},
 		{"gen_check_drift", fmt.Sprintf(exitTestConfig, `"go=1.23.5"`), exitTestGoLock, []string{"gen", "--check"}, 3, `but the config file asks "=1.23.5"`},
 		{"gen_in_sync", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), exitTestGoLock, []string{"lock", "--check"}, 0, ""},
-		{"gen_locked_sourceless_unpinned", fmt.Sprintf(exitTestConfig, `"aws-cli"`), "", []string{"gen", "--locked"}, 1, "have no cocoon.lock entry: aws-cli"},
+		{"gen_locked_sourceless_unpinned", fmt.Sprintf(exitTestConfig, `"aws-cli"`), "", []string{"gen", "--locked"}, 1, "determined automatically: aws-cli; set a version in [plugins].enable"},
 		{"gen_malformed_lock", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "garbage = [\n", []string{"gen"}, 1, "is malformed"},
 		{"gen_newer_lock", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "lock_version = 99\n", []string{"gen"}, 1, "written by a newer cocoon"},
 		{"lock_newer_lock", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "lock_version = 99\n", []string{"lock"}, 1, "written by a newer cocoon"},
