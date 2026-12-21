@@ -196,14 +196,17 @@ docker_socket = true
 
 ### `[container.resources]`
 
-Compose のリソース上限。未設定なら Docker のデフォルト (無制限) を継承。
+サービスに付ける Compose のリソース上限。書かないキーと、空（`""`）の文字列のキーは表の既定になります。`cpus` と `memory` は書かなければ compose に書かず、Docker は制限しません。書く値は 0 より大きくします。ただし `pids_limit` の `-1` と `stop_grace_period` の 0 は書けます。
 
-| フィールド | 型 | 例 |
-|---|---|---|
-| `shm_size` | string | `"2gb"` |
-| `pids_limit` | int | `2048` |
-| `cpus` | float | `2.0` |
-| `memory` | string | `"4gb"` |
+| フィールド | 型 | デフォルト | 備考 |
+|---|---|---|---|
+| `shm_size` | string | `"1gb"` | Compose が読めるサイズ。バイト数の整数か、数に単位 `b`・`k`・`m`・`g`・`t`・`p` を付ける（例: `"2gb"`、`"512m"`）。 |
+| `pids_limit` | int | `4096` | `-1` で制限なし。 |
+| `stop_grace_period` | string | `"30s"` | 期間。単位は `h`・`m`・`s`・`ms`・`us`・`ns` だけで、`d`・`w` は使えない（例: `"1m30s"`）。`"0s"` は待たずにコンテナを止める。 |
+| `cpus` | float | 書かない（制限なし） | `0.00001`（これより小さいと Docker が制限を付けない）から `3.4e38` まで（例: `2.0`、`0.5`）。 |
+| `memory` | string | 書かない（制限なし） | `shm_size` と同じサイズ。`mem_limit` として書く。 |
+| `nofile_soft` | int | `65536` | `nofile_hard` 以下。 |
+| `nofile_hard` | int | `1048576` | |
 
 ### `[container.shell]`
 

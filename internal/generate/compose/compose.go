@@ -42,16 +42,6 @@ const imageSyncPath = "/home/${USERNAME}/.image-sync"
 // dockerSocketPath is where [container].docker_socket mounts the host socket.
 const dockerSocketPath = "/var/run/docker.sock"
 
-// Defaults applied to [container.resources] when the config file omits a
-// field.
-const (
-	defaultStopGracePeriod = "30s"
-	defaultShmSize         = "1gb"
-	defaultPidsLimit       = 4096
-	defaultNofileSoft      = 65536
-	defaultNofileHard      = 1048576
-)
-
 // Options carries the inputs required by Generate beyond the WorkspaceContext
 // (specifically the loaded plugin metadata used to derive named volumes).
 type Options struct {
@@ -404,53 +394,23 @@ func runtimeOptionPairs(ctx *generate.WorkspaceContext) []yamlx.Pair {
 }
 
 func applyResources(ctx *generate.WorkspaceContext) []yamlx.Pair {
-	r := ctx.Resources()
-	stopGrace := defaultStopGracePeriod
-	shmSize := defaultShmSize
-	pidsLimit := defaultPidsLimit
-	nofileSoft := defaultNofileSoft
-	nofileHard := defaultNofileHard
-	var cpus *float64
-	var memory string
-	if r != nil {
-		if r.StopGracePeriod != nil {
-			stopGrace = *r.StopGracePeriod
-		}
-		if r.ShmSize != nil {
-			shmSize = *r.ShmSize
-		}
-		if r.PidsLimit != nil {
-			pidsLimit = *r.PidsLimit
-		}
-		if r.NofileSoft != nil {
-			nofileSoft = *r.NofileSoft
-		}
-		if r.NofileHard != nil {
-			nofileHard = *r.NofileHard
-		}
-		if r.CPUs != nil {
-			cpus = r.CPUs
-		}
-		if r.Memory != nil {
-			memory = *r.Memory
-		}
-	}
+	l := ctx.Resources().Effective()
 	pairs := []yamlx.Pair{
-		{Key: "stop_grace_period", Value: yamlx.Quoted(stopGrace)},
-		{Key: "shm_size", Value: yamlx.Quoted(shmSize)},
-		{Key: "pids_limit", Value: yamlx.Int(pidsLimit)},
+		{Key: "stop_grace_period", Value: yamlx.Quoted(l.StopGracePeriod)},
+		{Key: "shm_size", Value: yamlx.Quoted(l.ShmSize)},
+		{Key: "pids_limit", Value: yamlx.Int(l.PidsLimit)},
 		{Key: "ulimits", Value: yamlx.Map(
 			yamlx.Pair{Key: "nofile", Value: yamlx.Map(
-				yamlx.Pair{Key: "soft", Value: yamlx.Int(nofileSoft)},
-				yamlx.Pair{Key: "hard", Value: yamlx.Int(nofileHard)},
+				yamlx.Pair{Key: "soft", Value: yamlx.Int(l.NofileSoft)},
+				yamlx.Pair{Key: "hard", Value: yamlx.Int(l.NofileHard)},
 			)},
 		)},
 	}
-	if cpus != nil {
-		pairs = append(pairs, yamlx.Pair{Key: "cpus", Value: floatNode(*cpus)})
+	if l.CPUs != nil {
+		pairs = append(pairs, yamlx.Pair{Key: "cpus", Value: floatNode(*l.CPUs)})
 	}
-	if memory != "" {
-		pairs = append(pairs, yamlx.Pair{Key: "mem_limit", Value: yamlx.Quoted(memory)})
+	if l.Memory != "" {
+		pairs = append(pairs, yamlx.Pair{Key: "mem_limit", Value: yamlx.Quoted(l.Memory)})
 	}
 	return pairs
 }

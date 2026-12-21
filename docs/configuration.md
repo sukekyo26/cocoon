@@ -196,14 +196,17 @@ docker_socket = true
 
 ### `[container.resources]`
 
-Compose resource limits. Omit any field to inherit Docker defaults (unlimited).
+Compose resource limits for the service. A field left out, or a string field left empty (`""`), takes the default in the table; `cpus` and `memory` left out are not written, so Docker does not limit them. A value you write must be above 0, except `-1` for `pids_limit` and 0 for `stop_grace_period`.
 
-| Field | Type | Example |
-|---|---|---|
-| `shm_size` | string | `"2gb"` |
-| `pids_limit` | int | `2048` |
-| `cpus` | float | `2.0` |
-| `memory` | string | `"4gb"` |
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `shm_size` | string | `"1gb"` | A size Compose reads: a whole number of bytes, or a number with a unit `b`, `k`, `m`, `g`, `t` or `p`, such as `"2gb"` or `"512m"`. |
+| `pids_limit` | int | `4096` | `-1` for no limit. |
+| `stop_grace_period` | string | `"30s"` | A duration with only the units `h`, `m`, `s`, `ms`, `us` or `ns` (not `d` or `w`), such as `"1m30s"`; `"0s"` stops the container without waiting. |
+| `cpus` | float | not set (no limit) | From `0.00001` (Docker sets no limit below it) to `3.4e38`, such as `2.0` or `0.5`. |
+| `memory` | string | not set (no limit) | A size, as `shm_size`. Written as `mem_limit`. |
+| `nofile_soft` | int | `65536` | At most `nofile_hard`. |
+| `nofile_hard` | int | `1048576` | |
 
 ### `[container.shell]`
 

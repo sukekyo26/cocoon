@@ -13,8 +13,8 @@ func init() {
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesEN_initTemplates = map[string]string{
 	// [container.*] extras (rendered immediately after [container]).
-	"init_toml_template_container_resources": "# [container.resources] — override compose resource defaults (Docker uses unset = unlimited).\n" +
-		"#   Tune shm_size, pids_limit, cpus, memory.\n" +
+	"init_toml_template_container_resources": "# [container.resources] — compose resource limits. Left out, cocoon writes its defaults for\n" +
+		"#   shm_size, pids_limit, stop_grace_period and nofile_soft/hard; cpus and memory stay unlimited.\n" +
 		"# [container.resources]\n" +
 		"# shm_size = \"2gb\"\n" +
 		"# pids_limit = 2048",
@@ -194,8 +194,8 @@ var messagesEN_initTemplates = map[string]string{
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesJA_initTemplates = map[string]string{
 	// [container.*] extras
-	"init_toml_template_container_resources": "# [container.resources] — Compose のリソース上限を上書き (未設定 = 無制限)。\n" +
-		"#   shm_size / pids_limit / cpus / memory を指定。\n" +
+	"init_toml_template_container_resources": "# [container.resources] — Compose のリソース上限。書かないと shm_size・pids_limit・\n" +
+		"#   stop_grace_period・nofile_soft/hard は cocoon の既定、cpus・memory は無制限。\n" +
 		"# [container.resources]\n" +
 		"# shm_size = \"2gb\"\n" +
 		"# pids_limit = 2048",

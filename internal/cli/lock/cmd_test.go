@@ -251,6 +251,20 @@ func TestLock_ConfigFlagNotAConfigFile(t *testing.T) {
 	}
 }
 
+// TestLock_ResourcesRefusesBrokenValue pins that lock and lock --check stop on
+// a [container.resources] value, at the field written.
+func TestLock_ResourcesRefusesBrokenValue(t *testing.T) {
+	for _, args := range [][]string{nil, {"--check"}} {
+		t.Run(strings.Join(append([]string{"lock"}, args...), " "), func(t *testing.T) {
+			t.Setenv("COCOON_LANG", "en")
+			seedProjectExtra(t, "", "\n[container.resources]\nnofile_hard = 1\n", nil)
+			_, err := runLockCmd(t, args...)
+			require.ErrorIs(t, err, clihelpers.ErrFailure)
+			require.Contains(t, err.Error(), "container.resources.nofile_hard: nofile_soft 65536 is above nofile_hard 1")
+		})
+	}
+}
+
 // TestLock_DevcontainerSettingsWithDevcontainerFalse pins that lock and
 // lock --check stop on [devcontainer] settings with devcontainer = false.
 func TestLock_DevcontainerSettingsWithDevcontainerFalse(t *testing.T) {
