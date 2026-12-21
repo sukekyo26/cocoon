@@ -182,10 +182,10 @@ After generation, start the container yourself:
   ./.devcontainer/manage.sh up
 
 …or open the project in VS Code and pick "Reopen in Container".`,
-	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
-	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin without a pinned version has no lock-file entry (reproducible CI)`,
-	"flag_gen_check_usage":     "write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)",
+	"flag_gen_config_usage": "path to the config file (default: discovered from cwd)",
+	"flag_gen_output_usage": "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
+	"flag_gen_locked_usage": `also fail when the lock file is missing or a plugin without a pinned version has no lock-file entry (reproducible CI)`,
+	"flag_gen_check_usage":  "write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)",
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -205,10 +205,10 @@ network call unless --upgrade is passed.
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
-	"flag_lock_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_lock_check_usage":     "verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)",
-	"flag_lock_upgrade_usage":   `re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)`,
-	"flag_lock_download_usage":  "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
+	"flag_lock_config_usage":   "path to the config file (default: discovered from cwd)",
+	"flag_lock_check_usage":    "verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)",
+	"flag_lock_upgrade_usage":  `re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)`,
+	"flag_lock_download_usage": "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
 	"cmd_gen_workspace_short": "Generate <name>.code-workspace at the project root from your config file",
@@ -231,8 +231,8 @@ Examples:
   cocoon gen workspace
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
-	"flag_gen_workspace_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_workspace_output_usage":    "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
+	"flag_gen_workspace_config_usage": "path to the config file (default: discovered from cwd)",
+	"flag_gen_workspace_output_usage": "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_workspace_name_usage": "output file basename without extension " +
 		"(default: [code_workspace].name or project directory basename)",
 	"flag_gen_workspace_folder_usage": `extra folder, appended after [code_workspace].folders; ` +
@@ -518,10 +518,10 @@ cocoon lock を走らせてから gen し直してください。
   ./.devcontainer/manage.sh up
 
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
-	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
-	"flag_gen_locked_usage":    `lock ファイルが無いときや、版を固定していないプラグインに lock ファイルの記録が無いときにも失敗（再現性 CI 用）`,
-	"flag_gen_check_usage":     "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）",
+	"flag_gen_config_usage": "設定ファイルのパス（既定: cwd から探索）",
+	"flag_gen_output_usage": "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
+	"flag_gen_locked_usage": `lock ファイルが無いときや、版を固定していないプラグインに lock ファイルの記録が無いときにも失敗（再現性 CI 用）`,
+	"flag_gen_check_usage":  "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）",
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",
@@ -539,10 +539,10 @@ exact バージョンへの pin が必要です。再実行はべき等で、既
 --download を付けない限り、プラグインのファイルは落としません。付けないと、その版の
 SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。
 付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
-	"flag_lock_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_lock_check_usage":     "解決せずに lock ファイルが設定ファイルと一致するか検証（ドリフト時は非ゼロ終了・CI 用）",
-	"flag_lock_upgrade_usage":   `既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）`,
-	"flag_lock_download_usage":  "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
+	"flag_lock_config_usage":   "設定ファイルのパス（既定: cwd から探索）",
+	"flag_lock_check_usage":    "解決せずに lock ファイルが設定ファイルと一致するか検証（ドリフト時は非ゼロ終了・CI 用）",
+	"flag_lock_upgrade_usage":  `既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）`,
+	"flag_lock_download_usage": "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace
 	"cmd_gen_workspace_short": "設定ファイルから <name>.code-workspace をプロジェクトルートに生成",
@@ -565,8 +565,8 @@ folders[].path は "~" 展開され、.code-workspace の書き出し先ディ�
   cocoon gen workspace
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
-	"flag_gen_workspace_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_workspace_output_usage":    "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
+	"flag_gen_workspace_config_usage": "設定ファイルのパス（既定: cwd から探索）",
+	"flag_gen_workspace_output_usage": "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_workspace_name_usage": "出力ファイルの basename（拡張子なし）" +
 		"（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）",
 	"flag_gen_workspace_folder_usage": `[code_workspace].folders の後ろに追加するフォルダ。` +

@@ -218,10 +218,10 @@ func TestLock_CheckPassesWithNoVersionCapablePlugins(t *testing.T) {
 	require.Contains(t, out, "nothing to lock")
 }
 
-// TestLock_WorkspaceFlagNotAConfigFile pins that lock, like gen, takes a
-// --workspace value that is a directory or a named pipe as a usage error
-// naming --workspace, without waiting on the pipe.
-func TestLock_WorkspaceFlagNotAConfigFile(t *testing.T) {
+// TestLock_ConfigFlagNotAConfigFile pins that lock, like gen, takes a
+// --config value that is a directory or a named pipe as a usage error
+// naming --config, without waiting on the pipe.
+func TestLock_ConfigFlagNotAConfigFile(t *testing.T) {
 	for _, shape := range []string{"directory", "named pipe"} {
 		t.Run(shape, func(t *testing.T) {
 			work := t.TempDir()
@@ -236,13 +236,13 @@ func TestLock_WorkspaceFlagNotAConfigFile(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() {
-				_, err := runLockCmd(t, "--workspace", p)
+				_, err := runLockCmd(t, "--config", p)
 				done <- err
 			}()
 			select {
 			case err := <-done:
 				require.ErrorIs(t, err, clihelpers.ErrUsage)
-				require.Contains(t, err.Error(), "--workspace")
+				require.Contains(t, err.Error(), "--config")
 				require.Contains(t, err.Error(), p)
 			case <-time.After(10 * time.Second):
 				t.Fatal("lock did not return: it waits on the named pipe")

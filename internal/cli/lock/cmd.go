@@ -29,10 +29,10 @@ var defaultFetcher resolve.Fetcher = resolve.HTTPFetcher{Client: nil, StallTimeo
 func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	cat := i18n.New(i18n.Detect())
 	var (
-		workspaceFlag string
-		check         bool
-		upgrade       bool
-		download      bool
+		configFlag string
+		check      bool
+		upgrade    bool
+		download   bool
 	)
 	cmd := &cobra.Command{
 		Use:           "lock",
@@ -43,12 +43,12 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		SilenceErrors: true,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return runLock(c.Context(), stdout, stderr, lockOptions{
-				workspaceFlag: workspaceFlag, check: check, upgrade: upgrade, download: download,
+				configFlag: configFlag, check: check, upgrade: upgrade, download: download,
 				minReleaseAge: 0, // set from the config file
 			})
 		},
 	}
-	cmd.Flags().StringVar(&workspaceFlag, "workspace", "", cat.Msg("flag_lock_workspace_usage"))
+	cmd.Flags().StringVar(&configFlag, "config", "", cat.Msg("flag_lock_config_usage"))
 	cmd.Flags().BoolVar(&check, "check", false, cat.Msg("flag_lock_check_usage"))
 	cmd.Flags().BoolVar(&upgrade, "upgrade", false, cat.Msg("flag_lock_upgrade_usage"))
 	cmd.Flags().BoolVar(&download, "download", false, cat.Msg("flag_lock_download_usage"))
@@ -56,7 +56,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 }
 
 type lockOptions struct {
-	workspaceFlag string
+	configFlag    string
 	check         bool
 	upgrade       bool
 	download      bool
@@ -67,9 +67,9 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if opts.check && opts.download {
 		return clihelpers.UsageErr("err_lockcmd_check_download")
 	}
-	wsPath, err := generatecli.ResolveWorkspace(opts.workspaceFlag)
+	wsPath, err := generatecli.ResolveConfig(opts.configFlag)
 	if err != nil {
-		return err //nolint:wrapcheck // ResolveWorkspace attaches the error class
+		return err //nolint:wrapcheck // ResolveConfig attaches the error class
 	}
 	wctx, err := generatecli.LoadWorkspaceContext(wsPath)
 	if err != nil {
