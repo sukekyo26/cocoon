@@ -212,7 +212,7 @@ func TestLock_RespectsCustomLockFileName(t *testing.T) {
 // plugins, so it stays usable as a generic CI gate.
 func TestLock_CheckPassesWithNoVersionCapablePlugins(t *testing.T) {
 	t.Setenv("COCOON_LANG", "en") // pin locale so the English assertion is deterministic
-	seedProject(t, "", nil)          // no plugins enabled → nothing to lock
+	seedProject(t, "", nil)       // no plugins enabled → nothing to lock
 	out, err := runLockCmd(t, "--check")
 	require.NoError(t, err, "out=%s", out)
 	require.Contains(t, out, "nothing to lock")
