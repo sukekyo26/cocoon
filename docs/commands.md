@@ -28,7 +28,7 @@ Reference for every command exposed by the `cocoon` binary.
 
 Generate `cocoon.toml` in the current directory. An existing config file of the project (`cocoon.toml` here or in `.cocoon/`) is refused unless `--force`, which rewrites that file in place; with config files both here and in `.cocoon/`, init stops. Run in a directory named `.cocoon`, the project root is its parent, and files init writes besides the config (the image path fix's skel file, `.devcontainer/.env.local`) go under the project root.
 
-A flag that sets an answer skips the prompt for it, and `--yes` skips them all. A bool flag says no with `=false` (`--devcontainer=false`); with a space, `false` is an extra argument and `cocoon init` stops. Without `--yes`, `--sudo password` still asks for the password.
+A flag that sets an answer skips the prompt for it, and `--yes` skips them all. A bool flag says no with `=false` (`--devcontainer=false`); with a space, `false` is an extra argument and `cocoon init` stops. Without `--yes`, `--sudo password` still asks for the password. With a question left to ask and no terminal to read the answer from (in CI, or with `TERM=dumb` and an input that is not a terminal), `cocoon init` asks nothing and stops with exit code 2: pass `--yes` with `--service-name` and `--username`.
 
 ### Flags
 
@@ -433,7 +433,7 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `--version-capable` | Generate `$PIN` / `$CHECKSUM_*` boilerplate. |
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`. |
 | `--with-install-user` | Also generate `install_user.sh` (runs as the unprivileged user after `install.<category>.sh`). |
-| `--non-interactive` | Skip prompts; require all fields above. |
+| `--non-interactive` | Skip prompts; require all fields above. With a question left to ask and no terminal to read the answer from, scaffold stops (exit code 2) unless this is given. |
 | `--force` | When `<plugins-dir>/<id>/` already exists, write the scaffold's files over the ones of the same name. Other files in the directory stay, including the install script of another template. A file at `<plugins-dir>/<id>` stops the scaffold even with `--force`: remove it first. |
 
 **Gotchas:**
@@ -504,6 +504,6 @@ cocoon completion powershell | Out-String | Invoke-Expression
 |---|---|
 | `0` | Success |
 | `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write. Also a lock file cocoon cannot read: malformed (run `cocoon lock` to write it again) or written by a newer cocoon (upgrade cocoon) |
-| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, or a `--config` value that is not a regular file your user can read (a pipe is not) |
+| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, a `--config` value that is not a regular file your user can read (a pipe is not), or a prompt of `cocoon init` or `cocoon plugin scaffold` with no terminal to read the answer from |
 | `3` | Out of date (`ErrOutOfDate`-wrapped): cocoon read the config file and the lock file, and what it checked does not match. `cocoon gen --check` finds files that differ (run `cocoon gen`), the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`), or `cocoon self-update --check-only` finds a newer release. The command it names does not promise to pass: `cocoon gen` can still stop on what `--check` does not look at (see [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci)) |
 | `130` | A prompt of `cocoon init` or `cocoon plugin scaffold` was canceled (Ctrl-C) |
