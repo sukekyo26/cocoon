@@ -323,19 +323,23 @@ func TestLockDrift_InSyncLockBakesLockedVersion(t *testing.T) {
 	}
 }
 
-// TestLockDrift_GenPrintsLoaderNoticesBeforeStopping pins that gen, like
-// lock --check, prints the loader's notices (a plugin overridden by the project
-// layer explains why the lock no longer matches) before it stops, and that a
-// project plugin no lower layer has (demo, nosrc, ...) is not called an override.
+// TestLockDrift_GenPrintsLoaderNoticesBeforeStopping pins that gen and
+// gen --check, like lock --check, print the loader's notices (a plugin
+// overridden by the project layer explains why the lock no longer matches)
+// before they stop, and that neither they nor lock call a plugin an override
+// when no lower layer has its id (nosrc, demo2, ...) or the config file does not
+// enable it (demo, over a user-layer demo).
 //
 //nolint:paralleltest // t.Setenv/t.Chdir.
 func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
 	proj := seedDriftProject(t, `"novc"`, "")
-	writeDriftFile(t, filepath.Join(proj, "home", ".cocoon", "plugins", "novc", "plugin.toml"), driftNotVersionCapableTOML)
+	home := filepath.Join(proj, "home", ".cocoon", "plugins")
+	writeDriftFile(t, filepath.Join(home, "novc", "plugin.toml"), driftNotVersionCapableTOML)
+	writeDriftFile(t, filepath.Join(home, "demo", "plugin.toml"), driftSourcedTOML)
 	if err := lockfile.Save(filepath.Join(proj, "cocoon.lock"), driftLock(driftEntry("novc", "=1.0.0", "1.0.0"))); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"gen"}, {"lock", "--check"}} {
+	for _, args := range [][]string{{"gen"}, {"gen", "--check"}, {"lock", "--check"}} {
 		var stdout, stderr bytes.Buffer
 		err := cli.New("dev", &stdout, &stderr).Execute(args)
 		if !errors.Is(err, clihelpers.ErrUsage) {
@@ -347,6 +351,41 @@ func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
 		}
 		if n := strings.Count(out, "overridden by"); n != 1 {
 			t.Errorf("%v: %d override notices, want only novc's:\n%s", args, n, out)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if err := cli.New("dev", &stdout, &stderr).Execute([]string{"lock"}); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	out := stdout.String() + stderr.String()
+	if !strings.Contains(out, "plugin novc overridden by project") || strings.Count(out, "overridden by") != 1 {
+		t.Errorf("lock: want only novc's override notice:\n%s", out)
+	}
+}
+
+// TestLockDrift_LeftoverNotEnabledNamesNoUserLayer pins that an entry left over
+// for a plugin the config file does not enable is only out of date: its
+// user-layer directory is not loaded, so gen, gen --locked and lock --check do
+// not say the plugin is loaded from it.
+//
+//nolint:paralleltest // t.Setenv/t.Chdir.
+func TestLockDrift_LeftoverNotEnabledNamesNoUserLayer(t *testing.T) {
+	proj := seedDriftProject(t, "", "")
+	userDir := filepath.Join(proj, "home", ".cocoon", "plugins", "gone")
+	writeDriftFile(t, filepath.Join(userDir, "plugin.toml"), driftSourcedTOML)
+	writeDriftFile(t, filepath.Join(userDir, "install.binary.sh"), "#!/usr/bin/env bash\necho gone\n")
+	if err := lockfile.Save(filepath.Join(proj, "cocoon.lock"), driftLock(driftEntry("gone", "latest", "1.0.0"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"gen"}, {"gen", "--locked"}, {"lock", "--check"}} {
+		var stdout, stderr bytes.Buffer
+		err := cli.New("dev", &stdout, &stderr).Execute(args)
+		if !errors.Is(err, clihelpers.ErrUsage) {
+			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
+		}
+		all := stdout.String() + stderr.String() + err.Error()
+		if !strings.Contains(err.Error(), "is out of date") || strings.Contains(all, "is loaded from") {
+			t.Errorf("%v: want only the drift, not the user layer:\n%s", args, all)
 		}
 	}
 }

@@ -14,9 +14,11 @@ import (
 
 // TestLockDrift_UserOverride pins which drifts carry the user-layer plugin's
 // directory: only the kinds a layer can cause (an entry missing, left over,
-// without a checksum or locked from another checksum source), and only when the user layer owns the plugin — not the
+// without a checksum or locked from another checksum source), and only when the
+// config file enables the plugin and the user layer owns it — not the
 // project layer (which wins over the user layer and is committed) nor the
-// embedded catalog.
+// embedded catalog. An entry left over for a plugin the config file does not
+// enable names no directory: no layer's plugin of it is loaded.
 func TestLockDrift_UserOverride(t *testing.T) {
 	t.Parallel()
 	sourceless := &plugin.Plugin{Version: plugin.Version{VersionCapable: true}}
@@ -46,8 +48,10 @@ func TestLockDrift_UserOverride(t *testing.T) {
 		lock     *lockfile.Lock
 		code     string
 		layered  bool // a layer can cause it, so a user-layer plugin is named
+		disabled bool // the config file does not enable p
 	}{
 		{name: "left_over", plugin: sourceless, lock: lock(map[string]string{"p": "latest"}, entry("p", "latest", nil)), code: "err_lock_out_of_date", layered: true},
+		{name: "left_over_not_enabled", lock: lock(map[string]string{"p": "latest"}, entry("p", "latest", nil)), code: "err_lock_out_of_date", disabled: true},
 		{name: "no_entry", plugin: sourced, lock: lock(map[string]string{}), code: "err_lock_no_entry", layered: true},
 		{name: "missing_checksum", plugin: sourced, lock: lock(map[string]string{"p": "latest"}, noChecksum), code: "err_lock_missing_checksum", layered: true},
 		{name: "checksum_source_changed", plugin: sourced, lock: lock(map[string]string{"p": "latest"}, otherSource), code: "err_lock_checksum_source_changed", layered: true},
@@ -80,7 +84,12 @@ func TestLockDrift_UserOverride(t *testing.T) {
 					Enable:   []string{"p"},
 					Versions: map[string]config.PluginVersionOverride{"p": k.override},
 				}}
-				c := &generate.WorkspaceContext{WS: ws, PluginsFS: layered, Plugins: map[string]*plugin.Plugin{"p": k.plugin}, Lock: k.lock}
+				plugins := map[string]*plugin.Plugin{"p": k.plugin}
+				if k.disabled {
+					ws.Plugins = config.PluginsSpec{Enable: []string{}}
+					plugins = map[string]*plugin.Plugin{}
+				}
+				c := &generate.WorkspaceContext{WS: ws, PluginsFS: layered, Plugins: plugins, Lock: k.lock}
 				d := c.LockDrift("cocoon.lock")
 				if d == nil || d.Code != k.code {
 					t.Fatalf("LockDrift = %+v, want code %s", d, k.code)
