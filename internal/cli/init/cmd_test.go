@@ -1367,7 +1367,8 @@ func TestRunInit_SudoSeedBlockedWritesNothing(t *testing.T) {
 
 // TestRunInit_ConfigWriteErrorNamesTheFile pins that init names cocoon.toml as
 // the config file it cannot write, and the directory when it would make the
-// file there, instead of a raw error.
+// file there, instead of a raw error, and that it writes nothing, not even the
+// skel file in a .cocoon/ it can write to.
 func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes to any file")
@@ -1391,8 +1392,14 @@ func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 			want:   func(string) string { return " (permission denied). So cocoon cannot write the config file there." },
 		},
 		{
-			name:   "directory it cannot write",
-			setup:  func(t *testing.T, work string) { t.Helper(); chmodT(t, work, 0o555) },
+			name: "directory it cannot write",
+			setup: func(t *testing.T, work string) {
+				t.Helper()
+				if err := os.Mkdir(filepath.Join(work, ".cocoon"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				chmodT(t, work, 0o555)
+			},
 			denied: func(work string) string { return work },
 			want: func(work string) string {
 				return " (permission denied). So cocoon cannot write the config file " + filepath.Join(work, config.DefaultConfigFileName) + "."
@@ -1405,9 +1412,7 @@ func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 			t.Chdir(work)
 			tc.setup(t, work)
 			cmd := NewCommand(io.Discard, io.Discard)
-			cmd.SetArgs(append([]string{
-				"--yes", "--service-name", "svc", "--username", "dev", "--image", "ubuntu", "--image-version", "24.04",
-			}, tc.extra...))
+			cmd.SetArgs(nodeInitArgs(tc.extra...))
 			err := cmd.Execute()
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("err = %v, want ErrFailure", err)
@@ -1415,6 +1420,9 @@ func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 			want := "Your user cannot write to " + tc.denied(work) + tc.want(work)
 			if !strings.HasPrefix(err.Error(), want) || !strings.HasSuffix(err.Error(), "Then run `cocoon init`.") {
 				t.Errorf("err = %v\nwant it to start with %q and say to run cocoon init", err, want)
+			}
+			if _, statErr := os.Lstat(filepath.Join(work, ".cocoon", "skel")); !errors.Is(statErr, fs.ErrNotExist) {
+				t.Errorf("the skel was written before init failed (lstat err = %v)", statErr)
 			}
 		})
 	}
