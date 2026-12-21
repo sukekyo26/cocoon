@@ -47,8 +47,6 @@ func Generate(ctx *generate.WorkspaceContext) (string, error) {
 	fmt.Fprintf(&b, "COMPOSE_PROJECT_NAME=%s\n", name)
 	fmt.Fprintf(&b, "CONTAINER_SERVICE_NAME=%s\n", ctx.WS.Container.ServiceName)
 	fmt.Fprintf(&b, "USERNAME=%s\n", ctx.WS.Container.Username)
-	fmt.Fprintf(&b, "IMAGE=%s\n", ctx.WS.Container.Image)
-	fmt.Fprintf(&b, "IMAGE_VERSION=%s\n", ctx.WS.Container.ImageVersion)
 	return b.String(), nil
 }
 

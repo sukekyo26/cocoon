@@ -88,7 +88,7 @@ sequenceDiagram
 ├── plugins/<id>/*.sh        # 有効なプラグインの install スクリプト。plugin_scripts = "inline" では無い
 ├── docker-compose.yml       # dev コンテナ + サイドカー用の compose ファイル
 ├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、~/.local と指定されたプラグインのボリュームをイメージから更新
-├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME, IMAGE, IMAGE_VERSION (ホスト非依存)
+├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME (ホスト非依存)
 ├── .gitignore               # [container.sudo] password モードのときのみ。.env.local を無視
 └── devcontainer.json        # [workspace] devcontainer = true のときのみ
 ```
