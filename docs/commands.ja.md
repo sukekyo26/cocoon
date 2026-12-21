@@ -68,10 +68,12 @@
 7. mount range
 8. devcontainer y/n
 9. certificates y/n (`~/.cocoon/certs/` からの TLS 自動取り込みを opt-in。デフォルト no)
-10. secure y/n (`no_new_privileges = true` を事前設定しコンテナ内 `sudo` を無効化。デフォルト no)
+10. sudo の方針: `nopasswd`（既定・パスワード不要）/ `password` / `none`（`no_new_privileges = true`）。`password` を選ぶとパスワードも尋ねる
 11. ポートフォワード (カンマ区切りの docker-compose short form。空 Enter で見送り — `[ports]` のコメント雛形は残り、後から有効化できる)
 12. apt categories (multi-select)
 13. plugins (multi-select)
+
+小さな端末では問いが収まらないことがあります。低い端末では問いの候補が出ず、狭い端末ではプラグインのような長い一覧でカーソルが画面の外に出て、ごく小さな端末では題の行が隠れます。端末を大きくするか、フラグ（`--sudo`・`--alias-bundles`・`--apt-categories`・`--plugins`）で答えてください。
 
 ### 例
 
