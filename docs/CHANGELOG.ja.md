@@ -43,8 +43,9 @@ cocoon の主要な変更を記録します。フォーマットは
   生成するどのファイルも読まない（`docker-compose.yml` の build の args と `Dockerfile` の `ARG` の
   既定は、`cocoon.toml` の値を直に持つ）。自分のスクリプトで `.devcontainer/.env` から読んでいた
   値と、`[env]` の値・`[[mounts]]` の `source` に書いた `${IMAGE}`・`${IMAGE_VERSION}` は、そこから
-  得られなくなる（Docker Compose は警告して空文字にする）。代わりに `cocoon.toml` の `[container]` の
-  `image`・`image_version` を読む。反映には `cocoon gen` を実行する。
+  得られなくなる（Docker Compose は警告して空文字にする）。スクリプトでは代わりに `cocoon.toml` の
+  `[container]` の `image`・`image_version` を読み、`[env]`・`[[mounts]]` には値を直に書く。反映には
+  `cocoon gen` を実行する。
 
 ## [0.21.2] - 2026-12-21
 
