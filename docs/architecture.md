@@ -195,11 +195,11 @@ Plugins listed in `e2e/plugin-e2e-exclude.txt` (installs too heavy for CI) are t
 | `arm64` | pinned, bash · latest, bash, without the default apt packages |
 
 - **pinned** installs the version listed in `pin_entries` in `e2e/docker-roundtrip.sh` (a plugin not listed there gets its latest); **latest** installs the newest upstream release, so it catches an upstream change (a moved URL, a removed checksum file) before users do.
-- **without the default apt packages** drops the `[apt]` table `cocoon init` writes, so the image has only cocoon's base packages, the login shell and the plugin's own `[apt].packages`: a package the plugin needs but does not list fails the build.
+- **without the default apt packages** drops the `[apt]` table `cocoon init` writes, so the image has only cocoon's base packages, the login shell and the plugin's own `[apt].packages`: a package the plugin needs but does not list fails the build or a check.
 - **install scripts inline** sets `[workspace] plugin_scripts = "inline"`, so the Dockerfile holds the install scripts in `COPY` heredocs; the other builds take them from `.devcontainer/plugins/`.
 - Plugins listed in `e2e/arm64-exclude.txt` build on `amd64` only. Plugins listed in `e2e/arm64-pin-only.txt` build only the pinned version on `arm64`.
 
-There is no container round-trip: each image is loaded for the checks `e2e/docker-roundtrip.sh` runs on it (the `e2e/check-*.sh` scripts, such as no setting written twice into the login shell's rc files and login shells keeping the image's `PATH`), then removed. The `amd64` job also runs the Trivy misconfig and secret scans (`just trivy-static`) over the `.devcontainer/` it generated.
+There is no `docker compose` round-trip: each image is loaded, the checks `e2e/docker-roundtrip.sh` runs (the `e2e/check-*.sh` scripts, such as no setting written twice into the login shell's rc files and login shells keeping the image's `PATH`) run in throwaway containers started from it, and the image is then removed. The `amd64` job also runs the Trivy misconfig and secret scans (`just trivy-static`) over the `.devcontainer/` it generated.
 
 Plugin E2E result fails unless every build that `detect` selected succeeded. The latest builds follow upstream releases, so a failure there can come from an upstream change rather than the PR: re-run the failed jobs if it was transient, otherwise fix that plugin in its own PR first and merge `develop` into this one.
 

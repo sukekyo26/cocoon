@@ -195,11 +195,11 @@ bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を sou
 | `arm64` | pinned・bash ／ latest・bash・既定の apt パッケージ無し |
 
 - **pinned** は `e2e/docker-roundtrip.sh` の `pin_entries` に挙げた版を入れます（挙げていないプラグインは latest）。**latest** は上流の最新のリリースを入れるので、上流の変化（URL の移動、checksum のファイルが消えたなど）を利用者より先に見つけます。
-- **既定の apt パッケージ無し** は、`cocoon init` が書く `[apt]` の表を外します。イメージには cocoon の基本のパッケージ、ログインシェル、プラグイン自身の `[apt].packages` だけが入り、プラグインが要るのに書いていないパッケージがあればビルドが落ちます。
+- **既定の apt パッケージ無し** は、`cocoon init` が書く `[apt]` の表を外します。イメージには cocoon の基本のパッケージ、ログインシェル、プラグイン自身の `[apt].packages` だけが入り、プラグインが要るのに書いていないパッケージがあればビルドか検査が落ちます。
 - **install スクリプトを inline** は `[workspace] plugin_scripts = "inline"` にし、install スクリプトを `COPY` の heredoc で持つ Dockerfile を組みます。ほかの回は `.devcontainer/plugins/` から取ります。
 - `e2e/arm64-exclude.txt` に挙げたプラグインは `amd64` だけでビルドします。`e2e/arm64-pin-only.txt` に挙げたプラグインは、`arm64` では pinned の版だけをビルドします。
 
-コンテナの起動まではしません。各イメージは、`e2e/docker-roundtrip.sh` がかける検査（`e2e/check-*.sh` のスクリプト。ログインシェルの rc ファイルに同じ設定が 2 回書かれていないか、ログインシェルがイメージの `PATH` を保つかなど）のために load し、検査の後に消します。`amd64` のジョブは、生成した `.devcontainer/` に Trivy の misconfig と secret の検査（`just trivy-static`）もかけます。
+`docker compose` での起動と exec の往復はしません。各イメージは load し、`e2e/docker-roundtrip.sh` がかける検査（`e2e/check-*.sh` のスクリプト。ログインシェルの rc ファイルに同じ設定が 2 回書かれていないか、ログインシェルがイメージの `PATH` を保つかなど）を、そのイメージから起動した使い捨てのコンテナでかけ、検査の後にイメージを消します。`amd64` のジョブは、生成した `.devcontainer/` に Trivy の misconfig と secret の検査（`just trivy-static`）もかけます。
 
 Plugin E2E result は、`detect` が選んだビルドが全部成功しない限り失敗します。latest のビルドは上流のリリースに追従するため、PR と関係のない上流の変化で落ちることがあります。一時的なものなら失敗したジョブを再実行し、そうでなければ先にそのプラグインを直す PR を入れて、この PR に `develop` を取り込んでください。
 

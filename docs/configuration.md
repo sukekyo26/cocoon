@@ -439,8 +439,8 @@ enable = [
 
 Run `cocoon plugin list` to see every available plugin (embedded + user / project overlays).
 
-A few plugins have no "latest" that cocoon can resolve (`aws-cli`, `zig`,
-`android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
+A few plugins have no "latest" that cocoon can resolve to a reproducible
+version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
 `cocoon lock` skips these on `latest` (the build then resolves the latest
 non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.

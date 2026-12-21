@@ -438,7 +438,7 @@ enable = [
 
 利用可能なプラグイン一覧は `cocoon plugin list` で確認できます (埋め込み + ユーザー / プロジェクト上書き含む)。
 
-一部のプラグインはcocoon が解決できる「latest」がありません
+一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」がありません
 （`aws-cli` / `zig` / `android-sdk` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
 `latest` のままだと `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
