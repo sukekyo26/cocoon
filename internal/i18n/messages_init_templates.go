@@ -160,7 +160,7 @@ var messagesEN_initTemplates = map[string]string{
 		"# env   = { POSTGRES_PASSWORD = \"dev\" }\n" +
 		"# ports = [\"5432:5432\"]",
 	"init_toml_template_devcontainer": "# [devcontainer.*] — VS Code Dev Container customizations merged into devcontainer.json.\n" +
-		"#   Ignored when [workspace] devcontainer = false. Common: VS Code extensions list.\n" +
+		"#   Cannot be combined with [workspace] devcontainer = false. Common: VS Code extensions list.\n" +
 		"# [devcontainer.customizations.vscode]\n" +
 		"# extensions = [\n" +
 		"#     \"ms-azuretools.vscode-docker\",\n" +
@@ -338,7 +338,7 @@ var messagesJA_initTemplates = map[string]string{
 		"# env   = { POSTGRES_PASSWORD = \"dev\" }\n" +
 		"# ports = [\"5432:5432\"]",
 	"init_toml_template_devcontainer": "# [devcontainer.*] — VS Code Dev Container 用に devcontainer.json へマージされる設定。\n" +
-		"#   [workspace] devcontainer = false のときは無視。よくあるのは VS Code 拡張リスト。\n" +
+		"#   [workspace] devcontainer = false とは併用できない。よくあるのは VS Code 拡張リスト。\n" +
 		"# [devcontainer.customizations.vscode]\n" +
 		"# extensions = [\n" +
 		"#     \"ms-azuretools.vscode-docker\",\n" +

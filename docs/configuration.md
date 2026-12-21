@@ -969,7 +969,7 @@ ports      = ["5555:5555"]
 
 ## `[devcontainer.*]`
 
-Anything under `[devcontainer.*]` is merged into the generated `devcontainer.json` verbatim. Ignored when `[workspace] devcontainer = false`.
+Anything under `[devcontainer.*]` is merged into the generated `devcontainer.json` verbatim. It cannot be combined with `[workspace] devcontainer = false`, which writes no `devcontainer.json`: `cocoon gen` and `cocoon lock` stop. Remove the tables, or set `devcontainer = true`.
 
 ```toml
 [devcontainer.customizations.vscode]

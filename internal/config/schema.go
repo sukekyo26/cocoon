@@ -612,7 +612,9 @@ type SidecarService struct {
 	Devices []string `toml:"devices,omitempty"`
 }
 
-// Devcontainer is a passthrough map: dump-devcontainer emits entries verbatim.
+// Devcontainer is a passthrough map merged into devcontainer.json verbatim.
+// Validate refuses it with [workspace] devcontainer = false, which writes no
+// devcontainer.json.
 type Devcontainer map[string]any
 
 // CodeWorkspaceSpec models the optional [code_workspace] section consumed by
