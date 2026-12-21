@@ -65,6 +65,8 @@ cocoon の主要な変更を記録します。フォーマットは
   `help` の行が加わる。
 - `cocoon completion bash help`（`zsh`・`fish`・`powershell` も）が誤りで止まっていたのを
   修正。`cocoon lock help` と同じくヘルプを出す。
+- 言語が日本語のとき、`cocoon completion bash --help`（`zsh`・`fish`・`powershell` も）の
+  説明と `--no-descriptions` フラグの説明が英語のままだったのを修正。
 - `--help` と `--version` が、打ち間違えたコマンド名や余分な引数を見逃していたのを修正。
   `cocoon gne --help` は `cocoon` の、`cocoon gen x --help` は `cocoon gen` のヘルプを、
   `cocoon --version x` は版を出し、どれも終了コード 0 で終わっていた。`--help`・`--version`
