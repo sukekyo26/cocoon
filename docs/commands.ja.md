@@ -112,7 +112,7 @@ cocoon init --yes \
 
 | フラグ | 型 | 説明 |
 |---|---|---|
-| `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。あなたのユーザーが読める通常のファイルでなければならない。ほかの物（パイプやプロセス置換 `<(…)` も）は usage エラー（終了コード 2）。 |
+| `--config <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。あなたのユーザーが読める通常のファイルでなければならない。ほかの物（パイプやプロセス置換 `<(…)` も）は usage エラー（終了コード 2）。 |
 | `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: プロジェクトルート — 設定ファイルのディレクトリ。それが `.cocoon` なら 1 つ上)。build context でもあるので、[`[[container.skel]]`](configuration.ja.md#containerskel) の `source` はそこから読む。そこに置く。 |
 | `--check` | bool | 何も書かず、`.devcontainer/` を `cocoon gen` の書く内容と比べ、違えば終了コード 2。[CI で `.devcontainer/` を確かめる](#ci-で-devcontainer-を確かめる) を参照。 |
 | `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、版を固定していない有効なプラグインに `cocoon.lock` の記録が無いとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
@@ -124,7 +124,7 @@ cocoon init --yes \
 cocoon gen
 
 # 別の場所の設定ファイルを指定
-cocoon gen --workspace ./infra/cocoon.toml --output ./infra
+cocoon gen --config ./infra/cocoon.toml --output ./infra
 ```
 
 ### CI で `.devcontainer/` を確かめる
@@ -171,7 +171,7 @@ cocoon gen --check --locked
 
 | フラグ | 型 | 説明 |
 |---|---|---|
-| `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。[`cocoon gen`](#cocoon-gen) と同じ。 |
+| `--config <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。[`cocoon gen`](#cocoon-gen) と同じ。 |
 | `--output <dir>` | string | `.code-workspace` を書き出すプロジェクトルート (デフォルト: プロジェクトルート)。 |
 | `--name <basename>` | string | 出力ファイル名 (拡張子 `.code-workspace` を除く)。デフォルト: `[code_workspace].name` またはプロジェクトディレクトリの basename。単一のパスセグメントとしてバリデーションされます。 |
 | `--folder <path>[=<name>]` | 反復可 | `[code_workspace].folders` の後ろにフォルダを追加。`~` 展開対応。`=<name>` で自動導出された display name を上書き可能。 |
@@ -226,7 +226,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 | フラグ | 型 | 説明 |
 |---|---|---|
-| `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。[`cocoon gen`](#cocoon-gen) と同じ。 |
+| `--config <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。[`cocoon gen`](#cocoon-gen) と同じ。 |
 | `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (`cocoon lock` が checksum を取れるプラグインのとき。エントリの `checksum_unavailable` にあるものは除く)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。`--download` とは一緒に使えない。 |
 | `--download` | bool | 上流が SHA-256 を公開していないファイルを落とし、計算して記録する。まだ無い checksum だけを、lock 済みの版で計算する。先に最新リリースへ上げるなら `--upgrade` と一緒に使う。 |
 | `--upgrade` | bool | 版を固定していないプラグインを現在の最新リリース（[`min_release_age_days`](configuration.ja.md#min_release_age_days) を設定したときは、日数を満たす中で最新のもの）へ再解決する。固定した版は触らない。 |
@@ -504,6 +504,6 @@ cocoon completion powershell | Out-String | Invoke-Expression
 |---|---|
 | `0` | 成功 |
 | `1` | 失敗 (`ErrFailure` ラップ)。設定ファイルの誤り (cocoon が断る値、TOML として読めない書き方)、cocoon が読めない・書けないファイルなど |
-| `2` | usage エラー (`ErrUsage` ラップ)。フラグの誤り、設定ファイルが見つからない、`--workspace` の値があなたのユーザーが読める通常のファイルでない（パイプも不可）ときなど。コマンドの実行を促すときも: `cocoon gen --check` が違うファイルを見つけた (`cocoon gen` を実行)、lock ファイルが設定ファイルと一致しない、または `--locked`・`cocoon lock --check` で lock ファイルが無い (`cocoon lock` を実行)。 |
+| `2` | usage エラー (`ErrUsage` ラップ)。フラグの誤り、設定ファイルが見つからない、`--config` の値があなたのユーザーが読める通常のファイルでない（パイプも不可）ときなど。コマンドの実行を促すときも: `cocoon gen --check` が違うファイルを見つけた (`cocoon gen` を実行)、lock ファイルが設定ファイルと一致しない、または `--locked`・`cocoon lock --check` で lock ファイルが無い (`cocoon lock` を実行)。 |
 | `100` | `cocoon self-update --check-only`: 更新あり |
 | `130` | `cocoon init` か `cocoon plugin scaffold` のプロンプトを中断した (Ctrl-C) |

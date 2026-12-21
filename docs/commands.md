@@ -112,7 +112,7 @@ When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Docke
 
 | Flag | Type | Description |
 |---|---|---|
-| `--workspace <path>` | string | Path to the config file (default: discovered from cwd). It must be a regular file your user can read: anything else, a pipe or a process substitution (`<(…)`) too, is a usage error (exit code 2). |
+| `--config <path>` | string | Path to the config file (default: discovered from cwd). It must be a regular file your user can read: anything else, a pipe or a process substitution (`<(…)`) too, is a usage error (exit code 2). |
 | `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). It is also the build context, so a [`[[container.skel]]`](configuration.md#containerskel) `source` is read from there: put it there. |
 | `--check` | bool | Write nothing: compare `.devcontainer/` with what `cocoon gen` writes, and exit 2 when they differ. See [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci). |
 | `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when an enabled plugin without a pinned version has no `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
@@ -124,7 +124,7 @@ When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Docke
 cocoon gen
 
 # Specify a config file elsewhere
-cocoon gen --workspace ./infra/cocoon.toml --output ./infra
+cocoon gen --config ./infra/cocoon.toml --output ./infra
 ```
 
 ### Checking `.devcontainer/` in CI
@@ -171,7 +171,7 @@ Generate a VS Code `.code-workspace` file from the `[code_workspace]` section of
 
 | Flag | Type | Description |
 |---|---|---|
-| `--workspace <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
+| `--config <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
 | `--output <dir>` | string | Project root to write the `.code-workspace` under (default: the project root). |
 | `--name <basename>` | string | Output file basename without `.code-workspace` (default: `[code_workspace].name` or project directory basename). Validated as a single path segment. |
 | `--folder <path>[=<name>]` | repeatable | Append a folder after `[code_workspace].folders`. Supports `~` expansion. Pass `=<name>` to override the auto-derived display name. |
@@ -226,7 +226,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 
 | Flag | Type | Description |
 |---|---|---|
-| `--workspace <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
+| `--config <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
 | `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits non-zero on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
 | `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. |
 | `--upgrade` | bool | Re-resolve the plugins without a pinned version to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. |
@@ -504,6 +504,6 @@ cocoon completion powershell | Out-String | Invoke-Expression
 |---|---|
 | `0` | Success |
 | `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write |
-| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, or a `--workspace` value that is not a regular file your user can read (a pipe is not). Also what asks you to run a command: `cocoon gen --check` finds files that differ (run `cocoon gen`), and the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`). |
+| `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, or a `--config` value that is not a regular file your user can read (a pipe is not). Also what asks you to run a command: `cocoon gen --check` finds files that differ (run `cocoon gen`), and the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`). |
 | `100` | `cocoon self-update --check-only`: an update is available |
 | `130` | A prompt of `cocoon init` or `cocoon plugin scaffold` was canceled (Ctrl-C) |

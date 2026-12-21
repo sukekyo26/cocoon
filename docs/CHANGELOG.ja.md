@@ -25,6 +25,9 @@ cocoon の主要な変更を記録します。フォーマットは
   `--no-certificates`・`--no-image-path-fix` は無くなり、知らないフラグとして止まる。
   `--image-path-fix=false` も `--image-path-fix` と同じく、`--image` が無いときと、補正の無い
   イメージで止まる。
+- **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` の、設定ファイルを指すフラグの
+  名前を `--workspace` から `--config` に変更した。取るパスと検査は同じで、誤りの文は `--config` と
+  言う。`--workspace` は無くなり、知らないフラグとして止まる（終了コード 2）。
 - **BREAKING**: cocoon がメッセージの言語を決めるときに最初に見る環境変数を `WORKSPACE_LANG` から
   `COCOON_LANG` に変更した。順は `COCOON_LANG`・`LC_ALL`・`LC_MESSAGES`・`LANG`。
   `WORKSPACE_LANG` は読まない。代わりに `COCOON_LANG` を設定する。
