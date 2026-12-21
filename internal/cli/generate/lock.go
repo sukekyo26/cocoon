@@ -13,8 +13,8 @@ import (
 
 // ReadLock reads cocoon.lock at lockPath for every command that uses it; l is
 // nil when the file is absent. err is for a lock no command may go past or
-// replace: a file that cannot be read is a failure, and one written by a newer
-// cocoon a usage error asking for an upgrade. malformed is why the content of
+// replace: a failure, for a file that cannot be read and for one written by a
+// newer cocoon (the message asks for an upgrade). malformed is why the content of
 // any other lock is refused, left to the caller to stop on or regenerate.
 func ReadLock(lockPath string) (l *lockfile.Lock, malformed, err error) {
 	l, loadErr := lockfile.Load(lockPath)
@@ -27,15 +27,15 @@ func ReadLock(lockPath string) (l *lockfile.Lock, malformed, err error) {
 	case errors.As(loadErr, &pathErr):
 		return nil, nil, clihelpers.FailureWrap(loadErr, "")
 	case errors.Is(loadErr, lockfile.ErrUnsupportedVersion):
-		return nil, nil, clihelpers.UsageErr("err_lock_newer_version", lockPath, loadErr)
+		return nil, nil, clihelpers.FailureErr("err_lock_newer_version", lockPath, loadErr)
 	default:
 		return nil, loadErr, nil //nolint:wrapcheck // the caller puts it in its own message
 	}
 }
 
 // LoadLock reads cocoon.lock at lockPath into ctx.Lock (see ReadLock), leaving
-// it nil when the file is absent. A malformed lock is a usage error: re-running
-// cocoon lock regenerates it. cocoon gen, gen --locked and lock --check all load
+// it nil when the file is absent. A malformed lock is a failure (re-running
+// cocoon lock regenerates it). cocoon gen, gen --locked and lock --check all load
 // through here so they report a broken lock alike.
 func LoadLock(ctx *generate.WorkspaceContext, lockPath string) error {
 	l, malformed, err := ReadLock(lockPath)
@@ -43,13 +43,13 @@ func LoadLock(ctx *generate.WorkspaceContext, lockPath string) error {
 		return err
 	}
 	if malformed != nil {
-		return clihelpers.UsageErr("err_lockcmd_malformed_check", lockPath, malformed)
+		return clihelpers.FailureErr("err_lockcmd_malformed_check", lockPath, malformed)
 	}
 	ctx.Lock = l
 	return nil
 }
 
-// CheckLock returns a usage error for the first way ctx.Lock does not match the
+// CheckLock returns an out-of-date error (exit code 3) for the first way ctx.Lock does not match the
 // config file (generate.WorkspaceContext.LockDrift), or nil when it matches.
 // When the drift is about a user-layer plugin, a second line names it.
 func CheckLock(ctx *generate.WorkspaceContext, lockPath string) error {
@@ -58,11 +58,11 @@ func CheckLock(ctx *generate.WorkspaceContext, lockPath string) error {
 	case d == nil:
 		return nil
 	case d.UserOverride != "":
-		return clihelpers.UsageErr("err_lock_drift_user_override",
+		return clihelpers.OutOfDateErr("err_lock_drift_user_override",
 			clihelpers.L(d.Code, d.Args...),
 			clihelpers.L(UserOverrideHintKey, UserOverrideHintArgs(ctx, filepath.Base(d.UserOverride), d.UserOverride)...))
 	default:
-		return clihelpers.UsageErr(d.Code, d.Args...)
+		return clihelpers.OutOfDateErr(d.Code, d.Args...)
 	}
 }
 

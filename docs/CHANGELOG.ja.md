@@ -32,6 +32,15 @@ cocoon の主要な変更を記録します。フォーマットは
 - **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` の、設定ファイルを指すフラグの
   名前を `--workspace` から `--config` に変更した。取るパスと検査は同じで、誤りの文は `--config` と
   言う。`--workspace` は無くなり、知らないフラグとして止まる（終了コード 2）。
+- **BREAKING**: 確かめて古いと分かったときの終了コードを 3 にした。`cocoon gen --check` が違う
+  ファイルを見つけたとき、lock ファイルが設定ファイルと一致しないとき（`cocoon gen`・
+  `cocoon gen --locked`・`cocoon lock --check`）と無いとき（`--locked`・`cocoon lock --check`）、
+  `cocoon self-update --check-only` が新しいリリースを見つけたとき。これまではフラグや引数の誤りと
+  同じ 2、`--check-only` は 100 だった。`--check-only` はその行を stderr に出し、`--force` を付けて
+  同じリリースなら 0 で終わる。cocoon が読めない lock ファイル（壊れている、新しい cocoon が書いた）、
+  版も版の調べ先も無いプラグインで止まる `cocoon gen --locked`、書き換えられない形の設定ファイルを
+  断る `cocoon plugin pin --write`、消えた今のディレクトリで `--config`・`--output` を使ったときは、
+  2 から 1 にした。
 - **BREAKING**: cocoon がメッセージの言語を決めるときに最初に見る環境変数を `WORKSPACE_LANG` から
   `COCOON_LANG` に変更した。順は `COCOON_LANG`・`LC_ALL`・`LC_MESSAGES`・`LANG`。
   `WORKSPACE_LANG` は読まない。代わりに `COCOON_LANG` を設定する。

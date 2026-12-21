@@ -185,7 +185,7 @@ After generation, start the container yourself:
 	"flag_gen_config_usage": "path to the config file (default: discovered from cwd)",
 	"flag_gen_output_usage": "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_locked_usage": `also fail when the lock file is missing or a plugin without a pinned version has no lock-file entry (reproducible CI)`,
-	"flag_gen_check_usage":  "write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)",
+	"flag_gen_check_usage":  "write nothing; exit 3 when .devcontainer/ differs from what gen writes (for CI)",
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -206,7 +206,7 @@ No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
 	"flag_lock_config_usage":   "path to the config file (default: discovered from cwd)",
-	"flag_lock_check_usage":    "verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)",
+	"flag_lock_check_usage":    "verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)",
 	"flag_lock_upgrade_usage":  `re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)`,
 	"flag_lock_download_usage": "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
@@ -336,9 +336,9 @@ verification before atomically replacing this executable.
 
 Exit codes:
   0   already up to date, or replacement succeeded
-  100 (only with --check-only) a newer version exists
+  3   (only with --check-only) a newer version exists
   1   any other failure`,
-	"flag_self_update_check_only_usage": "exit 0 if up to date, exit 100 if a newer release exists; never download",
+	"flag_self_update_check_only_usage": "exit 0 if up to date, exit 3 if a newer release exists; never download",
 	"flag_self_update_force_usage":      "reinstall even when the local binary is already the latest version",
 
 	// cobra auto-generated `completion` subtree
@@ -521,7 +521,7 @@ cocoon lock を走らせてから gen し直してください。
 	"flag_gen_config_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_gen_output_usage": "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_locked_usage": `lock ファイルが無いときや、版を固定していないプラグインに lock ファイルの記録が無いときにも失敗（再現性 CI 用）`,
-	"flag_gen_check_usage":  "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）",
+	"flag_gen_check_usage":  "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 3（CI 用）",
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",
@@ -540,7 +540,7 @@ exact バージョンへの pin が必要です。再実行はべき等で、既
 SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。
 付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
 	"flag_lock_config_usage":   "設定ファイルのパス（既定: cwd から探索）",
-	"flag_lock_check_usage":    "解決せずに lock ファイルが設定ファイルと一致するか検証（ドリフト時は非ゼロ終了・CI 用）",
+	"flag_lock_check_usage":    "解決せずに lock ファイルが設定ファイルと一致するか検証（無いか違えば終了コード 3・CI 用）",
 	"flag_lock_upgrade_usage":  `既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）`,
 	"flag_lock_download_usage": "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
@@ -670,9 +670,9 @@ cocoon-<os>-<arch> アセットを SHA-256 検証付きでダウンロードし�
 
 終了コード:
   0   既に最新、または置換成功
-  100 (--check-only 時のみ) より新しいバージョンが存在
+  3   (--check-only 時のみ) より新しいバージョンが存在
   1   その他の失敗`,
-	"flag_self_update_check_only_usage": "最新なら exit 0、新しいリリースがあれば exit 100。ダウンロードはしない",
+	"flag_self_update_check_only_usage": "最新なら exit 0、新しいリリースがあれば exit 3。ダウンロードはしない",
 	"flag_self_update_force_usage":      "ローカルが最新でも再インストール",
 
 	// cobra auto-generated `completion` subtree

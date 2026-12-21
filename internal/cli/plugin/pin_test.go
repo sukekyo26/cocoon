@@ -623,8 +623,8 @@ func TestPin_WriteRefusesInlineMethods(t *testing.T) {
 	t.Chdir(dir)
 
 	_, _, err := runPinCmd(t, "multi-method", "1.2.3", "--method", "binary", "--write")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
 	}
 	for _, want := range []string{"[plugins.methods]", "line 3"} {
 		if !strings.Contains(err.Error(), want) {
@@ -651,8 +651,8 @@ func TestPin_WriteRefusalIsLocalized(t *testing.T) {
 	t.Chdir(dir)
 
 	_, _, err := runPinCmd(t, "multi-method", "1.2.3", "--method", "binary", "--write")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
 	}
 	want := "3 行目が [plugins].methods をインラインの表で書いています。中身を [plugins.methods] の見出しの下に"
 	if !strings.Contains(err.Error(), want) {

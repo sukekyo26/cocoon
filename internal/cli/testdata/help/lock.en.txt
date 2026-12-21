@@ -19,7 +19,7 @@ Usage:
   cocoon lock [flags]
 
 Flags:
-      --check           verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)
+      --check           verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)
       --config string   path to the config file (default: discovered from cwd)
       --download        download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)
   -h, --help            help for lock

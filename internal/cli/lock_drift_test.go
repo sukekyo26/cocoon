@@ -154,8 +154,9 @@ func runDriftCmd(args ...string) error {
 
 // TestLockDrift_EntryPointsAgree pins that cocoon gen, cocoon gen --locked and
 // cocoon lock --check judge a cocoon.lock against the config file the same way:
-// on any drift (or a malformed lock) all three stop with the same usage error
-// naming `cocoon lock`, and gen writes nothing. Without a lock, plain gen still
+// on any drift all three stop with the same out-of-date error naming
+// `cocoon lock`, on a lock they cannot read with the same failure, and gen
+// writes nothing. Without a lock, plain gen still
 // runs while the other two report the lock missing.
 //
 //nolint:paralleltest // t.Setenv/t.Chdir.
@@ -168,6 +169,7 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 		want                string         // "" means all three pass
 		genPasses           bool           // plain gen passes while the other two stop
 		noRelock            bool           // the message asks for an upgrade, not cocoon lock
+		unreadable          bool           // a lock cocoon cannot read: a failure, not out of date
 	}{
 		{name: "in_sync", enable: `"demo=1.2.3"`, lock: synced},
 		{name: "pin_to_other_pin", enable: `"demo=2.0.0"`, lock: synced, want: `entry for "demo" requests "=1.2.3" but the config file asks "=2.0.0"`},
@@ -240,10 +242,10 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 		},
 		{
 			name: "newer_lock_version", enable: `"demo=1.2.3"`, raw: "lock_version = 99\ninputs_hash = 'x'\n",
-			want: "was written by a newer cocoon", noRelock: true,
+			want: "was written by a newer cocoon", noRelock: true, unreadable: true,
 		},
-		{name: "no_lock_version", enable: `"demo=1.2.3"`, raw: "inputs_hash = 'x'\n", want: "missing lock_version); run `cocoon lock` to regenerate it"},
-		{name: "broken_toml", enable: `"demo=1.2.3"`, raw: "garbage =\n", want: "is malformed"},
+		{name: "no_lock_version", enable: `"demo=1.2.3"`, raw: "inputs_hash = 'x'\n", want: "missing lock_version); run `cocoon lock` to regenerate it", unreadable: true},
+		{name: "broken_toml", enable: `"demo=1.2.3"`, raw: "garbage =\n", want: "is malformed", unreadable: true},
 		{name: "lock_missing", enable: `"demo=1.2.3"`, want: "cocoon.lock is missing", genPasses: true},
 	}
 	for _, tc := range cases {
@@ -272,8 +274,12 @@ func TestLockDrift_EntryPointsAgree(t *testing.T) {
 					}
 					continue
 				}
-				if !errors.Is(err, clihelpers.ErrUsage) {
-					t.Fatalf("%s: err = %v, want ErrUsage", name, err)
+				wantClass := clihelpers.ErrOutOfDate
+				if tc.unreadable {
+					wantClass = clihelpers.ErrFailure
+				}
+				if !errors.Is(err, wantClass) {
+					t.Fatalf("%s: err = %v, want %v", name, err, wantClass)
 				}
 				if !strings.Contains(err.Error(), tc.want) {
 					t.Errorf("%s: err = %q, want it to contain %q", name, err.Error(), tc.want)
@@ -339,8 +345,8 @@ func TestLockDrift_GenPrintsLoaderNoticesBeforeStopping(t *testing.T) {
 	for _, args := range [][]string{{"gen"}, {"gen", "--check"}, {"lock", "--check"}} {
 		var stdout, stderr bytes.Buffer
 		err := cli.New("dev", &stdout, &stderr).Execute(args)
-		if !errors.Is(err, clihelpers.ErrUsage) {
-			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
+		if !errors.Is(err, clihelpers.ErrOutOfDate) {
+			t.Fatalf("%v: err = %v, want ErrOutOfDate", args, err)
 		}
 		out := stdout.String() + stderr.String()
 		if !strings.Contains(out, "plugin novc overridden by project") {
@@ -377,8 +383,8 @@ func TestLockDrift_LeftoverNotEnabledNamesNoUserLayer(t *testing.T) {
 	for _, args := range [][]string{{"gen"}, {"gen", "--locked"}, {"lock", "--check"}} {
 		var stdout, stderr bytes.Buffer
 		err := cli.New("dev", &stdout, &stderr).Execute(args)
-		if !errors.Is(err, clihelpers.ErrUsage) {
-			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
+		if !errors.Is(err, clihelpers.ErrOutOfDate) {
+			t.Fatalf("%v: err = %v, want ErrOutOfDate", args, err)
 		}
 		all := stdout.String() + stderr.String() + err.Error()
 		if !strings.Contains(err.Error(), "is out of date") || strings.Contains(all, "is loaded from") {
@@ -409,8 +415,8 @@ func TestLockDrift_UserOverrideNamed(t *testing.T) {
 	for _, args := range [][]string{{"gen"}, {"gen", "--locked"}, {"lock", "--check"}} {
 		var stdout, stderr bytes.Buffer
 		err := cli.New("dev", &stdout, &stderr).Execute(args)
-		if !errors.Is(err, clihelpers.ErrUsage) {
-			t.Fatalf("%v: err = %v, want ErrUsage", args, err)
+		if !errors.Is(err, clihelpers.ErrOutOfDate) {
+			t.Fatalf("%v: err = %v, want ErrOutOfDate", args, err)
 		}
 		msg := err.Error()
 		if !strings.Contains(msg, "is out of date") || !strings.Contains(msg, hint) || !strings.Contains(msg, moveTo) {

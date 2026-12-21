@@ -111,10 +111,7 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, version, metho
 	if uErr := plugin.UpsertPinAndMethod(wsPath, id, version, method); uErr != nil {
 		var pe *plugin.PinWriteError
 		if errors.As(uErr, &pe) {
-			if errors.Is(pe, plugin.ErrPinWriteVerify) {
-				return clihelpers.FailureErr("err_pin_write_refused", pe.Localize(cat), wsPath)
-			}
-			return clihelpers.UsageErr("err_pin_write_refused", pe.Localize(cat), wsPath)
+			return clihelpers.FailureErr("err_pin_write_refused", pe.Localize(cat), wsPath)
 		}
 		return clihelpers.FailureWrap(uErr, "")
 	}

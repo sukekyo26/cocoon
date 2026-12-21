@@ -166,6 +166,7 @@ linters:
         # They build cocoon's own *LocError, so returning their result is not an
         # unwrapped third-party error.
         - .UsageErr(
+        - .OutOfDateErr(
         - .FailureErr(
         - .CanceledErr(
         - .UsageWrap(

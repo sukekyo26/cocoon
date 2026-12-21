@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -377,5 +378,121 @@ func TestExitCodeCanceled(t *testing.T) {
 				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), tc.want)
 			}
 		})
+	}
+}
+
+// exitTestConfig is a config file enabling the given [plugins].enable entries.
+const exitTestConfig = "[container]\nservice_name = \"dev\"\nusername = \"dev\"\n" +
+	"image = \"ubuntu\"\nimage_version = \"24.04\"\n\n[plugins]\nenable = [%s]\n"
+
+// exitTestGoLock is the cocoon.lock `cocoon lock` writes for enable = ["go=1.23.4"].
+const exitTestGoLock = `lock_version = 2
+inputs_hash = '0e0b405f279b536ae0b57312c89ade183e7dd2ad6866adaea64a7fecdf2e0284'
+
+[[plugins]]
+id = 'go'
+requested = '=1.23.4'
+version = '1.23.4'
+checksum_amd64 = '6924efde5de86fe277676e929dc9917d466efa02fb934197bc2eba35d5680971'
+checksum_arm64 = '16e5017863a7f6071363782b1b8042eb12c6ca4f4cd71528b2123f0a1275b13e'
+checksum_source_hash = '8df836f70d01b81ff152fa3e3b9cbfdc38169275a2b67b37dd160831ec5ed5e8'
+`
+
+// A command that read the config file and the lock but found them, or
+// .devcontainer/, out of date exits 3; a lock it cannot read, and a state
+// `cocoon gen` or `cocoon lock` cannot fix by running, exit 1; a wrong
+// invocation stays 2.
+func TestRunExitCodesSplitOutOfDateFromFailure(t *testing.T) {
+	cases := []struct {
+		name       string
+		config     string // "" writes no config file
+		lock       string // "" writes no lock file
+		args       []string
+		wantCode   int
+		wantStderr string
+	}{
+		{"gen_check_differs", fmt.Sprintf(exitTestConfig, ""), "", []string{"gen", "--check"}, 3, "differs from what `cocoon gen` writes"},
+		{"lock_check_lock_missing", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "", []string{"lock", "--check"}, 3, "cocoon.lock is missing"},
+		{"gen_locked_lock_missing", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "", []string{"gen", "--locked"}, 3, "cocoon.lock is missing"},
+		{"lock_check_drift", fmt.Sprintf(exitTestConfig, `"go=1.23.5"`), exitTestGoLock, []string{"lock", "--check"}, 3, `but the config file asks "=1.23.5"`},
+		{"gen_drift", fmt.Sprintf(exitTestConfig, `"go=1.23.5"`), exitTestGoLock, []string{"gen"}, 3, `but the config file asks "=1.23.5"`},
+		{"gen_check_drift", fmt.Sprintf(exitTestConfig, `"go=1.23.5"`), exitTestGoLock, []string{"gen", "--check"}, 3, `but the config file asks "=1.23.5"`},
+		{"gen_in_sync", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), exitTestGoLock, []string{"lock", "--check"}, 0, ""},
+		{"gen_locked_sourceless_unpinned", fmt.Sprintf(exitTestConfig, `"aws-cli"`), "", []string{"gen", "--locked"}, 1, "have no cocoon.lock entry: aws-cli"},
+		{"gen_malformed_lock", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "garbage = [\n", []string{"gen"}, 1, "is malformed"},
+		{"gen_newer_lock", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "lock_version = 99\n", []string{"gen"}, 1, "written by a newer cocoon"},
+		{"lock_newer_lock", fmt.Sprintf(exitTestConfig, `"go=1.23.4"`), "lock_version = 99\n", []string{"lock"}, 1, "written by a newer cocoon"},
+		{
+			"pin_write_unsupported_form", "plugins.enable = [\"go\"]\n" + strings.Split(fmt.Sprintf(exitTestConfig, ""), "\n[plugins]")[0] + "\n", "",
+			[]string{"plugin", "pin", "go", "1.23.4", "--write"},
+			1, "as a dotted key",
+		},
+		{"gen_no_config", "", "", []string{"gen"}, 2, "no cocoon.toml found"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.config != "" {
+				writeExitTestFile(t, filepath.Join(dir, "cocoon.toml"), tc.config)
+			}
+			if tc.lock != "" {
+				writeExitTestFile(t, filepath.Join(dir, "cocoon.lock"), tc.lock)
+			}
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("COCOON_LANG", "en")
+			t.Chdir(dir)
+			var stdout, stderr bytes.Buffer
+			if got := run(tc.args, &stdout, &stderr); got != tc.wantCode {
+				t.Fatalf("exit code = %d, want %d (stderr %q)", got, tc.wantCode, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), tc.wantStderr) {
+				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), tc.wantStderr)
+			}
+		})
+	}
+}
+
+// A path cocoon cannot make absolute because the current directory is gone is
+// a failure (1), as for every other command run there, not a usage error.
+func TestRunRemovedCurrentDirectoryExitsOne(t *testing.T) {
+	proj := t.TempDir()
+	config := filepath.Join(proj, "cocoon.toml")
+	writeExitTestFile(t, config, fmt.Sprintf(exitTestConfig, ""))
+	t.Setenv("HOME", t.TempDir())
+	for _, args := range [][]string{
+		{"gen", "--config", "./cocoon.toml"},
+		{"gen", "--config", config, "--output", "./x"},
+	} {
+		gone := filepath.Join(t.TempDir(), "gone")
+		if err := os.Mkdir(gone, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir(gone)
+		if err := os.Remove(gone); err != nil {
+			t.Fatal(err)
+		}
+		var stdout, stderr bytes.Buffer
+		if got := run(args, &stdout, &stderr); got != 1 {
+			t.Errorf("%v: exit code = %d, want 1 (stderr %q)", args, got, stderr.String())
+		}
+	}
+}
+
+func writeExitTestFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An out-of-date error keeps exit code 3 even when a usage error wraps it.
+func TestExitCodeOutOfDate(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	inner := clihelpers.OutOfDateErr("err_gen_check_differs", ".devcontainer", "")
+	for _, err := range []error{inner, clihelpers.UsageWrap(inner, "")} {
+		var stderr bytes.Buffer
+		if got := exitCode(err, &stderr); got != 3 {
+			t.Errorf("exitCode(%v) = %d, want 3", err, got)
+		}
 	}
 }

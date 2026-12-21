@@ -16,7 +16,7 @@ func ResolveConfig(flag string) (string, error) {
 	if flag != "" {
 		abs, err := filepath.Abs(flag)
 		if err != nil {
-			return "", clihelpers.UsageWrap(err, "err_resolve_config")
+			return "", clihelpers.FailureWrap(err, "err_resolve_config")
 		}
 		err = fsx.Check(abs, fsx.Target{Want: fsx.WantFile, There: fsx.ThereRead, Missing: fsx.MissingFail})
 		if err != nil {

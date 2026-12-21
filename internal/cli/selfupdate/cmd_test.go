@@ -214,7 +214,7 @@ func TestAtomicReplace(t *testing.T) {
 }
 
 // withSelfUpdateSeams snapshots the package-level seams (fetchLatest,
-// executablePath, osExit) and restores them via t.Cleanup. Tests use this
+// executablePath) and restores them via t.Cleanup. Tests use this
 // instead of touching the vars directly so a failing assertion can't leak
 // fakes into sibling tests.
 //
@@ -226,9 +226,9 @@ func withSelfUpdateSeams(t *testing.T) {
 	// regardless of the dev's shell language; safe because every caller is
 	// non-parallel (the seams are shared package state).
 	t.Setenv("COCOON_LANG", "en")
-	origFL, origEP, origExit := fetchLatest, executablePath, osExit
+	origFL, origEP := fetchLatest, executablePath
 	t.Cleanup(func() {
-		fetchLatest, executablePath, osExit = origFL, origEP, origExit
+		fetchLatest, executablePath = origFL, origEP
 	})
 }
 
@@ -315,27 +315,53 @@ func TestRunSelfUpdate_AlreadyUpToDate(t *testing.T) {
 	}
 }
 
-// TestRunSelfUpdate_CheckOnlyExitsWith100 pins the contract that
-// `--check-only` invokes osExit(ExitNewerAvailable) when a newer release
-// is available, so CI scripts can branch on exit code 100 without
-// parsing stdout.
+// TestRunSelfUpdate_CheckOnly pins that --check-only reports a different
+// release as out of date (exit code 3) with the version lines on stdout,
+// and returns nil for the same release, with --force too.
 //
-//nolint:paralleltest // mutates the package-level osExit + fetchLatest seams
-func TestRunSelfUpdate_CheckOnlyExitsWith100(t *testing.T) {
-	withSelfUpdateSeams(t)
-	withVersion(t, "1.0.0")
-	fetchLatest = func(context.Context, ...release.Option) (*release.Release, error) {
-		return &release.Release{TagName: "v2.0.0"}, nil
+//nolint:paralleltest // mutates the package-level fetchLatest seam
+func TestRunSelfUpdate_CheckOnly(t *testing.T) {
+	cases := []struct {
+		name, latest string
+		force        bool
+		wantOutdated bool
+	}{
+		{"newer", "v2.0.0", false, true},
+		{"newer_force", "v2.0.0", true, true},
+		{"same", "v1.0.0", false, false},
+		{"same_force", "v1.0.0", true, false},
 	}
-	var exitCode int
-	osExit = func(code int) { exitCode = code }
-
-	err := runSelfUpdate(context.Background(), &bytes.Buffer{}, &bytes.Buffer{}, true, false)
-	if err != nil {
-		t.Fatalf("err = %v, want nil (osExit is fake, runSelfUpdate returns post-osExit)", err)
-	}
-	if exitCode != ExitNewerAvailable {
-		t.Errorf("osExit code = %d, want %d", exitCode, ExitNewerAvailable)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			withSelfUpdateSeams(t)
+			withVersion(t, "1.0.0")
+			fetchLatest = func(context.Context, ...release.Option) (*release.Release, error) {
+				return &release.Release{TagName: tc.latest}, nil
+			}
+			var stdout bytes.Buffer
+			err := runSelfUpdate(context.Background(), &stdout, &bytes.Buffer{}, true, tc.force)
+			if tc.wantOutdated {
+				if !errors.Is(err, clihelpers.ErrOutOfDate) {
+					t.Fatalf("err = %v, want ErrOutOfDate", err)
+				}
+				if !strings.Contains(err.Error(), "newer release 2.0.0 available") {
+					t.Errorf("err = %q, want it to name the release", err.Error())
+				}
+				if !strings.Contains(stdout.String(), "2.0.0") {
+					t.Errorf("stdout = %q, want the latest version line", stdout.String())
+				}
+				if strings.Contains(stdout.String(), "newer release") {
+					t.Errorf("stdout = %q, want the newer-release line only in the error (stderr)", stdout.String())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("err = %v, want nil", err)
+			}
+			if !strings.Contains(stdout.String(), "already up to date") {
+				t.Errorf("stdout = %q, want it to say up to date", stdout.String())
+			}
+		})
 	}
 }
 
