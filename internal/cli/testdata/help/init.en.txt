@@ -44,7 +44,7 @@ Flags:
       --no-devcontainer          skip .devcontainer/devcontainer.json output
       --no-image-path-fix        skip the language-image PATH/install-prefix auto-injection (requires --image=node|python|golang|rust)
       --plugin-methods string    comma-separated <id>=<method> picks for plugins that declare multiple [install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)
-      --plugin-versions string   comma-separated <id>=<ref> pins for version_capable plugins (each <id> must also appear in --plugins)
+      --plugin-versions string   comma-separated <id>=<ref> pins for version_capable plugins (each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)
       --plugins string           comma-separated plugin IDs to enable (skips the plugin multi-select prompt)
       --ports string             comma-separated docker-compose short-form port mappings — [HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted (e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt
       --service-name string      compose service name (required with --yes)

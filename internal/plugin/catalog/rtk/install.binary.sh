@@ -52,7 +52,7 @@ fi
 
 if ! printf '%s\n%s\n' "$MIN_VERSION" "$VERSION" | sort -C -V; then
   echo "rtk: version $VERSION has no static (musl) build for $ARCH; rtk publishes one from $MIN_VERSION, and its glibc build needs glibc 2.39, newer than Debian 12 and Ubuntu 22.04 ship." >&2
-  echo "rtk: pin rtk=$MIN_VERSION or later. If cocoon.lock holds this version for rtk or rtk=latest, delete rtk's [[plugins]] entry in cocoon.lock and run \`cocoon lock\`." >&2
+  echo "rtk: pin rtk=$MIN_VERSION or later. If cocoon.lock holds this version for rtk, delete rtk's [[plugins]] entry in cocoon.lock and run \`cocoon lock\`." >&2
   exit 1
 fi
 

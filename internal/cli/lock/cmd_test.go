@@ -997,7 +997,7 @@ func TestLock_RelockClearsDrift(t *testing.T) {
 		{name: "pin_changed", before: `"demo"`, after: `"demo=1.2.3"`},
 		{name: "plugin_removed", before: `"demo", "demo2"`, after: `"demo"`},
 		{name: "no_lockable_plugin_left", before: `"demo"`, after: ""},
-		{name: "sourceless_unpinned", before: `"nosrc=1.0.0"`, after: `"nosrc"`, lockedStillFailsWith: `without a cocoon.lock entry: nosrc`},
+		{name: "sourceless_unpinned", before: `"nosrc=1.0.0"`, after: `"nosrc"`, lockedStillFailsWith: `have no cocoon.lock entry: nosrc`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

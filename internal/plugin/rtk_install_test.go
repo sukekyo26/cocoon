@@ -99,7 +99,7 @@ func runRTKScript(t *testing.T, method, arch string, env map[string]string) rtkR
 func rtkRefusal(version, arch, minVersion string) string {
 	return "rtk: version " + version + " has no static (musl) build for " + arch + "; rtk publishes one from " + minVersion + ", " +
 		"and its glibc build needs glibc 2.39, newer than Debian 12 and Ubuntu 22.04 ship.\n" +
-		"rtk: pin rtk=" + minVersion + " or later. If cocoon.lock holds this version for rtk or rtk=latest, " +
+		"rtk: pin rtk=" + minVersion + " or later. If cocoon.lock holds this version for rtk, " +
 		"delete rtk's [[plugins]] entry in cocoon.lock and run `cocoon lock`.\n"
 }
 

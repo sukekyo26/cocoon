@@ -111,7 +111,7 @@ var messagesEN_init = map[string]string{
 	"init_toml_comment_image_path_fix_volumes_removal": "# Removing a line below loses `%s` results on the next container recreation; to delete the volume itself, run e.g. `./.devcontainer/manage.sh clean volumes` or `docker volume rm <name>`.",
 	"init_toml_comment_image_path_fix_volumes_extra":   "# Append extra named volumes under this same [volumes] block — do not open a second [volumes] section (TOML rejects duplicate tables).",
 	"init_toml_section_plugins": "# [plugins] — enable cocoon plugins (run `cocoon plugin list` for the catalog).\n" +
-		"#   Pin a version inline in the enable array (e.g. \"go=1.23.4\", \"node=latest\") for reproducible builds; run `cocoon lock` to freeze latest.",
+		"#   Pin a version inline in the enable array (e.g. \"go=1.23.4\"); an id without a version (\"node\") takes the newest, which `cocoon lock` freezes.",
 	"init_toml_section_plugins_methods": "# [plugins.methods] — install method picked for plugins that declare multiple methods.\n" +
 		"#   Plugins with a single declared method ignore this section.",
 	"init_toml_section_apt": "# [apt] — extra apt packages installed on top of cocoon's minimal base + selected categories.\n" +
@@ -158,7 +158,7 @@ var messagesEN_init = map[string]string{
 	"gen_home_files_notice_check":           "  Verify these files exist on the host before running `docker compose up`:",
 	"gen_home_files_notice_item":            "    ~/%s",
 	"gen_home_files_in_container_warning":   "WARNING: cocoon gen is running inside a container (/.dockerenv detected); [home_files] entries will be touched in this container's HOME, not the Docker host's. Run `cocoon gen` on the host before `docker compose up`.",
-	"gen_unlocked_latest_warning":           "WARNING: plugin %q uses \"latest\" without a %s entry; the build will resolve it non-reproducibly. Run `cocoon lock` to freeze it (or `cocoon gen --locked` to make this an error).",
+	"gen_unlocked_latest_warning":           "WARNING: plugin %q has no pinned version and no %s entry; each build installs the newest version at that time. Run `cocoon lock` to record one (or `cocoon gen --locked` to make this an error).",
 	"gen_docker_cli_without_socket_warning": "WARNING: the docker-cli plugin is enabled but [container].docker_socket is not enabled (unset or false); the in-container docker client has no daemon socket to reach, so `docker ...` will fail with \"cannot connect to the Docker daemon\". Add `docker_socket = true` under [container] in your config file, or remove the docker-cli plugin. Ignore this if the container talks to a remote DOCKER_HOST.",
 	"gen_password_sudo_secret_unusable":     "WARNING: password sudo is enabled, but `docker compose build` cannot use the sudo password file. %s",
 	"gen_password_sudo_missing_secret":      "WARNING: password sudo is enabled but %s is missing or empty; `docker compose build` will fail until it contains a single line `SUDO_PASSWORD=<your-password>` (it is gitignored and read at build time via a Docker build secret).",
@@ -279,7 +279,7 @@ var messagesJA_init = map[string]string{
 	"init_toml_comment_image_path_fix_volumes_removal": "# 行を削除すると、コンテナ再生成時に `%s` の結果が失われる（named volume 自体を消すには `./.devcontainer/manage.sh clean volumes` または `docker volume rm <name>` 等）。",
 	"init_toml_comment_image_path_fix_volumes_extra":   "# 追加の named volume はこの同じ [volumes] ブロックに追記する（2 つ目の [volumes] セクションを開かない。TOML が同一テーブルの二重定義を拒否するため）。",
 	"init_toml_section_plugins": "# [plugins] — cocoon プラグインの有効化（一覧は `cocoon plugin list`）。\n" +
-		"#   再現性が必要なら enable 配列にバージョンをインライン指定（例 \"go=1.23.4\", \"node=latest\"）。`cocoon lock` で latest を凍結。",
+		"#   再現性が必要なら enable 配列にバージョンをインライン指定（例 \"go=1.23.4\"）。版を書かない id（\"node\"）は最新を使い、`cocoon lock` が凍結。",
 	"init_toml_section_plugins_methods": "# [plugins.methods] — 複数のインストール方式を提供するプラグインに対する選択。\n" +
 		"#   方式を 1 つしか持たないプラグインはこのセクションを無視。",
 	"init_toml_section_certificates": "# [certificates] — ホスト側 ~/.cocoon/certs/ の TLS 証明書をコンテナイメージに自動取り込み (opt-in)。\n" +
@@ -325,7 +325,7 @@ var messagesJA_init = map[string]string{
 	"gen_home_files_notice_check":           "  `docker compose up` を実行する前に、ホストで次のファイルが存在することを確認してください:",
 	"gen_home_files_notice_item":            "    ~/%s",
 	"gen_home_files_in_container_warning":   "警告: cocoon gen がコンテナ内 (/.dockerenv を検出) で実行されています。[home_files] エントリは Docker ホストではなくこのコンテナの HOME に対して touch されます。`docker compose up` の前にホスト側で `cocoon gen` を実行してください。",
-	"gen_unlocked_latest_warning":           "警告: プラグイン %q は %s のエントリ無しで \"latest\" を使っています。build 時に非再現的に解決されます。`cocoon lock` で凍結してください（`cocoon gen --locked` でエラー化できます）。",
+	"gen_unlocked_latest_warning":           "警告: プラグイン %q は版を固定しておらず、%s にも記録がありません。build のたびにその時の最新が入ります。`cocoon lock` で記録してください（`cocoon gen --locked` でエラー化できます）。",
 	"gen_docker_cli_without_socket_warning": "警告: docker-cli プラグインは有効ですが [container].docker_socket が有効化されていません (未設定または false)。コンテナ内の docker クライアントが接続できる daemon ソケットが無いため、`docker ...` は \"cannot connect to the Docker daemon\" で失敗します。設定ファイルの [container] に `docker_socket = true` を追加するか、docker-cli プラグインを外してください。リモートの DOCKER_HOST に接続する構成ならこの警告は無視して構いません。",
 	"gen_password_sudo_secret_unusable":     "警告: password sudo が有効ですが、`docker compose build` は sudo のパスワードのファイルを使えません。%s",
 	"gen_password_sudo_missing_secret":      "警告: password sudo が有効ですが %s が存在しないか空です。`SUDO_PASSWORD=<パスワード>` の 1 行を記述するまで `docker compose build` は失敗します (このファイルは gitignore 対象で、ビルド時に Docker build secret として読まれます)。",

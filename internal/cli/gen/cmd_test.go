@@ -363,7 +363,7 @@ func TestGen_RejectsUndeclaredPluginSettings(t *testing.T) {
 			pinEnglish(t)
 			t.Chdir(work)
 
-			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`) + tc.extra
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`) + tc.extra
 			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
 				t.Fatalf("write workspace.toml: %v", err)
 			}
@@ -463,7 +463,7 @@ func TestGen_RejectsMaliciousLockVersion(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`)
+	ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`)
 	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
 		t.Fatalf("write workspace.toml: %v", err)
 	}
@@ -1390,8 +1390,8 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen (default) should succeed: %v\nstderr: %s", err, stderr.String())
 	}
-	if !strings.Contains(stdout.String()+stderr.String(), "without a cocoon.lock entry") {
-		t.Errorf("gen should warn about unlocked latest;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	if !strings.Contains(stdout.String()+stderr.String(), "has no pinned version and no cocoon.lock entry") {
+		t.Errorf("gen should warn about an unpinned plugin without a lock entry;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
 	}
 }
 

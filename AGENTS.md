@@ -28,7 +28,7 @@ cocoon は `cocoon.toml` から `.devcontainer/` を生成する Go CLI です�
 
 - `cocoon gen` は config discovery → plugin layered load → in-memory render → atomic write の流れを保つ。
 - プラグインの優先順位は project `<workspace>/.cocoon/plugins/<id>/`、user `~/.cocoon/plugins/<id>/`、embedded `internal/plugin/catalog/<id>/` の順にする。
-- バージョン pin は `[plugins].enable` の inline 形式（例: `"go=1.23.4"`, `"go=latest"`, `"docker-cli"`）を使う。旧 `[plugins.versions]` は復活させない。
+- バージョン pin は `[plugins].enable` の inline 形式（例: `"go=1.23.4"`, `"go"`, `"docker-cli"`）を使う。旧 `[plugins.versions]` は復活させない。
 - 再現可能ビルドは `cocoon lock` で `cocoon.lock` を作り、その後 `cocoon gen` する二段構成を守る。
 - CLI exit code は `ErrCanceled` が 130、usage error が 2、その他が 1。cobra 側は `SilenceErrors=true` の前提を崩さない。
 - ユーザー向け挙動を変えたら `CHANGELOG.md` と `docs/CHANGELOG.ja.md` を同期する。

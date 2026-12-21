@@ -2,20 +2,15 @@ package plugin
 
 import (
 	"fmt"
-	"strings"
 )
 
-// FormatEnableEntry renders one [plugins].enable array element for id. The
-// version is spelled bare (the enable-array grammar), so an "=<version>" spec
-// becomes "<id>=<version>"; the floating "latest" (or an empty spec) becomes
-// "<id>=latest". `cocoon plugin pin` always supplies a spec, so this never
-// emits the bare "<id>" form — that is reserved for unpinned plugins written
-// by `cocoon init`.
-func FormatEnableEntry(id, spec string) string {
-	if spec == "" || spec == "latest" {
-		return id + "=latest"
+// FormatEnableEntry renders one [plugins].enable array element for id:
+// "<id>=<version>" for a bare version, and "<id>" for "" (no pin).
+func FormatEnableEntry(id, version string) string {
+	if version == "" {
+		return id
 	}
-	return id + "=" + strings.TrimPrefix(spec, "=")
+	return id + "=" + version
 }
 
 // FormatMethodLine returns one assignment line for [plugins.methods]:

@@ -423,19 +423,19 @@ spelled inline after `=`, on the same element as the id. Each element is one of:
 
 | Element form | Meaning |
 |---|---|
-| `"<id>"` | Enable, unpinned. Resolves to upstream latest at lock / build time. |
+| `"<id>"` | Enable, unpinned. Resolves to the upstream latest; `cocoon lock` freezes it to a concrete version. |
 | `"<id>=<version>"` | Exact pin. The version is **bare** (e.g. `"go=1.23.4"`, not `"go==1.23.4"`). The install script receives it via `$PIN`. |
-| `"<id>=latest"` | Floating latest, frozen to a concrete version by `cocoon lock`. |
 
-Range operators (`>=`, `^`, `~`, `<`, …) are **not** supported and are rejected
-— only a bare exact version or `latest`.
+Nothing else is accepted. Each of these stops `cocoon gen` and `cocoon lock` with an
+error that says what is wrong:
+`"<id>=latest"` and `"<id>=*"` (write `"<id>"`), range operators (`>=`, `^`,
+`~`, `<`, …), a second `=`, and spaces anywhere in the element.
 
 ```toml
 [plugins]
 enable = [
     "go=1.23.4",       # exact pin
-    "node=latest",     # floating latest (cocoon lock freezes it)
-    "uv",              # unpinned, == latest
+    "uv",              # unpinned: the latest, frozen by cocoon lock
     "github-cli",
 ]
 ```
@@ -444,8 +444,8 @@ Run `cocoon plugin list` to see every available plugin (embedded + user / projec
 
 A few plugins have no "latest" that cocoon can resolve to a reproducible
 version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
-`cocoon lock` skips these on `latest` (the build then resolves the latest
-non-reproducibly), so pin an exact version in the `enable` array (e.g.
+`cocoon lock` skips these when the element has no version (the build then
+resolves the latest non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
 
 > **Migration note.** The old `[plugins.versions]` section was **removed**. A
@@ -458,7 +458,7 @@ non-reproducibly), so pin an exact version in the `enable` array (e.g.
 
 Checksums do **not** live in the config file. Per-arch SHA256 checksums are
 recorded in a `cocoon.lock` file by `cocoon lock`, which also resolves any
-`latest` element to a concrete version. When no checksum has been recorded yet,
+element without a version to a concrete version. When no checksum has been recorded yet,
 most install scripts still verify the download against the checksum the upstream
 publishes with the release (trust-on-first-use); the others download it without
 verification, and `cocoon gen` warns about them when you pin a version. Plugins with `verify = "pgp"`
@@ -571,7 +571,7 @@ Optional. Settings of the lock file, which `cocoon lock` writes and
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `name` | string | `cocoon.lock` | Lock file basename. Must be a single filename of `[A-Za-z0-9._-]` that ends in `.lock`, in any letter case (`deps.lock`, `Deps.LOCK`) — no `/` (so the lock always lands next to the config file), and not `.` / `..`. Ending in `.lock` keeps the lock off your config file, the `<name>.code-workspace` file that `cocoon gen workspace` writes, and the `.cocoon` and `.devcontainer` directories, as none of them ends in `.lock`. The answer does not depend on the host, so `Cocoon.toml`, which a file system that ignores case (the macOS default) takes for your config file, is refused on Linux too. |
-| `min_release_age_days` | integer | no limit | How many days ago a version must have been published for `cocoon lock` to take it for `"latest"`: 1 to 365. See [below](#min_release_age_days). |
+| `min_release_age_days` | integer | no limit | How many days ago a version must have been published for `cocoon lock` to take it for a plugin without a pinned version: 1 to 365. See [below](#min_release_age_days). |
 
 ```toml
 [lockfile]
@@ -585,20 +585,20 @@ lock's `inputs_hash`, so changing it does not make the lock out of date for
 command looks only for the file of the new name: otherwise `cocoon gen` finds
 no lock and builds without it, `cocoon gen --locked` and `cocoon lock --check`
 stop because the lock is missing, and `cocoon lock` writes a new lock, choosing
-every `"latest"` version again. cocoon leaves the file of the old name as it is.
+a version again for every plugin without a pinned version. cocoon leaves the file of the old name as it is.
 
 ### `min_release_age_days`
 
 A release that an attacker publishes with a stolen account is often found and
 taken back within days. With `min_release_age_days = 7`, `cocoon lock` and
-`cocoon lock --upgrade` take for `"latest"` the newest version published at least
+`cocoon lock --upgrade` take for a plugin without a pinned version the newest version published at least
 7 days (7 × 24 hours) ago:
 
 ```text
 Locked uv 0.13.13 (the latest, 0.13.17, was published on 2026-12-16, less than 7 day(s) ago)
 ```
 
-`cocoon lock` chooses a version for `"latest"` when the plugin is not in the
+`cocoon lock` chooses a version for a plugin without a pinned version when it is not in the
 lock yet, when its entry in the lock was locked from a pin (you went from
 `"uv=0.13.17"` back to `"uv"`), and with `--upgrade`. Otherwise it keeps the
 entry without looking at the dates. To choose, it compares the newest version
@@ -611,7 +611,7 @@ upstream's latest (one the upstream took back) counts as none.
 | is the latest | any | locks the latest |
 | below the latest | newer than the aged version | keeps the locked one and warns |
 | below the latest | none, or not newer than the aged version | locks the aged version |
-| none, or the upstream does not tell when its latest was published | locked from `"latest"` | keeps the locked one and warns |
+| none, or the upstream does not tell when its latest was published | locked without a pin | keeps the locked one and warns |
 | none, or the upstream does not tell when its latest was published | none, or locked from a pin | stops, and leaves the lock file as it is: set a version in `[plugins].enable` |
 
 The upstream does not tell the date for a plugin of your own that does not
@@ -622,7 +622,7 @@ checked. When you go back to `"uv"`, the next `cocoon lock` chooses by the table
 with the pinned version as the one in the lock: it keeps the pin while no newer
 version is old enough, and locks an older one only when the upstream took the pin
 back. It stops while no version at all is old enough, so keep the pin until then.
-Once it keeps or locks a version, the entry counts as locked from `"latest"`: a
+Once it keeps or locks a version, the entry counts as locked without a pin: a
 later `cocoon lock` keeps it without looking at the dates, so run
 `cocoon lock --upgrade` to move to a newer version once one is old enough.
 
@@ -637,8 +637,8 @@ What it does not cover:
 
 - Versions you pin, and versions already in the lock.
 - What is installed without the lock: plugins that cannot be locked (such as
-  `claude-code` and `rust`), apt packages, and `"latest"` when you run `cocoon gen`
-  without a lock. The build takes the newest.
+  `claude-code` and `rust`), apt packages, and plugins without a pinned version when you run
+  `cocoon gen` without a lock. The build takes the newest.
 - An attack nobody notices within the days you set.
 - A wrong clock: the age is counted from the clock of the machine, so one that is
   ahead lets a newer version through.

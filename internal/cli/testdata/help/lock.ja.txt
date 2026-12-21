@@ -3,8 +3,8 @@ cocoon lock — 有効な version_capable プラグインの制約を、ネッ�
 lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を書き出します。`cocoon gen` はこの lock をオフラインで消費し、
 生成される .devcontainer/ を再現可能にします。
 
-"latest" 制約は最新リリース（[lockfile].min_release_age_days を設定したときは、公開から
-その日数が経った中で最新のもの）へ凍結され、"=x.y.z" pin はバージョンを保ったまま
+版を固定していないプラグインは最新リリース（[lockfile].min_release_age_days を設定したときは、公開から
+その日数が経った中で最新のもの）へ凍結され、固定した版（"<id>=x.y.z"）はそのまま
 checksum を記録します。[version.source] を持たないプラグイン（例: aws-cli）は
 exact バージョンへの pin が必要です。再実行はべき等で、既にロック済みのエントリは
 --upgrade を付けない限りネットワークアクセスなしで再利用されます。
@@ -20,5 +20,5 @@ SHA-256 を上流が公開していないプラグインは検証なしのまま
       --check              解決せずに lock ファイルが設定ファイルと一致するか検証（ドリフト時は非ゼロ終了・CI 用）
       --download           上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）
   -h, --help               lock のヘルプを表示
-      --upgrade            既にロック済みでも "latest" 制約を再解決（exact pin は不変）
+      --upgrade            既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）
       --workspace string   設定ファイルのパス（既定: cwd から探索）

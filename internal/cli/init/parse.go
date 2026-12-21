@@ -22,19 +22,27 @@ var (
 	rxImageVersionInput = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
 )
 
-// versionStringValidator enforces the TOML-safe charset via rxImageVersionInput.
-// Upstream existence is intentionally NOT verified. latestSentinel, when
-// non-empty, is accepted unconditionally (the plugin picker uses "LATEST" for
-// "leave unpinned"). Empty input is always rejected so a stray Enter does not
-// silently encode as a sentinel.
+// versionStringValidator checks a typed version: a plugin version as
+// config.ParseVersion does, an image version against rxImageVersionInput.
+// Upstream existence is intentionally NOT verified. When latestSentinel is
+// non-empty (the plugin picker's "LATEST" row, "leave unpinned"), the word
+// "latest" in any case is accepted unconditionally, typed or picked, and the
+// rest is checked as an enable version (config.ParseVersion). Empty input is
+// always rejected so a stray Enter does not silently encode as a sentinel.
 func versionStringValidator(cat *i18n.Catalog, formatErrKey, latestSentinel string) func(string) error {
 	return func(s string) error {
 		s = strings.TrimSpace(s)
-		if latestSentinel != "" && s == latestSentinel {
+		if latestSentinel != "" && config.IsLatestWord(s) {
 			return nil
 		}
 		if s == "" {
 			return errors.New(cat.Msg("init_err_required")) //nolint:err113 // user-facing prompt
+		}
+		if latestSentinel != "" {
+			if _, err := config.ParseVersion(s); err != nil {
+				return errors.New(cat.Msg(formatErrKey)) //nolint:err113 // user-facing prompt
+			}
+			return nil
 		}
 		if !rxImageVersionInput.MatchString(s) {
 			return errors.New(cat.Msg(formatErrKey)) //nolint:err113 // user-facing prompt
@@ -134,9 +142,11 @@ func parsePlugins(raw string, plugins map[string]*plugin.Plugin) ([]string, erro
 	return ids, nil
 }
 
-// parsePluginVersions parses `--plugin-versions=<id>=<ref>,…` into a map.
-// Each id must be a known plugin, listed in enabled (--plugins), and
-// version_capable; any violation returns ErrUsage. Empty input returns a
+// parsePluginVersions parses `--plugin-versions=<id>=<ref>,…` into a map of
+// bare versions; <ref> "latest" (any case) maps to "" (unpinned, written as a
+// bare "<id>"). Each id must be a known plugin, listed in enabled (--plugins),
+// and version_capable, and each other <ref> a version config.ParseVersion
+// accepts; any violation returns ErrUsage. Empty input returns a
 // non-nil empty map (nilnil lint). Duplicate ids are rejected so a typo
 // can't silently pick the last value.
 func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled []string) (map[string]string, error) {
@@ -150,15 +160,9 @@ func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled 
 		if token == "" {
 			continue
 		}
-		// Reject typos like "go==1.23" instead of silently using "=1.23"
-		// as the pin ref. Real pin refs never contain '='.
-		if strings.Count(token, "=") != 1 {
-			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_token", token)
-		}
-		eq := strings.IndexByte(token, '=')
-		id := strings.TrimSpace(token[:eq])
-		ref := strings.TrimSpace(token[eq+1:])
-		if id == "" || ref == "" {
+		id, ref, found := strings.Cut(token, "=")
+		id, ref = strings.TrimSpace(id), strings.TrimSpace(ref)
+		if !found || id == "" || ref == "" {
 			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_token", token)
 		}
 		p, ok := plugins[id]
@@ -174,7 +178,16 @@ func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled 
 		if _, dup := out[id]; dup {
 			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_duplicate", id)
 		}
-		out[id] = ref
+		if config.IsLatestWord(ref) {
+			out[id] = ""
+			continue
+		}
+		ov, err := config.ParseVersion(ref)
+		if err != nil {
+			reason := clihelpers.L(config.VersionReasonKey(err))
+			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_version", token, reason)
+		}
+		out[id] = ov.Pin
 	}
 	// Returning an empty (non-nil) map for an all-whitespace input is fine —
 	// the writer falls back to the commented template when len == 0, and

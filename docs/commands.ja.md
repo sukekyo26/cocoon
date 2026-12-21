@@ -51,7 +51,7 @@
 | `--sudo <mode>` | string | コンテナ内 sudo の方針: `nopasswd`（既定・パスワード不要）/ `password`（`.devcontainer/.env.local` の `SUDO_PASSWORD` を build secret 経由で要求）/ `none`（`no_new_privileges = true`・sudo 無効化）。対話で `password` を選ぶとパスワードを尋ねて `.env.local`（0600）を生成。 |
 | `--apt-categories <ids>` | string | カンマ区切り apt カテゴリ ID。 |
 | `--plugins <ids>` | string | カンマ区切りで有効化するプラグイン ID。 |
-| `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。checksum なし。 |
+| `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。`<id>=latest` は固定しない (要素 `"go"`)。checksum なし。 |
 | `--plugin-methods <id>=<method>,...` | string | カンマ区切りの `<id>=<method>` でインストール方式を選び、`[plugins.methods]` に書く。各 `<id>` は `--plugins` にも含まれ、`<method>` はそのプラグインが `[install.methods]` に宣言したものであること。 |
 | `--alias-bundles <ids>` | string | カンマ区切りエイリアスバンドル ID (例: `git,ls`)。 |
 | `--ports <values>` | string | カンマ区切りの docker-compose short-form ポートマッピング (例: `3000:3000,5432:5432`)。`[ports].forward` で扱う全形式を受理: コンテナ単独 `3000`、範囲 `3000-3005:3000-3005`、IPv4/IPv6 バインド `127.0.0.1:8001:8001` / `[::1]:80:80`、プロトコル `6060:6060/udp`。空 / 未指定の場合はアクティブな `[ports]` ブロックを書かない（コメント雛形のみ残り、後から有効化できる）。 |
@@ -118,7 +118,7 @@ cocoon init --yes \
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。あなたのユーザーが読める通常のファイルでなければならない。ほかの物（パイプやプロセス置換 `<(…)` も）は usage エラー（終了コード 2）。 |
 | `--output <dir>` | string | 成果物の書き出し先プロジェクトルート (デフォルト: プロジェクトルート — 設定ファイルのディレクトリ。それが `.cocoon` なら 1 つ上)。build context でもあるので、[`[[container.skel]]`](configuration.ja.md#containerskel) の `source` はそこから読む。そこに置く。 |
 | `--check` | bool | 何も書かず、`.devcontainer/` を `cocoon gen` の書く内容と比べ、違えば終了コード 2。[CI で `.devcontainer/` を確かめる](#ci-で-devcontainer-を確かめる) を参照。 |
-| `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、有効なプラグインが `cocoon.lock` エントリ無しで `"latest"` を使うとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
+| `--locked` | bool | 再現性 CI 用に、`cocoon.lock` が無いとき (lock できるプラグインが無い場合を除く) と、版を固定していない有効なプラグインに `cocoon.lock` の記録が無いとき ([source なしプラグイン](#source-なしプラグイン)) にも失敗する。付けない場合、gen は lock 無しでも動き、該当プラグインは警告のうえ build 時に最新を解決するフォールバックになる。 |
 
 ### 例
 
@@ -154,7 +154,7 @@ cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon 
 - `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` は、プロジェクトのディレクトリ名から決まる。`cocoon gen` を実行したディレクトリと同じ名前のディレクトリに checkout する（GitHub Actions はリポジトリ名を使う）。
 - `~/.cocoon/plugins/<id>/` で上書きしたプラグインがあると、その機械では生成物が変わる。
 
-CI では、生成物を作ったのと同じ版の cocoon を使う。別の版は違う内容を書くことがある。`cocoon.lock` のエントリ無しで `"latest"` を使うプラグインは、ビルドのときに版を決めるので、新しい版が出ても結果は変わらない。
+CI では、生成物を作ったのと同じ版の cocoon を使う。別の版は違う内容を書くことがある。版を固定しておらず `cocoon.lock` にも記録の無いプラグインは、ビルドのときに版を決めるので、新しい版が出ても結果は変わらない。
 
 ```bash
 cocoon gen --check --locked
@@ -200,15 +200,15 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 有効化された `version_capable` プラグインの `[plugins].enable` バージョン pin を、ネットワーク越しに具体的なバージョン (および arch ごとの SHA256 checksum) へ解決し、`cocoon.lock` を設定ファイルの隣に書き出す。以降 `cocoon gen` は `cocoon.lock` をオフラインで消費するため、生成される `.devcontainer/` は再現性を持つ — 同じプラグインバージョン・同じ checksum で、生成時にネットワークを使わない。
 
-- `"latest"` 制約は最新リリースへ凍結される。`"=x.y.z"` の厳密 pin はバージョンを保ったまま arch ごとの checksum を記録する。
-- [`[lockfile].min_release_age_days`](configuration.ja.md#min_release_age_days) を設定すると、`"latest"` は、公開からその日数が経った中でいちばん新しいリリースになる。
+- 版を固定していないプラグインは最新リリースへ凍結される。固定した版 (`"<id>=x.y.z"`) はバージョンを保ったまま arch ごとの checksum を記録する。
+- [`[lockfile].min_release_age_days`](configuration.ja.md#min_release_age_days) を設定すると、版を固定していないプラグインは、公開からその日数が経った中でいちばん新しいリリースへ凍結される。
 - lock が記録する設定を変えたら、`cocoon lock` を走らせ直してから `cocoon gen` する: バージョン pin (手で、または [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で)、`[plugins].enable` へのプラグインの追加・削除、`[plugins.options]` の値、プラグインの checksum の取り先 (その `plugin.toml` の `[version.source.checksum]` か `[version.source.arch]`。組み込みのプラグインがそれを変えた新しい cocoon に上げたときも)。それまで `cocoon gen` は lock が一致しないので止まる。プラグインを外すだけ・`[plugins.options]` だけの変更はネットワーク不要 (記録済みの版を再利用する)。新しい版や新しく足したプラグインはネットワーク越しに解決し、取り先が変わったものは lock 済みの版で checksum を取り直す。
 - `~/.cocoon/plugins/<id>/` (user 層) の上書きはコミットされないが、そのプラグインを lock できるか、要る checksum、その取り先を決めるため、コミットした lock が上書きの無いマシンでは古くなることがある。ずれにそういうプラグインが関わるとき、`cocoon gen`・`cocoon lock --check`・`cocoon lock` がその上書きを名指す。lock を共有するには、上書きをコミットされる project 層 (`.cocoon/plugins/<id>/`) に移す。
 - lock ファイル名は既定で `cocoon.lock`。設定ファイルの [`[lockfile].name`](configuration.ja.md#lockfile) で別の basename にできる（`cocoon lock` / `cocoon gen` 両方が従う）。
 - `cocoon lock` は、`--download` を付けない限りプラグインのファイルを落とさない。上流がその版の SHA-256 を公開していないとき (GitHub には、2025 年 6 月より前に上げたファイルの値が無い) も版は lock し、検証なしのままだと警告する。ビルドはそれを検証なしでダウンロードする。`cocoon lock --download` は、そういうファイルを 1 回だけ落とし、SHA-256 を計算して記録する。その最初のダウンロードが正しいことは確かめられないが、以降のビルドはいつも同じファイルになる。
 - GitHub でリリースされるプラグインの checksum は GitHub の API から取る。トークン無しでは 1 時間に 60 回まで。`GITHUB_TOKEN` を設定すると上限が上がる。無効なトークンや期限切れのトークンでは、トークン無しで通る場合でも `cocoon lock` は止まる。
 - 最新の版を GitHub のリリースで調べ、記録する checksum が無いプラグイン (`mise`・`uv` など) の新しい pin は、その版があるかを GitHub の API に 1 回尋ねる。その版のリリースが無ければ `cocoon lock` は止まる。尋ねられないとき (つながらない、回数の上限、無効なトークン) は、そのまま lock し、確かめられなかった版を 1 つの警告で挙げる。
-- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る。または、まだ無い checksum があるときの `--download`) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。計算した checksum は、版と取り先が同じ間は残る。`--upgrade` は `"latest"` 制約を現在の最新リリース（`min_release_age_days` を設定したときは上のとおり）へ再解決する。厳密 pin は変化しない。
+- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る。または、まだ無い checksum があるときの `--download`) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。計算した checksum は、版と取り先が同じ間は残る。`--upgrade` は版を固定していないプラグインを現在の最新リリース（`min_release_age_days` を設定したときは上のとおり）へ再解決する。固定した版は変化しない。
 
 ### `cocoon.lock`
 
@@ -217,7 +217,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | フィールド | 意味 |
 |---|---|
 | `id` | プラグイン id。 |
-| `requested` | エントリを生んだ設定ファイルの制約 (`"latest"` または `"=x.y.z"`)。 |
+| `requested` | エントリをどう lock したか。版の無い要素は `"latest"`、版を固定した要素は `"=x.y.z"` と記録される。 |
 | `version` | 解決された具体的なバージョン。 |
 | `checksum_amd64` / `checksum_arm64` | ダウンロードしたアーティファクトの arch ごとの SHA256。記録する checksum が無いプラグイン (例: `verify = "pgp"` や `| bash` インストーラ) では省略。`checksum_unavailable` にあるか、`[plugins.options]` に手書きの checksum があるアーキテクチャの分と、プラグインが `[metadata].arches` に挙げていないアーキテクチャの分も省略。 |
 | `checksum_computed` | 上流の公開値ではなく、`cocoon lock --download` が落としたファイルから計算した checksum のアーキテクチャ。 |
@@ -232,13 +232,13 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 | `--workspace <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。[`cocoon gen`](#cocoon-gen) と同じ。 |
 | `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は非ゼロ終了 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (`cocoon lock` が checksum を取れるプラグインのとき。エントリの `checksum_unavailable` にあるものは除く)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。`--download` とは一緒に使えない。 |
 | `--download` | bool | 上流が SHA-256 を公開していないファイルを落とし、計算して記録する。まだ無い checksum だけを、lock 済みの版で計算する。先に最新リリースへ上げるなら `--upgrade` と一緒に使う。 |
-| `--upgrade` | bool | `"latest"` 制約を現在の最新リリース（[`min_release_age_days`](configuration.ja.md#min_release_age_days) を設定したときは、日数を満たす中で最新のもの）へ再解決する。厳密 pin は触らない。 |
+| `--upgrade` | bool | 版を固定していないプラグインを現在の最新リリース（[`min_release_age_days`](configuration.ja.md#min_release_age_days) を設定したときは、日数を満たす中で最新のもの）へ再解決する。固定した版は触らない。 |
 
 ### source なしプラグイン
 
-一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias) と **`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。`latest` (または未 pin) のとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"aws-cli=2.34.48"`)。その後 `cocoon lock` が pin を記録する。
+一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias) と **`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。要素に版が無いとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"aws-cli=2.34.48"`)。その後 `cocoon lock` が pin を記録する。
 
-`zig` で `master` の開発ビルドを使うには、`"zig"` か `"zig=latest"` と書く。`"zig=master"` では `cocoon lock` が止まる。このビルドと checksum は毎日変わるため。Zig 0.5.0 以前も、arm64 のビルドが無いので止まる。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書く。
+`zig` で `master` の開発ビルドを使うには、`"zig"` と書く。`"zig=master"` では `cocoon lock` が止まる。このビルドと checksum は毎日変わるため。Zig 0.5.0 以前も、arm64 のビルドが無いので止まる。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書く。
 
 ### 上流につながらないときの lock
 
@@ -287,7 +287,7 @@ version = '0.5.11'
 ```
 
 ```bash
-# "latest" 制約を最新リリースへ更新
+# 版を固定していないプラグインを最新リリースへ更新
 cocoon lock --upgrade
 
 # CI ゲート: コミット済み lock が設定ファイルと一致しなければ失敗
@@ -362,7 +362,7 @@ env:
 
 ### `cocoon plugin pin <id> <ref>`
 
-**目的:** `version_capable` プラグインのバージョンを設定ファイルの `[plugins].enable` 配列で pin する。pin は配列要素 — `"<id>=<ref>"` — として出力され、プラグインの install スクリプトが `$PIN` から読む。素の `<ref>` (例: `1.23.4`) はバージョンをそのまま書く (`"go=1.23.4"`)、`latest` を渡すと `"go=latest"` が書かれ、範囲 (`>=`, `^` …) は usage error で拒否される。
+**目的:** `version_capable` プラグインのバージョンを設定ファイルの `[plugins].enable` 配列で pin する。pin は配列要素 — `"<id>=<ref>"` — として出力され、プラグインの install スクリプトが `$PIN` から読む。素の `<ref>` (例: `1.23.4`) はバージョンをそのまま書く (`"go=1.23.4"`)、`latest` を渡すと固定を外して `"go"` が書かれ、`*`・先頭の `=`・範囲 (`>=`, `^` …) は usage error で拒否される。
 
 **例 (デフォルト — stdout, 手動貼り付け):**
 

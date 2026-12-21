@@ -106,7 +106,7 @@ func TestStrictUnmarshal_LocalizesMigrationsAndSyntax(t *testing.T) {
 			name: "legacy-plugin-versions",
 			doc:  "[plugins.versions]\ngo = \"1.23.4\"\n",
 			en: "p.toml: (root): [plugins.versions] was removed; pin versions in the enable array " +
-				"(enable = [ \"go=1.23.4\", \"node=latest\" ]) and move any extra knobs " +
+				"(enable = [ \"go=1.23.4\", \"node\" ]) and move any extra knobs " +
 				"(e.g. android-sdk's api_level) to [plugins.options]. " +
 				"See CHANGELOG.md for the migration diff.",
 			ja: "p.toml: (root): [plugins.versions] は廃止されました。",

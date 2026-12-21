@@ -200,6 +200,48 @@ func TestParsePluginVersions(t *testing.T) {
 	}
 }
 
+// TestParsePluginVersionsRefForms pins that <ref> "latest" (any case) leaves
+// the plugin unpinned (an empty version), and that the version grammar of
+// the enable array rejects "*", a second "=", a range and a space inside.
+func TestParsePluginVersionsRefForms(t *testing.T) {
+	t.Parallel()
+	plugins := loadPluginsForTest(t)
+	enabled := []string{"go", "uv"}
+
+	for _, in := range []string{"go=latest", "go=LATEST", "go=Latest"} {
+		out, err := parsePluginVersions(in+",uv=0.5.7", plugins, enabled)
+		if err != nil {
+			t.Fatalf("%s: %v", in, err)
+		}
+		if v, ok := out["go"]; !ok || v != "" || out["uv"] != "0.5.7" {
+			t.Errorf("%s: out=%v, want go unpinned and uv=0.5.7", in, out)
+		}
+	}
+	for _, bad := range []string{"go=*", "go==1.23", "go=>=1.2", "go=^1.2", "go=1 2", "go=latest1/x"} {
+		if _, err := parsePluginVersions(bad, plugins, enabled); !errors.Is(err, clihelpers.ErrUsage) {
+			t.Errorf("%q: expected ErrUsage, got %v", bad, err)
+		}
+	}
+}
+
+// TestVersionStringValidatorLatest pins that the plugin version picker takes
+// the word "latest" in any case before the version check, and checks the
+// rest as an enable version.
+func TestVersionStringValidatorLatest(t *testing.T) {
+	t.Parallel()
+	validate := versionStringValidator(i18n.New(i18n.LangEN), "init_err_plugin_pin_fmt", pluginVersionLatestSentinel)
+	for _, ok := range []string{"latest", "Latest", "LATEST", " latest ", "1.23.4", "v1.2.3"} {
+		if err := validate(ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "*", "=1.2", ">=1.2", "1 2"} {
+		if err := validate(bad); err == nil {
+			t.Errorf("%q: accepted, want an error", bad)
+		}
+	}
+}
+
 func TestParseAliasBundles(t *testing.T) {
 	t.Parallel()
 	out, err := parseAliasBundles("git,ls,docker")

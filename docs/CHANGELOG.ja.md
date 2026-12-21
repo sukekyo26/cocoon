@@ -6,6 +6,19 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 変更
+
+- **BREAKING**: `[plugins].enable` の要素を 2 つの形だけにした。`"<id>"`（最新。`cocoon lock` が
+  固定する）と `"<id>=<版>"`（版の固定）。これまで `"go=latest"`・`"go=*"`・`"go==1.23.4"` と、
+  どこかに空白のある要素（`" go"`・`"go = 1.23.4"`）が通り、`"go=LATEST"` や `"go==latest"` は
+  上流に無い「latest」という名前の版への固定になっていた。`cocoon gen` と `cocoon lock` は
+  これらで止まり、2 つの形のどちらを書くかを言う。`"go=latest"` は `"go"` と書き直す。
+  `cocoon plugin pin go latest`・`cocoon init --plugin-versions go=latest`・`cocoon init` の版の
+  選択で `latest` と打つと `"go"` を書き、`cocoon plugin pin --write` は今ある `"go=latest"` を
+  `"go"` に書き換える。`cocoon plugin pin` と `cocoon init --plugin-versions` は `*` と `=` で
+  始まる版で止まり、理由をメッセージの言語で言う。版を書かないプラグインについての
+  `cocoon gen` の警告・`cocoon gen --locked` の誤り・`cocoon lock` の文は「latest」と言わなくなった。
+
 ## [0.21.2] - 2026-12-21
 
 ### 追加

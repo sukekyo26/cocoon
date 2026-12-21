@@ -154,7 +154,7 @@ to drive non-interactively from CI.`,
 	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
 	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
-		"(each <id> must also appear in --plugins)",
+		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
 	"flag_init_plugin_methods_usage": "comma-separated <id>=<method> picks for plugins that declare multiple " +
 		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)",
 	"flag_init_alias_bundles_usage": "comma-separated shell-alias bundle IDs " +
@@ -189,7 +189,7 @@ After generation, start the container yourself:
 …or open the project in VS Code and pick "Reopen in Container".`,
 	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
-	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
+	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin without a pinned version has no lock-file entry (reproducible CI)`,
 	"flag_gen_check_usage":     "write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)",
 
 	// cocoon lock
@@ -200,9 +200,9 @@ the lock file (cocoon.lock by default; override via [lockfile].name) next to
 the config file. ` + "`cocoon gen`" + ` then consumes the lock
 offline so the generated .devcontainer/ is reproducible.
 
-A "latest" constraint is frozen to the newest release, or, with
+A plugin without a pinned version is frozen to the newest release, or, with
 [lockfile].min_release_age_days, to the newest one published at least that many
-days ago; an "=x.y.z" pin keeps its version and gains recorded checksums.
+days ago; a pinned version ("<id>=x.y.z") is kept and gains recorded checksums.
 Plugins with no [version.source] (e.g. aws-cli) must be pinned to an exact
 version. Re-running is idempotent: already-locked entries are reused without a
 network call unless --upgrade is passed.
@@ -212,7 +212,7 @@ whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
 	"flag_lock_workspace_usage": "path to the config file (default: discovered from cwd)",
 	"flag_lock_check_usage":     "verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)",
-	"flag_lock_upgrade_usage":   `re-resolve "latest" constraints even if already locked (exact pins are unchanged)`,
+	"flag_lock_upgrade_usage":   `re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)`,
 	"flag_lock_download_usage":  "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
@@ -285,10 +285,10 @@ and the source layer it was read from.`,
 
 By default a ` + "`\"<id>=<ref>\"`" + ` array element is printed to stdout for
 you to add to the [plugins].enable array in your config file. A bare version
-(1.23.4) is written as an exact pin (<id>=1.23.4); pass "latest" to track
-the newest release. With --write the entry is upserted in place (added, or
-the existing <id> element is replaced); the rest of the file is preserved
-verbatim.
+(1.23.4) is written as an exact pin (<id>=1.23.4); pass "latest" to drop the
+pin, and the element is written as "<id>" (the newest release). With --write
+the entry is upserted in place (added, or the existing <id> element is
+replaced); the rest of the file is preserved verbatim.
 
 Versions are frozen to concrete releases — and per-arch SHA256 checksums
 recorded — by ` + "`cocoon lock`" + ` into the lock file; checksums no longer
@@ -497,7 +497,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
 	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
-		"（各 <id> は --plugins にも含めること）",
+		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",
 	"flag_init_plugin_methods_usage": "複数の [install.methods] を持つプラグイン向けの <id>=<method> 選択をカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<method> は宣言済みキーであること）",
 	"flag_init_alias_bundles_usage": "シェルエイリアス bundle ID のカンマ区切り" +
@@ -531,7 +531,7 @@ cocoon lock を走らせてから gen し直してください。
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
 	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
-	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
+	"flag_gen_locked_usage":    `lock ファイルが無いときや、版を固定していないプラグインに lock ファイルの記録が無いときにも失敗（再現性 CI 用）`,
 	"flag_gen_check_usage":     "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）",
 
 	// cocoon lock
@@ -541,8 +541,8 @@ cocoon lock を走らせてから gen し直してください。
 lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を書き出します。` + "`cocoon gen`" + ` はこの lock をオフラインで消費し、
 生成される .devcontainer/ を再現可能にします。
 
-"latest" 制約は最新リリース（[lockfile].min_release_age_days を設定したときは、公開から
-その日数が経った中で最新のもの）へ凍結され、"=x.y.z" pin はバージョンを保ったまま
+版を固定していないプラグインは最新リリース（[lockfile].min_release_age_days を設定したときは、公開から
+その日数が経った中で最新のもの）へ凍結され、固定した版（"<id>=x.y.z"）はそのまま
 checksum を記録します。[version.source] を持たないプラグイン（例: aws-cli）は
 exact バージョンへの pin が必要です。再実行はべき等で、既にロック済みのエントリは
 --upgrade を付けない限りネットワークアクセスなしで再利用されます。
@@ -552,7 +552,7 @@ SHA-256 を上流が公開していないプラグインは検証なしのまま
 付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
 	"flag_lock_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
 	"flag_lock_check_usage":     "解決せずに lock ファイルが設定ファイルと一致するか検証（ドリフト時は非ゼロ終了・CI 用）",
-	"flag_lock_upgrade_usage":   `既にロック済みでも "latest" 制約を再解決（exact pin は不変）`,
+	"flag_lock_upgrade_usage":   `既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）`,
 	"flag_lock_download_usage":  "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace
@@ -626,9 +626,9 @@ source レイヤーを表示します。`,
 
 既定では ` + "`\"<id>=<ref>\"`" + ` という配列要素が stdout に出力されるので、
 設定ファイルの [plugins].enable 配列に追加してください。素のバージョン
-(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと最新リリースを
-追従します。--write を付けると in-place で upsert されます (新規追加、または既存の
-<id> 要素を置換)。ファイルの残りは verbatim で保持されます。
+(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと固定を外して
+"<id>" と書かれます (最新リリース)。--write を付けると in-place で upsert
+されます (新規追加、または既存の <id> 要素を置換)。ファイルの残りは verbatim で保持されます。
 
 バージョンの具体リリースへの凍結と arch ごとの SHA256 checksum の記録は
 ` + "`cocoon lock`" + ` が lock ファイルに対して行います。checksum はもう
