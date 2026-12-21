@@ -2,7 +2,6 @@
 name = "Demo"
 description = "Demo plugin"
 url = "https://example.com"
-default = false
 
 [install]
 requires_root = false

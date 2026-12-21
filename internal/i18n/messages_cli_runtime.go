@@ -45,7 +45,7 @@ var cliRuntimeEN = map[string]string{
 	"lock_wrote":                     "Wrote %s (%d plugin(s))",
 	"lock_ignoring_malformed":        "ignoring malformed %s (%v); regenerating from scratch",
 	"lock_user_override_hint":        "plugin %q is loaded from %s (the user layer, not committed), so a machine without that directory locks it differently; to share the lock file, move the directory to %s",
-	"lock_skipped_sourceless_latest": "Skipped %s: its latest version cannot be determined automatically, so \"latest\" cannot be locked; cocoon gen installs the latest at build time (not reproducible). To lock it, set a version in [plugins].enable: \"%s=<version>\"",
+	"lock_skipped_sourceless_latest": "Skipped %s: its latest version cannot be determined automatically, so it cannot be locked without a pinned version; cocoon gen installs the latest at build time (not reproducible). To lock it, set a version in [plugins].enable: \"%s=<version>\"",
 
 	// plugin pin.
 	"plugin_pin_updated_enable":          "Updated %s: [plugins].enable %q",
@@ -98,7 +98,7 @@ var cliRuntimeJA = map[string]string{
 	"lock_wrote":                     "%s を書き出しました (%d 個のプラグイン)",
 	"lock_ignoring_malformed":        "破損した %s を無視します (%v)。最初から再生成します",
 	"lock_user_override_hint":        "プラグイン %q は %s（user 層。コミットされません）から読まれるため、このディレクトリの無いマシンでは lock の中身が変わります。lock ファイルを共有するには、このディレクトリを %s に移してください。",
-	"lock_skipped_sourceless_latest": "%s をスキップ: 最新バージョンを自動で特定できないため \"latest\" を lock できません。cocoon gen がビルド時に最新を導入します（再現性なし）。lock するには [plugins].enable でバージョンを指定してください: \"%s=<version>\"",
+	"lock_skipped_sourceless_latest": "%s をスキップ: 最新バージョンを自動で特定できないため、版を固定しないと lock できません。cocoon gen がビルド時に最新を導入します（再現性なし）。lock するには [plugins].enable でバージョンを指定してください: \"%s=<version>\"",
 
 	// plugin pin.
 	"plugin_pin_updated_enable":          "%s を更新しました: [plugins].enable %q",

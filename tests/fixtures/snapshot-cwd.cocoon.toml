@@ -1,5 +1,5 @@
 # Snapshot test fixture (cwd mount variant) — same plugin set as
-# snapshot.workspace.toml but pins mount_root = "." so the snapshot
+# snapshot.cocoon.toml but pins mount_root = "." so the snapshot
 # locks the project-only mount form (`..:/home/testuser/workspace/<svc>`)
 # and the working_dir override that comes with it.
 

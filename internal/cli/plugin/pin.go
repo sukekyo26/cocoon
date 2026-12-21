@@ -46,15 +46,10 @@ func runPin(stdout, stderr io.Writer, id, ref, method string, write bool) error 
 	if id == "" || ref == "" {
 		return clihelpers.UsageErr("err_pin_both_required")
 	}
-	// Normalise the version constraint up front so the CLI rejects ranges
-	// (">=1.0") with the same message the workspace loader uses and writes the
-	// canonical "=<version>" / "latest" form. A bare version is accepted and
-	// gets the "=" prepended for the user.
-	override, specErr := normalizePinSpec(ref)
+	version, specErr := pinVersion(ref)
 	if specErr != nil {
-		return clihelpers.UsageErr("err_pin_invalid_version", id, specErr)
+		return clihelpers.UsageErr("err_pin_invalid_version", id, ref, clihelpers.L(config.VersionReasonKey(specErr)))
 	}
-	spec := override.Spec
 	layered, err := resolveLayered()
 	if err != nil {
 		return err
@@ -78,31 +73,22 @@ func runPin(stdout, stderr io.Writer, id, ref, method string, write bool) error 
 		}
 	}
 	if write {
-		return runPinWrite(stdout, stderr, cat, id, spec, method)
+		return runPinWrite(stdout, stderr, cat, id, version, method)
 	}
-	fmt.Fprint(stdout, renderPinSnippet(cat, id, spec, method))
+	fmt.Fprint(stdout, renderPinSnippet(cat, id, version, method))
 	return nil
 }
 
-// normalizePinSpec turns the CLI's <ref> argument into a validated
-// PluginVersionOverride. For ergonomics a bare version ("1.23.4") gets the
-// "=" prepended; "latest"/"*" and any operator-led string (=, >, <, ^, ~, !)
-// are passed to config.ParseVersionSpec verbatim so ranges are classified
-// and rejected precisely rather than mangled into a charset error.
-func normalizePinSpec(ref string) (config.PluginVersionOverride, error) {
-	t := strings.TrimSpace(ref)
-	candidate := t
-	if t != "" && t != config.VersionSpecLatest && t != "*" && isVersionStart(t[0]) {
-		candidate = "=" + t
+// pinVersion reads the CLI's <ref>: the word "latest" (any case) drops the
+// pin and returns "", so the element is written as a bare "<id>"; anything
+// else must be a bare version, checked as the config loader checks one.
+func pinVersion(ref string) (string, error) {
+	if config.IsLatestWord(ref) {
+		return "", nil
 	}
-	//nolint:wrapcheck // runPin wraps the returned spec error into clihelpers.ErrUsage.
-	return config.ParseVersionSpec(candidate)
-}
-
-// isVersionStart reports whether b can begin a bare version token (so the
-// CLI knows to prepend "="). Operators and "latest" are handled separately.
-func isVersionStart(b byte) bool {
-	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_'
+	ov, err := config.ParseVersion(ref)
+	//nolint:wrapcheck // runPin wraps the returned error into clihelpers.ErrUsage.
+	return ov.Pin, err
 }
 
 // runPinWrite discovers the config file and upserts both the constraint line
@@ -110,7 +96,7 @@ func isVersionStart(b byte) bool {
 // read-modify-write cycle via plugin.UpsertPinAndMethod. The single-write
 // path means a transient I/O failure cannot persist the pin without the
 // matching method or vice-versa — either both land or neither does.
-func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, spec, method string) error {
+func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, version, method string) error {
 	cwd, cwdErr := clihelpers.Getwd()
 	if cwdErr != nil {
 		return cwdErr
@@ -122,18 +108,15 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, spec, method s
 	if wsPath == "" {
 		return clihelpers.UsageErr("err_pin_write_needs_workspace")
 	}
-	if uErr := plugin.UpsertPinAndMethod(wsPath, id, spec, method); uErr != nil {
+	if uErr := plugin.UpsertPinAndMethod(wsPath, id, version, method); uErr != nil {
 		var pe *plugin.PinWriteError
 		if errors.As(uErr, &pe) {
-			if errors.Is(pe, plugin.ErrPinWriteVerify) {
-				return clihelpers.FailureErr("err_pin_write_refused", pe.Localize(cat), wsPath)
-			}
-			return clihelpers.UsageErr("err_pin_write_refused", pe.Localize(cat), wsPath)
+			return clihelpers.FailureErr("err_pin_write_refused", pe.Localize(cat), wsPath)
 		}
 		return clihelpers.FailureWrap(uErr, "")
 	}
 	log := logx.New(stdout, stderr)
-	log.Success(cat.Msg("plugin_pin_updated_enable", wsPath, plugin.FormatEnableEntry(id, spec)))
+	log.Success(cat.Msg("plugin_pin_updated_enable", wsPath, plugin.FormatEnableEntry(id, version)))
 	if method != "" {
 		log.Success(cat.Msg("plugin_pin_updated_method", wsPath, id, method))
 	}
@@ -152,9 +135,9 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, spec, method s
 // the config file when --write is absent. Empty method emits the enable-array
 // entry alone; a non-empty method appends a [plugins.methods] snippet so the
 // user sees both halves of the pick.
-func renderPinSnippet(cat *i18n.Catalog, id, spec, method string) string {
+func renderPinSnippet(cat *i18n.Catalog, id, version, method string) string {
 	var b strings.Builder
-	entry := plugin.FormatEnableEntry(id, spec)
+	entry := plugin.FormatEnableEntry(id, version)
 	if method == "" {
 		fmt.Fprintln(&b, cat.Msg("plugin_pin_snippet_enable_header"))
 		fmt.Fprintln(&b)

@@ -83,21 +83,13 @@ type shellEnv struct {
 	loginShell string
 }
 
-// resolveMethodScript picks install.<method>.sh for plugins that pass
-// the loader's validateMethodScripts (every loaded plugin declares at
-// least one [install.methods] entry). The install.sh fallback below is
-// only reachable when ResolveMethod returns "" for *Plugin literals
-// built directly in tests — install.sh itself is rejected by the
-// loader for plugins read from disk. Returns a wrapped
-// ErrUnknownMethod when the workspace names a method the plugin does
-// not declare.
+// resolveMethodScript picks install.<method>.sh for the method
+// plugin.ResolveMethod selects, and returns its error wrapped with the
+// plugin id.
 func resolveMethodScript(p *plugin.Plugin, id string, methods map[string]string) (script, method string, err error) {
 	m, err := plugin.ResolveMethod(p, id, methods)
 	if err != nil {
 		return "", "", fmt.Errorf("plugin %q: %w", id, err)
-	}
-	if m == "" {
-		return "install.sh", "", nil
 	}
 	return "install." + m + ".sh", m, nil
 }
@@ -128,7 +120,7 @@ func buildPluginSnippets(
 	if err != nil {
 		return pluginSnippets{}, false, err
 	}
-	if !hasInstall && !hasUserInstall && len(install.BuildArgs) == 0 && len(install.Env) == 0 {
+	if !hasInstall && !hasUserInstall && len(install.Env) == 0 {
 		return pluginSnippets{install: "", userInstall: "", scripts: nil, requiresRoot: false}, false, nil
 	}
 
@@ -136,11 +128,6 @@ func buildPluginSnippets(
 	if p.Metadata.Name != "" {
 		comment = p.Metadata.Name
 	}
-	argLines := make([]string, 0, len(install.BuildArgs))
-	for _, a := range install.BuildArgs {
-		argLines = append(argLines, "ARG "+a)
-	}
-
 	envBlock, err := renderEnvBlock(install.Env, pluginsFS, id)
 	if err != nil {
 		return pluginSnippets{}, false, err
@@ -148,14 +135,12 @@ func buildPluginSnippets(
 	rs := runSpec{
 		id:             id,
 		comment:        comment,
-		argLines:       argLines,
 		pluginsFS:      pluginsFS,
 		envBlock:       envBlock,
 		versionCapable: p.Version.VersionCapable,
 		checksumVerify: p.Version.VerifiesByChecksum(),
 		hasOverride:    hasOverride,
 		override:       override,
-		buildArgs:      install.BuildArgs,
 		extraVersions:  install.ExtraVersions,
 		method:         method,
 		sh:             sh,
@@ -168,16 +153,9 @@ func buildPluginSnippets(
 		return pluginSnippets{}, false, err
 	}
 	if hasUserInstall {
-		// ARG scope is stage-wide: emit declarations only when install.sh
-		// did not, so install_user.sh's per-RUN env prefix resolves
-		// without a duplicate ARG line.
-		var userArgLines []string
-		if !hasInstall {
-			userArgLines = rs.argLines
-		}
 		var script Script
 		out.userInstall, script, err = renderScriptRun(
-			rs, "# Configure "+rs.comment+" (user)", userPath, userArgLines, rs.buildPath.user)
+			rs, "# Configure "+rs.comment+" (user)", userPath, rs.buildPath.user)
 		if err != nil {
 			return pluginSnippets{}, false, err
 		}
@@ -188,19 +166,16 @@ func buildPluginSnippets(
 
 // runSpec bundles the per-plugin context so buildPluginSnippets does not
 // have to thread a dozen positional args through each helper. method is
-// "" for legacy single-install.sh plugins; non-empty when the plugin
-// declared [install.methods] and a winner was resolved.
+// the install method resolveMethodScript selected.
 type runSpec struct {
 	id             string
 	comment        string
-	argLines       []string
 	pluginsFS      fs.FS
 	envBlock       string
 	versionCapable bool
 	checksumVerify bool
 	hasOverride    bool
 	override       config.PluginVersionOverride
-	buildArgs      []string
 	extraVersions  map[string]plugin.ExtraVersionSpec
 	method         string
 	sh             shellEnv
@@ -232,11 +207,11 @@ func resolveOverride(
 	return o, true
 }
 
-// renderInstallSnippet falls back to an env-only block when install.sh
-// is absent; ENV is USER-agnostic so the entry can land in either bucket.
+// renderInstallSnippet falls back to an env-only block when the method's
+// script is absent; ENV is USER-agnostic so the entry can land in either bucket.
 func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (string, []Script, error) {
 	if hasInstall {
-		snippet, script, err := renderScriptRun(rs, "# Install "+rs.comment, installPath, rs.argLines, rs.buildPath.install)
+		snippet, script, err := renderScriptRun(rs, "# Install "+rs.comment, installPath, rs.buildPath.install)
 		if err != nil {
 			return "", nil, err
 		}
@@ -254,7 +229,7 @@ func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (stri
 // renderScriptRun returns the RUN that runs the plugin script at scriptPath
 // (slash-separated, from the root of pluginsFS) and the file that RUN mounts.
 func renderScriptRun(
-	rs runSpec, comment, scriptPath string, argLines []string, pathBefore string,
+	rs runSpec, comment, scriptPath, pathBefore string,
 ) (string, Script, error) {
 	none := Script{Path: "", Body: ""}
 	body, err := readFileFromFS(rs.pluginsFS, scriptPath)
@@ -264,8 +239,8 @@ func renderScriptRun(
 	if err = checkScriptBody(rs.id, body); err != nil {
 		return "", none, err
 	}
-	run, err := renderInstallRun(rs.id, comment, argLines, scriptPath,
-		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
+	run, err := renderInstallRun(rs.id, comment, scriptPath,
+		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.extraVersions, rs.method, rs.sh,
 		pathBefore)
 	if err != nil {
 		return "", none, err
@@ -534,7 +509,6 @@ func pluginPathDirs(plugins map[string]*plugin.Plugin, ids []string) []string {
 
 type installRunData struct {
 	Comment    string
-	ArgLines   []string
 	EnvPairs   []string
 	ScriptPath string
 }
@@ -549,25 +523,20 @@ type installRunData struct {
 // without them, `apt-get update` re-fetches the index each build and
 // the lists land in the image layer.
 var installRunTmpl = tmplx.MustParse("dockerfile-plugin-install", `{{ .Comment }}
-{{- range .ArgLines }}
-{{ . }}
-{{- end }}
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source={{ .ScriptPath }},target=/run/cocoon-install.sh \
     {{ range .EnvPairs }}{{ . }} {{ end }}bash /run/cocoon-install.sh`, nil)
 
 // renderInstallRun renders the RUN for the script at scriptPath in the
-// plugin-scripts stage. method is the selected install method name (empty for legacy single-install.sh
-// plugins); when non-empty it surfaces as the COCOON_INSTALL_METHOD
-// per-RUN env var so the script can branch on it.
+// plugin-scripts stage. method is the selected install method name; it
+// surfaces as the COCOON_INSTALL_METHOD per-RUN env var so the script can
+// branch on it.
 func renderInstallRun(
 	pluginID, comment string,
-	argLines []string,
 	scriptPath string,
 	versionCapable, checksumVerify, hasOverride bool,
 	override config.PluginVersionOverride,
-	buildArgs []string,
 	extraVersions map[string]plugin.ExtraVersionSpec,
 	method string,
 	sh shellEnv,
@@ -575,14 +544,13 @@ func renderInstallRun(
 ) (string, error) {
 	envPairs := buildInstallEnvPairs(
 		versionCapable, checksumVerify, hasOverride, override,
-		buildArgs, extraVersions, method, sh,
+		extraVersions, method, sh,
 	)
 	if pathBefore != "" {
 		envPairs = append(envPairs, `PATH="`+pathBefore+`:$PATH"`)
 	}
 	out, err := tmplx.Render(installRunTmpl, installRunData{
 		Comment:    comment,
-		ArgLines:   argLines,
 		EnvPairs:   envPairs,
 		ScriptPath: scriptPath,
 	})
@@ -595,7 +563,6 @@ func renderInstallRun(
 func buildInstallEnvPairs(
 	versionCapable, checksumVerify, hasOverride bool,
 	override config.PluginVersionOverride,
-	buildArgs []string,
 	extraVersions map[string]plugin.ExtraVersionSpec,
 	method string,
 	sh shellEnv,
@@ -611,9 +578,7 @@ func buildInstallEnvPairs(
 		// the tarball's uid (often the container user's) on what it unpacks.
 		`TAR_OPTIONS="--no-same-owner"`,
 	}
-	if method != "" {
-		pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
-	}
+	pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
 	if versionCapable {
 		pin := ""
 		if hasOverride {
@@ -640,11 +605,7 @@ func buildInstallEnvPairs(
 			)
 		}
 	}
-	pairs = appendExtraVersionPairs(pairs, hasOverride, override, extraVersions)
-	for _, a := range buildArgs {
-		pairs = append(pairs, fmt.Sprintf(`%s="${%s}"`, a, a))
-	}
-	return pairs
+	return appendExtraVersionPairs(pairs, hasOverride, override, extraVersions)
 }
 
 // appendExtraVersionPairs adds one env pair per [install.extra_versions]

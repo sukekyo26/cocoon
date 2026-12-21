@@ -3,6 +3,7 @@ package envfile_test
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,25 +118,28 @@ func TestGenerate_OmitsHostSpecificKeys(t *testing.T) {
 	}
 }
 
-// TestGenerate_KeepsWorkspaceKeys verifies the team-stable keys — all derived
-// from workspace.toml or the project directory name — survive.
-func TestGenerate_KeepsWorkspaceKeys(t *testing.T) {
+// TestGenerate_WritesOnlyReadKeys pins the keys of .env to the ones the
+// generated manage.sh reads; IMAGE and IMAGE_VERSION had no reader.
+func TestGenerate_WritesOnlyReadKeys(t *testing.T) {
 	t.Parallel()
 
 	body, err := envfile.Generate(minimalCtx("/home/me/proj"))
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	for _, want := range []string{
-		"COMPOSE_PROJECT_NAME=proj\n",
-		"CONTAINER_SERVICE_NAME=dev\n",
-		"USERNAME=developer\n",
-		"IMAGE=ubuntu\n",
-		"IMAGE_VERSION=24.04\n",
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("expected %q in .env, got:\n%s", want, body)
+	var got []string
+	for _, line := range strings.Split(body, "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") {
+			got = append(got, line)
 		}
+	}
+	want := []string{
+		"COMPOSE_PROJECT_NAME=proj",
+		"CONTAINER_SERVICE_NAME=dev",
+		"USERNAME=developer",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf(".env keys = %q, want %q", got, want)
 	}
 }
 

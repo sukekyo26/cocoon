@@ -3,24 +3,22 @@
 > [!WARNING]
 > cocoon は v0.x（alpha）開発段階です。お使いになる場合は、1.0 までに設定ファイルスキーマ・CLI フラグ・プラグイン契約が変更され得ること、各リリースに breaking change が含まれうることをご了承のうえご利用ください。詳細は [CHANGELOG](CHANGELOG.ja.md) と README の「プロジェクトステータス」を参照してください。
 
-`cocoon.toml` は `cocoon gen` の唯一の入力です（後方互換として `workspace.toml` も受理されます。下記「[探索順序](#探索順序)」を参照）。本ページではスキーマが受理する全セクション・全フィールドを説明します。
+`cocoon.toml` は `cocoon gen` の唯一の入力です（探す場所は下記「[探索順序](#探索順序)」）。本ページではスキーマが受理する全セクション・全フィールドを説明します。
 
 `cocoon init` は妥当なデフォルトとコメントアウト済の雛形を含むファイルを書き出すので、多くの場合は生成物を編集するだけで済みます。本リファレンスは必要に応じて参照してください。
 
 ## 探索順序
 
-`cocoon gen` はカレントディレクトリから上方向に設定ファイルを探します。`cocoon.toml` が優先で、`workspace.toml` は既存プロジェクトがリネーム不要で動き続けるためのフォールバックとして受理されます。各ディレクトリで次の順に探します:
+`cocoon gen` はカレントディレクトリから上方向に設定ファイルを探します。各ディレクトリで次の 2 つの置き場を見ます:
 
 1. `<dir>/cocoon.toml`
-2. `<dir>/workspace.toml`
-3. `<dir>/.cocoon/cocoon.toml`
-4. `<dir>/.cocoon/workspace.toml`
+2. `<dir>/.cocoon/cocoon.toml`
 
-その後、親ディレクトリへ上昇して同じ探索を繰り返し、`.git` 境界か `$HOME` で停止します。最初に見つかったものを使うため、より近いディレクトリが親の優先名より勝ちます（子の `workspace.toml` は親の `cocoon.toml` に優先）。同じディレクトリに両方が存在する場合は `cocoon.toml` が勝ちます。名前が `.cocoon` のディレクトリは探索で飛ばすため、`.cocoon/` の中から実行してもその親から実行したときと同じファイルが見つかります。`cocoon gen --workspace <path>` で探索を上書きできます。
+その後、親ディレクトリへ上昇して同じ探索を繰り返し、`.git` 境界か `$HOME` で停止します。設定ファイルのあるいちばん近いディレクトリのものを使います。名前が `.cocoon` のディレクトリは探索で飛ばすため、`.cocoon/` の中から実行してもその親から実行したときと同じファイルが見つかります。`cocoon gen`・`cocoon gen workspace`・`cocoon lock` は `--config <path>` で探索を上書きできます。
 
-`<dir>/.cocoon/` に置いた設定ファイルは `<dir>` に置いたものとまったく同じに動きます。プロジェクトルートは `<dir>` です（`.devcontainer/` と `.code-workspace` の書き出し先、マウントする範囲、Compose のプロジェクト名の元、ファイル内の相対パスの起点）。プロジェクトのプラグインは `<dir>/.cocoon/plugins/` に置きます。`cocoon.lock` だけは設定ファイルの隣（`<dir>/.cocoon/cocoon.lock`）です。`<dir>` の直下と `.cocoon/` の両方に設定ファイルがあると、探索は両方の path を示して止まります。片方を消すか移してください（または `--workspace` で指定します）。
+`<dir>/.cocoon/` に置いた設定ファイルは `<dir>` に置いたものとまったく同じに動きます。プロジェクトルートは `<dir>` です（`.devcontainer/` と `.code-workspace` の書き出し先、マウントする範囲、Compose のプロジェクト名の元、ファイル内の相対パスの起点）。プロジェクトのプラグインは `<dir>/.cocoon/plugins/` に置きます。`cocoon.lock` だけは設定ファイルの隣（`<dir>/.cocoon/cocoon.lock`）です。`<dir>` の直下と `.cocoon/` の両方に設定ファイルがあると、探索は両方の path を示して止まります。片方を消すか移してください（または `--config` で指定します）。
 
-探索が通るどのディレクトリでも、これらの置き場は、何も無いか、あなたのユーザーが読める通常のファイルでなければなりません。どれかにディレクトリ・壊れたシンボリックリンク・輪になったシンボリックリンク・名前付きパイプ・あなたのユーザーが読めないファイルがあると、ほかの置き場に正しい設定ファイルがあっても、設定ファイルを探すコマンドは止まります。`--workspace` を付けない `cocoon gen`・`cocoon gen workspace`・`cocoon lock` と、`cocoon plugin` のコマンド（`cocoon plugin scaffold` は `--plugins-dir` を付けないとき）です。その置き場と直し方を言い、終了コード 1 で終わります。`cocoon init` はプロジェクトの 4 つの置き場だけ（今のディレクトリ。`.cocoon` の中で実行したときはその親）を見て、同じように止まります。
+探索が通るどのディレクトリでも、これらの置き場は、何も無いか、あなたのユーザーが読める通常のファイルでなければなりません。どれかにディレクトリ・壊れたシンボリックリンク・輪になったシンボリックリンク・名前付きパイプ・あなたのユーザーが読めないファイルがあると、ほかの置き場に正しい設定ファイルがあっても、設定ファイルを探すコマンドは止まります。`--config` を付けない `cocoon gen`・`cocoon gen workspace`・`cocoon lock` と、`cocoon plugin` のコマンド（`cocoon plugin scaffold` は `--plugins-dir` を付けないとき）です。その置き場と直し方を言い、終了コード 1 で終わります。`cocoon init` はプロジェクトの 2 つの置き場だけ（今のディレクトリ。`.cocoon` の中で実行したときはその親）を見て、同じように止まります。
 
 ## 設定を検査するコマンド
 
@@ -41,7 +39,7 @@
 | セクション | 必須? | 役割 |
 |---|---|---|
 | `[workspace]` | optional | 生成全体の挙動 (マウント範囲、コンテナ内 workdir 親、Dev Container 出力切替) |
-| `[container]` | **required** | イメージの素性 (サービス名、ユーザー名、OS / バージョン) |
+| `[container]` | **required** | イメージの素性 (サービス名、ユーザー名、イメージ / バージョン) |
 | `[container.resources]` | optional | Compose のリソース上限 |
 | `[container.shell]` | optional | ログインシェル + シェル別 rc 注入 |
 | `[container.env]` | optional | イメージの環境変数（Dockerfile の `ENV`） |
@@ -55,6 +53,7 @@
 | `[plugins]` | **required** | 有効化するプラグイン（バージョンは `enable` 内にインライン pin） |
 | `[plugins.methods]` | optional | プラグインごとの install method 選択 |
 | `[plugins.options]` | optional | プラグインごとのサブコンポーネント版つまみ |
+| `[lockfile]` | optional | lock ファイルの設定（名前、公開からの最短日数） |
 | `[apt]` | optional | 追加 apt パッケージ |
 | `[apt.mirror]` | optional | 地域 apt ミラー |
 | `[apt.proxy]` | optional | apt-get の HTTP/HTTPS プロキシ |
@@ -69,6 +68,7 @@
 | `[dockerfile]` | optional | Dockerfile への独自フラグメント注入 |
 | `[services.<name>]` | optional | サイドカーサービス |
 | `[devcontainer.*]` | optional | `devcontainer.json` への pass-through |
+| `[code_workspace]` | optional | `cocoon gen workspace` が書く `.code-workspace` ファイル |
 
 ---
 
@@ -196,14 +196,17 @@ docker_socket = true
 
 ### `[container.resources]`
 
-Compose のリソース上限。未設定なら Docker のデフォルト (無制限) を継承。
+サービスに付ける Compose のリソース上限。書かないキーと、空（`""`）の文字列のキーは表の既定になります。`cpus` と `memory` は書かなければ compose に書かず、Docker は制限しません。書く値は 0 より大きくします。ただし `pids_limit` の `-1` と `stop_grace_period` の 0 は書けます。
 
-| フィールド | 型 | 例 |
-|---|---|---|
-| `shm_size` | string | `"2gb"` |
-| `pids_limit` | int | `2048` |
-| `cpus` | float | `2.0` |
-| `memory` | string | `"4gb"` |
+| フィールド | 型 | デフォルト | 備考 |
+|---|---|---|---|
+| `shm_size` | string | `"1gb"` | Compose が読めるサイズ。バイト数の整数か、数に単位 `b`・`k`・`m`・`g`・`t`・`p` を付ける（例: `"2gb"`、`"512m"`）。 |
+| `pids_limit` | int | `4096` | `-1` で制限なし。 |
+| `stop_grace_period` | string | `"30s"` | 期間。単位は `h`・`m`・`s`・`ms`・`us`・`ns` だけで、`d`・`w` は使えない（例: `"1m30s"`）。`"0s"` は待たずにコンテナを止める。 |
+| `cpus` | float | 書かない（制限なし） | `0.00001`（これより小さいと Docker が制限を付けない）から `3.4e38` まで（例: `2.0`、`0.5`）。 |
+| `memory` | string | 書かない（制限なし） | `shm_size` と同じサイズ。`mem_limit` として書く。 |
+| `nofile_soft` | int | `65536` | `nofile_hard` 以下。 |
+| `nofile_hard` | int | `1048576` | |
 
 ### `[container.shell]`
 
@@ -241,7 +244,7 @@ bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` �
 
 npm の入れ先は環境変数にしません。`node` では、`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをユーザーの `~/.npmrc` に写す [`[[container.skel]]`](#containerskel) の項も書きます。これで `npm install -g` は、スクリプトや `docker exec` を含むどのシェルからも `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。`node` プラグインも同じ行を書きます。`.npmrc` をこの項と [`[home_files]`](#home_files) の両方に書くと、マウントがイメージのファイルを必ず隠すので、`cocoon gen` と `cocoon lock` が止まります。ホストの `~/.npmrc` を共有するなら、ホストのファイルに `prefix=${HOME}/.npm-global` を足し（ホストの npm もそれを使うようになります）、`[[container.skel]]` の項と `.cocoon/skel/npmrc` を消してください。`node` プラグインを使うときは、共有したファイルがプラグインの行も隠すので、同じ行を足すか、`--prefix ~/.npm-global` を付けてください。npm は読むときに `${HOME}` を展開するので、`HOME` の無いプロセス（`env -u HOME`）では、入れ先が作業ディレクトリからの相対になります。
 
-対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由、入れ先の変数が root に及ぼすこと）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。やり直しは `cocoon init --force`（または `--no-image-path-fix`）で、スクリプト用途で強制 on にしたい場合は `--image-path-fix` を使います（どちらのフラグも、`--image` が自動設定のある `node`・`python`・`golang`・`rust` のどれかであることが必須）。
+対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由、入れ先の変数が root に及ぼすこと）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。外すには `cocoon init --force` で再実行して「いいえ」と答えるか、`--image-path-fix=false` を渡します。スクリプト用途で問わずに入れるには `--image-path-fix` を使います（どちらの書き方も、`--image` が自動設定のある `node`・`python`・`golang`・`rust` のどれかであることが必須）。
 
 | `[container].image` | 自動追加される `[container.shell.env]` のエントリ | 自動追加される `[container.env]` のエントリ |
 |---|---|---|
@@ -422,19 +425,18 @@ id と同じ要素の `=` の後にインラインで書きます。各要素は
 
 | 要素の形式 | 意味 |
 |---|---|
-| `"<id>"` | 有効化、未 pin。lock / build 時に upstream 最新へ解決。 |
+| `"<id>"` | 有効化、未 pin。upstream 最新へ解決し、`cocoon lock` が具体バージョンへ凍結。 |
 | `"<id>=<version>"` | 厳密 pin。バージョンは **そのまま**（例: `"go=1.23.4"`、`"go==1.23.4"` ではない）。install スクリプトへ `$PIN` 経由で渡る。 |
-| `"<id>=latest"` | 浮動 latest。`cocoon lock` が具体バージョンへ凍結。 |
 
-範囲演算子 (`>=`, `^`, `~`, `<` …) は **非対応** で拒否される — 受理するのは
-そのままの厳密バージョンか `latest` のみ。
+ほかの形は受け付けない。次の形では `cocoon gen` と `cocoon lock` が止まり、何が誤りかを言う:
+`"<id>=latest"` と `"<id>=*"`（`"<id>"` と書く）、範囲演算子 (`>=`, `^`, `~`, `<` …)、
+2 つ目の `=`、要素のどこかの空白。
 
 ```toml
 [plugins]
 enable = [
     "go=1.23.4",       # 厳密 pin
-    "node=latest",     # 浮動 latest（cocoon lock が凍結）
-    "uv",              # 未 pin、== latest
+    "uv",              # 未 pin: 最新。cocoon lock が凍結
     "github-cli",
 ]
 ```
@@ -443,19 +445,12 @@ enable = [
 
 一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」がありません
 （`aws-cli` / `zig` / `android-sdk` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
-`latest` のままだと `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
+版を書かない要素では `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
 `"aws-cli=2.34.48"`）。
 
-> **移行メモ。** 旧 `[plugins.versions]` セクションは **削除** されました。残っている
-> 設定ファイルはロード時に拒否され、pin を `enable` 配列へ移すヒントが出ます。
-> `go = { pin = "1.23.4" }` のようなインラインテーブル pin を enable 配列要素
-> `"go=1.23.4"` にし、追加キー（例: android-sdk の `api_level`）は `[plugins.options]`
-> へ、per-arch checksum は `cocoon.lock`（`cocoon lock` が生成）へ移したうえで、
-> `[plugins.versions]` セクションを削除してください。
-
 checksum は設定ファイルには **書きません**。per-arch SHA256 checksum は
-`cocoon lock` が `cocoon.lock` ファイルに記録し、同時に `latest` 要素を具体的な
+`cocoon lock` が `cocoon.lock` ファイルに記録し、同時に版を書かない要素を具体的な
 バージョンへ解決します。checksum が未記録のときも、ほとんどの install スクリプトは上流が
 リリースと共に公開する checksum とダウンロードを照合します (trust-on-first-use)。残りは
 検証なしでダウンロードし、版を pin していれば `cocoon gen` が警告します。
@@ -499,8 +494,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0" }
 各キーは `[plugins].enable` にあるプラグイン id（無いキーがあると `cocoon gen` と
 `cocoon lock` は止まります）、各値はインラインテーブル。プラグインが
 `[install.extra_versions]` で宣言したキーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に
-黙ってフォールバックせず `cocoon gen` と `cocoon lock` が止まります。予約キー `version` と `pin`
-はここでは **拒否** されます（主バージョンは `enable` 配列に属する）。
+黙ってフォールバックせず `cocoon gen` と `cocoon lock` が止まります。
 
 プラグインが **list** として宣言したつまみは、単一の値ではなく文字列の配列を
 取ります。android-sdk の `extra_packages` は、既定の platform-tools / platform /
@@ -563,7 +557,7 @@ override 値はインラインバージョンと同じ文字制約に従いま�
 | フィールド | 型 | デフォルト | 説明 |
 |---|---|---|---|
 | `name` | string | `cocoon.lock` | lock ファイルの basename。`[A-Za-z0-9._-]` の単一ファイル名で、`.lock` で終わること（大文字・小文字は問わない。`deps.lock`、`Deps.LOCK`）— `/` 不可（lock は常に設定ファイルの隣に置かれる）、`.` / `..` 不可。`.lock` で終わる決まりは、lock が設定ファイル、`cocoon gen workspace` の書く `<名前>.code-workspace` のファイル、`.cocoon`・`.devcontainer` のディレクトリを上書きしないためのもの（どれも `.lock` で終わらない）。答えはホストで変わらないので、大文字と小文字を区別しないファイルシステム（macOS の既定）では設定ファイルそのものになる `Cocoon.toml` も、Linux で同じく断る。 |
-| `min_release_age_days` | integer | 制限なし | 公開から何日経った版を、`cocoon lock` が `"latest"` として選んでよいか。1〜365。[下記](#min_release_age_days)を参照。 |
+| `min_release_age_days` | integer | 制限なし | 公開から何日経った版を、`cocoon lock` が版を固定していないプラグインに選んでよいか。1〜365。[下記](#min_release_age_days)を参照。 |
 
 ```toml
 [lockfile]
@@ -576,7 +570,7 @@ min_release_age_days = 7
 lock が古くはなりません。どのコマンドも新しい名前のファイルだけを探すので、ファイルも
 同じ名前に変えてください。変えないと `cocoon gen` は lock を見つけられず lock 無しで作り、
 `cocoon gen --locked` と `cocoon lock --check` は lock が無いとして止まり、`cocoon lock` は
-`"latest"` の版をすべて選び直して新しい lock を書きます。古い名前のファイルは、cocoon は
+版を固定していないプラグインの版をすべて選び直して新しい lock を書きます。古い名前のファイルは、cocoon は
 消しも変えもしません。
 
 ### `min_release_age_days`
@@ -584,13 +578,13 @@ lock が古くはなりません。どのコマンドも新しい名前のファ
 盗まれたアカウントで公開された版は、数日のうちに見つかって取り下げられることが
 多くあります。`min_release_age_days = 7` と書くと、`cocoon lock` と
 `cocoon lock --upgrade` は、公開から 7 日（7 × 24 時間）以上経った中でいちばん新しい版を
-`"latest"` として選びます。
+版を固定していないプラグインに選びます。
 
 ```text
 ロックしました uv 0.13.13（最新の 0.13.17 は 2026-12-16 の公開で、まだ 7 日経っていません）
 ```
 
-`cocoon lock` が `"latest"` の版を選ぶのは、まだ lock に無いプラグイン、lock の項を手で書いた版から
+`cocoon lock` が版を固定していないプラグインの版を選ぶのは、まだ lock に無いプラグイン、lock の項を手で書いた版から
 lock したプラグイン（`"uv=0.13.17"` を lock した後に `"uv"` へ戻したとき）、`--upgrade` を付けたときです。
 それ以外は、日付を見ずに lock の項をそのまま使います。選ぶときは、公開から日数を満たした中で
 いちばん新しい版（以下「日数を満たす版」）、上流の最新の版、lock にある版の 3 つを比べます。
@@ -601,7 +595,7 @@ lock したプラグイン（`"uv=0.13.17"` を lock した後に `"uv"` へ戻�
 | 最新の版 | 問わない | 最新の版を lock する |
 | 最新より古い | 日数を満たす版より新しい | lock の版を残し、警告する |
 | 最新より古い | 無い、または日数を満たす版より新しくない | 日数を満たす版を lock する |
-| 無い、または上流が最新の公開日を示さない | `"latest"` から lock した版 | lock の版を残し、警告する |
+| 無い、または上流が最新の公開日を示さない | 版を固定せずに lock した版 | lock の版を残し、警告する |
 | 無い、または上流が最新の公開日を示さない | 無い、または手で書いた版から lock した版 | 止まり、lock ファイルを変えない。`[plugins].enable` で版を指定する |
 
 公開日の取り先を[宣言](plugins.ja.md#バージョン対応プラグインversion_capable--true)していない自作のプラグインでは、上流が公開日を示しません。
@@ -610,7 +604,7 @@ lock したプラグイン（`"uv=0.13.17"` を lock した後に `"uv"` へ戻�
 見ません。後で `"uv"` に戻すと、次の `cocoon lock` は、手で書いた版を lock にある版として表のとおりに選びます。
 日数を満たすもっと新しい版が無い間はその版を残し、それより古い版にするのは上流がその版を取り下げたときだけです。
 日数を満たす版が 1 つも無い間は止まるので、それまでは版を書いたままにしてください。
-版を残すか選ぶと、その項は `"latest"` から lock した版になります。その後の `cocoon lock` は日付を見ずにその版を
+版を残すか選ぶと、その項は版を固定せずに lock した版になります。その後の `cocoon lock` は日付を見ずにその版を
 使い続けるので、日数を満たす新しい版が出たら `cocoon lock --upgrade` で上げてください。
 
 この設定は `inputs_hash` に含まれず、既に lock にある版はそのまま残ります。それも
@@ -624,7 +618,7 @@ GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎる�
 
 - 手で書いた版と、既に lock にある版。
 - lock を使わずに入るもの: lock できないプラグイン（`claude-code`・`rust` など）、apt の
-  パッケージ、lock 無しで `cocoon gen` したときの `"latest"`。ビルドは最新を入れます。
+  パッケージ、lock 無しで `cocoon gen` したときの、版を固定していないプラグイン。ビルドは最新を入れます。
 - 設定した日数のうちに誰も気付かない攻撃。
 - 時計のずれ: 日数はマシンの時計で数えるため、進んでいると新しい版が通ります。
 - 日付は上流が示すものです。GitHub のリリース・`go`・`dart` では、公開の後に差し替えたファイルは新しい
@@ -944,7 +938,7 @@ ports      = ["5555:5555"]
 
 ## `[devcontainer.*]`
 
-`[devcontainer.*]` 配下のすべてが、生成 `devcontainer.json` にそのままマージされます。`[workspace] devcontainer = false` のときは無視。
+`[devcontainer.*]` 配下のすべてが、生成 `devcontainer.json` にそのままマージされます。`devcontainer.json` を書かない `[workspace] devcontainer = false` とは併用できず、`cocoon gen` と `cocoon lock` が止まります。表を消すか、`devcontainer = true` にしてください。
 
 ```toml
 [devcontainer.customizations.vscode]

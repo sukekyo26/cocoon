@@ -326,7 +326,7 @@ func TestLockResolve_LocksWhatListPrints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "enable = [\"dl=7\"] lock --download\nenable = [\"listed=2.0\"] lock\nenable = [\"newest=latest\"] lock\n"
+	want := "enable = [\"dl=7\"] lock --download\nenable = [\"listed=2.0\"] lock\nenable = [\"newest\"] lock\n"
 	if string(got) != want {
 		t.Errorf("cocoon calls = %q, want %q", got, want)
 	}

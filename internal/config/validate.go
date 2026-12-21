@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // ServiceNamePattern is the shape of `[container] service_name`. Two characters
@@ -333,6 +334,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	w.Plugins.validate(a.At("plugins"))
 	w.validateImagePluginConflict(a.At("container"))
 	w.validatePasswordSudoVsNoNewPrivileges(a.At("container", "sudo"))
+	w.validateDevcontainerDisabled(a.At("workspace"))
 	if w.Container.IPC != nil {
 		w.validateContainerIPC(a.At("container", "ipc"))
 	}
@@ -447,35 +449,7 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 	if !rxUsername.MatchString(c.Username) {
 		a.AddCode("err_field_username_pattern", []any{rxUsername.String()}, "username")
 	}
-	if c.DeprecatedOs != "" || c.DeprecatedOsVersion != "" {
-		// The migration error already tells the user the exact rewrite, and
-		// running validateImage on top would stack an "image is required" /
-		// "image_version is required" pair on the same field — noise that
-		// buries the actionable snippet. Skip the image check until the legacy
-		// fields are gone; on the next run validateImage will fire normally.
-		//
-		// Echo only what was actually present in the legacy fields. Filling
-		// in a guessed default (e.g. "ubuntu" for missing `os`, "26.04" for
-		// missing `os_version`) would produce a copy/pasteable snippet
-		// that's wrong half the time — `image = "ubuntu"` paired with a
-		// Debian-shaped version, or vice versa. A placeholder makes the
-		// user fill in the missing half themselves.
-		legacyOs := c.DeprecatedOs
-		if legacyOs == "" {
-			legacyOs = "<fill in: " + strings.Join(SupportedImages, " | ") + ">"
-		}
-		legacyVersion := c.DeprecatedOsVersion
-		if legacyVersion == "" {
-			legacyVersion = "<fill in: see docs/configuration.md for the suggestion list>"
-		}
-		a.AddCode(
-			"err_field_os_version_migration",
-			[]any{legacyOs, legacyVersion},
-			"os",
-		)
-	} else {
-		validateImage(a, c.Image, c.ImageVersion)
-	}
+	validateImage(a, c.Image, c.ImageVersion)
 	if c.Shell != nil {
 		c.Shell.validate(a.At("shell"))
 	}
@@ -499,6 +473,9 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 	validateDevices(a.At("devices"), c.Devices)
 	if c.Gpus != nil {
 		validateGpus(a.At("gpus"), *c.Gpus)
+	}
+	if c.Resources != nil {
+		c.Resources.validate(a.At("resources"))
 	}
 }
 
@@ -700,6 +677,14 @@ func (w *Workspace) validateImagePluginConflict(a *Accumulator) {
 		[]any{w.Container.Image, pluginID, pluginID, pluginID},
 		"image",
 	)
+}
+
+// validateDevcontainerDisabled refuses [devcontainer] settings with
+// devcontainer = false, which writes no devcontainer.json to merge them into.
+func (w *Workspace) validateDevcontainerDisabled(a *Accumulator) {
+	if !w.Workspace.DevContainerOrDefault() && w.HasDevcontainer() {
+		a.AddCode("err_field_devcontainer_disabled", nil, "devcontainer")
+	}
 }
 
 // validatePasswordSudoVsNoNewPrivileges rejects combining password sudo with
@@ -1029,55 +1014,87 @@ func envBraceRefsWellFormed(v string) bool {
 	return true
 }
 
-// VersionSpecLatest is the canonical floating enable-array version constraint.
-// "*" is accepted as a synonym on input and normalised to this value.
+// VersionSpecLatest is the requested value cocoon.lock records for a
+// [plugins].enable element written without a version ("<id>"). The config file
+// does not accept it as a version; CLI inputs read the word as "do not pin"
+// (IsLatestWord).
 const VersionSpecLatest = "latest"
 
-// Version-spec sentinels. ParseVersionSpec wraps these with the offending
-// input so callers (cocoon plugin pin, the workspace loader) can classify a
-// bad version constraint via errors.Is.
+// Version sentinels. ParseVersion wraps these with the offending input so
+// callers (the config loader, cocoon plugin pin, cocoon init) can classify a
+// bad version via errors.Is.
 var (
-	// ErrVersionSpecEmpty is returned for an empty constraint string.
-	ErrVersionSpecEmpty = errors.New("version constraint must not be empty")
+	// ErrVersionSpecEmpty is returned for an empty version.
+	ErrVersionSpecEmpty = errors.New("the version is empty")
+	// ErrVersionSpecSpace is returned for a version holding a space.
+	ErrVersionSpecSpace = errors.New("the version holds a space")
+	// ErrVersionSpecLatest is returned for "latest" (any case) and "*".
+	ErrVersionSpecLatest = errors.New("not a version")
+	// ErrVersionSpecEquals is returned for a version that starts with "=".
+	ErrVersionSpecEquals = errors.New(`the version starts with "="`)
 	// ErrVersionSpecRange is returned for a range operator (>=, <=, >, <, ^,
-	// ~, !=); cocoon supports only exact "=<version>" pins and "latest".
-	ErrVersionSpecRange = errors.New("version constraint ranges are not supported")
-	// ErrVersionSpecBare is returned for a bare version with no leading "=".
-	ErrVersionSpecBare = errors.New(`exact version must be prefixed with "="`)
-	// ErrVersionSpecCharset is returned when the version after "=" falls
-	// outside the accepted tag charset (rxImageVersion).
+	// ~, !=); cocoon pins one exact version.
+	ErrVersionSpecRange = errors.New("version ranges are not supported")
+	// ErrVersionSpecCharset is returned when the version falls outside the
+	// accepted tag charset (rxImageVersion).
 	ErrVersionSpecCharset = errors.New("version contains unsupported characters")
 )
 
-// ParseVersionSpec parses one enable-array version constraint into a
-// PluginVersionOverride (Spec plus the derived Pin; Extra and checksums are
-// left zero for the caller to fill). Accepted forms: "=<version>" (an exact
-// pin) and "latest"/"*" (floating, frozen by `cocoon lock`). Range
-// operators and bare versions are rejected with a wrapped sentinel so
-// callers can teach the two supported forms. On success Pin holds the exact
-// version for an "=<version>" spec and "" for "latest".
-func ParseVersionSpec(s string) (PluginVersionOverride, error) {
-	t := strings.TrimSpace(s)
+// IsLatestWord reports whether s is the word "latest" in any case. Only CLI
+// inputs (cocoon plugin pin, cocoon init) read it, as "do not pin"; the config
+// file spells that as a bare "<id>".
+func IsLatestWord(s string) bool {
+	return strings.EqualFold(s, VersionSpecLatest)
+}
+
+// VersionReasonKey maps a ParseVersion error to the catalog key of its reason,
+// a statement of what is wrong that a CLI message wraps with its own advice.
+func VersionReasonKey(err error) string {
 	switch {
-	case t == "":
-		return PluginVersionOverride{}, ErrVersionSpecEmpty
-	case t == VersionSpecLatest || t == "*":
-		return PluginVersionOverride{Spec: VersionSpecLatest}, nil //nolint:exhaustruct_v5 // latest leaves Pin/Extra zero
-	case hasRangeOperator(t):
-		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecRange)
-	case t[0] == '=':
-		v := t[1:]
-		if !rxImageVersion.MatchString(v) {
-			return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecCharset)
-		}
-		return PluginVersionOverride{Spec: "=" + v, Pin: v}, nil //nolint:exhaustruct_v5 // checksums/extra filled by caller
+	case errors.Is(err, ErrVersionSpecSpace):
+		return "version_reason_space"
+	case errors.Is(err, ErrVersionSpecEmpty):
+		return "version_reason_empty"
+	case errors.Is(err, ErrVersionSpecLatest):
+		return "version_reason_latest"
+	case errors.Is(err, ErrVersionSpecEquals):
+		return "version_reason_equals"
+	case errors.Is(err, ErrVersionSpecRange):
+		return "version_reason_range"
 	default:
-		return PluginVersionOverride{}, fmt.Errorf("%q: %w", s, ErrVersionSpecBare)
+		return "version_reason_charset"
 	}
 }
 
+// ParseVersion parses the bare version of one "<id>=<version>" enable element,
+// or of a CLI version argument, into an exact-pin PluginVersionOverride (Spec
+// "=<version>", Pin "<version>"; Extra and checksums are left zero for the
+// caller to fill). A space, an empty version, "latest" (any case), "*", a
+// leading "=", a range operator or a character outside rxImageVersion is
+// rejected with a wrapped sentinel.
+func ParseVersion(v string) (PluginVersionOverride, error) {
+	var sentinel error
+	switch rest := strings.TrimLeft(v, "="); {
+	case strings.IndexFunc(v, unicode.IsSpace) >= 0:
+		sentinel = ErrVersionSpecSpace
+	case v == "":
+		sentinel = ErrVersionSpecEmpty
+	case IsLatestWord(rest) || rest == "*":
+		sentinel = ErrVersionSpecLatest
+	case rest != v:
+		sentinel = ErrVersionSpecEquals
+	case hasRangeOperator(v):
+		sentinel = ErrVersionSpecRange
+	case !rxImageVersion.MatchString(v):
+		sentinel = ErrVersionSpecCharset
+	default:
+		return PluginVersionOverride{Spec: "=" + v, Pin: v}, nil //nolint:exhaustruct_v5 // checksums/extra filled by caller
+	}
+	return PluginVersionOverride{}, fmt.Errorf("%q: %w", v, sentinel)
+}
+
 // hasRangeOperator reports whether t begins with a version-range operator
-// cocoon deliberately does not support (only "=<version>" / "latest" are).
+// cocoon deliberately does not support (it pins one exact version).
 func hasRangeOperator(t string) bool {
 	if t == "" {
 		return false // t[0] below would panic on ""; callers already exclude it

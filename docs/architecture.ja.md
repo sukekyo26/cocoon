@@ -37,7 +37,7 @@ flowchart LR
 
 | コンポーネント | パス | 役割 |
 |---|---|---|
-| Discovery | `internal/config/discovery.go` | cwd → `.cocoon/` → 親ディレクトリ方向に `cocoon.toml`（無ければ `workspace.toml`）を探索 (`.git` か `$HOME` で停止)。 |
+| Discovery | `internal/config/discovery.go` | cwd → `.cocoon/` → 親ディレクトリ方向に `cocoon.toml` を探索 (`.git` か `$HOME` で停止)。 |
 | Plugin LayeredFS | `internal/plugin/layered.go` | プロジェクト / ユーザー / 埋め込みプラグインツリーを `project > user > embedded` の優先度でオーバーレイ。 |
 | Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | `.devcontainer/` 配下の各成果物を生成。プラグインの install スクリプトは LayeredFS から直接読み出して `.devcontainer/plugins/` に書き、生成する Dockerfile がそれをマウントする。 |
 | Workspace generator | `internal/generate/codeworkspace` | opt-in な `cocoon gen workspace` サブコマンド。設定ファイルの `[code_workspace]` を読み、folder path を `~` 展開後、`.code-workspace` を書き出すディレクトリ (既定はプロジェクトルート、`--output` 指定時はその先) 起点で相対化し、`<name>.code-workspace` をプロジェクトルート (`.devcontainer/` 配下ではない) に書き出す。 |
@@ -88,7 +88,7 @@ sequenceDiagram
 ├── plugins/<id>/*.sh        # 有効なプラグインの install スクリプト。plugin_scripts = "inline" では無い
 ├── docker-compose.yml       # dev コンテナ + サイドカー用の compose ファイル
 ├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、~/.local と指定されたプラグインのボリュームをイメージから更新
-├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME, IMAGE, IMAGE_VERSION (ホスト非依存)
+├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME (ホスト非依存)
 ├── .gitignore               # [container.sudo] password モードのときのみ。.env.local を無視
 └── devcontainer.json        # [workspace] devcontainer = true のときのみ
 ```
@@ -152,7 +152,7 @@ bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を sou
 
 `internal/i18n/i18n.go::Detect` は次の優先順で環境変数を読みます:
 
-1. `WORKSPACE_LANG`
+1. `COCOON_LANG`
 2. `LC_ALL`
 3. `LC_MESSAGES`
 4. `LANG`

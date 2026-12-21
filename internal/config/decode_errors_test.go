@@ -52,6 +52,9 @@ func TestStrictUnmarshal_LocalizesUnknownFields(t *testing.T) {
 		{name: "array-table", doc: "[[nope]]\nz = 1\n", jaMark: "~~~~ このテーブルは使えません"},
 		{name: "inline-table", doc: "container = { image = \"u\", bogus = 1 }\n", jaMark: "~~~~~ このキーは使えません"},
 		{name: "two-windows", doc: "bogus = 1\n[containr]\n", jaMark: "\n---\n"},
+		{name: "old-top-level-shell", doc: "[shell]\naliases = { ll = \"ls -l\" }\n", jaMark: "このテーブルは使えません"},
+		{name: "old-plugins-versions", doc: "[plugins.versions]\ngo = \"1.23.4\"\n", jaMark: "このテーブルは使えません"},
+		{name: "old-container-os", doc: "[container]\nos = \"debian\"\nos_version = \"12\"\n", jaMark: "~~ このキーは使えません"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -86,37 +89,13 @@ func TestStrictUnmarshal_LocalizesNameCase(t *testing.T) {
 	require.Equal(t, want, jaToEnglish.Replace(ja))
 }
 
-// TestStrictUnmarshal_LocalizesMigrationsAndSyntax pins the migration hints
-// and the syntax / type errors: English as before, Japanese translated.
-func TestStrictUnmarshal_LocalizesMigrationsAndSyntax(t *testing.T) {
+// TestStrictUnmarshal_LocalizesSyntax pins the syntax / type errors: English
+// as before, Japanese translated.
+func TestStrictUnmarshal_LocalizesSyntax(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name, doc, en, ja string
 	}{
-		{
-			name: "legacy-shell",
-			doc:  "[shell]\naliases = { ll = \"ls -l\" }\n",
-			en: "p.toml: (root): top-level [shell] section was removed in v8.0.0; " +
-				"move \"aliases\" / \"env\" under [container.shell] and " +
-				"optionally set [container.shell].default = \"bash\"|\"zsh\"|\"fish\". " +
-				"See CHANGELOG.md for the migration diff.",
-			ja: "p.toml: (root): 最上位の [shell] セクションは v8.0.0 で廃止されました。",
-		},
-		{
-			name: "legacy-plugin-versions",
-			doc:  "[plugins.versions]\ngo = \"1.23.4\"\n",
-			en: "p.toml: (root): [plugins.versions] was removed; pin versions in the enable array " +
-				"(enable = [ \"go=1.23.4\", \"node=latest\" ]) and move any extra knobs " +
-				"(e.g. android-sdk's api_level) to [plugins.options]. " +
-				"See CHANGELOG.md for the migration diff.",
-			ja: "p.toml: (root): [plugins.versions] は廃止されました。",
-		},
-		{
-			name: "both-legacy-names-plugin-versions",
-			doc:  "[shell]\nenv = {}\n[plugins.versions]\ngo = \"1\"\n",
-			en:   "p.toml: (root): [plugins.versions] was removed;",
-			ja:   "p.toml: (root): [plugins.versions] は廃止されました。",
-		},
 		{
 			name: "syntax",
 			doc:  "[container]\nimage = \"u\n",

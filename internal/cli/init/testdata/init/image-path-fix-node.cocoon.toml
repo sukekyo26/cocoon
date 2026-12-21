@@ -38,8 +38,8 @@ image_version = "22-bookworm-slim"
 # gpus — request GPU access. Only "all" is currently supported.
 # gpus = "all"
 
-# [container.resources] — override compose resource defaults (Docker uses unset = unlimited).
-#   Tune shm_size, pids_limit, cpus, memory.
+# [container.resources] — compose resource limits. Left out, cocoon writes its defaults for
+#   shm_size, pids_limit, stop_grace_period and nofile_soft/hard; cpus and memory stay unlimited.
 # [container.resources]
 # shm_size = "2gb"
 # pids_limit = 2048
@@ -128,7 +128,7 @@ source = ".cocoon/skel/npmrc"
 target = ".npmrc"
 
 # [plugins] — enable cocoon plugins (run `cocoon plugin list` for the catalog).
-#   Pin a version inline in the enable array (e.g. "go=1.23.4", "node=latest") for reproducible builds; run `cocoon lock` to freeze latest.
+#   Pin a version inline in the enable array (e.g. "go=1.23.4"); an id without a version ("node") takes the newest, which `cocoon lock` freezes.
 [plugins]
 enable = []
 
@@ -139,8 +139,8 @@ enable = []
 # <plugin-id> = "<method-name>"
 
 # [plugins.options] — extra per-plugin knobs for the enabled plugins above.
-#   Pin versions inline in the enable array (e.g. "go=1.22.5", "starship=latest");
-#   run `cocoon lock` to freeze "latest" and record checksums in cocoon.lock.
+#   Pin versions inline in the enable array (e.g. "go=1.22.5"; a bare "starship" takes the newest);
+#   run `cocoon lock` to freeze the newest and record checksums in cocoon.lock.
 #   Use this table only for [install.extra_versions] knobs (e.g. android-sdk's
 #   api_level / build_tools).
 # [plugins.options]
@@ -176,7 +176,7 @@ packages = [
 ]
 
 # [apt.mirror] — rewrite upstream apt URLs to a regional mirror.
-#   Often a multi-fold first-build speedup. Match your [container].os family.
+#   Often a multi-fold first-build speedup. Match the distribution of your [container].image.
 # [apt.mirror]
 # url = "http://jp.archive.ubuntu.com/ubuntu/"
 
@@ -257,7 +257,7 @@ npm = "/home/${USERNAME}/.npm"
 # ports = ["5432:5432"]
 
 # [devcontainer.*] — VS Code Dev Container customizations merged into devcontainer.json.
-#   Ignored when [workspace] devcontainer = false. Common: VS Code extensions list.
+#   Cannot be combined with [workspace] devcontainer = false. Common: VS Code extensions list.
 # [devcontainer.customizations.vscode]
 # extensions = [
 #     "ms-azuretools.vscode-docker",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func withIsolatedHome(t *testing.T) string {
 	// Pin the locale so runtime-output assertions stay deterministic regardless
 	// of the dev's shell language. t.Setenv mutates the process environment, so
 	// callers must stay non-parallel (no t.Parallel).
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	return dir
 }
 
@@ -37,10 +38,12 @@ func TestPluginList_DefaultsToEmbeddedSources(t *testing.T) {
 	}
 
 	out := stdout.String()
-	for _, want := range []string{"ID", "SOURCE", "DEFAULT", "DESCRIPTION", "embedded"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("list output missing %q\nstdout:\n%s", want, out)
-		}
+	header, _, _ := strings.Cut(out, "\n")
+	if got := strings.Fields(header); !slices.Equal(got, []string{"ID", "SOURCE", "DESCRIPTION", "URL"}) {
+		t.Errorf("list header = %q, want ID SOURCE DESCRIPTION URL", got)
+	}
+	if !strings.Contains(out, "embedded") {
+		t.Errorf("list output missing embedded\nstdout:\n%s", out)
 	}
 	// At least one well-known embedded plugin should appear under "embedded".
 	if !strings.Contains(out, "go") || !strings.Contains(out, "uv") {
@@ -59,7 +62,6 @@ func TestPluginList_UserOverlayShowsAsUserSource(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(`[metadata]
 name = "uv (custom)"
 description = "user overlay"
-default = false
 
 [install]
 requires_root = false
@@ -128,7 +130,7 @@ func TestPluginList_OneLinePerPlugin(t *testing.T) {
 				t.Fatalf("list: %v\n%s", err, out)
 			}
 			pad := strings.Repeat(" ", max(len(tc.wantDesc), len("DESCRIPTION"))-len(tc.wantDesc))
-			want := "notes  user    no       " + tc.wantDesc + pad + "  " + tc.wantURL
+			want := "notes  user    " + tc.wantDesc + pad + "  " + tc.wantURL
 			_, row, _ := strings.Cut(out, "\n")
 			if row != want+"\n" {
 				t.Errorf("list = %q, want the header and %q", out, want)

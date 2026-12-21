@@ -1,8 +1,7 @@
 cocoon gen — generate .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 
-Discovers cocoon.toml (falling back to workspace.toml) from the current
-directory (walking parent directories until a .git boundary or $HOME),
-assembles the layered
+Discovers cocoon.toml from the current directory (walking parent
+directories until a .git boundary or $HOME), assembles the layered
 plugin catalog (embedded < user < project), and writes the generated
 artifacts under .devcontainer/. Plugin install scripts go into
 .devcontainer/plugins/, which the generated Dockerfile mounts, so the
@@ -29,10 +28,10 @@ Available Commands:
   workspace   Generate <name>.code-workspace at the project root from your config file
 
 Flags:
-      --check              write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)
-  -h, --help               help for gen
-      --locked             also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)
-      --output string      project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)
-      --workspace string   path to the config file (default: discovered from cwd)
+      --check           write nothing; exit 3 when .devcontainer/ differs from what gen writes (for CI)
+      --config string   path to the config file (default: discovered from cwd)
+  -h, --help            help for gen
+      --locked          also fail when the lock file is missing or a plugin without a pinned version has no lock-file entry (reproducible CI)
+      --output string   project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)
 
 Use "cocoon gen [command] --help" for more information about a command.

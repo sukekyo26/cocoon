@@ -14,8 +14,8 @@ import (
 )
 
 // methodFixturePlugins returns a synthetic plugin map that includes one
-// plugin with two declared install methods and one legacy single-method
-// plugin. The shape mirrors what PR 5 (copilot-cli dogfooding) will
+// plugin with two declared install methods and one plugin without
+// [install.methods]. The shape mirrors what PR 5 (copilot-cli dogfooding) will
 // produce in the real catalog.
 func methodFixturePlugins() map[string]*plugin.Plugin {
 	return map[string]*plugin.Plugin{
@@ -30,7 +30,7 @@ func methodFixturePlugins() map[string]*plugin.Plugin {
 			},
 		},
 		"legacy": {
-			Metadata: plugin.Metadata{Name: "legacy", Description: "single install.sh", URL: "https://example.test"},
+			Metadata: plugin.Metadata{Name: "legacy", Description: "no install methods", URL: "https://example.test"},
 			Install:  plugin.Install{},
 		},
 	}
@@ -161,8 +161,7 @@ func TestApplyFlags_PluginMethodsRequiresEnabled(t *testing.T) {
 // back to their DefaultMethod at install time.
 func TestApplyDefaults_PluginMethodsEmpty(t *testing.T) {
 	t.Parallel()
-	plugins := methodFixturePlugins()
-	ans, err := applyDefaults(initAnswers{ServiceName: "svc", Username: "dev"}, plugins)
+	ans, err := applyDefaults(initAnswers{ServiceName: "svc", Username: "dev"})
 	if err != nil {
 		t.Fatal(err)
 	}

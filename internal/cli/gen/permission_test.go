@@ -11,7 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 )
 
-// setupPermissionGen writes toml as workspace.toml in the parent of home,
+// setupPermissionGen writes toml as cocoon.toml in the parent of home,
 // with HOME set to home, without running gen first, and returns that
 // directory.
 func setupPermissionGen(t *testing.T, toml, home string) string {
@@ -23,7 +23,7 @@ func setupPermissionGen(t *testing.T, toml, home string) string {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	mustDo(t, os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(toml), 0o600))
+	mustDo(t, os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(toml), 0o600))
 	return work
 }
 
@@ -152,7 +152,7 @@ func TestGen_HomeFilePermission(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("gen: err = %v, want ErrFailure", err)
 			}
-			cfg := filepath.Join(work, "workspace.toml")
+			cfg := filepath.Join(work, "cocoon.toml")
 			want := homeFilePermissionEN(cfg, tc.index, tc.denied(home), filepath.Join(home, tc.entry), tc.enter)
 			if tc.lang == "ja" {
 				want = homeFilePermissionJA(cfg, tc.index, tc.denied(home), filepath.Join(home, tc.entry), tc.enter)
@@ -186,7 +186,7 @@ func TestGen_HostPermissionOutsideHome(t *testing.T) {
 			mustDo(t, os.Mkdir(ro, 0o755))
 			chmodRestored(t, ro, 0o500)
 			home := filepath.Join(ro, "home")
-			return home, homeFilePermissionEN(filepath.Join(root, "workspace.toml"), 0, ro, filepath.Join(home, ".gitconfig"), false)
+			return home, homeFilePermissionEN(filepath.Join(root, "cocoon.toml"), 0, ro, filepath.Join(home, ".gitconfig"), false)
 		}},
 		{"HOME missing, with a trailing slash", "\n[home_files]\nfiles = [\".gitconfig\"]\n", func(t *testing.T, root string) (string, string) {
 			t.Helper()
@@ -194,7 +194,7 @@ func TestGen_HostPermissionOutsideHome(t *testing.T) {
 			mustDo(t, os.Mkdir(ro, 0o755))
 			chmodRestored(t, ro, 0o500)
 			home := filepath.Join(ro, "home")
-			return home + "/", homeFilePermissionEN(filepath.Join(root, "workspace.toml"), 0, ro, filepath.Join(home, ".gitconfig"), false)
+			return home + "/", homeFilePermissionEN(filepath.Join(root, "cocoon.toml"), 0, ro, filepath.Join(home, ".gitconfig"), false)
 		}},
 		{"symbolic link on the way", hosts, func(t *testing.T, root string) (string, string) {
 			t.Helper()
@@ -205,7 +205,7 @@ func TestGen_HostPermissionOutsideHome(t *testing.T) {
 			chmodRestored(t, ro, 0o500)
 			mustDo(t, os.Symlink("../ro", filepath.Join(home, ".config")))
 			link := filepath.Join(home, ".config")
-			return home, homeFilePermissionEN(filepath.Join(root, "workspace.toml"), 0, link, filepath.Join(link, "gh", "hosts.yml"), false)
+			return home, homeFilePermissionEN(filepath.Join(root, "cocoon.toml"), 0, link, filepath.Join(link, "gh", "hosts.yml"), false)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

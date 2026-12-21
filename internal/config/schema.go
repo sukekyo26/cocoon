@@ -34,15 +34,9 @@ func (w *Workspace) HasDevcontainer() bool { return len(w.Devcontainer) > 0 }
 // already establishes.
 const DefaultLockFileName = "cocoon.lock"
 
-// Config filenames discovered by Discover and written by `cocoon init`.
-//
-// DefaultConfigFileName is the basename `cocoon init` writes and Discover
-// prefers. LegacyConfigFileName is the original name, still accepted by
-// Discover as a fallback so existing projects keep working without a rename.
-const (
-	DefaultConfigFileName = "cocoon.toml"
-	LegacyConfigFileName  = "workspace.toml"
-)
+// DefaultConfigFileName is the config file's basename: the one Discover looks
+// for and `cocoon init` writes.
+const DefaultConfigFileName = "cocoon.toml"
 
 // LockFileSpec models the optional [lockfile] section.
 type LockFileSpec struct {
@@ -170,17 +164,6 @@ type ContainerSpec struct {
 	Username     string `toml:"username"`
 	Image        string `toml:"image"`
 	ImageVersion string `toml:"image_version"`
-
-	// DeprecatedOs / DeprecatedOsVersion exist solely so a legacy
-	// config file that still uses `os = "..."` / `os_version = "..."` (the
-	// v0.2.x shape) can be detected and rejected with a migration message
-	// pointing at the new `image` / `image_version` keys. They must not be
-	// read or written outside of validation; do not feed these values into
-	// generators. The `jsonschema:"-"` tag keeps the legacy fields out of
-	// schemas/workspace.schema.json so editor autocomplete does not advertise
-	// keys that the validator rejects.
-	DeprecatedOs        string `toml:"os,omitempty" jsonschema:"-"`
-	DeprecatedOsVersion string `toml:"os_version,omitempty" jsonschema:"-"`
 
 	Resources *Resources          `toml:"resources,omitempty"`
 	Shell     *ContainerShellSpec `toml:"shell,omitempty"`
@@ -434,9 +417,9 @@ type Resources struct {
 // extra knobs live in the two side tables.
 //
 // EnableRaw is the TOML-decoded [plugins].enable array. Each element is
-// "<id>" (enable, unpinned), "<id>=<version>" (exact pin) or "<id>=latest"
-// (floating, frozen by `cocoon lock`) — uv/pip-style so a plugin is named
-// once, and array order is the deterministic install order. LoadWorkspace
+// "<id>" (enable, unpinned: the latest, frozen by `cocoon lock`) or
+// "<id>=<version>" (exact pin) — uv/pip-style so a plugin is named once, and
+// array order is the deterministic install order. LoadWorkspace
 // post-processes EnableRaw into Enable (the ordered id list) and seeds the
 // matching Versions[id].Spec/Pin.
 //
@@ -463,10 +446,10 @@ type PluginsSpec struct {
 
 // PluginVersionOverride models the resolved version inputs for one enabled
 // plugin. Spec is the user's version constraint, derived from the
-// [plugins].enable entry: either "=<version>" (an exact pin) or "latest"
-// (frozen to a concrete version by `cocoon lock`). Pin is the concrete
-// version baked into the generated Dockerfile's PIN="..." env — the exact
-// version for an "=<version>" Spec and "" for "latest" (build-time
+// [plugins].enable entry: "=<version>" (an exact pin), or "" for an element
+// without a version (frozen to a concrete version by `cocoon lock`). Pin is
+// the concrete version baked into the generated Dockerfile's PIN="..." env —
+// the exact version for an "=<version>" Spec and "" otherwise (build-time
 // resolution) — and is overwritten by a cocoon.lock entry when one exists.
 // ChecksumAmd64 / ChecksumArm64 normally come from cocoon.lock and are nil
 // until `cocoon lock` records them; a manual value from [plugins.options] wins
@@ -485,12 +468,6 @@ type PluginVersionOverride struct {
 	ChecksumArm64 *string
 	Extra         map[string]string
 	ExtraArrays   map[string]struct{}
-}
-
-// IsLatest reports whether the constraint is the floating "latest" form
-// rather than an exact "=<version>" pin.
-func (o PluginVersionOverride) IsLatest() bool {
-	return o.Spec == VersionSpecLatest
 }
 
 // PortsSpec models [ports]. Each Forward entry is either a docker-compose
@@ -635,7 +612,9 @@ type SidecarService struct {
 	Devices []string `toml:"devices,omitempty"`
 }
 
-// Devcontainer is a passthrough map: dump-devcontainer emits entries verbatim.
+// Devcontainer is a passthrough map merged into devcontainer.json verbatim.
+// Validate refuses it with [workspace] devcontainer = false, which writes no
+// devcontainer.json.
 type Devcontainer map[string]any
 
 // CodeWorkspaceSpec models the optional [code_workspace] section consumed by

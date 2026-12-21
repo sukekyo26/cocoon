@@ -12,44 +12,12 @@ import (
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
-func TestDiscover_FindsRootWorkspaceToml(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	mustWrite(t, filepath.Join(dir, "workspace.toml"), "")
-
-	got, err := config.Discover(dir)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != filepath.Join(dir, "workspace.toml") {
-		t.Fatalf("got %q, want %q", got, filepath.Join(dir, "workspace.toml"))
-	}
-}
-
-func TestDiscover_FallsBackToDotCocoon(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, ".cocoon"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	mustWrite(t, filepath.Join(dir, ".cocoon", "workspace.toml"), "")
-
-	got, err := config.Discover(dir)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	want := filepath.Join(dir, ".cocoon", "workspace.toml")
-	if got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-}
-
 // TestDiscover_DotCocoonLayouts pins the .cocoon rules: a directory with a
 // config file both directly and under .cocoon/ is ErrTwoConfigs wherever the
 // walk starts (a directory named .cocoon is skipped, so cwd inside it sees the
-// same files); one alone is returned; a closer directory still wins.
+// same files); one alone is returned; a closer directory still wins. Only
+// cocoon.toml is a config file: workspace.toml, the name of older versions,
+// is passed over in both places.
 func TestDiscover_DotCocoonLayouts(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -61,13 +29,15 @@ func TestDiscover_DotCocoonLayouts(t *testing.T) {
 	}{
 		{name: ".cocoon only, cwd root", files: []string{".cocoon/cocoon.toml"}, cwd: ".", want: ".cocoon/cocoon.toml"},
 		{name: ".cocoon only, cwd .cocoon", files: []string{".cocoon/cocoon.toml"}, cwd: ".cocoon", want: ".cocoon/cocoon.toml"},
-		{name: ".cocoon workspace.toml only, cwd .cocoon", files: []string{".cocoon/workspace.toml"}, cwd: ".cocoon", want: ".cocoon/workspace.toml"},
+		{name: "workspace.toml only", files: []string{".git/", "workspace.toml"}, cwd: ".", want: ""},
+		{name: ".cocoon workspace.toml only, cwd .cocoon", files: []string{".git/", ".cocoon/workspace.toml"}, cwd: ".cocoon", want: ""},
+		{name: "child workspace.toml, parent cocoon.toml", files: []string{"cocoon.toml", "child/workspace.toml"}, cwd: "child", want: "cocoon.toml"},
 		{name: "both, cwd root", files: []string{"cocoon.toml", ".cocoon/cocoon.toml"}, cwd: ".", wantErr: true},
 		{name: "both, cwd sub", files: []string{"cocoon.toml", ".cocoon/cocoon.toml", "sub/"}, cwd: "sub", wantErr: true},
 		{name: "both, cwd .cocoon", files: []string{"cocoon.toml", ".cocoon/cocoon.toml"}, cwd: ".cocoon", wantErr: true},
 		{name: "both, cwd .cocoon/plugins", files: []string{"cocoon.toml", ".cocoon/cocoon.toml", ".cocoon/plugins/"}, cwd: ".cocoon/plugins", wantErr: true},
-		{name: "root cocoon.toml and .cocoon workspace.toml", files: []string{"cocoon.toml", ".cocoon/workspace.toml"}, cwd: ".", wantErr: true},
-		{name: "root workspace.toml and .cocoon cocoon.toml", files: []string{"workspace.toml", ".cocoon/cocoon.toml"}, cwd: ".", wantErr: true},
+		{name: "root cocoon.toml and .cocoon workspace.toml", files: []string{"cocoon.toml", ".cocoon/workspace.toml"}, cwd: ".", want: "cocoon.toml"},
+		{name: "root workspace.toml and .cocoon cocoon.toml", files: []string{"workspace.toml", ".cocoon/cocoon.toml"}, cwd: ".", want: ".cocoon/cocoon.toml"},
 		{name: "closer directory wins over both in parent", files: []string{"cocoon.toml", ".cocoon/cocoon.toml", "sub/cocoon.toml"}, cwd: "sub", want: "sub/cocoon.toml"},
 		{name: "git marker inside .cocoon", files: []string{"cocoon.toml", ".cocoon/.git/"}, cwd: ".cocoon", want: "cocoon.toml"},
 		{name: "nested .cocoon/.cocoon is never a candidate", files: []string{".git/", ".cocoon/.cocoon/cocoon.toml"}, cwd: ".cocoon/.cocoon", want: ""},
@@ -121,9 +91,7 @@ func TestProjectRoot(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
 		"/r/cocoon.toml":             "/r",
-		"/r/workspace.toml":          "/r",
 		"/r/.cocoon/cocoon.toml":     "/r",
-		"/r/.cocoon/workspace.toml":  "/r",
 		"/r/.cocoon/sub/cocoon.toml": "/r/.cocoon/sub",
 		"/r/.cocoonx/cocoon.toml":    "/r/.cocoonx",
 		"/r/x.cocoon/cocoon.toml":    "/r/x.cocoon",
@@ -153,74 +121,11 @@ func TestDiscover_FindsRootCocoonToml(t *testing.T) {
 	}
 }
 
-// TestDiscover_PrefersCocoonTomlOverWorkspaceToml pins that, within one
-// directory, cocoon.toml wins over the legacy workspace.toml fallback.
-func TestDiscover_PrefersCocoonTomlOverWorkspaceToml(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	mustWrite(t, filepath.Join(dir, "cocoon.toml"), "preferred")
-	mustWrite(t, filepath.Join(dir, "workspace.toml"), "fallback")
-
-	got, err := config.Discover(dir)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != filepath.Join(dir, "cocoon.toml") {
-		t.Fatalf("got %q, want root cocoon.toml", got)
-	}
-}
-
-// TestDiscover_PrefersDotCocoonCocoonTomlOverWorkspace pins the in-directory
-// order: .cocoon/cocoon.toml outranks .cocoon/workspace.toml.
-func TestDiscover_PrefersDotCocoonCocoonTomlOverWorkspace(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, ".cocoon"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	mustWrite(t, filepath.Join(dir, ".cocoon", "cocoon.toml"), "preferred")
-	mustWrite(t, filepath.Join(dir, ".cocoon", "workspace.toml"), "fallback")
-
-	got, err := config.Discover(dir)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	want := filepath.Join(dir, ".cocoon", "cocoon.toml")
-	if got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-}
-
-// TestDiscover_ProximityBeatsPreferredName pins that a closer directory wins
-// even when it only holds the legacy name: a child's workspace.toml outranks a
-// parent's cocoon.toml.
-func TestDiscover_ProximityBeatsPreferredName(t *testing.T) {
-	t.Parallel()
-
-	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "cocoon.toml"), "parent")
-	child := filepath.Join(root, "child")
-	if err := os.MkdirAll(child, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	mustWrite(t, filepath.Join(child, "workspace.toml"), "child")
-
-	got, err := config.Discover(child)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != filepath.Join(child, "workspace.toml") {
-		t.Fatalf("got %q, want child workspace.toml (proximity wins)", got)
-	}
-}
-
 func TestDiscover_AscendsToParent(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "workspace.toml"), "")
+	mustWrite(t, filepath.Join(root, "cocoon.toml"), "")
 	child := filepath.Join(root, "subdir", "deep")
 	if err := os.MkdirAll(child, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
@@ -230,8 +135,8 @@ func TestDiscover_AscendsToParent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got != filepath.Join(root, "workspace.toml") {
-		t.Fatalf("got %q, want %q", got, filepath.Join(root, "workspace.toml"))
+	if got != filepath.Join(root, "cocoon.toml") {
+		t.Fatalf("got %q, want %q", got, filepath.Join(root, "cocoon.toml"))
 	}
 }
 
@@ -239,7 +144,7 @@ func TestDiscover_StopsAtGitMarker(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "workspace.toml"), "outside")
+	mustWrite(t, filepath.Join(root, "cocoon.toml"), "outside")
 
 	innerRepo := filepath.Join(root, "repo")
 	if err := os.MkdirAll(filepath.Join(innerRepo, ".git"), 0o755); err != nil {

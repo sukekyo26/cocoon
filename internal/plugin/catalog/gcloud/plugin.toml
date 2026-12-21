@@ -2,7 +2,6 @@
 name = "Google Cloud CLI"
 description = "Google Cloud command-line interface (gcloud, gsutil, bq)"
 url = "https://cloud.google.com/sdk"
-default = false
 
 [install]
 requires_root = true

@@ -44,7 +44,6 @@ type scaffoldData struct {
 	Name           string
 	Description    string
 	URL            string
-	Default        bool
 	RequiresRoot   bool
 	VersionCapable bool
 	Template       templateKind
@@ -80,7 +79,6 @@ var pluginTOMLTmpl = tmplx.MustParse("plugin.toml", `[metadata]
 name = "{{ .Name }}"
 description = "{{ .Description }}"
 url = "{{ .URL }}"
-default = {{ .Default }}
 
 [install]
 requires_root = {{ .RequiresRoot }}

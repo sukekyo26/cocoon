@@ -550,13 +550,13 @@ func TestPortsSpec_Validate(t *testing.T) {
 			name:    "int_form_rejected",
 			forward: []any{int64(3000)},
 			wantOK:  false,
-			wantMsg: "int form was removed",
+			wantMsg: "not a number",
 		},
 		{
 			name:    "int_native_rejected",
 			forward: []any{3000},
 			wantOK:  false,
-			wantMsg: "int form was removed",
+			wantMsg: "not a number",
 		},
 		{
 			name:    "unknown_key",

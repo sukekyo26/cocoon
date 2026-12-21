@@ -20,31 +20,9 @@ func TestValidate_DuplicateVolumes(t *testing.T) {
 name = "x"
 description = "y"
 url = "https://example.com/x"
-default = false
 [install]
 requires_root = false
 volumes = ["/home/${USERNAME}/a", "/home/${USERNAME}/a"]
-[version]
-version_capable = false
-`
-	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-	_, err := plugin.Load(tmp)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "duplicate")
-}
-
-func TestValidate_DuplicateBuildArgs(t *testing.T) {
-	t.Parallel()
-	tmp := t.TempDir() + "/plugin.toml"
-	body := `
-[metadata]
-name = "x"
-description = "y"
-url = "https://example.com/x"
-default = false
-[install]
-requires_root = false
-build_args = ["FOO", "FOO"]
 [version]
 version_capable = false
 `
@@ -93,86 +71,6 @@ func TestValidate_AptPackages(t *testing.T) {
 	}
 }
 
-// TestValidate_BuildArgsRejectsReservedEnv covers the cases where a
-// plugin would silently shadow a framework-provided env variable by
-// declaring its name in install.build_args: every per-RUN name and the
-// names config.EnvKeyReserved keeps for cocoon and the container user.
-func TestValidate_BuildArgsRejectsReservedEnv(t *testing.T) {
-	t.Parallel()
-	cases := []string{
-		"PIN",
-		"CHECKSUM_AMD64",
-		"CHECKSUM_ARM64",
-		"RC_FILE",
-		"RC_SYNTAX",
-		"LOGIN_SHELL",
-		"TAR_OPTIONS",
-		"COCOON_INSTALL_METHOD",
-		"USERNAME",
-		"PATH",
-		"HOME",
-		"USER",
-		"COCOON_USER",
-		"COCOON_WORKSPACE",
-		"CONTAINER_SERVICE_NAME",
-	}
-	for _, name := range cases {
-		name := name
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			tmp := t.TempDir() + "/plugin.toml"
-			body := `
-[metadata]
-name = "x"
-description = "y"
-url = "https://example.com/x"
-default = false
-[install]
-requires_root = false
-build_args = ["` + name + `"]
-[version]
-version_capable = false
-`
-			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-			_, err := plugin.Load(tmp)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "collides with a cocoon-reserved variable")
-		})
-	}
-}
-
-// TestValidate_BuildArgsAcceptsNearReservedEnv keeps the reserved-name check
-// an exact match: names that only share a prefix with a reserved one load.
-func TestValidate_BuildArgsAcceptsNearReservedEnv(t *testing.T) {
-	t.Parallel()
-	for _, name := range []string{"TAR_OPTS", "TAR_OPTIONS_EXTRA", "PIN_VERSION"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(dir+"/install.binary.sh", []byte("#!/bin/sh\n"), 0o600))
-			tmp := dir + "/plugin.toml"
-			body := `
-[metadata]
-name = "x"
-description = "y"
-url = "https://example.com/x"
-default = false
-[install]
-requires_root = false
-build_args = ["` + name + `"]
-default_method = "binary"
-[install.methods.binary]
-description = "x"
-[version]
-version_capable = false
-`
-			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-			_, err := plugin.Load(tmp)
-			require.NoError(t, err)
-		})
-	}
-}
-
 func TestValidate_InstallEnvKey(t *testing.T) {
 	t.Parallel()
 	tmp := t.TempDir() + "/plugin.toml"
@@ -181,7 +79,6 @@ func TestValidate_InstallEnvKey(t *testing.T) {
 name = "x"
 description = "y"
 url = "https://example.com/x"
-default = false
 [install]
 requires_root = false
 env = { "1BAD" = "v" }
@@ -393,7 +290,6 @@ func TestValidate_URLRequired(t *testing.T) {
 [metadata]
 name = "x"
 description = "y"
-default = false
 [install]
 requires_root = false
 [version]
@@ -427,7 +323,6 @@ func TestValidate_URLBadShape(t *testing.T) {
 name = "x"
 description = "y"
 url = "` + tc.url + `"
-default = false
 [install]
 requires_root = false
 [version]
@@ -439,27 +334,6 @@ version_capable = false
 			require.Contains(t, err.Error(), "url: must start with https://")
 		})
 	}
-}
-
-func TestValidate_DuplicateConflicts(t *testing.T) {
-	t.Parallel()
-	tmp := t.TempDir() + "/plugin.toml"
-	body := `
-[metadata]
-name = "x"
-description = "y"
-url = "https://example.com/x"
-default = false
-conflicts = ["a", "a"]
-[install]
-requires_root = false
-[version]
-version_capable = false
-`
-	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-	_, err := plugin.Load(tmp)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "duplicate")
 }
 
 func validMetadata() plugin.Metadata {
@@ -891,11 +765,53 @@ func TestValidate_ExtraVersionsAccepted(t *testing.T) {
 	require.NoError(t, p.Validate("test/plugin.toml"))
 }
 
+// TestValidate_ExtraVersionsRejectsReservedEnv covers every name an
+// extra_versions env would shadow: the per-RUN names cocoon sets and the
+// names config.EnvKeyReserved keeps for cocoon and the container user.
+func TestValidate_ExtraVersionsRejectsReservedEnv(t *testing.T) {
+	t.Parallel()
+	cases := []string{
+		"PIN",
+		"CHECKSUM_AMD64",
+		"CHECKSUM_ARM64",
+		"RC_FILE",
+		"RC_SYNTAX",
+		"LOGIN_SHELL",
+		"TAR_OPTIONS",
+		"COCOON_INSTALL_METHOD",
+		"USERNAME",
+		"PATH",
+		"HOME",
+		"USER",
+		"COCOON_USER",
+		"COCOON_WORKSPACE",
+		"CONTAINER_SERVICE_NAME",
+	}
+	for _, name := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := &plugin.Plugin{
+				Metadata: validMetadata(),
+				Install: plugin.Install{
+					DefaultMethod: "archive",
+					Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+					ExtraVersions: map[string]plugin.ExtraVersionSpec{
+						"api_level": {Env: name, Default: "35"},
+					},
+				},
+			}
+			err := p.Validate("test/plugin.toml")
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "collides with a cocoon-reserved variable")
+		})
+	}
+}
+
 // TestValidate_ExtraVersionsAcceptsNearReservedEnv keeps the reserved-name
-// check on an extra_versions env an exact match, as for build_args.
+// check on an extra_versions env an exact match.
 func TestValidate_ExtraVersionsAcceptsNearReservedEnv(t *testing.T) {
 	t.Parallel()
-	for _, env := range []string{"TAR_OPTS", "TAR_OPTIONS_EXTRA"} {
+	for _, env := range []string{"TAR_OPTS", "TAR_OPTIONS_EXTRA", "PIN_VERSION"} {
 		t.Run(env, func(t *testing.T) {
 			t.Parallel()
 			p := &plugin.Plugin{
@@ -915,13 +831,11 @@ func TestValidate_ExtraVersionsAcceptsNearReservedEnv(t *testing.T) {
 
 // TestValidate_ExtraVersionsRejects sweeps the rejection cases for
 // [install.extra_versions]: bad key shape, bad env shape, empty env,
-// reserved env collision, build_args collision, and duplicate env
-// across two declarations.
+// reserved env collision, and duplicate env across two declarations.
 func TestValidate_ExtraVersionsRejects(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name        string
-		buildArgs   []string
 		extras      map[string]plugin.ExtraVersionSpec
 		wantSnippet string
 	}{
@@ -996,14 +910,6 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			wantSnippet: "collides with a cocoon-reserved variable",
 		},
 		{
-			name:      "env_collides_with_build_args",
-			buildArgs: []string{"ANDROID_SDK_API_LEVEL"},
-			extras: map[string]plugin.ExtraVersionSpec{
-				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: "35"},
-			},
-			wantSnippet: "collides with an install.build_args entry",
-		},
-		{
 			name: "env_duplicate_across_extras",
 			extras: map[string]plugin.ExtraVersionSpec{
 				"api_level":   {Env: "ANDROID_X", Default: "35"},
@@ -1017,13 +923,6 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 				"api_level": {Env: "ANDROID_SDK_API_LEVEL", Default: ""},
 			},
 			wantSnippet: "default must not be empty",
-		},
-		{
-			name: "key_reserved_pin",
-			extras: map[string]plugin.ExtraVersionSpec{
-				"pin": {Env: "ANDROID_PIN", Default: "35"},
-			},
-			wantSnippet: `extra_versions key "pin" is reserved`,
 		},
 		{
 			name: "key_reserved_checksum_amd64",
@@ -1098,7 +997,6 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 				Install: plugin.Install{
 					DefaultMethod: "archive",
 					Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
-					BuildArgs:     tc.buildArgs,
 					ExtraVersions: tc.extras,
 				},
 			}
@@ -1107,6 +1005,25 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 			require.Contains(t, err.Error(), tc.wantSnippet)
 		})
 	}
+}
+
+// TestValidate_ExtraVersionsTakePinAndVersion pins that pin and version are
+// extra-version keys like any other: only checksum_amd64 / checksum_arm64 are
+// reserved.
+func TestValidate_ExtraVersionsTakePinAndVersion(t *testing.T) {
+	t.Parallel()
+	p := &plugin.Plugin{
+		Metadata: validMetadata(),
+		Install: plugin.Install{
+			DefaultMethod: "archive",
+			Methods:       map[string]plugin.InstallMethod{"archive": {Description: "x"}},
+			ExtraVersions: map[string]plugin.ExtraVersionSpec{
+				"pin":     {Env: "MY_PIN", Default: "1"},
+				"version": {Env: "MY_VERSION", Default: "1"},
+			},
+		},
+	}
+	require.NoError(t, p.Validate("test/plugin.toml"))
 }
 
 // TestValidate_InstallVolumes pins the [install].volumes shape: a container
@@ -1418,7 +1335,7 @@ func TestChecksumArches(t *testing.T) {
 func TestValidate_ErrorNamesLocationOnce(t *testing.T) {
 	t.Parallel()
 	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\n"
-	const tail = "default = false\n[install]\nrequires_root = false\n"
+	const tail = "[install]\nrequires_root = false\n"
 	cases := []struct {
 		name   string
 		body   string
@@ -1470,7 +1387,7 @@ func TestValidate_ErrorNamesLocationOnce(t *testing.T) {
 // key itself is what is misplaced.
 func TestValidate_UpstreamChecksum(t *testing.T) {
 	t.Parallel()
-	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n"
 	const latest = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
 	const sidecar = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
@@ -1622,7 +1539,7 @@ func TestValidate_ReleasesListNeedsVersionedFile(t *testing.T) {
 // which names the repository and the tag.
 func TestValidate_GitHubAssetChecksum(t *testing.T) {
 	t.Parallel()
-	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
 		"[version]\nversion_capable = true\n"
 	const github = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
@@ -1673,7 +1590,7 @@ func requireLoads(t *testing.T, toml, wantLoc, wantCode string) {
 // that only its asset_paths take the placeholders for the parts of the version.
 func TestValidate_JSONListChecksum(t *testing.T) {
 	t.Parallel()
-	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
 		"[version]\nversion_capable = true\n[version.source.checksum]\ntype = \"json-list\"\n"
 	const (
@@ -1718,7 +1635,7 @@ func TestValidate_JSONListChecksum(t *testing.T) {
 // and of the checksum whose list it reads.
 func TestValidate_JSONListLatest(t *testing.T) {
 	t.Parallel()
-	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
 		"[version]\nversion_capable = true\n[version.source.latest]\ntype = \"json-list\"\n"
 	const (
@@ -1776,7 +1693,7 @@ func TestValidate_DateFieldNeedsJSONList(t *testing.T) {
 // any, fetches one file for every architecture (no ${arch}).
 func TestValidate_SharedChecksum(t *testing.T) {
 	t.Parallel()
-	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\ndefault = false\n" +
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n"
 	const latest = "[version.source.latest]\ntype = \"github-release\"\nrepo = \"o/r\"\n"
 	const oneFile = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +

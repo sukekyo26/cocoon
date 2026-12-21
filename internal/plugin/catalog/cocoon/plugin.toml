@@ -2,7 +2,6 @@
 name = "cocoon"
 description = "cocoon — generate .devcontainer/ from your config file (dogfood the tool inside the container)"
 url = "https://github.com/sukekyo26/cocoon"
-default = false
 
 [install]
 requires_root = true

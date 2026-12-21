@@ -151,10 +151,10 @@ func walkCommands(c *cobra.Command, fn func(*cobra.Command)) {
 //nolint:paralleltest // t.Setenv pins the language newRootCommand detects.
 func TestEveryHelpTextIsLocalized(t *testing.T) {
 	texts := func(lang string) map[string]string {
-		for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 			t.Setenv(k, "")
 		}
-		t.Setenv("WORKSPACE_LANG", lang)
+		t.Setenv("COCOON_LANG", lang)
 		out := map[string]string{}
 		walkCommands(newRootCommand("dev", io.Discard, io.Discard), func(c *cobra.Command) {
 			path := c.CommandPath()
@@ -317,5 +317,43 @@ func TestShouldSkipUpdateCheck_RootNoVersionFlag(t *testing.T) {
 	// branch, so only assert the flag branch when stderr is a TTY.
 	if isatty.IsTerminal(os.Stderr.Fd()) && shouldSkipUpdateCheck(cmd, os.Stderr) {
 		t.Error("expected no skip for plain `cocoon` without --version under a TTY")
+	}
+}
+
+// TestPluginScaffoldHasNoDefaultFlag pins that --default is gone with
+// [metadata].default: it is an unknown flag, a usage error.
+func TestPluginScaffoldHasNoDefaultFlag(t *testing.T) {
+	t.Parallel()
+	root := newRootCommand("dev", io.Discard, io.Discard)
+	root.SetArgs([]string{
+		"plugin", "scaffold", "demo", "--plugins-dir", t.TempDir(), "--non-interactive",
+		"--name", "x", "--description", "x", "--url", "https://x.example.com", "--default",
+	})
+	err := root.Execute()
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
+	if !strings.Contains(err.Error(), "--default") {
+		t.Errorf("err does not name --default: %v", err)
+	}
+}
+
+// TestInitHasNoNegatedToggleFlags pins that the --no-x forms are gone:
+// --devcontainer=false and the like say "off", and --no-x is an unknown flag.
+func TestInitHasNoNegatedToggleFlags(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"--no-devcontainer", "--no-certificates", "--no-image-path-fix"} {
+		t.Run(flag, func(t *testing.T) {
+			t.Parallel()
+			root := newRootCommand("dev", io.Discard, io.Discard)
+			root.SetArgs([]string{"init", "--yes", flag})
+			err := root.Execute()
+			if !errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrUsage", err)
+			}
+			if !strings.Contains(err.Error(), flag) {
+				t.Errorf("err does not name %s: %v", flag, err)
+			}
+		})
 	}
 }

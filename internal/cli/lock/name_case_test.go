@@ -15,7 +15,7 @@ import (
 // whose [[plugins]] is spelled [[Plugins]] as malformed, naming the fix,
 // instead of reading it as the same table.
 func TestLock_CheckRefusesNameCase(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
 	swapFetcher(t, demoFetcher())
 	_, err := runLockCmd(t)
@@ -27,6 +27,6 @@ func TestLock_CheckRefusesNameCase(t *testing.T) {
 	require.NoError(t, os.WriteFile(lockPath, []byte(strings.Replace(string(body), "[[plugins]]", "[[Plugins]]", 1)), 0o600))
 
 	out, err := runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage, "out=%s", out)
+	require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
 	require.Contains(t, errOrOut(err, out), "names are case-sensitive: write \"plugins\"")
 }

@@ -57,7 +57,7 @@ func TestLock_JSONList(t *testing.T) {
 				InputsHash:  lockfile.ComputeInputsHash(map[string]string{tc.id: "=" + tc.pin}),
 				Plugins:     []lockfile.LockPlugin{{ID: tc.id, Requested: "=" + tc.pin, Version: tc.pin}},
 			}))
-			require.ErrorIs(t, runGenCmd(), clihelpers.ErrUsage)
+			require.ErrorIs(t, runGenCmd(), clihelpers.ErrOutOfDate)
 
 			f := &countingFetcher{bodies: map[string]string{tc.list: tc.body}}
 			swapFetcher(t, f)
@@ -149,7 +149,7 @@ func TestLock_JSONListLatest(t *testing.T) {
 			require.NoError(t, lockfile.Save(lockPath, &lockfile.Lock{
 				LockVersion: lockfile.Version, InputsHash: lockfile.ComputeInputsHash(map[string]string{}),
 			}))
-			require.ErrorIs(t, runGenCmd(), clihelpers.ErrUsage)
+			require.ErrorIs(t, runGenCmd(), clihelpers.ErrOutOfDate)
 
 			before := readFile(t, lockPath)
 			for _, body := range []string{"<html>", `{"content":{"item":[]},"releases":[]}`} {
@@ -220,7 +220,7 @@ func TestLock_JSONListLatestDate(t *testing.T) {
 // TestLock_JSONListLatestIsSkipped pins that "latest" of a plugin without a
 // [version.source.latest] stays unlocked and asks nothing.
 func TestLock_JSONListLatestIsSkipped(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"zig"`, nil)
 	swapFetcher(t, failingFetcher{t: t})
 	out, err := runLockCmd(t)

@@ -18,14 +18,14 @@ import (
 )
 
 // pinEnglish forces the i18n catalog to English for assertion stability.
-// The cocoon binary picks Japanese when LANG / LC_* / WORKSPACE_LANG starts
+// The cocoon binary picks Japanese when LANG / LC_* / COCOON_LANG starts
 // with "ja"; CI machines and Japanese developer hosts both fit that profile.
 func pinEnglish(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		t.Setenv(k, "")
 	}
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 }
 
 const minimalWorkspaceTOML = `[workspace]
@@ -46,7 +46,7 @@ packages = []
 `
 
 // TestGen_DefaultRun runs `cocoon gen` with no flags inside a tempdir
-// containing workspace.toml. It asserts that the three .devcontainer/
+// containing cocoon.toml. It asserts that the three .devcontainer/
 // artifacts land on disk and that the next-step message points the user
 // at docker compose.
 func TestGen_DefaultRun(t *testing.T) {
@@ -60,8 +60,8 @@ func TestGen_DefaultRun(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -124,8 +124,8 @@ func TestGen_LoadFailureHasSingleFailurePrefix(t *testing.T) {
 
 	// Invalid service_name → workspace validation fails inside LoadContext.
 	bad := strings.ReplaceAll(minimalWorkspaceTOML, `service_name = "demo"`, `service_name = "Demo"`)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -133,7 +133,7 @@ func TestGen_LoadFailureHasSingleFailurePrefix(t *testing.T) {
 	cmd.SetArgs(nil)
 	err := cmd.Execute()
 	if err == nil {
-		t.Fatal("expected an error for an invalid workspace.toml")
+		t.Fatal("expected an error for an invalid cocoon.toml")
 	}
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Errorf("expected ErrFailure, got %v", err)
@@ -157,8 +157,8 @@ func TestGen_RejectsSkelPathDollar(t *testing.T) {
 	t.Chdir(work)
 
 	bad := minimalWorkspaceTOML + "\n[[container.skel]]\nsource = \"dot/$HOME\"\ntarget = \".x\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -187,8 +187,8 @@ func TestGen_ProjectNameFromDottedDir(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -218,8 +218,8 @@ func TestGen_RejectsDirNameWithoutProjectName(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -253,8 +253,8 @@ func TestGen_RejectsEnvComposeName(t *testing.T) {
 	t.Chdir(work)
 
 	bad := minimalWorkspaceTOML + "\n[env]\nCOMPOSE_PROJECT_NAME = \"outer\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -288,8 +288,8 @@ func TestGen_RejectsEnvPath(t *testing.T) {
 	t.Chdir(work)
 
 	bad := minimalWorkspaceTOML + "\n[env]\nPATH = \"$PATH:/opt/x\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -323,8 +323,8 @@ func TestGen_RejectsOptionsNotEnabled(t *testing.T) {
 	t.Chdir(work)
 
 	bad := minimalWorkspaceTOML + "\n[plugins.options.nosuch]\nfoo = \"x\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(bad), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -363,9 +363,9 @@ func TestGen_RejectsUndeclaredPluginSettings(t *testing.T) {
 			pinEnglish(t)
 			t.Chdir(work)
 
-			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`) + tc.extra
-			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-				t.Fatalf("write workspace.toml: %v", err)
+			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`) + tc.extra
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
 			}
 			lock := "lock_version = 1\ninputs_hash = 'x'\n\n[[plugins]]\nid = 'go'\nrequested = 'latest'\nversion = '1.27.5'\n"
 			if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
@@ -420,11 +420,11 @@ func TestGen_RejectsVolumeClash(t *testing.T) {
 			}
 			t.Setenv("HOME", home)
 			pinEnglish(t)
-			t.Setenv("WORKSPACE_LANG", tc.lang)
+			t.Setenv("COCOON_LANG", tc.lang)
 			t.Chdir(work)
 
-			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
-				t.Fatalf("write workspace.toml: %v", err)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
 			}
 			var stdout, stderr bytes.Buffer
 			cmd := gencli.NewCommand(&stdout, &stderr)
@@ -463,9 +463,9 @@ func TestGen_RejectsMaliciousLockVersion(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go=latest"]`)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	// version's \n is a TOML basic-string escape: go-toml decodes it to a real
 	// newline, which (unguarded) would split PIN="..." and inject a RUN.
@@ -482,8 +482,8 @@ func TestGen_RejectsMaliciousLockVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected gen to reject a lock with an unsafe version")
 	}
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("expected ErrUsage (a malformed lock), got %v", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Errorf("expected ErrFailure (a malformed lock), got %v", err)
 	}
 	if !strings.Contains(err.Error(), "unsafe character") {
 		t.Errorf("error should explain the unsafe version, got %q", err.Error())
@@ -527,8 +527,8 @@ func TestGen_CreatesUserCertsDir(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(certsEnabledWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(certsEnabledWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	certsDir := filepath.Join(home, ".cocoon", "certs")
@@ -598,8 +598,8 @@ func TestGen_CertificatesDisabled_SkipsMkdirAndNotice(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -641,8 +641,8 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	t.Chdir(work)
 
 	body := strings.Replace(minimalWorkspaceTOML, "devcontainer = true", "devcontainer = false", 1)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -667,10 +667,79 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	}
 }
 
-// TestGen_ExplicitWorkspaceAndOutput checks that --workspace and
+// TestGen_ResourcesRefusesBrokenValue pins that gen, gen --check and gen
+// workspace stop on a [container.resources] value Compose does not read.
+func TestGen_ResourcesRefusesBrokenValue(t *testing.T) {
+	body := minimalWorkspaceTOML +
+		"\n[container.resources]\nshm_size = \"abc\"\n" +
+		"\n[code_workspace]\nfolders = [{ path = \".\" }]\n"
+	for _, args := range [][]string{nil, {"--check"}, {"workspace"}} {
+		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			pinEnglish(t)
+			t.Chdir(work)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
+			}
+			_, _, err := runGenArgs(t, args...)
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			want := `container.resources.shm_size: "abc" is not a size above 0 that Compose reads`
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q does not contain %q", err.Error(), want)
+			}
+		})
+	}
+}
+
+// TestGen_DevcontainerSettingsWithDevcontainerFalse pins that gen, gen --check
+// and gen workspace stop on [devcontainer] settings with devcontainer = false,
+// before writing anything.
+func TestGen_DevcontainerSettingsWithDevcontainerFalse(t *testing.T) {
+	body := strings.Replace(minimalWorkspaceTOML, "devcontainer = true", "devcontainer = false", 1) +
+		"\n[devcontainer.customizations.vscode]\nextensions = [\"a.b\"]\n" +
+		"\n[code_workspace]\nfolders = [{ path = \".\" }]\n"
+	for _, args := range [][]string{nil, {"--check"}, {"workspace"}} {
+		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			pinEnglish(t)
+			t.Chdir(work)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
+			}
+
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(args)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			for _, want := range []string{"workspace.devcontainer: [devcontainer] settings cannot be combined", "devcontainer = true"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not contain %q", err.Error(), want)
+				}
+			}
+			entries, readErr := os.ReadDir(work)
+			if readErr != nil {
+				t.Fatalf("read work dir: %v", readErr)
+			}
+			for _, e := range entries {
+				if e.Name() != "cocoon.toml" && e.Name() != "home" {
+					t.Errorf("wrote %s although the config file is refused", e.Name())
+				}
+			}
+		})
+	}
+}
+
+// TestGen_ExplicitConfigAndOutput checks that --config and
 // --output redirect both inputs and outputs without relying on cwd
 // discovery.
-func TestGen_ExplicitWorkspaceAndOutput(t *testing.T) {
+func TestGen_ExplicitConfigAndOutput(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
@@ -680,9 +749,9 @@ func TestGen_ExplicitWorkspaceAndOutput(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 
-	wsPath := filepath.Join(work, "custom-workspace.toml")
+	wsPath := filepath.Join(work, "custom-cocoon.toml")
 	if err := os.WriteFile(wsPath, []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	outDir := filepath.Join(work, "out")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
@@ -691,7 +760,7 @@ func TestGen_ExplicitWorkspaceAndOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
+	cmd.SetArgs([]string{"--config", wsPath, "--output", outDir})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
 	}
@@ -727,8 +796,8 @@ func TestGen_HomeFiles_TouchesAndPrintsNotice(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(homeFilesWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(homeFilesWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -802,8 +871,8 @@ func TestGen_HomeFiles_PreservesExistingFileMode(t *testing.T) {
 		t.Fatalf("seed existing file: %v", err)
 	}
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(homeFilesWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(homeFilesWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -883,7 +952,7 @@ func TestGen_HomeFiles_RejectsExistingDirectory(t *testing.T) {
 			if tc.full {
 				mustDo(t, os.WriteFile(filepath.Join(target, "note"), []byte("keep"), 0o600))
 			}
-			cfg := filepath.Join(work, "workspace.toml")
+			cfg := filepath.Join(work, "cocoon.toml")
 			mustDo(t, os.WriteFile(cfg, []byte(homeFilesWorkspaceTOML), 0o600))
 
 			_, _, err := runGenArgs(t)
@@ -953,7 +1022,7 @@ func TestGen_HomeFiles_ParentNotDirNamesEntry(t *testing.T) {
 			t.Chdir(work)
 			blocked := filepath.Join(home, ".config")
 			tc.make(t, home, blocked)
-			cfg := filepath.Join(work, "workspace.toml")
+			cfg := filepath.Join(work, "cocoon.toml")
 			mustDo(t, os.WriteFile(cfg, []byte(minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".config/gh/hosts.yml\"]\n"), 0o600))
 			before := snapshot(t, work)
 
@@ -991,7 +1060,7 @@ func TestGen_HomeFiles_DirMadeByEarlierEntry(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	cfg := filepath.Join(work, "workspace.toml")
+	cfg := filepath.Join(work, "cocoon.toml")
 	mustDo(t, os.WriteFile(cfg, []byte(minimalWorkspaceTOML+"\n[home_files]\nfiles = [\".a/x\", \".l/.a\"]\n"), 0o600))
 
 	_, _, err := runGenArgs(t)
@@ -1017,8 +1086,8 @@ func TestGen_HomeFiles_RejectsEntryUnderAnother(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	toml := minimalWorkspaceTOML + "\n[home_files]\nfiles = [\".foo\", \".foo/bar\"]\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(toml), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(toml), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -1051,8 +1120,8 @@ func TestGen_HomeFilesAbsent_NoNotice(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -1107,8 +1176,8 @@ func runGenForWarn(t *testing.T, body string, envLocal ...string) string {
 	pinEnglish(t)
 	t.Chdir(work)
 
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	if len(envLocal) > 0 {
 		devDir := filepath.Join(work, ".devcontainer")
@@ -1173,7 +1242,7 @@ func TestGen_NoDockerCLI_NoWarn(t *testing.T) {
 // passwordSudoWorkspaceTOML selects password sudo so gen wires the build
 // secret and (when .env.local is absent) warns.
 //
-//nolint:gosec // G101 false positive: a workspace.toml fixture, not a credential.
+//nolint:gosec // G101 false positive: a cocoon.toml fixture, not a credential.
 const passwordSudoWorkspaceTOML = `[workspace]
 mount_root = "."
 devcontainer = false
@@ -1221,8 +1290,8 @@ func genPasswordSudoDir(t *testing.T, preGitignore string) string {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(passwordSudoWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(passwordSudoWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	if preGitignore != "" {
 		if err := os.MkdirAll(filepath.Join(work, ".devcontainer"), 0o755); err != nil {
@@ -1258,7 +1327,7 @@ func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
 
 // TestGenCheck_PasswordSudoBrokenGitignoreIsMissing pins that gen --check
 // reads a .devcontainer/.gitignore that is a broken symbolic link as missing:
-// a difference (exit 2), not a failure.
+// a difference (exit 3), not a failure.
 //
 //nolint:paralleltest // t.Setenv + t.Chdir
 func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
@@ -1267,8 +1336,8 @@ func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
 	mustDo(t, os.Remove(gi))
 	mustDo(t, os.Symlink("gone", gi))
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
-		t.Fatalf("err = %v, want a usage error listing .devcontainer/.gitignore (missing)", err)
+	if !errors.Is(err, clihelpers.ErrOutOfDate) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
+		t.Fatalf("err = %v, want an out-of-date error listing .devcontainer/.gitignore (missing)", err)
 	}
 }
 
@@ -1318,7 +1387,7 @@ func TestGen_PasswordSudoWithSecret_NoWarn(t *testing.T) {
 }
 
 // TestGen_MissingWorkspaceReturnsUsage covers the discovery-miss path
-// when workspace.toml is absent and no --workspace flag is given.
+// when cocoon.toml is absent and no --config flag is given.
 func TestGen_MissingWorkspaceReturnsUsage(t *testing.T) {
 	// No t.Parallel(): t.Setenv blocks parallel execution.
 	work := t.TempDir()
@@ -1356,9 +1425,10 @@ enable = ["zig"]
 `
 
 // TestGen_LockedFailsOnUnlockedLatest pins the --locked reproducibility gate:
-// an enabled plugin on "latest" that cocoon lock cannot freeze (zig has no
-// [version.source], so nothing is lockable and no lock is required) is a usage
-// error under --locked, and a warning (but success) without it.
+// an enabled plugin without a version that cocoon lock cannot freeze (zig has no
+// [version.source.latest], so nothing is lockable and no lock is required) is a
+// failure under --locked, and a warning (but success) without it. Both say to
+// set a version, as running cocoon lock alone does not record it.
 func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
@@ -1368,18 +1438,18 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(lockedTestWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(lockedTestWorkspaceTOML), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
-	// --locked: zig is on "latest" with no cocoon.lock entry → usage error naming it.
+	// --locked: zig is on "latest" with no cocoon.lock entry → failure naming it.
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs([]string{"--locked"})
-	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("gen --locked err = %v, want ErrUsage", err)
-	} else if !strings.Contains(err.Error(), "zig") {
-		t.Errorf("err should name the unlocked plugin: %v", err)
+	if err := cmd.Execute(); !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen --locked err = %v, want ErrFailure", err)
+	} else if !strings.Contains(err.Error(), "zig") || !strings.Contains(err.Error(), "set a version in [plugins].enable") {
+		t.Errorf("err should name the unlocked plugin and say to set its version: %v", err)
 	}
 
 	// Default gen: warns but succeeds.
@@ -1390,8 +1460,75 @@ func TestGen_LockedFailsOnUnlockedLatest(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("gen (default) should succeed: %v\nstderr: %s", err, stderr.String())
 	}
-	if !strings.Contains(stdout.String()+stderr.String(), "without a cocoon.lock entry") {
-		t.Errorf("gen should warn about unlocked latest;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	out := stdout.String() + stderr.String()
+	if !strings.Contains(out, `set a version in [plugins].enable ("zig=<version>")`) || strings.Contains(out, "Run `cocoon lock` to record") {
+		t.Errorf("gen should warn to set zig's version, not only to run cocoon lock;\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	}
+}
+
+// TestGen_UnlockedWarningPerKind pins that without a lock, each plugin without
+// a version gets the warning of its kind: go, which cocoon lock records, says to
+// run cocoon lock; aws-cli, which it skips, says to set a version. The lockable
+// ones come first whatever the enable order.
+func TestGen_UnlockedWarningPerKind(t *testing.T) {
+	work := t.TempDir()
+	t.Setenv("HOME", filepath.Join(work, "home"))
+	pinEnglish(t)
+	t.Chdir(work)
+	ws := strings.Replace(lockedTestWorkspaceTOML, `enable = ["zig"]`, `enable = ["aws-cli", "go"]`, 1)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd := gencli.NewCommand(&stdout, &stderr)
+	cmd.SetArgs(nil)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
+	}
+	var warnings []string
+	for line := range strings.Lines(stdout.String() + stderr.String()) {
+		if strings.HasPrefix(line, "WARNING: plugin ") {
+			warnings = append(warnings, line)
+		}
+	}
+	if len(warnings) != 2 {
+		t.Fatalf("want 2 plugin warnings, got %d:\n%s", len(warnings), strings.Join(warnings, ""))
+	}
+	if !strings.Contains(warnings[0], `"go"`) || !strings.Contains(warnings[0], "Run `cocoon lock` to record one") {
+		t.Errorf("first warning should tell go to run cocoon lock: %s", warnings[0])
+	}
+	if !strings.Contains(warnings[1], `"aws-cli"`) || !strings.Contains(warnings[1], `set a version in [plugins].enable ("aws-cli=<version>")`) {
+		t.Errorf("second warning should tell aws-cli to set a version: %s", warnings[1])
+	}
+}
+
+// TestGen_PinnedSourcelessPasses pins that doing what the warning says clears
+// it: aws-cli pinned, with the lock cocoon lock writes for the pin, passes
+// gen --locked, and gen warns no more.
+func TestGen_PinnedSourcelessPasses(t *testing.T) {
+	work := t.TempDir()
+	t.Setenv("HOME", filepath.Join(work, "home"))
+	pinEnglish(t)
+	t.Chdir(work)
+	ws := strings.Replace(lockedTestWorkspaceTOML, `enable = ["zig"]`, `enable = ["aws-cli=2.17.0"]`, 1)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
+	}
+	hash := lockfile.ComputeInputsHash(map[string]string{"aws-cli": "=2.17.0"})
+	lock := "lock_version = 1\ninputs_hash = '" + hash + "'\n\n[[plugins]]\nid = 'aws-cli'\nrequested = '=2.17.0'\nversion = '2.17.0'\n"
+	if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(lock), 0o600); err != nil {
+		t.Fatalf("write cocoon.lock: %v", err)
+	}
+	for _, args := range [][]string{{"--locked"}, nil} {
+		var stdout, stderr bytes.Buffer
+		cmd := gencli.NewCommand(&stdout, &stderr)
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("gen %v: %v\nstderr:\n%s", args, err, stderr.String())
+		}
+		if out := stdout.String() + stderr.String(); strings.Contains(out, "WARNING: plugin") {
+			t.Errorf("gen %v should not warn:\n%s", args, out)
+		}
 	}
 }
 
@@ -1408,8 +1545,8 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	ws := lockedTestWorkspaceTOML + "\n[lockfile]\nname = \"deps.lock\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	// --locked error names deps.lock, never the default cocoon.lock.
@@ -1417,8 +1554,8 @@ func TestGen_LockedMessageUsesCustomLockName(t *testing.T) {
 	cmd := gencli.NewCommand(&stdout, &stderr)
 	cmd.SetArgs([]string{"--locked"})
 	err := cmd.Execute()
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("gen --locked err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("gen --locked err = %v, want ErrFailure", err)
 	}
 	if !strings.Contains(err.Error(), "deps.lock") || strings.Contains(err.Error(), "cocoon.lock") {
 		t.Errorf("error should name deps.lock and not cocoon.lock: %v", err)
@@ -1448,7 +1585,7 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 		pin        = "1.2.3"
 		infoAmd64  = "when building for amd64 the install step verifies the download against the checksum the upstream publishes"
 		unverified = "WITHOUT verification"
-		pluginTOML = "[metadata]\nname = \"U\"\ndescription = \"d\"\nurl = \"https://example.com\"\ndefault = false\narches = [\"amd64\"]\n" +
+		pluginTOML = "[metadata]\nname = \"U\"\ndescription = \"d\"\nurl = \"https://example.com\"\narches = [\"amd64\"]\n" +
 			"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
 			"[version]\nversion_capable = true\nupstream_checksum = true\n"
 	)
@@ -1485,8 +1622,8 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 			}
 
 			ws := strings.ReplaceAll(minimalWorkspaceTOML, "enable = []", `enable = ["`+id+"="+pin+`"]`) + tc.options
-			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-				t.Fatalf("write workspace.toml: %v", err)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
 			}
 			hash := lockfile.ComputeInputsHash(map[string]string{id: "=" + pin})
 			lock := "lock_version = 1\ninputs_hash = '" + hash + "'\n\n[[plugins]]\nid = '" + id + "'\nrequested = '=" + pin +
@@ -1572,8 +1709,8 @@ func TestGen_SharedChecksum(t *testing.T) {
 			if tc.options != "" {
 				ws += "\n[plugins.options]\n" + tc.options + "\n"
 			}
-			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-				t.Fatalf("write workspace.toml: %v", err)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
 			}
 
 			var stdout, stderr bytes.Buffer
@@ -1664,7 +1801,7 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			cmd := gencli.NewCommand(&stdout, &stderr)
-			cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
+			cmd.SetArgs([]string{"--config", wsPath, "--output", outDir})
 			err := cmd.Execute()
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("gen err = %v, want ErrFailure", err)
@@ -1703,8 +1840,8 @@ func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
 				t.Chdir(work)
 
 				bad := strings.Replace(minimalWorkspaceTOML, "enable = []", "enable = ["+tc.enable+"]", 1) + "\n[volumes]\ndata = \"" + tc.value + "\"\n"
-				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(bad), 0o600); err != nil {
-					t.Fatalf("write workspace.toml: %v", err)
+				if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(bad), 0o600); err != nil {
+					t.Fatalf("write cocoon.toml: %v", err)
 				}
 
 				var stdout, stderr bytes.Buffer
@@ -1722,7 +1859,7 @@ func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
 					t.Fatalf("read work dir: %v", readErr)
 				}
 				for _, e := range entries {
-					if e.Name() != "home" && e.Name() != "workspace.toml" {
+					if e.Name() != "home" && e.Name() != "cocoon.toml" {
 						t.Errorf("%s written despite the error", e.Name())
 					}
 				}
@@ -1772,10 +1909,10 @@ func TestGen_RejectsHomeFileInCocoonDir(t *testing.T) {
 					}
 					t.Setenv("HOME", home)
 					pinEnglish(t)
-					t.Setenv("WORKSPACE_LANG", lang)
+					t.Setenv("COCOON_LANG", lang)
 					t.Chdir(work)
-					if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+extra), 0o600); err != nil {
-						t.Fatalf("write workspace.toml: %v", err)
+					if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML+extra), 0o600); err != nil {
+						t.Fatalf("write cocoon.toml: %v", err)
 					}
 
 					var stdout, stderr bytes.Buffer
@@ -1785,7 +1922,7 @@ func TestGen_RejectsHomeFileInCocoonDir(t *testing.T) {
 					if !errors.Is(err, clihelpers.ErrFailure) {
 						t.Fatalf("expected ErrFailure, got %v", err)
 					}
-					want := filepath.Join(work, "workspace.toml") + ": home_files.files.0: " + byLang[lang]
+					want := filepath.Join(work, "cocoon.toml") + ": home_files.files.0: " + byLang[lang]
 					var loc i18n.Localizer
 					if !errors.As(err, &loc) {
 						t.Fatalf("error %v is not an i18n.Localizer", err)
@@ -1798,7 +1935,7 @@ func TestGen_RejectsHomeFileInCocoonDir(t *testing.T) {
 						t.Fatalf("read work dir: %v", readErr)
 					}
 					for _, e := range entries {
-						if e.Name() != "home" && e.Name() != "workspace.toml" {
+						if e.Name() != "home" && e.Name() != "cocoon.toml" {
 							t.Errorf("%s written despite the error", e.Name())
 						}
 					}
@@ -1852,8 +1989,8 @@ func TestGen_RejectsMountOverlap(t *testing.T) {
 				t.Setenv("HOME", home)
 				pinEnglish(t)
 				t.Chdir(work)
-				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
-					t.Fatalf("write workspace.toml: %v", err)
+				if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+					t.Fatalf("write cocoon.toml: %v", err)
 				}
 
 				var stdout, stderr bytes.Buffer
@@ -1871,7 +2008,7 @@ func TestGen_RejectsMountOverlap(t *testing.T) {
 					t.Fatalf("read work dir: %v", readErr)
 				}
 				for _, e := range entries {
-					if e.Name() != "home" && e.Name() != "workspace.toml" {
+					if e.Name() != "home" && e.Name() != "cocoon.toml" {
 						t.Errorf("%s written despite the error", e.Name())
 					}
 				}
@@ -1908,8 +2045,8 @@ func TestGen_RejectsVolumeNameClash(t *testing.T) {
 				t.Setenv("HOME", home)
 				pinEnglish(t)
 				t.Chdir(work)
-				if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
-					t.Fatalf("write workspace.toml: %v", err)
+				if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML+tc.extra), 0o600); err != nil {
+					t.Fatalf("write cocoon.toml: %v", err)
 				}
 
 				var stdout, stderr bytes.Buffer
@@ -1927,7 +2064,7 @@ func TestGen_RejectsVolumeNameClash(t *testing.T) {
 					t.Fatalf("read work dir: %v", readErr)
 				}
 				for _, e := range entries {
-					if e.Name() != "home" && e.Name() != "workspace.toml" {
+					if e.Name() != "home" && e.Name() != "cocoon.toml" {
 						t.Errorf("%s written despite the error", e.Name())
 					}
 				}
@@ -1955,8 +2092,8 @@ func TestGen_WarnsSkelInVolume(t *testing.T) {
 	t.Chdir(work)
 
 	toml := minimalWorkspaceTOML + "\n[[container.skel]]\nsource = \"skel/a\"\ntarget = \".my-tool/a\"\n\n[volumes]\ntool = \"/home/${USERNAME}/.my-tool\"\n"
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(toml), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(toml), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -1995,7 +2132,7 @@ func TestGen_StopsAtHomeWithTrailingSlash(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrUsage) {
 				t.Fatalf("err = %v, want ErrUsage", err)
 			}
-			if want := "no cocoon.toml or workspace.toml found in " + cwd + " "; !strings.Contains(err.Error(), want) {
+			if want := "no cocoon.toml found in " + cwd + " "; !strings.Contains(err.Error(), want) {
 				t.Errorf("err = %q, want it to contain %q", err.Error(), want)
 			}
 			if _, err := os.Stat(filepath.Join(base, ".devcontainer")); !errors.Is(err, os.ErrNotExist) {

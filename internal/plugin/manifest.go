@@ -1,6 +1,5 @@
-// Package plugin owns the plugin.toml schema, its loader, conflict
-// detection, and the volume helpers consumed by the dockerfile/compose
-// generators.
+// Package plugin owns the plugin.toml schema, its loader, and the volume
+// helpers consumed by the dockerfile/compose generators.
 package plugin
 
 import (
@@ -21,11 +20,9 @@ type Plugin struct {
 
 // Metadata mirrors plugin.toml [metadata].
 type Metadata struct {
-	Name        string   `toml:"name"`
-	Description string   `toml:"description"`
-	URL         string   `toml:"url"`
-	Default     bool     `toml:"default"`
-	Conflicts   []string `toml:"conflicts,omitempty"`
+	Name        string `toml:"name"`
+	Description string `toml:"description"`
+	URL         string `toml:"url"`
 	// Arches lists the architectures the plugin installs on. Nil (the key
 	// absent) means every architecture in [AllArches].
 	Arches []string `toml:"arches,omitempty"`
@@ -66,17 +63,14 @@ type Apt struct {
 //
 // Methods and DefaultMethod are required for any plugin loaded via the
 // public Load / LoadEnabledFromFS entry points: the loader's
-// validateMethodScripts rejects an empty Methods map and a literal
-// install.sh file. Each declared method must have a matching
-// install.<name>.sh on disk. The in-memory Validate() method, by
-// contrast, tolerates an empty Methods so test code can build *Plugin
-// literals without filling in Methods just to exercise an unrelated
-// field. The active method is selected at install time via the
+// validateMethodScripts rejects an empty Methods map. Each declared method
+// must have a matching install.<name>.sh on disk. ResolveMethod refuses a
+// *Plugin built in code without them, so generation fails on one. The
+// active method is selected at install time via the
 // config file's [plugins.methods] map; absent overrides fall back
 // to DefaultMethod.
 type Install struct {
 	RequiresRoot bool              `toml:"requires_root"`
-	BuildArgs    []string          `toml:"build_args,omitempty"`
 	Env          map[string]string `toml:"env,omitempty"`
 	// Path lists the directories the plugin adds to PATH. cocoon owns their
 	// order: behind the image's PATH in ENV, in front in interactive shells.

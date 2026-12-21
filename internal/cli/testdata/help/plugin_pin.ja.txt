@@ -2,9 +2,9 @@ cocoon plugin pin — [plugins].enable エントリ (および任意で [plugins
 
 既定では `"<id>=<ref>"` という配列要素が stdout に出力されるので、
 設定ファイルの [plugins].enable 配列に追加してください。素のバージョン
-(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと最新リリースを
-追従します。--write を付けると in-place で upsert されます (新規追加、または既存の
-<id> 要素を置換)。ファイルの残りは verbatim で保持されます。
+(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと固定を外して
+"<id>" と書かれます (最新リリース)。--write を付けると in-place で upsert
+されます (新規追加、または既存の <id> 要素を置換)。ファイルの残りは verbatim で保持されます。
 
 バージョンの具体リリースへの凍結と arch ごとの SHA256 checksum の記録は
 `cocoon lock` が lock ファイルに対して行います。checksum はもう

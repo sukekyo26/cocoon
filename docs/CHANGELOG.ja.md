@@ -6,6 +6,95 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.21.3] - 2026-12-22
+
+### 変更
+
+- **BREAKING**: `[plugins].enable` の要素を 2 つの形だけにした。`"<id>"`（最新。`cocoon lock` が
+  固定する）と `"<id>=<版>"`（版の固定）。これまで `"go=latest"`・`"go=*"`・`"go==1.23.4"` と、
+  どこかに空白のある要素（`" go"`・`"go = 1.23.4"`）が通り、`"go=LATEST"` や `"go==latest"` は
+  上流に無い「latest」という名前の版への固定になっていた。`cocoon gen` と `cocoon lock` は
+  これらで止まり、2 つの形のどちらを書くかを言う。`"go=latest"` は `"go"` と書き直す。
+  `cocoon plugin pin go latest`・`cocoon init --plugin-versions go=latest`・`cocoon init` の版の
+  選択で `latest` と打つと `"go"` を書き、`cocoon plugin pin --write` は今ある `"go=latest"` を
+  `"go"` に書き換える。`cocoon plugin pin` と `cocoon init --plugin-versions` は `*` と `=` で
+  始まる版で止まり、理由をメッセージの言語で言う。版を書かないプラグインについての
+  `cocoon gen` の警告・`cocoon gen --locked` の誤り・`cocoon lock` の文は「latest」と言わなくなった。
+- **BREAKING**: `[devcontainer.*]` を、それを混ぜる `devcontainer.json` を書かない `[workspace] devcontainer = false` と
+  一緒に書くと断るように変更した。これまでは何も言わずに捨てていた。`cocoon gen`（`--check` も）・
+  `cocoon gen workspace`・`cocoon lock` が止まり、`[devcontainer]` の表を消すか `devcontainer = true` に
+  するよう言う。キーの無い表（`[devcontainer]` だけ）は今どおり通る。
+- **BREAKING**: `cocoon gen` と `cocoon lock` が `[container.resources]` を検査するように変更した。
+  サイズ（`shm_size`・`memory`）は Compose が読める書き方、`stop_grace_period` は単位
+  `h`・`m`・`s`・`ms`・`us`・`ns` だけで書き、値は 0 より大きい。ただし `pids_limit` の `-1`（制限なし）と `stop_grace_period` の 0（待たない）は通る。
+  `cpus` は 0.00001（これより小さいと Docker が制限を付けない）から 3.4e38（これより大きいと
+  Compose がファイルを読めない）まで。`nofile_soft` は `nofile_hard` 以下で、書かなかった方は既定で
+  比べる。これまではどの値も通り、壊れた値は `docker compose` かコンテナの起動で初めて止まるか、
+  黙って制限なしになっていた。`cocoon gen`（`--check` も）・`cocoon gen workspace`・`cocoon lock` が
+  止まり、キーと例を言う。空の `shm_size`・`stop_grace_period` は、Compose が読めない値を書かず、
+  空の `memory` と同じく既定になる。設定の docs が 7 つのキーと cocoon が書く既定を載せる。
+- **BREAKING**: `cocoon init` の `--devcontainer`・`--certificates`・`--image-path-fix` を、
+  1 つのフラグで両方の答えを言う形に変更した。`--x`（か `--x=true`）で有効、`--x=false` で
+  無効にし、書かなければ問う（`--yes` では既定）。これまで `--devcontainer=false` と
+  `--image-path-fix=false` は捨てられ、有効の設定を書いていた。`--no-devcontainer`・
+  `--no-certificates`・`--no-image-path-fix` は無くなり、知らないフラグとして止まる。
+  `--image-path-fix=false` も `--image-path-fix` と同じく、`--image` が無いときと、補正の無い
+  イメージで止まる。
+- **BREAKING**: `cocoon init` と `cocoon plugin scaffold` が、問いを出すのに答えを読む端末が無いとき
+  （端末がまったく無い CI や `setsid` の下、または `TERM=dumb` で入力が端末でないとき）、終了コード 2
+  （今まで 1）で止まるように変更。問いのライブラリの誤りでなく、付けるフラグ（`--yes` と
+  `--service-name`・`--username`、`--non-interactive` と `--name`・`--description`・`--url`）を言い、
+  何も書かない。`TERM=dumb cocoon init` に答えをパイプで流し込む使い方も止まる（入力が尽きると、
+  service name と user name が空の `cocoon.toml` を書いていた）。代わりに `--yes` と答えのフラグを
+  付ける。端末があれば、入力をリダイレクトしても今どおり問いを出す。
+- **BREAKING**: `cocoon gen`・`cocoon gen workspace`・`cocoon lock` の、設定ファイルを指すフラグの
+  名前を `--workspace` から `--config` に変更した。取るパスと検査は同じで、誤りの文は `--config` と
+  言う。`--workspace` は無くなり、知らないフラグとして止まる（終了コード 2）。
+- **BREAKING**: 確かめて古いと分かったときの終了コードを 3 にした。`cocoon gen --check` が違う
+  ファイルを見つけたとき、lock ファイルが設定ファイルと一致しないとき（`cocoon gen`・
+  `cocoon gen --locked`・`cocoon lock --check`）と無いとき（`--locked`・`cocoon lock --check`）、
+  `cocoon self-update --check-only` が新しいリリースを見つけたとき。これまではフラグや引数の誤りと
+  同じ 2、`--check-only` は 100 だった。`--check-only` はその行を stderr に出し、`--force` を付けて
+  同じリリースなら 0 で終わる。cocoon が読めない lock ファイル（壊れている、新しい cocoon が書いた）、
+  版も版の調べ先も無いプラグインで止まる `cocoon gen --locked`、書き換えられない形の設定ファイルを
+  断る `cocoon plugin pin --write`、消えた今のディレクトリで `--config`・`--output` を使ったときは、
+  2 から 1 にした。
+- **BREAKING**: cocoon がメッセージの言語を決めるときに最初に見る環境変数を `WORKSPACE_LANG` から
+  `COCOON_LANG` に変更した。順は `COCOON_LANG`・`LC_ALL`・`LC_MESSAGES`・`LANG`。
+  `WORKSPACE_LANG` は読まない。代わりに `COCOON_LANG` を設定する。
+
+### 修正
+
+- `cocoon init` が書く `cocoon.toml` の `[apt.mirror]` の注が、無い `[container].os` に合わせるよう
+  言っていたのを修正。`[container].image` と言うようにした。
+- 版を書かずに有効にした、最新の版を cocoon が自動で特定できないプラグイン（`aws-cli` など）について、
+  `cocoon gen` の警告と `cocoon gen --locked` の誤りが `cocoon lock` を勧めていたのを修正。
+  `cocoon lock` はこのプラグインを飛ばすので、警告も誤りも消えなかった。`cocoon lock` と同じく、
+  `[plugins].enable` に版を書き（`"<id>=<version>"`）、`cocoon lock` を実行するよう言うようにした。
+
+### 削除
+
+- **BREAKING**: 前の版の設定ファイルとプラグインのために残していた受け口を削除した。
+  `workspace.toml`・`.cocoon/workspace.toml` は探さない。名前を `cocoon.toml` にする。
+  `[container]` の `os`・`os_version`、最上位の `[shell]`、`[plugins.versions]` は未知のキーとして、
+  `[plugins.options]` の `version`・`pin` はプラグインが宣言していないキーとして `cocoon gen` が
+  止まり、移し方は言わない。プラグインは `[install.extra_versions]` に `pin` を宣言でき、そこに
+  宣言した `version` は `[plugins.options]` で値を書ける。`plugin.toml` の横の `install.sh` は見ない。
+- **BREAKING**: catalog のどのプラグインも使わない `plugin.toml` の欄、`[install]` の `build_args` と
+  `[metadata]` の `conflicts`・`default` を削除した。どれかを書いた `plugin.toml` は未知のキーとして
+  断られる。プラグインどうしの衝突は見なくなった（`cocoon gen` と `cocoon lock` は、片方が
+  `conflicts` でもう片方を名指す 2 つのプラグインを有効にすると止まっていた）。`cocoon plugin list` の
+  DEFAULT の列、`cocoon plugin show` の `default:` の行、`cocoon plugin scaffold` の `--default` と
+  それを聞く問いを削除した。install スクリプトにビルド時の値を渡すには、`[dockerfile]` の
+  `pre_user_setup` に `ARG <名前>=<値>` を書く。
+- **BREAKING**: 生成する `.devcontainer/.env` から `IMAGE`・`IMAGE_VERSION` を削除した。cocoon が
+  生成するどのファイルも読まない（`docker-compose.yml` の build の args と `Dockerfile` の `ARG` の
+  既定は、`cocoon.toml` の値を直に持つ）。自分のスクリプトで `.devcontainer/.env` から読んでいた
+  値と、`[env]` の値・`[[mounts]]` の `source` に書いた `${IMAGE}`・`${IMAGE_VERSION}` は、そこから
+  得られなくなる（Docker Compose は警告して空文字にする）。スクリプトでは代わりに `cocoon.toml` の
+  `[container]` の `image`・`image_version` を読み、`[env]`・`[[mounts]]` には値を直に書く。反映には
+  `cocoon gen` を実行する。
+
 ## [0.21.2] - 2026-12-21
 
 ### 追加
@@ -2076,7 +2165,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...HEAD
+[0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0

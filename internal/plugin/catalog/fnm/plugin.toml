@@ -2,7 +2,6 @@
 name = "fnm"
 description = "Fast Node.js version manager"
 url = "https://github.com/Schniz/fnm"
-default = false
 
 [apt]
 # libatomic1: the official Node.js binaries need it from Node.js 25 on.

@@ -81,7 +81,7 @@ var bothArches = []string{"amd64", "arm64"}
 // unverified and what --download takes; gen and --check accept that lock; and
 // running it again needs no network and changes no byte.
 func TestLock_WithoutUpstreamChecksum(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})
 	f := undigestedFetcher()
 	swapFetcher(t, f)
@@ -117,7 +117,7 @@ func TestLock_WithoutUpstreamChecksum(t *testing.T) {
 // locked version, not at a newer latest, and what it computed is kept by a
 // plain run, by --download and by --upgrade to the same version.
 func TestLock_Download(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})
 	f := undigestedFetcher()
 	swapFetcher(t, f)
@@ -180,7 +180,7 @@ func TestLock_ComputedChecksumIsDropped(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("WORKSPACE_LANG", "en")
+			t.Setenv("COCOON_LANG", "en")
 			lockPath := seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})
 			f := undigestedFetcher()
 			swapFetcher(t, f)
@@ -206,7 +206,7 @@ func TestLock_ComputedChecksumIsDropped(t *testing.T) {
 //
 //nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
 func TestLock_DownloadOnlyWhatIsMissing(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	t.Run("upstream", func(t *testing.T) {
 		lockPath := seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})
 		f := undigestedFetcher()
@@ -232,10 +232,10 @@ func TestLock_DownloadOnlyWhatIsMissing(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []string{demoFiles + "1.2.3/demo-arm64"}, f.downloads)
 
-		wsPath := filepath.Join(proj, "workspace.toml")
+		wsPath := filepath.Join(proj, "cocoon.toml")
 		require.NoError(t, os.WriteFile(wsPath, []byte(strings.Replace(readFile(t, wsPath), options, "", 1)), 0o600))
 		_, err = runLockCmd(t, "--check")
-		require.ErrorIs(t, err, clihelpers.ErrUsage)
+		require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 		_, err = runLockCmd(t)
 		require.NoError(t, err)
 		entry := demoEntry(t, lockPath)
@@ -270,7 +270,7 @@ func TestLock_FailuresKeepTheLock(t *testing.T) {
 // TestLock_CheckAndDownloadExclude pins that --check --download is a usage
 // error before any network access.
 func TestLock_CheckAndDownloadExclude(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	seedProject(t, `"demo"`, map[string]string{"demo": githubAssetPluginTOML(t)})
 	swapFetcher(t, failingFetcher{t: t})
 	_, err := runLockCmd(t, "--check", "--download")
@@ -288,7 +288,7 @@ func TestLock_NarrowedArchesDropMarks(t *testing.T) {
 		swapFetcher(t, undigestedFetcher())
 		_, err := runLockCmd(t, args...)
 		require.NoError(t, err)
-		rewriteDemoPlugin(t, lockPath, "default = false\n", "default = false\narches = [\"amd64\"]\n")
+		rewriteDemoPlugin(t, lockPath, "url = \"https://example.test\"\n", "url = \"https://example.test\"\narches = [\"amd64\"]\n")
 		swapFetcher(t, failingFetcher{t: t})
 		_, err = runLockCmd(t)
 		require.NoError(t, err)
@@ -351,7 +351,7 @@ const sdkZip = "https://dl.google.com/android/repository/commandlinetools-linux-
 // it unverified, --download hashes it once for both architectures, and a lock
 // with the outcome recorded needs no network.
 func TestLock_AndroidSDK(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"android-sdk=14742923"`, nil)
 	f := &countingFetcher{bodies: map[string]string{sdkZip: hexA}, sizes: map[string]int64{sdkZip: 172789259}}
 	swapFetcher(t, f)
@@ -394,7 +394,7 @@ func TestLock_AndroidSDK(t *testing.T) {
 // TestLock_DownloadSizeUnknown pins that a size that cannot be found out stops
 // neither form of cocoon lock: the messages leave it out.
 func TestLock_DownloadSizeUnknown(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	seedProject(t, `"android-sdk=14742923"`, nil)
 	swapFetcher(t, &countingFetcher{bodies: map[string]string{sdkZip: hexA}})
 	out, err := runLockCmd(t)
@@ -410,7 +410,7 @@ func TestLock_DownloadSizeUnknown(t *testing.T) {
 // TestLock_AndroidSDKLatestIsSkipped pins that a source without a latest leaves
 // "latest" unlocked, as no source does, with or without --download.
 func TestLock_AndroidSDKLatestIsSkipped(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"android-sdk"`, nil)
 	swapFetcher(t, failingFetcher{t: t})
 	for _, args := range [][]string{nil, {"--download"}} {
@@ -437,7 +437,7 @@ func TestLock_EntryBeforeDownloadKind(t *testing.T) {
 	require.NoError(t, lockfile.Save(lockPath, old))
 	swapFetcher(t, &countingFetcher{sizes: map[string]int64{sdkZip: 1}})
 	_, err := runLockCmd(t, "--check")
-	require.ErrorIs(t, err, clihelpers.ErrUsage)
+	require.ErrorIs(t, err, clihelpers.ErrOutOfDate)
 	_, err = runLockCmd(t)
 	require.NoError(t, err)
 	_, err = runLockCmd(t, "--check")
@@ -456,7 +456,7 @@ func TestLock_DownloadOfAMissingVersion(t *testing.T) {
 	require.NoError(t, err)
 	before := readFile(t, lockPath)
 
-	wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+	wsPath := filepath.Join(filepath.Dir(lockPath), "cocoon.toml")
 	ws := strings.Replace(readFile(t, wsPath), "=14742923", "=1", 1)
 	require.NoError(t, os.WriteFile(wsPath, []byte(ws), 0o600))
 	swapFetcher(t, &countingFetcher{sizes: map[string]int64{strings.Replace(sdkZip, "14742923", "1", 1): 0}})

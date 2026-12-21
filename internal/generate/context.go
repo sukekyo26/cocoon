@@ -621,23 +621,23 @@ func (c *WorkspaceContext) EffectivePluginVersions() map[string]config.PluginVer
 	return out
 }
 
-// UnlockedLatestPlugins returns the enabled version_capable plugins whose
-// constraint is "latest" (or unpinned) but have no cocoon.lock entry, so the
-// build will resolve them non-reproducibly. `cocoon gen` warns on these;
-// `cocoon gen --locked` treats them as an error. Exact pins are reproducible
-// even without a lock and are never reported. Returned in enable order.
-func (c *WorkspaceContext) UnlockedLatestPlugins() []string {
+// UnlockedLatestPlugins returns the enabled version_capable plugins that have
+// no pinned version and no cocoon.lock entry, so the build will resolve them
+// non-reproducibly: lockable ones `cocoon lock` can record, and sourceless ones
+// with no [version.source.latest], which it skips (see LockSpecs) until a
+// version is pinned. `cocoon gen` warns on these; `cocoon gen --locked` treats
+// them as an error. Exact pins are never reported. Each list is in enable order.
+func (c *WorkspaceContext) UnlockedLatestPlugins() (lockable, sourceless []string) {
 	if c.WS == nil {
-		return nil
+		return nil, nil
 	}
-	var out []string
 	for _, id := range c.EnabledPlugins() {
 		p, ok := c.Plugins[id]
 		if !ok || !p.Version.VersionCapable {
 			continue
 		}
 		ov := c.WS.Plugins.Versions[id]
-		if ov.Spec != "" && !ov.IsLatest() {
+		if ov.Spec != "" {
 			continue // exact pin
 		}
 		if c.Lock != nil {
@@ -645,9 +645,13 @@ func (c *WorkspaceContext) UnlockedLatestPlugins() []string {
 				continue // locked
 			}
 		}
-		out = append(out, id)
+		if p.Version.Source.ResolvesLatest() {
+			lockable = append(lockable, id)
+		} else {
+			sourceless = append(sourceless, id)
+		}
 	}
-	return out
+	return lockable, sourceless
 }
 
 // PluginMethods returns the user's [plugins.methods] map. Never nil

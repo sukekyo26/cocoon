@@ -3,6 +3,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -110,28 +111,95 @@ image_version = "24.04"
 }
 
 // TestLoadWorkspace_EnableArrayConstraints pins that a [plugins].enable entry
-// carries the version constraint inline (uv/pip-style): a bare "<id>" enables
-// the plugin unpinned (no Versions entry), "<id>=<version>" seeds an exact
-// pin, and "<id>=latest" / "<id>=*" stay floating. Array order is the install
-// order, so it is preserved into Enable.
+// carries the version inline (uv/pip-style): a bare "<id>" enables the plugin
+// unpinned (no Versions entry) and "<id>=<version>" seeds an exact pin. Array
+// order is the install order, so it is preserved into Enable.
 func TestLoadWorkspace_EnableArrayConstraints(t *testing.T) {
 	t.Parallel()
 	body := pluginsTestWorkspace(`[plugins]
-enable = ["go=1.23.4", "node=latest", "bun=*", "docker-cli"]`)
+enable = ["go=1.23.4", "node", "zig=v0.14.0", "docker-cli"]`)
 	tmp := t.TempDir() + "/ws.toml"
 	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
 	ws, err := config.LoadWorkspace(tmp)
 	require.NoError(t, err)
 
-	require.Equal(t, []string{"go", "node", "bun", "docker-cli"}, ws.Plugins.Enable)
+	require.Equal(t, []string{"go", "node", "zig", "docker-cli"}, ws.Plugins.Enable)
+	require.Equal(t, map[string]config.PluginVersionOverride{
+		"go":  {Spec: "=1.23.4", Pin: "1.23.4"},
+		"zig": {Spec: "=v0.14.0", Pin: "v0.14.0"},
+	}, ws.Plugins.Versions)
+}
 
-	require.Equal(t, "=1.23.4", ws.Plugins.Versions["go"].Spec)
-	require.Equal(t, "1.23.4", ws.Plugins.Versions["go"].Pin)
-	require.Equal(t, "latest", ws.Plugins.Versions["node"].Spec)
-	require.Equal(t, "latest", ws.Plugins.Versions["bun"].Spec)
-	// A bare id leaves no Versions entry (zero override → "latest" downstream).
-	_, hasDocker := ws.Plugins.Versions["docker-cli"]
-	require.False(t, hasDocker)
+// TestLoadWorkspace_EnableForms pins that an enable element is "<id>" or
+// "<id>=<version>" only: every other spelling stops with its own message, and
+// a message that names a concrete element ("<id>") names one that loads.
+func TestLoadWorkspace_EnableForms(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, entry, code string
+	}{
+		{"bare", "go", ""},
+		{"exact", "go=1.23.4", ""},
+		{"exact_v", "go=v1.23.4", ""},
+		{"exact_rc", "go=1.23.4-rc1", ""},
+		{"exact_latest_prefix", "go=latest1", ""},
+		{"latest", "go=latest", "err_field_enable_spec_latest"},
+		{"latest_upper", "go=LATEST", "err_field_enable_spec_latest"},
+		{"latest_mixed", "go=Latest", "err_field_enable_spec_latest"},
+		{"star", "go=*", "err_field_enable_spec_latest"},
+		{"eq_latest", "go==latest", "err_field_enable_spec_latest"},
+		{"eq_eq", "go==1.23.4", "err_field_enable_spec_equals"},
+		{"eq_eq_empty", "go==", "err_field_enable_spec_equals"},
+		{"eq_eq_eq", "go===1.2", "err_field_enable_spec_equals"},
+		{"empty", "go=", "err_field_enable_spec_empty"},
+		{"space_leading", " go", "err_field_enable_space"},
+		{"space_trailing", "go ", "err_field_enable_space"},
+		{"space_around_eq", "go = 1.23.4", "err_field_enable_space"},
+		{"space_after_eq", "go= 1.23.4", "err_field_enable_space"},
+		{"space_with_latest", " go=latest", "err_field_enable_space"},
+		{"tab", "go\t", "err_field_enable_space"},
+		{"fullwidth_space", "go\u3000", "err_field_enable_space"},
+		{"range_before_eq", "go>=1.2", "err_field_enable_spec_range"},
+		{"range_after_eq", "go=>=1.2", "err_field_enable_spec_range"},
+		{"range_caret", "go=^1.2", "err_field_enable_spec_range"},
+		{"range_bad_id", "Go>=1.2", "err_field_enable_id_charset"},
+		{"range_no_id", ">=1.2", "err_field_enable_no_id"},
+		{"charset", "go=1.2/3", "err_field_enable_spec_charset"},
+		{"charset_bang", "go=!1.2", "err_field_enable_spec_charset"},
+		{"no_id", "=1.2", "err_field_enable_no_id"},
+		{"no_id_latest", "=latest", "err_field_enable_no_id"},
+		{"bad_id", "Go", "err_field_enable_id_charset"},
+	}
+	load := func(t *testing.T, entry string) error {
+		t.Helper()
+		body := pluginsTestWorkspace("[plugins]\nenable = [" + strconv.Quote(entry) + "]")
+		tmp := t.TempDir() + "/ws.toml"
+		require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+		_, err := config.LoadWorkspace(tmp)
+		return err
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := load(t, tc.entry)
+			if tc.code == "" {
+				require.NoError(t, err)
+				return
+			}
+			var verr *config.ValidationError
+			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			fe := verr.Errors[0]
+			require.Equal(t, "plugins.enable.0", fe.LocString())
+			require.Equal(t, tc.code, fe.Code)
+			// The spec messages name "<id>" (args[1]); it must load as written.
+			if len(fe.Args) > 1 {
+				id, ok := fe.Args[1].(string)
+				require.True(t, ok)
+				require.NoError(t, load(t, id), "suggested %q does not load", id)
+			}
+		})
+	}
 }
 
 // TestLoadWorkspace_EnableRejectsBadID pins the two id-rejection messages: an
@@ -142,7 +210,7 @@ func TestLoadWorkspace_EnableRejectsBadID(t *testing.T) {
 	cases := []struct {
 		name, entry, want string
 	}{
-		{"empty_id_with_spec", `"=1.2.3"`, `write "<id>=1.2.3"`},
+		{"empty_id_with_spec", `"=1.2.3"`, `"=1.2.3" has no plugin id: write "<id>"`},
 		{"empty_id_bare", `"="`, "has no plugin id"},
 		{"bad_charset", `"Go=1.2"`, "plugin id does not match"},
 	}
@@ -182,29 +250,22 @@ android-sdk = { api_level = "36", build_tools = "36.0.0" }`)
 	require.Equal(t, map[string]string{"api_level": "36", "build_tools": "36.0.0"}, ov.Extra)
 }
 
-// TestLoadWorkspace_OptionsReservedKeys pins that the keys carrying the main
-// version (version / pin) are rejected under [plugins.options] with a hint
-// pointing at the enable array.
-func TestLoadWorkspace_OptionsReservedKeys(t *testing.T) {
+// TestLoadWorkspace_OptionsVersionAndPinAreKnobs pins that version and pin
+// under [plugins.options] are extra-version knobs like any other key: the
+// loader passes them on, and plugin.CheckSettings stops them when the plugin
+// does not declare them.
+func TestLoadWorkspace_OptionsVersionAndPinAreKnobs(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name, line, want string
-	}{
-		{"version", `android-sdk = { version = "=14742923" }`, "version belongs in the enable array"},
-		{"pin", `go = { pin = "1.23.4" }`, `"pin" key was removed`},
-	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			body := pluginsTestWorkspace("[plugins]\nenable = []\n\n[plugins.options]\n" + tc.line)
-			tmp := t.TempDir() + "/ws.toml"
-			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-			_, err := config.LoadWorkspace(tmp)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), tc.want)
-		})
-	}
+	body := pluginsTestWorkspace(`[plugins]
+enable = ["android-sdk"]
+
+[plugins.options]
+android-sdk = { version = "=14742923", pin = "1.23.4" }`)
+	tmp := t.TempDir() + "/ws.toml"
+	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+	ws, err := config.LoadWorkspace(tmp)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"version": "=14742923", "pin": "1.23.4"}, ws.Plugins.Versions["android-sdk"].Extra)
 }
 
 // TestLoadWorkspace_OptionsManualChecksum pins that a [plugins.options] manual
@@ -381,7 +442,7 @@ func TestLoadWorkspace_EnableConstraintRejectsUnsafe(t *testing.T) {
 		wantReject bool
 	}{
 		{"plain_exact", `go=14742923`, false},
-		{"latest", `go=latest`, false},
+		{"latest", `go=latest`, true},
 		{"bare_id", `go`, false},
 		{"range_gte", `go=>=1.0`, true},
 		{"double_quote", `go=1.0.0\" rm -rf / \"`, true},
@@ -416,30 +477,6 @@ func TestLoadWorkspace_EnableConstraintRejectsUnsafe(t *testing.T) {
 				}
 			}
 			require.NotNilf(t, hit, "no FieldError at plugins.enable.0; errors = %+v", verr.Errors)
-		})
-	}
-}
-
-// TestLoadWorkspace_LegacyPluginVersionsRejected pins that the removed
-// [plugins.versions] table (any inline form) is rejected at strict-decode time
-// with the migration hint pointing at the enable array + [plugins.options].
-func TestLoadWorkspace_LegacyPluginVersionsRejected(t *testing.T) {
-	t.Parallel()
-	cases := []struct{ name, line string }{
-		{"string_form", `go = "=1.23.4"`},
-		{"pin_table", `go = { pin = "1.23.4" }`},
-		{"checksum_table", `go = { version = "=1.23.4", checksum_amd64 = "abc" }`},
-	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			body := pluginsTestWorkspace("[plugins]\nenable = []\n\n[plugins.versions]\n" + tc.line)
-			tmp := t.TempDir() + "/ws.toml"
-			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-			_, err := config.LoadWorkspace(tmp)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "[plugins.versions] was removed")
 		})
 	}
 }
@@ -489,7 +526,7 @@ func TestLoadWorkspace_PluginTablesNotEnabled(t *testing.T) {
 			"enabled_exact_pin", "[plugins]\nenable = [\"go=1.23.4\"]\n[plugins.methods]\ngo = \"archive\"\n[plugins.options.go]\nx = \"1\"",
 			nil, "",
 		},
-		{"enabled_latest", "[plugins]\nenable = [\"go=latest\"]\n[plugins.methods]\ngo = \"archive\"", nil, ""},
+		{"enabled_bare_with_method", "[plugins]\nenable = [\"go\"]\n[plugins.methods]\ngo = \"archive\"", nil, ""},
 		{"enabled_bare", "[plugins]\nenable = [\"go\"]\n[plugins.options.go]\nx = \"1\"", nil, ""},
 		{"empty_tables", "[plugins]\nenable = []\n[plugins.methods]\n[plugins.options]", nil, ""},
 	}

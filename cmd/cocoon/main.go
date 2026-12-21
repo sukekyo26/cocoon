@@ -38,6 +38,8 @@ func exitCode(err error, stderr io.Writer) int {
 	switch {
 	case errors.Is(err, clihelpers.ErrCanceled):
 		return 130
+	case errors.Is(err, clihelpers.ErrOutOfDate):
+		return 3
 	case errors.Is(err, clihelpers.ErrUsage):
 		return 2
 	default:

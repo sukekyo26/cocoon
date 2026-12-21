@@ -16,7 +16,7 @@ import (
 )
 
 // tomlQuote returns s as a TOML basic-string literal (`"..."`) suitable
-// for embedding adversarial test inputs into a workspace.toml body. The
+// for embedding adversarial test inputs into a cocoon.toml body. The
 // callers in this file only feed characters whose Go-style escape from
 // strconv.Quote happens to overlap with TOML basic-string escapes:
 // \n \t \r \\ \" plus printable ASCII passed verbatim. Callers must
@@ -78,98 +78,28 @@ func TestValidate_OneCharacterSidecarName(t *testing.T) {
 	require.NoError(t, loadWS(t, minimalWorkspace()+"\n[services.d]\nimage = \"redis:7\"\n"))
 }
 
-// TestValidate_LegacyOsRejected pins the migration error message so the
-// rewrite snippet does not silently regress. A workspace.toml that still
-// uses the pre-v0.3 `os = "..." / os_version = "..."` fields must emit a
-// container.os error containing both the new field names (image /
-// image_version) and the original values, so the user can copy the snippet
-// straight from the error and re-run.
-func TestValidate_LegacyOsRejected(t *testing.T) {
+// TestValidate_OldKeysAreUnknown pins that keys of older versions are unknown
+// keys like any other: the decode error with the line marked, and no note on
+// how to move them.
+func TestValidate_OldKeysAreUnknown(t *testing.T) {
 	t.Parallel()
-	body := strings.ReplaceAll(
-		minimalWorkspace(),
-		`image = "ubuntu"
-image_version = "24.04"`,
-		`os = "ubuntu"
-os_version = "24.04"`,
-	)
-	err := loadWS(t, body)
-	require.Error(t, err)
-	var v *config.ValidationError
-	require.ErrorAs(t, err, &v)
-	var got *config.FieldError
-	for i := range v.Errors {
-		if len(v.Errors[i].Loc) > 0 && v.Errors[i].Loc[len(v.Errors[i].Loc)-1] == "os" {
-			got = &v.Errors[i]
-			break
-		}
+	image := "image = \"ubuntu\"\nimage_version = \"24.04\""
+	cases := []struct{ name, body, key string }{
+		{"os", strings.ReplaceAll(minimalWorkspace(), image, "os = \"ubuntu\"\nos_version = \"24.04\""), "os"},
+		{"os_version_only", strings.ReplaceAll(minimalWorkspace(), image, image+"\nos_version = \"24.04\""), "os_version"},
+		{"top_level_shell", minimalWorkspace() + "\n[shell]\naliases = { ll = \"ls -lah\" }\n", "shell"},
+		{"plugins_versions", minimalWorkspace() + "\n[plugins.versions]\ngo = \"1.23.4\"\n", "versions"},
 	}
-	require.NotNilf(t, got, "no os deprecation error in: %v", v.Errors)
-	for _, want := range []string{
-		"os / os_version are no longer supported",
-		`image = "ubuntu"`,
-		`image_version = "24.04"`,
-	} {
-		require.Containsf(t, got.Localize(i18n.English()), want, "migration error must contain %q", want)
-	}
-}
-
-// TestValidate_LegacyOsVersionOnlyListsImages covers os_version without os:
-// the migration snippet's image placeholder lists every supported image.
-func TestValidate_LegacyOsVersionOnlyListsImages(t *testing.T) {
-	t.Parallel()
-	body := strings.ReplaceAll(
-		minimalWorkspace(),
-		`image = "ubuntu"
-image_version = "24.04"`,
-		`os_version = "24.04"`,
-	)
-	err := loadWS(t, body)
-	var v *config.ValidationError
-	require.ErrorAs(t, err, &v)
-	var got *config.FieldError
-	for i := range v.Errors {
-		if v.Errors[i].Code == "err_field_os_version_migration" {
-			got = &v.Errors[i]
-			break
-		}
-	}
-	require.NotNilf(t, got, "no os migration error in: %v", v.Errors)
-	msg := got.Localize(i18n.English())
-	require.Contains(t, msg, `image = "<fill in: debian | ubuntu | node | python | golang | rust>"`)
-	require.Contains(t, msg, `image_version = "24.04"`)
-}
-
-// TestValidate_LegacyOsSuppressesImageErrors verifies that when the legacy
-// `os` / `os_version` fields are present (and image / image_version are
-// therefore missing), the migration error is the only container-image
-// error emitted. Stacking "image is required" / "image_version is required"
-// on top of the migration snippet would bury the actionable rewrite.
-func TestValidate_LegacyOsSuppressesImageErrors(t *testing.T) {
-	t.Parallel()
-	body := strings.ReplaceAll(
-		minimalWorkspace(),
-		`image = "ubuntu"
-image_version = "24.04"`,
-		`os = "ubuntu"
-os_version = "24.04"`,
-	)
-	err := loadWS(t, body)
-	require.Error(t, err)
-	var v *config.ValidationError
-	require.ErrorAs(t, err, &v)
-	for i := range v.Errors {
-		loc := v.Errors[i].Loc
-		if len(loc) == 0 {
-			continue
-		}
-		last := loc[len(loc)-1]
-		if last == "image" && !strings.Contains(v.Errors[i].Localize(i18n.English()), "no longer supported") {
-			t.Errorf("validateImage error must be suppressed while os/os_version is set, got %v: %q", loc, v.Errors[i].Localize(i18n.English()))
-		}
-		if last == "image_version" {
-			t.Errorf("validateImage error must be suppressed while os/os_version is set, got %v: %q", loc, v.Errors[i].Localize(i18n.English()))
-		}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, tc.body)
+			var v *config.ValidationError
+			require.ErrorAs(t, err, &v)
+			require.Len(t, v.Errors, 1, "errors: %v", v.Errors)
+			require.Equal(t, "err_toml_unknown_fields", v.Errors[0].Code)
+			require.Contains(t, v.Errors[0].Localize(i18n.English()), tc.key)
+		})
 	}
 }
 
@@ -328,7 +258,7 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 }
 
 // TestValidate_ImagePluginConflict exercises the cross-section check
-// that rejects workspace.toml files combining a language-runtime base
+// that rejects cocoon.toml files combining a language-runtime base
 // image with the matching cocoon plugin. The conflict pairs come from
 // ImageProvidesPlugin (image="golang" ↔ plugin "go", image="rust" ↔
 // plugin "rust", image="node" ↔ plugin "node"); other combinations (image="python" + uv plugin,
@@ -419,14 +349,6 @@ func TestValidate_ShellInvalidAliasKey(t *testing.T) {
 	body := minimalWorkspace() + "\n[container.shell]\naliases = { \"$bad$\" = \"ls\" }\nenv = {}\n"
 	err := loadWS(t, body)
 	require.Error(t, err)
-}
-
-func TestValidate_LegacyShellSectionGivesMigrationHint(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[shell]\naliases = { ll = \"ls -lah\" }\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "[container.shell]")
 }
 
 func TestValidate_ContainerShellInvalidDefault(t *testing.T) {
@@ -1416,41 +1338,29 @@ func TestValidate_PluginsBadIDChar(t *testing.T) {
 }
 
 // TestValidate_PluginVersionEmptyConstraint pins that a trailing "=" with no
-// version ("go=") is rejected (the user almost certainly meant a bare "go" or
-// "go=latest"), not silently treated as "no pin".
+// version ("go=") is rejected (the user almost certainly meant a bare "go"),
+// not silently treated as "no pin".
 func TestValidate_PluginVersionEmptyConstraint(t *testing.T) {
 	t.Parallel()
 	body := strings.ReplaceAll(minimalWorkspace(), "enable = []", `enable = ["go="]`)
 	err := loadWS(t, body)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "must not be empty")
+	require.Contains(t, err.Error(), `the version after "=" is empty`)
 }
 
-// TestParseVersionSpec covers the constraint grammar by category: exact pins,
-// latest (and its "*" synonym), and every reject class (range operators, bare
-// versions, empty, bad charset) classified by sentinel via errors.Is.
-func TestParseVersionSpec(t *testing.T) {
+// TestParseVersion covers the bare-version grammar by category: exact pins
+// and every reject class, classified by sentinel via errors.Is.
+func TestParseVersion(t *testing.T) {
 	t.Parallel()
 	t.Run("accepted", func(t *testing.T) {
 		t.Parallel()
-		cases := []struct {
-			name, in, wantSpec, wantPin string
-		}{
-			{"exact", "=1.23.4", "=1.23.4", "1.23.4"},
-			{"exact_v_prefix", "=v1.2.3", "=v1.2.3", "v1.2.3"},
-			{"exact_padded", "  =1.2.3  ", "=1.2.3", "1.2.3"},
-			{"latest", "latest", "latest", ""},
-			{"star_synonym", "*", "latest", ""},
-		}
-		for _, tc := range cases {
-			tc := tc
-			t.Run(tc.name, func(t *testing.T) {
+		for _, in := range []string{"1.23.4", "v1.2.3", "1.23.4-rc1", "0", "_x", "latest1", "LATESTX"} {
+			t.Run(in, func(t *testing.T) {
 				t.Parallel()
-				ov, err := config.ParseVersionSpec(tc.in)
+				ov, err := config.ParseVersion(in)
 				require.NoError(t, err)
-				require.Equal(t, tc.wantSpec, ov.Spec)
-				require.Equal(t, tc.wantPin, ov.Pin)
-				require.Equal(t, tc.wantSpec == config.VersionSpecLatest, ov.IsLatest())
+				require.Equal(t, "="+in, ov.Spec)
+				require.Equal(t, in, ov.Pin)
 			})
 		}
 	})
@@ -1461,7 +1371,20 @@ func TestParseVersionSpec(t *testing.T) {
 			want     error
 		}{
 			{"empty", "", config.ErrVersionSpecEmpty},
-			{"whitespace", "   ", config.ErrVersionSpecEmpty},
+			{"space_only", "   ", config.ErrVersionSpecSpace},
+			{"space_inside", "1.0 0", config.ErrVersionSpecSpace},
+			{"space_leading", " 1.0", config.ErrVersionSpecSpace},
+			{"tab", "1.0\t", config.ErrVersionSpecSpace},
+			{"fullwidth_space", "1.0\u3000", config.ErrVersionSpecSpace},
+			{"latest", "latest", config.ErrVersionSpecLatest},
+			{"latest_upper", "LATEST", config.ErrVersionSpecLatest},
+			{"latest_mixed", "Latest", config.ErrVersionSpecLatest},
+			{"star", "*", config.ErrVersionSpecLatest},
+			{"eq_latest", "=latest", config.ErrVersionSpecLatest},
+			{"eq_star", "==*", config.ErrVersionSpecLatest},
+			{"eq_version", "=1.23.4", config.ErrVersionSpecEquals},
+			{"eq_only", "=", config.ErrVersionSpecEquals},
+			{"eq_eq", "==", config.ErrVersionSpecEquals},
 			{"range_gte", ">=1.20", config.ErrVersionSpecRange},
 			{"range_gt", ">1.0", config.ErrVersionSpecRange},
 			{"range_lte", "<=2.0", config.ErrVersionSpecRange},
@@ -1469,20 +1392,44 @@ func TestParseVersionSpec(t *testing.T) {
 			{"range_caret", "^1.2.3", config.ErrVersionSpecRange},
 			{"range_tilde", "~1.2", config.ErrVersionSpecRange},
 			{"range_neq", "!=1.0", config.ErrVersionSpecRange},
-			{"bare", "1.23.4", config.ErrVersionSpecBare},
-			{"charset_space", "=1.0 0", config.ErrVersionSpecCharset},
-			{"charset_dollar", "=$(x)", config.ErrVersionSpecCharset},
-			{"charset_empty_after_eq", "=", config.ErrVersionSpecCharset},
+			{"charset_bang", "!1.0", config.ErrVersionSpecCharset},
+			{"charset_slash", "1.2/3", config.ErrVersionSpecCharset},
+			{"charset_dollar", "$(x)", config.ErrVersionSpecCharset},
+			{"charset_leading_dot", ".1", config.ErrVersionSpecCharset},
 		}
 		for _, tc := range cases {
-			tc := tc
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
-				_, err := config.ParseVersionSpec(tc.in)
+				_, err := config.ParseVersion(tc.in)
 				require.ErrorIs(t, err, tc.want)
 			})
 		}
 	})
+}
+
+// TestVersionReasonKey pins one reason key per ParseVersion failure, found
+// through wrapping.
+func TestVersionReasonKey(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"1 0": "version_reason_space", "": "version_reason_empty", "*": "version_reason_latest",
+		"=1.0": "version_reason_equals", ">=1.0": "version_reason_range", "1/0": "version_reason_charset",
+	} {
+		_, err := config.ParseVersion(in)
+		require.Equalf(t, want, config.VersionReasonKey(err), "VersionReasonKey(ParseVersion(%q))", in)
+	}
+}
+
+// TestIsLatestWord pins that the CLI's "do not pin" word matches in any case
+// and nothing else.
+func TestIsLatestWord(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]bool{
+		"latest": true, "LATEST": true, "Latest": true,
+		"*": false, "latest1": false, "latest\t": false, "": false, "=latest": false,
+	} {
+		require.Equalf(t, want, config.IsLatestWord(in), "IsLatestWord(%q)", in)
+	}
 }
 
 // TestValidate_PluginsMethodsAccepted pins the happy path: a
@@ -1565,9 +1512,7 @@ func TestValidate_LockFileName(t *testing.T) {
 		{"dot", ".", "err_field_name_dot_dotdot"},
 		{"dotdot", "..", "err_field_name_dot_dotdot"},
 		{"cocoon_collision", "cocoon.toml", suffix},
-		{"workspace_collision", "workspace.toml", suffix},
 		{"cocoon_capital", "Cocoon.toml", suffix},
-		{"workspace_upper", "WORKSPACE.toml", suffix},
 		{"cocoon_upper_ext", "cocoon.TOML", suffix},
 		{"code_workspace", "ws.code-workspace", suffix},
 		{"dot_cocoon", ".cocoon", suffix},
@@ -1675,7 +1620,7 @@ func TestValidate_SidecarMountInvalid(t *testing.T) {
 	require.Contains(t, err.Error(), "source must not be empty")
 }
 
-// containerWorkspace returns a minimal workspace.toml with extra lines
+// containerWorkspace returns a minimal cocoon.toml with extra lines
 // injected inside the [container] section, for exercising flat [container]
 // fields (group_add / devices / ipc / gpus).
 func containerWorkspace(extra string) string {
@@ -2014,6 +1959,48 @@ func TestValidate_PasswordSudoVsNoNewPrivileges(t *testing.T) {
 		}
 	}
 	require.Truef(t, found, "expected a container.sudo.mode mutual-exclusion error, got: %v", v.Errors)
+}
+
+// TestValidate_DevcontainerDisabled pins that a [devcontainer] key is refused
+// with devcontainer = false (no devcontainer.json takes it), and passes when
+// devcontainer.json is written or the table has no key.
+func TestValidate_DevcontainerDisabled(t *testing.T) {
+	t.Parallel()
+	const (
+		off     = "\n[workspace]\ndevcontainer = false\n"
+		vscode  = "\n[devcontainer.customizations.vscode]\nextensions = [\"a.b\"]\n"
+		wantLoc = "workspace.devcontainer"
+	)
+	cases := []struct {
+		name    string
+		extra   string
+		wantErr bool
+	}{
+		{name: "false with a nested table", extra: off + vscode, wantErr: true},
+		{name: "false with an empty table", extra: off + "\n[devcontainer.customizations]\n", wantErr: true},
+		{name: "false with a top-level key", extra: off + "\n[devcontainer]\npostCreateCommand = \"echo hi\"\n", wantErr: true},
+		{name: "false without the table", extra: off, wantErr: false},
+		{name: "false with a header only", extra: off + "\n[devcontainer]\n", wantErr: false},
+		{name: "true with the table", extra: "\n[workspace]\ndevcontainer = true\n" + vscode, wantErr: false},
+		{name: "key unset with the table", extra: "\n[workspace]\nmount_root = \".\"\n" + vscode, wantErr: false},
+		{name: "no [workspace] with the table", extra: vscode, wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, minimalWorkspace()+tc.extra)
+			if !tc.wantErr {
+				require.NoError(t, err)
+				return
+			}
+			var v *config.ValidationError
+			require.ErrorAs(t, err, &v)
+			require.Len(t, v.Errors, 1)
+			require.Equal(t, "err_field_devcontainer_disabled", v.Errors[0].Code)
+			require.Equal(t, wantLoc, v.Errors[0].LocString())
+			require.Contains(t, v.Errors[0].Localize(i18n.English()), "devcontainer = true")
+		})
+	}
 }
 
 // TestValidate_ContainerEnv pins the [container.env] rules: values become a

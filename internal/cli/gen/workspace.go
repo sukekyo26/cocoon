@@ -20,10 +20,10 @@ import (
 func newWorkspaceCmd(stdout, stderr io.Writer) *cobra.Command {
 	cat := i18n.New(i18n.Detect())
 	var (
-		workspaceFlag string
-		outputFlag    string
-		nameFlag      string
-		folderFlags   []string
+		configFlag  string
+		outputFlag  string
+		nameFlag    string
+		folderFlags []string
 	)
 	cmd := &cobra.Command{
 		Use:           "workspace",
@@ -33,10 +33,10 @@ func newWorkspaceCmd(stdout, stderr io.Writer) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return runGenWorkspace(stdout, stderr, workspaceFlag, outputFlag, nameFlag, folderFlags)
+			return runGenWorkspace(stdout, stderr, configFlag, outputFlag, nameFlag, folderFlags)
 		},
 	}
-	cmd.Flags().StringVar(&workspaceFlag, "workspace", "", cat.Msg("flag_gen_workspace_workspace_usage"))
+	cmd.Flags().StringVar(&configFlag, "config", "", cat.Msg("flag_gen_workspace_config_usage"))
 	cmd.Flags().StringVar(&outputFlag, "output", "", cat.Msg("flag_gen_workspace_output_usage"))
 	cmd.Flags().StringVar(&nameFlag, "name", "", cat.Msg("flag_gen_workspace_name_usage"))
 	cmd.Flags().StringArrayVar(&folderFlags, "folder", nil, cat.Msg("flag_gen_workspace_folder_usage"))
@@ -46,12 +46,12 @@ func newWorkspaceCmd(stdout, stderr io.Writer) *cobra.Command {
 
 func runGenWorkspace(
 	stdout, stderr io.Writer,
-	workspaceFlag, outputFlag, nameFlag string,
+	configFlag, outputFlag, nameFlag string,
 	folderFlags []string,
 ) (retErr error) {
 	cat := i18n.New(i18n.Detect())
 	log := logx.New(stdout, stderr)
-	outDir, ctx, err := loadGenContext(workspaceFlag, outputFlag)
+	outDir, ctx, err := loadGenContext(configFlag, outputFlag)
 	if err != nil {
 		return err
 	}

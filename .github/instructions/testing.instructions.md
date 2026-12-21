@@ -30,7 +30,7 @@ if !errors.Is(err, plugincli.ErrUsage) {
 
 受理 / 拒否を形式ごとに列挙し `t.Run(tc.name, ...)` で sub-test 化する。
 
-例: TOML 値検査では `inline-table`（`go = { pin = "..." }`）/ `bare-string`（`go = "..."`）/ `array`（`go = [..]`）を全形式試す。一形式だけだと近隣 category を見逃す。
+例: TOML 値検査では `inline-table`（`android-sdk = { api_level = "35" }`）/ `bare-string`（`go = "..."`）/ `array`（`go = [..]`）を全形式試す。一形式だけだと近隣 category を見逃す。
 
 ## 4. Metadata — perm / 改行 / 境界 shape
 

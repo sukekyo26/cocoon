@@ -6,6 +6,112 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.3] - 2026-12-22
+
+### Changed
+
+- **BREAKING**: Change `[plugins].enable` to take an element in two forms only: `"<id>"`
+  (the newest version, which `cocoon lock` freezes) and `"<id>=<version>"` (an exact pin).
+  `"go=latest"`, `"go=*"`, `"go==1.23.4"` and an element with a space anywhere
+  (`" go"`, `"go = 1.23.4"`) used to pass, and `"go=LATEST"` or `"go==latest"` pinned a
+  version named "latest" that the upstream does not have. `cocoon gen` and `cocoon lock`
+  now stop on each of them and say which of the two forms to write. Write `"go"` for
+  `"go=latest"`. `cocoon plugin pin go latest`, `cocoon init --plugin-versions go=latest`
+  and typing `latest` in the version picker of `cocoon init` now write `"go"`, and
+  `cocoon plugin pin --write` turns an existing `"go=latest"` into `"go"`.
+  `cocoon plugin pin` and `cocoon init --plugin-versions` now stop on `*` and on a
+  version that starts with `=`, and give the reason in the language of the messages.
+  The `cocoon gen` warning, the `cocoon gen --locked` error and the `cocoon lock`
+  messages about a plugin without a version no longer say "latest".
+- **BREAKING**: Change `[devcontainer.*]` to be refused together with `[workspace] devcontainer = false`,
+  which writes no `devcontainer.json` to merge them into. The settings used to be dropped
+  without a word. `cocoon gen` (with `--check` too), `cocoon gen workspace` and `cocoon lock`
+  now stop and say to remove the `[devcontainer]` tables or set `devcontainer = true`. A
+  table with no keys (`[devcontainer]` alone) still passes.
+- **BREAKING**: Change `cocoon gen` and `cocoon lock` to check `[container.resources]`. A size
+  (`shm_size`, `memory`) must be written as Compose reads it, `stop_grace_period` with only the
+  units `h`, `m`, `s`, `ms`, `us` or `ns`, and a value must be above 0, except `-1` for `pids_limit` (no limit) and 0 for
+  `stop_grace_period` (no wait). `cpus` must be from 0.00001, below which Docker sets no limit, to
+  3.4e38, above which Compose cannot read the file. `nofile_soft` must be at most `nofile_hard`,
+  a side left out counting as its default. Any value used to pass, so a broken one stopped only
+  `docker compose` or the container start, or set no limit without a word. `cocoon gen` (with
+  `--check` too), `cocoon gen workspace` and `cocoon lock` now stop, name the field and give an
+  example. An empty `shm_size` or `stop_grace_period` now takes the default, as an empty
+  `memory` already did, instead of a value Compose cannot read. The configuration docs now list
+  all seven fields with the defaults cocoon writes.
+- **BREAKING**: Change `cocoon init`'s `--devcontainer`, `--certificates` and
+  `--image-path-fix` to say both answers in one flag each: `--x` (or `--x=true`) turns it
+  on and `--x=false` turns it off; leaving it out asks, or takes the default with `--yes`.
+  `--devcontainer=false` and `--image-path-fix=false` used to be dropped and write the
+  setting turned on. `--no-devcontainer`, `--no-certificates` and `--no-image-path-fix`
+  are gone and stop as unknown flags. `--image-path-fix=false` now stops, like
+  `--image-path-fix`, without `--image` or with an image that has no fix.
+- **BREAKING**: Change `cocoon init` and `cocoon plugin scaffold` to stop with exit code 2 (was 1)
+  when they would ask a question but have no terminal to read the answer from: no terminal at
+  all (CI, `setsid`), or `TERM=dumb` with an input that is not a terminal. They now name the
+  flags to pass (`--yes` with `--service-name` and `--username`; `--non-interactive` with
+  `--name`, `--description` and `--url`) instead of an error from the prompt library, and
+  write nothing. Piping answers into `TERM=dumb cocoon init` stops too: when the input ran
+  out, it used to write a `cocoon.toml` with an empty service name and user name. Pass the
+  answers as flags with `--yes` instead. With a terminal, the prompts are shown as before,
+  also when the input is redirected.
+- **BREAKING**: Rename the flag of `cocoon gen`, `cocoon gen workspace` and `cocoon lock` that
+  names the config file from `--workspace` to `--config`. It takes the same path and
+  checks it the same way, and its errors now name `--config`. `--workspace` is gone and
+  stops as an unknown flag (exit code 2).
+- **BREAKING**: Change the exit code of a check that finds something out of date to 3:
+  `cocoon gen --check` finding files that differ, a lock file that does not match the
+  config file (`cocoon gen`, `cocoon gen --locked`, `cocoon lock --check`) or is missing
+  (`--locked`, `cocoon lock --check`), and `cocoon self-update --check-only` finding a
+  newer release. These used to exit 2, the code of a wrong flag or argument, and
+  `--check-only` 100. `--check-only` now prints that line to stderr, and with `--force`
+  exits 0 when the release is the same. A lock file cocoon cannot read (malformed, or
+  written by a newer cocoon), `cocoon gen --locked` stopping on a plugin with no version
+  and nowhere to look one up, `cocoon plugin pin --write` refusing a config file it cannot
+  rewrite, and a removed current directory with `--config` or `--output` now
+  exit 1 instead of 2.
+- **BREAKING**: Change the environment variable cocoon reads first to pick the language of
+  its messages from `WORKSPACE_LANG` to `COCOON_LANG`. The order is now `COCOON_LANG`,
+  `LC_ALL`, `LC_MESSAGES`, `LANG`. `WORKSPACE_LANG` is no longer read: set
+  `COCOON_LANG` instead.
+
+### Fixed
+
+- Fix the `[apt.mirror]` note in the `cocoon.toml` that `cocoon init` writes, which told
+  to match a `[container].os` that does not exist: it now says `[container].image`.
+- Fix the `cocoon gen` warning and the `cocoon gen --locked` error telling you to run
+  `cocoon lock` for a plugin without a version whose latest version cocoon cannot determine,
+  such as `aws-cli`: `cocoon lock` skips such a plugin, so the warning and the error stayed.
+  They now say to set a version in `[plugins].enable` (`"<id>=<version>"`) and run
+  `cocoon lock`, as `cocoon lock` does.
+
+### Removed
+
+- **BREAKING**: Remove what was kept for config files and plugins of older versions.
+  cocoon no longer looks for `workspace.toml` or `.cocoon/workspace.toml`: name the file
+  `cocoon.toml`. `os` / `os_version` under `[container]`, a top-level `[shell]` and
+  `[plugins.versions]` now stop `cocoon gen` as unknown keys, and `version` / `pin` in
+  `[plugins.options]` as keys the plugin does not declare, without a note on how to move
+  them. A plugin may now declare `pin` under `[install.extra_versions]`, and a `version`
+  it declares there can be set in `[plugins.options]`. An `install.sh` beside
+  `plugin.toml` is no longer looked at.
+- **BREAKING**: Remove the `plugin.toml` fields no plugin of the catalog uses: `build_args`
+  under `[install]`, and `conflicts` and `default` under `[metadata]`. A `plugin.toml` that
+  has one of them is now refused as having an unknown key. Plugins are no longer checked
+  against each other: `cocoon gen` and `cocoon lock` used to stop on two enabled plugins one
+  of which named the other in `conflicts`. `cocoon plugin list` no longer has the DEFAULT
+  column, `cocoon plugin show` no longer prints `default:`, and `cocoon plugin scaffold` no
+  longer takes `--default` or asks for it. To pass a build-time value to an install script,
+  write `ARG <name>=<value>` in `[dockerfile] pre_user_setup`.
+- **BREAKING**: Remove `IMAGE` and `IMAGE_VERSION` from the generated `.devcontainer/.env`.
+  Nothing cocoon generates reads them: the build args in `docker-compose.yml` and the
+  `ARG` defaults in the `Dockerfile` carry the values from `cocoon.toml` themselves. A
+  script of your own that read them from `.devcontainer/.env`, and a `${IMAGE}` or
+  `${IMAGE_VERSION}` in an `[env]` value or a `[[mounts]]` source, no longer get them
+  from there (Docker Compose warns and uses an empty string). In a script, read `image`
+  and `image_version` under `[container]` in `cocoon.toml` instead; in `[env]` and
+  `[[mounts]]`, write the value itself. Run `cocoon gen` to pick it up.
+
 ## [0.21.2] - 2026-12-21
 
 ### Added
@@ -2240,7 +2346,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...HEAD
+[0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0

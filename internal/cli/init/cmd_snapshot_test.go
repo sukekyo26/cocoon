@@ -54,7 +54,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
@@ -67,7 +67,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer", "--certificates",
+				"--mount-root", ".", "--devcontainer=false", "--certificates",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
@@ -79,7 +79,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer", "--sudo", "password",
+				"--mount-root", ".", "--devcontainer=false", "--sudo", "password",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
@@ -92,7 +92,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer", "--sudo", "none",
+				"--mount-root", ".", "--devcontainer=false", "--sudo", "none",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
@@ -102,7 +102,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins", amd64Plugins, "--plugin-versions", amd64Pins,
 				// Mirrors the e2e amd64-full preset's --plugin-methods so the
@@ -119,7 +119,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins", arm64Plugins, "--plugin-versions", arm64Pins,
 			},
@@ -130,7 +130,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins", "go,uv",
 				"--plugin-versions", "go=1.23.4,uv=0.5.7",
@@ -146,7 +146,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 				"--ports",
 				"3000,3000-3005,8000:8000,9090-9091:8080-8081,49100:22," +
@@ -162,7 +162,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "node", "--image-version", "22-bookworm-slim",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
@@ -174,7 +174,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "golang", "--image-version", "1.25-bookworm",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
@@ -187,7 +187,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "rust", "--image-version", "1.93-bookworm",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
@@ -201,12 +201,12 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "python", "--image-version", "3.13-slim-bookworm",
-				"--mount-root", ".", "--no-devcontainer",
+				"--mount-root", ".", "--devcontainer=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
-			// --no-image-path-fix on node pins the opt-out path so the
+			// --image-path-fix=false on node pins the opt-out path so the
 			// auto-comment + [container.shell.env] block stays absent when
 			// the user opts out explicitly.
 			name:   "image-path-fix-disabled",
@@ -214,7 +214,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 			args: []string{
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "node", "--image-version", "22-bookworm-slim",
-				"--mount-root", ".", "--no-devcontainer", "--no-image-path-fix",
+				"--mount-root", ".", "--devcontainer=false", "--image-path-fix=false",
 				"--apt-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},

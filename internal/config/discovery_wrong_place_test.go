@@ -54,7 +54,7 @@ func wantPlaceErr(t *testing.T, err error, kind fsx.Kind, at string) {
 	}
 }
 
-// TestDiscover_WrongPlaceStops pins that each of the four config places in a
+// TestDiscover_WrongPlaceStops pins that each of the two config places in a
 // walked directory must hold nothing or a regular file your user can read:
 // any other shape stops discovery there, naming it, also when another place
 // of the same directory holds a good config file.
@@ -62,9 +62,7 @@ func TestDiscover_WrongPlaceStops(t *testing.T) {
 	t.Parallel()
 	places := []struct{ wrong, good string }{
 		{"cocoon.toml", ".cocoon/cocoon.toml"},
-		{"workspace.toml", "cocoon.toml"},
 		{".cocoon/cocoon.toml", "cocoon.toml"},
-		{".cocoon/workspace.toml", "workspace.toml"},
 	}
 	for _, pl := range places {
 		for _, shape := range wrongPlaces {
@@ -117,4 +115,26 @@ func TestDiscover_WrongPlaceAboveStops(t *testing.T) {
 			t.Fatalf("Discover = %q, %v, want nothing found", got, err)
 		}
 	})
+}
+
+// TestDiscover_WorkspaceTomlIsNoPlace pins that workspace.toml, the name of
+// older versions, is not a config place: whatever shape it has, here or in
+// .cocoon/, discovery passes it over and returns the cocoon.toml beside it.
+func TestDiscover_WorkspaceTomlIsNoPlace(t *testing.T) {
+	t.Parallel()
+	for _, rel := range []string{"workspace.toml", ".cocoon/workspace.toml"} {
+		for _, shape := range wrongPlaces {
+			t.Run(rel+"/"+shape.name, func(t *testing.T) {
+				t.Parallel()
+				dir := t.TempDir()
+				mkdirAllT(t, filepath.Join(dir, ".cocoon"))
+				mustWrite(t, filepath.Join(dir, "cocoon.toml"), "")
+				shape.make(t, filepath.Join(dir, filepath.FromSlash(rel)))
+				got, err := config.Discover(dir)
+				if err != nil || got != filepath.Join(dir, "cocoon.toml") {
+					t.Fatalf("Discover = %q, %v, want the cocoon.toml", got, err)
+				}
+			})
+		}
+	}
 }

@@ -37,7 +37,7 @@ For reproducible builds, an optional `cocoon lock` step sits between the two: it
 
 | Component | Path | Role |
 |---|---|---|
-| Discovery | `internal/config/discovery.go` | Walks cwd → `.cocoon/` → parents to locate `cocoon.toml` (falling back to `workspace.toml`), stopping at `.git` or `$HOME`. |
+| Discovery | `internal/config/discovery.go` | Walks cwd → `.cocoon/` → parents to locate `cocoon.toml`, stopping at `.git` or `$HOME`. |
 | Plugin LayeredFS | `internal/plugin/layered.go` | Overlays project / user / embedded plugin trees with priority `project > user > embedded`. |
 | Generators | `internal/generate/{dockerfile,compose,devcontainerjson,envfile,shellrc}` | Emit each artifact under `.devcontainer/`. Plugin install scripts are read directly from the LayeredFS and written to `.devcontainer/plugins/`, which the generated Dockerfile mounts. |
 | Workspace generator | `internal/generate/codeworkspace` | Opt-in `cocoon gen workspace` subcommand. Reads `[code_workspace]` from the config file, `~`-expands folder paths and relativizes them against the directory the `.code-workspace` file is written to (the project root by default, or `--output` when set), and writes `<name>.code-workspace` at the project root (not under `.devcontainer/`). |
@@ -88,7 +88,7 @@ Each artifact is rendered into memory first, then written atomically through `in
 ├── plugins/<id>/*.sh        # Install scripts of the enabled plugins; not with plugin_scripts = "inline"
 ├── docker-compose.yml       # Compose file for the dev container + sidecars
 ├── docker-entrypoint.sh     # Remaps the user to the host UID/GID, then refreshes ~/.local and opted-in plugin volumes from the image
-├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME, IMAGE, IMAGE_VERSION (host-independent)
+├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME (host-independent)
 ├── .gitignore               # Only in [container.sudo] password mode; ignores .env.local
 └── devcontainer.json        # Only when [workspace] devcontainer = true
 ```
@@ -152,7 +152,7 @@ Bash / zsh source `~/.cocoon/.shellrc`; fish sources `~/.cocoon/.shellrc.fish`. 
 
 `internal/i18n/i18n.go::Detect` reads, in priority order:
 
-1. `WORKSPACE_LANG`
+1. `COCOON_LANG`
 2. `LC_ALL`
 3. `LC_MESSAGES`
 4. `LANG`

@@ -60,7 +60,7 @@ func agedFetcher(older ...string) *countingFetcher {
 //nolint:paralleltest // mutates defaultFetcher and clock globals + cwd/HOME.
 func TestLock_MinReleaseAge(t *testing.T) {
 	swapClock(t)
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	hexOld := strings.Repeat("e", 64)
 	cases := []struct {
 		name    string
@@ -218,10 +218,10 @@ func TestLock_MinReleaseAgeLeavesTheRest(t *testing.T) {
 	})
 	t.Run("setting added to a lock", func(t *testing.T) {
 		f, _ := lock(t, `"demo"`, "")
-		toml, err := os.ReadFile("workspace.toml")
+		toml, err := os.ReadFile("cocoon.toml")
 		require.NoError(t, err)
 		//nolint:gosec // test path under t.TempDir
-		require.NoError(t, os.WriteFile("workspace.toml", append(toml, minAgeTOML...), 0o600))
+		require.NoError(t, os.WriteFile("cocoon.toml", append(toml, minAgeTOML...), 0o600))
 		calls := f.calls
 		_, err = runLockCmd(t, "--check")
 		require.NoError(t, err)
@@ -238,7 +238,7 @@ func TestLock_MinReleaseAgeLeavesTheRest(t *testing.T) {
 //nolint:paralleltest // mutates defaultFetcher and clock globals + cwd/HOME.
 func TestLock_MinReleaseAgeAndroidStudio(t *testing.T) {
 	swapClock(t)
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	studio := func(version, codename, date string) string {
 		return `{"version":"` + version + `","channel":"Patch","date":"` + date + `","download":[{"link":"https://h.test/ide-zips/` +
 			version + "/android-studio-" + codename + `-linux.tar.gz","checksum":"` + hexA + `"}]}`
@@ -264,10 +264,10 @@ func TestLock_MinReleaseAgeAndroidStudio(t *testing.T) {
 			swapFetcher(t, tc.before)
 			_, err := runLockCmd(t)
 			require.NoError(t, err)
-			toml, err := os.ReadFile("workspace.toml")
+			toml, err := os.ReadFile("cocoon.toml")
 			require.NoError(t, err)
 			//nolint:gosec // test path under t.TempDir
-			require.NoError(t, os.WriteFile("workspace.toml", append(toml, minAgeTOML...), 0o600))
+			require.NoError(t, os.WriteFile("cocoon.toml", append(toml, minAgeTOML...), 0o600))
 			swapFetcher(t, tc.after)
 			out, err := runLockCmd(t, "--upgrade")
 			require.NoError(t, err)
@@ -328,7 +328,7 @@ func TestLock_MinReleaseAgeManualChecksums(t *testing.T) {
 // the command, also with --upgrade, with the message of the request limit.
 func TestLock_MinReleaseAgeRefused(t *testing.T) {
 	swapClock(t)
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	t.Setenv("GITHUB_TOKEN", "")
 	seedProjectExtra(t, `"demo"`, minAgeTOML, map[string]string{"demo": demoPluginTOML})
 	f := agedFetcher()

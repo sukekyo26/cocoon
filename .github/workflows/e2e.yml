@@ -29,7 +29,7 @@ name: E2E
 # single-plugin workflow_dispatch input for verifying a new plugin before
 # merge. plugin-vs-image breakage is therefore caught at PR time for the
 # changed plugin and weekly for the rest; plugin-vs-plugin coverage is
-# dropped (init-time conflict validation catches most).
+# dropped.
 #
 # Each leg also runs the build-free Trivy gates (`just trivy-static`) over the
 # .devcontainer/ it generated: misconfiguration and secret findings fail the

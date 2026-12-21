@@ -121,7 +121,7 @@ func TestUpsertPinWritesThroughSymlink(t *testing.T) {
 			t.Parallel()
 			realDir, wsDir := symlinkDirs(t)
 			path, links := tc.link(t, realDir, wsDir)
-			if err := upsertPin(path, "go", "=1.22.0"); err != nil {
+			if err := upsertPin(path, "go", "1.22.0"); err != nil {
 				t.Fatalf("UpsertPinAndMethod: %v", err)
 			}
 			for link, target := range links {
@@ -152,7 +152,7 @@ func TestUpsertPinSymlinkTargetDirNotWritable(t *testing.T) {
 		}
 	})
 
-	err := upsertPin(path, "go", "=1.22.0")
+	err := upsertPin(path, "go", "1.22.0")
 	if !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("err = %v, want fs.ErrPermission", err)
 	}

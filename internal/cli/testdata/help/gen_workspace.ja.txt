@@ -22,8 +22,8 @@ folders[].path は "~" 展開され、.code-workspace の書き出し先ディ�
   cocoon gen workspace [flags]
 
 フラグ:
+      --config string        設定ファイルのパス（既定: cwd から探索）
       --folder stringArray   [code_workspace].folders の後ろに追加するフォルダ。"<path>=<name>" 形式で自動導出名を上書き可
   -h, --help                 workspace のヘルプを表示
       --name string          出力ファイルの basename（拡張子なし）（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）
       --output string        出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）
-      --workspace string     設定ファイルのパス（既定: cwd から探索）

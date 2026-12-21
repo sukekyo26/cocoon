@@ -31,7 +31,7 @@ func checkLock(
 		return err //nolint:wrapcheck // LoadLock attaches the error class
 	}
 	if err := generatecli.CheckLock(wctx, lockPath); err != nil {
-		return err //nolint:wrapcheck // CheckLock attaches ErrUsage
+		return err //nolint:wrapcheck // CheckLock attaches ErrOutOfDate
 	}
 	if lockable == 0 {
 		log.Success(cat.Msg("lock_nothing_to_lock"))

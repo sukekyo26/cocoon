@@ -61,9 +61,9 @@ func runList(stdout, _ io.Writer, sourceFilter string) error {
 
 	cat := i18n.New(i18n.Detect())
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-	// Column headers and the yes/no flag are plugin.toml field identifiers, kept
-	// in English (stable across locales) to match `cocoon plugin show`.
-	fmt.Fprintln(tw, "ID\tSOURCE\tDEFAULT\tDESCRIPTION\tURL")
+	// Column headers are plugin.toml field identifiers, kept in English (stable
+	// across locales) to match `cocoon plugin show`.
+	fmt.Fprintln(tw, "ID\tSOURCE\tDESCRIPTION\tURL")
 	for _, id := range ids {
 		src := sources[id]
 		if sourceFilter != "" && src != sourceFilter {
@@ -72,14 +72,10 @@ func runList(stdout, _ io.Writer, sourceFilter string) error {
 		p, lerr := loadPluginFromLayer(layered, id)
 		if lerr != nil {
 			// The reason can span lines, which would break the table.
-			fmt.Fprintf(tw, "%s\t%s\t?\t<%s>\t\n", id, src, cat.Msg("plugin_list_unloadable", id))
+			fmt.Fprintf(tw, "%s\t%s\t<%s>\t\n", id, src, cat.Msg("plugin_list_unloadable", id))
 			continue
 		}
-		def := "no"
-		if p.Metadata.Default {
-			def = "yes"
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", id, src, def, oneLine(p.Metadata.Description), oneLine(p.Metadata.URL))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", id, src, oneLine(p.Metadata.Description), oneLine(p.Metadata.URL))
 	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("flush list: %w", err)

@@ -81,6 +81,9 @@ func TestPluginShow_PrintsResolvedManifest(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", w, out)
 		}
 	}
+	if strings.Contains(out, "default:") {
+		t.Errorf("show prints a default: row:\n%s", out)
+	}
 }
 
 //nolint:paralleltest // t.Setenv on HOME forbids t.Parallel.

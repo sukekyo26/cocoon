@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	rxEnvKey   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	rxBuildArg = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+	rxEnvKey          = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	rxExtraVersionEnv = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 	// rxHomeVolume: an [install].volumes entry is one dir below the home
 	// whose name also names the Docker volume (DeriveVolumeName strips the
 	// leading dots), so no + and not dots only.
@@ -28,15 +28,14 @@ var (
 )
 
 // reservedExtraVersionKeys lists the [plugins.options].<id> keys that the
-// workspace loader treats specially (pin is removed; checksum_amd64 /
-// checksum_arm64 feed the dedicated PluginVersionOverride checksum fields). A
+// workspace loader treats specially (checksum_amd64 / checksum_arm64 feed the
+// dedicated PluginVersionOverride checksum fields). A
 // plugin declaring one of these names under [install.extra_versions] would be
 // a silent no-op: the user could never override the value via
 // [plugins.options] because the loader never routes a reserved key into Extra.
 // Reject the declaration up front so the plugin author sees the conflict
 // instead of debugging a "default that never moves".
 var reservedExtraVersionKeys = map[string]struct{}{
-	"pin":            {},
 	"checksum_amd64": {},
 	"checksum_arm64": {},
 }
@@ -57,9 +56,8 @@ var installRunEnvKeys = map[string]struct{}{
 }
 
 // InstallRunEnvKeyReserved reports whether k cannot name an
-// [install.extra_versions].<key>.env or an [install].build_args entry. Both
-// land in the install RUN's env after cocoon's own pairs, so a colliding name
-// would shadow the value cocoon set: the per-RUN names above, and every name
+// [install.extra_versions].<key>.env. It lands in the install RUN's env after
+// cocoon's own pairs, so a colliding name would shadow the value cocoon set: the per-RUN names above, and every name
 // config.EnvKeyReserved keeps for cocoon and the container user.
 func InstallRunEnvKeyReserved(k string) bool {
 	_, ok := installRunEnvKeys[k]
@@ -326,9 +324,6 @@ func (m *Metadata) validate(a *config.Accumulator) {
 	} else if !rxPluginURL.MatchString(m.URL) {
 		a.AddCode("err_pval_field_https", nil, "url")
 	}
-	if config.HasDuplicates(m.Conflicts) {
-		a.AddCode("err_pval_duplicate_entries", nil, "conflicts")
-	}
 	m.validateArches(a)
 }
 
@@ -366,26 +361,6 @@ func (i *Install) validate(a *config.Accumulator) {
 		}
 	}
 	i.validatePath(a)
-	if config.HasDuplicates(i.BuildArgs) {
-		a.AddCode("err_pval_duplicate_entries", nil, "build_args")
-	}
-	for idx, b := range i.BuildArgs {
-		if !rxBuildArg.MatchString(b) {
-			a.AddCode("err_pval_build_arg_pattern", []any{rxBuildArg.String()}, "build_args", fmt.Sprintf("%d", idx))
-			continue
-		}
-		if InstallRunEnvKeyReserved(b) {
-			// install.build_args entries are appended to the RUN env prefix
-			// as `<NAME>="${<NAME>}"` after the framework-provided env
-			// pairs. A name colliding with a reserved variable would
-			// silently shadow the framework value (or expand to empty when
-			// no --build-arg is supplied), so reject the collision at
-			// decode time. Mirrors the [install.extra_versions].<k>.env
-			// collision check.
-			a.AddCode("err_pval_build_arg_reserved", []any{b},
-				"build_args", fmt.Sprintf("%d", idx))
-		}
-	}
 	if config.HasDuplicates(i.Volumes) {
 		a.AddCode("err_pval_duplicate_entries", nil, "volumes")
 	}
@@ -468,15 +443,11 @@ func (i *Install) validateExtraVersions(a *config.Accumulator) {
 	if len(i.ExtraVersions) == 0 {
 		return
 	}
-	buildArgs := make(map[string]struct{}, len(i.BuildArgs))
-	for _, b := range i.BuildArgs {
-		buildArgs[b] = struct{}{}
-	}
 	// Sort keys so the first-error summary is stable across runs.
 	keys := slices.Sorted(maps.Keys(i.ExtraVersions))
 	seenEnv := make(map[string]string, len(keys))
 	for _, k := range keys {
-		validateOneExtraVersion(a, k, i.ExtraVersions[k], buildArgs, seenEnv)
+		validateOneExtraVersion(a, k, i.ExtraVersions[k], seenEnv)
 	}
 }
 
@@ -484,15 +455,15 @@ func (i *Install) validateExtraVersions(a *config.Accumulator) {
 // key shape, env shape, env-name collisions, then Default shape. The
 // branches are layered, not fully short-circuiting:
 //
-//   - A reserved key (pin / checksum_*) returns immediately — no point
+//   - A reserved key (checksum_*) returns immediately — no point
 //     reporting downstream env/default issues for a name that can never
 //     be used.
 //   - The key-shape regex check is independent of the env-group checks:
 //     a bad key shape records one error and validation continues into
 //     the env checks, so a single entry can produce one key-shape error
 //     plus one env-group error.
-//   - Inside the env group (empty / shape / reserved env / build_args
-//     collision / duplicate env) the checks short-circuit on first
+//   - Inside the env group (empty / shape / reserved env / duplicate
+//     env) the checks short-circuit on first
 //     failure so the user sees one actionable error per env field.
 //   - Default checks run only when the env group passed; otherwise the
 //     env failure is the actionable one to surface first.
@@ -500,7 +471,6 @@ func validateOneExtraVersion(
 	a *config.Accumulator,
 	k string,
 	spec ExtraVersionSpec,
-	buildArgs map[string]struct{},
 	seenEnv map[string]string,
 ) {
 	if _, reserved := reservedExtraVersionKeys[k]; reserved {
@@ -510,7 +480,7 @@ func validateOneExtraVersion(
 	if !rxExtraVersionKey.MatchString(k) {
 		a.AddCode("err_pval_extra_key_pattern", []any{rxExtraVersionKey.String()}, "extra_versions", k)
 	}
-	if !checkExtraVersionEnv(a, k, spec.Env, buildArgs, seenEnv) {
+	if !checkExtraVersionEnv(a, k, spec.Env, seenEnv) {
 		return
 	}
 	seenEnv[spec.Env] = k
@@ -523,23 +493,18 @@ func validateOneExtraVersion(
 func checkExtraVersionEnv(
 	a *config.Accumulator,
 	k, env string,
-	buildArgs map[string]struct{},
 	seenEnv map[string]string,
 ) bool {
 	switch {
 	case env == "":
 		a.AddCode("err_pval_field_required", nil, "extra_versions", k, "env")
 		return false
-	case !rxBuildArg.MatchString(env):
-		a.AddCode("err_pval_env_pattern", []any{rxBuildArg.String()}, "extra_versions", k, "env")
+	case !rxExtraVersionEnv.MatchString(env):
+		a.AddCode("err_pval_env_pattern", []any{rxExtraVersionEnv.String()}, "extra_versions", k, "env")
 		return false
 	}
 	if InstallRunEnvKeyReserved(env) {
 		a.AddCode("err_pval_env_reserved", []any{env}, "extra_versions", k, "env")
-		return false
-	}
-	if _, conflict := buildArgs[env]; conflict {
-		a.AddCode("err_pval_env_collides_build_arg", []any{env}, "extra_versions", k, "env")
 		return false
 	}
 	if prev, dup := seenEnv[env]; dup {

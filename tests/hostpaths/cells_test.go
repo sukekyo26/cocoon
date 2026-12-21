@@ -54,18 +54,15 @@ type row struct {
 var rows = []row{
 	{id: "A1", rel: "home/p/gone", dir: true, cmds: everyCommand, shapes: []string{"missing"}, cwd: "home/p/gone", special: "cwd_gone"},
 	{id: "A2", rel: "home/p/cocoon.toml", cmds: everyCommand},
-	{id: "A3", rel: "home/p/workspace.toml", cmds: everyCommand},
 	{id: "A4", rel: "home/p/.cocoon", dir: true, cmds: everyCommand},
 	{id: "A5", rel: "home/p/.cocoon/cocoon.toml", cmds: everyCommand, variant: "dotcocoon"},
 	{id: "A6", rel: "home/p/sub/.git", dir: true, cmds: discovering, cwd: "home/p/sub", variant: "subdir"},
 	{id: "A7", rel: "home", dir: true, cmds: everyCommand, cwd: "p", variant: "outside"},
 	{id: "A7b", rel: "home", dir: true, cmds: []string{"gen"}, cwd: "p", variant: "outside_nomyu"},
-	{id: "A8", rel: "home/p/cocoon.toml", cmds: []string{"gen", "gen-check", "gen-ws", "lock", "lock-check"}, flag: "workspace", variant: "freshhost"},
+	{id: "A8", rel: "home/p/cocoon.toml", cmds: []string{"gen", "gen-check", "gen-ws", "lock", "lock-check"}, flag: "config", variant: "freshhost"},
 	{id: "A9", rel: "home/p", dir: true, cmds: everyCommand, shapes: []string{"toolong"}, special: "long_cwd"},
 	{id: "A10", rel: "home/p/sub/cocoon.toml", cmds: discovering, cwd: "home/p/sub", variant: "sub"},
-	{id: "A11", rel: "home/p/.cocoon/workspace.toml", cmds: everyCommand},
 	{id: "A12", rel: "home/p/.cocoon/cocoon.toml", cmds: everyCommand},
-	{id: "A13", rel: "home/p/workspace.toml", cmds: everyCommand, variant: "dotcocoon"},
 	{id: "B1", rel: "out", dir: true, cmds: []string{"gen", "gen-check", "gen-ws"}, flag: "output", variant: "freshhost"},
 	{id: "B2", rel: "home/p/.devcontainer", dir: true, cmds: []string{"gen", "gen-check", "init"}, variant: "freshhost"},
 	{id: "B3", rel: "home/p/.devcontainer/Dockerfile", cmds: []string{"gen", "gen-check"}, variant: "freshhost"},
@@ -199,7 +196,7 @@ var shapes = []shape{
 		switch {
 		case c.r.flag == "output" || c.r.flag == "plugins-dir":
 			return filepath.Join(c.root, long)
-		case c.r.flag == "workspace":
+		case c.r.flag == "config":
 			return filepath.Join(c.root, "home", "p", long)
 		case c.r.homeFile:
 			c.editConfig("files = [\".cfg/foo\"]", "files = [\".cfg/"+long+"\"]")
@@ -431,7 +428,7 @@ func runCell(cl cell) (line string, err error) {
 		}
 	}
 	if cl.r.flag != "" {
-		if cl.r.flag == "workspace" && cl.shape.name == "parent_file" {
+		if cl.r.flag == "config" && cl.shape.name == "parent_file" {
 			c.write(filepath.Join(root, "f"), "")
 			x = filepath.Join(root, "f", "cocoon.toml")
 		}
@@ -577,7 +574,7 @@ var (
 	// permissions cannot fix (R1).
 	adviceRe = regexp.MustCompile(`\((too many levels of symbolic links|not a directory|file name too long|is a directory)\); fix (the|its) permissions|cannot search .*\(too many levels|\((too many levels of symbolic links|not a directory)\); make it a file you can read, and check the permissions`)
 	// rawRe: a raw errno line with no advice (R2).
-	rawRe = regexp.MustCompile(`fsx: |getwd|read the skel source|--workspace .* stat |cocoon: open |cocoon: lstat |mkdir .*permission denied|create temp|layered open|: permission denied$|: is a directory$`)
+	rawRe = regexp.MustCompile(`fsx: |getwd|read the skel source|--config .* stat |cocoon: open |cocoon: lstat |mkdir .*permission denied|create temp|layered open|: permission denied$|: is a directory$`)
 )
 
 // checkMark keeps the marks honest where the output alone tells: a cell with

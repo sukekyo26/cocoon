@@ -1,9 +1,9 @@
 cocoon init — generate cocoon.toml in the current directory
 
-An existing config file of the project (cocoon.toml here, or cocoon.toml or
-workspace.toml in .cocoon/) is refused unless --force, which rewrites that
-file in place; with config files both here and in .cocoon/, init stops. Run
-in a directory named .cocoon, the project root is its parent.
+An existing config file of the project (cocoon.toml here or in .cocoon/) is
+refused unless --force, which rewrites that file in place; with config files
+both here and in .cocoon/, init stops. Run in a directory named .cocoon, the
+project root is its parent.
 
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
@@ -31,20 +31,17 @@ Usage:
 Flags:
       --alias-bundles string     comma-separated shell-alias bundle IDs (skips the bundles multi-select prompt; e.g. git,ls)
       --apt-categories string    comma-separated apt category IDs (skips the multi-select prompt)
-      --certificates             force-enable [certificates] auto-bake from ~/.cocoon/certs/
-      --devcontainer             force-enable .devcontainer/devcontainer.json output
+      --certificates             auto-bake [certificates] from ~/.cocoon/certs/; --certificates=false omits the section (asked when omitted; off with --yes)
+      --devcontainer             generate .devcontainer/devcontainer.json; --devcontainer=false skips it (asked when omitted; on with --yes)
       --dir string               container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")
-      --force                    overwrite the existing config file (cocoon.toml, or .cocoon/cocoon.toml or .cocoon/workspace.toml) in place, and a skel file the image path fix writes (e.g. .cocoon/skel/npmrc)
+      --force                    overwrite the existing config file (cocoon.toml or .cocoon/cocoon.toml) in place, and a skel file the image path fix writes (e.g. .cocoon/skel/npmrc)
   -h, --help                     help for init
       --image string             base image: debian, ubuntu, node, python, golang, rust
-      --image-path-fix           force the language-image PATH/install-prefix auto-injection (requires --image=node|python|golang|rust; default on for those)
+      --image-path-fix           language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it (requires --image=node|python|golang|rust; asked when omitted; on with --yes)
       --image-version string     base image tag — any well-formed Docker tag is accepted; --image must also be set
       --mount-root string        mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")
-      --no-certificates          skip the [certificates] section (default off)
-      --no-devcontainer          skip .devcontainer/devcontainer.json output
-      --no-image-path-fix        skip the language-image PATH/install-prefix auto-injection (requires --image=node|python|golang|rust)
       --plugin-methods string    comma-separated <id>=<method> picks for plugins that declare multiple [install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)
-      --plugin-versions string   comma-separated <id>=<ref> pins for version_capable plugins (each <id> must also appear in --plugins)
+      --plugin-versions string   comma-separated <id>=<ref> pins for version_capable plugins (each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)
       --plugins string           comma-separated plugin IDs to enable (skips the plugin multi-select prompt)
       --ports string             comma-separated docker-compose short-form port mappings — [HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted (e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt
       --service-name string      compose service name (required with --yes)

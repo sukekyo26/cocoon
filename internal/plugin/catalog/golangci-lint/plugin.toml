@@ -2,7 +2,6 @@
 name = "golangci-lint"
 description = "Fast linters runner for Go"
 url = "https://github.com/golangci/golangci-lint"
-default = false
 
 [install]
 requires_root = true

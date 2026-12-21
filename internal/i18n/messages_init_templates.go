@@ -13,8 +13,8 @@ func init() {
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesEN_initTemplates = map[string]string{
 	// [container.*] extras (rendered immediately after [container]).
-	"init_toml_template_container_resources": "# [container.resources] — override compose resource defaults (Docker uses unset = unlimited).\n" +
-		"#   Tune shm_size, pids_limit, cpus, memory.\n" +
+	"init_toml_template_container_resources": "# [container.resources] — compose resource limits. Left out, cocoon writes its defaults for\n" +
+		"#   shm_size, pids_limit, stop_grace_period and nofile_soft/hard; cpus and memory stay unlimited.\n" +
 		"# [container.resources]\n" +
 		"# shm_size = \"2gb\"\n" +
 		"# pids_limit = 2048",
@@ -84,8 +84,8 @@ var messagesEN_initTemplates = map[string]string{
 
 	// [plugins.options] (rendered immediately after [plugins.methods]).
 	"init_toml_template_plugins_options": "# [plugins.options] — extra per-plugin knobs for the enabled plugins above.\n" +
-		"#   Pin versions inline in the enable array (e.g. \"go=1.22.5\", \"starship=latest\");\n" +
-		"#   run `cocoon lock` to freeze \"latest\" and record checksums in cocoon.lock.\n" +
+		"#   Pin versions inline in the enable array (e.g. \"go=1.22.5\"; a bare \"starship\" takes the newest);\n" +
+		"#   run `cocoon lock` to freeze the newest and record checksums in cocoon.lock.\n" +
 		"#   Use this table only for [install.extra_versions] knobs (e.g. android-sdk's\n" +
 		"#   api_level / build_tools).\n" +
 		"# [plugins.options]\n" +
@@ -93,7 +93,7 @@ var messagesEN_initTemplates = map[string]string{
 
 	// [apt.*] extras (rendered immediately after [apt]).
 	"init_toml_template_apt_mirror": "# [apt.mirror] — rewrite upstream apt URLs to a regional mirror.\n" +
-		"#   Often a multi-fold first-build speedup. Match your [container].os family.\n" +
+		"#   Often a multi-fold first-build speedup. Match the distribution of your [container].image.\n" +
 		"# [apt.mirror]\n" +
 		"# url = \"http://jp.archive.ubuntu.com/ubuntu/\"",
 	"init_toml_template_apt_proxy": "# [apt.proxy] — corporate HTTP/HTTPS proxy for apt-get.\n" +
@@ -160,7 +160,7 @@ var messagesEN_initTemplates = map[string]string{
 		"# env   = { POSTGRES_PASSWORD = \"dev\" }\n" +
 		"# ports = [\"5432:5432\"]",
 	"init_toml_template_devcontainer": "# [devcontainer.*] — VS Code Dev Container customizations merged into devcontainer.json.\n" +
-		"#   Ignored when [workspace] devcontainer = false. Common: VS Code extensions list.\n" +
+		"#   Cannot be combined with [workspace] devcontainer = false. Common: VS Code extensions list.\n" +
 		"# [devcontainer.customizations.vscode]\n" +
 		"# extensions = [\n" +
 		"#     \"ms-azuretools.vscode-docker\",\n" +
@@ -194,8 +194,8 @@ var messagesEN_initTemplates = map[string]string{
 //nolint:revive // catalog tables are file-scoped by design.
 var messagesJA_initTemplates = map[string]string{
 	// [container.*] extras
-	"init_toml_template_container_resources": "# [container.resources] — Compose のリソース上限を上書き (未設定 = 無制限)。\n" +
-		"#   shm_size / pids_limit / cpus / memory を指定。\n" +
+	"init_toml_template_container_resources": "# [container.resources] — Compose のリソース上限。書かないと shm_size・pids_limit・\n" +
+		"#   stop_grace_period・nofile_soft/hard は cocoon の既定、cpus・memory は無制限。\n" +
 		"# [container.resources]\n" +
 		"# shm_size = \"2gb\"\n" +
 		"# pids_limit = 2048",
@@ -263,8 +263,8 @@ var messagesJA_initTemplates = map[string]string{
 
 	// [plugins.options]
 	"init_toml_template_plugins_options": "# [plugins.options] — 上で有効化したプラグインの追加設定。\n" +
-		"#   バージョンは enable 配列にインラインで指定（例 \"go=1.22.5\", \"starship=latest\"）。\n" +
-		"#   `cocoon lock` で \"latest\" を凍結し checksum を cocoon.lock に記録。\n" +
+		"#   バージョンは enable 配列にインラインで指定（例 \"go=1.22.5\"。版の無い \"starship\" は最新）。\n" +
+		"#   `cocoon lock` で最新を凍結し checksum を cocoon.lock に記録。\n" +
 		"#   このテーブルは [install.extra_versions] の項目（例 android-sdk の\n" +
 		"#   api_level / build_tools）専用。\n" +
 		"# [plugins.options]\n" +
@@ -272,7 +272,7 @@ var messagesJA_initTemplates = map[string]string{
 
 	// [apt.*] extras
 	"init_toml_template_apt_mirror": "# [apt.mirror] — 上流 apt URL を地域ミラーに書き換え。\n" +
-		"#   初回ビルドが大幅高速化。[container].os ファミリと合わせる。\n" +
+		"#   初回ビルドが大幅高速化。[container].image のディストリビューションと合わせる。\n" +
 		"# [apt.mirror]\n" +
 		"# url = \"http://jp.archive.ubuntu.com/ubuntu/\"",
 	"init_toml_template_apt_proxy": "# [apt.proxy] — apt-get の HTTP/HTTPS プロキシ。\n" +
@@ -338,7 +338,7 @@ var messagesJA_initTemplates = map[string]string{
 		"# env   = { POSTGRES_PASSWORD = \"dev\" }\n" +
 		"# ports = [\"5432:5432\"]",
 	"init_toml_template_devcontainer": "# [devcontainer.*] — VS Code Dev Container 用に devcontainer.json へマージされる設定。\n" +
-		"#   [workspace] devcontainer = false のときは無視。よくあるのは VS Code 拡張リスト。\n" +
+		"#   [workspace] devcontainer = false とは併用できない。よくあるのは VS Code 拡張リスト。\n" +
 		"# [devcontainer.customizations.vscode]\n" +
 		"# extensions = [\n" +
 		"#     \"ms-azuretools.vscode-docker\",\n" +

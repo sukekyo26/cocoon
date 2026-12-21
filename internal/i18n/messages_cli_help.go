@@ -110,10 +110,10 @@ that repository.`,
 	"cmd_init_short": "Create cocoon.toml in the current directory",
 	"cmd_init_long": `cocoon init — generate cocoon.toml in the current directory
 
-An existing config file of the project (cocoon.toml here, or cocoon.toml or
-workspace.toml in .cocoon/) is refused unless --force, which rewrites that
-file in place; with config files both here and in .cocoon/, init stops. Run
-in a directory named .cocoon, the project root is its parent.
+An existing config file of the project (cocoon.toml here or in .cocoon/) is
+refused unless --force, which rewrites that file in place; with config files
+both here and in .cocoon/, init stops. Run in a directory named .cocoon, the
+project root is its parent.
 
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
@@ -134,27 +134,23 @@ Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /
 --dir / --devcontainer / --apt-categories / --plugins / --alias-bundles
 to drive non-interactively from CI.`,
-	"flag_init_yes_usage":             "skip optional prompts; --service-name and --username then required",
-	"flag_init_service_name_usage":    "compose service name (required with --yes)",
-	"flag_init_username_usage":        "in-container user (required with --yes)",
-	"flag_init_image_usage":           "base image: %s",
-	"flag_init_image_version_usage":   "base image tag — any well-formed Docker tag is accepted; --image must also be set",
-	"flag_init_shell_usage":           "container login shell: %s (default: bash)",
-	"flag_init_mount_root_usage":      `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
-	"flag_init_dir_usage":             `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
-	"flag_init_devcontainer_usage":    "force-enable .devcontainer/devcontainer.json output",
-	"flag_init_no_devcontainer_usage": "skip .devcontainer/devcontainer.json output",
-	"flag_init_certificates_usage":    "force-enable [certificates] auto-bake from ~/.cocoon/certs/",
-	"flag_init_no_certificates_usage": "skip the [certificates] section (default off)",
-	"flag_init_sudo_usage":            "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (build secret); none: no_new_privileges = true (disables sudo)",
-	"flag_init_image_path_fix_usage": "force the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust; default on for those)",
-	"flag_init_no_image_path_fix_usage": "skip the language-image PATH/install-prefix auto-injection " +
-		"(requires --image=node|python|golang|rust)",
+	"flag_init_yes_usage":           "skip optional prompts; --service-name and --username then required",
+	"flag_init_service_name_usage":  "compose service name (required with --yes)",
+	"flag_init_username_usage":      "in-container user (required with --yes)",
+	"flag_init_image_usage":         "base image: %s",
+	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag is accepted; --image must also be set",
+	"flag_init_shell_usage":         "container login shell: %s (default: bash)",
+	"flag_init_mount_root_usage":    `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
+	"flag_init_dir_usage":           `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
+	"flag_init_devcontainer_usage":  "generate .devcontainer/devcontainer.json; --devcontainer=false skips it (asked when omitted; on with --yes)",
+	"flag_init_certificates_usage":  "auto-bake [certificates] from ~/.cocoon/certs/; --certificates=false omits the section (asked when omitted; off with --yes)",
+	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (build secret); none: no_new_privileges = true (disables sudo)",
+	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
+		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
 	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
 	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
-		"(each <id> must also appear in --plugins)",
+		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
 	"flag_init_plugin_methods_usage": "comma-separated <id>=<method> picks for plugins that declare multiple " +
 		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)",
 	"flag_init_alias_bundles_usage": "comma-separated shell-alias bundle IDs " +
@@ -162,15 +158,14 @@ to drive non-interactively from CI.`,
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted " +
 		"(e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt",
-	"flag_init_force_usage": "overwrite the existing config file (cocoon.toml, or .cocoon/cocoon.toml or .cocoon/workspace.toml) in place, and a skel file the image path fix writes (e.g. .cocoon/skel/npmrc)",
+	"flag_init_force_usage": "overwrite the existing config file (cocoon.toml or .cocoon/cocoon.toml) in place, and a skel file the image path fix writes (e.g. .cocoon/skel/npmrc)",
 
 	// cocoon gen
 	"cmd_gen_short": "Generate .devcontainer/ artifacts from your config file",
 	"cmd_gen_long": `cocoon gen — generate .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 
-Discovers cocoon.toml (falling back to workspace.toml) from the current
-directory (walking parent directories until a .git boundary or $HOME),
-assembles the layered
+Discovers cocoon.toml from the current directory (walking parent
+directories until a .git boundary or $HOME), assembles the layered
 plugin catalog (embedded < user < project), and writes the generated
 artifacts under .devcontainer/. Plugin install scripts go into
 .devcontainer/plugins/, which the generated Dockerfile mounts, so the
@@ -187,10 +182,10 @@ After generation, start the container yourself:
   ./.devcontainer/manage.sh up
 
 …or open the project in VS Code and pick "Reopen in Container".`,
-	"flag_gen_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_output_usage":    "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
-	"flag_gen_locked_usage":    `also fail when the lock file is missing or a plugin uses "latest" without a lock-file entry (reproducible CI)`,
-	"flag_gen_check_usage":     "write nothing; exit 2 when .devcontainer/ differs from what gen writes (for CI)",
+	"flag_gen_config_usage": "path to the config file (default: discovered from cwd)",
+	"flag_gen_output_usage": "project root to write generated artifacts under (default: the config file's directory, or its parent when that is .cocoon)",
+	"flag_gen_locked_usage": `also fail when the lock file is missing or a plugin without a pinned version has no lock-file entry (reproducible CI)`,
+	"flag_gen_check_usage":  "write nothing; exit 3 when .devcontainer/ differs from what gen writes (for CI)",
 
 	// cocoon lock
 	"cmd_lock_short": "Resolve plugin versions and write the lock file for reproducible builds",
@@ -200,9 +195,9 @@ the lock file (cocoon.lock by default; override via [lockfile].name) next to
 the config file. ` + "`cocoon gen`" + ` then consumes the lock
 offline so the generated .devcontainer/ is reproducible.
 
-A "latest" constraint is frozen to the newest release, or, with
+A plugin without a pinned version is frozen to the newest release, or, with
 [lockfile].min_release_age_days, to the newest one published at least that many
-days ago; an "=x.y.z" pin keeps its version and gains recorded checksums.
+days ago; a pinned version ("<id>=x.y.z") is kept and gains recorded checksums.
 Plugins with no [version.source] (e.g. aws-cli) must be pinned to an exact
 version. Re-running is idempotent: already-locked entries are reused without a
 network call unless --upgrade is passed.
@@ -210,10 +205,10 @@ network call unless --upgrade is passed.
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
-	"flag_lock_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_lock_check_usage":     "verify the lock file matches the config file without resolving (non-zero exit on drift; for CI)",
-	"flag_lock_upgrade_usage":   `re-resolve "latest" constraints even if already locked (exact pins are unchanged)`,
-	"flag_lock_download_usage":  "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
+	"flag_lock_config_usage":   "path to the config file (default: discovered from cwd)",
+	"flag_lock_check_usage":    "verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)",
+	"flag_lock_upgrade_usage":  `re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)`,
+	"flag_lock_download_usage": "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
 	"cmd_gen_workspace_short": "Generate <name>.code-workspace at the project root from your config file",
@@ -236,8 +231,8 @@ Examples:
   cocoon gen workspace
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
-	"flag_gen_workspace_workspace_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_workspace_output_usage":    "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
+	"flag_gen_workspace_config_usage": "path to the config file (default: discovered from cwd)",
+	"flag_gen_workspace_output_usage": "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
 	"flag_gen_workspace_name_usage": "output file basename without extension " +
 		"(default: [code_workspace].name or project directory basename)",
 	"flag_gen_workspace_folder_usage": `extra folder, appended after [code_workspace].folders; ` +
@@ -285,10 +280,10 @@ and the source layer it was read from.`,
 
 By default a ` + "`\"<id>=<ref>\"`" + ` array element is printed to stdout for
 you to add to the [plugins].enable array in your config file. A bare version
-(1.23.4) is written as an exact pin (<id>=1.23.4); pass "latest" to track
-the newest release. With --write the entry is upserted in place (added, or
-the existing <id> element is replaced); the rest of the file is preserved
-verbatim.
+(1.23.4) is written as an exact pin (<id>=1.23.4); pass "latest" to drop the
+pin, and the element is written as "<id>" (the newest release). With --write
+the entry is upserted in place (added, or the existing <id> element is
+replaced); the rest of the file is preserved verbatim.
 
 Versions are frozen to concrete releases — and per-arch SHA256 checksums
 recorded — by ` + "`cocoon lock`" + ` into the lock file; checksums no longer
@@ -323,7 +318,6 @@ emitted (kept plugin-scoped, not per-method).`,
 	"flag_plugin_scaffold_cmd_name_usage":              `display name (e.g. "GitHub CLI")`,
 	"flag_plugin_scaffold_cmd_description_usage":       "short description (no URL)",
 	"flag_plugin_scaffold_cmd_url_usage":               "upstream URL (e.g. https://github.com/owner/repo)",
-	"flag_plugin_scaffold_cmd_default_usage":           "mark plugin enabled by default",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install script runs as root",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "generate $PIN / $CHECKSUM_* boilerplate",
 	"flag_plugin_scaffold_cmd_template_usage":          "install method category: installer | binary | apt | archive (catalog-canonical names — see docs/plugins.md)",
@@ -342,9 +336,9 @@ verification before atomically replacing this executable.
 
 Exit codes:
   0   already up to date, or replacement succeeded
-  100 (only with --check-only) a newer version exists
+  3   (only with --check-only) a newer version exists
   1   any other failure`,
-	"flag_self_update_check_only_usage": "exit 0 if up to date, exit 100 if a newer release exists; never download",
+	"flag_self_update_check_only_usage": "exit 0 if up to date, exit 3 if a newer release exists; never download",
 	"flag_self_update_force_usage":      "reinstall even when the local binary is already the latest version",
 
 	// cobra auto-generated `completion` subtree
@@ -454,10 +448,10 @@ var messagesJA_cliHelp = map[string]string{
 	"cmd_init_short": "カレントディレクトリに cocoon.toml を生成",
 	"cmd_init_long": `cocoon init — カレントディレクトリに cocoon.toml を生成
 
-プロジェクトに設定ファイルが既にある（ここの cocoon.toml か、.cocoon/ の
-cocoon.toml・workspace.toml）ときは断り、--force ならそのファイルをその場で
-書き直します。ここと .cocoon/ の両方にあるときは止まります。.cocoon という
-名前のディレクトリで実行すると、プロジェクトルートはその親です。
+プロジェクトに設定ファイルが既にある（ここか .cocoon/ の cocoon.toml）ときは
+断り、--force ならそのファイルをその場で書き直します。ここと .cocoon/ の両方に
+あるときは止まります。.cocoon という名前のディレクトリで実行すると、
+プロジェクトルートはその親です。
 
 対話実行時はサービス名・コンテナ内ユーザー名・ベースイメージ/バージョン・
 マウント範囲・.devcontainer/devcontainer.json を生成するかどうか・
@@ -477,27 +471,23 @@ CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
 --shell / --mount-root / --dir / --devcontainer / --apt-categories /
 --plugins / --alias-bundles を渡します。`,
-	"flag_init_yes_usage":             "任意プロンプトをスキップ（--service-name と --username が必須になります）",
-	"flag_init_service_name_usage":    "Compose サービス名（--yes 指定時は必須）",
-	"flag_init_username_usage":        "コンテナ内ユーザー名（--yes 指定時は必須）",
-	"flag_init_image_usage":           "ベースイメージ: %s",
-	"flag_init_image_version_usage":   "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
-	"flag_init_shell_usage":           "コンテナのログインシェル: %s（既定: bash）",
-	"flag_init_mount_root_usage":      `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
-	"flag_init_dir_usage":             `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
-	"flag_init_devcontainer_usage":    ".devcontainer/devcontainer.json の生成を強制",
-	"flag_init_no_devcontainer_usage": ".devcontainer/devcontainer.json の生成をスキップ",
-	"flag_init_certificates_usage":    "~/.cocoon/certs/ からの [certificates] 自動取り込みを強制有効化",
-	"flag_init_no_certificates_usage": "[certificates] セクションをスキップ（既定 off）",
-	"flag_init_sudo_usage":            "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（build secret）/ none: no_new_privileges = true（sudo 無効化）",
-	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定を強制有効化" +
-		"（--image=node|python|golang|rust が必須。それらは既定 on）",
-	"flag_init_no_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定をスキップ" +
-		"（--image=node|python|golang|rust が必須）",
+	"flag_init_yes_usage":           "任意プロンプトをスキップ（--service-name と --username が必須になります）",
+	"flag_init_service_name_usage":  "Compose サービス名（--yes 指定時は必須）",
+	"flag_init_username_usage":      "コンテナ内ユーザー名（--yes 指定時は必須）",
+	"flag_init_image_usage":         "ベースイメージ: %s",
+	"flag_init_image_version_usage": "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
+	"flag_init_shell_usage":         "コンテナのログインシェル: %s（既定: bash）",
+	"flag_init_mount_root_usage":    `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
+	"flag_init_dir_usage":           `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
+	"flag_init_devcontainer_usage":  ".devcontainer/devcontainer.json を生成。--devcontainer=false で生成しない（省くと問う。--yes では生成する）",
+	"flag_init_certificates_usage":  "~/.cocoon/certs/ からの [certificates] 自動取り込み。--certificates=false で取り込まない（省くと問う。--yes では取り込まない）",
+	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（build secret）/ none: no_new_privileges = true（sudo 無効化）",
+	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
+		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
 	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
 	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
-		"（各 <id> は --plugins にも含めること）",
+		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",
 	"flag_init_plugin_methods_usage": "複数の [install.methods] を持つプラグイン向けの <id>=<method> 選択をカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<method> は宣言済みキーであること）",
 	"flag_init_alias_bundles_usage": "シェルエイリアス bundle ID のカンマ区切り" +
@@ -505,14 +495,13 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]。数値レンジ (N-M) と tcp|udp 可" +
 		"（例: 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp）。ports プロンプトをスキップ",
-	"flag_init_force_usage": "既存の設定ファイル（cocoon.toml か .cocoon/cocoon.toml・.cocoon/workspace.toml）をその場で上書きし、イメージの補正が書く skel のファイル（例: .cocoon/skel/npmrc）も上書き",
+	"flag_init_force_usage": "既存の設定ファイル（cocoon.toml か .cocoon/cocoon.toml）をその場で上書きし、イメージの補正が書く skel のファイル（例: .cocoon/skel/npmrc）も上書き",
 
 	// cocoon gen
 	"cmd_gen_short": "設定ファイルから .devcontainer/ の成果物を生成",
 	"cmd_gen_long": `cocoon gen — .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json} を生成
 
-カレントディレクトリから親方向に cocoon.toml（無ければ workspace.toml）を探索し
-（.git 境界または $HOME で停止）、
+カレントディレクトリから親方向に cocoon.toml を探索し（.git 境界または $HOME で停止）、
 レイヤー化されたプラグインカタログ（embedded < user < project）を組み立てて、
 生成物を .devcontainer/ 配下に書き出します。プラグインの install スクリプトは
 .devcontainer/plugins/ に書き、生成する Dockerfile がそれをマウントするので、
@@ -529,10 +518,10 @@ cocoon lock を走らせてから gen し直してください。
   ./.devcontainer/manage.sh up
 
 …または VS Code でプロジェクトを開き「Reopen in Container」を選びます。`,
-	"flag_gen_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_output_usage":    "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
-	"flag_gen_locked_usage":    `lock ファイルが無いときや、lock ファイルのエントリ無しで "latest" を使うプラグインがあるときにも失敗（再現性 CI 用）`,
-	"flag_gen_check_usage":     "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 2（CI 用）",
+	"flag_gen_config_usage": "設定ファイルのパス（既定: cwd から探索）",
+	"flag_gen_output_usage": "生成物の出力先プロジェクトルート（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
+	"flag_gen_locked_usage": `lock ファイルが無いときや、版を固定していないプラグインに lock ファイルの記録が無いときにも失敗（再現性 CI 用）`,
+	"flag_gen_check_usage":  "何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 3（CI 用）",
 
 	// cocoon lock
 	"cmd_lock_short": "プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保",
@@ -541,8 +530,8 @@ cocoon lock を走らせてから gen し直してください。
 lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を書き出します。` + "`cocoon gen`" + ` はこの lock をオフラインで消費し、
 生成される .devcontainer/ を再現可能にします。
 
-"latest" 制約は最新リリース（[lockfile].min_release_age_days を設定したときは、公開から
-その日数が経った中で最新のもの）へ凍結され、"=x.y.z" pin はバージョンを保ったまま
+版を固定していないプラグインは最新リリース（[lockfile].min_release_age_days を設定したときは、公開から
+その日数が経った中で最新のもの）へ凍結され、固定した版（"<id>=x.y.z"）はそのまま
 checksum を記録します。[version.source] を持たないプラグイン（例: aws-cli）は
 exact バージョンへの pin が必要です。再実行はべき等で、既にロック済みのエントリは
 --upgrade を付けない限りネットワークアクセスなしで再利用されます。
@@ -550,10 +539,10 @@ exact バージョンへの pin が必要です。再実行はべき等で、既
 --download を付けない限り、プラグインのファイルは落としません。付けないと、その版の
 SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。
 付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
-	"flag_lock_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_lock_check_usage":     "解決せずに lock ファイルが設定ファイルと一致するか検証（ドリフト時は非ゼロ終了・CI 用）",
-	"flag_lock_upgrade_usage":   `既にロック済みでも "latest" 制約を再解決（exact pin は不変）`,
-	"flag_lock_download_usage":  "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
+	"flag_lock_config_usage":   "設定ファイルのパス（既定: cwd から探索）",
+	"flag_lock_check_usage":    "解決せずに lock ファイルが設定ファイルと一致するか検証（無いか違えば終了コード 3・CI 用）",
+	"flag_lock_upgrade_usage":  `既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）`,
+	"flag_lock_download_usage": "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace
 	"cmd_gen_workspace_short": "設定ファイルから <name>.code-workspace をプロジェクトルートに生成",
@@ -576,8 +565,8 @@ folders[].path は "~" 展開され、.code-workspace の書き出し先ディ�
   cocoon gen workspace
   cocoon gen workspace --folder ~/.config/nvim
   cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
-	"flag_gen_workspace_workspace_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_workspace_output_usage":    "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
+	"flag_gen_workspace_config_usage": "設定ファイルのパス（既定: cwd から探索）",
+	"flag_gen_workspace_output_usage": "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
 	"flag_gen_workspace_name_usage": "出力ファイルの basename（拡張子なし）" +
 		"（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）",
 	"flag_gen_workspace_folder_usage": `[code_workspace].folders の後ろに追加するフォルダ。` +
@@ -626,9 +615,9 @@ source レイヤーを表示します。`,
 
 既定では ` + "`\"<id>=<ref>\"`" + ` という配列要素が stdout に出力されるので、
 設定ファイルの [plugins].enable 配列に追加してください。素のバージョン
-(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと最新リリースを
-追従します。--write を付けると in-place で upsert されます (新規追加、または既存の
-<id> 要素を置換)。ファイルの残りは verbatim で保持されます。
+(1.23.4) は exact pin (<id>=1.23.4) として書かれ、"latest" を渡すと固定を外して
+"<id>" と書かれます (最新リリース)。--write を付けると in-place で upsert
+されます (新規追加、または既存の <id> 要素を置換)。ファイルの残りは verbatim で保持されます。
 
 バージョンの具体リリースへの凍結と arch ごとの SHA256 checksum の記録は
 ` + "`cocoon lock`" + ` が lock ファイルに対して行います。checksum はもう
@@ -663,7 +652,6 @@ apt (apt repo / .deb) / archive (複数ファイル展開) のいずれかです
 	"flag_plugin_scaffold_cmd_name_usage":              `表示名（例: "GitHub CLI"）`,
 	"flag_plugin_scaffold_cmd_description_usage":       "短い説明（URL は含めない）",
 	"flag_plugin_scaffold_cmd_url_usage":               "上流の URL（例: https://github.com/owner/repo）",
-	"flag_plugin_scaffold_cmd_default_usage":           "プラグインを既定で有効に",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install スクリプトを root で実行",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "$PIN / $CHECKSUM_* の雛形を生成",
 	"flag_plugin_scaffold_cmd_template_usage":          "install メソッドカテゴリ: installer | binary | apt | archive（カタログ正規名 — docs/plugins.md 参照）",
@@ -682,9 +670,9 @@ cocoon-<os>-<arch> アセットを SHA-256 検証付きでダウンロードし�
 
 終了コード:
   0   既に最新、または置換成功
-  100 (--check-only 時のみ) より新しいバージョンが存在
+  3   (--check-only 時のみ) より新しいバージョンが存在
   1   その他の失敗`,
-	"flag_self_update_check_only_usage": "最新なら exit 0、新しいリリースがあれば exit 100。ダウンロードはしない",
+	"flag_self_update_check_only_usage": "最新なら exit 0、新しいリリースがあれば exit 3。ダウンロードはしない",
 	"flag_self_update_force_usage":      "ローカルが最新でも再インストール",
 
 	// cobra auto-generated `completion` subtree

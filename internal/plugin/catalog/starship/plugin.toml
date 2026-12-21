@@ -2,7 +2,6 @@
 name = "Starship"
 description = "Cross-shell prompt"
 url = "https://github.com/starship/starship"
-default = false
 
 [install]
 requires_root = true

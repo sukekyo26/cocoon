@@ -85,21 +85,12 @@ func parsePluginTOML(label string, data []byte) (*Plugin, error) {
 	return &p, nil
 }
 
-// validateMethodScripts enforces three invariants on every plugin:
+// validateMethodScripts enforces two invariants on every plugin:
 //
 //  1. [install.methods] is non-empty — every plugin declares at least one
 //     install method by category name (binary / installer / apt / archive
 //     per the docs/plugins.md convention; arbitrary names also accepted).
 //  2. each declared method has a matching install.<name>.sh file in scriptDir.
-//  3. a literal install.sh file must NOT exist. The legacy single-method
-//     shape is dropped — all plugins use the same install.<name>.sh layout
-//     so the loader / generator / scaffold / docs don't have to branch on
-//     "declared methods" vs "implicit install.sh".
-//
-// The error message for a stray install.sh names the rename + plugin.toml
-// edit the author needs (rather than asking them to read the docs), so a
-// user-overlay plugin that pre-dates this rule gets actionable migration
-// guidance the first time `cocoon gen` rejects it.
 //
 // hostDir is the directory on disk fsys reads, for the errors fsys does not
 // classify itself; "" when it does (LayeredFS) or has none (embedded).
@@ -127,19 +118,6 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir, hostD
 		case st.IsDir():
 			a.AddCode("err_pval_method_sh_not_file", []any{name}, "install", "methods", name)
 		}
-	}
-	// A stat failure other than a missing file or a broken link (e.g. permission denied,
-	// I/O error) must also block the plugin — otherwise a legacy
-	// install.sh could slip through whenever its directory entry can't be
-	// stat'd, silently rendering a Dockerfile that runs forbidden
-	// content. Treat anything other than "definitively absent" as a
-	// validation failure.
-	switch _, err := stat(fsys, path.Join(scriptDir, "install.sh"), hostDir); {
-	case err == nil:
-		a.AddCode("err_pval_install_sh_removed", nil, "install")
-	case !fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink): // a broken install.sh cannot run either
-		// The sentence sits inside this key's parentheses, with advice after it.
-		a.AddCode("err_pval_install_sh_stat", []any{fsx.Describe(err, nestedFileDescription)}, "install")
 	}
 	errs := a.Errors()
 	if len(errs) == 0 {

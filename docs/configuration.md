@@ -3,24 +3,22 @@
 > [!WARNING]
 > cocoon is in v0.x (alpha). By using it, please understand and accept that the config file schema, the CLI flags, and the plugin contracts may change before 1.0, and that breaking changes can land in any release. See the [CHANGELOG](../CHANGELOG.md) and the README's "Project status" section.
 
-`cocoon.toml` is the single source of truth that drives `cocoon gen` (a legacy `workspace.toml` is accepted too — see [Discovery order](#discovery-order) below). This page documents every section and field accepted by the schema.
+`cocoon.toml` is the single source of truth that drives `cocoon gen` (where it is looked for: [Discovery order](#discovery-order) below). This page documents every section and field accepted by the schema.
 
 `cocoon init` writes a fresh file with sensible defaults plus commented-out templates for opt-in features. For most projects, editing the generated file is enough; this reference covers every accepted field for when you need it.
 
 ## Discovery order
 
-`cocoon gen` walks upward from the current directory looking for a config file. `cocoon.toml` is preferred; `workspace.toml` is accepted as a fallback so existing projects keep working without a rename. At each directory it checks, in order:
+`cocoon gen` walks upward from the current directory looking for a config file. At each directory it checks two places:
 
 1. `<dir>/cocoon.toml`
-2. `<dir>/workspace.toml`
-3. `<dir>/.cocoon/cocoon.toml`
-4. `<dir>/.cocoon/workspace.toml`
+2. `<dir>/.cocoon/cocoon.toml`
 
-It then ascends to the parent directory and repeats, stopping at a `.git` boundary or `$HOME`. The first match wins — a closer directory beats the preferred name in a parent (a child's `workspace.toml` outranks a parent's `cocoon.toml`). When both names exist in the same directory, `cocoon.toml` wins. A directory named `.cocoon` is skipped during the walk, so running from inside `.cocoon/` finds the same file as running from its parent. Pass `--workspace <path>` to `cocoon gen` to override discovery.
+It then ascends to the parent directory and repeats, stopping at a `.git` boundary or `$HOME`. The closest directory that holds one wins. A directory named `.cocoon` is skipped during the walk, so running from inside `.cocoon/` finds the same file as running from its parent. Pass `--config <path>` to `cocoon gen`, `cocoon gen workspace` or `cocoon lock` to override discovery.
 
-A config file in `<dir>/.cocoon/` works exactly like one in `<dir>`: the project root is `<dir>` (where `.devcontainer/` and the `.code-workspace` are written, what is mounted, what the Compose project is named after, and what relative paths in the file are read from), and project plugins live in `<dir>/.cocoon/plugins/`. Only `cocoon.lock` stays beside the config file (`<dir>/.cocoon/cocoon.lock`). When `<dir>` holds a config file both directly and in `.cocoon/`, discovery stops with an error naming both: delete or move one of them (or pass `--workspace`).
+A config file in `<dir>/.cocoon/` works exactly like one in `<dir>`: the project root is `<dir>` (where `.devcontainer/` and the `.code-workspace` are written, what is mounted, what the Compose project is named after, and what relative paths in the file are read from), and project plugins live in `<dir>/.cocoon/plugins/`. Only `cocoon.lock` stays beside the config file (`<dir>/.cocoon/cocoon.lock`). When `<dir>` holds a config file both directly and in `.cocoon/`, discovery stops with an error naming both: delete or move one of them (or pass `--config`).
 
-In every directory the walk passes, each of these places must hold nothing or a regular file your user can read. A directory, a broken symbolic link, a symbolic link loop, a named pipe or a file your user cannot read at one of them stops the commands that look for the config file, even when another place holds a good one: `cocoon gen`, `cocoon gen workspace` and `cocoon lock` without `--workspace`, and the `cocoon plugin` commands (`cocoon plugin scaffold` only without `--plugins-dir`). The error names the place and says how to fix it, and the command exits with code 1. `cocoon init` checks the four places of the project only (the current directory, or its parent when run in `.cocoon`), and stops on them the same way.
+In every directory the walk passes, each of these places must hold nothing or a regular file your user can read. A directory, a broken symbolic link, a symbolic link loop, a named pipe or a file your user cannot read at one of them stops the commands that look for the config file, even when another place holds a good one: `cocoon gen`, `cocoon gen workspace` and `cocoon lock` without `--config`, and the `cocoon plugin` commands (`cocoon plugin scaffold` only without `--plugins-dir`). The error names the place and says how to fix it, and the command exits with code 1. `cocoon init` checks the two places of the project only (the current directory, or its parent when run in `.cocoon`), and stops on them the same way.
 
 ## Commands that check the config
 
@@ -41,7 +39,7 @@ For these checks, the sections below write "`cocoon gen`, which reads the `sourc
 | Section | Required? | Purpose |
 |---|---|---|
 | `[workspace]` | optional | Generation-wide knobs (mount range, in-container workdir parent, Dev Container toggle) |
-| `[container]` | **required** | Image identity (service name, username, OS / version) |
+| `[container]` | **required** | Image identity (service name, username, image / version) |
 | `[container.resources]` | optional | Compose resource limits |
 | `[container.shell]` | optional | Login shell + per-shell rc injection |
 | `[container.env]` | optional | Image environment variables (Dockerfile `ENV`) |
@@ -55,6 +53,7 @@ For these checks, the sections below write "`cocoon gen`, which reads the `sourc
 | `[plugins]` | **required** | Enabled plugins (versions pinned inline in `enable`) |
 | `[plugins.methods]` | optional | Per-plugin install-method selection |
 | `[plugins.options]` | optional | Per-plugin subcomponent version knobs |
+| `[lockfile]` | optional | Lock file settings (name, minimum release age) |
 | `[apt]` | optional | Extra apt packages |
 | `[apt.mirror]` | optional | Regional apt mirror |
 | `[apt.proxy]` | optional | apt-get HTTP / HTTPS proxy |
@@ -69,6 +68,7 @@ For these checks, the sections below write "`cocoon gen`, which reads the `sourc
 | `[dockerfile]` | optional | Custom Dockerfile fragments |
 | `[services.<name>]` | optional | Sidecar services |
 | `[devcontainer.*]` | optional | Pass-through fields for `devcontainer.json` |
+| `[code_workspace]` | optional | The `.code-workspace` file `cocoon gen workspace` writes |
 
 ---
 
@@ -196,14 +196,17 @@ docker_socket = true
 
 ### `[container.resources]`
 
-Compose resource limits. Omit any field to inherit Docker defaults (unlimited).
+Compose resource limits for the service. A field left out, or a string field left empty (`""`), takes the default in the table; `cpus` and `memory` left out are not written, so Docker does not limit them. A value you write must be above 0, except `-1` for `pids_limit` and 0 for `stop_grace_period`.
 
-| Field | Type | Example |
-|---|---|---|
-| `shm_size` | string | `"2gb"` |
-| `pids_limit` | int | `2048` |
-| `cpus` | float | `2.0` |
-| `memory` | string | `"4gb"` |
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `shm_size` | string | `"1gb"` | A size Compose reads: a whole number of bytes, or a number with a unit `b`, `k`, `m`, `g`, `t` or `p`, such as `"2gb"` or `"512m"`. |
+| `pids_limit` | int | `4096` | `-1` for no limit. |
+| `stop_grace_period` | string | `"30s"` | A duration with only the units `h`, `m`, `s`, `ms`, `us` or `ns` (not `d` or `w`), such as `"1m30s"`; `"0s"` stops the container without waiting. |
+| `cpus` | float | not set (no limit) | From `0.00001` (Docker sets no limit below it) to `3.4e38`, such as `2.0` or `0.5`. |
+| `memory` | string | not set (no limit) | A size, as `shm_size`. Written as `mem_limit`. |
+| `nofile_soft` | int | `65536` | At most `nofile_hard`. |
+| `nofile_hard` | int | `1048576` | |
 
 ### `[container.shell]`
 
@@ -241,7 +244,7 @@ For `golang` and `rust`, `[container.env]` also sets the tool's install root (`G
 
 npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` and `cocoon lock` refuse `.npmrc` when it is in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
 
-The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, why `[container.env]` appends, and what the install root does for root) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags need `--image` set to `node`, `python`, `golang` or `rust`, the images the fix is for).
+The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, why `[container.env]` appends, and what the install root does for root) so the auto-added sections read correctly even months later. To drop it, re-run `cocoon init --force` and answer no, or pass `--image-path-fix=false`; `--image-path-fix` turns it on without the prompt for scripted runs (either way, `--image` must be `node`, `python`, `golang` or `rust`, the images the fix is for).
 
 | `[container].image` | `[container.shell.env]` entries auto-added | `[container.env]` entries auto-added |
 |---|---|---|
@@ -423,19 +426,19 @@ spelled inline after `=`, on the same element as the id. Each element is one of:
 
 | Element form | Meaning |
 |---|---|
-| `"<id>"` | Enable, unpinned. Resolves to upstream latest at lock / build time. |
+| `"<id>"` | Enable, unpinned. Resolves to the upstream latest; `cocoon lock` freezes it to a concrete version. |
 | `"<id>=<version>"` | Exact pin. The version is **bare** (e.g. `"go=1.23.4"`, not `"go==1.23.4"`). The install script receives it via `$PIN`. |
-| `"<id>=latest"` | Floating latest, frozen to a concrete version by `cocoon lock`. |
 
-Range operators (`>=`, `^`, `~`, `<`, …) are **not** supported and are rejected
-— only a bare exact version or `latest`.
+Nothing else is accepted. Each of these stops `cocoon gen` and `cocoon lock` with an
+error that says what is wrong:
+`"<id>=latest"` and `"<id>=*"` (write `"<id>"`), range operators (`>=`, `^`,
+`~`, `<`, …), a second `=`, and spaces anywhere in the element.
 
 ```toml
 [plugins]
 enable = [
     "go=1.23.4",       # exact pin
-    "node=latest",     # floating latest (cocoon lock freezes it)
-    "uv",              # unpinned, == latest
+    "uv",              # unpinned: the latest, frozen by cocoon lock
     "github-cli",
 ]
 ```
@@ -444,21 +447,13 @@ Run `cocoon plugin list` to see every available plugin (embedded + user / projec
 
 A few plugins have no "latest" that cocoon can resolve to a reproducible
 version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
-`cocoon lock` skips these on `latest` (the build then resolves the latest
-non-reproducibly), so pin an exact version in the `enable` array (e.g.
+`cocoon lock` skips these when the element has no version (the build then
+resolves the latest non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
-
-> **Migration note.** The old `[plugins.versions]` section was **removed**. A
-> config file that still has it is rejected at load with a hint to move
-> the pins into the `enable` array. Turn an inline-table pin like
-> `go = { pin = "1.23.4" }` into the enable element `"go=1.23.4"`, move any
-> extra keys (e.g. android-sdk's `api_level`) to `[plugins.options]` and
-> per-arch checksums into `cocoon.lock` (written by `cocoon lock`), then delete
-> the `[plugins.versions]` section.
 
 Checksums do **not** live in the config file. Per-arch SHA256 checksums are
 recorded in a `cocoon.lock` file by `cocoon lock`, which also resolves any
-`latest` element to a concrete version. When no checksum has been recorded yet,
+element without a version to a concrete version. When no checksum has been recorded yet,
 most install scripts still verify the download against the checksum the upstream
 publishes with the release (trust-on-first-use); the others download it without
 verification, and `cocoon gen` warns about them when you pin a version. Plugins with `verify = "pgp"`
@@ -504,8 +499,7 @@ Each key is a plugin id in `[plugins].enable` (a key missing from it stops
 `cocoon gen` and `cocoon lock`), and each value is an inline table. Only keys
 the plugin declares under `[install.extra_versions]` are accepted — an unknown key (a typo, or a
 declaration removed upstream) stops `cocoon gen` and `cocoon lock` instead of silently
-falling back to the default. The reserved `version` and `pin` keys are
-**rejected** here (the main version belongs in the `enable` array).
+falling back to the default.
 
 A knob the plugin declares as a **list** takes an array of strings instead of a
 single value. android-sdk's `extra_packages` adds arbitrary `sdkmanager`
@@ -571,7 +565,7 @@ Optional. Settings of the lock file, which `cocoon lock` writes and
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `name` | string | `cocoon.lock` | Lock file basename. Must be a single filename of `[A-Za-z0-9._-]` that ends in `.lock`, in any letter case (`deps.lock`, `Deps.LOCK`) — no `/` (so the lock always lands next to the config file), and not `.` / `..`. Ending in `.lock` keeps the lock off your config file, the `<name>.code-workspace` file that `cocoon gen workspace` writes, and the `.cocoon` and `.devcontainer` directories, as none of them ends in `.lock`. The answer does not depend on the host, so `Cocoon.toml`, which a file system that ignores case (the macOS default) takes for your config file, is refused on Linux too. |
-| `min_release_age_days` | integer | no limit | How many days ago a version must have been published for `cocoon lock` to take it for `"latest"`: 1 to 365. See [below](#min_release_age_days). |
+| `min_release_age_days` | integer | no limit | How many days ago a version must have been published for `cocoon lock` to take it for a plugin without a pinned version: 1 to 365. See [below](#min_release_age_days). |
 
 ```toml
 [lockfile]
@@ -585,20 +579,20 @@ lock's `inputs_hash`, so changing it does not make the lock out of date for
 command looks only for the file of the new name: otherwise `cocoon gen` finds
 no lock and builds without it, `cocoon gen --locked` and `cocoon lock --check`
 stop because the lock is missing, and `cocoon lock` writes a new lock, choosing
-every `"latest"` version again. cocoon leaves the file of the old name as it is.
+a version again for every plugin without a pinned version. cocoon leaves the file of the old name as it is.
 
 ### `min_release_age_days`
 
 A release that an attacker publishes with a stolen account is often found and
 taken back within days. With `min_release_age_days = 7`, `cocoon lock` and
-`cocoon lock --upgrade` take for `"latest"` the newest version published at least
+`cocoon lock --upgrade` take for a plugin without a pinned version the newest version published at least
 7 days (7 × 24 hours) ago:
 
 ```text
 Locked uv 0.13.13 (the latest, 0.13.17, was published on 2026-12-16, less than 7 day(s) ago)
 ```
 
-`cocoon lock` chooses a version for `"latest"` when the plugin is not in the
+`cocoon lock` chooses a version for a plugin without a pinned version when it is not in the
 lock yet, when its entry in the lock was locked from a pin (you went from
 `"uv=0.13.17"` back to `"uv"`), and with `--upgrade`. Otherwise it keeps the
 entry without looking at the dates. To choose, it compares the newest version
@@ -611,7 +605,7 @@ upstream's latest (one the upstream took back) counts as none.
 | is the latest | any | locks the latest |
 | below the latest | newer than the aged version | keeps the locked one and warns |
 | below the latest | none, or not newer than the aged version | locks the aged version |
-| none, or the upstream does not tell when its latest was published | locked from `"latest"` | keeps the locked one and warns |
+| none, or the upstream does not tell when its latest was published | locked without a pin | keeps the locked one and warns |
 | none, or the upstream does not tell when its latest was published | none, or locked from a pin | stops, and leaves the lock file as it is: set a version in `[plugins].enable` |
 
 The upstream does not tell the date for a plugin of your own that does not
@@ -622,7 +616,7 @@ checked. When you go back to `"uv"`, the next `cocoon lock` chooses by the table
 with the pinned version as the one in the lock: it keeps the pin while no newer
 version is old enough, and locks an older one only when the upstream took the pin
 back. It stops while no version at all is old enough, so keep the pin until then.
-Once it keeps or locks a version, the entry counts as locked from `"latest"`: a
+Once it keeps or locks a version, the entry counts as locked without a pin: a
 later `cocoon lock` keeps it without looking at the dates, so run
 `cocoon lock --upgrade` to move to a newer version once one is old enough.
 
@@ -637,8 +631,8 @@ What it does not cover:
 
 - Versions you pin, and versions already in the lock.
 - What is installed without the lock: plugins that cannot be locked (such as
-  `claude-code` and `rust`), apt packages, and `"latest"` when you run `cocoon gen`
-  without a lock. The build takes the newest.
+  `claude-code` and `rust`), apt packages, and plugins without a pinned version when you run
+  `cocoon gen` without a lock. The build takes the newest.
 - An attack nobody notices within the days you set.
 - A wrong clock: the age is counted from the clock of the machine, so one that is
   ahead lets a newer version through.
@@ -978,7 +972,7 @@ ports      = ["5555:5555"]
 
 ## `[devcontainer.*]`
 
-Anything under `[devcontainer.*]` is merged into the generated `devcontainer.json` verbatim. Ignored when `[workspace] devcontainer = false`.
+Anything under `[devcontainer.*]` is merged into the generated `devcontainer.json` verbatim. It cannot be combined with `[workspace] devcontainer = false`, which writes no `devcontainer.json`: `cocoon gen` and `cocoon lock` stop. Remove the tables, or set `devcontainer = true`.
 
 ```toml
 [devcontainer.customizations.vscode]

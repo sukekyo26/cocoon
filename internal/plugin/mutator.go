@@ -20,9 +20,6 @@ import (
 // ErrPinLineEmptyID is returned by UpsertPinAndMethod when called with an empty id.
 var ErrPinLineEmptyID = errors.New("UpsertPinAndMethod: empty id")
 
-// ErrPinLineEmptyRef is returned by UpsertPinAndMethod when called with an empty spec.
-var ErrPinLineEmptyRef = errors.New("UpsertPinAndMethod: empty spec")
-
 // ErrPinUnsupportedForm is returned when the config file writes [plugins],
 // its enable array or [plugins.methods] in a form --write does not rewrite.
 // The error text names the key, the line and the form to rewrite it to; the
@@ -36,12 +33,12 @@ var ErrPinWriteVerify = errors.New(
 	"cocoon could not rewrite the config file safely and left it unchanged; edit it by hand and report this as a bug")
 
 // UpsertPinAndMethod atomically upserts id's [plugins].enable element
-// (<id>=<version> or <id>=latest) and, when method != "", the
+// (<id>=<version>, or <id> when version is "") and, when method != "", the
 // [plugins.methods] <id> = "<method>" key, in one read-modify-write cycle so
 // a failure never leaves the pin without its method. Pass method = "" to
 // upsert the version alone.
 //
-// spec is the normalised version constraint ("=<version>" or "latest").
+// version is bare ("1.23.4"); "" drops the pin.
 // Only the element and the key are replaced or added: comments, order and
 // layout elsewhere in the file are kept. A file cocoon gen's decode refuses
 // (not valid TOML, unknown or removed tables and keys, wrong types) returns
@@ -51,12 +48,9 @@ var ErrPinWriteVerify = errors.New(
 // is written (ErrPinWriteVerify). When path is a symlink, the file it leads to
 // is rewritten and the symlink is kept. In every error case the file is not
 // modified.
-func UpsertPinAndMethod(path, id, spec, method string) error {
+func UpsertPinAndMethod(path, id, version, method string) error {
 	if id == "" {
 		return ErrPinLineEmptyID
-	}
-	if spec == "" {
-		return ErrPinLineEmptyRef
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -70,7 +64,7 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 	if derr := config.StrictUnmarshal(path, body, &ws); derr != nil {
 		return derr //nolint:wrapcheck // already a *config.ValidationError, as gen reports it.
 	}
-	out, err := upsertPinBytes(body, id, FormatEnableEntry(id, spec), method)
+	out, err := upsertPinBytes(body, id, FormatEnableEntry(id, version), method)
 	if err != nil {
 		return err
 	}

@@ -15,7 +15,7 @@ import (
 const mountEntryBase = "[workspace]\nmount_root = \"..\"\ndevcontainer = true\n\n" +
 	"[container]\nservice_name = \"demo\"\nusername = \"alice\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n"
 
-const mountEntryPluginTOML = "[metadata]\nname = \"px\"\ndescription = \"cell\"\nurl = \"https://example.com\"\ndefault = false\n\n" +
+const mountEntryPluginTOML = "[metadata]\nname = \"px\"\ndescription = \"cell\"\nurl = \"https://example.com\"\n\n" +
 	"[install]\nrequires_root = false\ndefault_method = \"installer\"\nvolumes = ['/home/${USERNAME}/.local/sub']\n\n" +
 	"[install.methods.installer]\ndescription = \"cell\"\n\n[version]\nversion_capable = false\n"
 
@@ -96,10 +96,10 @@ func TestMountPlaces_EntryPoints(t *testing.T) {
 
 func pinMountEntryEnglish(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		t.Setenv(k, "")
 	}
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 }
 
 // mountEntryCode returns the first field error's code, "" for a pass, or the

@@ -3,11 +3,15 @@ package initcli
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 )
 
 // The interactive `cocoon init` E2E forces huh's accessible (line-based)
@@ -21,10 +25,39 @@ import (
 // pre-filled by a flag instead.
 
 // setTermDumb forces huh.NewForm down its accessible path so the prompts
-// read stdin line-by-line instead of opening a tty.
+// read stdin line-by-line instead of opening a tty. It stands in for the
+// terminal the accessible prompts need on stdin, which the scripted pipe is not.
 func setTermDumb(t *testing.T) {
 	t.Helper()
 	t.Setenv("TERM", "dumb")
+	orig := ensurePromptable
+	ensurePromptable = func(string) error { return nil }
+	t.Cleanup(func() { ensurePromptable = orig })
+}
+
+// TestRunInit_NoTerminalStops pins that cocoon init without --yes and without
+// a terminal stops before its first prompt with a usage error naming the
+// flags to pass, and writes no cocoon.toml.
+func TestRunInit_NoTerminalStops(t *testing.T) {
+	pinEnglish(t)
+	work := t.TempDir()
+	t.Chdir(work)
+	orig := ensurePromptable
+	ensurePromptable = func(key string) error { return clihelpers.UsageErr(key) }
+	t.Cleanup(func() { ensurePromptable = orig })
+
+	cmd := NewCommand(io.Discard, io.Discard)
+	cmd.SetArgs([]string{"--service-name", "app"})
+	err := cmd.Execute()
+	if !errors.Is(err, clihelpers.ErrUsage) {
+		t.Fatalf("cocoon init err = %v, want ErrUsage", err)
+	}
+	if !strings.Contains(err.Error(), "Run cocoon init with --yes, --service-name and --username") {
+		t.Errorf("error should name the flags to pass: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(work, "cocoon.toml")); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("cocoon.toml should not be written: stat err = %v", statErr)
+	}
 }
 
 // withScriptedStdin points os.Stdin at a pipe preloaded with script and
@@ -101,7 +134,7 @@ var baseInteractiveArgs = []string{
 	"--service-name", "e2eapp", "--username", "dev",
 	"--image", "ubuntu", "--shell", "bash", "--mount-root", ".",
 	"--dir", "workspace",
-	"--no-devcontainer", "--no-certificates", "--sudo", "nopasswd",
+	"--devcontainer=false", "--certificates=false", "--sudo", "nopasswd",
 	"--ports", "3000", "--apt-categories", "text-editors",
 	"--alias-bundles", "git", "--plugins", "go",
 }
@@ -238,6 +271,62 @@ func TestRunInit_InteractiveSelectOrInput(t *testing.T) {
 			for _, want := range tc.wantStdout {
 				if !strings.Contains(out, want) {
 					t.Errorf("accessible prompts missing %q\n--- prompts ---\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+// TestRunInit_InteractiveTypedTogglesSkipPrompts pins the prompt path without
+// --yes: a typed --devcontainer / --certificates / --image-path-fix, false
+// included, is written as typed and its confirm prompt is not asked.
+func TestRunInit_InteractiveTypedTogglesSkipPrompts(t *testing.T) {
+	for _, suffix := range []string{"", "=true", "=false"} {
+		t.Run("toggles"+suffix, func(t *testing.T) {
+			pinEnglish(t)
+			setTermDumb(t)
+			work := t.TempDir()
+			t.Chdir(work)
+			// "1" keeps the go plugin on LATEST; it is the only prompt left.
+			withScriptedStdin(t, "1\n")
+			readStdout := captureStdout(t)
+
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs([]string{
+				"--service-name", "e2eapp", "--username", "dev",
+				"--image", "node", "--image-version", "22-bookworm-slim",
+				"--shell", "bash", "--mount-root", ".", "--dir", "workspace",
+				"--sudo", "nopasswd", "--ports", "3000", "--apt-categories", "text-editors",
+				"--alias-bundles", "git", "--plugins", "go",
+				"--devcontainer" + suffix, "--certificates" + suffix, "--image-path-fix" + suffix,
+			})
+			err := cmd.Execute()
+			out := readStdout()
+			if err != nil {
+				t.Fatalf("cocoon init (interactive): %v\n--- prompts ---\n%s", err, out)
+			}
+			for _, prompt := range []string{
+				"Generate .devcontainer/devcontainer.json",
+				"Bake user TLS certificates",
+				"Auto-configure user-local install prefix",
+			} {
+				if strings.Contains(out, prompt) {
+					t.Errorf("typed flag should skip the prompt %q\n--- prompts ---\n%s", prompt, out)
+				}
+			}
+			body, readErr := os.ReadFile(filepath.Join(work, "cocoon.toml"))
+			if readErr != nil {
+				t.Fatalf("read cocoon.toml: %v", readErr)
+			}
+			on := suffix != "=false"
+			for needle, want := range map[string]bool{
+				"\ndevcontainer = true\n":           on,
+				"\ndevcontainer = false\n":          !on,
+				"\n[certificates]\nenable = true\n": on,
+				"source = \".cocoon/skel/npmrc\"":   on,
+			} {
+				if got := strings.Contains(string(body), needle); got != want {
+					t.Errorf("%q present = %v, want %v\n--- got ---\n%s", needle, got, want, body)
 				}
 			}
 		})

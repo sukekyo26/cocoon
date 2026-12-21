@@ -232,7 +232,7 @@ func validateComposePorts(a *Accumulator, ports []any) {
 		case map[string]any:
 			validateLongForm(a, v, idx)
 		case int, int64, float64:
-			a.AddCode("err_portfld_int_form_removed", nil, idx)
+			a.AddCode("err_portfld_is_number", nil, idx)
 		default:
 			a.AddCode("err_portfld_must_be_string_or_table", []any{raw}, idx)
 		}

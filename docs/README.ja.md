@@ -41,7 +41,7 @@ cocoon gen    # .devcontainer/ をフルで再生成
 | `devcontainer.json` | VS Code Reopen-in-Container 用 (出力しない選択も可) |
 | `docker-entrypoint.sh` | コンテナ起動毎にユーザーをホスト UID/GID へ再マッピングし、イメージ焼き込みバイナリを named volume へ復元 |
 | `manage.sh` | プロジェクト単位の Docker 起動 / ビルド / クリーン用ヘルパー（ホスト側で実行） |
-| `.env` | `COMPOSE_PROJECT_NAME`、`CONTAINER_SERVICE_NAME`、`USERNAME`、IMAGE / IMAGE_VERSION — ホスト非依存・コミット可 |
+| `.env` | `COMPOSE_PROJECT_NAME`、`CONTAINER_SERVICE_NAME`、`USERNAME` — ホスト非依存・コミット可 |
 
 同じ生成物で `docker compose up`（CLI 経由）と VS Code の "Reopen in Container" の両方が動きます。
 
@@ -126,7 +126,7 @@ cocoon はコンテナ内の `~/.cocoon/` に named Docker volume をマウン�
 
 ## 国際化対応
 
-プロンプト・エラーメッセージ・生成設定ファイルのインラインコメントが英語 / 日本語に切り替わります。ロケールは `WORKSPACE_LANG` → `LC_ALL` / `LC_MESSAGES` / `LANG` の順に検出され、`ja` で始まる値で日本語が選ばれます。
+プロンプト・エラーメッセージ・生成設定ファイルのインラインコメントが英語 / 日本語に切り替わります。ロケールは `COCOON_LANG` → `LC_ALL` / `LC_MESSAGES` / `LANG` の順に検出され、`ja` で始まる値で日本語が選ばれます。
 
 ## ドキュメント
 

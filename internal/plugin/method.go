@@ -18,27 +18,29 @@ var ErrNilPlugin = errors.New("plugin: nil plugin pointer")
 // duplicate-id wrapping.
 var ErrUnknownMethod = errors.New("unknown install method")
 
+// ErrDefaultMethodUndeclared is returned by ResolveMethod when the plugin's
+// default_method is not one of its [install.methods] (Methods empty,
+// default_method empty or undeclared). The loader refuses such a plugin, so
+// only a *Plugin built in code reaches it. The generator stops on it, naming
+// the plugin; the settings and checksum-warning callers skip the plugin.
+var ErrDefaultMethodUndeclared = errors.New("default_method is not declared in [install.methods]")
+
 // ResolveMethod selects which install.<name>.sh to use for the plugin
 // identified by id. methods is the config file's [plugins.methods]
-// map (may be nil or empty). The returned name is:
-//   - methods[id] when it names a declared method
-//   - p.Install.DefaultMethod when no workspace override is provided
-//   - "" when p has no [install.methods] entries at all — this is not a
-//     valid loaded-plugin state (the loader's validateMethodScripts
-//     rejects empty Methods), so callers should treat "" as a
-//     pre-validation / test-data shape rather than a "legacy install.sh"
-//     runtime path. The branch is kept so unit tests can build *Plugin
-//     literals without filling in Methods.
+// map (may be nil or empty). It returns a method p declares, or an error:
+// methods[id] when set, else p.Install.DefaultMethod.
 //
-// Returns ErrNilPlugin when p is nil and ErrUnknownMethod when
-// methods[id] points at an undeclared method. Callers can distinguish
+// Returns ErrNilPlugin when p is nil, ErrDefaultMethodUndeclared when p's
+// default_method is not declared (checked first, so a plugin without
+// methods fails the same with or without an override), and ErrUnknownMethod
+// when methods[id] points at an undeclared method. Callers can distinguish
 // the failure class via errors.Is.
 func ResolveMethod(p *Plugin, id string, methods map[string]string) (string, error) {
 	if p == nil {
 		return "", fmt.Errorf("%w: id %q", ErrNilPlugin, id)
 	}
-	if len(p.Install.Methods) == 0 {
-		return "", nil
+	if _, ok := p.Install.Methods[p.Install.DefaultMethod]; !ok {
+		return "", fmt.Errorf("%w: %q", ErrDefaultMethodUndeclared, p.Install.DefaultMethod)
 	}
 	if chosen := methods[id]; chosen != "" {
 		if _, ok := p.Install.Methods[chosen]; !ok {
@@ -53,9 +55,8 @@ func ResolveMethod(p *Plugin, id string, methods map[string]string) (string, err
 // category consumes the $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair. Only binary
 // and archive download a discrete asset and run sha256sum -c; installer (pipes
 // an upstream installer script) and apt (apt-get) verify by other means and
-// ignore the variables. An empty method (legacy single-install.sh plugin) or
-// any custom category is treated as checksum-capable to preserve existing
-// behavior.
+// ignore the variables. Any other (custom) category is treated as
+// checksum-capable.
 func MethodVerifiesByChecksum(method string) bool {
 	switch method {
 	case "installer", "apt":

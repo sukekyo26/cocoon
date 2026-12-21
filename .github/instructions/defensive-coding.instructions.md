@@ -36,7 +36,7 @@ PR レビューで繰り返し指摘される 7 パターン (silent failure / �
 
 ## 5. User input は untrusted
 
-- 第三者 plugin (`<project>/.cocoon/plugins/`, `~/.cocoon/plugins/`) の install.sh / plugin.toml / shell rc / 環境変数値は完全に user input。
+- 第三者 plugin (`<project>/.cocoon/plugins/`, `~/.cocoon/plugins/`) の `install.<method>.sh` / `install_user.sh` / plugin.toml / shell rc / 環境変数値は完全に user input。
 - heredoc terminator / sentinel-line / トークン等の固定 delimiter は **入力 scan で衝突を検出して fail-fast**。動的に unique 化するより検出のほうが reproducibility が高い。
 - ファイル名 / プラグイン id / TOML key を path に組み込む場合は `..`、`/`、`:`、改行を reject。
 

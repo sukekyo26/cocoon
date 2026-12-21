@@ -36,7 +36,6 @@ type scaffoldOpts struct {
 	name            string
 	description     string
 	url             string
-	defaultEnabled  bool
 	requiresRoot    bool
 	versionCapable  bool
 	template        templateKind
@@ -44,12 +43,11 @@ type scaffoldOpts struct {
 	nonInteractive  bool
 	force           bool
 
-	// set* lets the form distinguish "user passed --default=false" from
-	// "user did not pass --default".
+	// set* lets the form distinguish "user passed --requires-root=false" from
+	// "user did not pass --requires-root".
 	setName            bool
 	setDescription     bool
 	setURL             bool
-	setDefaultEnabled  bool
 	setRequiresRoot    bool
 	setVersionCapable  bool
 	setTemplate        bool
@@ -117,15 +115,21 @@ func (huhPrompter) Run(groups []*huh.Group) error {
 	if len(groups) == 0 {
 		return nil
 	}
+	if err := ensurePromptable("err_plugin_scaffold_no_tty"); err != nil {
+		return err
+	}
 	form := clihelpers.FitToTerminal(huh.NewForm(groups...))
 	if err := form.Run(); err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
 			return clihelpers.CanceledErr()
 		}
-		return fmt.Errorf("plugin scaffold: prompt: %w", err)
+		return clihelpers.FailureWrap(err, "err_plugin_scaffold_prompt")
 	}
 	return nil
 }
+
+// ensurePromptable is a var so tests can stand in for a terminal.
+var ensurePromptable = clihelpers.EnsurePromptable
 
 // promptMissing fills in any field the user omitted via flags by running an
 // interactive huh form. Fields the user already passed via flags are skipped.
@@ -155,13 +159,6 @@ func promptMissing(opts *scaffoldOpts, cat *i18n.Catalog, p prompter) error {
 				Title(cat.Msg("plugin_scaffold_prompt_url")).
 				Value(&opts.url).
 				Validate(validateURLInput),
-		))
-	}
-	if !opts.setDefaultEnabled {
-		groups = append(groups, huh.NewGroup(
-			huh.NewConfirm().
-				Title(cat.Msg("plugin_scaffold_prompt_default")).
-				Value(&opts.defaultEnabled),
 		))
 	}
 	if !opts.setRequiresRoot {
@@ -313,7 +310,6 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 		Name:           opts.name,
 		Description:    opts.description,
 		URL:            opts.url,
-		Default:        opts.defaultEnabled,
 		RequiresRoot:   opts.requiresRoot,
 		VersionCapable: opts.versionCapable,
 		Template:       opts.template,

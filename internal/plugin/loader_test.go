@@ -19,7 +19,6 @@ func TestLoad_Sample(t *testing.T) {
 	p, err := plugin.Load(filepath.Join("testdata", "plugin_sample.toml"))
 	require.NoError(t, err)
 	require.Equal(t, "Sample", p.Metadata.Name)
-	require.False(t, p.Metadata.Default)
 	require.True(t, p.Install.RequiresRoot)
 	require.Equal(t, []string{"/home/${USERNAME}/.sample"}, p.Install.Volumes)
 	require.Equal(t, map[string]string{"SAMPLE_HOME": "/home/${USERNAME}/.sample"}, p.Install.Env)
@@ -77,32 +76,33 @@ func writeSamplePlugin(t *testing.T, dir, id string) {
 	require.NoError(t, os.WriteFile(filepath.Join(pluginDir, "install.installer.sh"), scriptBody, 0o600))
 }
 
-// TestLoad_BrokenLegacyInstallShIsAbsent pins that a legacy install.sh that is
-// a broken symbolic link reads as absent, as it cannot run: the plugin loads
-// from its plugin.toml path and from a layer.
-func TestLoad_BrokenLegacyInstallShIsAbsent(t *testing.T) {
+// TestLoad_InstallShIsNotRead pins that an install.sh beside plugin.toml is
+// not a plugin file: whatever it is, the plugin loads from its plugin.toml path
+// and from a layer, and install.sh is not among its scripts.
+func TestLoad_InstallShIsNotRead(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	writeSamplePlugin(t, dir, "sample")
-	require.NoError(t, os.Symlink("gone", filepath.Join(dir, "sample", "install.sh")))
-	_, err := plugin.Load(filepath.Join(dir, "sample", "plugin.toml"))
-	require.NoError(t, err)
-	layered := newLayered(t, makeEmbedded(), "", dir)
-	_, err = plugin.LoadEnabledFromFS(layered, []string{"sample"}, "/work/cocoon.toml", "")
-	require.NoError(t, err)
-}
-
-// TestLoad_LegacyInstallShLoopSaysNoRerunInside pins that the sentence about a
-// legacy install.sh the loader cannot stat, which sits inside the message's
-// parentheses, does not tell to run the command again.
-func TestLoad_LegacyInstallShLoopSaysNoRerunInside(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	writeSamplePlugin(t, dir, "sample")
-	require.NoError(t, os.Symlink("install.sh", filepath.Join(dir, "sample", "install.sh")))
-	_, err := plugin.Load(filepath.Join(dir, "sample", "plugin.toml"))
-	require.ErrorContains(t, err, "leads back to itself (a loop)")
-	require.NotContains(t, err.Error(), "Then run the command again.")
+	shapes := map[string]func(t *testing.T, p string){
+		"file": func(t *testing.T, p string) {
+			t.Helper()
+			require.NoError(t, os.WriteFile(p, []byte("#!/bin/sh\n"), 0o600))
+		},
+		"broken link": func(t *testing.T, p string) { t.Helper(); require.NoError(t, os.Symlink("gone", p)) },
+		"loop":        func(t *testing.T, p string) { t.Helper(); require.NoError(t, os.Symlink("install.sh", p)) },
+		"directory":   func(t *testing.T, p string) { t.Helper(); require.NoError(t, os.Mkdir(p, 0o755)) },
+	}
+	for name, mk := range shapes {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeSamplePlugin(t, dir, "sample")
+			mk(t, filepath.Join(dir, "sample", "install.sh"))
+			_, err := plugin.Load(filepath.Join(dir, "sample", "plugin.toml"))
+			require.NoError(t, err)
+			layered := newLayered(t, makeEmbedded(), "", dir)
+			_, err = plugin.LoadEnabledFromFS(layered, []string{"sample"}, "/work/cocoon.toml", "")
+			require.NoError(t, err)
+		})
+	}
 }
 
 // TestLoadEnabledFromFS_MissingPluginsAreOneConfigError pins that every enabled
@@ -170,7 +170,6 @@ const methodTOMLBody = `
 name = "x"
 description = "y"
 url = "https://example.com/x"
-default = false
 
 [install]
 default_method = "official"
@@ -216,24 +215,6 @@ func TestLoad_MethodScriptsPresent(t *testing.T) {
 	require.Contains(t, p.Install.Methods, "binary")
 }
 
-// TestLoad_InstallShAlwaysRejected pins the new invariant: a literal
-// install.sh is never accepted, regardless of whether [install.methods]
-// is declared. The error message points the author at the rename +
-// plugin.toml edit so they can migrate without reading the docs.
-func TestLoad_InstallShAlwaysRejected(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	tomlPath := filepath.Join(dir, "plugin.toml")
-	require.NoError(t, os.WriteFile(tomlPath, []byte(methodTOMLBody), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "install.official.sh"), []byte("#!/bin/sh\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "install.binary.sh"), []byte("#!/bin/sh\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "install.sh"), []byte("#!/bin/sh\n"), 0o600))
-	_, err := plugin.Load(tomlPath)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "install.sh is no longer supported")
-	require.Contains(t, err.Error(), "install.<category>.sh")
-}
-
 // TestLoad_RequiresInstallMethods pins the new mandatory invariant:
 // every plugin.toml must declare at least one [install.methods.<name>]
 // entry. Single-method plugins still need one entry; the legacy
@@ -247,7 +228,6 @@ func TestLoad_RequiresInstallMethods(t *testing.T) {
 name = "x"
 description = "y"
 url = "https://example.com/x"
-default = false
 
 [install]
 requires_root = false
@@ -260,4 +240,77 @@ version_capable = false
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "[install.methods] must declare at least one entry")
 	require.Contains(t, err.Error(), "binary / installer / apt / archive")
+}
+
+// TestLoad_InstallShDoesNotStandInForAScript pins that an install.sh does not make
+// up for what a plugin lacks, and adds no error of its own: a plugin without
+// [install.methods], or without the script of a declared method, stops with
+// that one error.
+func TestLoad_InstallShDoesNotStandInForAScript(t *testing.T) {
+	t.Parallel()
+	noMethods := strings.Replace(methodTOMLBody, `default_method = "official"
+
+[install.methods.official]
+description = "Official installer"
+
+[install.methods.binary]
+description = "Direct binary"
+`, "", 1)
+	cases := []struct {
+		name, body string
+		scripts    []string
+		code       string
+	}{
+		{name: "no methods", body: noMethods, code: "err_pval_methods_required"},
+		{name: "method script missing", body: methodTOMLBody, scripts: []string{"install.official.sh"}, code: "err_pval_method_sh_missing"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			tomlPath := filepath.Join(dir, "plugin.toml")
+			require.NoError(t, os.WriteFile(tomlPath, []byte(tc.body), 0o600))
+			for _, s := range append(tc.scripts, "install.sh") {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, s), []byte("#!/bin/sh\n"), 0o600))
+			}
+			_, err := plugin.Load(tomlPath)
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, tc.code, ve.Errors[0].Code)
+		})
+	}
+}
+
+// TestLoad_DroppedFieldsAreUnknownKeys pins that [metadata] default and
+// conflicts and [install] build_args stop the load as any unknown key does.
+func TestLoad_DroppedFieldsAreUnknownKeys(t *testing.T) {
+	t.Parallel()
+	const metadata = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n"
+	const install = "[install]\nrequires_root = false\ndefault_method = \"binary\"\n"
+	const rest = "[install.methods.binary]\ndescription = \"x\"\n[version]\nversion_capable = false\n"
+	cases := []struct {
+		name string
+		body string
+		key  string
+	}{
+		{"metadata_default", metadata + "default = true\n" + install + rest, "default"},
+		{"metadata_conflicts", metadata + "conflicts = [\"other\"]\n" + install + rest, "conflicts"},
+		{"install_build_args", metadata + install + "build_args = [\"MY_VAL\"]\n" + rest, "build_args"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			tomlPath := filepath.Join(dir, "plugin.toml")
+			require.NoError(t, os.WriteFile(tomlPath, []byte(tc.body), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "install.binary.sh"), []byte("#!/bin/sh\n"), 0o600))
+			_, err := plugin.Load(tomlPath)
+			var ve *config.ValidationError
+			require.ErrorAs(t, err, &ve)
+			require.Len(t, ve.Errors, 1, "errors: %v", ve.Errors)
+			require.Equal(t, "err_toml_unknown_fields", ve.Errors[0].Code)
+			require.Contains(t, err.Error(), tc.key)
+		})
+	}
 }

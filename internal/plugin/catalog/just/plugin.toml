@@ -2,7 +2,6 @@
 name = "just"
 description = "Modern command runner (an alternative to make)"
 url = "https://github.com/casey/just"
-default = false
 
 [install]
 requires_root = true

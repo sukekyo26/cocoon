@@ -8,20 +8,20 @@ import (
 	"github.com/sukekyo26/cocoon/internal/fsx"
 )
 
-// ResolveWorkspace returns the config file of gen, gen workspace and lock:
-// the --workspace value (flag) as an absolute path, else the one Discover
-// finds from cwd. A --workspace value that is not a config file your user can
+// ResolveConfig returns the config file of gen, gen workspace and lock:
+// the --config value (flag) as an absolute path, else the one Discover
+// finds from cwd. A --config value that is not a config file your user can
 // read is a usage error naming the path.
-func ResolveWorkspace(flag string) (string, error) {
+func ResolveConfig(flag string) (string, error) {
 	if flag != "" {
 		abs, err := filepath.Abs(flag)
 		if err != nil {
-			return "", clihelpers.UsageWrap(err, "err_resolve_workspace")
+			return "", clihelpers.FailureWrap(err, "err_resolve_config")
 		}
 		err = fsx.Check(abs, fsx.Target{Want: fsx.WantFile, There: fsx.ThereRead, Missing: fsx.MissingFail})
 		if err != nil {
 			d := fsx.Description{Role: fsx.RoleConfig, Entry: false, Command: "", NoRerun: false}
-			return "", clihelpers.UsageWrap(fsx.WithFlag(fsx.Describe(err, d), "--workspace", abs), "")
+			return "", clihelpers.UsageWrap(fsx.WithFlag(fsx.Describe(err, d), "--config", abs), "")
 		}
 		return abs, nil
 	}

@@ -78,12 +78,12 @@ func TestGenerate_Snapshot(t *testing.T) {
 	}{
 		{
 			name:        "parent_mount",
-			fixture:     "snapshot.workspace.toml",
+			fixture:     "snapshot.cocoon.toml",
 			expectation: "snapshot.expected",
 		},
 		{
 			name:        "cwd_mount",
-			fixture:     "snapshot-cwd.workspace.toml",
+			fixture:     "snapshot-cwd.cocoon.toml",
 			expectation: "snapshot-cwd.expected",
 		},
 	}
@@ -103,10 +103,6 @@ func TestGenerate_Snapshot(t *testing.T) {
 			if err != nil {
 				t.Fatalf("load plugins: %v", err)
 			}
-			if cerr := plugin.CheckConflicts(plugins); cerr != nil {
-				t.Fatalf("plugin conflicts: %v", cerr)
-			}
-
 			ctx := &generate.WorkspaceContext{
 				WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warns,
 			}
@@ -239,7 +235,7 @@ func TestGenerate_CertificatesDisabled_NoAdditionalContexts(t *testing.T) {
 
 	repoRoot := repoRoot(t)
 	pluginsDir := filepath.Join(repoRoot, "internal", "plugin", "catalog")
-	wsPath := filepath.Join(repoRoot, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(repoRoot, "tests", "fixtures", "snapshot.cocoon.toml")
 
 	ws, err := config.LoadWorkspace(wsPath)
 	if err != nil {
@@ -252,10 +248,6 @@ func TestGenerate_CertificatesDisabled_NoAdditionalContexts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load plugins: %v", err)
 	}
-	if cerr := plugin.CheckConflicts(plugins); cerr != nil {
-		t.Fatalf("plugin conflicts: %v", cerr)
-	}
-
 	ctx := &generate.WorkspaceContext{
 		WS: ws, PluginsFS: os.DirFS(pluginsDir), Plugins: plugins, Warnings: warns,
 	}

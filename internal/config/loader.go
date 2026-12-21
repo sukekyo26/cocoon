@@ -59,89 +59,80 @@ func materializePlugins(path string, ws *Workspace) error {
 }
 
 // materializeEnable splits each [plugins].enable entry into an id and an
-// optional version constraint. Order is preserved (it is the deterministic
-// install order). A bare "<id>" enables the plugin unpinned (no Versions
-// entry → "latest" at lock/build time); "<id>=<version>" / "<id>=latest"
-// seed Versions[id].Spec/Pin. Bad ids and constraints accumulate on a.
+// optional exact pin. Order is preserved (it is the deterministic install
+// order). A bare "<id>" enables the plugin unpinned (no Versions entry →
+// "latest" at lock/build time); "<id>=<version>" seeds Versions[id].Spec/Pin.
+// Rejected entries accumulate on a.
 func materializeEnable(a *Accumulator, raw []string) ([]string, map[string]PluginVersionOverride) {
 	ids := make([]string, 0, len(raw))
 	versions := make(map[string]PluginVersionOverride, len(raw))
 	for i, entry := range raw {
-		id, spec, hasSpec := splitEnableEntry(entry)
-		if !rxPluginID.MatchString(id) {
-			code, args := enableIDError(entry, id, spec)
+		id, ov, code, args := parseEnableEntry(entry)
+		if code != "" {
 			a.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
 			continue
 		}
 		ids = append(ids, id)
-		if !hasSpec {
-			continue
+		if ov.Spec != "" {
+			versions[id] = ov
 		}
-		ov, err := parseEnableSpec(spec)
-		if err != nil {
-			code, args := enableSpecError(spec, err)
-			a.AddCode(code, args, "plugins", "enable", strconv.Itoa(i))
-			continue
-		}
-		versions[id] = ov
 	}
 	return ids, versions
 }
 
-// splitEnableEntry parses one enable-array element. The id is everything
-// before the first "="; the remainder (if any) is the version constraint.
-func splitEnableEntry(entry string) (id, spec string, hasSpec bool) {
-	e := strings.TrimSpace(entry)
-	if i := strings.IndexByte(e, '='); i >= 0 {
-		return strings.TrimSpace(e[:i]), strings.TrimSpace(e[i+1:]), true
-	}
-	return e, "", false
-}
+// rangeOperatorChars are the characters a version range starts with. One of
+// them before the "=" ("go>=1.2") is a range, not a bad id.
+const rangeOperatorChars = "<>^~!"
 
-// parseEnableSpec validates the constraint suffix of an enable entry. The
-// array spells the version bare ("node=24.16.0"); "latest"/"*" stay floating
-// and an explicit "=" prefix is tolerated. Validation is delegated to
-// ParseVersionSpec (which classifies ranges / bad charset), so a bare
-// version is normalised to the "=<version>" exact-pin form first.
-func parseEnableSpec(raw string) (PluginVersionOverride, error) {
-	t := strings.TrimSpace(raw)
+// parseEnableEntry reads one [plugins].enable element: "<id>" or
+// "<id>=<version>", with no space anywhere. It returns the id and, for a
+// pinned element, the exact-pin override; a rejected element returns a
+// localizable code and its args instead. The messages never rebuild the
+// element into a suggestion: the only concrete form they name is "<id>" of an
+// id that passed the check, which always reads back.
+func parseEnableEntry(entry string) (string, PluginVersionOverride, string, []any) {
+	var none PluginVersionOverride
+	if strings.IndexFunc(entry, unicode.IsSpace) >= 0 {
+		return "", none, "err_field_enable_space", []any{entry}
+	}
+	id, version, pinned := strings.Cut(entry, "=")
+	if i := strings.IndexAny(id, rangeOperatorChars); i >= 0 {
+		if i > 0 && rxPluginID.MatchString(id[:i]) {
+			return "", none, "err_field_enable_spec_range", []any{entry, id[:i]}
+		}
+		id = id[:i]
+	}
 	switch {
-	case t == "":
-		return PluginVersionOverride{}, ErrVersionSpecEmpty
-	case t == VersionSpecLatest || t == "*" || hasRangeOperator(t) || strings.HasPrefix(t, "="):
-		return ParseVersionSpec(t)
-	default:
-		return ParseVersionSpec("=" + t)
+	case id == "":
+		return "", none, "err_field_enable_no_id", []any{entry}
+	case !rxPluginID.MatchString(id):
+		return "", none, "err_field_enable_id_charset", []any{rxPluginID.String()}
+	case !pinned:
+		return id, none, "", nil
 	}
+	ov, err := ParseVersion(version)
+	if err != nil {
+		code, args := enableVersionCode(err, entry, id)
+		return "", none, code, args
+	}
+	return id, ov, "", nil
 }
 
-// enableSpecError maps a parseEnableSpec failure to a localizable key; each
-// variant augments the version-constraint problem with the supported forms so
-// the config file author sees the fix inline.
-func enableSpecError(spec string, err error) (string, []any) {
+// enableVersionCode maps a ParseVersion failure to its localizable key and
+// that key's values.
+func enableVersionCode(err error, entry, id string) (string, []any) {
 	switch {
 	case errors.Is(err, ErrVersionSpecEmpty):
-		return "err_field_enable_spec_empty", nil
+		return "err_field_enable_spec_empty", []any{entry, id}
+	case errors.Is(err, ErrVersionSpecLatest):
+		return "err_field_enable_spec_latest", []any{entry, id}
+	case errors.Is(err, ErrVersionSpecEquals):
+		return "err_field_enable_spec_equals", []any{entry, id}
 	case errors.Is(err, ErrVersionSpecRange):
-		return "err_field_enable_spec_range", []any{spec}
-	case errors.Is(err, ErrVersionSpecCharset):
-		return "err_field_enable_spec_charset", []any{spec}
+		return "err_field_enable_spec_range", []any{entry, id}
 	default:
-		return "err_field_enable_spec_other", []any{err.Error()}
+		return "err_field_enable_spec_charset", []any{entry, id}
 	}
-}
-
-// enableIDError explains why an enable entry's id was rejected. An empty id
-// (e.g. "=1.2.3" or a stray "=") names no plugin, so it points at the
-// "<id>=..." form; a non-empty id simply violates the id charset.
-func enableIDError(entry, id, spec string) (string, []any) {
-	if id != "" {
-		return "err_field_enable_id_charset", []any{rxPluginID.String()}
-	}
-	if spec != "" {
-		return "err_field_enable_no_id_spec", []any{entry, "<id>=" + spec}
-	}
-	return "err_field_enable_no_id", []any{entry, "<id>=<version>", "<id>"}
 }
 
 // materializeOptions folds each [plugins.options].<id> inline table into the
@@ -150,10 +141,8 @@ func enableIDError(entry, id, spec string) (string, []any) {
 // that each value must pass before reaching the Dockerfile RUN-prefix
 // `<ENV>="..."` pair) and an optional manual checksum_amd64 / checksum_arm64
 // into the override's checksum fields (validated as 64 lowercase hex chars;
-// plugin.CheckSettings gates whether the plugin may carry one). The
-// main version belongs in the enable array, so a "version" key here is a
-// migration error and "pin" is rejected. Ids and keys are iterated in sorted
-// order for deterministic error sequencing.
+// plugin.CheckSettings gates whether the plugin may carry one). Ids and keys
+// are iterated in sorted order for deterministic error sequencing.
 func materializeOptions(a *Accumulator, raw map[string]any, versions map[string]PluginVersionOverride) {
 	for _, id := range slices.Sorted(maps.Keys(raw)) {
 		tbl, ok := raw[id].(map[string]any)
@@ -167,17 +156,12 @@ func materializeOptions(a *Accumulator, raw map[string]any, versions map[string]
 	}
 }
 
-// materializeOptionEntry routes one [plugins.options].<id> table's keys: the
-// version / pin keys are migration errors, checksum_amd64 / checksum_arm64 feed
-// the override's checksum fields, and every other key is an extra-version knob.
+// materializeOptionEntry routes one [plugins.options].<id> table's keys:
+// checksum_amd64 / checksum_arm64 feed the override's checksum fields, and
+// every other key is an extra-version knob.
 func materializeOptionEntry(a *Accumulator, id string, tbl map[string]any, ov *PluginVersionOverride) {
 	for _, k := range slices.Sorted(maps.Keys(tbl)) {
 		switch k {
-		case "version":
-			code, args := optionsVersionKeyError(id, tbl[k])
-			a.AddCode(code, args, "plugins", "options", id, k)
-		case "pin":
-			a.AddCode("err_field_options_pin_key", []any{id}, "plugins", "options", id, k)
 		case "checksum_amd64":
 			setOptionChecksum(a, id, k, tbl[k], &ov.ChecksumAmd64)
 		case "checksum_arm64":
@@ -242,16 +226,6 @@ func optionScalar(a *Accumulator, id, k string, v any) (value string, isArray, o
 	}
 }
 
-// optionsVersionKeyError points the author at the enable array, echoing
-// the actual version value (no guessed default).
-func optionsVersionKeyError(id string, raw any) (string, []any) {
-	ver := "<version>"
-	if v, ok := raw.(string); ok && v != "" {
-		ver = strings.TrimPrefix(v, "=")
-	}
-	return "err_field_options_version_key", []any{id, id + "=" + ver}
-}
-
 // setOptionChecksum validates a manual [plugins.options] checksum value (64
 // lowercase hex chars) and stores it on the override. Whether the plugin reads
 // a checksum at all is checked later, with its manifest.
@@ -291,17 +265,7 @@ func StrictUnmarshal(path string, data []byte, v any) error {
 func toValidationError(path string, err error) error {
 	var strict *toml.StrictMissingError
 	if errors.As(err, &strict) {
-		// v8.0.0 removed top-level [shell] in favour of [container.shell], and
-		// [plugins.versions] was folded into the enable array + [plugins.options]:
-		// name the migration instead of the generic "unknown fields".
-		switch {
-		case mentionsLegacyPluginVersions(strict):
-			return decodeError(path, "err_toml_legacy_plugin_versions")
-		case mentionsLegacyShell(strict):
-			return decodeError(path, "err_toml_legacy_shell")
-		default:
-			return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
-		}
+		return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
 	}
 	var decErr *toml.DecodeError
 	if errors.As(err, &decErr) {
@@ -318,30 +282,4 @@ func decodeError(path, code string, args ...any) *ValidationError {
 		Path:   path,
 		Errors: []FieldError{{Loc: nil, Code: code, Args: args}},
 	}
-}
-
-// mentionsLegacyShell reports whether strict references the removed top-level
-// [shell] table. Pelletier's StrictMissingError exposes a per-entry Key()
-// returning the dotted-key segments; the legacy section anchors on the first
-// segment "shell" with no parent.
-func mentionsLegacyShell(strict *toml.StrictMissingError) bool {
-	for _, e := range strict.Errors {
-		key := e.Key()
-		if len(key) > 0 && key[0] == "shell" {
-			return true
-		}
-	}
-	return false
-}
-
-// mentionsLegacyPluginVersions reports whether strict references the removed
-// [plugins.versions] table (now split into the enable array + [plugins.options]).
-func mentionsLegacyPluginVersions(strict *toml.StrictMissingError) bool {
-	for _, e := range strict.Errors {
-		key := e.Key()
-		if len(key) >= 2 && key[0] == "plugins" && key[1] == "versions" {
-			return true
-		}
-	}
-	return false
 }

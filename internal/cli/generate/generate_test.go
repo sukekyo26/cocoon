@@ -30,7 +30,7 @@ func runPipeline(t *testing.T, wsPath, pluginsDir, outDir string) error {
 }
 
 // TestRun_Variants exercises `cocoon gen` end-to-end with a handful of
-// workspace.toml shapes and asserts substrings on the generated files.
+// cocoon.toml shapes and asserts substrings on the generated files.
 func TestRun_Variants(t *testing.T) {
 	t.Parallel()
 
@@ -45,7 +45,7 @@ func TestRun_Variants(t *testing.T) {
 
 	type tc struct {
 		name               string
-		workspace          string   // workspace.toml body
+		workspace          string   // cocoon.toml body
 		extras             []seed   // extra files to drop into outDir before run
 		useEmptyPluginsDir bool     // when true, create a fresh empty plugins/ under tempdir; certs probe uses dir(pluginsDir)
 		assert             []expect // post-run substring assertions
@@ -97,8 +97,7 @@ packages = []
 				{path: ".devcontainer/docker-compose.yml", mustContain: []string{"svc-all"}, mustNotContain: []string{"{{"}},
 				{path: ".devcontainer/.env", mustContain: []string{
 					"CONTAINER_SERVICE_NAME=svc-all", "USERNAME=alice",
-					"IMAGE=ubuntu", "IMAGE_VERSION=24.04",
-				}, mustNotContain: []string{"UID=", "GID=", "DOCKER_GID="}},
+				}, mustNotContain: []string{"UID=", "GID=", "DOCKER_GID=", "IMAGE="}},
 				{path: ".devcontainer/docker-entrypoint.sh", mustContain: []string{
 					"#!/bin/bash", "$HOME\"/.image-sync/stamps/", "setpriv",
 				}},
@@ -288,9 +287,9 @@ packages = []
 					t.Fatalf("mkdir plugins: %v", err)
 				}
 			}
-			wsPath := filepath.Join(work, "workspace.toml")
+			wsPath := filepath.Join(work, "cocoon.toml")
 			if err := os.WriteFile(wsPath, []byte(c.workspace), 0o600); err != nil {
-				t.Fatalf("write workspace.toml: %v", err)
+				t.Fatalf("write cocoon.toml: %v", err)
 			}
 			for _, s := range c.extras {
 				abs := filepath.Join(work, s.Rel)
@@ -327,69 +326,10 @@ packages = []
 	}
 }
 
-// TestRun_PluginConflictPropagatesAsFailure exercises the conflict branch in
-// loadContext: plugin "a" declares "b" in metadata.conflicts.
-func TestRun_PluginConflictPropagatesAsFailure(t *testing.T) {
-	t.Parallel()
-	work := t.TempDir()
-
-	pluginsDir := filepath.Join(work, "plugins")
-	tomlBody := func(id, conflictsLine string) string {
-		return `
-[metadata]
-name = "` + id + `"
-description = "demo (https://example.com)"
-default = false
-` + conflictsLine + `
-
-[install]
-requires_root = false
-
-[version]
-version_capable = false
-`
-	}
-	for _, p := range []struct {
-		id, conflicts string
-	}{
-		{"a", `conflicts = ["b"]`},
-		{"b", ""},
-	} {
-		dir := filepath.Join(pluginsDir, p.id)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(tomlBody(p.id, p.conflicts)), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "install.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil { //nolint:gosec // an executable fixture under t.TempDir
-			t.Fatal(err)
-		}
-	}
-
-	wsPath := filepath.Join(work, "workspace.toml")
-	body := `[container]
-service_name = "dev"
-username = "dev"
-image = "ubuntu"
-image_version = "24.04"
-
-[plugins]
-enable = ["a", "b"]
-`
-	if err := os.WriteFile(wsPath, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := runPipeline(t, wsPath, pluginsDir, work); err == nil {
-		t.Fatal("expected conflict error, got nil")
-	}
-}
-
 func TestRun_MissingPluginsDir(t *testing.T) {
 	t.Parallel()
 	work := t.TempDir()
-	wsPath := filepath.Join(work, "workspace.toml")
+	wsPath := filepath.Join(work, "cocoon.toml")
 	body := `[container]
 service_name = "dev"
 username = "dev"
@@ -410,7 +350,7 @@ enable = []
 }
 
 // TestRun_BadTOMLFailsBeforeWriting verifies the generator surfaces an
-// error and does not produce any output file when workspace.toml is invalid.
+// error and does not produce any output file when cocoon.toml is invalid.
 // Atomic placement (staging dir + rename) is the wrapper's responsibility,
 // covered by tests/integration/test_wrappers.sh.
 func TestRun_BadTOMLFailsBeforeWriting(t *testing.T) {
@@ -420,7 +360,7 @@ func TestRun_BadTOMLFailsBeforeWriting(t *testing.T) {
 	pluginsDir := filepath.Join(repoRoot, "internal", "plugin", "catalog")
 
 	work := t.TempDir()
-	wsPath := filepath.Join(work, "workspace.toml")
+	wsPath := filepath.Join(work, "cocoon.toml")
 	// Missing required [container] section.
 	if err := os.WriteFile(wsPath, []byte("[plugins]\nenable = []\n"), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
@@ -452,7 +392,7 @@ func TestRun_SidecarValueTypeFailsBeforeWriting(t *testing.T) {
 		t.Run(line, func(t *testing.T) {
 			t.Parallel()
 			work := t.TempDir()
-			wsPath := filepath.Join(work, "workspace.toml")
+			wsPath := filepath.Join(work, "cocoon.toml")
 			body := tomlBase("svc-side", "alice", nil) + "\n[services.db]\nimage = \"redis:7\"\n" + line + "\n"
 			if err := os.WriteFile(wsPath, []byte(body), 0o600); err != nil {
 				t.Fatalf("write: %v", err)

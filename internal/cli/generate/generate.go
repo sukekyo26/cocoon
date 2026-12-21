@@ -32,7 +32,7 @@ type Artifact struct {
 }
 
 // LoadContext returns a WorkspaceContext ready for BuildArtifacts after
-// running plugin conflict checks. pluginsPathHint labels plugin.toml errors;
+// checking the plugin settings. pluginsPathHint labels plugin.toml errors;
 // pass "" when the source has no on-disk anchor. An enabled plugin no layer
 // resolves is a config error on wsPath. Non-fatal diagnostics are collected
 // into sink for the caller to drain and localize; when pluginsFS is a
@@ -53,9 +53,6 @@ func LoadContext(
 	}
 	if l, ok := pluginsFS.(*plugin.LayeredFS); ok {
 		l.LogOverrides(sink, ws.Plugins.Enable)
-	}
-	if cerr := plugin.CheckConflicts(plugins); cerr != nil {
-		return nil, clihelpers.FailureWrap(cerr, "")
 	}
 	if serr := plugin.CheckSettings(ws.Plugins, plugins, wsPath); serr != nil {
 		return nil, clihelpers.FailureWrap(serr, "")

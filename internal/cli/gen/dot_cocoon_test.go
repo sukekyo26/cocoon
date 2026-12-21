@@ -39,7 +39,7 @@ func seedDotCocoonLayout(t *testing.T, root string, inDotCocoon bool) {
 	if err := os.MkdirAll(plug, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
+	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\n\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"binary\"\n\n" +
 		"[install.methods.binary]\ndescription = \"x\"\n\n[version]\nversion_capable = false\n"
 	files := map[string]string{
@@ -121,7 +121,7 @@ func assertSameTree(t *testing.T, want, got string) {
 // lands in <root> (not .cocoon/), and the project name, project plugin layer,
 // skel and mount sources and the .code-workspace all resolve from <root>,
 // whether gen finds the config from <root>, from inside .cocoon/ (also spelled
-// .COCOON, where the file system says it is .cocoon) or by --workspace, and
+// .COCOON, where the file system says it is .cocoon) or by --config, and
 // with --output. gen --check then finds .devcontainer/ up to date.
 //
 //nolint:paralleltest // t.Setenv / t.Chdir.
@@ -134,7 +134,7 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 	runGenIn(t, rootForm)
 	runGenIn(t, rootForm, "workspace")
 	seedSkelInBuildContext(t, filepath.Join(base, "out1"))
-	runGenIn(t, base, "--workspace", filepath.Join(rootForm, "cocoon.toml"), "--output", filepath.Join(base, "out1"))
+	runGenIn(t, base, "--config", filepath.Join(rootForm, "cocoon.toml"), "--output", filepath.Join(base, "out1"))
 	if !strings.Contains(readTree(t, filepath.Join(rootForm, ".devcontainer"))[filepath.Join("plugins", "linked", "install.binary.sh")], "linked-plugin-marker") {
 		t.Fatal("root form did not pick up the project-layer plugin")
 	}
@@ -149,7 +149,7 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 		{name: "cwd .cocoon/plugins", cwd: ".cocoon/plugins"},
 		{name: "cwd .COCOON", cwd: ".COCOON"},
 		{name: "cwd .COCOON/plugins", cwd: ".COCOON/plugins"},
-		{name: "--workspace", cwd: "..", args: []string{"--workspace", "proj/.cocoon/cocoon.toml"}},
+		{name: "--config", cwd: "..", args: []string{"--config", "proj/.cocoon/cocoon.toml"}},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -190,14 +190,14 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 		root := filepath.Join(base, "p4", "proj")
 		seedDotCocoonLayout(t, root, true)
 		seedSkelInBuildContext(t, filepath.Join(base, "out2"))
-		runGenIn(t, base, "--workspace", filepath.Join(root, ".cocoon", "cocoon.toml"), "--output", filepath.Join(base, "out2"))
+		runGenIn(t, base, "--config", filepath.Join(root, ".cocoon", "cocoon.toml"), "--output", filepath.Join(base, "out2"))
 		assertSameTree(t, filepath.Join(base, "out1"), filepath.Join(base, "out2"))
 	})
 }
 
 // TestGen_StopsOnTwoConfigs pins that gen stops (exit 1, nothing written) when
 // <root> holds a config both directly and in .cocoon/, naming both, and that
-// --workspace naming one of them goes ahead.
+// --config naming one of them goes ahead.
 func TestGen_StopsOnTwoConfigs(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("HOME", filepath.Join(base, "home"))
@@ -223,9 +223,9 @@ func TestGen_StopsOnTwoConfigs(t *testing.T) {
 			t.Fatalf("cwd %s: .devcontainer written despite the error", cwd)
 		}
 	}
-	runGenIn(t, base, "--workspace", filepath.Join(root, ".cocoon", "cocoon.toml"))
+	runGenIn(t, base, "--config", filepath.Join(root, ".cocoon", "cocoon.toml"))
 	if _, err := os.Stat(filepath.Join(root, ".devcontainer", "Dockerfile")); err != nil {
-		t.Errorf("--workspace naming one config should generate: %v", err)
+		t.Errorf("--config naming one config should generate: %v", err)
 	}
 }
 

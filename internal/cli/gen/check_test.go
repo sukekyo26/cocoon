@@ -48,7 +48,7 @@ files = [".gitconfig"]
 enable = true
 `
 
-// setupGenCheck writes body as workspace.toml in a fresh project with an
+// setupGenCheck writes body as cocoon.toml in a fresh project with an
 // isolated HOME, runs cocoon gen there, and returns the project directory.
 func setupGenCheck(t *testing.T, body string) string {
 	t.Helper()
@@ -60,8 +60,8 @@ func setupGenCheck(t *testing.T, body string) string {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	if _, stderr, err := runGenArgs(t); err != nil {
 		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr)
@@ -105,7 +105,7 @@ func TestGenCheck_MatchesRightAfterGen(t *testing.T) {
 }
 
 // TestGenCheck_ReportsDifferences pins one line per file cocoon gen would
-// change, naming how it differs, and the usage-error class (exit code 2).
+// change, naming how it differs, and the out-of-date class (exit code 3).
 //
 //nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
 func TestGenCheck_ReportsDifferences(t *testing.T) {
@@ -188,8 +188,8 @@ func TestGenCheck_ReportsDifferences(t *testing.T) {
 			work := setupGenCheck(t, checkWorkspaceTOML)
 			tc.mutate(t, work)
 			_, _, err := runGenArgs(t, "--check")
-			if !errors.Is(err, clihelpers.ErrUsage) {
-				t.Fatalf("err = %v, want ErrUsage", err)
+			if !errors.Is(err, clihelpers.ErrOutOfDate) {
+				t.Fatalf("err = %v, want ErrOutOfDate", err)
 			}
 			msg := err.Error()
 			if !strings.Contains(msg, "\n  "+tc.want) {
@@ -307,8 +307,8 @@ func TestGenCheck_WritesNothing(t *testing.T) {
 	before := snapshot(t, work)
 
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrOutOfDate) {
+		t.Fatalf("err = %v, want ErrOutOfDate", err)
 	}
 	after := snapshot(t, work)
 	for p, b := range before {
@@ -334,8 +334,8 @@ func TestGenCheck_LockErrorComesFirst(t *testing.T) {
 	mustDo(t, os.Remove(devPath(work, "manage.sh")))
 	mustDo(t, os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte("not = [toml"), 0o600))
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
 	}
 	if strings.Contains(err.Error(), "manage.sh") || !strings.Contains(err.Error(), "cocoon.lock") {
 		t.Errorf("want the lock error alone, got:\n%v", err)
@@ -422,7 +422,7 @@ func TestGenCheck_Output(t *testing.T) {
 		t.Errorf("gen --check --output out: %v", err)
 	}
 	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), ".devcontainer/Dockerfile (missing)") {
+	if !errors.Is(err, clihelpers.ErrOutOfDate) || !strings.Contains(err.Error(), ".devcontainer/Dockerfile (missing)") {
 		t.Errorf("gen --check in the emptied project: err = %v, want the files missing", err)
 	}
 }
@@ -458,7 +458,7 @@ func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
 			}
 			prefix := p + tc.want
 			if tc.entry != "" {
-				prefix = filepath.Join(work, "workspace.toml") + ": " + tc.entry + prefix
+				prefix = filepath.Join(work, "cocoon.toml") + ": " + tc.entry + prefix
 			}
 			if !strings.HasPrefix(err.Error(), prefix) {
 				t.Errorf("gen: err = %q, want it to start with %q", err.Error(), prefix)
@@ -490,12 +490,12 @@ func TestGen_HomeFileMadeByGenFails(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	body := strings.Replace(checkWorkspaceTOML, `files = [".gitconfig"]`, `files = [".foo/certs"]`, 1)
-	mustDo(t, os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600))
+	mustDo(t, os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600))
 	_, _, err := runGenArgs(t)
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("gen: err = %v, want ErrFailure", err)
 	}
-	want := homeFileIsDirEN(filepath.Join(work, "workspace.toml"), 0, filepath.Join(home, ".foo", "certs"))
+	want := homeFileIsDirEN(filepath.Join(work, "cocoon.toml"), 0, filepath.Join(home, ".foo", "certs"))
 	if err.Error() != want {
 		t.Errorf("gen: err = %q, want %q", err.Error(), want)
 	}
