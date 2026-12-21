@@ -133,7 +133,7 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 		},
 	}
 	for _, lang := range []string{"en", "ja"} {
-		t.Setenv("WORKSPACE_LANG", lang)
+		t.Setenv("COCOON_LANG", lang)
 		for _, tc := range cases {
 			want := tc.wantEN
 			if lang == "ja" {
@@ -265,7 +265,7 @@ func TestRunFlagErrorsInBothLanguages(t *testing.T) {
 		},
 	}
 	for _, lang := range []string{"en", "ja"} {
-		t.Setenv("WORKSPACE_LANG", lang)
+		t.Setenv("COCOON_LANG", lang)
 		for _, tc := range cases {
 			want := tc.wantEN
 			if lang == "ja" {
@@ -288,7 +288,7 @@ func TestRunFlagErrorsInBothLanguages(t *testing.T) {
 // A help topic or a help word that names a command prints that command's help
 // and exits 0.
 func TestRunHelpOfKnownTopicExitsZero(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	const (
 		root       = "cocoon — project-aware container workspace generator"
 		gen        = "cocoon gen — generate .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}"
@@ -368,7 +368,7 @@ func TestExitCodeCanceled(t *testing.T) {
 		{"ja", "cocoon: 中断しました"},
 	} {
 		t.Run(tc.lang, func(t *testing.T) {
-			t.Setenv("WORKSPACE_LANG", tc.lang)
+			t.Setenv("COCOON_LANG", tc.lang)
 			var stderr bytes.Buffer
 			if got := exitCode(clihelpers.CanceledErr(), &stderr); got != 130 {
 				t.Fatalf("exit code = %d, want 130", got)

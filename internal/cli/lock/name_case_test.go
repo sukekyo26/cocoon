@@ -15,7 +15,7 @@ import (
 // whose [[plugins]] is spelled [[Plugins]] as malformed, naming the fix,
 // instead of reading it as the same table.
 func TestLock_CheckRefusesNameCase(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"demo"`, map[string]string{"demo": demoPluginTOML})
 	swapFetcher(t, demoFetcher())
 	_, err := runLockCmd(t)

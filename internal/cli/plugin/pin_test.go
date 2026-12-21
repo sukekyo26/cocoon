@@ -644,7 +644,7 @@ func TestPin_WriteRefusesInlineMethods(t *testing.T) {
 // the whole sentence comes from the catalog, not only its frame.
 func TestPin_WriteRefusalIsLocalized(t *testing.T) {
 	home := withIsolatedHome(t)
-	t.Setenv("WORKSPACE_LANG", "ja")
+	t.Setenv("COCOON_LANG", "ja")
 	seedMethodPlugin(t, home)
 	dir := t.TempDir()
 	seedWorkspace(t, dir, "[plugins]\nenable = [\"multi-method\"]\nmethods = { multi-method = \"official\" }\n")
@@ -674,7 +674,7 @@ func TestPin_WriteTellsToRelockWhenLockExists(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			withIsolatedHome(t)
-			t.Setenv("WORKSPACE_LANG", "en")
+			t.Setenv("COCOON_LANG", "en")
 			dir := t.TempDir()
 			seedWorkspace(t, dir, ws)
 			if withLock {
