@@ -108,7 +108,7 @@ func removeStaleScripts(arts []Artifact, outDir string) ([]string, error) {
 	var removed []string
 	for _, target := range stale {
 		if err := os.Remove(target); err != nil {
-			return removed, clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, err), fsx.RoleGenerated, GenCommand)
+			return removed, clihelpers.TargetErr(fsx.Classify(target, fsx.OpRemove, err), fsx.RoleGenerated, GenCommand)
 		}
 		removed = append(removed, target)
 	}
@@ -137,13 +137,13 @@ func removeIfEmpty(dir string) error {
 		return nil
 	}
 	if err := os.Remove(dir); err != nil {
-		return dirErr(dir, fsx.OpCreate, err)
+		return dirErr(dir, fsx.OpRemove, err)
 	}
 	return nil
 }
 
 // dirErr is the failure for err from op on dir, a directory under the output
-// directory that cocoon reads or makes.
+// directory that cocoon reads, makes or removes.
 func dirErr(dir string, op fsx.Op, err error) error {
 	return clihelpers.TargetErr(fsx.Classify(dir, op, err), fsx.RoleOutputDir, GenCommand)
 }
@@ -158,7 +158,7 @@ func checkStaleRemovals(arts []Artifact, outDir string) error {
 	}
 	gone := map[string]int{}
 	for _, s := range stale {
-		err := fsx.CheckWrite(s, fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingSkip})
+		err := fsx.CheckWrite(s, fsx.Target{Want: fsx.WantFile, There: fsx.ThereRemove, Missing: fsx.MissingSkip})
 		if err != nil {
 			return clihelpers.TargetErr(err, fsx.RoleGenerated, GenCommand)
 		}
@@ -175,7 +175,7 @@ func checkStaleRemovals(arts []Artifact, outDir string) error {
 		if len(entries) != gone[dir] {
 			continue
 		}
-		err = fsx.CheckWrite(dir, fsx.Target{Want: fsx.WantDir, There: fsx.ThereReplace, Missing: fsx.MissingSkip})
+		err = fsx.CheckWrite(dir, fsx.Target{Want: fsx.WantDir, There: fsx.ThereRemove, Missing: fsx.MissingSkip})
 		if err != nil {
 			return clihelpers.TargetErr(err, fsx.RoleOutputDir, GenCommand)
 		}

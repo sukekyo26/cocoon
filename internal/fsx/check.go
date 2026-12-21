@@ -19,7 +19,7 @@ import (
 // CheckWrite does, for a caller about to write.
 func Check(path string, t Target) error {
 	stat := os.Stat
-	if t.There == ThereReplace || t.There == ThereKeep {
+	if t.There == ThereReplace || t.There == ThereKeep || t.There == ThereRemove {
 		stat = os.Lstat
 	}
 	info, err := stat(path)
@@ -57,9 +57,9 @@ func checkRead(path string, info fs.FileInfo, t Target) error {
 	return Classify(path, OpRead, syscall.Access(path, accessR))
 }
 
-// CheckWrite is Check, then where cocoon makes or replaces path: the
-// directory that takes the new entry must let your user write to it. Call it
-// only where cocoon writes path.
+// CheckWrite is Check, then where cocoon makes, replaces or removes path: the
+// directory that takes or loses the entry must let your user write to it.
+// Call it only where cocoon writes path.
 //
 // LIMIT: access(2) answers for the real uid, so a process with only
 // CAP_DAC_OVERRIDE, or SELinux, can be refused too much. If that matters,
@@ -69,8 +69,11 @@ func CheckWrite(path string, t Target) error {
 		return err
 	}
 	var dir string
+	op := t.makeOp()
 	_, err := os.Lstat(path)
 	switch {
+	case err == nil && t.There == ThereRemove:
+		dir, op = filepath.Dir(path), OpRemove
 	case err == nil && (t.There == ThereReplace || t.There == ThereOverwrite):
 		dir = filepath.Dir(path)
 	case err != nil && t.Missing == MissingCreate:
@@ -78,7 +81,7 @@ func CheckWrite(path string, t Target) error {
 	default:
 		return nil
 	}
-	return Classify(path, t.makeOp(), syscall.Access(dir, accessW|accessX))
+	return Classify(path, op, syscall.Access(dir, accessW|accessX))
 }
 
 // replacesBrokenLink reports a file target whose broken link at the path
@@ -93,6 +96,8 @@ func (t Target) thereOp() Op {
 		return t.makeOp()
 	case ThereOverwrite:
 		return OpOverwrite
+	case ThereRemove:
+		return OpRemove
 	case ThereRead, ThereUse:
 	}
 	return OpRead

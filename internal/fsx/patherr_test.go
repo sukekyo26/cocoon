@@ -175,6 +175,7 @@ func TestCheck(t *testing.T) {
 			target: readFile, kind: fsx.KindTooLong,
 		},
 		{name: "named pipe read", shape: func(f *fx) string { return f.fifo("p") }, target: readFile, kind: fsx.KindNotRegular},
+		{name: "link to a device", shape: func(f *fx) string { return f.link("/dev/null", "l") }, target: readFile, kind: fsx.KindNotRegular},
 		{name: "named pipe overwritten", shape: func(f *fx) string { return f.fifo("p") }, target: overwrite, kind: fsx.KindNotRegular},
 		{
 			name: "file not read", perm: true, shape: func(f *fx) string { p := f.file("f"); f.chmod(p, 0o000); return p },

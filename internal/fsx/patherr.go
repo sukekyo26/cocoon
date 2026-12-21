@@ -55,6 +55,7 @@ const (
 	OpCreate              // make a file in its parent (create, rename)
 	OpMkdir               // make a directory in its parent
 	OpOverwrite           // write the file in place
+	OpRemove              // remove an entry from its parent
 )
 
 // Want is the type cocoon needs at the path.
@@ -75,8 +76,9 @@ const (
 	ThereRead      IfThere = iota // cocoon reads it: reachable and of Want
 	ThereUse                      // docker uses it: reachable and of Want
 	ThereReplace                  // cocoon renames over it: a link at the path itself is replaced, not followed
-	ThereOverwrite                // cocoon reads it, then renames a new file over it (through a link)
+	ThereOverwrite                // cocoon reads it (through a link), then renames a new file over the path itself
 	ThereKeep                     // cocoon leaves it as it is, a link too
+	ThereRemove                   // cocoon removes it: a link at the path itself is removed, not followed
 )
 
 // IfMissing is what cocoon does when nothing is there.
@@ -369,7 +371,7 @@ func walkPermission(path string, op Op) (Kind, string) {
 		return KindUnsearchable, dir
 	}
 	switch op {
-	case OpCreate, OpMkdir:
+	case OpCreate, OpMkdir, OpRemove:
 		return KindUnwritable, nearestDir(path)
 	case OpOverwrite:
 		return KindUnwritable, path

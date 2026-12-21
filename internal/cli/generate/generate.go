@@ -288,8 +288,9 @@ const GenCommand = "cocoon gen"
 // checkScriptDirs would lstat a path under a file. Then your user must be able
 // to write to the directory each artifact goes in and remove each stale
 // script. others are checked through a symlink, as the caller reads them
-// there and renames over the far end; whether it may write there is the
-// caller's check (fsx.CheckGitignoreEntry), as it may not write. WriteArtifacts
+// there, then renames a new file over the path itself, the symlink too;
+// whether it may write there is the caller's check (fsx.CheckGitignoreEntry),
+// as it may not write. WriteArtifacts
 // calls it first; a caller that writes elsewhere before WriteArtifacts calls
 // it before that too.
 func CheckTargets(arts []Artifact, outDir string, others []string) error {

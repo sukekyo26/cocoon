@@ -37,6 +37,8 @@ func (e *PathError) verb() string {
 		return "read"
 	case OpMkdir:
 		return "make"
+	case OpRemove:
+		return "remove"
 	case OpCreate, OpOverwrite:
 	}
 	return "write"

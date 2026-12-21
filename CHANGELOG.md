@@ -198,17 +198,19 @@ adheres to [Semantic Versioning](https://semver.org/).
   removes an old install script from, cannot read `.devcontainer/plugins`, or
   `.devcontainer/.gitignore` cannot be read or is a symbolic link through a file. It now
   checks before writing anything and writes nothing. `cocoon gen` and `cocoon init` also
-  stop instead of waiting forever when `.devcontainer/.gitignore` or a `.cocoon/skel` file
-  that `cocoon init` writes is a named pipe, and `cocoon init`, when you choose password
+  stop, instead of waiting forever or replacing it, when `.devcontainer/.gitignore` or a
+  `.cocoon/skel` file that `cocoon init` writes is not a regular file (a named pipe, a
+  device, or a symbolic link to one), and `cocoon init`, when you choose password
   sudo, stops naming `.devcontainer/.env.local` instead of saying it already exists and
   going on when it is a symbolic link through a file. When the `--output` path is the one
   that is wrong, the error says to pass another path to `--output` instead of telling you
   to remove it.
 - Fix `cocoon gen` saying nothing, or that the file is missing or empty, when
   `.devcontainer/.env.local`, from which the image build reads the sudo password with
-  password sudo, is a directory, a named pipe, a symbolic link loop, a broken symbolic
-  link, a symbolic link through a file or a file your user cannot read. It now warns that
-  the build cannot use it, naming the path and how to fix it, and still exits 0.
+  password sudo, is a directory, a named pipe or another file that is not a regular file,
+  a symbolic link loop, a broken symbolic link, a symbolic link through a file or a file
+  your user cannot read. It now warns that the build cannot use it, naming the path and
+  how to fix it, and still exits 0.
 - Fix `cocoon init` and `cocoon lock` stopping with a raw error
   (`write …/cocoon.toml: open …: permission denied`) or without saying which file, when
   they cannot write `cocoon.toml`, a `.cocoon/skel` file or `cocoon.lock`. They now say

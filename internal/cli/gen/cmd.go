@@ -277,9 +277,6 @@ func resolveWorkspace(flag string) (string, error) {
 	return found, nil
 }
 
-// checkHostTargets fails, before gen writes anything, where it cannot make
-// ~/.cocoon/certs or a [home_files] file. gen --check does not call it: it
-// compares .devcontainer/, not the host.
 // checkWriteTargets fails where gen cannot write what it writes. Both sides
 // are checked before either is written, so a refusal writes nothing; the host
 // goes first so a permission error there does not stop gen after it has
@@ -301,6 +298,9 @@ func checkWriteTargets(
 	return clihelpers.TargetErr(err, fsx.RoleGitignore, generatecli.GenCommand)
 }
 
+// checkHostTargets fails, before gen writes anything, where it cannot make
+// ~/.cocoon/certs or a [home_files] file. gen --check does not call it: it
+// compares .devcontainer/, not the host.
 func checkHostTargets(ctx *generate.WorkspaceContext) error {
 	files := ctx.HomeFilesEntries()
 	if !ctx.CertificatesEnabled() && len(files) == 0 {

@@ -34,7 +34,7 @@ func TestMessages(t *testing.T) {
 	ops := []struct {
 		name string
 		op   fsx.Op
-	}{{"read", fsx.OpRead}, {"create", fsx.OpCreate}, {"mkdir", fsx.OpMkdir}, {"overwrite", fsx.OpOverwrite}}
+	}{{"read", fsx.OpRead}, {"create", fsx.OpCreate}, {"mkdir", fsx.OpMkdir}, {"overwrite", fsx.OpOverwrite}, {"remove", fsx.OpRemove}}
 	var b strings.Builder
 	for k := fsx.KindMissing; k <= fsx.KindOther; k++ {
 		for _, at := range []string{"/p/x", "/p"} {
@@ -128,6 +128,7 @@ func TestWithFlagNamesOnlyItsPath(t *testing.T) {
 		{"below the flag path", fsx.PathError{Path: "/o/.devcontainer/f", At: "/o/.devcontainer", Kind: fsx.KindIsDir}, "/o", ""},
 		{"outside the flag path", fsx.PathError{Path: "/h/.cocoon/certs", At: "/h/.cocoon", Kind: fsx.KindUnwritable}, "/h/p/out", ""},
 		{"a sibling with the same prefix", fsx.PathError{Path: "/o2/f", At: "/o2", Kind: fsx.KindUnwritable}, "/o", ""},
+		{"below a sibling with the same prefix", fsx.PathError{Path: "/x/out2/f", At: "/x", Kind: fsx.KindUnwritable}, "/x/out", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

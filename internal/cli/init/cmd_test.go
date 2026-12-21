@@ -1435,8 +1435,9 @@ func chmodT(t *testing.T, p string, mode os.FileMode) {
 // password-sudo seeds when something is already there: a broken link at the
 // .gitignore is replaced with a file, a .env.local that is a broken link or
 // a file your user cannot read is left as it is, and one that is a link
-// through a file, or a .gitignore lacking the line in a .devcontainer your
-// user cannot write to, stops init before it writes cocoon.toml.
+// through a file, or a .gitignore lacking the line or a missing .env.local in
+// a .devcontainer your user cannot write to, stops init before it writes
+// cocoon.toml.
 func TestRunInit_SudoSeedShapes(t *testing.T) {
 	orig := collectAnswersFn
 	t.Cleanup(func() { collectAnswersFn = orig })
@@ -1479,6 +1480,11 @@ func TestRunInit_SudoSeedShapes(t *testing.T) {
 			t.Helper()
 			writeFileT(t, dev(work, ".gitignore"), "x\n")
 			writeFileT(t, dev(work, ".env.local"), "SUDO_PASSWORD=pw\n")
+			chmodT(t, dev(work), 0o555)
+		}, want: func(work string) string { return "Your user cannot write to " + dev(work) + " (permission denied)." }},
+		{name: ".gitignore has the line, no .env.local, in a .devcontainer it cannot write", perm: true, setup: func(t *testing.T, work string) {
+			t.Helper()
+			writeFileT(t, dev(work, ".gitignore"), ".env.local\n")
 			chmodT(t, dev(work), 0o555)
 		}, want: func(work string) string { return "Your user cannot write to " + dev(work) + " (permission denied)." }},
 		{name: ".gitignore has the line in a .devcontainer it cannot write", perm: true, setup: func(t *testing.T, work string) {

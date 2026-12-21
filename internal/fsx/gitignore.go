@@ -43,8 +43,9 @@ func EnsureGitignoreEntry(path, pattern, comment string) (bool, error) {
 	}
 }
 
-// CheckGitignoreEntry fails where EnsureGitignoreEntry(path, pattern, …) would:
-// Check, then CheckWrite when it would write (pattern is not there yet).
+// CheckGitignoreEntry fails where cocoon cannot use the .gitignore at path:
+// Check, which also wants a regular file it can read, then CheckWrite when
+// EnsureGitignoreEntry(path, pattern, …) would write (pattern is not there yet).
 func CheckGitignoreEntry(path, pattern string) error {
 	t := Target{Want: WantFile, There: ThereOverwrite, Missing: MissingCreate}
 	if err := Check(path, t); err != nil {
