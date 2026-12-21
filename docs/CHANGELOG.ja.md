@@ -22,6 +22,15 @@ cocoon の主要な変更を記録します。フォーマットは
   一緒に書くと断るように変更した。これまでは何も言わずに捨てていた。`cocoon gen`（`--check` も）・
   `cocoon gen workspace`・`cocoon lock` が止まり、`[devcontainer]` の表を消すか `devcontainer = true` に
   するよう言う。キーの無い表（`[devcontainer]` だけ）は今どおり通る。
+- **BREAKING**: `cocoon gen` と `cocoon lock` が `[container.resources]` を検査するように変更した。
+  サイズ（`shm_size`・`memory`）と `stop_grace_period` は Compose が読める書き方で、値は 0 より
+  大きい。ただし `pids_limit` の `-1`（制限なし）と `stop_grace_period` の 0（待たない）は通る。
+  `cpus` は 0.00001（これより小さいと Docker が制限を付けない）から 3.4e38（これより大きいと
+  Compose がファイルを読めない）まで。`nofile_soft` は `nofile_hard` 以下で、書かなかった方は既定で
+  比べる。これまではどの値も通り、壊れた値は `docker compose` かコンテナの起動で初めて止まるか、
+  黙って制限なしになっていた。`cocoon gen`（`--check` も）・`cocoon gen workspace`・`cocoon lock` が
+  止まり、キーと例を言う。空の `shm_size`・`stop_grace_period` は、Compose が読めない値を書かず、
+  空の `memory` と同じく既定になる。設定の docs が 7 つのキーと cocoon が書く既定を載せる。
 - **BREAKING**: `cocoon init` の `--devcontainer`・`--certificates`・`--image-path-fix` を、
   1 つのフラグで両方の答えを言う形に変更した。`--x`（か `--x=true`）で有効、`--x=false` で
   無効にし、書かなければ問う（`--yes` では既定）。これまで `--devcontainer=false` と
