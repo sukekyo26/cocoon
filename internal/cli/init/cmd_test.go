@@ -210,9 +210,9 @@ func TestRunInit_ForceOverwrites(t *testing.T) {
 }
 
 // TestRunInit_ProceedsWhenLegacyWorkspaceTomlExists pins that the overwrite
-// guard looks only at cocoon.toml: a bare workspace.toml (the supported
-// fallback name, which may belong to a different tool) does not block init,
-// and is left untouched while cocoon.toml is created beside it.
+// guard looks only at cocoon.toml: a workspace.toml (the name of older
+// versions, or a file of another tool) does not block init, and is left
+// untouched while cocoon.toml is created beside it.
 func TestRunInit_ProceedsWhenLegacyWorkspaceTomlExists(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
@@ -1127,8 +1127,9 @@ func readFileT(t *testing.T, p string) string {
 }
 
 // TestRunInit_ConfigTable pins init's decision for every pairing of a root
-// config (none / cocoon.toml / workspace.toml) and a .cocoon/ one, with and
-// without --force, from the root and from inside .cocoon/: where it writes,
+// config (none / cocoon.toml / workspace.toml, which is no config file) and a
+// .cocoon/ one, with and without --force, from the root and from inside
+// .cocoon/: where it writes,
 // "already exists" (usage), ErrTwoConfigs, or a config place that is a
 // directory, which stops init (failure) as it stops discovery. Seeded files
 // stay unchanged unless rewritten, no other config file appears, and nothing
@@ -1160,18 +1161,18 @@ func TestRunInit_ConfigTable(t *testing.T) {
 		{name: "root workspace force", seed: []string{rw}, force: true, want: want{write: rc}},
 		{name: "dot cocoon", seed: []string{dc}, want: want{exists: dc}},
 		{name: "dot cocoon force", seed: []string{dc}, force: true, want: want{write: dc}},
-		{name: "dot workspace", seed: []string{dw}, want: want{exists: dw}},
-		{name: "dot workspace force", seed: []string{dw}, force: true, want: want{write: dw}},
+		{name: "dot workspace", seed: []string{dw}, want: want{write: rc}},
+		{name: "dot workspace force", seed: []string{dw}, force: true, want: want{write: rc}},
 		{name: "root cocoon + dot cocoon", seed: []string{rc, dc}, want: want{two: true}},
 		{name: "root cocoon + dot cocoon force", seed: []string{rc, dc}, force: true, want: want{two: true}},
-		{name: "root cocoon + dot workspace force", seed: []string{rc, dw}, force: true, want: want{two: true}},
-		{name: "root workspace + dot cocoon", seed: []string{rw, dc}, want: want{two: true}},
-		{name: "root workspace + dot workspace force", seed: []string{rw, dw}, force: true, want: want{two: true}},
+		{name: "root cocoon + dot workspace force", seed: []string{rc, dw}, force: true, want: want{write: rc}},
+		{name: "root workspace + dot cocoon", seed: []string{rw, dc}, want: want{exists: dc}},
+		{name: "root workspace + dot workspace force", seed: []string{rw, dw}, force: true, want: want{write: rc}},
 		{name: "in .cocoon: none", cwd: ".cocoon", want: want{write: dc}},
 		{name: "in .cocoon: root cocoon", seed: []string{rc}, cwd: ".cocoon", want: want{exists: rc}},
 		{name: "in .cocoon: root cocoon force", seed: []string{rc}, cwd: ".cocoon", force: true, want: want{write: rc}},
-		{name: "in .cocoon: root workspace", seed: []string{rw}, cwd: ".cocoon", want: want{exists: rw}},
-		{name: "in .cocoon: root workspace force", seed: []string{rw}, cwd: ".cocoon", force: true, want: want{write: rw}},
+		{name: "in .cocoon: root workspace", seed: []string{rw}, cwd: ".cocoon", want: want{write: dc}},
+		{name: "in .cocoon: root workspace force", seed: []string{rw}, cwd: ".cocoon", force: true, want: want{write: dc}},
 		{name: "in .cocoon: dot cocoon force", seed: []string{dc}, cwd: ".cocoon", force: true, want: want{write: dc}},
 		{name: "in .cocoon: both force", seed: []string{rc, dc}, cwd: ".cocoon", force: true, want: want{two: true}},
 		{name: "in .COCOON: none", cwd: ".COCOON", want: want{write: dc}},

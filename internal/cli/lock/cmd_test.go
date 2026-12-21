@@ -159,7 +159,7 @@ const extraSourcePluginTOML = demoPluginTOML + `
 build_tools = { env = "DEMO_BUILD_TOOLS", default = "35.0.0" }
 `
 
-// seedProject writes an isolated HOME, a workspace.toml enabling the named
+// seedProject writes an isolated HOME, a cocoon.toml enabling the named
 // plugins, and a project-overlay plugin per (id → plugin.toml) entry. It
 // chdirs into the project so config.Discover finds the workspace. Returns the
 // default cocoon.lock path.
@@ -178,7 +178,7 @@ func seedProjectExtra(t *testing.T, enable, extraTOML string, plugins map[string
 	proj := t.TempDir()
 	ws := "[container]\nservice_name = \"dev\"\nusername = \"dev\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n\n" +
 		"[plugins]\nenable = [" + enable + "]\n" + extraTOML
-	require.NoError(t, os.WriteFile(filepath.Join(proj, "workspace.toml"), []byte(ws), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(proj, "cocoon.toml"), []byte(ws), 0o600))
 	for id, toml := range plugins {
 		dir := filepath.Join(proj, ".cocoon", "plugins", id)
 		require.NoError(t, os.MkdirAll(dir, 0o755))
@@ -328,7 +328,7 @@ func TestLock_CheckUpToDateAndDrift(t *testing.T) {
 	require.NoError(t, err)
 
 	// Pin demo inline in the enable array (changes inputs_hash) → drift.
-	wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+	wsPath := filepath.Join(filepath.Dir(lockPath), "cocoon.toml")
 	body, rerr := os.ReadFile(wsPath)
 	require.NoError(t, rerr)
 	mutated := bytes.Replace(body, []byte(`["demo"]`), []byte(`["demo=9.9.9"]`), 1)
@@ -555,7 +555,7 @@ func TestLock_ExactPinSkipsLatestFetch(t *testing.T) {
 	lockPath := seedProject(t, `"nosrc"`, map[string]string{"nosrc": noSourcePluginTOML})
 	// nosrc has no source, but an exact pin needs no latest resolution and no
 	// checksum (checksum kind absent → none), so lock succeeds offline.
-	wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+	wsPath := filepath.Join(filepath.Dir(lockPath), "cocoon.toml")
 	body, rerr := os.ReadFile(wsPath)
 	require.NoError(t, rerr)
 	mutated := bytes.Replace(body, []byte(`["nosrc"]`), []byte(`["nosrc=2.0.0"]`), 1)
@@ -605,7 +605,7 @@ func TestLock_ExtraDriftRelocksWithoutNetwork(t *testing.T) {
 
 	// Change only the knob (version spec unchanged → inputs_hash unaffected):
 	// --check must still flag the drift.
-	wsPath := filepath.Join(proj, "workspace.toml")
+	wsPath := filepath.Join(proj, "cocoon.toml")
 	body, rerr := os.ReadFile(wsPath)
 	require.NoError(t, rerr)
 	mutated := bytes.Replace(body, []byte(`"34.0.0"`), []byte(`"35.0.0"`), 1)
@@ -660,7 +660,7 @@ func TestLock_ManualChecksumIsNotFetched(t *testing.T) {
 	require.Contains(t, string(dockerfile), `CHECKSUM_AMD64="`+strings.Repeat("c", 64)+`"`)
 	require.Contains(t, string(dockerfile), `CHECKSUM_ARM64="`+hexB+`"`)
 
-	wsPath := filepath.Join(proj, "workspace.toml")
+	wsPath := filepath.Join(proj, "cocoon.toml")
 	body, err := os.ReadFile(wsPath)
 	require.NoError(t, err)
 	//nolint:gosec // test path under t.TempDir
@@ -1008,7 +1008,7 @@ func TestLock_RelockClearsDrift(t *testing.T) {
 			_, err := runLockCmd(t)
 			require.NoError(t, err)
 
-			wsPath := filepath.Join(filepath.Dir(lockPath), "workspace.toml")
+			wsPath := filepath.Join(filepath.Dir(lockPath), "cocoon.toml")
 			body, rerr := os.ReadFile(wsPath)
 			require.NoError(t, rerr)
 			mutated := strings.Replace(string(body), "enable = ["+tc.before+"]", "enable = ["+tc.after+"]", 1)
@@ -1276,7 +1276,7 @@ func TestLock_DotCocoonConfigLocksBesideIt(t *testing.T) {
 	for _, cwd := range []string{".", ".cocoon", ".COCOON"} {
 		t.Run(cwd, func(t *testing.T) {
 			proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
-			require.NoError(t, os.Rename(filepath.Join(proj, "workspace.toml"), filepath.Join(proj, ".cocoon", "workspace.toml")))
+			require.NoError(t, os.Rename(filepath.Join(proj, "cocoon.toml"), filepath.Join(proj, ".cocoon", "cocoon.toml")))
 			fsxtest.LinkOtherCase(t, proj, ".cocoon", ".COCOON")
 			t.Chdir(filepath.Join(proj, cwd))
 			swapFetcher(t, demoFetcher())
@@ -1304,7 +1304,7 @@ func TestLock_DotCocoonConfigLocksBesideIt(t *testing.T) {
 //nolint:paralleltest // mutates cwd/HOME.
 func TestLock_StopsOnTwoConfigs(t *testing.T) {
 	proj := seedProjectExtra(t, `"demo"`, "", map[string]string{"demo": demoPluginTOML})
-	body, err := os.ReadFile(filepath.Join(proj, "workspace.toml"))
+	body, err := os.ReadFile(filepath.Join(proj, "cocoon.toml"))
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(proj, ".cocoon", "cocoon.toml"), body, 0o600)) //nolint:gosec // under t.TempDir
 

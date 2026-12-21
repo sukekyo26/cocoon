@@ -1,7 +1,6 @@
 cocoon gen — .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json} を生成
 
-カレントディレクトリから親方向に cocoon.toml（無ければ workspace.toml）を探索し
-（.git 境界または $HOME で停止）、
+カレントディレクトリから親方向に cocoon.toml を探索し（.git 境界または $HOME で停止）、
 レイヤー化されたプラグインカタログ（embedded < user < project）を組み立てて、
 生成物を .devcontainer/ 配下に書き出します。プラグインの install スクリプトは
 .devcontainer/plugins/ に書き、生成する Dockerfile がそれをマウントするので、

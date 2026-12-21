@@ -88,9 +88,9 @@ files = [".gitconfig"]
 [certificates]
 enable = true
 `
-	wsPath := filepath.Join(work, "workspace.toml")
+	wsPath := filepath.Join(work, "cocoon.toml")
 	if err := os.WriteFile(wsPath, []byte(ws), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	if err := runPipeline(t, wsPath, pluginsDir, work); err != nil {
 		t.Fatalf("Run: %v", err)

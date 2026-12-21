@@ -55,8 +55,8 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 			pinEnglish(t)
 			t.Chdir(work)
 			ws := strings.Replace(minimalWorkspaceTOML, "enable = []", "enable = ["+tc.enable+"]", 1)
-			if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-				t.Fatalf("write workspace.toml: %v", err)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatalf("write cocoon.toml: %v", err)
 			}
 			if tc.lock != "" {
 				if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte(tc.lock), 0o600); err != nil {
@@ -83,7 +83,7 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
 				t.Fatalf("err = %v, want ErrFailure (a config error, exit 1)\nstdout:\n%s", err, stdout.String())
 			}
-			if prefix := filepath.Join(work, "workspace.toml") + ": plugins.enable."; !strings.HasPrefix(err.Error(), prefix) {
+			if prefix := filepath.Join(work, "cocoon.toml") + ": plugins.enable."; !strings.HasPrefix(err.Error(), prefix) {
 				t.Errorf("err = %q, want it to start with %q", err.Error(), prefix)
 			}
 			if !strings.Contains(err.Error(), tc.want) {
@@ -107,8 +107,8 @@ func TestGen_StopsOnUnreadablePluginTOML(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	ws := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`, 1)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	tomlPath := filepath.Join(work, ".cocoon", "plugins", "go", "plugin.toml")
 	if err := os.MkdirAll(tomlPath, 0o755); err != nil {
@@ -134,8 +134,8 @@ func TestGen_UnknownPluginMessageIsLocalized(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	ws := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["nosuch"]`, 1)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
@@ -157,7 +157,7 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	ws := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["linked"]`, 1)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	target := filepath.Join(t.TempDir(), "linked")
@@ -202,7 +202,7 @@ func TestGen_NotDirectoryProjectPlugin(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	ws := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["go"]`, 1)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(ws), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	layerDir := filepath.Join(work, ".cocoon", "plugins")

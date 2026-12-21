@@ -30,7 +30,7 @@ func runPipeline(t *testing.T, wsPath, pluginsDir, outDir string) error {
 }
 
 // TestRun_Variants exercises `cocoon gen` end-to-end with a handful of
-// workspace.toml shapes and asserts substrings on the generated files.
+// cocoon.toml shapes and asserts substrings on the generated files.
 func TestRun_Variants(t *testing.T) {
 	t.Parallel()
 
@@ -45,7 +45,7 @@ func TestRun_Variants(t *testing.T) {
 
 	type tc struct {
 		name               string
-		workspace          string   // workspace.toml body
+		workspace          string   // cocoon.toml body
 		extras             []seed   // extra files to drop into outDir before run
 		useEmptyPluginsDir bool     // when true, create a fresh empty plugins/ under tempdir; certs probe uses dir(pluginsDir)
 		assert             []expect // post-run substring assertions
@@ -288,9 +288,9 @@ packages = []
 					t.Fatalf("mkdir plugins: %v", err)
 				}
 			}
-			wsPath := filepath.Join(work, "workspace.toml")
+			wsPath := filepath.Join(work, "cocoon.toml")
 			if err := os.WriteFile(wsPath, []byte(c.workspace), 0o600); err != nil {
-				t.Fatalf("write workspace.toml: %v", err)
+				t.Fatalf("write cocoon.toml: %v", err)
 			}
 			for _, s := range c.extras {
 				abs := filepath.Join(work, s.Rel)
@@ -367,7 +367,7 @@ version_capable = false
 		}
 	}
 
-	wsPath := filepath.Join(work, "workspace.toml")
+	wsPath := filepath.Join(work, "cocoon.toml")
 	body := `[container]
 service_name = "dev"
 username = "dev"
@@ -389,7 +389,7 @@ enable = ["a", "b"]
 func TestRun_MissingPluginsDir(t *testing.T) {
 	t.Parallel()
 	work := t.TempDir()
-	wsPath := filepath.Join(work, "workspace.toml")
+	wsPath := filepath.Join(work, "cocoon.toml")
 	body := `[container]
 service_name = "dev"
 username = "dev"
@@ -410,7 +410,7 @@ enable = []
 }
 
 // TestRun_BadTOMLFailsBeforeWriting verifies the generator surfaces an
-// error and does not produce any output file when workspace.toml is invalid.
+// error and does not produce any output file when cocoon.toml is invalid.
 // Atomic placement (staging dir + rename) is the wrapper's responsibility,
 // covered by tests/integration/test_wrappers.sh.
 func TestRun_BadTOMLFailsBeforeWriting(t *testing.T) {
@@ -420,7 +420,7 @@ func TestRun_BadTOMLFailsBeforeWriting(t *testing.T) {
 	pluginsDir := filepath.Join(repoRoot, "internal", "plugin", "catalog")
 
 	work := t.TempDir()
-	wsPath := filepath.Join(work, "workspace.toml")
+	wsPath := filepath.Join(work, "cocoon.toml")
 	// Missing required [container] section.
 	if err := os.WriteFile(wsPath, []byte("[plugins]\nenable = []\n"), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
@@ -452,7 +452,7 @@ func TestRun_SidecarValueTypeFailsBeforeWriting(t *testing.T) {
 		t.Run(line, func(t *testing.T) {
 			t.Parallel()
 			work := t.TempDir()
-			wsPath := filepath.Join(work, "workspace.toml")
+			wsPath := filepath.Join(work, "cocoon.toml")
 			body := tomlBase("svc-side", "alice", nil) + "\n[services.db]\nimage = \"redis:7\"\n" + line + "\n"
 			if err := os.WriteFile(wsPath, []byte(body), 0o600); err != nil {
 				t.Fatalf("write: %v", err)

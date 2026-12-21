@@ -28,15 +28,14 @@ var (
 )
 
 // reservedExtraVersionKeys lists the [plugins.options].<id> keys that the
-// workspace loader treats specially (pin is removed; checksum_amd64 /
-// checksum_arm64 feed the dedicated PluginVersionOverride checksum fields). A
+// workspace loader treats specially (checksum_amd64 / checksum_arm64 feed the
+// dedicated PluginVersionOverride checksum fields). A
 // plugin declaring one of these names under [install.extra_versions] would be
 // a silent no-op: the user could never override the value via
 // [plugins.options] because the loader never routes a reserved key into Extra.
 // Reject the declaration up front so the plugin author sees the conflict
 // instead of debugging a "default that never moves".
 var reservedExtraVersionKeys = map[string]struct{}{
-	"pin":            {},
 	"checksum_amd64": {},
 	"checksum_arm64": {},
 }
@@ -484,7 +483,7 @@ func (i *Install) validateExtraVersions(a *config.Accumulator) {
 // key shape, env shape, env-name collisions, then Default shape. The
 // branches are layered, not fully short-circuiting:
 //
-//   - A reserved key (pin / checksum_*) returns immediately — no point
+//   - A reserved key (checksum_*) returns immediately — no point
 //     reporting downstream env/default issues for a name that can never
 //     be used.
 //   - The key-shape regex check is independent of the env-group checks:

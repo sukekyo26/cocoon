@@ -54,7 +54,6 @@ type row struct {
 var rows = []row{
 	{id: "A1", rel: "home/p/gone", dir: true, cmds: everyCommand, shapes: []string{"missing"}, cwd: "home/p/gone", special: "cwd_gone"},
 	{id: "A2", rel: "home/p/cocoon.toml", cmds: everyCommand},
-	{id: "A3", rel: "home/p/workspace.toml", cmds: everyCommand},
 	{id: "A4", rel: "home/p/.cocoon", dir: true, cmds: everyCommand},
 	{id: "A5", rel: "home/p/.cocoon/cocoon.toml", cmds: everyCommand, variant: "dotcocoon"},
 	{id: "A6", rel: "home/p/sub/.git", dir: true, cmds: discovering, cwd: "home/p/sub", variant: "subdir"},
@@ -63,9 +62,7 @@ var rows = []row{
 	{id: "A8", rel: "home/p/cocoon.toml", cmds: []string{"gen", "gen-check", "gen-ws", "lock", "lock-check"}, flag: "workspace", variant: "freshhost"},
 	{id: "A9", rel: "home/p", dir: true, cmds: everyCommand, shapes: []string{"toolong"}, special: "long_cwd"},
 	{id: "A10", rel: "home/p/sub/cocoon.toml", cmds: discovering, cwd: "home/p/sub", variant: "sub"},
-	{id: "A11", rel: "home/p/.cocoon/workspace.toml", cmds: everyCommand},
 	{id: "A12", rel: "home/p/.cocoon/cocoon.toml", cmds: everyCommand},
-	{id: "A13", rel: "home/p/workspace.toml", cmds: everyCommand, variant: "dotcocoon"},
 	{id: "B1", rel: "out", dir: true, cmds: []string{"gen", "gen-check", "gen-ws"}, flag: "output", variant: "freshhost"},
 	{id: "B2", rel: "home/p/.devcontainer", dir: true, cmds: []string{"gen", "gen-check", "init"}, variant: "freshhost"},
 	{id: "B3", rel: "home/p/.devcontainer/Dockerfile", cmds: []string{"gen", "gen-check"}, variant: "freshhost"},

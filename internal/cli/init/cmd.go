@@ -148,19 +148,13 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 // may be <root>/.cocoon). It follows config.CheckSingleConfig, so a config
 // file both in <root> and in <root>/.cocoon stops init (with or without
 // force) and init never leaves such a pair behind. An existing one is a usage
-// error unless force, which overwrites it in place. A <root>/workspace.toml
-// is not counted when the target is <root>/cocoon.toml: written beside it,
-// cocoon.toml wins discovery (it may belong to another tool).
+// error unless force, which overwrites it in place.
 func initTarget(cwd string, force bool) (string, error) {
 	target := filepath.Join(cwd, config.DefaultConfigFileName)
 	root := config.ProjectRoot(target)
 	found, err := config.CheckSingleConfig(root)
 	if err != nil {
 		return "", clihelpers.TargetErr(err, fsx.RoleConfig, initCommand)
-	}
-	inRoot := target == filepath.Join(root, config.DefaultConfigFileName)
-	if inRoot && found == filepath.Join(root, config.LegacyConfigFileName) {
-		found = ""
 	}
 	switch {
 	case found == "":

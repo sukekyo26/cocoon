@@ -24,7 +24,7 @@ func TestGen_PluginScriptsOutput(t *testing.T) {
 	gen := func(enable string) string {
 		t.Helper()
 		body := strings.Replace(minimalWorkspaceTOML, "enable = []", "enable = ["+enable+"]", 1)
-		if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return runGenIn(t, work)
@@ -68,7 +68,7 @@ func TestGen_PluginScriptsSetting(t *testing.T) {
 		t.Helper()
 		body := strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["starship", "uv"]`, 1)
 		body = strings.Replace(body, "[workspace]\n", "[workspace]\nplugin_scripts = \""+value+"\"\n", 1)
-		if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

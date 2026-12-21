@@ -48,7 +48,7 @@ files = [".gitconfig"]
 enable = true
 `
 
-// setupGenCheck writes body as workspace.toml in a fresh project with an
+// setupGenCheck writes body as cocoon.toml in a fresh project with an
 // isolated HOME, runs cocoon gen there, and returns the project directory.
 func setupGenCheck(t *testing.T, body string) string {
 	t.Helper()
@@ -60,8 +60,8 @@ func setupGenCheck(t *testing.T, body string) string {
 	t.Setenv("HOME", home)
 	pinEnglish(t)
 	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600); err != nil {
-		t.Fatalf("write workspace.toml: %v", err)
+	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write cocoon.toml: %v", err)
 	}
 	if _, stderr, err := runGenArgs(t); err != nil {
 		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr)
@@ -458,7 +458,7 @@ func TestGen_HostTargetBlockedFailsBeforeWriting(t *testing.T) {
 			}
 			prefix := p + tc.want
 			if tc.entry != "" {
-				prefix = filepath.Join(work, "workspace.toml") + ": " + tc.entry + prefix
+				prefix = filepath.Join(work, "cocoon.toml") + ": " + tc.entry + prefix
 			}
 			if !strings.HasPrefix(err.Error(), prefix) {
 				t.Errorf("gen: err = %q, want it to start with %q", err.Error(), prefix)
@@ -490,12 +490,12 @@ func TestGen_HomeFileMadeByGenFails(t *testing.T) {
 	pinEnglish(t)
 	t.Chdir(work)
 	body := strings.Replace(checkWorkspaceTOML, `files = [".gitconfig"]`, `files = [".foo/certs"]`, 1)
-	mustDo(t, os.WriteFile(filepath.Join(work, "workspace.toml"), []byte(body), 0o600))
+	mustDo(t, os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600))
 	_, _, err := runGenArgs(t)
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("gen: err = %v, want ErrFailure", err)
 	}
-	want := homeFileIsDirEN(filepath.Join(work, "workspace.toml"), 0, filepath.Join(home, ".foo", "certs"))
+	want := homeFileIsDirEN(filepath.Join(work, "cocoon.toml"), 0, filepath.Join(home, ".foo", "certs"))
 	if err.Error() != want {
 		t.Errorf("gen: err = %q, want %q", err.Error(), want)
 	}

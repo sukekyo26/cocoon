@@ -176,7 +176,7 @@ packages = [
 ]
 
 # [apt.mirror] — rewrite upstream apt URLs to a regional mirror.
-#   Often a multi-fold first-build speedup. Match your [container].os family.
+#   Often a multi-fold first-build speedup. Match the distribution of your [container].image.
 # [apt.mirror]
 # url = "http://jp.archive.ubuntu.com/ubuntu/"
 

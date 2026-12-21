@@ -250,29 +250,22 @@ android-sdk = { api_level = "36", build_tools = "36.0.0" }`)
 	require.Equal(t, map[string]string{"api_level": "36", "build_tools": "36.0.0"}, ov.Extra)
 }
 
-// TestLoadWorkspace_OptionsReservedKeys pins that the keys carrying the main
-// version (version / pin) are rejected under [plugins.options] with a hint
-// pointing at the enable array.
-func TestLoadWorkspace_OptionsReservedKeys(t *testing.T) {
+// TestLoadWorkspace_OptionsVersionAndPinAreKnobs pins that version and pin
+// under [plugins.options] are extra-version knobs like any other key: the
+// loader passes them on, and plugin.CheckSettings stops them when the plugin
+// does not declare them.
+func TestLoadWorkspace_OptionsVersionAndPinAreKnobs(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name, line, want string
-	}{
-		{"version", `android-sdk = { version = "=14742923" }`, "version belongs in the enable array"},
-		{"pin", `go = { pin = "1.23.4" }`, `"pin" key was removed`},
-	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			body := pluginsTestWorkspace("[plugins]\nenable = []\n\n[plugins.options]\n" + tc.line)
-			tmp := t.TempDir() + "/ws.toml"
-			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-			_, err := config.LoadWorkspace(tmp)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), tc.want)
-		})
-	}
+	body := pluginsTestWorkspace(`[plugins]
+enable = ["android-sdk"]
+
+[plugins.options]
+android-sdk = { version = "=14742923", pin = "1.23.4" }`)
+	tmp := t.TempDir() + "/ws.toml"
+	require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
+	ws, err := config.LoadWorkspace(tmp)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"version": "=14742923", "pin": "1.23.4"}, ws.Plugins.Versions["android-sdk"].Extra)
 }
 
 // TestLoadWorkspace_OptionsManualChecksum pins that a [plugins.options] manual
@@ -484,30 +477,6 @@ func TestLoadWorkspace_EnableConstraintRejectsUnsafe(t *testing.T) {
 				}
 			}
 			require.NotNilf(t, hit, "no FieldError at plugins.enable.0; errors = %+v", verr.Errors)
-		})
-	}
-}
-
-// TestLoadWorkspace_LegacyPluginVersionsRejected pins that the removed
-// [plugins.versions] table (any inline form) is rejected at strict-decode time
-// with the migration hint pointing at the enable array + [plugins.options].
-func TestLoadWorkspace_LegacyPluginVersionsRejected(t *testing.T) {
-	t.Parallel()
-	cases := []struct{ name, line string }{
-		{"string_form", `go = "=1.23.4"`},
-		{"pin_table", `go = { pin = "1.23.4" }`},
-		{"checksum_table", `go = { version = "=1.23.4", checksum_amd64 = "abc" }`},
-	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			body := pluginsTestWorkspace("[plugins]\nenable = []\n\n[plugins.versions]\n" + tc.line)
-			tmp := t.TempDir() + "/ws.toml"
-			require.NoError(t, os.WriteFile(tmp, []byte(body), 0o600))
-			_, err := config.LoadWorkspace(tmp)
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "[plugins.versions] was removed")
 		})
 	}
 }

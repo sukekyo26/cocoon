@@ -21,7 +21,7 @@ var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/*.expecte
 
 func TestGenerateGoldenSnapshot(t *testing.T) {
 	t.Parallel()
-	ws, err := config.LoadWorkspace(filepath.Join("..", "..", "..", "tests", "fixtures", "snapshot.workspace.toml"))
+	ws, err := config.LoadWorkspace(filepath.Join("..", "..", "..", "tests", "fixtures", "snapshot.cocoon.toml"))
 	if err != nil {
 		t.Fatalf("load fixture: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestGenerateGoldenSnapshot(t *testing.T) {
 // no host-side mkdir hook in their VS Code dev container config.
 func TestGenerateCertificatesDisabledNoInitializeCommand(t *testing.T) {
 	t.Parallel()
-	ws, err := config.LoadWorkspace(filepath.Join("..", "..", "..", "tests", "fixtures", "snapshot.workspace.toml"))
+	ws, err := config.LoadWorkspace(filepath.Join("..", "..", "..", "tests", "fixtures", "snapshot.cocoon.toml"))
 	if err != nil {
 		t.Fatalf("load fixture: %v", err)
 	}

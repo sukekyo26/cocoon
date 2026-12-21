@@ -110,10 +110,10 @@ that repository.`,
 	"cmd_init_short": "Create cocoon.toml in the current directory",
 	"cmd_init_long": `cocoon init — generate cocoon.toml in the current directory
 
-An existing config file of the project (cocoon.toml here, or cocoon.toml or
-workspace.toml in .cocoon/) is refused unless --force, which rewrites that
-file in place; with config files both here and in .cocoon/, init stops. Run
-in a directory named .cocoon, the project root is its parent.
+An existing config file of the project (cocoon.toml here or in .cocoon/) is
+refused unless --force, which rewrites that file in place; with config files
+both here and in .cocoon/, init stops. Run in a directory named .cocoon, the
+project root is its parent.
 
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
@@ -162,15 +162,14 @@ to drive non-interactively from CI.`,
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted " +
 		"(e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt",
-	"flag_init_force_usage": "overwrite the existing config file (cocoon.toml, or .cocoon/cocoon.toml or .cocoon/workspace.toml) in place, and a skel file the image path fix writes (e.g. .cocoon/skel/npmrc)",
+	"flag_init_force_usage": "overwrite the existing config file (cocoon.toml or .cocoon/cocoon.toml) in place, and a skel file the image path fix writes (e.g. .cocoon/skel/npmrc)",
 
 	// cocoon gen
 	"cmd_gen_short": "Generate .devcontainer/ artifacts from your config file",
 	"cmd_gen_long": `cocoon gen — generate .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json}
 
-Discovers cocoon.toml (falling back to workspace.toml) from the current
-directory (walking parent directories until a .git boundary or $HOME),
-assembles the layered
+Discovers cocoon.toml from the current directory (walking parent
+directories until a .git boundary or $HOME), assembles the layered
 plugin catalog (embedded < user < project), and writes the generated
 artifacts under .devcontainer/. Plugin install scripts go into
 .devcontainer/plugins/, which the generated Dockerfile mounts, so the
@@ -454,10 +453,10 @@ var messagesJA_cliHelp = map[string]string{
 	"cmd_init_short": "カレントディレクトリに cocoon.toml を生成",
 	"cmd_init_long": `cocoon init — カレントディレクトリに cocoon.toml を生成
 
-プロジェクトに設定ファイルが既にある（ここの cocoon.toml か、.cocoon/ の
-cocoon.toml・workspace.toml）ときは断り、--force ならそのファイルをその場で
-書き直します。ここと .cocoon/ の両方にあるときは止まります。.cocoon という
-名前のディレクトリで実行すると、プロジェクトルートはその親です。
+プロジェクトに設定ファイルが既にある（ここか .cocoon/ の cocoon.toml）ときは
+断り、--force ならそのファイルをその場で書き直します。ここと .cocoon/ の両方に
+あるときは止まります。.cocoon という名前のディレクトリで実行すると、
+プロジェクトルートはその親です。
 
 対話実行時はサービス名・コンテナ内ユーザー名・ベースイメージ/バージョン・
 マウント範囲・.devcontainer/devcontainer.json を生成するかどうか・
@@ -505,14 +504,13 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
 		"[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]。数値レンジ (N-M) と tcp|udp 可" +
 		"（例: 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp）。ports プロンプトをスキップ",
-	"flag_init_force_usage": "既存の設定ファイル（cocoon.toml か .cocoon/cocoon.toml・.cocoon/workspace.toml）をその場で上書きし、イメージの補正が書く skel のファイル（例: .cocoon/skel/npmrc）も上書き",
+	"flag_init_force_usage": "既存の設定ファイル（cocoon.toml か .cocoon/cocoon.toml）をその場で上書きし、イメージの補正が書く skel のファイル（例: .cocoon/skel/npmrc）も上書き",
 
 	// cocoon gen
 	"cmd_gen_short": "設定ファイルから .devcontainer/ の成果物を生成",
 	"cmd_gen_long": `cocoon gen — .devcontainer/{Dockerfile, docker-compose.yml, devcontainer.json} を生成
 
-カレントディレクトリから親方向に cocoon.toml（無ければ workspace.toml）を探索し
-（.git 境界または $HOME で停止）、
+カレントディレクトリから親方向に cocoon.toml を探索し（.git 境界または $HOME で停止）、
 レイヤー化されたプラグインカタログ（embedded < user < project）を組み立てて、
 生成物を .devcontainer/ 配下に書き出します。プラグインの install スクリプトは
 .devcontainer/plugins/ に書き、生成する Dockerfile がそれをマウントするので、

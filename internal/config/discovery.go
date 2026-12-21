@@ -28,16 +28,14 @@ func (e *twoConfigsError) Localize(c *i18n.Catalog) string {
 func (*twoConfigsError) Unwrap() error { return ErrTwoConfigs }
 
 // CheckSingleConfig returns an ErrTwoConfigs error when dir holds a config
-// file both directly (cocoon.toml / workspace.toml) and under .cocoon/, and
-// otherwise the one found first in Discover's order ("" when none).
+// file both directly and under .cocoon/, and otherwise the one it holds (""
+// when none).
 func CheckSingleConfig(dir string) (string, error) {
-	root, err := firstCandidate(dir, DefaultConfigFileName, LegacyConfigFileName)
+	root, err := candidateAt(dir, DefaultConfigFileName)
 	if err != nil {
 		return "", err
 	}
-	dot, err := firstCandidate(dir,
-		filepath.Join(dotCocoonDir, DefaultConfigFileName),
-		filepath.Join(dotCocoonDir, LegacyConfigFileName))
+	dot, err := candidateAt(dir, filepath.Join(dotCocoonDir, DefaultConfigFileName))
 	if err != nil {
 		return "", err
 	}
@@ -50,41 +48,14 @@ func CheckSingleConfig(dir string) (string, error) {
 	return dot, nil
 }
 
-// firstCandidate returns the first of rels under dir that holds a config
-// file. Every place is checked, so a wrong one stops discovery even when an
-// earlier place holds a good config file.
-func firstCandidate(dir string, rels ...string) (string, error) {
-	found := ""
-	for _, rel := range rels {
-		p, err := candidateAt(dir, rel)
-		if err != nil {
-			return "", err
-		}
-		if found == "" {
-			found = p
-		}
-	}
-	return found, nil
-}
-
 // Discover returns the absolute path to the closest config file reachable
-// from cwd, walking parent directories until a stop boundary. cocoon.toml is
-// preferred; workspace.toml is accepted as a fallback so existing projects
-// keep working without a rename.
-//
-// Search order at each directory (closer directories still win over the
-// preferred name in a parent — proximity is the primary key):
-//
-//  1. <dir>/cocoon.toml
-//  2. <dir>/workspace.toml
-//  3. <dir>/.cocoon/cocoon.toml
-//  4. <dir>/.cocoon/workspace.toml
-//
-// A directory holding one of 1-2 and one of 3-4 is an ErrTwoConfigs error
-// (CheckSingleConfig). A directory that is its parent's .cocoon (isDotCocoonDir)
-// is skipped whole (no candidates, no .git marker), so from inside
-// <root>/.cocoon the walk reaches <root> and sees the same files. ProjectRoot
-// maps a config file found under .cocoon/ to that same <root>.
+// from cwd, walking parent directories until a stop boundary. Each directory
+// has two places, <dir>/cocoon.toml and <dir>/.cocoon/cocoon.toml; a
+// directory holding both is an ErrTwoConfigs error (CheckSingleConfig). A
+// directory that is its parent's .cocoon (isDotCocoonDir) is skipped whole
+// (no candidates, no .git marker), so from inside <root>/.cocoon the walk
+// reaches <root> and sees the same files. ProjectRoot maps a config file
+// found under .cocoon/ to that same <root>.
 //
 // Walking stops at the first of:
 //
@@ -96,7 +67,7 @@ func firstCandidate(dir string, rels ...string) (string, error) {
 //
 // When nothing is found, Discover returns "" with a nil error so callers
 // can decide how to respond (typically: ask the user to run `cocoon init`).
-// A non-nil error is returned for a place of 1-4 in a walked directory that
+// A non-nil error is returned for a place in a walked directory that
 // holds something other than a regular file your user can read (candidateAt),
 // even when another place holds a good config file, and for a .git marker
 // that cannot be probed.

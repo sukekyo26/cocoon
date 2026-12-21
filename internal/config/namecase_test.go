@@ -116,8 +116,8 @@ func TestStrictUnmarshal_LeavesOtherErrorsToDecoder(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ name, doc, want string }{
 		{"unknown-table", nameCaseBase + "[containr]\nx = 1\n", "missing table"},
-		{"legacy-plugin-versions", nameCaseBase + "[plugins.versions]\ngo = \"=1.22.5\"\n", "[plugins.versions] was removed"},
-		{"legacy-shell", nameCaseBase + "[shell]\naliases = {}\n", "top-level [shell] section was removed"},
+		{"old-plugin-versions", nameCaseBase + "[plugins.versions]\ngo = \"=1.22.5\"\n", "unknown fields"},
+		{"old-shell", nameCaseBase + "[shell]\naliases = {}\n", "unknown fields"},
 		{"syntax", "[CONTAINER\nImage = \"u\"\n", "toml decode error at"},
 	}
 	for _, tc := range cases {

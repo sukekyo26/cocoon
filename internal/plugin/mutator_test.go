@@ -157,7 +157,7 @@ func TestUpsertPinPreservesTrailingBlankLines(t *testing.T) {
 	}
 }
 
-// A workspace.toml that came in without a trailing newline must come back
+// A cocoon.toml that came in without a trailing newline must come back
 // without one.
 func TestUpsertPinPreservesNoTrailingNewline(t *testing.T) {
 	t.Parallel()
@@ -179,7 +179,7 @@ enable = ["go"]`) // no trailing \n
 	}
 }
 
-// upsertPin must not silently relax workspace.toml's permissions.
+// upsertPin must not silently relax cocoon.toml's permissions.
 func TestUpsertPinPreservesFileMode(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "ws.toml")
@@ -309,8 +309,8 @@ func TestUpsertPinRefusesWhatGenRefuses(t *testing.T) {
 		{"wrong_type", "[container]\nusername = 1\n\n[plugins]\nenable = [\"go\"]\n"},
 		{"wrong_type_method", ws + "\n[plugins.methods]\ngo = 1\n"},
 		{"top_level_shell", ws + "\n[shell]\naliases = { ll = \"ls -l\" }\n"},
-		{"legacy_versions_section", ws + "\n[plugins.versions]\ngo = \"=1.22.5\""},
-		{"legacy_versions_subsection", ws + "\n[plugins.versions.go]\npin = \"1.22.5\"\n\n\n"},
+		{"unknown_section", ws + "\n[plugins.extra]\ngo = \"=1.22.5\""},
+		{"unknown_subsection", ws + "\n[plugins.extra.go]\npin = \"1.22.5\"\n\n\n"},
 		{"invalid_toml", "[plugins]\nenable = [\"go\"\n"},
 	}
 	for _, tc := range cases {

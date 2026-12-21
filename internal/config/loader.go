@@ -141,10 +141,8 @@ func enableVersionCode(err error, entry, id string) (string, []any) {
 // that each value must pass before reaching the Dockerfile RUN-prefix
 // `<ENV>="..."` pair) and an optional manual checksum_amd64 / checksum_arm64
 // into the override's checksum fields (validated as 64 lowercase hex chars;
-// plugin.CheckSettings gates whether the plugin may carry one). The
-// main version belongs in the enable array, so a "version" key here is a
-// migration error and "pin" is rejected. Ids and keys are iterated in sorted
-// order for deterministic error sequencing.
+// plugin.CheckSettings gates whether the plugin may carry one). Ids and keys
+// are iterated in sorted order for deterministic error sequencing.
 func materializeOptions(a *Accumulator, raw map[string]any, versions map[string]PluginVersionOverride) {
 	for _, id := range slices.Sorted(maps.Keys(raw)) {
 		tbl, ok := raw[id].(map[string]any)
@@ -158,17 +156,12 @@ func materializeOptions(a *Accumulator, raw map[string]any, versions map[string]
 	}
 }
 
-// materializeOptionEntry routes one [plugins.options].<id> table's keys: the
-// version / pin keys are migration errors, checksum_amd64 / checksum_arm64 feed
-// the override's checksum fields, and every other key is an extra-version knob.
+// materializeOptionEntry routes one [plugins.options].<id> table's keys:
+// checksum_amd64 / checksum_arm64 feed the override's checksum fields, and
+// every other key is an extra-version knob.
 func materializeOptionEntry(a *Accumulator, id string, tbl map[string]any, ov *PluginVersionOverride) {
 	for _, k := range slices.Sorted(maps.Keys(tbl)) {
 		switch k {
-		case "version":
-			code, args := optionsVersionKeyError(id, tbl[k])
-			a.AddCode(code, args, "plugins", "options", id, k)
-		case "pin":
-			a.AddCode("err_field_options_pin_key", []any{id}, "plugins", "options", id, k)
 		case "checksum_amd64":
 			setOptionChecksum(a, id, k, tbl[k], &ov.ChecksumAmd64)
 		case "checksum_arm64":
@@ -233,16 +226,6 @@ func optionScalar(a *Accumulator, id, k string, v any) (value string, isArray, o
 	}
 }
 
-// optionsVersionKeyError points the author at the enable array, echoing
-// the actual version value (no guessed default).
-func optionsVersionKeyError(id string, raw any) (string, []any) {
-	ver := "<version>"
-	if v, ok := raw.(string); ok && v != "" {
-		ver = strings.TrimPrefix(v, "=")
-	}
-	return "err_field_options_version_key", []any{id, id + "=" + ver}
-}
-
 // setOptionChecksum validates a manual [plugins.options] checksum value (64
 // lowercase hex chars) and stores it on the override. Whether the plugin reads
 // a checksum at all is checked later, with its manifest.
@@ -282,17 +265,7 @@ func StrictUnmarshal(path string, data []byte, v any) error {
 func toValidationError(path string, err error) error {
 	var strict *toml.StrictMissingError
 	if errors.As(err, &strict) {
-		// v8.0.0 removed top-level [shell] in favour of [container.shell], and
-		// [plugins.versions] was folded into the enable array + [plugins.options]:
-		// name the migration instead of the generic "unknown fields".
-		switch {
-		case mentionsLegacyPluginVersions(strict):
-			return decodeError(path, "err_toml_legacy_plugin_versions")
-		case mentionsLegacyShell(strict):
-			return decodeError(path, "err_toml_legacy_shell")
-		default:
-			return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
-		}
+		return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
 	}
 	var decErr *toml.DecodeError
 	if errors.As(err, &decErr) {
@@ -309,30 +282,4 @@ func decodeError(path, code string, args ...any) *ValidationError {
 		Path:   path,
 		Errors: []FieldError{{Loc: nil, Code: code, Args: args}},
 	}
-}
-
-// mentionsLegacyShell reports whether strict references the removed top-level
-// [shell] table. Pelletier's StrictMissingError exposes a per-entry Key()
-// returning the dotted-key segments; the legacy section anchors on the first
-// segment "shell" with no parent.
-func mentionsLegacyShell(strict *toml.StrictMissingError) bool {
-	for _, e := range strict.Errors {
-		key := e.Key()
-		if len(key) > 0 && key[0] == "shell" {
-			return true
-		}
-	}
-	return false
-}
-
-// mentionsLegacyPluginVersions reports whether strict references the removed
-// [plugins.versions] table (now split into the enable array + [plugins.options]).
-func mentionsLegacyPluginVersions(strict *toml.StrictMissingError) bool {
-	for _, e := range strict.Errors {
-		key := e.Key()
-		if len(key) >= 2 && key[0] == "plugins" && key[1] == "versions" {
-			return true
-		}
-	}
-	return false
 }

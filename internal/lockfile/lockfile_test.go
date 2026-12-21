@@ -317,10 +317,10 @@ func TestFind_NilSafe(t *testing.T) {
 
 // TestPathFor pins the lock path resolution: with no [lockfile] section the
 // basename defaults to config.DefaultLockFileName; with a configured name it
-// wins. Both join to the workspace.toml directory.
+// wins. Both join to the cocoon.toml directory.
 func TestPathFor(t *testing.T) {
 	t.Parallel()
-	wsPath := filepath.Join("proj", "workspace.toml")
+	wsPath := filepath.Join("proj", "cocoon.toml")
 	require.Equal(t,
 		filepath.Join("proj", config.DefaultLockFileName),
 		lockfile.PathFor(wsPath, &config.Workspace{}))

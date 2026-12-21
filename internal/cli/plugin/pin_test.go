@@ -25,11 +25,11 @@ func runPinCmd(t *testing.T, args ...string) (string, string, error) {
 	return stdout.String(), stderr.String(), err
 }
 
-// seedWorkspace writes a minimal workspace.toml at <dir>/workspace.toml so
+// seedWorkspace writes a minimal cocoon.toml at <dir>/cocoon.toml so
 // config.Discover() finds it from cwd and pin --write has a target.
 func seedWorkspace(t *testing.T, dir, body string) string {
 	t.Helper()
-	path := filepath.Join(dir, "workspace.toml")
+	path := filepath.Join(dir, "cocoon.toml")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatalf("seed workspace: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestPin_StdoutOnlyByDefault(t *testing.T) {
 		t.Fatalf("read: %v", rerr)
 	}
 	if string(body) != "[plugins]\nenable = []\n" {
-		t.Errorf("workspace.toml was modified despite --write absent:\n%s", body)
+		t.Errorf("cocoon.toml was modified despite --write absent:\n%s", body)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestPin_WriteAppendsInlineLineInPlace(t *testing.T) {
 		t.Fatalf("read: %v", rerr)
 	}
 	if !strings.Contains(string(got), `"go=1.23.4"`) {
-		t.Errorf("workspace.toml missing pinned enable entry:\n%s", got)
+		t.Errorf("cocoon.toml missing pinned enable entry:\n%s", got)
 	}
 }
 
@@ -115,7 +115,7 @@ func TestPin_WriteThroughSymlink(t *testing.T) {
 	}
 }
 
-// --write on a workspace.toml whose enable array already pins another id must
+// --write on a cocoon.toml whose enable array already pins another id must
 // append the new entry alongside (within the same array), not at EOF or under
 // a new section, leaving later sections intact.
 func TestPin_WriteAppendsAlongsideExisting(t *testing.T) {
@@ -157,7 +157,7 @@ HOST = "./src"
 	}
 }
 
-// --write on a workspace.toml whose enable array already pins the same id must
+// --write on a cocoon.toml whose enable array already pins the same id must
 // replace the existing entry rather than append a duplicate.
 func TestPin_WriteReplacesExistingBlock(t *testing.T) {
 	withIsolatedHome(t)
@@ -190,7 +190,7 @@ func TestPin_WriteRefusesWhatGenRefuses(t *testing.T) {
 	cases := []struct{ name, body string }{
 		{"unknown_table", "[plugins]\nenable = [\"go\"]\n\n[containr]\nx = 1\n"},
 		{"top_level_shell", "[plugins]\nenable = [\"go\"]\n\n[shell]\naliases = { ll = \"ls -l\" }\n"},
-		{"legacy_versions", "[plugins]\nenable = [\"go\"]\n\n[plugins.versions]\ngo = \"=1.22.5\"\n"},
+		{"unknown_section", "[plugins]\nenable = [\"go\"]\n\n[plugins.extra]\ngo = \"=1.22.5\"\n"},
 		{"invalid_toml", "[plugins]\nenable = [\"go\"\n"},
 	}
 	for _, tc := range cases {
@@ -219,13 +219,13 @@ func TestPin_WriteRefusesWhatGenRefuses(t *testing.T) {
 				t.Fatalf("read: %v", rerr)
 			}
 			if string(got) != tc.body {
-				t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
+				t.Errorf("cocoon.toml modified despite refusal:\n--- got ---\n%s", got)
 			}
 		})
 	}
 }
 
-// --write with no discoverable workspace.toml from cwd must surface ErrUsage
+// --write with no discoverable cocoon.toml from cwd must surface ErrUsage
 // with an actionable message rather than silently writing somewhere odd.
 func TestPin_WriteRequiresWorkspace(t *testing.T) {
 	withIsolatedHome(t)
@@ -278,7 +278,7 @@ version_capable = true
 
 // --method on a plugin that declares methods, stdout (no --write): both
 // the [plugins.methods] line and the enable entry must appear, and the
-// workspace.toml on disk stays untouched.
+// cocoon.toml on disk stays untouched.
 func TestPin_MethodStdoutEmitsBothBlocks(t *testing.T) {
 	home := withIsolatedHome(t)
 	seedMethodPlugin(t, home)
@@ -305,7 +305,7 @@ func TestPin_MethodStdoutEmitsBothBlocks(t *testing.T) {
 		t.Fatalf("read: %v", rerr)
 	}
 	if string(body) != "[plugins]\nenable = [\"multi-method\"]\n" {
-		t.Errorf("workspace.toml was modified despite --write absent:\n%s", body)
+		t.Errorf("cocoon.toml was modified despite --write absent:\n%s", body)
 	}
 }
 
@@ -341,7 +341,7 @@ func TestPin_MethodWriteUpdatesBothSections(t *testing.T) {
 		`multi-method = "binary"`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("workspace.toml missing %q:\n%s", want, body)
+			t.Errorf("cocoon.toml missing %q:\n%s", want, body)
 		}
 	}
 }
@@ -640,7 +640,7 @@ func TestPin_WriteRefusesInlineMethods(t *testing.T) {
 		t.Fatalf("read: %v", rerr)
 	}
 	if string(got) != original {
-		t.Errorf("workspace.toml modified despite refusal:\n--- got ---\n%s", got)
+		t.Errorf("cocoon.toml modified despite refusal:\n--- got ---\n%s", got)
 	}
 }
 

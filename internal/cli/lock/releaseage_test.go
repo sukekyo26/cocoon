@@ -218,10 +218,10 @@ func TestLock_MinReleaseAgeLeavesTheRest(t *testing.T) {
 	})
 	t.Run("setting added to a lock", func(t *testing.T) {
 		f, _ := lock(t, `"demo"`, "")
-		toml, err := os.ReadFile("workspace.toml")
+		toml, err := os.ReadFile("cocoon.toml")
 		require.NoError(t, err)
 		//nolint:gosec // test path under t.TempDir
-		require.NoError(t, os.WriteFile("workspace.toml", append(toml, minAgeTOML...), 0o600))
+		require.NoError(t, os.WriteFile("cocoon.toml", append(toml, minAgeTOML...), 0o600))
 		calls := f.calls
 		_, err = runLockCmd(t, "--check")
 		require.NoError(t, err)
@@ -264,10 +264,10 @@ func TestLock_MinReleaseAgeAndroidStudio(t *testing.T) {
 			swapFetcher(t, tc.before)
 			_, err := runLockCmd(t)
 			require.NoError(t, err)
-			toml, err := os.ReadFile("workspace.toml")
+			toml, err := os.ReadFile("cocoon.toml")
 			require.NoError(t, err)
 			//nolint:gosec // test path under t.TempDir
-			require.NoError(t, os.WriteFile("workspace.toml", append(toml, minAgeTOML...), 0o600))
+			require.NoError(t, os.WriteFile("cocoon.toml", append(toml, minAgeTOML...), 0o600))
 			swapFetcher(t, tc.after)
 			out, err := runLockCmd(t, "--upgrade")
 			require.NoError(t, err)

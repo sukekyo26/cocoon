@@ -270,7 +270,7 @@ func TestBuildArtifacts_ScriptsComeFirst(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
-			wsPath := filepath.Join(dir, "workspace.toml")
+			wsPath := filepath.Join(dir, "cocoon.toml")
 			if err := os.WriteFile(wsPath, []byte(tomlBase("svc", "dev", tc.enable)), 0o600); err != nil {
 				t.Fatal(err)
 			}

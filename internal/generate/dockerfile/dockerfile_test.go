@@ -51,7 +51,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 			t.Parallel()
 
 			root := repoRoot(t)
-			wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+			wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 			pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 			ws, err := config.LoadWorkspace(wsPath)
@@ -303,7 +303,7 @@ func generateFixture(
 ) string {
 	t.Helper()
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 	ws, err := config.LoadWorkspace(wsPath)
@@ -539,7 +539,7 @@ func hasAptRedundant(sink *warn.Sink, pkg string) bool {
 //nolint:paralleltest // mutates ws.Container in each iteration
 func TestGenerate_FromLineForEachImage(t *testing.T) {
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 	for _, image := range config.SupportedImages {
@@ -680,7 +680,7 @@ func generateDebianWithMirrorURL(t *testing.T, mirrorURL string) string {
 	t.Helper()
 
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 	ws, err := config.LoadWorkspace(wsPath)
@@ -822,7 +822,7 @@ func generateWithMirrorURLAndSources(t *testing.T, mirrorURL string, sources []c
 	t.Helper()
 
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 	ws, err := config.LoadWorkspace(wsPath)
@@ -973,7 +973,7 @@ func TestGenerate_CertInstallSuppressedWhenDisabled(t *testing.T) {
 func generateWithCertificatesDisabled(t *testing.T) string {
 	t.Helper()
 	root := stagingRoot(t)
-	wsPath := filepath.Join(repoRoot(t), "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(repoRoot(t), "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
 
 	ws, err := config.LoadWorkspace(wsPath)
@@ -1030,7 +1030,7 @@ func generateInStagingRoot(t *testing.T, root, mirrorURL string) string {
 func generateInStagingRootWithProxy(t *testing.T, root, mirrorURL, httpProxy string) string {
 	t.Helper()
 
-	wsPath := filepath.Join(repoRoot(t), "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(repoRoot(t), "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
 
 	ws, err := config.LoadWorkspace(wsPath)
@@ -1218,7 +1218,7 @@ func TestGenerate_AptOrderingWithMirrorAndProxy_StableShape(t *testing.T) {
 func generateFromSnapshotFixture(t *testing.T) string {
 	t.Helper()
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 	ws, err := config.LoadWorkspace(wsPath)
@@ -1316,7 +1316,7 @@ func TestGenerate_WorkspaceDirOverride(t *testing.T) {
 	t.Parallel()
 
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 	ws, err := config.LoadWorkspace(wsPath)
 	if err != nil {
@@ -1360,7 +1360,7 @@ func TestGenerate_DeepMountWorkspaceFlat(t *testing.T) {
 	t.Parallel()
 
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 	ws, err := config.LoadWorkspace(wsPath)
 	if err != nil {
@@ -1398,7 +1398,7 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 	t.Parallel()
 
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 	ws, err := config.LoadWorkspace(wsPath)
 	if err != nil {
@@ -1435,7 +1435,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 	t.Parallel()
 
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 	ws, err := config.LoadWorkspace(wsPath)
 	if err != nil {
@@ -1478,7 +1478,7 @@ func TestGenerate_MountParentsGivenToUser(t *testing.T) {
 	t.Parallel()
 
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot-cwd.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 	ws, err := config.LoadWorkspace(wsPath)
 	if err != nil {
@@ -1613,7 +1613,7 @@ func assertBashSyntax(t *testing.T, script string) {
 //nolint:paralleltest // loads the shared snapshot fixture twice; cheap, no shared state
 func TestGenerate_PasswordSudo(t *testing.T) {
 	root := repoRoot(t)
-	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.workspace.toml")
+	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 	gen := func(mode string) string {
 		ws, err := config.LoadWorkspace(wsPath)

@@ -87,8 +87,8 @@ type shellEnv struct {
 // the loader's validateMethodScripts (every loaded plugin declares at
 // least one [install.methods] entry). The install.sh fallback below is
 // only reachable when ResolveMethod returns "" for *Plugin literals
-// built directly in tests — install.sh itself is rejected by the
-// loader for plugins read from disk. Returns a wrapped
+// built directly in tests: a plugin read from disk always has a method,
+// and the loader never reads its install.sh. Returns a wrapped
 // ErrUnknownMethod when the workspace names a method the plugin does
 // not declare.
 func resolveMethodScript(p *plugin.Plugin, id string, methods map[string]string) (script, method string, err error) {
