@@ -474,6 +474,9 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 	if c.Gpus != nil {
 		validateGpus(a.At("gpus"), *c.Gpus)
 	}
+	if c.Resources != nil {
+		c.Resources.validate(a.At("resources"))
+	}
 }
 
 // validateGroupAdd accepts a group name (rxGroupName) or a numeric GID. A
