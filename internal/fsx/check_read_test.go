@@ -174,6 +174,7 @@ func TestCheckWrite_InPlace(t *testing.T) {
 		t.Parallel()
 		p := filepath.Join(t.TempDir(), "f")
 		symlinkT(t, "nowhere", p)
+		wantKind(t, fsx.Check(p, inPlace), fsx.KindBrokenLink, p)
 		wantKind(t, fsx.CheckWrite(p, inPlace), fsx.KindBrokenLink, p)
 	})
 }
