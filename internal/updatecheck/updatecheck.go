@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/release"
 )
 
@@ -133,7 +134,7 @@ func resolveCachePath(override string) (string, bool) {
 
 func readCache(path string) (cacheState, bool) {
 	var zero cacheState
-	data, err := os.ReadFile(path)
+	data, err := fsx.ReadFile(path)
 	if err != nil {
 		return zero, false
 	}

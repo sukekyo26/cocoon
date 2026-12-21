@@ -1627,10 +1627,12 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 	cases := []struct {
 		name    string
 		fileIn  string // "out" or "config"
-		wantErr bool
+		wantLoc string // the entry the refusal names
 	}{
-		{name: "file-in-output-dir", fileIn: "out", wantErr: true},
-		{name: "file-only-beside-config", fileIn: "config", wantErr: false},
+		{name: "file-in-output-dir", fileIn: "out", wantLoc: "home_files.files.0"},
+		// The image build reads the source from the build context, the
+		// output directory, so one only beside the config file is not there.
+		{name: "file-only-beside-config", fileIn: "config", wantLoc: "container.skel.0.source"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1664,17 +1666,11 @@ func TestGen_OutputReadsSkelSourceFromBuildContext(t *testing.T) {
 			cmd := gencli.NewCommand(&stdout, &stderr)
 			cmd.SetArgs([]string{"--workspace", wsPath, "--output", outDir})
 			err := cmd.Execute()
-			if !tc.wantErr {
-				if err != nil {
-					t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
-				}
-				return
-			}
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("gen err = %v, want ErrFailure", err)
 			}
-			if !strings.Contains(err.Error(), "home_files.files.0") {
-				t.Errorf("gen err = %v, want it to name home_files.files.0", err)
+			if !strings.Contains(err.Error(), tc.wantLoc) {
+				t.Errorf("gen err = %v, want it to name %s", err, tc.wantLoc)
 			}
 			if _, statErr := os.Stat(filepath.Join(outDir, ".devcontainer")); !errors.Is(statErr, os.ErrNotExist) {
 				t.Errorf("gen wrote .devcontainer/ before failing: %v", statErr)

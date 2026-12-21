@@ -1066,7 +1066,8 @@ func readFileT(t *testing.T, p string) string {
 // TestRunInit_ConfigTable pins init's decision for every pairing of a root
 // config (none / cocoon.toml / workspace.toml) and a .cocoon/ one, with and
 // without --force, from the root and from inside .cocoon/: where it writes,
-// "already exists" (usage), ErrTwoConfigs, or a non-file target. Seeded files
+// "already exists" (usage), ErrTwoConfigs, or a config place that is a
+// directory, which stops init (failure) as it stops discovery. Seeded files
 // stay unchanged unless rewritten, no other config file appears, and nothing
 // (not even the skel) is written on a refusal, so Discover never ends up with
 // two config files after init.
@@ -1114,7 +1115,7 @@ func TestRunInit_ConfigTable(t *testing.T) {
 		{name: "in .COCOON: root cocoon", seed: []string{rc}, cwd: ".COCOON", want: want{exists: rc}},
 		{name: "in .COCOON: root cocoon force", seed: []string{rc}, cwd: ".COCOON", force: true, want: want{write: rc}},
 		{name: "in .COCOON: both force", seed: []string{rc, dc}, cwd: ".COCOON", force: true, want: want{two: true}},
-		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{write: rc}},
+		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{notFile: dc}},
 		{name: "in .cocoon: dot cocoon is a directory", seed: []string{dc + "/"}, cwd: ".cocoon", force: true, want: want{notFile: dc}},
 		{name: "root cocoon is a directory", seed: []string{rc + "/"}, force: true, want: want{notFile: rc}},
 	}
@@ -1155,8 +1156,8 @@ func TestRunInit_ConfigTable(t *testing.T) {
 					t.Fatalf("err = %v, want ErrUsage naming %s", err, tc.want.exists)
 				}
 			case tc.want.notFile != "":
-				if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "not a regular file") {
-					t.Fatalf("err = %v, want ErrUsage: not a regular file", err)
+				if !errors.Is(err, clihelpers.ErrFailure) || !strings.Contains(err.Error(), filepath.Join(root, tc.want.notFile)+" is a directory") {
+					t.Fatalf("err = %v, want ErrFailure: %s is a directory", err, tc.want.notFile)
 				}
 			case tc.want.two:
 				if !errors.Is(err, config.ErrTwoConfigs) || !errors.Is(err, clihelpers.ErrFailure) {

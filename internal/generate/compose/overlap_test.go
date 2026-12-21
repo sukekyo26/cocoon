@@ -622,6 +622,11 @@ func TestGenerate_SkelDirSourceOverlap(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(buildDir, "s", "gh", "hosts.yml"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// The other build context holds the source, without the file in it.
+	otherBuildDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(otherBuildDir, "s", "gh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		name     string
 		bind     string
@@ -630,7 +635,7 @@ func TestGenerate_SkelDirSourceOverlap(t *testing.T) {
 	}{
 		{name: "file-in-source", bind: ".config/gh/hosts.yml", buildDir: buildDir, wantErr: true},
 		{name: "file-not-in-source", bind: ".config/gh/other.yml", buildDir: buildDir, wantErr: false},
-		{name: "other-build-context", bind: ".config/gh/hosts.yml", buildDir: t.TempDir(), wantErr: false},
+		{name: "other-build-context", bind: ".config/gh/hosts.yml", buildDir: otherBuildDir, wantErr: false},
 		{name: "no-build-context", bind: ".config/gh/hosts.yml", buildDir: "", wantErr: false},
 	}
 	for _, tc := range cases {
@@ -654,12 +659,12 @@ func TestGenerate_SkelDirSourceOverlap(t *testing.T) {
 	}
 }
 
-// TestGenerate_SkelUnreadableNotJudged pins that the skel target checks that
-// read below a source leave a path they cannot read unjudged: a target inside
-// a file of another entry's source, and a file source at ~/.cocoon, stop while
-// the directory above that file can be listed and pass once it cannot, as they
-// did before those checks.
-func TestGenerate_SkelUnreadableNotJudged(t *testing.T) {
+// TestGenerate_SkelUnreadableStops pins that the skel target checks, which
+// read below a source, judge a target inside a file of another entry's source
+// and a file source at ~/.cocoon while the source can be read, and that a
+// source with a directory your user cannot enter stops each entry on its
+// source (the image build could not copy it) instead of a raw stat error.
+func TestGenerate_SkelUnreadableStops(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root bypasses directory permission bits")
 	}
@@ -697,8 +702,14 @@ func TestGenerate_SkelUnreadableNotJudged(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) }) //nolint:errcheck // best-effort cleanup
 	for _, tc := range cases {
-		if err := run(tc.skel); err != nil {
-			t.Errorf("%s, unreadable: Generate() error = %v, want nil", tc.name, err)
+		errs := fieldErrors(t, run(tc.skel))
+		if len(errs) != len(tc.skel) {
+			t.Fatalf("%s, unreadable: errors = %+v, want one per entry", tc.name, errs)
+		}
+		for i, e := range errs {
+			if e.Code != "err_host_path" || strings.Join(e.Loc, ".") != "container.skel."+strconv.Itoa(i)+".source" {
+				t.Errorf("%s, unreadable: error %d = %+v, want err_host_path at container.skel.%d.source", tc.name, i, e, i)
+			}
 		}
 	}
 }
@@ -937,6 +948,14 @@ func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(buildDir, "s", d), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// The sources skel names, as gen stops on one that is not there: s/0 a
+	// file, s/1 a directory (second-entry puts it at a volume).
+	if err := os.WriteFile(filepath.Join(buildDir, "s", "0"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(buildDir, "s", "1"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	type want struct {
 		label, labelArg, path, seeded string

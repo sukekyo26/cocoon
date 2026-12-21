@@ -197,7 +197,13 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 			t.Helper()
 			dir := filepath.Join(root, ".cocoon", "plugins")
 			mkdir(t, dir)
-			chmod(t, dir, 0)
+			chmod(t, dir, 0o300)
+		}},
+		{name: "layer cannot be entered", wantErr: true, kind: fsx.KindUnsearchable, chmod: true, make: func(t *testing.T, root string) {
+			t.Helper()
+			dir := filepath.Join(root, ".cocoon", "plugins")
+			mkdir(t, dir)
+			chmod(t, dir, 0o600)
 		}},
 		{name: "parent cannot be searched", wantErr: true, kind: fsx.KindUnsearchable, at: ".cocoon", chmod: true, make: func(t *testing.T, root string) {
 			t.Helper()

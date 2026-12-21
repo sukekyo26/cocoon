@@ -261,12 +261,12 @@ func (l *LayeredFS) readRoot() ([]fs.DirEntry, error) {
 // command that runs into them is not known here, so the fix ends with "run the
 // command again".
 var (
-	layerDescription = fsx.Description{Role: fsx.RolePluginLayer, Flag: "", Entry: false, Command: "", NoRerun: false}
-	dirDescription   = fsx.Description{Role: fsx.RolePluginDir, Flag: "", Entry: false, Command: "", NoRerun: false}
-	fileDescription  = fsx.Description{Role: fsx.RolePluginFile, Flag: "", Entry: false, Command: "", NoRerun: false}
+	layerDescription = fsx.Description{Role: fsx.RolePluginLayer, Entry: false, Command: "", NoRerun: false}
+	dirDescription   = fsx.Description{Role: fsx.RolePluginDir, Entry: false, Command: "", NoRerun: false}
+	fileDescription  = fsx.Description{Role: fsx.RolePluginFile, Entry: false, Command: "", NoRerun: false}
 	// nestedFileDescription is fileDescription for a sentence that another
 	// message wraps and follows with its own advice.
-	nestedFileDescription = fsx.Description{Role: fsx.RolePluginFile, Flag: "", Entry: false, Command: "", NoRerun: true}
+	nestedFileDescription = fsx.Description{Role: fsx.RolePluginFile, Entry: false, Command: "", NoRerun: true}
 )
 
 // entryNotDir returns why the on-disk entry e is not a plugin directory, or
@@ -277,7 +277,7 @@ func entryNotDir(l layeredEntry, e fs.DirEntry) error {
 		return nil
 	}
 	return fsx.Check(filepath.Join(l.dir, e.Name()), fsx.Target{
-		Want: fsx.WantDir, There: fsx.ThereRead, Missing: fsx.MissingFail,
+		Want: fsx.WantDir, There: fsx.ThereUse, Missing: fsx.MissingFail,
 	})
 }
 
@@ -293,6 +293,9 @@ func layerDirFS(dir string) (fs.FS, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return nil, nil //nolint:nilnil,nilerr // Check passed: nothing is there, so there is no layer.
 	}
+	// LIMIT: forbidigo does not see a file opened through os.DirFS, so every
+	// read goes through LayeredFS.Open (fsx.Open); the DirFS serves Stat and
+	// ReadDir only. Wrap it if a reader starts to use fs.ReadFile on it.
 	return os.DirFS(dir), nil
 }
 

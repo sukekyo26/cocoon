@@ -156,30 +156,20 @@ func initTarget(cwd string, force bool) (string, error) {
 	root := config.ProjectRoot(target)
 	found, err := config.CheckSingleConfig(root)
 	if err != nil {
-		return "", clihelpers.FailureWrap(err, "")
+		return "", clihelpers.TargetErr(err, fsx.RoleConfig, initCommand)
 	}
 	inRoot := target == filepath.Join(root, config.DefaultConfigFileName)
 	if inRoot && found == filepath.Join(root, config.LegacyConfigFileName) {
 		found = ""
 	}
-	if found != "" {
-		if !force {
-			return "", clihelpers.UsageErr("err_initcmd_workspace_exists", found)
-		}
-		return found, nil
-	}
-	// CheckSingleConfig counts regular files only; refuse a directory (or
-	// other non-file) at the target before anything is written.
-	info, err := os.Stat(target)
 	switch {
-	case fsx.Is(err, fsx.KindMissing):
-		return target, nil
-	case err != nil:
-		return "", clihelpers.TargetErr(fsx.Classify(target, fsx.OpOverwrite, err), fsx.RoleConfig, initCommand)
-	case !info.Mode().IsRegular():
-		return "", clihelpers.UsageErr("err_initcmd_config_not_file", target)
+	case found == "":
+		found = target
+	case !force:
+		return "", clihelpers.UsageErr("err_initcmd_workspace_exists", found)
 	}
-	return target, nil
+	err = fsx.CheckWrite(found, fsx.Target{Want: fsx.WantFile, There: fsx.ThereWrite, Missing: fsx.MissingCreate})
+	return found, clihelpers.TargetErr(err, fsx.RoleConfig, initCommand)
 }
 
 // skelFileToWrite returns skel when runInit must write it, nil when skel is
@@ -211,10 +201,11 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 	return skel, nil
 }
 
-// writeInitFiles writes skel (when non-nil) and then cocoon.toml. The skel
-// file goes first: if cocoon.toml then fails, a rerun finds the same skel
-// content and passes, while the reverse order would leave a cocoon.toml the
-// rerun refuses without --force.
+// writeInitFiles writes skel (when non-nil) and then cocoon.toml. initTarget
+// has checked that cocoon.toml can be written, so a refusal there writes
+// nothing. The skel file goes first: if cocoon.toml still fails, a rerun finds
+// the same skel content and passes, while the reverse order would leave a
+// cocoon.toml the rerun refuses without --force.
 func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content string, skel *pathFixSkel) error {
 	if skel != nil {
 		p := filepath.Join(root, filepath.FromSlash(skel.Source))

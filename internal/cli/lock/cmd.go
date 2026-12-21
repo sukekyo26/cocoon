@@ -9,15 +9,12 @@ package lockcli
 import (
 	"context"
 	"io"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
-	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/logx"
@@ -70,9 +67,9 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if opts.check && opts.download {
 		return clihelpers.UsageErr("err_lockcmd_check_download")
 	}
-	wsPath, err := resolveWorkspace(opts.workspaceFlag)
+	wsPath, err := generatecli.ResolveWorkspace(opts.workspaceFlag)
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // ResolveWorkspace attaches the error class
 	}
 	wctx, err := generatecli.LoadWorkspaceContext(wsPath)
 	if err != nil {
@@ -128,29 +125,4 @@ func loadExistingLock(path string, log *logx.Logger, cat *i18n.Catalog) (*lockfi
 		log.Warn(cat.Msg("lock_ignoring_malformed", path, malformed))
 	}
 	return l, nil
-}
-
-func resolveWorkspace(flag string) (string, error) {
-	if flag != "" {
-		abs, err := filepath.Abs(flag)
-		if err != nil {
-			return "", clihelpers.UsageWrap(err, "err_lockcmd_resolve_workspace")
-		}
-		if _, statErr := os.Stat(abs); statErr != nil {
-			return "", clihelpers.UsageWrap(statErr, "err_lockcmd_workspace_stat", abs)
-		}
-		return abs, nil
-	}
-	cwd, err := clihelpers.Getwd()
-	if err != nil {
-		return "", err
-	}
-	found, err := config.Discover(cwd)
-	if err != nil {
-		return "", clihelpers.FailureWrap(err, "")
-	}
-	if found == "" {
-		return "", clihelpers.UsageErr("err_lockcmd_workspace_not_found", cwd)
-	}
-	return found, nil
 }

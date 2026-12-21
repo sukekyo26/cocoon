@@ -87,7 +87,7 @@ func UpsertPinAndMethod(path, id, spec, method string) error {
 }
 
 // configDescription describes the config file pin --write reads and writes.
-var configDescription = fsx.Description{Role: fsx.RoleConfig, Flag: "", Entry: false, Command: "", NoRerun: false}
+var configDescription = fsx.Description{Role: fsx.RoleConfig, Entry: false, Command: "", NoRerun: false}
 
 // LIMIT: go-toml's decoder is O(n²) in keys (60k keys ≈ 2.8 s a decode, 3 decodes a write), as cocoon gen's load is.
 func upsertPinBytes(src []byte, id, entry, method string) ([]byte, error) {

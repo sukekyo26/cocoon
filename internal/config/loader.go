@@ -23,7 +23,7 @@ func LoadWorkspace(path string) (*Workspace, error) {
 	data, err := fsx.ReadFile(path)
 	if err != nil {
 		return nil, fsx.Describe(err, fsx.Description{
-			Role: fsx.RoleConfig, Flag: "", Entry: false, Command: "", NoRerun: false,
+			Role: fsx.RoleConfig, Entry: false, Command: "", NoRerun: false,
 		})
 	}
 	var ws Workspace
