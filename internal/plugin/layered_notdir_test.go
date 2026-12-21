@@ -136,7 +136,7 @@ func TestNewLayeredFS_ClaimsOnlyPluginIDNames(t *testing.T) {
 
 // TestLogOverrides_SkipsNotDirectoryEntries pins that only an owner that is a
 // plugin directory is reported as overriding: a file named like an id, built in
-// or not, overrides nothing.
+// or not, overrides nothing, even when its id is passed in.
 func TestLogOverrides_SkipsNotDirectoryEntries(t *testing.T) {
 	t.Parallel()
 	projectDir := writeProjectOverlay(t) // alpha
@@ -144,7 +144,7 @@ func TestLogOverrides_SkipsNotDirectoryEntries(t *testing.T) {
 	regularFile(t, projectDir, "", "notes")
 	layered := newLayered(t, makeEmbedded(), "", projectDir)
 	sink := warn.New()
-	layered.LogOverrides(sink)
+	layered.LogOverrides(sink, []string{"notes", "bravo", "alpha"})
 	got := make([]string, 0, len(sink.All()))
 	for _, w := range sink.All() {
 		got = append(got, fmt.Sprintf("%v", w.Args[0]))

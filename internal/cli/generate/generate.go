@@ -35,7 +35,8 @@ type Artifact struct {
 // running plugin conflict checks. pluginsPathHint labels plugin.toml errors;
 // pass "" when the source has no on-disk anchor. An enabled plugin no layer
 // resolves is a config error on wsPath. Non-fatal diagnostics are collected
-// into sink for the caller to drain and localize.
+// into sink for the caller to drain and localize; when pluginsFS is a
+// *plugin.LayeredFS they start with the enabled plugins it overrides.
 func LoadContext(
 	wsPath string,
 	pluginsFS fs.FS,
@@ -49,6 +50,9 @@ func LoadContext(
 	plugins, err := plugin.LoadEnabledFromFS(pluginsFS, ws.Plugins.Enable, wsPath, pluginsPathHint)
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
+	}
+	if l, ok := pluginsFS.(*plugin.LayeredFS); ok {
+		l.LogOverrides(sink, ws.Plugins.Enable)
 	}
 	if cerr := plugin.CheckConflicts(plugins); cerr != nil {
 		return nil, clihelpers.FailureWrap(cerr, "")
@@ -92,11 +96,7 @@ func LoadWorkspaceContext(wsPath string) (*generate.WorkspaceContext, error) {
 	if err != nil {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
-	// Record "plugin overridden by <source>" notices into the same sink the
-	// loader fills, so DrainWarnings surfaces them.
-	sink := warn.New()
-	layered.LogOverrides(sink)
-	return LoadContext(wsPath, layered, "", sink)
+	return LoadContext(wsPath, layered, "", warn.New())
 }
 
 // BuildArtifacts produces the in-memory list of generated files

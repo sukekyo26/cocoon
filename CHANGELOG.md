@@ -163,11 +163,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   `cocoon lock --check` and the `cocoon plugin` commands now stop at your home directory,
   as they do without the `/`.
 - Fix `cocoon gen`, `cocoon gen --check`, `cocoon lock` and `cocoon lock --check` saying
-  `INFO: plugin <id> overridden by project` (or `user`) for a plugin of your own whose id
-  no lower layer has. They now say it only when the plugin replaces one of the same id below
-  it: a built-in plugin, or, for a project plugin, a user plugin. The note that a user plugin
-  can make `cocoon.lock` differ by machine no longer calls a plugin of your own an override
-  either.
+  `INFO: plugin <id> overridden by project` (or `user`) for a plugin that replaces nothing:
+  one of your own whose id no lower layer has, or one `[plugins].enable` does not list. They
+  now say it only when an enabled plugin replaces one of the same id below it: a built-in
+  plugin, or, for a project plugin, a user plugin. The note that a user plugin can make
+  `cocoon.lock` differ by machine no longer calls a plugin of your own an override either,
+  and no longer names a plugin `[plugins].enable` does not list.
 - Fix `cocoon gen` accepting mounts that stop the image build or the container start, or
   that sit among the image snapshots. `cocoon gen`, `cocoon gen --check`,
   `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` now stop before writing

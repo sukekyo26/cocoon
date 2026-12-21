@@ -593,7 +593,7 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 	layered := newLayered(t, embedded, userDir, projectDir)
 
 	sink := warn.New()
-	layered.LogOverrides(sink)
+	layered.LogOverrides(sink, []string{"delta", "bravo", "alpha"})
 
 	got := make([]string, 0, len(sink.All()))
 	for _, w := range sink.All() {
@@ -609,6 +609,44 @@ func TestLogOverrides_OnlyOverriddenIDs(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("LogOverrides = %v, want %v", got, want)
+	}
+}
+
+// TestLogOverrides_OnlyGivenIDs pins that only the ids passed in are named, in
+// id order, that one no layer has or no lower layer has is not, and that ids is
+// left in the order it was passed (callers pass [plugins].enable, whose order is
+// the install order).
+func TestLogOverrides_OnlyGivenIDs(t *testing.T) {
+	t.Parallel()
+	// alpha: project over embedded; bravo: user over embedded; delta: user only.
+	layered := newLayered(t, makeEmbedded(), writeUserOverlay(t), writeProjectOverlay(t))
+	cases := []struct {
+		name string
+		ids  []string
+		want []string
+	}{
+		{name: "nil", ids: nil, want: []string{}},
+		{name: "empty", ids: []string{}, want: []string{}},
+		{name: "one overridden id of two", ids: []string{"ghost", "delta", "bravo"}, want: []string{"bravo user"}},
+		{name: "both, passed out of order", ids: []string{"bravo", "ghost", "alpha"}, want: []string{"alpha project", "bravo user"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			passed := slices.Clone(tc.ids)
+			sink := warn.New()
+			layered.LogOverrides(sink, passed)
+			got := make([]string, 0, len(sink.All()))
+			for _, w := range sink.All() {
+				got = append(got, fmt.Sprintf("%v %v", w.Args[0], w.Args[1]))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("LogOverrides = %v, want %v", got, tc.want)
+			}
+			if !slices.Equal(passed, tc.ids) {
+				t.Errorf("ids = %v after LogOverrides, want %v as passed", passed, tc.ids)
+			}
+		})
 	}
 }
 
@@ -650,7 +688,7 @@ func TestLogOverrides_NeedsSameIDBelow(t *testing.T) {
 				writePluginDir(t, userDir, tc.id, map[string]string{name: "# user\n"})
 			}
 			sink := warn.New()
-			newLayered(t, makeEmbedded(), userDir, projectDir).LogOverrides(sink)
+			newLayered(t, makeEmbedded(), userDir, projectDir).LogOverrides(sink, []string{tc.id})
 			got := make([]string, 0, len(sink.All()))
 			for _, w := range sink.All() {
 				got = append(got, fmt.Sprintf("%v %v", w.Args[0], w.Args[1]))

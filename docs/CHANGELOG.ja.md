@@ -150,11 +150,13 @@ cocoon の主要な変更を記録します。フォーマットは
   書いていた。`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・
   `cocoon lock --check`・`cocoon plugin` の各コマンドは、`/` が無いときと同じくホーム
   ディレクトリで止まる。
-- `cocoon gen`・`cocoon gen --check`・`cocoon lock`・`cocoon lock --check` が、下の層に同じ id の
-  無い自作プラグインにも「情報: プラグイン <id> は project によって上書きされます」（user も）と
-  出していたのを修正。下の層（組み込み、project のプラグインなら user も）にある同じ id の
+- `cocoon gen`・`cocoon gen --check`・`cocoon lock`・`cocoon lock --check` が、何も置き換えて
+  いないプラグイン（下の層に同じ id の無い自作プラグインや、`[plugins].enable` に無いプラグイン）
+  にも「情報: プラグイン <id> は project によって上書きされます」（user も）と出していたのを修正。
+  有効なプラグインが、下の層（組み込み、project のプラグインなら user も）にある同じ id の
   プラグインを置き換えるときだけ出す。user のプラグインで `cocoon.lock` がマシンごとに変わり
-  うることを知らせる文も、自作プラグインを上書きと呼ばなくなった。
+  うることを知らせる文も、自作プラグインを上書きと呼ばなくなり、`[plugins].enable` に無い
+  プラグインの名を挙げなくなった。
 - `cocoon gen` が、イメージの build かコンテナの起動を止めるマウントや、イメージの写しの
   置き場の中のマウントを通していたのを修正。`~/.image-sync` の中の `[[mounts]]` の target・
   `[home_files]` の項・作業ディレクトリ、コンテナの中のファイル（シェルの rc ファイル、

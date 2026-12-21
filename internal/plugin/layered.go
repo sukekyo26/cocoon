@@ -10,7 +10,6 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -155,23 +154,20 @@ func (l *LayeredFS) Sources() map[string]string {
 }
 
 // LogOverrides records one "plugin <id> overridden by <source>" note in sink
-// for every id whose owner is a plugin directory that hides a plugin of the
-// same id in a lower layer ([LayeredFS.HiddenLayer]); an id no lower layer has
-// is new, not an override. sink may be nil (no-op). Notes are recorded in
-// stable id order.
-func (l *LayeredFS) LogOverrides(sink *warn.Sink) {
-	overridden := make([]string, 0, len(l.sources))
-	for id := range l.sources {
+// for each id in ids, and no other, whose owner is a plugin directory that
+// hides a plugin of the same id in a lower layer ([LayeredFS.HiddenLayer]); an
+// id no lower layer has is new, not an override. Callers pass the enabled ids:
+// a plugin the config file does not enable is not loaded, so overrides nothing.
+// ids is left as it is. sink may be nil (no-op). Notes are recorded in stable
+// id order.
+func (l *LayeredFS) LogOverrides(sink *warn.Sink, ids []string) {
+	for _, id := range slices.Sorted(slices.Values(ids)) {
 		if _, notDir := l.notDirs[id]; notDir {
 			continue
 		}
 		if hidden, _ := l.HiddenLayer(id); hidden != "" {
-			overridden = append(overridden, id)
+			sink.Info(warn.PluginOverridden, id, l.sources[id])
 		}
-	}
-	sort.Strings(overridden)
-	for _, id := range overridden {
-		sink.Info(warn.PluginOverridden, id, l.sources[id])
 	}
 }
 
