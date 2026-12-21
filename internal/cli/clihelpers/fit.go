@@ -15,6 +15,8 @@ import (
 // above the help out of a Group's height, so a field shrunk to the terminal
 // draws one line too many and bubbletea drops the top line. Remove this once
 // huh counts that line (TestHuhForm_StillOverflowsTerminal fails then).
+// It replaces the program options set on form before it, so set the output
+// or input (Form.WithOutput, Form.WithInput) after calling it.
 func FitToTerminal(form *huh.Form) *huh.Form {
 	fitted, _ := applyFitLayout(form)
 	return fitted

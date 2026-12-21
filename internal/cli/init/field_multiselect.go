@@ -3,6 +3,7 @@ package initcli
 import (
 	"io"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
@@ -17,8 +18,9 @@ import (
 // through Group.WithHeight.
 // It also cuts each option row to one line (see theme), as huh does not
 // wrap a MultiSelect option and its scroll counts one line per option.
-// Remove this wrapper once huh sizes the viewport itself
-// (TestHuhMultiSelect_StillHidesOptions fails then).
+// Remove this wrapper once huh both sizes the viewport and fits option rows
+// itself (TestHuhMultiSelect_StillHidesOptions and
+// TestHuhMultiSelect_StillWrapsOptions both fail then).
 type fitMultiSelect struct {
 	*huh.MultiSelect[string]
 	title, description string
@@ -46,8 +48,15 @@ func newFitMultiSelect(title, description string, options []huh.Option[string], 
 // theme is ThemeCharm with every option row cut to optionWidth, ending in "…".
 // huh calls it on each render, so a resize takes effect on the next frame.
 // Cutting in the style leaves the option's text whole for "/" to match.
+// The text input styles are the ones the "/" filter input has without a
+// theme, as MultiSelect.WithTheme copies them into it.
 func (f *fitMultiSelect) theme(isDark bool) *huh.Styles {
 	s := huh.ThemeCharm(isDark)
+	filter := textinput.DefaultDarkStyles()
+	s.Focused.TextInput.Prompt = filter.Focused.Prompt
+	s.Focused.TextInput.Text = filter.Focused.Text
+	s.Focused.TextInput.Placeholder = filter.Focused.Placeholder
+	s.Focused.TextInput.Cursor = lipgloss.NewStyle().Foreground(filter.Cursor.Color)
 	if w := f.optionWidth; w > 0 {
 		cut := func(text string) string { return ansi.Truncate(text, w, "…") }
 		for _, fs := range []*huh.FieldStyles{&s.Focused, &s.Blurred} {

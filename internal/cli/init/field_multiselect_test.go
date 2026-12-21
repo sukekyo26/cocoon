@@ -312,6 +312,52 @@ func TestFitMultiSelect_AccessibleKeepsOptionsWhole(t *testing.T) {
 	}
 }
 
+// TestHuhMultiSelect_StillWrapsOptions fails once huh fits an option row
+// wider than the field on one row; fitMultiSelect then no longer needs to cut.
+func TestHuhMultiSelect_StillWrapsOptions(t *testing.T) {
+	t.Parallel()
+	var target []string
+	field := huh.NewMultiSelect[string]().
+		Title("Pick").
+		Options(huh.NewOption(strings.Repeat("long option ", 10), "k")).
+		Value(&target).
+		Height(10)
+	form := huh.NewForm(huh.NewGroup(field))
+	form.Init()
+	_, view := resizeForm(t, form, 40)
+	if fragmentRows(view) == 0 {
+		t.Fatalf("huh now draws a long MultiSelect option on one row; stop cutting it in fitMultiSelect:\n%s", view)
+	}
+}
+
+// TestFitMultiSelect_FilterLineAsHuhDrawsIt pins that the field's own theme
+// leaves the "/" filter line drawn as on a MultiSelect without a theme.
+func TestFitMultiSelect_FilterLineAsHuhDrawsIt(t *testing.T) {
+	t.Parallel()
+	options := []huh.Option[string]{huh.NewOption("git", "git"), huh.NewOption("docker", "docker")}
+	filterLine := func(field huh.Field) string {
+		form := huh.NewForm(huh.NewGroup(field))
+		form.Init()
+		form, _ = resizeForm(t, form, 80)
+		for _, r := range "/g" {
+			form = pressKey(t, form, tea.KeyPressMsg{Code: r, Text: string(r)})
+		}
+		for line := range strings.SplitSeq(form.View(), "\n") {
+			if strings.Contains(ansi.Strip(line), "/") {
+				return line
+			}
+		}
+		t.Fatalf("no filter line in:\n%s", form.View())
+		return ""
+	}
+	var plainTarget, fitTarget []string
+	want := filterLine(huh.NewMultiSelect[string]().Title("Pick").Options(options...).Value(&plainTarget))
+	got := filterLine(newFitMultiSelect("Pick", "", options, &fitTarget))
+	if got != want {
+		t.Fatalf("filter line = %q, want %q as huh draws it", got, want)
+	}
+}
+
 // TestFitMultiSelect_FitsAcrossResizes pins that the wrapper stays in the
 // form after Update and sizes the field again on every resize, both when the
 // description wraps onto more lines and when it unwraps.
