@@ -2,8 +2,6 @@ package initcli
 
 import (
 	"errors"
-	"fmt"
-	"os"
 	"regexp"
 
 	"charm.land/huh/v2"
@@ -173,8 +171,7 @@ func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[stri
 		// user cannot accidentally pick a combination assertNoImagePluginConflict
 		// would later reject.
 		excludeID := config.ImageProvidesPlugin[ans.Image]
-		ans.Plugins = filterPluginIDs(defaultPluginIDs(plugins), excludeID)
-		if err := promptPluginsWithRetry(cat, plugins, excludeID, &ans.Plugins); err != nil {
+		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, excludeID, &ans.Plugins)); err != nil {
 			return err
 		}
 		ans.PluginsSet = true
@@ -199,30 +196,6 @@ func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[stri
 	}
 	ans.PluginVersionsSet = true
 	return nil
-}
-
-// promptPluginsWithRetry re-runs the multi-select on conflict (up to 2 more
-// times) so the user can reconcile without restarting the whole flow. Three
-// failures in a row return clihelpers.ErrUsage so scripted invocations cannot loop
-// forever. excludeID hides one plugin id from the picker (empty = none).
-func promptPluginsWithRetry(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
-	excludeID string, target *[]string,
-) error {
-	const maxAttempts = 3
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, excludeID, target)); err != nil {
-			return err
-		}
-		err := validatePluginConflicts(plugins, *target)
-		if err == nil {
-			return nil
-		}
-		// huh redraws the prompt body and drops prior status lines, so
-		// echo the conflict to stderr or the user has no idea why the
-		// form is reappearing.
-		fmt.Fprintln(os.Stderr, err)
-	}
-	return clihelpers.UsageErr("err_initprompts_plugin_conflict_unresolved", maxAttempts)
 }
 
 // runSingleFieldForm wraps a single huh.Field into a one-Group, one-

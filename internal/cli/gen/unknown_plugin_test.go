@@ -164,7 +164,7 @@ func TestGen_SymlinkedProjectPlugin(t *testing.T) {
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
+	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\n\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"binary\"\n\n" +
 		"[install.methods.binary]\ndescription = \"x\"\n\n[version]\nversion_capable = false\n"
 	if err := os.WriteFile(filepath.Join(target, "plugin.toml"), []byte(toml), 0o600); err != nil {

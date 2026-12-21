@@ -246,126 +246,6 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 	}
 }
 
-// TestGeneratePluginInstalls_BuildArgsWithoutInstallSh pins the
-// install_user.sh + build_args path: when a plugin declares
-// build_args but ships only install_user.sh (no install.sh), the
-// generator must still emit the matching `ARG <name>` line so the
-// per-RUN env prefix `<name>="${<name>}"` resolves to the build-arg
-// value. This was previously broken — renderUserInstallSnippet
-// passed nil for argLines so ARGs declared by build_args-only
-// plugins or install_user.sh-only plugins never reached the
-// Dockerfile.
-func TestGeneratePluginInstalls_BuildArgsWithoutInstallSh(t *testing.T) {
-	t.Parallel()
-
-	plugins := map[string]*plugin.Plugin{
-		"user-only-with-arg": {
-			Metadata: plugin.Metadata{Name: "User Only With Arg"},
-			Install: plugin.Install{
-				RequiresRoot: false,
-				BuildArgs:    []string{"MY_GID"},
-			},
-		},
-	}
-	enabled := []string{"user-only-with-arg"}
-	pluginsDir := t.TempDir()
-	dir := filepath.Join(pluginsDir, "user-only-with-arg")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte("# stub\n"), 0o600); err != nil {
-		t.Fatalf("write plugin.toml: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "install_user.sh"),
-		[]byte("#!/usr/bin/env bash\necho \"gid=${MY_GID}\"\n"), 0o600); err != nil {
-		t.Fatalf("write install_user.sh: %v", err)
-	}
-
-	out, _, err := generatePluginInstalls(
-		plugins, enabled, os.DirFS(pluginsDir), nil,
-		map[string]config.PluginVersionOverride{},
-		nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
-	)
-	if err != nil {
-		t.Fatalf("generatePluginInstalls: %v", err)
-	}
-
-	for _, want := range []string{
-		"# Configure User Only With Arg (user)",
-		"\nARG MY_GID\n",
-		`MY_GID="${MY_GID}" bash /run/cocoon-install.sh`,
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("output missing %q\n--- got ---\n%s", want, out)
-		}
-	}
-}
-
-// TestGeneratePluginInstalls_BuildArgsDeclaredOnce pins down that
-// when a plugin has BOTH install.sh and install_user.sh and declares
-// build_args, the matching `ARG <name>` line is emitted exactly
-// once — next to install.sh — and is NOT redeclared before the
-// install_user.sh RUN. ARGs are stage-scoped, so a second
-// declaration would be a redundant duplicate.
-func TestGeneratePluginInstalls_BuildArgsDeclaredOnce(t *testing.T) {
-	t.Parallel()
-
-	plugins := map[string]*plugin.Plugin{
-		"both-hooks-with-arg": {
-			Metadata: plugin.Metadata{Name: "Both Hooks"},
-			Install: plugin.Install{
-				RequiresRoot: true,
-				BuildArgs:    []string{"SOME_GID"},
-			},
-		},
-	}
-	enabled := []string{"both-hooks-with-arg"}
-	pluginsDir := t.TempDir()
-	dir := filepath.Join(pluginsDir, "both-hooks-with-arg")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	for _, fixture := range []struct{ name, body string }{
-		{"plugin.toml", "# stub\n"},
-		{"install.sh", "#!/usr/bin/env bash\necho root=${SOME_GID}\n"},
-		{"install_user.sh", "#!/usr/bin/env bash\necho user=${SOME_GID}\n"},
-	} {
-		if err := os.WriteFile(filepath.Join(dir, fixture.name), []byte(fixture.body), 0o600); err != nil {
-			t.Fatalf("write %s: %v", fixture.name, err)
-		}
-	}
-
-	out, _, err := generatePluginInstalls(
-		plugins, enabled, os.DirFS(pluginsDir), nil,
-		map[string]config.PluginVersionOverride{},
-		nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
-	)
-	if err != nil {
-		t.Fatalf("generatePluginInstalls: %v", err)
-	}
-
-	// ARG line should appear exactly once (next to install.sh) — not
-	// redeclared near install_user.sh's RUN.
-	if got := strings.Count(out, "\nARG SOME_GID\n"); got != 1 {
-		t.Errorf("ARG SOME_GID count: got %d, want 1\n--- got ---\n%s", got, out)
-	}
-	// The single ARG line must precede the user-configure block so it
-	// is in scope for both RUNs (ARG is stage-scoped).
-	argIdx := strings.Index(out, "\nARG SOME_GID\n")
-	userBlockIdx := strings.Index(out, "# Configure Both Hooks (user)")
-	if argIdx < 0 || userBlockIdx < 0 || argIdx >= userBlockIdx {
-		t.Errorf("ARG SOME_GID must appear before # Configure Both Hooks (user)\n--- got ---\n%s", out)
-	}
-	// Both RUN lines must still carry the per-RUN env prefix so bash
-	// sees SOME_GID as an env var.
-	wantPrefix := `SOME_GID="${SOME_GID}" bash /run/cocoon-install.sh`
-	if got := strings.Count(out, wantPrefix); got != 2 {
-		t.Errorf("per-RUN SOME_GID prefix count: got %d, want 2 (one per hook)\n--- got ---\n%s", got, out)
-	}
-}
-
 // TestGeneratePluginInstalls_NilPluginsFSFailsFast pins down the
 // fail-fast contract added after PR #12 review: a misconfigured
 // WorkspaceContext (PluginsFS = nil) used to make every fileExistsInFS
@@ -759,7 +639,7 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			pairs := buildInstallEnvPairs(tc.versionCapable, tc.checksumVerify, true, override, nil, nil, tc.method, sh)
+			pairs := buildInstallEnvPairs(tc.versionCapable, tc.checksumVerify, true, override, nil, tc.method, sh)
 			joined := strings.Join(pairs, " ")
 			if gotPIN := strings.Contains(joined, `PIN="1.2.3"`); gotPIN != tc.wantPIN {
 				t.Errorf("PIN present = %v, want %v\n%s", gotPIN, tc.wantPIN, joined)
@@ -781,7 +661,7 @@ func TestBuildInstallEnvPairs_TarNoSameOwner(t *testing.T) {
 	override := config.PluginVersionOverride{Pin: "1.2.3"}
 	for _, method := range []string{"", "binary", "archive", "installer", "apt"} {
 		for _, versionCapable := range []bool{false, true} {
-			pairs := buildInstallEnvPairs(versionCapable, true, versionCapable, override, nil, nil, method, sh)
+			pairs := buildInstallEnvPairs(versionCapable, true, versionCapable, override, nil, method, sh)
 			if !slices.Contains(pairs, `TAR_OPTIONS="--no-same-owner"`) {
 				t.Errorf("method=%q versionCapable=%v: no TAR_OPTIONS pair in %q", method, versionCapable, pairs)
 			}
@@ -791,14 +671,14 @@ func TestBuildInstallEnvPairs_TarNoSameOwner(t *testing.T) {
 
 // TestBuildInstallEnvPairs_FixedNamesReserved keeps plugin validation's
 // reserved names in step with the pairs cocoon itself puts in front of an
-// install RUN: a build_args / extra_versions name equal to one of them would
-// land after it and shadow it.
+// install RUN: an extra_versions env equal to one of them would land after it
+// and shadow it.
 func TestBuildInstallEnvPairs_FixedNamesReserved(t *testing.T) {
 	t.Parallel()
 	csum := "deadbeef"
 	override := config.PluginVersionOverride{Pin: "1.2.3", ChecksumAmd64: &csum, ChecksumArm64: &csum}
 	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
-	pairs := buildInstallEnvPairs(true, true, true, override, nil, nil, "binary", sh)
+	pairs := buildInstallEnvPairs(true, true, true, override, nil, "binary", sh)
 	for _, p := range pairs {
 		name, _, ok := strings.Cut(p, "=")
 		if !ok {
@@ -1073,7 +953,7 @@ func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 	}
 	t.Run("defaults_when_no_override", func(t *testing.T) {
 		t.Parallel()
-		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, nil, extras, "", sh)
+		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, extras, "", sh)
 		joined := strings.Join(pairs, " ")
 		if !strings.Contains(joined, `ANDROID_SDK_API_LEVEL="35"`) {
 			t.Errorf("missing default api_level env: %s", joined)
@@ -1088,7 +968,7 @@ func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 			Pin:   "14742923",
 			Extra: map[string]string{"api_level": "36"},
 		}
-		pairs := buildInstallEnvPairs(true, true, true, override, nil, extras, "", sh)
+		pairs := buildInstallEnvPairs(true, true, true, override, extras, "", sh)
 		joined := strings.Join(pairs, " ")
 		if !strings.Contains(joined, `ANDROID_SDK_API_LEVEL="36"`) {
 			t.Errorf("override did not take effect for api_level: %s", joined)
@@ -1100,7 +980,7 @@ func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 	})
 	t.Run("sort_order_stable", func(t *testing.T) {
 		t.Parallel()
-		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, nil, extras, "", sh)
+		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, extras, "", sh)
 		apiIdx, buildIdx := -1, -1
 		for i, p := range pairs {
 			if strings.HasPrefix(p, "ANDROID_SDK_API_LEVEL=") {

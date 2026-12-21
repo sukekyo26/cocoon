@@ -2,7 +2,6 @@
 name = "mise"
 description = "Polyglot runtime version manager"
 url = "https://github.com/jdx/mise"
-default = false
 
 [apt]
 # libatomic1: the official Node.js binaries, which mise installs, need it from

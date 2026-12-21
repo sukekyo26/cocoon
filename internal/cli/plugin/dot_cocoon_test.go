@@ -27,7 +27,7 @@ func TestPluginList_DotCocoonConfigReadsRootLayer(t *testing.T) {
 			}
 			seedWorkspace(t, filepath.Join(root, ".cocoon"), "[plugins]\nenable = []\n")
 			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
-			toml := "[metadata]\nname = \"uv (project)\"\ndescription = \"x\"\ndefault = false\n\n[install]\nrequires_root = false\n\n[version]\nversion_capable = false\n"
+			toml := "[metadata]\nname = \"uv (project)\"\ndescription = \"x\"\n\n[install]\nrequires_root = false\n\n[version]\nversion_capable = false\n"
 			if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(toml), 0o600); err != nil {
 				t.Fatal(err)
 			}

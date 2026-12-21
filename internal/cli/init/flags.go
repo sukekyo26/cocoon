@@ -294,9 +294,6 @@ func applyPluginFlags(flags *initFlags, plugins map[string]*plugin.Plugin, ans *
 		if err != nil {
 			return err
 		}
-		if conflictErr := validatePluginConflicts(plugins, ids); conflictErr != nil {
-			return conflictErr
-		}
 		ans.Plugins, ans.PluginsSet = ids, true
 	}
 	if flags.PluginVersions != "" {
@@ -320,7 +317,7 @@ func applyPluginFlags(flags *initFlags, plugins map[string]*plugin.Plugin, ans *
 // defaults so --yes can proceed without prompts. service_name and
 // username are required and never defaulted; missing them returns
 // clihelpers.ErrUsage so CI scripts know to pass the flags.
-func applyDefaults(ans initAnswers, plugins map[string]*plugin.Plugin) (initAnswers, error) {
+func applyDefaults(ans initAnswers) (initAnswers, error) {
 	if ans.ServiceName == "" {
 		return ans, clihelpers.UsageErr("err_initflags_yes_requires_service_name")
 	}
@@ -329,7 +326,7 @@ func applyDefaults(ans initAnswers, plugins map[string]*plugin.Plugin) (initAnsw
 	}
 	applyIdentityDefaults(&ans)
 	applyWorkspaceDefaults(&ans)
-	applyListDefaults(&ans, plugins)
+	applyListDefaults(&ans)
 	return ans, nil
 }
 
@@ -379,12 +376,12 @@ func applyWorkspaceDefaults(ans *initAnswers) {
 }
 
 // applyListDefaults fills the multi-select / plugin-related fields.
-func applyListDefaults(ans *initAnswers, plugins map[string]*plugin.Plugin) {
+func applyListDefaults(ans *initAnswers) {
 	if !ans.AptSet {
 		ans.AptCategories, ans.AptSet = aptcategories.DefaultAptCategoryIDs(), true
 	}
 	if !ans.PluginsSet {
-		ans.Plugins, ans.PluginsSet = defaultPluginIDs(plugins), true
+		ans.Plugins, ans.PluginsSet = nil, true
 	}
 	if !ans.AliasBundlesSet {
 		ans.AliasBundles, ans.AliasBundlesSet = aliasbundles.DefaultAliasBundleIDs(), true

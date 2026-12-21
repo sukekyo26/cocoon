@@ -120,7 +120,7 @@ func TestPluginShowPinList_UnloadablePlugin(t *testing.T) {
 						t.Fatalf("list: %v\n%s", err, out)
 					}
 					lines := strings.Split(strings.TrimSpace(out), "\n")
-					if len(lines) != 2 || !strings.Contains(lines[1], cell) {
+					if len(lines) != 2 || !strings.Contains(lines[1], cell) || strings.Contains(lines[1], " ? ") {
 						t.Errorf("list (%s) = %q, want the header and one line with %q", lang, out, cell)
 					}
 				}

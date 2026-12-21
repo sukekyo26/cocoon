@@ -2,7 +2,6 @@
 name = "Flutter"
 description = "Flutter SDK for cross-platform UI (Linux/amd64 only)"
 url = "https://github.com/flutter/flutter"
-default = false
 # The install script exits on any other architecture.
 arches = ["amd64"]
 

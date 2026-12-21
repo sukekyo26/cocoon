@@ -55,10 +55,6 @@ func runShow(stdout, stderr io.Writer, id string) error {
 	row("name:         ", p.Metadata.Name)
 	row("description:  ", p.Metadata.Description)
 	row("url:          ", p.Metadata.URL)
-	row("default:      ", fmt.Sprintf("%t", p.Metadata.Default))
-	if len(p.Metadata.Conflicts) > 0 {
-		row("conflicts:    ", strings.Join(p.Metadata.Conflicts, ", "))
-	}
 	row("requires_root: ", fmt.Sprintf("%t", p.Install.RequiresRoot))
 	row("version_capable: ", fmt.Sprintf("%t", p.Version.VersionCapable))
 	if p.Version.VersionCapable {
@@ -72,9 +68,6 @@ func runShow(stdout, stderr io.Writer, id string) error {
 		pkgs := append([]string(nil), p.Apt.Packages...)
 		sort.Strings(pkgs)
 		row("apt_packages: ", strings.Join(pkgs, ", "))
-	}
-	if len(p.Install.BuildArgs) > 0 {
-		row("build_args:   ", strings.Join(p.Install.BuildArgs, ", "))
 	}
 	if len(p.Install.Path) > 0 {
 		row("path:         ", strings.Join(p.Install.Path, ", "))

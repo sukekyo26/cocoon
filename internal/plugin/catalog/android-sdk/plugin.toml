@@ -2,7 +2,6 @@
 name = "Android SDK"
 description = "Android command-line tools (sdkmanager) and platform-tools"
 url = "https://developer.android.com/tools"
-default = false
 
 [apt]
 packages = [

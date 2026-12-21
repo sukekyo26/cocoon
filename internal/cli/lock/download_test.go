@@ -288,7 +288,7 @@ func TestLock_NarrowedArchesDropMarks(t *testing.T) {
 		swapFetcher(t, undigestedFetcher())
 		_, err := runLockCmd(t, args...)
 		require.NoError(t, err)
-		rewriteDemoPlugin(t, lockPath, "default = false\n", "default = false\narches = [\"amd64\"]\n")
+		rewriteDemoPlugin(t, lockPath, "url = \"https://example.test\"\n", "url = \"https://example.test\"\narches = [\"amd64\"]\n")
 		swapFetcher(t, failingFetcher{t: t})
 		_, err = runLockCmd(t)
 		require.NoError(t, err)

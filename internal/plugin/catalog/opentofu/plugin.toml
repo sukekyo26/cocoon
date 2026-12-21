@@ -2,7 +2,6 @@
 name = "OpenTofu"
 description = "Open-source Infrastructure as Code, Terraform fork"
 url = "https://github.com/opentofu/opentofu"
-default = false
 
 [apt]
 # gnupg: install.binary.sh verifies the release SHA256SUMS with

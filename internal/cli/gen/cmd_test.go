@@ -1448,7 +1448,7 @@ func TestGen_PinChecksumNoticeFollowsDeclaredArches(t *testing.T) {
 		pin        = "1.2.3"
 		infoAmd64  = "when building for amd64 the install step verifies the download against the checksum the upstream publishes"
 		unverified = "WITHOUT verification"
-		pluginTOML = "[metadata]\nname = \"U\"\ndescription = \"d\"\nurl = \"https://example.com\"\ndefault = false\narches = [\"amd64\"]\n" +
+		pluginTOML = "[metadata]\nname = \"U\"\ndescription = \"d\"\nurl = \"https://example.com\"\narches = [\"amd64\"]\n" +
 			"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
 			"[version]\nversion_capable = true\nupstream_checksum = true\n"
 	)

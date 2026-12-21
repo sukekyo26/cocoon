@@ -39,7 +39,7 @@ func seedDotCocoonLayout(t *testing.T, root string, inDotCocoon bool) {
 	if err := os.MkdirAll(plug, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\ndefault = false\n\n" +
+	toml := "[metadata]\nname = \"linked\"\ndescription = \"x\"\nurl = \"https://example.test\"\n\n" +
 		"[install]\nrequires_root = false\ndefault_method = \"binary\"\n\n" +
 		"[install.methods.binary]\ndescription = \"x\"\n\n[version]\nversion_capable = false\n"
 	files := map[string]string{

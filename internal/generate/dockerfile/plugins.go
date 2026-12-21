@@ -128,7 +128,7 @@ func buildPluginSnippets(
 	if err != nil {
 		return pluginSnippets{}, false, err
 	}
-	if !hasInstall && !hasUserInstall && len(install.BuildArgs) == 0 && len(install.Env) == 0 {
+	if !hasInstall && !hasUserInstall && len(install.Env) == 0 {
 		return pluginSnippets{install: "", userInstall: "", scripts: nil, requiresRoot: false}, false, nil
 	}
 
@@ -136,11 +136,6 @@ func buildPluginSnippets(
 	if p.Metadata.Name != "" {
 		comment = p.Metadata.Name
 	}
-	argLines := make([]string, 0, len(install.BuildArgs))
-	for _, a := range install.BuildArgs {
-		argLines = append(argLines, "ARG "+a)
-	}
-
 	envBlock, err := renderEnvBlock(install.Env, pluginsFS, id)
 	if err != nil {
 		return pluginSnippets{}, false, err
@@ -148,14 +143,12 @@ func buildPluginSnippets(
 	rs := runSpec{
 		id:             id,
 		comment:        comment,
-		argLines:       argLines,
 		pluginsFS:      pluginsFS,
 		envBlock:       envBlock,
 		versionCapable: p.Version.VersionCapable,
 		checksumVerify: p.Version.VerifiesByChecksum(),
 		hasOverride:    hasOverride,
 		override:       override,
-		buildArgs:      install.BuildArgs,
 		extraVersions:  install.ExtraVersions,
 		method:         method,
 		sh:             sh,
@@ -168,16 +161,9 @@ func buildPluginSnippets(
 		return pluginSnippets{}, false, err
 	}
 	if hasUserInstall {
-		// ARG scope is stage-wide: emit declarations only when install.sh
-		// did not, so install_user.sh's per-RUN env prefix resolves
-		// without a duplicate ARG line.
-		var userArgLines []string
-		if !hasInstall {
-			userArgLines = rs.argLines
-		}
 		var script Script
 		out.userInstall, script, err = renderScriptRun(
-			rs, "# Configure "+rs.comment+" (user)", userPath, userArgLines, rs.buildPath.user)
+			rs, "# Configure "+rs.comment+" (user)", userPath, rs.buildPath.user)
 		if err != nil {
 			return pluginSnippets{}, false, err
 		}
@@ -193,14 +179,12 @@ func buildPluginSnippets(
 type runSpec struct {
 	id             string
 	comment        string
-	argLines       []string
 	pluginsFS      fs.FS
 	envBlock       string
 	versionCapable bool
 	checksumVerify bool
 	hasOverride    bool
 	override       config.PluginVersionOverride
-	buildArgs      []string
 	extraVersions  map[string]plugin.ExtraVersionSpec
 	method         string
 	sh             shellEnv
@@ -236,7 +220,7 @@ func resolveOverride(
 // is absent; ENV is USER-agnostic so the entry can land in either bucket.
 func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (string, []Script, error) {
 	if hasInstall {
-		snippet, script, err := renderScriptRun(rs, "# Install "+rs.comment, installPath, rs.argLines, rs.buildPath.install)
+		snippet, script, err := renderScriptRun(rs, "# Install "+rs.comment, installPath, rs.buildPath.install)
 		if err != nil {
 			return "", nil, err
 		}
@@ -254,7 +238,7 @@ func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (stri
 // renderScriptRun returns the RUN that runs the plugin script at scriptPath
 // (slash-separated, from the root of pluginsFS) and the file that RUN mounts.
 func renderScriptRun(
-	rs runSpec, comment, scriptPath string, argLines []string, pathBefore string,
+	rs runSpec, comment, scriptPath, pathBefore string,
 ) (string, Script, error) {
 	none := Script{Path: "", Body: ""}
 	body, err := readFileFromFS(rs.pluginsFS, scriptPath)
@@ -264,8 +248,8 @@ func renderScriptRun(
 	if err = checkScriptBody(rs.id, body); err != nil {
 		return "", none, err
 	}
-	run, err := renderInstallRun(rs.id, comment, argLines, scriptPath,
-		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.buildArgs, rs.extraVersions, rs.method, rs.sh,
+	run, err := renderInstallRun(rs.id, comment, scriptPath,
+		rs.versionCapable, rs.checksumVerify, rs.hasOverride, rs.override, rs.extraVersions, rs.method, rs.sh,
 		pathBefore)
 	if err != nil {
 		return "", none, err
@@ -534,7 +518,6 @@ func pluginPathDirs(plugins map[string]*plugin.Plugin, ids []string) []string {
 
 type installRunData struct {
 	Comment    string
-	ArgLines   []string
 	EnvPairs   []string
 	ScriptPath string
 }
@@ -549,9 +532,6 @@ type installRunData struct {
 // without them, `apt-get update` re-fetches the index each build and
 // the lists land in the image layer.
 var installRunTmpl = tmplx.MustParse("dockerfile-plugin-install", `{{ .Comment }}
-{{- range .ArgLines }}
-{{ . }}
-{{- end }}
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source={{ .ScriptPath }},target=/run/cocoon-install.sh \
@@ -563,11 +543,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 // per-RUN env var so the script can branch on it.
 func renderInstallRun(
 	pluginID, comment string,
-	argLines []string,
 	scriptPath string,
 	versionCapable, checksumVerify, hasOverride bool,
 	override config.PluginVersionOverride,
-	buildArgs []string,
 	extraVersions map[string]plugin.ExtraVersionSpec,
 	method string,
 	sh shellEnv,
@@ -575,14 +553,13 @@ func renderInstallRun(
 ) (string, error) {
 	envPairs := buildInstallEnvPairs(
 		versionCapable, checksumVerify, hasOverride, override,
-		buildArgs, extraVersions, method, sh,
+		extraVersions, method, sh,
 	)
 	if pathBefore != "" {
 		envPairs = append(envPairs, `PATH="`+pathBefore+`:$PATH"`)
 	}
 	out, err := tmplx.Render(installRunTmpl, installRunData{
 		Comment:    comment,
-		ArgLines:   argLines,
 		EnvPairs:   envPairs,
 		ScriptPath: scriptPath,
 	})
@@ -595,7 +572,6 @@ func renderInstallRun(
 func buildInstallEnvPairs(
 	versionCapable, checksumVerify, hasOverride bool,
 	override config.PluginVersionOverride,
-	buildArgs []string,
 	extraVersions map[string]plugin.ExtraVersionSpec,
 	method string,
 	sh shellEnv,
@@ -640,11 +616,7 @@ func buildInstallEnvPairs(
 			)
 		}
 	}
-	pairs = appendExtraVersionPairs(pairs, hasOverride, override, extraVersions)
-	for _, a := range buildArgs {
-		pairs = append(pairs, fmt.Sprintf(`%s="${%s}"`, a, a))
-	}
-	return pairs
+	return appendExtraVersionPairs(pairs, hasOverride, override, extraVersions)
 }
 
 // appendExtraVersionPairs adds one env pair per [install.extra_versions]

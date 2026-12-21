@@ -255,7 +255,6 @@ func seedMethodPlugin(t *testing.T, home string) {
 name = "multi-method"
 description = "fixture with two install methods"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false
@@ -376,7 +375,6 @@ func seedPGPPlugin(t *testing.T, home string) {
 name = "pgp-plugin"
 description = "fixture verified by a bundled pgp signature"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false
@@ -559,7 +557,6 @@ func TestPin_MethodFailsWhenPluginDeclaresNoMethods(t *testing.T) {
 name = "no-methods"
 description = "fixture without install.methods"
 url = "https://example.test"
-default = false
 
 [install]
 requires_root = false

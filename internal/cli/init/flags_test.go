@@ -278,8 +278,7 @@ func TestApplyFlags_InvalidShell(t *testing.T) {
 
 func TestApplyDefaults_RequiresServiceName(t *testing.T) {
 	t.Parallel()
-	plugins := loadPluginsForTest(t)
-	_, err := applyDefaults(initAnswers{Username: "dev"}, plugins)
+	_, err := applyDefaults(initAnswers{Username: "dev"})
 	if !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("--yes without service_name should be ErrUsage, got %v", err)
 	}
@@ -287,8 +286,7 @@ func TestApplyDefaults_RequiresServiceName(t *testing.T) {
 
 func TestApplyDefaults_RequiresUsername(t *testing.T) {
 	t.Parallel()
-	plugins := loadPluginsForTest(t)
-	_, err := applyDefaults(initAnswers{ServiceName: "svc"}, plugins)
+	_, err := applyDefaults(initAnswers{ServiceName: "svc"})
 	if !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("--yes without username should be ErrUsage, got %v", err)
 	}
@@ -296,8 +294,7 @@ func TestApplyDefaults_RequiresUsername(t *testing.T) {
 
 func TestApplyDefaults_FillsMissingDefaults(t *testing.T) {
 	t.Parallel()
-	plugins := loadPluginsForTest(t)
-	ans, err := applyDefaults(initAnswers{ServiceName: "svc", Username: "dev"}, plugins)
+	ans, err := applyDefaults(initAnswers{ServiceName: "svc", Username: "dev"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +415,6 @@ func TestApplyImagePathFixFlags_AcceptsLanguageImages(t *testing.T) {
 // ubuntu/debian stay false.
 func TestApplyDefaults_ImagePathFix_DefaultsOnForLanguageImages(t *testing.T) {
 	t.Parallel()
-	plugins := loadPluginsForTest(t)
 	cases := []struct {
 		image string
 		want  bool
@@ -437,7 +433,7 @@ func TestApplyDefaults_ImagePathFix_DefaultsOnForLanguageImages(t *testing.T) {
 				ServiceName: "svc", Username: "dev",
 				Image: tc.image, ImageSet: true,
 			}
-			ans, err := applyDefaults(in, plugins)
+			ans, err := applyDefaults(in)
 			if err != nil {
 				t.Fatalf("applyDefaults: %v", err)
 			}
@@ -455,13 +451,12 @@ func TestApplyDefaults_ImagePathFix_DefaultsOnForLanguageImages(t *testing.T) {
 // for this field too.
 func TestApplyDefaults_ImagePathFix_PreservesExplicitOptOut(t *testing.T) {
 	t.Parallel()
-	plugins := loadPluginsForTest(t)
 	in := initAnswers{
 		ServiceName: "svc", Username: "dev",
 		Image: "node", ImageSet: true,
 		ImagePathFix: false, ImagePathFixSet: true,
 	}
-	ans, err := applyDefaults(in, plugins)
+	ans, err := applyDefaults(in)
 	if err != nil {
 		t.Fatalf("applyDefaults: %v", err)
 	}
@@ -472,7 +467,6 @@ func TestApplyDefaults_ImagePathFix_PreservesExplicitOptOut(t *testing.T) {
 
 func TestApplyDefaults_PreservesExplicitSettings(t *testing.T) {
 	t.Parallel()
-	plugins := loadPluginsForTest(t)
 	in := initAnswers{
 		ServiceName: "svc",
 		Username:    "dev",
@@ -482,7 +476,7 @@ func TestApplyDefaults_PreservesExplicitSettings(t *testing.T) {
 		Devcontainer: false, DevcontainerSet: true,
 		AptCategories: []string{"text-editors"}, AptSet: true,
 	}
-	ans, err := applyDefaults(in, plugins)
+	ans, err := applyDefaults(in)
 	if err != nil {
 		t.Fatal(err)
 	}

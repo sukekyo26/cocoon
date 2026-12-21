@@ -15,7 +15,6 @@ apt (apt repo / .deb) / archive (複数ファイル展開) のいずれかです
   cocoon plugin scaffold <id> [flags]
 
 フラグ:
-      --default              プラグインを既定で有効に
       --description string   短い説明（URL は含めない）
       --force                <plugins-dir>/<id>/ が既に存在しても上書き
   -h, --help                 scaffold のヘルプを表示

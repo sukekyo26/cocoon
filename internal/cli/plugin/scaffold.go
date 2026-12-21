@@ -36,7 +36,6 @@ type scaffoldOpts struct {
 	name            string
 	description     string
 	url             string
-	defaultEnabled  bool
 	requiresRoot    bool
 	versionCapable  bool
 	template        templateKind
@@ -44,12 +43,11 @@ type scaffoldOpts struct {
 	nonInteractive  bool
 	force           bool
 
-	// set* lets the form distinguish "user passed --default=false" from
-	// "user did not pass --default".
+	// set* lets the form distinguish "user passed --requires-root=false" from
+	// "user did not pass --requires-root".
 	setName            bool
 	setDescription     bool
 	setURL             bool
-	setDefaultEnabled  bool
 	setRequiresRoot    bool
 	setVersionCapable  bool
 	setTemplate        bool
@@ -155,13 +153,6 @@ func promptMissing(opts *scaffoldOpts, cat *i18n.Catalog, p prompter) error {
 				Title(cat.Msg("plugin_scaffold_prompt_url")).
 				Value(&opts.url).
 				Validate(validateURLInput),
-		))
-	}
-	if !opts.setDefaultEnabled {
-		groups = append(groups, huh.NewGroup(
-			huh.NewConfirm().
-				Title(cat.Msg("plugin_scaffold_prompt_default")).
-				Value(&opts.defaultEnabled),
 		))
 	}
 	if !opts.setRequiresRoot {
@@ -313,7 +304,6 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 		Name:           opts.name,
 		Description:    opts.description,
 		URL:            opts.url,
-		Default:        opts.defaultEnabled,
 		RequiresRoot:   opts.requiresRoot,
 		VersionCapable: opts.versionCapable,
 		Template:       opts.template,

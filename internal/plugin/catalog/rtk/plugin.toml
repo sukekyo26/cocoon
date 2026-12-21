@@ -2,7 +2,6 @@
 name = "RTK"
 description = "CLI proxy that cuts LLM token usage on common dev commands"
 url = "https://github.com/rtk-ai/rtk"
-default = false
 
 [install]
 requires_root = false

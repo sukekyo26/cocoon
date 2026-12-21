@@ -1,6 +1,5 @@
-// Package plugin owns the plugin.toml schema, its loader, conflict
-// detection, and the volume helpers consumed by the dockerfile/compose
-// generators.
+// Package plugin owns the plugin.toml schema, its loader, and the volume
+// helpers consumed by the dockerfile/compose generators.
 package plugin
 
 import (
@@ -21,11 +20,9 @@ type Plugin struct {
 
 // Metadata mirrors plugin.toml [metadata].
 type Metadata struct {
-	Name        string   `toml:"name"`
-	Description string   `toml:"description"`
-	URL         string   `toml:"url"`
-	Default     bool     `toml:"default"`
-	Conflicts   []string `toml:"conflicts,omitempty"`
+	Name        string `toml:"name"`
+	Description string `toml:"description"`
+	URL         string `toml:"url"`
 	// Arches lists the architectures the plugin installs on. Nil (the key
 	// absent) means every architecture in [AllArches].
 	Arches []string `toml:"arches,omitempty"`
@@ -75,7 +72,6 @@ type Apt struct {
 // to DefaultMethod.
 type Install struct {
 	RequiresRoot bool              `toml:"requires_root"`
-	BuildArgs    []string          `toml:"build_args,omitempty"`
 	Env          map[string]string `toml:"env,omitempty"`
 	// Path lists the directories the plugin adds to PATH. cocoon owns their
 	// order: behind the image's PATH in ENV, in front in interactive shells.

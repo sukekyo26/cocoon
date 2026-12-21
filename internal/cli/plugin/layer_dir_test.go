@@ -14,7 +14,6 @@ import (
 const linkedPluginTOML = `[metadata]
 name = "Go (linked)"
 description = "linked project plugin"
-default = false
 
 [install]
 requires_root = false

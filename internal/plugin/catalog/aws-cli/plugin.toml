@@ -2,7 +2,6 @@
 name = "AWS CLI v2"
 description = "AWS Command Line Interface"
 url = "https://github.com/aws/aws-cli"
-default = false
 
 [apt]
 packages = ["gnupg", "unzip"]
