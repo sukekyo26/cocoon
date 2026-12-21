@@ -83,21 +83,13 @@ type shellEnv struct {
 	loginShell string
 }
 
-// resolveMethodScript picks install.<method>.sh for plugins that pass
-// the loader's validateMethodScripts (every loaded plugin declares at
-// least one [install.methods] entry). The install.sh fallback below is
-// only reachable when ResolveMethod returns "" for *Plugin literals
-// built directly in tests: a plugin read from disk always has a method,
-// and the loader never reads its install.sh. Returns a wrapped
-// ErrUnknownMethod when the workspace names a method the plugin does
-// not declare.
+// resolveMethodScript picks install.<method>.sh for the method
+// plugin.ResolveMethod selects, and returns its error wrapped with the
+// plugin id.
 func resolveMethodScript(p *plugin.Plugin, id string, methods map[string]string) (script, method string, err error) {
 	m, err := plugin.ResolveMethod(p, id, methods)
 	if err != nil {
 		return "", "", fmt.Errorf("plugin %q: %w", id, err)
-	}
-	if m == "" {
-		return "install.sh", "", nil
 	}
 	return "install." + m + ".sh", m, nil
 }
@@ -174,8 +166,7 @@ func buildPluginSnippets(
 
 // runSpec bundles the per-plugin context so buildPluginSnippets does not
 // have to thread a dozen positional args through each helper. method is
-// "" for legacy single-install.sh plugins; non-empty when the plugin
-// declared [install.methods] and a winner was resolved.
+// the install method resolveMethodScript selected.
 type runSpec struct {
 	id             string
 	comment        string
@@ -216,8 +207,8 @@ func resolveOverride(
 	return o, true
 }
 
-// renderInstallSnippet falls back to an env-only block when install.sh
-// is absent; ENV is USER-agnostic so the entry can land in either bucket.
+// renderInstallSnippet falls back to an env-only block when the method's
+// script is absent; ENV is USER-agnostic so the entry can land in either bucket.
 func renderInstallSnippet(rs runSpec, hasInstall bool, installPath string) (string, []Script, error) {
 	if hasInstall {
 		snippet, script, err := renderScriptRun(rs, "# Install "+rs.comment, installPath, rs.buildPath.install)
@@ -538,9 +529,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     {{ range .EnvPairs }}{{ . }} {{ end }}bash /run/cocoon-install.sh`, nil)
 
 // renderInstallRun renders the RUN for the script at scriptPath in the
-// plugin-scripts stage. method is the selected install method name (empty for legacy single-install.sh
-// plugins); when non-empty it surfaces as the COCOON_INSTALL_METHOD
-// per-RUN env var so the script can branch on it.
+// plugin-scripts stage. method is the selected install method name; it
+// surfaces as the COCOON_INSTALL_METHOD per-RUN env var so the script can
+// branch on it.
 func renderInstallRun(
 	pluginID, comment string,
 	scriptPath string,
@@ -587,9 +578,7 @@ func buildInstallEnvPairs(
 		// the tarball's uid (often the container user's) on what it unpacks.
 		`TAR_OPTIONS="--no-same-owner"`,
 	}
-	if method != "" {
-		pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
-	}
+	pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
 	if versionCapable {
 		pin := ""
 		if hasOverride {

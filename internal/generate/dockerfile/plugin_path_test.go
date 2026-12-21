@@ -36,7 +36,7 @@ func runPathAfter(t *testing.T, out, header string) string {
 func pathPlugin(name string, root bool, dirs ...string) *plugin.Plugin {
 	return &plugin.Plugin{
 		Metadata: plugin.Metadata{Name: name},
-		Install:  plugin.Install{RequiresRoot: root, Path: dirs},
+		Install:  plugin.Install{RequiresRoot: root, Path: dirs, DefaultMethod: "binary", Methods: binaryMethods},
 	}
 }
 

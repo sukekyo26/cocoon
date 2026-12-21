@@ -64,10 +64,9 @@ type Apt struct {
 // Methods and DefaultMethod are required for any plugin loaded via the
 // public Load / LoadEnabledFromFS entry points: the loader's
 // validateMethodScripts rejects an empty Methods map. Each declared method
-// must have a matching install.<name>.sh on disk. The in-memory Validate() method, by
-// contrast, tolerates an empty Methods so test code can build *Plugin
-// literals without filling in Methods just to exercise an unrelated
-// field. The active method is selected at install time via the
+// must have a matching install.<name>.sh on disk. ResolveMethod refuses a
+// *Plugin built in code without them, so generation fails on one. The
+// active method is selected at install time via the
 // config file's [plugins.methods] map; absent overrides fall back
 // to DefaultMethod.
 type Install struct {

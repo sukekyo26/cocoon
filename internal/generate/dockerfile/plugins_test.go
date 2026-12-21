@@ -40,7 +40,9 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 		"needs-root": {
 			Metadata: plugin.Metadata{Name: "Needs Root"},
 			Install: plugin.Install{
-				RequiresRoot: true,
+				RequiresRoot:  true,
+				DefaultMethod: "binary",
+				Methods:       binaryMethods,
 			},
 		},
 	}
@@ -188,13 +190,17 @@ func seedPluginInstall(t *testing.T, pluginsDir, id string) {
 	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte("# stub\n"), 0o600); err != nil {
 		t.Fatalf("write plugin.toml: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "install.sh"), []byte("#!/usr/bin/env bash\n"), 0o600); err != nil {
-		t.Fatalf("write install.sh: %v", err)
+	if err := os.WriteFile(filepath.Join(dir, "install.binary.sh"), []byte("#!/usr/bin/env bash\n"), 0o600); err != nil {
+		t.Fatalf("write install.binary.sh: %v", err)
 	}
 }
 
+// binaryMethods is the one [install.methods] entry the test plugins declare,
+// with DefaultMethod "binary", to match seedPluginInstall's script.
+var binaryMethods = map[string]plugin.InstallMethod{"binary": {Description: "x"}}
+
 // TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv covers the case
-// where a plugin defines [install.env] but ships no install.sh. Before
+// where a plugin defines [install.env] but ships no install script. Before
 // the fix the env block sat inside the hasInstall branch and was
 // silently dropped, even though buildPluginSnippets reported the
 // plugin as non-empty. The output must contain the rendered ENV lines
@@ -206,6 +212,8 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 		"env-only": {
 			Metadata: plugin.Metadata{Name: "Env Only"},
 			Install: plugin.Install{
+				DefaultMethod: "binary",
+				Methods:       binaryMethods,
 				Env: map[string]string{
 					"PATH":   "/opt/env-only/bin:$PATH",
 					"FOO":    "bar",
@@ -249,7 +257,7 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 // TestGeneratePluginInstalls_NilPluginsFSFailsFast pins down the
 // fail-fast contract added after PR #12 review: a misconfigured
 // WorkspaceContext (PluginsFS = nil) used to make every fileExistsInFS
-// call silently report "no install.sh", emitting a Dockerfile that
+// call silently report "no install script", emitting a Dockerfile that
 // ignored the entire plugin set. Now generatePluginInstalls bails
 // with plugin.ErrNilPluginsFS the moment any enabled plugin is also
 // loaded into the plugins map.
@@ -448,7 +456,7 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 			plugins := map[string]*plugin.Plugin{
 				"colliding": {
 					Metadata: plugin.Metadata{Name: "Colliding"},
-					Install:  plugin.Install{},
+					Install:  plugin.Install{DefaultMethod: "binary", Methods: binaryMethods},
 				},
 			}
 			pluginsDir := t.TempDir()
@@ -474,7 +482,7 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 }
 
 // seedPluginInstallBody is the body-controlled twin of seedPluginInstall:
-// callers pass the literal install.sh contents so CRLF
+// callers pass the literal install.binary.sh contents so CRLF
 // fixtures (and any future shape-sensitive tests) don't have to fight
 // the default "#!/usr/bin/env bash\n" stub.
 func seedPluginInstallBody(t *testing.T, pluginsDir, id, body string) {
@@ -486,14 +494,14 @@ func seedPluginInstallBody(t *testing.T, pluginsDir, id, body string) {
 	if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte("# stub\n"), 0o600); err != nil {
 		t.Fatalf("write plugin.toml: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "install.sh"), []byte(body), 0o600); err != nil {
-		t.Fatalf("write install.sh: %v", err)
+	if err := os.WriteFile(filepath.Join(dir, "install.binary.sh"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write install.binary.sh: %v", err)
 	}
 }
 
 // seedEnvOnlyPlugin lays down a plugin.toml whose [install.env] table
 // preserves declaration order (PATH, FOO, PYPATH) so the rendered
-// output is deterministic. No install.sh / install_user.sh is written,
+// output is deterministic. No install script / install_user.sh is written,
 // which is the whole point of the fixture.
 func seedEnvOnlyPlugin(t *testing.T, pluginsDir, id string) {
 	t.Helper()
@@ -572,40 +580,43 @@ func TestGeneratePluginInstalls_MethodOverride(t *testing.T) {
 	}
 }
 
-// TestGeneratePluginInstalls_LegacyPluginNoMethodEnv pins backward
-// compatibility: a plugin without [install.methods] does not get a
-// COCOON_INSTALL_METHOD env var (keeps existing-plugin golden output
-// byte-identical).
-func TestGeneratePluginInstalls_LegacyPluginNoMethodEnv(t *testing.T) {
+// TestGeneratePluginInstalls_NoDeclaredMethodFails pins that a plugin whose
+// default_method is not one of its [install.methods] fails generation with
+// plugin.ErrDefaultMethodUndeclared instead of running another script (an
+// install.sh beside it) or silently dropping its install RUN.
+func TestGeneratePluginInstalls_NoDeclaredMethodFails(t *testing.T) {
 	t.Parallel()
-	p := &plugin.Plugin{
-		Metadata: plugin.Metadata{Name: "legacy", URL: "https://example.com/x"},
-		Install:  plugin.Install{RequiresRoot: false},
+	cases := []struct {
+		name    string
+		install plugin.Install
+	}{
+		{"no_methods", plugin.Install{}},
+		{"empty_default", plugin.Install{Methods: binaryMethods}},
+		{"undeclared_default", plugin.Install{DefaultMethod: "apt", Methods: binaryMethods}},
 	}
-	plugins := map[string]*plugin.Plugin{"legacy": p}
-	enabled := []string{"legacy"}
-	pluginsDir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(pluginsDir, "legacy"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(pluginsDir, "legacy", "install.sh"), []byte("echo LEGACY\n"), 0o600); err != nil {
-		t.Fatalf("write install.sh: %v", err)
-	}
-
-	out, _, err := generatePluginInstalls(
-		plugins, enabled, os.DirFS(pluginsDir), nil,
-		map[string]config.PluginVersionOverride{},
-		nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
-	)
-	if err != nil {
-		t.Fatalf("generatePluginInstalls: %v", err)
-	}
-	if !strings.Contains(out, "source=legacy/install.sh,") {
-		t.Errorf("output does not run the legacy install.sh:\n%s", out)
-	}
-	if strings.Contains(out, "COCOON_INSTALL_METHOD") {
-		t.Errorf("legacy plugin must not carry COCOON_INSTALL_METHOD env:\n%s", out)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{
+				"legacy/install.sh":        &fstest.MapFile{Data: []byte("echo LEGACY\n")},
+				"legacy/install.binary.sh": &fstest.MapFile{Data: []byte("echo BINARY\n")},
+				"legacy/install_user.sh":   &fstest.MapFile{Data: []byte("echo USER\n")},
+			}
+			out, _, err := generatePluginInstalls(
+				map[string]*plugin.Plugin{"legacy": {Install: tc.install}}, []string{"legacy"}, fsys, nil,
+				map[string]config.PluginVersionOverride{}, nil,
+				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+			)
+			if !errors.Is(err, plugin.ErrDefaultMethodUndeclared) {
+				t.Fatalf("err = %v, want plugin.ErrDefaultMethodUndeclared", err)
+			}
+			if !strings.Contains(err.Error(), `plugin "legacy"`) {
+				t.Errorf("err = %v, want it to name the plugin", err)
+			}
+			if out != "" {
+				t.Errorf("output = %q, want none", out)
+			}
+		})
 	}
 }
 
@@ -629,7 +640,6 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 	}{
 		{"binary_gets_pin_and_checksum", true, true, "binary", true, true},
 		{"archive_gets_pin_and_checksum", true, true, "archive", true, true},
-		{"legacy_empty_method_gets_pin_and_checksum", true, true, "", true, true},
 		{"pgp_plugin_gets_pin_only", true, false, "binary", true, false},
 		{"installer_method_gets_pin_only", true, true, "installer", true, false},
 		{"apt_method_gets_pin_only", true, true, "apt", true, false},
@@ -953,7 +963,7 @@ func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 	}
 	t.Run("defaults_when_no_override", func(t *testing.T) {
 		t.Parallel()
-		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, extras, "", sh)
+		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, extras, "binary", sh)
 		joined := strings.Join(pairs, " ")
 		if !strings.Contains(joined, `ANDROID_SDK_API_LEVEL="35"`) {
 			t.Errorf("missing default api_level env: %s", joined)
@@ -968,7 +978,7 @@ func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 			Pin:   "14742923",
 			Extra: map[string]string{"api_level": "36"},
 		}
-		pairs := buildInstallEnvPairs(true, true, true, override, extras, "", sh)
+		pairs := buildInstallEnvPairs(true, true, true, override, extras, "binary", sh)
 		joined := strings.Join(pairs, " ")
 		if !strings.Contains(joined, `ANDROID_SDK_API_LEVEL="36"`) {
 			t.Errorf("override did not take effect for api_level: %s", joined)
@@ -980,7 +990,7 @@ func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 	})
 	t.Run("sort_order_stable", func(t *testing.T) {
 		t.Parallel()
-		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, extras, "", sh)
+		pairs := buildInstallEnvPairs(false, false, false, config.PluginVersionOverride{}, extras, "binary", sh)
 		apiIdx, buildIdx := -1, -1
 		for i, p := range pairs {
 			if strings.HasPrefix(p, "ANDROID_SDK_API_LEVEL=") {

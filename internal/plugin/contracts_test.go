@@ -59,9 +59,9 @@ var rcAppendRe = regexp.MustCompile(`>>\s*"?\$\{?RC_FILE`)
 //
 //   - metadata fields (Name, Default, Install.RequiresRoot, Version.VersionCapable)
 //   - first auto-derived volume name (when the plugin declares volumes)
-//   - the plugin's install.sh content contains required substrings
+//   - the plugin's install.<method>.sh content contains required substrings
 //     (security knobs like tlsv1.2 / retry / sha256sum / etc.)
-//   - the plugin's install.sh content does NOT contain forbidden substrings
+//   - the plugin's install.<method>.sh content does NOT contain forbidden substrings
 //     (legacy {{...}} placeholders, brittle deps like jq / api.github.com)
 //
 // Adding a new plugin only requires adding a row here.

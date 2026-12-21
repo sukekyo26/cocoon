@@ -8,15 +8,32 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-// TestResolveMethod_LegacyPluginReturnsEmpty pins backward compatibility:
-// a plugin without [install.methods] resolves to "" (legacy install.sh
-// path), even when the workspace passes a method for it.
-func TestResolveMethod_LegacyPluginReturnsEmpty(t *testing.T) {
+// TestResolveMethod_DefaultMethodUndeclaredFails pins that ResolveMethod
+// returns a declared method or an error: a plugin whose default_method is not
+// one of its [install.methods] fails with ErrDefaultMethodUndeclared, with or
+// without a workspace override, rather than resolving to "".
+func TestResolveMethod_DefaultMethodUndeclaredFails(t *testing.T) {
 	t.Parallel()
-	p := &plugin.Plugin{}
-	got, err := plugin.ResolveMethod(p, "x", map[string]string{"x": "binary"})
-	require.NoError(t, err)
-	require.Empty(t, got)
+	binary := map[string]plugin.InstallMethod{"binary": {Description: "x"}}
+	cases := []struct {
+		name    string
+		install plugin.Install
+		methods map[string]string
+	}{
+		{"no_methods", plugin.Install{}, nil},
+		{"no_methods_with_override", plugin.Install{}, map[string]string{"x": "binary"}},
+		{"empty_default", plugin.Install{Methods: binary}, nil},
+		{"empty_default_with_override", plugin.Install{Methods: binary}, map[string]string{"x": "binary"}},
+		{"undeclared_default", plugin.Install{DefaultMethod: "apt", Methods: binary}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := plugin.ResolveMethod(&plugin.Plugin{Install: tc.install}, "x", tc.methods)
+			require.ErrorIs(t, err, plugin.ErrDefaultMethodUndeclared)
+			require.Empty(t, got)
+		})
+	}
 }
 
 // TestResolveMethod_WorkspaceOverrideWins pins that an explicit
@@ -102,8 +119,7 @@ func TestResolveMethod_NilPluginIsSentinel(t *testing.T) {
 // TestMethodVerifiesByChecksum pins which install method categories consume the
 // $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair: only binary and archive download a
 // discrete asset and run sha256sum -c. installer and apt verify by other means;
-// an empty (legacy single-install.sh) or custom category defaults to
-// checksum-capable so existing plugins keep their warning + build args.
+// any other (custom) category defaults to checksum-capable.
 func TestMethodVerifiesByChecksum(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -115,7 +131,6 @@ func TestMethodVerifiesByChecksum(t *testing.T) {
 		{"archive", "archive", true},
 		{"installer", "installer", false},
 		{"apt", "apt", false},
-		{"empty_legacy", "", true},
 		{"custom_category", "custom", true},
 	}
 	for _, tc := range cases {
