@@ -40,10 +40,10 @@ func TestExecuteUsage(t *testing.T) {
 		t.Run(strings.Join(append([]string{"args"}, args...), "_"), func(t *testing.T) {
 			// Pin English so the banner check is stable on hosts where
 			// LANG / LC_ALL select a non-English catalog.
-			for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+			for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 				t.Setenv(k, "")
 			}
-			t.Setenv("WORKSPACE_LANG", "en")
+			t.Setenv("COCOON_LANG", "en")
 			var stdout, stderr bytes.Buffer
 			app := cli.New("dev", &stdout, &stderr)
 			if err := app.Execute(args); err != nil {

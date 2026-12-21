@@ -220,7 +220,7 @@ func TestLock_JSONListLatestDate(t *testing.T) {
 // TestLock_JSONListLatestIsSkipped pins that "latest" of a plugin without a
 // [version.source.latest] stays unlocked and asks nothing.
 func TestLock_JSONListLatestIsSkipped(t *testing.T) {
-	t.Setenv("WORKSPACE_LANG", "en")
+	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"zig"`, nil)
 	swapFetcher(t, failingFetcher{t: t})
 	out, err := runLockCmd(t)

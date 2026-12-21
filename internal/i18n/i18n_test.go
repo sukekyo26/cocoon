@@ -13,7 +13,11 @@ func TestDetect(t *testing.T) {
 		want i18n.Lang
 	}{
 		{name: "default_en", envs: map[string]string{}, want: i18n.LangEN},
-		{name: "workspace_lang_ja", envs: map[string]string{"WORKSPACE_LANG": "ja"}, want: i18n.LangJA},
+		{name: "cocoon_lang_ja", envs: map[string]string{"COCOON_LANG": "ja"}, want: i18n.LangJA},
+		{name: "cocoon_lang_en", envs: map[string]string{"COCOON_LANG": "en"}, want: i18n.LangEN},
+		{name: "cocoon_lang_over_lang", envs: map[string]string{"COCOON_LANG": "en", "LANG": "ja_JP.UTF-8"}, want: i18n.LangEN},
+		{name: "cocoon_lang_unknown_falls_through", envs: map[string]string{"COCOON_LANG": "fr", "LANG": "ja_JP.UTF-8"}, want: i18n.LangJA},
+		{name: "workspace_lang_ignored", envs: map[string]string{"WORKSPACE_LANG": "ja"}, want: i18n.LangEN},
 		{name: "lc_all_ja", envs: map[string]string{"LC_ALL": "ja_JP.UTF-8"}, want: i18n.LangJA},
 		{name: "lang_ja", envs: map[string]string{"LANG": "ja_JP.UTF-8"}, want: i18n.LangJA},
 		{name: "lang_en", envs: map[string]string{"LANG": "en_US.UTF-8"}, want: i18n.LangEN},
@@ -21,7 +25,7 @@ func TestDetect(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Cannot t.Parallel() here because t.Setenv requires non-parallel.
-			for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+			for _, k := range []string{"COCOON_LANG", "WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 				t.Setenv(k, "")
 			}
 			for k, v := range tc.envs {

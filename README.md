@@ -126,7 +126,7 @@ cocoon mounts a named Docker volume at `~/.cocoon/` inside the container so per-
 
 ## i18n
 
-Every prompt, error message, and inline config-file comment renders in English or Japanese. The locale is detected from `WORKSPACE_LANG`, then `LC_ALL` / `LC_MESSAGES` / `LANG` — any value starting with `ja` selects Japanese.
+Every prompt, error message, and inline config-file comment renders in English or Japanese. The locale is detected from `COCOON_LANG`, then `LC_ALL` / `LC_MESSAGES` / `LANG` — any value starting with `ja` selects Japanese.
 
 ## Documentation
 

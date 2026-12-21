@@ -28,6 +28,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   setting turned on. `--no-devcontainer`, `--no-certificates` and `--no-image-path-fix`
   are gone and stop as unknown flags. `--image-path-fix=false` now stops, like
   `--image-path-fix`, without `--image` or with an image that has no fix.
+- **BREAKING**: Change the environment variable cocoon reads first to pick the language of
+  its messages from `WORKSPACE_LANG` to `COCOON_LANG`. The order is now `COCOON_LANG`,
+  `LC_ALL`, `LC_MESSAGES`, `LANG`. `WORKSPACE_LANG` is no longer read: set
+  `COCOON_LANG` instead.
 
 ### Fixed
 

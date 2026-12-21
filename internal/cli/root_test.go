@@ -151,10 +151,10 @@ func walkCommands(c *cobra.Command, fn func(*cobra.Command)) {
 //nolint:paralleltest // t.Setenv pins the language newRootCommand detects.
 func TestEveryHelpTextIsLocalized(t *testing.T) {
 	texts := func(lang string) map[string]string {
-		for _, k := range []string{"WORKSPACE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		for _, k := range []string{"COCOON_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 			t.Setenv(k, "")
 		}
-		t.Setenv("WORKSPACE_LANG", lang)
+		t.Setenv("COCOON_LANG", lang)
 		out := map[string]string{}
 		walkCommands(newRootCommand("dev", io.Discard, io.Discard), func(c *cobra.Command) {
 			path := c.CommandPath()

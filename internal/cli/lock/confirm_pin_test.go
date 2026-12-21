@@ -120,7 +120,7 @@ func TestLock_PinWithoutChecksumUnconfirmed(t *testing.T) {
 		for lang, reason := range tc.reason {
 			t.Run(tc.name+"/"+string(lang), func(t *testing.T) {
 				t.Setenv("GITHUB_TOKEN", tc.token)
-				t.Setenv("WORKSPACE_LANG", string(lang))
+				t.Setenv("COCOON_LANG", string(lang))
 				other := strings.NewReplacer(`"demo"`, `"other"`, "acme/demo", "acme/other").Replace(noChecksumTOML(t))
 				// nosrc is never asked about, so it is not in the warning.
 				lockPath := seedProject(t, `"demo=1.2.3", "nosrc=1", "other=4"`, map[string]string{

@@ -172,7 +172,7 @@ func run(ctx context.Context, dir, home string, args []string) result {
 func runCmd(ctx context.Context, cmd *exec.Cmd, dir, home string) result {
 	cmd.Dir = dir
 	cmd.Env = []string{
-		"HOME=" + home, "PATH=/usr/bin:/bin", "WORKSPACE_LANG=en", "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
+		"HOME=" + home, "PATH=/usr/bin:/bin", "COCOON_LANG=en", "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
 		"COCOON_NO_UPDATE_CHECK=1", "HTTPS_PROXY=http://127.0.0.1:1", "HTTP_PROXY=http://127.0.0.1:1", "NO_PROXY=",
 	}
 	cmd.Stdin = strings.NewReader("")

@@ -25,6 +25,9 @@ cocoon の主要な変更を記録します。フォーマットは
   `--no-certificates`・`--no-image-path-fix` は無くなり、知らないフラグとして止まる。
   `--image-path-fix=false` も `--image-path-fix` と同じく、`--image` が無いときと、補正の無い
   イメージで止まる。
+- **BREAKING**: cocoon がメッセージの言語を決めるときに最初に見る環境変数を `WORKSPACE_LANG` から
+  `COCOON_LANG` に変更した。順は `COCOON_LANG`・`LC_ALL`・`LC_MESSAGES`・`LANG`。
+  `WORKSPACE_LANG` は読まない。代わりに `COCOON_LANG` を設定する。
 
 ### 修正
 

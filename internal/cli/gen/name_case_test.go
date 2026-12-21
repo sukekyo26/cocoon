@@ -18,7 +18,7 @@ import (
 func TestGen_StopsOnUnknownTableInJapanese(t *testing.T) {
 	work := t.TempDir()
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("WORKSPACE_LANG", "ja")
+	t.Setenv("COCOON_LANG", "ja")
 	t.Chdir(work)
 	ws := minimalWorkspaceTOML + "\n[containr]\nx = 1\n"
 	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {

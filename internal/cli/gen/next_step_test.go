@@ -62,7 +62,7 @@ func TestGen_NextStepsRunFromCwd(t *testing.T) {
 					t.Fatal(err)
 				}
 				t.Setenv("HOME", filepath.Join(root, "home"))
-				t.Setenv("WORKSPACE_LANG", lang)
+				t.Setenv("COCOON_LANG", lang)
 				config := filepath.Join(root, tc.config)
 				for _, d := range []string{filepath.Dir(config), filepath.Join(root, tc.cwd)} {
 					if err := os.MkdirAll(d, 0o755); err != nil {
