@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.3] - 2026-12-22
+
 ### Changed
 
 - **BREAKING**: Change `[plugins].enable` to take an element in two forms only: `"<id>"`
@@ -2344,7 +2346,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...HEAD
+[0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0
