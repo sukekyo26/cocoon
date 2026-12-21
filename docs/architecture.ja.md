@@ -163,11 +163,44 @@ bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を sou
 
 | ワークフロー | ファイル | トリガー | 役割 |
 |---|---|---|---|
-| Go CI | [`.github/workflows/go-ci.yml`](../.github/workflows/go-ci.yml) | PR / `develop` への push / Mon 06:00 UTC / `workflow_call` | `golangci-lint` + `go vet` + `go test` + `govulncheck` + クロスコンパイル |
-| E2E | [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) | PR | サポート対象 base image 全種に対して `minimal` プリセットの実 Docker ラウンドトリップ (`cocoon init` → `gen` → `docker buildx bake` → rc ファイルに同じ設定が 2 回書かれていないかの検査（`e2e/check-rc-duplicates.sh`）とログインシェルがイメージの `PATH` を保つかの検査（`e2e/check-login-path.sh`）→ `docker compose up/exec`、teardown は `trap` 経由) |
-| Plugin E2E | [`.github/workflows/plugin-e2e.yml`](../.github/workflows/plugin-e2e.yml) | PR（`detect` が選んだプラグイン）/ Mon 06:00 UTC（`main` の全部）/ `workflow_dispatch` | プラグイン単位の install RUN 検証。各カタログプラグインを debian 12 上で base+1プラグインの専用イメージ（`single` プリセット。実行時の round-trip はせず、rc とログインの `PATH` の検査のためにイメージを load して検査後に消す）として `amd64` + `arm64`・pinned/latest でビルドし、ログインシェルの rc ファイルに同じ設定が 2 回書かれていないかと、ログインシェルがイメージの `PATH` のディレクトリを落とさないかを検査する（bash。`amd64` の latest は zsh・fish でも）。アーキテクチャごとに latest の 1 回（`amd64` は zsh、`arm64` は bash）は `[apt].packages` を入れずにビルドし、プラグインが要るのに書いていないパッケージがあれば落ちる。`amd64` の latest の bash の 1 回は `[workspace] plugin_scripts = "inline"` でビルドし、install スクリプトを `COPY` の heredoc で持つ Dockerfile も組む。ほかの回は `.devcontainer/plugins/` から取る。PR では `detect` ステップ（`e2e/plugin-e2e-detect.sh`）が、次の 3 つの決まりのどれかに当たるプラグインを全部ビルドする。(1) `internal/plugin/catalog/<id>/` に変更のあったプラグイン。(2) `cocoon_rc_add` の定義（`internal/generate/dockerfile/rcadd.sh` か `scripts.go`）が変わったときは、`cocoon_rc_add` を呼ぶカタログの全プラグイン。(3) プラグインの install の段を書く生成器のファイル（`internal/generate/dockerfile/` 直下のテストでない `.go` か、`e2e/plugin-e2e-generator-files.txt` に挙げたファイル）が変わったときは、install の段の主な種類を通る代表のプラグインいくつか。どれも選ばれず、Plugin E2E のハーネスか `cocoon_rc_add` の定義が変わっていれば、代表のプラグイン（`helm`）を 1 つビルドする。ハーネスのファイルと代表のプラグインは `e2e/plugin-e2e-detect.sh` に書いてある。cron は `main` の全カタログをビルド。`workflow_dispatch` は `plugin` 入力を受け取る |
-| Release | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | `VERSION` 変更を含む `main` への push | タグ作成 → 各プラットフォーム向けビルド → `SHA256SUMS` 付き `gh release` 公開 |
+| Go CI | [`.github/workflows/go-ci.yml`](../.github/workflows/go-ci.yml) | PR / `develop` への push / Mon 06:00 UTC / `workflow_dispatch` / Release からの呼び出し | `golangci-lint` + `go vet` + `go test`（race・shuffle）+ カバレッジの下限（90% 以上）+ `govulncheck` + クロスコンパイル |
+| ShellCheck | [`.github/workflows/shellcheck.yml`](../.github/workflows/shellcheck.yml) | PR / `workflow_dispatch` | リポジトリのシェルスクリプト（`bin/` を除く）に ShellCheck（severity `style`）をかける |
+| shfmt | [`.github/workflows/shfmt.yml`](../.github/workflows/shfmt.yml) | PR / `workflow_dispatch` | `just shfmt-check`：すべての `*.sh` の書式を検査する |
+| E2E | [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) | PR / `workflow_dispatch` | サポート対象 base image 全種に対して `minimal` プリセットの実 Docker ラウンドトリップ (`cocoon init` → `gen` → `docker buildx bake` → rc ファイルに同じ設定が 2 回書かれていないかの検査（`e2e/check-rc-duplicates.sh`）とログインシェルがイメージの `PATH` を保つかの検査（`e2e/check-login-path.sh`）→ `docker compose up/exec`、teardown は `trap` 経由) |
+| Plugin E2E | [`.github/workflows/plugin-e2e.yml`](../.github/workflows/plugin-e2e.yml) | PR / Mon 06:00 UTC / `workflow_dispatch` | カタログのプラグインを、1 つのイメージに 1 プラグインでビルドする。トリガーごとに何をどうビルドするかは下の [Plugin E2E](#plugin-e2e) |
+| Lock Resolve | [`.github/workflows/lock-resolve.yml`](../.github/workflows/lock-resolve.yml) | カタログの `plugin.toml` か、解決と lock のコードを変える PR（ワークフローの `paths`）/ Mon 06:00 UTC / `workflow_dispatch` | `[version.source.latest]` か `[version.source.checksum]` を宣言するプラグインごとに、実際の上流に対して `cocoon lock` を走らせる（`e2e/lock-resolve.sh`） |
+| install.sh E2E | [`.github/workflows/install-sh-e2e.yml`](../.github/workflows/install-sh-e2e.yml) | `install.sh` かこのワークフローを変える、`develop` か `main` 向けの PR / Mon 06:00 UTC / リリースの公開 / `workflow_dispatch` | Linux amd64・Linux arm64・macOS arm64 で、実際の GitHub のリリースに対して `install.sh` を走らせる |
+| Release | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | `VERSION` を変える `main` への push / `workflow_dispatch` | `VERSION` の版のリリースがまだ無いとき：Go CI を走らせ、タグ作成 → 各プラットフォーム向けビルド → `SHA256SUMS` 付き `gh release` 公開 |
 
-`develop`・`main`・`epic/*` のルールセットは、Go CI の全ジョブ・ShellCheck・shfmt・**E2E result**・**Plugin E2E result** を必須チェックにしています。そのため、これらを報告する 5 つのワークフローは、どのブランチに向けた PR でも走ります。E2E result は E2E ワークフローの最後のジョブで、全レーンが成功しない限り失敗するため、PR（と自動マージ）は E2E の全レーンを待ちます（通常は数分）。変更と関係のない理由（レジストリやネットワークの障害）でレーンが落ちたときは、失敗したジョブを再実行してください（`gh run rerun <run-id> --failed`、または実行ページの **Re-run failed jobs**）。E2E result も一緒に再実行されます。Plugin E2E result も同じく、PR が選んだプラグインのビルドが全部成功しない限り失敗します（`detect` がプラグインを 1 つも選ばない PR は、ビルドせずに通ります）。latest のビルドは上流のリリースに追従するため、PR と関係のない上流の変化で落ちることがあります。一時的なものなら失敗したジョブを再実行し、そうでなければ先にそのプラグインを直す PR を入れて、この PR に `develop` を取り込んでください。
+`develop`・`main`・`epic/*` のルールセットは、Go CI の全ジョブ・ShellCheck・shfmt・**E2E result**・**Plugin E2E result** を必須チェックにしています。そのため、これらを報告するワークフロー（Go CI・ShellCheck・shfmt・E2E・Plugin E2E）は、どのブランチに向けた PR でも走ります。Lock Resolve と install.sh E2E は必須ではありません。実際の上流に触れるので、落ちたら調べる合図であって、マージを止めるものではありません。PR では、どのワークフローも、PR の先端をベースブランチにマージしたコミット（GitHub が作るもの）を組み立てるので、マージした結果を確かめます。E2E result は E2E ワークフローの最後のジョブで、全レーンが成功しない限り失敗するため、PR（と自動マージ）は E2E の全レーンを待ちます（通常は数分）。変更と関係のない理由（レジストリやネットワークの障害）でレーンが落ちたときは、失敗したジョブを再実行してください（`gh run rerun <run-id> --failed`、または実行ページの **Re-run failed jobs**）。E2E result も一緒に再実行されます。
+
+### Plugin E2E
+
+**どのプラグインをビルドするか。** 最初のジョブ `detect`（`e2e/plugin-e2e-detect.sh`）が、トリガーに応じてプラグインを選びます。
+
+- **PR**：ワークフローはどの PR でも走ります。`detect` は PR が変えたファイル（PR のブランチがベースブランチから分かれた所から、PR の先端までの `git diff`）を読み、次の決まりのどれかに当たるプラグインを全部選びます。
+  1. `internal/plugin/catalog/<id>/` のファイルが変わったカタログのプラグイン（消したプラグインはビルドしない）。
+  2. `cocoon_rc_add` の定義（`internal/generate/dockerfile/rcadd.sh` か `scripts.go`）が変わったときは、スクリプトが `cocoon_rc_add` を呼ぶカタログのプラグイン全部。
+  3. プラグインの install の段を書く生成器のファイル（`internal/generate/dockerfile/` 直下のテストでない `.go` か、`e2e/plugin-e2e-generator-files.txt` に挙げたファイル）が変わったときは、`e2e/plugin-e2e-detect.sh` の `generator_reps` に挙げたプラグイン。合わせて install の段の主な種類を通るように選んである。
+- **Mon 06:00 UTC**：既定のブランチ `main` の、カタログのプラグイン全部。
+- **`workflow_dispatch`**：`plugin` 入力で、ビルドするカタログのプラグインを 1 つ名指す。空ならカタログのプラグイン全部。カタログのプラグインの id でない名前では `detect` が失敗する。
+
+その後、`e2e/plugin-e2e-exclude.txt` に挙げたプラグイン（CI には重すぎるインストール）を外します。外さないのは、そのプラグインを名指した `workflow_dispatch` だけです。PR で、残るプラグインが無く（決まりが何も選ばなかったか、選んだのが外すものだけだった）、ハーネスのファイルが変わっていれば、`detect` は `helm` だけをビルドし、その変更を 1 度はビルドで通します。ハーネスのファイルは、どのプラグインのビルドも通るファイルです。ビルドと検査のスクリプト、ビルドが読む `e2e/` の一覧、`e2e/plugin-e2e-detect.sh` 自身、ワークフロー、`cocoon_rc_add` の定義で、`e2e/plugin-e2e-detect.sh` に挙げてあります。それ以外で残るプラグインが無ければ、何もビルドせず、Plugin E2E result は通ります。
+
+**各プラグインをどうビルドするか。** 選ばれたプラグインは、debian 12 の上で専用のイメージ（`single` プリセット：base とそのプラグイン 1 つ）としてビルドし、アーキテクチャごとに 1 つのジョブになります。各ジョブはイメージを何回かビルドします。
+
+| アーキテクチャ | ビルド |
+|---|---|
+| `amd64` | pinned・bash ／ latest・bash・install スクリプトを inline ／ latest・zsh・既定の apt パッケージ無し ／ latest・fish |
+| `arm64` | pinned・bash ／ latest・bash・既定の apt パッケージ無し |
+
+- **pinned** は `e2e/docker-roundtrip.sh` の `pin_entries` に挙げた版を入れます（挙げていないプラグインは latest）。**latest** は上流の最新のリリースを入れるので、上流の変化（URL の移動、checksum のファイルが消えたなど）を利用者より先に見つけます。
+- **既定の apt パッケージ無し** は、`cocoon init` が書く `[apt]` の表を外します。イメージには cocoon の基本のパッケージ、ログインシェル、プラグイン自身の `[apt].packages` だけが入り、プラグインが要るのに書いていないパッケージがあればビルドが落ちます。
+- **install スクリプトを inline** は `[workspace] plugin_scripts = "inline"` にし、install スクリプトを `COPY` の heredoc で持つ Dockerfile を組みます。ほかの回は `.devcontainer/plugins/` から取ります。
+- `e2e/arm64-exclude.txt` に挙げたプラグインは `amd64` だけでビルドします。`e2e/arm64-pin-only.txt` に挙げたプラグインは、`arm64` では pinned の版だけをビルドします。
+
+コンテナの起動まではしません。各イメージは、`e2e/docker-roundtrip.sh` がかける検査（`e2e/check-*.sh` のスクリプト。ログインシェルの rc ファイルに同じ設定が 2 回書かれていないか、ログインシェルがイメージの `PATH` を保つかなど）のために load し、検査の後に消します。`amd64` のジョブは、生成した `.devcontainer/` に Trivy の misconfig と secret の検査（`just trivy-static`）もかけます。
+
+Plugin E2E result は、`detect` が選んだビルドが全部成功しない限り失敗します。latest のビルドは上流のリリースに追従するため、PR と関係のない上流の変化で落ちることがあります。一時的なものなら失敗したジョブを再実行し、そうでなければ先にそのプラグインを直す PR を入れて、この PR に `develop` を取り込んでください。
 
 リリースは **VERSION ファイルのバンプ駆動**です。`main` 向け PR で `VERSION` を更新するとタグ作成とバイナリ公開がトリガーされます。
