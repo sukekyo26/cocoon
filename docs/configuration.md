@@ -20,6 +20,8 @@ It then ascends to the parent directory and repeats, stopping at a `.git` bounda
 
 A config file in `<dir>/.cocoon/` works exactly like one in `<dir>`: the project root is `<dir>` (where `.devcontainer/` and the `.code-workspace` are written, what is mounted, what the Compose project is named after, and what relative paths in the file are read from), and project plugins live in `<dir>/.cocoon/plugins/`. Only `cocoon.lock` stays beside the config file (`<dir>/.cocoon/cocoon.lock`). When `<dir>` holds a config file both directly and in `.cocoon/`, discovery stops with an error naming both: delete or move one of them (or pass `--workspace`).
 
+In every directory the walk passes, each of these places must hold nothing or a regular file your user can read. A directory, a broken symbolic link, a symbolic link loop, a named pipe or a file your user cannot read at one of them stops the commands that look for the config file, even when another place holds a good one: `cocoon gen`, `cocoon gen workspace` and `cocoon lock` without `--workspace`, and the `cocoon plugin` commands (`cocoon plugin scaffold` only without `--plugins-dir`). The error names the place and says how to fix it, and the command exits with code 1. `cocoon init` checks the four places of the project only (the current directory, or its parent when run in `.cocoon`), and stops on them the same way.
+
 ## Commands that check the config
 
 `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` all read the config file and the enabled plugins, and stop on the same mistakes in them, with any other flags too. This page says "`cocoon gen` and `cocoon lock` refuse it" for all of them.
@@ -28,8 +30,9 @@ The checks below also read files on the host, so not every command runs them:
 
 | Check | `cocoon gen` | `cocoon gen --check` | `gen workspace`, `lock`, `lock --check` |
 |---|---|---|---|
-| What a [`[[container.skel]]`](#containerskel) `source` holds | yes | yes | no |
+| What a [`[[container.skel]]`](#containerskel) `source` holds, and that it is there, your user can read it and all in it, and a symbolic link at the `source` itself or at a directory on the way to it is relative, with any `..` only at its start, and stays in the build context | yes | yes | no |
 | What is at a [`[home_files]`](#home_files) entry in your home | yes | no | no |
+| Whether your user can read and enter [`[certificates]`](#certificates)' `~/.cocoon/certs` | yes | no | no |
 
 For these checks, the sections below write "`cocoon gen`, which reads the `source`" for `cocoon gen` and `cocoon gen --check`, and "`cocoon gen`" for `cocoon gen` alone, without `--check`.
 
@@ -236,7 +239,7 @@ The interactive shell therefore lists the dir twice, which is harmless. A plugin
 
 For `golang` and `rust`, `[container.env]` also sets the tool's install root (`GOPATH`, `CARGO_INSTALL_ROOT`) to a dir in the user's home that a named volume keeps. `go install` and `cargo install` then land there from every shell, scripts and `docker exec` included, and survive a rebuild; a script or Makefile that reads `$GOPATH` sees the same dir. Root sees these variables too: an install run as root writes root-owned files there, and the user's next install fails with permission denied once a dir it writes to is root's (for example, a root `go install` before the user's first one makes `~/go/bin` root's). Install these tools as the user; to repair, run `sudo chown -R "$(id -un)": ~/go` (or `~/.cargo`) in the container, or, without `sudo`, `docker exec -u root <container> chown -R <user>: /home/<user>/go` from the host.
 
-npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` and `cocoon lock` refuse `.npmrc` in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
+npm's prefix is not an env var. For `node`, `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and a [`[[container.skel]]`](#containerskel) entry that copies it to the user's `~/.npmrc`. `npm install -g` then lands in `~/.npm-global` from every shell, scripts and `docker exec` included, while root reads only its own `~/.npmrc` and keeps the image's `/usr/local`. The `node` plugin writes the same line. `cocoon gen` and `cocoon lock` refuse `.npmrc` when it is in both this entry and [`[home_files]`](#home_files), as the mount always hides the image's file. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to the host file (the host's npm then uses it too) and delete the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. With the `node` plugin, the shared file also hides the plugin's line: add the same line, or pass `--prefix ~/.npm-global`. npm expands `${HOME}` when it reads the file, so in a process without `HOME` (`env -u HOME`) the prefix is taken relative to the working directory.
 
 The interactive prompt previews the exact keys / values before asking, and the generated blocks are preceded by self-documenting comment lines (added reason / removal consequence / coexist warning against the inline `env = { ... }` form, why `[container.env]` appends, and what the install root does for root) so the auto-added sections read correctly even months later. Re-run `cocoon init --force` (or pass `--no-image-path-fix`) to drop it; `--image-path-fix` forces it on for scripted runs (both flags need `--image` set to `node`, `python`, `golang` or `rust`, the images the fix is for).
 
@@ -390,7 +393,7 @@ Dotfiles seeded into the new user's home via `/etc/skel`. Repeatable.
 
 | Field | Type | Validation |
 |---|---|---|
-| `source` | string | Project-root-relative; each segment made only of `[A-Za-z0-9._+-]`, with no leading `/` or `-` and no empty, `.` or `..` segment. |
+| `source` | string | Relative to the build context: the project root, or the output directory with `cocoon gen --output`. Each segment made only of `[A-Za-z0-9._+-]`, with no leading `/` or `-` and no empty, `.` or `..` segment. The image build reads the build context as `/`, so a symbolic link at the `source` itself or at a directory on the way to it from the build context must be relative, with any `..` only at its start, and never lead above the build context; otherwise the build follows it elsewhere than your system does. `cocoon gen`, which reads the `source`, stops when it does not exist, your user cannot read it or something in it, or a link there is not such a link. |
 | `target` | string | `/etc/skel`-relative; same rules, and no trailing `/`. |
 
 Both paths go unquoted into the generated Dockerfile `COPY` line, where `$`, wildcards (`*`, `?`) and quotes change what is copied, so `cocoon gen` and `cocoon lock` refuse any character outside that set. To seed a file whose name has one, put it in a directory and name the directory as `source`: the names inside it are not checked.
@@ -446,7 +449,7 @@ non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
 
 > **Migration note.** The old `[plugins.versions]` section was **removed**. A
-> the config file that still has it is rejected at load with a hint to move
+> config file that still has it is rejected at load with a hint to move
 > the pins into the `enable` array. Turn an inline-table pin like
 > `go = { pin = "1.23.4" }` into the enable element `"go=1.23.4"`, move any
 > extra keys (e.g. android-sdk's `api_level`) to `[plugins.options]` and
@@ -820,6 +823,10 @@ When enabled, drop PEM-formatted `.crt` / `.cer` files into **`~/.cocoon/certs/`
 on the host. They are picked up at container build time and merged into the
 trust store automatically.
 
+`cocoon gen` stops before it writes anything when your user cannot read or enter
+`~/.cocoon/certs/`: the build would stop when it cannot be entered, and leave the
+certificates out when it cannot be read.
+
 ```sh
 mkdir -p ~/.cocoon/certs
 cp /path/to/corp-ca.crt ~/.cocoon/certs/
@@ -886,7 +893,7 @@ An entry cannot be inside `~/.cocoon` (`.cocoon/certs`, `.cocoon/plugins/foo`, `
 
 **How the host file is prepared.** The generated `docker-compose.yml` references the host source as `${HOME:?HOME must be set on the host}/<rel>`, so the bind path is resolved at `docker compose up` time on whichever host the user actually runs it from (the gen environment and the up environment can differ). If the file is missing on the host, `docker compose up` stops with `bind source path does not exist: <path>`. These create it beforehand, empty and with mode `0600`:
 
-- `cocoon gen` itself touches each entry under `~/` (idempotent — existing files are left untouched). A symbolic link there is left as it is, even one to a directory: `cocoon gen` does not look at what it points to. A directory there stops `cocoon gen` before it writes anything: an entry is a single file, so share a directory with [`[[mounts]]`](#mounts) instead, and delete the directory with `rmdir` only if it is an empty one Docker made (see below). So does something other than a directory where a directory on the way goes (a file `~/.config` for `.config/gh/hosts.yml`): make it a directory (for a symbolic link, fix where it points) or fix the entry.
+- `cocoon gen` itself touches each entry under `~/` (idempotent — existing files are left untouched). A symbolic link there is left as it is, even one to a directory or one your user cannot follow. One that leads nowhere (a broken symbolic link, a symbolic link loop or a symbolic link through a file) stops `cocoon gen` before it writes anything, as `docker compose up` would stop on it: fix the link or the entry. A directory there stops `cocoon gen` before it writes anything: an entry is a single file, so share a directory with [`[[mounts]]`](#mounts) instead, and delete the directory with `rmdir` only if it is an empty one Docker made (see below). So does something other than a directory where a directory on the way goes (a file `~/.config` for `.config/gh/hosts.yml`): make it a directory (for a symbolic link, fix where it points) or fix the entry.
 - The generated `devcontainer.json` runs the same `touch` via its `initializeCommand`, so VS Code "Reopen in Container" users do not need to invoke `cocoon gen` separately.
 
 Without them (for example `./.devcontainer/manage.sh up` in a fresh clone, with no cocoon installed), create the file the error names yourself: `touch ~/.gitconfig`; for an entry such as `.config/gh/hosts.yml`, first `mkdir -p ~/.config/gh`. Up to cocoon 0.20.2, Docker created an empty **directory** there instead. It is not replaced by itself: check that it is empty, delete it with `rmdir` (use `sudo` if it belongs to root), then create the file.

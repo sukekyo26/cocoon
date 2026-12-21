@@ -253,6 +253,6 @@ func NotDirectoryError(src fs.FS, id string, fromEnable bool) (code string, args
 	default:
 		code = "err_plugin_entry_dir"
 	}
-	why = fsx.Describe(why, fsx.Description{Role: fsx.RolePluginDir, Flag: "", Entry: false, Command: "", NoRerun: true})
+	why = fsx.Describe(why, fsx.Description{Role: fsx.RolePluginDir, Entry: false, Command: "", NoRerun: true})
 	return code, []any{id, why, hiddenDir}, true
 }

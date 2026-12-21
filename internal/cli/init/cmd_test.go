@@ -1066,7 +1066,8 @@ func readFileT(t *testing.T, p string) string {
 // TestRunInit_ConfigTable pins init's decision for every pairing of a root
 // config (none / cocoon.toml / workspace.toml) and a .cocoon/ one, with and
 // without --force, from the root and from inside .cocoon/: where it writes,
-// "already exists" (usage), ErrTwoConfigs, or a non-file target. Seeded files
+// "already exists" (usage), ErrTwoConfigs, or a config place that is a
+// directory, which stops init (failure) as it stops discovery. Seeded files
 // stay unchanged unless rewritten, no other config file appears, and nothing
 // (not even the skel) is written on a refusal, so Discover never ends up with
 // two config files after init.
@@ -1114,7 +1115,7 @@ func TestRunInit_ConfigTable(t *testing.T) {
 		{name: "in .COCOON: root cocoon", seed: []string{rc}, cwd: ".COCOON", want: want{exists: rc}},
 		{name: "in .COCOON: root cocoon force", seed: []string{rc}, cwd: ".COCOON", force: true, want: want{write: rc}},
 		{name: "in .COCOON: both force", seed: []string{rc, dc}, cwd: ".COCOON", force: true, want: want{two: true}},
-		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{write: rc}},
+		{name: "dot cocoon is a directory, root cocoon force", seed: []string{rc, dc + "/"}, force: true, want: want{notFile: dc}},
 		{name: "in .cocoon: dot cocoon is a directory", seed: []string{dc + "/"}, cwd: ".cocoon", force: true, want: want{notFile: dc}},
 		{name: "root cocoon is a directory", seed: []string{rc + "/"}, force: true, want: want{notFile: rc}},
 	}
@@ -1155,8 +1156,8 @@ func TestRunInit_ConfigTable(t *testing.T) {
 					t.Fatalf("err = %v, want ErrUsage naming %s", err, tc.want.exists)
 				}
 			case tc.want.notFile != "":
-				if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "not a regular file") {
-					t.Fatalf("err = %v, want ErrUsage: not a regular file", err)
+				if !errors.Is(err, clihelpers.ErrFailure) || !strings.Contains(err.Error(), filepath.Join(root, tc.want.notFile)+" is a directory") {
+					t.Fatalf("err = %v, want ErrFailure: %s is a directory", err, tc.want.notFile)
 				}
 			case tc.want.two:
 				if !errors.Is(err, config.ErrTwoConfigs) || !errors.Is(err, clihelpers.ErrFailure) {
@@ -1366,7 +1367,8 @@ func TestRunInit_SudoSeedBlockedWritesNothing(t *testing.T) {
 
 // TestRunInit_ConfigWriteErrorNamesTheFile pins that init names cocoon.toml as
 // the config file it cannot write, and the directory when it would make the
-// file there, instead of a raw error.
+// file there, instead of a raw error, and that it writes nothing, not even the
+// skel file in a .cocoon/ it can write to.
 func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes to any file")
@@ -1390,8 +1392,14 @@ func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 			want:   func(string) string { return " (permission denied). So cocoon cannot write the config file there." },
 		},
 		{
-			name:   "directory it cannot write",
-			setup:  func(t *testing.T, work string) { t.Helper(); chmodT(t, work, 0o555) },
+			name: "directory it cannot write",
+			setup: func(t *testing.T, work string) {
+				t.Helper()
+				if err := os.Mkdir(filepath.Join(work, ".cocoon"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				chmodT(t, work, 0o555)
+			},
 			denied: func(work string) string { return work },
 			want: func(work string) string {
 				return " (permission denied). So cocoon cannot write the config file " + filepath.Join(work, config.DefaultConfigFileName) + "."
@@ -1404,9 +1412,7 @@ func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 			t.Chdir(work)
 			tc.setup(t, work)
 			cmd := NewCommand(io.Discard, io.Discard)
-			cmd.SetArgs(append([]string{
-				"--yes", "--service-name", "svc", "--username", "dev", "--image", "ubuntu", "--image-version", "24.04",
-			}, tc.extra...))
+			cmd.SetArgs(nodeInitArgs(tc.extra...))
 			err := cmd.Execute()
 			if !errors.Is(err, clihelpers.ErrFailure) {
 				t.Fatalf("err = %v, want ErrFailure", err)
@@ -1414,6 +1420,9 @@ func TestRunInit_ConfigWriteErrorNamesTheFile(t *testing.T) {
 			want := "Your user cannot write to " + tc.denied(work) + tc.want(work)
 			if !strings.HasPrefix(err.Error(), want) || !strings.HasSuffix(err.Error(), "Then run `cocoon init`.") {
 				t.Errorf("err = %v\nwant it to start with %q and say to run cocoon init", err, want)
+			}
+			if _, statErr := os.Lstat(filepath.Join(work, ".cocoon", "skel")); !errors.Is(statErr, fs.ErrNotExist) {
+				t.Errorf("the skel was written before init failed (lstat err = %v)", statErr)
 			}
 		})
 	}

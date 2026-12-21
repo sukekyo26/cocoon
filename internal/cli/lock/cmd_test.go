@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -217,6 +218,39 @@ func TestLock_CheckPassesWithNoVersionCapablePlugins(t *testing.T) {
 	out, err := runLockCmd(t, "--check")
 	require.NoError(t, err, "out=%s", out)
 	require.Contains(t, out, "nothing to lock")
+}
+
+// TestLock_WorkspaceFlagNotAConfigFile pins that lock, like gen, takes a
+// --workspace value that is a directory or a named pipe as a usage error
+// naming --workspace, without waiting on the pipe.
+func TestLock_WorkspaceFlagNotAConfigFile(t *testing.T) {
+	for _, shape := range []string{"directory", "named pipe"} {
+		t.Run(shape, func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			t.Setenv("WORKSPACE_LANG", "en")
+			t.Chdir(work)
+			p := filepath.Join(work, "cfg")
+			if shape == "directory" {
+				require.NoError(t, os.Mkdir(p, 0o755))
+			} else if err := syscall.Mkfifo(p, 0o600); err != nil {
+				t.Skipf("mkfifo: %v", err)
+			}
+			done := make(chan error, 1)
+			go func() {
+				_, err := runLockCmd(t, "--workspace", p)
+				done <- err
+			}()
+			select {
+			case err := <-done:
+				require.ErrorIs(t, err, clihelpers.ErrUsage)
+				require.Contains(t, err.Error(), "--workspace")
+				require.Contains(t, err.Error(), p)
+			case <-time.After(10 * time.Second):
+				t.Fatal("lock did not return: it waits on the named pipe")
+			}
+		})
+	}
 }
 
 func runLockCmd(t *testing.T, args ...string) (string, error) {

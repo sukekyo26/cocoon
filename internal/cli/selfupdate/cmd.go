@@ -221,7 +221,7 @@ func downloadFile(ctx context.Context, url, dst string) error {
 }
 
 func readChecksum(sumsPath, asset string) (string, error) {
-	data, err := os.ReadFile(sumsPath)
+	data, err := os.ReadFile(sumsPath) //nolint:forbidigo // a temporary file self-update downloaded itself
 	if err != nil {
 		return "", fmt.Errorf("read SHA256SUMS: %w", err)
 	}
@@ -238,7 +238,7 @@ func readChecksum(sumsPath, asset string) (string, error) {
 }
 
 func sha256File(path string) (string, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) //nolint:forbidigo // a temporary file self-update downloaded itself
 	if err != nil {
 		return "", fmt.Errorf("open %s: %w", path, err)
 	}
@@ -266,7 +266,7 @@ var (
 var renameFn = os.Rename
 
 // binaryDescription describes the cocoon binary self-update replaces.
-var binaryDescription = fsx.Description{Role: fsx.RoleBinary, Flag: "", Entry: false, Command: "", NoRerun: false}
+var binaryDescription = fsx.Description{Role: fsx.RoleBinary, Entry: false, Command: "", NoRerun: false}
 
 // checkInstallDirWritable verifies the parent of selfPath is writable
 // without doing the full network/checksum round-trip. It does a real
@@ -303,7 +303,7 @@ func atomicReplace(src, dst string) error {
 	if err := renameFn(src, dst); err == nil {
 		return nil
 	}
-	in, err := os.Open(src)
+	in, err := os.Open(src) //nolint:forbidigo // a temporary file self-update downloaded itself
 	if err != nil {
 		return fmt.Errorf("open src: %w", err)
 	}

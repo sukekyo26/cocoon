@@ -570,20 +570,20 @@ func readMarks() (map[string]string, error) {
 // tmpNameRe is the random part of fsx.AtomicWriteFile's temp file name.
 var tmpNameRe = regexp.MustCompile(`\.cocoon-tmp-[0-9]+`)
 
-var markRe = regexp.MustCompile(`^(R1|R2|R3|R4|U1)$`)
+var markRe = regexp.MustCompile(`^(R1|R2|R3|R4)$`)
 
 var (
 	// adviceRe: the error told the user to fix permissions for something
 	// permissions cannot fix (R1).
 	adviceRe = regexp.MustCompile(`\((too many levels of symbolic links|not a directory|file name too long|is a directory)\); fix (the|its) permissions|cannot search .*\(too many levels|\((too many levels of symbolic links|not a directory)\); make it a file you can read, and check the permissions`)
 	// rawRe: a raw errno line with no advice (R2).
-	rawRe = regexp.MustCompile(`fsx: |getwd|--workspace .* stat |cocoon: open |cocoon: lstat |mkdir .*permission denied|create temp|layered open|: permission denied$|: is a directory$`)
+	rawRe = regexp.MustCompile(`fsx: |getwd|read the skel source|--workspace .* stat |cocoon: open |cocoon: lstat |mkdir .*permission denied|create temp|layered open|: permission denied$|: is a directory$`)
 )
 
 // checkMark keeps the marks honest where the output alone tells: a cell with
 // an advice, raw or written-then-failed answer must carry that mark, and a
-// cell carrying R1, R2 or R3 must still answer that way. R4 and U1 cells pass
-// quietly or exit 2, which only the mark tells; the golden diff shows them.
+// cell carrying R1, R2 or R3 must still answer that way. R4 cells pass
+// quietly, which only the mark tells; the golden diff shows them.
 func checkMark(name, mark, exit, wrote, last string) string {
 	failed := exit != "0"
 	kind := "-"

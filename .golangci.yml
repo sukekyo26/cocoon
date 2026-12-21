@@ -136,6 +136,10 @@ linters:
         # path that is wrong.
         - pattern: ^(fs|os)\.(ErrNotExist|ErrPermission)$|^os\.(IsNotExist|IsPermission)$|^syscall\.E[A-Z0-9]+$
           msg: "read a filesystem error with fsx.Is, or make one with fsx.Classify or fsx.NotExist"
+        # A host file read through fsx does not wait on a named pipe and names
+        # the path when it cannot be read.
+        - pattern: ^os\.(ReadFile|Open)$
+          msg: "read a host file with fsx.ReadFile or fsx.Open"
       analyze-types: true
       exclude-godoc-examples: true
     depguard:
@@ -210,7 +214,7 @@ linters:
       - path: internal/logx/.*
         text: "do not write to stdout via fmt.Print"
       - path: internal/fsx/.*
-        text: "read a filesystem error with fsx.Is"
+        text: "read a filesystem error with fsx.Is|read a host file with fsx"
       # internal/setup composes many concerns (TUI, validation, codegen, env
       # writer, repo cloner). exhaustruct_v5 stays exempt because the package
       # builds Options-style structs incrementally; the readability linters

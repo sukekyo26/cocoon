@@ -13,7 +13,7 @@ func TargetErr(err error, role fsx.Role, command string) error {
 	if err == nil {
 		return nil
 	}
-	d := fsx.Description{Role: role, Flag: "", Entry: false, Command: command, NoRerun: false}
+	d := fsx.Description{Role: role, Entry: false, Command: command, NoRerun: false}
 	return FailureWrap(fsx.Describe(err, d), "")
 }
 

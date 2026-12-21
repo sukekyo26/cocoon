@@ -197,7 +197,13 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 			t.Helper()
 			dir := filepath.Join(root, ".cocoon", "plugins")
 			mkdir(t, dir)
-			chmod(t, dir, 0)
+			chmod(t, dir, 0o300)
+		}},
+		{name: "layer cannot be entered", wantErr: true, kind: fsx.KindUnsearchable, chmod: true, make: func(t *testing.T, root string) {
+			t.Helper()
+			dir := filepath.Join(root, ".cocoon", "plugins")
+			mkdir(t, dir)
+			chmod(t, dir, 0o600)
 		}},
 		{name: "parent cannot be searched", wantErr: true, kind: fsx.KindUnsearchable, at: ".cocoon", chmod: true, make: func(t *testing.T, root string) {
 			t.Helper()
@@ -255,6 +261,39 @@ func TestNewLayeredFS_LayerDir(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestNewLayeredFS_EntryLinkLikeDirectory pins that a plugin entry that is a
+// link to a directory is judged as the directory itself: both load when your
+// user can enter but not list them (0311), as loading reads plugin.toml by
+// name.
+func TestNewLayeredFS_EntryLinkLikeDirectory(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory whatever its mode")
+	}
+	for _, viaLink := range []bool{false, true} {
+		t.Run(fmt.Sprintf("link=%v", viaLink), func(t *testing.T) {
+			t.Parallel()
+			projectDir, outside := t.TempDir(), t.TempDir()
+			dir := projectDir
+			if viaLink {
+				dir = outside
+			}
+			writeSamplePlugin(t, dir, "zulu")
+			if viaLink {
+				symlink(t, filepath.Join(outside, "zulu"), filepath.Join(projectDir, "zulu"))
+			}
+			chmod(t, filepath.Join(dir, "zulu"), 0o311)
+			layered := newLayered(t, makeEmbedded(), "", projectDir)
+			if got := layered.Source("zulu"); got != plugin.SourceProject {
+				t.Fatalf("Source(zulu) = %q, want %q", got, plugin.SourceProject)
+			}
+			if _, err := plugin.LoadEnabledFromFS(layered, []string{"zulu"}, "/work/cocoon.toml", ""); err != nil {
+				t.Fatalf("LoadEnabledFromFS = %v, want nil", err)
+			}
+		})
 	}
 }
 

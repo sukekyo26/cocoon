@@ -406,9 +406,9 @@ func TestIsRaw(t *testing.T) {
 func TestDescribe(t *testing.T) {
 	t.Parallel()
 	in := &fsx.PathError{Path: "/x", At: "/x", Kind: fsx.KindMissing}
-	d := fsx.Description{Role: fsx.RoleLock, Flag: "--output", Entry: true, Command: "cocoon lock", NoRerun: true}
+	d := fsx.Description{Role: fsx.RoleLock, Entry: true, Command: "cocoon lock", NoRerun: true}
 	pe := asPathError(t, fsx.Describe(fmtWrap(in), d))
-	if pe.Role != d.Role || pe.Flag != d.Flag || !pe.Entry || pe.Command != d.Command || !pe.NoRerun || pe.Path != "/x" {
+	if pe.Role != d.Role || !pe.Entry || pe.Command != d.Command || !pe.NoRerun || pe.Path != "/x" {
 		t.Fatalf("Describe = %+v", pe)
 	}
 	if in.Role != "" {

@@ -134,7 +134,7 @@ func Load(path string) (*Lock, error) {
 	data, err := fsx.ReadFile(path)
 	if err != nil {
 		return nil, fsx.Describe(err, fsx.Description{
-			Role: fsx.RoleLock, Flag: "", Entry: false, Command: "cocoon lock", NoRerun: false,
+			Role: fsx.RoleLock, Entry: false, Command: "cocoon lock", NoRerun: false,
 		})
 	}
 	// Checked before the strict decode, which would report a key only a newer
@@ -229,7 +229,7 @@ func Save(path string, l *Lock) error {
 	}
 	if err := fsx.AtomicWriteFile(path, data, 0o644); err != nil {
 		return fsx.Describe(err, fsx.Description{
-			Role: fsx.RoleLock, Flag: "", Entry: false, Command: "cocoon lock", NoRerun: false,
+			Role: fsx.RoleLock, Entry: false, Command: "cocoon lock", NoRerun: false,
 		})
 	}
 	return nil

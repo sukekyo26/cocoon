@@ -77,7 +77,8 @@ const (
 	ThereUse                      // docker uses it: reachable and of Want
 	ThereReplace                  // cocoon renames over it: a link at the path itself is replaced, not followed
 	ThereOverwrite                // cocoon reads it (through a link), then renames a new file over the path itself
-	ThereKeep                     // cocoon leaves it as it is, a link too
+	ThereKeep                     // cocoon leaves it as it is, a link too, which must lead somewhere
+	ThereWrite                    // cocoon writes into it in place, through a link
 	ThereRemove                   // cocoon removes it: a link at the path itself is removed, not followed
 )
 
@@ -164,7 +165,6 @@ func (e *PathError) Is(target error) bool {
 // Description is what Describe sets on a *PathError.
 type Description struct {
 	Role    Role
-	Flag    string
 	Entry   bool
 	Command string
 	NoRerun bool
@@ -178,7 +178,7 @@ func Describe(err error, d Description) error {
 		return err
 	}
 	c := *pe
-	c.Role, c.Flag, c.Entry, c.Command, c.NoRerun = d.Role, d.Flag, d.Entry, d.Command, d.NoRerun
+	c.Role, c.Entry, c.Command, c.NoRerun = d.Role, d.Entry, d.Command, d.NoRerun
 	return &c
 }
 

@@ -1,7 +1,7 @@
 package compose
 
 import (
-	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -211,10 +211,11 @@ func fieldError(loc []string, code string, args ...any) *config.FieldError {
 // when the source holds that path, a mount inside a file the source puts and a
 // volume at one are errors, and the shell's rc file at or below a bind is a
 // warning. A skel file in a named volume that is not refreshed from the image
-// is a warning (checkSkelVolume).
+// is a warning (checkSkelVolume). Each entry first has its source checked
+// (checkSkelSource), and one the build could not copy is that entry's error.
 func checkImageFiles(
 	ctx *generate.WorkspaceContext, entries []mountEntry, synced map[string]struct{}, warnings *warn.Sink,
-) ([]config.FieldError, error) {
+) []config.FieldError {
 	home := "/home/" + ctx.Username()
 	var binds, vols []mountEntry
 	for _, e := range entries {
@@ -229,16 +230,21 @@ func checkImageFiles(
 	}
 	var errs []config.FieldError
 	for i, s := range ctx.SkelEntries() {
+		if fe := checkSkelSource(ctx, i, s); fe != nil {
+			errs = append(errs, *fe)
+			continue
+		}
 		found, err := checkSkelEntry(ctx, home, i, s, binds)
 		if err != nil {
-			return nil, err
+			errs = append(errs, skelSourceErr(i, err))
+			continue
 		}
 		found = append(found, checkSkelFileVolumes(ctx, home, i, s, vols)...)
 		found = append(found, checkSkelTarget(ctx, home, i, s, vols)...)
 		errs = append(errs, found...)
 		if len(found) == 0 {
 			if err := checkSkelVolume(ctx, home, i, s, vols, synced, warnings); err != nil {
-				return nil, err
+				errs = append(errs, skelSourceErr(i, err))
 			}
 		}
 	}
@@ -249,7 +255,7 @@ func checkImageFiles(
 			break
 		}
 	}
-	return errs, nil
+	return errs
 }
 
 // checkSkelEntry returns the errors for skel entry i against the bind mounts
@@ -571,13 +577,14 @@ func readSkelSource(buildDir, source, rel string) (skelPath, error) {
 	if rel == "" {
 		stat = os.Stat
 	}
-	fi, err := stat(filepath.Join(buildDir, filepath.FromSlash(source), filepath.FromSlash(rel)))
+	p := filepath.Join(buildDir, filepath.FromSlash(source), filepath.FromSlash(rel))
+	fi, err := stat(p)
 	switch {
 	case err == nil:
 	case fsx.Is(err, fsx.KindMissing, fsx.KindBrokenLink, fsx.KindNotDir, fsx.KindLinkThroughFile):
 		return skelAbsent, nil
 	default:
-		return skelAbsent, fmt.Errorf("compose: read the skel source: %w", err)
+		return skelAbsent, fsx.Classify(p, fsx.OpRead, err)
 	}
 	switch {
 	case fi.Mode().IsRegular():
@@ -586,4 +593,112 @@ func readSkelSource(buildDir, source, rel string) (skelPath, error) {
 		return skelDir, nil
 	}
 	return skelOther, nil
+}
+
+// checkSkelSource returns why the image build cannot copy skel entry i's
+// source from the build context: a symbolic link on the way that the build
+// does not follow as the host does (resolveInContext), or a source that is not
+// there or that your user cannot read, it or anything in it.
+func checkSkelSource(ctx *generate.WorkspaceContext, i int, s config.SkelEntry) *config.FieldError {
+	if ctx.BuildContextDir == "" {
+		return nil
+	}
+	// A build context (the --output directory) that is not a directory is
+	// CheckTargets' to name, with the flag.
+	isDir := fsx.Target{Want: fsx.WantDir, There: fsx.ThereUse, Missing: fsx.MissingSkip}
+	if fsx.Check(ctx.BuildContextDir, isDir) != nil {
+		return nil
+	}
+	p := filepath.Join(ctx.BuildContextDir, filepath.FromSlash(s.Source))
+	resolved, link := resolveInContext(ctx.BuildContextDir, s.Source)
+	if link != "" {
+		return fieldError(skelSourceLoc(i), "err_skel_source_link", s.Source, link)
+	}
+	if err := fsx.Check(p, fsx.Target{Want: fsx.WantEither, There: fsx.ThereRead, Missing: fsx.MissingFail}); err != nil {
+		fe := skelSourceErr(i, err)
+		return &fe
+	}
+	// LIMIT: walks the whole source; a skel source is a few dotfiles. Links and
+	// other non-regular entries inside are copied as they are, so not judged.
+	walkErr := filepath.WalkDir(resolved, func(q string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fsx.Classify(q, fsx.OpRead, err)
+		}
+		if !d.IsDir() && !d.Type().IsRegular() {
+			return nil
+		}
+		return fsx.Check(q, fsx.Target{Want: fsx.WantEither, There: fsx.ThereRead, Missing: fsx.MissingFail})
+	})
+	if walkErr != nil {
+		fe := skelSourceErr(i, walkErr)
+		return &fe
+	}
+	return nil
+}
+
+func skelSourceLoc(i int) []string { return []string{"container", "skel", strconv.Itoa(i), "source"} }
+
+func skelSourceErr(i int, err error) config.FieldError {
+	d := fsx.Description{Role: fsx.RoleSkelSource, Entry: true, Command: "", NoRerun: false}
+	return config.FieldError{Loc: skelSourceLoc(i), Code: "err_host_path", Args: []any{fsx.Describe(err, d)}}
+}
+
+// resolveInContext returns where source leads below root, or the first
+// symbolic link on the way that the image build does not follow as the host
+// does: the build reads root as "/", reads an absolute link from root, stops
+// a ".." at root and folds a ".." after a name in a link by the letters. So a
+// link must be relative, with any ".." only at its start, and stay below root.
+// A loop returns the path itself, for Check to name.
+func resolveInContext(root, source string) (resolved, badLink string) {
+	parts := strings.Split(source, "/")
+	var cur []string
+	via := ""
+	for hops := 0; len(parts) > 0; {
+		part := parts[0]
+		parts = parts[1:]
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			if len(cur) == 0 {
+				return "", via
+			}
+			cur = cur[:len(cur)-1]
+			continue
+		}
+		next := filepath.Join(root, filepath.Join(cur...), part)
+		target, err := os.Readlink(next)
+		if err != nil {
+			cur = append(cur, part)
+			continue
+		}
+		segs := strings.Split(filepath.ToSlash(target), "/")
+		if filepath.IsAbs(target) || dotsAfterName(segs) {
+			return "", next
+		}
+		if hops++; hops > 40 {
+			return filepath.Join(root, filepath.FromSlash(source)), ""
+		}
+		via = next
+		parts = append(segs, parts...)
+	}
+	return filepath.Join(root, filepath.Join(cur...)), ""
+}
+
+// dotsAfterName reports a ".." after a name among the segments of a link's
+// target, which the image build folds by the letters, not through the name.
+func dotsAfterName(segs []string) bool {
+	named := false
+	for _, seg := range segs {
+		switch seg {
+		case "", ".":
+		case "..":
+			if named {
+				return true
+			}
+		default:
+			named = true
+		}
+	}
+	return false
 }

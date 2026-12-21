@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,27 +50,21 @@ func CheckSingleConfig(dir string) (string, error) {
 	return dot, nil
 }
 
-// statProbe is os.Stat for a path discovery probes: an absent entry (nothing
-// there, or a broken link) is an error that fsx.Is reads as fsx.KindMissing,
-// any other failure a *fsx.PathError for the config file.
-func statProbe(p string) (fs.FileInfo, error) {
-	info, err := os.Stat(p)
-	if err == nil || fsx.Is(err, fsx.KindMissing) {
-		return info, err //nolint:wrapcheck // the caller reads "absent" with fsx.Is.
-	}
-	return nil, fsx.Describe(fsx.Classify(p, fsx.OpRead, err), fsx.Description{
-		Role: fsx.RoleConfig, Flag: "", Entry: false, Command: "", NoRerun: false,
-	})
-}
-
+// firstCandidate returns the first of rels under dir that holds a config
+// file. Every place is checked, so a wrong one stops discovery even when an
+// earlier place holds a good config file.
 func firstCandidate(dir string, rels ...string) (string, error) {
+	found := ""
 	for _, rel := range rels {
 		p, err := candidateAt(dir, rel)
-		if err != nil || p != "" {
-			return p, err
+		if err != nil {
+			return "", err
+		}
+		if found == "" {
+			found = p
 		}
 	}
-	return "", nil
+	return found, nil
 }
 
 // Discover returns the absolute path to the closest config file reachable
@@ -103,9 +96,10 @@ func firstCandidate(dir string, rels ...string) (string, error) {
 //
 // When nothing is found, Discover returns "" with a nil error so callers
 // can decide how to respond (typically: ask the user to run `cocoon init`).
-// A non-nil error is returned only for filesystem-level failures — an
-// os.Stat that fails for a reason other than the entry being absent (a
-// permission or I/O error while probing a candidate path or a .git marker).
+// A non-nil error is returned for a place of 1-4 in a walked directory that
+// holds something other than a regular file your user can read (candidateAt),
+// even when another place holds a good config file, and for a .git marker
+// that cannot be probed.
 func Discover(cwd string) (string, error) {
 	abs, err := filepath.Abs(cwd)
 	if err != nil {
@@ -183,21 +177,19 @@ func sameDirOtherCase(a, b string) bool {
 	return err == nil && os.SameFile(ai, bi)
 }
 
-// candidateAt returns the absolute path joining dir and rel when the entry
-// exists and is a regular file, and "" when it is absent or a directory. A
-// stat error other than "absent" (a permission or I/O failure, a loop) is
-// returned so Discover surfaces it instead of silently skipping the directory.
+// candidateAt returns the absolute path joining dir and rel when a regular
+// file your user can read is there, and "" when nothing is. Anything else (a
+// directory, a broken link, a loop, a named pipe, a file your user cannot
+// read) is a *fsx.PathError naming it, so discovery stops there instead of
+// passing it over.
 func candidateAt(dir, rel string) (string, error) {
 	p := filepath.Join(dir, rel)
-	info, err := statProbe(p)
+	err := fsx.Check(p, fsx.Target{Want: fsx.WantFile, There: fsx.ThereRead, Missing: fsx.MissingSkip})
 	if err != nil {
-		if fsx.Is(err, fsx.KindMissing) {
-			return "", nil
-		}
-		return "", err
+		return "", fsx.Describe(err, fsx.Description{Role: fsx.RoleConfig, Entry: false, Command: "", NoRerun: false})
 	}
-	if info.IsDir() {
-		return "", nil
+	if _, err := os.Stat(p); err != nil {
+		return "", nil //nolint:nilerr // Check passed: nothing is there.
 	}
 	return p, nil
 }

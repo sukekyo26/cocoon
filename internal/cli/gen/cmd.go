@@ -77,9 +77,9 @@ func loadGenContext(workspaceFlag, outputFlag string) (
 	ctx *generate.WorkspaceContext,
 	err error,
 ) {
-	wsPath, err := resolveWorkspace(workspaceFlag)
+	wsPath, err := generatecli.ResolveWorkspace(workspaceFlag)
 	if err != nil {
-		return "", nil, err
+		return "", nil, err //nolint:wrapcheck // ResolveWorkspace attaches the error class
 	}
 	outDir = outputFlag
 	if outDir == "" {
@@ -252,31 +252,6 @@ func printArtifacts(
 	}
 }
 
-func resolveWorkspace(flag string) (string, error) {
-	if flag != "" {
-		abs, err := filepath.Abs(flag)
-		if err != nil {
-			return "", clihelpers.UsageWrap(err, "err_gen_resolve_workspace")
-		}
-		if _, statErr := os.Stat(abs); statErr != nil {
-			return "", clihelpers.UsageWrap(statErr, "err_gen_workspace_stat", abs)
-		}
-		return abs, nil
-	}
-	cwd, err := clihelpers.Getwd()
-	if err != nil {
-		return "", err
-	}
-	found, err := config.Discover(cwd)
-	if err != nil {
-		return "", clihelpers.FailureWrap(err, "")
-	}
-	if found == "" {
-		return "", clihelpers.UsageErr("err_gen_workspace_not_found", cwd)
-	}
-	return found, nil
-}
-
 // checkWriteTargets fails where gen cannot write what it writes. Both sides
 // are checked before either is written, so a refusal writes nothing; the host
 // goes first so a permission error there does not stop gen after it has
@@ -337,7 +312,7 @@ func homeFileErr(ctx *generate.WorkspaceContext, i int, path string, err error) 
 	if err == nil {
 		return nil
 	}
-	d := fsx.Description{Role: fsx.RoleHomeFile, Flag: "", Entry: true, Command: generatecli.GenCommand, NoRerun: false}
+	d := fsx.Description{Role: fsx.RoleHomeFile, Entry: true, Command: generatecli.GenCommand, NoRerun: false}
 	loc := []string{"home_files", "files", strconv.Itoa(i)}
 	fe := config.FieldError{Loc: loc, Code: "err_host_path", Args: []any{fsx.Describe(err, d)}}
 	if pe := (*fsx.PathError)(nil); errors.As(err, &pe) && pe.Kind == fsx.KindIsDir && pe.At == path {
@@ -468,7 +443,7 @@ func warnPasswordSudoMissingSecret(
 	secret := filepath.Join(outDir, ".devcontainer", generate.SudoPasswordSecretFile)
 	usable := fsx.Target{Want: fsx.WantFile, There: fsx.ThereRead, Missing: fsx.MissingSkip}
 	if err := fsx.Check(secret, usable); err != nil {
-		d := fsx.Description{Role: "", Flag: "", Entry: false, Command: "", NoRerun: true}
+		d := fsx.Description{Role: "", Entry: false, Command: "", NoRerun: true}
 		log.Warn(cat.Msg("gen_password_sudo_secret_unusable", fsx.Describe(err, d)))
 		return
 	}

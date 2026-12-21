@@ -23,13 +23,14 @@ func TestMessages(t *testing.T) {
 	variants := []struct {
 		name string
 		d    fsx.Description
+		flag string
 	}{
-		{"bare", fsx.Description{}},
-		{"role", fsx.Description{Role: fsx.RoleConfig}},
-		{"command", fsx.Description{Role: fsx.RoleLock, Command: "cocoon lock"}},
-		{"flag", fsx.Description{Role: fsx.RoleOutputDir, Flag: "--output", Command: "cocoon gen"}},
-		{"entry", fsx.Description{Role: fsx.RoleHomeFile, Entry: true, Command: "cocoon gen"}},
-		{"warning", fsx.Description{Role: fsx.RoleSudoSecret, NoRerun: true}},
+		{"bare", fsx.Description{}, ""},
+		{"role", fsx.Description{Role: fsx.RoleConfig}, ""},
+		{"command", fsx.Description{Role: fsx.RoleLock, Command: "cocoon lock"}, ""},
+		{"flag", fsx.Description{Role: fsx.RoleOutputDir, Command: "cocoon gen"}, "--output"},
+		{"entry", fsx.Description{Role: fsx.RoleHomeFile, Entry: true, Command: "cocoon gen"}, ""},
+		{"warning", fsx.Description{Role: fsx.RoleSudoSecret, NoRerun: true}, ""},
 	}
 	ops := []struct {
 		name string
@@ -41,7 +42,7 @@ func TestMessages(t *testing.T) {
 			for _, op := range ops {
 				for _, v := range variants {
 					pe := &fsx.PathError{Path: "/p/x", At: at, Link: "/p/l", Kind: k, Op: op.op, Err: syscall.EIO}
-					err := fsx.Describe(pe, v.d)
+					err := fsx.WithFlag(fsx.Describe(pe, v.d), v.flag, "/p/x")
 					for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
 						loc, ok := err.(i18n.Localizer)
 						if !ok {

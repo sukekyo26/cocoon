@@ -70,10 +70,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 
 	entries := collectMounts(ctx, pluginVols)
 	synced := imageSyncTargets(ctx, opts.Plugins, enabled)
-	errs, err := checkImageFiles(ctx, entries, synced, opts.Warnings)
-	if err != nil {
-		return "", err
-	}
+	errs := checkImageFiles(ctx, entries, synced, opts.Warnings)
 	if len(errs) > 0 {
 		return "", &config.ValidationError{Path: ctx.ConfigPath, Errors: errs}
 	}

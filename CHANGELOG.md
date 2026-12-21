@@ -221,6 +221,53 @@ adheres to [Semantic Versioning](https://semver.org/).
   (`write …/cocoon.toml: open …: permission denied`) or without saying which file, when
   they cannot write `cocoon.toml`, a `.cocoon/skel` file or `cocoon.lock`. They now say
   which file and how to fix it.
+- Fix cocoon commands passing over a wrong `cocoon.toml` or `workspace.toml` (also in
+  `.cocoon/`): a directory, a broken symbolic link, a named pipe or a file your user
+  cannot read, in the project or in a directory above it that the search for the config
+  file reaches. Depending on the command and on what was wrong, cocoon said that no config
+  file or no project plugin was found, waited forever for a named pipe, went on without
+  the project's plugins or without reading the wrong file, or used another config file it
+  found and exited 0; `cocoon init` said that a named pipe or a file your user cannot read
+  already exists and to use `--force` to overwrite it; and `cocoon init` and
+  `cocoon plugin scaffold` wrote their files anyway, `cocoon init` even at the other end
+  of a broken symbolic link. Every command that looks for the config file now names the
+  wrong place, says what it is and how to fix it, and exits 1 without writing anything,
+  and `cocoon init` does the same for the places in the project.
+- Fix cocoon commands waiting forever when `cocoon.lock`, or a `plugin.toml` or install
+  script in `.cocoon/plugins` or `~/.cocoon/plugins`, is a named pipe. They now name it,
+  say that it is not a regular file, and exit 1; `cocoon plugin list` shows that plugin as
+  one it cannot load, as it does for a `plugin.toml` your user cannot read.
+- Fix `--workspace` taking paths that are not a config file your user can read: a
+  directory or a file your user cannot read exited with code 1; nothing there, a broken
+  symbolic link or a path through a file stopped with a raw `stat` error; a named pipe
+  nothing writes to waited forever; and a pipe or a process substitution
+  (`--workspace <(…)`, or `--workspace /dev/stdin` fed by a pipe) was read as the config
+  file. `--workspace` now takes only a regular file your user can read
+  (a `/dev/stdin` fed from a file is still read); for anything else it exits 2,
+  names the path, says what it is and says to pass another path.
+- Fix `cocoon gen` passing a `[[container.skel]]` `source` that the image build cannot
+  copy as your system sees it: one that does not exist, is a broken symbolic link or a
+  symbolic link loop, goes through a symbolic link that the image build follows elsewhere
+  than your system does (one that is absolute, climbs above the build context or has `..`
+  after a name, as the image build reads the build context as `/`), or that your user
+  cannot read, also a file or directory inside it. The image build stopped on these,
+  copied another file than the one your system sees, or copied a file your user cannot
+  read as an empty file. `cocoon gen` and `cocoon gen --check` also stopped with a raw
+  `lstat` error when a mount sat inside a `source` directory your user cannot enter. Both
+  now stop before writing anything, name the entry (`container.skel.0.source`) and the
+  path, and say how to fix it. With `cocoon gen --output`, the `source` is read from the
+  output directory, the build context, as the image build reads it.
+- Fix `cocoon gen` passing a `~/.cocoon/certs` your user cannot read or enter: the image
+  build stopped when it cannot be entered, and left out your certificates without a word
+  when it cannot be read. It now stops before writing anything and says how to fix it.
+- Fix `cocoon gen` passing a `[home_files]` file that is a broken symbolic link, a
+  symbolic link loop or a symbolic link through a file, which stopped `docker compose up`
+  with `bind source path does not exist`. It now stops before writing anything and names
+  the entry. A symbolic link that leads to a file or a directory still passes, also one
+  your user cannot follow.
+- Fix `cocoon init` writing `.cocoon/skel/npmrc` and then stopping when it cannot write
+  `cocoon.toml` (the project directory is read-only, or `--force` meets a read-only
+  `cocoon.toml`). It now checks `cocoon.toml` first and writes nothing.
 
 ## [0.21.1] - 2026-12-18
 
