@@ -152,7 +152,7 @@ Bash / zsh source `~/.cocoon/.shellrc`; fish sources `~/.cocoon/.shellrc.fish`. 
 
 `internal/i18n/i18n.go::Detect` reads, in priority order:
 
-1. `WORKSPACE_LANG`
+1. `COCOON_LANG`
 2. `LC_ALL`
 3. `LC_MESSAGES`
 4. `LANG`

@@ -21,6 +21,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   version that starts with `=`, and give the reason in the language of the messages.
   The `cocoon gen` warning, the `cocoon gen --locked` error and the `cocoon lock`
   messages about a plugin without a version no longer say "latest".
+- **BREAKING**: Change the environment variable cocoon reads first to pick the language of
+  its messages from `WORKSPACE_LANG` to `COCOON_LANG`. The order is now `COCOON_LANG`,
+  `LC_ALL`, `LC_MESSAGES`, `LANG`. `WORKSPACE_LANG` is no longer read: set
+  `COCOON_LANG` instead.
 
 ### Fixed
 

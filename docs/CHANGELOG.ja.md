@@ -18,6 +18,9 @@ cocoon の主要な変更を記録します。フォーマットは
   `"go"` に書き換える。`cocoon plugin pin` と `cocoon init --plugin-versions` は `*` と `=` で
   始まる版で止まり、理由をメッセージの言語で言う。版を書かないプラグインについての
   `cocoon gen` の警告・`cocoon gen --locked` の誤り・`cocoon lock` の文は「latest」と言わなくなった。
+- **BREAKING**: cocoon がメッセージの言語を決めるときに最初に見る環境変数を `WORKSPACE_LANG` から
+  `COCOON_LANG` に変更した。順は `COCOON_LANG`・`LC_ALL`・`LC_MESSAGES`・`LANG`。
+  `WORKSPACE_LANG` は読まない。代わりに `COCOON_LANG` を設定する。
 
 ### 修正
 

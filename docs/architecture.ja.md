@@ -152,7 +152,7 @@ bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を sou
 
 `internal/i18n/i18n.go::Detect` は次の優先順で環境変数を読みます:
 
-1. `WORKSPACE_LANG`
+1. `COCOON_LANG`
 2. `LC_ALL`
 3. `LC_MESSAGES`
 4. `LANG`
