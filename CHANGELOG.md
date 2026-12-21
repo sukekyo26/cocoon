@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-21
+
 ### Added
 
 - New `ast-grep` plugin ([ast-grep/ast-grep](https://github.com/ast-grep/ast-grep)), a
@@ -2238,7 +2240,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...HEAD
+[0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/sukekyo26/cocoon/compare/v0.20.5...v0.21.0
 [0.20.5]: https://github.com/sukekyo26/cocoon/compare/v0.20.4...v0.20.5
