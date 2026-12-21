@@ -37,6 +37,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   them. A plugin may now declare `pin` under `[install.extra_versions]`, and a `version`
   it declares there can be set in `[plugins.options]`. An `install.sh` beside
   `plugin.toml` is no longer looked at.
+- **BREAKING**: Remove the `plugin.toml` fields no plugin of the catalog uses: `build_args`
+  under `[install]`, and `conflicts` and `default` under `[metadata]`. A `plugin.toml` that
+  has one of them is now refused as having an unknown key. Plugins are no longer checked
+  against each other: `cocoon gen` and `cocoon lock` used to stop on two enabled plugins one
+  of which named the other in `conflicts`. `cocoon plugin list` no longer has the DEFAULT
+  column, `cocoon plugin show` no longer prints `default:`, and `cocoon plugin scaffold` no
+  longer takes `--default` or asks for it. To pass a build-time value to an install script,
+  write `ARG <name>=<value>` in `[dockerfile] pre_user_setup`.
 
 ## [0.21.2] - 2026-12-21
 

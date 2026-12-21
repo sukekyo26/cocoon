@@ -320,10 +320,10 @@ overlay は `gen` 時にのみ参照される。`~/.cocoon/plugins/<id>/` にフ
 
 ```console
 $ cocoon plugin list
-ID           SOURCE    DEFAULT  DESCRIPTION                                             URL
-claude-code  embedded  no       Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
-go           embedded  no       Go programming language                                 https://github.com/golang/go
-my-internal  user      yes      internal CLI                                            https://git.example.com/team/internal-cli
+ID           SOURCE    DESCRIPTION                                             URL
+claude-code  embedded  Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
+go           embedded  Go programming language                                 https://github.com/golang/go
+my-internal  user      internal CLI                                            https://git.example.com/team/internal-cli
 ```
 
 **フラグ:**
@@ -347,7 +347,6 @@ source:       embedded
 name:         Go
 description:  Go programming language
 url:          https://github.com/golang/go
-default:      false
 requires_root: true
 version_capable: true
 verify:       checksum
@@ -433,7 +432,6 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 | `--name <name>` | 表示名 (例: `"GitHub CLI"`)。 |
 | `--description <text>` | 短い説明。上流 URL を埋め込まず、`--url` で渡すこと。 |
 | `--url <url>` | 上流プロジェクト URL (`https://...`、空白不可)。`--non-interactive` 時は必須。 |
-| `--default` | デフォルト有効化フラグを立てる。 |
 | `--requires-root` | install スクリプトを root 実行に。 |
 | `--version-capable` | `$PIN` / `$CHECKSUM_*` の雛形を生成。 |
 | `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`。 |

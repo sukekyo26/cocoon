@@ -32,6 +32,13 @@ cocoon の主要な変更を記録します。フォーマットは
   `[plugins.options]` の `version`・`pin` はプラグインが宣言していないキーとして `cocoon gen` が
   止まり、移し方は言わない。プラグインは `[install.extra_versions]` に `pin` を宣言でき、そこに
   宣言した `version` は `[plugins.options]` で値を書ける。`plugin.toml` の横の `install.sh` は見ない。
+- **BREAKING**: catalog のどのプラグインも使わない `plugin.toml` の欄、`[install]` の `build_args` と
+  `[metadata]` の `conflicts`・`default` を削除した。どれかを書いた `plugin.toml` は未知のキーとして
+  断られる。プラグインどうしの衝突は見なくなった（`cocoon gen` と `cocoon lock` は、片方が
+  `conflicts` でもう片方を名指す 2 つのプラグインを有効にすると止まっていた）。`cocoon plugin list` の
+  DEFAULT の列、`cocoon plugin show` の `default:` の行、`cocoon plugin scaffold` の `--default` と
+  それを聞く問いを削除した。install スクリプトにビルド時の値を渡すには、`[dockerfile]` の
+  `pre_user_setup` に `ARG <名前>=<値>` を書く。
 
 ## [0.21.2] - 2026-12-21
 
