@@ -49,6 +49,10 @@ cocoon の主要な変更を記録します。フォーマットは
 
 - `cocoon init` が書く `cocoon.toml` の `[apt.mirror]` の注が、無い `[container].os` に合わせるよう
   言っていたのを修正。`[container].image` と言うようにした。
+- 版を書かずに有効にした、最新の版を cocoon が自動で特定できないプラグイン（`aws-cli` など）について、
+  `cocoon gen` の警告と `cocoon gen --locked` の誤りが `cocoon lock` を勧めていたのを修正。
+  `cocoon lock` はこのプラグインを飛ばすので、警告も誤りも消えなかった。`cocoon lock` と同じく、
+  `[plugins].enable` に版を書き（`"<id>=<version>"`）、`cocoon lock` を実行するよう言うようにした。
 
 ### 削除
 

@@ -57,6 +57,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Fix the `[apt.mirror]` note in the `cocoon.toml` that `cocoon init` writes, which told
   to match a `[container].os` that does not exist: it now says `[container].image`.
+- Fix the `cocoon gen` warning and the `cocoon gen --locked` error telling you to run
+  `cocoon lock` for a plugin without a version whose latest version cocoon cannot determine,
+  such as `aws-cli`: `cocoon lock` skips such a plugin, so the warning and the error stayed.
+  They now say to set a version in `[plugins].enable` (`"<id>=<version>"`) and run
+  `cocoon lock`, as `cocoon lock` does.
 
 ### Removed
 
