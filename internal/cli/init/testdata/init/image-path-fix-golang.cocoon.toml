@@ -38,8 +38,8 @@ image_version = "1.25-bookworm"
 # gpus — request GPU access. Only "all" is currently supported.
 # gpus = "all"
 
-# [container.resources] — override compose resource defaults (Docker uses unset = unlimited).
-#   Tune shm_size, pids_limit, cpus, memory.
+# [container.resources] — compose resource limits. Left out, cocoon writes its defaults for
+#   shm_size, pids_limit, stop_grace_period and nofile_soft/hard; cpus and memory stay unlimited.
 # [container.resources]
 # shm_size = "2gb"
 # pids_limit = 2048

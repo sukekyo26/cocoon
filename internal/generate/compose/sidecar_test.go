@@ -238,3 +238,56 @@ func TestGenerate_WithResources(t *testing.T) {
 		}
 	}
 }
+
+// TestGenerate_ResourcesEmptyAndNoLimitValues pins that an empty string field
+// writes cocoon's default (memory: nothing), and that pids_limit -1 and a
+// stop_grace_period of 0s are written as they are.
+func TestGenerate_ResourcesEmptyAndNoLimitValues(t *testing.T) {
+	t.Parallel()
+	ptr := func(s string) *string { return &s }
+	pids := -1
+	cases := []struct {
+		name      string
+		resources *config.Resources
+		want      []string
+		dont      []string
+	}{
+		{
+			"empty-strings", &config.Resources{ShmSize: ptr(""), StopGracePeriod: ptr(""), Memory: ptr("")},
+			[]string{`shm_size: "1gb"`, `stop_grace_period: "30s"`},
+			[]string{"mem_limit", `shm_size: ""`, `stop_grace_period: ""`},
+		},
+		{
+			"no-limit-values", &config.Resources{PidsLimit: &pids, StopGracePeriod: ptr("0s")},
+			[]string{"pids_limit: -1", `stop_grace_period: "0s"`},
+			nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := &config.Workspace{
+				Container: config.ContainerSpec{
+					ServiceName: "dev", Username: "dev", Image: "ubuntu", ImageVersion: "24.04",
+					Resources: tc.resources,
+				},
+				Plugins: config.PluginsSpec{Enable: []string{}},
+			}
+			ctx := &generate.WorkspaceContext{WS: ws, Plugins: map[string]*plugin.Plugin{}, Warnings: warn.New()}
+			got, err := compose.Generate(ctx, compose.Options{Plugins: map[string]*plugin.Plugin{}, Warnings: warn.New()})
+			if err != nil {
+				t.Fatalf("Generate: %v", err)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("missing %q in:\n%s", w, got)
+				}
+			}
+			for _, d := range tc.dont {
+				if strings.Contains(got, d) {
+					t.Errorf("unexpected %q in:\n%s", d, got)
+				}
+			}
+		})
+	}
+}
