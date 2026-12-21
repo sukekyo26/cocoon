@@ -676,9 +676,6 @@ func (w *Workspace) validateImagePluginConflict(a *Accumulator) {
 	)
 }
 
-// validatePasswordSudoVsNoNewPrivileges rejects combining password sudo with
-// no_new_privileges: the latter blocks setuid escalation kernel-side, so the
-// sudo password could never be used. They are mutually exclusive.
 // validateDevcontainerDisabled refuses [devcontainer] settings with
 // devcontainer = false, which writes no devcontainer.json to merge them into.
 func (w *Workspace) validateDevcontainerDisabled(a *Accumulator) {
@@ -687,6 +684,9 @@ func (w *Workspace) validateDevcontainerDisabled(a *Accumulator) {
 	}
 }
 
+// validatePasswordSudoVsNoNewPrivileges rejects combining password sudo with
+// no_new_privileges: the latter blocks setuid escalation kernel-side, so the
+// sudo password could never be used. They are mutually exclusive.
 func (w *Workspace) validatePasswordSudoVsNoNewPrivileges(a *Accumulator) {
 	if w.Container.Sudo.SudoModeOrDefault() != SudoModePassword {
 		return
