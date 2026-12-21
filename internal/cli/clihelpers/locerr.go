@@ -56,7 +56,7 @@ func (e *LocError) render(cat *i18n.Catalog) string {
 }
 
 // Unwrap returns the classification sentinel and the cause (when present) so
-// errors.Is reaches both — the exit-code switch finds ErrUsage/ErrFailure and
+// errors.Is reaches both — the exit-code switch finds ErrUsage/ErrOutOfDate/ErrFailure and
 // callers can still match an inner sentinel (fs.ErrNotExist, …).
 func (e *LocError) Unwrap() []error {
 	switch {

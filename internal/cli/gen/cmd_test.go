@@ -1268,7 +1268,7 @@ func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
 	mustDo(t, os.Symlink("gone", gi))
 	_, _, err := runGenArgs(t, "--check")
 	if !errors.Is(err, clihelpers.ErrOutOfDate) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
-		t.Fatalf("err = %v, want a usage error listing .devcontainer/.gitignore (missing)", err)
+		t.Fatalf("err = %v, want an out-of-date error listing .devcontainer/.gitignore (missing)", err)
 	}
 }
 

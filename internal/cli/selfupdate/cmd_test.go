@@ -350,6 +350,9 @@ func TestRunSelfUpdate_CheckOnly(t *testing.T) {
 				if !strings.Contains(stdout.String(), "2.0.0") {
 					t.Errorf("stdout = %q, want the latest version line", stdout.String())
 				}
+				if strings.Contains(stdout.String(), "newer release") {
+					t.Errorf("stdout = %q, want the newer-release line only in the error (stderr)", stdout.String())
+				}
 				return
 			}
 			if err != nil {
