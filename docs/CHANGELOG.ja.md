@@ -39,6 +39,12 @@ cocoon の主要な変更を記録します。フォーマットは
   DEFAULT の列、`cocoon plugin show` の `default:` の行、`cocoon plugin scaffold` の `--default` と
   それを聞く問いを削除した。install スクリプトにビルド時の値を渡すには、`[dockerfile]` の
   `pre_user_setup` に `ARG <名前>=<値>` を書く。
+- **BREAKING**: 生成する `.devcontainer/.env` から `IMAGE`・`IMAGE_VERSION` を削除した。cocoon が
+  生成するどのファイルも読まない（`docker-compose.yml` の build の args と `Dockerfile` の `ARG` の
+  既定は、`cocoon.toml` の値を直に持つ）。自分のスクリプトで `.devcontainer/.env` から読んでいた
+  値と、`[env]` の値・`[[mounts]]` の `source` に書いた `${IMAGE}`・`${IMAGE_VERSION}` は、そこから
+  得られなくなる（Docker Compose は警告して空文字にする）。代わりに `cocoon.toml` の `[container]` の
+  `image`・`image_version` を読む。反映には `cocoon gen` を実行する。
 
 ## [0.21.2] - 2026-12-21
 

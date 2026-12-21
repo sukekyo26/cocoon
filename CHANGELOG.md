@@ -45,6 +45,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   column, `cocoon plugin show` no longer prints `default:`, and `cocoon plugin scaffold` no
   longer takes `--default` or asks for it. To pass a build-time value to an install script,
   write `ARG <name>=<value>` in `[dockerfile] pre_user_setup`.
+- **BREAKING**: Remove `IMAGE` and `IMAGE_VERSION` from the generated `.devcontainer/.env`.
+  Nothing cocoon generates reads them: the build args in `docker-compose.yml` and the
+  `ARG` defaults in the `Dockerfile` carry the values from `cocoon.toml` themselves. A
+  script of your own that read them from `.devcontainer/.env`, and a `${IMAGE}` or
+  `${IMAGE_VERSION}` in an `[env]` value or a `[[mounts]]` source, no longer get them
+  from there (Docker Compose warns and uses an empty string): read `image` and
+  `image_version` under `[container]` in `cocoon.toml` instead. Run `cocoon gen` to
+  pick it up.
 
 ## [0.21.2] - 2026-12-21
 
