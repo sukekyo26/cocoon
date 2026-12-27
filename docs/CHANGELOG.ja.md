@@ -6,6 +6,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `[container]` に `shared_image` を追加した。チームがレジストリで共有するイメージの名前を
+  `shared_image = "ghcr.io/<owner>/<name>"` のように書く。VS Code と `manage.sh up` は、各自の機械で
+  ビルドする代わりに、CI が作ったイメージを取って起動する。`cocoon gen` はイメージの材料から作った
+  タグを付けるので、設定を変えたのに古いイメージが使われることは無い。ビルドの設定は
+  `docker-compose.build.yml` に書く。レジストリにそのタグがまだ無ければ、その機械でビルドする。
+  ほかの理由で取れなければ、起動を止めて、することを示す。`[certificates]` とは併用できない。
+  `shared_image` を書かなければ、何も変わらない。
+
 ### 変更
 
 - `--help` が、オン・オフのフラグの取る値を `--force[=true|false]` の形で見せるように変更した。

@@ -104,6 +104,7 @@ devcontainer = true
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | コンテナ内に作成される Linux ユーザー。ベースイメージの uid 1000 のアカウントの名前 (ubuntu:24.04 の `ubuntu`、node のイメージの `node`) も使える。そのアカウントを置き換える。イメージが別の id で使う名前 (`root`・`daemon`・`users`) ではビルドが止まる。 |
 | `image` | string | `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust` | ベースイメージ。DockerHub の **正式名称** をそのまま記述します (`go` ではなく `golang`)。設定ファイルだけ見れば FROM 行が一意に決まり、cocoon 側のエイリアス解決は不要。 |
 | `image_version` | string | プレーンな Docker タグ: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止 | イメージタグ (例: `26.04` / `24-bookworm-slim` / `1.26-bookworm`)。下表は `cocoon init` で提示される推奨候補で、**正しい形式であれば上流レジストリが公開している任意のタグを受理**します。パッチや新マイナーが出た日にすぐ pin できます (例: `1.26.4-bookworm` を cocoon リリースを待たずに使う)。 |
+| `shared_image` | string | 小文字のイメージ名。タグとダイジェストは付けない | チームがレジストリで共有するイメージ。例: `ghcr.io/<owner>/<name>`。各自の機械でビルドする代わりに、これからコンテナを起動する。[下の節](#チームで-1-つのイメージを共有する)を参照。書かなければ、各自の機械でビルドする。 |
 | `docker_socket` | bool | — | `/var/run/docker.sock` をマウントして docker-in-docker を有効化。`docker-cli` プラグインと併用してコンテナ内にクライアントを用意すること。コンテナの中から別の cocoon プロジェクトを起動するときは[下の節](#コンテナの中から別のプロジェクトを起動する)を参照。デフォルト `false`。 |
 | `group_add` | `[]string` | 各エントリはグループ名 (`^[a-z_][a-z0-9_-]*\$?$`)、数値 GID、`device:<パス>` のどれか | コンテナユーザーが参加する補助グループ。名前と数値は Compose の `group_add:` に渡る。グループ**名**はイメージの `/etc/group` に既存である必要があるが、数値 GID は対応するエントリ不要。`device:<パス>` は、`devices` で渡したデバイスのグループを起動時に調べて追加する。[下の節](#デバイスのグループに入る)を参照。 |
 | `devices` | `[]string` | `HOST:CONTAINER[:rwm]`、両パスとも絶対 | ホストのデバイスをコンテナにマップ (Compose `devices:`)。例: GPU レンダリング用の `/dev/dri`。CDI 構文は非対応。 |
@@ -357,6 +358,61 @@ drop = ["AUDIT_WRITE"]
 > あり、その一部はユーザーが書けるためです（[`PATH` に入るプラグインの
 > ディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。`su -`・
 > `sudo -i`・`sudo` はそれを足しません。`bash -l` は Ubuntu では残します。
+
+### チームで 1 つのイメージを共有する
+
+`shared_image` を書くと、CI がイメージを 1 回ビルドし、全員がそれからコンテナを起動します。VS Code でも `manage.sh up` でも、自分の機械ではビルドしません。
+
+```toml
+[container]
+service_name = "app"
+username = "dev"
+image = "debian"
+image_version = "13"
+shared_image = "ghcr.io/<owner>/<name>" # タグは書かない。cocoon gen が付ける
+```
+
+**タグ**。`cocoon gen` が、イメージの材料から計算します。Dockerfile、エントリポイント、プラグインのインストールスクリプト、ビルド引数、[`[[container.skel]]`](#containerskel) のファイルの中身と実行権限です。どれかが変わる設定にするとタグも変わるので、古いイメージが新しい設定のものとして使われることはありません。`[ports]`・`[env]`・`[container.resources]`・`[devcontainer]` ではタグは変わりません。ホームの下のマウントやボリュームでは変わります。そのディレクトリがイメージに入るためです。タグ付きの名前は `docker-compose.yml` と、`.env` の `SHARED_IMAGE` に入ります。全員と CI のタグが揃うように、`.devcontainer/` をコミットしてください。複数の機械で `cocoon gen` を実行するなら、cocoon の版（違うとタグが変わることがある）と、プロジェクトのディレクトリの名前（Dockerfile に入る）を揃えてください。
+
+**イメージの用意**。コンテナが起動する前に `manage.sh prepare` が走ります。VS Code は生成された `initializeCommand` で、`manage.sh up` は最初に、これを実行します。
+
+| イメージ | 動き |
+|---|---|
+| この機械にある | コンテナを起動する。何も取りに行かないので、オフラインでも動く。 |
+| レジストリにある | 取ってくる。 |
+| レジストリにまだ無い（このタグが） | この機械でビルドする。設定を変えた直後はこれになる。できたイメージはこの機械だけに残る。cocoon は push しない。 |
+| レジストリに断られる | 止まり、実行すべき `docker login` を示す。ghcr.io は、パッケージ自体が無いときも同じ答えを返す。 |
+| 届かない、ほかの理由で取れない | 止まり、Docker のエラーを見せる。 |
+| この機械の CPU 用ではない | 止まる。`./.devcontainer/manage.sh build` でビルドしてから、起動し直す。 |
+
+前のコンテナがあるときも止まります。そのコンテナは古いイメージのままだからです。[`[devcontainer]`](#devcontainer) に自分の `initializeCommand` を書くと、生成されたものを置き換えます。そこに `./.devcontainer/manage.sh prepare` を足してください。足さなくても Dev Containers はイメージを取りますが、レジストリに無いイメージをビルドはしません。
+
+**設定が変わったとき**。タグが変わる変更を取り込んだら、VS Code で「コンテナーのリビルド」をします。開くだけだと、新しいイメージは取りますが、古いイメージのコンテナのままです。`manage.sh up` は自分でコンテナを作り直します。
+
+**最初の 1 回**。各自がログインします。ghcr.io なら、`read:packages` の権限を持つ personal access token (classic) を作り、`docker login ghcr.io -u <GitHub の名前>` のパスワードに貼ります。
+
+**CI でのビルドと push**。ビルドの設定は `docker-compose.build.yml` に分けてあります。compose ファイルにビルドの設定があると、Dev Containers は必ずビルドするためです。ビルドするときは 2 つを重ねます。
+
+```bash
+cocoon gen --check # gen を忘れると、古いタグのまま残る
+cd .devcontainer
+image="$(sed -n 's/^SHARED_IMAGE=//p' .env)"
+docker buildx create --use --driver docker-container
+docker buildx bake --allow=fs.read=.. \
+  -f docker-compose.yml -f docker-compose.build.yml --push <service_name>
+```
+
+`docker buildx imagetools inspect "$image"` でタグが見つかれば、ビルドは省けます。プルリクエストの時点でも push してください。マージされたときには、イメージがもうあります。イメージに秘密情報は要りません。[`[container.sudo]`](#containersudo) の `mode = "password"` でも、パスワードはコンテナの起動時に設定されます。
+
+**この機械でビルドする**。`manage.sh build` と `rebuild` は、共有のタグの名前でこの機械にビルドし、コンテナはそのイメージで動きます。共有のイメージに戻すには、`./.devcontainer/manage.sh clean image` の後にコンテナを起動し直します。`clean image` と `clean` が消すのは今のタグのイメージだけで、前のタグのものは残ります。別の場所に clone した同じプロジェクトなど、ほかのコンテナが使っていると、Docker のエラーで止まります。
+
+**限界**。
+
+- [`[dockerfile]`](#dockerfile) に自分で書いた `COPY` が写すファイルと `.dockerignore` は、タグに入りません。変えたときは、書いた断片も変えてください（コメントで足ります）。
+- タグが同じ間、イメージの中身はビルドした時点のままです。ディストリビューションのパッケージと、版の固定も `cocoon.lock` の記録も無いプラグインが当たります。
+- [`[certificates]`](#certificates) の `enable = true` とは併用できません。各ホストの CA ファイルをイメージに焼き込むためです。
+
+`shared_image` を消すと、各自の機械でのビルドに戻ります。`cocoon gen` は、自分が書いた `docker-compose.build.yml` を消します。
 
 ### `[container.sudo]`
 
