@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
+	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
 
 // androidSDKFakeCurl prints FAKE_XML for the repository XML (fetched to
@@ -106,40 +109,134 @@ func repoXML(pkgs ...string) string {
 	return "<sdk:sdk-repository>\n" + strings.Join(pkgs, "") + filler + "</sdk:sdk-repository>\n"
 }
 
-// TestAndroidSDKArm64LatestStopsBeforeDownload pins that an unpinned arm64
-// build stops with the pin hint before fetching anything, while a pin on
-// arm64 and latest on amd64 go on to download.
+// androidSDKFakeUnzip puts an sdkmanager in place of the one of the zip. It
+// accepts the licenses and fails any install with $SDKMANAGER_EXIT. With
+// $WITH_ANDROID there is a bin/android next to it, as from 22.0 on.
+const androidSDKFakeUnzip = `#!/bin/sh
+for out; do :; done
+bin="$out/cmdline-tools/bin"
+mkdir -p "$bin"
+printf '#!/bin/sh\ncase "$*" in *--licenses*) exit 0 ;; esac\nexit %s\n' "$SDKMANAGER_EXIT" >"$bin/sdkmanager"
+chmod +x "$bin/sdkmanager"
+[ -z "$WITH_ANDROID" ] || : >"$bin/android"
+`
+
+// androidSDKScriptIn returns a copy of the install script that writes below dir
+// where the script writes to /usr/local and /tmp, so that running it cannot
+// touch an SDK of the machine. It fails when a path is left.
+func androidSDKScriptIn(t *testing.T, dir string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "android-sdk", "install.archive.sh"))
+	require.NoError(t, err)
+	var code strings.Builder
+	for line := range strings.Lines(string(data)) {
+		if !strings.HasPrefix(strings.TrimSpace(line), "#") {
+			code.WriteString(line)
+		}
+	}
+	const mark = "@DIR@"
+	body := strings.NewReplacer("/usr/local/android-sdk", mark+"/sdk", "/tmp/android-", mark+"/tmp-").Replace(code.String())
+	require.Contains(t, body, mark+"/sdk")
+	require.NotRegexp(t, `/usr/|/tmp/|/opt/|/root|/home`, body, "the test would write there")
+	script := filepath.Join(dir, "install.sh")
+	require.NoError(t, os.WriteFile(script, []byte(strings.ReplaceAll(body, mark, dir)), 0o600))
+	return script
+}
+
+// TestAndroidSDKSdkmanagerFails pins what a failed sdkmanager is blamed on: on
+// arm64, a bin/android that cannot run (126 and up) asks for a Java-only release;
+// anything else points at the package ids.
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
-func TestAndroidSDKArm64LatestStopsBeforeDownload(t *testing.T) {
+func TestAndroidSDKSdkmanagerFails(t *testing.T) {
+	const (
+		arm64 = "ERROR: android-sdk: command-line tools 17093898 cannot install on arm64.\n" +
+			"       Their sdkmanager runs bin/android, an x86-64 binary that does not run on arm64.\n" +
+			"       Pin a release whose sdkmanager is Java-only in the enable array:\n" +
+			"       \"android-sdk=14742923\" (command-line tools 20.0),\n" +
+			"       then run cocoon gen (after cocoon lock, if the project has a cocoon.lock).\n"
+		ids = "ERROR: sdkmanager failed to install the requested packages.\n"
+	)
 	latest := repoXML(cmdlineToolsPkg("cmdline-tools;latest", "channel-0", "17093898"))
-	t.Run("arm64/latest", func(t *testing.T) {
-		r := runAndroidSDKScript(t, "arm64", "", latest)
-		require.Equal(t, 1, r.exit)
-		require.Equal(t, "ERROR: android-sdk cannot install the latest command-line tools on arm64.\n"+
-			"       Their sdkmanager runs bin/android, an x86-64 binary that does not run on arm64.\n"+
-			"       Pin a release whose sdkmanager is Java-only in the enable array:\n"+
-			"       \"android-sdk=14742923\" (command-line tools 20.0).\n", r.stderr)
-		require.Empty(t, r.urls, "stopped before any download")
-	})
-	t.Run("arm64/pinned", func(t *testing.T) {
-		r := runAndroidSDKScript(t, "arm64", "14742923", "")
-		require.Equal(t, []string{androidSDKZipURL("14742923")}, r.urls)
-	})
-	t.Run("amd64/latest", func(t *testing.T) {
-		r := runAndroidSDKScript(t, "amd64", "", latest)
-		require.Equal(t, []string{androidSDKRepoXML, androidSDKZipURL("17093898")}, r.urls)
-	})
+	cases := []struct {
+		name, arch, pin, exit, withAndroid, want string
+	}{
+		{"arm64/cannot-execute", "arm64", "17093898", "126", "1", arm64},
+		{"arm64/unpinned", "arm64", "", "126", "1", arm64},
+		{"arm64/no-loader", "arm64", "17093898", "127", "1", arm64},
+		{"arm64/mistyped-id", "arm64", "15859902", "1", "1", ids},
+		{"arm64/java-only-killed", "arm64", "14742923", "137", "", ids},
+		{"amd64/cannot-execute", "amd64", "17093898", "126", "1", ids},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bin, dir := t.TempDir(), t.TempDir()
+			xmlPath := filepath.Join(dir, "repository2-3.xml")
+			require.NoError(t, os.WriteFile(xmlPath, []byte(latest), 0o600))
+			stubtest.Write(t, bin, map[string]string{
+				"dpkg":  "#!/bin/sh\necho " + tc.arch + "\n",
+				"curl":  "#!/bin/sh\ncase \"$*\" in *.xml*) cat \"$FAKE_XML\" ;; esac\n",
+				"unzip": androidSDKFakeUnzip,
+				"chown": "#!/bin/sh\nexit 0\n",
+			})
+			script := androidSDKScriptIn(t, dir)
+			cmd := exec.CommandContext(t.Context(), "bash", script)
+			cmd.Env = []string{
+				"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + dir, "TMPDIR=" + dir, "USERNAME=dev", "FAKE_XML=" + xmlPath,
+				"COCOON_INSTALL_METHOD=archive", "PIN=" + tc.pin, "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
+				"ANDROID_SDK_API_LEVEL=35", "ANDROID_SDK_BUILD_TOOLS=35.0.0", "ANDROID_SDK_EXTRA_PACKAGES=",
+				"SDKMANAGER_EXIT=" + tc.exit, "WITH_ANDROID=" + tc.withAndroid,
+			}
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			var exit *exec.ExitError
+			require.ErrorAs(t, cmd.Run(), &exit, stderr.String())
+			require.Equal(t, 1, exit.ExitCode(), stderr.String())
+			_, got, _ := strings.Cut(stderr.String(), "ERROR: ")
+			got = "ERROR: " + got
+			if tc.want == arm64 {
+				require.Equal(t, arm64, got)
+				return
+			}
+			require.Contains(t, got, ids)
+			require.NotContains(t, got, "bin/android")
+		})
+	}
 }
+
+// sdkListFetcher serves the SDK repository XML to cocoon lock; "" fails.
+type sdkListFetcher struct {
+	resolve.Fetcher
+
+	xml string
+}
+
+func (f sdkListFetcher) Get(_ context.Context, url string) ([]byte, error) {
+	if f.xml == "" || url != androidSDKRepoXML {
+		return nil, resolve.ErrNotFound
+	}
+	return []byte(f.xml), nil
+}
+
+func (sdkListFetcher) Size(context.Context, string) (int64, error) { return 1, nil }
 
 // TestAndroidSDKLatestFromRepoXML pins how latest is read from the repository
 // XML: the stable cmdline-tools;latest package only, whatever the XML's line
 // breaks or package order, and a resolve error (never a bare exit) otherwise.
+// cocoon lock has to choose the same from the same XML.
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestAndroidSDKLatestFromRepoXML(t *testing.T) {
 	stable := cmdlineToolsPkg("cmdline-tools;latest", "channel-0", "17093898")
 	preview := cmdlineToolsPkg("cmdline-tools;latest", "channel-2", "99999999")
+	stablePreview := strings.Replace(cmdlineToolsPkg("cmdline-tools;latest", "channel-0", "99999999"),
+		"    <channelRef", "    <revision><major>25</major><minor>0</minor><preview>1</preview></revision>\n    <channelRef", 1)
+	obsolete := strings.Replace(cmdlineToolsPkg("cmdline-tools;latest", "channel-0", "99999999"),
+		"<remotePackage ", "<remotePackage obsolete=\"true\" ", 1)
+	macFirst := strings.Replace(stable, "      <archive>", "      <archive><complete>"+
+		"<url>commandlinetools-mac_arm64-99999999_latest.zip</url></complete></archive>\n      <archive>", 1)
+	sdk, err := plugin.Load(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "android-sdk", "plugin.toml"))
+	require.NoError(t, err)
 	cases := []struct {
 		name, xml, build string
 	}{
@@ -147,12 +244,24 @@ func TestAndroidSDKLatestFromRepoXML(t *testing.T) {
 		{name: "one-line", xml: strings.ReplaceAll(repoXML(preview, stable), "\n", ""), build: "17093898"},
 		{name: "preview-first", xml: repoXML(preview, stable), build: "17093898"},
 		{name: "after-other-versions", xml: repoXML(cmdlineToolsPkg("cmdline-tools;24.0", "channel-0", "17093898"), stable), build: "17093898"},
+		{name: "preview-in-stable-channel", xml: repoXML(stablePreview, stable), build: "17093898"},
+		{name: "obsolete", xml: repoXML(obsolete, stable), build: "17093898"},
+		{name: "mac-archive-first", xml: repoXML(macFirst), build: "17093898"},
+		{name: "first-of-two", xml: repoXML(stable, cmdlineToolsPkg("cmdline-tools;latest", "channel-0", "18000000")), build: "17093898"},
 		{name: "preview-only", xml: repoXML(preview)},
+		{name: "preview-in-stable-channel-only", xml: repoXML(stablePreview)},
+		{name: "obsolete-only", xml: repoXML(obsolete)},
 		{name: "no-latest", xml: repoXML()},
 		{name: "fetch-fails"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			locked, err := resolve.New(sdkListFetcher{xml: tc.xml}).Resolve(t.Context(), resolve.Request{
+				ID: "android-sdk", Source: sdk.Version.Source, IsLatest: true, Arches: plugin.AllArches(),
+			})
+			require.Equal(t, tc.build, locked.Version, "cocoon lock: %v", err)
+			require.Equal(t, tc.build == "", err != nil, "cocoon lock: %v", err)
+
 			r := runAndroidSDKScript(t, "amd64", "", tc.xml)
 			require.NotZero(t, r.exit)
 			require.NotEmpty(t, r.urls)

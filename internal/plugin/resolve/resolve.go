@@ -333,6 +333,9 @@ func (r *Resolver) resolveLatest(ctx context.Context, src *plugin.VersionSource)
 	case plugin.LatestJSONList:
 		rel, _, err := r.latestJSONList(ctx, src)
 		return rel.Version, err
+	case plugin.LatestSDKRepository:
+		latest, _, err := r.sdkVersions(ctx, src)
+		return latest, err
 	default:
 		return "", fmt.Errorf("%q: %w", l.Type, ErrUnknownLatestType)
 	}

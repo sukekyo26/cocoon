@@ -298,6 +298,9 @@ func manualLines(s generate.LockSpec, req resolve.Request) string {
 				strings.Contains(src.Checksum.AssetPaths[0], "${version_after_dash}") {
 				version = "<version>-<codename>"
 			}
+			if src.Latest.Type == plugin.LatestSDKRepository {
+				version = "<build number>" // not the "24.0" people know it by
+			}
 		}
 		fmt.Fprintf(&lines, "\n  [plugins].enable: \"%s=%s\"", s.ID, version)
 	}
