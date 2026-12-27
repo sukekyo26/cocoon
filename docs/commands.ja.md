@@ -495,6 +495,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | `COCOON_LANG` | cocoon プロンプト・インライン TOML コメントの最優先ロケール。 |
 | `LC_ALL` / `LC_MESSAGES` / `LANG` | フォールバックロケールチェーン。`ja` で始まる値で日本語選択。 |
 | `COCOON_INSTALL_DIR` | `install.sh` のインストール先 (デフォルト: `$HOME/.local/bin`)。 |
+| `COCOON_INSTALL_TIMEOUT` | `install.sh` が、何も届かない状態を 1 回のリクエストごとに何秒まで待つか (デフォルト: `120`。`1` から `99999` の整数)。 |
 
 ---
 

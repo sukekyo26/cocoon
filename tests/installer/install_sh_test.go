@@ -94,6 +94,23 @@ type mockRelease struct {
 	apiBody string // JSON body for /repos/.../releases/latest; "" → default.
 	apiCode int    // status code for the API endpoint; 0 → 200.
 	sumsRaw string // raw SHA256SUMS body; "" → derived from binary+asset.
+
+	failCode int  // status each endpoint answers its first failures requests with.
+	failures int  // how many requests to each endpoint fail; 0 → none.
+	stall    bool // every endpoint takes the request and never answers.
+}
+
+// answered reports whether m's failure settings took the hit-th request.
+func (m *mockRelease) answered(w http.ResponseWriter, r *http.Request, hit int32) bool {
+	if m.stall {
+		<-r.Context().Done()
+		return true
+	}
+	if int(hit) > m.failures {
+		return false
+	}
+	w.WriteHeader(m.failCode)
+	return true
 }
 
 type mockServer struct {
@@ -143,21 +160,28 @@ func newMockServer(t *testing.T, m mockRelease) *mockServer {
 	mux := http.NewServeMux()
 	mux.HandleFunc(fmt.Sprintf("/repos/%s/releases/latest", mockRepo),
 		func(w http.ResponseWriter, r *http.Request) {
-			atomic.AddInt32(&apiHits, 1)
+			hit := atomic.AddInt32(&apiHits, 1)
 			authMu.Lock()
 			lastAPIAuth = r.Header.Get("Authorization")
 			authMu.Unlock()
+			if m.answered(w, r, hit) {
+				return
+			}
 			w.WriteHeader(m.apiCode)
 			writeMock(w, []byte(m.apiBody))
 		})
 	mux.HandleFunc(fmt.Sprintf("/%s/releases/download/%s/%s", mockRepo, m.tag, m.asset),
-		func(w http.ResponseWriter, _ *http.Request) {
-			atomic.AddInt32(&dlHits, 1)
+		func(w http.ResponseWriter, r *http.Request) {
+			if m.answered(w, r, atomic.AddInt32(&dlHits, 1)) {
+				return
+			}
 			writeMock(w, m.binary)
 		})
 	mux.HandleFunc(fmt.Sprintf("/%s/releases/download/%s/SHA256SUMS", mockRepo, m.tag),
-		func(w http.ResponseWriter, _ *http.Request) {
-			atomic.AddInt32(&sumsHits, 1)
+		func(w http.ResponseWriter, r *http.Request) {
+			if m.answered(w, r, atomic.AddInt32(&sumsHits, 1)) {
+				return
+			}
 			writeMock(w, []byte(m.sumsRaw))
 		})
 
