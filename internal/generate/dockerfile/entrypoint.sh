@@ -121,9 +121,11 @@ if [ "$target_uid" != "$cur_uid" ]; then
 fi
 
 # sudo_password prints the value of the first SUDO_PASSWORD= line of the
-# secret, without a trailing CR. manage.sh reads the file by the same rule.
+# secret, without a trailing CR, and fails when the file cannot be read.
+# manage.sh reads the file by the same rule.
 sudo_password() {
-  local line
+  local line file=/run/secrets/sudo_password
+  [ -f "$file" ] && [ -r "$file" ] || return 1
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
       SUDO_PASSWORD=*)
@@ -132,7 +134,7 @@ sudo_password() {
         return 0
         ;;
     esac
-  done </run/secrets/sudo_password
+  done <"$file"
 }
 
 # [container.sudo] mode = "password": the image has no password, so set it at
@@ -145,8 +147,11 @@ if [ "${COCOON_SUDO:-}" = password ]; then
     echo "docker-entrypoint.sh: could not clear the previous sudo password, so sudo may still accept it." \
       "Fix the error above and restart the container." >&2
   fi
-  sudo_pass="$(sudo_password)" || sudo_pass=""
-  if [ -z "$sudo_pass" ]; then
+  if ! sudo_pass="$(sudo_password)"; then
+    echo "docker-entrypoint.sh: cannot read the sudo password file, so sudo refuses every password." \
+      "Make .devcontainer/.env.local on the host a regular file, and do not drop DAC_OVERRIDE" \
+      "([container.capabilities]): without it root cannot read your file. Then recreate the container." >&2
+  elif [ -z "$sudo_pass" ]; then
     echo "docker-entrypoint.sh: no sudo password is set, so sudo refuses every password." \
       "Write the line SUDO_PASSWORD=<your password> in .devcontainer/.env.local on the host and restart the container." >&2
   elif ! printf '%s:%s\n' "$COCOON_USER" "$sudo_pass" | chpasswd; then

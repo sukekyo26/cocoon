@@ -374,8 +374,10 @@ compose がこのファイルを secret としてコンテナにマウントし�
 ファイルが無くてもビルドできます。コンテナの環境変数や `docker inspect` にも
 パスワードは出ません。変えるときは、ファイルを編集してコンテナを再起動してください。
 
-**使える `SUDO_PASSWORD` の行が無ければ、`sudo` はどのパスワードも断ります** —
-password モードは passwordless へ暗黙にフォールバックしません。`.env.local` が無いか
+**ファイルに使える `SUDO_PASSWORD` の行が無ければ、`sudo` はどのパスワードも断ります** —
+password モードは passwordless へ暗黙にフォールバックしません。ファイル自体が無いと、compose は
+コンテナを起動しません。[`[container.capabilities]`](#containercapabilities) で `DAC_OVERRIDE` を
+落とさないでください。落とすと、自分だけが読めるファイルをエントリポイントが読めず、`sudo` は断ります。`.env.local` が無いか
 空なら `cocoon gen` が警告し、`./.devcontainer/manage.sh prepare` は書くべき行を
 示して止まります。`manage.sh up` と `rebuild` は最初にこれを実行し、VS Code は
 生成された `initializeCommand` で実行します。[`[devcontainer]`](#devcontainer) に自分の

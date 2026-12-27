@@ -43,14 +43,14 @@ type entrypointRun struct {
 // the setpriv stub so `command -v setpriv` fails.
 func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, failSudo: ""})
+	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, failSudo: ""})
 }
 
 // runEntrypointAsUser runs the unprivileged re-entry (bare `id -u` reports
 // 1000) with HOME=home, so the image-sync loop copies real files.
 func runEntrypointAsUser(t *testing.T, home string) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, failSudo: ""})
+	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, failSudo: ""})
 }
 
 type entrypointOpts struct {
@@ -72,6 +72,8 @@ type entrypointOpts struct {
 	groups *fakeGroups
 	// secret is the content of the sudo password file; nil means no file.
 	secret *string
+	// secretDir makes the sudo password file a directory.
+	secretDir bool
 	// failSudo names a command (usermod or chpasswd) that fails when the
 	// password is locked or set.
 	failSudo string
@@ -226,6 +228,11 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	if o.secret != nil {
 		if writeErr := os.WriteFile(secret, []byte(*o.secret), 0o600); writeErr != nil {
 			t.Fatalf("write secret: %v", writeErr)
+		}
+	}
+	if o.secretDir {
+		if mkErr := os.Mkdir(secret, 0o700); mkErr != nil {
+			t.Fatalf("mkdir secret: %v", mkErr)
 		}
 	}
 	script = strings.Replace(script, secretPath, "'"+secret+"'", 1)
@@ -1150,26 +1157,28 @@ func TestEntrypoint_SudoPassword(t *testing.T) {
 	const refuses = "sudo refuses every password"
 	text := func(s string) *string { return &s }
 	for _, tc := range []struct {
-		name     string
-		mode     string
-		secret   *string
-		failSudo string
-		wantSet  string // the line chpasswd reads; "" means it does not run
-		warn     string
+		name      string
+		mode      string
+		secret    *string
+		secretDir bool
+		failSudo  string
+		wantSet   string // the line chpasswd reads; "" means it does not run
+		warn      string
 	}{
-		{"mode off", "", text("SUDO_PASSWORD=x\n"), "", "", ""},
-		{"set, value kept as written", "password", text("# mine\nSUDO_PASSWORD= p@s:w=r\\d $x \r\nSUDO_PASSWORD=second\n"), "", "developer: p@s:w=r\\d $x ", ""},
-		{"no final newline", "password", text("SUDO_PASSWORD=x"), "", "developer:x", ""},
-		{"no file", "password", nil, "", "", refuses},
-		{"no line", "password", text("OTHER=x\n"), "", "", refuses},
-		{"empty value", "password", text("SUDO_PASSWORD=\r\n"), "", "", refuses},
-		{"chpasswd fails", "password", text("SUDO_PASSWORD=x\n"), "chpasswd", "developer:x", refuses},
-		{"lock fails", "password", text("SUDO_PASSWORD=x\n"), "usermod", "developer:x", "sudo may still accept it"},
+		{"mode off", "", text("SUDO_PASSWORD=x\n"), false, "", "", ""},
+		{"set, value kept as written", "password", text("# mine\nSUDO_PASSWORD= p@s:w=r\\d $x \r\nSUDO_PASSWORD=second\n"), false, "", "developer: p@s:w=r\\d $x ", ""},
+		{"no final newline", "password", text("SUDO_PASSWORD=x"), false, "", "developer:x", ""},
+		{"no file", "password", nil, false, "", "", "cannot read the sudo password file"},
+		{"a directory", "password", nil, true, "", "", "cannot read the sudo password file"},
+		{"no line", "password", text("OTHER=x\n"), false, "", "", "no sudo password is set"},
+		{"empty value", "password", text("SUDO_PASSWORD=\r\n"), false, "", "", refuses},
+		{"chpasswd fails", "password", text("SUDO_PASSWORD=x\n"), false, "chpasswd", "developer:x", refuses},
+		{"lock fails", "password", text("SUDO_PASSWORD=x\n"), false, "usermod", "developer:x", "sudo may still accept it"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := runEntrypointWith(t, entrypointOpts{
 				env: map[string]string{"COCOON_SUDO": tc.mode}, omitSetpriv: false, asUser: false, home: "", mounts: nil,
-				mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: tc.secret, failSudo: tc.failSudo,
+				mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: tc.secret, secretDir: tc.secretDir, failSudo: tc.failSudo,
 			})
 			if r.exitCode != 0 || !logHasCmd(r.log, "setpriv") {
 				t.Fatalf("exit = %d, want 0 and the command run\nstderr: %s\nlog:\n%s", r.exitCode, r.stderr, r.log)

@@ -18,7 +18,8 @@ cocoon の主要な変更を記録します。フォーマットは
   これまではビルドが失敗した。今は `manage.sh up`・`manage.sh rebuild`・VS Code が、新しい
   `manage.sh prepare` を通して、コンテナを起動する前に書くべき行を示して止まる。`[devcontainer]` に
   自分の `initializeCommand` を書いているなら、`./.devcontainer/manage.sh prepare` をそこに足す。
-  ほかの方法で起動したコンテナは動くが、`sudo` はどのパスワードも断る。
+  ほかの方法で起動すると、ファイルが無ければ compose が止まる。行だけが無ければコンテナは動くが、
+  `sudo` はどのパスワードも断る。
 
 ## [0.21.3] - 2026-12-22
 

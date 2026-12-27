@@ -375,8 +375,11 @@ hash, so it can be built without the file; the container environment and
 `docker inspect` do not show the password either. To change it, edit the file
 and restart the container.
 
-**Without a usable `SUDO_PASSWORD` line, `sudo` refuses every password** —
-password mode never silently falls back to passwordless. `cocoon gen` warns when
+**When the file has no usable `SUDO_PASSWORD` line, `sudo` refuses every
+password** — password mode never silently falls back to passwordless. When the
+file itself is missing, compose does not start the container. Do not drop
+`DAC_OVERRIDE` in [`[container.capabilities]`](#containercapabilities): without it
+the entrypoint cannot read a file only you may read, and `sudo` refuses. `cocoon gen` warns when
 `.env.local` is missing or empty, and `./.devcontainer/manage.sh prepare` stops
 with the line to write; `manage.sh up` and `rebuild` run it first, and VS Code
 runs it through the generated `initializeCommand`. If you set your own

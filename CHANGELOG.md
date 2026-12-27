@@ -19,7 +19,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
   line. The build used to fail; now `manage.sh up`, `manage.sh rebuild` and VS Code stop before
   they start the container and name the line to write, through the new `manage.sh prepare`. If you
   set your own `initializeCommand` under `[devcontainer]`, add `./.devcontainer/manage.sh prepare` to
-  it. A container started another way runs, but `sudo` refuses every password.
+  it. Started another way, compose stops when the file is missing; when only the line is, the
+  container runs but `sudo` refuses every password.
 
 ## [0.21.3] - 2026-12-22
 

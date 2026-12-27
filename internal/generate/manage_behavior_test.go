@@ -47,6 +47,7 @@ type manageOpts struct {
 	shellEnv      []string // extra KEY=value entries in manage.sh's environment
 	upExit        int      // exit code of `docker compose ... up`
 	secret        *string  // content of .env.local; nil means no file
+	secretDir     bool     // make that file a directory
 	inContainer   bool     // whether the /.dockerenv manage.sh looks for exists
 }
 
@@ -120,6 +121,11 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		}
 	}
 
+	if o.secretDir {
+		if mkErr := os.Mkdir(filepath.Join(projDir, generate.SudoPasswordSecretFile), 0o700); mkErr != nil {
+			t.Fatalf("mkdir secret: %v", mkErr)
+		}
+	}
 	if o.secret != nil {
 		if writeErr := os.WriteFile(filepath.Join(projDir, generate.SudoPasswordSecretFile), []byte(*o.secret), 0o600); writeErr != nil {
 			t.Fatalf("write secret: %v", writeErr)
@@ -840,5 +846,33 @@ func TestManage_UpAndRebuildStopWithoutPassword(t *testing.T) {
 				t.Errorf("compose ran without a password: %q", calls)
 			}
 		})
+	}
+}
+
+// TestManage_PrepareRefusesAPasswordFileThatIsADirectory pins that prepare says
+// it cannot read the file instead of asking for a line in it.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_PrepareRefusesAPasswordFileThatIsADirectory(t *testing.T) {
+	r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: "SUDO_MODE=password\n", secretDir: true})
+	want := "cannot read " + filepath.Join(r.projDir, generate.SudoPasswordSecretFile)
+	if r.exitCode != 1 || !strings.Contains(r.stderr, want) {
+		t.Errorf("exit = %d, want 1 and %q\nstderr: %s", r.exitCode, want, r.stderr)
+	}
+}
+
+// TestManage_PrepareRunsWithoutDocker pins that prepare works where docker is
+// not on PATH, and still needs the generated .env.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_PrepareRunsWithoutDocker(t *testing.T) {
+	secret := "SUDO_PASSWORD=x\n"
+	r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: "SUDO_MODE=password\n", secret: &secret, omitDocker: true})
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Errorf("exit = %d, want 0 and no message\nstderr: %s", r.exitCode, r.stderr)
+	}
+	r = runManage(t, manageOpts{args: []string{"prepare"}, omitDocker: true, omitProjFiles: true})
+	if r.exitCode != 1 || !strings.Contains(r.stderr, "(run 'cocoon gen' first)") {
+		t.Errorf("without .env: exit = %d, want 1 and a hint to run cocoon gen\nstderr: %s", r.exitCode, r.stderr)
 	}
 }

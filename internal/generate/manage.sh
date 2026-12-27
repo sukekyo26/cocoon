@@ -68,7 +68,6 @@ preflight() {
   docker compose version >/dev/null 2>&1 ||
     die "'docker compose' is unavailable; install the Compose v2 plugin"
   [ -f "$COMPOSE_FILE" ] || die "not found: ${COMPOSE_FILE} (run 'cocoon gen' first)"
-  [ -f "$ENV_FILE" ] || die "not found: ${ENV_FILE} (run 'cocoon gen' first)"
   # Compose's own project-name rule. A value it would read differently from
   # us (quotes, CR, a trailing comment) fails here instead of retargeting -p.
   PROJECT_NAME="$(env_value COMPOSE_PROJECT_NAME)"
@@ -101,6 +100,7 @@ require_buildx() {
 # masquerading as "key unset".
 env_value() {
   local lines rc
+  [ -f "$ENV_FILE" ] || die "not found: ${ENV_FILE} (run 'cocoon gen' first)"
   lines="$(grep -E "^$1=" "$ENV_FILE")" && rc=0 || rc=$?
   case "$rc" in
     0) ;;
@@ -310,7 +310,8 @@ main() {
     exit 2
   fi
 
-  preflight
+  # prepare only reads files, and VS Code may drive another tool than docker.
+  [ "$run" = cmd_prepare ] || preflight
   "$run" "${args[1]:-}"
 }
 
