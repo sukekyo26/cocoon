@@ -45,7 +45,7 @@
 | `--dir <path>` | string | `/home/<user>/` 配下のコンテナ内 workdir の親 (既定 `"workspace"`)。[`[workspace].dir`](configuration.ja.md#workspace) と同じ値を取る (例: `"work/myproject"`)。 |
 | `--devcontainer` | bool | `.devcontainer/devcontainer.json` を出力する（既定で有効）。`--devcontainer=false` で出力しない。 |
 | `--certificates` | bool | `[certificates] enable = true` を書く（`~/.cocoon/certs/` の自動取り込み）。`--certificates=false` でセクションを省く（既定）。 |
-| `--sudo <mode>` | string | コンテナ内 sudo の方針: `nopasswd`（既定・パスワード不要）/ `password`（`.devcontainer/.env.local` の `SUDO_PASSWORD` を build secret 経由で要求）/ `none`（`no_new_privileges = true`・sudo 無効化）。対話で `password` を選ぶとパスワードを尋ねて `.env.local`（0600）を生成。 |
+| `--sudo <mode>` | string | コンテナ内 sudo の方針: `nopasswd`（既定・パスワード不要）/ `password`（`.devcontainer/.env.local` の `SUDO_PASSWORD` を要求し、コンテナの起動のたびに設定）/ `none`（`no_new_privileges = true`・sudo 無効化）。対話で `password` を選ぶとパスワードを尋ねて `.env.local`（0600）を生成。 |
 | `--apt-categories <ids>` | string | カンマ区切り apt カテゴリ ID。 |
 | `--plugins <ids>` | string | カンマ区切りで有効化するプラグイン ID。 |
 | `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。`<id>=latest` は固定しない (要素 `"go"`)。checksum なし。 |
@@ -141,7 +141,7 @@ cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon 
 
 - 中身が違う（「中身が違う」）、無い（「無い」）、`cocoon gen` がファイルを書く所に、シンボリックリンクなど通常のファイルでない物（ディレクトリを除く）がある（「通常のファイルでない」）。
 - 所有者の実行の権限が違う（「実行の権限が違う」）。ほかの権限は比べない。git が記録するのは実行できるかどうかだけ。
-- `.devcontainer/plugins/` のスクリプトで、`cocoon gen` が消すもの（「cocoon gen が消す」）。
+- `.devcontainer/plugins/` のスクリプトで、`cocoon gen` が消すもの（「cocoon gen が消す」）。もう書いていない [`shared_image`](configuration.ja.md#チームで-1-つのイメージを共有する) のために `cocoon gen` が書いた `docker-compose.build.yml` も同じ。
 - `[container.sudo] mode = "password"` のとき、`.devcontainer/.gitignore` が無いか、`.env.local` の行が無い。
 
 `.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べない。設定ファイルと一致しない `cocoon.lock` では、`cocoon gen` と同じく止まる（終了コード 3）。`--locked` も同じ。読めないファイルがあるときや、`plugins/` がシンボリックリンクかファイルのときは終了コード 1 で止まる。`cocoon gen` がファイルを書く所にディレクトリがあるときも同じ。`cocoon gen` もこれを置き換えられないので、ディレクトリを消してから `cocoon gen` を実行する。

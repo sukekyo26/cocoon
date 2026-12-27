@@ -1,10 +1,37 @@
 # Changelog
 
 cocoon の主要な変更を記録します。フォーマットは
-[Keep a Changelog](https://keepachangelog.com/ja/1.0.0/) に準拠し、
-バージョニングは [Semantic Versioning](https://semver.org/lang/ja/) に従います。
+[Keep a Changelog](https://keepachangelog.com/ja/1.0.0/) に準拠します。
+パッチリリースを含むどのリリースにも破壊的変更が入ることがあり、その項目には **BREAKING** と付けます。
 
 ## [Unreleased]
+
+## [0.21.4] - 2026-12-27
+
+### 追加
+
+- `[container]` に `shared_image` を追加した。チームがレジストリで共有するイメージの名前を
+  `shared_image = "ghcr.io/<owner>/<name>"` のように書く。VS Code と `manage.sh up` は、各自の機械で
+  ビルドする代わりに、CI が作ったイメージを取って起動する。`cocoon gen` はイメージの材料から作った
+  タグを付けるので、設定を変えたのに古いイメージが使われることは無い。ビルドの設定は
+  `docker-compose.build.yml` に書く。レジストリにそのタグがまだ無ければ、その機械でビルドする。
+  ほかの理由で取れなければ、起動を止めて、することを示す。`[certificates]` とは併用できない。
+  `shared_image` を書かなければ、何も変わらない。
+
+### 変更
+
+- `--help` が、オン・オフのフラグの取る値を `--force[=true|false]` の形で見せるように変更した。
+  これまでは `--force` だけだった。フラグが受け付ける値は変わらない。
+- `[container.sudo] mode = "password"` のパスワードを、コンテナの起動のたびに
+  `.devcontainer/.env.local` から設定するように変更した。これまではイメージに焼き込んでいた。
+  パスワードの変更は、リビルドではなくコンテナの再起動で済む。イメージにはパスワードのハッシュが
+  入らず、ファイルが無くてもビルドできる。上げた後に `cocoon gen` とコンテナのリビルドが 1 回要る。
+- `[container.sudo] mode = "password"` で、使える `SUDO_PASSWORD` の行が無いときの動きを変更した。
+  これまではビルドが失敗した。今は `manage.sh up`・`manage.sh rebuild`・VS Code が、新しい
+  `manage.sh prepare` を通して、コンテナを起動する前に書くべき行を示して止まる。`[devcontainer]` に
+  自分の `initializeCommand` を書いているなら、`./.devcontainer/manage.sh prepare` をそこに足す。
+  ほかの方法で起動すると、ファイルが無ければ compose が止まる。行だけが無ければコンテナは動くが、
+  `sudo` はどのパスワードも断る。
 
 ## [0.21.3] - 2026-12-22
 
@@ -2165,7 +2192,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...HEAD
+[0.21.4]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...v0.21.4
 [0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1

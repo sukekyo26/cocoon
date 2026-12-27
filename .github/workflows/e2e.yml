@@ -111,9 +111,9 @@ jobs:
           # Extra ubuntu jobs exercise the non-default sudo postures end to
           # end (compose artifact + live kernel flag + sudo behaviour):
           #   none     -> no-new-privileges blocks escalation.
-          #   password -> sudo needs the .env.local build secret; a missing
-          #               one fails the build (no silent passwordless fallback),
-          #               and the seeded password authenticates at runtime.
+          #   password -> the entrypoint sets the .env.local password at each
+          #               start; without one sudo refuses (no silent passwordless
+          #               fallback), and the seeded password authenticates.
           # The other entries leave SUDO_MODE unset for the default posture, so
           # all three paths get a real Docker round-trip.
           # pre-home: the sudo=none leg also builds with a pre_user_setup that
@@ -147,7 +147,7 @@ jobs:
       - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
       # trivy has no version pin of its own: install-action resolves an
       # omitted version from its own release, so the SHA above pins both.
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: just,trivy
       - name: Build cocoon binary

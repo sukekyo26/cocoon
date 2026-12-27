@@ -48,6 +48,24 @@ func TestSinkPreservesEmissionOrderAndLevel(t *testing.T) {
 	}
 }
 
+// TestAppendKeepsOrderAndLevel pins that Append puts the other sink's
+// diagnostics last, and that a nil sink on either side is fine.
+func TestAppendKeepsOrderAndLevel(t *testing.T) {
+	t.Parallel()
+	a, b := warn.New(), warn.New()
+	a.Warn("first")
+	b.Info("second")
+	b.Warn("third")
+	a.Append(b)
+	a.Append(nil)
+	(*warn.Sink)(nil).Append(b)
+	got := a.All()
+	if len(got) != 3 || got[0].Code != "first" || got[1].Code != "second" || got[2].Code != "third" ||
+		got[1].Level != warn.LevelInfo {
+		t.Errorf("All() = %+v, want first, second (info), third", got)
+	}
+}
+
 // TestReasonBuildsRef checks Reason carries the code and args verbatim for the
 // drain site to expand.
 func TestReasonBuildsRef(t *testing.T) {

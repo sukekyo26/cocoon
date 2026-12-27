@@ -5,4 +5,4 @@ Usage:
   cocoon help [command] [flags]
 
 Flags:
-  -h, --help   help for help
+  -h, --help[=true|false]   help for help

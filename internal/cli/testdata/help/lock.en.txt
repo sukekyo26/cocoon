@@ -19,8 +19,8 @@ Usage:
   cocoon lock [flags]
 
 Flags:
-      --check           verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)
-      --config string   path to the config file (default: discovered from cwd)
-      --download        download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)
-  -h, --help            help for lock
-      --upgrade         re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)
+      --check[=true|false]      verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)
+      --config string           path to the config file (default: discovered from cwd)
+      --download[=true|false]   download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)
+  -h, --help[=true|false]       help for lock
+      --upgrade[=true|false]    re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)

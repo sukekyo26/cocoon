@@ -144,7 +144,7 @@ to drive non-interactively from CI.`,
 	"flag_init_dir_usage":           `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
 	"flag_init_devcontainer_usage":  "generate .devcontainer/devcontainer.json; --devcontainer=false skips it (asked when omitted; on with --yes)",
 	"flag_init_certificates_usage":  "auto-bake [certificates] from ~/.cocoon/certs/; --certificates=false omits the section (asked when omitted; off with --yes)",
-	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (build secret); none: no_new_privileges = true (disables sudo)",
+	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (read at each container start); none: no_new_privileges = true (disables sudo)",
 	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
 		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
 	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
@@ -481,7 +481,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_dir_usage":           `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
 	"flag_init_devcontainer_usage":  ".devcontainer/devcontainer.json を生成。--devcontainer=false で生成しない（省くと問う。--yes では生成する）",
 	"flag_init_certificates_usage":  "~/.cocoon/certs/ からの [certificates] 自動取り込み。--certificates=false で取り込まない（省くと問う。--yes では取り込まない）",
-	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（build secret）/ none: no_new_privileges = true（sudo 無効化）",
+	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（起動のたびに読む）/ none: no_new_privileges = true（sudo 無効化）",
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
 		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
 	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",

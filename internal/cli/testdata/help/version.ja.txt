@@ -4,4 +4,4 @@ cocoon バイナリのバージョンを表示
   cocoon version [flags]
 
 フラグ:
-  -h, --help   version のヘルプを表示
+  -h, --help[=true|false]   version のヘルプを表示

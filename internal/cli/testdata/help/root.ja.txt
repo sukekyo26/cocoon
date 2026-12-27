@@ -18,7 +18,7 @@ cocoon — プロジェクト連動のコンテナ ワークスペース生成�
   version     cocoon バイナリのバージョンを表示
 
 フラグ:
-  -h, --help      cocoon のヘルプを表示
-  -v, --version   cocoon のバージョンを表示
+  -h, --help[=true|false]      cocoon のヘルプを表示
+  -v, --version[=true|false]   cocoon のバージョンを表示
 
 各サブコマンドの詳細は "cocoon [command] --help" で確認できます。

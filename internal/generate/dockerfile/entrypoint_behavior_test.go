@@ -43,14 +43,14 @@ type entrypointRun struct {
 // the setpriv stub so `command -v setpriv` fails.
 func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil})
+	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, failSudo: ""})
 }
 
 // runEntrypointAsUser runs the unprivileged re-entry (bare `id -u` reports
 // 1000) with HOME=home, so the image-sync loop copies real files.
 func runEntrypointAsUser(t *testing.T, home string) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil})
+	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, failSudo: ""})
 }
 
 type entrypointOpts struct {
@@ -70,6 +70,13 @@ type entrypointOpts struct {
 	// groups fakes the socket, the devices' GIDs and /etc/group; nil means no
 	// socket and an /etc/group without groups.
 	groups *fakeGroups
+	// secret is the content of the sudo password file; nil means no file.
+	secret *string
+	// secretDir makes the sudo password file a directory.
+	secretDir bool
+	// failSudo names a command (usermod or chpasswd) that fails when the
+	// password is locked or set.
+	failSudo string
 }
 
 // fakeGroups stands for what the entrypoint reads and writes to add the user to
@@ -155,6 +162,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	// the image-sync copy work under PATH=stubDir. cat ignores its argument and
 	// prints the fake mountinfo with the real cat, so its escapes reach the
 	// script as the kernel writes them.
+	//nolint:gosec // G101: stub scripts, not credentials
 	bodies := map[string]string{
 		"id": "if [ \"$1\" = \"-u\" ] && [ -z \"$2\" ]; then echo " + bareUID + "; exit 0; fi\n" +
 			"if [ \"$1\" = \"-u\" ]; then echo 1000; exit 0; fi\n" +
@@ -173,6 +181,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		"cat":    realCmd["cat"] + " '" + mountinfo + "'",
 		"usermod": "if [ \"$1\" = \"-aG\" ]; then\n" + failBody("usermod", "$2") +
 			"while IFS=: read -r n _ g; do [ \"$n\" != \"$2\" ] || echo \"$g\" >>'" + groups.memberFile + "'; done <'" + groups.groupFile + "'\nfi",
+		"chpasswd": "while IFS= read -r l; do printf 'chpasswd-stdin\\t%s\\n' \"$l\" >>\"$STUB_LOG\"; done",
 		"groupmod": "",
 		"groupadd": failBody("groupadd", "$4") + "while IFS=: read -r n _; do if [ \"$n\" = \"$4\" ]; then echo \"groupadd: group '$4' already exists\" >&2; exit 9; fi; done <'" + groups.groupFile + "'\n" +
 			"echo \"$4:x:$3\" >>'" + groups.groupFile + "'",
@@ -187,6 +196,9 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		script := "#!/bin/sh\nprintf '%s\\t%s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n"
 		if body != "" {
 			script += body + "\n"
+		}
+		if name == o.failSudo {
+			script += "echo '" + name + ": failed' >&2; exit 1\n"
 		}
 		script += "exit 0\n"
 		if writeErr := os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700); writeErr != nil { //nolint:gosec // test stub must be executable
@@ -208,6 +220,22 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		t.Fatalf("the entrypoint no longer looks for %s; point the fake socket at the new check", dockerSockPath)
 	}
 	script = strings.ReplaceAll(script, dockerSockPath, groups.sock)
+	const secretPath = "/run/secrets/sudo_password" //nolint:gosec // G101: a path, not a credential
+	if n := strings.Count(script, secretPath); n != 1 {
+		t.Fatalf("%s appears %d times in the entrypoint, want 1", secretPath, n)
+	}
+	secret := filepath.Join(t.TempDir(), "sudo_password")
+	if o.secret != nil {
+		if writeErr := os.WriteFile(secret, []byte(*o.secret), 0o600); writeErr != nil {
+			t.Fatalf("write secret: %v", writeErr)
+		}
+	}
+	if o.secretDir {
+		if mkErr := os.Mkdir(secret, 0o700); mkErr != nil {
+			t.Fatalf("mkdir secret: %v", mkErr)
+		}
+	}
+	script = strings.Replace(script, secretPath, "'"+secret+"'", 1)
 	if writeErr := os.WriteFile(scriptPath, []byte(script), 0o600); writeErr != nil {
 		t.Fatalf("write entrypoint: %v", writeErr)
 	}
@@ -1114,6 +1142,60 @@ func TestEntrypoint_MountParentsFailureWarnsAndStarts(t *testing.T) {
 			}
 			if !logHasCmd(r.log, "setpriv") {
 				t.Errorf("setpriv not reached\nlog:\n%s", r.log)
+			}
+		})
+	}
+}
+
+// TestEntrypoint_SudoPassword pins that password sudo locks the account before
+// it sets the password of the file, that a password it cannot set leaves the
+// account locked with a warning, and that the container starts either way.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_SudoPassword(t *testing.T) {
+	const locked = "usermod\t-p ! developer\n"
+	const refuses = "sudo refuses every password"
+	text := func(s string) *string { return &s }
+	for _, tc := range []struct {
+		name      string
+		mode      string
+		secret    *string
+		secretDir bool
+		failSudo  string
+		wantSet   string // the line chpasswd reads; "" means it does not run
+		warn      string
+	}{
+		{"mode off", "", text("SUDO_PASSWORD=x\n"), false, "", "", ""},
+		{"set, value kept as written", "password", text("# mine\nSUDO_PASSWORD= p@s:w=r\\d $x \r\nSUDO_PASSWORD=second\n"), false, "", "developer: p@s:w=r\\d $x ", ""},
+		{"no final newline", "password", text("SUDO_PASSWORD=x"), false, "", "developer:x", ""},
+		{"no file", "password", nil, false, "", "", "cannot read the sudo password file"},
+		{"a directory", "password", nil, true, "", "", "cannot read the sudo password file"},
+		{"no line", "password", text("OTHER=x\n"), false, "", "", "no sudo password is set"},
+		{"empty value", "password", text("SUDO_PASSWORD=\r\n"), false, "", "", refuses},
+		{"chpasswd fails", "password", text("SUDO_PASSWORD=x\n"), false, "chpasswd", "developer:x", refuses},
+		{"lock fails", "password", text("SUDO_PASSWORD=x\n"), false, "usermod", "developer:x", "sudo may still accept it"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := runEntrypointWith(t, entrypointOpts{
+				env: map[string]string{"COCOON_SUDO": tc.mode}, omitSetpriv: false, asUser: false, home: "", mounts: nil,
+				mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: tc.secret, secretDir: tc.secretDir, failSudo: tc.failSudo,
+			})
+			if r.exitCode != 0 || !logHasCmd(r.log, "setpriv") {
+				t.Fatalf("exit = %d, want 0 and the command run\nstderr: %s\nlog:\n%s", r.exitCode, r.stderr, r.log)
+			}
+			lockAt := strings.Index(r.log, locked)
+			if (lockAt >= 0) != (tc.mode == "password") {
+				t.Errorf("lock ran = %v in mode %q\nlog:\n%s", lockAt >= 0, tc.mode, r.log)
+			}
+			setAt := strings.Index(r.log, "chpasswd-stdin\t"+tc.wantSet+"\n")
+			switch {
+			case tc.wantSet == "" && logHasCmd(r.log, "chpasswd"):
+				t.Errorf("chpasswd ran\nlog:\n%s", r.log)
+			case tc.wantSet != "" && setAt < lockAt:
+				t.Errorf("want the lock, then chpasswd reading %q\nlog:\n%s", tc.wantSet, r.log)
+			}
+			if tc.warn == "" && r.stderr != "" || !strings.Contains(r.stderr, tc.warn) {
+				t.Errorf("stderr = %q, want %q", r.stderr, tc.warn)
 			}
 		})
 	}

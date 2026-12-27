@@ -89,6 +89,11 @@ var (
 	// that contract so tags like `_internal` or `2.7.14` are accepted and
 	// `.hidden` / `-foo` / `library/node` / `node:24` are rejected.
 	rxImageVersion = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
+	// rxSharedImage is Docker's image name: an optional registry host (a port
+	// only before a slash), then lowercase path parts. A tag or a digest does
+	// not match. Compose would read a "$", which does not match either.
+	rxSharedImage = regexp.MustCompile(`^([a-z0-9]+([.-]+[a-z0-9]+)*(:[0-9]+)?/)?` +
+		`[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*$`)
 	// rxSha256 bounds a manual [plugins.options] checksum to exactly 64
 	// lowercase hex characters (a raw sha256 digest), matching the form
 	// cocoon.lock records and sha256sum -c expects.
@@ -334,6 +339,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	w.Plugins.validate(a.At("plugins"))
 	w.validateImagePluginConflict(a.At("container"))
 	w.validatePasswordSudoVsNoNewPrivileges(a.At("container", "sudo"))
+	w.validateSharedImageVsCertificates(a.At("container"))
 	w.validateDevcontainerDisabled(a.At("workspace"))
 	if w.Container.IPC != nil {
 		w.validateContainerIPC(a.At("container", "ipc"))
@@ -450,6 +456,9 @@ func (c *ContainerSpec) validate(a *Accumulator) {
 		a.AddCode("err_field_username_pattern", []any{rxUsername.String()}, "username")
 	}
 	validateImage(a, c.Image, c.ImageVersion)
+	if c.SharedImage != nil && !rxSharedImage.MatchString(*c.SharedImage) {
+		a.AddCode("err_field_shared_image_name", []any{*c.SharedImage}, "shared_image")
+	}
 	if c.Shell != nil {
 		c.Shell.validate(a.At("shell"))
 	}
@@ -677,6 +686,15 @@ func (w *Workspace) validateImagePluginConflict(a *Accumulator) {
 		[]any{w.Container.Image, pluginID, pluginID, pluginID},
 		"image",
 	)
+}
+
+// validateSharedImageVsCertificates rejects a shared image with
+// [certificates]: that bakes each host's own CA files into the image, and an
+// image built elsewhere would lack them without a word.
+func (w *Workspace) validateSharedImageVsCertificates(a *Accumulator) {
+	if w.Container.SharedImage != nil && w.Certificates.EnableOrDefault() {
+		a.AddCode("err_field_shared_image_vs_certificates", nil, "shared_image")
+	}
 }
 
 // validateDevcontainerDisabled refuses [devcontainer] settings with

@@ -11,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/generate"
+	"github.com/sukekyo26/cocoon/internal/generate/compose"
 	"github.com/sukekyo26/cocoon/internal/generate/dockerfile"
 )
 
@@ -42,8 +43,38 @@ func checkScriptDirs(arts []Artifact, outDir string) error {
 	return nil
 }
 
+// staleFiles returns staleScripts, then the docker-compose.build.yml cocoon
+// wrote when arts no longer has one.
+func staleFiles(arts []Artifact, outDir string) ([]string, error) {
+	stale, err := staleScripts(arts, outDir)
+	if err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(arts, func(a Artifact) bool { return a.Rel == buildComposeRel }) {
+		return stale, nil
+	}
+	target := filepath.Join(outDir, buildComposeRel)
+	info, err := os.Lstat(target)
+	switch {
+	case fsx.Is(err, fsx.KindMissing):
+		return stale, nil
+	case err != nil:
+		return nil, clihelpers.TargetErr(fsx.Classify(target, fsx.OpRead, err), fsx.RoleGenerated, GenCommand)
+	case !info.Mode().IsRegular():
+		return stale, nil
+	}
+	body, err := fsx.ReadFile(target)
+	if err != nil {
+		return nil, clihelpers.TargetErr(err, fsx.RoleGenerated, GenCommand)
+	}
+	if compose.IsGeneratedBuild(string(body)) {
+		stale = append(stale, target)
+	}
+	return stale, nil
+}
+
 // staleScripts returns the plugin scripts under outDir that cocoon wrote and
-// arts does not have, which removeStaleScripts deletes. It only reads: it
+// arts does not have, which removeStale deletes. It only reads: it
 // follows no symlink and passes over every file without cocoon's marker.
 func staleScripts(arts []Artifact, outDir string) ([]string, error) {
 	keep := map[string]bool{}
@@ -98,11 +129,11 @@ func staleIn(dir string, keep map[string]bool) ([]string, error) {
 	return stale, nil
 }
 
-// removeStaleScripts deletes the scripts staleScripts finds, with the
-// directories that leaves empty, and returns the paths it deleted.
-func removeStaleScripts(arts []Artifact, outDir string) ([]string, error) {
-	stale, err := staleScripts(arts, outDir)
-	if err != nil || len(stale) == 0 {
+// removeStale deletes the files staleFiles finds, with the plugin directories
+// that leaves empty, and returns the paths it deleted.
+func removeStale(arts []Artifact, outDir string) ([]string, error) {
+	stale, err := staleFiles(arts, outDir)
+	if err != nil {
 		return nil, err
 	}
 	var removed []string
@@ -112,10 +143,16 @@ func removeStaleScripts(arts []Artifact, outDir string) ([]string, error) {
 		}
 		removed = append(removed, target)
 	}
+	scripts := slices.DeleteFunc(slices.Clone(removed), func(p string) bool {
+		return p == filepath.Join(outDir, buildComposeRel)
+	})
+	if len(scripts) == 0 {
+		return removed, nil
+	}
 	// staleScripts lists each plugin directory's scripts together, so a change
 	// of directory ends the previous one.
-	for i, target := range removed {
-		if i+1 == len(removed) || filepath.Dir(removed[i+1]) != filepath.Dir(target) {
+	for i, target := range scripts {
+		if i+1 == len(scripts) || filepath.Dir(scripts[i+1]) != filepath.Dir(target) {
 			if err := removeIfEmpty(filepath.Dir(target)); err != nil {
 				return removed, err
 			}
@@ -148,11 +185,11 @@ func dirErr(dir string, op fsx.Op, err error) error {
 	return clihelpers.TargetErr(fsx.Classify(dir, op, err), fsx.RoleOutputDir, GenCommand)
 }
 
-// checkStaleRemovals fails where removeStaleScripts could not remove a stale
-// script, or a plugin directory it empties: the directory above it must let
+// checkStaleRemovals fails where removeStale could not remove a stale
+// file, or a plugin directory it empties: the directory above it must let
 // your user write to it.
 func checkStaleRemovals(arts []Artifact, outDir string) error {
-	stale, err := staleScripts(arts, outDir)
+	stale, err := staleFiles(arts, outDir)
 	if err != nil {
 		return err
 	}

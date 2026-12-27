@@ -63,6 +63,14 @@ func (s *Sink) Info(code string, args ...any) {
 	s.items = append(s.items, Warning{Level: LevelInfo, Code: code, Args: args})
 }
 
+// Append records the diagnostics of other after the ones s has.
+func (s *Sink) Append(other *Sink) {
+	if s == nil {
+		return
+	}
+	s.items = append(s.items, other.All()...)
+}
+
 // All returns the collected diagnostics in emission order.
 func (s *Sink) All() []Warning {
 	if s == nil {

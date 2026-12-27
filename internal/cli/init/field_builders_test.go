@@ -159,9 +159,9 @@ func TestFormatPathFixPreview(t *testing.T) {
 
 // TestValidateSudoPassword pins the prompt's accept/reject contract: a blank
 // or whitespace-only value is rejected as empty, a value containing a newline
-// or carriage return is rejected as multiline (the build reads only the first
+// or carriage return is rejected as multiline (the entrypoint reads only the first
 // .env.local line), and an ordinary single-line value — including the `:`/`=`
-// chars the build tolerates — is accepted. The returned message distinguishes
+// chars the entrypoint tolerates — is accepted. The returned message distinguishes
 // the two rejection reasons.
 func TestValidateSudoPassword(t *testing.T) {
 	t.Parallel()

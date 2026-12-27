@@ -1601,14 +1601,13 @@ func assertBashSyntax(t *testing.T, script string) {
 	}
 }
 
-// TestGenerate_PasswordSudo pins the password-sudo RUN block: it mounts the
-// sudo_password build secret, fails the build with distinct causes for a
-// missing/empty secret vs an absent SUDO_PASSWORD line, and rewrites the
-// sudoers entry to require a password. It is emitted AFTER the plugin installs
-// (the snapshot fixture enables aws-cli, which runs `sudo ./aws/install` at
-// build time) so build-time sudo stays passwordless until the final lock-down.
-// The base passwordless user-creation line is untouched; nopasswd output
-// carries neither the secret mount nor chpasswd.
+// TestGenerate_PasswordSudo pins the password-sudo block: it rewrites the
+// sudoers entry to require a password and tells the entrypoint to set one, and
+// neither mounts a secret nor sets a password in the image. It is emitted AFTER
+// the plugin installs (the snapshot fixture enables aws-cli, which runs `sudo
+// ./aws/install` at build time) so build-time sudo stays passwordless until the
+// final lock-down. The base passwordless user-creation line is untouched;
+// nopasswd output does not carry the block.
 //
 //nolint:paralleltest // loads the shared snapshot fixture twice; cheap, no shared state
 func TestGenerate_PasswordSudo(t *testing.T) {
@@ -1640,20 +1639,16 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 
 	pw := gen(config.SudoModePassword)
 	for _, want := range []string{
-		"RUN --mount=type=secret,id=sudo_password",
-		"SUDO_PASSWORD",
-		`echo "${USERNAME} ALL=(ALL) ALL" > /etc/sudoers.d/${USERNAME}`,
-		"| chpasswd",
-		// Distinct fail-fast causes (commit 7f400db): the pre-parse guard and
-		// the two separate messages must all survive — collapsing them would
-		// re-introduce the ambiguity, and dropping the [ -s ] check would let
-		// an empty secret fall through to an empty password.
-		`if [ ! -s "$secret" ]`,
-		"the sudo_password build secret is missing or empty",
-		"requires a non-empty SUDO_PASSWORD line",
+		`RUN echo "${USERNAME} ALL=(ALL) ALL" > /etc/sudoers.d/${USERNAME}`,
+		"\nENV COCOON_SUDO=password\n",
 	} {
 		if !strings.Contains(pw, want) {
 			t.Errorf("password Dockerfile missing %q\n--- got ---\n%s", want, pw)
+		}
+	}
+	for _, reject := range []string{"type=secret", "| chpasswd"} {
+		if strings.Contains(pw, reject) {
+			t.Errorf("password Dockerfile must leave the password out of the image, found %q", reject)
 		}
 	}
 	// The base user-creation RUN still writes the passwordless line first
@@ -1665,7 +1660,7 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 	// still passwordless when an installer calls it (aws-cli runs
 	// `sudo ./aws/install`); tightening sudoers before that breaks the build.
 	awsIdx := strings.Index(pw, "source=aws-cli/install.archive.sh")
-	pwIdx := strings.Index(pw, "id=sudo_password")
+	pwIdx := strings.Index(pw, `ALL=(ALL) ALL"`)
 	if awsIdx < 0 {
 		t.Fatal("snapshot fixture expected to enable aws-cli (the RUN of its script not found)")
 	}
@@ -1678,8 +1673,8 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 	}
 
 	nopw := gen("")
-	if strings.Contains(nopw, "sudo_password") || strings.Contains(nopw, "chpasswd") {
-		t.Errorf("nopasswd Dockerfile must not emit the secret mount or chpasswd\n--- got ---\n%s", nopw)
+	if strings.Contains(nopw, "COCOON_SUDO") || strings.Contains(nopw, `ALL=(ALL) ALL"`) {
+		t.Errorf("nopasswd Dockerfile must not emit the password-sudo block\n--- got ---\n%s", nopw)
 	}
 }
 

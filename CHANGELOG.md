@@ -1,10 +1,38 @@
 # Changelog
 
 All notable changes to cocoon are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the project
-adheres to [Semantic Versioning](https://semver.org/).
+[Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Any release, even a patch
+release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
+
+## [0.21.4] - 2026-12-27
+
+### Added
+
+- Add `shared_image` to `[container]`: the name of an image the team shares in a registry, such as
+  `shared_image = "ghcr.io/<owner>/<name>"`. VS Code and `manage.sh up` then pull the image CI built
+  instead of building it on each machine. `cocoon gen` adds a tag made from what the image is built
+  from, so a changed config never gets an old image, and writes the build section to
+  `docker-compose.build.yml`. When the registry does not have the tag yet, the image is built on
+  the machine; when it cannot be pulled for another reason, the start stops and says what to do. It
+  cannot be combined with `[certificates]`. Without `shared_image` nothing changes.
+
+### Changed
+
+- Change `--help` to show the values an on/off flag takes: `--force[=true|false]`, where it
+  used to show `--force` alone. What the flags accept is the same as before.
+- Change `[container.sudo] mode = "password"` to set the password from
+  `.devcontainer/.env.local` each time the container starts, where it used to be built into the
+  image. A changed password now takes a container restart instead of a rebuild, and the image holds
+  no password hash and builds without the file. After upgrading, run `cocoon gen` and rebuild the
+  container once.
+- Change what happens in `[container.sudo] mode = "password"` without a usable `SUDO_PASSWORD`
+  line. The build used to fail; now `manage.sh up`, `manage.sh rebuild` and VS Code stop before
+  they start the container and name the line to write, through the new `manage.sh prepare`. If you
+  set your own `initializeCommand` under `[devcontainer]`, add `./.devcontainer/manage.sh prepare` to
+  it. Started another way, compose stops when the file is missing; when only the line is, the
+  container runs but `sudo` refuses every password.
 
 ## [0.21.3] - 2026-12-22
 
@@ -2346,7 +2374,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...HEAD
+[0.21.4]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...v0.21.4
 [0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1

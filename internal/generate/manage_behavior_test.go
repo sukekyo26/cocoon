@@ -46,7 +46,12 @@ type manageOpts struct {
 	replaceEnv    bool
 	shellEnv      []string // extra KEY=value entries in manage.sh's environment
 	upExit        int      // exit code of `docker compose ... up`
+	secret        *string  // content of .env.local; nil means no file
+	secretDir     bool     // make that file a directory
 	inContainer   bool     // whether the /.dockerenv manage.sh looks for exists
+	imageHere     bool     // whether `docker image inspect` finds the image
+	pullErr       string   // what `docker pull` fails with; empty means it succeeds
+	omitBuildFile bool     // skip writing docker-compose.build.yml
 }
 
 // runManage writes manage.sh next to a stub compose/env pair, stubs PATH, and
@@ -77,6 +82,8 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 	if !o.omitDocker {
 		stubs["docker"] = "printf 'docker\\t%s\\n' \"$*\" >> \"$STUB_LOG\"\n" +
 			"if [ \"$1\" = buildx ] && [ \"$2\" = version ]; then exit \"${STUB_BUILDX_EXIT:-0}\"; fi\n" +
+			"if [ \"$1 $2\" = 'image inspect' ]; then exit \"${STUB_NO_IMAGE:-0}\"; fi\n" +
+			"if [ \"$1\" = pull ]; then echo progress; [ -z \"$STUB_PULL_ERR\" ] || { printf '%s\\n' \"$STUB_PULL_ERR\" >&2; exit 1; }; fi\n" +
 			"case \" $* \" in *' up '*) exit \"${STUB_UP_EXIT:-0}\" ;; esac\n" +
 			"exit 0"
 	}
@@ -110,6 +117,11 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		if writeErr := os.WriteFile(filepath.Join(projDir, "docker-compose.yml"), []byte("services: {}\n"), 0o600); writeErr != nil {
 			t.Fatalf("write compose: %v", writeErr)
 		}
+		if !o.omitBuildFile {
+			if writeErr := os.WriteFile(filepath.Join(projDir, "docker-compose.build.yml"), []byte("services: {}\n"), 0o600); writeErr != nil {
+				t.Fatalf("write build compose: %v", writeErr)
+			}
+		}
 		envBody := "COMPOSE_PROJECT_NAME=testproj\n" + o.envExtra
 		if o.replaceEnv {
 			envBody = o.envBody
@@ -119,10 +131,27 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		}
 	}
 
+	if o.secretDir {
+		if mkErr := os.Mkdir(filepath.Join(projDir, generate.SudoPasswordSecretFile), 0o700); mkErr != nil {
+			t.Fatalf("mkdir secret: %v", mkErr)
+		}
+	}
+	if o.secret != nil {
+		if writeErr := os.WriteFile(filepath.Join(projDir, generate.SudoPasswordSecretFile), []byte(*o.secret), 0o600); writeErr != nil {
+			t.Fatalf("write secret: %v", writeErr)
+		}
+	}
+
 	cmd := exec.CommandContext(t.Context(), bashPath, append([]string{managePath}, o.args...)...)
 	cmd.Env = append([]string{"PATH=" + stubDir, "STUB_LOG=" + logPath}, o.shellEnv...)
 	if o.upExit != 0 {
 		cmd.Env = append(cmd.Env, "STUB_UP_EXIT="+strconv.Itoa(o.upExit))
+	}
+	if !o.imageHere {
+		cmd.Env = append(cmd.Env, "STUB_NO_IMAGE=1")
+	}
+	if o.pullErr != "" {
+		cmd.Env = append(cmd.Env, "STUB_PULL_ERR="+o.pullErr)
 	}
 	if o.buildxExit != 0 {
 		cmd.Env = append(cmd.Env, "STUB_BUILDX_EXIT="+strconv.Itoa(o.buildxExit))
@@ -656,6 +685,7 @@ func TestManage_RefusesArgumentsTheCommandDoesNotTake(t *testing.T) {
 		{[]string{"clean", ""}, emptyTarget},
 		{[]string{"-y", "rebuild", "now"}, "unexpected argument 'now' after 'rebuild'"},
 		{[]string{"-y", "prune-cache", "all"}, "unexpected argument 'all' after 'prune-cache'"},
+		{[]string{"prepare", "foo"}, "unexpected argument 'foo' after 'prepare'"},
 		{[]string{"build", "foo"}, "unexpected argument 'foo' after 'build'"},
 		{[]string{"up", "foo", "bar"}, "unexpected argument 'foo' after 'up'"},
 		{[]string{"up", ""}, "unexpected argument '' after 'up'"},
@@ -773,5 +803,92 @@ func TestManage_FailedUpInContainerSaysWhereToRun(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestManage_PreparePasswordSudo pins which contents of the password file
+// prepare accepts, by the rule the entrypoint reads it with.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_PreparePasswordSudo(t *testing.T) {
+	text := func(s string) *string { return &s }
+	for _, tc := range []struct {
+		name   string
+		env    string
+		secret *string
+		ok     bool
+	}{
+		{"not password mode", "", nil, true},
+		{"one line", "SUDO_MODE=password\n", text("SUDO_PASSWORD=x\n"), true},
+		{"no final newline", "SUDO_MODE=password\n", text("SUDO_PASSWORD=x"), true},
+		{"after other lines, CRLF", "SUDO_MODE=password\n", text("# mine\r\n\r\nSUDO_PASSWORD=x\r\n"), true},
+		{"no file", "SUDO_MODE=password\n", nil, false},
+		{"empty file", "SUDO_MODE=password\n", text(""), false},
+		{"no such line", "SUDO_MODE=password\n", text("PASSWORD=x\n"), false},
+		{"commented out", "SUDO_MODE=password\n", text("#SUDO_PASSWORD=x\n"), false},
+		{"empty value", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\n"), false},
+		{"empty value, CRLF", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\r\n"), false},
+		{"first line wins", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\nSUDO_PASSWORD=x\n"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: tc.env, secret: tc.secret})
+			if tc.ok {
+				if r.exitCode != 0 || r.stderr != "" {
+					t.Errorf("exit = %d, want 0 and no message\nstderr: %s", r.exitCode, r.stderr)
+				}
+				return
+			}
+			want := "write the line SUDO_PASSWORD=<your password> in " + filepath.Join(r.projDir, generate.SudoPasswordSecretFile)
+			if r.exitCode != 1 || !strings.Contains(r.stderr, want) {
+				t.Errorf("exit = %d, want 1 and %q\nstderr: %s", r.exitCode, want, r.stderr)
+			}
+		})
+	}
+}
+
+// TestManage_UpAndRebuildStopWithoutPassword pins that up and rebuild check the
+// password before any compose call, and that build, whose image holds no
+// password, does not.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndRebuildStopWithoutPassword(t *testing.T) {
+	for cmd, wantExit := range map[string]int{"up": 1, "rebuild": 1, "build": 0} {
+		t.Run(cmd, func(t *testing.T) {
+			r := runManage(t, manageOpts{args: []string{"-y", cmd}, envExtra: "SUDO_MODE=password\n"})
+			if r.exitCode != wantExit {
+				t.Errorf("exit = %d, want %d\nstderr: %s", r.exitCode, wantExit, r.stderr)
+			}
+			if calls := composeCalls(r); wantExit != 0 && len(calls) != 0 {
+				t.Errorf("compose ran without a password: %q", calls)
+			}
+		})
+	}
+}
+
+// TestManage_PrepareRefusesAPasswordFileThatIsADirectory pins that prepare says
+// it cannot read the file instead of asking for a line in it.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_PrepareRefusesAPasswordFileThatIsADirectory(t *testing.T) {
+	r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: "SUDO_MODE=password\n", secretDir: true})
+	want := "cannot read " + filepath.Join(r.projDir, generate.SudoPasswordSecretFile)
+	if r.exitCode != 1 || !strings.Contains(r.stderr, want) {
+		t.Errorf("exit = %d, want 1 and %q\nstderr: %s", r.exitCode, want, r.stderr)
+	}
+}
+
+// TestManage_PrepareRunsWithoutDocker pins that prepare works where docker is
+// not on PATH, and still needs the generated .env.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_PrepareRunsWithoutDocker(t *testing.T) {
+	secret := "SUDO_PASSWORD=x\n"
+	r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: "SUDO_MODE=password\n", secret: &secret, omitDocker: true})
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Errorf("exit = %d, want 0 and no message\nstderr: %s", r.exitCode, r.stderr)
+	}
+	r = runManage(t, manageOpts{args: []string{"prepare"}, omitDocker: true, omitProjFiles: true})
+	if r.exitCode != 1 || !strings.Contains(r.stderr, "(run 'cocoon gen' first)") {
+		t.Errorf("without .env: exit = %d, want 1 and a hint to run cocoon gen\nstderr: %s", r.exitCode, r.stderr)
 	}
 }

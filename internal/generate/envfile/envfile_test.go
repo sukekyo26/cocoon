@@ -143,6 +143,45 @@ func TestGenerate_WritesOnlyReadKeys(t *testing.T) {
 	}
 }
 
+// TestGenerate_SudoModeOnlyWithPassword pins that .env tells manage.sh about
+// password sudo, and says nothing for the default.
+func TestGenerate_SudoModeOnlyWithPassword(t *testing.T) {
+	t.Parallel()
+
+	for mode, want := range map[string]bool{config.SudoModePassword: true, config.SudoModeNoPasswd: false} {
+		ctx := minimalCtx("/home/me/proj")
+		ctx.WS.Container.Sudo = &config.SudoSpec{Mode: &mode}
+		body, err := envfile.Generate(ctx)
+		if err != nil {
+			t.Fatalf("Generate: %v", err)
+		}
+		if got := strings.Contains(body, "\nSUDO_MODE=password\n"); got != want {
+			t.Errorf("mode %s: SUDO_MODE=password present = %v, want %v:\n%s", mode, got, want, body)
+		}
+	}
+}
+
+// TestGenerate_SharedImage pins the SHARED_IMAGE line, and the error for a
+// context whose tag was not computed.
+func TestGenerate_SharedImage(t *testing.T) {
+	t.Parallel()
+
+	name := "ghcr.io/org/app"
+	ctx := minimalCtx("/home/me/proj")
+	ctx.WS.Container.SharedImage = &name
+	if _, err := envfile.Generate(ctx); !errors.Is(err, generate.ErrNoSharedImageRef) {
+		t.Errorf("without a tag: err = %v, want ErrNoSharedImageRef", err)
+	}
+	ctx.SharedImageRef = name + ":0123456789abcdef"
+	body, err := envfile.Generate(ctx)
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if want := "\nSHARED_IMAGE=" + ctx.SharedImageRef + "\n"; !strings.Contains(body, want) {
+		t.Errorf("want %q in:\n%s", want, body)
+	}
+}
+
 // TestGenerate_HeaderMarksHostIndependent pins the header claim that the
 // file is safe to commit.
 func TestGenerate_HeaderMarksHostIndependent(t *testing.T) {

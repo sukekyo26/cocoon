@@ -27,7 +27,7 @@ cocoon gen    # .devcontainer/ is regenerated from scratch
 ./.devcontainer/manage.sh up
 ```
 
-A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the whole `.devcontainer/` from it deterministically. To change anything, edit `cocoon.toml` and re-run `cocoon gen` — never hand-edit `.devcontainer/`. The generated artifacts are host-independent, so you can either keep `cocoon.toml` as the only checked-in file and regenerate per host, or commit `.devcontainer/` once and have every teammate build it as-is.
+A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the whole `.devcontainer/` from it deterministically. To change anything, edit `cocoon.toml` and re-run `cocoon gen` — never hand-edit `.devcontainer/`. The generated artifacts are host-independent, so you can either keep `cocoon.toml` as the only checked-in file and regenerate per host, or commit `.devcontainer/` once and have every teammate build it as-is, or [share one image built in CI](docs/configuration.md#sharing-one-image-in-a-team).
 
 ## What you get
 
@@ -38,6 +38,7 @@ A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the wh
 | `Dockerfile` | Multi-stage build that runs the install script of every enabled plugin |
 | `plugins/` | Install scripts of the enabled plugins, which the Dockerfile mounts |
 | `docker-compose.yml` | Service + named volumes + ports + optional sidecars |
+| `docker-compose.build.yml` | How to build the image, only when the team [shares one](docs/configuration.md#sharing-one-image-in-a-team) |
 | `devcontainer.json` | VS Code Reopen-in-Container support (skippable) |
 | `docker-entrypoint.sh` | Remaps the container user to the host UID/GID, then restores image-baked binaries, on each start |
 | `manage.sh` | Project-scoped Docker start / build / clean helper (run on the host) |
@@ -52,12 +53,13 @@ The same artifacts power both `docker compose up` from the CLI and VS Code's "Re
 Docker accumulates unused images, volumes, and build cache that eat disk. `.devcontainer/manage.sh` starts, builds, cleans up or rebuilds **only this project's** resources — scoping is automatic because the script drives `docker compose` against the generated compose file with the project name from `.devcontainer/.env`, even when the shell exports another `COMPOSE_PROJECT_NAME`.
 
 ```bash
-./.devcontainer/manage.sh up                # start the container (always detached), building the image if it is missing
+./.devcontainer/manage.sh up                # start the container (always detached), building the image if it is missing (with shared_image, pulling it first)
+./.devcontainer/manage.sh prepare           # get ready what the container needs from this host: password sudo, shared image (up and VS Code run it too)
 ./.devcontainer/manage.sh build             # build the image, reusing the build cache
-./.devcontainer/manage.sh clean             # containers + networks + volumes + built image
+./.devcontainer/manage.sh clean             # containers + networks + volumes + image
 ./.devcontainer/manage.sh clean containers  # containers only (networks, volumes, image kept)
-./.devcontainer/manage.sh clean image       # containers + networks + built image (volume data kept)
-./.devcontainer/manage.sh clean volumes     # containers + networks + volumes (built image kept — fast rebuild)
+./.devcontainer/manage.sh clean image       # containers + networks + image (volume data kept)
+./.devcontainer/manage.sh clean volumes     # containers + networks + volumes (image kept — fast rebuild)
 ./.devcontainer/manage.sh rebuild           # rebuild the image with --no-cache and recreate the container
 ./.devcontainer/manage.sh prune-cache       # prune the GLOBAL Docker build cache (affects every project)
 ```

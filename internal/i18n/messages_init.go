@@ -43,12 +43,12 @@ var messagesEN_init = map[string]string{
 	"init_prompt_certificates":         "Bake user TLS certificates from ~/.cocoon/certs/ into the container image?",
 	"init_desc_certificates":           "Enable when your build must trust a private CA inside the container (a TLS-intercepting proxy, a self-signed CA, etc.). When off, no cert wiring lands in the generated artifacts.",
 	"init_prompt_sudo":                 "How should sudo work inside the container?",
-	"init_desc_sudo":                   "nopasswd: passwordless sudo (convenient; default). password: sudo requires a password you set in .devcontainer/.env.local, applied at build time via a Docker build secret (never committed; a missing/empty password fails the build). none: hardened — sets no_new_privileges = true so a compromised process cannot escalate via sudo (get root from the host with `docker exec -u root`). Pick password or none when running untrusted code or AI agents.",
+	"init_desc_sudo":                   "nopasswd: passwordless sudo (convenient; default). password: sudo requires a password you set in .devcontainer/.env.local, set each time the container starts (never committed, not in the image; without a password line the container is not started). none: hardened — sets no_new_privileges = true so a compromised process cannot escalate via sudo (get root from the host with `docker exec -u root`). Pick password or none when running untrusted code or AI agents.",
 	"init_option_sudo_nopasswd":        "Passwordless sudo (default)",
 	"init_option_sudo_password":        "Password sudo (set SUDO_PASSWORD in .devcontainer/.env.local)",
 	"init_option_sudo_none":            "No sudo (no_new_privileges = true)",
 	"init_prompt_sudo_password":        "Enter the sudo password for the container user",
-	"init_desc_sudo_password":          "Saved to .devcontainer/.env.local as SUDO_PASSWORD=... (mode 0600, gitignored) and applied at image build time via a Docker build secret. Change it later by editing that file and rebuilding.",
+	"init_desc_sudo_password":          "Saved to .devcontainer/.env.local as SUDO_PASSWORD=... (mode 0600, gitignored) and set each time the container starts. Change it later by editing that file and restarting the container.",
 	"init_err_sudo_password_empty":     "password must not be empty (password sudo requires one)",
 	"init_err_sudo_password_multiline": "password must be a single line (no newline or carriage return)",
 	"init_prompt_image_path_fix_title": "Auto-configure user-local install prefix for %s?",
@@ -126,10 +126,11 @@ var messagesEN_init = map[string]string{
 		"#   get root from the host with `docker exec -u root` if needed. UID/GID remapping is\n" +
 		"#   unaffected (the entrypoint runs as root before dropping privileges).",
 	"init_toml_section_container_sudo": "# [container.sudo] — sudo password policy.\n" +
-		"#   Selected by `cocoon init --sudo password`. The password is read at build time from\n" +
-		"#   .devcontainer/.env.local (SUDO_PASSWORD=...) via a Docker build secret; that file is\n" +
-		"#   gitignored and never committed. A missing/empty SUDO_PASSWORD fails the build (no\n" +
-		"#   silent fallback to passwordless). Mutually exclusive with no_new_privileges above.",
+		"#   Selected by `cocoon init --sudo password`. The password is read from\n" +
+		"#   .devcontainer/.env.local (SUDO_PASSWORD=...) each time the container starts; that file\n" +
+		"#   is gitignored and never committed, and the image holds no password. With a missing/empty\n" +
+		"#   SUDO_PASSWORD sudo refuses (no silent fallback to passwordless). Mutually exclusive with\n" +
+		"#   no_new_privileges above.",
 	"init_toml_section_ports": "# [ports] — host ports forwarded into the container.\n" +
 		"#   Short form: [HOST_IP:][HOST:]CONTAINER[/PROTOCOL]. Ranges (3000-3005:3000-3005), UDP, and IPv6 [::1] binds are accepted.",
 	"init_toml_section_volumes": "# [volumes] — extra named volumes mapped under the container's home.\n" +
@@ -161,11 +162,11 @@ var messagesEN_init = map[string]string{
 	"gen_sourceless_latest_warning":         "WARNING: plugin %q has no pinned version, and its latest version cannot be determined automatically, so `cocoon lock` cannot record it in %s; each build installs the newest version at that time. To make it reproducible, set a version in [plugins].enable (\"%s=<version>\") and run `cocoon lock` (or `cocoon gen --locked` to make this an error).",
 	"gen_unlocked_latest_warning":           "WARNING: plugin %q has no pinned version and no %s entry; each build installs the newest version at that time. Run `cocoon lock` to record one (or `cocoon gen --locked` to make this an error).",
 	"gen_docker_cli_without_socket_warning": "WARNING: the docker-cli plugin is enabled but [container].docker_socket is not enabled (unset or false); the in-container docker client has no daemon socket to reach, so `docker ...` will fail with \"cannot connect to the Docker daemon\". Add `docker_socket = true` under [container] in your config file, or remove the docker-cli plugin. Ignore this if the container talks to a remote DOCKER_HOST.",
-	"gen_password_sudo_secret_unusable":     "WARNING: password sudo is enabled, but `docker compose build` cannot use the sudo password file. %s",
-	"gen_password_sudo_missing_secret":      "WARNING: password sudo is enabled but %s is missing or empty; `docker compose build` will fail until it contains a single line `SUDO_PASSWORD=<your-password>` (it is gitignored and read at build time via a Docker build secret).",
+	"gen_password_sudo_secret_unusable":     "WARNING: password sudo is enabled, but the container cannot use the sudo password file. %s",
+	"gen_password_sudo_missing_secret":      "WARNING: password sudo is enabled but %s is missing or empty; VS Code and manage.sh will not start the container until it contains the line `SUDO_PASSWORD=<your-password>` (it is gitignored and read each time the container starts).",
 	"gen_sudo_gitignore_ensured":            "ensured %s ignores the sudo password secret (.env.local)",
 	// init sudo password seed (.env.local)
-	"init_sudo_env_local_wrote":  "wrote %s (SUDO_PASSWORD, 0600, gitignored) — used as the container sudo password at build time",
+	"init_sudo_env_local_wrote":  "wrote %s (SUDO_PASSWORD, 0600, gitignored) — set as the container sudo password at each start",
 	"init_sudo_env_local_exists": "%s already exists; left untouched (it holds your sudo password). Edit it directly to change the password.",
 	// gen workspace (.code-workspace generator)
 	"gen_workspace_wrote":        "wrote %s",
@@ -213,12 +214,12 @@ var messagesJA_init = map[string]string{
 	"init_prompt_certificates":         "~/.cocoon/certs/ の TLS 証明書をコンテナイメージに取り込みますか？",
 	"init_desc_certificates":           "build 中にプライベート CA（TLS インターセプトプロキシや自己署名 CA 等）を信頼させる必要がある場合に Yes。off の場合は生成物に cert 関連の配線は一切乗りません。",
 	"init_prompt_sudo":                 "コンテナ内の sudo をどうしますか？",
-	"init_desc_sudo":                   "nopasswd: パスワード不要の sudo（手軽・既定）。password: .devcontainer/.env.local に設定したパスワードを sudo で要求し、ビルド時に Docker build secret として適用（コミットされない／未設定・空ならビルド失敗）。none: 硬化 — no_new_privileges = true を設定し、乗っ取られたプロセスが sudo で root へ昇格できないようにする（root はホストから `docker exec -u root`）。未信頼コードや AI エージェントを動かすなら password か none を選ぶ。",
+	"init_desc_sudo":                   "nopasswd: パスワード不要の sudo（手軽・既定）。password: .devcontainer/.env.local に設定したパスワードを sudo で要求し、コンテナの起動のたびに設定（コミットされず、イメージにも入らない／パスワードの行が無ければコンテナを起動しない）。none: 硬化 — no_new_privileges = true を設定し、乗っ取られたプロセスが sudo で root へ昇格できないようにする（root はホストから `docker exec -u root`）。未信頼コードや AI エージェントを動かすなら password か none を選ぶ。",
 	"init_option_sudo_nopasswd":        "パスワード不要 sudo（既定）",
 	"init_option_sudo_password":        "パスワード必須 sudo（.devcontainer/.env.local に SUDO_PASSWORD を設定）",
 	"init_option_sudo_none":            "sudo 無効（no_new_privileges = true）",
 	"init_prompt_sudo_password":        "コンテナユーザの sudo パスワードを入力",
-	"init_desc_sudo_password":          ".devcontainer/.env.local に SUDO_PASSWORD=... として保存（mode 0600・gitignore 対象）し、イメージビルド時に Docker build secret として適用します。後で変更するにはそのファイルを編集して再ビルドしてください。",
+	"init_desc_sudo_password":          ".devcontainer/.env.local に SUDO_PASSWORD=... として保存（mode 0600・gitignore 対象）し、コンテナの起動のたびに設定します。後で変更するにはそのファイルを編集してコンテナを再起動してください。",
 	"init_err_sudo_password_empty":     "パスワードは空にできません（password モードには必須）",
 	"init_err_sudo_password_multiline": "パスワードは 1 行にしてください（改行・復帰文字は不可）",
 	"init_prompt_image_path_fix_title": "%s イメージの user-local インストール先を自動設定しますか？",
@@ -292,10 +293,10 @@ var messagesJA_init = map[string]string{
 		"#   (イメージは passwordless sudo を付与)。必要なものはビルド時に導入し、root が要るときは\n" +
 		"#   ホストから `docker exec -u root`。UID/GID の再マップは無影響 (entrypoint が降格前に root で実行)。",
 	"init_toml_section_container_sudo": "# [container.sudo] — sudo のパスワード方針。\n" +
-		"#   `cocoon init --sudo password` で選択。パスワードはビルド時に .devcontainer/.env.local の\n" +
-		"#   SUDO_PASSWORD=... から Docker build secret として読み込む。そのファイルは gitignore 対象で\n" +
-		"#   コミットされない。SUDO_PASSWORD が未設定/空ならビルドは失敗する (passwordless へ暗黙に\n" +
-		"#   フォールバックしない)。上の no_new_privileges とは排他。",
+		"#   `cocoon init --sudo password` で選択。パスワードはコンテナの起動のたびに\n" +
+		"#   .devcontainer/.env.local の SUDO_PASSWORD=... から読み込む。そのファイルは gitignore 対象で\n" +
+		"#   コミットされず、イメージにもパスワードは入らない。SUDO_PASSWORD が未設定/空なら sudo は\n" +
+		"#   断る (passwordless へ暗黙にフォールバックしない)。上の no_new_privileges とは排他。",
 	"init_toml_section_apt": "# [apt] — cocoon の最小ベース + 選択カテゴリに追加する apt パッケージ。\n" +
 		"#   カテゴリのチェックを変えるなら `cocoon init --force` を再実行、または直接このリストを編集。",
 	"init_toml_section_ports": "# [ports] — コンテナへフォワードするホストポート。\n" +
@@ -329,11 +330,11 @@ var messagesJA_init = map[string]string{
 	"gen_sourceless_latest_warning":         "警告: プラグイン %q は版を固定しておらず、最新バージョンを自動で特定できないため `cocoon lock` でも %s に記録できません。build のたびにその時の最新が入ります。再現可能にするには [plugins].enable でバージョンを指定し（\"%s=<version>\"）、`cocoon lock` を実行してください（`cocoon gen --locked` でエラー化できます）。",
 	"gen_unlocked_latest_warning":           "警告: プラグイン %q は版を固定しておらず、%s にも記録がありません。build のたびにその時の最新が入ります。`cocoon lock` で記録してください（`cocoon gen --locked` でエラー化できます）。",
 	"gen_docker_cli_without_socket_warning": "警告: docker-cli プラグインは有効ですが [container].docker_socket が有効化されていません (未設定または false)。コンテナ内の docker クライアントが接続できる daemon ソケットが無いため、`docker ...` は \"cannot connect to the Docker daemon\" で失敗します。設定ファイルの [container] に `docker_socket = true` を追加するか、docker-cli プラグインを外してください。リモートの DOCKER_HOST に接続する構成ならこの警告は無視して構いません。",
-	"gen_password_sudo_secret_unusable":     "警告: password sudo が有効ですが、`docker compose build` は sudo のパスワードのファイルを使えません。%s",
-	"gen_password_sudo_missing_secret":      "警告: password sudo が有効ですが %s が存在しないか空です。`SUDO_PASSWORD=<パスワード>` の 1 行を記述するまで `docker compose build` は失敗します (このファイルは gitignore 対象で、ビルド時に Docker build secret として読まれます)。",
+	"gen_password_sudo_secret_unusable":     "警告: password sudo が有効ですが、コンテナは sudo のパスワードのファイルを使えません。%s",
+	"gen_password_sudo_missing_secret":      "警告: password sudo が有効ですが %s が存在しないか空です。`SUDO_PASSWORD=<パスワード>` の行を書くまで、VS Code と manage.sh はコンテナを起動しません (このファイルは gitignore 対象で、コンテナの起動のたびに読まれます)。",
 	"gen_sudo_gitignore_ensured":            "%s が sudo パスワードの secret (.env.local) を無視するようにしました",
 	// init sudo password seed (.env.local)
-	"init_sudo_env_local_wrote":  "%s を作成しました (SUDO_PASSWORD・0600・gitignore 対象) — ビルド時にコンテナの sudo パスワードとして使用",
+	"init_sudo_env_local_wrote":  "%s を作成しました (SUDO_PASSWORD・0600・gitignore 対象) — コンテナの起動のたびに sudo パスワードとして設定",
 	"init_sudo_env_local_exists": "%s は既に存在するため変更しません (sudo パスワードを保持)。変更するにはこのファイルを直接編集してください。",
 	// gen workspace (.code-workspace ジェネレータ)
 	"gen_workspace_wrote":        "%s を書き出しました",

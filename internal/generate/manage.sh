@@ -13,6 +13,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.yml"
+# Only with shared_image in the config file: the build section of COMPOSE_FILE.
+BUILD_COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.build.yml"
 ENV_FILE="${SCRIPT_DIR}/.env"
 
 ASSUME_YES=0
@@ -25,17 +27,23 @@ manage.sh — project-scoped Docker start / build / clean helper
 Usage: ./manage.sh [-y] <command>
 
 Commands:
+  prepare            Get ready what the container needs from this host before
+                     it starts: with password sudo, check the SUDO_PASSWORD line
+                     in .env.local; with shared_image, get the image. up runs it
+                     too, and so does VS Code.
   up                 Start the container in the background (always detached),
-                     building the image first if it does not exist yet.
+                     building the image first if it does not exist yet. With
+                     shared_image, the image comes from its registry, and is
+                     built here only when the registry does not have it yet.
   build              Build the image, reusing the build cache.
   clean              Remove this project's containers, networks, volumes
-                     and locally-built image (build cache is NOT touched).
+                     and image (build cache is NOT touched).
   clean containers   Remove containers only; networks, volumes, image kept.
-  clean image        Remove containers, networks and the locally-built
-                     image; volumes (your data) are kept.
+  clean image        Remove containers, networks and the image, built here or
+                     shared; volumes (your data) are kept.
   clean volumes      Remove containers, networks and named volumes; the
-                     locally-built image is kept (fast rebuild).
-  rebuild            Rebuild the image with --no-cache and recreate the
+                     image is kept (fast rebuild).
+  rebuild            Rebuild the image here with --no-cache and recreate the
                      container. Volumes are kept.
   exec <cmd...>      Run <cmd> in the running container as the remap target
                      user (--user from .env), e.g. exec zsh. Args pass through
@@ -60,12 +68,24 @@ dc() {
   docker compose -p "$PROJECT_NAME" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
 }
 
+# dc_build is dc for the commands that build. With shared_image the build
+# section is in a file of its own.
+dc_build() {
+  local image
+  image="$(env_value SHARED_IMAGE)"
+  if [ -z "$image" ]; then
+    dc "$@"
+    return
+  fi
+  [ -f "$BUILD_COMPOSE_FILE" ] || die "not found: ${BUILD_COMPOSE_FILE} (run 'cocoon gen' first)"
+  dc -f "$BUILD_COMPOSE_FILE" "$@"
+}
+
 preflight() {
   command -v docker >/dev/null 2>&1 || die "docker not found on PATH"
   docker compose version >/dev/null 2>&1 ||
     die "'docker compose' is unavailable; install the Compose v2 plugin"
   [ -f "$COMPOSE_FILE" ] || die "not found: ${COMPOSE_FILE} (run 'cocoon gen' first)"
-  [ -f "$ENV_FILE" ] || die "not found: ${ENV_FILE} (run 'cocoon gen' first)"
   # Compose's own project-name rule. A value it would read differently from
   # us (quotes, CR, a trailing comment) fails here instead of retargeting -p.
   PROJECT_NAME="$(env_value COMPOSE_PROJECT_NAME)"
@@ -73,8 +93,8 @@ preflight() {
     die "COMPOSE_PROJECT_NAME in ${ENV_FILE} is missing or not a valid compose project name ('${PROJECT_NAME}'); re-run 'cocoon gen' to rewrite it"
 }
 
-# require_buildx fails fast when the buildx plugin is missing. `up`,
-# `build` and `rebuild` build the image, and the generated Dockerfile relies on
+# require_buildx fails fast when the buildx plugin is missing. It goes before
+# every step that builds the image, as the generated Dockerfile relies on
 # BuildKit-only features (`# syntax=`, `RUN --mount=type=cache`, and
 # additional build contexts). Without buildx, compose silently falls back
 # to the legacy "classic" builder and the build fails with a confusing
@@ -98,6 +118,7 @@ require_buildx() {
 # masquerading as "key unset".
 env_value() {
   local lines rc
+  [ -f "$ENV_FILE" ] || die "not found: ${ENV_FILE} (run 'cocoon gen' first)"
   lines="$(grep -E "^$1=" "$ENV_FILE")" && rc=0 || rc=$?
   case "$rc" in
     0) ;;
@@ -129,21 +150,33 @@ confirm() {
   esac
 }
 
+# remove_shared_image removes the shared image by name: compose's --rmi local
+# leaves an image that came from a registry.
+remove_shared_image() {
+  [ -n "$1" ] || return 0
+  docker image inspect "$1" >/dev/null 2>&1 || return 0
+  docker image rm "$1"
+}
+
 cmd_clean() {
   local target="$1"
   local proj="$PROJECT_NAME"
+  local image
+  image="$(env_value SHARED_IMAGE)"
   case "$target" in
     "" | all)
-      confirm "Remove containers, networks, volumes and the built image for '${proj}'?"
+      confirm "Remove containers, networks, volumes and the image for '${proj}'?"
       dc down --volumes --rmi local --remove-orphans
+      remove_shared_image "$image"
       ;;
     containers)
       confirm "Remove containers for '${proj}'? (networks, volumes, image kept)"
       dc rm --stop --force
       ;;
     image | images)
-      confirm "Remove containers, networks and the built image for '${proj}'? (volumes kept)"
+      confirm "Remove containers, networks and the image for '${proj}'? (volumes kept)"
       dc down --rmi local --remove-orphans
+      remove_shared_image "$image"
       ;;
     volumes)
       confirm "Remove containers, networks and named volumes for '${proj}'? (image kept)"
@@ -168,21 +201,103 @@ up_failed() {
   exit "$rc"
 }
 
+# require_password stops when password sudo has no usable password: the
+# container would start with a sudo that refuses every password. The line is read
+# by the same rule as in docker-entrypoint.sh.
+require_password() {
+  local mode line pass="" file="${SCRIPT_DIR}/.env.local"
+  mode="$(env_value SUDO_MODE)"
+  [ "$mode" = password ] || return 0
+  if [ -e "$file" ]; then
+    [ -f "$file" ] && [ -r "$file" ] || die "cannot read ${file}; make it a file your user can read"
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        SUDO_PASSWORD=*)
+          line="${line#*=}"
+          pass="${line%$'\r'}"
+          break
+          ;;
+      esac
+    done <"$file"
+  fi
+  [ -n "$pass" ] ||
+    die "no sudo password; write the line SUDO_PASSWORD=<your password> in ${file} (git ignores it) and run this again"
+}
+
+# get_shared_image makes sure the image named $1 is on this machine. It builds
+# only when the registry answers that it does not have the tag yet; after any
+# other failure a build would hide what to fix. Docker gives no exit code per
+# cause, so its message decides, and an unknown one stops.
+get_shared_image() {
+  local image="$1" registry err
+  docker image inspect "$image" >/dev/null 2>&1 && return 0
+  echo "manage.sh: getting ${image}"
+  # The progress stays on stdout; only the error is kept.
+  if { err="$(docker pull "$image" 2>&1 >&3)"; } 3>&1; then
+    return 0
+  fi
+  printf '%s\n' "$err" >&2
+  case "$err" in
+    *"no matching manifest"* | *"no match for platform"*)
+      die "the shared image is not made for this machine's CPU; build it here with: ${SCRIPT_DIR}/manage.sh build"
+      ;;
+    # Not an answer of the registry, but it says "denied" as well.
+    *"permission denied while trying to connect"*) ;;
+    *denied* | *unauthorized* | *"403 Forbidden"* | *"no basic auth credentials"*)
+      registry="${image%%/*}"
+      case "$registry" in
+        *[.:]* | localhost) ;;
+        *) registry=docker.io ;;
+      esac
+      die "cannot get the shared image: ${registry} refused it. Log in with 'docker login ${registry}' as a user who may read it, and run this again"
+      ;;
+    # The second form is that of Docker's containerd image store.
+    *"manifest unknown"* | *"${image}: not found"*)
+      echo "manage.sh: the registry does not have ${image} yet; building it here" >&2
+      require_buildx
+      dc_build build
+      return
+      ;;
+  esac
+  die "cannot get the shared image; fix what Docker says above and run this again, or build it here with: ${SCRIPT_DIR}/manage.sh build"
+}
+
+# cmd_prepare is also what the generated devcontainer.json runs on the host
+# before VS Code starts the container.
+cmd_prepare() {
+  local image
+  require_password
+  image="$(env_value SHARED_IMAGE)"
+  [ -n "$image" ] || return 0
+  [ -n "$PROJECT_NAME" ] || preflight
+  get_shared_image "$image"
+}
+
 cmd_up() {
-  require_buildx
+  local image
+  image="$(env_value SHARED_IMAGE)"
+  # A shared image is built only if the registry lacks it; cmd_prepare checks then.
+  [ -n "$image" ] || require_buildx
+  cmd_prepare
   dc up -d || up_failed
 }
 
 cmd_build() {
   require_buildx
-  dc build
+  dc_build build
 }
 
 cmd_rebuild() {
+  local image
+  image="$(env_value SHARED_IMAGE)"
   require_buildx
+  require_password
   confirm "Rebuild the image for '${PROJECT_NAME}' with --no-cache and recreate the container?"
-  dc build --no-cache
+  dc_build build --no-cache
   dc up -d --force-recreate || up_failed
+  if [ -n "$image" ]; then
+    echo "The container now runs an image built here. To go back to the shared one: ${SCRIPT_DIR}/manage.sh clean image, then start the container again."
+  fi
   echo "done."
 }
 
@@ -258,6 +373,7 @@ main() {
   # run is the function for the command, max how many arguments it takes.
   local run max=0
   case "${args[0]}" in
+    prepare) run=cmd_prepare ;;
     up) run=cmd_up ;;
     build) run=cmd_build ;;
     clean) run=cmd_clean max=1 ;;
@@ -280,7 +396,9 @@ main() {
     exit 2
   fi
 
-  preflight
+  # VS Code may drive another tool than docker, and prepare needs docker only
+  # for a shared image, so it runs preflight itself then.
+  [ "$run" = cmd_prepare ] || preflight
   "$run" "${args[1]:-}"
 }
 

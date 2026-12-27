@@ -1,14 +1,12 @@
 package generate
 
-// Password-sudo build-secret constants shared by the dockerfile / compose
-// generators and the gen missing-secret warning. Centralized so the emit
-// sites stay in lockstep (the secret id the Dockerfile mounts must match the
-// name compose defines).
+// Password-sudo constants shared by the compose generator, the gen
+// missing-secret warning and cocoon init. The entrypoint and manage.sh, which
+// are static files, spell the same values out.
 
 const (
-	// SudoPasswordSecretName is the compose secret id and the Dockerfile
-	// `RUN --mount=type=secret,id=…` id; the secret mounts at
-	// /run/secrets/<name>.
+	// SudoPasswordSecretName is the compose secret id; the container gets the
+	// file mounted at /run/secrets/<name>, where the entrypoint reads it.
 	SudoPasswordSecretName = "sudo_password"
 
 	// SudoPasswordSecretFile is the compose secret source file, resolved
@@ -17,7 +15,7 @@ const (
 	//nolint:gosec // G101: a gitignored filename, not a hardcoded credential.
 	SudoPasswordSecretFile = ".env.local"
 
-	// SudoPasswordEnvKey is the key the Dockerfile parses out of the secret
+	// SudoPasswordEnvKey is the key the entrypoint parses out of the secret
 	// file (an env-file): the line `SUDO_PASSWORD=<value>` supplies the
 	// container user's sudo password.
 	SudoPasswordEnvKey = "SUDO_PASSWORD"
@@ -30,4 +28,4 @@ const (
 // existing user rules rather than overwriting the file.
 //
 //nolint:gosec // G101: a .gitignore comment string, not a hardcoded credential.
-const SudoPasswordGitignoreComment = "# cocoon: local sudo password secret (build secret) — never commit"
+const SudoPasswordGitignoreComment = "# cocoon: local sudo password secret — never commit"
