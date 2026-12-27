@@ -77,7 +77,8 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 
 // TestGeneratePluginInstalls_ScriptsMatchMounts pins that the Dockerfile mounts
 // exactly the scripts returned: the selected method and install_user.sh of
-// each enabled plugin, each at the fixed target bash runs.
+// each enabled plugin, each at the fixed target bash runs, and that each of
+// those RUNs gets the .curlrc and the CURL_HOME that points at it.
 func TestGeneratePluginInstalls_ScriptsMatchMounts(t *testing.T) {
 	t.Parallel()
 	two := &plugin.Plugin{Install: plugin.Install{
@@ -116,8 +117,14 @@ func TestGeneratePluginInstalls_ScriptsMatchMounts(t *testing.T) {
 			t.Errorf("%d mounts of %s, want 1:\n%s", n, s.Path, out)
 		}
 	}
-	if n := strings.Count(out, " bash /run/cocoon-install.sh"); n != len(want) {
-		t.Errorf("%d RUNs, want %d:\n%s", n, len(want), out)
+	for _, s := range []string{
+		" bash /run/cocoon-install.sh",
+		"--mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \\\n",
+		curlHomeEnv + " ",
+	} {
+		if n := strings.Count(out, s); n != len(want) {
+			t.Errorf("%d of %q, want one in each of the %d RUNs:\n%s", n, s, len(want), out)
+		}
 	}
 }
 

@@ -525,6 +525,7 @@ type installRunData struct {
 var installRunTmpl = tmplx.MustParse("dockerfile-plugin-install", `{{ .Comment }}
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source={{ .ScriptPath }},target=/run/cocoon-install.sh \
     {{ range .EnvPairs }}{{ . }} {{ end }}bash /run/cocoon-install.sh`, nil)
 
@@ -577,6 +578,7 @@ func buildInstallEnvPairs(
 		// A root RUN's GNU tar keeps the archive's owner by default, leaving
 		// the tarball's uid (often the container user's) on what it unpacks.
 		`TAR_OPTIONS="--no-same-owner"`,
+		curlHomeEnv,
 	}
 	pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
 	if versionCapable {

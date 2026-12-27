@@ -777,6 +777,23 @@ func TestInstallersLeaveRCToPlugin(t *testing.T) {
 	}
 }
 
+// TestInstallScriptsKeepCurlLimits pins that no catalog script takes its curl
+// out of the .curlrc cocoon mounts, whose limits end a stalled download.
+func TestInstallScriptsKeepCurlLimits(t *testing.T) {
+	t.Parallel()
+	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
+	scripts, err := filepath.Glob(filepath.Join(pluginsDir, "*", "install*.sh"))
+	require.NoError(t, err)
+	require.NotEmpty(t, scripts)
+	escapes := regexp.MustCompile(`\bcurl\s+(-q|--disable\s)|\bCURL_HOME=`)
+	for _, s := range scripts {
+		b, err := os.ReadFile(s)
+		require.NoError(t, err)
+		require.NotRegexpf(t, escapes, string(b), "%s: leave CURL_HOME and .curlrc to cocoon; "+
+			"to change a limit, put --speed-time or --connect-timeout on that curl", s)
+	}
+}
+
 // TestInstallScriptsLeavePATHToInstallPath pins that no catalog script adds to
 // PATH from the rc file: cocoon owns the order of [install].path dirs (ENV
 // behind the image's PATH, the rc in front), and a script's own rc line

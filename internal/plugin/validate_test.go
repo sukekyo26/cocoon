@@ -778,6 +778,7 @@ func TestValidate_ExtraVersionsRejectsReservedEnv(t *testing.T) {
 		"RC_SYNTAX",
 		"LOGIN_SHELL",
 		"TAR_OPTIONS",
+		"CURL_HOME",
 		"COCOON_INSTALL_METHOD",
 		"USERNAME",
 		"PATH",

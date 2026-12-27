@@ -71,17 +71,18 @@ func IsGeneratedScript(body string) bool {
 	return first == scriptMarker || second == scriptMarker
 }
 
-// scriptCopies returns the COPY lines that fill the plugin-scripts stage: one
-// for the whole generate.PluginScriptsDir or, when inline, one heredoc per
-// script. It is empty without scripts.
+// scriptCopies returns the COPY lines that fill the plugin-scripts stage: the
+// .curlrc, then one for the whole generate.PluginScriptsDir or, when inline, one
+// heredoc per script. It is empty without scripts.
 func scriptCopies(scripts []Script, inline bool) (string, error) {
 	if len(scripts) == 0 {
 		return "", nil
 	}
 	if !inline {
-		return "COPY --chmod=755 " + generate.PluginScriptsDir + " /", nil
+		return curlrcCopy() + "\nCOPY --chmod=755 " + generate.PluginScriptsDir + " /", nil
 	}
-	copies := make([]string, 0, len(scripts))
+	copies := make([]string, 0, len(scripts)+1)
+	copies = append(copies, curlrcCopy())
 	for _, s := range scripts {
 		body := strings.TrimSuffix(s.Body, "\n")
 		if slices.Contains(strings.Split(body, "\n"), scriptHeredocDelim) {

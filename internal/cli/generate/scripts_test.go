@@ -354,7 +354,7 @@ func TestBuildArtifacts_PluginScripts(t *testing.T) {
 	for _, m := range regexp.MustCompile(`from=plugin-scripts,source=([^,]+),`).FindAllStringSubmatch(inline, -1) {
 		mounted[m[1]] = true
 	}
-	if want := slices.Sorted(maps.Keys(scripts)); !slices.Equal(slices.Sorted(maps.Keys(mounted)), want) {
+	if want := append([]string{".curlrc"}, slices.Sorted(maps.Keys(scripts))...); !slices.Equal(slices.Sorted(maps.Keys(mounted)), want) {
 		t.Errorf("inline mounts %v, want %v", mounted, want)
 	}
 	rest := copies.ReplaceAllString(inline, "")
