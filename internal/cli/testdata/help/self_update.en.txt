@@ -14,6 +14,6 @@ Usage:
   cocoon self-update [flags]
 
 Flags:
-      --check-only   exit 0 if up to date, exit 3 if a newer release exists; never download
-      --force        reinstall even when the local binary is already the latest version
-  -h, --help         help for self-update
+      --check-only[=true|false]   exit 0 if up to date, exit 3 if a newer release exists; never download
+      --force[=true|false]        reinstall even when the local binary is already the latest version
+  -h, --help[=true|false]         help for self-update
