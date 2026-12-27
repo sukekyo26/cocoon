@@ -83,8 +83,10 @@ fetch() {
       408 | 429 | 500 | 502 | 503 | 504) ;;
       *) return 1 ;;
     esac
-    [ -n "$pause" ] ||
-      die "download failed: $1 (status $status, 4 tries); GitHub may be having trouble, try again later"
+    if [ -z "$pause" ]; then
+      printf 'cocoon-install: %s still answers %s after 4 tries; GitHub may be having trouble, try again later\n' "$1" "$status" >&2
+      return 1
+    fi
     printf 'cocoon-install: %s answered %s; trying again in %s s\n' "$1" "$status" "$pause" >&2
     sleep "$pause"
   done
