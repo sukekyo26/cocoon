@@ -372,7 +372,7 @@ image_version = "13"
 shared_image = "ghcr.io/<owner>/<name>" # no tag: cocoon gen adds it
 ```
 
-**The tag.** `cocoon gen` computes it from what the image is built from: the Dockerfile, the entrypoint, the plugins' install scripts, the build arguments, and the files of [`[[container.skel]]`](#containerskel) with their execute permission. A setting that changes one of them gives a new tag, so an old image never passes for a new config's. `[ports]`, `[env]`, `[container.resources]` and `[devcontainer]` do not change it; a mount or a volume below the home does, as the image holds its directory. The whole name goes into `docker-compose.yml` and, as `SHARED_IMAGE`, into `.env`. Commit `.devcontainer/` so that everyone, CI included, has the same tag. If you do run `cocoon gen` on several machines, use the same cocoon version (another one may give another tag) and the same name for the project directory, which is in the Dockerfile.
+**The tag.** `cocoon gen` computes it from what the image is built from: the Dockerfile, the entrypoint, the plugins' install scripts, the build arguments, and the files of [`[[container.skel]]`](#containerskel) with their execute permission. A setting that changes one of them gives a new tag, so an old image never passes for a new config's. `[ports]`, `[env]`, `[container.resources]` and `[devcontainer]` do not change it; a mount or a volume below the home does, as the image holds its directory. The whole name goes into `docker-compose.yml` and, as `SHARED_IMAGE`, into `.env`. Commit `.devcontainer/` so that everyone, CI included, has the same tag. If you do run `cocoon gen` on several machines, use the same cocoon version, as another one may give another tag. The name of the project directory does not change the tag, but it is in `.env` as `COMPOSE_PROJECT_NAME`, so `cocoon gen --check` fails in a directory with another name.
 
 **Getting the image.** `manage.sh prepare` runs before the container starts: VS Code runs it through the generated `initializeCommand`, and `manage.sh up` runs it first.
 
@@ -409,6 +409,7 @@ Skip the build when `docker buildx imagetools inspect "$image"` finds the tag. P
 **Limits.**
 
 - A file that a [`[dockerfile]`](#dockerfile) fragment copies by itself, and `.dockerignore`, are not in the tag: after changing one, change the fragment too (a comment is enough).
+- In a directory that is a [`[[container.skel]]`](#containerskel) `source`, every file counts for the tag, also one git does not track, such as `.DS_Store`. A tag made with such a file differs from the one CI computes, and `cocoon gen --check` fails there: delete the file and run `cocoon gen` again. For the same reason, do not put `.devcontainer` in a `source`: it holds the last tag, so each `cocoon gen` would make a new one.
 - While the tag stays the same, the image keeps what it was built with: the distribution's packages, and plugins with neither a pinned version nor a `cocoon.lock` entry.
 - `shared_image` cannot be combined with [`[certificates]`](#certificates) `enable = true`, which builds each host's own CA files into the image.
 

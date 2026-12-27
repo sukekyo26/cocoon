@@ -117,9 +117,14 @@ func GenerateBuild(ctx *generate.WorkspaceContext) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("compose: %w", err)
 	}
-	return header + string(body), nil
+	return buildHeader + string(body), nil
 }
 
-// IsGenerated reports whether body is a compose file cocoon wrote: it starts
-// with cocoon's header line.
-func IsGenerated(body string) bool { return strings.HasPrefix(body, header) }
+// buildHeader has a line of its own, so that a user's copy of docker-compose.yml
+// under this name is not taken for cocoon's file.
+const buildHeader = header +
+	"# Only for building the shared image; cocoon gen deletes this file when shared_image is gone.\n"
+
+// IsGeneratedBuild reports whether body is a docker-compose.build.yml cocoon
+// wrote: it starts with the header lines only that file has.
+func IsGeneratedBuild(body string) bool { return strings.HasPrefix(body, buildHeader) }

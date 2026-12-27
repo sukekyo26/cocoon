@@ -148,13 +148,46 @@ func TestGen_SharedImageDropped(t *testing.T) {
 		}
 	}
 
-	const mine = "services: {}\n"
-	mustDo(t, os.WriteFile(devPath(work, rel), []byte(mine), 0o600))
-	regen(t, work, plain)
-	if got := readDev(t, work, rel); got != mine {
-		t.Errorf("gen changed the user's own file: %q", got)
+	for name, mine := range map[string]string{
+		"written by hand":              "services: {}\n",
+		"copied from the compose file": readDev(t, work, "docker-compose.yml"),
+	} {
+		mustDo(t, os.WriteFile(devPath(work, rel), []byte(mine), 0o600))
+		if _, stderr, err := runGenArgs(t, "--check"); err != nil {
+			t.Errorf("%s: gen --check: %v\n%s", name, err, stderr)
+		}
+		regen(t, work, plain)
+		if got := readDev(t, work, rel); got != mine {
+			t.Errorf("%s: gen changed the user's own file: %q", name, got)
+		}
 	}
-	if _, stderr, err := runGenArgs(t, "--check"); err != nil {
-		t.Errorf("gen --check with the user's own file: %v\n%s", err, stderr)
+}
+
+// TestGen_SharedImageSkelFromTheOutputDir pins that with --output the tag
+// follows the skel source there, which is what the build copies, and not the
+// one beside the config file.
+//
+//nolint:paralleltest // setupGenCheck uses t.Setenv + t.Chdir
+func TestGen_SharedImageSkelFromTheOutputDir(t *testing.T) {
+	work := setupGenCheck(t, sharedImageTOML)
+	out := filepath.Join(work, "out")
+	mustDo(t, os.Mkdir(out, 0o755))
+	mustDo(t, os.WriteFile(filepath.Join(work, "cocoon.toml"),
+		[]byte(sharedImageTOML+"\n[[container.skel]]\nsource = \"dot\"\ntarget = \".dot\"\n"), 0o600))
+	env := func(projectBody, outBody string) string {
+		t.Helper()
+		mustDo(t, os.WriteFile(filepath.Join(work, "dot"), []byte(projectBody), 0o600))
+		mustDo(t, os.WriteFile(filepath.Join(out, "dot"), []byte(outBody), 0o600))
+		if _, stderr, err := runGenArgs(t, "--output", out); err != nil {
+			t.Fatalf("gen --output: %v\n%s", err, stderr)
+		}
+		return readDev(t, out, ".env")
+	}
+	first := env("one", "one")
+	if env("two", "one") != first {
+		t.Error("the tag follows the file beside the config file")
+	}
+	if env("one", "two") == first {
+		t.Error("the tag does not follow the file in the output directory")
 	}
 }

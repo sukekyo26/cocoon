@@ -67,7 +67,7 @@ func staleFiles(arts []Artifact, outDir string) ([]string, error) {
 	if err != nil {
 		return nil, clihelpers.TargetErr(err, fsx.RoleGenerated, GenCommand)
 	}
-	if compose.IsGenerated(string(body)) {
+	if compose.IsGeneratedBuild(string(body)) {
 		stale = append(stale, target)
 	}
 	return stale, nil

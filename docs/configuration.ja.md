@@ -372,7 +372,7 @@ image_version = "13"
 shared_image = "ghcr.io/<owner>/<name>" # タグは書かない。cocoon gen が付ける
 ```
 
-**タグ**。`cocoon gen` が、イメージの材料から計算します。Dockerfile、エントリポイント、プラグインのインストールスクリプト、ビルド引数、[`[[container.skel]]`](#containerskel) のファイルの中身と実行権限です。どれかが変わる設定にするとタグも変わるので、古いイメージが新しい設定のものとして使われることはありません。`[ports]`・`[env]`・`[container.resources]`・`[devcontainer]` ではタグは変わりません。ホームの下のマウントやボリュームでは変わります。そのディレクトリがイメージに入るためです。タグ付きの名前は `docker-compose.yml` と、`.env` の `SHARED_IMAGE` に入ります。全員と CI のタグが揃うように、`.devcontainer/` をコミットしてください。複数の機械で `cocoon gen` を実行するなら、cocoon の版（違うとタグが変わることがある）と、プロジェクトのディレクトリの名前（Dockerfile に入る）を揃えてください。
+**タグ**。`cocoon gen` が、イメージの材料から計算します。Dockerfile、エントリポイント、プラグインのインストールスクリプト、ビルド引数、[`[[container.skel]]`](#containerskel) のファイルの中身と実行権限です。どれかが変わる設定にするとタグも変わるので、古いイメージが新しい設定のものとして使われることはありません。`[ports]`・`[env]`・`[container.resources]`・`[devcontainer]` ではタグは変わりません。ホームの下のマウントやボリュームでは変わります。そのディレクトリがイメージに入るためです。タグ付きの名前は `docker-compose.yml` と、`.env` の `SHARED_IMAGE` に入ります。全員と CI のタグが揃うように、`.devcontainer/` をコミットしてください。複数の機械で `cocoon gen` を実行するなら、cocoon の版を揃えてください。違うとタグが変わることがあります。プロジェクトのディレクトリの名前が違ってもタグは同じですが、名前は `.env` の `COMPOSE_PROJECT_NAME` に入るので、違う名前のディレクトリでは `cocoon gen --check` が落ちます。
 
 **イメージの用意**。コンテナが起動する前に `manage.sh prepare` が走ります。VS Code は生成された `initializeCommand` で、`manage.sh up` は最初に、これを実行します。
 
@@ -409,6 +409,7 @@ docker buildx bake --allow=fs.read=.. \
 **限界**。
 
 - [`[dockerfile]`](#dockerfile) に自分で書いた `COPY` が写すファイルと `.dockerignore` は、タグに入りません。変えたときは、書いた断片も変えてください（コメントで足ります）。
+- [`[[container.skel]]`](#containerskel) の `source` がディレクトリなら、中のファイルは全部タグに数えます。`.DS_Store` のような、git に入っていない物もです。そのまま作ったタグは CI が計算するタグと違い、CI の `cocoon gen --check` が落ちます。そのファイルを消して、`cocoon gen` をやり直してください。同じ理由で、`source` に `.devcontainer` を含めないでください。前のタグが中にあるので、`cocoon gen` のたびにタグが変わります。
 - タグが同じ間、イメージの中身はビルドした時点のままです。ディストリビューションのパッケージと、版の固定も `cocoon.lock` の記録も無いプラグインが当たります。
 - [`[certificates]`](#certificates) の `enable = true` とは併用できません。各ホストの CA ファイルをイメージに焼き込むためです。
 
