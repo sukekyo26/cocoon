@@ -549,8 +549,9 @@ func (c *WorkspaceContext) SudoMode() string {
 	return c.WS.Container.Sudo.SudoModeOrDefault()
 }
 
-// PasswordSudoEnabled gates all password-sudo generator output (the build
-// secret, the sudoers-tightening RUN, the .gitignore artifact, the gen warning).
+// PasswordSudoEnabled gates all password-sudo generator output (the
+// compose secret, the sudoers-tightening RUN, SUDO_MODE in .env, the
+// initializeCommand check, the .gitignore artifact, the gen warning).
 func (c *WorkspaceContext) PasswordSudoEnabled() bool {
 	return c.SudoMode() == config.SudoModePassword
 }

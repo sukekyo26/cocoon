@@ -46,6 +46,7 @@ type manageOpts struct {
 	replaceEnv    bool
 	shellEnv      []string // extra KEY=value entries in manage.sh's environment
 	upExit        int      // exit code of `docker compose ... up`
+	secret        *string  // content of .env.local; nil means no file
 	inContainer   bool     // whether the /.dockerenv manage.sh looks for exists
 }
 
@@ -116,6 +117,12 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		}
 		if writeErr := os.WriteFile(filepath.Join(projDir, ".env"), []byte(envBody), 0o600); writeErr != nil {
 			t.Fatalf("write env: %v", writeErr)
+		}
+	}
+
+	if o.secret != nil {
+		if writeErr := os.WriteFile(filepath.Join(projDir, generate.SudoPasswordSecretFile), []byte(*o.secret), 0o600); writeErr != nil {
+			t.Fatalf("write secret: %v", writeErr)
 		}
 	}
 
@@ -656,6 +663,7 @@ func TestManage_RefusesArgumentsTheCommandDoesNotTake(t *testing.T) {
 		{[]string{"clean", ""}, emptyTarget},
 		{[]string{"-y", "rebuild", "now"}, "unexpected argument 'now' after 'rebuild'"},
 		{[]string{"-y", "prune-cache", "all"}, "unexpected argument 'all' after 'prune-cache'"},
+		{[]string{"prepare", "foo"}, "unexpected argument 'foo' after 'prepare'"},
 		{[]string{"build", "foo"}, "unexpected argument 'foo' after 'build'"},
 		{[]string{"up", "foo", "bar"}, "unexpected argument 'foo' after 'up'"},
 		{[]string{"up", ""}, "unexpected argument '' after 'up'"},
@@ -773,5 +781,64 @@ func TestManage_FailedUpInContainerSaysWhereToRun(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestManage_PreparePasswordSudo pins which contents of the password file
+// prepare accepts, by the rule the entrypoint reads it with.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_PreparePasswordSudo(t *testing.T) {
+	text := func(s string) *string { return &s }
+	for _, tc := range []struct {
+		name   string
+		env    string
+		secret *string
+		ok     bool
+	}{
+		{"not password mode", "", nil, true},
+		{"one line", "SUDO_MODE=password\n", text("SUDO_PASSWORD=x\n"), true},
+		{"no final newline", "SUDO_MODE=password\n", text("SUDO_PASSWORD=x"), true},
+		{"after other lines, CRLF", "SUDO_MODE=password\n", text("# mine\r\n\r\nSUDO_PASSWORD=x\r\n"), true},
+		{"no file", "SUDO_MODE=password\n", nil, false},
+		{"empty file", "SUDO_MODE=password\n", text(""), false},
+		{"no such line", "SUDO_MODE=password\n", text("PASSWORD=x\n"), false},
+		{"commented out", "SUDO_MODE=password\n", text("#SUDO_PASSWORD=x\n"), false},
+		{"empty value", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\n"), false},
+		{"empty value, CRLF", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\r\n"), false},
+		{"first line wins", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\nSUDO_PASSWORD=x\n"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: tc.env, secret: tc.secret})
+			if tc.ok {
+				if r.exitCode != 0 || r.stderr != "" {
+					t.Errorf("exit = %d, want 0 and no message\nstderr: %s", r.exitCode, r.stderr)
+				}
+				return
+			}
+			want := "write the line SUDO_PASSWORD=<your password> in " + filepath.Join(r.projDir, generate.SudoPasswordSecretFile)
+			if r.exitCode != 1 || !strings.Contains(r.stderr, want) {
+				t.Errorf("exit = %d, want 1 and %q\nstderr: %s", r.exitCode, want, r.stderr)
+			}
+		})
+	}
+}
+
+// TestManage_UpAndRebuildStopWithoutPassword pins that up and rebuild check the
+// password before any compose call, and that build, whose image holds no
+// password, does not.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestManage_UpAndRebuildStopWithoutPassword(t *testing.T) {
+	for cmd, wantExit := range map[string]int{"up": 1, "rebuild": 1, "build": 0} {
+		t.Run(cmd, func(t *testing.T) {
+			r := runManage(t, manageOpts{args: []string{"-y", cmd}, envExtra: "SUDO_MODE=password\n"})
+			if r.exitCode != wantExit {
+				t.Errorf("exit = %d, want %d\nstderr: %s", r.exitCode, wantExit, r.stderr)
+			}
+			if calls := composeCalls(r); wantExit != 0 && len(calls) != 0 {
+				t.Errorf("compose ran without a password: %q", calls)
+			}
+		})
 	}
 }

@@ -143,6 +143,24 @@ func TestGenerate_WritesOnlyReadKeys(t *testing.T) {
 	}
 }
 
+// TestGenerate_SudoModeOnlyWithPassword pins that .env tells manage.sh about
+// password sudo, and says nothing for the default.
+func TestGenerate_SudoModeOnlyWithPassword(t *testing.T) {
+	t.Parallel()
+
+	for mode, want := range map[string]bool{config.SudoModePassword: true, config.SudoModeNoPasswd: false} {
+		ctx := minimalCtx("/home/me/proj")
+		ctx.WS.Container.Sudo = &config.SudoSpec{Mode: &mode}
+		body, err := envfile.Generate(ctx)
+		if err != nil {
+			t.Fatalf("Generate: %v", err)
+		}
+		if got := strings.Contains(body, "\nSUDO_MODE=password\n"); got != want {
+			t.Errorf("mode %s: SUDO_MODE=password present = %v, want %v:\n%s", mode, got, want, body)
+		}
+	}
+}
+
 // TestGenerate_HeaderMarksHostIndependent pins the header claim that the
 // file is safe to commit.
 func TestGenerate_HeaderMarksHostIndependent(t *testing.T) {

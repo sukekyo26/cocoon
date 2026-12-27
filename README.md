@@ -53,6 +53,7 @@ Docker accumulates unused images, volumes, and build cache that eat disk. `.devc
 
 ```bash
 ./.devcontainer/manage.sh up                # start the container (always detached), building the image if it is missing
+./.devcontainer/manage.sh prepare           # check what the container needs from this host (up, rebuild and VS Code run it too)
 ./.devcontainer/manage.sh build             # build the image, reusing the build cache
 ./.devcontainer/manage.sh clean             # containers + networks + volumes + built image
 ./.devcontainer/manage.sh clean containers  # containers only (networks, volumes, image kept)

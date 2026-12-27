@@ -351,7 +351,7 @@ func (s *SecurityOptSpec) ComposeArgs() []string {
 
 // Sudo mode values for [container.sudo].mode. The set is intentionally just
 // two: "nopasswd" (the default, passwordless sudo) and "password" (sudo
-// requires a password set from the .env.local build secret). There is NO
+// requires a password the entrypoint sets from .env.local). There is NO
 // "none"/"disabled" value — disabling sudo is expressed by
 // [container.security_opt] no_new_privileges = true, so encoding "no sudo"
 // here too would be two sources of truth for one fact (DRY).
@@ -361,9 +361,10 @@ const (
 )
 
 // SudoSpec models [container.sudo]. mode selects the sudoers policy baked into
-// the image. When mode = "password" the build reads the user's password from
-// the .env.local build secret (key SUDO_PASSWORD) and sets it via chpasswd; a
-// missing/empty password fails the build rather than degrading to passwordless.
+// the image. When mode = "password" the entrypoint reads the user's password
+// from .env.local (key SUDO_PASSWORD) at each start and sets it via chpasswd; a
+// missing/empty password leaves the account locked, so sudo refuses rather than
+// degrading to passwordless.
 type SudoSpec struct {
 	// Pointer distinguishes "field omitted" (default "nopasswd") from an
 	// explicit value.

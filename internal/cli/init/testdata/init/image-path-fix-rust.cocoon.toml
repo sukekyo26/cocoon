@@ -75,9 +75,9 @@ image_version = "1.93-bookworm"
 # no_new_privileges = true
 
 # [container.sudo] — sudo password policy (alternative to passwordless sudo / no_new_privileges).
-#   mode = "password" requires a password for sudo, read at build time from
-#   .devcontainer/.env.local (SUDO_PASSWORD=...) via a Docker build secret (gitignored, never
-#   committed). A missing/empty SUDO_PASSWORD fails the build. Mutually exclusive with
+#   mode = "password" requires a password for sudo, read each time the container starts
+#   from .devcontainer/.env.local (SUDO_PASSWORD=...; gitignored, never committed, not in the
+#   image). With a missing/empty SUDO_PASSWORD sudo refuses. Mutually exclusive with
 #   no_new_privileges above. Omit for passwordless sudo (the default).
 # [container.sudo]
 # mode = "password"

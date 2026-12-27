@@ -135,6 +135,44 @@ func TestGenerateHomeFilesAndCertsMergeInitializeCommand(t *testing.T) {
 	}
 }
 
+// TestGeneratePasswordSudoRunsPrepare pins that password sudo makes VS Code run
+// manage.sh prepare on the host, after the other steps, and that a
+// user-written initializeCommand still replaces the whole command.
+func TestGeneratePasswordSudoRunsPrepare(t *testing.T) {
+	t.Parallel()
+	mode := config.SudoModePassword
+	const prepare = "./.devcontainer/manage.sh prepare"
+	for _, tc := range []struct {
+		name string
+		ws   *config.Workspace
+		want string
+	}{
+		{"alone", &config.Workspace{}, `"initializeCommand": "` + prepare + `"`},
+		{
+			"after home_files",
+			&config.Workspace{HomeFiles: &config.HomeFilesSpec{Files: []string{".claude.json"}}},
+			`/.claude.json\") && ` + prepare + `"`,
+		},
+		{
+			"replaced by the user's",
+			&config.Workspace{Devcontainer: config.Devcontainer{"initializeCommand": "echo mine"}},
+			`"initializeCommand": "echo mine"`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.ws.Container.Sudo = &config.SudoSpec{Mode: &mode}
+			got, err := devcontainerjson.Generate(&generate.WorkspaceContext{WS: tc.ws})
+			if err != nil {
+				t.Fatalf("generate: %v", err)
+			}
+			if !strings.Contains(got, tc.want) {
+				t.Errorf("want %s\n--- got ---\n%s", tc.want, got)
+			}
+		})
+	}
+}
+
 // TestGenerateBothCertsAndHomeFilesDisabledOmitsInitializeCommand pins
 // that the initializeCommand key is omitted entirely when neither
 // [certificates] nor [home_files] is configured. Pairs with the existing
