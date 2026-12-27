@@ -46,6 +46,9 @@ type WorkspaceContext struct {
 	// EffectivePluginVersions overlays it so a locked plugin bakes its
 	// resolved version + checksums into the Dockerfile.
 	Lock *lockfile.Lock
+	// SharedImageRef is [container].shared_image with the tag cocoon gave it
+	// (compose.SharedImageRef). Empty without shared_image.
+	SharedImageRef string
 	// Warnings collects non-fatal diagnostics (e.g. a volume listed twice) as
 	// structured codes for the CLI boundary to localize. Nil drops them.
 	Warnings *warn.Sink
@@ -107,6 +110,27 @@ func (c *WorkspaceContext) DevcontainerForwardPorts() []int {
 		return nil
 	}
 	return config.DevcontainerPortEntries(c.WS.Ports.Forward, c.Warnings)
+}
+
+// ErrNoSharedImageRef is returned for a context that has
+// [container].shared_image but no SharedImageRef.
+var ErrNoSharedImageRef = errors.New("shared_image is set but its tag was not computed")
+
+// SharedImage returns SharedImageRef, "" when [container].shared_image is not
+// set, or ErrNoSharedImageRef.
+func (c *WorkspaceContext) SharedImage() (string, error) {
+	if !c.SharedImageEnabled() {
+		return "", nil
+	}
+	if c.SharedImageRef == "" {
+		return "", ErrNoSharedImageRef
+	}
+	return c.SharedImageRef, nil
+}
+
+// SharedImageEnabled reports whether [container].shared_image is set.
+func (c *WorkspaceContext) SharedImageEnabled() bool {
+	return c.WS != nil && c.WS.Container.SharedImageName() != ""
 }
 
 // Resources returns nil when [container.resources] is absent.

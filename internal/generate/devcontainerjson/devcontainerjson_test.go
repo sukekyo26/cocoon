@@ -173,6 +173,21 @@ func TestGeneratePasswordSudoRunsPrepare(t *testing.T) {
 	}
 }
 
+// TestGenerateSharedImageRunsPrepare pins that a shared image alone makes VS
+// Code run manage.sh prepare, which gets the image.
+func TestGenerateSharedImageRunsPrepare(t *testing.T) {
+	t.Parallel()
+	name := "ghcr.io/org/app"
+	ws := &config.Workspace{Container: config.ContainerSpec{SharedImage: &name}}
+	got, err := devcontainerjson.Generate(&generate.WorkspaceContext{WS: ws})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	if want := `"initializeCommand": "./.devcontainer/manage.sh prepare"`; !strings.Contains(got, want) {
+		t.Errorf("want %s\n--- got ---\n%s", want, got)
+	}
+}
+
 // TestGenerateBothCertsAndHomeFilesDisabledOmitsInitializeCommand pins
 // that the initializeCommand key is omitted entirely when neither
 // [certificates] nor [home_files] is configured. Pairs with the existing

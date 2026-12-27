@@ -165,6 +165,12 @@ type ContainerSpec struct {
 	Image        string `toml:"image"`
 	ImageVersion string `toml:"image_version"`
 
+	// SharedImage names the image the team shares in a registry, without a tag:
+	// cocoon adds the tag. The container then starts from that image, and is
+	// built locally only when the registry does not have the tag yet. nil or
+	// unset builds locally.
+	SharedImage *string `toml:"shared_image,omitempty"`
+
 	Resources *Resources          `toml:"resources,omitempty"`
 	Shell     *ContainerShellSpec `toml:"shell,omitempty"`
 	// Env becomes one Dockerfile ENV, seen by every process in the image
@@ -205,6 +211,14 @@ type ContainerSpec struct {
 // DockerSocketEnabled defaults to the secure value (false).
 func (c *ContainerSpec) DockerSocketEnabled() bool {
 	return c.DockerSocket != nil && *c.DockerSocket
+}
+
+// SharedImageName returns the shared_image value, or "" when it is not set.
+func (c *ContainerSpec) SharedImageName() string {
+	if c.SharedImage == nil {
+		return ""
+	}
+	return *c.SharedImage
 }
 
 // SupportedImages is the closed set of base container images the generator

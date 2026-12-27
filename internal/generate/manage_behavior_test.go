@@ -49,6 +49,9 @@ type manageOpts struct {
 	secret        *string  // content of .env.local; nil means no file
 	secretDir     bool     // make that file a directory
 	inContainer   bool     // whether the /.dockerenv manage.sh looks for exists
+	imageHere     bool     // whether `docker image inspect` finds the image
+	pullErr       string   // what `docker pull` fails with; empty means it succeeds
+	omitBuildFile bool     // skip writing docker-compose.build.yml
 }
 
 // runManage writes manage.sh next to a stub compose/env pair, stubs PATH, and
@@ -79,6 +82,8 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 	if !o.omitDocker {
 		stubs["docker"] = "printf 'docker\\t%s\\n' \"$*\" >> \"$STUB_LOG\"\n" +
 			"if [ \"$1\" = buildx ] && [ \"$2\" = version ]; then exit \"${STUB_BUILDX_EXIT:-0}\"; fi\n" +
+			"if [ \"$1 $2\" = 'image inspect' ]; then exit \"${STUB_NO_IMAGE:-0}\"; fi\n" +
+			"if [ \"$1\" = pull ]; then echo progress; [ -z \"$STUB_PULL_ERR\" ] || { printf '%s\\n' \"$STUB_PULL_ERR\" >&2; exit 1; }; fi\n" +
 			"case \" $* \" in *' up '*) exit \"${STUB_UP_EXIT:-0}\" ;; esac\n" +
 			"exit 0"
 	}
@@ -112,6 +117,11 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		if writeErr := os.WriteFile(filepath.Join(projDir, "docker-compose.yml"), []byte("services: {}\n"), 0o600); writeErr != nil {
 			t.Fatalf("write compose: %v", writeErr)
 		}
+		if !o.omitBuildFile {
+			if writeErr := os.WriteFile(filepath.Join(projDir, "docker-compose.build.yml"), []byte("services: {}\n"), 0o600); writeErr != nil {
+				t.Fatalf("write build compose: %v", writeErr)
+			}
+		}
 		envBody := "COMPOSE_PROJECT_NAME=testproj\n" + o.envExtra
 		if o.replaceEnv {
 			envBody = o.envBody
@@ -136,6 +146,12 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 	cmd.Env = append([]string{"PATH=" + stubDir, "STUB_LOG=" + logPath}, o.shellEnv...)
 	if o.upExit != 0 {
 		cmd.Env = append(cmd.Env, "STUB_UP_EXIT="+strconv.Itoa(o.upExit))
+	}
+	if !o.imageHere {
+		cmd.Env = append(cmd.Env, "STUB_NO_IMAGE=1")
+	}
+	if o.pullErr != "" {
+		cmd.Env = append(cmd.Env, "STUB_PULL_ERR="+o.pullErr)
 	}
 	if o.buildxExit != 0 {
 		cmd.Env = append(cmd.Env, "STUB_BUILDX_EXIT="+strconv.Itoa(o.buildxExit))
