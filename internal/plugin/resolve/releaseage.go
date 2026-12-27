@@ -42,8 +42,9 @@ type Pick struct {
 // minAge before now. That is the latest version when it is old enough, else the
 // highest-numbered one below it that passes the same filter (no prerelease, LTS
 // only). Without a date for the latest version it picks none. With
-// releases.list_url or an sdk-repository, a version is as old as its newest file for req.Arches, which
-// is then every arch the plugin installs on. Every error is an *Error.
+// releases.list_url or an sdk-repository, a version is as old as its newest file
+// for req.Arches, which is then every arch the plugin installs on. Every error is
+// an *Error.
 func (r *Resolver) PickLatest(ctx context.Context, req Request, minAge time.Duration, now time.Time) (Pick, error) {
 	fail := func(err error) (Pick, error) {
 		return Pick{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: err}

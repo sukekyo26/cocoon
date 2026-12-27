@@ -49,6 +49,7 @@ shared_checksum = true
 
 [version.source.latest]
 type = "sdk-repository"
+# LIMIT: goes stale silently if Google moves on to a newer repository2-N.xml; change REPO_XML_URL in install.archive.sh too.
 url = "https://dl.google.com/android/repository/repository2-3.xml"
 field = "cmdline-tools;latest"
 
