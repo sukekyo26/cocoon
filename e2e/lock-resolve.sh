@@ -82,10 +82,11 @@ check_lock() {
 }
 
 # lock_in locks plugin $2 at version $3 in the new directory $1, with
-# [lockfile].min_release_age_days = $4 if given. Version latest is written as
-# the bare id: the config file takes no "<id>=latest".
+# [lockfile].min_release_age_days = $4 if given, which needs no checksum and so
+# no download. Version latest is written as the bare id: the config file takes
+# no "<id>=latest".
 lock_in() {
-  local flag entry="$2=$3"
+  local flag="" entry="$2=$3"
   if [ "$3" = latest ]; then
     entry="$2"
   fi
@@ -94,8 +95,9 @@ lock_in() {
     "$entry" >"$1/cocoon.toml"
   if [ -n "${4:-}" ]; then
     printf '\n[lockfile]\nmin_release_age_days = %s\n' "$4" >>"$1/cocoon.toml"
+  else
+    flag="$(lock_flag "$2")"
   fi
-  flag="$(lock_flag "$2")"
   (cd "$1" && "$cocoon" lock ${flag:+"$flag"})
 }
 

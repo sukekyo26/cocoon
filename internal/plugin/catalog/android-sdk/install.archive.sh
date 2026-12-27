@@ -56,17 +56,6 @@ case "$ARCH" in
   *) CHECKSUM="$CHECKSUM_AMD64" ;;
 esac
 
-# The latest command-line tools hand sdkmanager to bin/android, an x86-64
-# binary, so latest cannot install on arm64. Stop before any download and ask
-# for a pin instead.
-if [ "$ARCH" = arm64 ] && [ -z "$PIN" ]; then
-  echo "ERROR: android-sdk cannot install the latest command-line tools on arm64." >&2
-  echo "       Their sdkmanager runs bin/android, an x86-64 binary that does not run on arm64." >&2
-  echo "       Pin a release whose sdkmanager is Java-only in the enable array:" >&2
-  echo "       \"android-sdk=14742923\" (command-line tools 20.0)." >&2
-  exit 1
-fi
-
 # Resolve the BUILD_NUMBER from the SDK repository XML that sdkmanager itself
 # reads: the stable (channel-0) cmdline-tools;latest package names its linux
 # archive commandlinetools-linux-<BUILD_NUMBER>_latest.zip. This is the
@@ -84,15 +73,17 @@ else
   # matter. awk reads to the end and prints in END: exiting early would SIGPIPE
   # sed, and pipefail would then throw away a number already found and stop
   # with the error below. Preview channels can carry the same path, so only
-  # the channel-0 package counts.
+  # the channel-0 package counts, and only when it is neither a preview nor
+  # obsolete. cocoon lock reads the list by the same rules (sdkVersions).
   BUILD_NUMBER=$(printf '%s' "$REPO_XML" | sed 's/>/>\n/g' | awk '
-    /<remotePackage[^>]*path="cmdline-tools;latest"/ { inpkg = 1; stable = 0; zip = "" }
+    /<remotePackage[^>]*path="cmdline-tools;latest"/ { inpkg = !/obsolete="true"/; stable = 0; preview = 0; zip = "" }
     inpkg && /<channelRef[^>]*ref="channel-0"/ { stable = 1 }
+    inpkg && /<preview>/ { preview = 1 }
     inpkg && zip == "" && match($0, /commandlinetools-linux-[0-9]+_latest\.zip/) {
       zip = substr($0, RSTART, RLENGTH)
     }
     inpkg && /<\/remotePackage>/ {
-      if (stable && zip != "" && found == "") found = zip
+      if (stable && !preview && zip != "" && found == "") found = zip
       inpkg = 0
     }
     END { gsub(/[^0-9]/, "", found); print found }
@@ -163,9 +154,6 @@ PACKAGES=(
 
 sdk_install_failed() {
   echo "ERROR: $1" >&2
-  if [ -n "${2:-}" ]; then
-    echo "       $2" >&2
-  fi
   echo "       api_level=\"${ANDROID_SDK_API_LEVEL}\", build_tools=\"${ANDROID_SDK_BUILD_TOOLS}\"," >&2
   echo "       extra_packages=\"${ANDROID_SDK_EXTRA_PACKAGES:-}\"" >&2
   echo "       Check those values in [plugins.options].android-sdk against the ids" >&2
@@ -173,12 +161,22 @@ sdk_install_failed() {
   exit 1
 }
 
-if ! "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" "${PACKAGES[@]}"; then
-  ARM64_HINT=""
-  if [ "$ARCH" = arm64 ] && [ -e "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android" ]; then
-    ARM64_HINT="This release ships bin/android, an x86-64 binary sdkmanager may run, which does not run on arm64; pin a Java-only release such as \"android-sdk=14742923\"."
-  fi
-  sdk_install_failed "sdkmanager failed to install the requested packages." "$ARM64_HINT"
+status=0
+"${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" "${PACKAGES[@]}" || status=$?
+# From 23.0, sdkmanager hands over to bin/android, which ships for x86-64 only.
+# Where it cannot run, sdkmanager returns the shell's 126 or 127; an emulator may
+# give a higher status. The Java-only releases return 1 for a mistyped id.
+if [ "$ARCH" = arm64 ] && [ "$status" -ge 126 ] &&
+  [ -e "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android" ]; then
+  echo "ERROR: android-sdk: command-line tools ${BUILD_NUMBER} cannot install on arm64." >&2
+  echo "       Their sdkmanager runs bin/android, an x86-64 binary that does not run on arm64." >&2
+  echo "       Pin a release whose sdkmanager is Java-only in the enable array:" >&2
+  echo "       \"android-sdk=14742923\" (command-line tools 20.0)," >&2
+  echo "       then run cocoon gen (after cocoon lock, if the project has a cocoon.lock)." >&2
+  exit 1
+fi
+if [ "$status" -ne 0 ]; then
+  sdk_install_failed "sdkmanager failed to install the requested packages."
 fi
 
 # commandline-tools 24.0+ hands sdkmanager to the Android CLI, which exits 0

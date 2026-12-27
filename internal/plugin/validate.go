@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -140,9 +141,20 @@ func (s *VersionSource) validate(a *config.Accumulator, verify string) {
 			a.AddCode("err_pval_latest_list_asset_paths", nil, "checksum", "asset_paths")
 		}
 	}
+	if s.Latest.Type == LatestSDKRepository && !s.sdkFileHasVersion() {
+		a.AddCode("err_pval_latest_sdk_needs_asset_url", nil, "checksum", "asset_url")
+	}
 	if s.usesArch() && len(s.Arch) == 0 {
 		a.AddCode("err_pval_arch_required", nil, "arch")
 	}
+}
+
+// sdkFileHasVersion reports whether checksum.asset_url tells where the version is
+// in the name of the file, which is the same on every architecture.
+func (s *VersionSource) sdkFileHasVersion() bool {
+	fromAssetURL := s.Checksum.Type == ChecksumSidecar || s.Checksum.Type == ChecksumDownload
+	return fromAssetURL && !hasArch(s.Checksum.AssetURL) &&
+		strings.Count(path.Base(s.Checksum.AssetURL), "${version}") == 1
 }
 
 func (s *VersionSource) validateReleases(a *config.Accumulator) {
@@ -188,10 +200,10 @@ func (l *LatestSpec) validate(a *config.Accumulator) {
 		}
 	case LatestText, LatestTab:
 		validateSourceURL(a, l.URL, "url")
-	case LatestJSONField:
+	case LatestJSONField, LatestSDKRepository:
 		validateSourceURL(a, l.URL, "url")
 		if l.Field == "" {
-			a.AddCode("err_pval_latest_field_required", nil, "field")
+			a.AddCode("err_pval_latest_field_required", []any{l.Type}, "field")
 		}
 	case LatestJSONList:
 		l.validateJSONList(a)
@@ -199,7 +211,9 @@ func (l *LatestSpec) validate(a *config.Accumulator) {
 		a.AddCode("err_pval_latest_type_required", nil, "type")
 	default:
 		a.AddCode("err_pval_latest_type_oneof",
-			[]any{l.Type, LatestGitHubRelease, LatestText, LatestJSONField, LatestTab, LatestJSONList}, "type")
+			[]any{
+				l.Type, LatestGitHubRelease, LatestText, LatestJSONField, LatestTab, LatestJSONList, LatestSDKRepository,
+			}, "type")
 	}
 }
 
