@@ -98,12 +98,18 @@ type mockRelease struct {
 	failCode int  // status each endpoint answers its first failures requests with.
 	failures int  // how many requests to each endpoint fail; 0 → none.
 	stall    bool // every endpoint takes the request and never answers.
+	cut      bool // every endpoint closes the connection short of its body.
 }
 
 // answered reports whether m's failure settings took the hit-th request.
 func (m *mockRelease) answered(w http.ResponseWriter, r *http.Request, hit int32) bool {
 	if m.stall {
 		<-r.Context().Done()
+		return true
+	}
+	if m.cut {
+		w.Header().Set("Content-Length", "1000")
+		writeMock(w, []byte("half"))
 		return true
 	}
 	if int(hit) > m.failures {
@@ -119,6 +125,7 @@ type mockServer struct {
 	apiHits  *int32
 	dlHits   *int32
 	sumsHits *int32
+	dlAuths  *int32 // binary and SHA256SUMS requests that carried an Authorization header
 
 	authMu      *sync.Mutex
 	lastAPIAuth *string // captured Authorization header from the API endpoint
@@ -154,7 +161,12 @@ func newMockServer(t *testing.T, m mockRelease) *mockServer {
 		m.sumsRaw = fmt.Sprintf("%s  %s\n", hex.EncodeToString(sum[:]), m.asset)
 	}
 
-	var apiHits, dlHits, sumsHits int32
+	var apiHits, dlHits, sumsHits, dlAuths int32
+	countAuth := func(r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			atomic.AddInt32(&dlAuths, 1)
+		}
+	}
 	var lastAPIAuth string
 	var authMu sync.Mutex
 	mux := http.NewServeMux()
@@ -172,6 +184,7 @@ func newMockServer(t *testing.T, m mockRelease) *mockServer {
 		})
 	mux.HandleFunc(fmt.Sprintf("/%s/releases/download/%s/%s", mockRepo, m.tag, m.asset),
 		func(w http.ResponseWriter, r *http.Request) {
+			countAuth(r)
 			if m.answered(w, r, atomic.AddInt32(&dlHits, 1)) {
 				return
 			}
@@ -179,6 +192,7 @@ func newMockServer(t *testing.T, m mockRelease) *mockServer {
 		})
 	mux.HandleFunc(fmt.Sprintf("/%s/releases/download/%s/SHA256SUMS", mockRepo, m.tag),
 		func(w http.ResponseWriter, r *http.Request) {
+			countAuth(r)
 			if m.answered(w, r, atomic.AddInt32(&sumsHits, 1)) {
 				return
 			}
@@ -193,6 +207,7 @@ func newMockServer(t *testing.T, m mockRelease) *mockServer {
 		apiHits:     &apiHits,
 		dlHits:      &dlHits,
 		sumsHits:    &sumsHits,
+		dlAuths:     &dlAuths,
 		authMu:      &authMu,
 		lastAPIAuth: &lastAPIAuth,
 	}
@@ -247,6 +262,7 @@ func mergedEnv(overrides map[string]string) []string {
 			merged[k] = v
 		}
 	}
+	merged["no_proxy"] = "127.0.0.1" // the mock's; curl reads this name before NO_PROXY
 	for k, v := range overrides {
 		merged[k] = v
 	}

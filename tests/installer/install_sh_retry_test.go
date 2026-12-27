@@ -85,6 +85,10 @@ func TestInstallSh_Fetch(t *testing.T) {
 			says: []string{"download failed: "}, saysNots: []string{"trying again", "COCOON_INSTALL_TIMEOUT"},
 		},
 		{
+			name: "cut short", release: mockRelease{cut: true}, version: pinned, dl: 1,
+			says: []string{"curl: (18)", "download failed: "}, saysNots: []string{"trying again"},
+		},
+		{
 			name: "403 from the API", release: mockRelease{failCode: http.StatusForbidden, failures: 99}, api: 1,
 			says: []string{"rate limit", "set COCOON_VERSION"}, saysNots: []string{"trying again"},
 		},
@@ -124,6 +128,9 @@ func TestInstallSh_Fetch(t *testing.T) {
 			}
 			if tt.api > 0 && srv.LastAPIAuth() != "Bearer "+mockToken {
 				t.Errorf("the last API request carried Authorization %q", srv.LastAPIAuth())
+			}
+			if n := atomic.LoadInt32(srv.dlAuths); n != 0 {
+				t.Errorf("%d downloads carried the API token", n)
 			}
 			for _, s := range tt.says {
 				if !strings.Contains(stderr, s) {
@@ -184,8 +191,10 @@ func TestInstallSh_Signal(t *testing.T) {
 			if err := syscall.Kill(-cmd.Process.Pid, sig); err != nil {
 				t.Error(err)
 			}
-			if err := cmd.Wait(); err == nil {
-				t.Error("install.sh succeeded although it was stopped")
+			// Ended by the signal itself, so that what runs install.sh (a loop) sees it.
+			_ = cmd.Wait() //nolint:errcheck // the state below says how it ended
+			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !ws.Signaled() || ws.Signal() != sig {
+				t.Errorf("install.sh ended with %v, want %v", cmd.ProcessState, sig)
 			}
 			assertEmptyDir(t, tmp)
 		})

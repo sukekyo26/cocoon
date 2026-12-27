@@ -120,6 +120,9 @@ esac
 
 tmp=$(mktemp -d)
 # dash does not run the EXIT trap when a signal ends it.
+# LIMIT: a signal sent to the shell alone (kill, timeout) waits for the curl running, up to COCOON_INSTALL_TIMEOUT
+# seconds, or to the end of a slow download; Ctrl+C reaches curl too. Run curl in the background and wait for it if
+# that wait comes to matter.
 trap 'rm -rf "$tmp"' EXIT
 trap 'rm -rf "$tmp"; trap - INT; kill -INT $$' INT
 trap 'rm -rf "$tmp"; trap - TERM; kill -TERM $$' TERM

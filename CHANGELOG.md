@@ -13,7 +13,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ### Fixed
 
-- Fix `install.sh` failing at the first passing error from GitHub, such as a 503. It now tries the
+- Fix `install.sh` failing at the first temporary error from GitHub, such as a 503. It now tries the
   download again up to three times, after 1, 2 and 4 seconds. A 404 still fails at once.
 - Fix `install.sh` waiting forever for a server or a proxy that goes silent. It now gives up after
   `COCOON_INSTALL_TIMEOUT` seconds and says what to check.
