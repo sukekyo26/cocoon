@@ -6,6 +6,8 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.21.4] - 2026-12-27
+
 ### 追加
 
 - `[container]` に `shared_image` を追加した。チームがレジストリで共有するイメージの名前を
@@ -2190,7 +2192,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...HEAD
+[0.21.4]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...v0.21.4
 [0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/sukekyo26/cocoon/compare/v0.21.0...v0.21.1
