@@ -79,7 +79,7 @@ cocoon plugin scaffold my-tool \
 - `[apt].packages` — 必要な OS パッケージ
 - `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
 - `[install].path` — `PATH` に足すディレクトリ。絶対パスと `${USERNAME}` だけ（`$GOPATH/bin` ではなく `/home/${USERNAME}/go/bin`）。並びは cocoon が決める
-- `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup
+- `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup。`curl` の止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で全部の `RUN` に渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は `.curlrc` を読まなくなるので使わない（contract test が落とす）
 - 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install].path` に書く）
 
 ## `[version.source]` — `cocoon lock` 対応の宣言

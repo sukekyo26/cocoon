@@ -34,6 +34,14 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `COCOON_INSTALL_TIMEOUT` seconds and says what to check.
 - Fix `install.sh` leaving its temporary directory behind when Ctrl+C or SIGTERM stops it where
   `sh` is dash (Debian, Ubuntu).
+- Fix an image build waiting forever when a plugin's download stops midway. `curl` now gives up after
+  30 seconds without a connection or 60 seconds without a byte, in your own plugins and in the
+  installers a plugin runs too; with its retries, a built-in plugin's download fails after about
+  four and a half minutes. If you put a `.curlrc` in the container user's home, that file is used
+  instead, without these limits. After upgrading, run `cocoon gen`; the next build installs every
+  plugin again once.
+- Fix the build going on with a broken key when the download of an `[[apt.sources]]` key fails. The
+  build now stops there, and a download that stops midway is given up on in the same way.
 
 ## [0.21.4] - 2026-12-27
 

@@ -65,6 +65,8 @@ applyTo: "internal/plugin/catalog/**"
 
 - 先頭に `set -euo pipefail`。
 - curl は `--proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors`。
+  止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で
+  渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は使わない。
 - ARCH は `dpkg --print-architecture`（amd64/arm64）→ 上流命名（x86_64/aarch64 等）に写像。
 - `/tmp` の中間物は最後に `rm`。`install -o root -g root -m 0755` 等で明示権限。
 - install スクリプトは `.devcontainer/plugins/<id>/` に書き出され、bind mount で走る。

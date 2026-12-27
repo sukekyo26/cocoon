@@ -53,6 +53,7 @@ var installRunEnvKeys = map[string]struct{}{
 	"RC_SYNTAX":      {},
 	"LOGIN_SHELL":    {},
 	"TAR_OPTIONS":    {},
+	"CURL_HOME":      {},
 	"PATH":           {},
 }
 
