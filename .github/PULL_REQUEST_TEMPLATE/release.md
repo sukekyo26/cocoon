@@ -11,7 +11,7 @@ Normal feature / fix PRs use the default `.github/pull_request_template.md` inst
 ## Release
 
 `vA.B.C` → `vX.Y.Z`
-<!-- semver bump: major / minor / patch — and why (Added → minor; Fixed/Changed/Removed only → patch). -->
+<!-- Normally a patch bump, even with Added or BREAKING entries. Minor / major only when the user decides. -->
 
 ## Released changes
 <!-- Mirror, verbatim, the `## [X.Y.Z]` section just added to CHANGELOG.md / docs/CHANGELOG.ja.md.
@@ -32,7 +32,7 @@ Normal feature / fix PRs use the default `.github/pull_request_template.md` inst
 -
 
 ## Breaking changes
-<!-- pre-1.0 minor bumps may still break. List each BREAKING entry and its migration path
+<!-- List each BREAKING entry and its migration path
      (config key / flag / API surface + the rewrite users follow), or write "None". -->
 None
 
