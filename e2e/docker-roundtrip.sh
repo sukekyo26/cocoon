@@ -995,10 +995,11 @@ fi
 # Image-sync without a uid remap (a host uid of 1000, which the runner's uid
 # is not): a new volume holds the image's files as Docker copied them, with
 # the dir the root step made. After a stale stamp, the next start must copy
-# the snapshot over them without a warning.
+# the snapshot over them without a warning. COCOON_SUDO is off because plain
+# docker run mounts no password file, which would warn in password mode.
 noremap_vol="cocoon-e2e-noremap-$$"
 trap 'dc down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
-noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 "$image_name")
+noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 -e COCOON_SUDO= "$image_name")
 "${noremap_run[@]}" sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp'
 noremap_rc=0
 noremap_out="$("${noremap_run[@]}" sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && echo stamp-match' 2>&1)" || noremap_rc=$?
