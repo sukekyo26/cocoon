@@ -9,5 +9,5 @@ Usage:
   cocoon plugin list [flags]
 
 Flags:
-  -h, --help            help for list
-      --source string   only show this layer (embedded, user, project)
+  -h, --help[=true|false]   help for list
+      --source string       only show this layer (embedded, user, project)

@@ -14,6 +14,6 @@ cocoon-<os>-<arch> アセットを SHA-256 検証付きでダウンロードし�
   cocoon self-update [flags]
 
 フラグ:
-      --check-only   最新なら exit 0、新しいリリースがあれば exit 3。ダウンロードはしない
-      --force        ローカルが最新でも再インストール
-  -h, --help         self-update のヘルプを表示
+      --check-only[=true|false]   最新なら exit 0、新しいリリースがあれば exit 3。ダウンロードはしない
+      --force[=true|false]        ローカルが最新でも再インストール
+  -h, --help[=true|false]         self-update のヘルプを表示

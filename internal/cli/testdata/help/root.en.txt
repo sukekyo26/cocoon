@@ -19,7 +19,7 @@ Available Commands:
   version     Print the cocoon binary version
 
 Flags:
-  -h, --help      help for cocoon
-  -v, --version   version for cocoon
+  -h, --help[=true|false]      help for cocoon
+  -v, --version[=true|false]   version for cocoon
 
 Use "cocoon [command] --help" for more information about a command.

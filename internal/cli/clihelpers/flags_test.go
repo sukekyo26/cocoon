@@ -3,7 +3,6 @@ package clihelpers_test
 import (
 	"errors"
 	"io"
-	"strconv"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -34,16 +33,20 @@ func TestFlagErrorNamesBadValueOfOtherTypes(t *testing.T) {
 	fs := pflag.NewFlagSet("x", pflag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Int("n", 0, "")
-	err := clihelpers.FlagError(&cobra.Command{Use: "x"}, fs.Parse([]string{"--n=v"}))
-	var numErr *strconv.NumError
-	if !errors.Is(err, clihelpers.ErrUsage) || !errors.As(err, &numErr) {
-		t.Fatalf("err = %v, want ErrUsage wrapping the *strconv.NumError", err)
+	parseErr := fs.Parse([]string{"--n=v"})
+	var invalid *pflag.InvalidValueError
+	if !errors.As(parseErr, &invalid) {
+		t.Fatalf("parse err = %v, want a *pflag.InvalidValueError", parseErr)
+	}
+	err := clihelpers.FlagError(&cobra.Command{Use: "x"}, parseErr)
+	if !errors.Is(err, clihelpers.ErrUsage) || !errors.Is(err, invalid.Unwrap()) {
+		t.Fatalf("err = %v, want ErrUsage wrapping the flag's own error", err)
 	}
 	var loc i18n.Localizer
 	if !errors.As(err, &loc) {
 		t.Fatalf("err = %v, want an i18n.Localizer", err)
 	}
-	cause := `strconv.ParseInt: parsing "v": invalid syntax`
+	cause := "must be an integer"
 	for _, tc := range []struct {
 		lang i18n.Lang
 		want string

@@ -8,4 +8,4 @@ source レイヤーを表示します。
   cocoon plugin show <id> [flags]
 
 フラグ:
-  -h, --help   show のヘルプを表示
+  -h, --help[=true|false]   show のヘルプを表示

@@ -23,5 +23,5 @@ bash 向けの補完スクリプトを生成します。
   cocoon completion bash
 
 フラグ:
-  -h, --help              bash のヘルプを表示
-      --no-descriptions   補完候補の説明を出さない
+  -h, --help[=true|false]              bash のヘルプを表示
+      --no-descriptions[=true|false]   補完候補の説明を出さない

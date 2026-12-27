@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Change `--help` to show the values an on/off flag takes: `--force[=true|false]`, where it
+  used to show `--force` alone. What the flags accept is the same as before.
+
 ## [0.21.3] - 2026-12-22
 
 ### Changed

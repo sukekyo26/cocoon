@@ -5,4 +5,4 @@
   cocoon help [command] [flags]
 
 フラグ:
-  -h, --help   help のヘルプを表示
+  -h, --help[=true|false]   help のヘルプを表示
