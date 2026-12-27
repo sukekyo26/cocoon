@@ -6,6 +6,20 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Added
+
+- Add `COCOON_INSTALL_TIMEOUT` to `install.sh`: how many seconds each request waits for an answer
+  while nothing comes (default `120`).
+
+### Fixed
+
+- Fix `install.sh` failing at the first temporary error from GitHub, such as a 503. It now tries the
+  download again up to three times, after 1, 2 and 4 seconds. A 404 still fails at once.
+- Fix `install.sh` waiting forever for a server or a proxy that goes silent. It now gives up after
+  `COCOON_INSTALL_TIMEOUT` seconds and says what to check.
+- Fix `install.sh` leaving its temporary directory behind when Ctrl+C or SIGTERM stops it where
+  `sh` is dash (Debian, Ubuntu).
+
 ## [0.21.4] - 2026-12-27
 
 ### Added

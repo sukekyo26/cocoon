@@ -495,6 +495,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | `COCOON_LANG` | Highest-priority locale override for cocoon prompts and inline TOML comments. |
 | `LC_ALL` / `LC_MESSAGES` / `LANG` | Fallback locale chain. Any value starting with `ja` selects Japanese. |
 | `COCOON_INSTALL_DIR` | `install.sh`: target directory (default: `$HOME/.local/bin`). |
+| `COCOON_INSTALL_TIMEOUT` | `install.sh`: how many seconds each request waits for an answer while nothing comes (default: `120`; a whole number from `1` to `99999`). |
 
 ---
 
