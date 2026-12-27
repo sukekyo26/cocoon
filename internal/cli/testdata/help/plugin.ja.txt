@@ -26,6 +26,6 @@ tarball）を持っている場合、internal/plugin/catalog/<id>/ から
   show        単一プラグインの解決済みマニフェストを表示
 
 フラグ:
-  -h, --help   plugin のヘルプを表示
+  -h, --help[=true|false]   plugin のヘルプを表示
 
 各サブコマンドの詳細は "cocoon plugin [command] --help" で確認できます。

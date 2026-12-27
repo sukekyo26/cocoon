@@ -26,6 +26,6 @@ Available Commands:
   show        Print the resolved manifest for a single plugin
 
 Flags:
-  -h, --help   help for plugin
+  -h, --help[=true|false]   help for plugin
 
 Use "cocoon plugin [command] --help" for more information about a command.

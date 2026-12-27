@@ -13,6 +13,6 @@ Available Commands:
   zsh         Generate the autocompletion script for zsh
 
 Flags:
-  -h, --help   help for completion
+  -h, --help[=true|false]   help for completion
 
 Use "cocoon completion [command] --help" for more information about a command.

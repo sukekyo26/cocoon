@@ -10,5 +10,5 @@ cocoon plugin list — 利用可能なプラグインを一覧表示
   cocoon plugin list [flags]
 
 フラグ:
-  -h, --help            list のヘルプを表示
-      --source string   指定したレイヤーのみ表示 (embedded / user / project)
+  -h, --help[=true|false]   list のヘルプを表示
+      --source string       指定したレイヤーのみ表示 (embedded / user / project)
