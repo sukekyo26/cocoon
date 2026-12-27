@@ -87,8 +87,9 @@ Each artifact is rendered into memory first, then written atomically through `in
 ├── Dockerfile               # Container build; mounts the scripts in plugins/
 ├── plugins/<id>/*.sh        # Install scripts of the enabled plugins; not with plugin_scripts = "inline"
 ├── docker-compose.yml       # Compose file for the dev container + sidecars
+├── docker-compose.build.yml # Only with [container] shared_image; the build section, laid over docker-compose.yml to build
 ├── docker-entrypoint.sh     # Remaps the user to the host UID/GID, then refreshes ~/.local and opted-in plugin volumes from the image
-├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME; SUDO_MODE in password mode (host-independent)
+├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME; SUDO_MODE in password mode, SHARED_IMAGE with shared_image (host-independent)
 ├── .gitignore               # Only in [container.sudo] password mode; ignores .env.local
 └── devcontainer.json        # Only when [workspace] devcontainer = true
 ```

@@ -54,7 +54,13 @@ type Options struct {
 // mount places or overlaps again, so a ctx that skipped it can emit two mounts
 // at one path. The volume errors of planVolumes, which CheckMounts stops on
 // first, it returns too, so no compose with two volumes of one key is written.
+// With [container].shared_image the service names ctx.SharedImageRef and its
+// build section goes to GenerateBuild instead.
 func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
+	image, err := ctx.SharedImage()
+	if err != nil {
+		return "", fmt.Errorf("compose: %w", err)
+	}
 	enabled := ctx.EnabledPlugins()
 	pluginVols := plugin.GetVolumes(enabled, opts.Plugins)
 
@@ -70,7 +76,11 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 	}
 
 	mounts := buildVolumeMounts(ctx, plan.plugin, plan.custom, ctx.HomeFileMounts())
-	service := buildService(ctx, mounts)
+	source := yamlx.Pair{Key: "build", Value: buildSection(ctx)}
+	if image != "" {
+		source = yamlx.Pair{Key: "image", Value: yamlx.Quoted(image)}
+	}
+	service := buildService(ctx, source, mounts)
 
 	servicesContent := []yamlx.Pair{{Key: ctx.ServiceName(), Value: service}}
 	for _, sc := range ctx.SidecarNames() {
@@ -270,7 +280,16 @@ func buildVolumeMounts(
 	return mounts
 }
 
-func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Node {
+// BuildArgs returns the Dockerfile build arguments as KEY=value.
+func BuildArgs(ctx *generate.WorkspaceContext) []string {
+	return []string{
+		"IMAGE=" + ctx.WS.Container.Image,
+		"IMAGE_VERSION=" + ctx.WS.Container.ImageVersion,
+		"USERNAME=" + ctx.Username(),
+	}
+}
+
+func buildSection(ctx *generate.WorkspaceContext) *yaml.Node {
 	// The compose file lives at .devcontainer/docker-compose.yml;
 	// `context: ..` makes the project root the build context so the
 	// Dockerfile's `COPY .devcontainer/docker-entrypoint.sh ...`
@@ -290,17 +309,17 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 			}),
 		})
 	}
-	buildPairs = append(buildPairs, yamlx.Pair{Key: "args", Value: yamlx.Seq(
-		yamlx.Quoted("IMAGE="+ctx.WS.Container.Image),
-		yamlx.Quoted("IMAGE_VERSION="+ctx.WS.Container.ImageVersion),
-		yamlx.Quoted("USERNAME="+ctx.Username()),
-	)})
+	return yamlx.Map(append(buildPairs, yamlx.Pair{Key: "args", Value: stringSeq(BuildArgs(ctx))})...)
+}
 
+// buildService renders the dev container's service. source is where its image
+// comes from: the build section, or the shared image.
+func buildService(ctx *generate.WorkspaceContext, source yamlx.Pair, mounts []*yaml.Node) *yaml.Node {
 	pairs := []yamlx.Pair{
 		// Literal, not ${CONTAINER_SERVICE_NAME}: that variable is exported in
 		// every cocoon container and would win over .env when nested (#264).
 		{Key: "container_name", Value: yamlx.Quoted(ctx.ServiceName())},
-		{Key: "build", Value: yamlx.Map(buildPairs...)},
+		source,
 		{Key: "environment", Value: stringSeq(ctx.BuildEnvironment())},
 		{Key: "volumes", Value: yamlx.Seq(mounts...)},
 		// The entrypoint saves the environment, [env] secrets included, for

@@ -104,6 +104,7 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | Linux user created inside the container. The name of the base image's uid 1000 account (`ubuntu` on ubuntu:24.04, `node` on the node images) works too: that account is replaced. A name the image uses for another id (`root`, `daemon`, `users`) stops the build. |
 | `image` | string | `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
 | `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
+| `shared_image` | string | image name in lowercase, with no tag or digest | Image the team shares in a registry, such as `ghcr.io/<owner>/<name>`. The container starts from it instead of being built on each machine; see [below](#sharing-one-image-in-a-team). Unset: every machine builds its own. |
 | `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. To start another cocoon project from inside, see [below](#starting-another-project-from-inside-the-container). Default `false`. |
 | `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`), numeric GID or `device:<path>` | Supplementary groups the container user joins. Names and GIDs go to Compose `group_add:`. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. `device:<path>` joins the group of a device that `devices` maps, looked up at start-up; see [below](#joining-a-devices-group). |
 | `devices` | `[]string` | `HOST:CONTAINER[:rwm]`; both paths absolute | Host devices mapped into the container (Compose `devices:`), e.g. `/dev/dri` for GPU rendering. CDI device syntax is not supported. |
@@ -357,6 +358,62 @@ drop = ["AUDIT_WRITE"]
 > `docker exec` ends with the plugins' directories, some of which the user can
 > write (see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)).
 > `su -`, `sudo -i` and `sudo` leave them out; `bash -l` keeps them on Ubuntu.
+
+### Sharing one image in a team
+
+With `shared_image`, CI builds the image once and everyone starts the container from it, in VS Code and with `manage.sh up`, without building it on their own machine.
+
+```toml
+[container]
+service_name = "app"
+username = "dev"
+image = "debian"
+image_version = "13"
+shared_image = "ghcr.io/<owner>/<name>" # no tag: cocoon gen adds it
+```
+
+**The tag.** `cocoon gen` computes it from what the image is built from: the Dockerfile, the entrypoint, the plugins' install scripts, the build arguments, and the files of [`[[container.skel]]`](#containerskel) with their execute permission. A setting that changes one of them gives a new tag, so an old image never passes for a new config's. `[ports]`, `[env]`, `[container.resources]` and `[devcontainer]` do not change it; a mount or a volume below the home does, as the image holds its directory. The whole name goes into `docker-compose.yml` and, as `SHARED_IMAGE`, into `.env`. Commit `.devcontainer/` so that everyone, CI included, has the same tag. If you do run `cocoon gen` on several machines, use the same cocoon version, as another one may give another tag. The name of the project directory does not change the tag, but it is in `.env` as `COMPOSE_PROJECT_NAME`, so `cocoon gen --check` fails in a directory with another name.
+
+**Getting the image.** `manage.sh prepare` runs before the container starts: VS Code runs it through the generated `initializeCommand`, and `manage.sh up` runs it first.
+
+| The image | What happens |
+|---|---|
+| is on this machine | The container starts. Nothing is downloaded, so it works offline. |
+| is in the registry | It is pulled. |
+| is not in the registry yet (this tag) | It is built on this machine. This is what happens right after you change the config. It stays on this machine; cocoon never pushes. |
+| is refused by the registry | It stops and names the `docker login` to run. ghcr.io also answers this way when the package does not exist at all. |
+| cannot be reached, or fails in another way | It stops and shows Docker's error. |
+| is not made for this machine's CPU | It stops. Build it with `./.devcontainer/manage.sh build`, then start again. |
+
+It also stops when a container from before is there, since that one would keep the old image. If you set your own `initializeCommand` under [`[devcontainer]`](#devcontainer), it replaces the generated one: add `./.devcontainer/manage.sh prepare` to it. Without it, Dev Containers still pulls the image, but does not build one that the registry does not have.
+
+**After the config changed.** When you take in a change that gave a new tag, run "Rebuild Container" in VS Code: opening alone gets the new image but keeps the container made from the old one. `manage.sh up` recreates the container by itself.
+
+**First use.** Each person logs in once. For ghcr.io, make a personal access token (classic) with the `read:packages` scope and give it as the password to `docker login ghcr.io -u <your GitHub name>`.
+
+**Building and pushing in CI.** The build section is in a file of its own, `docker-compose.build.yml`, because Dev Containers builds whenever the compose file has one. Lay both files together to build:
+
+```bash
+cocoon gen --check # a forgotten gen would leave the old tag
+cd .devcontainer
+image="$(sed -n 's/^SHARED_IMAGE=//p' .env)"
+docker buildx create --use --driver docker-container
+docker buildx bake --allow=fs.read=.. \
+  -f docker-compose.yml -f docker-compose.build.yml --push <service_name>
+```
+
+Skip the build when `docker buildx imagetools inspect "$image"` finds the tag. Push from pull requests too: then the image is there by the time the change is merged. The image needs no secret: with [`[container.sudo]`](#containersudo) `mode = "password"`, the password is set when the container starts.
+
+**Building here.** `manage.sh build` and `rebuild` build on this machine under the shared tag, and the container then runs that image. To go back to the shared one, run `./.devcontainer/manage.sh clean image` and start the container again. `clean image` and `clean` remove the image of the current tag, not those of earlier tags, and stop with Docker's error when another container uses it, such as that of a second checkout.
+
+**Limits.**
+
+- A file that a [`[dockerfile]`](#dockerfile) fragment copies by itself, and `.dockerignore`, are not in the tag: after changing one, change the fragment too (a comment is enough).
+- In a directory that is a [`[[container.skel]]`](#containerskel) `source`, every file counts for the tag, also one git does not track, such as `.DS_Store`. A tag made with such a file differs from the one CI computes, and `cocoon gen --check` fails there: delete the file and run `cocoon gen` again. For the same reason, do not put `.devcontainer` in a `source`: it holds the last tag, so each `cocoon gen` would make a new one.
+- While the tag stays the same, the image keeps what it was built with: the distribution's packages, and plugins with neither a pinned version nor a `cocoon.lock` entry.
+- `shared_image` cannot be combined with [`[certificates]`](#certificates) `enable = true`, which builds each host's own CA files into the image.
+
+Removing `shared_image` goes back to building on each machine; `cocoon gen` then deletes the `docker-compose.build.yml` it wrote.
 
 ### `[container.sudo]`
 

@@ -90,8 +90,9 @@ func buildConfig(ctx *generate.WorkspaceContext) *orderedMap {
 
 // initializeCommand mkdirs the certs build context (so BuildKit can resolve
 // additional_contexts) and touches each [home_files] entry with mode 0o600
-// (docker compose up stops on a missing one). With password sudo it then runs
-// `manage.sh prepare`, which stops when the password line is missing. ${HOME:?…} paths are
+// (docker compose up stops on a missing one). With password sudo or a shared
+// image it then runs `manage.sh prepare`, which stops when the password line is
+// missing and gets the image. ${HOME:?…} paths are
 // double-quoted to survive host $HOME containing spaces; `dirname --`
 // defends against a home directory starting with `-`. Returns "" when
 // none of these is configured.
@@ -109,7 +110,7 @@ func initializeCommand(ctx *generate.WorkspaceContext) string {
 		// a world-readable dir.
 		cmds = append(cmds, `(umask 077 && mkdir -p "$(dirname -- `+p+`)" && touch `+p+`)`)
 	}
-	if ctx.PasswordSudoEnabled() {
+	if ctx.PasswordSudoEnabled() || ctx.SharedImageEnabled() {
 		cmds = append(cmds, "./.devcontainer/manage.sh prepare")
 	}
 	return strings.Join(cmds, " && ")

@@ -87,8 +87,9 @@ sequenceDiagram
 ├── Dockerfile               # コンテナビルド定義。plugins/ のスクリプトをマウントする
 ├── plugins/<id>/*.sh        # 有効なプラグインの install スクリプト。plugin_scripts = "inline" では無い
 ├── docker-compose.yml       # dev コンテナ + サイドカー用の compose ファイル
+├── docker-compose.build.yml # [container] shared_image があるときのみ。ビルドの設定。ビルドのとき docker-compose.yml に重ねる
 ├── docker-entrypoint.sh     # ユーザーをホスト UID/GID へ再マッピングし、~/.local と指定されたプラグインのボリュームをイメージから更新
-├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME。password モードでは SUDO_MODE も (ホスト非依存)
+├── .env                     # COMPOSE_PROJECT_NAME, CONTAINER_SERVICE_NAME, USERNAME。password モードでは SUDO_MODE、shared_image があれば SHARED_IMAGE も (ホスト非依存)
 ├── .gitignore               # [container.sudo] password モードのときのみ。.env.local を無視
 └── devcontainer.json        # [workspace] devcontainer = true のときのみ
 ```

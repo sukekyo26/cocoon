@@ -68,6 +68,7 @@ func LoadContext(
 		BuildContextDir: config.ProjectRoot(wsPath),
 		Plugins:         plugins,
 		Lock:            nil,
+		SharedImageRef:  "",
 		Warnings:        sink,
 	}
 	if verr := compose.CheckMounts(ctx); verr != nil {
@@ -97,10 +98,28 @@ func LoadWorkspaceContext(wsPath string) (*generate.WorkspaceContext, error) {
 }
 
 // BuildArtifacts produces the in-memory list of generated files
-// (the plugin install scripts, docker-compose.yml, Dockerfile,
-// devcontainer.json when enabled, docker-entrypoint.sh, manage.sh, .env) for
-// the given loaded WorkspaceContext.
+// (the plugin install scripts, docker-compose.yml, docker-compose.build.yml
+// with a shared image, Dockerfile, devcontainer.json when enabled,
+// docker-entrypoint.sh, manage.sh, .env) for the given loaded WorkspaceContext,
+// whose SharedImageRef it sets.
 func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
+	// The Dockerfile first: the tag of a shared image, which the compose file
+	// names, is made from it. Its warnings still come after the compose ones.
+	dockerWarnings := warn.New()
+	dockerBody, scripts, err := dockerfile.Generate(ctx, dockerfile.Options{
+		WorkspaceRoot: ctx.ProjectDir,
+		RepoDir:       "",
+		Plugins:       ctx.Plugins,
+		Warnings:      dockerWarnings,
+	})
+	if err != nil {
+		return nil, clihelpers.FailureWrap(err, "")
+	}
+	ctx.SharedImageRef, err = compose.SharedImageRef(ctx, imageFiles(dockerBody, scripts))
+	if err != nil {
+		return nil, clihelpers.FailureWrap(err, "")
+	}
+
 	body, err := compose.Generate(ctx, compose.Options{Plugins: ctx.Plugins, Warnings: ctx.Warnings})
 	if err != nil {
 		// Each generator already prefixes its error with the artifact name
@@ -109,24 +128,24 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 		// (defensive-coding §3).
 		return nil, clihelpers.FailureWrap(err, "")
 	}
+	ctx.Warnings.Append(dockerWarnings)
 	composeArt := Artifact{Rel: ".devcontainer/docker-compose.yml", Body: body, Mode: 0}
 
-	body, scripts, err := dockerfile.Generate(ctx, dockerfile.Options{
-		WorkspaceRoot: ctx.ProjectDir,
-		RepoDir:       "",
-		Plugins:       ctx.Plugins,
-		Warnings:      ctx.Warnings,
-	})
-	if err != nil {
-		return nil, clihelpers.FailureWrap(err, "")
-	}
-	arts := make([]Artifact, 0, len(scripts)+6)
+	arts := make([]Artifact, 0, len(scripts)+7)
 	// First, so that a gen that stops midway leaves no Dockerfile naming a
 	// script that is not there.
 	for _, s := range scripts {
 		arts = append(arts, Artifact{Rel: generate.PluginScriptsDir + "/" + s.Path, Body: s.Body, Mode: 0})
 	}
-	arts = append(arts, composeArt, Artifact{Rel: ".devcontainer/Dockerfile", Body: body, Mode: 0})
+	arts = append(arts, composeArt)
+	if ctx.SharedImageEnabled() {
+		body, err = compose.GenerateBuild(ctx)
+		if err != nil {
+			return nil, clihelpers.FailureWrap(err, "")
+		}
+		arts = append(arts, Artifact{Rel: buildComposeRel, Body: body, Mode: 0})
+	}
+	arts = append(arts, Artifact{Rel: ".devcontainer/Dockerfile", Body: dockerBody, Mode: 0})
 
 	if ctx.WS.Workspace.DevContainerOrDefault() {
 		body, err = devcontainerjson.Generate(ctx)
@@ -163,6 +182,22 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 	return arts, nil
 }
 
+// buildComposeRel is written only with [container].shared_image, and deleted
+// when that is gone.
+const buildComposeRel = ".devcontainer/docker-compose.build.yml"
+
+// imageFiles returns the generated files the image is built from.
+func imageFiles(dockerBody string, scripts []dockerfile.Script) []compose.BuildInput {
+	files := make([]compose.BuildInput, 0, 2+len(scripts))
+	files = append(files,
+		compose.BuildInput{Name: "Dockerfile", Body: dockerBody},
+		compose.BuildInput{Name: "docker-entrypoint.sh", Body: dockerfile.EntrypointScript()})
+	for _, s := range scripts {
+		files = append(files, compose.BuildInput{Name: s.Path, Body: s.Body})
+	}
+	return files
+}
+
 // DiffKind is how a file under outDir differs from what WriteArtifacts would
 // leave there.
 type DiffKind int
@@ -178,7 +213,8 @@ const (
 	// DiffNotRegular is a symlink or other non-regular file, not a directory,
 	// where a file is written.
 	DiffNotRegular
-	// DiffStale is a plugin script cocoon wrote that WriteArtifacts deletes.
+	// DiffStale is a plugin script or a docker-compose.build.yml cocoon wrote
+	// that WriteArtifacts deletes.
 	DiffStale
 )
 
@@ -189,7 +225,7 @@ type Difference struct {
 }
 
 // CheckArtifacts compares arts with what is under outDir and returns what
-// WriteArtifacts would change, in the order it writes, then the scripts it
+// WriteArtifacts would change, in the order it writes, then the files it
 // deletes. It writes nothing and follows no symlink at an artifact's path. It
 // fails with CheckTargets' error where a path is not of the shape
 // WriteArtifacts needs, but does not ask whether your user may write there.
@@ -209,7 +245,7 @@ func CheckArtifacts(arts []Artifact, outDir string, others ...string) ([]Differe
 			diffs = append(diffs, Difference{Path: target, Kind: kind})
 		}
 	}
-	stale, err := staleScripts(arts, outDir)
+	stale, err := staleFiles(arts, outDir)
 	if err != nil {
 		return nil, err
 	}
@@ -253,8 +289,8 @@ func artifactMode(a Artifact) fs.FileMode {
 }
 
 // WriteArtifacts atomically lays the artifact set down under outDir, then
-// deletes the plugin scripts cocoon wrote before that are not in arts, and
-// returns their paths. Each artifact uses its own Mode (defaulting to 0o644
+// deletes the plugin scripts and the docker-compose.build.yml cocoon wrote
+// before that are not in arts, and returns their paths. Each artifact uses its own Mode (defaulting to 0o644
 // when unset). others are the paths, relative to outDir, of the other files
 // the caller writes there after arts; they are checked as arts are, and not
 // written. It writes nothing when CheckTargets fails.
@@ -271,7 +307,7 @@ func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed [
 			return nil, clihelpers.TargetErr(wErr, fsx.RoleGenerated, GenCommand)
 		}
 	}
-	return removeStaleScripts(arts, outDir)
+	return removeStale(arts, outDir)
 }
 
 // GenCommand is the command named in the errors of CheckTargets.
@@ -284,7 +320,7 @@ const GenCommand = "cocoon gen"
 // go first: they always include one in .devcontainer, which then fails before
 // checkScriptDirs would lstat a path under a file. Then your user must be able
 // to write to the directory each artifact goes in and remove each stale
-// script. others are checked through a symlink, as the caller reads them
+// file. others are checked through a symlink, as the caller reads them
 // there, then renames a new file over the path itself, the symlink too;
 // whether it may write there is the caller's check (fsx.CheckGitignoreEntry),
 // as it may not write. WriteArtifacts

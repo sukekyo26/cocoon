@@ -27,7 +27,7 @@ cocoon gen    # .devcontainer/ をフルで再生成
 ./.devcontainer/manage.sh up
 ```
 
-真実の源は 30 行ほどの `cocoon.toml` です。`cocoon gen` はそこから `.devcontainer/` 全体を決定的に再生成します。設定を変えるときは `.devcontainer/` を手で編集せず、`cocoon.toml` を直して `cocoon gen` を再実行するだけです。生成物はホスト非依存なので、`cocoon.toml` だけをコミットしてホストごとに再生成してもよいですし、`.devcontainer/` を一度コミットしてチーム全員がそのままビルドしてもかまいません。
+真実の源は 30 行ほどの `cocoon.toml` です。`cocoon gen` はそこから `.devcontainer/` 全体を決定的に再生成します。設定を変えるときは `.devcontainer/` を手で編集せず、`cocoon.toml` を直して `cocoon gen` を再実行するだけです。生成物はホスト非依存なので、`cocoon.toml` だけをコミットしてホストごとに再生成してもよいですし、`.devcontainer/` を一度コミットしてチーム全員がそのままビルドしても、[CI で作った 1 つのイメージを共有](configuration.ja.md#チームで-1-つのイメージを共有する)してもかまいません。
 
 ## 何が生成されるか
 
@@ -38,6 +38,7 @@ cocoon gen    # .devcontainer/ をフルで再生成
 | `Dockerfile` | 有効化された各プラグインの install スクリプトを走らせるマルチステージビルド |
 | `plugins/` | 有効化されたプラグインの install スクリプト。Dockerfile がマウントする |
 | `docker-compose.yml` | サービス + named volumes + ports + 任意のサイドカー |
+| `docker-compose.build.yml` | イメージのビルドの設定。チームで[1 つのイメージを共有する](configuration.ja.md#チームで-1-つのイメージを共有する)ときだけ |
 | `devcontainer.json` | VS Code Reopen-in-Container 用 (出力しない選択も可) |
 | `docker-entrypoint.sh` | コンテナ起動毎にユーザーをホスト UID/GID へ再マッピングし、イメージ焼き込みバイナリを named volume へ復元 |
 | `manage.sh` | プロジェクト単位の Docker 起動 / ビルド / クリーン用ヘルパー（ホスト側で実行） |
@@ -52,13 +53,13 @@ cocoon gen    # .devcontainer/ をフルで再生成
 Docker は未使用のイメージ・ボリューム・ビルドキャッシュを溜め込み、ディスクを圧迫します。`.devcontainer/manage.sh` は **このプロジェクトの** リソースだけを起動・ビルド・掃除・リビルドします — スクリプトが生成された compose ファイルと `.devcontainer/.env` のプロジェクト名で `docker compose` を駆動するため（シェルが別の `COMPOSE_PROJECT_NAME` を export していても）、スコープは自動です。
 
 ```bash
-./.devcontainer/manage.sh up                # コンテナを起動（いつもバックグラウンド）。イメージが無ければビルドする
-./.devcontainer/manage.sh prepare           # コンテナがこのホストに求める物を確かめる（up・rebuild・VS Code も実行する）
+./.devcontainer/manage.sh up                # コンテナを起動（いつもバックグラウンド）。イメージが無ければビルドする（shared_image があれば、先に取りに行く）
+./.devcontainer/manage.sh prepare           # コンテナがこのホストに求める物（sudo のパスワード・共有のイメージ）を用意する（up と VS Code も実行する）
 ./.devcontainer/manage.sh build             # ビルドキャッシュを使ってイメージをビルド
-./.devcontainer/manage.sh clean             # コンテナ + ネットワーク + ボリューム + ビルド済みイメージ
+./.devcontainer/manage.sh clean             # コンテナ + ネットワーク + ボリューム + イメージ
 ./.devcontainer/manage.sh clean containers  # コンテナのみ（ネットワーク・ボリューム・イメージは残す）
-./.devcontainer/manage.sh clean image       # コンテナ + ネットワーク + ビルド済みイメージ（ボリュームのデータは残す）
-./.devcontainer/manage.sh clean volumes     # コンテナ + ネットワーク + ボリューム（ビルド済みイメージは残す — 高速リビルド）
+./.devcontainer/manage.sh clean image       # コンテナ + ネットワーク + イメージ（ボリュームのデータは残す）
+./.devcontainer/manage.sh clean volumes     # コンテナ + ネットワーク + ボリューム（イメージは残す — 高速リビルド）
 ./.devcontainer/manage.sh rebuild           # --no-cache でイメージを再ビルドしコンテナを再生成
 ./.devcontainer/manage.sh prune-cache       # Docker ビルドキャッシュを prune（全プロジェクトに影響）
 ```

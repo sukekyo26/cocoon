@@ -6,6 +6,16 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Added
+
+- Add `shared_image` to `[container]`: the name of an image the team shares in a registry, such as
+  `shared_image = "ghcr.io/<owner>/<name>"`. VS Code and `manage.sh up` then pull the image CI built
+  instead of building it on each machine. `cocoon gen` adds a tag made from what the image is built
+  from, so a changed config never gets an old image, and writes the build section to
+  `docker-compose.build.yml`. When the registry does not have the tag yet, the image is built on
+  the machine; when it cannot be pulled for another reason, the start stops and says what to do. It
+  cannot be combined with `[certificates]`. Without `shared_image` nothing changes.
+
 ### Changed
 
 - Change `--help` to show the values an on/off flag takes: `--force[=true|false]`, where it
