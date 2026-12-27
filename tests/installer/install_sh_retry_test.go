@@ -74,11 +74,15 @@ func TestInstallSh_Fetch(t *testing.T) {
 		{name: "504 three times", release: mockRelease{failCode: http.StatusGatewayTimeout, failures: 3}, version: pinned, dl: 4, sums: 4, pauses: "1 2 4 1 2 4", installs: true},
 		{
 			name: "503 for good, the API", release: mockRelease{failCode: http.StatusServiceUnavailable, failures: 99}, api: 4, pauses: "1 2 4",
-			says: []string{"/releases/latest (status 503, 4 tries)", "try again later"}, saysNots: []string{"rate limit"},
+			says: []string{"/releases/latest still answers 503 after 4 tries", "set COCOON_VERSION to a version, which skips the API"},
+		},
+		{
+			name: "429 for good, the API", release: mockRelease{failCode: http.StatusTooManyRequests, failures: 99}, api: 4, pauses: "1 2 4",
+			says: []string{"/releases/latest still answers 429 after 4 tries", "rate limit", "set COCOON_VERSION to a version, which skips the API"},
 		},
 		{
 			name: "503 for good, the binary", release: mockRelease{failCode: http.StatusServiceUnavailable, failures: 99}, version: pinned, dl: 4, pauses: "1 2 4",
-			says: []string{"(status 503, 4 tries)", "try again later"},
+			says: []string{"still answers 503 after 4 tries; GitHub may be having trouble, try again later", "download failed: "},
 		},
 		{
 			name: "404", release: mockRelease{failCode: http.StatusNotFound, failures: 99}, version: pinned, dl: 1,
