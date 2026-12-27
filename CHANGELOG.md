@@ -10,6 +10,17 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 - Change `--help` to show the values an on/off flag takes: `--force[=true|false]`, where it
   used to show `--force` alone. What the flags accept is the same as before.
+- Change `[container.sudo] mode = "password"` to set the password from
+  `.devcontainer/.env.local` each time the container starts, where it used to be built into the
+  image. A changed password now takes a container restart instead of a rebuild, and the image holds
+  no password hash and builds without the file. After upgrading, run `cocoon gen` and rebuild the
+  container once.
+- Change what happens in `[container.sudo] mode = "password"` without a usable `SUDO_PASSWORD`
+  line. The build used to fail; now `manage.sh up`, `manage.sh rebuild` and VS Code stop before
+  they start the container and name the line to write, through the new `manage.sh prepare`. If you
+  set your own `initializeCommand` under `[devcontainer]`, add `./.devcontainer/manage.sh prepare` to
+  it. Started another way, compose stops when the file is missing; when only the line is, the
+  container runs but `sudo` refuses every password.
 
 ## [0.21.3] - 2026-12-22
 

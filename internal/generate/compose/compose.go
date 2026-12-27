@@ -82,10 +82,9 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		{Key: "volumes", Value: volumeDefs(plan.top)},
 	}
 	if ctx.PasswordSudoEnabled() {
-		// File-based source: Docker reads .devcontainer/.env.local directly at
-		// build time, so it works the same via manage.sh and VS Code without
-		// loading it into the container env. A missing file fails the build —
-		// that is the intended early-fail for password mode.
+		// File-based source: compose mounts .devcontainer/.env.local into the
+		// container, so it works the same via manage.sh and VS Code without
+		// loading it into the container env. A missing file fails `up`.
 		docPairs = append(docPairs, yamlx.Pair{
 			Key: "secrets",
 			Value: yamlx.Map(yamlx.Pair{
@@ -291,14 +290,6 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 			}),
 		})
 	}
-	if ctx.PasswordSudoEnabled() {
-		// Short syntax: the build gets the secret mounted at
-		// /run/secrets/<name>; the source is the top-level `secrets:` block.
-		buildPairs = append(buildPairs, yamlx.Pair{
-			Key:   "secrets",
-			Value: yamlx.Seq(yamlx.Quoted(generate.SudoPasswordSecretName)),
-		})
-	}
 	buildPairs = append(buildPairs, yamlx.Pair{Key: "args", Value: yamlx.Seq(
 		yamlx.Quoted("IMAGE="+ctx.WS.Container.Image),
 		yamlx.Quoted("IMAGE_VERSION="+ctx.WS.Container.ImageVersion),
@@ -315,6 +306,11 @@ func buildService(ctx *generate.WorkspaceContext, mounts []*yaml.Node) *yaml.Nod
 		// The entrypoint saves the environment, [env] secrets included, for
 		// login shells here; a tmpfs keeps it off the container's disk layer.
 		{Key: "tmpfs", Value: stringSeq([]string{"/run/cocoon:mode=0711"})},
+	}
+	if ctx.PasswordSudoEnabled() {
+		// Short syntax: the container gets the file at /run/secrets/<name>; the
+		// source is the top-level `secrets:` block.
+		pairs = append(pairs, yamlx.Pair{Key: "secrets", Value: stringSeq([]string{generate.SudoPasswordSecretName})})
 	}
 	if ports := ctx.ComposeForwardPorts(); len(ports) > 0 {
 		items := make([]*yaml.Node, 0, len(ports))

@@ -18,11 +18,13 @@
 #   SUDO_MODE       sudo posture to exercise, mirroring `cocoon init --sudo`:
 #                     none     -> --sudo none; presets [container.security_opt]
 #                                 no_new_privileges=true (sudo escalation blocked).
-#                     password -> --sudo password; sudo needs a password read at
-#                                 build time from .devcontainer/.env.local via a
-#                                 Docker build secret. This path also asserts the
-#                                 core invariant: with no .env.local the build
-#                                 FAILS — no silent fallback to passwordless.
+#                     password -> --sudo password; docker-entrypoint.sh sets the
+#                                 password from .devcontainer/.env.local at each
+#                                 start. This path also asserts the core invariant:
+#                                 the image builds without the file and holds no
+#                                 password, and without a SUDO_PASSWORD line
+#                                 manage.sh prepare stops and sudo refuses — no
+#                                 silent fallback to passwordless.
 #                     unset    -> default passwordless sudo posture.
 #                   The post-build / post-up checks assert the generated compose,
 #                   the live kernel flag, and sudo behaviour match the mode.
@@ -620,56 +622,44 @@ if [ "$LOGIN_SHELL" = bash ]; then
   cache_to_arg=(--set "*.cache-to=type=gha,scope=${cache_scope},mode=max")
 fi
 
-# Factor the bake so the password-mode negative case (a missing-secret build
-# MUST fail) and the real build share identical context / cache / secret
-# wiring — a hand-rolled bake for the negative case could fail for the wrong
-# reason (e.g. an unresolved context path) and pass a false negative.
-run_bake() {
-  env "${env_args[@]}" docker buildx bake \
-    -f .devcontainer/docker-compose.yml \
-    --allow="fs.read=${HOME}/.cocoon/certs" \
-    "$@" \
-    --set "*.context=$PWD" \
-    --set "*.dockerfile=$PWD/.devcontainer/Dockerfile" \
-    --set "*.cache-from=type=gha,scope=${cache_scope}" \
-    "${cache_to_arg[@]}" \
-    --set "*.platform=linux/${arch}" \
-    dev
-}
-
 # A password with a space, ':' and '=' proves those survive the .env.local
-# round-trip: sed strips only the SUDO_PASSWORD= prefix, and chpasswd splits
-# user:pass on the FIRST colon, so a ':' in the value is preserved.
+# round-trip: the entrypoint strips only the SUDO_PASSWORD= prefix, and chpasswd
+# splits user:pass on the FIRST colon, so a ':' in the value is preserved.
 e2e_sudo_password='e2e p@s:w=rd'
 
-# Password-mode core invariant: with no .env.local the build MUST fail —
-# password mode never silently degrades to passwordless. NOTE: bake resolves
-# the compose secret's `file: .env.local` at TWO different bases — its loader
-# VALIDATES the source relative to bake's cwd (project root), while BuildKit
-# MOUNTS it relative to the compose file's dir (.devcontainer/) — so the e2e
-# seeds BOTH copies. (A real `docker compose build` uses only the .devcontainer/
-# one; the project-root copy is purely to satisfy bake's loader, akin to the
-# `--set "*.context=$PWD"` override above.) With neither present the build fails.
+env "${env_args[@]}" docker buildx bake \
+  -f .devcontainer/docker-compose.yml \
+  --allow="fs.read=${HOME}/.cocoon/certs" \
+  "${output_arg[@]}" \
+  --set "*.context=$PWD" \
+  --set "*.dockerfile=$PWD/.devcontainer/Dockerfile" \
+  --set "*.cache-from=type=gha,scope=${cache_scope}" \
+  "${cache_to_arg[@]}" \
+  --set "*.platform=linux/${arch}" \
+  dev
+
+# Password mode: the build above had no .env.local, so the image must hold a
+# locked account, and manage.sh prepare must stop until the file has the line.
 if [ "$SUDO_MODE" = password ]; then
-  test ! -f .env.local && test ! -f .devcontainer/.env.local
-  neg_rc=0
-  run_bake --set "*.output=type=cacheonly" >neg-build.log 2>&1 || neg_rc=$?
-  if [ "$neg_rc" -eq 0 ]; then
-    echo "password mode built WITHOUT .env.local — silent passwordless fallback!" >&2
+  test ! -e .devcontainer/.env.local
+  shadow="$(docker run --rm -u root --entrypoint getent "$image_name" shadow dev | cut -d: -f2)"
+  case "$shadow" in
+    '!'*) ;;
+    *)
+      echo "password mode: the account in the image is not locked" >&2
+      exit 1
+      ;;
+  esac
+  prepare_rc=0
+  .devcontainer/manage.sh prepare 2>prepare.log || prepare_rc=$?
+  if [ "$prepare_rc" -ne 1 ] || ! grep -q 'write the line SUDO_PASSWORD=' prepare.log; then
+    echo "manage.sh prepare without .env.local: rc=${prepare_rc}, want 1 and the line to write" >&2
+    cat prepare.log >&2
     exit 1
   fi
-  grep -Eqi 'env\.local|sudo_password|missing or empty' neg-build.log ||
-    {
-      echo "missing-secret build failed for an unexpected reason:" >&2
-      cat neg-build.log >&2
-      exit 1
-    }
-  echo "password mode: build correctly failed without .env.local (rc=${neg_rc})"
   printf 'SUDO_PASSWORD=%s\n' "$e2e_sudo_password" >.devcontainer/.env.local
-  cp .devcontainer/.env.local .env.local
+  .devcontainer/manage.sh prepare
 fi
-
-run_bake "${output_arg[@]}"
 
 # No setting may be written twice into the rc files the login shell reads
 # (cocoon and an upstream installer, or cocoon and the skel .bashrc).
@@ -930,6 +920,38 @@ case "$SUDO_MODE" in
         echo "SUDO_MODE=password but the seeded password failed to authenticate (rc=$pw_rc)" >&2
         exit 1
       }
+    # Without the line, a restart must drop the password of the start before.
+    # The entrypoint warns after it locked the account, so wait for that.
+    printf '# no password\n' >.devcontainer/.env.local
+    dc restart dev
+    for _ in $(seq 1 30); do
+      dc logs --no-log-prefix dev 2>&1 | grep 'no sudo password is set' >/dev/null && break
+      sleep 1
+    done
+    dc logs --no-log-prefix dev 2>&1 | grep 'no sudo password is set' >/dev/null ||
+      {
+        echo "no warning from the entrypoint after the SUDO_PASSWORD line was removed" >&2
+        exit 1
+      }
+    if printf '%s\n' "$e2e_sudo_password" | dc exec -T -u dev dev sudo -S -k -p '' true; then
+      echo "the previous sudo password still works after its line was removed and the container restarted" >&2
+      exit 1
+    fi
+    # A new password takes a restart, not a rebuild.
+    printf 'SUDO_PASSWORD=changed\n' >.devcontainer/.env.local
+    dc restart dev
+    pw_rc=1
+    for _ in $(seq 1 30); do
+      pw_rc=0
+      printf 'changed\n' | dc exec -T -u dev dev sudo -S -k -p '' true || pw_rc=$?
+      [ "$pw_rc" -eq 0 ] && break
+      sleep 1
+    done
+    test "$pw_rc" -eq 0 ||
+      {
+        echo "the changed sudo password failed to authenticate after a restart (rc=$pw_rc)" >&2
+        exit 1
+      }
     ;;
   *)
     test "$sudo_rc" -eq 0 ||
@@ -973,10 +995,11 @@ fi
 # Image-sync without a uid remap (a host uid of 1000, which the runner's uid
 # is not): a new volume holds the image's files as Docker copied them, with
 # the dir the root step made. After a stale stamp, the next start must copy
-# the snapshot over them without a warning.
+# the snapshot over them without a warning. COCOON_SUDO is off because plain
+# docker run mounts no password file, which would warn in password mode.
 noremap_vol="cocoon-e2e-noremap-$$"
 trap 'dc down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
-noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 "$image_name")
+noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 -e COCOON_SUDO= "$image_name")
 "${noremap_run[@]}" sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp'
 noremap_rc=0
 noremap_out="$("${noremap_run[@]}" sh -c 'cmp -s ~/.local/.cocoon-image-stamp ~/.image-sync/stamps/.local && echo stamp-match' 2>&1)" || noremap_rc=$?

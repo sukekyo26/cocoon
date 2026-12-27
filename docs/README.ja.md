@@ -53,6 +53,7 @@ Docker は未使用のイメージ・ボリューム・ビルドキャッシュ�
 
 ```bash
 ./.devcontainer/manage.sh up                # コンテナを起動（いつもバックグラウンド）。イメージが無ければビルドする
+./.devcontainer/manage.sh prepare           # コンテナがこのホストに求める物を確かめる（up・rebuild・VS Code も実行する）
 ./.devcontainer/manage.sh build             # ビルドキャッシュを使ってイメージをビルド
 ./.devcontainer/manage.sh clean             # コンテナ + ネットワーク + ボリューム + ビルド済みイメージ
 ./.devcontainer/manage.sh clean containers  # コンテナのみ（ネットワーク・ボリューム・イメージは残す）

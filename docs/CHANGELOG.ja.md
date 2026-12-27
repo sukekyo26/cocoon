@@ -10,6 +10,16 @@ cocoon の主要な変更を記録します。フォーマットは
 
 - `--help` が、オン・オフのフラグの取る値を `--force[=true|false]` の形で見せるように変更した。
   これまでは `--force` だけだった。フラグが受け付ける値は変わらない。
+- `[container.sudo] mode = "password"` のパスワードを、コンテナの起動のたびに
+  `.devcontainer/.env.local` から設定するように変更した。これまではイメージに焼き込んでいた。
+  パスワードの変更は、リビルドではなくコンテナの再起動で済む。イメージにはパスワードのハッシュが
+  入らず、ファイルが無くてもビルドできる。上げた後に `cocoon gen` とコンテナのリビルドが 1 回要る。
+- `[container.sudo] mode = "password"` で、使える `SUDO_PASSWORD` の行が無いときの動きを変更した。
+  これまではビルドが失敗した。今は `manage.sh up`・`manage.sh rebuild`・VS Code が、新しい
+  `manage.sh prepare` を通して、コンテナを起動する前に書くべき行を示して止まる。`[devcontainer]` に
+  自分の `initializeCommand` を書いているなら、`./.devcontainer/manage.sh prepare` をそこに足す。
+  ほかの方法で起動すると、ファイルが無ければ compose が止まる。行だけが無ければコンテナは動くが、
+  `sudo` はどのパスワードも断る。
 
 ## [0.21.3] - 2026-12-22
 

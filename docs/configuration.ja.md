@@ -367,20 +367,26 @@ drop = ["AUDIT_WRITE"]
 イメージに焼き込む sudoers の方針を選びます。`"nopasswd"`（またはセクション省略）
 は passwordless sudo を付与します。`"password"` は `sudo` にパスワードを要求します。
 
-`mode = "password"` のとき、パスワードはイメージの**ビルド時**に
-`.devcontainer/.env.local`（`SUDO_PASSWORD=<パスワード>` の 1 行）から Docker
-build secret（`RUN --mount=type=secret`）として読み込みます。**平文**は
-イメージ層・ビルドキャッシュ・コンテナ環境変数・`docker inspect` のいずれにも
-残りません。一方 `chpasswd` は派生ハッシュを `/etc/shadow` に書き込みます
-（パスワードを持つ通常の Unix アカウントと同様にイメージ層へ残るので、
-パスワードハッシュを保持するホストと同じ扱いにしてください）。`cocoon gen` は
-compose の `secrets:` 配線と `.env.local` を除外する `.devcontainer/.gitignore`
-を生成し、`.env.local` が無いか空なら警告します。
-**`SUDO_PASSWORD` が未設定/空なら `docker compose build` は失敗します** — password
-モードは passwordless へ暗黙にフォールバックしません。`.env.local` は host-local
-で gitignore 対象のため各開発者が自分で用意します。`cocoon init --sudo password`
-は対話的にこれを生成します（mode 0600）。BuildKit が必要です（生成される
-Dockerfile が `# syntax=` 行で有効化済み）。
+`mode = "password"` のとき、パスワードは**コンテナの起動のたびに**
+`.devcontainer/.env.local` の `SUDO_PASSWORD=<パスワード>` の行から読みます。
+compose がこのファイルを secret としてコンテナにマウントし、エントリポイントが
+そこからパスワードを設定します。イメージには平文もハッシュも入らないので、
+ファイルが無くてもビルドできます。コンテナの環境変数や `docker inspect` にも
+パスワードは出ません。変えるときは、ファイルを編集してコンテナを再起動してください。
+
+**ファイルに使える `SUDO_PASSWORD` の行が無ければ、`sudo` はどのパスワードも断ります** —
+password モードは passwordless へ暗黙にフォールバックしません。ファイル自体が無いと、compose は
+コンテナを起動しません。[`[container.capabilities]`](#containercapabilities) で `DAC_OVERRIDE` を
+落とさないでください。落とすと、自分だけが読めるファイルをエントリポイントが読めず、`sudo` は断ります。`.env.local` が無いか
+空なら `cocoon gen` が警告し、`./.devcontainer/manage.sh prepare` は書くべき行を
+示して止まります。`manage.sh up` と `rebuild` は最初にこれを実行し、VS Code は
+生成された `initializeCommand` で実行します。[`[devcontainer]`](#devcontainer) に自分の
+`initializeCommand` を書くと、生成されたものを置き換えます。検査を残すには、そこに
+`./.devcontainer/manage.sh prepare` を足してください。
+
+`cocoon gen` は `.env.local` を除外する `.devcontainer/.gitignore` も書きます。
+このファイルは各自のホストに置くものなので、各開発者が自分で用意します。
+`cocoon init --sudo password` は対話的にこれを生成します（mode 0600）。
 
 `mode = "password"` は `[container.security_opt] no_new_privileges = true` とは
 排他です（後者は setuid 昇格を遮断するためパスワードが使えなくなる）。`cocoon gen`

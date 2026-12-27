@@ -1239,7 +1239,7 @@ func TestGen_NoDockerCLI_NoWarn(t *testing.T) {
 	}
 }
 
-// passwordSudoWorkspaceTOML selects password sudo so gen wires the build
+// passwordSudoWorkspaceTOML selects password sudo so gen wires the compose
 // secret and (when .env.local is absent) warns.
 //
 //nolint:gosec // G101 false positive: a cocoon.toml fixture, not a credential.
@@ -1266,7 +1266,7 @@ packages = []
 const passwordSudoWarnSubstr = "password sudo is enabled"
 
 // TestGen_PasswordSudoMissingSecret_Warns asserts gen flags password mode when
-// .devcontainer/.env.local is absent (the build would fail without it).
+// .devcontainer/.env.local is absent (the container would not start without it).
 //
 //nolint:paralleltest // runGenForWarn uses t.Setenv + t.Chdir
 func TestGen_PasswordSudoMissingSecret_Warns(t *testing.T) {
@@ -1360,9 +1360,8 @@ func TestGen_PasswordSudoPreservesExistingGitignore(t *testing.T) {
 }
 
 // TestGen_PasswordSudoEmptySecret_Warns asserts the warning also fires when
-// .devcontainer/.env.local exists but is empty (size 0). The Dockerfile's
-// `[ ! -s "$secret" ]` guard fails the build in that case too, so gen surfaces
-// it early — matching the "missing or empty" wording.
+// .devcontainer/.env.local exists but is empty (size 0). manage.sh prepare stops the start in that case too, so gen
+// surfaces it early — matching the "missing or empty" wording.
 //
 //nolint:paralleltest // runGenForWarn uses t.Setenv + t.Chdir
 func TestGen_PasswordSudoEmptySecret_Warns(t *testing.T) {
@@ -1375,7 +1374,7 @@ func TestGen_PasswordSudoEmptySecret_Warns(t *testing.T) {
 
 // TestGen_PasswordSudoWithSecret_NoWarn asserts the warning stays silent once
 // .devcontainer/.env.local has content (size > 0). gen never reads that file's
-// contents, so a non-empty file is trusted (the build rejects an unusable one).
+// contents, so a non-empty file is trusted (manage.sh prepare rejects an unusable one).
 //
 //nolint:paralleltest // runGenForWarn uses t.Setenv + t.Chdir
 func TestGen_PasswordSudoWithSecret_NoWarn(t *testing.T) {

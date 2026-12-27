@@ -52,7 +52,8 @@ mounts_under() {
 # LIMIT: a command exec'd into the container while the copy runs can see a
 # half-written file. The copy runs once per build.
 # LIMIT: a container started as the user (compose user:, docker run --user)
-# skips the root path, so su - and sudo -i get no saved environment.
+# skips the root path, so su - and sudo -i get no saved environment, and with
+# password sudo no password is set, so sudo refuses.
 if [ "$(id -u)" -ne 0 ]; then
   for stamp_file in "$HOME"/.image-sync/stamps/*; do
     name="${stamp_file##*/}"
@@ -117,6 +118,47 @@ if [ "$target_gid" != "$cur_gid" ]; then
 fi
 if [ "$target_uid" != "$cur_uid" ]; then
   usermod -o -u "$target_uid" "$COCOON_USER"
+fi
+
+# sudo_password prints the value of the first SUDO_PASSWORD= line of the
+# secret, without a trailing CR, and fails when the file cannot be read.
+# manage.sh reads the file by the same rule.
+sudo_password() {
+  local line file=/run/secrets/sudo_password
+  [ -f "$file" ] && [ -r "$file" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      SUDO_PASSWORD=*)
+        line="${line#*=}"
+        printf '%s' "${line%$'\r'}"
+        return 0
+        ;;
+    esac
+  done <"$file"
+}
+
+# [container.sudo] mode = "password": the image has no password, so set it at
+# each start. Lock the account first: a restarted container still has the
+# password of the start before, which must not outlive its line in the file.
+# A failure warns instead of exiting: sudo refuses, and the container can still
+# be entered to fix the cause.
+if [ "${COCOON_SUDO:-}" = password ]; then
+  if ! usermod -p '!' "$COCOON_USER"; then
+    echo "docker-entrypoint.sh: could not clear the previous sudo password, so sudo may still accept it." \
+      "Fix the error above and restart the container." >&2
+  fi
+  if ! sudo_pass="$(sudo_password)"; then
+    echo "docker-entrypoint.sh: cannot read the sudo password file, so sudo refuses every password." \
+      "Make .devcontainer/.env.local on the host a regular file, and do not drop DAC_OVERRIDE" \
+      "([container.capabilities]): without it root cannot read your file. Then recreate the container." >&2
+  elif [ -z "$sudo_pass" ]; then
+    echo "docker-entrypoint.sh: no sudo password is set, so sudo refuses every password." \
+      "Write the line SUDO_PASSWORD=<your password> in .devcontainer/.env.local on the host and restart the container." >&2
+  elif ! printf '%s:%s\n' "$COCOON_USER" "$sudo_pass" | chpasswd; then
+    echo "docker-entrypoint.sh: could not set the sudo password, so sudo refuses every password." \
+      "Fix the error above and restart the container." >&2
+  fi
+  unset sudo_pass
 fi
 
 # su - and sudo -i start the user's login shell from a clean environment;

@@ -25,6 +25,9 @@ manage.sh — project-scoped Docker start / build / clean helper
 Usage: ./manage.sh [-y] <command>
 
 Commands:
+  prepare            Check what the container needs from this host before it
+                     starts: with password sudo, the SUDO_PASSWORD line in
+                     .env.local. up and rebuild run it too, and so does VS Code.
   up                 Start the container in the background (always detached),
                      building the image first if it does not exist yet.
   build              Build the image, reusing the build cache.
@@ -65,7 +68,6 @@ preflight() {
   docker compose version >/dev/null 2>&1 ||
     die "'docker compose' is unavailable; install the Compose v2 plugin"
   [ -f "$COMPOSE_FILE" ] || die "not found: ${COMPOSE_FILE} (run 'cocoon gen' first)"
-  [ -f "$ENV_FILE" ] || die "not found: ${ENV_FILE} (run 'cocoon gen' first)"
   # Compose's own project-name rule. A value it would read differently from
   # us (quotes, CR, a trailing comment) fails here instead of retargeting -p.
   PROJECT_NAME="$(env_value COMPOSE_PROJECT_NAME)"
@@ -98,6 +100,7 @@ require_buildx() {
 # masquerading as "key unset".
 env_value() {
   local lines rc
+  [ -f "$ENV_FILE" ] || die "not found: ${ENV_FILE} (run 'cocoon gen' first)"
   lines="$(grep -E "^$1=" "$ENV_FILE")" && rc=0 || rc=$?
   case "$rc" in
     0) ;;
@@ -168,8 +171,33 @@ up_failed() {
   exit "$rc"
 }
 
+# cmd_prepare stops when password sudo has no usable password: the container
+# would start with a sudo that refuses every password. The generated
+# devcontainer.json runs it on the host before VS Code starts the container. The
+# line is read by the same rule as in docker-entrypoint.sh.
+cmd_prepare() {
+  local mode line pass="" file="${SCRIPT_DIR}/.env.local"
+  mode="$(env_value SUDO_MODE)"
+  [ "$mode" = password ] || return 0
+  if [ -e "$file" ]; then
+    [ -f "$file" ] && [ -r "$file" ] || die "cannot read ${file}; make it a file your user can read"
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        SUDO_PASSWORD=*)
+          line="${line#*=}"
+          pass="${line%$'\r'}"
+          break
+          ;;
+      esac
+    done <"$file"
+  fi
+  [ -n "$pass" ] ||
+    die "no sudo password; write the line SUDO_PASSWORD=<your password> in ${file} (git ignores it) and run this again"
+}
+
 cmd_up() {
   require_buildx
+  cmd_prepare
   dc up -d || up_failed
 }
 
@@ -180,6 +208,7 @@ cmd_build() {
 
 cmd_rebuild() {
   require_buildx
+  cmd_prepare
   confirm "Rebuild the image for '${PROJECT_NAME}' with --no-cache and recreate the container?"
   dc build --no-cache
   dc up -d --force-recreate || up_failed
@@ -258,6 +287,7 @@ main() {
   # run is the function for the command, max how many arguments it takes.
   local run max=0
   case "${args[0]}" in
+    prepare) run=cmd_prepare ;;
     up) run=cmd_up ;;
     build) run=cmd_build ;;
     clean) run=cmd_clean max=1 ;;
@@ -280,7 +310,8 @@ main() {
     exit 2
   fi
 
-  preflight
+  # prepare only reads files, and VS Code may drive another tool than docker.
+  [ "$run" = cmd_prepare ] || preflight
   "$run" "${args[1]:-}"
 }
 

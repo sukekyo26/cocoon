@@ -431,12 +431,11 @@ func ensureSudoGitignore(
 }
 
 // warnPasswordSudoMissingSecret flags password sudo enabled without a usable
-// .env.local secret file — absent or empty (size 0), matching the Dockerfile's
-// `[ ! -s "$secret" ]` guard, which fails the build in both cases. This
-// surfaces the cause early. Only a warning — cocoon does not create the file
-// (it is the user's secret) and does not read its contents; a non-empty file
-// with no usable SUDO_PASSWORD= line is left for the build to reject. A path
-// the build cannot read as a file (a directory, a named pipe, a bad link, a
+// .env.local secret file — absent or empty (size 0); `manage.sh prepare` stops
+// the start in both cases. This surfaces the cause early. Only a warning —
+// cocoon does not create the file (it is the user's secret) and does not read
+// its contents; a non-empty file with no usable SUDO_PASSWORD= line is left for
+// `manage.sh prepare` to reject. A path that cannot be read as a file (a directory, a named pipe, a bad link, a
 // file your user cannot read) gets its own warning, naming how to fix it.
 func warnPasswordSudoMissingSecret(
 	ctx *generate.WorkspaceContext, outDir string, log *logx.Logger, cat *i18n.Catalog,

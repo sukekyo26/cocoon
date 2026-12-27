@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 )
 
@@ -47,6 +48,9 @@ func Generate(ctx *generate.WorkspaceContext) (string, error) {
 	fmt.Fprintf(&b, "COMPOSE_PROJECT_NAME=%s\n", name)
 	fmt.Fprintf(&b, "CONTAINER_SERVICE_NAME=%s\n", ctx.WS.Container.ServiceName)
 	fmt.Fprintf(&b, "USERNAME=%s\n", ctx.WS.Container.Username)
+	if ctx.PasswordSudoEnabled() {
+		fmt.Fprintf(&b, "SUDO_MODE=%s\n", config.SudoModePassword)
+	}
 	return b.String(), nil
 }
 

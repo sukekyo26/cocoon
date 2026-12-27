@@ -44,9 +44,9 @@ var messagesEN_initTemplates = map[string]string{
 		"# seccomp           = \"unconfined\"\n" +
 		"# no_new_privileges = true",
 	"init_toml_template_container_sudo": "# [container.sudo] — sudo password policy (alternative to passwordless sudo / no_new_privileges).\n" +
-		"#   mode = \"password\" requires a password for sudo, read at build time from\n" +
-		"#   .devcontainer/.env.local (SUDO_PASSWORD=...) via a Docker build secret (gitignored, never\n" +
-		"#   committed). A missing/empty SUDO_PASSWORD fails the build. Mutually exclusive with\n" +
+		"#   mode = \"password\" requires a password for sudo, read each time the container starts\n" +
+		"#   from .devcontainer/.env.local (SUDO_PASSWORD=...; gitignored, never committed, not in the\n" +
+		"#   image). With a missing/empty SUDO_PASSWORD sudo refuses. Mutually exclusive with\n" +
 		"#   no_new_privileges above. Omit for passwordless sudo (the default).\n" +
 		"# [container.sudo]\n" +
 		"# mode = \"password\"",
@@ -225,9 +225,9 @@ var messagesJA_initTemplates = map[string]string{
 		"# seccomp           = \"unconfined\"\n" +
 		"# no_new_privileges = true",
 	"init_toml_template_container_sudo": "# [container.sudo] — sudo のパスワード方針 (passwordless sudo / no_new_privileges の代替)。\n" +
-		"#   mode = \"password\" で sudo にパスワードを要求。値はビルド時に .devcontainer/.env.local の\n" +
-		"#   SUDO_PASSWORD=... から Docker build secret として読む (gitignore 対象・非コミット)。\n" +
-		"#   SUDO_PASSWORD が未設定/空ならビルド失敗。上の no_new_privileges とは排他。\n" +
+		"#   mode = \"password\" で sudo にパスワードを要求。値はコンテナの起動のたびに\n" +
+		"#   .devcontainer/.env.local の SUDO_PASSWORD=... から読む (gitignore 対象・非コミット・イメージに\n" +
+		"#   入らない)。SUDO_PASSWORD が未設定/空なら sudo は断る。上の no_new_privileges とは排他。\n" +
 		"#   省略で passwordless sudo (既定)。\n" +
 		"# [container.sudo]\n" +
 		"# mode = \"password\"",

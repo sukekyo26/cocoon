@@ -111,9 +111,9 @@ jobs:
           # Extra ubuntu jobs exercise the non-default sudo postures end to
           # end (compose artifact + live kernel flag + sudo behaviour):
           #   none     -> no-new-privileges blocks escalation.
-          #   password -> sudo needs the .env.local build secret; a missing
-          #               one fails the build (no silent passwordless fallback),
-          #               and the seeded password authenticates at runtime.
+          #   password -> the entrypoint sets the .env.local password at each
+          #               start; without one sudo refuses (no silent passwordless
+          #               fallback), and the seeded password authenticates.
           # The other entries leave SUDO_MODE unset for the default posture, so
           # all three paths get a real Docker round-trip.
           # pre-home: the sudo=none leg also builds with a pre_user_setup that

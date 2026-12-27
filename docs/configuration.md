@@ -367,20 +367,28 @@ drop = ["AUDIT_WRITE"]
 Selects the sudoers policy baked into the image. `"nopasswd"` (or omitting the
 section) grants passwordless sudo. `"password"` makes `sudo` require a password.
 
-With `mode = "password"`, the password is read at image **build time** from
-`.devcontainer/.env.local` — a single line `SUDO_PASSWORD=<your-password>` — via
-a Docker build secret (`RUN --mount=type=secret`). The **plaintext** never lands
-in an image layer, the build cache, the container environment, or
-`docker inspect`; `chpasswd` writes only the derived hash to `/etc/shadow` (an
-image layer, as for any Unix account with a password — treat the image as you
-would any host that stores password hashes). `cocoon gen` emits the compose
-`secrets:` wiring and a `.devcontainer/.gitignore` that excludes `.env.local`,
-and warns if `.env.local` is missing or empty. **A missing or empty
-`SUDO_PASSWORD` fails `docker compose build`** — password mode never silently
-falls back to passwordless. `.env.local` is host-local and gitignored, so each
-developer creates their own; `cocoon init --sudo password` writes it for you
-interactively (mode 0600). Requires BuildKit (the generated Dockerfile enables
-it via its `# syntax=` line).
+With `mode = "password"`, the password is read from `.devcontainer/.env.local`
+— the line `SUDO_PASSWORD=<your-password>` — **each time the container starts**.
+Compose mounts the file into the container as a secret and the entrypoint sets
+the password from it. The image holds no password, neither the plaintext nor a
+hash, so it can be built without the file; the container environment and
+`docker inspect` do not show the password either. To change it, edit the file
+and restart the container.
+
+**When the file has no usable `SUDO_PASSWORD` line, `sudo` refuses every
+password** — password mode never silently falls back to passwordless. When the
+file itself is missing, compose does not start the container. Do not drop
+`DAC_OVERRIDE` in [`[container.capabilities]`](#containercapabilities): without it
+the entrypoint cannot read a file only you may read, and `sudo` refuses. `cocoon gen` warns when
+`.env.local` is missing or empty, and `./.devcontainer/manage.sh prepare` stops
+with the line to write; `manage.sh up` and `rebuild` run it first, and VS Code
+runs it through the generated `initializeCommand`. If you set your own
+`initializeCommand` under [`[devcontainer]`](#devcontainer), it replaces the generated one: add
+`./.devcontainer/manage.sh prepare` to it to keep the check.
+
+`cocoon gen` also writes a `.devcontainer/.gitignore` that excludes
+`.env.local`. The file is host-local, so each developer creates their own;
+`cocoon init --sudo password` writes it for you interactively (mode 0600).
 
 `mode = "password"` is mutually exclusive with `[container.security_opt]
 no_new_privileges = true` (the latter blocks setuid escalation, so the password

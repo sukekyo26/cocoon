@@ -157,7 +157,7 @@ func sudoSelect(cat *i18n.Catalog, target *string) *huh.Select[string] {
 // sudoPasswordInput collects the sudo password when password mode is chosen
 // interactively. EchoMode hides the typed characters; the value seeds
 // .devcontainer/.env.local. A blank password is rejected — password mode
-// requires one (an empty SUDO_PASSWORD would fail the build).
+// requires one (with an empty SUDO_PASSWORD the container is not started).
 func sudoPasswordInput(cat *i18n.Catalog, target *string) *huh.Input {
 	return huh.NewInput().
 		Title(cat.Msg("init_prompt_sudo_password")).
@@ -170,7 +170,7 @@ func sudoPasswordInput(cat *i18n.Catalog, target *string) *huh.Input {
 // validateSudoPassword rejects a sudo password that is blank or spans more
 // than one line. .devcontainer/.env.local must carry exactly one
 // `SUDO_PASSWORD=<value>` line; a pasted value with an embedded newline or
-// carriage return would be silently truncated at build time (the Dockerfile
+// carriage return would be silently truncated at container start (the entrypoint
 // reads only the first SUDO_PASSWORD= line), so it is rejected at input rather
 // than surfacing as a surprising password mismatch in the container.
 func validateSudoPassword(cat *i18n.Catalog, s string) error {
