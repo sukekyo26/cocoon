@@ -25,6 +25,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   (23.0 and later): when `sdkmanager` fails, whether the version is pinned, locked or the latest,
   with one message that names a version that works. Without a version it used to stop before the
   download.
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `CURL_HOME` in
+  `[install.extra_versions].<key>.env`: cocoon now sets it in every install RUN. Give the variable
+  another name.
 
 ### Fixed
 
@@ -37,9 +40,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Fix an image build waiting forever when a plugin's download stops midway. `curl` now gives up after
   30 seconds without a connection or 60 seconds without a byte, in your own plugins and in the
   installers a plugin runs too; with its retries, a built-in plugin's download fails after about
-  four and a half minutes. If you put a `.curlrc` in the container user's home, that file is used
-  instead, without these limits. After upgrading, run `cocoon gen`; the next build installs every
-  plugin again once.
+  four and a half minutes. When the home of the user a plugin's script runs as (root or the
+  container user) has a `.curlrc` or `.config/curlrc`, `curl` uses that file instead, without these
+  limits. After upgrading, run `cocoon gen`; the next build installs every plugin again once.
 - Fix the build going on with a broken key when the download of an `[[apt.sources]]` key fails. The
   build now stops there, and a download that stops midway is given up on in the same way.
 
