@@ -1677,6 +1677,47 @@ func TestValidate_JSONListLatest(t *testing.T) {
 	}
 }
 
+// TestValidate_SDKRepositoryLatest pins what latest.type = "sdk-repository" needs
+// of itself and of the checksum whose asset_url names the file.
+func TestValidate_SDKRepositoryLatest(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\n[version.source.latest]\ntype = \"sdk-repository\"\n"
+	const (
+		listURL = "url = \"https://example.com/list.xml\"\n"
+		field   = "field = \"tools;latest\"\n"
+		sum     = "[version.source.checksum]\ntype = \"download\"\nasset_url = "
+		file    = sum + "\"https://example.com/x-${version}.zip\"\n"
+		at      = "version.source.latest."
+		assetAt = "version.source.checksum.asset_url"
+		needs   = "err_pval_latest_sdk_needs_asset_url"
+	)
+	cases := []struct {
+		name, body, wantLoc, wantCode string
+	}{
+		{"ok", listURL + field + file, "", ""},
+		{"sidecar", listURL + field + strings.Replace(file, "download", "sidecar", 1), "", ""},
+		{"no_url", field + file, at + "url", "err_pval_field_required"},
+		{"http_url", "url = \"http://example.com/list.xml\"\n" + field + file, at + "url", "err_pval_field_https"},
+		{"no_field", listURL + file, at + "field", "err_pval_latest_field_required"},
+		{"no_version_in_asset_url", listURL + field + sum + "\"https://example.com/x.zip\"\n", assetAt, needs},
+		{"version_only_in_the_directory", listURL + field + sum + "\"https://example.com/${version}/x.zip\"\n", assetAt, needs},
+		{"version_twice", listURL + field + sum + "\"https://example.com/${version}-${version}.zip\"\n", assetAt, needs},
+		{
+			"arch_in_asset_url", listURL + field + sum + "\"https://example.com/${arch}-${version}.zip\"\n" +
+				"[version.source.arch]\namd64 = \"x64\"\narm64 = \"arm64\"\n", assetAt, needs,
+		},
+		{"checksum_without_asset_url", listURL + field + "[version.source.checksum]\ntype = \"none\"\n", assetAt, needs},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			requireLoads(t, head+tc.body, tc.wantLoc, tc.wantCode)
+		})
+	}
+}
+
 // TestValidate_DateFieldNeedsJSONList pins that the other types, which would
 // ignore date_field, reject it.
 func TestValidate_DateFieldNeedsJSONList(t *testing.T) {

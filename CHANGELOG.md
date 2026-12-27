@@ -10,6 +10,21 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 - Add `COCOON_INSTALL_TIMEOUT` to `install.sh`: how many seconds each request waits for an answer
   while nothing comes (default `120`).
+- Add the latest type `sdk-repository` to `plugin.toml`, which finds the latest version in the XML
+  list of Android SDK packages. A `plugin.toml` that uses it is rejected by an older cocoon.
+
+### Changed
+
+- **BREAKING**: Change `cocoon lock` to record the latest `android-sdk` command-line tools when
+  `enable` has no version, where it used to skip the plugin, so `cocoon gen --locked` now takes
+  `"android-sdk"`. `min_release_age_days` works for it too, and `cocoon lock --download` records
+  the SHA-256. If your project has a `cocoon.lock` and enables `"android-sdk"` without a version,
+  run `cocoon lock` again: until then `cocoon gen` stops with exit code 3. `platform-tools` and the
+  revision of the platform are still the newest at each build.
+- Change where an `android-sdk` build on arm64 stops when the command-line tools cannot run there
+  (23.0 and later): when `sdkmanager` fails, whether the version is pinned, locked or the latest,
+  with one message that names a version that works. Without a version it used to stop before the
+  download.
 
 ### Fixed
 

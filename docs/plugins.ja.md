@@ -380,6 +380,14 @@ versioned プラグインは次の契約を守る:
     [`min_release_age_days`](configuration.ja.md#min_release_age_days) も使える。
     `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを
     lock する。
+    `latest.type = "sdk-repository"` なら（`android-sdk`）、`cocoon lock` は Android SDK の
+    パッケージの一覧の XML を `url` から読み、path が `field`（`"cmdline-tools;latest"`
+    など）のパッケージを選ぶ。版は、そのファイル名の、`checksum.asset_url` で
+    `${version}` にあたる所の数字。`checksum.type` は `sidecar` か `download` にする。
+    プレビュー、obsolete のパッケージ、安定版でないチャンネルは選ばない。一覧に
+    そのパッケージが無ければ `cocoon lock` が止まる。
+    [`min_release_age_days`](configuration.ja.md#min_release_age_days) も使える。古い版は
+    同じ一覧から探し、公開日はファイルの `Last-Modified` から読む。
     `latest.type` が `text` か `json-field` なら、`[version.source.releases]` の
     `repo` に GitHub のリポジトリを書く（タグに接頭辞があれば `strip_prefix = "v"`
     のように書く）。[`min_release_age_days`](configuration.ja.md#min_release_age_days) が
@@ -523,9 +531,24 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `ndk;...`）を追加できる。emulator 約 800 MB・システムイメージ約 2.5 GB と
   大きく、ビルド専用イメージには不要なので既定は空。`emulator` を指定すると
   実行に必要な共有ライブラリ（`libpulse0` / `libxkbfile1`）も一緒に入る。
-  arm64 では `commandline-tools` の pin が要る。最新のリリースの `sdkmanager` は x86-64 の
-  バイナリ `bin/android` を動かすため、pin の無い arm64 のビルドはダウンロードの前に止まり、
-  Java だけのリリース（例 `"android-sdk=14742923"`、20.0）の pin を求める。
+  `cocoon.lock` で固定される部品と、ビルドのたびに最新が入る部品：
+
+  | 部品 | 版 |
+  |---|---|
+  | `cmdline-tools` | `cocoon lock` で固定。`enable` に版を書いても書かなくても同じ |
+  | `build-tools` | `build_tools` で固定 |
+  | `platforms` | API レベルは `api_level` で固定。リビジョンは最新 |
+  | `platform-tools`（`adb`） | 最新 |
+  | `extra_packages` の `ndk;...`・`cmake;...` | 固定（id に完全な版が入る） |
+  | `extra_packages` の `emulator`・`system-images;...` | 最新。システムイメージは、同じ id のままリビジョンが上がる |
+
+  API レベル 37 からは、パッケージの id に小さい方の番号が付く。`platforms;android-37` は
+  無いので、`api_level = "37.0"` と書く。
+
+  arm64 では `commandline-tools` の pin が要る。23.0 からの `sdkmanager` は x86-64 の
+  バイナリ `bin/android` を動かす。そのようなリリースの arm64 のビルドは、版が
+  `cocoon.lock` から来たときも、`sdkmanager` の失敗で止まり、Java だけのリリース
+  （例 `"android-sdk=14742923"`、20.0）の pin を求める。
 - **`android-studio`** — 数 GB の IDE（ダウンロード約 1.5 GB、`/opt/android-studio`
   に展開して約 3.5 GB）を入れる `archive` メソッド。x86_64 専用。tar.gz の
   ファイル名にリリースのコードネームが入るため、pin は

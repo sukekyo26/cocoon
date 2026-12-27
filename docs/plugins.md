@@ -406,6 +406,16 @@ A versioned plugin agrees to:
     [`min_release_age_days`](configuration.md#min_release_age_days) works too.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.
+    With `latest.type = "sdk-repository"` (`android-sdk`) `cocoon lock` reads the
+    XML list of Android SDK packages at `url` and takes the package whose path is
+    `field`, such as `"cmdline-tools;latest"`. The version is the number in its file
+    name, where `checksum.asset_url` has `${version}`; `checksum.type` must be
+    `sidecar` or `download`. Previews, obsolete packages and channels other than
+    the stable one are left out. When the list has no such package,
+    `cocoon lock` stops.
+    [`min_release_age_days`](configuration.md#min_release_age_days) works too: the
+    older versions are in the same list, and the date of one is the
+    `Last-Modified` of its file.
     When `latest.type` is `text` or `json-field`, add
     `[version.source.releases]` with the GitHub repository in `repo` (and
     `strip_prefix`, such as `"v"`, when its tags have one), so that
@@ -563,10 +573,25 @@ Use these embedded plugins as templates when writing your own:
   default because the emulator (~800 MB) and a system image (~2.5 GB)
   have no place in a build-only image; listing `emulator` also pulls in
   the runtime libraries the emulator needs (`libpulse0`, `libxkbfile1`).
-  On arm64 it needs a pinned `commandline-tools` build: the latest releases'
-  `sdkmanager` runs `bin/android`, an x86-64 binary, so an unpinned arm64
-  build stops before the download and asks for a pin of a Java-only release
-  such as `"android-sdk=14742923"` (20.0).
+  What `cocoon.lock` fixes, and what each build installs the newest of:
+
+  | Part | Version |
+  |---|---|
+  | `cmdline-tools` | fixed by `cocoon lock`, with or without a version in `enable` |
+  | `build-tools` | fixed by `build_tools` |
+  | `platforms` | the API level is fixed by `api_level`; its revision is the newest |
+  | `platform-tools` (`adb`) | the newest |
+  | `ndk;...`, `cmake;...` in `extra_packages` | fixed: the id has the full version |
+  | `emulator`, `system-images;...` in `extra_packages` | the newest; a system image gets new revisions under the same id |
+
+  From API level 37 the package ids have a minor number: write
+  `api_level = "37.0"`, as there is no `platforms;android-37`.
+
+  On arm64 it needs a pinned `commandline-tools` build: from 23.0,
+  `sdkmanager` runs `bin/android`, an x86-64 binary. An arm64 build with such
+  a release stops when `sdkmanager` fails, also when the version comes from
+  `cocoon.lock`, and asks for a pin of a Java-only release such as
+  `"android-sdk=14742923"` (20.0).
 - **`android-studio`** — `archive` method for a multi-GB IDE (~1.5 GB
   download, ~3.5 GB installed under `/opt/android-studio`), x86_64 only.
   The tarball name carries a release codename, so the pin is

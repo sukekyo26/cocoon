@@ -407,20 +407,58 @@ func TestLock_DownloadSizeUnknown(t *testing.T) {
 	require.NotContains(t, out, " MB")
 }
 
-// TestLock_AndroidSDKLatestIsSkipped pins that a source without a latest leaves
-// "latest" unlocked, as no source does, with or without --download.
-func TestLock_AndroidSDKLatestIsSkipped(t *testing.T) {
+const sdkListURL = "https://dl.google.com/android/repository/repository2-3.xml"
+
+func sdkZipOf(build string) string { return strings.Replace(sdkZip, "14742923", build, 1) }
+
+// sdkList is the SDK repository XML with build as the latest command-line tools.
+func sdkList(build string) string {
+	return `<repo><remotePackage path="cmdline-tools;latest"><channelRef ref="channel-0"/><archives><archive><complete><url>` +
+		filepath.Base(sdkZipOf(build)) + `</url></complete></archive></archives></remotePackage></repo>`
+}
+
+// TestLock_AndroidSDKLatest pins that the unpinned android-sdk is locked at the
+// build number of the SDK repository XML, which cocoon gen --locked then takes, and
+// that --upgrade to a newer one drops the SHA-256 --download computed for the old.
+func TestLock_AndroidSDKLatest(t *testing.T) {
 	t.Setenv("COCOON_LANG", "en")
 	lockPath := seedProject(t, `"android-sdk"`, nil)
-	swapFetcher(t, failingFetcher{t: t})
-	for _, args := range [][]string{nil, {"--download"}} {
-		out, err := runLockCmd(t, args...)
-		require.NoError(t, err)
-		require.Contains(t, out, "Skipped android-sdk")
+	entry := func() lockfile.LockPlugin {
 		l, err := lockfile.Load(lockPath)
 		require.NoError(t, err)
-		require.Empty(t, l.Plugins)
+		e, ok := l.Find("android-sdk")
+		require.True(t, ok)
+		return e
 	}
+	swapFetcher(t, &countingFetcher{
+		bodies: map[string]string{sdkListURL: sdkList("16111833"), sdkZipOf("16111833"): hexA},
+		sizes:  map[string]int64{sdkZipOf("16111833"): 181052239},
+	})
+	out, err := runLockCmd(t)
+	require.NoError(t, err)
+	require.Contains(t, out, "Locked android-sdk 16111833")
+	require.Contains(t, out, "android-sdk 16111833 stays unverified for amd64/arm64")
+	require.Equal(t, config.VersionSpecLatest, entry().Requested)
+	require.NoError(t, runGenCmd("--locked"))
+
+	_, err = runLockCmd(t, "--download")
+	require.NoError(t, err)
+	require.Equal(t, "16111833", entry().Version)
+	require.Equal(t, hexA, entry().ChecksumAMD64)
+	require.Equal(t, hexA, entry().ChecksumARM64)
+	require.NoError(t, runGenCmd("--locked"))
+
+	swapFetcher(t, &countingFetcher{
+		bodies: map[string]string{sdkListURL: sdkList("17093898")},
+		sizes:  map[string]int64{sdkZipOf("17093898"): 172115615},
+	})
+	out, err = runLockCmd(t, "--upgrade")
+	require.NoError(t, err)
+	require.Contains(t, out, "android-sdk 17093898 stays unverified for amd64/arm64")
+	require.Equal(t, "17093898", entry().Version)
+	require.Empty(t, entry().ChecksumAMD64+entry().ChecksumARM64)
+	require.Empty(t, entry().ChecksumComputed)
+	require.Equal(t, bothArches, entry().ChecksumUnavailable)
 }
 
 // TestLock_EntryBeforeDownloadKind pins that an android-sdk entry written before

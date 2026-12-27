@@ -10,6 +10,20 @@ cocoon の主要な変更を記録します。フォーマットは
 
 - `install.sh` に `COCOON_INSTALL_TIMEOUT` を追加した。何も届かない状態を、1 回のリクエストごとに
   何秒まで待つかを指定する（既定は `120`）。
+- `plugin.toml` に、latest の型 `sdk-repository` を追加した。Android SDK のパッケージの一覧の XML
+  から最新の版を見つける。これを使った `plugin.toml` は、古い cocoon では拒否される。
+
+### 変更
+
+- **BREAKING**: `cocoon lock` を、`enable` に版を書かない `android-sdk` では最新の command-line tools を
+  記録するように変更した。今までは飛ばしていた。`cocoon gen --locked` も `"android-sdk"` のままで
+  通る。`min_release_age_days` も効き、`cocoon lock --download` で SHA-256 も記録できる。
+  `cocoon.lock` があり、版を書かずに `"android-sdk"` を有効にしているプロジェクトでは、
+  `cocoon lock` をもう一度実行する。それまで `cocoon gen` は終了コード 3 で止まる。
+  `platform-tools` と platform のリビジョンは、今までどおりビルドのたびに最新が入る。
+- arm64 で動かない command-line tools（23.0 以降）を使う `android-sdk` のビルドが、止まる所を変更
+  した。版を固定していても、lock から来ても、最新でも、`sdkmanager` の失敗で止まり、動く版を示す
+  同じメッセージを出す。版を書かないときは、今まではダウンロードの前に止まっていた。
 
 ### 修正
 
