@@ -23,6 +23,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Add plugin ids to `cocoon lock --upgrade`: `cocoon lock --upgrade go uv` upgrades only these two and
   handles the others as `cocoon lock` without `--upgrade` does. A plugin that is pinned, or that
   `cocoon.lock` does not record, is left as it is with a warning.
+- Add arm64 support to the `google-chrome` plugin. On an arm64 machine, such as a Mac with Apple
+  silicon, the build used to stop because the plugin only looked for the amd64 package.
 
 ### Changed
 

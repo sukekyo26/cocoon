@@ -23,6 +23,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `cocoon lock --upgrade` に、プラグインの id を書けるようにする機能を追加した。
   `cocoon lock --upgrade go uv` はこの 2 つだけを上げ、ほかは `--upgrade` を付けない `cocoon lock` と同じに扱う。
   版を固定したプラグインと、`cocoon.lock` に記録しないプラグインは、警告してそのままにする。
+- `google-chrome` プラグインを、arm64 でも使えるようにする機能を追加した。Apple シリコンの Mac など
+  arm64 のマシンでは、amd64 のパッケージだけを探すため、ビルドが止まっていた。
 
 ### 変更
 
