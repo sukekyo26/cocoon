@@ -7,7 +7,7 @@ url = "https://github.com/aws/aws-sam-cli"
 packages = ["git", "unzip"]
 
 [dnf]
-packages = ["unzip"]
+packages = ["git", "unzip"]
 
 [install]
 requires_root = false

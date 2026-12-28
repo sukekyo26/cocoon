@@ -823,6 +823,7 @@ service_name = "myapp"
 username = "dev"
 image = "amazonlinux"
 image_version = "2023"
+docker_socket = true
 
 [plugins]
 enable = ["node", "docker-cli"]

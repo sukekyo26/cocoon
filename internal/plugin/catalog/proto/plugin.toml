@@ -23,6 +23,7 @@ packages = [
 [dnf]
 # xz: the installer unpacks a .tar.xz.
 packages = [
+  "git",
   "gcc",
   "gcc-c++",
   "make",

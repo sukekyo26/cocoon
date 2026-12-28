@@ -267,10 +267,10 @@ var messagesJA_init = map[string]string{
 		"#   `cocoon init` が自動追加することがある）は同じ env キーを定義するため、TOML としては\n" +
 		"#   併用できない。どちらか片方の形式に統一し、全てのキーをその 1 ブロックに追記する。\n" +
 		"# 注意:\n" +
-		"#   - EDITOR=vim / nano は パッケージカテゴリ `text-editors` の有効化が前提。\n" +
+		"#   - EDITOR=vim / nano はパッケージカテゴリ `text-editors` の有効化が前提。\n" +
 		"#   - EDITOR=code は VS Code Dev Containers で開いたときのみ動く（`code` シムは\n" +
 		"#     VS Code が注入するもので、cocoon は関与しない）。\n" +
-		"#   - PAGER=less / less -R は パッケージカテゴリ `utilities` が前提（less は cocoon の最小ベースに含まれない）。",
+		"#   - PAGER=less / less -R はパッケージカテゴリ `utilities` が前提（less は cocoon の最小ベースに含まれない）。",
 	"init_toml_comment_image_path_fix_added":           "# %s イメージで user-local ツールを入れられるよう `cocoon init` が追加。",
 	"init_toml_comment_image_path_fix_removal":         "# 削除すると `%s` がデフォルトイメージの失敗（root 所有プレフィックスへの書き込み拒否、または PATH に無いバイナリ）に戻ります。",
 	"init_toml_comment_image_path_fix_container_env":   "# スクリプト・`bash -c`・`docker exec` でも同じツールが見つかるよう `cocoon init` が追加。root の PATH でシステムのディレクトリが先に残るよう後ろに足す（対話シェルでは上の [container.shell.env] で先頭に来る）。",
