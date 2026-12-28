@@ -200,14 +200,16 @@ A plugin without a pinned version is frozen to the newest release, or, with
 days ago; a pinned version ("<id>=x.y.z") is kept and gains recorded checksums.
 Plugins with no [version.source] (e.g. aws-cli) must be pinned to an exact
 version. Re-running is idempotent: already-locked entries are reused without a
-network call unless --upgrade is passed.
+network call unless --upgrade is passed. With plugin ids (--upgrade go uv), only
+those are upgraded; one that is pinned or that the lock file does not record is
+left as it is, with a warning.
 
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
 	"flag_lock_config_usage":   "path to the config file (default: discovered from cwd)",
 	"flag_lock_check_usage":    "verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)",
-	"flag_lock_upgrade_usage":  `re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)`,
+	"flag_lock_upgrade_usage":  `re-resolve plugins without a pinned version even if already locked, all of them or only the ids given (pinned versions are unchanged)`,
 	"flag_lock_download_usage": "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
@@ -534,14 +536,16 @@ lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を�
 その日数が経った中で最新のもの）へ凍結され、固定した版（"<id>=x.y.z"）はそのまま
 checksum を記録します。[version.source] を持たないプラグイン（例: aws-cli）は
 exact バージョンへの pin が必要です。再実行はべき等で、既にロック済みのエントリは
---upgrade を付けない限りネットワークアクセスなしで再利用されます。
+--upgrade を付けない限りネットワークアクセスなしで再利用されます。プラグインの id を書くと
+（--upgrade go uv）、それだけを上げます。版を固定した物と、lock ファイルに記録しない物は、
+警告してそのままにします。
 
 --download を付けない限り、プラグインのファイルは落としません。付けないと、その版の
 SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。
 付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
 	"flag_lock_config_usage":   "設定ファイルのパス（既定: cwd から探索）",
 	"flag_lock_check_usage":    "解決せずに lock ファイルが設定ファイルと一致するか検証（無いか違えば終了コード 3・CI 用）",
-	"flag_lock_upgrade_usage":  `既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）`,
+	"flag_lock_upgrade_usage":  `既にロック済みでも版を固定していないプラグインを再解決。id を書けばそれだけ（固定した版は不変）`,
 	"flag_lock_download_usage": "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace

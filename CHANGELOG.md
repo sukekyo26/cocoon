@@ -6,6 +6,12 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Added
+
+- Add plugin ids to `cocoon lock --upgrade`: `cocoon lock --upgrade go uv` upgrades only these two and
+  handles the others as `cocoon lock` without `--upgrade` does. A plugin that is pinned, or that
+  `cocoon.lock` does not record, is left as it is with a warning.
+
 ### Changed
 
 - Change the built-in plugins, except those that install with apt, and the `cocoon plugin scaffold`

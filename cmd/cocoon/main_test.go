@@ -64,13 +64,13 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 	}{
 		{
 			[]string{"lock", "x"},
-			"`cocoon lock` takes no arguments (extra: \"x\")",
-			"`cocoon lock` は引数を取りません（\"x\" が余っています）",
+			"`cocoon lock` takes plugin ids only with --upgrade: `cocoon lock --upgrade <id>...`",
+			"`cocoon lock` がプラグインの id を取るのは --upgrade を付けたときだけです: `cocoon lock --upgrade <id>...`",
 		},
 		{
 			[]string{"lock", "--check", "x"},
-			"`cocoon lock` takes no arguments (extra: \"x\")",
-			"`cocoon lock` は引数を取りません（\"x\" が余っています）",
+			"--check takes no plugin ids: it checks the whole lock file and upgrades nothing",
+			"--check は id を取りません。lock ファイル全体を確かめるだけで、何も上げません",
 		},
 		{
 			[]string{"plugin", "show"},
