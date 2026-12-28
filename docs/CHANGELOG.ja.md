@@ -25,9 +25,9 @@ cocoon の主要な変更を記録します。フォーマットは
   起動しなかったのを修正した。`extra_packages` に `emulator` を書いたときも、emulator が一緒に入る
   システムイメージだけを書いたときも起きていた。ビルドがそれらも入れ、`emulator -version` が失敗すると
   止まる。新しい emulator が別のライブラリを要るようになっても、ビルドで気付ける。
-- `git` の無いコンテナ（`cocoon.toml` に `[apt]` を書いていないときなど）で、`proto install` が
-  `No such file or directory (os error 2)` で失敗したのを修正した。proto は版を調べるのに `git` を
-  使うので、`proto` プラグインが `git` も入れるようにした。
+- `git` の無いコンテナ（`cocoon.toml` に `[apt]` を書いていないときなど）で、`proto install`・
+  `gitleaks git`・`sam init` が失敗したのを修正した。どれも中で `git` を使うので、`proto`・
+  `gitleaks`・`aws-sam-cli` のプラグインが `git` も入れるようにした。
 
 ### 削除
 

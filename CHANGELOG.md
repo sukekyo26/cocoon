@@ -26,9 +26,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `libpng16.so.16` were missing, with `emulator` in `extra_packages` or with only a system image,
   which brings the emulator with it. The build now installs them, and stops if `emulator -version`
   fails, so a library that a newer emulator needs is noticed there.
-- Fix `proto install` failing with `No such file or directory (os error 2)` in a container without
-  `git`, for example when `cocoon.toml` has no `[apt]`. The `proto` plugin now installs `git`,
-  which proto uses to look up versions.
+- Fix `proto install`, `gitleaks git` and `sam init` failing in a container without `git`, for
+  example when `cocoon.toml` has no `[apt]`. The `proto`, `gitleaks` and `aws-sam-cli` plugins
+  now install `git`, which these commands run.
 
 ### Removed
 
