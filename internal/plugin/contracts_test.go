@@ -317,7 +317,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true,
 			mustContain: []string{
 				"dl.google.com/linux/chrome/deb", "signed-by",
-				"linux_signing_key.pub", "google-chrome-stable",
+				"linux_signing_key.pub", "google-chrome-stable", "arch=$(dpkg --print-architecture)",
 				"retry 3", "tlsv1.2",
 				// Keyrings dir mode normalized so apt's _apt user can traverse
 				// it under a restrictive umask (matches github-cli / docker-cli).
