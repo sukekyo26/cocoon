@@ -8,12 +8,30 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ### Added
 
+- Add Amazon Linux 2023 as a base image: `image = "amazonlinux"`, `image_version = "2023"` (or a dated
+  tag of it). It installs packages with dnf, so extra packages, a proxy and third-party repositories
+  go in the new `[dnf]` and `[[dnf.repos]]` instead of `[apt]`; `cocoon init` writes `[dnf]` for this
+  image. Every built-in plugin installs there on amd64, and on arm64 those that do on the other images.
+  What differs from Debian and Ubuntu is in
+  [Amazon Linux 2023](docs/configuration.md#amazon-linux-2023).
+- Add the install method `dnf` (`install.dnf.sh`) and `[dnf].packages` to `plugin.toml`, for Amazon
+  Linux. A plugin of your own that has `[apt].packages` or only the method `apt` needs them to be used
+  there; on the other images nothing changes. `cocoon plugin scaffold` takes `--template dnf`, and
+  `cocoon plugin show` lists the dnf packages. See
+  [Images that use dnf](docs/plugins.md#images-that-use-dnf). An older cocoon rejects a
+  `plugin.toml` that has `[dnf]`.
 - Add plugin ids to `cocoon lock --upgrade`: `cocoon lock --upgrade go uv` upgrades only these two and
   handles the others as `cocoon lock` without `--upgrade` does. A plugin that is pinned, or that
   `cocoon.lock` does not record, is left as it is with a warning.
 
 ### Changed
 
+- **BREAKING**: Change the name of the `cocoon init` flag `--apt-categories` to `--package-categories`,
+  as the packages can also come from dnf now. It takes the same ids. With the old name, `cocoon init`
+  stops with exit code 2: replace it in your scripts.
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `EL_RELEASE` in
+  `[install.extra_versions].<key>.env`: cocoon now sets it for the `dnf` method. Give the variable
+  another name, both there and in the install script that reads it.
 - Change the built-in plugins, except those that install with apt, and the `cocoon plugin scaffold`
   templates to find the CPU architecture with `uname -m` instead of `dpkg --print-architecture`.
   They choose the same file for each CPU as before. A plugin of your own that uses `dpkg` keeps

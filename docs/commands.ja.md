@@ -37,8 +37,8 @@
 | `--yes` | bool | プロンプトをスキップ。`--service-name` と `--username` が必須になる。 |
 | `--service-name <name>` | string | Compose サービス名 (`--yes` 指定時必須)。 |
 | `--username <name>` | string | コンテナ内ユーザー名 (`--yes` 指定時必須)。 |
-| `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
-| `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理 (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
+| `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
+| `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理。ただし `amazonlinux` は `2023` か、`2023.` の後が数字と点だけのタグに限る (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
 | `--image-path-fix` | bool | 言語イメージの [PATH 自動設定](configuration.ja.md#言語イメージ向け-path-自動設定)を有効にする。`--image-path-fix=false` で無効にする。`--image` が `node`・`python`・`golang`・`rust` のどれかであること（これらでは既定で有効）。そうでなければ `cocoon init` は止まる。 |
 | `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh`。 |
 | `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート、既定)、`".."` (親)、または `/` でつないだもっと多くの `..` (`"../.."`)。 |
@@ -46,10 +46,10 @@
 | `--devcontainer` | bool | `.devcontainer/devcontainer.json` を出力する（既定で有効）。`--devcontainer=false` で出力しない。 |
 | `--certificates` | bool | `[certificates] enable = true` を書く（`~/.cocoon/certs/` の自動取り込み）。`--certificates=false` でセクションを省く（既定）。 |
 | `--sudo <mode>` | string | コンテナ内 sudo の方針: `nopasswd`（既定・パスワード不要）/ `password`（`.devcontainer/.env.local` の `SUDO_PASSWORD` を要求し、コンテナの起動のたびに設定）/ `none`（`no_new_privileges = true`・sudo 無効化）。対話で `password` を選ぶとパスワードを尋ねて `.env.local`（0600）を生成。 |
-| `--apt-categories <ids>` | string | カンマ区切り apt カテゴリ ID。 |
+| `--package-categories <ids>` | string | カンマ区切りのパッケージカテゴリ ID。パッケージは `[apt]` に、`--image amazonlinux` では [`[dnf]`](configuration.ja.md#dnf) に書かれる。 |
 | `--plugins <ids>` | string | カンマ区切りで有効化するプラグイン ID。 |
 | `--plugin-versions <id>=<ref>,...` | string | カンマ区切りの `<id>=<ref>` で `version_capable` プラグインを pin する。各 `<id>` は `--plugins` にも含まれ、かつ `version_capable = true` である必要があり、重複は不可。バージョンは生成される設定ファイルの `[plugins].enable` 配列にインラインで書き込まれる (例: `--plugin-versions go=1.23.4` → 要素 `"go=1.23.4"`)。`<id>=latest` は固定しない (要素 `"go"`)。checksum なし。 |
-| `--plugin-methods <id>=<method>,...` | string | カンマ区切りの `<id>=<method>` でインストール方式を選び、`[plugins.methods]` に書く。各 `<id>` は `--plugins` にも含まれ、`<method>` はそのプラグインが `[install.methods]` に宣言したものであること。 |
+| `--plugin-methods <id>=<method>,...` | string | カンマ区切りの `<id>=<method>` でインストール方式を選び、`[plugins.methods]` に書く。各 `<id>` は `--plugins` にも含まれ、`<method>` はそのプラグインが `[install.methods]` に宣言し、その image で使えるものであること（`apt` は `amazonlinux` で、`dnf` はほかの image で使えない）。 |
 | `--alias-bundles <ids>` | string | カンマ区切りエイリアスバンドル ID (例: `git,ls`)。 |
 | `--ports <values>` | string | カンマ区切りの docker-compose short-form ポートマッピング (例: `3000:3000,5432:5432`)。`[ports].forward` で扱う全形式を受理: コンテナ単独 `3000`、範囲 `3000-3005:3000-3005`、IPv4/IPv6 バインド `127.0.0.1:8001:8001` / `[::1]:80:80`、プロトコル `6060:6060/udp`。空 / 未指定の場合はアクティブな `[ports]` ブロックを書かない（コメント雛形のみ残り、後から有効化できる）。 |
 | `--force` | bool | 既存の設定ファイル（`cocoon.toml` か `.cocoon/cocoon.toml`）をその場で上書きし、イメージの補正が書く skel のファイル（`.cocoon/skel/npmrc`）も上書き。 |
@@ -69,10 +69,10 @@
 9. certificates y/n (`~/.cocoon/certs/` からの TLS 自動取り込みを opt-in。デフォルト no)
 10. sudo の方針: `nopasswd`（既定・パスワード不要）/ `password` / `none`（`no_new_privileges = true`）。`password` を選ぶとパスワードも尋ねる
 11. ポートフォワード (カンマ区切りの docker-compose short form。空 Enter で見送り — `[ports]` のコメント雛形は残り、後から有効化できる)
-12. apt categories (multi-select)
+12. package categories (multi-select)
 13. plugins (multi-select)
 
-小さな端末では問いが収まらないことがあります。低い端末では問いの候補が出ず、狭い端末ではプラグインのような長い一覧でカーソルが画面の外に出て、ごく小さな端末では題の行が隠れます。端末の幅か高さを広げるか、その問いのフラグ（`--sudo`・`--alias-bundles`・`--apt-categories`・`--plugins`）を渡して問いを飛ばしてください。
+小さな端末では問いが収まらないことがあります。低い端末では問いの候補が出ず、狭い端末ではプラグインのような長い一覧でカーソルが画面の外に出て、ごく小さな端末では題の行が隠れます。端末の幅か高さを広げるか、その問いのフラグ（`--sudo`・`--alias-bundles`・`--package-categories`・`--plugins`）を渡して問いを飛ばしてください。
 
 ### 例
 
@@ -85,7 +85,7 @@ cocoon init --yes \
     --service-name myapp --username dev \
     --image debian --image-version 12 \
     --shell bash --mount-root . --devcontainer \
-    --apt-categories text-editors,vcs,utilities,compression,build \
+    --package-categories text-editors,vcs,utilities,compression,build \
     --plugins go,uv,github-cli \
     --alias-bundles git,ls \
     --ports 3000:3000,5432:5432
@@ -351,13 +351,14 @@ requires_root: true
 version_capable: true
 verify:       checksum
 apt_packages: build-essential
+dnf_packages: gcc, gcc-c++, make
 path:         /usr/local/go/bin, /home/${USERNAME}/go/bin
 volumes:      /home/${USERNAME}/go
 env:
   GOPATH=/home/${USERNAME}/go
 ```
 
-**落とし穴:** id が見つからなければ `プラグイン "<id>" がどのレイヤーにも見つかりませんでした。` エラー。`apt_packages` / `env` は安定化のためアルファベット順ソート — `plugin.toml` 上の記述順とは一致しない。
+**落とし穴:** id が見つからなければ `プラグイン "<id>" がどのレイヤーにも見つかりませんでした。` エラー。`apt_packages` / `dnf_packages` / `env` は安定化のためアルファベット順ソート — `plugin.toml` 上の記述順とは一致しない。
 
 ### `cocoon plugin pin <id> <ref>`
 
@@ -401,7 +402,7 @@ $ cocoon plugin pin go 1.23.4 --write
 
 ### `cocoon plugin scaffold <id>`
 
-**目的:** catalog の method 名のカテゴリ（`installer`・`binary`・`apt`・`archive`。[method 名のカテゴリ規約](plugins.ja.md#method-名のカテゴリ規約) を参照）と同じ名前のテンプレートから `plugin.toml` + `install.<category>.sh` 雛形を含む新規 `<id>/` ディレクトリを生成する。新規 project / user スコーププラグインの初期化用。
+**目的:** catalog の method 名のカテゴリ（`installer`・`binary`・`apt`・`dnf`・`archive`。[method 名のカテゴリ規約](plugins.ja.md#method-名のカテゴリ規約) を参照）と同じ名前のテンプレートから `plugin.toml` + `install.<category>.sh` 雛形を含む新規 `<id>/` ディレクトリを生成する。新規 project / user スコーププラグインの初期化用。
 
 **例:**
 
@@ -422,6 +423,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 | `installer` | 上流が `curl ... \| bash` 形式 (uv, proto, mise) | `$PIN` バージョン制御。チェックサム検証なし |
 | `binary` | 上流が単一バイナリを PATH 配置 (helm, kubectl, terraform) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `uname -m` 分岐 |
 | `apt` | apt リポジトリ or `.deb` パッケージ (docker-cli, github-cli, google-chrome) | apt keyring + sources.list 雛形、`$PIN` 配線なし |
+| `dnf` | rpm リポジトリ or `.rpm` パッケージ。dnf を使う image 用 (同じプラグイン) | 署名の確認を付けた `/etc/yum.repos.d` 雛形、`$PIN` 配線なし |
 | `archive` | 上流がマルチファイル tar/zip をディレクトリツリーに展開 (go, node, zig) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `tar --strip-components=1` |
 
 **フラグ:**
@@ -434,7 +436,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 | `--url <url>` | 上流プロジェクト URL (`https://...`、空白不可)。`--non-interactive` 時は必須。 |
 | `--requires-root` | install スクリプトを root 実行に。 |
 | `--version-capable` | `$PIN` / `$CHECKSUM_*` の雛形を生成。 |
-| `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`。 |
+| `--template <kind>` | `installer` \| `binary` \| `apt` \| `dnf` \| `archive`。 |
 | `--with-install-user` | `install_user.sh` も生成 (`install.<category>.sh` の後に非特権ユーザーで走る)。 |
 | `--non-interactive` | プロンプトをスキップ (上記すべて要指定)。尋ねる問いが残っていて、答えを読む端末が無いときは、これを付けないと scaffold は止まる（終了コード 2）。 |
 | `--force` | `<plugins-dir>/<id>/` が既にあるとき、scaffold が書くファイルを同じ名前のファイルに上書きする。ディレクトリのほかのファイル（別のテンプレートの install スクリプトを含む）は残る。`<plugins-dir>/<id>` がファイルなら `--force` でも止まるので、先に消す。 |
@@ -443,6 +445,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 
 - `--plugins-dir` を指定せず、cocoon プロジェクト外 (設定ファイル未発見) で実行すると、`./plugins/<id>/` に黙って書く代わりに actionable error で停止する。
 - `--template binary` は `--version-capable` を要求する。`binary` 単体だと拒否される。
+- scaffold が作る method は 1 つ。image によって apt と dnf を使い分けるプラグインでは、2 つ目の `[install.methods.<name>]` とそのスクリプトを手で足す。[dnf を使う image](plugins.ja.md#dnf-を使う-image) を参照。
 - scaffold 後、生成された `plugin.toml` は runtime と同じ strict validator で再ロードされる。失敗 (不正な name、`url` 欠落・形式不正、等) すればディレクトリはロールバックされる。
 - `add` 由来の overlay と同様、scaffold 直後でも `[plugins].enable` に `<id>` を追加しないと `gen` で反映されない。
 

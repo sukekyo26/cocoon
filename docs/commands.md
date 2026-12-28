@@ -37,8 +37,8 @@ A flag that sets an answer skips the prompt for it, and `--yes` skips them all. 
 | `--yes` | bool | Skip prompts. `--service-name` and `--username` become required. |
 | `--service-name <name>` | string | Compose service name (required with `--yes`). |
 | `--username <name>` | string | In-container user (required with `--yes`). |
-| `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
-| `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
+| `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
+| `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon), except that `amazonlinux` takes only `2023` or a dated tag of it (`2023.` followed by digits and dots); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
 | `--image-path-fix` | bool | Turn on the [PATH auto-injection](configuration.md#language-image-path-auto-injection) of a language image; `--image-path-fix=false` turns it off. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
 | `--shell <id>` | string | Container login shell: `bash` \| `zsh`. |
 | `--mount-root <path>` | string | Mount range: `"."` (the project root, default), `".."` (parent), or more `..` joined with `/` (`"../.."`). |
@@ -46,10 +46,10 @@ A flag that sets an answer skips the prompt for it, and `--yes` skips them all. 
 | `--devcontainer` | bool | Write `.devcontainer/devcontainer.json` (on by default); `--devcontainer=false` skips it. |
 | `--certificates` | bool | Write `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`); `--certificates=false` omits the section (the default). |
 | `--sudo <mode>` | string | In-container sudo policy: `nopasswd` (default, passwordless), `password` (requires `SUDO_PASSWORD` from `.devcontainer/.env.local`, set each time the container starts), or `none` (`no_new_privileges = true`, disables sudo). Interactive `password` prompts for the password and writes `.env.local` (0600). |
-| `--apt-categories <ids>` | string | Comma-separated apt category IDs. |
+| `--package-categories <ids>` | string | Comma-separated package category IDs. The packages go to `[apt]`, or to [`[dnf]`](configuration.md#dnf) with `--image amazonlinux`. |
 | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |
 | `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); `<id>=latest` leaves the plugin unpinned (the element `"go"`); no checksums. |
-| `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]`. |
+| `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]` that works on the image: `apt` does not on `amazonlinux`, nor `dnf` on the others. |
 | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
 | `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
 | `--force` | bool | Overwrite the existing config file in place (`cocoon.toml` or `.cocoon/cocoon.toml`), and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
@@ -69,10 +69,10 @@ When run without `--yes`, prompts are shown one screen at a time:
 9. certificates y/n (opt in to host TLS auto-bake from `~/.cocoon/certs/`; default no)
 10. sudo policy: `nopasswd` (default, passwordless), `password`, or `none` (`no_new_privileges = true`); choosing `password` also asks for the password
 11. port forwards (comma-separated docker-compose short forms; blank to skip — the commented-out `[ports]` template stays for later opt-in)
-12. apt categories (multi-select)
+12. package categories (multi-select)
 13. plugins (multi-select)
 
-On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--apt-categories`, `--plugins`).
+On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--package-categories`, `--plugins`).
 
 ### Examples
 
@@ -85,7 +85,7 @@ cocoon init --yes \
     --service-name myapp --username dev \
     --image debian --image-version 12 \
     --shell bash --mount-root . --devcontainer \
-    --apt-categories text-editors,vcs,utilities,compression,build \
+    --package-categories text-editors,vcs,utilities,compression,build \
     --plugins go,uv,github-cli \
     --alias-bundles git,ls \
     --ports 3000:3000,5432:5432
@@ -351,13 +351,14 @@ requires_root: true
 version_capable: true
 verify:       checksum
 apt_packages: build-essential
+dnf_packages: gcc, gcc-c++, make
 path:         /usr/local/go/bin, /home/${USERNAME}/go/bin
 volumes:      /home/${USERNAME}/go
 env:
   GOPATH=/home/${USERNAME}/go
 ```
 
-**Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. `apt_packages` and `env` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
+**Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. `apt_packages`, `dnf_packages` and `env` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
 
 ### `cocoon plugin pin <id> <ref>`
 
@@ -401,7 +402,7 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 
 ### `cocoon plugin scaffold <id>`
 
-**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from a template named after a catalog method-name category (`installer`, `binary`, `apt` or `archive`; see [Method name categories](plugins.md#method-name-categories)). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
+**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from a template named after a catalog method-name category (`installer`, `binary`, `apt`, `dnf` or `archive`; see [Method name categories](plugins.md#method-name-categories)). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
 
 **Example:**
 
@@ -422,6 +423,7 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `installer` | upstream ships `curl ... \| bash` (uv, proto, mise) | `$PIN` env-var-driven version; no checksum verification |
 | `binary` | upstream ships a single binary you drop on PATH (helm, kubectl, terraform) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `uname -m` switch |
 | `apt` | apt repository or `.deb` package (docker-cli, github-cli, google-chrome) | apt keyring + sources.list scaffold; no `$PIN` plumbing |
+| `dnf` | rpm repository or `.rpm` package, for images that use dnf (the same plugins) | `/etc/yum.repos.d` scaffold with the signature check on; no `$PIN` plumbing |
 | `archive` | upstream ships multi-file tar/zip extracted to a tree (go, node, zig) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `tar --strip-components=1` |
 
 **Flags:**
@@ -434,7 +436,7 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `--url <url>` | Upstream project URL (`https://...`, no whitespace). Required under `--non-interactive`. |
 | `--requires-root` | The install script runs as root. |
 | `--version-capable` | Generate `$PIN` / `$CHECKSUM_*` boilerplate. |
-| `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`. |
+| `--template <kind>` | `installer` \| `binary` \| `apt` \| `dnf` \| `archive`. |
 | `--with-install-user` | Also generate `install_user.sh` (runs as the unprivileged user after `install.<category>.sh`). |
 | `--non-interactive` | Skip prompts; require all fields above. With a question left to ask and no terminal to read the answer from, scaffold stops (exit code 2) unless this is given. |
 | `--force` | When `<plugins-dir>/<id>/` already exists, write the scaffold's files over the ones of the same name. Other files in the directory stay, including the install script of another template. A file at `<plugins-dir>/<id>` stops the scaffold even with `--force`: remove it first. |
@@ -443,6 +445,7 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 
 - Without `--plugins-dir` and outside a cocoon project (no discoverable config file), scaffold refuses with an actionable error rather than silently writing to `./plugins/<id>/`.
 - `--template binary` requires `--version-capable`; the scaffold rejects `binary` without `--version-capable`.
+- A scaffold has one method. For a plugin that installs with apt on some images and dnf on others, add the second `[install.methods.<name>]` and its script by hand; see [Images that use dnf](plugins.md#images-that-use-dnf).
 - After scaffolding, the generated `plugin.toml` is reloaded under the same strict validator the runtime uses; if it fails (bad name, missing or malformed `url`, etc.), the directory is rolled back.
 - Like overlays from `add`, a scaffolded plugin still needs to be listed in `[plugins].enable` to take effect at `gen` time.
 

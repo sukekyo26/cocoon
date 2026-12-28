@@ -58,6 +58,8 @@
 | `[apt.mirror]` | optional | 地域 apt ミラー |
 | `[apt.proxy]` | optional | apt-get の HTTP/HTTPS プロキシ |
 | `[[apt.sources]]` | optional | サードパーティ apt リポジトリ |
+| `[dnf]` | optional | 追加の dnf パッケージと dnf のプロキシ。`amazonlinux` で `[apt]` の代わりに使う |
+| `[[dnf.repos]]` | optional | サードパーティ dnf リポジトリ |
 | `[ports]` | optional | ホストポート転送 |
 | `[volumes]` | optional | named Docker ボリューム |
 | `[env]` | optional | コンテナ環境変数 |
@@ -102,8 +104,8 @@ devcontainer = true
 |---|---|---|---|
 | `service_name` | string | `^[a-z][a-z0-9_-]+$` (2 文字以上) | Compose の `services:` キーと `container_name`。`container_name` は 1 文字だと Compose が断る。`docker compose exec <service_name>` で参照される。 |
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | コンテナ内に作成される Linux ユーザー。ベースイメージの uid 1000 のアカウントの名前 (ubuntu:24.04 の `ubuntu`、node のイメージの `node`) も使える。そのアカウントを置き換える。イメージが別の id で使う名前 (`root`・`daemon`・`users`) ではビルドが止まる。 |
-| `image` | string | `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust` | ベースイメージ。DockerHub の **正式名称** をそのまま記述します (`go` ではなく `golang`)。設定ファイルだけ見れば FROM 行が一意に決まり、cocoon 側のエイリアス解決は不要。 |
-| `image_version` | string | プレーンな Docker タグ: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止 | イメージタグ (例: `26.04` / `24-bookworm-slim` / `1.26-bookworm`)。下表は `cocoon init` で提示される推奨候補で、**正しい形式であれば上流レジストリが公開している任意のタグを受理**します。パッチや新マイナーが出た日にすぐ pin できます (例: `1.26.4-bookworm` を cocoon リリースを待たずに使う)。 |
+| `image` | string | `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust` | ベースイメージ。DockerHub の **正式名称** をそのまま記述します (`go` ではなく `golang`)。設定ファイルだけ見れば FROM 行が一意に決まり、cocoon 側のエイリアス解決は不要。 |
+| `image_version` | string | プレーンな Docker タグ: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止 | イメージタグ (例: `26.04` / `24-bookworm-slim` / `1.26-bookworm`)。下表は `cocoon init` で提示される推奨候補で、**正しい形式であれば上流レジストリが公開している任意のタグを受理**します。パッチや新マイナーが出た日にすぐ pin できます (例: `1.26.4-bookworm` を cocoon リリースを待たずに使う)。`amazonlinux` だけは限られ、`2023` か、`2023.` の後が数字と点だけのタグです。 |
 | `shared_image` | string | 小文字のイメージ名。タグとダイジェストは付けない | チームがレジストリで共有するイメージ。例: `ghcr.io/<owner>/<name>`。各自の機械でビルドする代わりに、これからコンテナを起動する。[下の節](#チームで-1-つのイメージを共有する)を参照。書かなければ、各自の機械でビルドする。 |
 | `docker_socket` | bool | — | `/var/run/docker.sock` をマウントして docker-in-docker を有効化。`docker-cli` プラグインと併用してコンテナ内にクライアントを用意すること。コンテナの中から別の cocoon プロジェクトを起動するときは[下の節](#コンテナの中から別のプロジェクトを起動する)を参照。デフォルト `false`。 |
 | `group_add` | `[]string` | 各エントリはグループ名 (`^[a-z_][a-z0-9_-]*\$?$`)、数値 GID、`device:<パス>` のどれか | コンテナユーザーが参加する補助グループ。名前と数値は Compose の `group_add:` に渡る。グループ**名**はイメージの `/etc/group` に既存である必要があるが、数値 GID は対応するエントリ不要。`device:<パス>` は、`devices` で渡したデバイスのグループを起動時に調べて追加する。[下の節](#デバイスのグループに入る)を参照。 |
@@ -111,22 +113,23 @@ devcontainer = true
 | `ipc` | string | `none` \| `host` \| `private` \| `shareable` \| `service:<名前>` \| `container:<名前>` | IPC 名前空間モード (Compose `ipc:`)。`host` は大きな共有メモリセグメントを与え、ML 用途でよく必要になる。 |
 | `gpus` | string | `all` | GPU アクセスを要求 (Compose `gpus:`)。現状はリテラル `all` のみサポート。 |
 
-**推奨される image / version の組合せ** (固定リストではありません — 正しい形式の任意タグを受理):
+**推奨される image / version の組合せ** (固定リストではありません — `amazonlinux` を除き、正しい形式の任意タグを受理):
 
 | `image` | `image_version` (推奨候補) | 生成される FROM 行 |
 |---|---|---|
 | `ubuntu` | `26.04`, `24.04`, `22.04` | `FROM ubuntu:<v>` |
 | `debian` | `12`, `13` | `FROM debian:<v>` |
+| `amazonlinux` | `2023` | `FROM amazonlinux:<v>` |
 | `node` | `26-bookworm-slim`, `26-trixie-slim`, `24-bookworm-slim`, `24-trixie-slim` | `FROM node:<v>` |
 | `python` | `3.14-slim-bookworm`, `3.14-slim-trixie` | `FROM python:<v>` |
 | `golang` | `1.26-bookworm`, `1.26-trixie` | `FROM golang:<v>` |
 | `rust` | `1.96-bookworm`, `1.96-trixie` | `FROM rust:<v>` |
 
-`cocoon init` ではこれらがバージョン入力欄の **Tab 補完候補** として並びます。Tab キーで循環するか、任意のタグを直接入力できます。`--image-version <tag>` も非対話パスで同様に任意タグを受理します。バリデーションはタグの形式 (スラッシュ・コロン禁止) のみチェックし、レジストリ上の実在性は `docker pull` (ビルド時) に委ねます。
+`cocoon init` ではこれらがバージョン入力欄の **Tab 補完候補** として並びます。Tab キーで循環するか、任意のタグを直接入力できます。`--image-version <tag>` も非対話パスで同様に任意タグを受理します。バリデーションがチェックするのは、タグの形式 (スラッシュ・コロン禁止) と、`amazonlinux` のリリース（`2023` か、`2023.12.20261219.0` のような日付つきのタグ）だけです。`amazonlinux` のほかのタグは、別の OS のリリースか、dnf の無いもの（`2023-minimal`）です。レジストリ上の実在性は `docker pull` (ビルド時) に委ねます。
 
-すべての候補イメージは apt ベースなので、既存のプラグインカタログがどの image でもそのまま機能します。`ubuntu` は Ubuntu archives (archive.ubuntu.com) を引き、残りは Debian ベース (bookworm または trixie) で deb.debian.org を引きます。apt mirror の書き換えは、image ごとの archive の URL を `AptArchives` から引きます (`internal/config/images.go` 参照)。
+組み込みのプラグインは、どの image でも使えます。`amazonlinux` はパッケージを dnf で入れるので、追加のパッケージは [`[dnf]`](#dnf) に書きます。ほかの image は apt を使い、[`[apt]`](#apt) に書きます。image と合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。ほかの違いは [Amazon Linux 2023](#amazon-linux-2023) を参照してください。`ubuntu` は Ubuntu archives (archive.ubuntu.com) を引き、apt を使う残りの image は Debian ベース (bookworm または trixie) で deb.debian.org を引きます。apt mirror の書き換えは、image ごとの archive の URL を `AptArchives` から引きます (`internal/config/images.go` 参照)。
 
-**image とプラグインの mutually exclusive ルール:** ベースが言語ランタイムを既に提供している場合、同名の cocoon プラグインを併用すると、プラグインがベースを上書き (go) もしくは PATH で覆い隠す (rust) ため、validation で reject します。`[plugins].enable` から外すか、`image = "ubuntu" / "debian"` に切り替えて `enable` 配列内でインライン pin（例: `"go=1.23.4"`）してください。
+**image とプラグインの mutually exclusive ルール:** ベースが言語ランタイムを既に提供している場合、同名の cocoon プラグインを併用すると、プラグインがベースを上書き (go) もしくは PATH で覆い隠す (rust) ため、validation で reject します。`[plugins].enable` から外すか、`image = "ubuntu"`・`"debian"`・`"amazonlinux"` のどれかに切り替えて `enable` 配列内でインライン pin（例: `"go=1.23.4"`）してください。
 
 | 選んだ `image` | プラグイン有効化 | 結果 |
 |---|---|---|
@@ -151,6 +154,33 @@ image_version = "12"
 # ipc       = "host"
 # gpus      = "all"
 ```
+
+### Amazon Linux 2023
+
+`image = "amazonlinux"` は、Amazon Linux 2023 の上に作ります。書き始めの `cocoon.toml` の全体は [`[dnf]`](#dnf) にあります。
+
+**作り直す前に、イメージを取り直してください:** `docker pull amazonlinux:2023`。dnf が入れるパッケージの版は、ベースイメージのリリースで決まります。手元に古いイメージが残っていると、作り直しても古いパッケージがまた入り、セキュリティの直しが入りません。
+
+apt を使う image との違い:
+
+| | apt を使う image（リリースで違うものは Debian 12） | `amazonlinux` |
+|---|---|---|
+| 追加のパッケージ・プロキシ・リポジトリ | [`[apt]`](#apt)・[`[apt.proxy]`](#aptproxy)・[`[[apt.sources]]`](#aptsources) | [`[dnf]`](#dnf) の `packages` と `proxy`・[`[[dnf.repos]]`](#dnfrepos) |
+| ミラー | [`[apt.mirror]`](#aptmirror) | 設定は無い |
+| `python3` | 3.11 | 3.9。新しい版は、`[dnf].packages` に `python3.14` を足すか、`uv` プラグインで |
+| `yq` | Python 版 | Go 版（v4）。式の書き方が違う |
+| `fzf`・`fd-find`・`ncdu` | イメージのリポジトリにある | [SPAL にある](#amazon-linux-に無いパッケージ)。自分で足す。`cocoon init` のパッケージカテゴリには入らない |
+| `bat` | イメージのリポジトリにある | 無い |
+| zsh の入力中の候補（`zsh-autosuggestions`） | `default = "zsh"` で入る | 無い。`cocoon gen` が警告で知らせ、zsh は候補なしで動く |
+| `openssl`・`passwd`・`chsh`・`pidof` などのコマンド | ある | 無い（入れたパッケージが要るときだけ、一緒に入る）。`[dnf].packages` に `openssl`・`passwd`・`util-linux-user`（`chsh`）・`procps-ng`（`pidof`）を足す |
+| `android-sdk` プラグインの Java | OpenJDK 17 | Amazon Corretto 21 |
+| ユーザーのホームの権限 | 0755 | 0700 |
+| 対話の bash の umask | 0022 | 0002。作ったファイルにグループも書ける |
+| ログインシェルでない対話の bash の `LC_ALL` | `LANG` と同じ値 | 空。`LANG` に値があるので、言語は変わらない |
+| `/etc/shadow` の権限 | 0640 | 0400。元のイメージは 0000 で、そのままだと一部のホスト（`docker-container` のビルダーを使う Ubuntu など）でビルド中の `sudo` が失敗する。0000 を求める検査（CIS ベンチマークなど）には指摘される |
+| [`[certificates]`](#certificates) をマージした CA のファイル | `/etc/ssl/certs/ca-certificates.crt` | `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` |
+
+**プラグイン。** 組み込みのプラグインは全部、`amd64` に入ります。`arm64` では、ほかの image と同じく `android-studio`・`flutter`・`lazygit`・`starship`・`zig` が入りません。CI は、`amazonlinux` の `arm64` ではプラグインをビルドしていません。ほかの image で apt で入るプラグインは、ここでは dnf で入ります（`docker-cli` は、Docker が Amazon Linux 用の rpm を出していないので、Enterprise Linux 9 用の rpm を使います）。選ぶことはありません。`[plugins.methods]` に `docker-cli = "apt"` と書くと、`cocoon gen` と `cocoon lock` が止まります。dnf での入れ方を書いていない自作のプラグインでも止まります。[dnf を使う image](plugins.ja.md#dnf-を使う-image) を参照してください。
 
 ### デバイスのグループに入る
 
@@ -226,7 +256,7 @@ aliases = { ll = "ls -lah", gs = "git status" }
 env     = { EDITOR = "vim", PAGER = "less -R" }
 ```
 
-> `EDITOR=vim` / `nano` は apt カテゴリ `text-editors` の有効化が前提。`EDITOR=code` は VS Code Dev Containers から起動したとき (VS Code が `code` シムを注入) に使えます。`PAGER=less` は apt カテゴリ `utilities` が前提。
+> `EDITOR=vim` / `nano` はパッケージカテゴリ `text-editors` の有効化が前提。`EDITOR=code` は VS Code Dev Containers から起動したとき (VS Code が `code` シムを注入) に使えます。`PAGER=less` はパッケージカテゴリ `utilities` が前提。
 
 `[container.shell]` はリポジトリにチェックインするプロジェクト共通設定向けです。**個人ごと、コンテナリビルドを跨いで永続化したい**設定は、起動時に rc ファイルから自動 source される `~/.cocoon/.shellrc` に書いてください。このパスは Docker named volume でバックされているため、`docker compose down && up --build` を跨いでも編集が残り、`docker compose down -v` でのみリセットされます。rc ファイルがビルド時にどう組み立てられるか、コンテナ内 `~/.cocoon/` とホスト側の cocoon CLI 作業領域がどう違うかは [`architecture.ja.md` の「シェル注入」](architecture.ja.md#シェル注入) を参照してください。
 
@@ -254,7 +284,7 @@ npm の入れ先は環境変数にしません。`node` では、`cocoon init` �
 | `golang` | `PATH = "$HOME/go/bin:$PATH"` | `GOPATH = "/home/${USERNAME}/go"`、`PATH = "$PATH:/home/${USERNAME}/go/bin"` |
 | `rust` | `PATH = "$HOME/.cargo/bin:$PATH"` | `CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`、`PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
 
-`ubuntu` / `debian` はプロンプトが出ません（修正すべき言語ランタイムを持っていないため）。`rust` は `CARGO_HOME` でなく `CARGO_INSTALL_ROOT` を設定します。rustup は `$CARGO_HOME/bin` で自分を更新するので、`CARGO_HOME` はイメージの `/usr/local/cargo` のままにし、rustup と `cargo build` のレジストリキャッシュもそこに残ります（ボリュームではないので、作り直すとキャッシュは空になります）。`~/.cargo` に入るのは `cargo install` の出力だけです。
+`ubuntu` / `debian` / `amazonlinux` はプロンプトが出ません（修正すべき言語ランタイムを持っていないため）。`rust` は `CARGO_HOME` でなく `CARGO_INSTALL_ROOT` を設定します。rustup は `$CARGO_HOME/bin` で自分を更新するので、`CARGO_HOME` はイメージの `/usr/local/cargo` のままにし、rustup と `cargo build` のレジストリキャッシュもそこに残ります（ボリュームではないので、作り直すとキャッシュは空になります）。`~/.cargo` に入るのは `cargo install` の出力だけです。
 
 > **インライン `env = { ... }` と `[container.shell.env]` は併用できません。** TOML としては `[container.shell]` 配下の同一キー `env` に対する 2 重定義になるため、`cocoon gen` と `cocoon lock` が `toml: key env should be a table, not a value` で止まります。自動追加されたサブセクションがある場合、追加 env はそのサブセクション内に書いてください（上のインライン形式のヒントを uncomment しないでください）。生成された設定ファイルでは、`[container.shell]` の env 例ブロック側と、自動追加されたサブセクション直上のコメント両方に同じ注意書きが入るので、どちらから編集を始めても制約が見えるようになっています。
 
@@ -282,7 +312,7 @@ TOOL_HOME = "/opt/tool"
 
 **root にも見えます。** コンテナのユーザーが書けるディレクトリは後ろに足してください（`"$PATH:<dir>"`）。前に足すと root の `PATH` でシステムのディレクトリより前に来て、ユーザーが置いたファイルが、root にとってシステムのコマンドの代わりに走りえます。
 
-プラグインのディレクトリも同じ線です。イメージの `PATH` の後ろに足し、対話シェルと、bash と sh のログインシェルでは前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先に見つかります。たとえば、言語のイメージの `node` が proto や mise で入れた `node` より、apt の `java` が mise の `java` より先です。プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼ぶか、ここでそのディレクトリを前に足してください（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`。上の root の注意を承知のうえで）。システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
+プラグインのディレクトリも同じ線です。イメージの `PATH` の後ろに足し、対話シェルと、bash と sh のログインシェルでは前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先に見つかります。たとえば、言語のイメージの `node` が proto や mise で入れた `node` より、apt や dnf の `java` が mise の `java` より先です。プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼ぶか、ここでそのディレクトリを前に足してください（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`。上の root の注意を承知のうえで）。システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
 
 **環境変数の表の使い分け：**
 
@@ -357,7 +387,7 @@ drop = ["AUDIT_WRITE"]
 > 通すのは、`docker exec` の root の `PATH` の末尾にはプラグインのディレクトリが
 > あり、その一部はユーザーが書けるためです（[`PATH` に入るプラグインの
 > ディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。`su -`・
-> `sudo -i`・`sudo` はそれを足しません。`bash -l` は Ubuntu では残します。
+> `sudo -i`・`sudo` はそれを足しません。`bash -l` は Ubuntu と Amazon Linux では残します。
 
 ### チームで 1 つのイメージを共有する
 
@@ -605,7 +635,7 @@ codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
 
 `checksum_*` の値は 64 桁の小文字 16 進数で、1 つの版のものです。pin を変えたら
 書き直します。`verify = "pgp"` プラグイン（スクリプト内で署名検証）や、install method が
-`installer` / `apt` のプラグイン（上流スクリプトや apt-get で導入し
+`installer` / `apt` / `dnf` のプラグイン（上流スクリプト・apt-get・dnf で導入し
 `$CHECKSUM_*` を消費しない）への設定は拒否されます。
 override 値はインラインバージョンと同じ文字制約に従います: `"`, `\`, `\n`,
 `\r`, `$`, backtick は不可（いずれも Dockerfile の RUN プレフィックス
@@ -682,7 +712,7 @@ GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎる�
 守れないもの:
 
 - 手で書いた版と、既に lock にある版。
-- lock を使わずに入るもの: lock できないプラグイン（`claude-code`・`rust` など）、apt の
+- lock を使わずに入るもの: lock できないプラグイン（`claude-code`・`rust` など）、apt と dnf の
   パッケージ、lock 無しで `cocoon gen` したときの、版を固定していないプラグイン。ビルドは最新を入れます。
 - 設定した日数のうちに誰も気付かない攻撃。
 - 時計のずれ: 日数はマシンの時計で数えるため、進んでいると新しい版が通ります。
@@ -695,6 +725,8 @@ GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎる�
 ---
 
 ## `[apt]`
+
+パッケージを apt で入れる image のための節です。`amazonlinux` だけは [`[dnf]`](#dnf) を使います。
 
 | フィールド | 型 | 説明 |
 |---|---|---|
@@ -741,6 +773,66 @@ signed-by GPG キー方式のサードパーティ apt リポジトリ。`key_ur
 | `url` | string | `http://` または `https://`。 |
 | `key_url` | string | `http://` または `https://`。 |
 | `arch` | string | `amd64` \| `arm64` \| `i386` \| `armhf` \| `ppc64el` \| `s390x` (任意)。 |
+
+---
+
+## `[dnf]`
+
+パッケージを dnf で入れる `image = "amazonlinux"` のための節です。パッケージは dnf の名前で書きます。Debian の名前とは違うことがよくあります（`xz-utils` でなく `xz`）。
+
+| フィールド | 型 | 説明 |
+|---|---|---|
+| `packages` | array of strings | cocoon の最小ベース + init で選択したカテゴリに追加するパッケージ。各要素はパッケージ名で、版も付けられる: `"jq"`・`"python3.14"`・`"nginx-1.31.11"`。オプション・グループ（`@…`）・パス・URL・ワイルドカードは拒否される。 |
+| `proxy` | string | dnf のプロキシ。HTTP と HTTPS の両方に効く。`http://` または `https://`。`/etc/dnf/dnf.conf` に書くので、起動したコンテナの中の `dnf` も使う。 |
+| `repo_packages` | array of strings | `spal-release` のような、リポジトリを足すパッケージ。`[[dnf.repos]]` の後、`packages` の前に入れるので、足したリポジトリの物を `packages` に書ける。書き方は `packages` と同じ。 |
+
+パッケージが実在するかは、ビルドのときに初めて分かります。どのリポジトリにも無い名前だと、ビルドが `No match for argument: <名前>` で止まります。
+
+### `[[dnf.repos]]`
+
+サードパーティ dnf リポジトリ。ここから入れるパッケージは、どれも `key_url` の鍵で署名されている必要があります。この確認は切れません。
+
+| フィールド | 型 | 備考 |
+|---|---|---|
+| `name` | string | 必須。`^[a-z][a-z0-9-]*$`。一意。コンテナの中でのリポジトリの id は `cocoon-<name>`。 |
+| `url` | string | 必須。`http://` または `https://`。`repodata/` のあるディレクトリ。`$basearch` は `x86_64` か `aarch64` になる。 |
+| `key_url` | string | 必須。`http://` または `https://`。 |
+
+プラグイン 2 つ、Amazon Linux のパッケージ、自分で足したリポジトリのパッケージ 1 つを入れる `cocoon.toml` の全体:
+
+```toml
+[container]
+service_name = "myapp"
+username = "dev"
+image = "amazonlinux"
+image_version = "2023"
+
+[plugins]
+enable = ["node", "docker-cli"]
+
+[dnf]
+packages = ["git", "jq", "vim-enhanced", "packer"]
+
+[[dnf.repos]]
+name = "hashicorp"
+url = "https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable"
+key_url = "https://rpm.releases.hashicorp.com/gpg"
+```
+
+- **つながらないリポジトリ**があると、ビルドが止まります。後からコンテナの中で走らせる `dnf install` も、そのリポジトリの物が要らないときまで含めて、全部止まります。プラグイン（`docker-cli`・`github-cli` など）が足すリポジトリも同じです。その回だけ外すには、id を渡します: `sudo dnf install --disablerepo=cocoon-hashicorp <パッケージ>`。id は `dnf repolist` で分かります。
+- **自分のリポジトリと Amazon Linux の両方にあるパッケージ**は、版の高い方が入ります。dnf は、版の前に付く番号（エポック）を先に比べます。そのため nginx.org の nginx は、版が新しくても Amazon Linux の物に負けます。`packages` に版まで書く（`"nginx-1.31.11"`）と入ります。
+
+#### Amazon Linux に無いパッケージ
+
+`fzf`・`fd-find`・`ncdu` は、SPAL（Supplementary Packages for Amazon Linux）にあります。自分で足すリポジトリです:
+
+```toml
+[dnf]
+repo_packages = ["spal-release"]
+packages = ["fzf", "fd-find", "ncdu"]
+```
+
+cocoon が SPAL を黙って足さないのは、AWS が SPAL のパッケージの CVE を追跡していないためです。検査で何も見つからなくても、安全とは言えません。`bat` と `zsh-autosuggestions` は SPAL にもありません。
 
 ---
 
@@ -889,7 +981,7 @@ cocoon の生成物 `.devcontainer/*` の **cert 配線** は、ワークスペ�
 ### 仕組み (有効化時)
 
 - `.devcontainer/docker-compose.yml`: `additional_contexts: cocoon_user_certs: ${HOME:?…}/.cocoon/certs` により `~/.cocoon/certs/` をビルドコンテキストとして直接参照 (コピー無し)。`${HOME:?…}` 形式で HOME 未設定環境では fail-fast。
-- `.devcontainer/Dockerfile`: `RUN --mount=type=bind,from=cocoon_user_certs … if find … ; then … update-ca-certificates ; fi` により build 時に `*.crt` / `*.cer` を取り込む。`update-ca-certificates` は `.crt` 拡張子しか取り込まないため、`.cer` は `.crt` にリネームしてコピーする。main apt install より前に実行されるため、TLS インターセプト下（プライベート CA を要する環境）でも build が通る。同 RUN の後に `SSL_CERT_FILE` / `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `NODE_EXTRA_CA_CERTS` をマージ済み trust store (`/etc/ssl/certs/ca-certificates.crt`) に設定するため、これら環境変数を読む言語ランタイム (curl / Python requests / Node.js 等) も新しい CA を参照できる。
+- `.devcontainer/Dockerfile`: `RUN --mount=type=bind,from=cocoon_user_certs … if find … ; then … update-ca-certificates ; fi` により build 時に `*.crt` / `*.cer` を取り込む。`update-ca-certificates` は `.crt` 拡張子しか取り込まないため、`.cer` は `.crt` にリネームしてコピーする。`amazonlinux` で使うのは `update-ca-trust` で、どちらの拡張子も取り込む。パッケージの本インストールより前に実行されるため、TLS インターセプト下（プライベート CA を要する環境）でも build が通る。同 RUN の後に `SSL_CERT_FILE` / `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `NODE_EXTRA_CA_CERTS` をマージ済み trust store (`/etc/ssl/certs/ca-certificates.crt`。`amazonlinux` では `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`) に設定するため、これら環境変数を読む言語ランタイム (curl / Python requests / Node.js 等) も新しい CA を参照できる。
 - `.devcontainer/devcontainer.json`: `initializeCommand: "mkdir -p ${HOME:?…}/.cocoon/certs"` により VS Code Dev Containers がコンテナ作成前にホスト側ディレクトリを自動作成する。
 
 ### 注意点
@@ -962,6 +1054,8 @@ pre_user_setup = """
 RUN apt-get update && apt-get install -y my-extra-pkg
 """
 ```
+
+`amazonlinux` では `dnf install -y my-extra-pkg` で入れます。
 
 ---
 
