@@ -204,15 +204,12 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, versionCapable: true, firstVolume: "copilot",
 			mustContain: []string{
 				"Copilot", "curl -fsSL", "retry 3", "tlsv1.2",
-				// installer method (install.installer.sh)
-				"gh.io/copilot-install", `PREFIX="$HOME/.local"`,
-				// binary method (install.binary.sh)
 				"github.com/github/copilot-cli", "sha256sum -c -", "SHA256SUMS.txt",
 				"dpkg --print-architecture",
-				// method-aware fail-fast
-				`COCOON_INSTALL_METHOD`,
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), "api.github.com", "| jq "),
+			// gh.io/copilot-install skips verification silently when it cannot
+			// fetch SHA256SUMS.txt.
+			mustNotContain: append(append([]string{}, noPlaceholders...), "api.github.com", "| jq ", "gh.io/copilot-install"),
 		},
 		{
 			id: "rtk", name: "RTK",

@@ -28,6 +28,12 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - **BREAKING**: Change a plugin's `plugin.toml` to reject `CURL_HOME` in
   `[install.extra_versions].<key>.env`: cocoon now sets it in every install RUN. Give the variable
   another name.
+- **BREAKING**: Change `copilot-cli` to have the install method `binary` only, without `installer`,
+  which was the default. The same file is installed in the same place. After upgrading, run
+  `cocoon gen`; an existing `cocoon.lock` stays valid. If `[plugins.methods]` has
+  `copilot-cli = "installer"`, delete that line, or `cocoon gen` stops with exit code 1: an
+  interactive `cocoon init` may have written it even if you never chose it. Versions older than
+  0.0.370 have no checksum file on GitHub and now stop the build: pin `0.0.370` or later.
 
 ### Fixed
 
@@ -45,6 +51,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   limits. After upgrading, run `cocoon gen`; the next build installs every plugin again once.
 - Fix the build going on with a broken key when the download of an `[[apt.sources]]` key fails. The
   build now stops there, and a download that stops midway is given up on in the same way.
+- **Security**: Fix `copilot-cli` being installed unverified, without a word, when its
+  `SHA256SUMS.txt` could not be downloaded. The build now stops and says what to do. The SHA-256 in
+  `cocoon.lock`, which was ignored for `copilot-cli` by default, is now checked too.
 
 ## [0.21.4] - 2026-12-27
 

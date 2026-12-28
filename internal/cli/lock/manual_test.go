@@ -97,7 +97,7 @@ func TestLock_ManualLinesLockOffline(t *testing.T) {
 			})
 		}
 	}
-	require.Equal(t, []string{"copilot-cli", "rtk"}, without)
+	require.Equal(t, []string{"rtk"}, without)
 }
 
 // TestLock_ManualLines pins which settings the error names.

@@ -535,7 +535,7 @@ under `[install.methods]`, stops `cocoon gen` and `cocoon lock`.
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"
+rtk = "binary"
 ```
 
 See [Multiple install methods](plugins.md#multiple-install-methods-installmethods)
