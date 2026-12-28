@@ -92,7 +92,7 @@ plugins/<id>/
 | カテゴリ | 選ぶ基準 |
 |:---|:---|
 | `binary`    | 単一 binary を /usr/local/bin 等に配置するだけ。tar/zip から「1 個だけ取り出す」も該当 (kubectl, helm, terraform, shellcheck) |
-| `installer` | vendor の curl-to-bash インストーラを pipe する。失敗ドメインは vendor 固有 (bun.sh, sh.rustup.rs, mise.run, astral.sh) |
+| `installer` | vendor のインストーラのスクリプトをダウンロードし、`bash`/`sh` で走らせる。失敗ドメインは vendor 固有 (bun.sh, sh.rustup.rs, mise.run, astral.sh) |
 | `apt`       | apt repository 登録 or .deb 直 install (docker-cli, github-cli, google-chrome) |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
@@ -299,7 +299,7 @@ rtk = "binary"  # ここに無いプラグインは default_method を使う
 | `RC_SYNTAX`      | per-RUN env、常に | `posix`（bash/zsh）または `fish`。rc 行を出すときの分岐に使う |
 | `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
-| `CURL_HOME`      | per-RUN env、常に | 止まったダウンロードを `curl` に諦めさせる `.curlrc` のあるディレクトリ。30 秒つながらないか、60 秒の間 1 バイトも届かなければ打ち切る。スクリプトにそのためのフラグは要らず、シェルにパイプするインストーラの中の `curl` にも効く。`--retry` は、1 回ごとに同じだけ待つ。1 つのダウンロードだけ長く待つには、その `curl` に `--speed-time <秒>` を付ける（コマンド行が優先される）。スクリプトを走らせるユーザーのホームに `.curlrc` か `.config/curlrc` があれば（`[container.skel]` で入れたときなど）空になり、`curl` はそのファイルを読み、cocoon の上限は付かない。`sudo curl` にも届かない（sudo が環境を消す）ので、そのコマンド行に上限を付ける |
+| `CURL_HOME`      | per-RUN env、常に | 止まったダウンロードを `curl` に諦めさせる `.curlrc` のあるディレクトリ。30 秒つながらないか、60 秒の間 1 バイトも届かなければ打ち切る。スクリプトにそのためのフラグは要らず、スクリプトが走らせるインストーラの中の `curl` にも効く。`--retry` は、1 回ごとに同じだけ待つ。1 つのダウンロードだけ長く待つには、その `curl` に `--speed-time <秒>` を付ける（コマンド行が優先される）。スクリプトを走らせるユーザーのホームに `.curlrc` か `.config/curlrc` があれば（`[container.skel]` で入れたときなど）空になり、`curl` はそのファイルを読み、cocoon の上限は付かない。`sudo curl` にも届かない（sudo が環境を消す）ので、そのコマンド行に上限を付ける |
 | `USERNAME`       | Dockerfile `ARG`、常に | コンテナ内の非特権ユーザー名（生成 Dockerfile 冒頭の `ARG USERNAME` を BuildKit が env に昇格させる） |
 | `PIN`            | per-RUN env、`[version].version_capable = true` のときのみ | 設定ファイルの `[plugins].enable` 配列の `<id>=<version>` 要素の値（例: `"go=1.23.4"` → `PIN="1.23.4"`）。版の無い id で lock エントリも無いときは空で、upstream 最新を使う |
 | `CHECKSUM_AMD64` | per-RUN env、`version_capable = true` かつ `verify = "checksum"` のときのみ | `cocoon.lock` の amd64 アーティファクト `sha256`。`cocoon lock` 実行前は空（その場合スクリプトは上流公開 checksum で検証し、上流が公開していない場合のみ警告）。`verify = "pgp"` プラグインには渡されない |
@@ -338,6 +338,25 @@ fi
 定義を書き足す。`.devcontainer/plugins/<id>/` でも `plugin_scripts = "inline"`
 でも同じなので、どの層のプラグインからも呼べる。cocoon の外で走らせた
 スクリプトには、この関数は無い。
+
+### ダウンロードはファイルに取る
+
+何かをダウンロードする `curl` には必ず `-o <ファイル>` を付け、そのファイルを
+`bash`・`sed`・`jq` に読ませる:
+
+```bash
+curl -fsSL --retry 3 --retry-all-errors https://example.com/install.sh -o /tmp/mytool-install.sh
+bash /tmp/mytool-install.sh
+rm /tmp/mytool-install.sh
+```
+
+ダウンロードの中身を標準出力で受けない。`curl … | bash` も、`X=$(curl …)` も、
+`curl … > ファイル` も使わない。`--retry` を付けた `curl` は、途中で切れた
+ダウンロードを初めから取り直す。`-o` のファイルは先に空に戻すが、標準出力へ
+もう書いた分は取り消せないので、前半が 2 回届く。
+
+「最新」の URL の転送先だけを聞くのはよい。中身は `-o /dev/null` に捨てるため:
+`X=$(curl -fsSLI -o /dev/null -w '%{url_effective}' …)`。
 
 ## バージョン対応プラグイン（`version_capable = true`）
 
