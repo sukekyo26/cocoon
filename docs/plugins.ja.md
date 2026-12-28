@@ -358,8 +358,10 @@ versioned プラグインは次の契約を守る:
 
 - `$PIN` を読みバージョンとして使う。空なら upstream 最新に
   fallback（curl リダイレクト・GitHub API など）。
-- `dpkg --print-architecture` 等でアーキを判定し、対応するアーティファクト
-  を選ぶ。
+- `uname -m`（`x86_64` か `aarch64` を出す）でアーキを判定し、対応する
+  アーティファクトを選ぶ。組み込みのプラグインと同じく `amd64` / `arm64` で
+  受けるには、`ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`
+  と書く。
 - ダウンロードを検証する。方式は `[version].verify` で選ぶ:
   - `verify = "checksum"`（既定）— ユーザーが checksum を pin した場合
     （amd64 なら `$CHECKSUM_AMD64`、arm64 なら `$CHECKSUM_ARM64`。

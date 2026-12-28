@@ -9,9 +9,9 @@
 #                      release checksums.txt
 set -euo pipefail
 
-# golangci-lint's linux asset names use the same amd64/arm64 tokens dpkg
-# reports, so no architecture remap is needed (unlike lazygit's x86_64).
-ARCH="$(dpkg --print-architecture)"
+# golangci-lint's linux asset names use the same amd64/arm64 tokens as ARCH,
+# so no architecture remap is needed (unlike lazygit's x86_64).
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64)
     DOWNLOAD_ARCH="amd64"

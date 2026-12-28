@@ -46,7 +46,7 @@ type androidSDKRun struct {
 func runAndroidSDKScript(t *testing.T, arch, pin, xml string) androidSDKRun {
 	t.Helper()
 	bin, home := t.TempDir(), t.TempDir()
-	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n", "curl": androidSDKFakeCurl})
+	stubtest.Write(t, bin, map[string]string{"uname": fakeUname(arch), "curl": androidSDKFakeCurl})
 	curlLog := filepath.Join(home, "curl.log")
 	env := []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "CURL_LOG=" + curlLog,
@@ -178,7 +178,7 @@ func TestAndroidSDKSdkmanagerFails(t *testing.T) {
 			xmlPath := filepath.Join(dir, "repository2-3.xml")
 			require.NoError(t, os.WriteFile(xmlPath, []byte(latest), 0o600))
 			stubtest.Write(t, bin, map[string]string{
-				"dpkg":  "#!/bin/sh\necho " + tc.arch + "\n",
+				"uname": fakeUname(tc.arch),
 				"curl":  "#!/bin/sh\nfor out; do :; done\ncase \"$out\" in *.xml) cp \"$FAKE_XML\" \"$out\" ;; esac\n",
 				"unzip": androidSDKFakeUnzip,
 				"chown": "#!/bin/sh\nexit 0\n",
@@ -266,7 +266,7 @@ func TestAndroidSDKEmulatorStarts(t *testing.T) {
 			require.NoError(t, os.WriteFile(emulatorLog, nil, 0o600))
 			require.NoError(t, os.WriteFile(aptLog, nil, 0o600))
 			stubtest.Write(t, bin, map[string]string{
-				"dpkg":    "#!/bin/sh\necho amd64\n",
+				"uname":   fakeUname("amd64"),
 				"curl":    "#!/bin/sh\nfor out; do :; done\n: >\"$out\"\n",
 				"unzip":   androidSDKFakeUnzipOK,
 				"apt-get": "#!/bin/sh\necho \"$*\" >>\"$APT_LOG\"\n",

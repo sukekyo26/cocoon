@@ -9,7 +9,7 @@
 #   CHECKSUM_ARM64 : unused (Android Studio for Linux is x86_64 only)
 set -euo pipefail
 
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 if [ "$ARCH" != "amd64" ]; then
   echo "ERROR: Android Studio for Linux is x86_64 only (this image is ${ARCH})." >&2
   echo "       Remove android-studio from [plugins].enable on this architecture." >&2

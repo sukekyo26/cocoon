@@ -21,7 +21,7 @@
 #   PIN : Terraform version without leading "v" (e.g. "1.10.5"); empty = latest
 set -euo pipefail
 
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 
 workdir="$(mktemp -d)"
 GNUPGHOME="$(mktemp -d)"

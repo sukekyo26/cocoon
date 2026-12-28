@@ -20,7 +20,7 @@
 #   PIN : OpenTofu version without leading "v" (e.g. "1.10.6"); empty = latest
 set -euo pipefail
 
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 
 if [ -n "$PIN" ]; then
   VERSION="$PIN"

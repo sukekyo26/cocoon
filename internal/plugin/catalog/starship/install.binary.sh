@@ -9,7 +9,7 @@
 #                      per-asset .sha256 published with the release
 set -euo pipefail
 
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64)
     DOWNLOAD_ARCH="x86_64"

@@ -380,8 +380,10 @@ A versioned plugin agrees to:
 
 - Read `$PIN` and use it as the version. If `$PIN` is empty, fall
   back to upstream "latest" (curl-redirect, GitHub API, etc.).
-- Use `dpkg --print-architecture` (or equivalent) to choose the
-  right artifact.
+- Choose the artifact by CPU architecture from `uname -m`, which prints
+  `x86_64` or `aarch64`. To get `amd64` or `arm64`, as the built-in
+  plugins do, write
+  `ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`.
 - Verify the download. The `[version].verify` field picks how:
   - `verify = "checksum"` (the default) — when the user pins a checksum
     (`$CHECKSUM_AMD64` on amd64, `$CHECKSUM_ARM64` on arm64; a plugin

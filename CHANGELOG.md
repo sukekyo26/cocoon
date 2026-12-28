@@ -6,6 +6,14 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Changed
+
+- Change the built-in plugins, except those that install with apt, and the `cocoon plugin scaffold`
+  templates to find the CPU architecture with `uname -m` instead of `dpkg --print-architecture`.
+  They install the same files as before. A plugin of your own that uses `dpkg` keeps working on
+  Debian and Ubuntu. After upgrading, run `cocoon gen`; the next build installs every plugin again
+  once.
+
 ### Fixed
 
 - Fix the emulator of `android-sdk` not starting because shared libraries such as `libdrm.so.2` or
@@ -26,8 +34,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   be `posix` now. In a plugin of your own, delete the check of `RC_SYNTAX` and the fish lines: under
   `set -u` a script that reads it stops the build with `RC_SYNTAX: unbound variable`. Depending on
   how it is written, the script may instead write the fish line, or none, without stopping.
-  `RC_FILE` and `LOGIN_SHELL` stay. After upgrading, run `cocoon gen`; the next build installs every
-  plugin again once.
+  `RC_FILE` and `LOGIN_SHELL` stay.
 
 ## [0.21.5] - 2026-12-28
 

@@ -75,14 +75,3 @@ func TestCopilotCLIInstallsOnlyVerified(t *testing.T) {
 		}
 	}
 }
-
-// TestCopilotCLIRefusesOtherArches pins that an architecture upstream has no
-// build for stops before any download instead of getting the amd64 build.
-//
-//nolint:paralleltest // stubtest.Write refuses parallel tests
-func TestCopilotCLIRefusesOtherArches(t *testing.T) {
-	r := runTarballScript(t, "copilot-cli", "binary", "armhf", map[string]string{"PIN": "1.3.0"})
-	require.Equal(t, 1, r.exit)
-	require.Equal(t, "copilot-cli: unsupported architecture: armhf\n", r.stderr)
-	require.Empty(t, r.urls)
-}

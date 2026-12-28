@@ -72,7 +72,7 @@ func runStudioInstall(t *testing.T, list, pin, checksum string) (got, out string
 	t.Helper()
 	bin, home := t.TempDir(), t.TempDir()
 	stubtest.Write(t, bin, map[string]string{
-		"dpkg": "#!/bin/sh\necho amd64\n",
+		"uname": fakeUname("amd64"),
 		"curl": "#!/bin/sh\nurl= out= prev=\nfor a; do case \"$a\" in https://*) url=$a ;; esac; [ \"$prev\" != -o ] || out=$a; prev=$a; done\n" +
 			"if [ \"$url\" != " + studioListURL + " ]; then echo \"$url\" >\"$HOME/url\"; exit 0; fi\n" +
 			": >\"$HOME/asked\"\n[ -n \"$LIST\" ] || exit 22\nprintf '%s' \"$LIST\" >\"$out\"\n",

@@ -12,7 +12,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
 )
 
-// runVerifyStep runs a catalog install script as arch with fake dpkg, curl
+// runVerifyStep runs a catalog install script as arch with fake uname, curl
 // (succeeds without writing anything) and sha256sum (logs what it is asked to
 // check, then fails so set -e stops the script before it touches anything
 // else). It returns the sha256sum input.
@@ -21,7 +21,7 @@ func runVerifyStep(t *testing.T, id, arch string, env ...string) string {
 	bin, home := t.TempDir(), t.TempDir()
 	shaLog := filepath.Join(home, "sha256sum.log")
 	fakes := map[string]string{
-		"dpkg":      "#!/bin/sh\necho " + arch + "\n",
+		"uname":     fakeUname(arch),
 		"curl":      "#!/bin/sh\nexit 0\n",
 		"sha256sum": "#!/bin/sh\ncat >>\"$SHA_LOG\"\nexit 1\n",
 	}

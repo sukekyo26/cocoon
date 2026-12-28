@@ -21,7 +21,7 @@ if [ -n "$PIN" ]; then
   # The first version rtk publishes a static (musl) build for, per arch; the
   # glibc build before it needs glibc 2.39, newer than Debian 12 and Ubuntu
   # 22.04 ship.
-  ARCH="$(dpkg --print-architecture)"
+  ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
   case "$ARCH" in
     amd64) MIN_VERSION="0.23.0" ;;
     arm64) MIN_VERSION="1.2.0" ;;
