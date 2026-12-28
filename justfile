@@ -43,7 +43,7 @@ setup:
         https://raw.githubusercontent.com/golangci/golangci-lint/114493f9b3e7257d29e4130f2b4a4aadefbb6845/install.sh \
         | sh -s -- -b "${bindir}" "v{{golangci_lint_version}}"
     command -v shellcheck >/dev/null 2>&1 \
-        || echo >&2 "NOTE: shellcheck not found — install via 'apt-get install shellcheck' or 'brew install shellcheck'"
+        || echo >&2 "NOTE: shellcheck not found — how to install: https://github.com/koalaman/shellcheck#installing"
     command -v trivy >/dev/null 2>&1 \
         || echo >&2 "NOTE: trivy not found — see https://github.com/aquasecurity/trivy/releases or 'brew install trivy' (only needed for the trivy-* recipes; not part of 'just ci')"
     echo "Done. Ensure ${bindir} is on your PATH, then run 'just ci'."
@@ -165,7 +165,7 @@ mod-tidy-check:
 
 # Run shellcheck across all *.sh files in the repo (severity=style)
 shellcheck:
-    @command -v shellcheck >/dev/null 2>&1 || { echo >&2 "shellcheck not installed; install via 'apt-get install shellcheck' / 'brew install shellcheck'"; exit 1; }
+    @command -v shellcheck >/dev/null 2>&1 || { echo >&2 "shellcheck not installed; how to install: https://github.com/koalaman/shellcheck#installing"; exit 1; }
     shellcheck --severity=style $(find . -type f -name '*.sh' -not -path './.git/*' -not -path './bin/*')
 
 # Format all *.sh files in-place with shfmt (gofmt-style)
