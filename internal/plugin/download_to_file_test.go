@@ -11,8 +11,9 @@ import (
 
 // cutFakeCurl is a curl that tries FAKE_URL again after a download cut at
 // FAKE_CUT bytes: an -o file holds the whole FAKE_BODY, stdout the first part
-// and then the whole. Without FAKE_BODY, and for any other URL, it fails. Each
-// URL is logged.
+// and then the whole. With FAKE_ALWAYS_CUT every try is cut: it leaves the first
+// part and fails. Without FAKE_BODY, and for any other URL, it fails. Each URL
+// is logged.
 const cutFakeCurl = `#!/usr/bin/env bash
 out="" url=""
 while [ $# -gt 0 ]; do
@@ -24,6 +25,10 @@ while [ $# -gt 0 ]; do
 done
 echo "$url" >>"$CURL_LOG"
 [ "$url" = "$FAKE_URL" ] && [ -n "${FAKE_BODY:-}" ] || exit 22
+if [ -n "${FAKE_ALWAYS_CUT:-}" ]; then
+  head -c "$FAKE_CUT" "$FAKE_BODY" >"${out:-/dev/stdout}"
+  exit 18
+fi
 if [ -n "$out" ]; then
   cp "$FAKE_BODY" "$out"
 else
@@ -45,7 +50,8 @@ const ranInstaller = `echo run >>"$HOME/ran"
 
 // TestInstallersRunOnceAfterCutDownload pins that a download cut midway and
 // tried again runs the upstream installer once, with the arguments and the
-// environment the plugin gives it, and leaves no file behind.
+// environment the plugin gives it, and leaves no file behind. When every try is
+// cut, no line of it runs and the build stops.
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestInstallersRunOnceAfterCutDownload(t *testing.T) {
@@ -83,11 +89,11 @@ func TestInstallersRunOnceAfterCutDownload(t *testing.T) {
 		t.Run(tc.id+"/pin="+tc.pin, func(t *testing.T) {
 			body := filepath.Join(t.TempDir(), "body")
 			require.NoError(t, os.WriteFile(body, []byte(ranInstaller), 0o600))
-			r := runCatalogScript(t, tc.id, "installer", "amd64",
-				map[string]string{"curl": cutFakeCurl, "cocoon_rc_add": "#!/bin/sh\n"},
-				map[string]string{
-					"PIN": tc.pin, "LOGIN_SHELL": "zsh", "FAKE_URL": tc.url, "FAKE_BODY": body, "FAKE_CUT": "25",
-				})
+			stubs := map[string]string{"curl": cutFakeCurl, "cocoon_rc_add": "#!/bin/sh\n"}
+			env := map[string]string{
+				"PIN": tc.pin, "LOGIN_SHELL": "zsh", "FAKE_URL": tc.url, "FAKE_BODY": body, "FAKE_CUT": "25",
+			}
+			r := runCatalogScript(t, tc.id, "installer", "amd64", stubs, env)
 			require.Zero(t, r.exit, "stderr: %s", r.stderr)
 			ran, err := os.ReadFile(filepath.Join(r.home, "ran"))
 			require.NoError(t, err)
@@ -96,6 +102,12 @@ func TestInstallersRunOnceAfterCutDownload(t *testing.T) {
 			left, err := os.ReadDir(r.tmp)
 			require.NoError(t, err)
 			require.Empty(t, left)
+
+			env["FAKE_ALWAYS_CUT"] = "1"
+			r = runCatalogScript(t, tc.id, "installer", "amd64", stubs, env)
+			require.NotZero(t, r.exit)
+			require.Equal(t, []string{tc.url}, r.urls)
+			require.NoFileExists(t, filepath.Join(r.home, "ran"))
 		})
 	}
 	require.Len(t, covered, len(scripts), "add the new installer plugin to cases")

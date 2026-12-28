@@ -799,6 +799,7 @@ var (
 // curlsToStdout returns the curl calls of a script that have no "-o <file>".
 // curl cannot take back what it wrote to stdout, so when it tries a download
 // cut midway again, a pipe, a $(...) or a "> file" gets the first part twice.
+// LIMIT: misses a second URL without its own -o, and refuses a right call with a ; | or ) in quotes before its -o; parse the shell if one comes up.
 func curlsToStdout(script string) []string {
 	code := strings.ReplaceAll(commentLine.ReplaceAllString(script, ""), "\\\n", " ")
 	var bad []string

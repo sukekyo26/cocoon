@@ -53,8 +53,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   build mostly failed, but an upstream installer script could run its first part twice, and `go`,
   `kubectl` and `session-manager-plugin` without a version could look for a wrong one. When every try
   fails, no part of an installer script runs any more. After upgrading, run `cocoon gen`. A plugin of
-  your own made with `cocoon plugin scaffold --template installer` keeps the old form: have `curl` write
-  to a file with `-o` and run that file.
+  your own that takes the output of `curl` from a pipe or `$(…)`, as the `installer` and `apt` templates
+  of `cocoon plugin scaffold` did, keeps doing so: have `curl` write to a file with `-o` and read that
+  file.
 - Fix `go`, `kubectl` and `terraform` without a version stopping at a 404 when the upstream's answer has
   no version. The build now says so and asks you to pin one.
 - Fix the build going on with a broken key when the download of an `[[apt.sources]]` key fails. The
