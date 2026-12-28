@@ -107,7 +107,7 @@ func TestRunInit_NextStepsFromDotCocoon(t *testing.T) {
 	}
 }
 
-func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
+func TestRunInit_PackageCategoriesAgentExpands(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()
 	t.Chdir(work)

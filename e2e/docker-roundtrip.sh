@@ -136,8 +136,8 @@ while read -r line || [ -n "$line" ]; do
 done <"$script_dir/arm64-exclude.txt"
 
 # Every package category, kept in a shared data file that
-# internal/aptcategories/e2e_categories_test.go validates against
-# internal/aptcategories/aptcategories.go. Selecting all of them makes the
+# internal/packagecategories/e2e_categories_test.go validates against
+# internal/packagecategories/packagecategories.go. Selecting all of them makes the
 # build actually install every catalog package, so a name that is
 # missing from the target's repositories breaks CI here instead of for a user.
 # Same trimming reader as arm64_exclude above (matches the Go guard).

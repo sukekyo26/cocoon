@@ -3,7 +3,7 @@ package aptbase
 // MinimalBasePackages is the strict minimum apt set every cocoon-built
 // image installs unconditionally. It is intentionally tiny: anything
 // the user wants beyond this goes through `cocoon init`'s
-// AptCategories picker (or by hand in [apt] packages).
+// package categories picker (or by hand in [apt] packages).
 //
 // Most entries cover the boot sequence the plugin install scripts rely
 // on; tzdata is for the running container:

@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
-	"github.com/sukekyo26/cocoon/internal/aptcategories"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -83,15 +83,15 @@ func makeStrictValidator(pattern *regexp.Regexp, charsKey string, cat *i18n.Cata
 	}
 }
 
-// parseAptCategories rejects unknown ids. Used by --package-categories.
-func parseAptCategories(raw string) ([]string, error) {
+// parsePackageCategories rejects unknown ids. Used by --package-categories.
+func parsePackageCategories(raw string) ([]string, error) {
 	var ids []string
 	for _, part := range strings.Split(raw, ",") {
 		id := strings.TrimSpace(part)
 		if id == "" {
 			continue
 		}
-		if aptcategories.AptCategoryByID(id) == nil {
+		if packagecategories.ByID(id) == nil {
 			return nil, clihelpers.UsageErr("err_initparse_unknown_package_category", id)
 		}
 		ids = append(ids, id)
