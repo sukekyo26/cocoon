@@ -83,7 +83,7 @@ func makeStrictValidator(pattern *regexp.Regexp, charsKey string, cat *i18n.Cata
 	}
 }
 
-// parseAptCategories rejects unknown ids. Used by --apt-categories.
+// parseAptCategories rejects unknown ids. Used by --package-categories.
 func parseAptCategories(raw string) ([]string, error) {
 	var ids []string
 	for _, part := range strings.Split(raw, ",") {
@@ -92,7 +92,7 @@ func parseAptCategories(raw string) ([]string, error) {
 			continue
 		}
 		if aptcategories.AptCategoryByID(id) == nil {
-			return nil, clihelpers.UsageErr("err_initparse_unknown_apt_category", id)
+			return nil, clihelpers.UsageErr("err_initparse_unknown_package_category", id)
 		}
 		ids = append(ids, id)
 	}

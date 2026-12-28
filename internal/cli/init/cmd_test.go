@@ -33,7 +33,7 @@ func TestRunInit_YesWritesWorkspaceToml(t *testing.T) {
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--image", "ubuntu", "--image-version", "24.04",
 		"--mount-root", "..", "--devcontainer=false",
-		"--apt-categories", "text-editors",
+		"--package-categories", "text-editors",
 	})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
@@ -117,10 +117,10 @@ func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--image", "ubuntu", "--image-version", "24.04",
 		"--mount-root", "..", "--devcontainer=false",
-		"--apt-categories", "agent",
+		"--package-categories", "agent",
 	})
 	if err := cmd.Execute(); err != nil {
-		t.Fatalf("init --yes --apt-categories agent: %v", err)
+		t.Fatalf("init --yes --package-categories agent: %v", err)
 	}
 	body, err := os.ReadFile(filepath.Join(work, "cocoon.toml"))
 	if err != nil {
@@ -608,7 +608,7 @@ func TestRunInit_PluginsFlagWritesEnable(t *testing.T) {
 	cmd.SetArgs([]string{
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--plugins", "go,uv,github-cli",
-		"--apt-categories", "text-editors",
+		"--package-categories", "text-editors",
 	})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes --plugins: %v", err)

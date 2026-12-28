@@ -175,7 +175,7 @@ func TestRenderWorkspaceToml_LocalizedComments_JA(t *testing.T) {
 // TestRenderWorkspaceToml_ContainerShellEnvCaveats pins the EDITOR/PAGER
 // caveats next to [container.shell]. EDITOR/PAGER are intentionally NOT
 // init prompts because the values silently break when the prerequisite
-// apt category or VS Code is missing — so the comment block must keep
+// package category or VS Code is missing — so the comment block must keep
 // surfacing those prerequisites in both locales.
 func TestRenderWorkspaceToml_ContainerShellEnvCaveats(t *testing.T) {
 	t.Parallel()

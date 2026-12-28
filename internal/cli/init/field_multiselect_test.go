@@ -249,7 +249,7 @@ func TestFitMultiSelect_FilterMatchesTheWholeOption(t *testing.T) {
 		}
 	}
 	if want == 0 {
-		t.Fatalf("no apt category mentions %q", word)
+		t.Fatalf("no package category mentions %q", word)
 	}
 	var target []string
 	form := huh.NewForm(huh.NewGroup(aptMultiSelect(i18n.New(i18n.LangEN), debianImage, &target)))

@@ -26,8 +26,8 @@ type Image struct {
 
 	// Tags are the tags `cocoon init` suggests; the first is its default. They
 	// are **not a closed set**: validateImage accepts any tag that matches
-	// rxImageVersion, so users can pin a tag the day upstream publishes it
-	// (e.g. golang:1.26.4-bookworm).
+	// rxImageVersion and that AcceptsTag takes, so users can pin a tag the day
+	// upstream publishes it (e.g. golang:1.26.4-bookworm).
 	Tags []string
 
 	// Release, when not "", is the only release cocoon supports of an image

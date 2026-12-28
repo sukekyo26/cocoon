@@ -132,13 +132,13 @@ scrolled under it.)
 
 Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /
---dir / --devcontainer / --apt-categories / --plugins / --alias-bundles
+--dir / --devcontainer / --package-categories / --plugins / --alias-bundles
 to drive non-interactively from CI.`,
 	"flag_init_yes_usage":           "skip optional prompts; --service-name and --username then required",
 	"flag_init_service_name_usage":  "compose service name (required with --yes)",
 	"flag_init_username_usage":      "in-container user (required with --yes)",
 	"flag_init_image_usage":         "base image: %s",
-	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag is accepted; --image must also be set",
+	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag (for amazonlinux, only 2023 or a dated 2023.* tag); --image must also be set",
 	"flag_init_shell_usage":         "container login shell: %s (default: bash)",
 	"flag_init_mount_root_usage":    `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
 	"flag_init_dir_usage":           `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
@@ -147,7 +147,7 @@ to drive non-interactively from CI.`,
 	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (read at each container start); none: no_new_privileges = true (disables sudo)",
 	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
 		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
-	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
+	"flag_init_package_categories_usage": "comma-separated package category IDs (skips the multi-select prompt)",
 	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
 		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
@@ -471,13 +471,13 @@ OptionsFunc 組み合わせで発生する viewport サイジング起因のカ�
 
 CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
---shell / --mount-root / --dir / --devcontainer / --apt-categories /
+--shell / --mount-root / --dir / --devcontainer / --package-categories /
 --plugins / --alias-bundles を渡します。`,
 	"flag_init_yes_usage":           "任意プロンプトをスキップ（--service-name と --username が必須になります）",
 	"flag_init_service_name_usage":  "Compose サービス名（--yes 指定時は必須）",
 	"flag_init_username_usage":      "コンテナ内ユーザー名（--yes 指定時は必須）",
 	"flag_init_image_usage":         "ベースイメージ: %s",
-	"flag_init_image_version_usage": "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
+	"flag_init_image_version_usage": "ベースイメージのタグ（正しい形式の Docker タグ。amazonlinux は 2023 か日付つきの 2023.* だけ。--image も併せて指定が必要）",
 	"flag_init_shell_usage":         "コンテナのログインシェル: %s（既定: bash）",
 	"flag_init_mount_root_usage":    `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
 	"flag_init_dir_usage":           `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
@@ -486,7 +486,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（起動のたびに読む）/ none: no_new_privileges = true（sudo 無効化）",
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
 		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
-	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
+	"flag_init_package_categories_usage": "カンマ区切りのパッケージカテゴリ ID（複数選択プロンプトをスキップ）",
 	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",

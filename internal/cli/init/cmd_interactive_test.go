@@ -135,7 +135,7 @@ var baseInteractiveArgs = []string{
 	"--image", "ubuntu", "--shell", "bash", "--mount-root", ".",
 	"--dir", "workspace",
 	"--devcontainer=false", "--certificates=false", "--sudo", "nopasswd",
-	"--ports", "3000", "--apt-categories", "text-editors",
+	"--ports", "3000", "--package-categories", "text-editors",
 	"--alias-bundles", "git", "--plugins", "go",
 }
 
@@ -296,7 +296,7 @@ func TestRunInit_InteractiveTypedTogglesSkipPrompts(t *testing.T) {
 				"--service-name", "e2eapp", "--username", "dev",
 				"--image", "node", "--image-version", "22-bookworm-slim",
 				"--shell", "bash", "--mount-root", ".", "--dir", "workspace",
-				"--sudo", "nopasswd", "--ports", "3000", "--apt-categories", "text-editors",
+				"--sudo", "nopasswd", "--ports", "3000", "--package-categories", "text-editors",
 				"--alias-bundles", "git", "--plugins", "go",
 				"--devcontainer" + suffix, "--certificates" + suffix, "--image-path-fix" + suffix,
 			})

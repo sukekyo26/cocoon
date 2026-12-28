@@ -254,7 +254,7 @@ func TestApplyFlags_UnknownAptCategory(t *testing.T) {
 	plugins := loadPluginsForTest(t)
 	_, err := applyFlags(&initFlags{AptCategories: "text-editors,not-a-real-category"}, plugins)
 	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("expected ErrUsage for unknown apt category, got %v", err)
+		t.Errorf("expected ErrUsage for unknown package category, got %v", err)
 	}
 }
 

@@ -135,19 +135,19 @@ while read -r line || [ -n "$line" ]; do
   arm64_exclude+=("$line")
 done <"$script_dir/arm64-exclude.txt"
 
-# Every apt category, kept in a shared data file that
+# Every package category, kept in a shared data file that
 # internal/aptcategories/e2e_categories_test.go validates against
 # internal/aptcategories/aptcategories.go. Selecting all of them makes the
 # build actually install every catalog package, so a name that is
 # missing from the target's repositories breaks CI here instead of for a user.
 # Same trimming reader as arm64_exclude above (matches the Go guard).
-apt_categories=()
+package_categories=()
 while read -r line || [ -n "$line" ]; do
   case "$line" in
     '' | '#'*) continue ;;
   esac
-  apt_categories+=("$line")
-done <"$script_dir/apt-categories.txt"
+  package_categories+=("$line")
+done <"$script_dir/package-categories.txt"
 
 # Manual version pins as "name=version" entries. Plugins absent here
 # install LATEST; pins for plugins not enabled in the active preset are
@@ -281,8 +281,8 @@ case "$PRESET" in
     # (.github/workflows/plugin-e2e.yml) runs this per catalog plugin so a
     # failure names the culprit and the image it --loads for the rc check
     # stays small, never a multi-GB all-plugins image (the old amd64-full
-    # disk-exhaustion failure mode). It uses cocoon's default-on apt
-    # categories, not every one (see the apt_cats_arg block below), or none
+    # disk-exhaustion failure mode). It uses cocoon's default-on package
+    # categories, not every one (see the package_cats_arg block below), or none
     # with PLUGIN_PACKAGES_ONLY.
     : "${PLUGIN:?PLUGIN unset (single preset)}"
     found=""
@@ -355,16 +355,16 @@ case "$PLUGIN_SCRIPTS" in
     ;;
 esac
 
-# apt categories. minimal and the full presets install EVERY catalog
-# category (apt-categories.txt) so a package missing from the target's
+# Package categories. minimal and the full presets install EVERY catalog
+# category (package-categories.txt) so a package missing from the target's
 # repositories — the yq-not-on-jammy class of failure — breaks CI here, not for a
 # user; minimal carries that availability canary across every base
 # image. single omits the flag and uses cocoon's default-on categories
 # (what a user gets by default). Those can supply a package the plugin
 # forgot to list, so one run per arch sets PLUGIN_PACKAGES_ONLY instead.
-apt_cats_arg=()
+package_cats_arg=()
 if [ "$PRESET" != single ]; then
-  apt_cats_arg=(--apt-categories="$(join_csv "${apt_categories[@]}")")
+  package_cats_arg=(--package-categories="$(join_csv "${package_categories[@]}")")
 fi
 
 # service-name and the in-container username are kept identical ("dev")
@@ -387,9 +387,9 @@ fi
   --mount-root . \
   --devcontainer=false \
   --certificates \
-  "${apt_cats_arg[@]}" \
+  "${package_cats_arg[@]}" \
   "${extra[@]}"
-# --apt-categories cannot select none (an empty value means the defaults).
+# --package-categories cannot select none (an empty value means the defaults).
 if [ -n "${PLUGIN_PACKAGES_ONLY:-}" ]; then
   sed -i -E '/^\[(apt|dnf)\]/,/^\]/d' cocoon.toml
 fi

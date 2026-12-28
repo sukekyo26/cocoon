@@ -643,8 +643,8 @@ func validateSkel(a *Accumulator, entries []SkelEntry) {
 // intentionally NOT restricted to the image's Tags — that list is a
 // curated suggestion list (the picker defaults) but users may pin any
 // patch / new-minor tag upstream publishes without waiting for a cocoon
-// release. The regex excludes colon and slash that would let a malformed
-// tag smuggle a second `<image>:<tag>` segment past the FROM template.
+// release, except for an image with a Release (see Image.AcceptsTag). The
+// regex excludes colon and slash that would let a malformed tag smuggle a second `<image>:<tag>` segment past the FROM template.
 func validateImage(a *Accumulator, image, imageVersion string) {
 	if image == "" {
 		a.AddCode("err_field_image_required_oneof", []any{strings.Join(SupportedImageNames(), ", ")}, "image")
@@ -658,7 +658,7 @@ func validateImage(a *Accumulator, image, imageVersion string) {
 	if imageVersion == "" {
 		a.AddCode(
 			"err_field_image_version_required",
-			[]any{image, strings.Join(supported.Tags, ", "), rxImageVersion.String()},
+			[]any{image, strings.Join(supported.Tags, ", ")},
 			"image_version",
 		)
 		return

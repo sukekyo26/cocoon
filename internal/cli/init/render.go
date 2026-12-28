@@ -142,7 +142,7 @@ func writeContainerSecurityOpt(sb *strings.Builder, cat *i18n.Catalog, s contain
 // the inline `env = { ... }` form under [container.shell] cannot
 // coexist (TOML rejects two definitions of the same key).
 func writeShellSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) {
-	sb.WriteString(cat.Msg("init_toml_section_container_shell", string(s.family())))
+	sb.WriteString(cat.Msg("init_toml_section_container_shell"))
 	sb.WriteByte('\n')
 	sb.WriteString("[container.shell]\n")
 	fmt.Fprintf(sb, "default = %q\n", s.Shell)
