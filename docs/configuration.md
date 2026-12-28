@@ -684,7 +684,8 @@ version is old enough, and locks an older one only when the upstream took the pi
 back. It stops while no version at all is old enough, so keep the pin until then.
 Once it keeps or locks a version, the entry counts as locked without a pin: a
 later `cocoon lock` keeps it without looking at the dates, so run
-`cocoon lock --upgrade` to move to a newer version once one is old enough.
+`cocoon lock --upgrade` (`cocoon lock --upgrade uv` for this plugin only) to move
+to a newer version once one is old enough.
 
 The setting is not part of `inputs_hash`, and a version already in the lock stays.
 To choose those again too, delete the lock file and run `cocoon lock`.
