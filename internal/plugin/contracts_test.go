@@ -168,7 +168,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "azure-cli", name: "Azure CLI",
 			requiresRoot: true, firstVolume: "azure",
 			mustContain: []string{
-				"packages.microsoft.com/yumrepos/azure-cli",
+				"packages.microsoft.com/rhel/${EL_RELEASE}/prod",
 				"azure-cli", "packages.microsoft.com", "signed-by", "microsoft.asc",
 				"VERSION_CODENAME", "retry 3", "tlsv1.2", "chmod 755 /etc/apt/keyrings",
 			},
