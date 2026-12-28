@@ -529,7 +529,7 @@ checksum を一切持ちません。
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"
+rtk = "binary"
 ```
 
 プラグインが method を宣言する方法は

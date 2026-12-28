@@ -287,8 +287,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
-    --mount=type=bind,from=plugin-scripts,source=copilot-cli/install.installer.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PIN="0.0.369" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    --mount=type=bind,from=plugin-scripts,source=copilot-cli/install.binary.sh,target=/run/cocoon-install.sh \
+    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="binary" PIN="0.0.369" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 # Install Claude Code
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \

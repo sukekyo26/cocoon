@@ -100,7 +100,7 @@ picked.
 | Category | Pick when … |
 |:---|:---|
 | `binary`    | The install is "drop a single binary on PATH". Includes the case where you `tar` a single file out of an archive. (kubectl, helm, terraform, shellcheck.) |
-| `installer` | The install pipes a vendor-provided shell installer through `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh, gh.io.) |
+| `installer` | The install pipes a vendor-provided shell installer through `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh.) |
 | `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) |
 | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
 
@@ -230,13 +230,13 @@ Each declared `<name>` must have a matching `install.<name>.sh` file on
 disk (loader-enforced).
 
 ```toml
-# plugin.toml — copilot-cli with two methods
+# plugin.toml — rtk with two methods
 [install]
 requires_root = false
 default_method = "installer"
 
 [install.methods.installer]
-description = "Install via the upstream gh.io install script (default)"
+description = "Install via the upstream install.sh (default)"
 
 [install.methods.binary]
 description = "Direct binary from GitHub Releases (no curl|sh)"
@@ -248,7 +248,7 @@ through the config file:
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"  # plugins absent here use their default_method
+rtk = "binary"  # plugins absent here use their default_method
 ```
 
 `cocoon init` shows a per-plugin method picker **only** when the plugin
@@ -272,7 +272,7 @@ down the wrong artifact after a rename. **Single-method plugins** can
 skip this check — the loader's `[install.methods]` enforcement
 guarantees `$COCOON_INSTALL_METHOD` is set, and there is no sibling
 script to mistake it for. See
-`internal/plugin/catalog/copilot-cli/install.installer.sh` and
+`internal/plugin/catalog/rtk/install.installer.sh` and
 `install.binary.sh` for the pattern.
 
 **Pin/checksum scope.** Version pins live in the `[plugins].enable` array
@@ -561,7 +561,7 @@ Use these embedded plugins as templates when writing your own:
   both files together to understand the root → user split.
 - **`lazygit`** — `binary` method, no `[install.env]`. Smallest
   versioned plugin in the catalog.
-- **`copilot-cli`** — two methods (`installer` + `binary`). Read both
+- **`rtk`** — two methods (`installer` + `binary`). Read both
   `install.installer.sh` and `install.binary.sh` to see the multi-method
   `$COCOON_INSTALL_METHOD` fail-fast pattern in action.
 - **`android-sdk`** — `archive` method that downloads a ZIP and then

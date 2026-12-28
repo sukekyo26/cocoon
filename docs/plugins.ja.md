@@ -92,7 +92,7 @@ plugins/<id>/
 | カテゴリ | 選ぶ基準 |
 |:---|:---|
 | `binary`    | 単一 binary を /usr/local/bin 等に配置するだけ。tar/zip から「1 個だけ取り出す」も該当 (kubectl, helm, terraform, shellcheck) |
-| `installer` | vendor の curl-to-bash インストーラを pipe する。失敗ドメインは vendor 固有 (bun.sh, sh.rustup.rs, mise.run, astral.sh, gh.io) |
+| `installer` | vendor の curl-to-bash インストーラを pipe する。失敗ドメインは vendor 固有 (bun.sh, sh.rustup.rs, mise.run, astral.sh) |
 | `apt`       | apt repository 登録 or .deb 直 install (docker-cli, github-cli, google-chrome) |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
@@ -219,13 +219,13 @@ rc 編集も user 所有 config の書き込みも要らないなら `install_us
 `install.<name>.sh` がディスクに必要 (loader が enforce)。
 
 ```toml
-# plugin.toml — copilot-cli は 2 method
+# plugin.toml — rtk は 2 method
 [install]
 requires_root = false
 default_method = "installer"
 
 [install.methods.installer]
-description = "Install via the upstream gh.io install script (default)"
+description = "Install via the upstream install.sh (default)"
 
 [install.methods.binary]
 description = "Direct binary from GitHub Releases (no curl|sh)"
@@ -236,7 +236,7 @@ description = "Direct binary from GitHub Releases (no curl|sh)"
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"  # ここに無いプラグインは default_method を使う
+rtk = "binary"  # ここに無いプラグインは default_method を使う
 ```
 
 `cocoon init` は宣言された method が **2 つ以上** あるプラグインに対して
@@ -258,7 +258,7 @@ copilot-cli = "binary"  # ここに無いプラグインは default_method を�
 に検出できる。**シングル method プラグイン**はこのチェック不要 — loader の
 `[install.methods]` 必須化により `$COCOON_INSTALL_METHOD` は必ずセットされ、
 間違える対象の sibling スクリプトも存在しない。実装例は
-`internal/plugin/catalog/copilot-cli/install.installer.sh` と
+`internal/plugin/catalog/rtk/install.installer.sh` と
 `install.binary.sh`。
 
 **pin / checksum のスコープ。** バージョン pin は `[plugins].enable` 配列に
@@ -520,7 +520,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   root → user 境界の見本として両ファイルを併読する。
 - **`lazygit`** — `binary` メソッド、`[install.env]` 無し。
   versioned プラグインの最小構成。
-- **`copilot-cli`** — 2 メソッド (`installer` + `binary`) を持つ。
+- **`rtk`** — 2 メソッド (`installer` + `binary`) を持つ。
   `install.installer.sh` / `install.binary.sh` を併読すると、multi-method 専用の
   `$COCOON_INSTALL_METHOD` fail-fast パターンが見られる。
 - **`android-sdk`** — `archive` メソッド。ZIP を取得した上で同じ RUN 内で

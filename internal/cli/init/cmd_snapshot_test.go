@@ -110,7 +110,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				// round-trip generates. arm64-full intentionally omits this
 				// flag (its e2e counterpart exercises each plugin's default
 				// installer method).
-				"--plugin-methods", "copilot-cli=binary,rtk=binary",
+				"--plugin-methods", "rtk=binary",
 			},
 		},
 		{

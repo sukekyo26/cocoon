@@ -251,7 +251,7 @@ source なし（`[version.source]` を持てない上流）の参考: `aws-cli`�
 | `archive`   | `internal/plugin/catalog/zig/`         | 上流 `index.json` 経由でアセット名解決 |
 | `archive`   | `internal/plugin/catalog/aws-cli/`     | `verify = "pgp"`、同梱署名鍵で in-script PGP 検証（SHA256 非公開の上流向け） |
 
-`copilot-cli` は同一プラグインが `installer` (gh.io) と `binary`
+`rtk` は同一プラグインが `installer` (raw.githubusercontent.com) と `binary`
 (GitHub Release) の **2 method** を提供する catalog 唯一の例。Zscaler 等で
 vendor ドメインが落ちる環境向けの「代替経路」設計の参考になる。
 
