@@ -1,0 +1,26 @@
+# Snapshot fixture of an image that installs packages with dnf.
+
+[container]
+service_name = "snapshot-test"
+username = "testuser"
+image = "amazonlinux"
+image_version = "2023"
+
+[locale]
+lang = "ja_JP.UTF-8"
+
+[dnf]
+packages = ["git", "gcc-c++", "tar", "fzf"]
+proxy = "http://proxy.corp:8080"
+repo_packages = ["spal-release"]
+
+[[dnf.repos]]
+name = "hashicorp"
+url = "https://rpm.releases.hashicorp.com/AmazonLinux/$releasever/$basearch/stable"
+key_url = "https://rpm.releases.hashicorp.com/gpg"
+
+[plugins]
+enable = []
+
+[certificates]
+enable = true

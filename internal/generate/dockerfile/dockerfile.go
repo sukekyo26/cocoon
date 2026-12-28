@@ -56,6 +56,41 @@ type osSetup struct {
 	sudoGroup string
 	// certEnv points tools at the CA bundle; "" without [certificates].
 	certEnv string
+	// loginPathComment says why the login shells need the image's PATH put back.
+	loginPathComment string
+	// linkedDirsBehind makes login shells put back a dir that is another name of
+	// one already in PATH behind the others: su - leaves out /bin here.
+	linkedDirsBehind bool
+	// loginEnvRedirect sends what loads the saved environment to a file that
+	// login shells read after every file that changes a variable.
+	loginEnvRedirect string
+	// zprofile is the file zsh login shells read that must source
+	// /etc/profile.d/cocoon-*.sh; "" when the image's zsh reads them by itself.
+	zprofile string
+	// bashCompletionSource names, as a regexp alternation, the files that load
+	// bash-completion when the rc file sources one.
+	bashCompletionSource string
+	// zshAutosuggestions says whether zsh-autosuggestions is installed.
+	zshAutosuggestions bool
+}
+
+// buildOSSetup returns the osSetup of the base image.
+func buildOSSetup(
+	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string, warnings *warn.Sink,
+) (osSetup, error) {
+	if ctx.Image().Family == config.FamilyDnf {
+		return dnfSetup(ctx, plugins, enabled, warnings)
+	}
+	return aptSetup(ctx, plugins, enabled, warnings)
+}
+
+// certEnvBlock points the tools that read a CA bundle themselves at bundle.
+func certEnvBlock(bundle string) string {
+	return "# CA bundle env vars for tools that read them directly.\n" +
+		"ENV SSL_CERT_FILE=" + bundle + "\n" +
+		"ENV CURL_CA_BUNDLE=" + bundle + "\n" +
+		"ENV REQUESTS_CA_BUNDLE=" + bundle + "\n" +
+		"ENV NODE_EXTRA_CA_CERTS=" + bundle
 }
 
 type templateData struct {
@@ -67,7 +102,10 @@ type templateData struct {
 	LocaleLanguage         string
 	RepoDir                string
 	LoginShellPath         string
-	LoginShell             string
+	LoginPathComment       string
+	LoginEnvRedirect       string
+	LinkedDirsBehind       bool
+	Zprofile               string
 	RCFilePath             string
 	CustomShellRC          string
 	ShellCompletionInit    string
@@ -262,13 +300,7 @@ RUN {{ .FragmentChecks.PostUser }}{{ .ShellHistoryInit }}
 {{ . }}
 
 {{ end -}}
-# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
-# su - starts zsh with the PATH of /etc/login.defs, dropping the ENV
-# PATH above. Put back the image's dirs that are missing; root is left alone
-# so it never runs from a dir the user can write. su - and sudo -i also drop
-# the rest of the container's environment: cocoon-env.sh sets what the
-# entrypoint saved at start, again not for root. zsh does not read
-# /etc/profile, so its zprofile sources the same files.
+{{ .LoginPathComment }}
 USER root
 RUN <<'COCOON_PATH_BLOCK'
 set -eu
@@ -280,31 +312,42 @@ if [ "$(command -p id -u)" != 0 ]; then
     set -f
     IFS=:
     add=
+{{- if .LinkedDirsBehind }}
+    behind=
+{{- end }}
     for dir in $cocoon_image_path; do
       [ -n "$dir" ] || continue
+{{- if .LinkedDirsBehind }}
+      for seen in $add${PATH-}; do
+        if [ "$dir" != "$seen" ] && [ "$dir" -ef "$seen" ]; then
+          case ":${PATH-}$behind:" in *":$dir:"*) ;; *) behind="$behind:$dir" ;; esac
+          continue 2
+        fi
+      done
+{{- end }}
       case ":$add${PATH-}:" in
         *":$dir:"*) ;;
         *) add="$add$dir:" ;;
       esac
     done
     if [ -n "${PATH-}" ]; then
-      printf '%s' "$add$PATH"
+      printf '%s' "$add$PATH{{ if .LinkedDirsBehind }}$behind{{ end }}"
     else
-      printf '%s' "${add%:}"
+      printf '%s' "${add%:}{{ if .LinkedDirsBehind }}$behind{{ end }}"
     fi
   )
   export PATH
 fi
 unset cocoon_image_path
 COCOON_PATH_SH
-cat >/etc/profile.d/cocoon-env.sh <<'COCOON_ENV_SH'
+cat {{ .LoginEnvRedirect }} <<'COCOON_ENV_SH'
 if [ "$(command -p id -u)" != 0 ] && [ -r /run/cocoon/login-env.sh ]; then
   . /run/cocoon/login-env.sh
 fi
 COCOON_ENV_SH
-{{- if eq .LoginShell "zsh" }}
+{{- with .Zprofile }}
 mkdir -p /etc/zsh
-printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" "emulate sh -c '. /etc/profile.d/cocoon-env.sh'" >>/etc/zsh/zprofile
+printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" "emulate sh -c '. /etc/profile.d/cocoon-env.sh'" >>{{ . }}
 {{- end }}
 COCOON_PATH_BLOCK
 {{- with .PluginPathFile }}
@@ -347,7 +390,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 	if err != nil {
 		return "", nil, err
 	}
-	setup, err := aptSetup(ctx, opts.Plugins, enabled, opts.Warnings)
+	setup, err := buildOSSetup(ctx, opts.Plugins, enabled, opts.Warnings)
 	if err != nil {
 		return "", nil, err
 	}
@@ -357,6 +400,10 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 
 	loginShell := ctx.LoginShell()
 	rcPath := ctx.RCFilePath()
+	zprofile := setup.zprofile
+	if loginShell != "zsh" {
+		zprofile = ""
+	}
 
 	customShellRC, err := shellrc.RenderDockerfileBlock(ctx)
 	if err != nil {
@@ -374,10 +421,13 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 		LocaleLanguage:         language,
 		RepoDir:                pickRepoDir(opts.RepoDir, cmp.Or(opts.WorkspaceRoot, ctx.ProjectDir)),
 		LoginShellPath:         ctx.LoginShellPath(),
-		LoginShell:             loginShell,
+		LoginPathComment:       setup.loginPathComment,
+		LoginEnvRedirect:       setup.loginEnvRedirect,
+		LinkedDirsBehind:       setup.linkedDirsBehind,
+		Zprofile:               zprofile,
 		RCFilePath:             rcPath,
 		CustomShellRC:          customShellRC,
-		ShellCompletionInit:    buildShellCompletionInit(loginShell, rcPath),
+		ShellCompletionInit:    buildShellCompletionInit(loginShell, rcPath, setup),
 		ShellHistoryInit:       buildShellHistoryInit(loginShell, rcPath),
 		DockerfilePreUserSetup: preUser,
 		SkelCopies:             buildSkelCopies(ctx),
@@ -420,12 +470,13 @@ func renderPlugins(
 	if err != nil {
 		return none, err
 	}
-	warnMissingChecksums(opts.Plugins, overrides, ctx.PluginMethods(), ctx.Lock != nil, opts.Warnings)
+	warnMissingChecksums(opts.Plugins, overrides, ctx.PluginMethods(), ctx.Image().Family, ctx.Lock != nil, opts.Warnings)
 	installs, scripts, err := generatePluginInstalls(
 		opts.Plugins, enabled, ctx.PluginsFS, userDirTargets(ctx, bindPaths), overrides, ctx.PluginMethods(),
 		shellEnv{
 			rcFileAbs:  ctx.RCFileAbs(),
 			loginShell: ctx.LoginShell(),
+			family:     ctx.Image().Family,
 		})
 	if err != nil {
 		return none, err
@@ -602,24 +653,30 @@ func dropSeen(pkgs []string, seen map[string]struct{}) []string {
 	return out
 }
 
-// bashCompletionLoaded matches a non-comment line of a bash rc file that
-// already sources bash-completion, as the Debian and Ubuntu skel .bashrc does.
-const bashCompletionLoaded = `^[^#]*(^|[;&|[:space:]])(\.|source)[[:space:]]+"?` +
-	`(/usr/share/bash-completion/bash_completion|/etc/bash_completion)("|;|[[:space:]]|$)`
+// bashCompletionLoaded returns a pattern for a non-comment line of a bash rc
+// file that sources one of files (a regexp alternation), as the .bashrc in the
+// /etc/skel of every supported image does.
+func bashCompletionLoaded(files string) string {
+	return `^[^#]*(^|[;&|[:space:]])(\.|source)[[:space:]]+"?(` + files + `)("|;|[[:space:]]|$)`
+}
 
 // buildShellCompletionInit wires shell completion into the rc-file. For bash
 // it appends only when the rc file does not load bash-completion yet.
-func buildShellCompletionInit(shell, rcFile string) string {
+func buildShellCompletionInit(shell, rcFile string, setup osSetup) string {
 	switch shell {
 	case "bash":
 		rc := `"$HOME/` + rcFile + `"`
 		return "# Enable bash completion unless the rc file (e.g. the skel copy) already does\n" +
-			"RUN grep -Eq '" + bashCompletionLoaded + "' " + rc + " || { \\\n" +
+			"RUN grep -Eq '" + bashCompletionLoaded(setup.bashCompletionSource) + "' " + rc + " || { \\\n" +
 			"    echo 'if [ -f /usr/share/bash-completion/bash_completion ]; then' >> " + rc + " && \\\n" +
 			"    echo '  . /usr/share/bash-completion/bash_completion' >> " + rc + " && \\\n" +
 			"    echo 'fi' >> " + rc + "; }"
 	case "zsh":
 		rc := `"$HOME/` + rcFile + `"`
+		if !setup.zshAutosuggestions {
+			return "# Enable zsh completion\n" +
+				"RUN echo 'autoload -Uz compinit && compinit' >> " + rc
+		}
 		return "# Enable zsh completion + autosuggestions\n" +
 			"RUN echo 'autoload -Uz compinit && compinit' >> " + rc + " && \\\n" +
 			"    echo 'source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh 2>/dev/null || true' >> " + rc

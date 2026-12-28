@@ -69,7 +69,7 @@ func promptIdentityAndImage(ans *initAnswers, cat *i18n.Catalog) error {
 			cat.Msg("init_option_other_manual_input")).
 			Title(cat.Msg("init_prompt_image_version_static")).
 			Description(cat.Msg("init_desc_image_version_static")).
-			Validate(versionStringValidator(cat, "init_err_image_version_fmt", ""))
+			Validate(imageVersionValidator(cat, image))
 		if err := runSingleFieldForm(field); err != nil {
 			return err
 		}
@@ -153,7 +153,8 @@ func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 	}
 	if !ans.AptSet {
 		ans.AptCategories = aptcategories.DefaultAptCategoryIDs()
-		if err := runSingleFieldForm(aptMultiSelect(cat, &ans.AptCategories)); err != nil {
+		image, _ := config.FindImage(ans.Image)
+		if err := runSingleFieldForm(aptMultiSelect(cat, image, &ans.AptCategories)); err != nil {
 			return err
 		}
 		ans.AptSet = true

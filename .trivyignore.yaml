@@ -3,7 +3,7 @@
 # .github/workflows/{e2e,plugin-e2e}.yml call. Every entry carries a
 # statement explaining why the finding is intentional;
 # internal/generate/dockerfile/trivyignore_test.go fails the build if one is
-# missing, if an unreviewed third suppression appears, or if the DS-0002
+# missing, if an unreviewed suppression appears, or if the DS-0002 or DS-0019
 # premise stops matching what the generator emits.
 
 misconfigurations:
@@ -27,6 +27,13 @@ misconfigurations:
       `docker compose up`, not by an orchestrator that restarts unhealthy
       replicas. There is no service to probe, so a HEALTHCHECK would add
       build surface and a status nobody consumes.
+  - id: AVD-DS-0019
+    statement: >-
+      No `dnf clean all` by design. Every RUN of the generated Dockerfile that
+      calls dnf mounts a BuildKit cache on /var/cache/dnf
+      (internal/generate/dockerfile/dnf.go), so the metadata and packages
+      never reach an image layer, and cleaning them would only empty the
+      cache the next build reuses.
 
 # No `vulnerabilities:` entries, by design: the image CVE scan is
 # report-only, so an entry would only hide rows from a report that gates

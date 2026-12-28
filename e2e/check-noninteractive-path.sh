@@ -11,7 +11,9 @@
 #
 # The PATH this script starts with is the image's ENV PATH, which docker exec
 # gives every user, root included. Only dirs under /home/ are compared: the
-# login shell also gets /usr/games and the like from /etc/profile.
+# login shell also gets /usr/games and the like from /etc/profile. Those the
+# base image's own skel ~/.bashrc adds (Amazon Linux: ~/.local/bin and ~/bin)
+# are left out too: they are no plugin's.
 set -uo pipefail
 
 shell="${1:-}"
@@ -39,11 +41,14 @@ esac
   echo "check-noninteractive-path: $shell printed no PATH" >&2; exit 2
 }
 
+skel_path=$(PATH=/usr/local/bin:/usr/bin:/bin path_of bash --noprofile --rcfile "${SKEL_DIR:-/etc/skel}/.bashrc" -ic "$print_path")
+
 check() { # <label> <PATH seen>
   local label=$1 seen=$2 d dirs missing=()
   IFS=: read -ra dirs <<<"$ref"
   for d in "${dirs[@]}"; do
     case "$d" in /home/*) ;; *) continue ;; esac
+    case ":$skel_path:" in *":$d:"*) continue ;; esac
     case ":$seen:" in *":$d:"*) ;; *) missing+=("$d") ;; esac
   done
   if [ "${#missing[@]}" -gt 0 ]; then

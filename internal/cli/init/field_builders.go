@@ -268,12 +268,12 @@ func formatPathFixVolumes(volumes []pathFixVolume) string {
 	return sb.String()
 }
 
-func aptMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {
+func aptMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *fitMultiSelect {
 	options := make([]huh.Option[string], len(aptcategories.AptCategories))
 	for i, c := range aptcategories.AptCategories {
-		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.Description), c.ID)
+		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.DescriptionOn(image)), c.ID)
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_apt"), cat.Msg("init_desc_apt"), options, target)
+	return newFitMultiSelect(cat.Msg("init_prompt_apt", string(image.Family)), cat.Msg("init_desc_apt"), options, target)
 }
 
 func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {

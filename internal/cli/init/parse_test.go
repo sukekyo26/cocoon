@@ -370,3 +370,28 @@ func TestPortsInputValidator(t *testing.T) {
 		})
 	}
 }
+
+// TestImageVersionValidator_Release pins that the prompt refuses a tag cocoon
+// gen would refuse, not only a malformed one.
+func TestImageVersionValidator_Release(t *testing.T) {
+	t.Parallel()
+	al, _ := config.FindImage("amazonlinux")
+	debian, _ := config.FindImage("debian")
+	for _, tc := range []struct {
+		image config.Image
+		tag   string
+		ok    bool
+	}{
+		{al, "2023", true},
+		{al, " 2023.12.20261219.0 ", true},
+		{al, "2", false},
+		{al, "2023.1-minimal", false},
+		{al, "a b", false},
+		{debian, "2", true},
+		{debian, "a b", false},
+	} {
+		if err := imageVersionValidator(i18n.New(i18n.LangEN), tc.image)(tc.tag); (err == nil) != tc.ok {
+			t.Errorf("%s %q: err = %v, want accepted = %v", tc.image.Name, tc.tag, err, tc.ok)
+		}
+	}
+}

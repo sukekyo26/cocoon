@@ -16,15 +16,17 @@ import (
 // placeRows pairs each place compose.Places lists ("<kind> <path> [<shell>]")
 // with the mountPlaces row that tries it.
 var placeRows = map[string]string{
-	"reserved /home/${USERNAME}/.cocoon":          "cocoon",
-	"reserved /home/${USERNAME}/.image-sync":      "imgsync",
-	"reserved /home/${USERNAME}/.local":           "local",
-	"rc /home/${USERNAME}/.bashrc bash":           "rc",
-	"rc /home/${USERNAME}/.zshrc zsh":             "rczsh",
-	"skel_default /home/${USERNAME}/.bash_logout": "logout",
-	"skel_default /home/${USERNAME}/.bashrc":      "skeldefbashrc",
-	"skel_default /home/${USERNAME}/.profile":     "imgfile",
-	"docker_socket /var/run/docker.sock":          "sock",
+	"reserved /home/${USERNAME}/.cocoon":           "cocoon",
+	"reserved /home/${USERNAME}/.image-sync":       "imgsync",
+	"reserved /home/${USERNAME}/.local":            "local",
+	"rc /home/${USERNAME}/.bashrc bash":            "rc",
+	"rc /home/${USERNAME}/.zshrc zsh":              "rczsh",
+	"skel_default /home/${USERNAME}/.bash_logout":  "logout",
+	"skel_default /home/${USERNAME}/.bash_profile": "bashprofile",
+	"skel_default /home/${USERNAME}/.zprofile":     "zprofile",
+	"skel_default /home/${USERNAME}/.bashrc":       "skeldefbashrc",
+	"skel_default /home/${USERNAME}/.profile":      "imgfile",
+	"docker_socket /var/run/docker.sock":           "sock",
 }
 
 // kindRows pairs each kind compose.PlaceKinds names with the mountPlaces rows
@@ -38,7 +40,7 @@ var kindRows = map[string][]string{
 	"mount":         {"mnt"},
 	"home_file":     {"hf"},
 	"rc":            {"rc", "rczsh"},
-	"skel_default":  {"skeldefbashrc", "imgfile", "logout"},
+	"skel_default":  {"skeldefbashrc", "imgfile", "logout", "bashprofile", "zprofile"},
 	"skel_target":   {"skelf", "skeld"},
 	"skel_file":     {"skdf"},
 }

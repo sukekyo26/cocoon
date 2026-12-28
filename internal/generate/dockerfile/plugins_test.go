@@ -751,7 +751,7 @@ func TestWarnMissingChecksums_PinWithoutChecksumWarning(t *testing.T) {
 			warnMissingChecksums(
 				plugins,
 				map[string]config.PluginVersionOverride{"p": {Pin: "1.0.0"}},
-				nil,
+				nil, config.FamilyApt,
 				false,
 				sink,
 			)
@@ -800,7 +800,7 @@ func TestWarnMissingChecksums_NamesTheLockCommand(t *testing.T) {
 			}
 			sink := warn.New()
 			warnMissingChecksums(
-				map[string]*plugin.Plugin{"p": p}, map[string]config.PluginVersionOverride{"p": tc.override}, nil, tc.locked, sink)
+				map[string]*plugin.Plugin{"p": p}, map[string]config.PluginVersionOverride{"p": tc.override}, nil, config.FamilyApt, tc.locked, sink)
 			got := sink.All()
 			if len(got) != 1 || got[0].Code != warn.PinNotLocked || got[0].Level != warn.LevelWarn {
 				t.Fatalf("want one %s, got %v", warn.PinNotLocked, got)
@@ -875,7 +875,7 @@ func TestWarnMissingChecksums_PinNoVerifyNamesMissingArches(t *testing.T) {
 					ov.ChecksumArm64 = &sum
 				}
 				sink := warn.New()
-				warnMissingChecksums(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, false, sink)
+				warnMissingChecksums(plugins, map[string]config.PluginVersionOverride{"p": ov}, nil, config.FamilyApt, false, sink)
 				got := sink.All()
 				if tc.wantArgs == nil {
 					if len(got) != 0 {

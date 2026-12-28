@@ -50,7 +50,7 @@
 # The presets differ in cost / coverage:
 #   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
 #     base image so generator image-family branching (apt-mirror, OS
-#     family) is exercised on every PR.
+#     family, dnf) is exercised on every PR.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
 #     image on debian 12, build-only (BUILD_ONLY): the install RUN succeeding
 #     and the rc-file and login PATH checks below passing are the checks, so
@@ -137,8 +137,8 @@ done <"$script_dir/arm64-exclude.txt"
 # Every apt category, kept in a shared data file that
 # internal/aptcategories/e2e_categories_test.go validates against
 # internal/aptcategories/aptcategories.go. Selecting all of them makes the
-# build actually `apt-get install` every catalog package, so a name that is
-# missing from the target apt repos breaks CI here instead of for a user.
+# build actually install every catalog package, so a name that is
+# missing from the target's repositories breaks CI here instead of for a user.
 # Same trimming reader as arm64_exclude above (matches the Go guard).
 apt_categories=()
 while read -r line || [ -n "$line" ]; do
@@ -355,9 +355,9 @@ case "$PLUGIN_SCRIPTS" in
 esac
 
 # apt categories. minimal and the full presets install EVERY catalog
-# category (apt-categories.txt) so a package missing from the target apt
-# repos — the yq-not-on-jammy class of failure — breaks CI here, not for a
-# user; minimal carries that apt-availability canary across every base
+# category (apt-categories.txt) so a package missing from the target's
+# repositories — the yq-not-on-jammy class of failure — breaks CI here, not for a
+# user; minimal carries that availability canary across every base
 # image. single omits the flag and uses cocoon's default-on categories
 # (what a user gets by default). Those can supply a package the plugin
 # forgot to list, so one run per arch sets PLUGIN_APT_ONLY instead.
@@ -733,9 +733,10 @@ fi
 # What the root install RUNs put under /usr/local and /opt is root's: a tarball
 # unpacked keeping its owner would let the user (uid 1000, or the host's uid
 # after the remap) rewrite commands on root's PATH. The base image's own
-# entries are left out.
+# entries are left out; an image without find lists none, so one it had would
+# fail the check.
 docker run --rm -u root --entrypoint sh "${IMAGE}:${IMAGE_VERSION}" -c \
-  'for d in /usr/local /opt; do [ -d "$d" ] && find "$d" -xdev ! -uid 0 -print; done; true' \
+  'command -v find >/dev/null || exit 0; for d in /usr/local /opt; do [ -d "$d" ] && find "$d" -xdev ! -uid 0 -print; done; true' \
   >base-nonroot.txt
 root_owned_rc=0
 docker run --rm -i -u root -v "$PWD/base-nonroot.txt:/tmp/base-nonroot:ro" --entrypoint bash "$image_name" \
@@ -766,7 +767,9 @@ docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" --entrypoint sh "$image_name
     [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
   done
   if [ -n "$PRE_HOME" ] && ! grep -qxF "# cocoon-e2e: pre_user_setup" "$h/.bashrc"; then echo "home-owner: ~/.bashrc from pre_user_setup was replaced" >&2; rc=1; fi
-  if [ -e /etc/skel/.profile ] && [ ! -e "$h/.profile" ]; then echo "home-owner: /etc/skel/.profile was not copied" >&2; rc=1; fi
+  for f in .profile .bash_profile; do
+    if [ -e "/etc/skel/$f" ] && [ ! -e "$h/$f" ]; then echo "home-owner: /etc/skel/$f was not copied" >&2; rc=1; fi
+  done
   exit "$rc"' || home_owner_rc=$?
 if [ "$home_owner_rc" -ne 0 ]; then
   echo "::error::home-owner check failed (exit ${home_owner_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"

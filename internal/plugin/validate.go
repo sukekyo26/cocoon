@@ -84,6 +84,9 @@ func (p *Plugin) runValidate(a *config.Accumulator) {
 	if p.Apt != nil {
 		config.ValidateAptPackages(a.At("apt"), p.Apt.Packages)
 	}
+	if p.Dnf != nil {
+		config.ValidateDnfPackages(a.At("dnf"), "packages", p.Dnf.Packages)
+	}
 }
 
 func (v *Version) validate(a *config.Accumulator) {

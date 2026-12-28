@@ -44,7 +44,7 @@ func (c *WorkspaceContext) LockSpecs() (specs []LockSpec, skipped []string) {
 		}
 		specs = append(specs, LockSpec{
 			ID: id, Requested: requested, Override: ov, Plugin: p,
-			ManualChecksum: plugin.TakesManualChecksum(id, p, c.WS.Plugins.Methods),
+			ManualChecksum: plugin.TakesManualChecksum(id, p, c.WS.Plugins.Methods, c.Image().Family),
 		})
 	}
 	return specs, skipped

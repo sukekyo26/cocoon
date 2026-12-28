@@ -17,12 +17,13 @@ import (
 func TestImagePathFixApplies_MatchesLanguageImagesOnly(t *testing.T) {
 	t.Parallel()
 	wantApply := map[string]bool{
-		"ubuntu": false,
-		"debian": false,
-		"node":   true,
-		"python": true,
-		"golang": true,
-		"rust":   true,
+		"ubuntu":      false,
+		"debian":      false,
+		"amazonlinux": false,
+		"node":        true,
+		"python":      true,
+		"golang":      true,
+		"rust":        true,
 	}
 	for image, want := range wantApply {
 		if got := imagePathFixApplies(image); got != want {

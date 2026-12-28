@@ -11,6 +11,17 @@ func init() {
 }
 
 var cliErrEN = map[string]string{
+	"err_field_plugins_packages_unknown":           "cocoon does not know which packages plugin %q needs on image = %q. In its plugin.toml, set [%s].packages to the %s package names ([] when it needs none), or remove it from [plugins].enable",
+	"err_field_plugins_no_method":                  "plugin %q has no way to install on image = %q. Add [install.methods.%s] to its plugin.toml and install.%s.sh beside it, or remove it from [plugins].enable",
+	"err_field_plugins_method_wrong_image":         "plugin %q: install method %q cannot be used with image = %q; use one of: %s",
+	"err_field_plugins_default_method_wrong_image": "plugin %q installs with %q by default, which image = %q does not have. Set [plugins.methods] %s to one of: %s",
+	"err_field_apt_wrong_image":                    "[apt] cannot be used with image = %q (its packages are installed with dnf). Write dnf package names in [dnf] instead",
+	"err_field_dnf_wrong_image":                    "[dnf] cannot be used with image = %q (its packages are installed with apt). Write them in [apt] instead",
+	"err_field_dnf_package_pattern":                "dnf package %q is not a package name: write names like \"jq\" or \"git-2.50.1\" (no options, groups, paths, URLs or globs)",
+	"err_field_dnf_proxy_scheme":                   "proxy must start with http:// or https://",
+	"err_field_dnf_key_url":                        "key_url is required and must start with http:// or https://: packages are always checked against the repository's signing key",
+	"err_field_dnf_url_space":                      "%s must not contain spaces, line breaks or control characters",
+	"err_field_image_version_release":              "cocoon supports only the %s tags %s and %s. followed by digits and dots (got: %s)",
 	"err_field_apparmor_empty":                     "apparmor must not be empty (omit the key to use Docker's default)",
 	"err_field_apt_arch":                           "arch must be one of amd64/arm64/i386/armhf/ppc64el/s390x",
 	"err_field_apt_component_pattern":              "component does not match %s",
@@ -406,6 +417,17 @@ var cliErrEN = map[string]string{
 }
 
 var cliErrJA = map[string]string{
+	"err_field_plugins_packages_unknown":           "プラグイン %q が image = %q で要るパッケージが分かりません。plugin.toml の [%s].packages に %s のパッケージ名を書くか（要らなければ []）、[plugins].enable から外してください",
+	"err_field_plugins_no_method":                  "プラグイン %q には image = %q で使える入れ方がありません。plugin.toml に [install.methods.%s] を、同じ場所に install.%s.sh を足すか、[plugins].enable から外してください",
+	"err_field_plugins_method_wrong_image":         "プラグイン %q の入れ方 %q は image = %q では使えません。選べるのは %s です",
+	"err_field_plugins_default_method_wrong_image": "プラグイン %q の既定の入れ方 %q は image = %q では使えません。[plugins.methods] の %s に、使える入れ方を書いてください: %s",
+	"err_field_apt_wrong_image":                    "[apt] は image = %q では使えません（パッケージは dnf で入れます）。[dnf] に dnf のパッケージ名で書いてください",
+	"err_field_dnf_wrong_image":                    "[dnf] は image = %q では使えません（パッケージは apt で入れます）。[apt] に書いてください",
+	"err_field_dnf_package_pattern":                "dnf のパッケージ %q はパッケージ名ではありません。\"jq\" や \"git-2.50.1\" のように書いてください（オプション・グループ・パス・URL・ワイルドカードは書けません）",
+	"err_field_dnf_proxy_scheme":                   "proxy は http:// または https:// で始まる必要があります",
+	"err_field_dnf_key_url":                        "key_url は必須で、http:// または https:// で始まる必要があります。パッケージは必ずリポジトリの署名の鍵で確かめます",
+	"err_field_dnf_url_space":                      "%s に空白・改行・制御文字は書けません",
+	"err_field_image_version_release":              "%s で使えるのは %s か、%s. の後が数字と点だけのタグです（指定値: %s）",
 	"err_field_apparmor_empty":                     "apparmor を空にすることはできません（Docker のデフォルトを使う場合はキーを省略してください）",
 	"err_field_apt_arch":                           "arch は amd64/arm64/i386/armhf/ppc64el/s390x のいずれかである必要があります",
 	"err_field_apt_component_pattern":              "component が %s に一致しません。",

@@ -162,15 +162,32 @@ func (c *WorkspaceContext) LoginShellPath() string {
 	}
 }
 
-// LoginShellAptPackages returns the apt packages required for the chosen
-// login shell.
-func (c *WorkspaceContext) LoginShellAptPackages() []string {
-	switch c.LoginShell() {
-	case "zsh":
-		return []string{"zsh", "zsh-autosuggestions"}
-	default:
-		return []string{"bash-completion"}
+// Image returns the row of the base image, or the zero Image for one cocoon
+// does not support (LoadWorkspace refuses those).
+func (c *WorkspaceContext) Image() config.Image {
+	if c == nil || c.WS == nil {
+		return config.Image{} //nolint:exhaustruct_v5 // zero value signals "not supported"
 	}
+	image, _ := config.FindImage(c.WS.Container.Image)
+	return image
+}
+
+// LoginShellPackages returns the packages the chosen login shell needs, and
+// those of them the image's repositories lack, which are not installed.
+func (c *WorkspaceContext) LoginShellPackages() (install, missing []string) {
+	pkgs := []string{"bash-completion"}
+	if c.LoginShell() == "zsh" {
+		pkgs = []string{"zsh", "zsh-autosuggestions"}
+	}
+	image := c.Image()
+	for _, pkg := range pkgs {
+		if image.Lacks(pkg) {
+			missing = append(missing, pkg)
+		} else {
+			install = append(install, pkg)
+		}
+	}
+	return install, missing
 }
 
 // RCFilePath returns the login shell's rc-file path relative to $HOME (no
@@ -395,6 +412,24 @@ func (c *WorkspaceContext) LocaleSedScript() (string, error) {
 	return strings.Join(args, " "), nil
 }
 
+// LocaleLanguages returns the languages ("en", "ja") of the locales
+// ResolveLocale lists, each once. A locale name is checked as in
+// LocaleSedScript.
+func (c *WorkspaceContext) LocaleLanguages() ([]string, error) {
+	genList, _, _ := c.ResolveLocale()
+	var out []string
+	for _, loc := range strings.Fields(genList) {
+		if err := validateLocaleName(loc); err != nil {
+			return nil, err
+		}
+		language, _, ok := strings.Cut(loc, "_")
+		if ok && !slices.Contains(out, language) {
+			out = append(out, language)
+		}
+	}
+	return out, nil
+}
+
 // validateLocaleName accepts the conservative POSIX-style locale name
 // charset [A-Za-z0-9_.@-] and rejects everything else (shell
 // metacharacters, whitespace, quote marks, non-ASCII bytes). Returning
@@ -538,6 +573,14 @@ func (c *WorkspaceContext) AptSources() []config.AptSource {
 		return []config.AptSource{}
 	}
 	return c.WS.Apt.Sources
+}
+
+// Dnf returns [dnf], the zero value when it is absent.
+func (c *WorkspaceContext) Dnf() config.DnfSpec {
+	if c.WS == nil || c.WS.Dnf == nil {
+		return config.DnfSpec{} //nolint:exhaustruct_v5 // zero value signals "absent"
+	}
+	return *c.WS.Dnf
 }
 
 // CertificatesEnabled gates all cert-related generator output.
