@@ -154,6 +154,18 @@ func TestRunInit_Snapshot(t *testing.T) {
 			},
 		},
 		{
+			// An image that uses dnf: [dnf] in place of [apt], the packages by
+			// their dnf names, and none the image's repositories lack.
+			name:   "dnf",
+			golden: "dnf.cocoon.toml",
+			args: []string{
+				"--yes", "--service-name", "dev", "--username", "dev",
+				"--image", "amazonlinux", "--image-version", "2023",
+				"--mount-root", ".", "--devcontainer=false",
+				"--apt-categories", "agent,text-editors,vcs,utilities,compression,build,search,network,monitoring,dev-tools",
+			},
+		},
+		{
 			// node image with the default-on path fix pins the PATH entry,
 			// the [[container.skel]] entry that seeds ~/.npmrc with npm's
 			// prefix, and the auto-comments that explain why they exist.

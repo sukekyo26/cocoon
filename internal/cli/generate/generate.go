@@ -54,7 +54,8 @@ func LoadContext(
 	if l, ok := pluginsFS.(*plugin.LayeredFS); ok {
 		l.LogOverrides(sink, ws.Plugins.Enable)
 	}
-	if serr := plugin.CheckSettings(ws.Plugins, plugins, wsPath); serr != nil {
+	image, _ := config.FindImage(ws.Container.Image) // LoadWorkspace refused an unsupported one
+	if serr := plugin.CheckSettings(ws.Plugins, plugins, image, wsPath); serr != nil {
 		return nil, clihelpers.FailureWrap(serr, "")
 	}
 	// Lock is left nil here so callers that overwrite cocoon.lock (e.g.

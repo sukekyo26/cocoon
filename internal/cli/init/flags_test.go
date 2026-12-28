@@ -134,6 +134,22 @@ func TestApplyFlags_ImageVersionAcceptsOffWhitelist(t *testing.T) {
 	}
 }
 
+// TestApplyFlags_ImageVersionOfUnsupportedRelease pins that a tag cocoon gen
+// would refuse is a usage error of init already.
+func TestApplyFlags_ImageVersionOfUnsupportedRelease(t *testing.T) {
+	t.Parallel()
+	plugins := loadPluginsForTest(t)
+	for tag, ok := range map[string]bool{"2023": true, "2023.12.20261219.0": true, "2": false, "latest": false, "2023-minimal": false} {
+		_, err := applyFlags(&initFlags{Image: "amazonlinux", ImageVersion: tag}, plugins)
+		if ok && err != nil {
+			t.Errorf("%q: %v", tag, err)
+		}
+		if !ok && !errors.Is(err, clihelpers.ErrUsage) {
+			t.Errorf("%q: err = %v, want ErrUsage", tag, err)
+		}
+	}
+}
+
 func TestApplyFlags_ImageVersionWhitelistedPair(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)

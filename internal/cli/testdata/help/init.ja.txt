@@ -35,7 +35,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
       --dir string                    /home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）
       --force[=true|false]            既存の設定ファイル（cocoon.toml か .cocoon/cocoon.toml）をその場で上書きし、イメージの補正が書く skel のファイル（例: .cocoon/skel/npmrc）も上書き
   -h, --help[=true|false]             init のヘルプを表示
-      --image string                  ベースイメージ: debian, ubuntu, node, python, golang, rust
+      --image string                  ベースイメージ: debian, ubuntu, amazonlinux, node, python, golang, rust
       --image-path-fix[=true|false]   言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）
       --image-version string          ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）
       --mount-root string             マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）

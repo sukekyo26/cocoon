@@ -111,6 +111,19 @@ var messagesEN_initTemplates = map[string]string{
 		"# url        = \"https://apt.postgresql.org/pub/repos/apt/\"\n" +
 		"# key_url    = \"https://www.postgresql.org/media/keys/ACCC4CF8.asc\"",
 
+	// [dnf] extras (rendered immediately after [dnf], which the first two belong to).
+	"init_toml_template_dnf_proxy": "# proxy — corporate proxy for dnf, HTTP and HTTPS alike; a key of [dnf] above.\n" +
+		"#   Written to /etc/dnf/dnf.conf at image build time.\n" +
+		"# proxy = \"http://proxy.corp:8080\"",
+	"init_toml_template_dnf_repo_packages": "# repo_packages — packages that add a repository, installed before packages; a key of [dnf] above.\n" +
+		"#   spal-release adds packages the standard repositories lack, such as fzf.\n" +
+		"# repo_packages = [\"spal-release\"]",
+	"init_toml_template_dnf_repos": "# [[dnf.repos]] — third-party dnf repositories; packages are always checked against key_url's key.\n" +
+		"# [[dnf.repos]]\n" +
+		"# name    = \"hashicorp\"\n" +
+		"# url     = \"https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable\"\n" +
+		"# key_url = \"https://rpm.releases.hashicorp.com/gpg\"",
+
 	// Top-level extras (rendered at the end of the file).
 	"init_toml_template_ports": "# [ports] — host ports to forward into the container.\n" +
 		"#   Short form (\"3000:3000\") or long-form table; ranges and protocol/mode supported.\n" +
@@ -152,7 +165,7 @@ var messagesEN_initTemplates = map[string]string{
 	"init_toml_template_dockerfile": "# [dockerfile] — inject custom Dockerfile fragments at well-defined hook points.\n" +
 		"#   pre_user_setup runs before useradd; post_plugins runs after plugin install.<category>.sh's.\n" +
 		"# [dockerfile]\n" +
-		"# pre_user_setup = \"\"\"RUN apt-get install -y my-extra-pkg\"\"\"\n" +
+		"# pre_user_setup = \"\"\"RUN %s install -y my-extra-pkg\"\"\"\n" +
 		"# post_plugins   = \"\"\"RUN echo done\"\"\"",
 	"init_toml_template_services": "# [services.<name>] — sidecar services on the same Compose network (e.g. postgres, redis).\n" +
 		"#   Reachable from the dev container by service name. Multiple sidecars allowed.\n" +
@@ -291,6 +304,19 @@ var messagesJA_initTemplates = map[string]string{
 		"# url        = \"https://apt.postgresql.org/pub/repos/apt/\"\n" +
 		"# key_url    = \"https://www.postgresql.org/media/keys/ACCC4CF8.asc\"",
 
+	// [dnf] extras
+	"init_toml_template_dnf_proxy": "# proxy — dnf のプロキシ（HTTP と HTTPS で共通）。上の [dnf] のキー。\n" +
+		"#   イメージビルド時に /etc/dnf/dnf.conf へ書かれる。\n" +
+		"# proxy = \"http://proxy.corp:8080\"",
+	"init_toml_template_dnf_repo_packages": "# repo_packages — リポジトリを足すパッケージ。packages より先に入る。上の [dnf] のキー。\n" +
+		"#   spal-release は、標準のリポジトリに無い fzf などを足す。\n" +
+		"# repo_packages = [\"spal-release\"]",
+	"init_toml_template_dnf_repos": "# [[dnf.repos]] — 第三者 dnf リポジトリ。パッケージは必ず key_url の鍵で確かめる。\n" +
+		"# [[dnf.repos]]\n" +
+		"# name    = \"hashicorp\"\n" +
+		"# url     = \"https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable\"\n" +
+		"# key_url = \"https://rpm.releases.hashicorp.com/gpg\"",
+
 	// Top-level extras
 	"init_toml_template_ports": "# [ports] — コンテナへ転送するホストポート。\n" +
 		"#   short (\"3000:3000\") か long-form テーブル、範囲やプロトコル/モードも可。\n" +
@@ -331,7 +357,7 @@ var messagesJA_initTemplates = map[string]string{
 	"init_toml_template_dockerfile": "# [dockerfile] — Dockerfile の所定フックポイントにカスタムフラグメントを注入。\n" +
 		"#   pre_user_setup は useradd の前、post_plugins はプラグイン install.<category>.sh の後に実行。\n" +
 		"# [dockerfile]\n" +
-		"# pre_user_setup = \"\"\"RUN apt-get install -y my-extra-pkg\"\"\"\n" +
+		"# pre_user_setup = \"\"\"RUN %s install -y my-extra-pkg\"\"\"\n" +
 		"# post_plugins   = \"\"\"RUN echo done\"\"\"",
 	"init_toml_template_services": "# [services.<name>] — 同じ Compose ネットワーク上のサイドカー (例: postgres, redis)。\n" +
 		"#   dev コンテナからサービス名で到達可。複数定義可。\n" +

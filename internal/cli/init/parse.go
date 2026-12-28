@@ -51,6 +51,22 @@ func versionStringValidator(cat *i18n.Catalog, formatErrKey, latestSentinel stri
 	}
 }
 
+// imageVersionValidator checks a typed image version, and that it is of the
+// release cocoon supports of image.
+func imageVersionValidator(cat *i18n.Catalog, image config.Image) func(string) error {
+	checkFormat := versionStringValidator(cat, "init_err_image_version_fmt", "")
+	return func(s string) error {
+		if err := checkFormat(s); err != nil {
+			return err
+		}
+		if tag := strings.TrimSpace(s); !image.AcceptsTag(tag) {
+			//nolint:err113 // user-facing prompt
+			return errors.New(cat.Msg("err_field_image_version_release", image.Name, image.Release, image.Release, tag))
+		}
+		return nil
+	}
+}
+
 // makeStrictValidator surfaces a localized sentence instead of the raw
 // regex. Strict-on-empty is safe only because each Input is a standalone
 // huh.Form with no previous group, so the validator cannot trap the user

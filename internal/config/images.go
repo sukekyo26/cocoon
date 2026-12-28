@@ -1,5 +1,20 @@
 package config
 
+import (
+	"slices"
+	"strings"
+)
+
+// Family is the package manager of a base image. It is also the name of the
+// config section that lists its packages and of the install method that uses it.
+type Family string
+
+// The families of the supported images.
+const (
+	FamilyApt Family = "apt"
+	FamilyDnf Family = "dnf"
+)
+
 // Image is one base container image the generator can build a Dockerfile for.
 type Image struct {
 	// Name is the canonical DockerHub image name, exactly what appears in the
@@ -7,11 +22,23 @@ type Image struct {
 	// pulled.
 	Name string
 
+	Family Family
+
 	// Tags are the tags `cocoon init` suggests; the first is its default. They
 	// are **not a closed set**: validateImage accepts any tag that matches
 	// rxImageVersion, so users can pin a tag the day upstream publishes it
 	// (e.g. golang:1.26.4-bookworm).
 	Tags []string
+
+	// Release, when not "", is the only release cocoon supports of an image
+	// whose other tags are another OS: AcceptsTag refuses the rest.
+	Release string
+
+	// Missing are the packages cocoon would install by itself or offer in
+	// `cocoon init` that the image's own repositories do not have. A package
+	// the user writes is not checked against it: a repository the user adds may
+	// have it.
+	Missing []string
 
 	// AptArchives are the archive URL prefixes [apt.mirror] rewrites, in the
 	// order they are applied: a URL comes before any URL that is its prefix.
@@ -22,6 +49,20 @@ type Image struct {
 	// both.
 	ProvidesPlugin string
 }
+
+// AcceptsTag reports whether tag is of the release cocoon supports: the release
+// itself or a dated build of it. A variant such as 2023.1-minimal is not one, as
+// it has no dnf.
+func (i Image) AcceptsTag(tag string) bool {
+	if i.Release == "" || tag == i.Release {
+		return true
+	}
+	build, ok := strings.CutPrefix(tag, i.Release+".")
+	return ok && strings.Trim(build, "0123456789.") == ""
+}
+
+// Lacks reports whether pkg is one of the image's Missing packages.
+func (i Image) Lacks(pkg string) bool { return slices.Contains(i.Missing, pkg) }
 
 var (
 	// debian-security comes first: rewriting its prefix first would leave a
@@ -54,23 +95,70 @@ var (
 //   - node on node: the plugin extracts a second node into /usr/local/node next
 //     to the image's /usr/local/bin/node, with the same split by shell.
 var SupportedImages = []Image{
-	{Name: "debian", Tags: []string{"12", "13"}, AptArchives: debianArchives, ProvidesPlugin: ""},
-	{Name: "ubuntu", Tags: []string{"26.04", "24.04", "22.04"}, AptArchives: ubuntuArchives, ProvidesPlugin: ""},
 	{
-		Name: "node",
+		Name:           "debian",
+		Family:         FamilyApt,
+		Tags:           []string{"12", "13"},
+		Release:        "",
+		Missing:        nil,
+		AptArchives:    debianArchives,
+		ProvidesPlugin: "",
+	},
+	{
+		Name:           "ubuntu",
+		Family:         FamilyApt,
+		Tags:           []string{"26.04", "24.04", "22.04"},
+		Release:        "",
+		Missing:        nil,
+		AptArchives:    ubuntuArchives,
+		ProvidesPlugin: "",
+	},
+	{
+		Name:           "amazonlinux",
+		Family:         FamilyDnf,
+		Tags:           []string{"2023"},
+		Release:        "2023",
+		Missing:        []string{"bat", "fd-find", "fzf", "ncdu", "zsh-autosuggestions"},
+		AptArchives:    nil,
+		ProvidesPlugin: "",
+	},
+	{
+		Name:   "node",
+		Family: FamilyApt,
 		// Both the current and the LTS major line, hence four entries.
 		Tags:           []string{"26-bookworm-slim", "26-trixie-slim", "24-bookworm-slim", "24-trixie-slim"},
+		Release:        "",
+		Missing:        nil,
 		AptArchives:    debianArchives,
 		ProvidesPlugin: "node",
 	},
 	{
 		Name:           "python",
+		Family:         FamilyApt,
 		Tags:           []string{"3.14-slim-bookworm", "3.14-slim-trixie"},
+		Release:        "",
+		Missing:        nil,
 		AptArchives:    debianArchives,
 		ProvidesPlugin: "",
 	},
-	{Name: "golang", Tags: []string{"1.26-bookworm", "1.26-trixie"}, AptArchives: debianArchives, ProvidesPlugin: "go"},
-	{Name: "rust", Tags: []string{"1.96-bookworm", "1.96-trixie"}, AptArchives: debianArchives, ProvidesPlugin: "rust"},
+	{
+		Name:           "golang",
+		Family:         FamilyApt,
+		Tags:           []string{"1.26-bookworm", "1.26-trixie"},
+		Release:        "",
+		Missing:        nil,
+		AptArchives:    debianArchives,
+		ProvidesPlugin: "go",
+	},
+	{
+		Name:           "rust",
+		Family:         FamilyApt,
+		Tags:           []string{"1.96-bookworm", "1.96-trixie"},
+		Release:        "",
+		Missing:        nil,
+		AptArchives:    debianArchives,
+		ProvidesPlugin: "rust",
+	},
 }
 
 // SupportedImageNames returns the names in SupportedImages, in its order.

@@ -100,7 +100,8 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 		return err
 	}
 
-	pkgs := aptcategories.ExpandAptCategories(ans.AptCategories)
+	image, _ := config.FindImage(ans.Image) // the flag and the prompt offer only supported ones
+	pkgs := aptcategories.ExpandAptCategories(ans.AptCategories, image)
 	aliases := aliasbundles.ExpandAliasBundles(ans.AliasBundles)
 	content := renderWorkspaceToml(containerSpec{
 		ServiceName:    ans.ServiceName,

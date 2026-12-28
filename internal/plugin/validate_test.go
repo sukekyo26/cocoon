@@ -32,6 +32,27 @@ version_capable = false
 	require.Contains(t, err.Error(), "duplicate")
 }
 
+// TestValidate_DnfPackages pins that plugin.toml [dnf].packages goes through
+// the gate of cocoon.toml's [dnf].packages.
+func TestValidate_DnfPackages(t *testing.T) {
+	t.Parallel()
+	p := &plugin.Plugin{
+		Metadata: validMetadata(),
+		Install: plugin.Install{
+			DefaultMethod: "binary",
+			Methods:       map[string]plugin.InstallMethod{"binary": {Description: "x"}},
+		},
+		Dnf: &plugin.Dnf{Packages: []string{"jq", "gcc-c++"}},
+	}
+	require.NoError(t, p.Validate("test/plugin.toml"))
+	p.Dnf.Packages = []string{"jq", "--nogpgcheck"}
+	var verr *config.ValidationError
+	require.ErrorAs(t, p.Validate("test/plugin.toml"), &verr)
+	require.Len(t, verr.Errors, 1)
+	require.Equal(t, "err_field_dnf_package_pattern", verr.Errors[0].Code)
+	require.Equal(t, []string{"dnf", "packages", "1"}, verr.Errors[0].Loc)
+}
+
 // TestValidate_AptPackages pins that plugin.toml [apt].packages goes through
 // the same gate as cocoon.toml: "|" alternatives load, shell syntax does not.
 func TestValidate_AptPackages(t *testing.T) {

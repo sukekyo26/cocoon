@@ -65,8 +65,27 @@ func (k mountKind) String() string {
 const homeVar = "/home/${USERNAME}"
 
 // skelDefaults are the files /etc/skel gives every home in the supported base
-// images (debian, ubuntu, and the node, python, golang and rust images on them).
-var skelDefaults = []string{".bash_logout", ".bashrc", ".profile"}
+// images of each family.
+var skelDefaults = map[config.Family][]string{
+	config.FamilyApt: {".bash_logout", ".bashrc", ".profile"},
+	config.FamilyDnf: {".bash_logout", ".bash_profile", ".bashrc"},
+}
+
+// dnfZshSkel are the files the zsh package of the dnf images adds to
+// /etc/skel, besides .zshrc, which is the rc file whenever zsh is the shell.
+var dnfZshSkel = []string{".zprofile"}
+
+// skelFiles returns the files /etc/skel gives the home of ctx's image.
+func skelFiles(ctx *generate.WorkspaceContext) []string {
+	if ctx.Image().Family != config.FamilyDnf {
+		return skelDefaults[config.FamilyApt]
+	}
+	files := skelDefaults[config.FamilyDnf]
+	if ctx.LoginShell() == "zsh" {
+		return slices.Concat(files, dnfZshSkel)
+	}
+	return files
+}
 
 // Place is one place at a fixed path whose kind the mount rules tell apart: a
 // reserved dir, the rc file of each shell, a file /etc/skel gives every home,
@@ -89,7 +108,9 @@ func Places() []Place {
 	for _, sh := range config.SupportedShells {
 		out = append(out, Place{Kind: kindRC.String(), Path: homeVar + "/" + generate.RCFileFor(sh), Shell: sh})
 	}
-	for _, f := range skelDefaults {
+	skel := slices.Concat(skelDefaults[config.FamilyApt], skelDefaults[config.FamilyDnf], dnfZshSkel)
+	slices.Sort(skel)
+	for _, f := range slices.Compact(skel) {
 		out = append(out, Place{Kind: kindSkelDefault.String(), Path: homeVar + "/" + f, Shell: ""})
 	}
 	return append(out, Place{Kind: kindDockerSocket.String(), Path: dockerSocketPath, Shell: ""})
@@ -172,8 +193,9 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 // imageFiles lists the files the image has in the home that the place rules
 // know by the config alone: the shell's rc file, then the files /etc/skel
 // gives every home. A path that is both is the rc file.
-// LIMIT: knows only the shell's rc file, the three files /etc/skel has in every supported image
-// (.bashrc, .profile, .bash_logout) and what the [[container.skel]] sources put. A file a
+// LIMIT: knows only the shell's rc file, the files /etc/skel has in the image
+// (skelFiles; with [dnf].packages = ["zsh"] and another login shell, not zsh's)
+// and what the [[container.skel]] sources put. A file a
 // [dockerfile] step or a plugin writes in the home, and a dir the generated Dockerfile makes
 // itself (~/.local/state), are not seen, so a mount or a skel target
 // there stops the build or the start. A /etc/skel that [dockerfile].pre_user_setup changes is
@@ -184,7 +206,7 @@ func imageFiles(ctx *generate.WorkspaceContext) []mountEntry {
 	home := "/home/" + ctx.Username()
 	rc := path.Clean(home + "/" + ctx.RCFilePath())
 	out := []mountEntry{newEntry(rc, kindRC, nil, "")}
-	for _, f := range skelDefaults {
+	for _, f := range skelFiles(ctx) {
 		if p := home + "/" + f; p != rc {
 			out = append(out, newEntry(p, kindSkelDefault, nil, ""))
 		}

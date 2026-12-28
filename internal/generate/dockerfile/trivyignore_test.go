@@ -12,7 +12,7 @@ import (
 
 // trivyIgnoreFile is the repo-root suppression list the trivy-* recipes in
 // justfile pass via --ignorefile, and which the E2E workflows rely on to keep
-// the generated Dockerfile's two intentional misconfigs from failing CI.
+// the generated Dockerfile's intentional misconfigs from failing CI.
 const trivyIgnoreFile = ".trivyignore.yaml"
 
 type trivyIgnore struct {
@@ -39,8 +39,8 @@ func loadTrivyIgnore(t *testing.T) trivyIgnore {
 	return parsed
 }
 
-// TestTrivyIgnore_SuppressionsAreReviewed pins the suppression set so a third
-// entry cannot be added without editing this test — silencing a Trivy finding
+// TestTrivyIgnore_SuppressionsAreReviewed pins the suppression set so an entry
+// cannot be added without editing this test — silencing a Trivy finding
 // is a security decision that has to be argued in review, not slipped in.
 func TestTrivyIgnore_SuppressionsAreReviewed(t *testing.T) {
 	t.Parallel()
@@ -49,6 +49,7 @@ func TestTrivyIgnore_SuppressionsAreReviewed(t *testing.T) {
 	// .trivyignore.yaml for the reasoning.
 	want := map[string]bool{
 		"AVD-DS-0002": true, // last USER is root (entrypoint drops privileges)
+		"AVD-DS-0019": true, // no dnf clean all (the dnf cache is a build mount)
 		"AVD-DS-0026": true, // no HEALTHCHECK (interactive dev container)
 	}
 

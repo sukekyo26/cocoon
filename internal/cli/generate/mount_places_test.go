@@ -32,6 +32,7 @@ type cellConfig struct {
 	wsDir     string
 	sock      bool
 	shell     string
+	dnf       bool        // an amazonlinux image instead of an ubuntu one
 	skel      [][2]string // source, target
 	enable    []string
 	plugins   map[string][]string // project plugins: id -> volumes
@@ -59,7 +60,11 @@ func (c *cellConfig) toml() string {
 	if c.wsDir != "" {
 		fmt.Fprintf(&b, "dir = '%s'\n", c.wsDir)
 	}
-	b.WriteString("\n[container]\nservice_name = \"demo\"\nusername = \"alice\"\nimage = \"ubuntu\"\nimage_version = \"24.04\"\n")
+	image, version, section := "ubuntu", "24.04", "apt"
+	if c.dnf {
+		image, version, section = "amazonlinux", "2023", "dnf"
+	}
+	fmt.Fprintf(&b, "\n[container]\nservice_name = \"demo\"\nusername = \"alice\"\nimage = %q\nimage_version = %q\n", image, version)
 	if c.sock {
 		b.WriteString("docker_socket = true\n")
 	}
@@ -73,7 +78,7 @@ func (c *cellConfig) toml() string {
 	for i, id := range c.enable {
 		quoted[i] = fmt.Sprintf("%q", id)
 	}
-	fmt.Fprintf(&b, "\n[plugins]\nenable = [%s]\n\n[apt]\npackages = []\n", strings.Join(quoted, ", "))
+	fmt.Fprintf(&b, "\n[plugins]\nenable = [%s]\n\n[%s]\npackages = []\n", strings.Join(quoted, ", "), section)
 	if len(c.volumes) > 0 {
 		b.WriteString("\n[volumes]\n")
 		for _, k := range slices.Sorted(maps.Keys(c.volumes)) {
@@ -165,6 +170,8 @@ func mountPlaces() []mountPlace {
 		// .bashrc as a file /etc/skel gives, with a shell whose rc it is not
 		{key: "skeldefbashrc", p0: cellHome + "/.bashrc", setup: func(c *cellConfig) { c.shell = "zsh" }},
 		{key: "logout", p0: cellHome + "/.bash_logout", setup: none},
+		{key: "bashprofile", p0: cellHome + "/.bash_profile", setup: func(c *cellConfig) { c.dnf = true }},
+		{key: "zprofile", p0: cellHome + "/.zprofile", setup: func(c *cellConfig) { c.dnf = true; c.shell = "zsh" }},
 		{key: "pvol", p0: cellHome + "/.pv", setup: func(c *cellConfig) { c.plugin("pv", "/home/${USERNAME}/.pv") }},
 		{
 			key: "hf", p0: cellHome + "/.hd/hf", setup: func(c *cellConfig) { c.homeFiles = append(c.homeFiles, ".hd/hf") },
@@ -317,6 +324,10 @@ func extraCells() []mountCell {
 		cell("rc-zsh-P", func(c *cellConfig) { c.shell = "zsh"; c.plugin("px", "/home/${USERNAME}/.zshrc") }),
 		cell("rc-bash-logout-V", vol("/home/${USERNAME}/.bash_logout")),
 		cell("rc-bash-logout-H-in", hf(".bash_logout/x")),
+		// a file only the other package manager's images put, or only with zsh
+		cell("skeldef-profile-dnf-V", func(c *cellConfig) { c.dnf = true; c.volumes["subj"] = "/home/${USERNAME}/.profile" }),
+		cell("skeldef-bashprofile-apt-V", vol("/home/${USERNAME}/.bash_profile")),
+		cell("skeldef-zprofile-dnf-bash-V", func(c *cellConfig) { c.dnf = true; c.volumes["subj"] = "/home/${USERNAME}/.zprofile" }),
 		// refresh_volumes (bun)
 		cell("refresh-M-same", func(c *cellConfig) { c.plugin("bun"); c.mounts = []string{"/home/${USERNAME}/.bun"} }),
 		cell("refresh-V-in", func(c *cellConfig) { c.plugin("bun"); c.volumes["subj"] = "/home/${USERNAME}/.bun/x" }),
@@ -886,6 +897,29 @@ var mountPlaceWant = map[string]string{
 	"H-logout-in":                     "load err_mount_inside_image_file@home_files.files.0",
 	"P-logout-in":                     "load err_pval_volume_pattern@install.volumes.0",
 	"W-logout-in":                     "load err_mount_inside_image_file@workspace.dir",
+	"V-bashprofile-same":              "load err_volume_on_image_file@volumes.subj",
+	"M-bashprofile-same":              "pass",
+	"H-bashprofile-same":              "pass",
+	"P-bashprofile-same":              "load err_mount_plugin_on_image_file@plugins.enable",
+	"W-bashprofile-same":              "load err_mount_workspace_on_image_file@workspace.dir",
+	"V-bashprofile-in":                "load err_mount_inside_image_file@volumes.subj",
+	"M-bashprofile-in":                "load err_mount_inside_image_file@mounts.0.target",
+	"H-bashprofile-in":                "load err_mount_inside_image_file@home_files.files.0",
+	"P-bashprofile-in":                "load err_pval_volume_pattern@install.volumes.0",
+	"W-bashprofile-in":                "load err_mount_inside_image_file@workspace.dir",
+	"V-zprofile-same":                 "load err_volume_on_image_file@volumes.subj",
+	"M-zprofile-same":                 "pass warn_shell_package_missing",
+	"H-zprofile-same":                 "pass warn_shell_package_missing",
+	"P-zprofile-same":                 "load err_mount_plugin_on_image_file@plugins.enable",
+	"W-zprofile-same":                 "load err_mount_workspace_on_image_file@workspace.dir",
+	"V-zprofile-in":                   "load err_mount_inside_image_file@volumes.subj",
+	"M-zprofile-in":                   "load err_mount_inside_image_file@mounts.0.target",
+	"H-zprofile-in":                   "load err_mount_inside_image_file@home_files.files.0",
+	"P-zprofile-in":                   "load err_pval_volume_pattern@install.volumes.0",
+	"W-zprofile-in":                   "load err_mount_inside_image_file@workspace.dir",
+	"skeldef-profile-dnf-V":           "pass",
+	"skeldef-bashprofile-apt-V":       "pass",
+	"skeldef-zprofile-dnf-bash-V":     "pass",
 	"rc-H-M-in":                       "load err_mount_under_home_file@mounts.0.target",
 	"rc-M-V-in":                       "load err_mount_inside_image_file@volumes.subj",
 	"imgfile-M-M-in":                  "load err_mount_inside_image_file@mounts.1.target",

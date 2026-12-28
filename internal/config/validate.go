@@ -78,6 +78,10 @@ var (
 	// rxAptPackage is one apt-get install argument: a Debian Policy package
 	// name, an optional :arch, then an optional =version or /release.
 	rxAptPackage = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]+(:[a-z0-9-]+)?(=[0-9][A-Za-z0-9.+~:-]*|/[A-Za-z0-9.+_-]+)?$`)
+	// rxDnfPackage is one dnf install argument: a package name with optional
+	// version, release and architecture. No leading "-" (an option), "@" (a
+	// group), "/" (a file or URL, which would skip the signature check) or glob.
+	rxDnfPackage = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.+~^:-]*$`)
 	// rxImageVersion bounds image_version to the Docker tag character set
 	// minus the colon and the registry-path slash, both of which would let
 	// a user smuggle a second `<image>:<tag>` segment past the FROM
@@ -348,9 +352,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 		w.Ports.validate(a.At("ports"))
 	}
 	CheckContainerEnvKeys(a.At("env"), tableEnv, w.Env, rxEnvKey)
-	if w.Apt != nil {
-		w.Apt.validate(a.At("apt"))
-	}
+	w.validatePackageSections(a)
 	if w.Locale != nil {
 		w.Locale.validate(a.At("locale"))
 	}
@@ -667,6 +669,31 @@ func validateImage(a *Accumulator, image, imageVersion string) {
 			[]any{imageVersion, rxImageVersion.String(), supported.Tags[0]},
 			"image_version",
 		)
+		return
+	}
+	if !supported.AcceptsTag(imageVersion) {
+		a.AddCode("err_field_image_version_release",
+			[]any{image, supported.Release, supported.Release, imageVersion}, "image_version")
+	}
+}
+
+// validatePackageSections checks [apt] and [dnf], and refuses the one the
+// image's package manager does not read.
+func (w *Workspace) validatePackageSections(a *Accumulator) {
+	image, known := FindImage(w.Container.Image)
+	if w.Apt != nil {
+		if known && image.Family != FamilyApt {
+			a.AddCode("err_field_apt_wrong_image", []any{image.Name}, "apt")
+		} else {
+			w.Apt.validate(a.At("apt"))
+		}
+	}
+	if w.Dnf != nil {
+		if known && image.Family != FamilyDnf {
+			a.AddCode("err_field_dnf_wrong_image", []any{image.Name}, "dnf")
+		} else {
+			w.Dnf.validate(a.At("dnf"))
+		}
 	}
 }
 
@@ -1274,6 +1301,52 @@ func (src *AptSource) validate(a *Accumulator, i int, seen map[string]int) {
 	}
 	if src.Arch != nil && !rxAptArch.MatchString(*src.Arch) {
 		a.AddCode("err_field_apt_arch", nil, "arch")
+	}
+}
+
+func (s *DnfSpec) validate(a *Accumulator) {
+	ValidateDnfPackages(a, "packages", s.Packages)
+	ValidateDnfPackages(a, "repo_packages", s.RepoPackages)
+	if s.Proxy != nil {
+		checkDnfURL(a, *s.Proxy, "err_field_dnf_proxy_scheme", "proxy")
+	}
+	seen := map[string]int{}
+	for i, repo := range s.Repos {
+		repo.validate(a.At("repos", fmt.Sprintf("%d", i)), i, seen)
+	}
+}
+
+// ValidateDnfPackages checks every entry of a list of dnf packages against
+// rxDnfPackage. Like ValidateAptPackages it is the injection gate for both the
+// config file and plugin.toml.
+func ValidateDnfPackages(a *Accumulator, key string, pkgs []string) {
+	for i, pkg := range pkgs {
+		if !rxDnfPackage.MatchString(pkg) {
+			a.AddCode("err_field_dnf_package_pattern", []any{pkg}, key, fmt.Sprintf("%d", i))
+		}
+	}
+}
+
+func (r *DnfRepo) validate(a *Accumulator, i int, seen map[string]int) {
+	if !rxAptName.MatchString(r.Name) {
+		a.AddCode("err_field_apt_name_pattern", []any{rxAptName.String()}, "name")
+	} else if prev, dup := seen[r.Name]; dup {
+		a.AddCode("err_field_apt_source_name_duplicates", []any{prev}, "name")
+	} else {
+		seen[r.Name] = i
+	}
+	checkDnfURL(a, r.URL, "err_field_url_http_scheme", "url")
+	checkDnfURL(a, r.KeyURL, "err_field_dnf_key_url", "key_url")
+}
+
+// checkDnfURL checks a URL that goes into a dnf configuration file, where a
+// line break would start another setting, gpgcheck=0 included.
+func checkDnfURL(a *Accumulator, url, schemeCode, key string) {
+	switch {
+	case !isHTTPURL(url):
+		a.AddCode(schemeCode, nil, key)
+	case strings.ContainsFunc(url, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }):
+		a.AddCode("err_field_dnf_url_space", []any{key}, key)
 	}
 }
 

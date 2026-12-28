@@ -75,17 +75,21 @@ type pluginSnippets struct {
 
 // shellEnv carries per-shell context that the plugin install scripts can use
 // to write to the right rc file (RC_FILE), with LOGIN_SHELL provided for
-// shell-specific init commands (e.g. `starship init <shell>`).
+// shell-specific init commands (e.g. `starship init <shell>`), and the family
+// of the base image, which decides the install method and the cache mounts.
 type shellEnv struct {
 	rcFileAbs  string
 	loginShell string
+	family     config.Family
 }
 
 // resolveMethodScript picks install.<method>.sh for the method
 // plugin.ResolveMethod selects, and returns its error wrapped with the
 // plugin id.
-func resolveMethodScript(p *plugin.Plugin, id string, methods map[string]string) (script, method string, err error) {
-	m, err := plugin.ResolveMethod(p, id, methods)
+func resolveMethodScript(
+	p *plugin.Plugin, id string, methods map[string]string, family config.Family,
+) (script, method string, err error) {
+	m, err := plugin.ResolveMethod(p, id, methods, family)
 	if err != nil {
 		return "", "", fmt.Errorf("plugin %q: %w", id, err)
 	}
@@ -104,7 +108,7 @@ func buildPluginSnippets(
 	install := p.Install
 	override, hasOverride := resolveOverride(id, p.Version.VersionCapable, overrides)
 
-	installScript, method, err := resolveMethodScript(p, id, methods)
+	installScript, method, err := resolveMethodScript(p, id, methods, sh.family)
 	if err != nil {
 		return pluginSnippets{}, false, err
 	}
@@ -506,23 +510,23 @@ func pluginPathDirs(plugins map[string]*plugin.Plugin, ids []string) []string {
 }
 
 type installRunData struct {
-	Comment    string
-	EnvPairs   []string
-	ScriptPath string
+	Comment     string
+	CacheMounts string
+	EnvPairs    []string
+	ScriptPath  string
 }
 
 // installRunTmpl bind-mounts the script from the plugin-scripts stage (see
 // tmpl). The target is outside /tmp: a mount there would break a script that
 // writes the same name or empties /tmp. Per-RUN env vars (PIN / RC_FILE /
-// etc.) stay scoped to that step. The apt cache
-// mounts mirror the apt-related RUN blocks elsewhere in the generator
-// so install.apt.sh plugins (and any other plugin that touches apt
-// internally) reuse /var/cache/apt + /var/lib/apt across builds —
-// without them, `apt-get update` re-fetches the index each build and
-// the lists land in the image layer.
+// etc.) stay scoped to that step. The package manager's cache
+// mounts mirror the RUN blocks elsewhere in the generator
+// so install.apt.sh and install.dnf.sh plugins (and any other plugin that
+// calls the package manager) reuse its cache across builds —
+// without them, the index is fetched again each build and
+// lands in the image layer.
 var installRunTmpl = tmplx.MustParse("dockerfile-plugin-install", `{{ .Comment }}
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+RUN {{ .CacheMounts }} \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source={{ .ScriptPath }},target=/run/cocoon-install.sh \
     {{ range .EnvPairs }}{{ . }} {{ end }}bash /run/cocoon-install.sh`, nil)
@@ -548,10 +552,15 @@ func renderInstallRun(
 	if pathBefore != "" {
 		envPairs = append(envPairs, `PATH="`+pathBefore+`:$PATH"`)
 	}
+	cacheMounts := aptCacheMounts
+	if sh.family == config.FamilyDnf {
+		cacheMounts = dnfCacheMounts
+	}
 	out, err := tmplx.Render(installRunTmpl, installRunData{
-		Comment:    comment,
-		EnvPairs:   envPairs,
-		ScriptPath: scriptPath,
+		Comment:     comment,
+		CacheMounts: cacheMounts,
+		EnvPairs:    envPairs,
+		ScriptPath:  scriptPath,
 	})
 	if err != nil {
 		return "", fmt.Errorf("dockerfile: render install run for plugin %q: %w", pluginID, err)
@@ -646,6 +655,7 @@ func warnMissingChecksums(
 	plugins map[string]*plugin.Plugin,
 	overrides map[string]config.PluginVersionOverride,
 	methods map[string]string,
+	family config.Family,
 	locked bool,
 	warnings *warn.Sink,
 ) {
@@ -655,7 +665,7 @@ func warnMissingChecksums(
 		if !ok || override.Pin == "" || !p.Version.VerifiesByChecksum() {
 			continue
 		}
-		method, err := plugin.ResolveMethod(p, id, methods)
+		method, err := plugin.ResolveMethod(p, id, methods, family)
 		if err == nil && plugin.MethodVerifiesByChecksum(method) {
 			warnMissingChecksum(warnings, id, override, p, locked)
 		}

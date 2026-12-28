@@ -171,6 +171,10 @@ func applyImageFlags(flags *initFlags, ans *initAnswers) error {
 				"err_initflags_image_version_mismatch",
 				flags.ImageVersion, rxImageVersionInput.String())
 		}
+		if image, _ := config.FindImage(flags.Image); !image.AcceptsTag(flags.ImageVersion) {
+			return clihelpers.UsageErr("err_field_image_version_release",
+				image.Name, image.Release, image.Release, flags.ImageVersion)
+		}
 		ans.ImageVersion, ans.ImageVersionSet = flags.ImageVersion, true
 	}
 	if flags.Shell != "" {
