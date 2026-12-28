@@ -17,7 +17,7 @@ labels: ["enhancement", "plugin"]
 - Architectures: <!-- e.g. amd64, arm64 -->
 
 ## Official install method
-<!-- Required. installer / binary / apt / archive — with the exact URL or steps. -->
+<!-- Required. installer / binary / apt / dnf / archive — with the exact URL or steps. -->
 
 
 ## Use case

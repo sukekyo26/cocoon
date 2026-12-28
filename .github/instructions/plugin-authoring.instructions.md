@@ -11,12 +11,13 @@ applyTo: "internal/plugin/catalog/**"
 ## 1. method カテゴリ語彙
 
 - `[install.methods.<name>]` と対応する `install.<name>.sh` の `<name>` は
-  **binary / installer / apt / archive** の 4 語彙のみ。vendor 名（`gh-cli`,
+  **binary / installer / apt / dnf / archive** の 5 語彙のみ。vendor 名（`gh-cli`,
   `astral`, `bun-sh` 等）は指摘 — cocoon.toml の `[plugins.methods]` が
   プラグインごとにブレる。
 - `install.sh` は読まれない（`[install.methods]` の `install.<名>.sh` だけを使う）。必ず `install.<category>.sh`。
-- method 1 つなら `cocoon init` に method ピッカーは出ない。不要な複数 method は
-  KISS 違反として指摘。
+- `apt` があれば `dnf` もある（`dnf` で入れるイメージ `amazonlinux` のため）。`default_method` は `"apt"` のままでよい。
+- 選んだイメージで使える method が 1 つなら（`apt` と `dnf` だけの場合も）`cocoon init` に method ピッカーは出ない。
+  `apt` と `dnf` の組のほかの不要な複数 method は KISS 違反として指摘。
 
 ## 2. 契約テスト spec 行（**必須・忘れると just ci が落ちる**）
 
@@ -69,6 +70,10 @@ applyTo: "internal/plugin/catalog/**"
   渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は使わない。
 - CPU を見るときは `ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`（amd64/arm64）と書き、上流の名前（x86_64/aarch64 等）は別の変数に入れる。
   `install.apt.sh` では `dpkg --print-architecture` を使う。ほかのスクリプトに `dpkg` や別の形の `uname` があると、コメントでもテストが落ちる。
+- `install.dnf.sh` が足すリポジトリは `gpgcheck=1`・`gpgkey`・`skip_if_unavailable=0`・`priority=10` を持つ（contract test がガード）。
+  直に落とした `.rpm` は、署名か checksum を確かめる前に入れていないかを見る（署名の無い rpm も黙って入る）。
+  リポジトリの版は `$EL_RELEASE` で、`$releasever` は指摘（`amazonlinux` では `2023` になる）。
+- ほかの method のスクリプトに `apt-get` があれば、`command -v dnf` で分けた `dnf install` もある（contract test がガード）。
 - `/tmp` の中間物は最後に `rm`。`install -o root -g root -m 0755` 等で明示権限。
 - install スクリプトは `.devcontainer/plugins/<id>/` に書き出され、bind mount で走る。
   標準入力は空。
@@ -78,6 +83,8 @@ applyTo: "internal/plugin/catalog/**"
 
 - `metadata.url` は `https://` で始まる実 URL（`TestCatalogMetadataURL` がガード）。
   description に URL を埋め込まない。
+- `[apt].packages` があれば、rpm の名前の `[dnf].packages` もある。見出しだけの `[dnf]` は「dnf では何も要らない」の宣言で、
+  `[apt]` に要る物があるのに dnf では要らない理由を確かめる（`[dnf]` が無いのは「未確認」で、`cocoon gen` が止まる）。
 - `requires_root` は実態に一致。`volumes` / `[install.env]` のパスは
   `/home/${USERNAME}/...` 形式。
 - `PATH` に足すディレクトリは `[install].path` に書き、`[install.env]` に
