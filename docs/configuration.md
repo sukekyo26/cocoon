@@ -168,8 +168,13 @@ What differs from the apt images:
 | Extra packages, proxy, repositories | [`[apt]`](#apt), [`[apt.proxy]`](#aptproxy), [`[[apt.sources]]`](#aptsources) | [`[dnf]`](#dnf) `packages` and `proxy`, [`[[dnf.repos]]`](#dnfrepos) |
 | Mirror | [`[apt.mirror]`](#aptmirror) | no setting |
 | `python3` | 3.11 | 3.9. For a newer one, add `python3.14` to `[dnf].packages` or use the `uv` plugin |
+| glibc, `gcc` | 2.36, 12.2 | 2.34, 11.5. A binary that needs a newer glibc does not start |
+| `/bin/sh` | dash | bash, so a `sh` script with bash-only syntax works here but fails on the other images |
 | `yq` | the Python one | the Go one (v4), whose expressions are written differently |
 | `fzf`, `fd-find`, `ncdu` | in the image's repositories | [in SPAL](#packages-amazon-linux-does-not-have), which you add yourself; `cocoon init` leaves them out of the package categories |
+| Command that `fd-find` installs | `fdfind` | `fd` |
+| `vi` | comes with `vim` | in `vim-minimal`; `vim-enhanced` alone brings only `vim` |
+| `shasum`, and perl's `Digest::SHA` and `JSON::PP` | come with `git` | not there even with `git`. Use `sha256sum`, or add `perl-Digest-SHA` (`shasum` too) or `perl-JSON-PP` to `[dnf].packages` |
 | `bat` | in the image's repositories | not available |
 | zsh suggestions while you type (`zsh-autosuggestions`) | installed with `default = "zsh"` | not available; `cocoon gen` says so in a warning, and zsh works without them |
 | Commands such as `openssl`, `passwd`, `chsh` and `pidof` | there | not there, unless a package you install needs one; add `openssl`, `passwd`, `util-linux-user` (`chsh`) or `procps-ng` (`pidof`) to `[dnf].packages` |
