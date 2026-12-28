@@ -543,10 +543,10 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `build_tools` を宣言している。さらに `list` 種別の `extra_packages` で
   任意の `sdkmanager` パッケージ（`emulator` / `system-images;...` /
   `ndk;...`）を追加できる。emulator 約 800 MB・システムイメージ約 2.5 GB と
-  大きく、ビルド専用イメージには不要なので既定は空。`emulator` を指定すると
-  実行に必要な共有ライブラリ（`libdrm2` / `libexpat1` / `libnss3` / `libpng16-16` /
-  `libpulse0` / `libsm6` / `libxext6` / `libxi6` / `libxkbfile1`）も一緒に入り、
-  `emulator -version` が失敗するとビルドが止まる。
+  大きく、ビルド専用イメージには不要なので既定は空。`emulator` か、emulator も
+  一緒に入るシステムイメージを指定すると、実行に必要な共有ライブラリ（`libdrm2` /
+  `libexpat1` / `libnss3` / `libpng16-16` / `libpulse0` / `libsm6` / `libxext6` /
+  `libxi6` / `libxkbfile1`）も一緒に入り、`emulator -version` が失敗するとビルドが止まる。
   `cocoon.lock` で固定される部品と、ビルドのたびに最新が入る部品：
 
   | 部品 | 版 |
