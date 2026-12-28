@@ -4,8 +4,7 @@
 # Inputs (env):
 #   PIN         : mise version without leading "v" (e.g. "2025.12.0"); empty = latest
 #   RC_FILE     : absolute path to the user's login-shell rc file
-#   RC_SYNTAX   : "posix" (bash/zsh) or "fish"
-#   LOGIN_SHELL : "bash" / "zsh" / "fish" — picks `mise activate <shell>`
+#   LOGIN_SHELL : "bash" / "zsh" — picks `mise activate <shell>`
 set -euo pipefail
 
 if [ -n "$PIN" ]; then
@@ -17,9 +16,4 @@ sh /tmp/mise-install.sh
 rm /tmp/mise-install.sh
 
 shell="${LOGIN_SHELL:-bash}"
-if [ "$shell" = "fish" ]; then
-  # shellcheck disable=SC2016
-  cocoon_rc_add '$HOME/.local/bin/mise activate fish | source'
-else
-  cocoon_rc_add "eval \"\$(\$HOME/.local/bin/mise activate ${shell})\""
-fi
+cocoon_rc_add "eval \"\$(\$HOME/.local/bin/mise activate ${shell})\""

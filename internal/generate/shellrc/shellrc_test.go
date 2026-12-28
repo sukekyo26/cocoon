@@ -84,31 +84,6 @@ func TestRenderZshTargetsZshrc(t *testing.T) {
 	}
 }
 
-func TestRenderFishUsesSetGxAndCocoonRC(t *testing.T) {
-	t.Parallel()
-	ctx := bashCtx()
-	ctx.WS.Container.Shell.Default = ptr("fish")
-	got, err := shellrc.RenderDockerfileBlock(ctx)
-	if err != nil {
-		t.Fatalf("RenderDockerfileBlock: %v", err)
-	}
-	wants := []string{
-		`cat >>"$HOME/.cocoonrc.fish"`,
-		`set -gx EDITOR "vim"`,
-		`set -gx PAGER "less -R"`,
-		"alias gs 'git status'",
-		`test -f "$HOME/.cocoon/.shellrc.fish"; and source "$HOME/.cocoon/.shellrc.fish"`,
-	}
-	for _, w := range wants {
-		if !strings.Contains(got, w) {
-			t.Errorf("missing %q in:\n%s", w, got)
-		}
-	}
-	if strings.Contains(got, "export ") {
-		t.Errorf("fish output must not contain POSIX export:\n%s", got)
-	}
-}
-
 func TestPosixQuotingPolicy(t *testing.T) {
 	t.Parallel()
 	ctx := &generate.WorkspaceContext{
@@ -138,47 +113,6 @@ func TestPosixQuotingPolicy(t *testing.T) {
 		`export WITHQUOTE="it's"`,
 		`export SPACES="less -R"`,
 		"export SAFE=vim",
-	}
-	for _, w := range wants {
-		if !strings.Contains(got, w) {
-			t.Errorf("missing %q in:\n%s", w, got)
-		}
-	}
-}
-
-func TestFishQuotingPolicy(t *testing.T) {
-	t.Parallel()
-	ctx := &generate.WorkspaceContext{
-		WS: &config.Workspace{
-			Container: config.ContainerSpec{
-				Shell: &config.ContainerShellSpec{
-					Default: ptr("fish"),
-					Env: map[string]string{
-						"EMPTY":     "",
-						"SAFE":      "vim",
-						"SPACES":    "less -R",
-						"WITHQUOTE": "it's",
-						"DOLLAR":    "$HOME",
-						"BACKSLASH": `a\b`,
-					},
-				},
-			},
-		},
-	}
-	got, err := shellrc.RenderDockerfileBlock(ctx)
-	if err != nil {
-		t.Fatalf("RenderDockerfileBlock: %v", err)
-	}
-	// fish double quotes expand $VAR (parity with bash/zsh) and escape \ and
-	// ". \$ stays verbatim so callers can spell a literal $. Single quotes
-	// inside double quotes are literal.
-	wants := []string{
-		`set -gx DOLLAR "$HOME"`,
-		`set -gx EMPTY ""`,
-		`set -gx WITHQUOTE "it's"`,
-		`set -gx SPACES "less -R"`,
-		`set -gx SAFE "vim"`,
-		`set -gx BACKSLASH "a\\b"`,
 	}
 	for _, w := range wants {
 		if !strings.Contains(got, w) {

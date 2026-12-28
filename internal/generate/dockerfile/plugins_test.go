@@ -55,7 +55,7 @@ func TestGeneratePluginInstalls_NoRedundantUserToggle(t *testing.T) {
 		[]string{"/home/${USERNAME}/.cache/needs-root"},
 		map[string]config.PluginVersionOverride{},
 		nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 	)
 	if err != nil {
 		t.Fatalf("generatePluginInstalls: %v", err)
@@ -98,7 +98,7 @@ func TestGeneratePluginInstalls_ScriptsMatchMounts(t *testing.T) {
 		map[string]*plugin.Plugin{"a": two, "b": two, "c": two}, []string{"a", "b"}, fsys, nil,
 		map[string]config.PluginVersionOverride{},
 		map[string]string{"b": "apt"},
-		shellEnv{rcFileAbs: "/r", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/r", loginShell: "bash"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func TestGeneratePluginInstalls_RCAdd(t *testing.T) {
 	_, scripts, err := generatePluginInstalls(
 		map[string]*plugin.Plugin{"p": one, "q": one}, []string{"p", "q"}, fsys, nil,
 		map[string]config.PluginVersionOverride{}, map[string]string{},
-		shellEnv{rcFileAbs: "/r", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/r", loginShell: "bash"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -237,7 +237,7 @@ func TestGeneratePluginInstalls_EnvOnlyPluginEmitsEnv(t *testing.T) {
 		plugins, enabled, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 	)
 	if err != nil {
 		t.Fatalf("generatePluginInstalls: %v", err)
@@ -315,7 +315,7 @@ func TestGeneratePluginInstalls_NilPluginsFSFailsFast(t *testing.T) {
 				tc.plugins, tc.enabled, nil, nil,
 				map[string]config.PluginVersionOverride{},
 				nil,
-				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 			)
 			if tc.wantError {
 				if !errors.Is(err, plugin.ErrNilPluginsFS) {
@@ -473,7 +473,7 @@ func TestBuildPluginSnippets_RejectsUnsafeScript(t *testing.T) {
 				plugins, []string{"colliding"}, os.DirFS(pluginsDir), nil,
 				map[string]config.PluginVersionOverride{},
 				nil,
-				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 			)
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {
@@ -571,7 +571,7 @@ func TestGeneratePluginInstalls_MethodOverride(t *testing.T) {
 				plugins, enabled, os.DirFS(pluginsDir), nil,
 				map[string]config.PluginVersionOverride{},
 				tc.methods,
-				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 			)
 			if err != nil {
 				t.Fatalf("generatePluginInstalls: %v", err)
@@ -612,7 +612,7 @@ func TestGeneratePluginInstalls_NoDeclaredMethodFails(t *testing.T) {
 			out, _, err := generatePluginInstalls(
 				map[string]*plugin.Plugin{"legacy": {Install: tc.install}}, []string{"legacy"}, fsys, nil,
 				map[string]config.PluginVersionOverride{}, nil,
-				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+				shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 			)
 			if !errors.Is(err, plugin.ErrDefaultMethodUndeclared) {
 				t.Fatalf("err = %v, want plugin.ErrDefaultMethodUndeclared", err)
@@ -636,7 +636,7 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 	t.Parallel()
 	csum := "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
 	override := config.PluginVersionOverride{Pin: "1.2.3", ChecksumAmd64: &csum, ChecksumArm64: &csum}
-	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"}
 	cases := []struct {
 		name           string
 		versionCapable bool
@@ -674,7 +674,7 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 // would otherwise leave the tarball's uid (1000, 1001, ...) on what it unpacks.
 func TestBuildInstallEnvPairs_TarNoSameOwner(t *testing.T) {
 	t.Parallel()
-	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"}
 	override := config.PluginVersionOverride{Pin: "1.2.3"}
 	for _, method := range []string{"", "binary", "archive", "installer", "apt"} {
 		for _, versionCapable := range []bool{false, true} {
@@ -694,7 +694,7 @@ func TestBuildInstallEnvPairs_FixedNamesReserved(t *testing.T) {
 	t.Parallel()
 	csum := "deadbeef"
 	override := config.PluginVersionOverride{Pin: "1.2.3", ChecksumAmd64: &csum, ChecksumArm64: &csum}
-	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"}
 	pairs := buildInstallEnvPairs(true, true, true, override, nil, "binary", sh)
 	for _, p := range pairs {
 		name, _, ok := strings.Cut(p, "=")
@@ -949,7 +949,7 @@ func TestGeneratePluginInstalls_UnknownMethodFails(t *testing.T) {
 		plugins, []string{"tester"}, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		map[string]string{"tester": "ghost"},
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 	)
 	if !errors.Is(err, plugin.ErrUnknownMethod) {
 		t.Fatalf("err = %v, want errors.Is(.., plugin.ErrUnknownMethod)", err)
@@ -963,7 +963,7 @@ func TestGeneratePluginInstalls_UnknownMethodFails(t *testing.T) {
 // Dockerfile does not drift.
 func TestBuildInstallEnvPairs_ExtraVersions(t *testing.T) {
 	t.Parallel()
-	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"}
+	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"}
 	extras := map[string]plugin.ExtraVersionSpec{
 		"api_level":   {Env: "ANDROID_SDK_API_LEVEL", Default: "35"},
 		"build_tools": {Env: "ANDROID_SDK_BUILD_TOOLS", Default: "35.0.0"},
@@ -1149,7 +1149,7 @@ func TestGeneratePluginInstalls_InlineEnvFromLoader(t *testing.T) {
 		map[string]*plugin.Plugin{"inl": p}, []string{"inl"}, os.DirFS(pluginsDir), nil,
 		map[string]config.PluginVersionOverride{},
 		nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 	)
 	if err != nil {
 		t.Fatalf("generatePluginInstalls: %v", err)

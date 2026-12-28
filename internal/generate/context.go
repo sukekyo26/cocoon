@@ -155,8 +155,6 @@ func (c *WorkspaceContext) LoginShell() string {
 // LoginShellPath returns the absolute binary path used by `useradd -s`.
 func (c *WorkspaceContext) LoginShellPath() string {
 	switch c.LoginShell() {
-	case "fish":
-		return "/usr/bin/fish"
 	case "zsh":
 		return "/usr/bin/zsh"
 	default:
@@ -165,14 +163,11 @@ func (c *WorkspaceContext) LoginShellPath() string {
 }
 
 // LoginShellAptPackages returns the apt packages required for the chosen
-// login shell. zsh adds zsh-autosuggestions; fish ships native completions
-// so only the shell binary is needed.
+// login shell.
 func (c *WorkspaceContext) LoginShellAptPackages() []string {
 	switch c.LoginShell() {
 	case "zsh":
 		return []string{"zsh", "zsh-autosuggestions"}
-	case "fish":
-		return []string{"fish"}
 	default:
 		return []string{"bash-completion"}
 	}
@@ -185,14 +180,10 @@ func (c *WorkspaceContext) RCFilePath() string {
 }
 
 // RCFileFor returns the rc-file path of shell relative to $HOME; a shell other
-// than zsh and fish gets bash's. Every shell's rc sits directly in $HOME: a
-// plugin or [volumes] volume (fish's ~/.config) would hide a rebuilt rc behind
-// its first copy. fish does not read ~/.cocoonrc.fish itself;
-// /etc/fish/config.fish sources it.
+// than zsh gets bash's. Every shell's rc sits directly in $HOME: a plugin or
+// [volumes] volume would hide a rebuilt rc behind its first copy.
 func RCFileFor(shell string) string {
 	switch shell {
-	case "fish":
-		return ".cocoonrc.fish"
 	case "zsh":
 		return ".zshrc"
 	default:
@@ -203,14 +194,6 @@ func RCFileFor(shell string) string {
 // RCFileAbs returns the rc-file path as a $HOME-rooted absolute string.
 func (c *WorkspaceContext) RCFileAbs() string {
 	return "$HOME/" + c.RCFilePath()
-}
-
-// RCSyntax is "posix" for bash + zsh, "fish" otherwise.
-func (c *WorkspaceContext) RCSyntax() string {
-	if c.LoginShell() == "fish" {
-		return "fish"
-	}
-	return "posix"
 }
 
 // ShellAliases never returns nil.

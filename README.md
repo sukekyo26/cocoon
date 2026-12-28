@@ -100,7 +100,7 @@ cocoon gen                                               # generate .devcontaine
 2. **Base image** — `debian` / `ubuntu` / `node` / `python` / `golang` / `rust` (DockerHub canonical names)
 3. **Image version** — pick a curated suggestion or type any Docker tag directly
 4. **User-local install prefix / PATH** (language images only) — auto-injects `[container.shell.env]` and `[container.env]` so `npm install -g` / `pip` / `go install` / `cargo install` work without `sudo`; defaults to yes for `node` / `python` / `golang` / `rust`. See [`docs/configuration.md#language-image-path-auto-injection`](docs/configuration.md#language-image-path-auto-injection).
-5. **Login shell** — `bash`, `zsh`, or `fish`
+5. **Login shell** — `bash` or `zsh`
 6. **Alias bundles** — `git`, `ls`, `docker` shortcut sets (multi-select)
 7. **Mount range** — cwd only, or its parent (for fat workspaces where sibling repos must be visible)
 8. **Container workdir name** — the parent directory under `/home/<user>/` (defaults to `workspace`; slashes allowed for nested paths like `work/myproject`, useful when a tool such as AWS SAM expects the in-container path to mirror a specific host layout)
@@ -124,7 +124,7 @@ Need to trust a private CA inside the container (a TLS-intercepting proxy, a dev
 
 ## Persistent personal shellrc
 
-cocoon mounts a named Docker volume at `~/.cocoon/` inside the container so per-user shell tweaks survive container rebuilds. The container's rc file (bash / zsh / fish) automatically sources `~/.cocoon/.shellrc` (or `~/.cocoon/.shellrc.fish` for fish), so editing those files from inside the container persists across `docker compose down && up --build` (only `docker compose down -v` resets them).
+cocoon mounts a named Docker volume at `~/.cocoon/` inside the container so per-user shell tweaks survive container rebuilds. The container's rc file (bash / zsh) automatically sources `~/.cocoon/.shellrc`, so editing that file from inside the container persists across `docker compose down && up --build` (only `docker compose down -v` resets it).
 
 ## i18n
 

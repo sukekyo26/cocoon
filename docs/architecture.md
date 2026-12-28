@@ -121,13 +121,13 @@ These named Docker volumes are mounted unconditionally so user-writable state su
 | Volume | Container path | Holds |
 |---|---|---|
 | `local` | `/home/$USER/.local` | XDG runtime / state — shell history, language tooling caches, etc. |
-| `cocoon` | `/home/$USER/.cocoon` | User shellrc additions: `.shellrc` (POSIX) and `.shellrc.fish`. |
+| `cocoon` | `/home/$USER/.cocoon` | User shellrc additions: `.shellrc`. |
 
-The image seeds `~/.cocoon/.shellrc{,.fish}` with comment-only placeholders; on first `docker compose up` Docker copies them into the empty named volume and from then on the volume is the source of truth. `docker compose down -v` resets it. The host directory `~/.cocoon/` is unrelated — that path holds the cocoon CLI's plugin overlays and certificates, neither of which are bind-mounted into the container.
+The image seeds `~/.cocoon/.shellrc` with a comment-only placeholder; on first `docker compose up` Docker copies it into the empty named volume and from then on the volume is the source of truth. `docker compose down -v` resets it. The host directory `~/.cocoon/` is unrelated — that path holds the cocoon CLI's plugin overlays and certificates, neither of which are bind-mounted into the container.
 
 ## Shell injection
 
-`[container.shell] env` and `aliases` are written directly into the container's rc file (`~/.bashrc`, `~/.zshrc`, or `~/.cocoonrc.fish`) at image build time using a Dockerfile heredoc. Each rc file sits directly in the home, outside every volume, so a rebuild reaches it; fish does not read `~/.cocoonrc.fish` itself, so `/etc/fish/config.fish` sources it for every user but root, before `~/.config/fish/config.fish`. `bash` / `zsh` / `fish` syntax differences (`alias k='v'` vs `alias k 'v'`, `export K=V` vs `set -gx K V`) are handled automatically.
+`[container.shell] env` and `aliases` are written directly into the container's rc file (`~/.bashrc` or `~/.zshrc`) at image build time using a Dockerfile heredoc. Each rc file sits directly in the home, outside every volume, so a rebuild reaches it. They are written as `export K=V` and `alias k='v'`.
 
 The same heredoc also appends a final line that sources the user's persistent shellrc from the `cocoon` named volume (see "Persistent state volumes" above), so per-user edits survive container rebuilds without the user having to wire it up:
 
@@ -145,9 +145,9 @@ COCOON_RC
 COCOON_RC_BLOCK
 ```
 
-Env values are emitted with double-quote semantics (fully-safe values stay unquoted; anything else is wrapped in `"..."`, with `$` left intact) so references like `$HOME` / `$PATH` are expanded by the shell when the rc file is sourced. `$(cmd)` command substitution works on bash/zsh and on fish 3.4+; older fish needs the native `(cmd)` form. A literal `$` requires the value to contain `\$` — write that in TOML as a basic string `"\\$RAW"` or a literal string `'\$RAW'`. Alias bodies use single quotes because the shell re-parses them on invocation, so `$1` and `$HOME` inside an alias still resolve at call time.
+Env values are emitted with double-quote semantics (fully-safe values stay unquoted; anything else is wrapped in `"..."`, with `$` left intact) so references like `$HOME` / `$PATH` are expanded by the shell when the rc file is sourced. `$(cmd)` command substitution works too. A literal `$` requires the value to contain `\$` — write that in TOML as a basic string `"\\$RAW"` or a literal string `'\$RAW'`. Alias bodies use single quotes because the shell re-parses them on invocation, so `$1` and `$HOME` inside an alias still resolve at call time.
 
-Bash / zsh source `~/.cocoon/.shellrc`; fish sources `~/.cocoon/.shellrc.fish`. The bootstrap is unconditional (it always emits, even when `[container.shell]` is unset), so the user can always edit the persistent file without re-generating.
+The rc file sources `~/.cocoon/.shellrc`. The bootstrap is unconditional (it always emits, even when `[container.shell]` is unset), so the user can always edit the persistent file without re-generating.
 
 ## i18n
 
@@ -192,7 +192,7 @@ Plugins listed in `e2e/plugin-e2e-exclude.txt` (installs too heavy for CI) are t
 
 | Architecture | Builds |
 |---|---|
-| `amd64` | pinned, bash · latest, bash, install scripts inline · latest, zsh, without the default apt packages · latest, fish |
+| `amd64` | pinned, bash · latest, bash, install scripts inline · latest, zsh, without the default apt packages |
 | `arm64` | pinned, bash · latest, bash, without the default apt packages |
 
 - **pinned** installs the version listed in `pin_entries` in `e2e/docker-roundtrip.sh` (a plugin not listed there gets its latest); **latest** installs the newest upstream release, so it catches an upstream change (a moved URL, a removed checksum file) before users do.

@@ -6,6 +6,22 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING**: Remove `fish` as the container's login shell. `[container.shell] default` and
+  `cocoon init --shell` now take `bash` or `zsh`; with `default = "fish"`, `cocoon gen` and
+  `cocoon lock` stop with exit code 1 and name the two. Pick one, rewrite fish syntax in the
+  `aliases` there (`(cmd)` is `$(cmd)`), then run `cocoon gen` and rebuild the container. Move what
+  you need from `~/.cocoon/.shellrc.fish` to `~/.cocoon/.shellrc`, in the syntax of the new shell.
+  The old file, `~/.local/share/fish` and `~/.config/fish` stay where a volume holds them; cocoon
+  no longer reads them, so you can delete them. `cocoon completion fish` stays.
+- **BREAKING**: Remove `RC_SYNTAX` from the variables a plugin's install scripts get, as it could only
+  be `posix` now. In a plugin of your own, delete the check of `RC_SYNTAX` and the fish lines: under
+  `set -u` a script that reads it stops the build with `RC_SYNTAX: unbound variable`. Depending on
+  how it is written, the script may instead write the fish line, or none, without stopping.
+  `RC_FILE` and `LOGIN_SHELL` stay. After upgrading, run `cocoon gen`; the next build installs every
+  plugin again once.
+
 ## [0.21.5] - 2026-12-28
 
 ### Added

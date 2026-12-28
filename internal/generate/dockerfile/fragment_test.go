@@ -20,7 +20,7 @@ const (
 	shellReset  = `SHELL ["/bin/sh", "-c"]`
 	userAddHead = `getent passwd "${USERNAME}" 1000 |`
 	snapHead    = `stamp="$(cat /proc/sys/kernel/random/uuid)"`
-	rcHead      = `mkdir -p "$(dirname "$HOME/`
+	rcHead      = `touch "$HOME/`
 	historyHead = `echo 'export HISTFILE=`
 	cocoonUser  = "\nENV COCOON_USER=${USERNAME}\n"
 )

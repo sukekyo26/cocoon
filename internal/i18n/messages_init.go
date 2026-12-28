@@ -26,7 +26,7 @@ var messagesEN_init = map[string]string{
 	"init_option_other_manual_input":   "Other (manual input)",
 	"init_err_image_version_fmt":       "must be a plain Docker tag — first character alnum or underscore; trailing characters may add `.` and `-`; no slash or colon",
 	"init_prompt_shell":                "Login shell",
-	"init_desc_shell":                  "Container login shell. bash is the cocoon default; zsh / fish drive shellrc generation differently.",
+	"init_desc_shell":                  "Container login shell. bash is the cocoon default.",
 	"init_prompt_mount_root":           "Mount range",
 	"init_desc_mount_root":             "How much of your filesystem should be visible inside the container? Pick Custom to reach an ancestor more than one level up.",
 	"init_option_mount_cwd":            "Just this project (.)",
@@ -81,14 +81,13 @@ var messagesEN_init = map[string]string{
 		"#   username / image / image_version: in-container account and FROM <image>:<image_version>.\n" +
 		"#   image candidates (DockerHub canonical names): %s.",
 	"init_toml_section_container_shell": "# [container.shell] — login shell + per-shell rc injection.\n" +
-		"#   default: bash | zsh | fish. The generator picks ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish.\n" +
-		"#   aliases / env: appended to the rc file inside the image at build time.\n" +
-		"#   bash & zsh use POSIX syntax (alias k='v', export K=V); fish translation is automatic.\n" +
+		"#   default: bash | zsh. The generator picks ~/.bashrc / ~/.zshrc.\n" +
+		"#   aliases / env: appended to the rc file inside the image at build time,\n" +
+		"#   as alias k='v' and export K=V.\n" +
 		"#   env values are expanded by the target shell when the rc is sourced, so $HOME / $PATH work\n" +
-		"#   (e.g. NPM_CONFIG_PREFIX = \"$HOME/.local\"). $(cmd) command substitution works on bash/zsh\n" +
-		"#   and on fish 3.4+; older fish needs the native (cmd) form. For a literal $, the value\n" +
-		"#   passed to the generator must contain \\$ — in TOML that's a basic string \"\\\\$RAW\"\n" +
-		"#   or a literal string '\\$RAW'.\n" +
+		"#   (e.g. NPM_CONFIG_PREFIX = \"$HOME/.local\"). $(cmd) command substitution works too.\n" +
+		"#   For a literal $, the value passed to the generator must contain \\$ — in TOML\n" +
+		"#   that's a basic string \"\\\\$RAW\" or a literal string '\\$RAW'.\n" +
 		"#   Alias bodies stay literal until the alias is invoked.\n" +
 		"#\n" +
 		"# env example (uncomment + edit):\n" +
@@ -197,7 +196,7 @@ var messagesJA_init = map[string]string{
 	"init_err_image_version_fmt":       "Docker タグの形式である必要があります (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止)",
 	"init_desc_image_version_static":   "タグを入力するか、Tab キーで推奨候補を循環できます (例: 1.26-bookworm)。上流レジストリが公開している正しい形式のタグなら自由に入力可。形式: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止。",
 	"init_prompt_shell":                "ログインシェル",
-	"init_desc_shell":                  "コンテナ内のログインシェル。bash が cocoon のデフォルト。zsh / fish は shellrc 生成が分岐します。",
+	"init_desc_shell":                  "コンテナ内のログインシェル。bash が cocoon のデフォルト。",
 	"init_prompt_mount_root":           "マウント範囲",
 	"init_desc_mount_root":             "コンテナ内に見せるファイルシステムの範囲を選んでください。2 段以上上の祖先を見せたい場合は「カスタム」を選択。",
 	"init_option_mount_cwd":            "このプロジェクトのみ (.)",
@@ -252,13 +251,12 @@ var messagesJA_init = map[string]string{
 		"#   username / image / image_version: コンテナ内ユーザー名と FROM <image>:<image_version>。\n" +
 		"#   image 候補 (DockerHub 正式名称): %s。",
 	"init_toml_section_container_shell": "# [container.shell] — ログインシェル + シェル別 rc 注入。\n" +
-		"#   default: bash | zsh | fish。生成系が ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish を選ぶ。\n" +
-		"#   aliases / env: イメージビルド時に rc ファイルへ追記される。\n" +
-		"#   bash と zsh は POSIX 記法 (alias k='v', export K=V)、fish は自動翻訳。\n" +
+		"#   default: bash | zsh。生成系が ~/.bashrc / ~/.zshrc を選ぶ。\n" +
+		"#   aliases / env: イメージビルド時に rc ファイルへ、alias k='v' と export K=V の形で追記される。\n" +
 		"#   env の値は rc を source する時にシェルが展開する。$HOME / $PATH をそのまま書ける\n" +
-		"#   (例: NPM_CONFIG_PREFIX = \"$HOME/.local\")。$(cmd) コマンド置換は bash/zsh では常に、\n" +
-		"#   fish では 3.4+ で動く (それ以前は fish 固有の (cmd) 記法)。リテラルの $ は値の中で\n" +
-		"#   \\$ にする — TOML では通常文字列 \"\\\\$RAW\" かリテラル文字列 '\\$RAW' と書く。\n" +
+		"#   (例: NPM_CONFIG_PREFIX = \"$HOME/.local\")。$(cmd) コマンド置換も使える。\n" +
+		"#   リテラルの $ は値の中で \\$ にする — TOML では通常文字列 \"\\\\$RAW\"\n" +
+		"#   かリテラル文字列 '\\$RAW' と書く。\n" +
 		"#   alias の本文は呼び出し時まで展開されない。\n" +
 		"#\n" +
 		"# env の設定例（コメントアウトを外して編集）:\n" +

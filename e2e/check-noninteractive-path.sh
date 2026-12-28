@@ -5,7 +5,7 @@
 #
 #   docker run --rm -i -u <user> --entrypoint bash <image> -s <shell> <base PATH> < e2e/check-noninteractive-path.sh
 #
-# Args:  <shell>      bash | zsh | fish (the image's login shell)
+# Args:  <shell>      bash | zsh (the image's login shell)
 #        <base PATH>  the base image's own PATH (FROM <image>)
 # Exit:  0 ok, 1 a check failed (printed), 2 could not check
 #
@@ -24,15 +24,12 @@ fail=0
 
 # shellcheck disable=SC2016 # expanded by the checked shell, not here
 print_path='printf "\n@@%s@@\n" "$PATH"'
-# shellcheck disable=SC2016
-print_fish_path='printf "\n@@%s@@\n" (string join : $PATH)'
 
 path_of() { # <cmd...>: the PATH the command prints between the markers
   "$@" </dev/null 2>/dev/null | sed -n 's/^@@\(.*\)@@$/\1/p' | tail -n 1
 }
 
 case "$shell" in
-  fish) ref=$(path_of fish -l -i -c "$print_fish_path") ;;
   bash | zsh) ref=$(path_of "$shell" -lic "$print_path") ;;
   *)
     echo "check-noninteractive-path: unknown shell '$shell'" >&2; exit 2

@@ -50,7 +50,6 @@ var installRunEnvKeys = map[string]struct{}{
 	"CHECKSUM_AMD64": {},
 	"CHECKSUM_ARM64": {},
 	"RC_FILE":        {},
-	"RC_SYNTAX":      {},
 	"LOGIN_SHELL":    {},
 	"TAR_OPTIONS":    {},
 	"CURL_HOME":      {},

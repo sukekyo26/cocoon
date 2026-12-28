@@ -340,7 +340,7 @@ func TestCheckMounts_RejectsHomeFileInCocoonDir(t *testing.T) {
 			{Loc: []string{"home_files", "files", "0"}, Code: "err_mount_reserved", Args: []any{"/home/u/.cocoon"}},
 		}},
 		{name: "prefix-sharing", file: ".cocoonx/a", want: []config.FieldError{}},
-		{name: "local", file: ".local/share/fish/fish_history", want: []config.FieldError{}},
+		{name: "local", file: ".local/share/foo/history", want: []config.FieldError{}},
 		{name: "config-dir", file: ".config/cocoon", want: []config.FieldError{}},
 		{name: "case-certs-on", file: ".Cocoon/certs", certs: true, code: caseCode},
 		{name: "case-upper", file: ".COCOON/x", code: caseCode},
@@ -800,12 +800,7 @@ func TestGenerate_AcceptsNestedAndDistinctMounts(t *testing.T) {
 			ws.Container.Skel = []config.SkelEntry{{Source: "s/bashrc", Target: ".bashrc"}}
 		}},
 		{name: "home_files-in-local-volume", setup: func(ws *config.Workspace) {
-			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".local/share/fish/fish_history"}}
-		}},
-		{name: "fish-rc-under-plugin-volume", setup: func(ws *config.Workspace) {
-			fish := "fish"
-			ws.Container.Shell = &config.ContainerShellSpec{Default: &fish}
-			ws.Plugins.Enable = []string{"gh"}
+			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".local/share/foo/history"}}
 		}},
 	}
 	for _, tc := range cases {
@@ -862,14 +857,6 @@ func TestGenerate_WarnsRCHiddenByBind(t *testing.T) {
 		{name: "zsh-mounts", want: true, setup: func(ws *config.Workspace) {
 			ws.Container.Shell = shell("zsh")
 			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".zshrc")}}
-		}},
-		{name: "fish-home_files", want: true, setup: func(ws *config.Workspace) {
-			ws.Container.Shell = shell("fish")
-			ws.HomeFiles = &config.HomeFilesSpec{Files: []string{".cocoonrc.fish"}}
-		}},
-		{name: "fish-config-bind", want: false, setup: func(ws *config.Workspace) {
-			ws.Container.Shell = shell("fish")
-			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".config")}}
 		}},
 		{name: "prefix-not-parent", want: false, setup: func(ws *config.Workspace) {
 			ws.Mounts = []config.Mount{{Source: "/a", Target: home(".bash")}}

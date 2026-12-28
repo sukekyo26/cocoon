@@ -100,7 +100,7 @@ cocoon gen                                               # .devcontainer/ を生
 2. **ベースイメージ** — `debian` / `ubuntu` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
 3. **イメージバージョン** — 推奨候補からの選択、または任意の Docker タグを直接入力
 4. **user-local インストール先 / PATH の自動設定** (言語イメージ選択時のみ) — `[container.shell.env]` と `[container.env]` に追加して `npm install -g` / `pip` / `go install` / `cargo install` を `sudo` なしで動かす。`node` / `python` / `golang` / `rust` で既定 on。詳細は [`docs/configuration.ja.md#言語イメージ向け-path-自動設定`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照
-5. **ログインシェル** — `bash` / `zsh` / `fish`
+5. **ログインシェル** — `bash` / `zsh`
 6. **エイリアスバンドル** — `git` / `ls` / `docker` のショートカット集 (複数選択)
 7. **マウント範囲** — cwd のみ、または親ディレクトリ (兄弟リポジトリも見える fat ワークスペース向け)
 8. **コンテナ内 workdir 名** — `/home/<user>/` 配下の親ディレクトリ名 (既定 `workspace`。スラッシュで多段階層も可。例: `work/myproject`。AWS SAM などコンテナ内パスをホスト構成に合わせたいツール向け)
@@ -124,7 +124,7 @@ cocoon は `go:embed` でバイナリに同梱したプラグインカタログ�
 
 ## 個人シェル設定の永続化
 
-cocoon はコンテナ内の `~/.cocoon/` に named Docker volume をマウントするので、ユーザーごとのシェル設定がコンテナリビルドを跨いで残ります。bash / zsh / fish の rc ファイルは起動時に `~/.cocoon/.shellrc` (fish の場合 `~/.cocoon/.shellrc.fish`) を自動 source するため、コンテナ内から編集すれば `docker compose down && up --build` を跨いでも内容が保持されます (`docker compose down -v` でのみリセット)。
+cocoon はコンテナ内の `~/.cocoon/` に named Docker volume をマウントするので、ユーザーごとのシェル設定がコンテナリビルドを跨いで残ります。bash / zsh の rc ファイルは起動時に `~/.cocoon/.shellrc` を自動 source するため、コンテナ内から編集すれば `docker compose down && up --build` を跨いでも内容が保持されます (`docker compose down -v` でのみリセット)。
 
 ## 国際化対応
 

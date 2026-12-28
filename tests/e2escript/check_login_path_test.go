@@ -66,7 +66,7 @@ func TestCheckLoginPath(t *testing.T) {
 		{"unknown-shell", "tcsh", "", "FAKES:" + image, "FAKES:" + image, "", 2, "unknown shell 'tcsh'"},
 		// The su mode checks su - only: a login shell that drops dirs is not run.
 		{"su-kept", "zsh", "dev", "", "", "FAKES:" + image, 0, ""},
-		{"su-drops", "fish", "dev", "", "", "FAKES:/usr/bin:/bin", 1, "su - dev -c drops /home/dev/.bun/bin /usr/local/sbin"},
+		{"su-drops", "bash", "dev", "", "", "FAKES:/usr/bin:/bin", 1, "su - dev -c drops /home/dev/.bun/bin /usr/local/sbin"},
 		{"su-fails", "bash", "dev", "FAKES:" + image, "FAKES:" + image, "", 2, ""},
 		{"su-unknown-shell", "tcsh", "dev", "", "", "FAKES:" + image, 2, "unknown shell 'tcsh'"},
 	}

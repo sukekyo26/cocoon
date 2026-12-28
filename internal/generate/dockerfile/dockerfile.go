@@ -258,26 +258,22 @@ ENV LC_ALL={{ .LocaleLang }}
 # Ensure the active login shell's rc file exists before any later RUN
 # (plugin install scripts, cert env exports, completion init) adds lines to
 # it. It sits directly in $HOME, outside every volume.
-RUN {{ .FragmentChecks.PreUser }}mkdir -p "$(dirname "$HOME/{{ .RCFilePath }}")" && touch "$HOME/{{ .RCFilePath }}"
+RUN {{ .FragmentChecks.PreUser }}touch "$HOME/{{ .RCFilePath }}"
 {{- with .PluginPathRCLine }} && \
     printf '%s\n' '{{ . }}' >>"$HOME/{{ $.RCFilePath }}"
 {{- end }}
 
-# Seed ~/.cocoon with placeholder rc files so the cocoon named volume
-# (mounted at /home/${USERNAME}/.cocoon at runtime) inherits these comment
-# headers on first start. Edits inside the container persist across
+# Seed ~/.cocoon with a placeholder rc file so the cocoon named volume
+# (mounted at /home/${USERNAME}/.cocoon at runtime) inherits this comment
+# header on first start. Edits inside the container persist across
 # 'docker compose down' + 'up --build' because the named volume keeps the
 # writable layer; only 'down -v' resets it.
 RUN mkdir -p "$HOME/.cocoon" && \
     printf '# cocoon: persisted shell rc (bash/zsh). Edit freely; survives container rebuild.\n' \
-        > "$HOME/.cocoon/.shellrc" && \
-    printf '# cocoon: persisted shell rc (fish). Edit freely; survives container rebuild.\n' \
-        > "$HOME/.cocoon/.shellrc.fish"
+        > "$HOME/.cocoon/.shellrc"
 
-{{ with .ShellCompletionInit -}}
-{{ . }}
+{{ .ShellCompletionInit }}
 
-{{ end -}}
 {{ with .CustomCertificates -}}
 {{ . }}
 
@@ -334,12 +330,12 @@ RUN {{ .FragmentChecks.PostUser }}{{ .ShellHistoryInit }}
 
 {{ end -}}
 # Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
-# su - starts zsh and fish with the PATH of /etc/login.defs, dropping the ENV
+# su - starts zsh with the PATH of /etc/login.defs, dropping the ENV
 # PATH above. Put back the image's dirs that are missing; root is left alone
 # so it never runs from a dir the user can write. su - and sudo -i also drop
 # the rest of the container's environment: cocoon-env.sh sets what the
-# entrypoint saved at start, again not for root. zsh and fish do not read
-# /etc/profile, so their login files source the same files.
+# entrypoint saved at start, again not for root. zsh does not read
+# /etc/profile, so its zprofile sources the same files.
 USER root
 RUN <<'COCOON_PATH_BLOCK'
 set -eu
@@ -376,25 +372,6 @@ COCOON_ENV_SH
 {{- if eq .LoginShell "zsh" }}
 mkdir -p /etc/zsh
 printf '%s\n' "emulate sh -c '. /etc/profile.d/cocoon-path.sh'" "emulate sh -c '. /etc/profile.d/cocoon-env.sh'" >>/etc/zsh/zprofile
-{{- else if eq .LoginShell "fish" }}
-mkdir -p /etc/fish/conf.d
-# fish reads only ~/.config/fish for the user, which a volume may hide, so it
-# reads the rc from here. Not as root: root must not source a user's file.
-printf '%s\n' 'test (command id -u) != 0; and test -f "$HOME/{{ .RCFilePath }}"; and source "$HOME/{{ .RCFilePath }}"' >>/etc/fish/config.fish
-cat >/etc/fish/conf.d/cocoon-path.fish <<'COCOON_PATH_FISH'
-status is-login; or exit
-set -l p (env PATH=(string join : -- $PATH) /bin/sh -c '. /etc/profile.d/cocoon-path.sh; printf %s "$PATH"')
-and test -n "$p"
-and set -gx PATH (string split : -- $p)
-COCOON_PATH_FISH
-cat >/etc/fish/conf.d/cocoon-env.fish <<'COCOON_ENV_FISH'
-status is-login; or exit
-test (command id -u) != 0; or exit
-test -r /run/cocoon/login-env.nul; or exit
-while read -lz name; and read -lz value
-    set -gx $name $value 2>/dev/null
-end </run/cocoon/login-env.nul
-COCOON_ENV_FISH
 {{- end }}
 COCOON_PATH_BLOCK
 {{- with .PluginPathFile }}
@@ -535,7 +512,6 @@ func renderPlugins(
 		opts.Plugins, enabled, ctx.PluginsFS, userDirTargets(ctx, bindPaths), overrides, ctx.PluginMethods(),
 		shellEnv{
 			rcFileAbs:  ctx.RCFileAbs(),
-			rcSyntax:   ctx.RCSyntax(),
 			loginShell: ctx.LoginShell(),
 		})
 	if err != nil {
@@ -731,8 +707,7 @@ const bashCompletionLoaded = `^[^#]*(^|[;&|[:space:]])(\.|source)[[:space:]]+"?`
 	`(/usr/share/bash-completion/bash_completion|/etc/bash_completion)("|;|[[:space:]]|$)`
 
 // buildShellCompletionInit wires shell completion into the rc-file. For bash
-// it appends only when the rc file does not load bash-completion yet. Empty
-// for fish (its native completions auto-load).
+// it appends only when the rc file does not load bash-completion yet.
 func buildShellCompletionInit(shell, rcFile string) string {
 	switch shell {
 	case "bash":
@@ -747,8 +722,6 @@ func buildShellCompletionInit(shell, rcFile string) string {
 		return "# Enable zsh completion + autosuggestions\n" +
 			"RUN echo 'autoload -Uz compinit && compinit' >> " + rc + " && \\\n" +
 			"    echo 'source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh 2>/dev/null || true' >> " + rc
-	case "fish":
-		return ""
 	}
 	return ""
 }
@@ -769,10 +742,6 @@ func buildShellHistoryInit(shell, rcFile string) string {
 			"    echo 'export HISTSIZE=10000' >> " + rc + " && \\\n" +
 			"    echo 'export SAVEHIST=20000' >> " + rc + " && \\\n" +
 			"    mkdir -p ~/.local/state && touch ~/.local/state/.zsh_history_docker"
-	case "fish":
-		// fish manages history natively under ~/.local/share/fish; just
-		// pre-create the state dir so first-run doesn't warn.
-		return "mkdir -p ~/.local/share/fish && touch ~/.local/share/fish/fish_history"
 	}
 	return "true"
 }
@@ -1198,5 +1167,5 @@ func pluginPathRC(
 	for i, d := range dirs {
 		dirs[i] = ctx.ExpandUsername(d)
 	}
-	return pluginPathScript(dirs, ctx.RCSyntax())
+	return pluginPathScript(dirs)
 }
