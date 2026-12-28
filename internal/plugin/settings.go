@@ -53,6 +53,14 @@ func CheckSettings(
 	return nil
 }
 
+// ImageSupportErrors returns the problems CheckSettings finds in how the enabled
+// plugins install on image, for a caller that has no config file yet.
+func ImageSupportErrors(spec config.PluginsSpec, plugins map[string]*Plugin, image config.Image) []config.FieldError {
+	a := config.NewAccumulator()
+	checkImageSupport(a, spec, plugins, image)
+	return a.Errors()
+}
+
 // checkImageSupport refuses an enabled plugin that does not say which packages
 // it needs on image, or has no install method that works there. A plugin
 // states the first with the section of the image's package manager, so one that
@@ -73,12 +81,7 @@ func checkImageSupport(
 		if _, err := ResolveMethod(p, id, spec.Methods, image.Family); !errors.Is(err, ErrMethodWrongFamily) {
 			continue
 		}
-		var usable []string
-		for _, m := range slices.Sorted(maps.Keys(p.Install.Methods)) {
-			if methodWorksOn(m, image.Family) {
-				usable = append(usable, m)
-			}
-		}
+		usable := UsableMethods(p, image.Family)
 		names := strings.Join(usable, ", ")
 		switch chosen := spec.Methods[id]; {
 		case len(usable) == 0:

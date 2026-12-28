@@ -329,7 +329,7 @@ func TestRenderAndWrite_WriteError(t *testing.T) {
 // upstream checksum) declare upstream_checksum = true.
 func TestRenderPluginTOML_LoadsAndDeclaresUpstreamChecksum(t *testing.T) {
 	t.Parallel()
-	for _, tk := range []templateKind{tmplInstaller, tmplBinary, tmplApt, tmplArchive} {
+	for _, tk := range []templateKind{tmplInstaller, tmplBinary, tmplApt, tmplDnf, tmplArchive} {
 		for _, capable := range []bool{false, true} {
 			want := capable && (tk == tmplBinary || tk == tmplArchive)
 			t.Run(fmt.Sprintf("%s/capable=%t", tk, capable), func(t *testing.T) {

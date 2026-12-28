@@ -10,5 +10,8 @@ default_method = "apt"
 [install.methods.apt]
 description = "Official Google Chrome apt repository (dl.google.com)"
 
+[install.methods.dnf]
+description = "Official Google Chrome rpm repository (dl.google.com)"
+
 [version]
 version_capable = false

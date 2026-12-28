@@ -6,6 +6,9 @@ url = "https://github.com/ryanoasis/nerd-fonts"
 [apt]
 packages = ["fontconfig", "xz-utils"]
 
+[dnf]
+packages = ["fontconfig", "xz"]
+
 [install]
 requires_root = false
 volumes = ["/home/${USERNAME}/.fonts"]

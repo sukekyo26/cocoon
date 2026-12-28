@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pick the plugins .github/workflows/plugin-e2e.yml builds, and print its
-# build matrix: one entry per (plugin, arch).
+# build matrix: one entry per (plugin, arch) on debian, and one per plugin on
+# amazonlinux (amd64).
 #
 #   git diff --name-only <base>...<head> | EVENT=pull_request e2e/plugin-e2e-detect.sh
 #   EVENT=schedule e2e/plugin-e2e-detect.sh
@@ -25,8 +26,9 @@ rc_add_def='internal/generate/dockerfile/(rcadd\.sh|scripts\.go)'
 
 # Plugins that between them take the main kinds of install step the generator
 # writes (one plugin per build image): helm (root), bun (not root,
-# [install.env], refresh_volumes, cocoon_rc_add), node (install_user.sh).
-generator_reps=(helm bun node)
+# [install.env], refresh_volumes, cocoon_rc_add), node (install_user.sh),
+# docker-cli (the apt or dnf method, by image).
+generator_reps=(helm bun node docker-cli)
 
 all_plugins() {
   local d
@@ -179,13 +181,14 @@ is_excluded() {
   return 1
 }
 
-# One matrix entry per (plugin, arch). amd64 always; arm64 unless
-# the plugin is excluded.
+# On debian amd64 always; arm64 unless the plugin is excluded.
+debian='"image":"debian","image-version":"12"'
 entries=()
 for id in "${plugins[@]}"; do
-  entries+=("{\"plugin\":\"$id\",\"arch\":\"amd64\",\"runs-on\":\"ubuntu-latest\"}")
+  entries+=("{\"plugin\":\"$id\",\"arch\":\"amd64\",\"runs-on\":\"ubuntu-latest\",$debian}")
+  entries+=("{\"plugin\":\"$id\",\"arch\":\"amd64\",\"runs-on\":\"ubuntu-latest\",\"image\":\"amazonlinux\",\"image-version\":\"2023\"}")
   if ! is_excluded "$id"; then
-    entries+=("{\"plugin\":\"$id\",\"arch\":\"arm64\",\"runs-on\":\"ubuntu-24.04-arm\"}")
+    entries+=("{\"plugin\":\"$id\",\"arch\":\"arm64\",\"runs-on\":\"ubuntu-24.04-arm\",$debian}")
   fi
 done
 

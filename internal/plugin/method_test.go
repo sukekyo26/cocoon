@@ -146,6 +146,23 @@ func TestMethodVerifiesByChecksum(t *testing.T) {
 	}
 }
 
+// TestUsableMethods pins that the other package manager's method is left out and
+// the rest come sorted.
+func TestUsableMethods(t *testing.T) {
+	t.Parallel()
+	methods := func(names ...string) *plugin.Plugin {
+		p := &plugin.Plugin{Install: plugin.Install{Methods: map[string]plugin.InstallMethod{}}}
+		for _, m := range names {
+			p.Install.Methods[m] = plugin.InstallMethod{Description: m}
+		}
+		return p
+	}
+	all := methods("installer", "dnf", "binary", "apt")
+	require.Equal(t, []string{"apt", "binary", "installer"}, plugin.UsableMethods(all, config.FamilyApt))
+	require.Equal(t, []string{"binary", "dnf", "installer"}, plugin.UsableMethods(all, config.FamilyDnf))
+	require.Empty(t, plugin.UsableMethods(methods("apt"), config.FamilyDnf))
+}
+
 // TestResolveMethod_Family pins which method each package manager's images get.
 func TestResolveMethod_Family(t *testing.T) {
 	t.Parallel()

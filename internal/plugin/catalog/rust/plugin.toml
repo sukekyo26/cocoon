@@ -7,6 +7,9 @@ url = "https://github.com/rust-lang/rustup"
 # rustc links through cc and needs the C library's startup files.
 packages = ["gcc", "libc6-dev"]
 
+[dnf]
+packages = ["gcc", "glibc-devel"]
+
 [install]
 requires_root = false
 path = ["/home/${USERNAME}/.cargo/bin"]

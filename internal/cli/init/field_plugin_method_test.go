@@ -9,6 +9,7 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
@@ -272,7 +273,7 @@ func TestPromptOnePluginMethod_AcceptsDefault(t *testing.T) {
 	cat := i18n.New(i18n.LangEN)
 	p := methodFixturePlugins()["multi"] // DefaultMethod = "official"
 
-	got, err := promptOnePluginMethod(cat, "multi", p)
+	got, err := promptOnePluginMethod(cat, "multi", p, config.FamilyApt)
 	if err != nil {
 		t.Fatalf("promptOnePluginMethod err = %v", err)
 	}
@@ -293,7 +294,7 @@ func TestPromptOnePluginMethod_PropagatesFormError(t *testing.T) {
 	cat := i18n.New(i18n.LangEN)
 	p := methodFixturePlugins()["multi"]
 
-	got, err := promptOnePluginMethod(cat, "multi", p)
+	got, err := promptOnePluginMethod(cat, "multi", p, config.FamilyApt)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("err = %v, want the form error", err)
 	}

@@ -167,12 +167,9 @@ func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 // because picking a method may change the upstream URL shown beside the
 // version picker (e.g. official installer page vs. GitHub Releases).
 func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[string]*plugin.Plugin) error {
+	image, _ := config.FindImage(ans.Image)
 	if !ans.PluginsSet {
-		// Hide plugins whose toolchain duplicates the chosen base image so the
-		// user cannot accidentally pick a combination assertNoImagePluginConflict
-		// would later reject.
-		image, _ := config.FindImage(ans.Image)
-		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, image.ProvidesPlugin, &ans.Plugins)); err != nil {
+		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, image, &ans.Plugins)); err != nil {
 			return err
 		}
 		ans.PluginsSet = true
@@ -182,7 +179,7 @@ func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[stri
 	if ans.PluginMethods == nil {
 		ans.PluginMethods = make(map[string]string)
 	}
-	if err := promptPluginMethodsForMulti(cat, plugins, ans.Plugins, ans.PluginMethods); err != nil {
+	if err := promptPluginMethodsForMulti(cat, plugins, ans.Plugins, ans.PluginMethods, image.Family); err != nil {
 		return err
 	}
 	ans.PluginMethodsSet = true

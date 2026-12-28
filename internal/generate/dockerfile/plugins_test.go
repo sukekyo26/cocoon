@@ -630,8 +630,8 @@ func TestGeneratePluginInstalls_NoDeclaredMethodFails(t *testing.T) {
 // TestBuildInstallEnvPairs_VerifyGatesChecksum pins that CHECKSUM_AMD64 /
 // CHECKSUM_ARM64 are injected only for checksum-verified version_capable plugins
 // whose install method consumes them (binary / archive). A pgp plugin and an
-// installer / apt method plugin get PIN but no CHECKSUM_*; a non-version_capable
-// plugin gets neither.
+// installer / apt / dnf method plugin get PIN but no CHECKSUM_*; a
+// non-version_capable plugin gets neither.
 func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 	t.Parallel()
 	csum := "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
@@ -650,6 +650,7 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 		{"pgp_plugin_gets_pin_only", true, false, "binary", true, false},
 		{"installer_method_gets_pin_only", true, true, "installer", true, false},
 		{"apt_method_gets_pin_only", true, true, "apt", true, false},
+		{"dnf_method_gets_pin_only", true, true, "dnf", true, false},
 		{"not_version_capable_gets_neither", false, true, "binary", false, false},
 	}
 	for _, tc := range cases {
@@ -676,12 +677,25 @@ func TestBuildInstallEnvPairs_TarNoSameOwner(t *testing.T) {
 	t.Parallel()
 	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"}
 	override := config.PluginVersionOverride{Pin: "1.2.3"}
-	for _, method := range []string{"", "binary", "archive", "installer", "apt"} {
+	for _, method := range []string{"", "binary", "archive", "installer", "apt", "dnf"} {
 		for _, versionCapable := range []bool{false, true} {
 			pairs := buildInstallEnvPairs(versionCapable, true, versionCapable, override, nil, method, sh)
 			if !slices.Contains(pairs, `TAR_OPTIONS="--no-same-owner"`) {
 				t.Errorf("method=%q versionCapable=%v: no TAR_OPTIONS pair in %q", method, versionCapable, pairs)
 			}
+		}
+	}
+}
+
+// TestBuildInstallEnvPairs_ELRelease pins that a dnf method is told which
+// Enterprise Linux release's rpms fit the image, and no other method is.
+func TestBuildInstallEnvPairs_ELRelease(t *testing.T) {
+	t.Parallel()
+	sh := shellEnv{rcFileAbs: "/r", loginShell: "bash", family: config.FamilyDnf, elRelease: "9"}
+	for _, method := range []string{"binary", "archive", "installer", "apt", "dnf"} {
+		pairs := buildInstallEnvPairs(false, true, false, config.PluginVersionOverride{}, nil, method, sh)
+		if got := slices.Contains(pairs, `EL_RELEASE="9"`); got != (method == "dnf") {
+			t.Errorf("method=%s: EL_RELEASE present = %v in %q", method, got, pairs)
 		}
 	}
 }
@@ -695,7 +709,9 @@ func TestBuildInstallEnvPairs_FixedNamesReserved(t *testing.T) {
 	csum := "deadbeef"
 	override := config.PluginVersionOverride{Pin: "1.2.3", ChecksumAmd64: &csum, ChecksumArm64: &csum}
 	sh := shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"}
-	pairs := buildInstallEnvPairs(true, true, true, override, nil, "binary", sh)
+	pairs := slices.Concat(
+		buildInstallEnvPairs(true, true, true, override, nil, "binary", sh),
+		buildInstallEnvPairs(true, true, true, override, nil, "dnf", sh))
 	for _, p := range pairs {
 		name, _, ok := strings.Cut(p, "=")
 		if !ok {

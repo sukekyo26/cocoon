@@ -15,6 +15,9 @@ default_method = "apt"
 [install.methods.apt]
 description = "Official Google Cloud apt repository (packages.cloud.google.com)"
 
+[install.methods.dnf]
+description = "Official Google Cloud rpm repository (packages.cloud.google.com)"
+
 [install.env]
 CLOUDSDK_CONFIG = "/home/${USERNAME}/.gcloud"
 

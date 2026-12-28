@@ -6,6 +6,9 @@ url = "https://github.com/aws/aws-sam-cli"
 [apt]
 packages = ["unzip"]
 
+[dnf]
+packages = ["unzip"]
+
 [install]
 requires_root = false
 default_method = "archive"

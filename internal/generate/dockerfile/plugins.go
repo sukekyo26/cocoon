@@ -75,12 +75,14 @@ type pluginSnippets struct {
 
 // shellEnv carries per-shell context that the plugin install scripts can use
 // to write to the right rc file (RC_FILE), with LOGIN_SHELL provided for
-// shell-specific init commands (e.g. `starship init <shell>`), and the family
-// of the base image, which decides the install method and the cache mounts.
+// shell-specific init commands (e.g. `starship init <shell>`), the family
+// of the base image, which decides the install method and the cache mounts, and
+// its [config.Image.ELRelease].
 type shellEnv struct {
 	rcFileAbs  string
 	loginShell string
 	family     config.Family
+	elRelease  string
 }
 
 // resolveMethodScript picks install.<method>.sh for the method
@@ -587,6 +589,9 @@ func buildInstallEnvPairs(
 		curlHomeEnv,
 	}
 	pairs = append(pairs, fmt.Sprintf(`COCOON_INSTALL_METHOD="%s"`, method))
+	if method == string(config.FamilyDnf) {
+		pairs = append(pairs, fmt.Sprintf(`EL_RELEASE="%s"`, sh.elRelease))
+	}
 	if versionCapable {
 		pin := ""
 		if hasOverride {
@@ -595,7 +600,7 @@ func buildInstallEnvPairs(
 		pairs = append(pairs, fmt.Sprintf(`PIN="%s"`, pin))
 		// CHECKSUM_* is injected only for checksum-verified plugins whose
 		// install method consumes it (binary / archive). pgp plugins verify
-		// in-script, and installer / apt methods ignore $CHECKSUM_* entirely.
+		// in-script, and installer / apt / dnf methods ignore $CHECKSUM_* entirely.
 		if checksumVerify && plugin.MethodVerifiesByChecksum(method) {
 			amd64 := ""
 			arm64 := ""
@@ -646,7 +651,7 @@ func appendExtraVersionPairs(
 
 // warnMissingChecksums emits the missing-checksum advisory for each pinned,
 // checksum-verified plugin whose selected install method consumes a per-arch
-// checksum. A pgp plugin is verified in-script, and an installer / apt method
+// checksum. A pgp plugin is verified in-script, and an installer / apt / dnf method
 // ignores $CHECKSUM_* entirely, so neither is nagged. The overrides were
 // checked against the manifests by plugin.CheckSettings when the context was
 // loaded. locked says whether a cocoon.lock, which then matches the config file,

@@ -144,7 +144,7 @@ func TestMultiSelects_FitEveryWidth(t *testing.T) {
 		}{
 			{"alias", func(v *[]string) huh.Field { return aliasBundlesMultiSelect(cat, v) }, aliasIDs, 1},
 			{"apt", func(v *[]string) huh.Field { return aptMultiSelect(cat, debianImage, v) }, aptIDs, 1},
-			{"plugins", func(v *[]string) huh.Field { return pluginsMultiSelect(cat, plugins, "", v) }, pluginIDs, 10},
+			{"plugins", func(v *[]string) huh.Field { return pluginsMultiSelect(cat, plugins, debianImage, v) }, pluginIDs, 10},
 		}
 		for _, tc := range cases {
 			for _, chosen := range []struct {

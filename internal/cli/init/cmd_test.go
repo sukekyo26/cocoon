@@ -297,6 +297,42 @@ func TestRunInit_ToggleFlags(t *testing.T) {
 	}
 }
 
+// TestInit_PluginMethodOfAnotherFamily pins that a method the image cannot use is
+// a usage error that writes nothing, with the words of cocoon gen.
+func TestInit_PluginMethodOfAnotherFamily(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	for _, tc := range []struct{ image, method, want string }{
+		{"amazonlinux", "apt", `plugin "docker-cli": install method "apt" cannot be used with image = "amazonlinux"; use one of: dnf`},
+		{"debian", "dnf", `plugin "docker-cli": install method "dnf" cannot be used with image = "debian"; use one of: apt`},
+		{"amazonlinux", "dnf", ""},
+		{"debian", "apt", ""},
+	} {
+		t.Run(tc.image+"/"+tc.method, func(t *testing.T) {
+			work := t.TempDir()
+			t.Chdir(work)
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs([]string{
+				"--yes", "--service-name", "dev", "--username", "dev", "--image", tc.image,
+				"--plugins", "docker-cli", "--plugin-methods", "docker-cli=" + tc.method,
+			})
+			err := cmd.Execute()
+			_, statErr := os.Stat(filepath.Join(work, "cocoon.toml"))
+			if tc.want == "" {
+				if err != nil || statErr != nil {
+					t.Fatalf("init: %v, cocoon.toml: %v", err, statErr)
+				}
+				return
+			}
+			if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want ErrUsage with %q", err, tc.want)
+			}
+			if !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf("cocoon.toml: %v, want none", statErr)
+			}
+		})
+	}
+}
+
 // TestSeedSudoPasswordEnvLocal pins the interactive seed: .env.local is
 // written with the password (verbatim, including a ':' which chpasswd handles)
 // at mode 0600, .gitignore ignores it, and a second call never overwrites the

@@ -36,11 +36,12 @@
 #                   before useradd does, and the home-owner check also looks
 #                   at what it made. Unset keeps the usual path (useradd
 #                   makes the home), which every other run builds.
-#   PLUGIN_APT_ONLY non-empty: drop the [apt] table `cocoon init` writes, so
-#                   the image has only cocoon's base packages, the login shell
-#                   and the plugin's own [apt].packages. A package the plugin
-#                   needs but does not list then fails the build or a check,
-#                   instead of coming in with the default categories.
+#   PLUGIN_PACKAGES_ONLY
+#                   non-empty: drop the [apt] or [dnf] table `cocoon init`
+#                   writes, so the image has only cocoon's base packages, the
+#                   login shell and the plugin's own packages. A package the
+#                   plugin needs but does not list then fails the build or a
+#                   check, instead of coming in with the default categories.
 #   PLUGIN_SCRIPTS  inline: [workspace].plugin_scripts = "inline", so the
 #                   Dockerfile holds the plugins' install scripts in COPY
 #                   heredocs and no .devcontainer/plugins/ is written; the
@@ -52,7 +53,7 @@
 #     base image so generator image-family branching (apt-mirror, OS
 #     family, dnf) is exercised on every PR.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
-#     image on debian 12, build-only (BUILD_ONLY): the install RUN succeeding
+#     image on debian 12 or amazonlinux 2023, build-only (BUILD_ONLY): the install RUN succeeding
 #     and the rc-file and login PATH checks below passing are the checks, so
 #     the round-trip is skipped and the image is removed right after the
 #     checks. This is the CI plugin canary — one job per catalog plugin so a
@@ -282,7 +283,7 @@ case "$PRESET" in
     # stays small, never a multi-GB all-plugins image (the old amd64-full
     # disk-exhaustion failure mode). It uses cocoon's default-on apt
     # categories, not every one (see the apt_cats_arg block below), or none
-    # with PLUGIN_APT_ONLY.
+    # with PLUGIN_PACKAGES_ONLY.
     : "${PLUGIN:?PLUGIN unset (single preset)}"
     found=""
     for p in "${all_plugins[@]}"; do
@@ -360,7 +361,7 @@ esac
 # user; minimal carries that availability canary across every base
 # image. single omits the flag and uses cocoon's default-on categories
 # (what a user gets by default). Those can supply a package the plugin
-# forgot to list, so one run per arch sets PLUGIN_APT_ONLY instead.
+# forgot to list, so one run per arch sets PLUGIN_PACKAGES_ONLY instead.
 apt_cats_arg=()
 if [ "$PRESET" != single ]; then
   apt_cats_arg=(--apt-categories="$(join_csv "${apt_categories[@]}")")
@@ -389,8 +390,8 @@ fi
   "${apt_cats_arg[@]}" \
   "${extra[@]}"
 # --apt-categories cannot select none (an empty value means the defaults).
-if [ -n "${PLUGIN_APT_ONLY:-}" ]; then
-  sed -i '/^\[apt\]/,/^\]/d' cocoon.toml
+if [ -n "${PLUGIN_PACKAGES_ONLY:-}" ]; then
+  sed -i -E '/^\[(apt|dnf)\]/,/^\]/d' cocoon.toml
 fi
 # cocoon init always writes [workspace].
 if [ "$PLUGIN_SCRIPTS" = inline ]; then
@@ -432,10 +433,10 @@ mount_src_owner="$(stat -c %u:%g "$mount_src")"
 printf '\n[[mounts]]\nsource = "%s"\ntarget = "/home/${USERNAME}/.cocoon-e2e-m/a/b"\n' "$mount_src" >>cocoon.toml
 "$COCOON" gen
 
-# A PLUGIN_APT_ONLY run that still installs [apt].packages would pass without
-# checking anything.
-if [ -n "${PLUGIN_APT_ONLY:-}" ] && grep -q '^# Project-defined \[apt\]' .devcontainer/Dockerfile; then
-  echo "PLUGIN_APT_ONLY: the generated Dockerfile still installs [apt].packages; fix the sed on cocoon.toml above" >&2
+# A PLUGIN_PACKAGES_ONLY run that still installs the default packages would pass
+# without checking anything.
+if [ -n "${PLUGIN_PACKAGES_ONLY:-}" ] && grep -Eq '^# Project-defined \[(apt|dnf)\]' .devcontainer/Dockerfile; then
+  echo "PLUGIN_PACKAGES_ONLY: the generated Dockerfile still installs [apt].packages or [dnf].packages; fix the sed on cocoon.toml above" >&2
   exit 1
 fi
 # A PLUGIN_SCRIPTS=inline run that builds the scripts from plugins/ would pass
@@ -558,7 +559,7 @@ esac
 # The rc check and, for non-build-only presets, the subsequent
 # `compose up -d` reuse the just-loaded image instead of rebuilding.
 #   - single: per-plugin + per-arch + per-pin-mode
-#     (`e2e-single-<plugin>-<arch>-<mode>`) so the 67 weekly plugin builds
+#     (`e2e-single-<plugin>-<arch>-<mode>`) so the weekly plugin builds
 #     do not thrash one shared scope; the two pin modes of the same plugin
 #     in one job share the base+apt prelude via the local buildkit cache.
 case "$PRESET" in
@@ -616,9 +617,10 @@ image_name="$(dc config --images)"
 output_arg=(--load --set "*.tags=${image_name}")
 
 # zsh builds read the bash scope (shared base layers) but never write
-# one: the repo's GHA cache is at its size limit.
+# one: the repo's GHA cache is at its size limit. Nor does the single preset on
+# amazonlinux, whose layers the debian scope it reads does not have.
 cache_to_arg=()
-if [ "$LOGIN_SHELL" = bash ]; then
+if [ "$LOGIN_SHELL" = bash ] && [ "$PRESET/$IMAGE" != single/amazonlinux ]; then
   cache_to_arg=(--set "*.cache-to=type=gha,scope=${cache_scope},mode=max")
 fi
 

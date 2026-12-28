@@ -34,6 +34,10 @@ type Image struct {
 	// whose other tags are another OS: AcceptsTag refuses the rest.
 	Release string
 
+	// ELRelease is the Enterprise Linux release whose rpms fit a dnf image, for
+	// an upstream that publishes none for the image itself.
+	ELRelease string
+
 	// Missing are the packages cocoon would install by itself or offer in
 	// `cocoon init` that the image's own repositories do not have. A package
 	// the user writes is not checked against it: a repository the user adds may
@@ -100,6 +104,7 @@ var SupportedImages = []Image{
 		Family:         FamilyApt,
 		Tags:           []string{"12", "13"},
 		Release:        "",
+		ELRelease:      "",
 		Missing:        nil,
 		AptArchives:    debianArchives,
 		ProvidesPlugin: "",
@@ -109,6 +114,7 @@ var SupportedImages = []Image{
 		Family:         FamilyApt,
 		Tags:           []string{"26.04", "24.04", "22.04"},
 		Release:        "",
+		ELRelease:      "",
 		Missing:        nil,
 		AptArchives:    ubuntuArchives,
 		ProvidesPlugin: "",
@@ -118,6 +124,7 @@ var SupportedImages = []Image{
 		Family:         FamilyDnf,
 		Tags:           []string{"2023"},
 		Release:        "2023",
+		ELRelease:      "9",
 		Missing:        []string{"bat", "fd-find", "fzf", "ncdu", "zsh-autosuggestions"},
 		AptArchives:    nil,
 		ProvidesPlugin: "",
@@ -128,6 +135,7 @@ var SupportedImages = []Image{
 		// Both the current and the LTS major line, hence four entries.
 		Tags:           []string{"26-bookworm-slim", "26-trixie-slim", "24-bookworm-slim", "24-trixie-slim"},
 		Release:        "",
+		ELRelease:      "",
 		Missing:        nil,
 		AptArchives:    debianArchives,
 		ProvidesPlugin: "node",
@@ -137,6 +145,7 @@ var SupportedImages = []Image{
 		Family:         FamilyApt,
 		Tags:           []string{"3.14-slim-bookworm", "3.14-slim-trixie"},
 		Release:        "",
+		ELRelease:      "",
 		Missing:        nil,
 		AptArchives:    debianArchives,
 		ProvidesPlugin: "",
@@ -146,6 +155,7 @@ var SupportedImages = []Image{
 		Family:         FamilyApt,
 		Tags:           []string{"1.26-bookworm", "1.26-trixie"},
 		Release:        "",
+		ELRelease:      "",
 		Missing:        nil,
 		AptArchives:    debianArchives,
 		ProvidesPlugin: "go",
@@ -155,6 +165,7 @@ var SupportedImages = []Image{
 		Family:         FamilyApt,
 		Tags:           []string{"1.96-bookworm", "1.96-trixie"},
 		Release:        "",
+		ELRelease:      "",
 		Missing:        nil,
 		AptArchives:    debianArchives,
 		ProvidesPlugin: "rust",

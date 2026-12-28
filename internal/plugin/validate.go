@@ -47,6 +47,7 @@ var reservedExtraVersionKeys = map[string]struct{}{
 // lockstep with buildInstallEnvPairs.
 var installRunEnvKeys = map[string]struct{}{
 	"PIN":            {},
+	"EL_RELEASE":     {},
 	"CHECKSUM_AMD64": {},
 	"CHECKSUM_ARM64": {},
 	"RC_FILE":        {},

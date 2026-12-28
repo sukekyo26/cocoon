@@ -9,6 +9,9 @@ url = "https://github.com/opentofu/opentofu"
 # Same as aws-cli.
 packages = ["gnupg"]
 
+[dnf]
+packages = ["gnupg2"]
+
 [install]
 requires_root = true
 default_method = "binary"

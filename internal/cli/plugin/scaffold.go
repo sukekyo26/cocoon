@@ -183,6 +183,7 @@ func promptMissing(opts *scaffoldOpts, cat *i18n.Catalog, p prompter) error {
 					huh.NewOption("installer — vendor curl|bash installer (bun, uv, rust)", string(tmplInstaller)),
 					huh.NewOption("binary    — single binary from GitHub Release (kubectl, helm)", string(tmplBinary)),
 					huh.NewOption("apt       — apt repo or .deb install (docker-cli, google-chrome)", string(tmplApt)),
+					huh.NewOption("dnf       — rpm repo or .rpm install (docker-cli, google-chrome)", string(tmplDnf)),
 					huh.NewOption("archive   — multi-file tar/zip extract (go, node, zig)", string(tmplArchive)),
 				).
 				Value(&pickedTemplate),
@@ -208,7 +209,7 @@ func promptMissing(opts *scaffoldOpts, cat *i18n.Catalog, p prompter) error {
 // non-interactive modes (e.g. binary implies version_capable).
 func finalizeOpts(opts *scaffoldOpts) error {
 	switch opts.template {
-	case tmplInstaller, tmplBinary, tmplApt, tmplArchive:
+	case tmplInstaller, tmplBinary, tmplApt, tmplDnf, tmplArchive:
 		// ok
 	default:
 		return clihelpers.UsageErr("plugin_scaffold_unknown_template", string(opts.template))

@@ -21,6 +21,24 @@ packages = [
   "build-essential",
 ]
 
+[dnf]
+packages = [
+  "git",
+  "unzip",
+  "xz",
+  "zip",
+  "mesa-libGLU",
+  "clang",
+  "cmake",
+  "ninja-build",
+  "pkgconf-pkg-config",
+  "gtk3-devel",
+  "xz-devel",
+  "gcc",
+  "gcc-c++",
+  "make",
+]
+
 [install]
 requires_root = true
 path = ["/usr/local/flutter/bin", "/usr/local/flutter/bin/cache/dart-sdk/bin", "/home/${USERNAME}/.pub-cache/bin"]
