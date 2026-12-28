@@ -6,6 +6,13 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 修正
+
+- `android-sdk` の emulator が、`libdrm.so.2` や `libpng16.so.16` などの共有ライブラリが足りずに
+  起動しなかったのを修正した。`extra_packages` に `emulator` を書いたときも、emulator が一緒に入る
+  システムイメージだけを書いたときも起きていた。ビルドがそれらも入れ、`emulator -version` が失敗すると
+  止まる。新しい emulator が別のライブラリを要るようになっても、ビルドで気付ける。
+
 ### 削除
 
 - **BREAKING**: コンテナのログインシェルから `fish` を削除した。`[container.shell] default` と

@@ -208,6 +208,100 @@ func TestAndroidSDKSdkmanagerFails(t *testing.T) {
 	}
 }
 
+// androidSDKFakeUnzipOK puts an sdkmanager in place that installs each package
+// id as a directory, and the emulator along with a system image. Its emulator
+// exits with $EMULATOR_EXIT.
+const androidSDKFakeUnzipOK = `#!/bin/sh
+for out; do :; done
+bin="$out/cmdline-tools/bin"
+mkdir -p "$bin"
+cat >"$bin/sdkmanager" <<'EOF'
+#!/bin/sh
+root=${1#--sdk_root=}
+shift
+for id; do
+  case "$id" in
+    -*) continue ;;
+    system-images*) mkdir -p "$root/emulator" ;;
+  esac
+  mkdir -p "$root/$(echo "$id" | tr ';' '/')"
+done
+[ -d "$root/emulator" ] || exit 0
+cat >"$root/emulator/emulator" <<'EMU'
+#!/bin/sh
+echo "$*" >>"$EMULATOR_LOG"
+: >"${ANDROID_TMP:?}/crash-db"
+exit "$EMULATOR_EXIT"
+EMU
+chmod +x "$root/emulator/emulator"
+EOF
+chmod +x "$bin/sdkmanager"
+`
+
+// TestAndroidSDKEmulatorStarts pins that a build in which the emulator landed,
+// asked for or not, installs its libraries and stops when it does not start,
+// and that the check leaves no files behind.
+//
+//nolint:paralleltest // stubtest.Write refuses parallel tests
+func TestAndroidSDKEmulatorStarts(t *testing.T) {
+	const (
+		failed = "ERROR: android-sdk: the installed emulator does not start (its output is above)."
+		apt    = "update\ninstall -y --no-install-recommends libdrm2 libexpat1 libnss3 libpng16-16" +
+			" libpulse0 libsm6 libxext6 libxi6 libxkbfile1\n"
+	)
+	cases := []struct {
+		name, extra, emulatorExit string
+		wantExit                  int
+		wantApt, wantRun          string
+	}{
+		{"starts", "emulator", "0", 0, apt, "-version\n"},
+		{"system-image-only", "system-images;android-30;aosp_atd;x86", "0", 0, apt, "-version\n"},
+		{"missing-library", "emulator", "127", 1, apt, "-version\n"},
+		{"no-emulator", "", "127", 0, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bin, dir, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+			emulatorLog, aptLog := filepath.Join(dir, "emulator.log"), filepath.Join(dir, "apt.log")
+			require.NoError(t, os.WriteFile(emulatorLog, nil, 0o600))
+			require.NoError(t, os.WriteFile(aptLog, nil, 0o600))
+			stubtest.Write(t, bin, map[string]string{
+				"dpkg":    "#!/bin/sh\necho amd64\n",
+				"curl":    "#!/bin/sh\nfor out; do :; done\n: >\"$out\"\n",
+				"unzip":   androidSDKFakeUnzipOK,
+				"apt-get": "#!/bin/sh\necho \"$*\" >>\"$APT_LOG\"\n",
+				"chown":   "#!/bin/sh\nexit 0\n",
+			})
+			script := androidSDKScriptIn(t, dir)
+			cmd := exec.CommandContext(t.Context(), "bash", script)
+			cmd.Env = []string{
+				"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + dir, "TMPDIR=" + tmp, "USERNAME=dev",
+				"COCOON_INSTALL_METHOD=archive", "PIN=14742923", "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
+				"ANDROID_SDK_API_LEVEL=35", "ANDROID_SDK_BUILD_TOOLS=35.0.0", "ANDROID_SDK_EXTRA_PACKAGES=" + tc.extra,
+				"APT_LOG=" + aptLog, "EMULATOR_LOG=" + emulatorLog, "EMULATOR_EXIT=" + tc.emulatorExit,
+			}
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			err := cmd.Run()
+			require.Equal(t, tc.wantExit, cmd.ProcessState.ExitCode(), "%v: %s", err, stderr.String())
+			if tc.wantExit == 0 {
+				require.NotContains(t, stderr.String(), "ERROR")
+			} else {
+				require.Contains(t, stderr.String(), failed)
+			}
+			installed, err := os.ReadFile(aptLog)
+			require.NoError(t, err)
+			require.Equal(t, tc.wantApt, string(installed))
+			ran, err := os.ReadFile(emulatorLog)
+			require.NoError(t, err)
+			require.Equal(t, tc.wantRun, string(ran))
+			left, err := os.ReadDir(tmp)
+			require.NoError(t, err)
+			require.Empty(t, left)
+		})
+	}
+}
+
 // sdkListFetcher serves the SDK repository XML to cocoon lock; "" fails.
 type sdkListFetcher struct {
 	resolve.Fetcher
