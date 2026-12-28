@@ -6,7 +6,6 @@
 # every id here is a real catalog plugin.
 android-studio
 flutter
-google-chrome
 lazygit
 starship
 zig

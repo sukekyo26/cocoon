@@ -6,8 +6,7 @@
 # against the pinned Google signing key, so the install no longer trusts TLS
 # alone. The key is stored ASCII-armored and referenced directly by
 # signed-by, so no gpg binary is required (the minimal base ships
-# ca-certificates + curl but not gnupg). Chrome for Linux ships amd64 only
-# (this plugin is in e2e/arm64-exclude.txt).
+# ca-certificates + curl but not gnupg).
 set -euo pipefail
 
 mkdir -p /etc/apt/keyrings
@@ -20,7 +19,7 @@ curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-erro
   -o /etc/apt/keyrings/google-chrome.asc
 chmod go+r /etc/apt/keyrings/google-chrome.asc
 
-echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.asc] https://dl.google.com/linux/chrome/deb/ stable main" \
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/google-chrome.asc] https://dl.google.com/linux/chrome/deb/ stable main" \
   >/etc/apt/sources.list.d/google-chrome.list
 
 apt-get update
