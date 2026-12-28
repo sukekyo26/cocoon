@@ -148,7 +148,7 @@ to drive non-interactively from CI.`,
 	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
 		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
 	"flag_init_package_categories_usage": "comma-separated package category IDs (skips the multi-select prompt)",
-	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
+	"flag_init_plugins_usage":            "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
 		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
 	"flag_init_plugin_methods_usage": "comma-separated <id>=<method> picks for plugins that declare multiple " +
@@ -487,7 +487,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
 		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
 	"flag_init_package_categories_usage": "カンマ区切りのパッケージカテゴリ ID（複数選択プロンプトをスキップ）",
-	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
+	"flag_init_plugins_usage":            "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",
 	"flag_init_plugin_methods_usage": "複数の [install.methods] を持つプラグイン向けの <id>=<method> 選択をカンマ区切りで指定" +
