@@ -787,29 +787,6 @@ if [ "$login_env_rc" -ne 0 ]; then
   exit 1
 fi
 
-# TEMP-PROBE-BEGIN
-if [ "${PLUGIN:-}" = google-chrome ]; then
-  set +e
-  echo "PROBE host: $(uname -m) $(docker version --format '{{.Server.Version}}') $(docker info --format '{{.SecurityOptions}}') userns_restrict=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)"
-  docker run --rm -u root --entrypoint bash "$image_name" -c '
-    echo "PROBE arch: $(uname -m) $(dpkg --print-architecture)"; dpkg -l google-chrome-stable | tail -1
-    for f in /etc/apt/sources.list.d/google*; do echo "PROBE == $f"; cat "$f"; done
-    apt-get update; echo "PROBE apt-get update rc=$?"; apt-cache policy google-chrome-stable'
-  page='mkdir -p /tmp/p; echo "<h1 id=x></h1><script>x.textContent=6*7+navigator.platform</script>" >/tmp/p/a.html
-    timeout 90 google-chrome-stable --headless $F --dump-dom file:///tmp/p/a.html 2>/tmp/err; echo "PROBE local rc=$?"; tail -5 /tmp/err
-    timeout 90 google-chrome-stable --headless $F --dump-dom https://example.com 2>/tmp/err | grep -i "<h1>"; echo "PROBE https rc=${PIPESTATUS[0]}"
-    timeout 90 google-chrome-stable --headless $F --screenshot=/tmp/p/s.png https://example.com >/dev/null 2>&1; ls -l /tmp/p/s.png'
-  run=(docker run --rm -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash)
-  echo "PROBE --- no-sandbox"; "${run[@]}" -e F=--no-sandbox "$image_name" -c "$page"
-  echo "PROBE --- default"; "${run[@]}" -e F= "$image_name" -c "$page"
-  curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json |
-    jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' >/tmp/chrome-seccomp.json
-  echo "PROBE --- seccomp"; "${run[@]}" --security-opt seccomp=/tmp/chrome-seccomp.json -e F= "$image_name" -c "$page"
-  echo "PROBE --- seccomp + apparmor=unconfined"; "${run[@]}" --security-opt seccomp=/tmp/chrome-seccomp.json --security-opt apparmor=unconfined -e F= "$image_name" -c "$page"
-  set -e
-fi
-# TEMP-PROBE-END
-
 # BUILD_ONLY (single preset): the install RUN succeeded and the rc and login
 # PATH checks passed, which is the whole verification. The round-trip below exercises
 # plugin-independent entrypoint / UID-remap / no-new-privileges behaviour
