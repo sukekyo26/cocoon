@@ -5,6 +5,7 @@ url = "https://github.com/moonrepo/proto"
 
 [apt]
 packages = [
+    "git",
     "build-essential",
     "libssl-dev",
     "zlib1g-dev",
