@@ -65,7 +65,7 @@ func TestGeneratePluginInstalls_BuildPathMatchesInstallOrder(t *testing.T) {
 	out, _, err := generatePluginInstalls(
 		plugins, []string{"c", "a", "d", "f", "b", "e"}, os.DirFS(dir), nil,
 		map[string]config.PluginVersionOverride{}, nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestGeneratePluginInstalls_NoPathNoEnv(t *testing.T) {
 	out, _, err := generatePluginInstalls(
 		map[string]*plugin.Plugin{"a": pathPlugin("A", false)}, []string{"a"}, os.DirFS(dir), nil,
 		map[string]config.PluginVersionOverride{}, nil,
-		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", rcSyntax: "posix", loginShell: "bash"},
+		shellEnv{rcFileAbs: "/home/${USERNAME}/.bashrc", loginShell: "bash"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -117,34 +117,21 @@ func TestPluginPathScript_Shells(t *testing.T) {
 	dirs := []string{"/p/one", "/p/missing", "/usr/bin"}
 	start := "/x:/p/one:/usr/bin:/bin::/x"
 	want := "/p/one:/p/missing:/usr/bin:/x:/bin"
-	for _, sh := range []string{"bash", "zsh", "dash", "fish"} {
+	for _, sh := range []string{"bash", "zsh", "dash"} {
 		t.Run(sh, func(t *testing.T) {
 			t.Parallel()
 			bin, err := exec.LookPath(sh)
 			if err != nil {
 				t.Skipf("%s not installed", sh)
 			}
-			syntax := "posix"
-			if sh == "fish" {
-				syntax = "fish"
-			}
-			rcLine, _, script := pluginPathScript(dirs, syntax)
+			rcLine, _, script := pluginPathScript(dirs)
 			f := filepath.Join(t.TempDir(), "plugin-path")
 			if werr := os.WriteFile(f, []byte(script), 0o600); werr != nil {
 				t.Fatal(werr)
 			}
 			src := ". " + f + "; . " + f + `; printf '%s\n' "$PATH"`
-			args := []string{"-c", src}
-			if sh == "fish" {
-				src = "source " + f + "; source " + f + "; string join : $PATH"
-				args = []string{"--no-config", "-c", src}
-			}
-			cmd := exec.CommandContext(t.Context(), bin, args...)
+			cmd := exec.CommandContext(t.Context(), bin, "-c", src)
 			cmd.Env = []string{"PATH=" + start}
-			if sh == "fish" {
-				// fish drops empty PATH elements itself.
-				cmd.Env = []string{"PATH=/x:/p/one:/usr/bin:/bin:/x"}
-			}
 			got, err := cmd.Output()
 			if err != nil {
 				t.Fatalf("%s: %v", sh, err)
@@ -163,9 +150,7 @@ func TestPluginPathScript_Shells(t *testing.T) {
 // no file, so a workspace without such plugins renders as before.
 func TestPluginPathScript_Empty(t *testing.T) {
 	t.Parallel()
-	for _, syntax := range []string{"posix", "fish"} {
-		if a, b, c := pluginPathScript(nil, syntax); a+b+c != "" {
-			t.Errorf("%s: got %q %q %q, want empty", syntax, a, b, c)
-		}
+	if a, b, c := pluginPathScript(nil); a+b+c != "" {
+		t.Errorf("got %q %q %q, want empty", a, b, c)
 	}
 }

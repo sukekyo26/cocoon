@@ -247,8 +247,8 @@ var SupportedImages = []string{"debian", "ubuntu", "node", "python", "golang", "
 
 // SupportedShells is the closed set of login shells `cocoon init` can pick
 // and that [container.shell].default validates against. The Dockerfile and
-// shellrc generators already branch on these three.
-var SupportedShells = []string{"bash", "zsh", "fish"}
+// shellrc generators branch on these.
+var SupportedShells = []string{"bash", "zsh"}
 
 // SupportedImageVersions maps an image id to the curated tag list cocoon
 // suggests in `cocoon init`'s picker and validates auto-completion against.
@@ -407,9 +407,8 @@ type DNSSpec struct {
 }
 
 // ContainerShellSpec mirrors [container.shell]. Aliases and Env are written
-// into the rc-file at image build time using shell-appropriate syntax
-// (bash/zsh: `export K=V` / `alias k='v'`; fish: `set -gx K V` /
-// `alias k 'v'`). No host-side companion file is written.
+// into the rc-file at image build time (`export K=V` / `alias k='v'`). No
+// host-side companion file is written.
 type ContainerShellSpec struct {
 	Default *string           `toml:"default,omitempty"`
 	Aliases map[string]string `toml:"aliases,omitempty"`

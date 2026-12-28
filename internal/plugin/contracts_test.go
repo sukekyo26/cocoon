@@ -152,7 +152,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"bun", "BUN_INSTALL", `/home/${USERNAME}/.bun/bin`, "tlsv1.2", "retry 3",
 				"bun.sh/install", "bun.com/install",
-				"cocoon_rc_add", "RC_SYNTAX", "set -gx",
+				"cocoon_rc_add",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
@@ -291,7 +291,7 @@ func TestPluginContracts(t *testing.T) {
 				"/home/${USERNAME}/.fnm/aliases/default/bin",
 				"cocoon_rc_add", "LOGIN_SHELL", "fnm env --use-on-cd --shell",
 				// per-shell symlinks stay out of the ~/.local volume
-				"(XDG_RUNTIME_DIR=/tmp", "env XDG_RUNTIME_DIR=/tmp",
+				"(XDG_RUNTIME_DIR=/tmp",
 				// bash and zsh cache where they found node; drop it after each fnm
 				`fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }`,
 			},
@@ -388,7 +388,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"proto", "PROTO_HOME", `/home/${USERNAME}/.proto/shims`,
 				"tlsv1.2", "retry 3", "moonrepo.dev/install/proto.sh",
-				"cocoon_rc_add", "RC_SYNTAX", "set -gx",
+				"cocoon_rc_add",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
@@ -400,7 +400,7 @@ func TestPluginContracts(t *testing.T) {
 				`packages = ["gcc", "libc6-dev"]`,
 			},
 			// rustup writes the rc lines itself; a second copy here duplicates them.
-			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "cocoon_rc_add", "env.fish", "--no-modify-path"},
+			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "cocoon_rc_add", "--no-modify-path"},
 		},
 		{
 			id: "kubectl", name: "kubectl",
@@ -904,7 +904,7 @@ func TestInstallScriptsLeavePATHToInstallPath(t *testing.T) {
 	scripts, err := filepath.Glob(filepath.Join(pluginsDir, "*", "install*.sh"))
 	require.NoError(t, err)
 	require.NotEmpty(t, scripts)
-	rcPath := regexp.MustCompile(`export PATH=|set -gx PATH\b|fish_add_path\b`)
+	rcPath := regexp.MustCompile(`export PATH=`)
 	for _, s := range scripts {
 		b, err := os.ReadFile(s)
 		require.NoError(t, err)

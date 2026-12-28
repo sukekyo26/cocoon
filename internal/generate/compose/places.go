@@ -175,7 +175,7 @@ func collectMounts(ctx *generate.WorkspaceContext, pluginVols []plugin.Volume) [
 // LIMIT: knows only the shell's rc file, the three files /etc/skel has in every supported image
 // (.bashrc, .profile, .bash_logout) and what the [[container.skel]] sources put. A file a
 // [dockerfile] step or a plugin writes in the home, and a dir the generated Dockerfile makes
-// itself (~/.local/state, ~/.local/share/fish), are not seen, so a mount or a skel target
+// itself (~/.local/state), are not seen, so a mount or a skel target
 // there stops the build or the start. A /etc/skel that [dockerfile].pre_user_setup changes is
 // not seen either way: a file it adds is missed, and one it removes still counts, so a mount
 // or a skel target there is refused even where it might work. Declare such files (a plugin

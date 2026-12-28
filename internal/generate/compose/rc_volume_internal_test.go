@@ -47,7 +47,7 @@ func TestRCFileOutsideEveryVolume(t *testing.T) {
 	if len(volumes) <= len(reservedMountPaths) {
 		t.Fatalf("no plugin volume loaded from the catalog (%d plugins)", len(plugins))
 	}
-	for _, shell := range []string{"bash", "zsh", "fish"} {
+	for _, shell := range []string{"bash", "zsh"} {
 		t.Run(shell, func(t *testing.T) {
 			t.Parallel()
 			ctx := &generate.WorkspaceContext{WS: &config.Workspace{

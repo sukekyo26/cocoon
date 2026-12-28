@@ -153,8 +153,7 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
   ディレクトリから走る。`su -`・`sudo -i`・`sudo` では、root にこれらは
   入らない（`bash -l` は Ubuntu では残す）。
 - **対話シェル**: rc ファイルが、ディレクトリを前に置くファイルを読む。
-  VS Code の端末では、プラグインのツールが先に見つかる。fish は `fish -c`
-  でも rc ファイルを読むので、そこでも前に来る。bash と sh のログインシェル
+  VS Code の端末では、プラグインのツールが先に見つかる。bash と sh のログインシェル
   （`bash -lc`）と、`su - <user>`（どのログインシェルでも）でも前に来る。
   Debian の `/etc/profile` や `su -` が外したイメージのディレクトリを、
   `/etc/profile.d/cocoon-path.sh` が前に戻すため。
@@ -245,7 +244,7 @@ rtk = "binary"  # ここに無いプラグインは default_method を使う
 の `default_method` なので、推奨どおりで良ければそのまま Enter で確定。
 
 選ばれたスクリプトには通常の env (`$PIN` / `$CHECKSUM_AMD64` /
-`$CHECKSUM_ARM64` / `$RC_FILE` / `$RC_SYNTAX` / `$LOGIN_SHELL`) に加えて、次の値が渡される:
+`$CHECKSUM_ARM64` / `$RC_FILE` / `$LOGIN_SHELL`) に加えて、次の値が渡される:
 
 | 変数 | 意味 |
 |---|---|
@@ -295,9 +294,8 @@ rtk = "binary"  # ここに無いプラグインは default_method を使う
 
 | 変数 | ソース | 意味 |
 |---|---|---|
-| `RC_FILE`        | per-RUN env、常に | スクリプトを走らせるユーザーのホームにある、login-shell の rc ファイルの絶対パス。コンテナユーザーで走るスクリプトでは `/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`/home/<user>/.cocoonrc.fish`。`requires_root = true` の `install.<name>.sh` では root のもの（`/root/.bashrc` など）を指し、ユーザーのシェルは読まない。ユーザーのシェルの設定は `install_user.sh` から書く。ユーザーの rc はホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
-| `RC_SYNTAX`      | per-RUN env、常に | `posix`（bash/zsh）または `fish`。rc 行を出すときの分岐に使う |
-| `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
+| `RC_FILE`        | per-RUN env、常に | スクリプトを走らせるユーザーのホームにある、login-shell の rc ファイルの絶対パス。コンテナユーザーで走るスクリプトでは `/home/<user>/.bashrc` か `/home/<user>/.zshrc`。`requires_root = true` の `install.<name>.sh` では root のもの（`/root/.bashrc` など）を指し、ユーザーのシェルは読まない。ユーザーのシェルの設定は `install_user.sh` から書く。ユーザーの rc はホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
+| `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
 | `CURL_HOME`      | per-RUN env、常に | 止まったダウンロードを `curl` に諦めさせる `.curlrc` のあるディレクトリ。30 秒つながらないか、60 秒の間 1 バイトも届かなければ打ち切る。スクリプトにそのためのフラグは要らず、スクリプトが走らせるインストーラの中の `curl` にも効く。`--retry` は、1 回ごとに同じだけ待つ。1 つのダウンロードだけ長く待つには、その `curl` に `--speed-time <秒>` を付ける（コマンド行が優先される）。スクリプトを走らせるユーザーのホームに `.curlrc` か `.config/curlrc` があれば（`[container.skel]` で入れたときなど）空になり、`curl` はそのファイルを読み、cocoon の上限は付かない。`sudo curl` にも届かない（sudo が環境を消す）ので、そのコマンド行に上限を付ける |
 | `USERNAME`       | Dockerfile `ARG`、常に | コンテナ内の非特権ユーザー名（生成 Dockerfile 冒頭の `ARG USERNAME` を BuildKit が env に昇格させる） |
@@ -314,11 +312,7 @@ rtk = "binary"  # ここに無いプラグインは default_method を使う
 `$RC_FILE` に行を足すときは、`>>` でなく `cocoon_rc_add` を使う:
 
 ```bash
-if [ "$RC_SYNTAX" = "fish" ]; then
-  cocoon_rc_add "mytool init fish | source"
-else
-  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
-fi
+cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
 ```
 
 `cocoon_rc_add LINE` は、`$RC_FILE` に前後の空白を除いて `LINE` と同じ行が

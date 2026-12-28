@@ -82,14 +82,14 @@ case "$event" in
     # check-login-path.sh, check-noninteractive-path.sh, check-npm-prefix.sh
     # (npm images run it on every PR in e2e.yml; here 'helm' proves it skips
     # without npm), check-install-prefix.sh (likewise for go and cargo),
-    # check-root-owned.sh, check-login-env.sh, check-mount-parents.sh,
-    # check-fish-rc-volume.sh, the shared data files, this script, the
-    # workflow, or the cocoon_rc_add definition, which marks every plugin's
-    # script), smoke one representative plugin ('helm'; its tarball is not
-    # root's): a harness regression breaks ALL plugin builds — or silently
-    # false-greens them — and the weekly run builds main, so a plugin build
-    # would first catch it after a release. If nothing relevant changed, select
-    # nothing so build is skipped and the PR pays only the detect step.
+    # check-root-owned.sh, check-login-env.sh, check-mount-parents.sh, the
+    # shared data files, this script, the workflow, or the cocoon_rc_add
+    # definition, which marks every plugin's script), smoke one representative
+    # plugin ('helm'; its tarball is not root's): a harness regression breaks
+    # ALL plugin builds — or silently false-greens them — and the weekly run
+    # builds main, so a plugin build would first catch it after a release. If
+    # nothing relevant changed, select nothing so build is skipped and the PR
+    # pays only the detect step.
     diff="$(cat)"
     changed=()
     mapfile -t changed < <(printf '%s\n' "$diff" | plugin_ids)
@@ -126,7 +126,7 @@ case "$event" in
       mapfile -t plugins < <(printf '%s\n' "${plugins[@]}" | sort -u)
     fi
     if grep -qE \
-      "^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/check-mount-parents\.sh|e2e/check-fish-rc-volume\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/plugin-e2e-generator-files\.txt|e2e/apt-categories\.txt|e2e/plugin-e2e-detect\.sh|\.github/workflows/plugin-e2e\.yml|${rc_add_def})$" \
+      "^(e2e/docker-roundtrip\.sh|e2e/check-rc-duplicates\.sh|e2e/check-login-path\.sh|e2e/check-noninteractive-path\.sh|e2e/check-npm-prefix\.sh|e2e/check-install-prefix\.sh|e2e/check-root-owned\.sh|e2e/check-login-env\.sh|e2e/check-mount-parents\.sh|e2e/arm64-exclude\.txt|e2e/arm64-pin-only\.txt|e2e/plugin-e2e-exclude\.txt|e2e/plugin-e2e-generator-files\.txt|e2e/apt-categories\.txt|e2e/plugin-e2e-detect\.sh|\.github/workflows/plugin-e2e\.yml|${rc_add_def})$" \
       <<<"$diff"; then
       harness_changed=1
     fi

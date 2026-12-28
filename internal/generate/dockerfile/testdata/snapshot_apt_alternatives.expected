@@ -202,19 +202,17 @@ ENV COCOON_BIND_PATHS="/home/testuser/workspace"
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the shell rc setup, not '$home_want' (the passwd home). An ENV or ARG HOME in the base image changed it." >&2; exit 1; fi && \
     if [ "${USERNAME}" != "testuser" ]; then echo "cocoon: USERNAME is '${USERNAME}' before the shell rc setup, not 'testuser'. Build with ./.devcontainer/manage.sh build, which passes USERNAME as a build argument." >&2; exit 1; fi && \
-    mkdir -p "$(dirname "$HOME/.bashrc")" && touch "$HOME/.bashrc" && \
+    touch "$HOME/.bashrc" && \
     printf '%s\n' 'if [ -r /etc/cocoon/plugin-path.sh ]; then . /etc/cocoon/plugin-path.sh; fi' >>"$HOME/.bashrc"
 
-# Seed ~/.cocoon with placeholder rc files so the cocoon named volume
-# (mounted at /home/${USERNAME}/.cocoon at runtime) inherits these comment
-# headers on first start. Edits inside the container persist across
+# Seed ~/.cocoon with a placeholder rc file so the cocoon named volume
+# (mounted at /home/${USERNAME}/.cocoon at runtime) inherits this comment
+# header on first start. Edits inside the container persist across
 # 'docker compose down' + 'up --build' because the named volume keeps the
 # writable layer; only 'down -v' resets it.
 RUN mkdir -p "$HOME/.cocoon" && \
     printf '# cocoon: persisted shell rc (bash/zsh). Edit freely; survives container rebuild.\n' \
-        > "$HOME/.cocoon/.shellrc" && \
-    printf '# cocoon: persisted shell rc (fish). Edit freely; survives container rebuild.\n' \
-        > "$HOME/.cocoon/.shellrc.fish"
+        > "$HOME/.cocoon/.shellrc"
 
 # Enable bash completion unless the rc file (e.g. the skel copy) already does
 RUN grep -Eq '^[^#]*(^|[;&|[:space:]])(\.|source)[[:space:]]+"?(/usr/share/bash-completion/bash_completion|/etc/bash_completion)("|;|[[:space:]]|$)' "$HOME/.bashrc" || { \
@@ -237,76 +235,76 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=docker-cli/install.apt.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="apt" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="apt" bash /run/cocoon-install.sh
 # Install GitHub CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=github-cli/install.apt.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="apt" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="apt" bash /run/cocoon-install.sh
 # Install Zig
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=zig/install.archive.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="0.14.0" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="0.14.0" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash /run/cocoon-install.sh
 # Install Go
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=go/install.archive.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="1.26.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="1.26.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" bash /run/cocoon-install.sh
 ENV GOPATH="/home/${USERNAME}/go"
 # Install lazygit
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=lazygit/install.binary.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="binary" PIN="0.44.1" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 USER ${USERNAME}
 # Install proto
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=proto/install.installer.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PIN="0.46.1" PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 ENV PROTO_HOME="/home/${USERNAME}/.proto"
 # Install AWS CLI v2
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=aws-cli/install.archive.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 # Install AWS SAM CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=aws-sam-cli/install.archive.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="archive" PIN="" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 # Install GitHub Copilot CLI
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=copilot-cli/install.binary.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="binary" PIN="0.0.369" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="binary" PIN="0.0.369" CHECKSUM_AMD64="" CHECKSUM_ARM64="" PATH="/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 # Install Claude Code
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=claude-code/install.installer.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 # Install uv
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=uv/install.installer.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PIN="0.5.7" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 # Install Rust
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=bind,from=plugin-scripts,source=.curlrc,target=/run/cocoon-curl/.curlrc \
     --mount=type=bind,from=plugin-scripts,source=rust/install.installer.sh,target=/run/cocoon-install.sh \
-    RC_FILE="$HOME/.bashrc" RC_SYNTAX="posix" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
+    RC_FILE="$HOME/.bashrc" LOGIN_SHELL="bash" TAR_OPTIONS="--no-same-owner" CURL_HOME="$([ -e ~/.curlrc ] || [ -e ~/.config/curlrc ] || echo /run/cocoon-curl)" COCOON_INSTALL_METHOD="installer" PATH="/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH" bash /run/cocoon-install.sh
 # Plugin PATH dirs, behind the image's PATH (root never runs a user-writable dir first)
 ENV PATH="$PATH:/home/${USERNAME}/.cargo/bin:/home/${USERNAME}/.local/bin:/home/${USERNAME}/.proto/shims:/home/${USERNAME}/.proto/bin:/usr/local/go/bin:/home/${USERNAME}/go/bin"
 
@@ -364,12 +362,12 @@ COCOON_RC
 COCOON_RC_BLOCK
 
 # Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
-# su - starts zsh and fish with the PATH of /etc/login.defs, dropping the ENV
+# su - starts zsh with the PATH of /etc/login.defs, dropping the ENV
 # PATH above. Put back the image's dirs that are missing; root is left alone
 # so it never runs from a dir the user can write. su - and sudo -i also drop
 # the rest of the container's environment: cocoon-env.sh sets what the
-# entrypoint saved at start, again not for root. zsh and fish do not read
-# /etc/profile, so their login files source the same files.
+# entrypoint saved at start, again not for root. zsh does not read
+# /etc/profile, so its zprofile sources the same files.
 USER root
 RUN <<'COCOON_PATH_BLOCK'
 set -eu

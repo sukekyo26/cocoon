@@ -88,13 +88,11 @@ func TestPluginE2EBuildRuns(t *testing.T) {
 			"pinned bash apt= scripts=",
 			"latest bash apt= scripts=inline",
 			"latest zsh apt=1 scripts=",
-			"latest fish apt= scripts=",
 		}},
 		{"amd64", "pinonly", []string{
 			"pinned bash apt= scripts=",
 			"latest bash apt= scripts=inline",
 			"latest zsh apt=1 scripts=",
-			"latest fish apt= scripts=",
 		}},
 		{"arm64", "helm", []string{
 			"pinned bash apt= scripts=",
@@ -123,7 +121,7 @@ func TestPluginE2EBuildRuns(t *testing.T) {
 // without it.
 func TestPluginE2EBuildRunsUnknownOption(t *testing.T) {
 	t.Parallel()
-	const run, typo = `"latest fish"`, `"latest fish inlin"`
+	const run, typo = `"latest zsh plugin-apt-only"`, `"latest zsh plugin-apt-onl"`
 	script := buildStepRun(t)
 	if n := strings.Count(script, run); n != 1 {
 		t.Fatalf("the build step has %s %d times, want once", run, n)
@@ -132,7 +130,7 @@ func TestPluginE2EBuildRunsUnknownOption(t *testing.T) {
 	if err == nil {
 		t.Fatalf("build step with %s succeeded, want it to fail\n%s", typo, out)
 	}
-	if !strings.Contains(out, "unknown run option: inlin") {
+	if !strings.Contains(out, "unknown run option: plugin-apt-onl") {
 		t.Errorf("output does not name the option:\n%s", out)
 	}
 	if !slices.Equal(got, []string{""}) {

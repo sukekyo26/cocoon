@@ -211,11 +211,11 @@ docker_socket = true
 
 ### `[container.shell]`
 
-ログインシェルとシェル別 rc 注入。aliases / env はイメージビルド時にコンテナ内 rc ファイルへ追記されます。bash と zsh は POSIX 記法 (`alias k='v'`、`export K=V`) を共有、fish は自動翻訳。env の値はダブルクォートのセマンティクスで出力します — 安全文字のみの値はクォート無し (`export EDITOR=vim`)、それ以外は `"..."` で囲む — ため、rc を source した時点で `$HOME` / `$PATH` がシェルにより展開されます（例: `NPM_CONFIG_PREFIX = "$HOME/.local"` は `/home/<user>/.local` になります）。POSIX の `$(cmd)` コマンド置換も bash/zsh と fish 3.4+ で展開されます。それ以前の fish では fish 固有の `(cmd)` 記法を使ってください。リテラルの `$` を残したい場合、生成器に渡す値が `\$` を含む必要があります — TOML では通常文字列 `"\\$RAW"` か リテラル文字列 `'\$RAW'` と書きます (`"\$RAW"` は TOML として無効なエスケープになります)。alias の本文はシングルクォートのまま出力します。alias は呼び出し時にシェルが本文を再パースするので、`$1` や `$HOME` を含めても呼び出し時に正しく解釈されます。
+ログインシェルとシェル別 rc 注入。aliases / env はイメージビルド時にコンテナ内 rc ファイルへ `alias k='v'` と `export K=V` の形で追記されます。env の値はダブルクォートのセマンティクスで出力します — 安全文字のみの値はクォート無し (`export EDITOR=vim`)、それ以外は `"..."` で囲む — ため、rc を source した時点で `$HOME` / `$PATH` がシェルにより展開されます（例: `NPM_CONFIG_PREFIX = "$HOME/.local"` は `/home/<user>/.local` になります）。POSIX の `$(cmd)` コマンド置換も展開されます。リテラルの `$` を残したい場合、生成器に渡す値が `\$` を含む必要があります — TOML では通常文字列 `"\\$RAW"` か リテラル文字列 `'\$RAW'` と書きます (`"\$RAW"` は TOML として無効なエスケープになります)。alias の本文はシングルクォートのまま出力します。alias は呼び出し時にシェルが本文を再パースするので、`$1` や `$HOME` を含めても呼び出し時に正しく解釈されます。
 
 | フィールド | 型 | デフォルト | 備考 |
 |---|---|---|---|
-| `default` | string | `"bash"` | `bash` / `zsh` / `fish` のいずれか。 |
+| `default` | string | `"bash"` | `bash` か `zsh`。 |
 | `aliases` | inline table | — | エイリアスキーは `^[a-zA-Z_][a-zA-Z0-9_-]*$`。 |
 | `env` | inline table | — | 環境変数キーは `^[A-Z_][A-Z0-9_]*$` (大文字)。cocoon かコンテナのユーザーが決める名前と `COMPOSE_*` の名前は書けない（[`[env]`](#env) を参照）。`PATH` と、[`[locale]`](#locale) が決める名前は、自分のシェルだけを変えるのでここに書ける。イメージが置く `LC_ALL` はほかの `LC_*` に勝つので、そのどれかを変えるときは `LC_ALL = ""` も書く。 |
 
@@ -228,7 +228,7 @@ env     = { EDITOR = "vim", PAGER = "less -R" }
 
 > `EDITOR=vim` / `nano` は apt カテゴリ `text-editors` の有効化が前提。`EDITOR=code` は VS Code Dev Containers から起動したとき (VS Code が `code` シムを注入) に使えます。`PAGER=less` は apt カテゴリ `utilities` が前提。
 
-`[container.shell]` はリポジトリにチェックインするプロジェクト共通設定向けです。**個人ごと、コンテナリビルドを跨いで永続化したい**設定は、起動時に rc ファイルから自動 source される `~/.cocoon/.shellrc` (fish の場合 `~/.cocoon/.shellrc.fish`) に書いてください。このパスは Docker named volume でバックされているため、`docker compose down && up --build` を跨いでも編集が残り、`docker compose down -v` でのみリセットされます。rc ファイルがビルド時にどう組み立てられるか、コンテナ内 `~/.cocoon/` とホスト側の cocoon CLI 作業領域がどう違うかは [`architecture.ja.md` の「シェル注入」](architecture.ja.md#シェル注入) を参照してください。
+`[container.shell]` はリポジトリにチェックインするプロジェクト共通設定向けです。**個人ごと、コンテナリビルドを跨いで永続化したい**設定は、起動時に rc ファイルから自動 source される `~/.cocoon/.shellrc` に書いてください。このパスは Docker named volume でバックされているため、`docker compose down && up --build` を跨いでも編集が残り、`docker compose down -v` でのみリセットされます。rc ファイルがビルド時にどう組み立てられるか、コンテナ内 `~/.cocoon/` とホスト側の cocoon CLI 作業領域がどう違うかは [`architecture.ja.md` の「シェル注入」](architecture.ja.md#シェル注入) を参照してください。
 
 #### 言語イメージ向け PATH 自動設定
 
@@ -282,7 +282,7 @@ TOOL_HOME = "/opt/tool"
 
 **root にも見えます。** コンテナのユーザーが書けるディレクトリは後ろに足してください（`"$PATH:<dir>"`）。前に足すと root の `PATH` でシステムのディレクトリより前に来て、ユーザーが置いたファイルが、root にとってシステムのコマンドの代わりに走りえます。
 
-プラグインのディレクトリも同じ線です。イメージの `PATH` の後ろに足し、対話シェル・bash と sh のログインシェル・fish（`fish -c` も）では前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先に見つかります。たとえば、言語のイメージの `node` が proto や mise で入れた `node` より、apt の `java` が mise の `java` より先です。プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼ぶか、ここでそのディレクトリを前に足してください（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`。上の root の注意を承知のうえで）。システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
+プラグインのディレクトリも同じ線です。イメージの `PATH` の後ろに足し、対話シェルと、bash と sh のログインシェルでは前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.ja.md#path-に入るプラグインのディレクトリ)）。非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先に見つかります。たとえば、言語のイメージの `node` が proto や mise で入れた `node` より、apt の `java` が mise の `java` より先です。プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼ぶか、ここでそのディレクトリを前に足してください（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`。上の root の注意を承知のうえで）。システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
 
 **環境変数の表の使い分け：**
 
@@ -290,9 +290,9 @@ TOOL_HOME = "/opt/tool"
 |---|---|---|---|---|
 | [`[env]`](#env) | Compose の `environment:` | 全部のプロセス（実行時） | ホストのもの（`$VAR` / `${VAR}` は Docker Compose が[走るたびに解決](#env)） | 秘密の値・ホストの値 |
 | `[container.env]` | Dockerfile の `ENV` | 全部のプロセス（それより後のビルドの手順、root も） | 拒否（`/home/${USERNAME}` と書く） | イメージ全体の設定（後ろに足す `PATH` など） |
-| [`[container.shell.env]`](#containershell) | ログインシェルの rc ファイル | 対話シェル（bash・zsh）、fish は全部 | 展開される | ユーザーだけの設定（入れ先の変数、前に足す `PATH`、エディタやページャ） |
+| [`[container.shell.env]`](#containershell) | ログインシェルの rc ファイル | 対話シェル | 展開される | ユーザーだけの設定（入れ先の変数、前に足す `PATH`、エディタやページャ） |
 
-**`su -` と `sudo -i`。** どちらも、ユーザーのログインシェルを空の環境から始めます。エントリポイントは起動のたびに、`docker exec` が見るのと同じコンテナの環境（`[env]`・`[container.env]`・プラグインの `[install.env]`・ロケール・元のイメージの `ENV`）を `/run/cocoon/` に書き残します。読めるのはコンテナのユーザーだけです。ユーザーのログインシェル（bash・zsh・fish）は、`~/.profile` や rc ファイルを読む前に、そこから値を入れます。PAM や `/etc/profile` が入れた値（Ubuntu の `LANG`）も上書きするので、`su - <user>` と `sudo -i -u <user>` でも `docker exec -u <user>` と同じ値が見え、自分の設定は後から勝ちます。シェル自身の名前（`UID`・`PPID`）は、シェルの値のままです。root のログインシェルには入れません。ユーザーとして起動したコンテナ（Compose の `user:`、`docker run --user`）は、エントリポイントの root の段を飛ばすので、何も書き残しません。生成する Compose のファイルは `/run/cocoon` に tmpfs を付けます。付けずに起動したイメージ（`docker run`）では、書き残した値（`[env]` の秘密も）がコンテナの書き込み層に残ります。
+**`su -` と `sudo -i`。** どちらも、ユーザーのログインシェルを空の環境から始めます。エントリポイントは起動のたびに、`docker exec` が見るのと同じコンテナの環境（`[env]`・`[container.env]`・プラグインの `[install.env]`・ロケール・元のイメージの `ENV`）を `/run/cocoon/` に書き残します。読めるのはコンテナのユーザーだけです。ユーザーのログインシェル（bash か zsh）は、`~/.profile` や rc ファイルを読む前に、そこから値を入れます。PAM や `/etc/profile` が入れた値（Ubuntu の `LANG`）も上書きするので、`su - <user>` と `sudo -i -u <user>` でも `docker exec -u <user>` と同じ値が見え、自分の設定は後から勝ちます。シェル自身の名前（`UID`・`PPID`）は、シェルの値のままです。root のログインシェルには入れません。ユーザーとして起動したコンテナ（Compose の `user:`、`docker run --user`）は、エントリポイントの root の段を飛ばすので、何も書き残しません。生成する Compose のファイルは `/run/cocoon` に tmpfs を付けます。付けずに起動したイメージ（`docker run`）では、書き残した値（`[env]` の秘密も）がコンテナの書き込み層に残ります。
 
 ### `[container.hosts]`
 
@@ -787,7 +787,7 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 値はホームより下のディレクトリ（`/home/${USERNAME}/…`、または実のユーザー名で書いた同じパス）でなければならない。ホームそのもの（`/home/${USERNAME}`）、その上（`/home`）、ホームの外（`/var/lib/docker`・`/opt/data`・`/tmp`）の値は `cocoon gen` と `cocoon lock` が拒む。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの中身がボリュームの所に届かない。ホームの中では、シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身。ホームの外では、パッケージ、apt の記録、cocoon の設定。ホームの外の場所を残したいなら、[`[[mounts]]`](#mounts) の bind mount で書く。
 
-値は、cocoon とプラグインが持つ場所とも重ならないようにする。cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効なプラグインのボリューム（starship なら `~/.config/foo`）の中の値は、`cocoon gen` と `cocoon lock` が拒む。そこはもうボリュームで作り直しても残るので書かなくてよく、外のボリュームへのイメージからの写しもそこを飛ばすため。そのボリュームの中の bind mount（ワークスペース・`[[mounts]]` の target）の上の値は通る。値をいちばん近くで囲むマウントで決める。ほかの `[volumes]` の値の中の値も通る。それぞれが別のボリュームになる。別に分けたいなら `/home/${USERNAME}/.my-tool` のように外に書く。`cocoon gen` と `cocoon lock` は、`~/.local`・`~/.cocoon`・`~/.image-sync` そのものと `~/.image-sync` の中、ワークスペースそのもの、イメージの中のファイルとその中も拒む。イメージの中のファイルは、選んだシェルの rc ファイル（`~/.bashrc`・`~/.zshrc`・`~/.cocoonrc.fish` のどれか）と、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`）。ボリュームはディレクトリで、ファイルの場所にもその中にも置けず、イメージの build が止まるため。[`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` と、項のディレクトリが置くファイルの、場所とその中の値も拒む。イメージにあるほかのファイル（`[dockerfile]` の段やプラグインが書くファイルなど）の場所なら、イメージの build が止まる。プラグインのボリュームと同じ値（starship なら `~/.config`）は、警告を出してそのボリュームにまとめる。
+値は、cocoon とプラグインが持つ場所とも重ならないようにする。cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効なプラグインのボリューム（starship なら `~/.config/foo`）の中の値は、`cocoon gen` と `cocoon lock` が拒む。そこはもうボリュームで作り直しても残るので書かなくてよく、外のボリュームへのイメージからの写しもそこを飛ばすため。そのボリュームの中の bind mount（ワークスペース・`[[mounts]]` の target）の上の値は通る。値をいちばん近くで囲むマウントで決める。ほかの `[volumes]` の値の中の値も通る。それぞれが別のボリュームになる。別に分けたいなら `/home/${USERNAME}/.my-tool` のように外に書く。`cocoon gen` と `cocoon lock` は、`~/.local`・`~/.cocoon`・`~/.image-sync` そのものと `~/.image-sync` の中、ワークスペースそのもの、イメージの中のファイルとその中も拒む。イメージの中のファイルは、選んだシェルの rc ファイル（`~/.bashrc` か `~/.zshrc`）と、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`）。ボリュームはディレクトリで、ファイルの場所にもその中にも置けず、イメージの build が止まるため。[`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` と、項のディレクトリが置くファイルの、場所とその中の値も拒む。イメージにあるほかのファイル（`[dockerfile]` の段やプラグインが書くファイルなど）の場所なら、イメージの build が止まる。プラグインのボリュームと同じ値（starship なら `~/.config`）は、警告を出してそのボリュームにまとめる。
 
 ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
 
@@ -913,7 +913,7 @@ files = [".gitconfig", ".claude.json"]
 
 項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値が項の下にあると（`.foo` の下の `.foo/bar`）、`cocoon gen` と `cocoon lock` が止まります。作業ディレクトリが項の下にあるときも止まるので、その項を消すか `[workspace].dir` を変えてください。ディレクトリを共有するなら `[[mounts]]` を使ってください。項は `[[mounts]]` の `target` の場所の決まりにも従います。`~/.image-sync` の中と、コンテナの中のファイルの中（`.bashrc/x`・`.profile/x`）の項は、`cocoon gen` と `cocoon lock` が止めます。
 
-項は `~/.cocoon` の中には置けません（`.cocoon/certs`、`.cocoon/plugins/foo`、`.cocoon/.shellrc`）。ホストの `~/.cocoon` には cocoon が自分のファイル（`~/.cocoon/plugins` の自作プラグイン、[`[certificates]`](#certificates) の `~/.cocoon/certs` の証明書）を置いていて、`cocoon gen` がその中にファイルを作ってしまうためです。`[certificates]` の有無によらず `cocoon gen` と `cocoon lock` が止まります。`~/.cocoon` かその中を大文字・小文字だけ変えて書いた項（`.Cocoon/certs`、`.COCOON`）も、ホストの種類によらず止まります。大文字と小文字を区別しないファイルシステム（macOS の既定）では同じ場所になるためです。パスが大文字・小文字だけ違う 2 つの項（`.foo` と `.FOO`、`.FOO/bar` と `.foo/BAR`）や、大文字・小文字を変えると一方がもう一方の下になる項（`.foo` と `.FOO/bar`）も、同じ理由でホストの種類によらず止まります。1 つのファイルになるか、一方がもう一方の中になるためです。これらのほかは大文字・小文字を区別して比べるので、`.Local/x` は構いません。個人用の rc の `~/.cocoon/.shellrc` など、コンテナの `~/.cocoon` にホストのファイルを置くなら、[`[[mounts]]`](#mounts)（`source = "~/.cocoon/.shellrc"`、`target = "/home/${USERNAME}/.cocoon/.shellrc"`）を使い、ホストのファイルは自分で作ってください。`cocoon gen` は `[[mounts]]` の `source` を作りません。`~/.local` の中の項（`.local/share/fish/fish_history`）は構いません。
+項は `~/.cocoon` の中には置けません（`.cocoon/certs`、`.cocoon/plugins/foo`、`.cocoon/.shellrc`）。ホストの `~/.cocoon` には cocoon が自分のファイル（`~/.cocoon/plugins` の自作プラグイン、[`[certificates]`](#certificates) の `~/.cocoon/certs` の証明書）を置いていて、`cocoon gen` がその中にファイルを作ってしまうためです。`[certificates]` の有無によらず `cocoon gen` と `cocoon lock` が止まります。`~/.cocoon` かその中を大文字・小文字だけ変えて書いた項（`.Cocoon/certs`、`.COCOON`）も、ホストの種類によらず止まります。大文字と小文字を区別しないファイルシステム（macOS の既定）では同じ場所になるためです。パスが大文字・小文字だけ違う 2 つの項（`.foo` と `.FOO`、`.FOO/bar` と `.foo/BAR`）や、大文字・小文字を変えると一方がもう一方の下になる項（`.foo` と `.FOO/bar`）も、同じ理由でホストの種類によらず止まります。1 つのファイルになるか、一方がもう一方の中になるためです。これらのほかは大文字・小文字を区別して比べるので、`.Local/x` は構いません。個人用の rc の `~/.cocoon/.shellrc` など、コンテナの `~/.cocoon` にホストのファイルを置くなら、[`[[mounts]]`](#mounts)（`source = "~/.cocoon/.shellrc"`、`target = "/home/${USERNAME}/.cocoon/.shellrc"`）を使い、ホストのファイルは自分で作ってください。`cocoon gen` は `[[mounts]]` の `source` を作りません。`~/.local` の中の項（`.local/share/foo/history`）は構いません。
 
 **ホスト側ファイルの準備**。生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次のものが、前もって空のファイルを作ります (mode `0600`):
 

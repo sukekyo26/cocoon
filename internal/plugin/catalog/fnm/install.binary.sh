@@ -6,8 +6,7 @@
 #   CHECKSUM_AMD64   : sha256 of fnm-linux.zip; empty to skip verification
 #   CHECKSUM_ARM64   : sha256 of fnm-arm64.zip; empty to skip verification
 #   RC_FILE          : absolute path to the user's login-shell rc file
-#   RC_SYNTAX        : "posix" (bash/zsh) or "fish"
-#   LOGIN_SHELL      : "bash" / "zsh" / "fish" — picks `fnm env --shell <shell>`
+#   LOGIN_SHELL      : "bash" / "zsh" — picks `fnm env --shell <shell>`
 set -euo pipefail
 
 # Yellow WARNING when stderr is a TTY (and NO_COLOR is unset) or
@@ -65,12 +64,7 @@ rm /tmp/fnm.zip
 # fnm env makes one symlink per shell in $XDG_RUNTIME_DIR, else in
 # ~/.local/state, a volume where they would pile up across rebuilds.
 shell="${LOGIN_SHELL:-bash}"
-if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
-  # shellcheck disable=SC2016
-  cocoon_rc_add 'env XDG_RUNTIME_DIR=/tmp $HOME/.local/bin/fnm env --use-on-cd --shell fish | source'
-else
-  cocoon_rc_add "eval \"\$(XDG_RUNTIME_DIR=/tmp \$HOME/.local/bin/fnm env --use-on-cd --shell ${shell})\""
-  cocoon_rc_add '# bash and zsh remember where they found node: forget it, or the first fnm install and use in a shell go unseen.'
-  # shellcheck disable=SC2016
-  cocoon_rc_add 'fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }'
-fi
+cocoon_rc_add "eval \"\$(XDG_RUNTIME_DIR=/tmp \$HOME/.local/bin/fnm env --use-on-cd --shell ${shell})\""
+cocoon_rc_add '# bash and zsh remember where they found node: forget it, or the first fnm install and use in a shell go unseen.'
+# shellcheck disable=SC2016
+cocoon_rc_add 'fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }'

@@ -4,8 +4,7 @@
 # Inputs (env):
 #   PIN       : bun version without leading "v" (e.g. "1.3.3"); empty = latest
 #   RC_FILE   : absolute path to the user's login-shell rc file
-#   RC_SYNTAX : "posix" (bash/zsh) or "fish"
-#   LOGIN_SHELL : the user's login shell name (bash / zsh / fish)
+#   LOGIN_SHELL : the user's login shell name (bash / zsh)
 set -euo pipefail
 
 # The upstream installer edits the rc file itself unless bun is already on
@@ -22,10 +21,5 @@ curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-erro
 PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL" bash /tmp/bun-install.sh "${args[@]}"
 rm /tmp/bun-install.sh
 
-if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
-  # shellcheck disable=SC2016
-  cocoon_rc_add 'set -gx BUN_INSTALL $HOME/.bun'
-else
-  # shellcheck disable=SC2016
-  cocoon_rc_add 'export BUN_INSTALL="$HOME/.bun"'
-fi
+# shellcheck disable=SC2016
+cocoon_rc_add 'export BUN_INSTALL="$HOME/.bun"'

@@ -74,12 +74,10 @@ type pluginSnippets struct {
 }
 
 // shellEnv carries per-shell context that the plugin install scripts can use
-// to write to the right rc file (RC_FILE) and emit the right syntax
-// (RC_SYNTAX), with LOGIN_SHELL provided for shell-specific init commands
-// (e.g. `starship init <shell>`).
+// to write to the right rc file (RC_FILE), with LOGIN_SHELL provided for
+// shell-specific init commands (e.g. `starship init <shell>`).
 type shellEnv struct {
 	rcFileAbs  string
-	rcSyntax   string
 	loginShell string
 }
 
@@ -568,12 +566,11 @@ func buildInstallEnvPairs(
 	method string,
 	sh shellEnv,
 ) []string {
-	// RC_FILE / RC_SYNTAX / LOGIN_SHELL are passed unconditionally so plugin
+	// RC_FILE / LOGIN_SHELL are passed unconditionally so plugin
 	// install scripts can append shell-aware lines to the right rc file
 	// without hardcoding ~/.bashrc. See docs/plugins.md for the contract.
 	pairs := []string{
 		fmt.Sprintf(`RC_FILE="%s"`, sh.rcFileAbs),
-		fmt.Sprintf(`RC_SYNTAX="%s"`, sh.rcSyntax),
 		fmt.Sprintf(`LOGIN_SHELL="%s"`, sh.loginShell),
 		// A root RUN's GNU tar keeps the archive's owner by default, leaving
 		// the tarball's uid (often the container user's) on what it unpacks.
@@ -807,14 +804,9 @@ func expandUserDirs(userDirs []string) []string {
 // dirs must already be expanded (no ${USERNAME}): rc files run after the
 // build, where that ARG no longer exists. zsh does not word-split, so the
 // POSIX script walks PATH with parameter expansion instead of IFS.
-func pluginPathScript(dirs []string, rcSyntax string) (rcLine, file, script string) {
+func pluginPathScript(dirs []string) (rcLine, file, script string) {
 	if len(dirs) == 0 {
 		return "", "", ""
-	}
-	if rcSyntax == "fish" {
-		file = "/etc/cocoon/plugin-path.fish"
-		return "test -r " + file + "; and source " + file, file,
-			"set -l cocoon_new " + strings.Join(dirs, " ") + "\n" + pluginPathFishBody
 	}
 	file = "/etc/cocoon/plugin-path.sh"
 	return "if [ -r " + file + " ]; then . " + file + "; fi", file,
@@ -836,10 +828,4 @@ done
 PATH=$cocoon_new
 export PATH
 unset cocoon_new cocoon_rest cocoon_dir
-`
-
-const pluginPathFishBody = `for cocoon_dir in $PATH
-    contains -- $cocoon_dir $cocoon_new; or set -a cocoon_new $cocoon_dir
-end
-set -gx PATH $cocoon_new
 `

@@ -162,8 +162,7 @@ directories itself, each one once:
   on Ubuntu).
 - **Interactive shells**: the rc file sources a file that puts the
   directories in front, so the plugins' tools win in the VS Code terminal.
-  fish reads its rc file for `fish -c` too, so there they are in front as
-  well. bash and sh login shells (`bash -lc`) and `su - <user>` (with any
+  bash and sh login shells (`bash -lc`) and `su - <user>` (with any
   login shell) also get them in front, because
   `/etc/profile.d/cocoon-path.sh` puts back the image's directories that
   Debian's `/etc/profile` or `su -` drops.
@@ -258,7 +257,7 @@ the plugin's `default_method`, so accepting the recommendation is just
 Enter.
 
 The chosen script receives every standard env var (`$PIN`,
-`$CHECKSUM_AMD64`, `$CHECKSUM_ARM64`, `$RC_FILE`, `$RC_SYNTAX`,
+`$CHECKSUM_AMD64`, `$CHECKSUM_ARM64`, `$RC_FILE`,
 `$LOGIN_SHELL`) plus one additional value:
 
 | Var | Meaning |
@@ -314,16 +313,15 @@ bash's environment for that step is composed from two sources:
 
 | Variable | Source | What it is |
 |---|---|---|
-| `RC_FILE`        | per-RUN env, always | Absolute path to the login-shell rc file in the home of the user the script runs as. In a script that runs as the container user: `/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `/home/<user>/.cocoonrc.fish`. In `install.<name>.sh` with `requires_root = true` it is root's (`/root/.bashrc`, …), which the user's shell does not read: write the user's shell setup from `install_user.sh`. The user's file sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
-| `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
-| `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
+| `RC_FILE`        | per-RUN env, always | Absolute path to the login-shell rc file in the home of the user the script runs as. In a script that runs as the container user: `/home/<user>/.bashrc` or `/home/<user>/.zshrc`. In `install.<name>.sh` with `requires_root = true` it is root's (`/root/.bashrc`, …), which the user's shell does not read: write the user's shell setup from `install_user.sh`. The user's file sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
+| `LOGIN_SHELL`    | per-RUN env, always | `bash` or `zsh`. |
 | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
 | `CURL_HOME`      | per-RUN env, always | The directory of a `.curlrc` with which `curl` gives up on a download that stops: after 30 seconds without a connection, or 60 seconds without a byte. The script needs no flags for this, and the `curl` inside an installer it runs has the limits too. Each `--retry` waits as long again. To wait longer for one download, put `--speed-time <seconds>` on that `curl`; the command line wins. Empty when the home of the user the script runs as has a `.curlrc` or `.config/curlrc` (from `[container.skel]`, say): `curl` then reads that file and has no limits from cocoon. `sudo curl` does not get it either (sudo resets the environment); put the limits on that command line. |
 | `USERNAME`       | Dockerfile `ARG`, always | The unprivileged container user name (declared via `ARG USERNAME` near the top of the generated Dockerfile and promoted to env by BuildKit). |
 | `PIN`            | per-RUN env, only when `[version].version_capable = true` | Version string from the `<id>=<version>` element in the config file's `[plugins].enable` array (e.g. `"go=1.23.4"` → `PIN="1.23.4"`). Empty for an id without a version and no lock entry yet, meaning "use upstream latest". |
 | `CHECKSUM_AMD64` | per-RUN env, only when `version_capable = true` and `verify = "checksum"` | `sha256` of the amd64 artifact from `cocoon.lock`, or empty until you run `cocoon lock` (the script then verifies against the upstream-published checksum, warning only if the upstream ships none). Not passed to `verify = "pgp"` plugins. |
 | `CHECKSUM_ARM64` | same as above | `sha256` of the arm64 artifact. |
-| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `TAR_OPTIONS`, `CURL_HOME`, `PATH`, `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
+| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `LOGIN_SHELL`, `TAR_OPTIONS`, `CURL_HOME`, `PATH`, `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
 
 Nothing on the developer's host machine evaluates the script — bash
 runs the body inside the build environment, with the env composed as
@@ -334,11 +332,7 @@ above.
 Add a line to `$RC_FILE` with `cocoon_rc_add`, not with `>>`:
 
 ```bash
-if [ "$RC_SYNTAX" = "fish" ]; then
-  cocoon_rc_add "mytool init fish | source"
-else
-  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
-fi
+cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
 ```
 
 `cocoon_rc_add LINE` appends `LINE` to `$RC_FILE` unless a line of the file

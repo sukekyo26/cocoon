@@ -15,7 +15,7 @@
 #
 #   docker run --rm -i -u root --entrypoint bash <image> -s root-mode < e2e/check-login-path.sh
 #
-# Args:  <shell>   bash | zsh | fish (the image's login shell), or root-mode
+# Args:  <shell>   bash | zsh (the image's login shell), or root-mode
 #        <user>    (optional) check `su - <user> -c` only
 # Exit:  0 ok, 1 a dir dropped or (root-mode) a dir not root's (printed),
 #        2 could not check
@@ -23,7 +23,7 @@
 # The PATH this script starts with is the image's ENV PATH. Debian's
 # /etc/profile resets PATH in bash -l and sh -l, and su - starts every shell
 # with the PATH of /etc/login.defs; /etc/profile.d/cocoon-path.sh (sourced
-# from /etc/zsh/zprofile and /etc/fish/conf.d for zsh and fish) puts the
+# from /etc/zsh/zprofile for zsh) puts the
 # image's dirs back. Both the login shell and sh -l are checked.
 set -uo pipefail
 
@@ -89,24 +89,19 @@ fi
 # shellcheck disable=SC2016 # expanded by the checked shell, not here
 if [ -n "$su_user" ]; then
   case "$shell" in
-    fish) print='string join : $PATH' ;;
-    bash | zsh) print='printf %s "$PATH"' ;;
+    bash | zsh) ;;
     *)
       echo "check-login-path: unknown shell '$shell'" >&2
       exit 2
       ;;
   esac
-  seen=$(su - "$su_user" -c "$print" </dev/null) || exit 2
+  seen=$(su - "$su_user" -c 'printf %s "$PATH"' </dev/null) || exit 2
   check "su - $su_user -c" "$seen"
   exit "$fail"
 fi
 
 # shellcheck disable=SC2016 # expanded by the checked shell, not here
 case "$shell" in
-  fish)
-    seen=$(fish -l -c 'string join : $PATH' </dev/null) || exit 2
-    check "fish -l -c" "$seen"
-    ;;
   bash | zsh)
     seen=$("$shell" -lc 'printf %s "$PATH"' </dev/null) || exit 2
     check "$shell -lc" "$seen"

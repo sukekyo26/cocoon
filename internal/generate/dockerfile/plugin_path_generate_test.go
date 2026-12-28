@@ -18,7 +18,7 @@ import (
 //
 //nolint:paralleltest // generateFixture loads the shared snapshot fixture
 func TestGenerate_PluginToggleKeepsEarlierLayers(t *testing.T) {
-	for _, shell := range []string{"bash", "fish"} {
+	for _, shell := range []string{"bash", "zsh"} {
 		t.Run(shell, func(t *testing.T) {
 			gen := func(drop string) string {
 				return generateFixture(t, func(ws *config.Workspace) {

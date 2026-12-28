@@ -45,7 +45,7 @@ Flags:
       --plugins string                comma-separated plugin IDs to enable (skips the plugin multi-select prompt)
       --ports string                  comma-separated docker-compose short-form port mappings — [HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted (e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt
       --service-name string           compose service name (required with --yes)
-      --shell string                  container login shell: bash, zsh, fish (default: bash)
+      --shell string                  container login shell: bash, zsh (default: bash)
       --sudo string                   in-container sudo policy — one of: nopasswd, password, none. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (read at each container start); none: no_new_privileges = true (disables sudo)
       --username string               in-container user (required with --yes)
       --yes[=true|false]              skip optional prompts; --service-name and --username then required
