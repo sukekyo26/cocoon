@@ -10,9 +10,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 - Change the built-in plugins, except those that install with apt, and the `cocoon plugin scaffold`
   templates to find the CPU architecture with `uname -m` instead of `dpkg --print-architecture`.
-  They install the same files as before. A plugin of your own that uses `dpkg` keeps working on
-  Debian and Ubuntu. After upgrading, run `cocoon gen`; the next build installs every plugin again
-  once.
+  They choose the same file for each CPU as before. A plugin of your own that uses `dpkg` keeps
+  working on Debian and Ubuntu. After upgrading, run `cocoon gen`; the next build installs every
+  plugin again once.
 
 ### Fixed
 

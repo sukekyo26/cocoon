@@ -9,9 +9,9 @@ cocoon の主要な変更を記録します。フォーマットは
 ### 変更
 
 - 組み込みのプラグイン（apt で入れる物を除く）と `cocoon plugin scaffold` のひな型を、CPU の種類を
-  `dpkg --print-architecture` でなく `uname -m` で調べるように変更した。入る物は今までと同じ。
-  `dpkg` を使う自作のプラグインは、Debian と Ubuntu ではそのまま動く。上げた後は `cocoon gen` を
-  実行する。次のビルドで 1 回だけ、全部のプラグインが入れ直される。
+  `dpkg --print-architecture` でなく `uname -m` で調べるように変更した。CPU ごとに選ぶファイルは
+  今までと同じ。`dpkg` を使う自作のプラグインは、Debian と Ubuntu ではそのまま動く。上げた後は
+  `cocoon gen` を実行する。次のビルドで 1 回だけ、全部のプラグインが入れ直される。
 
 ### 修正
 
