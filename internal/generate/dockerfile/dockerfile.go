@@ -272,10 +272,8 @@ RUN mkdir -p "$HOME/.cocoon" && \
     printf '# cocoon: persisted shell rc (bash/zsh). Edit freely; survives container rebuild.\n' \
         > "$HOME/.cocoon/.shellrc"
 
-{{ with .ShellCompletionInit -}}
-{{ . }}
+{{ .ShellCompletionInit }}
 
-{{ end -}}
 {{ with .CustomCertificates -}}
 {{ . }}
 
