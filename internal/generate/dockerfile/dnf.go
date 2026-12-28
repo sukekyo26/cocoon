@@ -40,6 +40,12 @@ const dnfCacheMounts = "--mount=type=cache,target=/var/cache/dnf,sharing=locked"
 // image's curl-minimal, and gnupg2 its gnupg2-minimal.
 const dnfInstall = "dnf install -y --setopt=install_weak_deps=False --allowerasing"
 
+// dnfShadowFix lets root read /etc/shadow, mode 0000 in the image, without a
+// capability. On a host whose AppArmor has a profile for unix_chkpwd, a build in
+// an unconfined builder runs the image's one without that capability, and every
+// sudo and su in a plugin's install script would fail.
+const dnfShadowFix = "chmod u+r /etc/shadow"
+
 type dnfTemplateData struct {
 	Install        string
 	CacheMounts    string
@@ -165,6 +171,7 @@ func dnfSetup(
 	return osSetup{
 		packages:             strings.TrimRight(packages, "\n"),
 		sudoGroup:            "wheel",
+		shadowFix:            dnfShadowFix,
 		certEnv:              certEnv,
 		loginPathComment:     dnfLoginPathComment,
 		loginEnvRedirect:     ">>/etc/profile.d/sh.local",

@@ -136,7 +136,8 @@ RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     fi && \
     usermod -aG wheel ${USERNAME} && \
     echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} && \
-    chmod 0440 /etc/sudoers.d/${USERNAME}
+    chmod 0440 /etc/sudoers.d/${USERNAME} && \
+    chmod u+r /etc/shadow
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}

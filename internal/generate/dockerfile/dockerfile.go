@@ -54,6 +54,9 @@ type osSetup struct {
 	packages string
 	// sudoGroup is the group whose members may use sudo.
 	sudoGroup string
+	// shadowFix is a command that ends the RUN that creates the user; "" when
+	// the image's /etc/shadow needs none.
+	shadowFix string
 	// certEnv points tools at the CA bundle; "" without [certificates].
 	certEnv string
 	// loginPathComment says why the login shells need the image's PATH put back.
@@ -98,6 +101,7 @@ type templateData struct {
 	ImageVersion           string
 	PackageSetup           string
 	SudoGroup              string
+	ShadowFix              string
 	LocaleLang             string
 	LocaleLanguage         string
 	RepoDir                string
@@ -213,7 +217,8 @@ RUN {{ .FragmentChecks.PreRoot }}{{ template "clearAccounts" "late" }} && \
     fi && \
     usermod -aG {{ .SudoGroup }} ${USERNAME} && \
     echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} && \
-    chmod 0440 /etc/sudoers.d/${USERNAME}
+    chmod 0440 /etc/sudoers.d/${USERNAME}{{ with .ShadowFix }} && \
+    {{ . }}{{ end }}
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
@@ -417,6 +422,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 		ImageVersion:           ctx.WS.Container.ImageVersion,
 		PackageSetup:           setup.packages,
 		SudoGroup:              setup.sudoGroup,
+		ShadowFix:              setup.shadowFix,
 		LocaleLang:             lang,
 		LocaleLanguage:         language,
 		RepoDir:                pickRepoDir(opts.RepoDir, cmp.Or(opts.WorkspaceRoot, ctx.ProjectDir)),

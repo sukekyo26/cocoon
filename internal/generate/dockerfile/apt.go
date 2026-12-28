@@ -135,6 +135,7 @@ func aptSetup(
 	return osSetup{
 		packages:             strings.TrimRight(packages, "\n"),
 		sudoGroup:            "sudo",
+		shadowFix:            "",
 		certEnv:              certEnv,
 		loginPathComment:     aptLoginPathComment,
 		loginEnvRedirect:     ">/etc/profile.d/cocoon-env.sh",
