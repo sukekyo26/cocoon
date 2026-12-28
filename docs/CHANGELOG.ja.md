@@ -6,6 +6,8 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-29
+
 ### 追加
 
 - ベースイメージに Amazon Linux 2023 を追加した。`image = "amazonlinux"`、`image_version = "2023"`
@@ -2313,7 +2315,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.5...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/sukekyo26/cocoon/compare/v0.21.5...v0.22.0
 [0.21.5]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...v0.21.5
 [0.21.4]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...v0.21.4
 [0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3

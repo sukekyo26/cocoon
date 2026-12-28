@@ -6,6 +6,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-29
+
 ### Added
 
 - Add Amazon Linux 2023 as a base image: `image = "amazonlinux"`, `image_version = "2023"` (or a dated
@@ -2495,7 +2497,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.5...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/sukekyo26/cocoon/compare/v0.21.5...v0.22.0
 [0.21.5]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...v0.21.5
 [0.21.4]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...v0.21.4
 [0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
