@@ -23,3 +23,9 @@ priority=10
 EOF
 
 dnf install -y --setopt=install_weak_deps=False --allowerasing docker-ce-cli docker-compose-plugin
+
+# The rpm puts the zsh completion where only Debian's zsh looks.
+if [ -e /usr/share/zsh/vendor-completions/_docker ]; then
+  mkdir -p /usr/share/zsh/site-functions
+  ln -sf ../vendor-completions/_docker /usr/share/zsh/site-functions/_docker
+fi
