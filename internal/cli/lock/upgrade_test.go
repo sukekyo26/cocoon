@@ -182,7 +182,7 @@ func TestLock_UpgradeIDsRefused(t *testing.T) {
 		{
 			"no --upgrade",
 			[]string{"alpha", "beta"},
-			"only with --upgrade: `cocoon lock --upgrade alpha beta`", "付けたときだけです: `cocoon lock --upgrade alpha beta`",
+			"only with --upgrade: `cocoon lock --upgrade <id>...`", "付けたときだけです: `cocoon lock --upgrade <id>...`",
 		},
 		{"--upgrade=false", []string{"--upgrade=false", "alpha"}, "only with --upgrade", "付けたときだけです"},
 		{"--check", []string{"--check", "alpha"}, "--check takes no plugin ids", "--check は id を取りません"},
@@ -255,6 +255,52 @@ func TestLock_UpgradeIDsLocksTheMissing(t *testing.T) {
 			require.Equal(t, tc.want, got)
 		})
 	}
+}
+
+// TestLock_UpgradeIDsNewPin pins that a named plugin whose pin this run locks is
+// not said to be left as it is, whatever the lock had for it before.
+//
+//nolint:paralleltest // mutates defaultFetcher global + cwd/HOME.
+func TestLock_UpgradeIDsNewPin(t *testing.T) {
+	const moved = "Locked pinned 2.0.0 (was 1.0.0)\n"
+	for _, tc := range []struct{ name, before, want string }{
+		{"another pin", "=1.0.0", moved},
+		{"no pin", "latest", moved},
+		{"not locked", "", "Locked pinned 2.0.0\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lockPath, _, _ := seedUpgrade(t)
+			l, err := lockfile.Load(lockPath)
+			require.NoError(t, err)
+			require.Equal(t, "pinned", l.Plugins[2].ID)
+			l.Plugins[2].Requested = tc.before
+			if tc.before == "" {
+				l.Plugins = l.Plugins[:2]
+			}
+			require.NoError(t, lockfile.Save(lockPath, l))
+			toml := strings.Replace(readLock(t, "cocoon.toml"), "pinned=1.0.0", "pinned=2.0.0", 1)
+			require.NoError(t, os.WriteFile("cocoon.toml", []byte(toml), 0o600))
+
+			out, err := runLockCmd(t, "--upgrade", "pinned")
+			require.NoError(t, err)
+			require.Contains(t, out, tc.want)
+			require.NotContains(t, out, "not upgraded")
+
+			out, err = runLockCmd(t, "--upgrade", "pinned")
+			require.NoError(t, err)
+			require.Contains(t, out, `"pinned" was not upgraded`, "now it is left as it is")
+		})
+	}
+}
+
+// TestLock_UpgradeIDsNamesTheLockFile pins that the warning has the name set in
+// [lockfile].name.
+func TestLock_UpgradeIDsNamesTheLockFile(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	seedProjectExtra(t, `"plain"`, "\n[lockfile]\nname = \"custom.lock\"\n", upgradePlugins())
+	out, err := runLockCmd(t, "--upgrade", "plain")
+	require.NoError(t, err)
+	require.Contains(t, out, `"plain" was not upgraded: custom.lock does not record its version`)
 }
 
 // TestLock_UpgradeIDsMalformedLock pins that ids stop on a malformed lock, which

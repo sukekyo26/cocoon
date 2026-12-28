@@ -200,8 +200,8 @@ func TestLock_LockedLatestGone(t *testing.T) {
 	swapFetcher(t, upstreamFetcher(nil))
 	_, err = runLockCmd(t, "--download")
 	requireFailure(t, err, demoReleases+"tags/v1.2.3", map[i18n.Lang]string{
-		i18n.LangEN: "demo/amd64: the checksum of version 1.2.3, the one in the lock file, was not found upstream. Run `cocoon lock --upgrade demo`",
-		i18n.LangJA: "demo/amd64: lock ファイルにある版 1.2.3 の checksum が上流に見つかりません。`cocoon lock --upgrade demo` で",
+		i18n.LangEN: "demo/amd64: the checksum of version 1.2.3, the one in the lock file, was not found upstream. Run `cocoon lock --upgrade`",
+		i18n.LangJA: "demo/amd64: lock ファイルにある版 1.2.3 の checksum が上流に見つかりません。`cocoon lock --upgrade` で",
 	})
 	require.Equal(t, before, readFile(t, lockPath))
 }

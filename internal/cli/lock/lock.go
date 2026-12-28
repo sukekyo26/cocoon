@@ -224,7 +224,7 @@ func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
 		}
 	}
 	if failed.VersionMissing && !req.IsLatest {
-		return clihelpers.FailureWrap(cause, "err_lockcmd_locked_version_missing", subject, req.Version, s.ID)
+		return clihelpers.FailureWrap(cause, "err_lockcmd_locked_version_missing", subject, req.Version)
 	}
 	if refusal := githubRefusal(cause, subject); refusal != nil {
 		return refusal

@@ -64,8 +64,8 @@ func TestRunArgsErrorsInBothLanguages(t *testing.T) {
 	}{
 		{
 			[]string{"lock", "x"},
-			"`cocoon lock` takes plugin ids only with --upgrade: `cocoon lock --upgrade x`",
-			"`cocoon lock` がプラグインの id を取るのは --upgrade を付けたときだけです: `cocoon lock --upgrade x`",
+			"`cocoon lock` takes plugin ids only with --upgrade: `cocoon lock --upgrade <id>...`",
+			"`cocoon lock` がプラグインの id を取るのは --upgrade を付けたときだけです: `cocoon lock --upgrade <id>...`",
 		},
 		{
 			[]string{"lock", "--check", "x"},

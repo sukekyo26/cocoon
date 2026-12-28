@@ -113,7 +113,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	log.Success(cat.Msg("lock_wrote", lockPath, len(lock.Plugins)))
 	warnUnverified(log, cat, without)
 	warnUnconfirmed(log, cat, unasked)
-	warnNotUpgraded(log, cat, opts.ids, wctx.EnabledPlugins(), requested, skipped, filepath.Base(lockPath))
+	warnNotUpgraded(log, cat, wctx, existing, opts.ids, filepath.Base(lockPath))
 	return nil
 }
 

@@ -9,7 +9,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
 ### Added
 
 - Add plugin ids to `cocoon lock --upgrade`: `cocoon lock --upgrade go uv` upgrades only these two and
-  leaves the versions of the other locked plugins as they are. A plugin that is pinned, or that
+  handles the others as `cocoon lock` without `--upgrade` does. A plugin that is pinned, or that
   `cocoon.lock` does not record, is left as it is with a warning.
 
 ### Changed

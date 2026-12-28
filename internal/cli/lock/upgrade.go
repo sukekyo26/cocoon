@@ -11,6 +11,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/lockfile"
 	"github.com/sukekyo26/cocoon/internal/logx"
 )
 
@@ -23,7 +24,7 @@ func lockArgs(check, upgrade *bool) cobra.PositionalArgs {
 		case *check:
 			return clihelpers.UsageErr("err_lockcmd_check_ids")
 		case !*upgrade:
-			return clihelpers.UsageErr("err_lockcmd_ids_need_upgrade", strings.Join(args, " "))
+			return clihelpers.UsageErr("err_lockcmd_ids_need_upgrade")
 		}
 		return nil
 	}
@@ -57,22 +58,27 @@ func checkUpgradeIDs(ids, enabled []string) error {
 	}
 }
 
-// warnNotUpgraded names each plugin asked for by id that --upgrade cannot move,
-// in enable order. One in skipped is left out: its own message says it already.
+// warnNotUpgraded names each plugin of ids that --upgrade left as it is, in
+// enable order. One LockSpecs skips is left out, as its own message says it, and
+// so is a pin the existing lock did not have: this run has just locked it.
 func warnNotUpgraded(
-	log *logx.Logger, cat *i18n.Catalog, ids, enabled []string,
-	specs []generate.LockSpec, skipped []string, lockName string,
+	log *logx.Logger, cat *i18n.Catalog, wctx *generate.WorkspaceContext,
+	existing *lockfile.Lock, ids []string, lockName string,
 ) {
-	for _, id := range enabled {
+	specs, skipped := wctx.LockSpecs()
+	for _, id := range wctx.EnabledPlugins() {
 		if !slices.Contains(ids, id) || slices.Contains(skipped, id) {
 			continue
 		}
 		i := slices.IndexFunc(specs, func(s generate.LockSpec) bool { return s.ID == id })
-		switch {
-		case i < 0:
+		if i < 0 {
 			log.Warn(cat.Msg("lock_not_upgraded_unrecorded", id, lockName))
-		case specs[i].Requested != config.VersionSpecLatest:
-			log.Warn(cat.Msg("lock_not_upgraded_pinned", id, id+specs[i].Requested))
+			continue
+		}
+		requested := specs[i].Requested
+		locked, ok := existing.Find(id)
+		if requested != config.VersionSpecLatest && ok && locked.Requested == requested {
+			log.Warn(cat.Msg("lock_not_upgraded_pinned", id, id+requested))
 		}
 	}
 }

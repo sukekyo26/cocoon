@@ -9,7 +9,7 @@ cocoon の主要な変更を記録します。フォーマットは
 ### 追加
 
 - `cocoon lock --upgrade` に、プラグインの id を書けるようにする機能を追加した。
-  `cocoon lock --upgrade go uv` はこの 2 つだけを上げ、lock 済みのほかのプラグインの版は変えない。
+  `cocoon lock --upgrade go uv` はこの 2 つだけを上げ、ほかは `--upgrade` を付けない `cocoon lock` と同じに扱う。
   版を固定したプラグインと、`cocoon.lock` に記録しないプラグインは、警告してそのままにする。
 
 ### 変更
