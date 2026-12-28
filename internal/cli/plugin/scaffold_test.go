@@ -149,6 +149,32 @@ func TestScaffoldAutoDiscoversWorkspace(t *testing.T) {
 	}
 }
 
+// TestScaffoldDnf pins that --template dnf writes a loadable plugin whose only
+// method is dnf, with a skeleton that checks signatures.
+func TestScaffoldDnf(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	_, stderr, err := runCmd(t, "scaffold", "demo", "--plugins-dir", dir, "--non-interactive",
+		"--name", "Demo", "--description", "Demo", "--url", "https://example.com", "--template", "dnf")
+	if err != nil {
+		t.Fatalf("scaffold: err=%v stderr=%s", err, stderr)
+	}
+	toml, err := os.ReadFile(filepath.Join(dir, "demo", "plugin.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(toml), "[install.methods.dnf]") {
+		t.Errorf("plugin.toml has no dnf method:\n%s", toml)
+	}
+	script, err := os.ReadFile(filepath.Join(dir, "demo", "install.dnf.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(script), "gpgcheck=1") || !strings.Contains(string(script), "dnf install -y") {
+		t.Errorf("install.dnf.sh:\n%s", script)
+	}
+}
+
 // When --plugins-dir is omitted and no cocoon.toml is discoverable from
 // cwd, scaffold must surface an actionable error instead of silently writing
 // to ./plugins/<id>/. Regression guard for the v0.1.0 default that left

@@ -20,7 +20,7 @@ url = "https://rpm.releases.hashicorp.com/AmazonLinux/$releasever/$basearch/stab
 key_url = "https://rpm.releases.hashicorp.com/gpg"
 
 [plugins]
-enable = []
+enable = ["docker-cli", "node"]
 
 [certificates]
 enable = true

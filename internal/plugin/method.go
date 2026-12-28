@@ -3,6 +3,8 @@ package plugin
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/sukekyo26/cocoon/internal/config"
 )
@@ -42,6 +44,13 @@ func methodWorksOn(method string, family config.Family) bool {
 	default:
 		return true
 	}
+}
+
+// UsableMethods returns the install methods of p that work on the images of
+// family, sorted.
+func UsableMethods(p *Plugin, family config.Family) []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(p.Install.Methods)),
+		func(m string) bool { return !methodWorksOn(m, family) })
 }
 
 // ResolveMethod selects which install.<name>.sh to use for the plugin

@@ -6,6 +6,9 @@ url = "https://github.com/ziglang/zig"
 [apt]
 packages = ["jq", "xz-utils"]
 
+[dnf]
+packages = ["jq", "xz"]
+
 [install]
 requires_root = true
 default_method = "archive"

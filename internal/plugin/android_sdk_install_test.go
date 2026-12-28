@@ -240,7 +240,8 @@ chmod +x "$bin/sdkmanager"
 
 // TestAndroidSDKEmulatorStarts pins that a build in which the emulator landed,
 // asked for or not, installs its libraries and stops when it does not start,
-// and that the check leaves no files behind.
+// and that the check leaves no files behind. Where there is a dnf, dnf installs
+// them and the error names [dnf].
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestAndroidSDKEmulatorStarts(t *testing.T) {
@@ -248,29 +249,39 @@ func TestAndroidSDKEmulatorStarts(t *testing.T) {
 		failed = "ERROR: android-sdk: the installed emulator does not start (its output is above)."
 		apt    = "update\ninstall -y --no-install-recommends libdrm2 libexpat1 libnss3 libpng16-16" +
 			" libpulse0 libsm6 libxext6 libxi6 libxkbfile1\n"
+		dnf = "install -y --setopt=install_weak_deps=False --allowerasing expat libdrm libpng libSM" +
+			" libXext libXi libxkbfile nspr nss nss-util pulseaudio-libs\n"
 	)
 	cases := []struct {
 		name, extra, emulatorExit string
 		wantExit                  int
-		wantApt, wantRun          string
+		wantInstall, wantRun      string
+		dnf                       bool
 	}{
-		{"starts", "emulator", "0", 0, apt, "-version\n"},
-		{"system-image-only", "system-images;android-30;aosp_atd;x86", "0", 0, apt, "-version\n"},
-		{"missing-library", "emulator", "127", 1, apt, "-version\n"},
-		{"no-emulator", "", "127", 0, "", ""},
+		{"starts", "emulator", "0", 0, apt, "-version\n", false},
+		{"starts-dnf", "emulator", "0", 0, dnf, "-version\n", true},
+		{"missing-library-dnf", "emulator", "127", 1, dnf, "-version\n", true},
+		{"no-emulator-dnf", "", "127", 0, "", "", true},
+		{"system-image-only", "system-images;android-30;aosp_atd;x86", "0", 0, apt, "-version\n", false},
+		{"missing-library", "emulator", "127", 1, apt, "-version\n", false},
+		{"no-emulator", "", "127", 0, "", "", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			bin, dir, tmp := t.TempDir(), t.TempDir(), t.TempDir()
-			emulatorLog, aptLog := filepath.Join(dir, "emulator.log"), filepath.Join(dir, "apt.log")
+			emulatorLog, installLog := filepath.Join(dir, "emulator.log"), filepath.Join(dir, "install.log")
 			require.NoError(t, os.WriteFile(emulatorLog, nil, 0o600))
-			require.NoError(t, os.WriteFile(aptLog, nil, 0o600))
+			require.NoError(t, os.WriteFile(installLog, nil, 0o600))
+			manager, section := "apt-get", "[apt].packages"
+			if tc.dnf {
+				manager, section = "dnf", "[dnf].packages"
+			}
 			stubtest.Write(t, bin, map[string]string{
-				"uname":   fakeUname("amd64"),
-				"curl":    "#!/bin/sh\nfor out; do :; done\n: >\"$out\"\n",
-				"unzip":   androidSDKFakeUnzipOK,
-				"apt-get": "#!/bin/sh\necho \"$*\" >>\"$APT_LOG\"\n",
-				"chown":   "#!/bin/sh\nexit 0\n",
+				"uname": fakeUname("amd64"),
+				"curl":  "#!/bin/sh\nfor out; do :; done\n: >\"$out\"\n",
+				"unzip": androidSDKFakeUnzipOK,
+				manager: "#!/bin/sh\necho \"$*\" >>\"$INSTALL_LOG\"\n",
+				"chown": "#!/bin/sh\nexit 0\n",
 			})
 			script := androidSDKScriptIn(t, dir)
 			cmd := exec.CommandContext(t.Context(), "bash", script)
@@ -278,7 +289,7 @@ func TestAndroidSDKEmulatorStarts(t *testing.T) {
 				"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + dir, "TMPDIR=" + tmp, "USERNAME=dev",
 				"COCOON_INSTALL_METHOD=archive", "PIN=14742923", "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
 				"ANDROID_SDK_API_LEVEL=35", "ANDROID_SDK_BUILD_TOOLS=35.0.0", "ANDROID_SDK_EXTRA_PACKAGES=" + tc.extra,
-				"APT_LOG=" + aptLog, "EMULATOR_LOG=" + emulatorLog, "EMULATOR_EXIT=" + tc.emulatorExit,
+				"INSTALL_LOG=" + installLog, "EMULATOR_LOG=" + emulatorLog, "EMULATOR_EXIT=" + tc.emulatorExit,
 			}
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
@@ -288,10 +299,11 @@ func TestAndroidSDKEmulatorStarts(t *testing.T) {
 				require.NotContains(t, stderr.String(), "ERROR")
 			} else {
 				require.Contains(t, stderr.String(), failed)
+				require.Contains(t, stderr.String(), "add the package that has it to "+section)
 			}
-			installed, err := os.ReadFile(aptLog)
+			installed, err := os.ReadFile(installLog)
 			require.NoError(t, err)
-			require.Equal(t, tc.wantApt, string(installed))
+			require.Equal(t, tc.wantInstall, string(installed))
 			ran, err := os.ReadFile(emulatorLog)
 			require.NoError(t, err)
 			require.Equal(t, tc.wantRun, string(ran))

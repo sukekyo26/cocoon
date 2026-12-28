@@ -321,7 +321,7 @@ func collectAnswers(flags *initFlags, cat *i18n.Catalog, plugins map[string]*plu
 	if err != nil {
 		return ans, err
 	}
-	if err := assertNoImagePluginConflict(ans); err != nil {
+	if err := assertPluginsFitImage(ans, plugins); err != nil {
 		return ans, err
 	}
 	return ans, nil

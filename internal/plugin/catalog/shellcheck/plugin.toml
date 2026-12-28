@@ -6,6 +6,9 @@ url = "https://github.com/koalaman/shellcheck"
 [apt]
 packages = ["xz-utils"]
 
+[dnf]
+packages = ["xz"]
+
 [install]
 requires_root = true
 default_method = "binary"

@@ -7,6 +7,9 @@ url = "https://github.com/nodejs/node"
 # libatomic1: the official Node.js binaries need it from Node.js 25 on.
 packages = ["libatomic1", "xz-utils"]
 
+[dnf]
+packages = ["libatomic", "xz"]
+
 [install]
 requires_root = true
 path = ["/usr/local/node/bin", "/home/${USERNAME}/.npm-global/bin"]

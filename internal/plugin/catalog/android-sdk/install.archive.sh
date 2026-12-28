@@ -207,26 +207,33 @@ fi
 # The emulator is a native binary whose runtime deps the SDK does not carry.
 # Look for the installed directory, not for "emulator" in EXTRA_PACKAGES: a
 # system image depends on the emulator, so sdkmanager installs it unasked.
-# Installed here, not in [apt].packages, so the default build-only image stays
+# Installed here, not with the plugin's packages in plugin.toml, so the default build-only image stays
 # free of them. The list names libraries the JDK also brings on some images
-# (libexpat1, libnss3, libpng16-16), because it does not on others. Debian 13 and
+# (expat, nss, libpng), because it does not on others. Debian 13 and
 # Ubuntu 24.04 renamed libpng16-16; apt resolves the old name there.
 #
 # Every build gets the newest emulator, which may need more, so load it once.
 # -version needs no display or KVM; ANDROID_TMP keeps its crash database out of
 # the image.
 #
-# No apt-get clean / rm -rf /var/lib/apt/lists here: the generator runs every
-# plugin install RUN with /var/cache/apt and /var/lib/apt cache-mounted (see
-# installRunTmpl), so the lists never reach the image layer and wiping them
-# would only throw away the index this and the next build reuse.
+# Neither branch cleans the package manager's cache: the generator runs every
+# plugin install RUN with it cache-mounted (see installRunTmpl), so it never
+# reaches the image layer and wiping it would only throw away the index this
+# and the next build reuse.
 if [ -d "${ANDROID_SDK_ROOT}/emulator" ]; then
-  apt-get update
-  apt-get install -y --no-install-recommends \
-    libdrm2 libexpat1 libnss3 libpng16-16 libpulse0 libsm6 libxext6 libxi6 libxkbfile1
+  if command -v dnf >/dev/null; then
+    PACKAGE_SECTION="[dnf]"
+    dnf install -y --setopt=install_weak_deps=False --allowerasing \
+      expat libdrm libpng libSM libXext libXi libxkbfile nspr nss nss-util pulseaudio-libs
+  else
+    PACKAGE_SECTION="[apt]"
+    apt-get update
+    apt-get install -y --no-install-recommends \
+      libdrm2 libexpat1 libnss3 libpng16-16 libpulse0 libsm6 libxext6 libxi6 libxkbfile1
+  fi
   if ! ANDROID_TMP="$CLI_HOME" "${ANDROID_SDK_ROOT}/emulator/emulator" -version; then
     echo "ERROR: android-sdk: the installed emulator does not start (its output is above)." >&2
-    echo "       If a shared library is missing, add the package that has it to [apt].packages," >&2
+    echo "       If a shared library is missing, add the package that has it to ${PACKAGE_SECTION}.packages," >&2
     echo "       then run cocoon gen and build again." >&2
     exit 1
   fi

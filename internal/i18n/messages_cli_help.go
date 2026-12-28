@@ -311,8 +311,8 @@ override (the path is taken as-is, joined with <id>).
 The new directory contains a plugin.toml declaring a single
 [install.methods.<category>] entry and an install.<category>.sh skeleton
 matching the chosen template — installer (curl|bash), binary (single
-binary download), apt (apt repo / .deb), or archive (multi-file
-extract). With --with-install-user a second install_user.sh hook is
+binary download), apt (apt repo / .deb), dnf (rpm repo / .rpm), or
+archive (multi-file extract). With --with-install-user a second install_user.sh hook is
 emitted (kept plugin-scoped, not per-method).`,
 	"flag_plugin_scaffold_cmd_plugins_dir_usage":       "output directory (default: <workspace>/.cocoon/plugins, auto-discovered from the config file)",
 	"flag_plugin_scaffold_cmd_name_usage":              `display name (e.g. "GitHub CLI")`,
@@ -320,7 +320,7 @@ emitted (kept plugin-scoped, not per-method).`,
 	"flag_plugin_scaffold_cmd_url_usage":               "upstream URL (e.g. https://github.com/owner/repo)",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install script runs as root",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "generate $PIN / $CHECKSUM_* boilerplate",
-	"flag_plugin_scaffold_cmd_template_usage":          "install method category: installer | binary | apt | archive (catalog-canonical names — see docs/plugins.md)",
+	"flag_plugin_scaffold_cmd_template_usage":          "install method category: installer | binary | apt | dnf | archive (catalog-canonical names — see docs/plugins.md)",
 	"flag_plugin_scaffold_cmd_with_install_user_usage": "also generate install_user.sh",
 	"flag_plugin_scaffold_cmd_non_interactive_usage":   "skip interactive prompts; require all fields above",
 	"flag_plugin_scaffold_cmd_force_usage":             "overwrite <plugins-dir>/<id>/ if it already exists",
@@ -645,7 +645,7 @@ enable エントリと ` + "`<id> = \"<method>\"`" + ` 行（[plugins.methods] �
 新規ディレクトリには [install.methods.<category>] エントリを 1 つ宣言した
 plugin.toml と、選択テンプレートに合った install.<category>.sh スケルトンが
 含まれます。テンプレートは installer (curl|bash) / binary (単一バイナリ DL) /
-apt (apt repo / .deb) / archive (複数ファイル展開) のいずれかです。
+apt (apt repo / .deb) / dnf (rpm repo / .rpm) / archive (複数ファイル展開) のいずれかです。
 --with-install-user を付けるとさらに install_user.sh フック (プラグイン
 スコープ・メソッド非依存) も生成されます。`,
 	"flag_plugin_scaffold_cmd_plugins_dir_usage":       "出力先ディレクトリ（既定: 設定ファイルから自動探索した <workspace>/.cocoon/plugins）",
@@ -654,7 +654,7 @@ apt (apt repo / .deb) / archive (複数ファイル展開) のいずれかです
 	"flag_plugin_scaffold_cmd_url_usage":               "上流の URL（例: https://github.com/owner/repo）",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install スクリプトを root で実行",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "$PIN / $CHECKSUM_* の雛形を生成",
-	"flag_plugin_scaffold_cmd_template_usage":          "install メソッドカテゴリ: installer | binary | apt | archive（カタログ正規名 — docs/plugins.md 参照）",
+	"flag_plugin_scaffold_cmd_template_usage":          "install メソッドカテゴリ: installer | binary | apt | dnf | archive（カタログ正規名 — docs/plugins.md 参照）",
 	"flag_plugin_scaffold_cmd_with_install_user_usage": "install_user.sh も生成",
 	"flag_plugin_scaffold_cmd_non_interactive_usage":   "対話プロンプトをスキップ（上記フィールドの指定が必須）",
 	"flag_plugin_scaffold_cmd_force_usage":             "<plugins-dir>/<id>/ が既に存在しても上書き",

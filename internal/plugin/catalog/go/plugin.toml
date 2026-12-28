@@ -6,6 +6,9 @@ url = "https://github.com/golang/go"
 [apt]
 packages = ["build-essential"]
 
+[dnf]
+packages = ["gcc", "gcc-c++", "make"]
+
 [install]
 requires_root = true
 path = ["/usr/local/go/bin", "/home/${USERNAME}/go/bin"]

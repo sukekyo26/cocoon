@@ -20,6 +20,7 @@ const (
 	tmplInstaller templateKind = "installer"
 	tmplBinary    templateKind = "binary"
 	tmplApt       templateKind = "apt"
+	tmplDnf       templateKind = "dnf"
 	tmplArchive   templateKind = "archive"
 )
 
@@ -32,6 +33,7 @@ var methodDescriptions = map[templateKind]string{
 	tmplInstaller: "Upstream installer script run with bash",
 	tmplBinary:    "Single binary download",
 	tmplApt:       "Apt repository / .deb package",
+	tmplDnf:       "Rpm repository / .rpm package",
 	tmplArchive:   "Multi-file archive extracted to a directory tree",
 }
 
@@ -212,6 +214,39 @@ set -euo pipefail
 #   rm /tmp/{{ .ID }}.deb
 `, nil)
 
+var installDnfTmpl = tmplx.MustParse("install.dnf.sh", `#!/usr/bin/env bash
+# Install {{ .Name }} via dnf.
+# Method category: dnf — registers an upstream rpm repository (or fetches
+#                  a .rpm directly) and runs dnf install.
+set -euo pipefail
+
+# TODO: pick ONE of the patterns below and remove the other.
+#
+# Pattern A — third-party rpm repository. gpgcheck=1 refuses a package that is
+# not signed with gpgkey's key; priority=10 is that of Amazon Linux's own
+# repositories. An upstream with no rpm for Amazon Linux may have one for
+# Enterprise Linux: cocoon sets EL_RELEASE to the release that fits the image.
+#   cat >/etc/yum.repos.d/{{ .ID }}.repo <<'EOF'
+#   [{{ .ID }}]
+#   name={{ .Name }}
+#   baseurl=https://example.com/rpm/$basearch
+#   enabled=1
+#   gpgcheck=1
+#   gpgkey=https://example.com/key.asc
+#   skip_if_unavailable=0
+#   priority=10
+#   EOF
+#   dnf install -y --setopt=install_weak_deps=False --allowerasing {{ .ID }}
+#
+# Pattern B — direct .rpm. dnf does not check the signature of a local file:
+# verify the download with the checksum or the signature the upstream publishes.
+#   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+#     https://example.com/{{ .ID }}.rpm -o /tmp/{{ .ID }}.rpm
+#   echo "<sha256>  /tmp/{{ .ID }}.rpm" | sha256sum -c -
+#   dnf install -y --setopt=install_weak_deps=False --allowerasing /tmp/{{ .ID }}.rpm
+#   rm /tmp/{{ .ID }}.rpm
+`, nil)
+
 var installArchiveTmpl = tmplx.MustParse("install.archive.sh", `#!/usr/bin/env bash
 # Install {{ .Name }} from a multi-file archive.
 # Method category: archive — extracts a tar/zip with several files
@@ -304,6 +339,8 @@ func renderInstallSh(d scaffoldData) (string, error) {
 		body, err = tmplx.Render(installBinaryTmpl, d)
 	case tmplApt:
 		body, err = tmplx.Render(installAptTmpl, d)
+	case tmplDnf:
+		body, err = tmplx.Render(installDnfTmpl, d)
 	case tmplArchive:
 		body, err = tmplx.Render(installArchiveTmpl, d)
 	default:

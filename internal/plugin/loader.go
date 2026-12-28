@@ -88,7 +88,7 @@ func parsePluginTOML(label string, data []byte) (*Plugin, error) {
 // validateMethodScripts enforces two invariants on every plugin:
 //
 //  1. [install.methods] is non-empty — every plugin declares at least one
-//     install method by category name (binary / installer / apt / archive
+//     install method by category name (binary / installer / apt / dnf / archive
 //     per the docs/plugins.md convention; arbitrary names also accepted).
 //  2. each declared method has a matching install.<name>.sh file in scriptDir.
 //

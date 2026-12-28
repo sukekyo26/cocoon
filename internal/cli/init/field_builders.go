@@ -316,16 +316,15 @@ func portsInputValidator(cat *i18n.Catalog) func(string) error {
 }
 
 // pluginsMultiSelect sorts options by id so the order is stable across runs
-// (LoadDir returns a map). excludeID hides one plugin id (empty = none) and
-// is used to keep assertNoImagePluginConflict-tripping picks out of the
-// picker entirely.
+// (LoadDir returns a map). Plugins assertPluginsFitImage would reject on image
+// are left out.
 func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
-	excludeID string, target *[]string,
+	image config.Image, target *[]string,
 ) *fitMultiSelect {
 	ids := slices.Sorted(maps.Keys(plugins))
 	options := make([]huh.Option[string], 0, len(ids))
 	for _, id := range ids {
-		if id == excludeID {
+		if id == image.ProvidesPlugin || len(imageSupportErrors([]string{id}, nil, plugins, image)) > 0 {
 			continue
 		}
 		options = append(options, huh.NewOption(formatPluginLabel(id, plugins[id]), id))

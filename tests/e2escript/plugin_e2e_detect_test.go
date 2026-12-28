@@ -90,8 +90,9 @@ func runDetect(t *testing.T, root, event, dispatch, changed string) (int, string
 	}
 }
 
-// detectJobs reads the include= and any= lines of stdout and returns the jobs
-// as "<plugin>/<arch>" and any.
+// detectJobs reads the include= and any= lines of stdout and returns the debian
+// jobs as "<plugin>/<arch>" and any. It fails the test unless each plugin has one
+// amazonlinux job too, on amd64.
 func detectJobs(t *testing.T, stdout string) ([]string, string) {
 	t.Helper()
 	var include, anyJob string
@@ -104,13 +105,38 @@ func detectJobs(t *testing.T, stdout string) ([]string, string) {
 			anyJob = v
 		}
 	}
-	var entries []struct{ Plugin, Arch string }
+	var entries []struct {
+		Plugin, Arch, Image string
+		Version             string `json:"image-version"`
+		RunsOn              string `json:"runs-on"`
+	}
 	if err := json.Unmarshal([]byte(include), &entries); err != nil {
 		t.Fatalf("include= is not a JSON list: %v\nstdout:\n%s", err, stdout)
 	}
 	jobs := make([]string, 0, len(entries))
+	var plugins, onDnf []string
+	runners := map[string]string{"amd64": "ubuntu-latest", "arm64": "ubuntu-24.04-arm"}
 	for _, e := range entries {
-		jobs = append(jobs, e.Plugin+"/"+e.Arch)
+		if e.RunsOn != runners[e.Arch] {
+			t.Errorf("%s on %s runs on %q", e.Plugin, e.Arch, e.RunsOn)
+		}
+		switch e.Image + ":" + e.Version {
+		case "debian:12":
+			jobs = append(jobs, e.Plugin+"/"+e.Arch)
+			if e.Arch == "amd64" {
+				plugins = append(plugins, e.Plugin)
+			}
+		case "amazonlinux:2023":
+			onDnf = append(onDnf, e.Plugin)
+			if e.Arch != "amd64" {
+				t.Errorf("%s is built on amazonlinux %s", e.Plugin, e.Arch)
+			}
+		default:
+			t.Errorf("%s is built on %s:%s", e.Plugin, e.Image, e.Version)
+		}
+	}
+	if !slices.Equal(onDnf, plugins) {
+		t.Errorf("amazonlinux builds %q, debian %q", onDnf, plugins)
 	}
 	return jobs, anyJob
 }

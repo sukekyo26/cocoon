@@ -7,6 +7,9 @@ url = "https://github.com/Schniz/fnm"
 # libatomic1: the official Node.js binaries need it from Node.js 25 on.
 packages = ["libatomic1", "unzip"]
 
+[dnf]
+packages = ["libatomic", "unzip"]
+
 [install]
 requires_root = false
 # aliases/default is fnm's default version, for shells that read no rc file.

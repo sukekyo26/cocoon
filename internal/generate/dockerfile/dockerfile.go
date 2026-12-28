@@ -477,6 +477,7 @@ func renderPlugins(
 			rcFileAbs:  ctx.RCFileAbs(),
 			loginShell: ctx.LoginShell(),
 			family:     ctx.Image().Family,
+			elRelease:  ctx.Image().ELRelease,
 		})
 	if err != nil {
 		return none, err
