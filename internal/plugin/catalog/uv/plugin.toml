@@ -9,7 +9,7 @@ path = ["/home/${USERNAME}/.local/bin"]
 default_method = "installer"
 
 [install.methods.installer]
-description = "Upstream astral.sh/uv installer script piped to bash"
+description = "Upstream astral.sh/uv installer script run with bash"
 
 
 [version]

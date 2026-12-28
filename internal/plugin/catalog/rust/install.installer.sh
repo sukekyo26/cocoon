@@ -7,4 +7,6 @@
 set -euo pipefail
 
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-  https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --component clippy --component rustfmt
+  https://sh.rustup.rs -o /tmp/rust-install.sh
+sh /tmp/rust-install.sh -y --default-toolchain stable --component clippy --component rustfmt
+rm /tmp/rust-install.sh

@@ -25,7 +25,7 @@ vendor 名（例: `gh-cli`、`bun-sh`、`astral`）は **付けない** — 異�
 | カテゴリ | 選ぶ基準 |
 |:---|:---|
 | `binary`    | 単一 ELF binary を `/usr/local/bin` 等に配置するだけ。tar/zip から「1 個だけ取り出す」も該当 (kubectl, helm, terraform, shellcheck) |
-| `installer` | vendor の curl-to-bash インストーラ (例: `bun.sh/install`, `sh.rustup.rs`) を pipe する。失敗ドメインは vendor 固有 |
+| `installer` | vendor のインストーラのスクリプト (例: `bun.sh/install`, `sh.rustup.rs`) をダウンロードして走らせる。失敗ドメインは vendor 固有 |
 | `apt`       | apt repository 登録 or `.deb` 直 install (docker-cli, github-cli, google-chrome) |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share 等)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
@@ -79,7 +79,7 @@ cocoon plugin scaffold my-tool \
 - `[apt].packages` — 必要な OS パッケージ
 - `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
 - `[install].path` — `PATH` に足すディレクトリ。絶対パスと `${USERNAME}` だけ（`$GOPATH/bin` ではなく `/home/${USERNAME}/go/bin`）。並びは cocoon が決める
-- `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup。`curl` の止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で全部の `RUN` に渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は `.curlrc` を読まなくなるので使わない（contract test が落とす）
+- `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup。`curl` の止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で全部の `RUN` に渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は `.curlrc` を読まなくなるので使わない（contract test が落とす）。ダウンロードの中身は `-o <ファイル>` で取り、`curl … | bash`・`$(curl …)`・`>` の標準出力で受けない。途中で切れて取り直すと前半が 2 回届くため（contract test が落とす）。転送先だけを読む `-o /dev/null -w '%{url_effective}'` は使ってよい
 - 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install].path` に書く）
 
 ## `[version.source]` — `cocoon lock` 対応の宣言
@@ -243,7 +243,7 @@ source なし（`[version.source]` を持てない上流）の参考: `aws-cli`�
 |:---|:---|:---|
 | `binary`    | `internal/plugin/catalog/kubectl/`     | `dl.k8s.io` 直 download、ARCH 切替、`sha256sum -c -` 検証 |
 | `binary`    | `internal/plugin/catalog/starship/`    | tar から単一抽出 + `install_user.sh` で rc 編集 |
-| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install \| bash` + `[install].path` で PATH |
+| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install` をファイルに取って走らせる + `[install].path` で PATH |
 | `installer` | `internal/plugin/catalog/proto/`       | `moonrepo.dev/install/proto.sh` + `PROTO_HOME` |
 | `apt`       | `internal/plugin/catalog/docker-cli/`  | サードパーティ apt repo 追加（keyring + `sources.list.d`）からの install |
 | `apt`       | `internal/plugin/catalog/google-chrome/` | `.deb` を `apt-get install` |

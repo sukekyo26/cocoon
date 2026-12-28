@@ -2,7 +2,7 @@
 # Install rtk from the GitHub Releases binary tarball
 # (https://github.com/rtk-ai/rtk/releases). Picked when
 # raw.githubusercontent.com is unreachable (e.g. Zscaler) or policy
-# forbids the `curl | sh` pattern that install.installer.sh uses.
+# forbids running a downloaded script, as install.installer.sh does.
 #
 # Inputs (env):
 #   PIN                   : rtk version (without leading "v"); empty = latest

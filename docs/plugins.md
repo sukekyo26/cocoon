@@ -100,7 +100,7 @@ picked.
 | Category | Pick when … |
 |:---|:---|
 | `binary`    | The install is "drop a single binary on PATH". Includes the case where you `tar` a single file out of an archive. (kubectl, helm, terraform, shellcheck.) |
-| `installer` | The install pipes a vendor-provided shell installer through `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh.) |
+| `installer` | The install downloads a vendor-provided shell installer and runs it with `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh.) |
 | `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) |
 | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
 
@@ -318,7 +318,7 @@ bash's environment for that step is composed from two sources:
 | `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
 | `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
 | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
-| `CURL_HOME`      | per-RUN env, always | The directory of a `.curlrc` with which `curl` gives up on a download that stops: after 30 seconds without a connection, or 60 seconds without a byte. The script needs no flags for this, and the `curl` inside an installer it pipes to a shell has the limits too. Each `--retry` waits as long again. To wait longer for one download, put `--speed-time <seconds>` on that `curl`; the command line wins. Empty when the home of the user the script runs as has a `.curlrc` or `.config/curlrc` (from `[container.skel]`, say): `curl` then reads that file and has no limits from cocoon. `sudo curl` does not get it either (sudo resets the environment); put the limits on that command line. |
+| `CURL_HOME`      | per-RUN env, always | The directory of a `.curlrc` with which `curl` gives up on a download that stops: after 30 seconds without a connection, or 60 seconds without a byte. The script needs no flags for this, and the `curl` inside an installer it runs has the limits too. Each `--retry` waits as long again. To wait longer for one download, put `--speed-time <seconds>` on that `curl`; the command line wins. Empty when the home of the user the script runs as has a `.curlrc` or `.config/curlrc` (from `[container.skel]`, say): `curl` then reads that file and has no limits from cocoon. `sudo curl` does not get it either (sudo resets the environment); put the limits on that command line. |
 | `USERNAME`       | Dockerfile `ARG`, always | The unprivileged container user name (declared via `ARG USERNAME` near the top of the generated Dockerfile and promoted to env by BuildKit). |
 | `PIN`            | per-RUN env, only when `[version].version_capable = true` | Version string from the `<id>=<version>` element in the config file's `[plugins].enable` array (e.g. `"go=1.23.4"` → `PIN="1.23.4"`). Empty for an id without a version and no lock entry yet, meaning "use upstream latest". |
 | `CHECKSUM_AMD64` | per-RUN env, only when `version_capable = true` and `verify = "checksum"` | `sha256` of the amd64 artifact from `cocoon.lock`, or empty until you run `cocoon lock` (the script then verifies against the upstream-published checksum, warning only if the upstream ships none). Not passed to `verify = "pgp"` plugins. |
@@ -359,6 +359,26 @@ script with `set -e` (as the `cocoon plugin scaffold` scripts have).
 calls it (on a line other than a comment), in `.devcontainer/plugins/<id>/`
 and with `plugin_scripts = "inline"` alike, so a plugin in any layer can call
 it. A script run outside cocoon has no such function.
+
+### Downloading to a file
+
+Give each `curl` that downloads something an `-o <file>`, then have `bash`,
+`sed` or `jq` read the file:
+
+```bash
+curl -fsSL --retry 3 --retry-all-errors https://example.com/install.sh -o /tmp/mytool-install.sh
+bash /tmp/mytool-install.sh
+rm /tmp/mytool-install.sh
+```
+
+Do not take the download from stdout: not with `curl … | bash`, not with
+`X=$(curl …)`, not with `curl … > file`. With `--retry`, `curl` starts a
+download that was cut midway again from the beginning. It empties an `-o` file
+first, but cannot take back what it wrote to stdout, so the first part arrives
+twice.
+
+Asking only where a "latest" URL leads is fine, since the download itself goes
+to `-o /dev/null`: `X=$(curl -fsSLI -o /dev/null -w '%{url_effective}' …)`.
 
 ## Versioned plugins (`version_capable = true`)
 

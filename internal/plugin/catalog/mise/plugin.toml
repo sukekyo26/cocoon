@@ -15,7 +15,7 @@ volumes = ["/home/${USERNAME}/.mise"]
 default_method = "installer"
 
 [install.methods.installer]
-description = "Upstream mise.run installer script piped to sh"
+description = "Upstream mise.run installer script run with sh"
 
 [install.env]
 MISE_DATA_DIR = "/home/${USERNAME}/.mise"

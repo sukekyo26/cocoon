@@ -19,8 +19,14 @@ esac
 if [ -n "$PIN" ]; then
   VERSION="$PIN"
 else
-  VERSION=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://go.dev/VERSION?m=text | head -1 | sed 's/^go//')
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    https://go.dev/VERSION?m=text -o /tmp/go-version.txt
+  VERSION=$(sed -n '1s/^go//p' /tmp/go-version.txt)
+  rm /tmp/go-version.txt
+  if [ -z "$VERSION" ]; then
+    echo "go: https://go.dev/VERSION?m=text has no version; pin one in [plugins].enable (\"go=<version>\")" >&2
+    exit 1
+  fi
 fi
 
 # dl.google.com/go is the canonical CDN go.dev/dl redirects to; it also

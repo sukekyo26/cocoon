@@ -67,15 +67,16 @@ if [ -n "$PIN" ]; then
   BUILD_NUMBER="$PIN"
 else
   REPO_XML_URL="https://dl.google.com/android/repository/repository2-3.xml"
-  REPO_XML=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    "$REPO_XML_URL") || REPO_XML=""
+  # A failed download leaves an empty file, which stops with the error below.
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    "$REPO_XML_URL" -o /tmp/android-repository.xml || : >/tmp/android-repository.xml
   # sed puts each element on its own line so the XML's own line breaks do not
   # matter. awk reads to the end and prints in END: exiting early would SIGPIPE
   # sed, and pipefail would then throw away a number already found and stop
   # with the error below. Preview channels can carry the same path, so only
   # the channel-0 package counts, and only when it is neither a preview nor
   # obsolete. cocoon lock reads the list by the same rules (sdkVersions).
-  BUILD_NUMBER=$(printf '%s' "$REPO_XML" | sed 's/>/>\n/g' | awk '
+  BUILD_NUMBER=$(sed 's/>/>\n/g' /tmp/android-repository.xml | awk '
     /<remotePackage[^>]*path="cmdline-tools;latest"/ { inpkg = !/obsolete="true"/; stable = 0; preview = 0; zip = "" }
     inpkg && /<channelRef[^>]*ref="channel-0"/ { stable = 1 }
     inpkg && /<preview>/ { preview = 1 }
@@ -88,6 +89,7 @@ else
     }
     END { gsub(/[^0-9]/, "", found); print found }
   ') || BUILD_NUMBER=""
+  rm /tmp/android-repository.xml
   case "$BUILD_NUMBER" in
     '' | *[!0-9]*)
       echo "ERROR: failed to resolve latest commandline-tools BUILD_NUMBER from ${REPO_XML_URL}." >&2

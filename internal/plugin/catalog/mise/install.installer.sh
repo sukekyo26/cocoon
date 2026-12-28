@@ -9,12 +9,12 @@
 set -euo pipefail
 
 if [ -n "$PIN" ]; then
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://mise.run | MISE_VERSION="v${PIN}" sh
-else
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://mise.run | sh
+  export MISE_VERSION="v${PIN}"
 fi
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  https://mise.run -o /tmp/mise-install.sh
+sh /tmp/mise-install.sh
+rm /tmp/mise-install.sh
 
 shell="${LOGIN_SHELL:-bash}"
 if [ "$shell" = "fish" ]; then

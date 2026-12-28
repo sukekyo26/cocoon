@@ -30,8 +30,8 @@ stop_at_list() {
 
 CHECKSUM="${CHECKSUM_AMD64:-}"
 if [ -z "$PIN" ] || [ -z "$CHECKSUM" ]; then
-  LIST=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors "$LIST_URL") ||
-    stop_at_list "the download failed"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    "$LIST_URL" -o /tmp/android-studio-list.json || stop_at_list "the download failed"
 fi
 
 if [ -z "$PIN" ]; then
@@ -51,7 +51,7 @@ if [ -z "$PIN" ]; then
         | capture("/ide-zips/(?<version>[0-9.]+)/android-studio-(?<codename>[a-z0-9-]+)-linux\\.tar\\.gz$")
         | select(.version == $version) | .codename][0]
     | if . then "\($version)-\(.)" else error("no Linux tarball for \($version)") end
-  ' <<<"$LIST") || PIN=""
+  ' /tmp/android-studio-list.json) || PIN=""
   [ -n "$PIN" ] || stop_at_list "no newest stable release found, so its format may have changed"
 fi
 
@@ -72,7 +72,8 @@ URL="https://dl.google.com/android/studio/ide-zips/${VERSION}/${TARBALL}"
 # Stop before the ~1.5 GB download rather than install unverified.
 if [ -z "$CHECKSUM" ]; then
   CHECKSUM=$(jq -r --arg path "/ide-zips/${VERSION}/${TARBALL}" \
-    '[.. | objects | select(.link | strings | endswith($path)) | .checksum][0] // "none"' <<<"$LIST") || CHECKSUM=""
+    '[.. | objects | select(.link | strings | endswith($path)) | .checksum][0] // "none"' \
+    /tmp/android-studio-list.json) || CHECKSUM=""
   [ -n "$CHECKSUM" ] || stop_at_list "its format may have changed"
   if ! grep -qE '^[0-9a-f]{64}$' <<<"$CHECKSUM"; then
     echo "ERROR: cannot verify Android Studio ${PIN}: ${LIST_URL}" >&2
@@ -83,6 +84,9 @@ if [ -z "$CHECKSUM" ]; then
     exit 1
   fi
 fi
+
+# Not there when both the version and the checksum were given.
+rm -f /tmp/android-studio-list.json
 
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
   "$URL" -o /tmp/android-studio.tar.gz

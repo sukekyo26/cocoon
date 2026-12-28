@@ -8,7 +8,7 @@ requires_root = false
 default_method = "installer"
 
 [install.methods.installer]
-description = "Upstream installer script piped to bash"
+description = "Upstream installer script run with bash"
 
 [version]
 version_capable = true

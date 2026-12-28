@@ -14,7 +14,7 @@ refresh_volumes = ["/home/${USERNAME}/.bun"]
 default_method = "installer"
 
 [install.methods.installer]
-description = "Upstream bun.sh / bun.com installer script piped to bash"
+description = "Upstream bun.sh / bun.com installer script run with bash"
 
 [install.env]
 BUN_INSTALL = "/home/${USERNAME}/.bun"

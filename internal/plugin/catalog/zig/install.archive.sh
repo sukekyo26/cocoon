@@ -30,10 +30,11 @@ esac
 
 VERSION_KEY="${PIN:-master}"
 
-INDEX=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-  https://ziglang.org/download/index.json)
-ZIG_URL=$(printf '%s' "$INDEX" | jq -r --arg v "$VERSION_KEY" --arg a "$DOWNLOAD_ARCH" '.[$v][$a + "-linux"].tarball')
-ZIG_SHA=$(printf '%s' "$INDEX" | jq -r --arg v "$VERSION_KEY" --arg a "$DOWNLOAD_ARCH" '.[$v][$a + "-linux"].shasum')
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  https://ziglang.org/download/index.json -o /tmp/zig-index.json
+ZIG_URL=$(jq -r --arg v "$VERSION_KEY" --arg a "$DOWNLOAD_ARCH" '.[$v][$a + "-linux"].tarball' /tmp/zig-index.json)
+ZIG_SHA=$(jq -r --arg v "$VERSION_KEY" --arg a "$DOWNLOAD_ARCH" '.[$v][$a + "-linux"].shasum' /tmp/zig-index.json)
+rm /tmp/zig-index.json
 
 if [ -z "$ZIG_URL" ] || [ "$ZIG_URL" = "null" ]; then
   echo "ERROR: Could not resolve Zig tarball URL for version=${VERSION_KEY} arch=${DOWNLOAD_ARCH}" >&2

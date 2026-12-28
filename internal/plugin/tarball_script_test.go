@@ -54,28 +54,40 @@ type scriptRun struct {
 	tmp    string
 }
 
-// runTarballScript runs catalog/<id>/install.<method>.sh with fake dpkg and
-// curl on PATH. It runs a copy that writes to the run's own tmp instead of
-// /tmp, which another go test process on the machine may be using, and fails
-// if the rewrite would miss a path.
-func runTarballScript(t *testing.T, id, method, arch string, env map[string]string) scriptRun {
+// scriptWithTmp returns a copy of catalog/<id>/install.<method>.sh that writes
+// to tmp instead of /tmp, which another go test process on the machine may be
+// using, and fails if the rewrite would miss a path. A script that runs mktemp
+// needs TMPDIR as well.
+func scriptWithTmp(t *testing.T, id, method, tmp string) string {
 	t.Helper()
-	bin, home, tmp := t.TempDir(), t.TempDir(), t.TempDir()
-	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n", "curl": releaseFakeCurl})
-	curlLog := filepath.Join(home, "curl.log")
 	src := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", id, "install."+method+".sh")
 	body, err := os.ReadFile(src)
 	require.NoError(t, err)
-	hits := strings.Count(string(body), "/tmp/")
-	require.Equalf(t, strings.Count(string(body), "/tmp"), hits, "%s has a /tmp path the rewrite misses", src)
-	if method == "binary" {
-		require.NotZerof(t, hits, "%s has no /tmp/ path to rewrite", src)
-	}
+	require.Equalf(t, strings.Count(string(body), "/tmp"), strings.Count(string(body), "/tmp/"),
+		"%s has a /tmp path the rewrite misses", src)
 	script := filepath.Join(t.TempDir(), filepath.Base(src))
 	require.NoError(t, os.WriteFile(script, []byte(strings.ReplaceAll(string(body), "/tmp/", tmp+"/")), 0o600)) //nolint:gosec // test temp file
+	return script
+}
+
+// runTarballScript runs catalog/<id>/install.<method>.sh with releaseFakeCurl.
+func runTarballScript(t *testing.T, id, method, arch string, env map[string]string) scriptRun {
+	t.Helper()
+	return runCatalogScript(t, id, method, arch, map[string]string{"curl": releaseFakeCurl}, env)
+}
+
+// runCatalogScript runs scriptWithTmp's copy with a fake dpkg and stubs, a
+// curl among them, on PATH.
+func runCatalogScript(t *testing.T, id, method, arch string, stubs, env map[string]string) scriptRun {
+	t.Helper()
+	bin, home, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n"})
+	stubtest.Write(t, bin, stubs)
+	curlLog := filepath.Join(home, "curl.log")
+	script := scriptWithTmp(t, id, method, tmp)
 	cmd := exec.CommandContext(t.Context(), "bash", script)
 	cmd.Env = []string{
-		"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "CURL_LOG=" + curlLog,
+		"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "TMPDIR=" + tmp, "CURL_LOG=" + curlLog,
 		"COCOON_INSTALL_METHOD=" + method, "PIN=", "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
 	}
 	for k, v := range env {
@@ -83,7 +95,7 @@ func runTarballScript(t *testing.T, id, method, arch string, env map[string]stri
 	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	err = cmd.Run()
+	err := cmd.Run()
 	r := scriptRun{stderr: stderr.String(), home: home, tmp: tmp}
 	var exit *exec.ExitError
 	switch {
@@ -91,7 +103,7 @@ func runTarballScript(t *testing.T, id, method, arch string, env map[string]stri
 	case errors.As(err, &exit):
 		r.exit = exit.ExitCode()
 	default:
-		t.Fatalf("run %s: %v", src, err)
+		t.Fatalf("run %s: %v", script, err)
 	}
 	if body, rerr := os.ReadFile(curlLog); rerr == nil {
 		r.urls = strings.Fields(string(body))

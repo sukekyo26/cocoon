@@ -18,17 +18,21 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
 
-// androidSDKFakeCurl prints FAKE_XML for the repository XML (fetched to
-// stdout) and fails every other download, so a run stops right after the
-// BUILD_NUMBER is chosen. Each URL is logged.
+// androidSDKFakeCurl writes FAKE_XML to the -o file for the repository XML and
+// fails every other download, so a run stops right after the BUILD_NUMBER is
+// chosen. Each URL is logged.
 const androidSDKFakeCurl = `#!/usr/bin/env bash
-url=""
-for a in "$@"; do
-  case "$a" in https://*) url="$a" ;; esac
+out="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    https://*) url="$1" ;;
+  esac
+  shift
 done
 echo "$url" >>"$CURL_LOG"
 case "$url" in
-  *.xml) [ -n "${FAKE_XML:-}" ] && exec cat "$FAKE_XML" ;;
+  *.xml) [ -n "${FAKE_XML:-}" ] && exec cp "$FAKE_XML" "$out" ;;
 esac
 exit 22
 `
@@ -54,7 +58,7 @@ func runAndroidSDKScript(t *testing.T, arch, pin, xml string) androidSDKRun {
 		require.NoError(t, os.WriteFile(xmlPath, []byte(xml), 0o600))
 		env = append(env, "FAKE_XML="+xmlPath)
 	}
-	script := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "android-sdk", "install.archive.sh")
+	script := scriptWithTmp(t, "android-sdk", "archive", t.TempDir())
 	cmd := exec.CommandContext(t.Context(), "bash", script)
 	cmd.Env = env
 	var stderr bytes.Buffer
@@ -175,7 +179,7 @@ func TestAndroidSDKSdkmanagerFails(t *testing.T) {
 			require.NoError(t, os.WriteFile(xmlPath, []byte(latest), 0o600))
 			stubtest.Write(t, bin, map[string]string{
 				"dpkg":  "#!/bin/sh\necho " + tc.arch + "\n",
-				"curl":  "#!/bin/sh\ncase \"$*\" in *.xml*) cat \"$FAKE_XML\" ;; esac\n",
+				"curl":  "#!/bin/sh\nfor out; do :; done\ncase \"$out\" in *.xml) cp \"$FAKE_XML\" \"$out\" ;; esac\n",
 				"unzip": androidSDKFakeUnzip,
 				"chown": "#!/bin/sh\nexit 0\n",
 			})

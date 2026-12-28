@@ -23,7 +23,7 @@ func curlLimitFlags() string {
 
 // curlrcCopy returns the COPY that puts curlLimits in the plugin-scripts stage
 // as /.curlrc. As a config file they also reach the curl inside an installer
-// that a plugin pipes to a shell.
+// that a plugin runs.
 func curlrcCopy() string {
 	var b strings.Builder
 	b.WriteString("COPY --chmod=644 <<'COCOON_CURLRC_EOF' /.curlrc\n")
