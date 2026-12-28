@@ -158,7 +158,7 @@ func TestRunInit_InteractiveSelectOrInput(t *testing.T) {
 		wantStdout      []string
 	}{
 		{
-			// "2" -> SupportedImageVersions["ubuntu"][1] = "24.04";
+			// "2" -> the second of ubuntu's Tags = "24.04";
 			// "1" -> go-version suggestion 1 = LATEST -> go left unpinned.
 			name:   "pick_by_number",
 			script: "2\n1\n",

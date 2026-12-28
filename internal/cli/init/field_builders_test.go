@@ -10,8 +10,8 @@ import (
 )
 
 // TestImageDescNamesEveryPluginProvidingImage keeps the init_desc_image
-// sentence about disabled plugins in step with config.ImageProvidesPlugin,
-// because that sentence names the images by hand.
+// sentence about disabled plugins in step with the ProvidesPlugin of
+// config.SupportedImages, because that sentence names the images by hand.
 func TestImageDescNamesEveryPluginProvidingImage(t *testing.T) {
 	t.Parallel()
 	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
@@ -25,9 +25,9 @@ func TestImageDescNamesEveryPluginProvidingImage(t *testing.T) {
 		if len(pluginSentences) != 1 {
 			t.Fatalf("%v: want exactly one sentence mentioning the cocoon plugin, got %q", lang, pluginSentences)
 		}
-		for image := range config.ImageProvidesPlugin {
-			if !strings.Contains(pluginSentences[0], image) {
-				t.Errorf("%v: %q does not name image %q from config.ImageProvidesPlugin", lang, pluginSentences[0], image)
+		for _, image := range config.SupportedImages {
+			if image.ProvidesPlugin != "" && !strings.Contains(pluginSentences[0], image.Name) {
+				t.Errorf("%v: %q does not name image %q, which provides a plugin", lang, pluginSentences[0], image.Name)
 			}
 		}
 	}

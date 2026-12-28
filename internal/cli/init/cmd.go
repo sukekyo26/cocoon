@@ -41,7 +41,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&flags.ServiceName, "service-name", "", cat.Msg("flag_init_service_name_usage"))
 	cmd.Flags().StringVar(&flags.Username, "username", "", cat.Msg("flag_init_username_usage"))
 	cmd.Flags().StringVar(&flags.Image, "image", "",
-		cat.Msg("flag_init_image_usage", strings.Join(config.SupportedImages, ", ")))
+		cat.Msg("flag_init_image_usage", strings.Join(config.SupportedImageNames(), ", ")))
 	cmd.Flags().StringVar(&flags.ImageVersion, "image-version", "", cat.Msg("flag_init_image_version_usage"))
 	cmd.Flags().StringVar(&flags.Shell, "shell", "",
 		cat.Msg("flag_init_shell_usage", strings.Join(config.SupportedShells, ", ")))

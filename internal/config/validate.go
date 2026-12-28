@@ -638,25 +638,25 @@ func validateSkel(a *Accumulator, entries []SkelEntry) {
 
 // validateImage rejects [container].image outside SupportedImages and
 // [container].image_version that fails rxImageVersion. image_version is
-// intentionally NOT restricted to SupportedImageVersions — that map is a
+// intentionally NOT restricted to the image's Tags — that list is a
 // curated suggestion list (the picker defaults) but users may pin any
 // patch / new-minor tag upstream publishes without waiting for a cocoon
 // release. The regex excludes colon and slash that would let a malformed
 // tag smuggle a second `<image>:<tag>` segment past the FROM template.
 func validateImage(a *Accumulator, image, imageVersion string) {
 	if image == "" {
-		a.AddCode("err_field_image_required_oneof", []any{strings.Join(SupportedImages, ", ")}, "image")
+		a.AddCode("err_field_image_required_oneof", []any{strings.Join(SupportedImageNames(), ", ")}, "image")
 		return
 	}
-	suggestions, known := SupportedImageVersions[image]
+	supported, known := FindImage(image)
 	if !known {
-		a.AddCode("err_field_image_oneof_got", []any{strings.Join(SupportedImages, ", "), image}, "image")
+		a.AddCode("err_field_image_oneof_got", []any{strings.Join(SupportedImageNames(), ", "), image}, "image")
 		return
 	}
 	if imageVersion == "" {
 		a.AddCode(
 			"err_field_image_version_required",
-			[]any{image, strings.Join(suggestions, ", "), rxImageVersion.String()},
+			[]any{image, strings.Join(supported.Tags, ", "), rxImageVersion.String()},
 			"image_version",
 		)
 		return
@@ -664,21 +664,19 @@ func validateImage(a *Accumulator, image, imageVersion string) {
 	if !rxImageVersion.MatchString(imageVersion) {
 		a.AddCode(
 			"err_field_image_version_pattern",
-			[]any{imageVersion, rxImageVersion.String(), suggestions[0]},
+			[]any{imageVersion, rxImageVersion.String(), supported.Tags[0]},
 			"image_version",
 		)
 	}
 }
 
-// validateImagePluginConflict rejects pairs from ImageProvidesPlugin where
+// validateImagePluginConflict rejects an image with its ProvidesPlugin, where
 // the base toolchain would be overwritten or shadowed by the plugin (wasting
 // docker-build time for no benefit). Other combinations coexist cleanly.
 func (w *Workspace) validateImagePluginConflict(a *Accumulator) {
-	pluginID, conflicts := ImageProvidesPlugin[w.Container.Image]
-	if !conflicts {
-		return
-	}
-	if !slices.Contains(w.Plugins.Enable, pluginID) {
+	image, _ := FindImage(w.Container.Image)
+	pluginID := image.ProvidesPlugin
+	if pluginID == "" || !slices.Contains(w.Plugins.Enable, pluginID) {
 		return
 	}
 	a.AddCode(

@@ -117,7 +117,7 @@ func TestApplyFlags_ImageVersionBadFormat(t *testing.T) {
 }
 
 // TestApplyFlags_ImageVersionAcceptsOffWhitelist: any tag matching
-// rxImageVersionInput is accepted even when not in SupportedImageVersions.
+// rxImageVersionInput is accepted even when not in the image's Tags.
 // This lets users pin patch tags or new minors without waiting for a release.
 func TestApplyFlags_ImageVersionAcceptsOffWhitelist(t *testing.T) {
 	t.Parallel()

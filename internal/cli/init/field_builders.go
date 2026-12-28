@@ -34,8 +34,8 @@ func identInput(cat *i18n.Catalog, titleKey, descKey, charsKey string,
 
 func imageSelect(cat *i18n.Catalog, target *string) *huh.Select[string] {
 	options := make([]huh.Option[string], len(config.SupportedImages))
-	for i, id := range config.SupportedImages {
-		options[i] = huh.NewOption(id, id)
+	for i, image := range config.SupportedImages {
+		options[i] = huh.NewOption(image.Name, image.Name)
 	}
 	return huh.NewSelect[string]().
 		Title(cat.Msg("init_prompt_image")).
