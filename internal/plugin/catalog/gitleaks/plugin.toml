@@ -3,6 +3,9 @@ name = "gitleaks"
 description = "Secret scanner for git repositories"
 url = "https://github.com/gitleaks/gitleaks"
 
+[apt]
+packages = ["git"]
+
 [install]
 requires_root = true
 default_method = "binary"
