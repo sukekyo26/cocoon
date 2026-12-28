@@ -417,7 +417,7 @@ OK: /home/alice/projects/myapp/.cocoon/plugins/gh-cli を生成 (2 ファイル)
 | テンプレート | 用途 | 雛形 |
 |---|---|---|
 | `installer` | 上流が `curl ... \| bash` 形式 (uv, proto, mise) | `$PIN` バージョン制御。チェックサム検証なし |
-| `binary` | 上流が単一バイナリを PATH 配置 (helm, kubectl, terraform) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `dpkg --print-architecture` 分岐 |
+| `binary` | 上流が単一バイナリを PATH 配置 (helm, kubectl, terraform) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `uname -m` 分岐 |
 | `apt` | apt リポジトリ or `.deb` パッケージ (docker-cli, github-cli, google-chrome) | apt keyring + sources.list 雛形、`$PIN` 配線なし |
 | `archive` | 上流がマルチファイル tar/zip をディレクトリツリーに展開 (go, node, zig) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `tar --strip-components=1` |
 

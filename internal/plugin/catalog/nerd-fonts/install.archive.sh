@@ -18,7 +18,8 @@ fi
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
   "${base}/Meslo.tar.xz" -o /tmp/Meslo.tar.xz
 
-case "$(dpkg --print-architecture)" in
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
+case "$ARCH" in
   arm64) CHECKSUM="$CHECKSUM_ARM64" ;;
   *) CHECKSUM="$CHECKSUM_AMD64" ;;
 esac

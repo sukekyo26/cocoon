@@ -6,6 +6,13 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 変更
+
+- 組み込みのプラグイン（apt で入れる物を除く）と `cocoon plugin scaffold` のひな型を、CPU の種類を
+  `dpkg --print-architecture` でなく `uname -m` で調べるように変更した。CPU ごとに選ぶファイルは
+  今までと同じ。`dpkg` を使う自作のプラグインは、Debian と Ubuntu ではそのまま動く。上げた後は
+  `cocoon gen` を実行する。次のビルドで 1 回だけ、全部のプラグインが入れ直される。
+
 ### 修正
 
 - `android-sdk` の emulator が、`libdrm.so.2` や `libpng16.so.16` などの共有ライブラリが足りずに
@@ -25,8 +32,7 @@ cocoon の主要な変更を記録します。フォーマットは
 - **BREAKING**: プラグインの install スクリプトに渡す変数から `RC_SYNTAX` を削除した。値が `posix` しか
   無くなったため。自作のプラグインでは、`RC_SYNTAX` を調べる所と fish の行を消す。`set -u` のまま読む
   スクリプトは、`RC_SYNTAX: unbound variable` でビルドが止まる。書き方によっては、止まらずに fish の行を
-  書いたり、何も書かなかったりする。`RC_FILE` と `LOGIN_SHELL` は残る。上げた後は `cocoon gen` を実行
-  する。次のビルドで 1 回だけ、全部のプラグインが入れ直される。
+  書いたり、何も書かなかったりする。`RC_FILE` と `LOGIN_SHELL` は残る。
 
 ## [0.21.5] - 2026-12-28
 

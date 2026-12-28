@@ -25,7 +25,7 @@ applyTo: "internal/plugin/catalog/**"
   `plugin "<id>" has no contract spec in TestPluginContracts` で `just ci` 失敗。
 - `requiresRoot` / `versionCapable` / `verify` / `firstVolume` を plugin.toml と
   一致させ、`mustContain` で install スクリプトの要点（上流ドメイン・
-  `sha256sum -c -`・`tlsv1.2`・`dpkg --print-architecture` 等）を pin、
+  `sha256sum -c -`・`tlsv1.2`・`uname -m` 等）を pin、
   `mustNotContain` で `noPlaceholders` / `noApiNoJq` を否定する。
 
 ## 3. e2e への登録
@@ -67,7 +67,8 @@ applyTo: "internal/plugin/catalog/**"
 - curl は `--proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors`。
   止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で
   渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は使わない。
-- ARCH は `dpkg --print-architecture`（amd64/arm64）→ 上流命名（x86_64/aarch64 等）に写像。
+- CPU を見るときは `ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`（amd64/arm64）と書き、上流の名前（x86_64/aarch64 等）は別の変数に入れる。
+  `install.apt.sh` では `dpkg --print-architecture` を使う。ほかのスクリプトに `dpkg` や別の形の `uname` があると、コメントでもテストが落ちる。
 - `/tmp` の中間物は最後に `rm`。`install -o root -g root -m 0755` 等で明示権限。
 - install スクリプトは `.devcontainer/plugins/<id>/` に書き出され、bind mount で走る。
   標準入力は空。

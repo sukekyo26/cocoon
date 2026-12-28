@@ -63,11 +63,26 @@ func scriptWithTmp(t *testing.T, id, method, tmp string) string {
 	src := filepath.Join(repoRoot(t), "internal", "plugin", "catalog", id, "install."+method+".sh")
 	body, err := os.ReadFile(src)
 	require.NoError(t, err)
-	require.Equalf(t, strings.Count(string(body), "/tmp"), strings.Count(string(body), "/tmp/"),
+	// fnm's rc line has this one, which the script itself does not write to.
+	paths := strings.ReplaceAll(string(body), "XDG_RUNTIME_DIR=/tmp ", "")
+	require.Equalf(t, strings.Count(paths, "/tmp"), strings.Count(paths, "/tmp/"),
 		"%s has a /tmp path the rewrite misses", src)
 	script := filepath.Join(t.TempDir(), filepath.Base(src))
 	require.NoError(t, os.WriteFile(script, []byte(strings.ReplaceAll(string(body), "/tmp/", tmp+"/")), 0o600)) //nolint:gosec // test temp file
 	return script
+}
+
+// fakeUname returns a uname stub whose -m names the CPU as Linux does: x86_64
+// for amd64, aarch64 for arm64, and any other arch as given.
+func fakeUname(arch string) string {
+	machine := arch
+	switch arch {
+	case "amd64":
+		machine = "x86_64"
+	case "arm64":
+		machine = "aarch64"
+	}
+	return "#!/bin/sh\n[ \"$*\" = -m ] || exit 64\necho " + machine + "\n"
 }
 
 // runTarballScript runs catalog/<id>/install.<method>.sh with releaseFakeCurl.
@@ -76,12 +91,12 @@ func runTarballScript(t *testing.T, id, method, arch string, env map[string]stri
 	return runCatalogScript(t, id, method, arch, map[string]string{"curl": releaseFakeCurl}, env)
 }
 
-// runCatalogScript runs scriptWithTmp's copy with a fake dpkg and stubs, a
+// runCatalogScript runs scriptWithTmp's copy with a fake uname and stubs, a
 // curl among them, on PATH.
 func runCatalogScript(t *testing.T, id, method, arch string, stubs, env map[string]string) scriptRun {
 	t.Helper()
 	bin, home, tmp := t.TempDir(), t.TempDir(), t.TempDir()
-	stubtest.Write(t, bin, map[string]string{"dpkg": "#!/bin/sh\necho " + arch + "\n"})
+	stubtest.Write(t, bin, map[string]string{"uname": fakeUname(arch)})
 	stubtest.Write(t, bin, stubs)
 	curlLog := filepath.Join(home, "curl.log")
 	script := scriptWithTmp(t, id, method, tmp)

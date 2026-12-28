@@ -134,7 +134,7 @@ var installBinaryTmpl = tmplx.MustParse("install.binary.sh", `#!/usr/bin/env bas
 #                      upstream-published checksum (see the else branch below)
 set -euo pipefail
 
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64)
     DOWNLOAD_ARCH="x86_64"
@@ -228,7 +228,7 @@ var installArchiveTmpl = tmplx.MustParse("install.archive.sh", `#!/usr/bin/env b
 #                      upstream-published checksum (see the else branch below)
 set -euo pipefail
 
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64) DOWNLOAD_ARCH="x86_64"; CHECKSUM="$CHECKSUM_AMD64" ;;
   arm64) DOWNLOAD_ARCH="aarch64"; CHECKSUM="$CHECKSUM_ARM64" ;;

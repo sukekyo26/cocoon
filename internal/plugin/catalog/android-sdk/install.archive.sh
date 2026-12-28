@@ -49,7 +49,7 @@ fi
 # dl.google.com ships one linux command-line tools zip for every arch (not that
 # every release runs on arm64: see the arm64 check below). plugin.toml declares
 # shared_checksum, so cocoon gen passes the same checksum on both halves.
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64) CHECKSUM="$CHECKSUM_AMD64" ;;
   arm64) CHECKSUM="$CHECKSUM_ARM64" ;;
