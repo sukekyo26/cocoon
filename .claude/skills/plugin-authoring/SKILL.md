@@ -68,7 +68,8 @@ cocoon plugin scaffold my-tool \
 `--template` は上記 5 カテゴリ語彙と 1 対 1 対応 (`installer` /
 `binary` / `apt` / `dnf` / `archive`)。指定したカテゴリで `install.<category>.sh`
 が生成され、`plugin.toml` には `[install.methods.<category>]` と
-`default_method = "<category>"` が自動挿入される。
+`default_method = "<category>"` が自動挿入される。作るのは 1 カテゴリだけなので、
+`apt` で作ったら `[install.methods.dnf]` と `install.dnf.sh` は手で足す。
 
 `--with-install-user` を聞かれたときは、対話プロンプトの説明文を読んで判断する
 （`docs/plugins.ja.md` §5 の判断マトリクスを反映している）。迷ったら **付けない**。
@@ -78,11 +79,11 @@ cocoon plugin scaffold my-tool \
 
 `docs/plugins.ja.md` §4 / §6 / §7 を参照しながら次を埋める:
 
-- `[apt].packages` と `[dnf].packages` — 必要な OS パッケージ。`[apt].packages` を書いたら、dnf で入れるイメージのために rpm の名前で `[dnf].packages` も書く。dnf では何も要らないなら、見出しの `[dnf]` だけを書く（`[dnf]` が無いと、`cocoon gen` は「使えるか分からない」としてそのイメージで止まる）。どちらでも要る物が無いなら両方書かない。名前は `docker run --rm amazonlinux:2023 dnf repoquery --whatprovides '<ファイルか .so の名前>'` で確かめる
+- `[apt].packages` と `[dnf].packages` — 必要な OS パッケージ。`[apt].packages` を書いたら、dnf で入れるイメージのために rpm の名前で `[dnf].packages` も書く。dnf では何も要らないなら、見出しの `[dnf]` だけを書く（`[dnf]` が無いと、`cocoon gen` は「使えるか分からない」としてそのイメージで止まる）。どちらでも要る物が無いなら両方書かない。名前は `docker run --rm amazonlinux:2023 dnf repoquery --whatprovides '*/bin/<コマンド名>'`（ライブラリは `'libfoo.so.N()(64bit)'`）で引く。`libfoo.so` だけでは何も出ない
 - `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
 - `[install].path` — `PATH` に足すディレクトリ。絶対パスと `${USERNAME}` だけ（`$GOPATH/bin` ではなく `/home/${USERNAME}/go/bin`）。並びは cocoon が決める
-- `install.dnf.sh` — 足すリポジトリには `gpgcheck=1`・`gpgkey`・`skip_if_unavailable=0`・`priority=10` を書く（contract test が求める）。`.rpm` を直に落とすなら、署名か checksum を自分で確かめてから入れる（`rpm -i` と `dnf install <ファイル>` は、署名の無い rpm も黙って入れる）。Enterprise Linux の版ごとに分かれたリポジトリの版は `$EL_RELEASE`（`dnf` の method にだけ渡る。例: `9`）を使い、`$releasever` は使わない（`amazonlinux` では `2023` になる）
-- apt・dnf 以外の method の中でパッケージを入れるなら、`command -v dnf` で分け、`apt-get` と `dnf install` の両方を書く（例: `android-sdk` の `install.archive.sh`。contract test が求める）
+- `install.dnf.sh` — 足すリポジトリには `gpgcheck=1`・`gpgkey`・`skip_if_unavailable=0`・`priority=10` を書く（contract test が落とす）。`.rpm` を直に落とすなら、入れる前に提供元の鍵で `gpg --verify` するか、`sha256sum -c -` で照らす（`rpm -i` と `dnf install <ファイル>` は署名の無い rpm も入れ、`rpm -K` は署名が無くても 0 で終わる）。`dnf install` に付けるフラグは `docker-cli` の `install.dnf.sh` から写す（違うと contract test が落とす）。Enterprise Linux の版ごとに分かれたリポジトリの版は `$EL_RELEASE`（`dnf` の method にだけ渡る。例: `9`）を使い、`$releasever` は使わない（Amazon Linux の版になる）
+- apt・dnf 以外の method の中でパッケージを入れるなら、`command -v dnf` で分け、`apt-get` と `dnf install` の両方を書く（例: `android-sdk` の `install.archive.sh`。contract test が見るのは `dnf install` の有無とフラグだけ）
 - `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup。`curl` の止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で全部の `RUN` に渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は `.curlrc` を読まなくなるので使わない（contract test が落とす）。ダウンロードの中身は `-o <ファイル>` で取り、`curl … | bash`・`$(curl …)`・`>` の標準出力で受けない。途中で切れて取り直すと前半が 2 回届くため（contract test が落とす）。転送先だけを読む `-o /dev/null -w '%{url_effective}'` は使ってよい
 - 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install].path` に書く）
 

@@ -70,10 +70,12 @@ applyTo: "internal/plugin/catalog/**"
   渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は使わない。
 - CPU を見るときは `ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`（amd64/arm64）と書き、上流の名前（x86_64/aarch64 等）は別の変数に入れる。
   `install.apt.sh` では `dpkg --print-architecture` を使う。ほかのスクリプトに `dpkg` や別の形の `uname` があると、コメントでもテストが落ちる。
-- `install.dnf.sh` が足すリポジトリは `gpgcheck=1`・`gpgkey`・`skip_if_unavailable=0`・`priority=10` を持つ（contract test がガード）。
-  直に落とした `.rpm` は、署名か checksum を確かめる前に入れていないかを見る（署名の無い rpm も黙って入る）。
-  リポジトリの版は `$EL_RELEASE` で、`$releasever` は指摘（`amazonlinux` では `2023` になる）。
-- ほかの method のスクリプトに `apt-get` があれば、`command -v dnf` で分けた `dnf install` もある（contract test がガード）。
+- `install.dnf.sh` が足すリポジトリは `gpgcheck=1`・`gpgkey`・`skip_if_unavailable=0`・`priority=10` を持ち、`dnf install` のフラグは
+  ほかのスクリプトと同じ（どちらも contract test がガード）。
+  直に落とした `.rpm` は、入れる前に提供元の鍵の `gpg --verify` か `sha256sum -c -` で確かめているかを見る
+  （`rpm -K` は署名が無くても 0 で終わるので、確かめたことにならない）。
+  リポジトリの版は `$EL_RELEASE` で、`$releasever` は指摘（Amazon Linux の版になる）。
+- ほかの method のスクリプトに `apt-get` があれば、`dnf install` もある（contract test がガード）。`command -v dnf` で分けているかは人が見る。
 - `/tmp` の中間物は最後に `rm`。`install -o root -g root -m 0755` 等で明示権限。
 - install スクリプトは `.devcontainer/plugins/<id>/` に書き出され、bind mount で走る。
   標準入力は空。
@@ -84,7 +86,7 @@ applyTo: "internal/plugin/catalog/**"
 - `metadata.url` は `https://` で始まる実 URL（`TestCatalogMetadataURL` がガード）。
   description に URL を埋め込まない。
 - `[apt].packages` があれば、rpm の名前の `[dnf].packages` もある。見出しだけの `[dnf]` は「dnf では何も要らない」の宣言で、
-  `[apt]` に要る物があるのに dnf では要らない理由を確かめる（`[dnf]` が無いのは「未確認」で、`cocoon gen` が止まる）。
+  `[apt]` に要る物があるのに dnf では要らない理由を確かめる（`[apt].packages` があって `[dnf]` が無いのは「未確認」で、dnf のイメージでは `cocoon gen` が止まる）。
 - `requires_root` は実態に一致。`volumes` / `[install.env]` のパスは
   `/home/${USERNAME}/...` 形式。
 - `PATH` に足すディレクトリは `[install].path` に書き、`[install.env]` に

@@ -58,27 +58,36 @@ func TestCatalogInstallsWithDnf(t *testing.T) {
 	}
 }
 
+var (
+	shellComment = regexp.MustCompile(`(?m)^\s*#.*$`)
+	repoSection  = regexp.MustCompile(`(?m)^\[[A-Za-z0-9._-]+\]$`)
+)
+
 // TestDnfRepoFiles pins that every repository a catalog script adds checks
 // signatures, stops when it cannot be reached, and ranks with the image's own,
-// as [[dnf.repos]] does.
+// as [[dnf.repos]] does. The script has to spell the repository out: one fetched
+// or added by a command fails, as its settings cannot be read here.
 func TestDnfRepoFiles(t *testing.T) {
 	t.Parallel()
-	scripts, err := filepath.Glob(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "*", "install.dnf.sh"))
+	scripts, err := filepath.Glob(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "*", "*.sh"))
 	require.NoError(t, err)
 	repos := 0
 	for _, s := range scripts {
 		body, err := os.ReadFile(s)
 		require.NoError(t, err)
-		_, repo, ok := strings.Cut(string(body), "cat >/etc/yum.repos.d/")
-		if !ok {
+		code := shellComment.ReplaceAllString(string(body), "")
+		require.NotContainsf(t, code, "config-manager", "%s: write the repository to /etc/yum.repos.d/ instead", s)
+		if !strings.Contains(code, "yum.repos.d") {
 			continue
 		}
-		repos++
+		sections := len(repoSection.FindAllString(code, -1))
+		require.Positivef(t, sections, "%s: write the repository's settings in the script", s)
 		for _, line := range []string{"gpgcheck=1", "gpgkey=https://", "baseurl=https://", "skip_if_unavailable=0", "priority=10"} {
-			require.Containsf(t, repo, "\n"+line, "%s", s)
+			require.Equalf(t, sections, strings.Count(code, "\n"+line), "%s: every repository needs %s", s, line)
 		}
+		repos += sections
 	}
-	require.Equal(t, 5, repos)
+	require.Positive(t, repos)
 }
 
 // pgpBlock is what install.apt.sh and install.dnf.sh of session-manager-plugin

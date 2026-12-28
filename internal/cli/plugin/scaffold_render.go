@@ -7,12 +7,13 @@ import (
 )
 
 // templateKind selects which install.<category>.sh body is generated AND
-// determines the file's category suffix. The four kinds correspond 1:1 to
+// determines the file's category suffix. The kinds correspond 1:1 to
 // the catalog method-name vocabulary (see docs/plugins.md):
 //
 //	binary    — single ELF binary placed on PATH
 //	installer — vendor `curl ... | bash` installer script
 //	apt       — apt repository / .deb package
+//	dnf       — rpm repository / .rpm package
 //	archive   — multi-file tar/zip extracted to a tree (or unzip+run-installer)
 type templateKind string
 
