@@ -17,6 +17,10 @@ packages = [
   "ca-certificates",
 ]
 
+[dnf]
+# The Java 21 of each image: Amazon Corretto on Amazon Linux.
+packages = ["java-21-devel", "unzip", "git"]
+
 [install]
 requires_root = true
 path = ["/usr/local/android-sdk/cmdline-tools/latest/bin", "/usr/local/android-sdk/platform-tools"]

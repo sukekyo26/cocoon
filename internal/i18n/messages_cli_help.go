@@ -118,7 +118,7 @@ project root is its parent.
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
 whether to emit .devcontainer/devcontainer.json, and which categories
-of common apt packages to install. service_name and username have no
+of common packages to install. service_name and username have no
 default — you must type them — because cocoon refuses to bake either
 the cwd basename or your host $USER into a file you may commit.
 
@@ -132,13 +132,13 @@ scrolled under it.)
 
 Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /
---dir / --devcontainer / --apt-categories / --plugins / --alias-bundles
+--dir / --devcontainer / --package-categories / --plugins / --alias-bundles
 to drive non-interactively from CI.`,
 	"flag_init_yes_usage":           "skip optional prompts; --service-name and --username then required",
 	"flag_init_service_name_usage":  "compose service name (required with --yes)",
 	"flag_init_username_usage":      "in-container user (required with --yes)",
 	"flag_init_image_usage":         "base image: %s",
-	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag is accepted; --image must also be set",
+	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag (for amazonlinux, only 2023 or a dated 2023.* tag); --image must also be set",
 	"flag_init_shell_usage":         "container login shell: %s (default: bash)",
 	"flag_init_mount_root_usage":    `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
 	"flag_init_dir_usage":           `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
@@ -147,12 +147,12 @@ to drive non-interactively from CI.`,
 	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (read at each container start); none: no_new_privileges = true (disables sudo)",
 	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
 		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
-	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
-	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
+	"flag_init_package_categories_usage": "comma-separated package category IDs (skips the multi-select prompt)",
+	"flag_init_plugins_usage":            "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
 		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
 	"flag_init_plugin_methods_usage": "comma-separated <id>=<method> picks for plugins that declare multiple " +
-		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)",
+		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key that works on the image)",
 	"flag_init_alias_bundles_usage": "comma-separated shell-alias bundle IDs " +
 		"(skips the bundles multi-select prompt; e.g. git,ls)",
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
@@ -273,8 +273,8 @@ SOURCE column shows which layer each id is currently served from.`,
 	"cmd_plugin_show_long": `cocoon plugin show — print the resolved plugin manifest for <id>
 
 Resolves <id> through the same project > user > embedded layered view as
-` + "`cocoon plugin list`" + `, prints the metadata, install hints, apt packages,
-and the source layer it was read from.`,
+` + "`cocoon plugin list`" + `, prints the metadata, install hints, apt and dnf
+packages, and the source layer it was read from.`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "Emit a [plugins].enable entry for your config file (stdout, or in-place with --write)",
@@ -313,8 +313,8 @@ override (the path is taken as-is, joined with <id>).
 The new directory contains a plugin.toml declaring a single
 [install.methods.<category>] entry and an install.<category>.sh skeleton
 matching the chosen template — installer (curl|bash), binary (single
-binary download), apt (apt repo / .deb), or archive (multi-file
-extract). With --with-install-user a second install_user.sh hook is
+binary download), apt (apt repo / .deb), dnf (rpm repo / .rpm), or
+archive (multi-file extract). With --with-install-user a second install_user.sh hook is
 emitted (kept plugin-scoped, not per-method).`,
 	"flag_plugin_scaffold_cmd_plugins_dir_usage":       "output directory (default: <workspace>/.cocoon/plugins, auto-discovered from the config file)",
 	"flag_plugin_scaffold_cmd_name_usage":              `display name (e.g. "GitHub CLI")`,
@@ -322,7 +322,7 @@ emitted (kept plugin-scoped, not per-method).`,
 	"flag_plugin_scaffold_cmd_url_usage":               "upstream URL (e.g. https://github.com/owner/repo)",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install script runs as root",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "generate $PIN / $CHECKSUM_* boilerplate",
-	"flag_plugin_scaffold_cmd_template_usage":          "install method category: installer | binary | apt | archive (catalog-canonical names — see docs/plugins.md)",
+	"flag_plugin_scaffold_cmd_template_usage":          "install method category: installer | binary | apt | dnf | archive (catalog-canonical names — see docs/plugins.md)",
 	"flag_plugin_scaffold_cmd_with_install_user_usage": "also generate install_user.sh",
 	"flag_plugin_scaffold_cmd_non_interactive_usage":   "skip interactive prompts; require all fields above",
 	"flag_plugin_scaffold_cmd_force_usage":             "overwrite <plugins-dir>/<id>/ if it already exists",
@@ -457,7 +457,7 @@ var messagesJA_cliHelp = map[string]string{
 
 対話実行時はサービス名・コンテナ内ユーザー名・ベースイメージ/バージョン・
 マウント範囲・.devcontainer/devcontainer.json を生成するかどうか・
-よく使う apt パッケージのカテゴリを順に質問します。
+よく使うパッケージのカテゴリを順に質問します。
 service_name と username にデフォルトは無く、必ず入力してください。
 cocoon は cwd のディレクトリ名やホストの $USER を、コミットされ得る
 ファイルに自動で焼き込みません。
@@ -471,13 +471,13 @@ OptionsFunc 組み合わせで発生する viewport サイジング起因のカ�
 
 CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
---shell / --mount-root / --dir / --devcontainer / --apt-categories /
+--shell / --mount-root / --dir / --devcontainer / --package-categories /
 --plugins / --alias-bundles を渡します。`,
 	"flag_init_yes_usage":           "任意プロンプトをスキップ（--service-name と --username が必須になります）",
 	"flag_init_service_name_usage":  "Compose サービス名（--yes 指定時は必須）",
 	"flag_init_username_usage":      "コンテナ内ユーザー名（--yes 指定時は必須）",
 	"flag_init_image_usage":         "ベースイメージ: %s",
-	"flag_init_image_version_usage": "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
+	"flag_init_image_version_usage": "ベースイメージのタグ（正しい形式の Docker タグ。amazonlinux は 2023 か日付つきの 2023.* だけ。--image も併せて指定が必要）",
 	"flag_init_shell_usage":         "コンテナのログインシェル: %s（既定: bash）",
 	"flag_init_mount_root_usage":    `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
 	"flag_init_dir_usage":           `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
@@ -486,12 +486,12 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（起動のたびに読む）/ none: no_new_privileges = true（sudo 無効化）",
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
 		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
-	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
-	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
+	"flag_init_package_categories_usage": "カンマ区切りのパッケージカテゴリ ID（複数選択プロンプトをスキップ）",
+	"flag_init_plugins_usage":            "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",
 	"flag_init_plugin_methods_usage": "複数の [install.methods] を持つプラグイン向けの <id>=<method> 選択をカンマ区切りで指定" +
-		"（各 <id> は --plugins にも含めること。<method> は宣言済みキーであること）",
+		"（各 <id> は --plugins にも含めること。<method> は宣言済みで、そのイメージで使えるキーであること）",
 	"flag_init_alias_bundles_usage": "シェルエイリアス bundle ID のカンマ区切り" +
 		"（bundles 複数選択プロンプトをスキップ。例: git,ls）",
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
@@ -610,8 +610,8 @@ tarball）を持っている場合、internal/plugin/catalog/<id>/ から
 	"cmd_plugin_show_long": `cocoon plugin show — <id> の解決済みプラグインマニフェストを表示
 
 ` + "`cocoon plugin list`" + ` と同じ project > user > embedded のレイヤービューで
-<id> を解決し、メタデータ / インストールヒント / apt パッケージ / 読み込み元の
-source レイヤーを表示します。`,
+<id> を解決し、メタデータ / インストールヒント / apt と dnf のパッケージ /
+読み込み元の source レイヤーを表示します。`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "設定ファイル向けの [plugins].enable エントリを出力 (stdout、または --write で in-place)",
@@ -649,7 +649,7 @@ enable エントリと ` + "`<id> = \"<method>\"`" + ` 行（[plugins.methods] �
 新規ディレクトリには [install.methods.<category>] エントリを 1 つ宣言した
 plugin.toml と、選択テンプレートに合った install.<category>.sh スケルトンが
 含まれます。テンプレートは installer (curl|bash) / binary (単一バイナリ DL) /
-apt (apt repo / .deb) / archive (複数ファイル展開) のいずれかです。
+apt (apt repo / .deb) / dnf (rpm repo / .rpm) / archive (複数ファイル展開) のいずれかです。
 --with-install-user を付けるとさらに install_user.sh フック (プラグイン
 スコープ・メソッド非依存) も生成されます。`,
 	"flag_plugin_scaffold_cmd_plugins_dir_usage":       "出力先ディレクトリ（既定: 設定ファイルから自動探索した <workspace>/.cocoon/plugins）",
@@ -658,7 +658,7 @@ apt (apt repo / .deb) / archive (複数ファイル展開) のいずれかです
 	"flag_plugin_scaffold_cmd_url_usage":               "上流の URL（例: https://github.com/owner/repo）",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install スクリプトを root で実行",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "$PIN / $CHECKSUM_* の雛形を生成",
-	"flag_plugin_scaffold_cmd_template_usage":          "install メソッドカテゴリ: installer | binary | apt | archive（カタログ正規名 — docs/plugins.md 参照）",
+	"flag_plugin_scaffold_cmd_template_usage":          "install メソッドカテゴリ: installer | binary | apt | dnf | archive（カタログ正規名 — docs/plugins.md 参照）",
 	"flag_plugin_scaffold_cmd_with_install_user_usage": "install_user.sh も生成",
 	"flag_plugin_scaffold_cmd_non_interactive_usage":   "対話プロンプトをスキップ（上記フィールドの指定が必須）",
 	"flag_plugin_scaffold_cmd_force_usage":             "<plugins-dir>/<id>/ が既に存在しても上書き",

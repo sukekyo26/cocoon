@@ -10,5 +10,8 @@ default_method = "apt"
 [install.methods.apt]
 description = "Official Docker apt repository (download.docker.com)"
 
+[install.methods.dnf]
+description = "Official Docker rpm repository (download.docker.com)"
+
 [version]
 version_capable = false

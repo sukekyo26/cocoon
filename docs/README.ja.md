@@ -15,7 +15,7 @@
 
 Docker ベースの開発環境を自前で組むと、毎プロジェクトでこれを書くことになります:
 
-- `Dockerfile` (60〜120 行) — ベースイメージ、apt、ユーザー作成、各 CLI のインストール手順
+- `Dockerfile` (60〜120 行) — ベースイメージ、OS のパッケージ、ユーザー作成、各 CLI のインストール手順
 - `docker-compose.yml` (30〜80 行) — service / mounts / volumes / env / ports
 - `devcontainer.json` (20〜40 行) — VS Code Dev Containers 連携
 
@@ -97,8 +97,8 @@ cocoon gen                                               # .devcontainer/ を生
 ## `cocoon init` で聞かれること
 
 1. コンテナの **サービス名** と **ユーザー名**
-2. **ベースイメージ** — `debian` / `ubuntu` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
-3. **イメージバージョン** — 推奨候補からの選択、または任意の Docker タグを直接入力
+2. **ベースイメージ** — `debian` / `ubuntu` / `amazonlinux` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
+3. **イメージバージョン** — 推奨候補からの選択、または任意の Docker タグを直接入力（`amazonlinux` は 2023 のタグだけ）
 4. **user-local インストール先 / PATH の自動設定** (言語イメージ選択時のみ) — `[container.shell.env]` と `[container.env]` に追加して `npm install -g` / `pip` / `go install` / `cargo install` を `sudo` なしで動かす。`node` / `python` / `golang` / `rust` で既定 on。詳細は [`docs/configuration.ja.md#言語イメージ向け-path-自動設定`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照
 5. **ログインシェル** — `bash` / `zsh`
 6. **エイリアスバンドル** — `git` / `ls` / `docker` のショートカット集 (複数選択)
@@ -107,7 +107,7 @@ cocoon gen                                               # .devcontainer/ を生
 9. **VS Code Dev Containers** 対応 — `devcontainer.json` を出力するかどうか
 10. **社内 CA 自動取り込み** — `~/.cocoon/certs/` 配下の `.crt` / `.cer` をビルド時に取り込むか opt-in (デフォルト off。下記参照)
 11. **ポートフォワード** — カンマ区切りの docker-compose short form (例: `3000:3000,5432:5432`)。空 Enter で見送ると `[ports]` 雛形はコメント行のまま残る (後で有効化可能)
-12. **apt カテゴリ** — agent / text-editors / vcs / utilities / build / network / … (複数選択)
+12. **パッケージカテゴリ** — agent / text-editors / vcs / utilities / build / network / … (複数選択)
 13. **プラグイン** — 同梱カタログから選択 (複数選択)
 
 各回答は自己説明的な 1 行として設定ファイルに書き込まれます。`--yes` と各値フラグ (`--service-name` / `--username` / `--image` / `--dir` / `--plugins` / `--certificates` / `--ports` …) を組み合わせれば TTY なしで CI から呼び出せます。

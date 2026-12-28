@@ -110,7 +110,7 @@ func aptSetup(
 	}
 	var certInstallRoot, certEnv string
 	if ctx.CertificatesEnabled() {
-		certInstallRoot, certEnv = aptCertInstallBlock, aptCertEnvBlock
+		certInstallRoot, certEnv = aptCertInstallBlock, certEnvBlock("/etc/ssl/certs/ca-certificates.crt")
 	}
 	mirrorRewritePre, mirrorRewrite, proxyConfPre := splitAptSetupForBootstrap(ctx)
 	layers := aptSections(ctx, plugins, enabled, warnings)
@@ -132,7 +132,18 @@ func aptSetup(
 	if err != nil {
 		return none, fmt.Errorf("dockerfile: %w", err)
 	}
-	return osSetup{packages: strings.TrimRight(packages, "\n"), sudoGroup: "sudo", certEnv: certEnv}, nil
+	return osSetup{
+		packages:             strings.TrimRight(packages, "\n"),
+		sudoGroup:            "sudo",
+		shadowFix:            "",
+		certEnv:              certEnv,
+		loginPathComment:     aptLoginPathComment,
+		loginEnvRedirect:     ">/etc/profile.d/cocoon-env.sh",
+		linkedDirsBehind:     false,
+		zprofile:             "/etc/zsh/zprofile",
+		bashCompletionSource: aptBashCompletionSource,
+		zshAutosuggestions:   true,
+	}, nil
 }
 
 // warnDuplicateAptExtras flags packages listed in config-file [apt]
@@ -374,7 +385,8 @@ func aptSections(
 	basePkgNames := parseBasePackages(aptBase)
 
 	baseShellSeen := maps.Clone(basePkgNames)
-	shellList := dropSeen(ctx.LoginShellAptPackages(), baseShellSeen) // baseShellSeen now = base ∪ shell
+	shellPkgs, _ := ctx.LoginShellPackages()        // the apt images have them all
+	shellList := dropSeen(shellPkgs, baseShellSeen) // baseShellSeen now = base ∪ shell
 
 	extras := normalizeAptEntries(ctx.AptExtraPackages())
 	warnDuplicateAptExtras(extras, basePkgNames, warnings)
@@ -452,8 +464,18 @@ RUN --mount=type=bind,from=` + generate.CertsBuildContextName + `,target=/tmp/co
         update-ca-certificates; \
     fi`
 
-const aptCertEnvBlock = `# CA bundle env vars for tools that read them directly.
-ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
-ENV CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
-ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
-ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`
+// aptCacheMounts keep apt's lists and packages out of the image.
+const aptCacheMounts = `--mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked`
+
+// aptBashCompletionSource is the part of the bashCompletionLoaded pattern that
+// names the files.
+const aptBashCompletionSource = "/usr/share/bash-completion/bash_completion|/etc/bash_completion"
+
+const aptLoginPathComment = `# Debian's /etc/profile resets PATH in login shells (bash -l, sh -l), and
+# su - starts zsh with the PATH of /etc/login.defs, dropping the ENV
+# PATH above. Put back the image's dirs that are missing; root is left alone
+# so it never runs from a dir the user can write. su - and sudo -i also drop
+# the rest of the container's environment: cocoon-env.sh sets what the
+# entrypoint saved at start, again not for root. zsh does not read
+# /etc/profile, so its zprofile sources the same files.`

@@ -13,6 +13,7 @@ type Workspace struct {
 	Plugins       PluginsSpec               `toml:"plugins"`
 	Ports         *PortsSpec                `toml:"ports,omitempty"`
 	Apt           *AptSpec                  `toml:"apt,omitempty"`
+	Dnf           *DnfSpec                  `toml:"dnf,omitempty"`
 	Volumes       map[string]string         `toml:"volumes,omitempty"`
 	Env           map[string]string         `toml:"env,omitempty"`
 	Mounts        []Mount                   `toml:"mounts,omitempty"`
@@ -428,6 +429,25 @@ type AptSource struct {
 	URL        string   `toml:"url"`
 	KeyURL     string   `toml:"key_url"`
 	Arch       *string  `toml:"arch,omitempty"`
+}
+
+// DnfSpec models [dnf], the packages of an image whose Family is FamilyDnf.
+type DnfSpec struct {
+	Packages []string `toml:"packages,omitempty"`
+	// Proxy is dnf's one proxy setting, for http and https alike.
+	Proxy *string `toml:"proxy,omitempty"`
+	// RepoPackages are packages that add a repository (e.g. spal-release),
+	// installed before Packages.
+	RepoPackages []string  `toml:"repo_packages,omitempty"`
+	Repos        []DnfRepo `toml:"repos,omitempty"`
+}
+
+// DnfRepo declares one third-party dnf repository. Its packages are always
+// checked against the key at KeyURL, so a repository without one is refused.
+type DnfRepo struct {
+	Name   string `toml:"name"`
+	URL    string `toml:"url"`
+	KeyURL string `toml:"key_url"`
 }
 
 // LocaleSpec models [locale].

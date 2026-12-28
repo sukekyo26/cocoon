@@ -239,7 +239,7 @@ version_capable = false
 	_, err := plugin.Load(tomlPath)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "[install.methods] must declare at least one entry")
-	require.Contains(t, err.Error(), "binary / installer / apt / archive")
+	require.Contains(t, err.Error(), "binary / installer / apt / dnf / archive")
 }
 
 // TestLoad_InstallShDoesNotStandInForAScript pins that an install.sh does not make

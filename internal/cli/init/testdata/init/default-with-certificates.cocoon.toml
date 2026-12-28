@@ -13,7 +13,7 @@ devcontainer = false
 # [container] — image identity.
 #   service_name: docker-compose `services:` <key>. Used by `docker compose exec <name>`.
 #   username / image / image_version: in-container account and FROM <image>:<image_version>.
-#   image candidates (DockerHub canonical names): debian, ubuntu, node, python, golang, rust.
+#   image candidates (DockerHub canonical names): debian, ubuntu, amazonlinux, node, python, golang, rust.
 [container]
 service_name = "dev"
 username = "dev"
@@ -104,10 +104,10 @@ image_version = "22.04"
 #   auto-adds for language base images) both define the same `env` key, so TOML rejects
 #   mixing them. Pick one form and append every key under that one block.
 # Caveats:
-#   - EDITOR=vim / nano needs the `text-editors` apt category enabled.
+#   - EDITOR=vim / nano needs the `text-editors` package category enabled.
 #   - EDITOR=code only works when launched from VS Code Dev Containers (the `code` shim is
 #     injected by VS Code, not by cocoon).
-#   - PAGER=less / less -R needs the `utilities` apt category (less is not in cocoon's minimal base).
+#   - PAGER=less / less -R needs the `utilities` package category (less is not in cocoon's minimal base).
 [container.shell]
 default = "bash"
 

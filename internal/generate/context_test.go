@@ -680,3 +680,26 @@ func TestUnlockedLatestPlugins(t *testing.T) {
 		t.Errorf("sourceless = %v, want [zig aws-cli]", unlockable)
 	}
 }
+
+func TestWorkspaceContext_LocaleLanguages(t *testing.T) {
+	t.Parallel()
+	for lang, want := range map[string][]string{
+		"":            {"en"},
+		"en_GB.UTF-8": {"en"},
+		"ja_JP.UTF-8": {"en", "ja"},
+		"C.UTF-8":     {"en"},
+	} {
+		ws := &config.Workspace{}
+		if lang != "" {
+			ws.Locale = &config.LocaleSpec{Lang: &lang}
+		}
+		got, err := (&generate.WorkspaceContext{WS: ws}).LocaleLanguages()
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("%q: got %v, %v, want %v", lang, got, err, want)
+		}
+	}
+	bad := "ja_JP;id"
+	if _, err := (&generate.WorkspaceContext{WS: &config.Workspace{Locale: &config.LocaleSpec{Lang: &bad}}}).LocaleLanguages(); !errors.Is(err, generate.ErrInvalidLocale) {
+		t.Errorf("err = %v, want ErrInvalidLocale", err)
+	}
+}

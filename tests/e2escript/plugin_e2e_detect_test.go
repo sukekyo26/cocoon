@@ -24,7 +24,10 @@ const (
 
 // generatorReps are the jobs of the plugins detect builds when a generator
 // file changed (generator_reps in plugin-e2e-detect.sh), in its sorted order.
-var generatorReps = []string{"bun/amd64", "bun/arm64", "helm/amd64", "helm/arm64", "node/amd64", "node/arm64"}
+var generatorReps = []string{
+	"bun/amd64", "bun/arm64", "docker-cli/amd64", "docker-cli/arm64",
+	"helm/amd64", "helm/arm64", "node/amd64", "node/arm64",
+}
 
 // detectCatalog is a catalog with each way a plugin can stand to the
 // cocoon_rc_add definition: helm and plain do not call it, alpha calls it from
@@ -90,8 +93,9 @@ func runDetect(t *testing.T, root, event, dispatch, changed string) (int, string
 	}
 }
 
-// detectJobs reads the include= and any= lines of stdout and returns the jobs
-// as "<plugin>/<arch>" and any.
+// detectJobs reads the include= and any= lines of stdout and returns the debian
+// jobs as "<plugin>/<arch>" and any. It fails the test unless each plugin has one
+// amazonlinux job too, on amd64.
 func detectJobs(t *testing.T, stdout string) ([]string, string) {
 	t.Helper()
 	var include, anyJob string
@@ -104,13 +108,38 @@ func detectJobs(t *testing.T, stdout string) ([]string, string) {
 			anyJob = v
 		}
 	}
-	var entries []struct{ Plugin, Arch string }
+	var entries []struct {
+		Plugin, Arch, Image string
+		Version             string `json:"image-version"`
+		RunsOn              string `json:"runs-on"`
+	}
 	if err := json.Unmarshal([]byte(include), &entries); err != nil {
 		t.Fatalf("include= is not a JSON list: %v\nstdout:\n%s", err, stdout)
 	}
 	jobs := make([]string, 0, len(entries))
+	var plugins, onDnf []string
+	runners := map[string]string{"amd64": "ubuntu-latest", "arm64": "ubuntu-24.04-arm"}
 	for _, e := range entries {
-		jobs = append(jobs, e.Plugin+"/"+e.Arch)
+		if e.RunsOn != runners[e.Arch] {
+			t.Errorf("%s on %s runs on %q", e.Plugin, e.Arch, e.RunsOn)
+		}
+		switch e.Image + ":" + e.Version {
+		case "debian:12":
+			jobs = append(jobs, e.Plugin+"/"+e.Arch)
+			if e.Arch == "amd64" {
+				plugins = append(plugins, e.Plugin)
+			}
+		case "amazonlinux:2023":
+			onDnf = append(onDnf, e.Plugin)
+			if e.Arch != "amd64" {
+				t.Errorf("%s is built on amazonlinux %s", e.Plugin, e.Arch)
+			}
+		default:
+			t.Errorf("%s is built on %s:%s", e.Plugin, e.Image, e.Version)
+		}
+	}
+	if !slices.Equal(onDnf, plugins) {
+		t.Errorf("amazonlinux builds %q, debian %q", onDnf, plugins)
 	}
 	return jobs, anyJob
 }
@@ -176,7 +205,7 @@ func TestPluginE2EDetect(t *testing.T) {
 		{
 			name: "the exclusion lists apply to the representatives", event: "pull_request", tree: excludedReps,
 			changed: []string{"internal/generate/dockerfile/plugins.go"},
-			want:    []string{"bun/amd64", "helm/amd64", "helm/arm64"}, wantStderr: "skipping node",
+			want:    []string{"bun/amd64", "docker-cli/amd64", "docker-cli/arm64", "helm/amd64", "helm/arm64"}, wantStderr: "skipping node",
 		},
 		{
 			name: "the generator list smokes helm", event: "pull_request",

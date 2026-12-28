@@ -15,9 +15,9 @@ name: E2E
 #   - matrix axis = base image — every entry in
 #     internal/config/images.go's SupportedImages, each at the first
 #     (default-recommended) of its Tags.
-#   - amd64 for all images + arm64 for ubuntu only (single arm64 job to
-#     surface arm64-specific generator drift without exploding queue
-#     time on the PR critical path).
+#   - amd64 for all images + arm64 for ubuntu and amazonlinux (one arm64 job
+#     per package manager to surface arm64-specific generator drift without
+#     exploding queue time on the PR critical path).
 #
 # The `E2E result` job is the required check on develop, main and epic/*: it
 # fails unless every leg succeeded, so the rulesets need no change when a leg
@@ -33,7 +33,7 @@ name: E2E
 #
 # Each leg also runs the build-free Trivy gates (`just trivy-static`) over the
 # .devcontainer/ it generated: misconfiguration and secret findings fail the
-# job, with the two intentional Dockerfile misconfigs justified in
+# job, with the intentional Dockerfile misconfigs justified in
 # .trivyignore.yaml. Image CVEs are reported, never gated — they are upstream
 # base-image issues, so they land in the job summary as a delta signal for
 # bumps of an image's Tags instead of a red check. The plugin-side
@@ -72,7 +72,8 @@ jobs:
       matrix:
         # scan-image marks the legs whose base image is distinct. The CVE
         # report is per base image, so the arm64 and sudo=* ubuntu legs below
-        # would only re-report ubuntu 26.04 three more times.
+        # would only re-report ubuntu 26.04 three more times, and the arm64
+        # amazonlinux leg its amd64 one.
         include:
           - label: amd64 / ubuntu
             runs-on: ubuntu-latest
@@ -104,10 +105,19 @@ jobs:
             image: rust
             image-version: "1.96-bookworm"
             scan-image: true
+          - label: amd64 / amazonlinux
+            runs-on: ubuntu-latest
+            image: amazonlinux
+            image-version: "2023"
+            scan-image: true
           - label: arm64 / ubuntu
             runs-on: ubuntu-24.04-arm
             image: ubuntu
             image-version: "26.04"
+          - label: arm64 / amazonlinux
+            runs-on: ubuntu-24.04-arm
+            image: amazonlinux
+            image-version: "2023"
           # Extra ubuntu jobs exercise the non-default sudo postures end to
           # end (compose artifact + live kernel flag + sudo behaviour):
           #   none     -> no-new-privileges blocks escalation.

@@ -3,6 +3,7 @@
 # one builds the representative plugins (e2e/plugin-e2e-detect.sh).
 # Every non-test .go directly under internal/generate/dockerfile/ counts
 # without being listed. tests/e2escript checks that each path exists.
+internal/config/images.go
 internal/generate/pluginscripts.go
 internal/plugin/envorder.go
 internal/plugin/manifest.go

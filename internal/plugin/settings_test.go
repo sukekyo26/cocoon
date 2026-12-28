@@ -12,6 +12,8 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
+var debianImage, _ = config.FindImage("debian")
+
 func settingsTestPlugins() map[string]*plugin.Plugin {
 	methods := func(def string, names ...string) plugin.Install {
 		m := make(map[string]plugin.InstallMethod, len(names))
@@ -204,7 +206,7 @@ func TestCheckSettings(t *testing.T) {
 				ov.Spec = pin
 				spec.Versions[id] = ov
 			}
-			err := plugin.CheckSettings(spec, settingsTestPlugins(), "cocoon.toml")
+			err := plugin.CheckSettings(spec, settingsTestPlugins(), debianImage, "cocoon.toml")
 			if tc.want == nil {
 				require.NoError(t, err)
 				return
@@ -233,7 +235,7 @@ func TestCheckSettingsListsDeclaredNames(t *testing.T) {
 			"android-sdk": {Extra: map[string]string{"api_lvl": "36"}},
 		},
 	}
-	err := plugin.CheckSettings(spec, settingsTestPlugins(), "cocoon.toml")
+	err := plugin.CheckSettings(spec, settingsTestPlugins(), debianImage, "cocoon.toml")
 	var verr *config.ValidationError
 	require.ErrorAs(t, err, &verr)
 	require.Len(t, verr.Errors, 2)
@@ -252,7 +254,7 @@ func TestCheckSettingsEnableIndexIsTheWrittenEntry(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 	ws, err := config.LoadWorkspace(path)
 	require.NoError(t, err)
-	err = plugin.CheckSettings(ws.Plugins, settingsTestPlugins(), path)
+	err = plugin.CheckSettings(ws.Plugins, settingsTestPlugins(), debianImage, path)
 	var verr *config.ValidationError
 	require.ErrorAs(t, err, &verr)
 	require.Len(t, verr.Errors, 1)

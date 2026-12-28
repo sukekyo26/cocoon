@@ -168,6 +168,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "azure-cli", name: "Azure CLI",
 			requiresRoot: true, firstVolume: "azure",
 			mustContain: []string{
+				"packages.microsoft.com/rhel/${EL_RELEASE}/prod",
 				"azure-cli", "packages.microsoft.com", "signed-by", "microsoft.asc",
 				"VERSION_CODENAME", "retry 3", "tlsv1.2", "chmod 755 /etc/apt/keyrings",
 			},
@@ -234,6 +235,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "docker-cli", name: "Docker CLI",
 			requiresRoot: true,
 			mustContain: []string{
+				"download.docker.com/linux/centos/${EL_RELEASE}/",
 				"Docker", "retry 3", "tlsv1.2", "signed-by", "docker.asc",
 				// Keyrings dir mode normalized so apt's _apt user can traverse
 				// it under a restrictive umask (matches github-cli).
@@ -246,6 +248,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "gcloud", name: "Google Cloud CLI",
 			requiresRoot: true, firstVolume: "gcloud",
 			mustContain: []string{
+				"packages.cloud.google.com/yum/repos/cloud-sdk-el${EL_RELEASE}-",
 				"google-cloud-cli", "packages.cloud.google.com", "signed-by",
 				"cloud.google.asc", "retry 3", "tlsv1.2", "chmod 755 /etc/apt/keyrings",
 				"CLOUDSDK_CONFIG",
@@ -256,7 +259,10 @@ func TestPluginContracts(t *testing.T) {
 		{
 			id: "github-cli", name: "GitHub CLI",
 			requiresRoot: true, firstVolume: "config",
-			mustContain: []string{"GitHub", "retry 3"},
+			mustContain: []string{
+				"cli.github.com/packages/rpm", "githubcli-archive-keyring.asc",
+				"GitHub", "retry 3",
+			},
 		},
 		{
 			id: "gitleaks", name: "gitleaks",
@@ -316,6 +322,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "google-chrome", name: "Google Chrome",
 			requiresRoot: true,
 			mustContain: []string{
+				"dl.google.com/linux/chrome/rpm/stable/$basearch",
 				"dl.google.com/linux/chrome/deb", "signed-by",
 				"linux_signing_key.pub", "google-chrome-stable", "arch=$(dpkg --print-architecture)",
 				"retry 3", "tlsv1.2",
@@ -474,6 +481,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "session-manager-plugin", name: "AWS Session Manager Plugin",
 			requiresRoot: true, versionCapable: true, verify: "pgp",
 			mustContain: []string{
+				"session-manager-plugin.rpm",
 				"s3.amazonaws.com/session-manager-downloads", "tlsv1.2", "retry 3",
 				"dpkg --print-architecture", "ubuntu_64bit", "ubuntu_arm64",
 				// gpg verification needs the gpg binary; gnupg must be an apt dep.

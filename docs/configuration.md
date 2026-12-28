@@ -58,6 +58,8 @@ For these checks, the sections below write "`cocoon gen`, which reads the `sourc
 | `[apt.mirror]` | optional | Regional apt mirror |
 | `[apt.proxy]` | optional | apt-get HTTP / HTTPS proxy |
 | `[[apt.sources]]` | optional | Third-party apt repositories |
+| `[dnf]` | optional | Extra dnf packages and the dnf proxy, on `amazonlinux` instead of `[apt]` |
+| `[[dnf.repos]]` | optional | Third-party dnf repositories |
 | `[ports]` | optional | Host port forwarding |
 | `[volumes]` | optional | Named Docker volumes |
 | `[env]` | optional | Container environment variables |
@@ -102,8 +104,8 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 |---|---|---|---|
 | `service_name` | string | `^[a-z][a-z0-9_-]+$` (2 or more characters) | Compose `services:` key and `container_name`, which Compose refuses at one character. Used as `docker compose exec <service_name>`. |
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | Linux user created inside the container. The name of the base image's uid 1000 account (`ubuntu` on ubuntu:24.04, `node` on the node images) works too: that account is replaced. A name the image uses for another id (`root`, `daemon`, `users`) stops the build. |
-| `image` | string | `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
-| `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. |
+| `image` | string | `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust` | Base image for `FROM`, written **verbatim** as DockerHub's canonical image name — `golang` (not `go`) — so a reader can recreate the FROM line from the config file alone, with no cocoon-side alias resolution. |
+| `image_version` | string | plain Docker tag: first character must be alnum or `_`; trailing characters add `.` / `-`; no slash, no colon | Image tag (e.g. `26.04`, `24-bookworm-slim`, `1.26-bookworm`). The table below is the curated suggestion list cocoon offers in `cocoon init`; **any well-formed tag the upstream registry publishes is accepted**, so you can pin a patch or new minor (e.g. `1.26.4-bookworm` the day it ships) without waiting for a cocoon release. `amazonlinux` takes only tags of 2023; see below the table. |
 | `shared_image` | string | image name in lowercase, with no tag or digest | Image the team shares in a registry, such as `ghcr.io/<owner>/<name>`. The container starts from it instead of being built on each machine; see [below](#sharing-one-image-in-a-team). Unset: every machine builds its own. |
 | `docker_socket` | bool | — | Mount `/var/run/docker.sock` for docker-in-docker. Pair with the `docker-cli` plugin so the container has a client to use it. To start another cocoon project from inside, see [below](#starting-another-project-from-inside-the-container). Default `false`. |
 | `group_add` | `[]string` | each entry: group name (`^[a-z_][a-z0-9_-]*\$?$`), numeric GID or `device:<path>` | Supplementary groups the container user joins. Names and GIDs go to Compose `group_add:`. A group **name** must already exist in the image's `/etc/group`; a numeric GID needs no matching entry. `device:<path>` joins the group of a device that `devices` maps, looked up at start-up; see [below](#joining-a-devices-group). |
@@ -111,22 +113,23 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 | `ipc` | string | `none` \| `host` \| `private` \| `shareable` \| `service:<name>` \| `container:<name>` | IPC namespace mode (Compose `ipc:`). `host` exposes a large shared-memory segment, often needed by ML workloads. |
 | `gpus` | string | `all` | Request GPU access (Compose `gpus:`). Only the literal `all` is currently supported. |
 
-**Suggested image / version pairs** (not exhaustive — any well-formed tag is accepted):
+**Suggested image / version pairs** (not exhaustive):
 
 | `image` | `image_version` (suggestions) | FROM line emitted |
 |---|---|---|
 | `ubuntu` | `26.04`, `24.04`, `22.04` | `FROM ubuntu:<v>` |
 | `debian` | `12`, `13` | `FROM debian:<v>` |
+| `amazonlinux` | `2023` | `FROM amazonlinux:<v>` |
 | `node` | `26-bookworm-slim`, `26-trixie-slim`, `24-bookworm-slim`, `24-trixie-slim` | `FROM node:<v>` |
 | `python` | `3.14-slim-bookworm`, `3.14-slim-trixie` | `FROM python:<v>` |
 | `golang` | `1.26-bookworm`, `1.26-trixie` | `FROM golang:<v>` |
 | `rust` | `1.96-bookworm`, `1.96-trixie` | `FROM rust:<v>` |
 
-`cocoon init` exposes these as **Tab-completion suggestions** on the version input — press Tab to cycle through them or type any other tag directly. `--image-version <tag>` accepts the same set on the non-interactive path. Validation only enforces the tag format (no slash, no colon); whether the tag actually exists in the upstream registry is left to `docker pull` at build time.
+`cocoon init` exposes these as **Tab-completion suggestions** on the version input — press Tab to cycle through them or type any other tag directly. `--image-version <tag>` accepts the same set on the non-interactive path. Validation only enforces the tag format (no slash, no colon) and, for `amazonlinux`, the release: `2023` or a dated tag of it such as `2023.12.20261219.0`. Other `amazonlinux` tags (`2`, `latest` and so on) are refused. Whether the tag actually exists in the upstream registry is left to `docker pull` at build time.
 
-Every supported image is apt-based, so the existing plugin catalog works the same across all of them. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the others are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. apt-mirror rewriting takes the archive URLs of each image from `AptArchives` (see `internal/config/images.go`).
+The built-in plugins work on every image. `amazonlinux` installs packages with dnf, so its extra packages go in [`[dnf]`](#dnf); every other image uses apt and [`[apt]`](#apt). `cocoon gen` and `cocoon lock` stop when the config file has the section of the other one. See [Amazon Linux 2023](#amazon-linux-2023) for what else differs. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the other apt images are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. apt-mirror rewriting takes the archive URLs of each image from `AptArchives` (see `internal/config/images.go`).
 
-**Image vs plugin (mutually exclusive pairs):** picking a language-runtime image that overlaps with an existing cocoon plugin is rejected at validation time, because the plugin would either overwrite the base layer (go) or shadow it on `$PATH` (rust). Either drop the plugin from `[plugins].enable`, or switch back to `image = "ubuntu" / "debian"` and pin the version inline in the `enable` array (e.g. `"go=1.23.4"`).
+**Image vs plugin (mutually exclusive pairs):** picking a language-runtime image that overlaps with an existing cocoon plugin is rejected at validation time, because the plugin would either overwrite the base layer (go) or shadow it on `$PATH` (rust). Either drop the plugin from `[plugins].enable`, or switch to `image = "ubuntu"`, `"debian"` or `"amazonlinux"` and pin the version inline in the `enable` array (e.g. `"go=1.23.4"`).
 
 | Picking `image = …` | …and enabling plugin | Outcome |
 |---|---|---|
@@ -151,6 +154,35 @@ image_version = "12"
 # ipc       = "host"
 # gpus      = "all"
 ```
+
+### Amazon Linux 2023
+
+`image = "amazonlinux"` builds on Amazon Linux 2023. [`[dnf]`](#dnf) has a whole `cocoon.toml` to start from.
+
+**Before you rebuild, pull the image:** `docker pull amazonlinux:2023`. The release of the base image decides which package versions dnf installs, so with an old image on your machine a rebuild installs the old packages again, without their security fixes. If `image_version` is a dated tag, pulling changes nothing: change it to a newer date.
+
+What differs from the apt images:
+
+| | apt images (Debian 12 where it depends on the release) | `amazonlinux` |
+|---|---|---|
+| Extra packages, proxy, repositories | [`[apt]`](#apt), [`[apt.proxy]`](#aptproxy), [`[[apt.sources]]`](#aptsources) | [`[dnf]`](#dnf) `packages` and `proxy`, [`[[dnf.repos]]`](#dnfrepos) |
+| Mirror | [`[apt.mirror]`](#aptmirror) | no setting |
+| `python3` | 3.11 | 3.9. For a newer one, add `python3.14` to `[dnf].packages` or use the `uv` plugin |
+| `yq` | the Python one | the Go one (v4), whose expressions are written differently |
+| `fzf`, `fd-find`, `ncdu` | in the image's repositories | [in SPAL](#packages-amazon-linux-does-not-have), which you add yourself; `cocoon init` leaves them out of the package categories |
+| `bat` | in the image's repositories | not available |
+| zsh suggestions while you type (`zsh-autosuggestions`) | installed with `default = "zsh"` | not available; `cocoon gen` says so in a warning, and zsh works without them |
+| Commands such as `openssl`, `passwd`, `chsh` and `pidof` | there | not there, unless a package you install needs one; add `openssl`, `passwd`, `util-linux-user` (`chsh`) or `procps-ng` (`pidof`) to `[dnf].packages` |
+| Java of the `android-sdk` plugin | OpenJDK 17 | Amazon Corretto 21 |
+| Mode of the user's home | 0755 | 0700 |
+| umask of an interactive bash that is not a login shell | 0022 | 0002: new files are writable by the group |
+| `LC_ALL` in an interactive shell that is not a login shell | the same value as `LANG` | empty; `LANG` has the value, so the language is the same |
+| Mode of `/etc/shadow` | 0640 | 0400. The base image has 0000, with which `sudo` fails during the build on some hosts, such as Ubuntu with a `docker-container` builder. A scan that asks for 0000, such as one for the CIS benchmark, reports it |
+| Merged CA file of [`[certificates]`](#certificates) | `/etc/ssl/certs/ca-certificates.crt` | `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` |
+
+**Plugins by CPU.** All built-in plugins install on `amd64`. On `arm64` the same ones install as on the other images: `android-studio` and `flutter` do not, as their vendors publish nothing for it. CI does not build plugins on `amazonlinux` on `arm64`.
+
+**How plugins install.** A plugin that installs with apt elsewhere installs with dnf here (`docker-cli` takes the rpms for Enterprise Linux 9, as Docker publishes none for Amazon Linux). There is nothing to choose: leave `[plugins.methods]` alone, as `docker-cli = "apt"` there stops `cocoon gen` and `cocoon lock`. So does a plugin of your own that does not say how it installs with dnf; see [Images that use dnf](plugins.md#images-that-use-dnf).
 
 ### Joining a device's group
 
@@ -226,7 +258,7 @@ aliases = { ll = "ls -lah", gs = "git status" }
 env     = { EDITOR = "vim", PAGER = "less -R" }
 ```
 
-> `EDITOR=vim` / `nano` requires the `text-editors` apt category. `EDITOR=code` works when the container is launched from VS Code Dev Containers (which injects the `code` shim). `PAGER=less` requires the `utilities` apt category.
+> `EDITOR=vim` / `nano` requires the `text-editors` package category. `EDITOR=code` works when the container is launched from VS Code Dev Containers (which injects the `code` shim). `PAGER=less` requires the `utilities` package category.
 
 `[container.shell]` is for project-level settings checked into the repo. For **per-user, container-rebuild-persistent** edits, the rc file also sources `~/.cocoon/.shellrc` on every shell start; that path is backed by a Docker named volume so edits survive `docker compose down && up --build` and are reset only by `docker compose down -v`. See ["Shell injection" in `architecture.md`](architecture.md#shell-injection) for how the rc file is composed at build time and how the in-container `~/.cocoon/` differs from the host's cocoon CLI working area.
 
@@ -254,7 +286,7 @@ The interactive prompt previews the exact keys / values before asking, and the g
 | `golang` | `PATH = "$HOME/go/bin:$PATH"` | `GOPATH = "/home/${USERNAME}/go"`, `PATH = "$PATH:/home/${USERNAME}/go/bin"` |
 | `rust` | `PATH = "$HOME/.cargo/bin:$PATH"` | `CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`, `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"` |
 
-`ubuntu` and `debian` do not surface the prompt — they have no language runtime to fix up. `rust` sets `CARGO_INSTALL_ROOT` rather than `CARGO_HOME`: rustup updates itself in `$CARGO_HOME/bin`, so `CARGO_HOME` stays the image's `/usr/local/cargo`, with rustup and `cargo build`'s registry cache (not in a volume, so a rebuild empties the cache). Only `cargo install`'s output goes to `~/.cargo`.
+`ubuntu`, `debian` and `amazonlinux` do not surface the prompt — they have no language runtime to fix up. `rust` sets `CARGO_INSTALL_ROOT` rather than `CARGO_HOME`: rustup updates itself in `$CARGO_HOME/bin`, so `CARGO_HOME` stays the image's `/usr/local/cargo`, with rustup and `cargo build`'s registry cache (not in a volume, so a rebuild empties the cache). Only `cargo install`'s output goes to `~/.cargo`.
 
 > **Inline `env = { ... }` and `[container.shell.env]` cannot coexist.** TOML treats them as conflicting definitions of the same `env` key under `[container.shell]`, so `cocoon gen` and `cocoon lock` refuse the file (`toml: key env should be a table, not a value`). Once the auto-injected subsection is present, append further env keys *inside* that subsection rather than uncommenting the inline-form hint above. The generated config file carries the same warning in two places (the `[container.shell]` env example block and the auto-comment above the auto-injected subsection) so the constraint stays visible whichever block you edit first.
 
@@ -282,7 +314,7 @@ The build expands `$VAR` / `${VAR}` from the image's earlier `ENV` and `ARG` (`$
 
 **Root sees these too.** Append dirs the container user can write to (`"$PATH:<dir>"`); prepending one puts it before the system dirs in root's `PATH`, so a file the user drops there would run in place of a system command for root.
 
-Plugin dirs follow the same line: they are appended behind the image's `PATH` and put in front in interactive shells and in bash and sh login shells (see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)). In a non-interactive shell a command the image also has wins over the plugin's, for example a language image's `node` over the one proto or mise installed, or an apt `java` over mise's. To have the plugin's win there, run the command from an interactive or login shell (`bash -lc`), call it by its full path, or prepend its dir here (`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`) accepting the root caveat above. Root still runs a plugin's command whose name no system dir has (`adb`, `flutter`, `cargo`, `uv`, mise's shims) from a dir the user can write.
+Plugin dirs follow the same line: they are appended behind the image's `PATH` and put in front in interactive shells and in bash and sh login shells (see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)). In a non-interactive shell a command the image also has wins over the plugin's, for example a language image's `node` over the one proto or mise installed, or a `java` from apt or dnf over mise's. To have the plugin's win there, run the command from an interactive or login shell (`bash -lc`), call it by its full path, or prepend its dir here (`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`) accepting the root caveat above. Root still runs a plugin's command whose name no system dir has (`adb`, `flutter`, `cargo`, `uv`, mise's shims) from a dir the user can write.
 
 **Which env table to use:**
 
@@ -357,7 +389,7 @@ drop = ["AUDIT_WRITE"]
 > such path without the docker socket). Go through `su -`: root's `PATH` in
 > `docker exec` ends with the plugins' directories, some of which the user can
 > write (see [Plugin directories on `PATH`](plugins.md#plugin-directories-on-path)).
-> `su -`, `sudo -i` and `sudo` leave them out; `bash -l` keeps them on Ubuntu.
+> `su -`, `sudo -i` and `sudo` leave them out; `bash -l` keeps them on Ubuntu and Amazon Linux.
 
 ### Sharing one image in a team
 
@@ -474,7 +506,7 @@ target = ".bashrc"
 
 A bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or the workspace) at an entry's `target` or one of its parent directories always hides the file, so `cocoon gen` and `cocoon lock` refuse it. `cocoon gen`, which reads the `source`, also refuses what a file at the `target` cannot take: a mount inside it, and a [`[volumes]`](#volumes) value or a plugin's volume at it (a volume is a directory). For a file a `source` directory puts, it refuses any mount at or inside it: a bind, a `[volumes]` value or a plugin's volume.
 
-A `target` cannot go where the image would not build. `cocoon gen` and `cocoon lock` refuse one inside the login shell's rc file or a file `/etc/skel` gives every home (`.bashrc/x`, `.profile/x`), and one at or inside `~/.image-sync`. `cocoon gen`, which reads the `source`, also refuses a directory `source` whose `target` is such a file or another entry's file, a `target` inside another entry's file (`.a/b` under a file `.a`), and a file `source` whose `target` is `~/.local`, `~/.cocoon` or a directory another entry's `source` puts (`.sdd/sub` where a directory `.sdd` has `sub/`). A directory at `~/.local` or `~/.cocoon` is fine, as is a file at the rc file or a file `/etc/skel` gives: it takes the place of the image's.
+A `target` cannot go where the image would not build. `cocoon gen` and `cocoon lock` refuse one inside the login shell's rc file or a file `/etc/skel` gives every home (`.bashrc/x`, `.profile/x`; on `amazonlinux`, `.bash_profile/x` instead of `.profile/x`), and one at or inside `~/.image-sync`. `cocoon gen`, which reads the `source`, also refuses a directory `source` whose `target` is such a file or another entry's file, a `target` inside another entry's file (`.a/b` under a file `.a`), and a file `source` whose `target` is `~/.local`, `~/.cocoon` or a directory another entry's `source` puts (`.sdd/sub` where a directory `.sdd` has `sub/`). A directory at `~/.local` or `~/.cocoon` is fine, as is a file at the rc file or a file `/etc/skel` gives: it takes the place of the image's.
 
 A named volume there (a [`[volumes]`](#volumes) entry, a plugin's volume such as starship's `~/.config`, or `~/.cocoon`) gets the file only on the first start: Docker fills a named volume from the image only while the volume is empty, so a changed file reaches the container only once the volume is removed (`.devcontainer/manage.sh clean volumes`, which deletes its data). `cocoon gen` warns about it. Below `~/.local` and the plugin volumes cocoon refreshes from the image, a rebuild brings the file each time. To have every rebuild bring it, put the `target` outside the volume.
 
@@ -615,7 +647,7 @@ one for a version the list does not have, which stops `cocoon lock` otherwise.
 A `checksum_*` value must be 64 lowercase hex characters, and goes with one
 version: update it when you change the pin. Setting one is rejected for a
 `verify = "pgp"` plugin (which verifies a signature in-script) and for a plugin whose install method is
-`installer` / `apt` (which installs via an upstream script or apt-get and never
+`installer`, `apt` or `dnf` (which installs via an upstream script, apt-get or dnf and never
 consumes `$CHECKSUM_*`). Override values follow the same character
 rules as the inline version: no `"`, `\`, `\n`, `\r`, `$`, or backtick, since
 each flows into the Dockerfile RUN-prefix `KEY="..."` env pair. See the
@@ -698,7 +730,7 @@ What it does not cover:
 
 - Versions you pin, and versions already in the lock.
 - What is installed without the lock: plugins that cannot be locked (such as
-  `claude-code` and `rust`), apt packages, and plugins without a pinned version when you run
+  `claude-code` and `rust`), apt and dnf packages, and plugins without a pinned version when you run
   `cocoon gen` without a lock. The build takes the newest.
 - An attack nobody notices within the days you set.
 - A wrong clock: the age is counted from the clock of the machine, so one that is
@@ -712,6 +744,8 @@ What it does not cover:
 ---
 
 ## `[apt]`
+
+For the images that install packages with apt: all but `amazonlinux`, which takes [`[dnf]`](#dnf).
 
 | Field | Type | Description |
 |---|---|---|
@@ -761,6 +795,67 @@ Third-party apt repositories with signed-by GPG keys. The key is fetched from `k
 
 ---
 
+## `[dnf]`
+
+For `image = "amazonlinux"`, which installs packages with dnf. Write package names as dnf knows them, which often differ from Debian's (`xz`, not `xz-utils`).
+
+| Field | Type | Description |
+|---|---|---|
+| `packages` | array of strings | Extra packages installed on top of cocoon's minimal base + selected init categories. Each entry is a package name, with a version if you like: `"jq"`, `"python3.14"`, `"nginx-1.31.11"`. Options, groups (`@…`), paths, URLs and globs are rejected. |
+| `proxy` | string | Proxy for dnf, for HTTP and HTTPS alike. `http://` or `https://`. Written to `/etc/dnf/dnf.conf`, so `dnf` in the running container uses it too. |
+| `repo_packages` | array of strings | Packages that add a repository, such as `spal-release`. Installed after `[[dnf.repos]]` and before `packages`, so `packages` can use the repository. Same form as `packages`. |
+
+Whether a package exists is known only at build time: for a name no repository has, the build stops with `No match for argument: <name>`.
+
+### `[[dnf.repos]]`
+
+Third-party dnf repositories. Every package from one must be signed with the key at `key_url`; there is no way to turn the check off. If a repository's HTTPS certificate is from a private CA, set up [`[certificates]`](#certificates) too: the build trusts it before it reads any repository.
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | Required. Pattern `^[a-z][a-z0-9-]*$`. Must be unique. The repository's id in the container is `cocoon-<name>`. |
+| `url` | string | Required. `http://` or `https://`; the directory that has `repodata/`. `$basearch` becomes `x86_64` or `aarch64`. |
+| `key_url` | string | Required. `http://` or `https://`. |
+
+A whole `cocoon.toml` that installs two plugins, packages of Amazon Linux and one package from a repository of its own:
+
+```toml
+[container]
+service_name = "myapp"
+username = "dev"
+image = "amazonlinux"
+image_version = "2023"
+docker_socket = true
+
+[plugins]
+enable = ["node", "docker-cli"]
+
+[dnf]
+packages = ["git", "jq", "vim-enhanced", "packer"]
+
+[[dnf.repos]]
+name = "hashicorp"
+url = "https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable"
+key_url = "https://rpm.releases.hashicorp.com/gpg"
+```
+
+- **A repository that cannot be reached** stops the build, and later every `dnf install` in the container, also one that needs nothing from it. The same goes for the repositories that plugins add (`docker-cli`, `github-cli` and others). To leave one out for one command, pass its id: `sudo dnf install --disablerepo=cocoon-hashicorp <package>`. `dnf repolist` lists the ids.
+- **A package that both your repository and Amazon Linux have** comes from the one with the higher version. dnf compares the epoch, a number in front of the version, first: nginx.org's nginx loses to Amazon Linux's even when it is newer. Write the version in `packages` (`"nginx-1.31.11"`) to get it.
+
+#### Packages Amazon Linux does not have
+
+`fzf`, `fd-find` and `ncdu` are in SPAL (Supplementary Packages for Amazon Linux), a repository you add yourself:
+
+```toml
+[dnf]
+repo_packages = ["spal-release"]
+packages = ["fzf", "fd-find", "ncdu"]
+```
+
+cocoon does not add SPAL by itself because AWS does not track CVEs for its packages: a scanner that finds nothing in them does not mean they are safe. `bat` and `zsh-autosuggestions` are not in SPAL either.
+
+---
+
 ## `[ports]`
 
 | Field | Type | Description |
@@ -805,7 +900,7 @@ Each value is a container path: absolute, each segment made only of `[A-Za-z0-9.
 
 A value must be a dir below the home (`/home/${USERNAME}/…`, or the same path with the literal user name). `cocoon gen` and `cocoon lock` refuse the home itself (`/home/${USERNAME}`), a dir above it (`/home`) and any place outside it (`/var/lib/docker`, `/opt/data`, `/tmp`). Docker fills a named volume from the image only while the volume is empty, so after the first start a rebuilt image would no longer reach what the volume covers: in the home, the shell's rc file, the [`[[container.skel]]`](#containerskel) files and the image-sync copies into `~/.local` and plugin volumes; outside it, the packages, apt's records and cocoon's setup. To keep a place outside the home, use a bind mount in [`[[mounts]]`](#mounts).
 
-A value must also stay clear of the places cocoon and the plugins keep. `cocoon gen` and `cocoon lock` refuse a value inside a volume of cocoon's (`~/.local`, `~/.cocoon`) or of an enabled plugin (`~/.config/foo` with starship): the place already persists across rebuilds, so it needs no entry, and the copy from the image into the outer volume would skip it. A value on a bind mount inside such a volume (the workspace, a `[[mounts]]` target) passes: the nearest mount around it decides. A value inside another `[volumes]` value passes too: each is a volume of its own. To keep it apart, put it outside, such as `/home/${USERNAME}/.my-tool`. They also refuse `~/.local`, `~/.cocoon`, `~/.image-sync` and any place inside `~/.image-sync`, the workspace itself, and a file in the image or any place inside one: the shell's rc file (`~/.bashrc` or `~/.zshrc`) and the files `/etc/skel` gives every home (`~/.bashrc`, `~/.profile`, `~/.bash_logout`). A volume is a directory and cannot sit on a file or inside one, so the image would not build. `cocoon gen`, which reads the [`[[container.skel]]`](#containerskel) sources, refuses a value at or inside an entry's `target` that is a file, or a file an entry's directory puts, too. At another file the image has, such as one a `[dockerfile]` step or a plugin writes, the image build stops. A value at a plugin's volume (`~/.config` with starship) joins that volume, with a warning.
+A value must also stay clear of the places cocoon and the plugins keep. `cocoon gen` and `cocoon lock` refuse a value inside a volume of cocoon's (`~/.local`, `~/.cocoon`) or of an enabled plugin (`~/.config/foo` with starship): the place already persists across rebuilds, so it needs no entry, and the copy from the image into the outer volume would skip it. A value on a bind mount inside such a volume (the workspace, a `[[mounts]]` target) passes: the nearest mount around it decides. A value inside another `[volumes]` value passes too: each is a volume of its own. To keep it apart, put it outside, such as `/home/${USERNAME}/.my-tool`. They also refuse `~/.local`, `~/.cocoon`, `~/.image-sync` and any place inside `~/.image-sync`, the workspace itself, and a file in the image or any place inside one: the shell's rc file (`~/.bashrc` or `~/.zshrc`) and the files `/etc/skel` gives every home (`~/.bashrc`, `~/.profile`, `~/.bash_logout`; on `amazonlinux`, `~/.bash_profile` instead of `~/.profile`). A volume is a directory and cannot sit on a file or inside one, so the image would not build. `cocoon gen`, which reads the [`[[container.skel]]`](#containerskel) sources, refuses a value at or inside an entry's `target` that is a file, or a file an entry's directory puts, too. At another file the image has, such as one a `[dockerfile]` step or a plugin writes, the image build stops. A value at a plugin's volume (`~/.config` with starship) joins that volume, with a warning.
 
 The image creates the dirs on the way to each mount under the home (a volume, a `[[mounts]]` target, a `[home_files]` file, the workspace) owned by the user. A volume that already exists keeps the dirs Docker makes in it for a mount added later root-owned: recreate the volume (`.devcontainer/manage.sh clean volumes`, which deletes its data) or `chown` them with `docker exec -u root`.
 
@@ -856,7 +951,7 @@ readonly = true
 
 `cocoon gen` replaces `${USERNAME}` in `target` with `[container].username`. `source` is a host path and is written as is: Docker Compose interpolates any `${…}` in it, like `[env]` values, from the host shell first and then `.devcontainer/.env`. With a different `USERNAME` in the host shell, `${USERNAME}` in `source` and in `target` can differ.
 
-Docker Compose keeps one mount per container path, so `cocoon gen` and `cocoon lock` refuse a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. At a plugin's `refresh_volumes` dir (`~/.bun` with bun), the image-sync copy skips it, so the host's files stay as they are, and `cocoon gen` warns that the plugin's files from the image (its tool) are not in the container. A mount inside another is fine, except inside `~/.image-sync`, where the image keeps its snapshots, and inside a file: a [`[home_files]`](#home_files) entry, the shell's rc file, a file `/etc/skel` gives every home (`~/.bashrc`, `~/.profile`, `~/.bash_logout`) or `/var/run/docker.sock`. `cocoon gen` and `cocoon lock` refuse a `target` there: nothing can be mounted inside a file, so the image would not build or the container would not start. `cocoon gen`, which reads the [`[[container.skel]]`](#containerskel) sources, refuses a `target` inside an entry's `target` that is a file, or inside a file an entry's directory puts, too. A `target` at the rc file or a file `/etc/skel` gives is fine when its `source` is a file: the host's file takes its place (a directory there stops the container start), and `cocoon gen` warns when a bind hides the shell's rc file. A `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies.
+Docker Compose keeps one mount per container path, so `cocoon gen` and `cocoon lock` refuse a `target` that another mount already uses (another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `[container].docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon keeps for itself). A `target` at a plugin volume's path replaces that volume. At a plugin's `refresh_volumes` dir (`~/.bun` with bun), the image-sync copy skips it, so the host's files stay as they are, and `cocoon gen` warns that the plugin's files from the image (its tool) are not in the container. A mount inside another is fine, except inside `~/.image-sync`, where the image keeps its snapshots, and inside a file: a [`[home_files]`](#home_files) entry, the shell's rc file, a file `/etc/skel` gives every home (`~/.bashrc`, `~/.profile`, `~/.bash_logout`; on `amazonlinux`, `~/.bash_profile` instead of `~/.profile`) or `/var/run/docker.sock`. `cocoon gen` and `cocoon lock` refuse a `target` there: nothing can be mounted inside a file, so the image would not build or the container would not start. `cocoon gen`, which reads the [`[[container.skel]]`](#containerskel) sources, refuses a `target` inside an entry's `target` that is a file, or inside a file an entry's directory puts, too. A `target` at the rc file or a file `/etc/skel` gives is fine when its `source` is a file: the host's file takes its place (a directory there stops the container start), and `cocoon gen` warns when a bind hides the shell's rc file. A `target` of the whole home (`/home/${USERNAME}`) hides the image's home files and the image-sync copies.
 
 ---
 
@@ -925,14 +1020,14 @@ team; opted-out workspaces share cert-free artifacts.
 ### How it works (when enabled)
 
 - `.devcontainer/docker-compose.yml`: declares `additional_contexts: cocoon_user_certs: ${HOME:?…}/.cocoon/certs` so the host directory is exposed to BuildKit as a named build context (no copy). The `${HOME:?…}` form fails fast if `HOME` is unset on the host.
-- `.devcontainer/Dockerfile`: emits a `RUN --mount=type=bind,from=cocoon_user_certs … if find … ; then … update-ca-certificates ; fi` block so any `*.crt` / `*.cer` files are installed into the trust store at build time, before the main apt install. `.cer` files are copied in renamed to `.crt`, because `update-ca-certificates` only ingests the `.crt` extension. This lets the build complete on networks that intercept TLS with a private CA. The block also sets `SSL_CERT_FILE` / `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `NODE_EXTRA_CA_CERTS` to the merged system bundle (`/etc/ssl/certs/ca-certificates.crt`) so language runtimes that read those env vars find the new CAs without further configuration.
+- `.devcontainer/Dockerfile`: emits a `RUN --mount=type=bind,from=cocoon_user_certs … if find … ; then … update-ca-certificates ; fi` block so any `*.crt` / `*.cer` files are installed into the trust store at build time, before the main package install. `.cer` files are copied in renamed to `.crt`, because `update-ca-certificates` only ingests the `.crt` extension. On `amazonlinux` the command is `update-ca-trust`, which takes both extensions. This lets the build complete on networks that intercept TLS with a private CA. The block also sets `SSL_CERT_FILE` / `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `NODE_EXTRA_CA_CERTS` to the merged system bundle (`/etc/ssl/certs/ca-certificates.crt`; on `amazonlinux`, `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`) so language runtimes that read those env vars find the new CAs without further configuration.
 - `.devcontainer/devcontainer.json`: emits `initializeCommand: "mkdir -p ${HOME:?…}/.cocoon/certs"` so VS Code Dev Containers users have the host directory created before the build, with no cocoon binary required.
 
 ### Caveats
 
 - **All** files in `~/.cocoon/certs/` flow through to BuildKit as the build context, not just `.crt` / `.cer` files. Do not store private keys (`.key`) or other sensitive material in this directory.
-- Certificates must be **PEM-encoded** (the `-----BEGIN CERTIFICATE-----` text form). The `.crt` / `.cer` extension is only a naming convention and does not imply an encoding; a **DER-encoded** (binary) `.cer` is skipped by `update-ca-certificates` even after the rename. Convert it first: `openssl x509 -inform der -in corp.cer -out corp.crt`.
-- If both `corp.crt` and `corp.cer` exist, they map to the same destination filename and one overwrites the other — harmless, since `update-ca-certificates` deduplicates by content.
+- Certificates must be **PEM-encoded** (the `-----BEGIN CERTIFICATE-----` text form). The `.crt` / `.cer` extension is only a naming convention and does not imply an encoding; a **DER-encoded** (binary) `.cer` is skipped by `update-ca-certificates` even after the rename. Convert it first: `openssl x509 -inform der -in corp.cer -out corp.crt`. `amazonlinux` takes DER files too.
+- If both `corp.crt` and `corp.cer` exist, on the images that use apt they map to the same destination filename and one overwrites the other — harmless, since `update-ca-certificates` deduplicates by content.
 - After updating a certificate, rebuild the container. BuildKit hashes the bind-mount content into the layer cache key, so the relevant RUN layer rebuilds automatically.
 
 ---
@@ -998,6 +1093,8 @@ pre_user_setup = """
 RUN apt-get update && apt-get install -y my-extra-pkg
 """
 ```
+
+On `amazonlinux`, install with `dnf install -y my-extra-pkg`.
 
 ---
 

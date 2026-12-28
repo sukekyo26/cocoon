@@ -2,6 +2,7 @@ package dockerfile_test
 
 import (
 	"bytes"
+	"cmp"
 	"flag"
 	"os"
 	"os/exec"
@@ -32,6 +33,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 
 	cases := []struct {
 		name        string
+		fixture     string   // "" = snapshot.cocoon.toml
 		shell       string   // "" = no [container.shell] section (defaults to bash)
 		aptPackages []string // nil = keep the fixture's [apt].packages
 		expected    string
@@ -43,6 +45,8 @@ func TestGenerate_Snapshot(t *testing.T) {
 			aptPackages: []string{"libasound2t64 | libasound2", "fonts-noto-cjk", "libgtk-3-0t64 | libgtk-3-0"},
 			expected:    "snapshot_apt_alternatives.expected",
 		},
+		{name: "dnf-bash", fixture: "snapshot-dnf.cocoon.toml", expected: "snapshot_dnf.expected"},
+		{name: "dnf-zsh", fixture: "snapshot-dnf.cocoon.toml", shell: "zsh", expected: "snapshot_dnf_zsh.expected"},
 	}
 
 	for _, tc := range cases {
@@ -50,7 +54,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 			t.Parallel()
 
 			root := repoRoot(t)
-			wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
+			wsPath := filepath.Join(root, "tests", "fixtures", cmp.Or(tc.fixture, "snapshot.cocoon.toml"))
 			pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 			ws, err := config.LoadWorkspace(wsPath)
@@ -550,6 +554,10 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 			}
 			ws.Container.Image = image
 			ws.Container.ImageVersion = version
+			if supported.Family == config.FamilyDnf {
+				ws.Apt = nil
+				ws.Plugins.Enable = nil
+			}
 			// Drop image-conflict plugins (and their orphan version pins)
 			// so the test never feeds an invalid workspace into Generate.
 			if conflict := supported.ProvidesPlugin; conflict != "" {

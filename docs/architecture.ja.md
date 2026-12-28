@@ -188,17 +188,19 @@ rc ファイルは `~/.cocoon/.shellrc` を source します。`[container.shell
 
 その後、`e2e/plugin-e2e-exclude.txt` に挙げたプラグイン（CI には重すぎるインストール）を外します。外さないのは、そのプラグインを名指した `workflow_dispatch` だけです。PR で、残るプラグインが無く（決まりが何も選ばなかったか、選んだのが外すものだけだった）、ハーネスのファイルが変わっていれば、`detect` は `helm` だけをビルドし、その変更を 1 度はビルドで通します。ハーネスのファイルは、どのプラグインのビルドも通るファイルです。ビルドと検査のスクリプト、ビルドが読む `e2e/` の一覧、`e2e/plugin-e2e-detect.sh` 自身、ワークフロー、`cocoon_rc_add` の定義で、`e2e/plugin-e2e-detect.sh` に挙げてあります。それ以外で残るプラグインが無ければ、何もビルドせず、Plugin E2E result は通ります。
 
-**各プラグインをどうビルドするか。** 選ばれたプラグインは、debian 12 の上で専用のイメージ（`single` プリセット：base とそのプラグイン 1 つ）としてビルドし、アーキテクチャごとに 1 つのジョブになります。各ジョブはイメージを何回かビルドします。
+**各プラグインをどうビルドするか。** 選ばれたプラグインは、専用のイメージ（`single` プリセット：base とそのプラグイン 1 つ）としてビルドします。debian 12 ではアーキテクチャごとに 1 つのジョブ、amazonlinux 2023 ではもう 1 つのジョブになります。各ジョブはイメージを何回かビルドします。
 
-| アーキテクチャ | ビルド |
+| イメージとアーキテクチャ | ビルド |
 |---|---|
-| `amd64` | pinned・bash ／ latest・bash・install スクリプトを inline ／ latest・zsh・既定の apt パッケージ無し |
-| `arm64` | pinned・bash ／ latest・bash・既定の apt パッケージ無し |
+| debian 12、`amd64` | pinned・bash ／ latest・bash・install スクリプトを inline ／ latest・zsh・既定のパッケージ無し |
+| debian 12、`arm64` | pinned・bash ／ latest・bash・既定のパッケージ無し |
+| amazonlinux 2023、`amd64` | pinned・bash ／ latest・zsh・既定のパッケージ無し |
 
 - **pinned** は `e2e/docker-roundtrip.sh` の `pin_entries` に挙げた版を入れます（挙げていないプラグインは latest）。**latest** は上流の最新のリリースを入れるので、上流の変化（URL の移動、checksum のファイルが消えたなど）を利用者より先に見つけます。
-- **既定の apt パッケージ無し** は、`cocoon init` が書く `[apt]` の表を外します。イメージには cocoon の基本のパッケージ、ログインシェル、プラグイン自身の `[apt].packages` だけが入り、プラグインが要るのに書いていないパッケージがあればビルドか検査が落ちます。
+- **既定のパッケージ無し** は、`cocoon init` が書く `[apt]` か `[dnf]` の表を外します。イメージには cocoon の基本のパッケージ、ログインシェル、プラグイン自身の `[apt].packages` か `[dnf].packages` だけが入り、プラグインが要るのに書いていないパッケージがあればビルドか検査が落ちます。
 - **install スクリプトを inline** は `[workspace] plugin_scripts = "inline"` にし、install スクリプトを `COPY` の heredoc で持つ Dockerfile を組みます。ほかの回は `.devcontainer/plugins/` から取ります。
 - `e2e/arm64-exclude.txt` に挙げたプラグインは `amd64` だけでビルドします。`e2e/arm64-pin-only.txt` に挙げたプラグインは、`arm64` では pinned の版だけをビルドします。
+- amazonlinux の `arm64` では、どのプラグインもビルドしません。そこでは E2E ワークフローが、プラグインの無いイメージをビルドします。
 
 `docker compose` での起動と exec の往復はしません。各イメージは load し、`e2e/docker-roundtrip.sh` がかける検査（`e2e/check-*.sh` のスクリプト。ログインシェルの rc ファイルに同じ設定が 2 回書かれていないか、ログインシェルがイメージの `PATH` を保つかなど）を、そのイメージから起動した使い捨てのコンテナでかけ、検査の後にイメージを消します。`amd64` のジョブは、生成した `.devcontainer/` に Trivy の misconfig と secret の検査（`just trivy-static`）もかけます。
 

@@ -8,12 +8,18 @@ url = "https://github.com/aws/session-manager-plugin"
 # `gpg --batch --verify` (verify = "pgp"); the minimal base ships no gpg.
 packages = ["gnupg"]
 
+[dnf]
+packages = ["gnupg2"]
+
 [install]
 requires_root = true
 default_method = "apt"
 
 [install.methods.apt]
 description = "PGP-verified .deb from the AWS session-manager-downloads bucket"
+
+[install.methods.dnf]
+description = "PGP-verified .rpm from the AWS session-manager-downloads bucket"
 
 [version]
 version_capable = true

@@ -8,6 +8,18 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 追加
 
+- ベースイメージに Amazon Linux 2023 を追加した。`image = "amazonlinux"`、`image_version = "2023"`
+  （か、日付つきのタグ）と書く。パッケージを dnf で入れるので、追加のパッケージ・プロキシ・
+  サードパーティのリポジトリは、`[apt]` でなく新しい `[dnf]` と `[[dnf.repos]]` に書く。
+  `cocoon init` は、このイメージでは `[dnf]` を書く。組み込みのプラグインは、amd64 では全部、arm64 では
+  ほかのイメージで入るものが入る。Debian・Ubuntu との違いは
+  [Amazon Linux 2023](configuration.ja.md#amazon-linux-2023) にある。
+- `plugin.toml` に、Amazon Linux のための入れ方 `dnf`（`install.dnf.sh`）と `[dnf].packages` を追加した。
+  `[apt].packages` があるか、入れ方が `apt` だけの自作のプラグインを Amazon Linux で使うには、これらが
+  要る。ほかのイメージでは何も変わらない。`cocoon plugin scaffold` に `--template dnf` を書け、
+  `cocoon plugin show` は dnf のパッケージも出す。書き方は
+  [dnf を使う image](plugins.ja.md#dnf-を使う-image) にある。`[dnf]` のある `plugin.toml` は、古い
+  cocoon では拒否される。
 - `cocoon lock --upgrade` に、プラグインの id を書けるようにする機能を追加した。
   `cocoon lock --upgrade go uv` はこの 2 つだけを上げ、ほかは `--upgrade` を付けない `cocoon lock` と同じに扱う。
   版を固定したプラグインと、`cocoon.lock` に記録しないプラグインは、警告してそのままにする。
@@ -16,6 +28,12 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
+- **BREAKING**: `cocoon init` のフラグ `--apt-categories` の名前を `--package-categories` に変更した。
+  パッケージが dnf で入ることもあるため。書ける id は同じ。前の名前では `cocoon init` が終了コード 2 で
+  止まるので、スクリプトの中の名前を書き換える。
+- **BREAKING**: プラグインの `plugin.toml` の `[install.extra_versions].<key>.env` で、`EL_RELEASE` を
+  拒否するように変更した。`dnf` の入れ方で cocoon が設定するため。そことそれを読む install スクリプトの
+  両方で、変数を別の名前にする。
 - 組み込みのプラグイン（apt で入れる物を除く）と `cocoon plugin scaffold` のひな型を、CPU の種類を
   `dpkg --print-architecture` でなく `uname -m` で調べるように変更した。CPU ごとに選ぶファイルは
   今までと同じ。`dpkg` を使う自作のプラグインは、Debian と Ubuntu ではそのまま動く。上げた後は

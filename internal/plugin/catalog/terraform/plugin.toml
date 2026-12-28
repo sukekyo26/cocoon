@@ -9,6 +9,9 @@ url = "https://github.com/hashicorp/terraform"
 # Same as aws-cli.
 packages = ["unzip", "gnupg"]
 
+[dnf]
+packages = ["unzip", "gnupg2"]
+
 [install]
 requires_root = true
 default_method = "binary"

@@ -89,18 +89,31 @@ type initAnswers struct {
 	PortsSet          bool
 }
 
-// assertNoImagePluginConflict names the matching --plugins / --image rewrite
-// in the error so the fix is one edit.
-func assertNoImagePluginConflict(ans initAnswers) error {
+// assertPluginsFitImage refuses a plugin whose toolchain the image already
+// has, naming the matching --plugins / --image rewrite so the fix is one edit,
+// and a plugin or install method `cocoon gen` would refuse on the image.
+func assertPluginsFitImage(ans initAnswers, plugins map[string]*plugin.Plugin) error {
 	image, _ := config.FindImage(ans.Image)
-	conflict := image.ProvidesPlugin
-	if conflict == "" || !slices.Contains(ans.Plugins, conflict) {
-		return nil
+	if conflict := image.ProvidesPlugin; conflict != "" && slices.Contains(ans.Plugins, conflict) {
+		return clihelpers.UsageErr(
+			"err_initflags_image_provides_plugin",
+			ans.Image, conflict, conflict, conflict,
+		)
 	}
-	return clihelpers.UsageErr(
-		"err_initflags_image_provides_plugin",
-		ans.Image, conflict, conflict, conflict,
-	)
+	if errs := imageSupportErrors(ans.Plugins, ans.PluginMethods, plugins, image); len(errs) > 0 {
+		return clihelpers.UsageErr(errs[0].Code, errs[0].Args...)
+	}
+	return nil
+}
+
+// imageSupportErrors returns what `cocoon gen` would say of installing ids,
+// with the chosen methods, on image.
+func imageSupportErrors(
+	ids []string, methods map[string]string, plugins map[string]*plugin.Plugin, image config.Image,
+) []config.FieldError {
+	var spec config.PluginsSpec
+	spec.Enable, spec.Methods = ids, methods
+	return plugin.ImageSupportErrors(spec, plugins, image)
 }
 
 // applyFlags marks *Set on every populated flag. Empty flags leave the field
@@ -170,6 +183,10 @@ func applyImageFlags(flags *initFlags, ans *initAnswers) error {
 			return clihelpers.UsageErr(
 				"err_initflags_image_version_mismatch",
 				flags.ImageVersion, rxImageVersionInput.String())
+		}
+		if image, _ := config.FindImage(flags.Image); !image.AcceptsTag(flags.ImageVersion) {
+			return clihelpers.UsageErr("err_field_image_version_release",
+				image.Name, image.Release, image.Release, flags.ImageVersion)
 		}
 		ans.ImageVersion, ans.ImageVersionSet = flags.ImageVersion, true
 	}
@@ -251,7 +268,7 @@ func imagePathFixFlagUsageErr(flag, image string) error {
 		flag, image)
 }
 
-// applyListFlags parses the comma-separated list flags: --apt-categories,
+// applyListFlags parses the comma-separated list flags: --package-categories,
 // --alias-bundles, --ports.
 func applyListFlags(flags *initFlags, ans *initAnswers) error {
 	if flags.AptCategories != "" {
