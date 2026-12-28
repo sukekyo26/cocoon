@@ -205,7 +205,7 @@ Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin 
 - `cocoon lock` downloads no plugin file unless you pass `--download`. When the upstream publishes no SHA-256 for a version (GitHub has none for files uploaded before June 2025), the version is still locked, `cocoon lock` warns that it stays unverified, and the build downloads it without verification. `cocoon lock --download` downloads such files once, computes their SHA-256 and records it. Nothing confirms that first download; the recorded value makes every later build get the same file.
 - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests per hour without a token. Set `GITHUB_TOKEN` to raise the limit. An invalid or expired token stops `cocoon lock`, also where it would work without one.
 - A new pin of a plugin whose latest version is a GitHub release, and which has no checksum to record (such as `mise` and `uv`), is checked with one request to the GitHub API: when the version has no release, `cocoon lock` stops. When GitHub cannot be asked (no connection, the request limit, an invalid token), the pin is locked all the same, and one warning names the versions that were not confirmed.
-- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves the plugins without a pinned version to the current newest release (with `min_release_age_days`, as above); pinned versions never change.
+- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves the plugins without a pinned version to the current newest release (with `min_release_age_days`, as above); pinned versions never change. `--upgrade <id>...` re-resolves only the plugins named: the version of every other locked entry stays, and a plugin missing from the lock is locked as `cocoon lock` does. A named plugin that is pinned, or that `cocoon.lock` does not record, is left as it is with a warning. An id that is not in `[plugins].enable` is a usage error (exit code 2), and nothing is written.
 
 ### `cocoon.lock`
 
@@ -228,8 +228,8 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 |---|---|---|
 | `--config <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
 | `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits 3 on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
-| `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. |
-| `--upgrade` | bool | Re-resolve the plugins without a pinned version to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. |
+| `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. It applies to every plugin, also when `--upgrade` names some. |
+| `--upgrade [<id>...]` | bool | Re-resolve the plugins without a pinned version, or only those named by the ids, to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. Ids cannot be combined with `--check`. |
 
 ### Sourceless plugins
 
@@ -286,6 +286,9 @@ version = '0.5.11'
 ```bash
 # Refresh the plugins without a pinned version to the newest releases
 cocoon lock --upgrade
+
+# Refresh only these two
+cocoon lock --upgrade go uv
 
 # CI gate: fail if the committed lock no longer matches the config file
 cocoon lock --check

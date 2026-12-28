@@ -9,6 +9,7 @@ package lockcli
 import (
 	"context"
 	"io"
+	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -35,15 +36,15 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 		download   bool
 	)
 	cmd := &cobra.Command{
-		Use:           "lock",
+		Use:           "lock [--upgrade [<id>...]]",
 		Short:         cat.Msg("cmd_lock_short"),
 		Long:          cat.Msg("cmd_lock_long"),
-		Args:          clihelpers.NoArgs,
+		Args:          lockArgs(&check, &upgrade),
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		RunE: func(c *cobra.Command, _ []string) error {
+		RunE: func(c *cobra.Command, args []string) error {
 			return runLock(c.Context(), stdout, stderr, lockOptions{
-				configFlag: configFlag, check: check, upgrade: upgrade, download: download,
+				configFlag: configFlag, check: check, upgrade: upgrade, ids: args, download: download,
 				minReleaseAge: 0, // set from the config file
 			})
 		},
@@ -59,6 +60,7 @@ type lockOptions struct {
 	configFlag    string
 	check         bool
 	upgrade       bool
+	ids           []string // the plugins --upgrade is limited to, none for all
 	download      bool
 	minReleaseAge time.Duration // [lockfile].min_release_age_days, 0 for no limit
 }
@@ -76,6 +78,9 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
 	requested, skipped := wctx.LockSpecs()
+	if idErr := checkUpgradeIDs(opts.ids, wctx.EnabledPlugins()); idErr != nil {
+		return idErr
+	}
 	lockPath := lockfile.PathFor(wsPath, wctx.WS)
 	log := logx.New(stdout, stderr)
 	cat := i18n.New(i18n.Detect())
@@ -94,7 +99,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 		return checkLock(wctx, log, cat, lockPath, len(requested))
 	}
 	opts.minReleaseAge = wctx.WS.Lockfile.MinReleaseAge()
-	existing, err := loadExistingLock(lockPath, log, cat)
+	existing, err := loadExistingLock(lockPath, len(opts.ids) > 0, log, cat)
 	if err != nil {
 		return err
 	}
@@ -108,6 +113,7 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	log.Success(cat.Msg("lock_wrote", lockPath, len(lock.Plugins)))
 	warnUnverified(log, cat, without)
 	warnUnconfirmed(log, cat, unasked)
+	warnNotUpgraded(log, cat, opts.ids, wctx.EnabledPlugins(), requested, skipped, filepath.Base(lockPath))
 	return nil
 }
 
@@ -115,13 +121,18 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 // nil, non-error state. `cocoon lock` owns and fully rewrites the file, so a
 // malformed existing lock warns and regenerates from scratch (nil) rather than
 // refusing to run over a corrupt file. One that cannot be read or that a newer
-// cocoon wrote is not known to be corrupt, so it stops the command instead.
-func loadExistingLock(path string, log *logx.Logger, cat *i18n.Catalog) (*lockfile.Lock, error) {
+// cocoon wrote is not known to be corrupt, so it stops the command instead. So
+// does a malformed one with only some plugins to upgrade: regenerating it would
+// move the others too.
+func loadExistingLock(path string, onlySome bool, log *logx.Logger, cat *i18n.Catalog) (*lockfile.Lock, error) {
 	l, malformed, err := generatecli.ReadLock(path)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // ReadLock attaches the error class
 	}
 	if malformed != nil {
+		if onlySome {
+			return nil, clihelpers.FailureErr("err_lockcmd_malformed_check", path, malformed)
+		}
 		log.Warn(cat.Msg("lock_ignoring_malformed", path, malformed))
 	}
 	return l, nil

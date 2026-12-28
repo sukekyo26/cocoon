@@ -205,7 +205,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 - `cocoon lock` は、`--download` を付けない限りプラグインのファイルを落とさない。上流がその版の SHA-256 を公開していないとき (GitHub には、2025 年 6 月より前に上げたファイルの値が無い) も版は lock し、検証なしのままだと警告する。ビルドはそれを検証なしでダウンロードする。`cocoon lock --download` は、そういうファイルを 1 回だけ落とし、SHA-256 を計算して記録する。その最初のダウンロードが正しいことは確かめられないが、以降のビルドはいつも同じファイルになる。
 - GitHub でリリースされるプラグインの checksum は GitHub の API から取る。トークン無しでは 1 時間に 60 回まで。`GITHUB_TOKEN` を設定すると上限が上がる。無効なトークンや期限切れのトークンでは、トークン無しで通る場合でも `cocoon lock` は止まる。
 - 最新の版を GitHub のリリースで調べ、記録する checksum が無いプラグイン (`mise`・`uv` など) の新しい pin は、その版があるかを GitHub の API に 1 回尋ねる。その版のリリースが無ければ `cocoon lock` は止まる。尋ねられないとき (つながらない、回数の上限、無効なトークン) は、そのまま lock し、確かめられなかった版を 1 つの警告で挙げる。
-- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る。または、まだ無い checksum があるときの `--download`) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。計算した checksum は、版と取り先が同じ間は残る。`--upgrade` は版を固定していないプラグインを現在の最新リリース（`min_release_age_days` を設定したときは上のとおり）へ再解決する。固定した版は変化しない。
+- 再実行はべき等。`--upgrade` を渡さず、エントリの checksum を取り直す必要 (新しく宣言したアーキテクチャ、変わった checksum の取り先。lock 済みの版で取る。または、まだ無い checksum があるときの `--download`) も無ければ、既に lock 済みのエントリは **ネットワークなし** で再利用される。計算した checksum は、版と取り先が同じ間は残る。`--upgrade` は版を固定していないプラグインを現在の最新リリース（`min_release_age_days` を設定したときは上のとおり）へ再解決する。固定した版は変化しない。`--upgrade <id>...` は、書いたプラグインだけを再解決する。lock 済みのほかのエントリの版は変わらず、lock に無いプラグインは `cocoon lock` と同じように lock する。書いたプラグインのうち、版を固定した物と `cocoon.lock` に記録しない物は、警告してそのままにする。`[plugins].enable` に無い id は使い方の誤り (終了コード 2) で、何も書かない。
 
 ### `cocoon.lock`
 
@@ -228,8 +228,8 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 |---|---|---|
 | `--config <path>` | string | 設定ファイルのパス (デフォルト: cwd から探索)。[`cocoon gen`](#cocoon-gen) と同じ。 |
 | `--check` | bool | `cocoon.lock` が設定ファイルと一致するかを **解決せずに** 検証 (ネットワークなし)。ドリフト時は終了コード 3 — lock 欠落、`inputs_hash` の変化、有効プラグインの `requested` や `[plugins.options]` の記録が一致しない、設定ファイルがもう lock しないプラグインのエントリがある、プラグインが `[metadata].arches` に挙げたアーキテクチャの checksum がエントリに無い (`cocoon lock` が checksum を取れるプラグインのとき。エントリの `checksum_unavailable` にあるものは除く)、エントリの checksum を取った取り先が今のプラグインの宣言と違う (`checksum_source_hash`)、のいずれか。`--check` を付けない `cocoon lock` は、そういう checksum を lock 済みの版で取り直す。CI 向け。`--download` とは一緒に使えない。 |
-| `--download` | bool | 上流が SHA-256 を公開していないファイルを落とし、計算して記録する。まだ無い checksum だけを、lock 済みの版で計算する。先に最新リリースへ上げるなら `--upgrade` と一緒に使う。 |
-| `--upgrade` | bool | 版を固定していないプラグインを現在の最新リリース（[`min_release_age_days`](configuration.ja.md#min_release_age_days) を設定したときは、日数を満たす中で最新のもの）へ再解決する。固定した版は触らない。 |
+| `--download` | bool | 上流が SHA-256 を公開していないファイルを落とし、計算して記録する。まだ無い checksum だけを、lock 済みの版で計算する。先に最新リリースへ上げるなら `--upgrade` と一緒に使う。`--upgrade` に id を書いても、全部のプラグインに効く。 |
+| `--upgrade [<id>...]` | bool | 版を固定していないプラグイン（id を書けばそのプラグインだけ）を現在の最新リリース（[`min_release_age_days`](configuration.ja.md#min_release_age_days) を設定したときは、日数を満たす中で最新のもの）へ再解決する。固定した版は触らない。id は `--check` と一緒に使えない。 |
 
 ### source なしプラグイン
 
@@ -286,6 +286,9 @@ version = '0.5.11'
 ```bash
 # 版を固定していないプラグインを最新リリースへ更新
 cocoon lock --upgrade
+
+# この 2 つだけを更新
+cocoon lock --upgrade go uv
 
 # CI ゲート: コミット済み lock が設定ファイルと一致しなければ失敗
 cocoon lock --check

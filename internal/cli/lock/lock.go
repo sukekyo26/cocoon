@@ -117,7 +117,7 @@ func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile
 			announceDownload(b.log, b.cat, s.ID, version, bytes)
 		},
 	}
-	reused, reuse := reuseEntry(b.existing, s, b.opts.upgrade)
+	reused, reuse := reuseEntry(b.existing, s, b.opts.upgrades(s.ID))
 	kept := false
 	older := "" // why the version is not the latest
 	if !reuse && req.IsLatest && b.opts.minReleaseAge > 0 {
@@ -164,10 +164,11 @@ func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile
 		// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
 		return none, unverified{}, resolveFailure(err, s, req)
 	}
+	note := b.comparedToLocked(s.ID, res.Version) + older
 	if len(res.Computed) > 0 {
-		b.log.Success(b.cat.Msg("lock_locked_computed", s.ID, res.Version) + older)
+		b.log.Success(b.cat.Msg("lock_locked_computed", s.ID, res.Version) + note)
 	} else {
-		b.log.Success(b.cat.Msg("lock_locked", s.ID, res.Version) + older)
+		b.log.Success(b.cat.Msg("lock_locked", s.ID, res.Version) + note)
 	}
 	return toLockPlugin(s, res), unverified{
 		id: s.ID, version: res.Version, arches: res.Unavailable, bytes: res.UnavailableBytes,
@@ -223,7 +224,7 @@ func resolveFailure(err error, s generate.LockSpec, req resolve.Request) error {
 		}
 	}
 	if failed.VersionMissing && !req.IsLatest {
-		return clihelpers.FailureWrap(cause, "err_lockcmd_locked_version_missing", subject, req.Version)
+		return clihelpers.FailureWrap(cause, "err_lockcmd_locked_version_missing", subject, req.Version, s.ID)
 	}
 	if refusal := githubRefusal(cause, subject); refusal != nil {
 		return refusal
