@@ -76,11 +76,11 @@ func TestE2EExcludeNoDuplicates(t *testing.T) {
 	}
 }
 
-// TestArm64ExcludeCoversAmd64OnlyPlugins guards that every catalog plugin
-// whose [metadata].arches leaves out arm64 is also in arm64-exclude.txt, so
-// the two places that say "amd64 only" cannot drift. The reverse does not
-// hold: some listed plugins support arm64 but are excluded for other reasons.
-func TestArm64ExcludeCoversAmd64OnlyPlugins(t *testing.T) {
+// TestArm64ExcludeMatchesAmd64OnlyPlugins guards that arm64-exclude.txt lists
+// exactly the catalog plugins whose [metadata].arches leaves out arm64, so the
+// two places that say "amd64 only" cannot drift and a plugin that installs on
+// arm64 cannot be left out of its e2e.
+func TestArm64ExcludeMatchesAmd64OnlyPlugins(t *testing.T) {
 	t.Parallel()
 	catalogFS, err := plugin.CatalogFS()
 	require.NoError(t, err)
@@ -90,7 +90,10 @@ func TestArm64ExcludeCoversAmd64OnlyPlugins(t *testing.T) {
 	require.Len(t, plugins, len(ids))
 	excluded := e2edata.IDs(t, arm64ExcludePath)
 	for _, id := range ids {
-		if !slices.Contains(plugins[id].ChecksumArches(), plugin.ArchARM64) {
+		if slices.Contains(plugins[id].ChecksumArches(), plugin.ArchARM64) {
+			require.NotContainsf(t, excluded, id,
+				"%s installs on arm64; remove it from %s, or set [metadata].arches = [\"amd64\"] if it does not", id, arm64ExcludePath)
+		} else {
 			require.Containsf(t, excluded, id,
 				"%s declares no arm64 in [metadata].arches; add it to %s", id, arm64ExcludePath)
 		}

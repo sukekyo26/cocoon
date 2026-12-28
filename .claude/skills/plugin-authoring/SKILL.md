@@ -288,7 +288,7 @@ vendor ドメインが落ちる環境向けの「代替経路」設計の参考�
 - **arm64 非対応** — amd64 をハードコード／fail-fast するプラグインは
   `plugin.toml` の `[metadata]` に `arches = ["amd64"]` を書き（`cocoon gen` が
   `checksum_arm64` を求めなくなる）、`e2e/arm64-exclude.txt` に `<id>` を追加する
-  （`TestE2EExcludeIDsExist` が実在 id を、`TestArm64ExcludeCoversAmd64OnlyPlugins` が
+  （`TestE2EExcludeIDsExist` が実在 id を、`TestArm64ExcludeMatchesAmd64OnlyPlugins` が
   arches との食い違いをガード）。追加漏れは arm64 で壊れたまま素通りする。
 - **CI に重すぎるプラグイン** — 数 GB 級のダウンロードなどで自動の plugin-e2e に
   載せないプラグインは `e2e/plugin-e2e-exclude.txt` に `<id>` を追加する（PR・週次・
