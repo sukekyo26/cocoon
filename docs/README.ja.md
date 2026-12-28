@@ -149,4 +149,4 @@ pip install pre-commit  # または `brew install pre-commit`
 pre-commit install      # `git commit` ごとにフックが起動
 ```
 
-`$PATH` 上に必要なもの: `just` / `shellcheck` / `go` / `golangci-lint`（固定版は `just setup` で入る）。macOS: `brew install shellcheck`。Linux / WSL: `apt-get install shellcheck`。`shfmt` と `govulncheck` は `go.mod` の tool として固定し、`go tool` で動かします。
+`$PATH` 上に必要なもの: `just` / `shellcheck` / `go` / `golangci-lint`（固定版は `just setup` で入る）。`shellcheck` の入れ方は[公式の説明](https://github.com/koalaman/shellcheck#installing)にあります。`shfmt` と `govulncheck` は `go.mod` の tool として固定し、`go tool` で動かします。

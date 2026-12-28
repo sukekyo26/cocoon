@@ -49,6 +49,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Fix `proto install`, `gitleaks git` and `sam init` failing in a container without `git`, for
   example when `cocoon.toml` has no `[apt]`. The `proto`, `gitleaks` and `aws-sam-cli` plugins
   now install `git`, which these commands run.
+- Fix `manage.sh` telling you to install a missing `docker buildx` with `apt-get`, which macOS, Fedora
+  and Amazon Linux do not have. It now names the package for apt and dnf, and a place in your home
+  directory for the binary, which works on any OS.
 
 ### Removed
 

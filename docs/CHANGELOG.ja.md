@@ -48,6 +48,9 @@ cocoon の主要な変更を記録します。フォーマットは
 - `git` の無いコンテナ（`cocoon.toml` に `[apt]` を書いていないときなど）で、`proto install`・
   `gitleaks git`・`sam init` が失敗したのを修正した。どれも中で `git` を使うので、`proto`・
   `gitleaks`・`aws-sam-cli` のプラグインが `git` も入れるようにした。
+- `docker buildx` が無いときに、`manage.sh` が `apt-get` での入れ方を勧めたのを修正した。macOS・Fedora・
+  Amazon Linux には `apt-get` が無い。apt と dnf のパッケージの名前と、どの OS でも使える、ホームの
+  下のバイナリの置き場所を示すようにした。
 
 ### 削除
 

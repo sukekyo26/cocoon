@@ -168,8 +168,13 @@ apt を使う image との違い:
 | 追加のパッケージ・プロキシ・リポジトリ | [`[apt]`](#apt)・[`[apt.proxy]`](#aptproxy)・[`[[apt.sources]]`](#aptsources) | [`[dnf]`](#dnf) の `packages` と `proxy`・[`[[dnf.repos]]`](#dnfrepos) |
 | ミラー | [`[apt.mirror]`](#aptmirror) | 設定は無い |
 | `python3` | 3.11 | 3.9。新しい版は、`[dnf].packages` に `python3.14` を足すか、`uv` プラグインで |
+| glibc・`gcc` | 2.36・12.2 | 2.34・11.5。新しい glibc が要るバイナリは動かない |
+| `/bin/sh` | dash | bash。bash だけの書き方をした `sh` のスクリプトが、ここでは動き、ほかの image では失敗する |
 | `yq` | Python 版 | Go 版（v4）。式の書き方が違う |
 | `fzf`・`fd-find`・`ncdu` | イメージのリポジトリにある | [SPAL にある](#amazon-linux-に無いパッケージ)。自分で足す。`cocoon init` のパッケージカテゴリには入らない |
+| `fd-find` で入るコマンド | `fdfind` | `fd` |
+| `vi` | `vim` と一緒に入る | `vim-minimal` にある。`vim-enhanced` だけだと `vim` しか入らない |
+| `shasum`、perl の `Digest::SHA`・`JSON::PP` | `git` と一緒に入る | `git` を入れても無い。`sha256sum` を使うか、`[dnf].packages` に `perl-Digest-SHA`（`shasum` も入る）・`perl-JSON-PP` を足す |
 | `bat` | イメージのリポジトリにある | 無い |
 | zsh の入力中の候補（`zsh-autosuggestions`） | `default = "zsh"` で入る | 無い。`cocoon gen` が警告で知らせ、zsh は候補なしで動く |
 | `openssl`・`passwd`・`chsh`・`pidof` などのコマンド | ある | 無い（入れたパッケージが要るときだけ、一緒に入る）。`[dnf].packages` に `openssl`・`passwd`・`util-linux-user`（`chsh`）・`procps-ng`（`pidof`）を足す |
