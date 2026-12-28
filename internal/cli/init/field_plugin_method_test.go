@@ -15,8 +15,7 @@ import (
 
 // methodFixturePlugins returns a synthetic plugin map that includes one
 // plugin with two declared install methods and one plugin without
-// [install.methods]. The shape mirrors what PR 5 (copilot-cli dogfooding) will
-// produce in the real catalog.
+// [install.methods]. The shape of the former mirrors rtk in the real catalog.
 func methodFixturePlugins() map[string]*plugin.Plugin {
 	return map[string]*plugin.Plugin{
 		"multi": {

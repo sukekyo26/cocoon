@@ -21,8 +21,8 @@ import (
 
 // releaseFakeCurl logs each URL it is asked for, answers the releases/latest
 // lookup with v1.3.0 and, unless FAKE_CURL_FAIL is set, writes FAKE_TARBALL
-// or FAKE_SUMS to its -o target. It fails as a 404 for a file whose variable
-// is unset.
+// or FAKE_SUMS to its -o target. FAKE_SUMS answers only a URL that ends in its
+// own file name; every other file fails as a 404.
 const releaseFakeCurl = `#!/usr/bin/env bash
 out="" url=""
 while [ $# -gt 0 ]; do
@@ -39,7 +39,7 @@ esac
 [ -z "${FAKE_CURL_FAIL:-}" ] || exit 99
 case "$url" in
   *.tar.gz) src="${FAKE_TARBALL:-}" ;;
-  *checksums.txt | *SHA256SUMS.txt) src="${FAKE_SUMS:-}" ;;
+  */"${FAKE_SUMS##*/}") src="$FAKE_SUMS" ;;
   *) src="" ;;
 esac
 [ -n "$src" ] || exit 22

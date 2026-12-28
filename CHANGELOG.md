@@ -51,9 +51,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   limits. After upgrading, run `cocoon gen`; the next build installs every plugin again once.
 - Fix the build going on with a broken key when the download of an `[[apt.sources]]` key fails. The
   build now stops there, and a download that stops midway is given up on in the same way.
-- **Security**: Fix `copilot-cli` being installed unverified, without a word, when its `SHA256SUMS.txt` could not
-  be downloaded. The build now stops and says what to do. The SHA-256 in `cocoon.lock`, which was
-  ignored for `copilot-cli` by default, is now checked too.
+- **Security**: Fix `copilot-cli` being installed unverified, without a word, when its
+  `SHA256SUMS.txt` could not be downloaded. The build now stops and says what to do. The SHA-256 in
+  `cocoon.lock`, which was ignored for `copilot-cli` by default, is now checked too.
 
 ## [0.21.4] - 2026-12-27
 
