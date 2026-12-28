@@ -86,14 +86,14 @@ func TestRenderWorkspaceToml_WithPlugins(t *testing.T) {
 	}
 }
 
-func TestRenderWorkspaceToml_FishShell(t *testing.T) {
+func TestRenderWorkspaceToml_ZshShell(t *testing.T) {
 	t.Parallel()
 	cat := i18n.New(i18n.LangEN)
 	got := renderWorkspaceToml(containerSpec{
 		ServiceName: "svc", Username: "dev", Image: "ubuntu", ImageVersion: "24.04",
-		Shell: "fish", MountRoot: ".", Devcontainer: true,
+		Shell: "zsh", MountRoot: ".", Devcontainer: true,
 	}, cat)
-	want := "[container.shell]\ndefault = \"fish\""
+	want := "[container.shell]\ndefault = \"zsh\""
 	if !strings.Contains(got, want) {
 		t.Errorf("output missing %q\n--- got ---\n%s", want, got)
 	}
@@ -175,7 +175,7 @@ func TestRenderWorkspaceToml_LocalizedComments_JA(t *testing.T) {
 // TestRenderWorkspaceToml_ContainerShellEnvCaveats pins the EDITOR/PAGER
 // caveats next to [container.shell]. EDITOR/PAGER are intentionally NOT
 // init prompts because the values silently break when the prerequisite
-// apt category or VS Code is missing — so the comment block must keep
+// package category or VS Code is missing — so the comment block must keep
 // surfacing those prerequisites in both locales.
 func TestRenderWorkspaceToml_ContainerShellEnvCaveats(t *testing.T) {
 	t.Parallel()

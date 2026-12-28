@@ -33,7 +33,7 @@ func TestRunInit_YesWritesWorkspaceToml(t *testing.T) {
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--image", "ubuntu", "--image-version", "24.04",
 		"--mount-root", "..", "--devcontainer=false",
-		"--apt-categories", "text-editors",
+		"--package-categories", "text-editors",
 	})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes: %v", err)
@@ -117,10 +117,10 @@ func TestRunInit_AptCategoriesAgentExpands(t *testing.T) {
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--image", "ubuntu", "--image-version", "24.04",
 		"--mount-root", "..", "--devcontainer=false",
-		"--apt-categories", "agent",
+		"--package-categories", "agent",
 	})
 	if err := cmd.Execute(); err != nil {
-		t.Fatalf("init --yes --apt-categories agent: %v", err)
+		t.Fatalf("init --yes --package-categories agent: %v", err)
 	}
 	body, err := os.ReadFile(filepath.Join(work, "cocoon.toml"))
 	if err != nil {
@@ -294,6 +294,42 @@ func TestRunInit_ToggleFlags(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestInit_PluginMethodOfAnotherFamily pins that a method the image cannot use is
+// a usage error that writes nothing, with the words of cocoon gen.
+func TestInit_PluginMethodOfAnotherFamily(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	for _, tc := range []struct{ image, method, want string }{
+		{"amazonlinux", "apt", `plugin "docker-cli": install method "apt" cannot be used with image = "amazonlinux"; use one of: dnf`},
+		{"debian", "dnf", `plugin "docker-cli": install method "dnf" cannot be used with image = "debian"; use one of: apt`},
+		{"amazonlinux", "dnf", ""},
+		{"debian", "apt", ""},
+	} {
+		t.Run(tc.image+"/"+tc.method, func(t *testing.T) {
+			work := t.TempDir()
+			t.Chdir(work)
+			cmd := NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs([]string{
+				"--yes", "--service-name", "dev", "--username", "dev", "--image", tc.image,
+				"--plugins", "docker-cli", "--plugin-methods", "docker-cli=" + tc.method,
+			})
+			err := cmd.Execute()
+			_, statErr := os.Stat(filepath.Join(work, "cocoon.toml"))
+			if tc.want == "" {
+				if err != nil || statErr != nil {
+					t.Fatalf("init: %v, cocoon.toml: %v", err, statErr)
+				}
+				return
+			}
+			if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want ErrUsage with %q", err, tc.want)
+			}
+			if !errors.Is(statErr, os.ErrNotExist) {
+				t.Errorf("cocoon.toml: %v, want none", statErr)
+			}
+		})
 	}
 }
 
@@ -572,7 +608,7 @@ func TestRunInit_PluginsFlagWritesEnable(t *testing.T) {
 	cmd.SetArgs([]string{
 		"--yes", "--service-name", "myapp", "--username", "dev",
 		"--plugins", "go,uv,github-cli",
-		"--apt-categories", "text-editors",
+		"--package-categories", "text-editors",
 	})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init --yes --plugins: %v", err)
@@ -772,16 +808,16 @@ func TestRunInit_ShellFlagWritesContainerShell(t *testing.T) {
 
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "svc", "--username", "y", "--shell", "fish",
+		"--yes", "--service-name", "svc", "--username", "y", "--shell", "zsh",
 	})
 	if err := cmd.Execute(); err != nil {
-		t.Fatalf("init --shell fish: %v", err)
+		t.Fatalf("init --shell zsh: %v", err)
 	}
 	body, err := os.ReadFile(filepath.Join(work, "cocoon.toml"))
 	if err != nil {
 		t.Fatalf("read cocoon.toml: %v", err)
 	}
-	want := "[container.shell]\ndefault = \"fish\""
+	want := "[container.shell]\ndefault = \"zsh\""
 	if !strings.Contains(string(body), want) {
 		t.Errorf("cocoon.toml missing %q\n--- got ---\n%s", want, body)
 	}

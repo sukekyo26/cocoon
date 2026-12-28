@@ -30,7 +30,8 @@ and declares one or more install methods, and shell scripts:
   configuration (see "`install.<name>.sh` vs `install_user.sh`" below).
 
 The whole point of plugins is to keep cocoon's generator small while
-still letting users add anything that is not in `[apt].packages`.
+still letting users add anything that is not in `[apt].packages` or
+`[dnf].packages`.
 
 ## The three layers
 
@@ -101,7 +102,8 @@ picked.
 |:---|:---|
 | `binary`    | The install is "drop a single binary on PATH". Includes the case where you `tar` a single file out of an archive. (kubectl, helm, terraform, shellcheck.) |
 | `installer` | The install downloads a vendor-provided shell installer and runs it with `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh.) |
-| `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) |
+| `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) Works only on images that use apt. |
+| `dnf`       | The install registers an rpm repository (or fetches an `.rpm`) and runs `dnf install`. (The same plugins.) Works only on images that use dnf (`amazonlinux`). |
 | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
 
 **Catalog plugins must use one of these category names.** Custom plugins
@@ -111,6 +113,10 @@ may use any name matching the validator's pattern
 but the category names above are strongly recommended even for
 overlays — anything outside it is an authoring mistake to be flagged
 in review.
+
+`apt` and `dnf` go together: declare both, and each image takes its own
+(see [Images that use dnf](#images-that-use-dnf)). The other categories
+work on every image.
 
 Plugins that declare only `[install].volumes` (no install hook, no env)
 still affect the generated artifacts — `volumes` flows through a
@@ -127,6 +133,7 @@ of the install phase and the named-volume declaration in
 | `[metadata]` | `url`             | string             | —     | ✓ | Upstream project URL (`https://...`, no whitespace). Surfaced by `cocoon init`'s per-plugin version picker, `cocoon plugin show` (`url:` row), and `cocoon plugin list` (`URL` column). |
 | `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | Architectures the plugin installs on: `amd64` and/or `arm64`, at least one, no duplicates. `cocoon gen` asks for (and `cocoon lock` fetches) the checksums of these architectures only. Set it when the install script fails on the others (`android-studio` and `flutter` declare `["amd64"]`), and add such a plugin to `e2e/arm64-exclude.txt`. Not the same as `[version.source.arch]`, which maps architecture names into URLs. |
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | Apt packages installed before the install scripts run. Validated like `cocoon.toml` `[apt].packages`; write `"a \| b"` for a package named differently per image (see [`[apt]`](configuration.md#apt)). |
+| `[dnf]`      | `packages`        | list of strings    | —     |   | The same for images that use dnf (`amazonlinux`), by dnf's names (`xz`, not `xz-utils`). Validated like `cocoon.toml` [`[dnf].packages`](configuration.md#dnf). A plugin with `[apt].packages` and no `[dnf]` stops `cocoon gen` on those images; see [Images that use dnf](#images-that-use-dnf). |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | If true, the `install.<name>.sh` scripts run as root; otherwise as the unprivileged user. |
 | `[install]`  | `env`             | map<string,string> | `{}`  |   | `ENV` lines emitted after the install runs. Values can reference earlier `ENV`/`ARG` vars. `PATH` is rejected here: list the directories in `[install].path`. `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and any `COCOON_*` or `COMPOSE_*` name are rejected too, as in [`[env]`](configuration.md#env): cocoon and the container user set the first ones, and every `docker compose` run in the container would read a `COMPOSE_*` one. So are `TZ`, `LANG`, `LANGUAGE` and `LC_*`, which the user sets in [`[locale]`](configuration.md#locale). |
 | `[install]`  | `path`            | list of strings    | `[]`  |   | Directories the plugin adds to `PATH`, in the order to search them. Each is an absolute path of `A-Z a-z 0-9 . _ + -` and `${USERNAME}` (the only variable), with no empty, `.` or `..` segment and no trailing `/`. cocoon owns their order (see [Plugin directories on `PATH`](#plugin-directories-on-path)); list a tool's directory here, not in `$RC_FILE`. |
@@ -154,16 +161,15 @@ directories itself, each one once:
 - **The image (`ENV PATH`)**: behind the image's own `PATH`, in one line
   after the plugin installs. Root and non-interactive shells (`bash -c`,
   `docker exec`, scripts) find the plugins' tools, but a command the
-  image also has (from the base image or apt) wins there. Some of these
+  image also has (from the base image or a package) wins there. Some of these
   directories are the user's (`/home/${USERNAME}/…`, and the trees
   flutter and android-sdk hand to the user), so root runs a plugin's
   command by name from a directory the user can write. `su -`,
   `sudo -i` and `sudo` do not give them to root (`bash -l` keeps them
-  on Ubuntu).
+  on Ubuntu and Amazon Linux).
 - **Interactive shells**: the rc file sources a file that puts the
   directories in front, so the plugins' tools win in the VS Code terminal.
-  fish reads its rc file for `fish -c` too, so there they are in front as
-  well. bash and sh login shells (`bash -lc`) and `su - <user>` (with any
+  bash and sh login shells (`bash -lc`) and `su - <user>` (with any
   login shell) also get them in front, because
   `/etc/profile.d/cocoon-path.sh` puts back the image's directories that
   Debian's `/etc/profile` or `su -` drops.
@@ -207,7 +213,7 @@ write the user's shell setup there.
 |---|---|
 | `requires_root = false`; no rc edit needed | `install.<name>.sh` only |
 | `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — add the lines to `$RC_FILE` with `cocoon_rc_add` from inside `install.<name>.sh` |
-| `requires_root = true`; only `apt-get` / `/usr/local/bin` work | `install.<name>.sh` only |
+| `requires_root = true`; only `apt-get` / `dnf` / `/usr/local/bin` work | `install.<name>.sh` only |
 | `requires_root = true`; rc edit / `~/.config/<tool>` write / `<tool> init` | `install.<name>.sh` **and** `install_user.sh` |
 
 ### Concrete examples
@@ -251,14 +257,15 @@ through the config file:
 rtk = "binary"  # plugins absent here use their default_method
 ```
 
-`cocoon init` shows a per-plugin method picker **only** when the plugin
-declares two or more methods (single-method plugins skip the prompt
-silently — there is no real choice). The picker's pre-selected row is
-the plugin's `default_method`, so accepting the recommendation is just
-Enter.
+`cocoon init` shows a per-plugin method picker **only** when two or more
+of the plugin's methods work on the chosen image; otherwise there is no
+real choice. `apt` and `dnf` never work on the same image, so a plugin
+with just these two gets no picker. The picker's pre-selected row is the
+method cocoon would take by itself, so accepting the recommendation is
+just Enter.
 
 The chosen script receives every standard env var (`$PIN`,
-`$CHECKSUM_AMD64`, `$CHECKSUM_ARM64`, `$RC_FILE`, `$RC_SYNTAX`,
+`$CHECKSUM_AMD64`, `$CHECKSUM_ARM64`, `$RC_FILE`,
 `$LOGIN_SHELL`) plus one additional value:
 
 | Var | Meaning |
@@ -289,6 +296,75 @@ live in the same layer (embedded / user / project). Cross-layer
 distribution (e.g. one method script in the user layer and another in
 the project layer) is not supported yet.
 
+## Images that use dnf
+
+`image = "amazonlinux"` installs packages with dnf; every other image uses
+apt. A plugin says how it installs with dnf in `plugin.toml`:
+
+- **Packages.** With `[apt].packages`, write `[dnf].packages` too, by dnf's
+  names. When dnf needs none, write `[dnf]` with nothing under it: that says
+  you looked. Without `[dnf]`, `cocoon gen` and `cocoon lock` stop on
+  `amazonlinux`, as cocoon cannot know what the plugin needs there. A plugin
+  that needs no package on any image writes neither.
+- **Method.** With an `apt` method, add `dnf`: `[install.methods.dnf]` and
+  `install.dnf.sh`. Leave `default_method = "apt"` as it is; cocoon takes
+  `dnf` where apt does not exist. With only `apt`, `cocoon gen` and
+  `cocoon lock` stop on `amazonlinux`. `binary`, `installer` and `archive`
+  scripts run on both; when one of them installs packages itself, let it
+  check: `if command -v apt-get >/dev/null; then … else dnf install …; fi`.
+- **CPU architecture.** Use `uname -m`; `dpkg` does not exist there.
+
+```toml
+# plugin.toml — installs from the vendor's own repositories
+[apt]
+packages = ["gnupg", "xz-utils"]
+
+[dnf]
+packages = ["gnupg2", "xz"]
+
+[install]
+requires_root = true
+default_method = "apt"
+
+[install.methods.apt]
+description = "Vendor's apt repository"
+
+[install.methods.dnf]
+description = "Vendor's rpm repository"
+```
+
+An `install.dnf.sh` that adds a repository writes it like this:
+
+```bash
+cat >/etc/yum.repos.d/mytool.repo <<EOF
+[mytool]
+name=My Tool
+baseurl=https://example.com/rpm/el${EL_RELEASE}/\$basearch
+enabled=1
+gpgcheck=1
+gpgkey=https://example.com/rpm/key.asc
+skip_if_unavailable=0
+priority=10
+EOF
+dnf install -y --setopt=install_weak_deps=False --allowerasing mytool
+```
+
+- `EL_RELEASE` is the Enterprise Linux release whose rpms fit the image (`9`
+  for Amazon Linux 2023), for a vendor that has rpms for Enterprise Linux but
+  not for Amazon Linux. Only the `dnf` method gets it.
+- `gpgcheck=1` with `gpgkey` refuses a package that the vendor did not sign.
+- `skip_if_unavailable=0` stops the build when the repository cannot be
+  reached. In the running container it stops every `dnf install` too, until
+  the repository is back or the user passes `--disablerepo=<id>`.
+- `priority=10` is that of Amazon Linux's own repositories, so the higher
+  version wins. With the default of 99, a package both have never comes from
+  yours, unless its version is written out.
+- `--allowerasing` lets a full package replace the small one of the image
+  (`curl` and `curl-minimal`).
+
+dnf does not check the signature of an `.rpm` file you downloaded yourself:
+check it before you install it, with `sha256sum -c -` or `gpg --verify`.
+
 ## Environment variables passed to install scripts
 
 `cocoon gen` writes both scripts to `.devcontainer/plugins/<id>/` (or into the
@@ -314,16 +390,16 @@ bash's environment for that step is composed from two sources:
 
 | Variable | Source | What it is |
 |---|---|---|
-| `RC_FILE`        | per-RUN env, always | Absolute path to the login-shell rc file in the home of the user the script runs as. In a script that runs as the container user: `/home/<user>/.bashrc`, `/home/<user>/.zshrc`, or `/home/<user>/.cocoonrc.fish`. In `install.<name>.sh` with `requires_root = true` it is root's (`/root/.bashrc`, …), which the user's shell does not read: write the user's shell setup from `install_user.sh`. The user's file sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
-| `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
-| `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
+| `RC_FILE`        | per-RUN env, always | Absolute path to the login-shell rc file in the home of the user the script runs as. In a script that runs as the container user: `/home/<user>/.bashrc` or `/home/<user>/.zshrc`. In `install.<name>.sh` with `requires_root = true` it is root's (`/root/.bashrc`, …), which the user's shell does not read: write the user's shell setup from `install_user.sh`. The user's file sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
+| `LOGIN_SHELL`    | per-RUN env, always | `bash` or `zsh`. |
 | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
 | `CURL_HOME`      | per-RUN env, always | The directory of a `.curlrc` with which `curl` gives up on a download that stops: after 30 seconds without a connection, or 60 seconds without a byte. The script needs no flags for this, and the `curl` inside an installer it runs has the limits too. Each `--retry` waits as long again. To wait longer for one download, put `--speed-time <seconds>` on that `curl`; the command line wins. Empty when the home of the user the script runs as has a `.curlrc` or `.config/curlrc` (from `[container.skel]`, say): `curl` then reads that file and has no limits from cocoon. `sudo curl` does not get it either (sudo resets the environment); put the limits on that command line. |
 | `USERNAME`       | Dockerfile `ARG`, always | The unprivileged container user name (declared via `ARG USERNAME` near the top of the generated Dockerfile and promoted to env by BuildKit). |
 | `PIN`            | per-RUN env, only when `[version].version_capable = true` | Version string from the `<id>=<version>` element in the config file's `[plugins].enable` array (e.g. `"go=1.23.4"` → `PIN="1.23.4"`). Empty for an id without a version and no lock entry yet, meaning "use upstream latest". |
 | `CHECKSUM_AMD64` | per-RUN env, only when `version_capable = true` and `verify = "checksum"` | `sha256` of the amd64 artifact from `cocoon.lock`, or empty until you run `cocoon lock` (the script then verifies against the upstream-published checksum, warning only if the upstream ships none). Not passed to `verify = "pgp"` plugins. |
 | `CHECKSUM_ARM64` | same as above | `sha256` of the arm64 artifact. |
-| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `TAR_OPTIONS`, `CURL_HOME`, `PATH`, `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
+| `EL_RELEASE`     | per-RUN env, only for the `dnf` method | The Enterprise Linux release whose rpms fit the image: `9` for Amazon Linux 2023. See [Images that use dnf](#images-that-use-dnf). |
+| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `LOGIN_SHELL`, `TAR_OPTIONS`, `CURL_HOME`, `EL_RELEASE`, `PATH`, `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
 
 Nothing on the developer's host machine evaluates the script — bash
 runs the body inside the build environment, with the env composed as
@@ -334,11 +410,7 @@ above.
 Add a line to `$RC_FILE` with `cocoon_rc_add`, not with `>>`:
 
 ```bash
-if [ "$RC_SYNTAX" = "fish" ]; then
-  cocoon_rc_add "mytool init fish | source"
-else
-  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
-fi
+cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
 ```
 
 `cocoon_rc_add LINE` appends `LINE` to `$RC_FILE` unless a line of the file
@@ -386,8 +458,10 @@ A versioned plugin agrees to:
 
 - Read `$PIN` and use it as the version. If `$PIN` is empty, fall
   back to upstream "latest" (curl-redirect, GitHub API, etc.).
-- Use `dpkg --print-architecture` (or equivalent) to choose the
-  right artifact.
+- Choose the artifact by CPU architecture from `uname -m`, which prints
+  `x86_64` or `aarch64`. To get `amd64` or `arm64`, as the built-in
+  plugins do, write
+  `ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`.
 - Verify the download. The `[version].verify` field picks how:
   - `verify = "checksum"` (the default) — when the user pins a checksum
     (`$CHECKSUM_AMD64` on amd64, `$CHECKSUM_ARM64` on arm64; a plugin
@@ -569,11 +643,15 @@ Use these embedded plugins as templates when writing your own:
 
 - **`go`** — `archive` method, `[install.env]` heavy. Good reference
   for `$PIN` + `$CHECKSUM_*` + arch switch.
-- **`docker-cli`** — `apt` method; adds a third-party apt repo
-  (keyring + `sources.list.d` entry) then installs from it. Reference
-  for apt-repo plugins. Disabled by default; enable it explicitly and
+- **`docker-cli`** — `apt` and `dnf` methods; each adds a third-party
+  repository (keyring + `sources.list.d` entry, or a file in
+  `/etc/yum.repos.d` that uses `$EL_RELEASE`) then installs from it.
+  Reference for plugins that install from a vendor's repository. Disabled by default; enable it explicitly and
   set `[container].docker_socket = true` so the client reaches the host
   daemon.
+- **`session-manager-plugin`** — `apt` and `dnf` methods that download a
+  package file and check the vendor's signature with `gpg --verify` before
+  they install it.
 - **`proto`** — `installer` method; minimal install script because
   the upstream installer does the work, but with a `$PIN`-respecting
   version selection.
@@ -592,8 +670,11 @@ Use these embedded plugins as templates when writing your own:
   `extra_packages` (a `list` knob) adds arbitrary `sdkmanager` package
   ids — `emulator`, `system-images;...`, `ndk;...`. It is empty by
   default because the emulator (~800 MB) and a system image (~2.5 GB)
-  have no place in a build-only image; listing `emulator` also pulls in
-  the runtime libraries the emulator needs (`libpulse0`, `libxkbfile1`).
+  have no place in a build-only image; listing `emulator`, or a
+  system image, which brings the emulator with it, also pulls in the
+  runtime libraries the emulator needs (`libdrm2`, `libexpat1`,
+  `libnss3`, `libpng16-16`, `libpulse0`, `libsm6`, `libxext6`, `libxi6`,
+  `libxkbfile1`; on `amazonlinux`, the packages that have them there), and the build stops if `emulator -version` fails.
   What `cocoon.lock` fixes, and what each build installs the newest of:
 
   | Part | Version |
@@ -635,14 +716,15 @@ Use these embedded plugins as templates when writing your own:
   Launch it with `android-studio`. The plugin does not forward the display:
   bind-mount your host's X11 / Wayland socket with `[[mounts]]` and set
   `DISPLAY` / `WAYLAND_DISPLAY` in `[env]` for your environment. No CJK fonts
-  are installed; add e.g. `fonts-noto-cjk` to `[apt]` if Japanese / Chinese /
-  Korean text renders as boxes. IDE settings persist in the
+  are installed; add e.g. `fonts-noto-cjk` to `[apt]`, or
+  `google-noto-sans-cjk-ttc-fonts` to `[dnf]` on `amazonlinux`, if Japanese /
+  Chinese / Korean text renders as boxes. IDE settings persist in the
   `~/.config` volume and IDE-installed plugins in `~/.local`; `~/.cache`
   (indexes) is rebuilt after a container rebuild. With the `android-sdk`
   plugin, choose `/usr/local/android-sdk` as the SDK location in the setup
   wizard — the default `~/Android/Sdk` is lost on rebuild. The NDK's `lldb`
   needs ncurses libraries the plugin does not install; add them to `[apt]`
-  for native debugging. Excluded from the automatic plugin-e2e runs
+  or `[dnf]` for native debugging. Excluded from the automatic plugin-e2e runs
   (`e2e/plugin-e2e-exclude.txt`).
 
 ### Running Chrome in the container

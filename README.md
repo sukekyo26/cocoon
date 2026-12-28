@@ -15,7 +15,7 @@
 
 Standing up a Docker-based dev environment by hand means writing all of this for every project:
 
-- `Dockerfile` (60–120 lines) — base image, apt, user creation, per-CLI install steps
+- `Dockerfile` (60–120 lines) — base image, OS packages, user creation, per-CLI install steps
 - `docker-compose.yml` (30–80 lines) — service / mounts / volumes / env / ports
 - `devcontainer.json` (20–40 lines) — VS Code Dev Containers wiring
 
@@ -97,17 +97,17 @@ cocoon gen                                               # generate .devcontaine
 ## What `cocoon init` asks you
 
 1. **Service name** and **username** for the container
-2. **Base image** — `debian` / `ubuntu` / `node` / `python` / `golang` / `rust` (DockerHub canonical names)
-3. **Image version** — pick a curated suggestion or type any Docker tag directly
+2. **Base image** — `debian` / `ubuntu` / `amazonlinux` / `node` / `python` / `golang` / `rust` (DockerHub canonical names)
+3. **Image version** — pick a curated suggestion or type any Docker tag directly (for `amazonlinux`, a 2023 one)
 4. **User-local install prefix / PATH** (language images only) — auto-injects `[container.shell.env]` and `[container.env]` so `npm install -g` / `pip` / `go install` / `cargo install` work without `sudo`; defaults to yes for `node` / `python` / `golang` / `rust`. See [`docs/configuration.md#language-image-path-auto-injection`](docs/configuration.md#language-image-path-auto-injection).
-5. **Login shell** — `bash`, `zsh`, or `fish`
+5. **Login shell** — `bash` or `zsh`
 6. **Alias bundles** — `git`, `ls`, `docker` shortcut sets (multi-select)
 7. **Mount range** — cwd only, or its parent (for fat workspaces where sibling repos must be visible)
 8. **Container workdir name** — the parent directory under `/home/<user>/` (defaults to `workspace`; slashes allowed for nested paths like `work/myproject`, useful when a tool such as AWS SAM expects the in-container path to mirror a specific host layout)
 9. **VS Code Dev Containers** support — emit `devcontainer.json` or skip
 10. **Corporate CA auto-bake** — opt in to picking up `.crt` / `.cer` files from `~/.cocoon/certs/` at build time (off by default; see below)
 11. **Port forwards** — comma-separated docker-compose short forms (e.g. `3000:3000,5432:5432`); blank to skip and the `[ports]` template stays as a commented-out hint
-12. **apt categories** — agent, text-editors, vcs, utilities, build, network, … (multi-select)
+12. **package categories** — agent, text-editors, vcs, utilities, build, network, … (multi-select)
 13. **Plugins** to enable from the embedded catalog (multi-select)
 
 Each answer becomes a self-documenting line in the config file. Pass `--yes` together with the value flags (`--service-name`, `--username`, `--image`, `--dir`, `--plugins`, `--certificates`, `--ports`, …) to drive it from CI without a TTY.
@@ -124,7 +124,7 @@ Need to trust a private CA inside the container (a TLS-intercepting proxy, a dev
 
 ## Persistent personal shellrc
 
-cocoon mounts a named Docker volume at `~/.cocoon/` inside the container so per-user shell tweaks survive container rebuilds. The container's rc file (bash / zsh / fish) automatically sources `~/.cocoon/.shellrc` (or `~/.cocoon/.shellrc.fish` for fish), so editing those files from inside the container persists across `docker compose down && up --build` (only `docker compose down -v` resets them).
+cocoon mounts a named Docker volume at `~/.cocoon/` inside the container so per-user shell tweaks survive container rebuilds. The container's rc file (bash / zsh) automatically sources `~/.cocoon/.shellrc`, so editing that file from inside the container persists across `docker compose down && up --build` (only `docker compose down -v` resets it).
 
 ## i18n
 
@@ -149,4 +149,4 @@ pip install pre-commit  # or `brew install pre-commit`
 pre-commit install      # hooks fire on each `git commit`
 ```
 
-Required on `$PATH`: `just`, `shellcheck`, `go`, `golangci-lint` (`just setup` installs the pinned version). macOS: `brew install shellcheck`. Linux/WSL: `apt-get install shellcheck`. `shfmt` and `govulncheck` are pinned as tools in `go.mod` and run via `go tool`.
+Required on `$PATH`: `just`, `shellcheck`, `go`, `golangci-lint` (`just setup` installs the pinned version). For `shellcheck`, see [how to install it](https://github.com/koalaman/shellcheck#installing). `shfmt` and `govulncheck` are pinned as tools in `go.mod` and run via `go tool`.

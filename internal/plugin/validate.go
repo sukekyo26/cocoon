@@ -47,10 +47,10 @@ var reservedExtraVersionKeys = map[string]struct{}{
 // lockstep with buildInstallEnvPairs.
 var installRunEnvKeys = map[string]struct{}{
 	"PIN":            {},
+	"EL_RELEASE":     {},
 	"CHECKSUM_AMD64": {},
 	"CHECKSUM_ARM64": {},
 	"RC_FILE":        {},
-	"RC_SYNTAX":      {},
 	"LOGIN_SHELL":    {},
 	"TAR_OPTIONS":    {},
 	"CURL_HOME":      {},
@@ -84,6 +84,9 @@ func (p *Plugin) runValidate(a *config.Accumulator) {
 	p.Version.validate(a.At("version"))
 	if p.Apt != nil {
 		config.ValidateAptPackages(a.At("apt"), p.Apt.Packages)
+	}
+	if p.Dnf != nil {
+		config.ValidateDnfPackages(a.At("dnf"), "packages", p.Dnf.Packages)
 	}
 }
 

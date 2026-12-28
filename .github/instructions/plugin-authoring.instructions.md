@@ -11,12 +11,13 @@ applyTo: "internal/plugin/catalog/**"
 ## 1. method カテゴリ語彙
 
 - `[install.methods.<name>]` と対応する `install.<name>.sh` の `<name>` は
-  **binary / installer / apt / archive** の 4 語彙のみ。vendor 名（`gh-cli`,
+  **binary / installer / apt / dnf / archive** の 5 語彙のみ。vendor 名（`gh-cli`,
   `astral`, `bun-sh` 等）は指摘 — cocoon.toml の `[plugins.methods]` が
   プラグインごとにブレる。
 - `install.sh` は読まれない（`[install.methods]` の `install.<名>.sh` だけを使う）。必ず `install.<category>.sh`。
-- method 1 つなら `cocoon init` に method ピッカーは出ない。不要な複数 method は
-  KISS 違反として指摘。
+- `apt` があれば `dnf` もある（`dnf` で入れるイメージ `amazonlinux` のため）。`default_method` は `"apt"` のままでよい。
+- 選んだイメージで使える method が 1 つなら（`apt` と `dnf` だけの場合も）`cocoon init` に method ピッカーは出ない。
+  `apt` と `dnf` の組のほかの不要な複数 method は KISS 違反として指摘。
 
 ## 2. 契約テスト spec 行（**必須・忘れると just ci が落ちる**）
 
@@ -25,7 +26,7 @@ applyTo: "internal/plugin/catalog/**"
   `plugin "<id>" has no contract spec in TestPluginContracts` で `just ci` 失敗。
 - `requiresRoot` / `versionCapable` / `verify` / `firstVolume` を plugin.toml と
   一致させ、`mustContain` で install スクリプトの要点（上流ドメイン・
-  `sha256sum -c -`・`tlsv1.2`・`dpkg --print-architecture` 等）を pin、
+  `sha256sum -c -`・`tlsv1.2`・`uname -m` 等）を pin、
   `mustNotContain` で `noPlaceholders` / `noApiNoJq` を否定する。
 
 ## 3. e2e への登録
@@ -67,7 +68,15 @@ applyTo: "internal/plugin/catalog/**"
 - curl は `--proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors`。
   止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で
   渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は使わない。
-- ARCH は `dpkg --print-architecture`（amd64/arm64）→ 上流命名（x86_64/aarch64 等）に写像。
+- CPU を見るときは `ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`（amd64/arm64）と書き、上流の名前（x86_64/aarch64 等）は別の変数に入れる。
+  `install.apt.sh` では `dpkg --print-architecture` を使う。ほかのスクリプトに `dpkg` や別の形の `uname` があると、コメントでもテストが落ちる。
+- `install.dnf.sh` が足すリポジトリは `gpgcheck=1`・`gpgkey`・`skip_if_unavailable=0`・`priority=10` を持ち、`dnf install` のフラグは
+  ほかのスクリプトと同じ（どちらも contract test がガード）。
+  直に落とした `.rpm` は、入れる前に提供元の鍵の `gpg --verify` か `sha256sum -c -` で確かめているかを見る
+  （`rpm -K` は署名が無くても 0 で終わるので、確かめたことにならない）。
+  リポジトリの版は `$EL_RELEASE` で、`$releasever` は指摘（Amazon Linux の版になる）。
+- ほかの method のスクリプトに `apt-get` があれば、`dnf install` もある（contract test がガード）。`command -v apt-get` を先に見て分けているかは人が見る
+  （`dnf` の有無で分けると、`dnf` を入れた Debian で止まる）。
 - `/tmp` の中間物は最後に `rm`。`install -o root -g root -m 0755` 等で明示権限。
 - install スクリプトは `.devcontainer/plugins/<id>/` に書き出され、bind mount で走る。
   標準入力は空。
@@ -77,6 +86,8 @@ applyTo: "internal/plugin/catalog/**"
 
 - `metadata.url` は `https://` で始まる実 URL（`TestCatalogMetadataURL` がガード）。
   description に URL を埋め込まない。
+- `[apt].packages` があれば、rpm の名前の `[dnf].packages` もある。見出しだけの `[dnf]` は「dnf では何も要らない」の宣言で、
+  `[apt]` に要る物があるのに dnf では要らない理由を確かめる（`[apt].packages` があって `[dnf]` が無いのは「未確認」で、dnf のイメージでは `cocoon gen` が止まる）。
 - `requires_root` は実態に一致。`volumes` / `[install.env]` のパスは
   `/home/${USERNAME}/...` 形式。
 - `PATH` に足すディレクトリは `[install].path` に書き、`[install.env]` に

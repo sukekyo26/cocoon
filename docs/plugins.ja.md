@@ -26,7 +26,7 @@
   特殊ケースのためだけに存在する（後述の「`install.<name>.sh` と `install_user.sh` の使い分け」を参照）。
 
 プラグインの目的は、cocoon 本体のジェネレータを小さく保ったまま
-`[apt].packages` で済まないツール群を追加できるようにすること。
+`[apt].packages` や `[dnf].packages` で済まないツール群を追加できるようにすること。
 
 ## 3 層 LayeredFS
 
@@ -93,7 +93,8 @@ plugins/<id>/
 |:---|:---|
 | `binary`    | 単一 binary を /usr/local/bin 等に配置するだけ。tar/zip から「1 個だけ取り出す」も該当 (kubectl, helm, terraform, shellcheck) |
 | `installer` | vendor のインストーラのスクリプトをダウンロードし、`bash`/`sh` で走らせる。失敗ドメインは vendor 固有 (bun.sh, sh.rustup.rs, mise.run, astral.sh) |
-| `apt`       | apt repository 登録 or .deb 直 install (docker-cli, github-cli, google-chrome) |
+| `apt`       | apt repository 登録 or .deb 直 install (docker-cli, github-cli, google-chrome)。apt を使う image だけで動く |
+| `dnf`       | rpm repository 登録 or .rpm 直 install (同じプラグイン)。dnf を使う image (`amazonlinux`) だけで動く |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
 **catalog の plugin は必ずこの表のカテゴリから選ぶ。** `~/.cocoon/plugins/<id>/`
@@ -102,6 +103,10 @@ plugins/<id>/
 の文字種制約 (`^[a-z][a-z0-9_-]*$`) を満たす他の名前も技術的には使える
 — ただしオーバーレイでもこの語彙を優先することを強く推奨。それ以外は
 レビューで指摘する対象。
+
+`apt` と `dnf` は組で宣言する。どちらを使うかは image で決まる
+（[dnf を使う image](#dnf-を使う-image) 参照）。ほかのカテゴリは、
+どの image でも動く。
 
 `[install].volumes` のみを宣言したプラグイン（install hook も env も
 無し）でも、生成成果物には影響する — `volumes` は別経路を通り、
@@ -118,6 +123,7 @@ install snippet が出ないだけ。
 | `[metadata]` | `url`             | string             | —     | ✓ | 上流プロジェクト URL (`https://...`、空白不可)。`cocoon init` のバージョン入力プロンプト、`cocoon plugin show` の `url:` 行、`cocoon plugin list` の `URL` 列で表示される |
 | `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | プラグインが入るアーキテクチャ。`amd64` と `arm64` から 1 つ以上、重複なし。`cocoon gen` はこのアーキテクチャの checksum だけを求め、`cocoon lock` もそれだけを取る。install スクリプトがほかのアーキテクチャで失敗するときに書く (`android-studio` と `flutter` は `["amd64"]`)。そのプラグインは `e2e/arm64-exclude.txt` にも足す。URL の中のアーキテクチャ名の対応表 `[version.source.arch]` とは別物 |
 | `[apt]`      | `packages`        | list of strings    | `[]`  |   | `install.<name>.sh` の前に apt-get install されるパッケージ。`cocoon.toml` の `[apt].packages` と同じ検証を受ける。イメージによって名前が違うパッケージは `"a \| b"` と書ける（[`[apt]`](configuration.ja.md#apt) 参照） |
+| `[dnf]`      | `packages`        | list of strings    | —     |   | dnf を使う image（`amazonlinux`）での同じもの。dnf の名前で書く（`xz-utils` でなく `xz`）。`cocoon.toml` の [`[dnf].packages`](configuration.ja.md#dnf) と同じ検証を受ける。`[apt].packages` があって `[dnf]` が無いプラグインは、その image で `cocoon gen` が止まる（[dnf を使う image](#dnf-を使う-image) 参照） |
 | `[install]`  | `requires_root`   | bool               | —     | ✓ | true なら `install.<name>.sh` を root で実行、false なら非特権ユーザー |
 | `[install]`  | `env`             | map<string,string> | `{}`  |   | install 後に出力される `ENV` 行。値内で先行 `ENV`/`ARG` を参照可。`PATH` はここには書けない。ディレクトリは `[install].path` に書く。`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME` と `COCOON_*`・`COMPOSE_*` の名前も書けない。[`[env]`](configuration.ja.md#env) と同じく、前のものは cocoon かコンテナのユーザーが決め、`COMPOSE_*` はコンテナの中で走る `docker compose` が読む。利用者が [`[locale]`](configuration.ja.md#locale) で決める `TZ`・`LANG`・`LANGUAGE`・`LC_*` も書けない |
 | `[install]`  | `path`            | list of strings    | `[]`  |   | プラグインが `PATH` に足すディレクトリ。探す順に並べる。各要素は `A-Z a-z 0-9 . _ + -` と `${USERNAME}`（使える変数はこれだけ）でできた絶対パスで、空の段・`.`・`..` の段と末尾の `/` は使えない。並びは cocoon が決める（[`PATH` に入るプラグインのディレクトリ](#path-に入るプラグインのディレクトリ)）。ツールのディレクトリは `$RC_FILE` ではなくここに書く |
@@ -146,15 +152,14 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 - **イメージ（`ENV PATH`）**: プラグインの install の後に 1 行で、
   イメージの `PATH` の後ろに足す。root と非対話シェル（`bash -c`・
   `docker exec`・スクリプト）でもプラグインのツールは見つかるが、
-  イメージ（元のイメージか apt）にも同じ名前のコマンドがあれば、
+  イメージ（元のイメージかパッケージ）にも同じ名前のコマンドがあれば、
   そちらが先に見つかる。このうちユーザーの物のディレクトリ
   （`/home/${USERNAME}/…` と、flutter・android-sdk がユーザーに渡す木）
   もあるので、root がプラグインのコマンドを名前で打つと、ユーザーが書ける
   ディレクトリから走る。`su -`・`sudo -i`・`sudo` では、root にこれらは
-  入らない（`bash -l` は Ubuntu では残す）。
+  入らない（`bash -l` は Ubuntu と Amazon Linux では残す）。
 - **対話シェル**: rc ファイルが、ディレクトリを前に置くファイルを読む。
-  VS Code の端末では、プラグインのツールが先に見つかる。fish は `fish -c`
-  でも rc ファイルを読むので、そこでも前に来る。bash と sh のログインシェル
+  VS Code の端末では、プラグインのツールが先に見つかる。bash と sh のログインシェル
   （`bash -lc`）と、`su - <user>`（どのログインシェルでも）でも前に来る。
   Debian の `/etc/profile` や `su -` が外したイメージのディレクトリを、
   `/etc/profile.d/cocoon-path.sh` が前に戻すため。
@@ -196,7 +201,7 @@ cocoon は、有効なプラグインの `[install].path` を集め、各ディ�
 |---|---|
 | `requires_root = false`、rc 編集なし | `install.<name>.sh` のみ |
 | `requires_root = false`、rc 編集あり（`PATH` は除く。`[install].path` に書く） | `install.<name>.sh` のみ — 中で `cocoon_rc_add` で `$RC_FILE` に行を足す |
-| `requires_root = true`、`apt-get` / `/usr/local/bin` のみ | `install.<name>.sh` のみ |
+| `requires_root = true`、`apt-get` / `dnf` / `/usr/local/bin` のみ | `install.<name>.sh` のみ |
 | `requires_root = true`、rc 編集 / `~/.config/<tool>` 書込 / `<tool> init` | `install.<name>.sh` **と** `install_user.sh` |
 
 ### 具体例
@@ -239,13 +244,14 @@ description = "Direct binary from GitHub Releases (no curl|sh)"
 rtk = "binary"  # ここに無いプラグインは default_method を使う
 ```
 
-`cocoon init` は宣言された method が **2 つ以上** あるプラグインに対して
-のみ per-plugin の method ピッカーを表示する (1 つしか持たないプラグインは
-選択肢が無いのでサイレントにスキップ)。ピッカーの初期選択行はプラグイン
-の `default_method` なので、推奨どおりで良ければそのまま Enter で確定。
+`cocoon init` は、選んだ image で動く method が **2 つ以上** あるプラグインに
+対してのみ per-plugin の method ピッカーを表示する (ほかは選択肢が無い)。
+`apt` と `dnf` が同じ image で動くことは無いので、この 2 つだけのプラグインでは
+出ない。ピッカーの初期選択行は、聞かれなくても cocoon が選ぶ method なので、
+推奨どおりで良ければそのまま Enter で確定。
 
 選ばれたスクリプトには通常の env (`$PIN` / `$CHECKSUM_AMD64` /
-`$CHECKSUM_ARM64` / `$RC_FILE` / `$RC_SYNTAX` / `$LOGIN_SHELL`) に加えて、次の値が渡される:
+`$CHECKSUM_ARM64` / `$RC_FILE` / `$LOGIN_SHELL`) に加えて、次の値が渡される:
 
 | 変数 | 意味 |
 |---|---|
@@ -274,6 +280,77 @@ rtk = "binary"  # ここに無いプラグインは default_method を使う
 （embedded / user / project）に揃っている必要がある。method スクリプト
 だけ別 layer に置く運用は未対応。
 
+## dnf を使う image
+
+`image = "amazonlinux"` はパッケージを dnf で入れ、ほかの image は apt を
+使う。dnf での入れ方は `plugin.toml` に書く。
+
+- **パッケージ。** `[apt].packages` を書いたら、dnf の名前で
+  `[dnf].packages` も書く。dnf では何も要らないときは、見出しの `[dnf]`
+  だけを書く。確かめたうえで要らない、という意味になる。`[dnf]` が無いと、
+  そこで何が要るか cocoon には分からないので、`amazonlinux` では
+  `cocoon gen` と `cocoon lock` が止まる。どの image でもパッケージの
+  要らないプラグインは、どちらも書かない。
+- **method。** `apt` があるなら、`[install.methods.dnf]` と
+  `install.dnf.sh` を足す。`default_method = "apt"` はそのままでよい。
+  apt の無い image では、cocoon が `dnf` を選ぶ。`apt` しか無いと、
+  `amazonlinux` では `cocoon gen` と `cocoon lock` が止まる。
+  `binary`・`installer`・`archive` のスクリプトはどちらでも動く。その中で
+  パッケージを入れるなら、
+  `if command -v apt-get >/dev/null; then … else dnf install …; fi` と分ける。
+- **CPU の種類。** `uname -m` で調べる。`dpkg` は無い。
+
+```toml
+# plugin.toml — ベンダー自身のリポジトリから入れる
+[apt]
+packages = ["gnupg", "xz-utils"]
+
+[dnf]
+packages = ["gnupg2", "xz"]
+
+[install]
+requires_root = true
+default_method = "apt"
+
+[install.methods.apt]
+description = "Vendor's apt repository"
+
+[install.methods.dnf]
+description = "Vendor's rpm repository"
+```
+
+リポジトリを足す `install.dnf.sh` は、次のように書く:
+
+```bash
+cat >/etc/yum.repos.d/mytool.repo <<EOF
+[mytool]
+name=My Tool
+baseurl=https://example.com/rpm/el${EL_RELEASE}/\$basearch
+enabled=1
+gpgcheck=1
+gpgkey=https://example.com/rpm/key.asc
+skip_if_unavailable=0
+priority=10
+EOF
+dnf install -y --setopt=install_weak_deps=False --allowerasing mytool
+```
+
+- `EL_RELEASE` は、image に合う rpm の Enterprise Linux の版（Amazon Linux
+  2023 では `9`）。Enterprise Linux 用の rpm はあるが Amazon Linux 用は無い
+  ベンダーのために使う。渡されるのは `dnf` の method だけ。
+- `gpgcheck=1` と `gpgkey` で、ベンダーの署名の無いパッケージを断る。
+- `skip_if_unavailable=0` で、リポジトリにつながらないときにビルドが止まる。
+  起動したコンテナの中の `dnf install` も、つながるようになるか、利用者が
+  `--disablerepo=<id>` を付けるまで、全部止まる。
+- `priority=10` は Amazon Linux 自身のリポジトリと同じ値で、版の高い方が
+  入る。既定の 99 のままだと、両方にあるパッケージは、版を書かない限り、
+  足したリポジトリからは入らない。
+- `--allowerasing` は、イメージにある小さい版を完全な版に置き換えられる
+  ようにする（`curl-minimal` を `curl` に）。
+
+自分でダウンロードした `.rpm` のファイルの署名を、dnf は確かめない。入れる前に
+`sha256sum -c -` か `gpg --verify` で確かめる。
+
 ## install スクリプトに渡される環境変数
 
 `cocoon gen` は `install.<name>.sh` も `install_user.sh` も `.devcontainer/plugins/<id>/`
@@ -295,15 +372,15 @@ rtk = "binary"  # ここに無いプラグインは default_method を使う
 
 | 変数 | ソース | 意味 |
 |---|---|---|
-| `RC_FILE`        | per-RUN env、常に | スクリプトを走らせるユーザーのホームにある、login-shell の rc ファイルの絶対パス。コンテナユーザーで走るスクリプトでは `/home/<user>/.bashrc`、`/home/<user>/.zshrc`、`/home/<user>/.cocoonrc.fish`。`requires_root = true` の `install.<name>.sh` では root のもの（`/root/.bashrc` など）を指し、ユーザーのシェルは読まない。ユーザーのシェルの設定は `install_user.sh` から書く。ユーザーの rc はホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
-| `RC_SYNTAX`      | per-RUN env、常に | `posix`（bash/zsh）または `fish`。rc 行を出すときの分岐に使う |
-| `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
+| `RC_FILE`        | per-RUN env、常に | スクリプトを走らせるユーザーのホームにある、login-shell の rc ファイルの絶対パス。コンテナユーザーで走るスクリプトでは `/home/<user>/.bashrc` か `/home/<user>/.zshrc`。`requires_root = true` の `install.<name>.sh` では root のもの（`/root/.bashrc` など）を指し、ユーザーのシェルは読まない。ユーザーのシェルの設定は `install_user.sh` から書く。ユーザーの rc はホーム直下でボリュームの外にある。シェルの設定はプラグインの `volumes` の下でなくここに書くと、作り直したときに届く |
+| `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
 | `CURL_HOME`      | per-RUN env、常に | 止まったダウンロードを `curl` に諦めさせる `.curlrc` のあるディレクトリ。30 秒つながらないか、60 秒の間 1 バイトも届かなければ打ち切る。スクリプトにそのためのフラグは要らず、スクリプトが走らせるインストーラの中の `curl` にも効く。`--retry` は、1 回ごとに同じだけ待つ。1 つのダウンロードだけ長く待つには、その `curl` に `--speed-time <秒>` を付ける（コマンド行が優先される）。スクリプトを走らせるユーザーのホームに `.curlrc` か `.config/curlrc` があれば（`[container.skel]` で入れたときなど）空になり、`curl` はそのファイルを読み、cocoon の上限は付かない。`sudo curl` にも届かない（sudo が環境を消す）ので、そのコマンド行に上限を付ける |
 | `USERNAME`       | Dockerfile `ARG`、常に | コンテナ内の非特権ユーザー名（生成 Dockerfile 冒頭の `ARG USERNAME` を BuildKit が env に昇格させる） |
 | `PIN`            | per-RUN env、`[version].version_capable = true` のときのみ | 設定ファイルの `[plugins].enable` 配列の `<id>=<version>` 要素の値（例: `"go=1.23.4"` → `PIN="1.23.4"`）。版の無い id で lock エントリも無いときは空で、upstream 最新を使う |
 | `CHECKSUM_AMD64` | per-RUN env、`version_capable = true` かつ `verify = "checksum"` のときのみ | `cocoon.lock` の amd64 アーティファクト `sha256`。`cocoon lock` 実行前は空（その場合スクリプトは上流公開 checksum で検証し、上流が公開していない場合のみ警告）。`verify = "pgp"` プラグインには渡されない |
 | `CHECKSUM_ARM64` | 同上 | arm64 アーティファクトの `sha256` |
+| `EL_RELEASE`     | per-RUN env、`dnf` の method のときのみ | image に合う rpm の Enterprise Linux の版。Amazon Linux 2023 では `9`。[dnf を使う image](#dnf-を使う-image) を参照 |
 | `<EXTRA_ENV>`    | per-RUN env、`[install.extra_versions]` で宣言されたときのみ | 宣言された subcomponent 版ごとに 1 つの env が出る。プラグイン側で env 名と default を宣言し、ユーザーは設定ファイルの `[plugins.options].<id>` インラインテーブルに同じキー名を書いて値を上書きできる（例: `android-sdk = { api_level = "36" }`。主バージョンは `[plugins].enable` に `"android-sdk=..."` として別途 pin）。`list = true` で宣言されたつまみは配列を受け取り、空白 1 つで連結される。予約 env 名（上記と `PATH`・`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` の名前）と衝突する env 名は宣言できない。詳細は後述の「サブコンポーネントバージョン」節を参照 |
 
 ホスト側での評価は一切行われない — bash はビルド環境内で本体を実行し、
@@ -314,11 +391,7 @@ rtk = "binary"  # ここに無いプラグインは default_method を使う
 `$RC_FILE` に行を足すときは、`>>` でなく `cocoon_rc_add` を使う:
 
 ```bash
-if [ "$RC_SYNTAX" = "fish" ]; then
-  cocoon_rc_add "mytool init fish | source"
-else
-  cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
-fi
+cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
 ```
 
 `cocoon_rc_add LINE` は、`$RC_FILE` に前後の空白を除いて `LINE` と同じ行が
@@ -364,8 +437,10 @@ versioned プラグインは次の契約を守る:
 
 - `$PIN` を読みバージョンとして使う。空なら upstream 最新に
   fallback（curl リダイレクト・GitHub API など）。
-- `dpkg --print-architecture` 等でアーキを判定し、対応するアーティファクト
-  を選ぶ。
+- `uname -m`（`x86_64` か `aarch64` を出す）でアーキを判定し、対応する
+  アーティファクトを選ぶ。組み込みのプラグインと同じく `amd64` / `arm64` で
+  受けるには、`ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`
+  と書く。
 - ダウンロードを検証する。方式は `[version].verify` で選ぶ:
   - `verify = "checksum"`（既定）— ユーザーが checksum を pin した場合
     （amd64 なら `$CHECKSUM_AMD64`、arm64 なら `$CHECKSUM_ARM64`。
@@ -528,11 +603,14 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
 
 - **`go`** — `archive` メソッド + `[install.env]` 多用。
   `$PIN` + `$CHECKSUM_*` + アーキ分岐の典型。
-- **`docker-cli`** — `apt` メソッド。サードパーティ apt リポジトリ
-  (keyring + `sources.list.d`) を追加してインストールする。apt リポジトリ系
-  プラグインの参考に。既定では無効。利用時は明示的に有効化し、
+- **`docker-cli`** — `apt` と `dnf` の 2 メソッド。それぞれサードパーティの
+  リポジトリ (keyring + `sources.list.d`、または `$EL_RELEASE` を使う
+  `/etc/yum.repos.d` のファイル) を追加してインストールする。ベンダーの
+  リポジトリから入れるプラグインの参考に。既定では無効。利用時は明示的に有効化し、
   クライアントがホスト daemon に到達できるよう `[container].docker_socket = true`
   も設定すること。
+- **`session-manager-plugin`** — `apt` と `dnf` の 2 メソッド。パッケージの
+  ファイルをダウンロードし、入れる前にベンダーの署名を `gpg --verify` で確かめる。
 - **`proto`** — `installer` メソッド。upstream installer に任せる
   最小構成だが `$PIN` で版指定はする。
 - **`starship`** — `binary` メソッドで、`install_user.sh` も持つ。
@@ -549,8 +627,10 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `build_tools` を宣言している。さらに `list` 種別の `extra_packages` で
   任意の `sdkmanager` パッケージ（`emulator` / `system-images;...` /
   `ndk;...`）を追加できる。emulator 約 800 MB・システムイメージ約 2.5 GB と
-  大きく、ビルド専用イメージには不要なので既定は空。`emulator` を指定すると
-  実行に必要な共有ライブラリ（`libpulse0` / `libxkbfile1`）も一緒に入る。
+  大きく、ビルド専用イメージには不要なので既定は空。`emulator` か、emulator も
+  一緒に入るシステムイメージを指定すると、実行に必要な共有ライブラリ（`libdrm2` /
+  `libexpat1` / `libnss3` / `libpng16-16` / `libpulse0` / `libsm6` / `libxext6` /
+  `libxi6` / `libxkbfile1`。`amazonlinux` ではそれらを持つパッケージ）も一緒に入り、`emulator -version` が失敗するとビルドが止まる。
   `cocoon.lock` で固定される部品と、ビルドのたびに最新が入る部品：
 
   | 部品 | 版 |
@@ -589,13 +669,14 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   起動は `android-studio` で行う。画面の転送はプラグインでは行わないので、
   環境に合わせて `[[mounts]]` でホストの X11 / Wayland ソケットをマウントし、
   `[env]` で `DISPLAY` / `WAYLAND_DISPLAY` を設定する。CJK フォントは入れないので、
-  日本語・中国語・韓国語が豆腐になる場合は `[apt]` に `fonts-noto-cjk` などを追加する。IDE の設定は
+  日本語・中国語・韓国語が豆腐になる場合は `[apt]` に `fonts-noto-cjk` など（`amazonlinux` では `[dnf]` に
+  `google-noto-sans-cjk-ttc-fonts`）を追加する。IDE の設定は
   `~/.config` のボリューム、IDE から入れたプラグインは `~/.local` に残るが、
   `~/.cache`（インデックス）はコンテナの再ビルド後に作り直される。
   `android-sdk` プラグインと併用するときは、初回のウィザードで SDK の場所に
   `/usr/local/android-sdk` を指定する（既定の `~/Android/Sdk` は再ビルドで消える）。
   NDK の `lldb` が要る ncurses 系ライブラリは入れないので、ネイティブデバッグを
-  するなら `[apt]` に追加する。自動で走る plugin-e2e からは除外している
+  するなら `[apt]` か `[dnf]` に追加する。自動で走る plugin-e2e からは除外している
   （`e2e/plugin-e2e-exclude.txt`）。
 
 ### コンテナの中で Chrome を起動する

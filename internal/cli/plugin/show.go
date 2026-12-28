@@ -69,6 +69,9 @@ func runShow(stdout, stderr io.Writer, id string) error {
 		sort.Strings(pkgs)
 		row("apt_packages: ", strings.Join(pkgs, ", "))
 	}
+	if p.Dnf != nil && len(p.Dnf.Packages) > 0 {
+		row("dnf_packages: ", strings.Join(slices.Sorted(slices.Values(p.Dnf.Packages)), ", "))
+	}
 	if len(p.Install.Path) > 0 {
 		row("path:         ", strings.Join(p.Install.Path, ", "))
 	}

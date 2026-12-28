@@ -26,6 +26,8 @@ const (
 	// Dockerfile (internal/generate/dockerfile).
 	AptRedundant       = "warn_apt_redundant"
 	DockerfileVerbatim = "warn_dockerfile_verbatim"
+	// ShellPackageMissing: the image's repositories lack a login shell package.
+	ShellPackageMissing = "warn_shell_package_missing"
 
 	// Plugin version pins (internal/generate/dockerfile).
 	PinNoChecksum = "warn_pin_no_checksum"
@@ -56,7 +58,7 @@ func Codes() []string {
 	return []string{
 		VolumeDupWorkspace, VolLabelPlugin, VolLabelWorkspace, VolLabelCocoon,
 		RCHidden, SkelInVolume, RefreshVolumeMounted,
-		AptRedundant, DockerfileVerbatim,
+		AptRedundant, DockerfileVerbatim, ShellPackageMissing,
 		PinNoChecksum, PinNoVerify, PinNotLocked, PinUpstreamChecksum,
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,

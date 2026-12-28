@@ -6,6 +6,9 @@ url = "https://github.com/ast-grep/ast-grep"
 [apt]
 packages = ["unzip"]
 
+[dnf]
+packages = ["unzip"]
+
 [install]
 requires_root = true
 default_method = "binary"

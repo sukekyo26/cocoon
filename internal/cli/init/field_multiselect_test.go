@@ -16,8 +16,11 @@ import (
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
 	"github.com/sukekyo26/cocoon/internal/aptcategories"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 )
+
+var debianImage, _ = config.FindImage("debian")
 
 // tallTerminal is taller than any picker, so huh never shrinks the field to fit the terminal.
 const tallTerminal = 1 << 15
@@ -140,8 +143,8 @@ func TestMultiSelects_FitEveryWidth(t *testing.T) {
 			step  int
 		}{
 			{"alias", func(v *[]string) huh.Field { return aliasBundlesMultiSelect(cat, v) }, aliasIDs, 1},
-			{"apt", func(v *[]string) huh.Field { return aptMultiSelect(cat, v) }, aptIDs, 1},
-			{"plugins", func(v *[]string) huh.Field { return pluginsMultiSelect(cat, plugins, "", v) }, pluginIDs, 10},
+			{"apt", func(v *[]string) huh.Field { return aptMultiSelect(cat, debianImage, v) }, aptIDs, 1},
+			{"plugins", func(v *[]string) huh.Field { return pluginsMultiSelect(cat, plugins, debianImage, v) }, pluginIDs, 10},
 		}
 		for _, tc := range cases {
 			for _, chosen := range []struct {
@@ -246,10 +249,10 @@ func TestFitMultiSelect_FilterMatchesTheWholeOption(t *testing.T) {
 		}
 	}
 	if want == 0 {
-		t.Fatalf("no apt category mentions %q", word)
+		t.Fatalf("no package category mentions %q", word)
 	}
 	var target []string
-	form := huh.NewForm(huh.NewGroup(aptMultiSelect(i18n.New(i18n.LangEN), &target)))
+	form := huh.NewForm(huh.NewGroup(aptMultiSelect(i18n.New(i18n.LangEN), debianImage, &target)))
 	form.Init()
 	form, _ = resizeForm(t, form, 40)
 	for _, r := range "/" + word {
@@ -278,7 +281,7 @@ func TestFitMultiSelect_CursorStaysPut(t *testing.T) {
 		return -1
 	}
 	target := []string{aptcategories.AptCategories[2].ID, aptcategories.AptCategories[4].ID}
-	form := huh.NewForm(huh.NewGroup(aptMultiSelect(i18n.New(i18n.LangEN), &target)))
+	form := huh.NewForm(huh.NewGroup(aptMultiSelect(i18n.New(i18n.LangEN), debianImage, &target)))
 	form.Init()
 	form, view := resizeForm(t, form, 80)
 	if got := cursorRow(view); got != 0 {

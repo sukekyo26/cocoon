@@ -15,7 +15,7 @@
 
 Docker ベースの開発環境を自前で組むと、毎プロジェクトでこれを書くことになります:
 
-- `Dockerfile` (60〜120 行) — ベースイメージ、apt、ユーザー作成、各 CLI のインストール手順
+- `Dockerfile` (60〜120 行) — ベースイメージ、OS のパッケージ、ユーザー作成、各 CLI のインストール手順
 - `docker-compose.yml` (30〜80 行) — service / mounts / volumes / env / ports
 - `devcontainer.json` (20〜40 行) — VS Code Dev Containers 連携
 
@@ -97,17 +97,17 @@ cocoon gen                                               # .devcontainer/ を生
 ## `cocoon init` で聞かれること
 
 1. コンテナの **サービス名** と **ユーザー名**
-2. **ベースイメージ** — `debian` / `ubuntu` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
-3. **イメージバージョン** — 推奨候補からの選択、または任意の Docker タグを直接入力
+2. **ベースイメージ** — `debian` / `ubuntu` / `amazonlinux` / `node` / `python` / `golang` / `rust` (DockerHub 正式名称)
+3. **イメージバージョン** — 推奨候補からの選択、または任意の Docker タグを直接入力（`amazonlinux` は 2023 のタグだけ）
 4. **user-local インストール先 / PATH の自動設定** (言語イメージ選択時のみ) — `[container.shell.env]` と `[container.env]` に追加して `npm install -g` / `pip` / `go install` / `cargo install` を `sudo` なしで動かす。`node` / `python` / `golang` / `rust` で既定 on。詳細は [`docs/configuration.ja.md#言語イメージ向け-path-自動設定`](configuration.ja.md#言語イメージ向け-path-自動設定) を参照
-5. **ログインシェル** — `bash` / `zsh` / `fish`
+5. **ログインシェル** — `bash` / `zsh`
 6. **エイリアスバンドル** — `git` / `ls` / `docker` のショートカット集 (複数選択)
 7. **マウント範囲** — cwd のみ、または親ディレクトリ (兄弟リポジトリも見える fat ワークスペース向け)
 8. **コンテナ内 workdir 名** — `/home/<user>/` 配下の親ディレクトリ名 (既定 `workspace`。スラッシュで多段階層も可。例: `work/myproject`。AWS SAM などコンテナ内パスをホスト構成に合わせたいツール向け)
 9. **VS Code Dev Containers** 対応 — `devcontainer.json` を出力するかどうか
 10. **社内 CA 自動取り込み** — `~/.cocoon/certs/` 配下の `.crt` / `.cer` をビルド時に取り込むか opt-in (デフォルト off。下記参照)
 11. **ポートフォワード** — カンマ区切りの docker-compose short form (例: `3000:3000,5432:5432`)。空 Enter で見送ると `[ports]` 雛形はコメント行のまま残る (後で有効化可能)
-12. **apt カテゴリ** — agent / text-editors / vcs / utilities / build / network / … (複数選択)
+12. **パッケージカテゴリ** — agent / text-editors / vcs / utilities / build / network / … (複数選択)
 13. **プラグイン** — 同梱カタログから選択 (複数選択)
 
 各回答は自己説明的な 1 行として設定ファイルに書き込まれます。`--yes` と各値フラグ (`--service-name` / `--username` / `--image` / `--dir` / `--plugins` / `--certificates` / `--ports` …) を組み合わせれば TTY なしで CI から呼び出せます。
@@ -124,7 +124,7 @@ cocoon は `go:embed` でバイナリに同梱したプラグインカタログ�
 
 ## 個人シェル設定の永続化
 
-cocoon はコンテナ内の `~/.cocoon/` に named Docker volume をマウントするので、ユーザーごとのシェル設定がコンテナリビルドを跨いで残ります。bash / zsh / fish の rc ファイルは起動時に `~/.cocoon/.shellrc` (fish の場合 `~/.cocoon/.shellrc.fish`) を自動 source するため、コンテナ内から編集すれば `docker compose down && up --build` を跨いでも内容が保持されます (`docker compose down -v` でのみリセット)。
+cocoon はコンテナ内の `~/.cocoon/` に named Docker volume をマウントするので、ユーザーごとのシェル設定がコンテナリビルドを跨いで残ります。bash / zsh の rc ファイルは起動時に `~/.cocoon/.shellrc` を自動 source するため、コンテナ内から編集すれば `docker compose down && up --build` を跨いでも内容が保持されます (`docker compose down -v` でのみリセット)。
 
 ## 国際化対応
 
@@ -149,4 +149,4 @@ pip install pre-commit  # または `brew install pre-commit`
 pre-commit install      # `git commit` ごとにフックが起動
 ```
 
-`$PATH` 上に必要なもの: `just` / `shellcheck` / `go` / `golangci-lint`（固定版は `just setup` で入る）。macOS: `brew install shellcheck`。Linux / WSL: `apt-get install shellcheck`。`shfmt` と `govulncheck` は `go.mod` の tool として固定し、`go tool` で動かします。
+`$PATH` 上に必要なもの: `just` / `shellcheck` / `go` / `golangci-lint`（固定版は `just setup` で入る）。`shellcheck` の入れ方は[公式の説明](https://github.com/koalaman/shellcheck#installing)にあります。`shfmt` と `govulncheck` は `go.mod` の tool として固定し、`go tool` で動かします。

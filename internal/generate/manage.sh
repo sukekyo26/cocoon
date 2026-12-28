@@ -103,10 +103,10 @@ require_buildx() {
   docker buildx version >/dev/null 2>&1 && return 0
   echo "manage.sh: docker buildx is not installed — building the image needs BuildKit." >&2
   echo "  The generated Dockerfile / compose file use BuildKit-only features," >&2
-  echo "  which the legacy 'classic' builder cannot handle. Install buildx with:" >&2
-  echo "    sudo apt-get install docker-buildx-plugin" >&2
-  echo "  or place the binary from https://github.com/docker/buildx/releases" >&2
-  echo "  into /usr/libexec/docker/cli-plugins/docker-buildx (chmod +x)." >&2
+  echo "  which the legacy 'classic' builder cannot handle. Install buildx with either:" >&2
+  echo "    - the package docker-buildx-plugin from Docker's apt or dnf repository" >&2
+  echo "    - the binary for your OS and CPU from https://github.com/docker/buildx/releases," >&2
+  echo "      saved as ~/.docker/cli-plugins/docker-buildx (chmod +x)" >&2
   exit 1
 }
 

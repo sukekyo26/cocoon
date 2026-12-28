@@ -53,18 +53,18 @@ func workflowStepRun(t *testing.T, job, marker string) string {
 	return ""
 }
 
-// runBuildStep runs script, a build step's run, for plugin on arch in a tree
+// runBuildStep runs script, a build step's run, for plugin on image and arch in a tree
 // whose e2e/docker-roundtrip.sh records the environment of each call. It
 // returns the records, one per call, and the step's output and error.
-func runBuildStep(t *testing.T, script, arch, plugin string) ([]string, string, error) {
+func runBuildStep(t *testing.T, script, image, arch, plugin string) ([]string, string, error) {
 	t.Helper()
 	root := writeTree(t, map[string]string{
-		"e2e/docker-roundtrip.sh": `printf '%s %s apt=%s scripts=%s\n' "$PIN_MODE" "$LOGIN_SHELL" "${PLUGIN_APT_ONLY:-}" "${PLUGIN_SCRIPTS:-}" >>"$GITHUB_WORKSPACE/calls"` + "\n",
+		"e2e/docker-roundtrip.sh": `printf '%s %s only=%s scripts=%s\n' "$PIN_MODE" "$LOGIN_SHELL" "${PLUGIN_PACKAGES_ONLY:-}" "${PLUGIN_SCRIPTS:-}" >>"$GITHUB_WORKSPACE/calls"` + "\n",
 		"e2e/arm64-pin-only.txt":  "# latest does not install on arm64\npinonly\n",
 		"step.sh":                 script,
 	})
 	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, "step.sh")) //nolint:gosec // the repo's own workflow step
-	cmd.Env = []string{"GITHUB_WORKSPACE=" + root, "ARCH=" + arch, "PLUGIN=" + plugin, "PATH=" + os.Getenv("PATH")}
+	cmd.Env = []string{"GITHUB_WORKSPACE=" + root, "IMAGE=" + image, "ARCH=" + arch, "PLUGIN=" + plugin, "PATH=" + os.Getenv("PATH")}
 	out, err := combinedOutput(cmd)
 	calls, rerr := os.ReadFile(filepath.Join(root, "calls"))
 	if rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
@@ -74,40 +74,43 @@ func runBuildStep(t *testing.T, script, arch, plugin string) ([]string, string, 
 }
 
 // TestPluginE2EBuildRuns pins the docker-roundtrip.sh runs each plugin-e2e.yml
-// build job makes: on amd64 the latest bash run builds the inline Dockerfile
-// and the latest zsh run leaves out the default apt categories; arm64 leaves
-// out the inline run, and builds only the pin for an arm64-pin-only plugin.
+// build job makes: on debian amd64 the latest bash run builds the inline
+// Dockerfile and the latest zsh run leaves out the default package categories;
+// arm64 leaves out the inline run, and builds only the pin for an
+// arm64-pin-only plugin; amazonlinux leaves out the latest bash run.
 func TestPluginE2EBuildRuns(t *testing.T) {
 	t.Parallel()
 	script := buildStepRun(t)
 	cases := []struct {
-		arch, plugin string
-		want         []string
+		image, arch, plugin string
+		want                []string
 	}{
-		{"amd64", "helm", []string{
-			"pinned bash apt= scripts=",
-			"latest bash apt= scripts=inline",
-			"latest zsh apt=1 scripts=",
-			"latest fish apt= scripts=",
+		{"debian", "amd64", "helm", []string{
+			"pinned bash only= scripts=",
+			"latest bash only= scripts=inline",
+			"latest zsh only=1 scripts=",
 		}},
-		{"amd64", "pinonly", []string{
-			"pinned bash apt= scripts=",
-			"latest bash apt= scripts=inline",
-			"latest zsh apt=1 scripts=",
-			"latest fish apt= scripts=",
+		{"debian", "amd64", "pinonly", []string{
+			"pinned bash only= scripts=",
+			"latest bash only= scripts=inline",
+			"latest zsh only=1 scripts=",
 		}},
-		{"arm64", "helm", []string{
-			"pinned bash apt= scripts=",
-			"latest bash apt=1 scripts=",
+		{"amazonlinux", "amd64", "helm", []string{
+			"pinned bash only= scripts=",
+			"latest zsh only=1 scripts=",
 		}},
-		{"arm64", "pinonly", []string{
-			"pinned bash apt= scripts=",
+		{"debian", "arm64", "helm", []string{
+			"pinned bash only= scripts=",
+			"latest bash only=1 scripts=",
+		}},
+		{"debian", "arm64", "pinonly", []string{
+			"pinned bash only= scripts=",
 		}},
 	}
 	for _, tc := range cases {
-		t.Run(tc.arch+"/"+tc.plugin, func(t *testing.T) {
+		t.Run(tc.image+"/"+tc.arch+"/"+tc.plugin, func(t *testing.T) {
 			t.Parallel()
-			got, out, err := runBuildStep(t, script, tc.arch, tc.plugin)
+			got, out, err := runBuildStep(t, script, tc.image, tc.arch, tc.plugin)
 			if err != nil {
 				t.Fatalf("build step: %v\n%s", err, out)
 			}
@@ -123,16 +126,16 @@ func TestPluginE2EBuildRuns(t *testing.T) {
 // without it.
 func TestPluginE2EBuildRunsUnknownOption(t *testing.T) {
 	t.Parallel()
-	const run, typo = `"latest fish"`, `"latest fish inlin"`
+	const run, typo = `"latest bash inline" "latest zsh plugin-packages-only"`, `"latest bash inline" "latest zsh plugin-packages-onl"`
 	script := buildStepRun(t)
 	if n := strings.Count(script, run); n != 1 {
 		t.Fatalf("the build step has %s %d times, want once", run, n)
 	}
-	got, out, err := runBuildStep(t, strings.Replace(script, run, typo, 1), "amd64", "helm")
+	got, out, err := runBuildStep(t, strings.Replace(script, run, typo, 1), "debian", "amd64", "helm")
 	if err == nil {
 		t.Fatalf("build step with %s succeeded, want it to fail\n%s", typo, out)
 	}
-	if !strings.Contains(out, "unknown run option: inlin") {
+	if !strings.Contains(out, "unknown run option: plugin-packages-onl") {
 		t.Errorf("output does not name the option:\n%s", out)
 	}
 	if !slices.Equal(got, []string{""}) {

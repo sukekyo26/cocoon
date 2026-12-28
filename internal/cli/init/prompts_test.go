@@ -3,6 +3,7 @@ package initcli
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -17,27 +18,74 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-// TestPluginsMultiSelect_BuildsForEveryExcludeID is a smoke test: huh's
-// option list isn't reachable through a stable API, so this only confirms
-// construction does not panic. Exclusion behavior itself is covered by
-// TestFilterPluginIDs.
-func TestPluginsMultiSelect_BuildsForEveryExcludeID(t *testing.T) {
+// TestPluginsMultiSelect_LeavesOutWhatTheImageCannotTake pins which plugins the
+// picker offers: not the one whose toolchain the image has, nor one that
+// cocoon gen would refuse on the image.
+func TestPluginsMultiSelect_LeavesOutWhatTheImageCannotTake(t *testing.T) {
 	t.Parallel()
-	plugins := loadPluginsForTest(t)
-	cat := i18n.New(i18n.LangEN)
-
-	for _, excludeID := range []string{"", "rust", "go", "node"} {
-		excludeID := excludeID
-		t.Run("exclude="+excludeID, func(t *testing.T) {
+	plugins := map[string]*plugin.Plugin{
+		"apt-only": familyPlugin("apt"), "both": familyPlugin("apt", "dnf"), "dnf-only": familyPlugin("dnf"),
+		"go": familyPlugin("binary"), "unsaid": familyPlugin("binary"),
+	}
+	plugins["unsaid"].Apt = &plugin.Apt{Packages: []string{"x"}}
+	for name, want := range map[string]string{
+		"debian": "apt-only both go unsaid", "golang": "apt-only both unsaid", "amazonlinux": "both dnf-only go",
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			// Fresh slice per subtest: parallel subtests must not share the
-			// pointer handed to huh's MultiSelect.Value.
+			image, ok := config.FindImage(name)
+			if !ok {
+				t.Fatalf("no image %s", name)
+			}
 			var target []string
-			sel := pluginsMultiSelect(cat, plugins, excludeID, &target)
-			if sel == nil {
-				t.Fatal("pluginsMultiSelect returned nil")
+			form := huh.NewForm(huh.NewGroup(pluginsMultiSelect(i18n.New(i18n.LangEN), plugins, image, &target)))
+			form.Init()
+			_, view := resizeForm(t, form, 80)
+			var got []string
+			for word := range strings.FieldsSeq(view) {
+				if _, ok := plugins[word]; ok {
+					got = append(got, word)
+				}
+			}
+			if strings.Join(got, " ") != want {
+				t.Errorf("offered %q, want %q:\n%s", got, want, view)
 			}
 		})
+	}
+}
+
+// familyPlugin returns a plugin with the given install methods, the first of
+// them the default.
+func familyPlugin(methods ...string) *plugin.Plugin {
+	p := &plugin.Plugin{Install: plugin.Install{DefaultMethod: methods[0], Methods: map[string]plugin.InstallMethod{}}}
+	for _, m := range methods {
+		p.Install.Methods[m] = plugin.InstallMethod{Description: m}
+	}
+	return p
+}
+
+// TestPromptPluginMethods_OnlyWhereThereIsAChoice pins that a plugin with an apt
+// and a dnf method is not asked about on either family, and one with two
+// methods that work there is.
+//
+//nolint:paralleltest // mutates the package-level runSingleFieldForm seam
+func TestPromptPluginMethods_OnlyWhereThereIsAChoice(t *testing.T) {
+	plugins := map[string]*plugin.Plugin{
+		"both": familyPlugin("apt", "dnf"), "three": familyPlugin("apt", "binary", "dnf"), "two": familyPlugin("installer", "binary"),
+	}
+	for family, want := range map[config.Family]map[string]string{
+		config.FamilyApt: {"three": "apt", "two": "installer"},
+		config.FamilyDnf: {"three": "dnf", "two": "installer"},
+	} {
+		fake, calls := countingPrompt(t)
+		withFakePrompt(t, fake)
+		picks := map[string]string{}
+		if err := promptPluginMethodsForMulti(i18n.New(i18n.LangEN), plugins, []string{"both", "three", "two"}, picks, family); err != nil {
+			t.Fatal(err)
+		}
+		if *calls != 2 || !maps.Equal(picks, want) {
+			t.Errorf("%s: %d prompts and picks %v, want 2 and %v", family, *calls, picks, want)
+		}
 	}
 }
 
@@ -254,7 +302,7 @@ func TestPromptIdentityAndImage_ImagePickerStartsOnFirstRow(t *testing.T) {
 	var rows []string
 	for line := range strings.SplitSeq(view, "\n") {
 		row := strings.TrimSpace(strings.TrimPrefix(line, "┃"))
-		if slices.Contains(config.SupportedImages, strings.TrimPrefix(row, "> ")) {
+		if slices.Contains(config.SupportedImageNames(), strings.TrimPrefix(row, "> ")) {
 			rows = append(rows, row)
 		}
 	}

@@ -121,13 +121,13 @@ These named Docker volumes are mounted unconditionally so user-writable state su
 | Volume | Container path | Holds |
 |---|---|---|
 | `local` | `/home/$USER/.local` | XDG runtime / state — shell history, language tooling caches, etc. |
-| `cocoon` | `/home/$USER/.cocoon` | User shellrc additions: `.shellrc` (POSIX) and `.shellrc.fish`. |
+| `cocoon` | `/home/$USER/.cocoon` | User shellrc additions: `.shellrc`. |
 
-The image seeds `~/.cocoon/.shellrc{,.fish}` with comment-only placeholders; on first `docker compose up` Docker copies them into the empty named volume and from then on the volume is the source of truth. `docker compose down -v` resets it. The host directory `~/.cocoon/` is unrelated — that path holds the cocoon CLI's plugin overlays and certificates, neither of which are bind-mounted into the container.
+The image seeds `~/.cocoon/.shellrc` with a comment-only placeholder; on first `docker compose up` Docker copies it into the empty named volume and from then on the volume is the source of truth. `docker compose down -v` resets it. The host directory `~/.cocoon/` is unrelated — that path holds the cocoon CLI's plugin overlays and certificates, neither of which are bind-mounted into the container.
 
 ## Shell injection
 
-`[container.shell] env` and `aliases` are written directly into the container's rc file (`~/.bashrc`, `~/.zshrc`, or `~/.cocoonrc.fish`) at image build time using a Dockerfile heredoc. Each rc file sits directly in the home, outside every volume, so a rebuild reaches it; fish does not read `~/.cocoonrc.fish` itself, so `/etc/fish/config.fish` sources it for every user but root, before `~/.config/fish/config.fish`. `bash` / `zsh` / `fish` syntax differences (`alias k='v'` vs `alias k 'v'`, `export K=V` vs `set -gx K V`) are handled automatically.
+`[container.shell] env` and `aliases` are written directly into the container's rc file (`~/.bashrc` or `~/.zshrc`) at image build time using a Dockerfile heredoc. Each rc file sits directly in the home, outside every volume, so a rebuild reaches it. They are written as `export K=V` and `alias k='v'`.
 
 The same heredoc also appends a final line that sources the user's persistent shellrc from the `cocoon` named volume (see "Persistent state volumes" above), so per-user edits survive container rebuilds without the user having to wire it up:
 
@@ -145,9 +145,9 @@ COCOON_RC
 COCOON_RC_BLOCK
 ```
 
-Env values are emitted with double-quote semantics (fully-safe values stay unquoted; anything else is wrapped in `"..."`, with `$` left intact) so references like `$HOME` / `$PATH` are expanded by the shell when the rc file is sourced. `$(cmd)` command substitution works on bash/zsh and on fish 3.4+; older fish needs the native `(cmd)` form. A literal `$` requires the value to contain `\$` — write that in TOML as a basic string `"\\$RAW"` or a literal string `'\$RAW'`. Alias bodies use single quotes because the shell re-parses them on invocation, so `$1` and `$HOME` inside an alias still resolve at call time.
+Env values are emitted with double-quote semantics (fully-safe values stay unquoted; anything else is wrapped in `"..."`, with `$` left intact) so references like `$HOME` / `$PATH` are expanded by the shell when the rc file is sourced. `$(cmd)` command substitution works too. A literal `$` requires the value to contain `\$` — write that in TOML as a basic string `"\\$RAW"` or a literal string `'\$RAW'`. Alias bodies use single quotes because the shell re-parses them on invocation, so `$1` and `$HOME` inside an alias still resolve at call time.
 
-Bash / zsh source `~/.cocoon/.shellrc`; fish sources `~/.cocoon/.shellrc.fish`. The bootstrap is unconditional (it always emits, even when `[container.shell]` is unset), so the user can always edit the persistent file without re-generating.
+The rc file sources `~/.cocoon/.shellrc`. The bootstrap is unconditional (it always emits, even when `[container.shell]` is unset), so the user can always edit the persistent file without re-generating.
 
 ## i18n
 
@@ -188,19 +188,21 @@ The rulesets on `develop`, `main` and `epic/*` require every Go CI job, ShellChe
 
 Plugins listed in `e2e/plugin-e2e-exclude.txt` (installs too heavy for CI) are then dropped, on every trigger except a `workflow_dispatch` that names the plugin. On a PR, if no plugin is left (the rules picked none, or only excluded ones) but a harness file changed, `detect` builds `helm` alone, so that the change is still built once. The harness files are the ones every plugin build runs through: the build and check scripts and the lists in `e2e/` that the builds read, `e2e/plugin-e2e-detect.sh` itself, the workflow and the `cocoon_rc_add` definition; `e2e/plugin-e2e-detect.sh` lists them. If no plugin is left otherwise, nothing is built and Plugin E2E result passes.
 
-**How each plugin is built.** A selected plugin builds on debian 12 in an image of its own (`single` preset: the base plus that one plugin), in one job per architecture. Each job builds the image several times:
+**How each plugin is built.** A selected plugin builds in an image of its own (`single` preset: the base plus that one plugin), on debian 12 in one job per architecture and on amazonlinux 2023 in one more job. Each job builds the image several times:
 
-| Architecture | Builds |
+| Image and architecture | Builds |
 |---|---|
-| `amd64` | pinned, bash · latest, bash, install scripts inline · latest, zsh, without the default apt packages · latest, fish |
-| `arm64` | pinned, bash · latest, bash, without the default apt packages |
+| debian 12, `amd64` | pinned, bash · latest, bash, install scripts inline · latest, zsh, without the default packages |
+| debian 12, `arm64` | pinned, bash · latest, bash, without the default packages |
+| amazonlinux 2023, `amd64` | pinned, bash · latest, zsh, without the default packages |
 
 - **pinned** installs the version listed in `pin_entries` in `e2e/docker-roundtrip.sh` (a plugin not listed there gets its latest); **latest** installs the newest upstream release, so it catches an upstream change (a moved URL, a removed checksum file) before users do.
-- **without the default apt packages** drops the `[apt]` table `cocoon init` writes, so the image has only cocoon's base packages, the login shell and the plugin's own `[apt].packages`: a package the plugin needs but does not list fails the build or a check.
+- **without the default packages** drops the `[apt]` or `[dnf]` table `cocoon init` writes, so the image has only cocoon's base packages, the login shell and the plugin's own `[apt].packages` or `[dnf].packages`: a package the plugin needs but does not list fails the build or a check.
 - **install scripts inline** sets `[workspace] plugin_scripts = "inline"`, so the Dockerfile holds the install scripts in `COPY` heredocs; the other builds take them from `.devcontainer/plugins/`.
 - Plugins listed in `e2e/arm64-exclude.txt` build on `amd64` only. Plugins listed in `e2e/arm64-pin-only.txt` build only the pinned version on `arm64`.
+- No plugin is built on amazonlinux on `arm64`; the E2E workflow builds the image without plugins there.
 
-There is no `docker compose` round-trip: each image is loaded, the checks `e2e/docker-roundtrip.sh` runs (the `e2e/check-*.sh` scripts, such as no setting written twice into the login shell's rc files and login shells keeping the image's `PATH`) run in throwaway containers started from it, and the image is then removed. The `amd64` job also runs the Trivy misconfig and secret scans (`just trivy-static`) over the `.devcontainer/` it generated.
+There is no `docker compose` round-trip: each image is loaded, the checks `e2e/docker-roundtrip.sh` runs (the `e2e/check-*.sh` scripts, such as no setting written twice into the login shell's rc files and login shells keeping the image's `PATH`) run in throwaway containers started from it, and the image is then removed. The `amd64` jobs also run the Trivy misconfig and secret scans (`just trivy-static`) over the `.devcontainer/` it generated.
 
 Plugin E2E result fails unless every build that `detect` selected succeeded. The latest builds follow upstream releases, so a failure there can come from an upstream change rather than the PR: re-run the failed jobs if it was transient, otherwise fix that plugin in its own PR first and merge `develop` into this one.
 

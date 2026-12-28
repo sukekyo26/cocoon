@@ -5,6 +5,7 @@ url = "https://github.com/moonrepo/proto"
 
 [apt]
 packages = [
+    "git",
     "build-essential",
     "libssl-dev",
     "zlib1g-dev",
@@ -17,6 +18,27 @@ packages = [
     "libxmlsec1-dev",
     "libffi-dev",
     "liblzma-dev",
+]
+
+[dnf]
+# xz: the installer unpacks a .tar.xz.
+packages = [
+  "git",
+  "gcc",
+  "gcc-c++",
+  "make",
+  "xz",
+  "openssl-devel",
+  "zlib-devel",
+  "bzip2-devel",
+  "readline-devel",
+  "sqlite-devel",
+  "ncurses-devel",
+  "tk-devel",
+  "libxml2-devel",
+  "xmlsec1-devel",
+  "libffi-devel",
+  "xz-devel",
 ]
 
 [install]

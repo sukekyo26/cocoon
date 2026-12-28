@@ -42,7 +42,7 @@ func loginPathScript(t *testing.T, df string) string {
 
 //nolint:paralleltest // generateFixture loads the shared snapshot fixture
 func TestGenerate_LoginPathRunAfterEveryEnvPath(t *testing.T) {
-	for _, shell := range []string{"bash", "zsh", "fish"} {
+	for _, shell := range []string{"bash", "zsh"} {
 		t.Run(shell, func(t *testing.T) {
 			df := generateForDedup(t, shell, nil, warn.New())
 			if !strings.Contains(df, "ENV PATH") {

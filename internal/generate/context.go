@@ -155,8 +155,6 @@ func (c *WorkspaceContext) LoginShell() string {
 // LoginShellPath returns the absolute binary path used by `useradd -s`.
 func (c *WorkspaceContext) LoginShellPath() string {
 	switch c.LoginShell() {
-	case "fish":
-		return "/usr/bin/fish"
 	case "zsh":
 		return "/usr/bin/zsh"
 	default:
@@ -164,18 +162,32 @@ func (c *WorkspaceContext) LoginShellPath() string {
 	}
 }
 
-// LoginShellAptPackages returns the apt packages required for the chosen
-// login shell. zsh adds zsh-autosuggestions; fish ships native completions
-// so only the shell binary is needed.
-func (c *WorkspaceContext) LoginShellAptPackages() []string {
-	switch c.LoginShell() {
-	case "zsh":
-		return []string{"zsh", "zsh-autosuggestions"}
-	case "fish":
-		return []string{"fish"}
-	default:
-		return []string{"bash-completion"}
+// Image returns the row of the base image, or the zero Image for one cocoon
+// does not support (LoadWorkspace refuses those).
+func (c *WorkspaceContext) Image() config.Image {
+	if c == nil || c.WS == nil {
+		return config.Image{} //nolint:exhaustruct_v5 // zero value signals "not supported"
 	}
+	image, _ := config.FindImage(c.WS.Container.Image)
+	return image
+}
+
+// LoginShellPackages returns the packages the chosen login shell needs, and
+// those of them the image's repositories lack, which are not installed.
+func (c *WorkspaceContext) LoginShellPackages() (install, missing []string) {
+	pkgs := []string{"bash-completion"}
+	if c.LoginShell() == "zsh" {
+		pkgs = []string{"zsh", "zsh-autosuggestions"}
+	}
+	image := c.Image()
+	for _, pkg := range pkgs {
+		if image.Lacks(pkg) {
+			missing = append(missing, pkg)
+		} else {
+			install = append(install, pkg)
+		}
+	}
+	return install, missing
 }
 
 // RCFilePath returns the login shell's rc-file path relative to $HOME (no
@@ -185,14 +197,10 @@ func (c *WorkspaceContext) RCFilePath() string {
 }
 
 // RCFileFor returns the rc-file path of shell relative to $HOME; a shell other
-// than zsh and fish gets bash's. Every shell's rc sits directly in $HOME: a
-// plugin or [volumes] volume (fish's ~/.config) would hide a rebuilt rc behind
-// its first copy. fish does not read ~/.cocoonrc.fish itself;
-// /etc/fish/config.fish sources it.
+// than zsh gets bash's. Every shell's rc sits directly in $HOME: a plugin or
+// [volumes] volume would hide a rebuilt rc behind its first copy.
 func RCFileFor(shell string) string {
 	switch shell {
-	case "fish":
-		return ".cocoonrc.fish"
 	case "zsh":
 		return ".zshrc"
 	default:
@@ -203,14 +211,6 @@ func RCFileFor(shell string) string {
 // RCFileAbs returns the rc-file path as a $HOME-rooted absolute string.
 func (c *WorkspaceContext) RCFileAbs() string {
 	return "$HOME/" + c.RCFilePath()
-}
-
-// RCSyntax is "posix" for bash + zsh, "fish" otherwise.
-func (c *WorkspaceContext) RCSyntax() string {
-	if c.LoginShell() == "fish" {
-		return "fish"
-	}
-	return "posix"
 }
 
 // ShellAliases never returns nil.
@@ -412,6 +412,24 @@ func (c *WorkspaceContext) LocaleSedScript() (string, error) {
 	return strings.Join(args, " "), nil
 }
 
+// LocaleLanguages returns the languages ("en", "ja") of the locales
+// ResolveLocale lists, each once. A locale name is checked as in
+// LocaleSedScript.
+func (c *WorkspaceContext) LocaleLanguages() ([]string, error) {
+	genList, _, _ := c.ResolveLocale()
+	var out []string
+	for _, loc := range strings.Fields(genList) {
+		if err := validateLocaleName(loc); err != nil {
+			return nil, err
+		}
+		language, _, ok := strings.Cut(loc, "_")
+		if ok && !slices.Contains(out, language) {
+			out = append(out, language)
+		}
+	}
+	return out, nil
+}
+
 // validateLocaleName accepts the conservative POSIX-style locale name
 // charset [A-Za-z0-9_.@-] and rejects everything else (shell
 // metacharacters, whitespace, quote marks, non-ASCII bytes). Returning
@@ -555,6 +573,14 @@ func (c *WorkspaceContext) AptSources() []config.AptSource {
 		return []config.AptSource{}
 	}
 	return c.WS.Apt.Sources
+}
+
+// Dnf returns [dnf], the zero value when it is absent.
+func (c *WorkspaceContext) Dnf() config.DnfSpec {
+	if c.WS == nil || c.WS.Dnf == nil {
+		return config.DnfSpec{} //nolint:exhaustruct_v5 // zero value signals "absent"
+	}
+	return *c.WS.Dnf
 }
 
 // CertificatesEnabled gates all cert-related generator output.

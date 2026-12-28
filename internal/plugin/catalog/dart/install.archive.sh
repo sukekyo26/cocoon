@@ -9,7 +9,7 @@
 #                      upstream .sha256sum served next to the zip
 set -euo pipefail
 
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64)
     DART_ARCH="x64"

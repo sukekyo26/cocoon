@@ -34,8 +34,8 @@ func identInput(cat *i18n.Catalog, titleKey, descKey, charsKey string,
 
 func imageSelect(cat *i18n.Catalog, target *string) *huh.Select[string] {
 	options := make([]huh.Option[string], len(config.SupportedImages))
-	for i, id := range config.SupportedImages {
-		options[i] = huh.NewOption(id, id)
+	for i, image := range config.SupportedImages {
+		options[i] = huh.NewOption(image.Name, image.Name)
 	}
 	return huh.NewSelect[string]().
 		Title(cat.Msg("init_prompt_image")).
@@ -268,12 +268,12 @@ func formatPathFixVolumes(volumes []pathFixVolume) string {
 	return sb.String()
 }
 
-func aptMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {
+func aptMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *fitMultiSelect {
 	options := make([]huh.Option[string], len(aptcategories.AptCategories))
 	for i, c := range aptcategories.AptCategories {
-		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.Description), c.ID)
+		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.DescriptionOn(image)), c.ID)
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_apt"), cat.Msg("init_desc_apt"), options, target)
+	return newFitMultiSelect(cat.Msg("init_prompt_apt", string(image.Family)), cat.Msg("init_desc_apt"), options, target)
 }
 
 func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {
@@ -316,16 +316,15 @@ func portsInputValidator(cat *i18n.Catalog) func(string) error {
 }
 
 // pluginsMultiSelect sorts options by id so the order is stable across runs
-// (LoadDir returns a map). excludeID hides one plugin id (empty = none) and
-// is used to keep assertNoImagePluginConflict-tripping picks out of the
-// picker entirely.
+// (LoadDir returns a map). Plugins assertPluginsFitImage would reject on image
+// are left out.
 func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
-	excludeID string, target *[]string,
+	image config.Image, target *[]string,
 ) *fitMultiSelect {
 	ids := slices.Sorted(maps.Keys(plugins))
 	options := make([]huh.Option[string], 0, len(ids))
 	for _, id := range ids {
-		if id == excludeID {
+		if id == image.ProvidesPlugin || len(imageSupportErrors([]string{id}, nil, plugins, image)) > 0 {
 			continue
 		}
 		options = append(options, huh.NewOption(formatPluginLabel(id, plugins[id]), id))

@@ -37,19 +37,19 @@ A flag that sets an answer skips the prompt for it, and `--yes` skips them all. 
 | `--yes` | bool | Skip prompts. `--service-name` and `--username` become required. |
 | `--service-name <name>` | string | Compose service name (required with `--yes`). |
 | `--username <name>` | string | In-container user (required with `--yes`). |
-| `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
-| `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
+| `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. For `amazonlinux`, see [Amazon Linux 2023](configuration.md#amazon-linux-2023). |
+| `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon), except that `amazonlinux` takes only `2023` or a dated tag of it (`2023.` followed by digits and dots); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
 | `--image-path-fix` | bool | Turn on the [PATH auto-injection](configuration.md#language-image-path-auto-injection) of a language image; `--image-path-fix=false` turns it off. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
-| `--shell <id>` | string | Container login shell: `bash` \| `zsh` \| `fish`. |
+| `--shell <id>` | string | Container login shell: `bash` \| `zsh`. |
 | `--mount-root <path>` | string | Mount range: `"."` (the project root, default), `".."` (parent), or more `..` joined with `/` (`"../.."`). |
 | `--dir <path>` | string | In-container workdir parent under `/home/<user>/` (default `"workspace"`). Takes the values of [`[workspace].dir`](configuration.md#workspace), such as `"work/myproject"`. |
 | `--devcontainer` | bool | Write `.devcontainer/devcontainer.json` (on by default); `--devcontainer=false` skips it. |
 | `--certificates` | bool | Write `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`); `--certificates=false` omits the section (the default). |
 | `--sudo <mode>` | string | In-container sudo policy: `nopasswd` (default, passwordless), `password` (requires `SUDO_PASSWORD` from `.devcontainer/.env.local`, set each time the container starts), or `none` (`no_new_privileges = true`, disables sudo). Interactive `password` prompts for the password and writes `.env.local` (0600). |
-| `--apt-categories <ids>` | string | Comma-separated apt category IDs. |
+| `--package-categories <ids>` | string | Comma-separated package category IDs. The packages go to `[apt]`, or to [`[dnf]`](configuration.md#dnf) with `--image amazonlinux`. |
 | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |
 | `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); `<id>=latest` leaves the plugin unpinned (the element `"go"`); no checksums. |
-| `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]`. |
+| `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]` that works on the image: `apt` does not on `amazonlinux`, nor `dnf` on the others. |
 | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
 | `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
 | `--force` | bool | Overwrite the existing config file in place (`cocoon.toml` or `.cocoon/cocoon.toml`), and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
@@ -69,10 +69,10 @@ When run without `--yes`, prompts are shown one screen at a time:
 9. certificates y/n (opt in to host TLS auto-bake from `~/.cocoon/certs/`; default no)
 10. sudo policy: `nopasswd` (default, passwordless), `password`, or `none` (`no_new_privileges = true`); choosing `password` also asks for the password
 11. port forwards (comma-separated docker-compose short forms; blank to skip — the commented-out `[ports]` template stays for later opt-in)
-12. apt categories (multi-select)
+12. package categories (multi-select)
 13. plugins (multi-select)
 
-On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--apt-categories`, `--plugins`).
+On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--package-categories`, `--plugins`).
 
 ### Examples
 
@@ -85,7 +85,7 @@ cocoon init --yes \
     --service-name myapp --username dev \
     --image debian --image-version 12 \
     --shell bash --mount-root . --devcontainer \
-    --apt-categories text-editors,vcs,utilities,compression,build \
+    --package-categories text-editors,vcs,utilities,compression,build \
     --plugins go,uv,github-cli \
     --alias-bundles git,ls \
     --ports 3000:3000,5432:5432
@@ -205,7 +205,7 @@ Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin 
 - `cocoon lock` downloads no plugin file unless you pass `--download`. When the upstream publishes no SHA-256 for a version (GitHub has none for files uploaded before June 2025), the version is still locked, `cocoon lock` warns that it stays unverified, and the build downloads it without verification. `cocoon lock --download` downloads such files once, computes their SHA-256 and records it. Nothing confirms that first download; the recorded value makes every later build get the same file.
 - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests per hour without a token. Set `GITHUB_TOKEN` to raise the limit. An invalid or expired token stops `cocoon lock`, also where it would work without one.
 - A new pin of a plugin whose latest version is a GitHub release, and which has no checksum to record (such as `mise` and `uv`), is checked with one request to the GitHub API: when the version has no release, `cocoon lock` stops. When GitHub cannot be asked (no connection, the request limit, an invalid token), the pin is locked all the same, and one warning names the versions that were not confirmed.
-- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves the plugins without a pinned version to the current newest release (with `min_release_age_days`, as above); pinned versions never change.
+- Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves the plugins without a pinned version to the current newest release (with `min_release_age_days`, as above); pinned versions never change. `--upgrade <id>...` re-resolves only the plugins named; every other plugin is handled as by `cocoon lock` without `--upgrade`. A named plugin that is pinned, or that `cocoon.lock` does not record, is left as it is with a warning. An id that is not in `[plugins].enable` is a usage error (exit code 2), and nothing is written.
 
 ### `cocoon.lock`
 
@@ -228,8 +228,8 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 |---|---|---|
 | `--config <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
 | `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits 3 on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
-| `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. |
-| `--upgrade` | bool | Re-resolve the plugins without a pinned version to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. |
+| `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. It applies to every plugin, also when `--upgrade` names some. |
+| `--upgrade [<id>...]` | bool | Re-resolve the plugins without a pinned version, or only those named by the ids, to the current newest release, or, with [`min_release_age_days`](configuration.md#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. Ids cannot be combined with `--check`. |
 
 ### Sourceless plugins
 
@@ -286,6 +286,9 @@ version = '0.5.11'
 ```bash
 # Refresh the plugins without a pinned version to the newest releases
 cocoon lock --upgrade
+
+# Refresh only these two
+cocoon lock --upgrade go uv
 
 # CI gate: fail if the committed lock no longer matches the config file
 cocoon lock --check
@@ -348,13 +351,14 @@ requires_root: true
 version_capable: true
 verify:       checksum
 apt_packages: build-essential
+dnf_packages: gcc, gcc-c++, make
 path:         /usr/local/go/bin, /home/${USERNAME}/go/bin
 volumes:      /home/${USERNAME}/go
 env:
   GOPATH=/home/${USERNAME}/go
 ```
 
-**Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. `apt_packages` and `env` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
+**Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. `apt_packages`, `dnf_packages` and `env` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
 
 ### `cocoon plugin pin <id> <ref>`
 
@@ -398,7 +402,7 @@ If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops u
 
 ### `cocoon plugin scaffold <id>`
 
-**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from a template named after a catalog method-name category (`installer`, `binary`, `apt` or `archive`; see [Method name categories](plugins.md#method-name-categories)). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
+**Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from a template named after a catalog method-name category (`installer`, `binary`, `apt`, `dnf` or `archive`; see [Method name categories](plugins.md#method-name-categories)). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
 
 **Example:**
 
@@ -417,8 +421,9 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | Template | Use when | Boilerplate |
 |---|---|---|
 | `installer` | upstream ships `curl ... \| bash` (uv, proto, mise) | `$PIN` env-var-driven version; no checksum verification |
-| `binary` | upstream ships a single binary you drop on PATH (helm, kubectl, terraform) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `dpkg --print-architecture` switch |
+| `binary` | upstream ships a single binary you drop on PATH (helm, kubectl, terraform) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `uname -m` switch |
 | `apt` | apt repository or `.deb` package (docker-cli, github-cli, google-chrome) | apt keyring + sources.list scaffold; no `$PIN` plumbing |
+| `dnf` | rpm repository or `.rpm` package, for images that use dnf (the same plugins) | `/etc/yum.repos.d` scaffold with the signature check on; no `$PIN` plumbing |
 | `archive` | upstream ships multi-file tar/zip extracted to a tree (go, node, zig) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `tar --strip-components=1` |
 
 **Flags:**
@@ -431,7 +436,7 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 | `--url <url>` | Upstream project URL (`https://...`, no whitespace). Required under `--non-interactive`. |
 | `--requires-root` | The install script runs as root. |
 | `--version-capable` | Generate `$PIN` / `$CHECKSUM_*` boilerplate. |
-| `--template <kind>` | `installer` \| `binary` \| `apt` \| `archive`. |
+| `--template <kind>` | `installer` \| `binary` \| `apt` \| `dnf` \| `archive`. |
 | `--with-install-user` | Also generate `install_user.sh` (runs as the unprivileged user after `install.<category>.sh`). |
 | `--non-interactive` | Skip prompts; require all fields above. With a question left to ask and no terminal to read the answer from, scaffold stops (exit code 2) unless this is given. |
 | `--force` | When `<plugins-dir>/<id>/` already exists, write the scaffold's files over the ones of the same name. Other files in the directory stay, including the install script of another template. A file at `<plugins-dir>/<id>` stops the scaffold even with `--force`: remove it first. |
@@ -440,6 +445,7 @@ OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
 
 - Without `--plugins-dir` and outside a cocoon project (no discoverable config file), scaffold refuses with an actionable error rather than silently writing to `./plugins/<id>/`.
 - `--template binary` requires `--version-capable`; the scaffold rejects `binary` without `--version-capable`.
+- A scaffold has one method. For a plugin that installs with apt on some images and dnf on others, add the second `[install.methods.<name>]` and its script by hand; see [Images that use dnf](plugins.md#images-that-use-dnf).
 - After scaffolding, the generated `plugin.toml` is reloaded under the same strict validator the runtime uses; if it fails (bad name, missing or malformed `url`, etc.), the directory is rolled back.
 - Like overlays from `add`, a scaffolded plugin still needs to be listed in `[plugins].enable` to take effect at `gen` time.
 

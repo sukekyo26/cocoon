@@ -17,12 +17,13 @@ import (
 func TestImagePathFixApplies_MatchesLanguageImagesOnly(t *testing.T) {
 	t.Parallel()
 	wantApply := map[string]bool{
-		"ubuntu": false,
-		"debian": false,
-		"node":   true,
-		"python": true,
-		"golang": true,
-		"rust":   true,
+		"ubuntu":      false,
+		"debian":      false,
+		"amazonlinux": false,
+		"node":        true,
+		"python":      true,
+		"golang":      true,
+		"rust":        true,
 	}
 	for image, want := range wantApply {
 		if got := imagePathFixApplies(image); got != want {
@@ -31,7 +32,7 @@ func TestImagePathFixApplies_MatchesLanguageImagesOnly(t *testing.T) {
 	}
 	// Catch new images added to SupportedImages without a deliberate
 	// decision here — the table above must cover every entry.
-	for _, image := range config.SupportedImages {
+	for _, image := range config.SupportedImageNames() {
 		if _, ok := wantApply[image]; !ok {
 			t.Errorf("SupportedImages added %q without updating imagePathFixApplies expectations", image)
 		}

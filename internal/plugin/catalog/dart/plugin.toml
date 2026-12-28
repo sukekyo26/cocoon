@@ -6,6 +6,9 @@ url = "https://github.com/dart-lang/sdk"
 [apt]
 packages = ["unzip"]
 
+[dnf]
+packages = ["unzip"]
+
 [install]
 requires_root = true
 path = ["/usr/local/dart/bin", "/home/${USERNAME}/.pub-cache/bin"]

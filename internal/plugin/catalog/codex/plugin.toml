@@ -6,6 +6,9 @@ url = "https://github.com/openai/codex"
 [apt]
 packages = ["bubblewrap"]
 
+[dnf]
+packages = ["bubblewrap"]
+
 [install]
 requires_root = true
 volumes = ["/home/${USERNAME}/.codex"]

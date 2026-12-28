@@ -14,6 +14,7 @@ import (
 type Plugin struct {
 	Metadata Metadata `toml:"metadata"`
 	Apt      *Apt     `toml:"apt,omitempty"`
+	Dnf      *Dnf     `toml:"dnf,omitempty"`
 	Install  Install  `toml:"install"`
 	Version  Version  `toml:"version"`
 }
@@ -56,6 +57,12 @@ func (p *Plugin) ChecksumArches() []string {
 
 // Apt mirrors plugin.toml [apt].
 type Apt struct {
+	Packages []string `toml:"packages"`
+}
+
+// Dnf mirrors plugin.toml [dnf]: what [apt] is to the apt images, for the dnf
+// ones. An empty Packages states that the plugin needs none there.
+type Dnf struct {
 	Packages []string `toml:"packages"`
 }
 

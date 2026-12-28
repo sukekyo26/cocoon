@@ -121,13 +121,13 @@ sequenceDiagram
 | ボリューム | コンテナ側パス | 用途 |
 |---|---|---|
 | `local` | `/home/$USER/.local` | XDG runtime / state — シェル履歴、言語ツールチェーンのキャッシュなど |
-| `cocoon` | `/home/$USER/.cocoon` | ユーザー個人のシェル設定: `.shellrc` (POSIX) / `.shellrc.fish` |
+| `cocoon` | `/home/$USER/.cocoon` | ユーザー個人のシェル設定: `.shellrc` |
 
-イメージは `~/.cocoon/.shellrc{,.fish}` をコメントだけのプレースホルダで焼き込んでおき、初回 `docker compose up` で Docker が空 volume にコピーします。以降は volume が永続層を担い、`docker compose down -v` でのみリセットされます。ホスト `~/.cocoon/` とは無関係 (ホスト側はプラグインオーバーレイと証明書置き場として cocoon CLI が使う作業領域)。
+イメージは `~/.cocoon/.shellrc` をコメントだけのプレースホルダで焼き込んでおき、初回 `docker compose up` で Docker が空 volume にコピーします。以降は volume が永続層を担い、`docker compose down -v` でのみリセットされます。ホスト `~/.cocoon/` とは無関係 (ホスト側はプラグインオーバーレイと証明書置き場として cocoon CLI が使う作業領域)。
 
 ## シェル注入
 
-`[container.shell] env` と `aliases` は、イメージビルド時に Dockerfile heredoc でコンテナ内の rc ファイル (`~/.bashrc` / `~/.zshrc` / `~/.cocoonrc.fish`) に直接追記されます。どの rc ファイルもホーム直下でボリュームの外にあるので、作り直すと届きます。fish は `~/.cocoonrc.fish` を自分では読まないので、`/etc/fish/config.fish` が root 以外のユーザーのときに `~/.config/fish/config.fish` より前に読みます。`bash` / `zsh` / `fish` の構文差 (`alias k='v'` 対 `alias k 'v'`、`export K=V` 対 `set -gx K V`) はジェネレータが自動翻訳します。
+`[container.shell] env` と `aliases` は、イメージビルド時に Dockerfile heredoc でコンテナ内の rc ファイル (`~/.bashrc` / `~/.zshrc`) に直接追記されます。どの rc ファイルもホーム直下でボリュームの外にあるので、作り直すと届きます。`export K=V` と `alias k='v'` の形で書きます。
 
 同じ heredoc の末尾に、`cocoon` named volume にある永続シェル設定を source する 1 行も常時追加されます。これによりユーザーごとの編集がコンテナリビルドを跨いでも残ります:
 
@@ -145,9 +145,9 @@ COCOON_RC
 COCOON_RC_BLOCK
 ```
 
-env の値はダブルクォートのセマンティクスで出力します (安全文字のみの値はクォート無し、それ以外は `"..."` で囲み `$` はそのまま残す) ため、rc を source する時点で `$HOME` / `$PATH` などがシェルにより展開されます。`$(cmd)` コマンド置換は bash/zsh と fish 3.4+ で動作します。それ以前の fish では fish 固有の `(cmd)` 記法を使ってください。リテラルの `$` は値が `\$` を含む必要があり、TOML では通常文字列 `"\\$RAW"` かリテラル文字列 `'\$RAW'` と書きます。alias の本文はシングルクォートで出力します。alias は呼び出し時にシェルが本文を再パースするので、`$1` や `$HOME` を含めても呼び出し時に正しく解釈されます。
+env の値はダブルクォートのセマンティクスで出力します (安全文字のみの値はクォート無し、それ以外は `"..."` で囲み `$` はそのまま残す) ため、rc を source する時点で `$HOME` / `$PATH` などがシェルにより展開されます。`$(cmd)` コマンド置換も動作します。リテラルの `$` は値が `\$` を含む必要があり、TOML では通常文字列 `"\\$RAW"` かリテラル文字列 `'\$RAW'` と書きます。alias の本文はシングルクォートで出力します。alias は呼び出し時にシェルが本文を再パースするので、`$1` や `$HOME` を含めても呼び出し時に正しく解釈されます。
 
-bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を source します。`[container.shell]` 未設定でも常に出力されるので、ユーザーは再生成なしで永続ファイルを編集できます。
+rc ファイルは `~/.cocoon/.shellrc` を source します。`[container.shell]` 未設定でも常に出力されるので、ユーザーは再生成なしで永続ファイルを編集できます。
 
 ## 国際化 (i18n)
 
@@ -188,17 +188,19 @@ bash / zsh は `~/.cocoon/.shellrc`、fish は `~/.cocoon/.shellrc.fish` を sou
 
 その後、`e2e/plugin-e2e-exclude.txt` に挙げたプラグイン（CI には重すぎるインストール）を外します。外さないのは、そのプラグインを名指した `workflow_dispatch` だけです。PR で、残るプラグインが無く（決まりが何も選ばなかったか、選んだのが外すものだけだった）、ハーネスのファイルが変わっていれば、`detect` は `helm` だけをビルドし、その変更を 1 度はビルドで通します。ハーネスのファイルは、どのプラグインのビルドも通るファイルです。ビルドと検査のスクリプト、ビルドが読む `e2e/` の一覧、`e2e/plugin-e2e-detect.sh` 自身、ワークフロー、`cocoon_rc_add` の定義で、`e2e/plugin-e2e-detect.sh` に挙げてあります。それ以外で残るプラグインが無ければ、何もビルドせず、Plugin E2E result は通ります。
 
-**各プラグインをどうビルドするか。** 選ばれたプラグインは、debian 12 の上で専用のイメージ（`single` プリセット：base とそのプラグイン 1 つ）としてビルドし、アーキテクチャごとに 1 つのジョブになります。各ジョブはイメージを何回かビルドします。
+**各プラグインをどうビルドするか。** 選ばれたプラグインは、専用のイメージ（`single` プリセット：base とそのプラグイン 1 つ）としてビルドします。debian 12 ではアーキテクチャごとに 1 つのジョブ、amazonlinux 2023 ではもう 1 つのジョブになります。各ジョブはイメージを何回かビルドします。
 
-| アーキテクチャ | ビルド |
+| イメージとアーキテクチャ | ビルド |
 |---|---|
-| `amd64` | pinned・bash ／ latest・bash・install スクリプトを inline ／ latest・zsh・既定の apt パッケージ無し ／ latest・fish |
-| `arm64` | pinned・bash ／ latest・bash・既定の apt パッケージ無し |
+| debian 12、`amd64` | pinned・bash ／ latest・bash・install スクリプトを inline ／ latest・zsh・既定のパッケージ無し |
+| debian 12、`arm64` | pinned・bash ／ latest・bash・既定のパッケージ無し |
+| amazonlinux 2023、`amd64` | pinned・bash ／ latest・zsh・既定のパッケージ無し |
 
 - **pinned** は `e2e/docker-roundtrip.sh` の `pin_entries` に挙げた版を入れます（挙げていないプラグインは latest）。**latest** は上流の最新のリリースを入れるので、上流の変化（URL の移動、checksum のファイルが消えたなど）を利用者より先に見つけます。
-- **既定の apt パッケージ無し** は、`cocoon init` が書く `[apt]` の表を外します。イメージには cocoon の基本のパッケージ、ログインシェル、プラグイン自身の `[apt].packages` だけが入り、プラグインが要るのに書いていないパッケージがあればビルドか検査が落ちます。
+- **既定のパッケージ無し** は、`cocoon init` が書く `[apt]` か `[dnf]` の表を外します。イメージには cocoon の基本のパッケージ、ログインシェル、プラグイン自身の `[apt].packages` か `[dnf].packages` だけが入り、プラグインが要るのに書いていないパッケージがあればビルドか検査が落ちます。
 - **install スクリプトを inline** は `[workspace] plugin_scripts = "inline"` にし、install スクリプトを `COPY` の heredoc で持つ Dockerfile を組みます。ほかの回は `.devcontainer/plugins/` から取ります。
 - `e2e/arm64-exclude.txt` に挙げたプラグインは `amd64` だけでビルドします。`e2e/arm64-pin-only.txt` に挙げたプラグインは、`arm64` では pinned の版だけをビルドします。
+- amazonlinux の `arm64` では、どのプラグインもビルドしません。そこでは E2E ワークフローが、プラグインの無いイメージをビルドします。
 
 `docker compose` での起動と exec の往復はしません。各イメージは load し、`e2e/docker-roundtrip.sh` がかける検査（`e2e/check-*.sh` のスクリプト。ログインシェルの rc ファイルに同じ設定が 2 回書かれていないか、ログインシェルがイメージの `PATH` を保つかなど）を、そのイメージから起動した使い捨てのコンテナでかけ、検査の後にイメージを消します。`amd64` のジョブは、生成した `.devcontainer/` に Trivy の misconfig と secret の検査（`just trivy-static`）もかけます。
 

@@ -4,7 +4,10 @@ description = "AWS Serverless Application Model CLI"
 url = "https://github.com/aws/aws-sam-cli"
 
 [apt]
-packages = ["unzip"]
+packages = ["git", "unzip"]
+
+[dnf]
+packages = ["git", "unzip"]
 
 [install]
 requires_root = false

@@ -101,7 +101,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"jb.gg/android-studio-releases-list.json", "dl.google.com/android/studio/ide-zips",
 				"-linux.tar.gz", "sha256sum -c -", "CHECKSUM_AMD64",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "x86_64 only",
+				"tlsv1.2", "retry 3", "uname -m", "x86_64 only",
 				"/opt/android-studio", "/usr/local/bin/android-studio",
 				"rm -f /tmp/android-studio.tar.gz", "PIN", "cannot verify Android Studio",
 			},
@@ -113,7 +113,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"android-sdk", "dl.google.com/android/repository", "cmdline-tools",
 				"sdkmanager", "platform-tools", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "unzip",
+				"tlsv1.2", "retry 3", "uname -m", "unzip",
 				"ANDROID_HOME", "ANDROID_SDK_ROOT",
 				"ANDROID_SDK_API_LEVEL", "ANDROID_SDK_BUILD_TOOLS",
 				"ANDROID_SDK_EXTRA_PACKAGES", "libpulse0", "libxkbfile1",
@@ -133,7 +133,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"github.com/ast-grep/ast-grep/releases/download",
 				"app-x86_64-unknown-linux-gnu.zip", "app-aarch64-unknown-linux-gnu.zip",
-				"sha256sum -c -", "tlsv1.2", "retry 3", "dpkg --print-architecture",
+				"sha256sum -c -", "tlsv1.2", "retry 3", "uname -m",
 				`packages = ["unzip"]`,
 				// only ast-grep: the bundled sg clashes with the OS's /usr/bin/sg
 				"unzip -oq /tmp/ast-grep.zip ast-grep -d /usr/local/bin",
@@ -152,7 +152,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"bun", "BUN_INSTALL", `/home/${USERNAME}/.bun/bin`, "tlsv1.2", "retry 3",
 				"bun.sh/install", "bun.com/install",
-				"cocoon_rc_add", "RC_SYNTAX", "set -gx",
+				"cocoon_rc_add",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
@@ -160,14 +160,15 @@ func TestPluginContracts(t *testing.T) {
 			id: "aws-sam-cli", name: "AWS SAM CLI",
 			requiresRoot: false, versionCapable: true,
 			mustContain: []string{
-				"SAM", "retry 3", "dpkg --print-architecture", "tlsv1.2", "sha256sum -c -", "PIN",
-				`packages = ["unzip"]`,
+				"SAM", "retry 3", "uname -m", "tlsv1.2", "sha256sum -c -", "PIN",
+				`packages = ["git", "unzip"]`,
 			},
 		},
 		{
 			id: "azure-cli", name: "Azure CLI",
 			requiresRoot: true, firstVolume: "azure",
 			mustContain: []string{
+				"packages.microsoft.com/rhel/${EL_RELEASE}/prod",
 				"azure-cli", "packages.microsoft.com", "signed-by", "microsoft.asc",
 				"VERSION_CODENAME", "retry 3", "tlsv1.2", "chmod 755 /etc/apt/keyrings",
 			},
@@ -193,7 +194,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true, firstVolume: "codex",
 			mustContain: []string{
 				"codex", "github.com/openai/codex", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar -xz",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
 				// musl target triple + the rust-v<semver> release tag scheme.
 				"unknown-linux-musl", "rust-v",
 			},
@@ -207,7 +208,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"Copilot", "curl -fsSL", "retry 3", "tlsv1.2",
 				"github.com/github/copilot-cli", "sha256sum -c -", "SHA256SUMS.txt",
-				"dpkg --print-architecture",
+				"uname -m",
 			},
 			// gh.io/copilot-install skips verification silently when it cannot
 			// fetch SHA256SUMS.txt.
@@ -222,7 +223,7 @@ func TestPluginContracts(t *testing.T) {
 				"raw.githubusercontent.com/rtk-ai/rtk", "RTK_INSTALL_DIR",
 				// binary method (install.binary.sh)
 				"github.com/rtk-ai/rtk", "sha256sum -c -", "checksums.txt",
-				"dpkg --print-architecture",
+				"uname -m",
 				// arm64 takes the static build; the glibc one needs glibc 2.39
 				"aarch64-unknown-linux-musl",
 				// method-aware fail-fast
@@ -234,6 +235,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "docker-cli", name: "Docker CLI",
 			requiresRoot: true,
 			mustContain: []string{
+				"download.docker.com/linux/centos/${EL_RELEASE}/",
 				"Docker", "retry 3", "tlsv1.2", "signed-by", "docker.asc",
 				// Keyrings dir mode normalized so apt's _apt user can traverse
 				// it under a restrictive umask (matches github-cli).
@@ -246,6 +248,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "gcloud", name: "Google Cloud CLI",
 			requiresRoot: true, firstVolume: "gcloud",
 			mustContain: []string{
+				"packages.cloud.google.com/yum/repos/cloud-sdk-el${EL_RELEASE}-",
 				"google-cloud-cli", "packages.cloud.google.com", "signed-by",
 				"cloud.google.asc", "retry 3", "tlsv1.2", "chmod 755 /etc/apt/keyrings",
 				"CLOUDSDK_CONFIG",
@@ -256,17 +259,21 @@ func TestPluginContracts(t *testing.T) {
 		{
 			id: "github-cli", name: "GitHub CLI",
 			requiresRoot: true, firstVolume: "config",
-			mustContain: []string{"GitHub", "retry 3"},
+			mustContain: []string{
+				"cli.github.com/packages/rpm", "githubcli-archive-keyring.asc",
+				"GitHub", "retry 3",
+			},
 		},
 		{
 			id: "gitleaks", name: "gitleaks",
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"gitleaks", "github.com/gitleaks/gitleaks", "sha256sum -c -", "checksums.txt",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar -xz",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
 				// gitleaks asset names use x64 / arm64 (not x86_64 / aarch64);
 				// pin to catch lazygit copy-paste accidents.
 				`DOWNLOAD_ARCH="x64"`,
+				"[apt]\npackages = [\"git\"]",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -275,7 +282,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true, firstVolume: "pub-cache",
 			mustContain: []string{
 				"flutter_infra_release", "FLUTTER_ROOT", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
+				"tlsv1.2", "retry 3", "uname -m", "tar",
 				"linux/amd64", "releases_linux.json",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
@@ -285,13 +292,13 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, versionCapable: true, firstVolume: "fnm",
 			mustContain: []string{
 				"github.com/Schniz/fnm/releases/download", "fnm-linux.zip", "fnm-arm64.zip",
-				"sha256sum -c -", "tlsv1.2", "retry 3", "dpkg --print-architecture",
+				"sha256sum -c -", "tlsv1.2", "retry 3", "uname -m",
 				"libatomic1", `FNM_DIR = "/home/${USERNAME}/.fnm"`,
 				// node for shells that read no rc file
 				"/home/${USERNAME}/.fnm/aliases/default/bin",
 				"cocoon_rc_add", "LOGIN_SHELL", "fnm env --use-on-cd --shell",
 				// per-shell symlinks stay out of the ~/.local volume
-				"(XDG_RUNTIME_DIR=/tmp", "env XDG_RUNTIME_DIR=/tmp",
+				"(XDG_RUNTIME_DIR=/tmp",
 				// bash and zsh cache where they found node; drop it after each fnm
 				`fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }`,
 			},
@@ -307,7 +314,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"golangci-lint", "github.com/golangci/golangci-lint", "sha256sum -c -", "checksums.txt",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar -xz",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -315,8 +322,9 @@ func TestPluginContracts(t *testing.T) {
 			id: "google-chrome", name: "Google Chrome",
 			requiresRoot: true,
 			mustContain: []string{
+				"dl.google.com/linux/chrome/rpm/stable/$basearch",
 				"dl.google.com/linux/chrome/deb", "signed-by",
-				"linux_signing_key.pub", "google-chrome-stable",
+				"linux_signing_key.pub", "google-chrome-stable", "arch=$(dpkg --print-architecture)",
 				"retry 3", "tlsv1.2",
 				// Keyrings dir mode normalized so apt's _apt user can traverse
 				// it under a restrictive umask (matches github-cli / docker-cli).
@@ -356,7 +364,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true, firstVolume: "npm",
 			mustContain: []string{
 				"nodejs.org/dist", "NODE_ARCH", "sha256sum -c -", "SHASUMS256.txt",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
+				"tlsv1.2", "retry 3", "uname -m", "tar",
 				"libatomic1", "/usr/local/node/bin/node --version",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
@@ -366,7 +374,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true, firstVolume: "pub-cache",
 			mustContain: []string{
 				"dart-archive", "DART_ARCH", "sha256sum -c -", ".sha256sum",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "unzip",
+				"tlsv1.2", "retry 3", "uname -m", "unzip",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -388,7 +396,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"proto", "PROTO_HOME", `/home/${USERNAME}/.proto/shims`,
 				"tlsv1.2", "retry 3", "moonrepo.dev/install/proto.sh",
-				"cocoon_rc_add", "RC_SYNTAX", "set -gx",
+				"cocoon_rc_add", "[apt]\npackages = [\n    \"git\",",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},
@@ -400,14 +408,14 @@ func TestPluginContracts(t *testing.T) {
 				`packages = ["gcc", "libc6-dev"]`,
 			},
 			// rustup writes the rc lines itself; a second copy here duplicates them.
-			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "cocoon_rc_add", "env.fish", "--no-modify-path"},
+			mustNotContain: []string{`>> ~/.bashrc`, "RC_FILE", "cocoon_rc_add", "--no-modify-path"},
 		},
 		{
 			id: "kubectl", name: "kubectl",
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"kubectl", "dl.k8s.io", "sha256sum -c -", ".sha256",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture",
+				"tlsv1.2", "retry 3", "uname -m",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -416,7 +424,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"helm", "get.helm.sh", "sha256sum -c -", ".sha256sum",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar",
+				"tlsv1.2", "retry 3", "uname -m", "tar",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -425,7 +433,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"shellcheck", "github.com/koalaman/shellcheck", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar -xJ",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xJ",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -434,7 +442,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"shfmt", "github.com/mvdan/sh", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture",
+				"tlsv1.2", "retry 3", "uname -m",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -443,7 +451,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"just", "github.com/casey/just", "sha256sum -c -", "SHA256SUMS",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "tar -xz",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -452,7 +460,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{
 				"buildx", "github.com/docker/buildx", "sha256sum -c -", "checksums.txt",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture",
+				"tlsv1.2", "retry 3", "uname -m",
 				"/usr/libexec/docker/cli-plugins",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
@@ -462,7 +470,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: true, versionCapable: true, verify: "pgp",
 			mustContain: []string{
 				"terraform", "releases.hashicorp.com", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "dpkg --print-architecture", "unzip",
+				"tlsv1.2", "retry 3", "uname -m", "unzip",
 				// gpg verification needs the gpg binary; gnupg must be an apt dep.
 				"SHA256SUMS", "gpg --batch --verify", "gnupg",
 				"C874011F0AB405110D02105534365D9472D7468F",
@@ -473,6 +481,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "session-manager-plugin", name: "AWS Session Manager Plugin",
 			requiresRoot: true, versionCapable: true, verify: "pgp",
 			mustContain: []string{
+				"session-manager-plugin.rpm",
 				"s3.amazonaws.com/session-manager-downloads", "tlsv1.2", "retry 3",
 				"dpkg --print-architecture", "ubuntu_64bit", "ubuntu_arm64",
 				// gpg verification needs the gpg binary; gnupg must be an apt dep.
@@ -904,7 +913,7 @@ func TestInstallScriptsLeavePATHToInstallPath(t *testing.T) {
 	scripts, err := filepath.Glob(filepath.Join(pluginsDir, "*", "install*.sh"))
 	require.NoError(t, err)
 	require.NotEmpty(t, scripts)
-	rcPath := regexp.MustCompile(`export PATH=|set -gx PATH\b|fish_add_path\b`)
+	rcPath := regexp.MustCompile(`export PATH=`)
 	for _, s := range scripts {
 		b, err := os.ReadFile(s)
 		require.NoError(t, err)

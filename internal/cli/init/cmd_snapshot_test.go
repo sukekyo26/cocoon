@@ -55,7 +55,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -68,7 +68,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false", "--certificates",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -80,7 +80,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false", "--sudo", "password",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -93,7 +93,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false", "--sudo", "none",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -103,7 +103,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins", amd64Plugins, "--plugin-versions", amd64Pins,
 				// Mirrors the e2e amd64-full preset's --plugin-methods so the
 				// snapshot stays in lockstep with what the real Docker
@@ -120,7 +120,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins", arm64Plugins, "--plugin-versions", arm64Pins,
 			},
 		},
@@ -131,7 +131,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 				"--plugins", "go,uv",
 				"--plugin-versions", "go=1.23.4,uv=0.5.7",
 			},
@@ -147,10 +147,22 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "ubuntu", "--image-version", "22.04",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 				"--ports",
 				"3000,3000-3005,8000:8000,9090-9091:8080-8081,49100:22," +
 					"127.0.0.1:8001:8001,127.0.0.1:5000-5010:5000-5010,6060:6060/udp",
+			},
+		},
+		{
+			// An image that uses dnf: [dnf] in place of [apt], the packages by
+			// their dnf names, and none the image's repositories lack.
+			name:   "dnf",
+			golden: "dnf.cocoon.toml",
+			args: []string{
+				"--yes", "--service-name", "dev", "--username", "dev",
+				"--image", "amazonlinux", "--image-version", "2023",
+				"--mount-root", ".", "--devcontainer=false",
+				"--package-categories", "agent,text-editors,vcs,utilities,compression,build,search,network,monitoring,dev-tools",
 			},
 		},
 		{
@@ -163,7 +175,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "node", "--image-version", "22-bookworm-slim",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -175,7 +187,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "golang", "--image-version", "1.25-bookworm",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -188,7 +200,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "rust", "--image-version", "1.93-bookworm",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -202,7 +214,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "python", "--image-version", "3.13-slim-bookworm",
 				"--mount-root", ".", "--devcontainer=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 		{
@@ -215,7 +227,7 @@ func TestRunInit_Snapshot(t *testing.T) {
 				"--yes", "--service-name", "dev", "--username", "dev",
 				"--image", "node", "--image-version", "22-bookworm-slim",
 				"--mount-root", ".", "--devcontainer=false", "--image-path-fix=false",
-				"--apt-categories", "text-editors,vcs,utilities,compression,build",
+				"--package-categories", "text-editors,vcs,utilities,compression,build",
 			},
 		},
 	}

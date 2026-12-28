@@ -28,19 +28,20 @@
 #                     unset    -> default passwordless sudo posture.
 #                   The post-build / post-up checks assert the generated compose,
 #                   the live kernel flag, and sudo behaviour match the mode.
-#   LOGIN_SHELL     bash (default) | zsh | fish, passed to `cocoon init --shell`.
+#   LOGIN_SHELL     bash (default) | zsh, passed to `cocoon init --shell`.
 #                   Every loaded image is checked with e2e/check-rc-duplicates.sh
-#                   and e2e/check-login-path.sh in this shell. zsh / fish builds read the bash cache scope
+#                   and e2e/check-login-path.sh in this shell. zsh builds read the bash cache scope
 #                   and write none, so they do not grow the GHA cache.
 #   PRE_HOME        non-empty: [dockerfile].pre_user_setup makes the user's home
 #                   before useradd does, and the home-owner check also looks
 #                   at what it made. Unset keeps the usual path (useradd
 #                   makes the home), which every other run builds.
-#   PLUGIN_APT_ONLY non-empty: drop the [apt] table `cocoon init` writes, so
-#                   the image has only cocoon's base packages, the login shell
-#                   and the plugin's own [apt].packages. A package the plugin
-#                   needs but does not list then fails the build or a check,
-#                   instead of coming in with the default categories.
+#   PLUGIN_PACKAGES_ONLY
+#                   non-empty: drop the [apt] or [dnf] table `cocoon init`
+#                   writes, so the image has only cocoon's base packages, the
+#                   login shell and the plugin's own packages. A package the
+#                   plugin needs but does not list then fails the build or a
+#                   check, instead of coming in with the default categories.
 #   PLUGIN_SCRIPTS  inline: [workspace].plugin_scripts = "inline", so the
 #                   Dockerfile holds the plugins' install scripts in COPY
 #                   heredocs and no .devcontainer/plugins/ is written; the
@@ -50,9 +51,9 @@
 # The presets differ in cost / coverage:
 #   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
 #     base image so generator image-family branching (apt-mirror, OS
-#     family) is exercised on every PR.
+#     family, dnf) is exercised on every PR.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
-#     image on debian 12, build-only (BUILD_ONLY): the install RUN succeeding
+#     image on debian 12 or amazonlinux 2023, build-only (BUILD_ONLY): the install RUN succeeding
 #     and the rc-file and login PATH checks below passing are the checks, so
 #     the round-trip is skipped and the image is removed right after the
 #     checks. This is the CI plugin canary — one job per catalog plugin so a
@@ -134,19 +135,19 @@ while read -r line || [ -n "$line" ]; do
   arm64_exclude+=("$line")
 done <"$script_dir/arm64-exclude.txt"
 
-# Every apt category, kept in a shared data file that
+# Every package category, kept in a shared data file that
 # internal/aptcategories/e2e_categories_test.go validates against
 # internal/aptcategories/aptcategories.go. Selecting all of them makes the
-# build actually `apt-get install` every catalog package, so a name that is
-# missing from the target apt repos breaks CI here instead of for a user.
+# build actually install every catalog package, so a name that is
+# missing from the target's repositories breaks CI here instead of for a user.
 # Same trimming reader as arm64_exclude above (matches the Go guard).
-apt_categories=()
+package_categories=()
 while read -r line || [ -n "$line" ]; do
   case "$line" in
     '' | '#'*) continue ;;
   esac
-  apt_categories+=("$line")
-done <"$script_dir/apt-categories.txt"
+  package_categories+=("$line")
+done <"$script_dir/package-categories.txt"
 
 # Manual version pins as "name=version" entries. Plugins absent here
 # install LATEST; pins for plugins not enabled in the active preset are
@@ -280,9 +281,9 @@ case "$PRESET" in
     # (.github/workflows/plugin-e2e.yml) runs this per catalog plugin so a
     # failure names the culprit and the image it --loads for the rc check
     # stays small, never a multi-GB all-plugins image (the old amd64-full
-    # disk-exhaustion failure mode). It uses cocoon's default-on apt
-    # categories, not every one (see the apt_cats_arg block below), or none
-    # with PLUGIN_APT_ONLY.
+    # disk-exhaustion failure mode). It uses cocoon's default-on package
+    # categories, not every one (see the package_cats_arg block below), or none
+    # with PLUGIN_PACKAGES_ONLY.
     : "${PLUGIN:?PLUGIN unset (single preset)}"
     found=""
     for p in "${all_plugins[@]}"; do
@@ -324,9 +325,9 @@ extra=()
 [ -n "$methods" ] && extra+=(--plugin-methods "$methods")
 LOGIN_SHELL="${LOGIN_SHELL:-bash}"
 case "$LOGIN_SHELL" in
-  bash | zsh | fish) ;;
+  bash | zsh) ;;
   *)
-    echo "unknown LOGIN_SHELL: $LOGIN_SHELL (bash | zsh | fish)" >&2
+    echo "unknown LOGIN_SHELL: $LOGIN_SHELL (bash | zsh)" >&2
     exit 1
     ;;
 esac
@@ -354,16 +355,16 @@ case "$PLUGIN_SCRIPTS" in
     ;;
 esac
 
-# apt categories. minimal and the full presets install EVERY catalog
-# category (apt-categories.txt) so a package missing from the target apt
-# repos — the yq-not-on-jammy class of failure — breaks CI here, not for a
-# user; minimal carries that apt-availability canary across every base
+# Package categories. minimal and the full presets install EVERY catalog
+# category (package-categories.txt) so a package missing from the target's
+# repositories — the yq-not-on-jammy class of failure — breaks CI here, not for a
+# user; minimal carries that availability canary across every base
 # image. single omits the flag and uses cocoon's default-on categories
 # (what a user gets by default). Those can supply a package the plugin
-# forgot to list, so one run per arch sets PLUGIN_APT_ONLY instead.
-apt_cats_arg=()
+# forgot to list, so one run per arch sets PLUGIN_PACKAGES_ONLY instead.
+package_cats_arg=()
 if [ "$PRESET" != single ]; then
-  apt_cats_arg=(--apt-categories="$(join_csv "${apt_categories[@]}")")
+  package_cats_arg=(--package-categories="$(join_csv "${package_categories[@]}")")
 fi
 
 # service-name and the in-container username are kept identical ("dev")
@@ -386,11 +387,11 @@ fi
   --mount-root . \
   --devcontainer=false \
   --certificates \
-  "${apt_cats_arg[@]}" \
+  "${package_cats_arg[@]}" \
   "${extra[@]}"
-# --apt-categories cannot select none (an empty value means the defaults).
-if [ -n "${PLUGIN_APT_ONLY:-}" ]; then
-  sed -i '/^\[apt\]/,/^\]/d' cocoon.toml
+# --package-categories cannot select none (an empty value means the defaults).
+if [ -n "${PLUGIN_PACKAGES_ONLY:-}" ]; then
+  sed -i -E '/^\[(apt|dnf)\]/,/^\]/d' cocoon.toml
 fi
 # cocoon init always writes [workspace].
 if [ "$PLUGIN_SCRIPTS" = inline ]; then
@@ -432,10 +433,10 @@ mount_src_owner="$(stat -c %u:%g "$mount_src")"
 printf '\n[[mounts]]\nsource = "%s"\ntarget = "/home/${USERNAME}/.cocoon-e2e-m/a/b"\n' "$mount_src" >>cocoon.toml
 "$COCOON" gen
 
-# A PLUGIN_APT_ONLY run that still installs [apt].packages would pass without
-# checking anything.
-if [ -n "${PLUGIN_APT_ONLY:-}" ] && grep -q '^# Project-defined \[apt\]' .devcontainer/Dockerfile; then
-  echo "PLUGIN_APT_ONLY: the generated Dockerfile still installs [apt].packages; fix the sed on cocoon.toml above" >&2
+# A PLUGIN_PACKAGES_ONLY run that still installs the default packages would pass
+# without checking anything.
+if [ -n "${PLUGIN_PACKAGES_ONLY:-}" ] && grep -Eq '^# Project-defined \[(apt|dnf)\]' .devcontainer/Dockerfile; then
+  echo "PLUGIN_PACKAGES_ONLY: the generated Dockerfile still installs [apt].packages or [dnf].packages; fix the sed on cocoon.toml above" >&2
   exit 1
 fi
 # A PLUGIN_SCRIPTS=inline run that builds the scripts from plugins/ would pass
@@ -558,7 +559,7 @@ esac
 # The rc check and, for non-build-only presets, the subsequent
 # `compose up -d` reuse the just-loaded image instead of rebuilding.
 #   - single: per-plugin + per-arch + per-pin-mode
-#     (`e2e-single-<plugin>-<arch>-<mode>`) so the 67 weekly plugin builds
+#     (`e2e-single-<plugin>-<arch>-<mode>`) so the weekly plugin builds
 #     do not thrash one shared scope; the two pin modes of the same plugin
 #     in one job share the base+apt prelude via the local buildkit cache.
 case "$PRESET" in
@@ -615,10 +616,11 @@ dc() {
 image_name="$(dc config --images)"
 output_arg=(--load --set "*.tags=${image_name}")
 
-# zsh / fish builds read the bash scope (shared base layers) but never write
-# one: the repo's GHA cache is at its size limit.
+# zsh builds read the bash scope (shared base layers) but never write
+# one: the repo's GHA cache is at its size limit. Nor does the single preset on
+# amazonlinux, whose layers the debian scope it reads does not have.
 cache_to_arg=()
-if [ "$LOGIN_SHELL" = bash ]; then
+if [ "$LOGIN_SHELL" = bash ] && [ "$PRESET/$IMAGE" != single/amazonlinux ]; then
   cache_to_arg=(--set "*.cache-to=type=gha,scope=${cache_scope},mode=max")
 fi
 
@@ -670,33 +672,11 @@ if [ "$rc_check_rc" -ne 0 ]; then
   echo "::error::rc-file check failed (exit ${rc_check_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
   echo "::group::rc files of the image"
   docker run --rm -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" -c \
-    'for f in .bashrc .profile .zshenv .zshrc .cocoonrc.fish .config/fish/config.fish .config/fish/conf.d/*.fish; do
+    'for f in .bashrc .profile .zshenv .zshrc; do
        [ -f "$f" ] && { echo "== ~/$f"; cat -n "$f"; }
      done; true'
   echo "::endgroup::"
   exit 1
-fi
-
-# fish reads the image's rc once even when ~/.config is a volume left by an
-# older image (Docker seeds only an empty volume, so fill it first), and root
-# with the user's HOME does not read it.
-if [ "$LOGIN_SHELL" = fish ]; then
-  fish_vol="cocoon-e2e-fishcfg-$$"
-  fish_rc_rc=0
-  docker run --rm -u root -v "$fish_vol:/c" --entrypoint sh "$image_name" -c \
-    'mkdir -p /c/fish && echo "# config.fish of an older image" >/c/fish/config.fish && chown -R "$(id -u dev):$(id -g dev)" /c' ||
-    fish_rc_rc=$?
-  if [ "$fish_rc_rc" -eq 0 ]; then
-    docker run --rm -i -u dev -e HOME=/home/dev -v "$fish_vol:/home/dev/.config" --entrypoint bash "$image_name" \
-      -s user <"$script_dir/check-fish-rc-volume.sh" || fish_rc_rc=$?
-  fi
-  docker volume rm -f "$fish_vol" >/dev/null
-  docker run --rm -i -u root -e HOME=/home/dev --entrypoint bash "$image_name" \
-    -s root <"$script_dir/check-fish-rc-volume.sh" || fish_rc_rc=$?
-  if [ "$fish_rc_rc" -ne 0 ]; then
-    echo "::error::fish rc check failed (exit ${fish_rc_rc}): plugin=${PLUGIN:-$PRESET} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
-    exit 1
-  fi
 fi
 
 # A login shell (bash -lc, sh -lc) must keep every directory of the image's
@@ -755,9 +735,10 @@ fi
 # What the root install RUNs put under /usr/local and /opt is root's: a tarball
 # unpacked keeping its owner would let the user (uid 1000, or the host's uid
 # after the remap) rewrite commands on root's PATH. The base image's own
-# entries are left out.
+# entries are left out; an image without find lists none, so one it had would
+# fail the check.
 docker run --rm -u root --entrypoint sh "${IMAGE}:${IMAGE_VERSION}" -c \
-  'for d in /usr/local /opt; do [ -d "$d" ] && find "$d" -xdev ! -uid 0 -print; done; true' \
+  'command -v find >/dev/null || exit 0; for d in /usr/local /opt; do [ -d "$d" ] && find "$d" -xdev ! -uid 0 -print; done; true' \
   >base-nonroot.txt
 root_owned_rc=0
 docker run --rm -i -u root -v "$PWD/base-nonroot.txt:/tmp/base-nonroot:ro" --entrypoint bash "$image_name" \
@@ -788,7 +769,9 @@ docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" --entrypoint sh "$image_name
     [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
   done
   if [ -n "$PRE_HOME" ] && ! grep -qxF "# cocoon-e2e: pre_user_setup" "$h/.bashrc"; then echo "home-owner: ~/.bashrc from pre_user_setup was replaced" >&2; rc=1; fi
-  if [ -e /etc/skel/.profile ] && [ ! -e "$h/.profile" ]; then echo "home-owner: /etc/skel/.profile was not copied" >&2; rc=1; fi
+  for f in .profile .bash_profile; do
+    if [ -e "/etc/skel/$f" ] && [ ! -e "$h/$f" ]; then echo "home-owner: /etc/skel/$f was not copied" >&2; rc=1; fi
+  done
   exit "$rc"' || home_owner_rc=$?
 if [ "$home_owner_rc" -ne 0 ]; then
   echo "::error::home-owner check failed (exit ${home_owner_rc}): plugin=${PLUGIN:-$PRESET} image=${IMAGE}:${IMAGE_VERSION}"

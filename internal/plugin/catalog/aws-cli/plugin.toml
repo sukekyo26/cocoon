@@ -6,6 +6,9 @@ url = "https://github.com/aws/aws-cli"
 [apt]
 packages = ["gnupg", "unzip"]
 
+[dnf]
+packages = ["gnupg2", "unzip"]
+
 [install]
 requires_root = false
 volumes = ["/home/${USERNAME}/.aws"]

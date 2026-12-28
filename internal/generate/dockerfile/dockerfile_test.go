@@ -2,6 +2,7 @@ package dockerfile_test
 
 import (
 	"bytes"
+	"cmp"
 	"flag"
 	"os"
 	"os/exec"
@@ -26,24 +27,26 @@ var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/*.expecte
 
 // TestGenerate_Snapshot pins per-shell parameterization (useradd -s,
 // completion init, history setup, rc-loader, cert env exports, plugin
-// RC_FILE/RC_SYNTAX/LOGIN_SHELL) against the snapshot fixture.
+// RC_FILE/LOGIN_SHELL) against the snapshot fixture.
 func TestGenerate_Snapshot(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
 		name        string
+		fixture     string   // "" = snapshot.cocoon.toml
 		shell       string   // "" = no [container.shell] section (defaults to bash)
 		aptPackages []string // nil = keep the fixture's [apt].packages
 		expected    string
 	}{
 		{name: "default-bash", shell: "", expected: "snapshot.expected"},
 		{name: "zsh", shell: "zsh", expected: "snapshot_zsh.expected"},
-		{name: "fish", shell: "fish", expected: "snapshot_fish.expected"},
 		{
 			name:        "apt-alternatives",
 			aptPackages: []string{"libasound2t64 | libasound2", "fonts-noto-cjk", "libgtk-3-0t64 | libgtk-3-0"},
 			expected:    "snapshot_apt_alternatives.expected",
 		},
+		{name: "dnf-bash", fixture: "snapshot-dnf.cocoon.toml", expected: "snapshot_dnf.expected"},
+		{name: "dnf-zsh", fixture: "snapshot-dnf.cocoon.toml", shell: "zsh", expected: "snapshot_dnf_zsh.expected"},
 	}
 
 	for _, tc := range cases {
@@ -51,7 +54,7 @@ func TestGenerate_Snapshot(t *testing.T) {
 			t.Parallel()
 
 			root := repoRoot(t)
-			wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
+			wsPath := filepath.Join(root, "tests", "fixtures", cmp.Or(tc.fixture, "snapshot.cocoon.toml"))
 			pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
 			ws, err := config.LoadWorkspace(wsPath)
@@ -542,9 +545,8 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
-	for _, image := range config.SupportedImages {
-		image := image
-		version := config.SupportedImageVersions[image][0]
+	for _, supported := range config.SupportedImages {
+		image, version := supported.Name, supported.Tags[0]
 		t.Run(image, func(t *testing.T) {
 			ws, err := config.LoadWorkspace(wsPath)
 			if err != nil {
@@ -552,9 +554,13 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 			}
 			ws.Container.Image = image
 			ws.Container.ImageVersion = version
+			if supported.Family == config.FamilyDnf {
+				ws.Apt = nil
+				ws.Plugins.Enable = nil
+			}
 			// Drop image-conflict plugins (and their orphan version pins)
 			// so the test never feeds an invalid workspace into Generate.
-			if conflict, hit := config.ImageProvidesPlugin[image]; hit {
+			if conflict := supported.ProvidesPlugin; conflict != "" {
 				filtered := ws.Plugins.Enable[:0]
 				for _, id := range ws.Plugins.Enable {
 					if id == conflict {
@@ -2073,38 +2079,5 @@ func TestGenerate_ContainerEnvReservesLaterArgs(t *testing.T) {
 		if used && !config.EnvKeyReserved(name) {
 			t.Errorf("ARG %s is read after [container.env] but is not a reserved key", name)
 		}
-	}
-}
-
-// TestGenerate_FishReadsRCFromSysconf pins the /etc/fish/config.fish line that
-// makes fish read the image's rc outside ~/.config: written once, for fish
-// only, naming the same file the plugins' RC_FILE appends to, and skipped for
-// root so root never sources a file the user can write.
-func TestGenerate_FishReadsRCFromSysconf(t *testing.T) {
-	t.Parallel()
-	const sysconf = ">>/etc/fish/config.fish"
-	for _, shell := range []string{"bash", "zsh", "fish"} {
-		t.Run(shell, func(t *testing.T) {
-			t.Parallel()
-			got := generateForDedup(t, shell, nil, warn.New())
-			n := strings.Count(got, sysconf)
-			if shell != "fish" {
-				if n != 0 {
-					t.Errorf("%s writes %d lines to /etc/fish/config.fish, want none", shell, n)
-				}
-				return
-			}
-			if n != 1 {
-				t.Fatalf("fish writes %d lines to /etc/fish/config.fish, want 1", n)
-			}
-			rc := `RC_FILE="$HOME/.cocoonrc.fish"`
-			if !strings.Contains(got, rc) {
-				t.Errorf("missing %s", rc)
-			}
-			line := `printf '%s\n' 'test (command id -u) != 0; and test -f "$HOME/.cocoonrc.fish"; and source "$HOME/.cocoonrc.fish"' ` + sysconf
-			if !strings.Contains(got, line) {
-				t.Errorf("missing the sysconf line\n  %s", line)
-			}
-		})
 	}
 }

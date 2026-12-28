@@ -35,6 +35,26 @@ packages = [
   "jq",
 ]
 
+[dnf]
+packages = [
+  "alsa-lib",
+  "libX11",
+  "libXext",
+  "libXrender",
+  "libXrandr",
+  "libXinerama",
+  "libXcomposite",
+  "libxkbcommon",
+  "libwayland-client",
+  "libwayland-cursor",
+  "libglvnd-glx",
+  "freetype",
+  "fontconfig",
+  "libgomp",
+  "vulkan-loader",
+  "jq",
+]
+
 [install]
 requires_root = true
 # Persist IDE settings (~/.config/Google). The volume validator only accepts a

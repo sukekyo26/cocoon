@@ -21,10 +21,10 @@ fi
 
 REPO="rtk-ai/rtk"
 # Both arches take the static (musl) build, which runs on any glibc. Map each
-# Debian arch to its full target triple so the tarball name resolves, and to
+# arch to its full target triple so the tarball name resolves, and to
 # the first version rtk publishes that build for; the glibc build before it
 # needs glibc 2.39, newer than Debian 12 and Ubuntu 22.04 ship.
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64)
     TARGET="x86_64-unknown-linux-musl"

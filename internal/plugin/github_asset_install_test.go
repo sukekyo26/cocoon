@@ -50,8 +50,8 @@ func TestChecksumSourceNamesTheInstalledFile(t *testing.T) {
 				bin, home := t.TempDir(), t.TempDir()
 				urls := filepath.Join(home, "urls")
 				stubtest.Write(t, bin, map[string]string{
-					"dpkg": "#!/bin/sh\necho " + arch + "\n",
-					"curl": "#!/bin/sh\nfor a; do case \"$a\" in https://*) echo \"$a\" >>\"$URLS\" ;; esac; done\nexit 1\n",
+					"uname": fakeUname(arch),
+					"curl":  "#!/bin/sh\nfor a; do case \"$a\" in https://*) echo \"$a\" >>\"$URLS\" ;; esac; done\nexit 1\n",
 				})
 				//nolint:gosec // repo-internal script
 				cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(catalog, e.Name(), "install."+p.Install.DefaultMethod+".sh"))
@@ -110,7 +110,7 @@ func TestJSONListNamesTheInstalledFile(t *testing.T) {
 				bin, home := t.TempDir(), t.TempDir()
 				urls := filepath.Join(home, "urls")
 				stubtest.Write(t, bin, map[string]string{
-					"dpkg": "#!/bin/sh\necho " + arch + "\n",
+					"uname": fakeUname(arch),
 					"curl": "#!/bin/sh\nurl= out= prev=\nfor a; do case \"$a\" in https://*) url=$a ;; esac; [ \"$prev\" != -o ] || out=$a; prev=$a; done\n" +
 						"case \"$url\" in *.json) printf '%s' \"$LIST\" >\"$out\"; exit 0 ;; esac\necho \"$url\" >\"$URLS\"\nexit 1\n",
 				})

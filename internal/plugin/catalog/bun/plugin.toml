@@ -6,6 +6,9 @@ url = "https://github.com/oven-sh/bun"
 [apt]
 packages = ["unzip"]
 
+[dnf]
+packages = ["unzip"]
+
 [install]
 requires_root = false
 path = ["/home/${USERNAME}/.bun/bin"]

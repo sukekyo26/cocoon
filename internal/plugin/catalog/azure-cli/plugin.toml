@@ -15,5 +15,8 @@ default_method = "apt"
 [install.methods.apt]
 description = "Official Microsoft apt repository (packages.microsoft.com)"
 
+[install.methods.dnf]
+description = "Official Microsoft rpm repository (packages.microsoft.com)"
+
 [version]
 version_capable = false

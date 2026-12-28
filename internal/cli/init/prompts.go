@@ -61,15 +61,15 @@ func promptIdentityAndImage(ans *initAnswers, cat *i18n.Catalog) error {
 		ans.ImageSet = true
 	}
 	if !ans.ImageVersionSet {
-		versions := config.SupportedImageVersions[ans.Image]
+		image, _ := config.FindImage(ans.Image)
 		if ans.ImageVersion == "" {
 			ans.ImageVersion = defaultImageVersion(ans.Image)
 		}
-		field := newSelectOrInputField("image_version", &ans.ImageVersion, versions,
+		field := newSelectOrInputField("image_version", &ans.ImageVersion, image.Tags,
 			cat.Msg("init_option_other_manual_input")).
 			Title(cat.Msg("init_prompt_image_version_static")).
 			Description(cat.Msg("init_desc_image_version_static")).
-			Validate(versionStringValidator(cat, "init_err_image_version_fmt", ""))
+			Validate(imageVersionValidator(cat, image))
 		if err := runSingleFieldForm(field); err != nil {
 			return err
 		}
@@ -110,7 +110,7 @@ func promptImagePathFix(ans *initAnswers, cat *i18n.Catalog) error {
 
 // promptWorkspaceOptions prompts for alias bundles, mount root, the
 // devcontainer / certificates toggles, the sudo selection (and password when
-// password mode is chosen), ports, and apt categories.
+// password mode is chosen), ports, and package categories.
 func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 	if err := promptMountAndDir(ans, cat); err != nil {
 		return err
@@ -153,7 +153,8 @@ func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 	}
 	if !ans.AptSet {
 		ans.AptCategories = aptcategories.DefaultAptCategoryIDs()
-		if err := runSingleFieldForm(aptMultiSelect(cat, &ans.AptCategories)); err != nil {
+		image, _ := config.FindImage(ans.Image)
+		if err := runSingleFieldForm(aptMultiSelect(cat, image, &ans.AptCategories)); err != nil {
 			return err
 		}
 		ans.AptSet = true
@@ -166,12 +167,9 @@ func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 // because picking a method may change the upstream URL shown beside the
 // version picker (e.g. official installer page vs. GitHub Releases).
 func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[string]*plugin.Plugin) error {
+	image, _ := config.FindImage(ans.Image)
 	if !ans.PluginsSet {
-		// Hide plugins whose toolchain duplicates the chosen base image so the
-		// user cannot accidentally pick a combination assertNoImagePluginConflict
-		// would later reject.
-		excludeID := config.ImageProvidesPlugin[ans.Image]
-		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, excludeID, &ans.Plugins)); err != nil {
+		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, image, &ans.Plugins)); err != nil {
 			return err
 		}
 		ans.PluginsSet = true
@@ -181,7 +179,7 @@ func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[stri
 	if ans.PluginMethods == nil {
 		ans.PluginMethods = make(map[string]string)
 	}
-	if err := promptPluginMethodsForMulti(cat, plugins, ans.Plugins, ans.PluginMethods); err != nil {
+	if err := promptPluginMethodsForMulti(cat, plugins, ans.Plugins, ans.PluginMethods, image.Family); err != nil {
 		return err
 	}
 	ans.PluginMethodsSet = true

@@ -30,6 +30,12 @@ type containerSpec struct {
 	Ports          []string
 }
 
+// family is the package manager of the chosen image.
+func (s containerSpec) family() config.Family {
+	image, _ := config.FindImage(s.Image)
+	return image.Family
+}
+
 // renderWorkspaceToml emits cocoon.toml. Inline comments come from
 // the i18n catalog so the locale matches the original runner's $LANG
 // (re-run with --force under a different LANG to switch). The section
@@ -42,7 +48,7 @@ func renderWorkspaceToml(s containerSpec, cat *i18n.Catalog) string {
 	writeContainerSection(&sb, cat, s)
 	writeShellSection(&sb, cat, s)
 	writePluginsSection(&sb, cat, s)
-	writeAptSection(&sb, cat, s)
+	writePackagesSection(&sb, cat, s)
 	writeCertificatesSection(&sb, cat, s)
 	writePortsSection(&sb, cat, s)
 	writeTrailingTemplates(&sb, cat, s)
@@ -62,7 +68,7 @@ func writeWorkspaceSection(sb *strings.Builder, cat *i18n.Catalog, s containerSp
 // writeContainerSection emits the [container] block followed by the
 // commented-out templates for its opt-in extras.
 func writeContainerSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) {
-	sb.WriteString(cat.Msg("init_toml_section_container", strings.Join(config.SupportedImages, ", ")))
+	sb.WriteString(cat.Msg("init_toml_section_container", strings.Join(config.SupportedImageNames(), ", ")))
 	sb.WriteByte('\n')
 	sb.WriteString("[container]\n")
 	fmt.Fprintf(sb, "service_name = %q\n", s.ServiceName)
@@ -265,12 +271,26 @@ func enableEntry(id, ref string) string {
 	return id + "=" + ref
 }
 
-// writeAptSection emits the [apt] block followed by its commented-out
-// templates.
-func writeAptSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) {
-	sb.WriteString(cat.Msg("init_toml_section_apt"))
+// writePackagesSection emits the section of the image's package manager, [apt]
+// or [dnf], followed by its commented-out templates.
+func writePackagesSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) {
+	header, templates := "init_toml_section_apt", []string{
+		"init_toml_template_apt_mirror",
+		"init_toml_template_apt_proxy",
+		"init_toml_template_apt_sources",
+	}
+	if s.family() == config.FamilyDnf {
+		// The first two are keys of [dnf] itself, so they stay ahead of the
+		// [[dnf.repos]] table.
+		header, templates = "init_toml_section_dnf", []string{
+			"init_toml_template_dnf_proxy",
+			"init_toml_template_dnf_repo_packages",
+			"init_toml_template_dnf_repos",
+		}
+	}
+	sb.WriteString(cat.Msg(header))
 	sb.WriteByte('\n')
-	sb.WriteString("[apt]\n")
+	fmt.Fprintf(sb, "[%s]\n", s.family())
 	if len(s.Packages) == 0 {
 		sb.WriteString("packages = []\n\n")
 	} else {
@@ -281,11 +301,7 @@ func writeAptSection(sb *strings.Builder, cat *i18n.Catalog, s containerSpec) {
 		sb.WriteString("]\n\n")
 	}
 
-	for _, key := range []string{
-		"init_toml_template_apt_mirror",
-		"init_toml_template_apt_proxy",
-		"init_toml_template_apt_sources",
-	} {
+	for _, key := range templates {
 		emitTemplate(sb, cat, key)
 	}
 }
@@ -341,17 +357,24 @@ func writeTrailingTemplates(sb *strings.Builder, cat *i18n.Catalog, s containerS
 		"init_toml_template_mounts",
 		"init_toml_template_home_files",
 		"init_toml_template_locale",
-		"init_toml_template_dockerfile",
 	}
+	for _, key := range templateKeys {
+		emitTemplate(sb, cat, key)
+	}
+	installCommand := "apt-get"
+	if s.family() == config.FamilyDnf {
+		installCommand = "dnf"
+	}
+	sb.WriteString(cat.Msg("init_toml_template_dockerfile", installCommand))
+	sb.WriteString("\n\n")
 	if !s.Certificates {
-		templateKeys = append(templateKeys, "init_toml_template_certificates")
+		emitTemplate(sb, cat, "init_toml_template_certificates")
 	}
-	templateKeys = append(templateKeys,
+	for _, key := range []string{
 		"init_toml_template_services",
 		"init_toml_template_devcontainer",
 		"init_toml_template_code_workspace",
-	)
-	for _, key := range templateKeys {
+	} {
 		emitTemplate(sb, cat, key)
 	}
 }

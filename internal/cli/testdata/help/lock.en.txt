@@ -9,18 +9,20 @@ A plugin without a pinned version is frozen to the newest release, or, with
 days ago; a pinned version ("<id>=x.y.z") is kept and gains recorded checksums.
 Plugins with no [version.source] (e.g. aws-cli) must be pinned to an exact
 version. Re-running is idempotent: already-locked entries are reused without a
-network call unless --upgrade is passed.
+network call unless --upgrade is passed. With plugin ids (--upgrade go uv), only
+those are upgraded; one that is pinned or that the lock file does not record is
+left as it is, with a warning.
 
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.
 
 Usage:
-  cocoon lock [flags]
+  cocoon lock [--upgrade [<id>...]] [flags]
 
 Flags:
       --check[=true|false]      verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)
       --config string           path to the config file (default: discovered from cwd)
       --download[=true|false]   download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)
   -h, --help[=true|false]       help for lock
-      --upgrade[=true|false]    re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)
+      --upgrade[=true|false]    re-resolve plugins without a pinned version even if already locked, all of them or only the ids given (pinned versions are unchanged)

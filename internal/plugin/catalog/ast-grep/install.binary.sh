@@ -22,7 +22,7 @@ fi
 
 # The gnu build: the musl zip is not static and needs the musl loader, which
 # Debian and Ubuntu lack. The gnu one needs an older glibc than Debian 12 and Ubuntu 22.04 ship.
-ARCH="$(dpkg --print-architecture)"
+ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"
 case "$ARCH" in
   amd64)
     ASSET="app-x86_64-unknown-linux-gnu.zip"

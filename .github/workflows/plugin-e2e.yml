@@ -1,54 +1,49 @@
 name: Plugin E2E
 
-# Per-plugin install-RUN verification. Every catalog plugin builds in its
-# own base+1-plugin image on debian 12: the plugin's install RUN running to
+# Per-plugin install-RUN verification. Every catalog plugin builds in its own
+# base+1-plugin image on debian 12 and, on amd64, on amazonlinux 2023: the plugin's install RUN running to
 # completion, no setting written twice into the login shell's rc files
-# (e2e/check-rc-duplicates.sh), login shells keeping the image's PATH and
-# su - root and sudo leaving out the dirs root does not own
+# (e2e/check-rc-duplicates.sh), login shells keeping the image's PATH and su -
+# root and sudo leaving out the dirs root does not own
 # (e2e/check-login-path.sh), and non-interactive shells finding the plugin's
 # PATH dirs behind the base image's PATH (e2e/check-noninteractive-path.sh)
-# and npm's global prefix following the user (e2e/check-npm-prefix.sh)
-# and go and cargo installing into the user's home
-# (e2e/check-install-prefix.sh)
-# and nothing a root install RUN unpacks keeping a non-root owner
+# and npm's global prefix following the user (e2e/check-npm-prefix.sh) and go
+# and cargo installing into the user's home (e2e/check-install-prefix.sh) and
+# nothing a root install RUN unpacks keeping a non-root owner
 # (e2e/check-root-owned.sh) and su - / sudo -i seeing the docker exec
-# environment in the image's login shell (e2e/check-login-env.sh) and fish
-# reading the image's rc once past an older image's ~/.config volume
-# (e2e/check-fish-rc-volume.sh) are the checks. Each image is loaded only
-# for those checks and removed after them, so only one small image is on the
-# runner at a time — no all-plugins-in-one-image disk exhaustion like the
-# old amd64-full job. Entrypoint / identity / --sudo behaviour is plugin-independent and
-# already covered by the minimal preset in e2e.yml across every base image.
+# environment in the image's login shell (e2e/check-login-env.sh) are the
+# checks. Each image is loaded only for those checks and removed after them,
+# so only one small image is on the runner at a time — no
+# all-plugins-in-one-image disk exhaustion like the old amd64-full job.
+# Entrypoint / identity / --sudo behaviour is plugin-independent and already
+# covered by the minimal preset in e2e.yml across every base image.
 #
 # One matrix, three triggers, gated by a change-detection step (detect):
 #   - pull_request: runs on EVERY PR (no paths filter) so the stable
-#     `Plugin E2E result` job, which the rulesets require, always
-#     reports. detect (e2e/plugin-e2e-detect.sh) keeps the work small — it
-#     builds only (1) the plugins whose internal/plugin/catalog/<id>/ files
-#     changed; (2) when the cocoon_rc_add definition
-#     (internal/generate/dockerfile/rcadd.sh or scripts.go) changed, the
-#     catalog plugins that call cocoon_rc_add, as it runs only in their
-#     builds; (3) when a generator file that writes the plugins' install
-#     steps changed (a non-test .go directly under
+#     `Plugin E2E result` job, which the rulesets require, always reports.
+#     detect (e2e/plugin-e2e-detect.sh) keeps the work small — it builds only
+#     (1) the plugins whose internal/plugin/catalog/<id>/ files changed; (2)
+#     when the cocoon_rc_add definition (internal/generate/dockerfile/rcadd.sh
+#     or scripts.go) changed, the catalog plugins that call cocoon_rc_add, as
+#     it runs only in their builds; (3) when a generator file that writes the
+#     plugins' install steps changed (a non-test .go directly under
 #     internal/generate/dockerfile/, or a file listed in
-#     e2e/plugin-e2e-generator-files.txt), a few representative plugins
-#     that take the main kinds of install step. If none is left but the
-#     harness every build runs through changed (e2e/docker-roundtrip.sh,
+#     e2e/plugin-e2e-generator-files.txt), a few representative plugins that
+#     take the main kinds of install step. If none is left but the harness
+#     every build runs through changed (e2e/docker-roundtrip.sh,
 #     e2e/check-rc-duplicates.sh, e2e/check-login-path.sh,
 #     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
-#     e2e/check-install-prefix.sh,
-#     e2e/check-root-owned.sh, e2e/check-login-env.sh,
-#     e2e/check-mount-parents.sh, e2e/check-fish-rc-volume.sh, the shared data
+#     e2e/check-install-prefix.sh, e2e/check-root-owned.sh,
+#     e2e/check-login-env.sh, e2e/check-mount-parents.sh, the shared data
 #     files, e2e/plugin-e2e-detect.sh, this workflow, or the cocoon_rc_add
-#     definition), it
-#     smoke-builds one representative plugin ('helm', whose tarball is not
-#     root's, so check-root-owned.sh has something to catch) — a harness regression breaks ALL plugin
-#     builds, too costly to find only after a release. If nothing relevant
-#     changed it selects nothing, so build is skipped and the PR pays only
-#     the detect step. (The rest of the generator is built on every PR by
-#     e2e.yml's zero-plugin image. A generator change outside the files
-#     above that only a plugin build runs is first built by the weekly run,
-#     which builds main, after a release.)
+#     definition), it smoke-builds one representative plugin ('helm', whose
+#     tarball is not root's, so check-root-owned.sh has something to catch) —
+#     a harness regression breaks ALL plugin builds, too costly to find only
+#     after a release. If nothing relevant changed it selects nothing, so
+#     build is skipped and the PR pays only the detect step. (The rest of the
+#     generator is built on every PR by e2e.yml's zero-plugin image. A
+#     generator change outside the files above that only a plugin build runs
+#     is first built by the weekly run, which builds main, after a release.)
 #   - schedule:     every plugin on main, the default branch — the weekly
 #     upstream-drift canary.
 #   - workflow_dispatch: one plugin (inputs.plugin, a catalog id; detect
@@ -66,11 +61,11 @@ name: Plugin E2E
 # Each selected plugin builds twice: PIN_MODE=pinned (reproducible
 # baseline) and PIN_MODE=latest (floats to upstream LATEST to catch
 # packaging drift — a moved URL, a removed checksum manifest — before
-# users do). On amd64 the latest build also runs with zsh and fish as the
+# users do). On amd64 the latest build also runs with zsh as the
 # login shell, since installers write a different rc file per shell; one
 # mode is enough as the installer script is fetched fresh either way. One
 # latest build per arch (zsh on amd64, bash on arm64) leaves out the default
-# apt categories, so a package the plugin needs but does not list in its
+# package categories, so a package the plugin needs but does not list in its
 # [apt].packages fails it. The latest bash build on amd64 sets
 # [workspace].plugin_scripts = "inline", so the Dockerfile that holds the
 # install scripts in COPY heredocs is built too; the other builds take them
@@ -78,6 +73,11 @@ name: Plugin E2E
 # (install.sh hard-codes amd64 or fails fast on arm64), and build only the
 # pinned version for plugins in e2e/arm64-pin-only.txt (latest does not
 # install on arm64).
+#
+# amazonlinux 2023 is a job of its own per plugin, amd64 only: the pinned
+# version with bash, and the latest with zsh and without the default package
+# categories, for a package missing from [dnf].packages. Nothing builds a plugin
+# there on arm64, which e2e.yml's zero-plugin image covers alone.
 
 on:
   # No paths filter: the required Plugin E2E result check must report on
@@ -108,7 +108,7 @@ permissions:
 
 jobs:
   # Resolve which plugins to build for this trigger and emit the
-  # {plugin, arch} matrix as JSON. job-level `if:` cannot read `matrix`, so
+  # {plugin, arch, image} matrix as JSON. job-level `if:` cannot read `matrix`, so
   # gating happens here and `build` consumes the include via fromJSON.
   detect:
     runs-on: ubuntu-latest
@@ -140,9 +140,9 @@ jobs:
   build:
     needs: detect
     if: needs.detect.outputs.any == 'true'
-    name: ${{ matrix.plugin }} / ${{ matrix.arch }}
+    name: ${{ matrix.plugin }} / ${{ matrix.arch }} / ${{ matrix.image }}
     runs-on: ${{ matrix.runs-on }}
-    # amd64 builds 4 images in one job (pinned bash, latest bash/zsh/fish);
+    # debian on amd64 builds 3 images in one job (pinned bash, latest bash/zsh);
     # flutter on a cold cache is expected to take about 27 minutes.
     timeout-minutes: 45
     strategy:
@@ -167,29 +167,31 @@ jobs:
           tool: just,trivy
       - name: Build cocoon binary
         run: just build
-      - name: Build ${{ matrix.plugin }} on debian 12 (pinned + latest, rc check)
+      - name: Build ${{ matrix.plugin }} on ${{ matrix.image }} (pinned + latest, rc check)
         env:
           COCOON: ${{ github.workspace }}/bin/cocoon
           PRESET: single
           PLUGIN: ${{ matrix.plugin }}
-          IMAGE: debian
-          IMAGE_VERSION: "12"
+          IMAGE: ${{ matrix.image }}
+          IMAGE_VERSION: ${{ matrix.image-version }}
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          # The latest build reuses the pinned build's base+apt layers from
+          # The latest build reuses the pinned build's base+package layers from
           # the local buildkit cache, so it only re-runs the plugin's own
-          # install RUN. zsh / fish change the apt layer, so they rebuild it.
-          # plugin-apt-only (PLUGIN_APT_ONLY in docker-roundtrip.sh) catches a
-          # package the plugin needs but does not list. It goes with zsh on
-          # amd64: fish pulls in python3, procps and more, which would hide one.
+          # install RUN. zsh changes the package layer, so it rebuilds it.
+          # plugin-packages-only (PLUGIN_PACKAGES_ONLY in docker-roundtrip.sh)
+          # catches a package the plugin needs but does not list. It goes with
+          # zsh on amd64.
           # inline (PLUGIN_SCRIPTS in docker-roundtrip.sh) builds the Dockerfile
           # that holds the scripts in COPY heredocs. The image is the same, and
           # the other runs build the scripts from .devcontainer/plugins/.
-          if [ "$ARCH" = amd64 ]; then
-            runs=("pinned bash" "latest bash inline" "latest zsh plugin-apt-only" "latest fish")
+          if [ "$IMAGE" = amazonlinux ]; then
+            runs=("pinned bash" "latest zsh plugin-packages-only")
+          elif [ "$ARCH" = amd64 ]; then
+            runs=("pinned bash" "latest bash inline" "latest zsh plugin-packages-only")
           else
-            runs=("pinned bash" "latest bash plugin-apt-only")
+            runs=("pinned bash" "latest bash plugin-packages-only")
             # Plugins whose latest does not install on arm64 build only their
             # pin there (e2e/arm64-pin-only.txt, guarded by
             # internal/plugin/e2e_exclude_test.go).
@@ -200,14 +202,14 @@ jobs:
               fi
             done <"$GITHUB_WORKSPACE/e2e/arm64-pin-only.txt"
           fi
-          # run_opts sets apt and scripts from the words after a run's shell.
+          # run_opts sets only and scripts from the words after a run's shell.
           run_opts() {
             local opt words
-            apt="" scripts=""
+            only="" scripts=""
             read -r -a words <<<"$1"
             for opt in "${words[@]}"; do
               case "$opt" in
-                plugin-apt-only) apt=1 ;;
+                plugin-packages-only) only=1 ;;
                 inline) scripts=inline ;;
                 *)
                   echo "unknown run option: $opt" >&2
@@ -226,7 +228,7 @@ jobs:
             read -r mode shell opts <<<"$run"
             run_opts "$opts"
             echo "::group::${PLUGIN} (${mode}, ${shell}${opts:+, $opts})"
-            PIN_MODE="$mode" LOGIN_SHELL="$shell" PLUGIN_APT_ONLY="$apt" PLUGIN_SCRIPTS="$scripts" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
+            PIN_MODE="$mode" LOGIN_SHELL="$shell" PLUGIN_PACKAGES_ONLY="$only" PLUGIN_SCRIPTS="$scripts" bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
             echo "::endgroup::"
           done
 
@@ -235,7 +237,7 @@ jobs:
       # scan reads the generated Dockerfile, and the secret scan the plugin's
       # install scripts beside it too. The loop above
       # leaves its last (latest, files) generation on disk; the runs differ only
-      # in version strings, the login shell, [apt].packages and where the
+      # in version strings, the login shell, the default packages and where the
       # scripts live, so one scan is enough.
       # amd64 only: generation is host-independent, so the arm64 leg would
       # produce a byte-identical .devcontainer/.
