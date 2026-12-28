@@ -164,6 +164,10 @@ func TestLatestAfterCutDownload(t *testing.T) {
 			"https://ziglang.org/builds/zig-1.tar.xz",
 		},
 	}
+	stubs := map[string]string{
+		"curl": cutFakeCurl,
+		"dpkg": "#!/bin/sh\n[ \"$*\" = --print-architecture ] || exit 64\necho amd64\n",
+	}
 	for _, tc := range cases {
 		run := func(t *testing.T, body *string) scriptRun {
 			t.Helper()
@@ -175,7 +179,7 @@ func TestLatestAfterCutDownload(t *testing.T) {
 				env["FAKE_BODY"] = filepath.Join(t.TempDir(), "body")
 				require.NoError(t, os.WriteFile(env["FAKE_BODY"], []byte(*body), 0o600))
 			}
-			r := runCatalogScript(t, tc.id, tc.method, "amd64", map[string]string{"curl": cutFakeCurl}, env)
+			r := runCatalogScript(t, tc.id, tc.method, "amd64", stubs, env)
 			require.NotZero(t, r.exit)
 			return r
 		}
