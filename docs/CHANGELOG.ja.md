@@ -11,15 +11,14 @@ cocoon の主要な変更を記録します。フォーマットは
 - ベースイメージに Amazon Linux 2023 を追加した。`image = "amazonlinux"`、`image_version = "2023"`
   （か、日付つきのタグ）と書く。パッケージを dnf で入れるので、追加のパッケージ・プロキシ・
   サードパーティのリポジトリは、`[apt]` でなく新しい `[dnf]` と `[[dnf.repos]]` に書く。
-  `cocoon init` は、このイメージでは `[dnf]` を書く。組み込みのプラグインは、amd64 では全部、arm64 では
-  ほかのイメージで入るものが入る。Debian・Ubuntu との違いは
+  `cocoon init` は、このイメージでは `[dnf]` を書く。組み込みのプラグインは、amd64 では全部入る。
+  arm64 では、ほかのイメージで入るものが入る見込みだが、ビルドでは確かめていない。Debian・Ubuntu との違いは
   [Amazon Linux 2023](configuration.ja.md#amazon-linux-2023) にある。
 - `plugin.toml` に、Amazon Linux のための入れ方 `dnf`（`install.dnf.sh`）と `[dnf].packages` を追加した。
-  `[apt].packages` があるか、入れ方が `apt` だけの自作のプラグインを Amazon Linux で使うには、これらが
-  要る。ほかのイメージでは何も変わらない。`cocoon plugin scaffold` に `--template dnf` を書け、
-  `cocoon plugin show` は dnf のパッケージも出す。書き方は
-  [dnf を使う image](plugins.ja.md#dnf-を使う-image) にある。`[dnf]` のある `plugin.toml` は、古い
-  cocoon では拒否される。
+  `[apt].packages` があるか、入れ方が `apt` だけの自作のプラグインは、足さないと Amazon Linux で使えない
+  （ほかのイメージでは要らない）。足した `plugin.toml` は、古い cocoon では拒否される。
+  `cocoon plugin scaffold --template dnf` でひな型を作れ、`cocoon plugin show` は dnf のパッケージも出す。
+  書き方は [dnf を使う image](plugins.ja.md#dnf-を使う-image) にある。
 - `cocoon lock --upgrade` に、プラグインの id を書けるようにする機能を追加した。
   `cocoon lock --upgrade go uv` はこの 2 つだけを上げ、ほかは `--upgrade` を付けない `cocoon lock` と同じに扱う。
   版を固定したプラグインと、`cocoon.lock` に記録しないプラグインは、警告してそのままにする。
@@ -37,7 +36,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - 組み込みのプラグイン（apt で入れる物を除く）と `cocoon plugin scaffold` のひな型を、CPU の種類を
   `dpkg --print-architecture` でなく `uname -m` で調べるように変更した。CPU ごとに選ぶファイルは
   今までと同じ。`dpkg` を使う自作のプラグインは、Debian と Ubuntu ではそのまま動く。上げた後は
-  `cocoon gen` を実行する。次のビルドで 1 回だけ、全部のプラグインが入れ直される。
+  `cocoon gen` を実行する。`cocoon.lock` はそのまま使え、`cocoon lock` は要らない。次のビルドで 1 回だけ、
+  全部のプラグインが入れ直される。
 
 ### 修正
 
@@ -45,9 +45,9 @@ cocoon の主要な変更を記録します。フォーマットは
   起動しなかったのを修正した。`extra_packages` に `emulator` を書いたときも、emulator が一緒に入る
   システムイメージだけを書いたときも起きていた。ビルドがそれらも入れ、`emulator -version` が失敗すると
   止まる。新しい emulator が別のライブラリを要るようになっても、ビルドで気付ける。
-- `git` の無いコンテナ（`cocoon.toml` に `[apt]` を書いていないときなど）で、`proto install`・
-  `gitleaks git`・`sam init` が失敗したのを修正した。どれも中で `git` を使うので、`proto`・
-  `gitleaks`・`aws-sam-cli` のプラグインが `git` も入れるようにした。
+- `git` の無いコンテナ（`cocoon.toml` に `[apt]` を書いていないときなど）で、`proto install`（bun など、
+  ほとんどのツール）・`gitleaks git`・`sam init` が失敗したのを修正した。どれも中で `git` を使うので、
+  `proto`・`gitleaks`・`aws-sam-cli` のプラグインが `git` も入れるようにした。
 - `docker buildx` が無いときに、`manage.sh` が `apt-get` での入れ方を勧めたのを修正した。macOS・Fedora・
   Amazon Linux には `apt-get` が無い。apt と dnf のパッケージの名前と、どの OS でも使える、ホームの
   下のバイナリの置き場所を示すようにした。
@@ -55,16 +55,15 @@ cocoon の主要な変更を記録します。フォーマットは
 ### 削除
 
 - **BREAKING**: コンテナのログインシェルから `fish` を削除した。`[container.shell] default` と
-  `cocoon init --shell` に書けるのは `bash` と `zsh` になり、`default = "fish"` のままだと、
-  `cocoon gen` と `cocoon lock` はこの 2 つを示して終了コード 1 で止まる。どちらかを選び、同じ節の
-  `aliases` に fish の文法があれば直して（`(cmd)` は `$(cmd)`）、`cocoon gen` を実行し、コンテナを
-  作り直す。`~/.cocoon/.shellrc.fish` のうち要る物は、選んだシェルの文法で `~/.cocoon/.shellrc` に
-  移す。元のファイルと `~/.local/share/fish`・`~/.config/fish` は、ボリュームにあれば残る。cocoon は
-  もう読まないので、消してよい。`cocoon completion fish` は残る。
+  `cocoon init --shell` に書けるのは `bash` と `zsh` だけになり、`default = "fish"` のままだと、
+  `cocoon gen` と `cocoon lock` が終了コード 1 で止まる。`default` をどちらかに変え、同じ節の `aliases` の
+  fish の文法を直し（`(cmd)` は `$(cmd)`）、`cocoon gen` を実行してコンテナを作り直す。
+  `~/.cocoon/.shellrc.fish` の要る物は、選んだシェルの文法で `~/.cocoon/.shellrc` に移す。元のファイルと
+  `~/.local/share/fish`・`~/.config/fish` はもう読まないので、消してよい。`cocoon completion fish` は残る。
 - **BREAKING**: プラグインの install スクリプトに渡す変数から `RC_SYNTAX` を削除した。値が `posix` しか
-  無くなったため。自作のプラグインでは、`RC_SYNTAX` を調べる所と fish の行を消す。`set -u` のまま読む
-  スクリプトは、`RC_SYNTAX: unbound variable` でビルドが止まる。書き方によっては、止まらずに fish の行を
-  書いたり、何も書かなかったりする。`RC_FILE` と `LOGIN_SHELL` は残る。
+  無くなったため。自作のプラグインでは、`RC_SYNTAX` を調べる所と fish の行を消す。残すと、`set -u` なら
+  ビルドが `RC_SYNTAX: unbound variable` で止まり、書き方によっては、止まらずに rc ファイルの中身が誤る。
+  `RC_FILE` と `LOGIN_SHELL` は残る。
 
 ## [0.21.5] - 2026-12-28
 

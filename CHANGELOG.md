@@ -11,15 +11,14 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Add Amazon Linux 2023 as a base image: `image = "amazonlinux"`, `image_version = "2023"` (or a dated
   tag of it). It installs packages with dnf, so extra packages, a proxy and third-party repositories
   go in the new `[dnf]` and `[[dnf.repos]]` instead of `[apt]`; `cocoon init` writes `[dnf]` for this
-  image. Every built-in plugin installs there on amd64, and on arm64 those that do on the other images.
-  What differs from Debian and Ubuntu is in
+  image. Every built-in plugin installs there on amd64. On arm64, those that install on the other images are
+  expected to, but no build has checked it. What differs from Debian and Ubuntu is in
   [Amazon Linux 2023](docs/configuration.md#amazon-linux-2023).
 - Add the install method `dnf` (`install.dnf.sh`) and `[dnf].packages` to `plugin.toml`, for Amazon
-  Linux. A plugin of your own that has `[apt].packages` or only the method `apt` needs them to be used
-  there; on the other images nothing changes. `cocoon plugin scaffold` takes `--template dnf`, and
-  `cocoon plugin show` lists the dnf packages. See
-  [Images that use dnf](docs/plugins.md#images-that-use-dnf). An older cocoon rejects a
-  `plugin.toml` that has `[dnf]`.
+  Linux. A plugin of your own that has `[apt].packages` or only the method `apt` cannot be used there
+  without them; the other images do not need them. An older cocoon rejects a `plugin.toml` that has
+  `[dnf]`. `cocoon plugin scaffold --template dnf` makes a template, and `cocoon plugin show` lists the
+  dnf packages. See [Images that use dnf](docs/plugins.md#images-that-use-dnf).
 - Add plugin ids to `cocoon lock --upgrade`: `cocoon lock --upgrade go uv` upgrades only these two and
   handles the others as `cocoon lock` without `--upgrade` does. A plugin that is pinned, or that
   `cocoon.lock` does not record, is left as it is with a warning.
@@ -37,8 +36,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Change the built-in plugins, except those that install with apt, and the `cocoon plugin scaffold`
   templates to find the CPU architecture with `uname -m` instead of `dpkg --print-architecture`.
   They choose the same file for each CPU as before. A plugin of your own that uses `dpkg` keeps
-  working on Debian and Ubuntu. After upgrading, run `cocoon gen`; the next build installs every
-  plugin again once.
+  working on Debian and Ubuntu. After upgrading, run `cocoon gen`; your `cocoon.lock` stays valid, so
+  `cocoon lock` is not needed. The next build installs every plugin again once.
 
 ### Fixed
 
@@ -46,9 +45,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `libpng16.so.16` were missing, with `emulator` in `extra_packages` or with only a system image,
   which brings the emulator with it. The build now installs them, and stops if `emulator -version`
   fails, so a library that a newer emulator needs is noticed there.
-- Fix `proto install`, `gitleaks git` and `sam init` failing in a container without `git`, for
-  example when `cocoon.toml` has no `[apt]`. The `proto`, `gitleaks` and `aws-sam-cli` plugins
-  now install `git`, which these commands run.
+- Fix `proto install` (for most tools, such as bun), `gitleaks git` and `sam init` failing in a
+  container without `git`, for example when `cocoon.toml` has no `[apt]`. The `proto`, `gitleaks` and
+  `aws-sam-cli` plugins now install `git`, which these commands run.
 - Fix `manage.sh` telling you to install a missing `docker buildx` with `apt-get`, which macOS, Fedora
   and Amazon Linux do not have. It now names the package for apt and dnf, and a place in your home
   directory for the binary, which works on any OS.
@@ -56,17 +55,16 @@ release, may contain breaking changes; they are marked **BREAKING**.
 ### Removed
 
 - **BREAKING**: Remove `fish` as the container's login shell. `[container.shell] default` and
-  `cocoon init --shell` now take `bash` or `zsh`; with `default = "fish"`, `cocoon gen` and
-  `cocoon lock` stop with exit code 1 and name the two. Pick one, rewrite fish syntax in the
-  `aliases` there (`(cmd)` is `$(cmd)`), then run `cocoon gen` and rebuild the container. Move what
-  you need from `~/.cocoon/.shellrc.fish` to `~/.cocoon/.shellrc`, in the syntax of the new shell.
-  The old file, `~/.local/share/fish` and `~/.config/fish` stay where a volume holds them; cocoon
-  no longer reads them, so you can delete them. `cocoon completion fish` stays.
+  `cocoon init --shell` now take only `bash` or `zsh`; with `default = "fish"`, `cocoon gen` and
+  `cocoon lock` stop with exit code 1. Set `default` to one of the two, rewrite fish syntax in the
+  `aliases` there (`(cmd)` is `$(cmd)`), then run `cocoon gen` and rebuild the container. Move what you
+  need from `~/.cocoon/.shellrc.fish` to `~/.cocoon/.shellrc`, in the syntax of the new shell. The old
+  file, `~/.local/share/fish` and `~/.config/fish` are no longer read, so you can delete them.
+  `cocoon completion fish` stays.
 - **BREAKING**: Remove `RC_SYNTAX` from the variables a plugin's install scripts get, as it could only
-  be `posix` now. In a plugin of your own, delete the check of `RC_SYNTAX` and the fish lines: under
-  `set -u` a script that reads it stops the build with `RC_SYNTAX: unbound variable`. Depending on
-  how it is written, the script may instead write the fish line, or none, without stopping.
-  `RC_FILE` and `LOGIN_SHELL` stay.
+  be `posix` now. In a plugin of your own, delete the check of `RC_SYNTAX` and the fish lines. Left in,
+  it stops the build with `RC_SYNTAX: unbound variable` under `set -u`, or, depending on how it is
+  written, leaves the rc file wrong without stopping. `RC_FILE` and `LOGIN_SHELL` stay.
 
 ## [0.21.5] - 2026-12-28
 
