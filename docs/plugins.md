@@ -593,7 +593,9 @@ Use these embedded plugins as templates when writing your own:
   ids — `emulator`, `system-images;...`, `ndk;...`. It is empty by
   default because the emulator (~800 MB) and a system image (~2.5 GB)
   have no place in a build-only image; listing `emulator` also pulls in
-  the runtime libraries the emulator needs (`libpulse0`, `libxkbfile1`).
+  the runtime libraries the emulator needs (`libdrm2`, `libexpat1`,
+  `libnss3`, `libpng16-16`, `libpulse0`, `libsm6`, `libxext6`, `libxi6`,
+  `libxkbfile1`), and the build stops if `emulator -version` fails.
   What `cocoon.lock` fixes, and what each build installs the newest of:
 
   | Part | Version |

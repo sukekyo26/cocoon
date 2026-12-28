@@ -6,6 +6,13 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 修正
+
+- `android-sdk` の emulator（`extra_packages = ["emulator"]`）が、`libdrm.so.2` や `libpng16.so.16`
+  などの共有ライブラリが足りずに起動しなかったのを修正した。ビルドがそれらも入れ、
+  `emulator -version` が失敗すると止まる。新しい emulator が別のライブラリを要るようになっても、
+  ビルドで気付ける。
+
 ## [0.21.5] - 2026-12-28
 
 ### 追加

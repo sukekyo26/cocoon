@@ -6,6 +6,13 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix the emulator of `android-sdk` (`extra_packages = ["emulator"]`) not starting because shared
+  libraries such as `libdrm.so.2` or `libpng16.so.16` were missing. The build now installs them,
+  and stops if `emulator -version` fails, so a library that a newer emulator needs is noticed
+  there.
+
 ## [0.21.5] - 2026-12-28
 
 ### Added

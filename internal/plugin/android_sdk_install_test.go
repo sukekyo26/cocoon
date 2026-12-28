@@ -208,6 +208,87 @@ func TestAndroidSDKSdkmanagerFails(t *testing.T) {
 	}
 }
 
+// androidSDKFakeUnzipOK puts an sdkmanager in place that installs each package
+// id as a directory. Its emulator exits with $EMULATOR_EXIT.
+const androidSDKFakeUnzipOK = `#!/bin/sh
+for out; do :; done
+bin="$out/cmdline-tools/bin"
+mkdir -p "$bin"
+cat >"$bin/sdkmanager" <<'EOF'
+#!/bin/sh
+root=${1#--sdk_root=}
+shift
+for id; do
+  case "$id" in -*) continue ;; esac
+  mkdir -p "$root/$(echo "$id" | tr ';' '/')"
+done
+[ -d "$root/emulator" ] || exit 0
+cat >"$root/emulator/emulator" <<'EMU'
+#!/bin/sh
+echo "$*" >>"$EMULATOR_LOG"
+: >"${ANDROID_TMP:?}/crash-db"
+exit "$EMULATOR_EXIT"
+EMU
+chmod +x "$root/emulator/emulator"
+EOF
+chmod +x "$bin/sdkmanager"
+`
+
+// TestAndroidSDKEmulatorStarts pins that a build with the emulator stops when
+// the emulator does not start, and that the check leaves no files behind.
+//
+//nolint:paralleltest // stubtest.Write refuses parallel tests
+func TestAndroidSDKEmulatorStarts(t *testing.T) {
+	const failed = "ERROR: android-sdk: the installed emulator does not start (its output is above)."
+	cases := []struct {
+		name, extra, emulatorExit string
+		wantExit                  int
+		wantRun                   string
+	}{
+		{"starts", "emulator", "0", 0, "-version\n"},
+		{"missing-library", "emulator", "127", 1, "-version\n"},
+		{"no-emulator", "", "127", 0, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bin, dir, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+			emulatorLog := filepath.Join(dir, "emulator.log")
+			stubtest.Write(t, bin, map[string]string{
+				"dpkg":    "#!/bin/sh\necho amd64\n",
+				"curl":    "#!/bin/sh\nfor out; do :; done\n: >\"$out\"\n",
+				"unzip":   androidSDKFakeUnzipOK,
+				"apt-get": "#!/bin/sh\nexit 0\n",
+				"chown":   "#!/bin/sh\nexit 0\n",
+			})
+			script := androidSDKScriptIn(t, dir)
+			cmd := exec.CommandContext(t.Context(), "bash", script)
+			cmd.Env = []string{
+				"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + dir, "TMPDIR=" + tmp, "USERNAME=dev",
+				"COCOON_INSTALL_METHOD=archive", "PIN=14742923", "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
+				"ANDROID_SDK_API_LEVEL=35", "ANDROID_SDK_BUILD_TOOLS=35.0.0", "ANDROID_SDK_EXTRA_PACKAGES=" + tc.extra,
+				"EMULATOR_LOG=" + emulatorLog, "EMULATOR_EXIT=" + tc.emulatorExit,
+			}
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			err := cmd.Run()
+			require.Equal(t, tc.wantExit, cmd.ProcessState.ExitCode(), "%v: %s", err, stderr.String())
+			if tc.wantExit == 0 {
+				require.NotContains(t, stderr.String(), "ERROR")
+			} else {
+				require.Contains(t, stderr.String(), failed)
+			}
+			ran, err := os.ReadFile(emulatorLog)
+			if tc.wantRun != "" {
+				require.NoError(t, err)
+			}
+			require.Equal(t, tc.wantRun, string(ran))
+			left, err := os.ReadDir(tmp)
+			require.NoError(t, err)
+			require.Empty(t, left)
+		})
+	}
+}
+
 // sdkListFetcher serves the SDK repository XML to cocoon lock; "" fails.
 type sdkListFetcher struct {
 	resolve.Fetcher

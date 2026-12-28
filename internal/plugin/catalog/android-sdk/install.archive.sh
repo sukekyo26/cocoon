@@ -204,9 +204,15 @@ if [ -e "$CLI_HOME/cli/analytics" ]; then
   exit 1
 fi
 
-# The emulator is a native binary whose runtime deps the SDK does not carry:
-# PulseAudio for audio and libxkbfile for the Qt UI. Installed here, not in
-# [apt].packages, so the default build-only image stays free of them.
+# The emulator is a native binary whose runtime deps the SDK does not carry.
+# Installed here, not in [apt].packages, so the default build-only image stays
+# free of them. The list names libraries the JDK also brings on some images
+# (libexpat1, libnss3, libpng16-16), because it does not on others. Debian 13 and
+# Ubuntu 24.04 renamed libpng16-16; apt resolves the old name there.
+#
+# Every build gets the newest emulator, which may need more, so load it once.
+# -version needs no display or KVM; ANDROID_TMP keeps its crash database out of
+# the image.
 #
 # No apt-get clean / rm -rf /var/lib/apt/lists here: the generator runs every
 # plugin install RUN with /var/cache/apt and /var/lib/apt cache-mounted (see
@@ -215,7 +221,14 @@ fi
 for pkg in "${EXTRA_PACKAGES[@]}"; do
   if [ "$pkg" = "emulator" ]; then
     apt-get update
-    apt-get install -y --no-install-recommends libpulse0 libxkbfile1
+    apt-get install -y --no-install-recommends \
+      libdrm2 libexpat1 libnss3 libpng16-16 libpulse0 libsm6 libxext6 libxi6 libxkbfile1
+    if ! ANDROID_TMP="$CLI_HOME" "${ANDROID_SDK_ROOT}/emulator/emulator" -version; then
+      echo "ERROR: android-sdk: the installed emulator does not start (its output is above)." >&2
+      echo "       If a shared library is missing, add the package that has it to [apt].packages," >&2
+      echo "       then run cocoon gen and build again." >&2
+      exit 1
+    fi
     break
   fi
 done
