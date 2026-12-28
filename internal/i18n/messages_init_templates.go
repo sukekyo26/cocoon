@@ -103,9 +103,10 @@ var messagesEN_initTemplates = map[string]string{
 		"# https = \"http://proxy.corp:8080\"",
 	"init_toml_template_apt_sources": "# [[apt.sources]] — third-party apt repositories with signed-by GPG keys.\n" +
 		"#   The key is fetched from key_url and dearmored under /etc/apt/keyrings.\n" +
+		"#   Match suite to the release of your [container].image.\n" +
 		"# [[apt.sources]]\n" +
 		"# name       = \"pgdg\"\n" +
-		"# suite      = \"noble-pgdg\"\n" +
+		"# suite      = \"bookworm-pgdg\"\n" +
 		"# components = [\"main\"]\n" +
 		"# url        = \"https://apt.postgresql.org/pub/repos/apt/\"\n" +
 		"# key_url    = \"https://www.postgresql.org/media/keys/ACCC4CF8.asc\"",
@@ -282,9 +283,10 @@ var messagesJA_initTemplates = map[string]string{
 		"# https = \"http://proxy.corp:8080\"",
 	"init_toml_template_apt_sources": "# [[apt.sources]] — 第三者 apt リポジトリ (signed-by GPG キー方式)。\n" +
 		"#   key_url からキーを取得し /etc/apt/keyrings/ に dearmor して配置。\n" +
+		"#   suite は [container].image の版と合わせる。\n" +
 		"# [[apt.sources]]\n" +
 		"# name       = \"pgdg\"\n" +
-		"# suite      = \"noble-pgdg\"\n" +
+		"# suite      = \"bookworm-pgdg\"\n" +
 		"# components = [\"main\"]\n" +
 		"# url        = \"https://apt.postgresql.org/pub/repos/apt/\"\n" +
 		"# key_url    = \"https://www.postgresql.org/media/keys/ACCC4CF8.asc\"",

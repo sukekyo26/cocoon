@@ -184,9 +184,10 @@ packages = [
 
 # [[apt.sources]] — third-party apt repositories with signed-by GPG keys.
 #   The key is fetched from key_url and dearmored under /etc/apt/keyrings.
+#   Match suite to the release of your [container].image.
 # [[apt.sources]]
 # name       = "pgdg"
-# suite      = "noble-pgdg"
+# suite      = "bookworm-pgdg"
 # components = ["main"]
 # url        = "https://apt.postgresql.org/pub/repos/apt/"
 # key_url    = "https://www.postgresql.org/media/keys/ACCC4CF8.asc"
