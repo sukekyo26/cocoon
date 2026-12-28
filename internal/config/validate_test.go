@@ -112,26 +112,15 @@ func TestValidate_DuplicatePlugins(t *testing.T) {
 	require.Contains(t, v.Error(), "duplicate")
 }
 
-// TestValidate_ImageWhitelist exercises validateImage across all
-// supported images and every entry in their per-image SupportedImageVersions
-// list. The point is two-fold: catch a future SupportedImageVersions edit
-// that desynchronises from validateImage's lookup, and catch a future
-// SupportedImages edit that adds an entry without the corresponding
-// SupportedImageVersions row. The closed set is small enough that exhausting
-// it here costs <1ms but keeps the validator and the whitelist in lockstep.
+// TestValidate_ImageWhitelist exercises validateImage across every image and
+// tag in SupportedImages: a tag `cocoon init` suggests must validate.
 func TestValidate_ImageWhitelist(t *testing.T) {
 	t.Parallel()
-	for _, image := range config.SupportedImages {
-		image := image
-		// Assert the SupportedImageVersions row exists and is non-empty
-		// *before* iterating it. A bare `for _, v := range nil` would
-		// silently iterate zero times and let the test pass even when
-		// SupportedImages and SupportedImageVersions go out of sync —
-		// exactly the desync this test exists to catch.
-		versions, hit := config.SupportedImageVersions[image]
-		require.Truef(t, hit, "SupportedImageVersions has no row for image %q", image)
-		require.NotEmptyf(t, versions, "SupportedImageVersions[%q] is empty", image)
-		for _, version := range versions {
+	for _, supported := range config.SupportedImages {
+		image := supported.Name
+		// Ranging over an empty list would pass without testing anything.
+		require.NotEmptyf(t, supported.Tags, "image %q has no Tags", image)
+		for _, version := range supported.Tags {
 			version := version
 			t.Run(image+"/"+version, func(t *testing.T) {
 				t.Parallel()
@@ -226,8 +215,8 @@ func TestValidate_ImageRejected(t *testing.T) {
 }
 
 // TestValidate_ImageAcceptsOffWhitelist pins the relaxed behavior: any
-// tag matching rxImageVersion is accepted even when SupportedImageVersions
-// does not list it. That lets users pin patches / new minors the day
+// tag matching rxImageVersion is accepted even when the image's Tags do
+// not list it. That lets users pin patches / new minors the day
 // upstream publishes them, instead of waiting for a cocoon release to
 // extend the whitelist.
 func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
@@ -260,7 +249,7 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 // TestValidate_ImagePluginConflict exercises the cross-section check
 // that rejects cocoon.toml files combining a language-runtime base
 // image with the matching cocoon plugin. The conflict pairs come from
-// ImageProvidesPlugin (image="golang" ↔ plugin "go", image="rust" ↔
+// Image.ProvidesPlugin (image="golang" ↔ plugin "go", image="rust" ↔
 // plugin "rust", image="node" ↔ plugin "node"); other combinations (image="python" + uv plugin,
 // image="ubuntu" + go plugin) must remain accepted because they
 // coexist cleanly.

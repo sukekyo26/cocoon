@@ -156,9 +156,9 @@ func (w *WorkspaceSpec) DevContainerOrDefault() bool {
 // ContainerSpec models the [container] section. Image is the canonical
 // DockerHub image name pulled verbatim into the FROM line; ImageVersion is
 // the image-specific tag. The closed image set lives in SupportedImages;
-// per-image suggestions in SupportedImageVersions. Using canonical names
-// means a reader can recreate the FROM line from the config file alone — no
-// alias resolution required.
+// each row lists the tags suggested for it. Using canonical names means
+// a reader can recreate the FROM line from the config file alone — no alias
+// resolution required.
 type ContainerSpec struct {
 	ServiceName  string `toml:"service_name"`
 	Username     string `toml:"username"`
@@ -221,107 +221,10 @@ func (c *ContainerSpec) SharedImageName() string {
 	return *c.SharedImage
 }
 
-// SupportedImages is the closed set of base container images the generator
-// can build a Dockerfile for. Validation, the interactive picker and the
-// Dockerfile template all key off this list.
-//
-// The order is the order every list of images is shown in. The first entry
-// is the image `cocoon init` defaults to, so its picker opens on the top row.
-//
-// Each id is the **canonical DockerHub image name** — exactly what appears
-// in the FROM line — so users can read the config file and know which
-// image is pulled without any cocoon-side aliasing:
-//
-//   - Linux distributions: "ubuntu" / "debian" — library/ namespace.
-//   - Language-runtime official images: "node" / "python" / "golang" / "rust"
-//     — library/ namespace. The runtime is pre-installed; cocoon plugins
-//     add tools around it.
-//
-// Every image is apt-based so the cocoon plugin catalog works the same
-// way across all of them. ubuntu pulls its own archive (archive.ubuntu.com);
-// the others are Debian-based variants and pull from
-// deb.debian.org. apt-mirror rewriting keys off this distinction via the
-// ImageOSFamily classification — see aptMirrorOriginHosts in
-// internal/generate/dockerfile/dockerfile.go.
-var SupportedImages = []string{"debian", "ubuntu", "node", "python", "golang", "rust"}
-
 // SupportedShells is the closed set of login shells `cocoon init` can pick
 // and that [container.shell].default validates against. The Dockerfile and
 // shellrc generators branch on these.
 var SupportedShells = []string{"bash", "zsh"}
-
-// SupportedImageVersions maps an image id to the curated tag list cocoon
-// suggests in `cocoon init`'s picker and validates auto-completion against.
-// Unlike SupportedImages, this is **not a closed set** for validation —
-// validateImage accepts any tag that matches rxImageVersion (alnum + dot +
-// underscore + hyphen) so users can pin patch versions or new minors that
-// cocoon has not yet baked into its whitelist (e.g. golang:1.26.4-bookworm
-// the day it ships). Tags in this map appear as quick picks in the
-// interactive flow; an "Other (manual input)" option lets users type any
-// other tag at the prompt. The first entry per key is the default
-// `cocoon init` picks when `--image-version` is omitted.
-var SupportedImageVersions = map[string][]string{
-	"debian": {"12", "13"}, // 12 (bookworm) is the cocoon default base image; 13 (trixie) selectable.
-	"ubuntu": {"26.04", "24.04", "22.04"},
-	// node lists both the current and the LTS major line, hence four entries.
-	"node":   {"26-bookworm-slim", "26-trixie-slim", "24-bookworm-slim", "24-trixie-slim"},
-	"python": {"3.14-slim-bookworm", "3.14-slim-trixie"},
-	"golang": {"1.26-bookworm", "1.26-trixie"},
-	"rust":   {"1.96-bookworm", "1.96-trixie"},
-}
-
-// ImageProvidesPlugin marks images that already pre-install a language
-// and must not be combined with the cocoon plugin of the same name. The
-// mapping is image id (= canonical DockerHub name) → conflicting plugin
-// id (= cocoon catalog id); validation rejects config files that
-// set `image = <key>` AND enable the named plugin so users get a
-// fail-fast error instead of silently wasting docker-build time.
-//
-// Why the listed pairs conflict:
-//
-//   - "golang" → "go": the go plugin runs `tar -C /usr/local -xzf go.tar.gz`
-//     which directly overwrites the /usr/local/go directory the golang
-//     base image ships, making the base layer dead weight.
-//   - "rust" → "rust": the rust plugin installs a second toolchain under
-//     ~/.cargo next to the base image's /usr/local/cargo, and which one runs
-//     depends on the shell (interactive shells put the plugin's first).
-//   - "node" → "node": the node plugin extracts a second node into
-//     /usr/local/node next to the base image's /usr/local/bin/node, with
-//     the same split by shell.
-//
-// Other supported images (ubuntu, debian, python) have no matching plugin
-// in the catalog and therefore no conflict to declare here.
-var ImageProvidesPlugin = map[string]string{
-	"golang": "go",
-	"rust":   "rust",
-	"node":   "node",
-}
-
-// ImageOSFamily classifies each SupportedImages entry by underlying distro
-// family so apt-related generators (currently aptMirrorOriginHosts) can
-// pick the right upstream archive hosts without hard-coding image ids.
-// Replaces the previous literal `if image == "ubuntu"` check in
-// aptMirrorOriginHosts so adding a future Ubuntu-derived image (e.g.
-// eclipse-temurin) is a one-line map edit rather than a code change.
-//
-// Values are the literal "ubuntu" and "debian" — the same names used as
-// image ids for the two plain-distro images. Sub-suite distinctions
-// (bookworm vs trixie) deliberately are not encoded here because the
-// archive host (`deb.debian.org/debian`) is the same across Debian suites.
-//
-// Every entry in SupportedImages MUST have a matching row here.
-// TestImageOSFamilyLockstep enforces the invariant in both directions;
-// at runtime, an image id with no row makes aptMirrorOriginHosts return
-// nil and buildAptMirrorRewrite skips emission entirely (rather than
-// silently falling through to the Debian host list).
-var ImageOSFamily = map[string]string{
-	"ubuntu": "ubuntu",
-	"debian": "debian",
-	"node":   "debian",
-	"python": "debian",
-	"golang": "debian",
-	"rust":   "debian",
-}
 
 // SkelEntry seeds a file from the build context into /etc/skel so useradd -m
 // copies it into the new user's home (e.g. .editorconfig / .gitignore_global

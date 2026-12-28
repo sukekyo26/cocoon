@@ -541,9 +541,8 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 	wsPath := filepath.Join(root, "tests", "fixtures", "snapshot.cocoon.toml")
 	pluginsDir := filepath.Join(root, "internal", "plugin", "catalog")
 
-	for _, image := range config.SupportedImages {
-		image := image
-		version := config.SupportedImageVersions[image][0]
+	for _, supported := range config.SupportedImages {
+		image, version := supported.Name, supported.Tags[0]
 		t.Run(image, func(t *testing.T) {
 			ws, err := config.LoadWorkspace(wsPath)
 			if err != nil {
@@ -553,7 +552,7 @@ func TestGenerate_FromLineForEachImage(t *testing.T) {
 			ws.Container.ImageVersion = version
 			// Drop image-conflict plugins (and their orphan version pins)
 			// so the test never feeds an invalid workspace into Generate.
-			if conflict, hit := config.ImageProvidesPlugin[image]; hit {
+			if conflict := supported.ProvidesPlugin; conflict != "" {
 				filtered := ws.Plugins.Enable[:0]
 				for _, id := range ws.Plugins.Enable {
 					if id == conflict {

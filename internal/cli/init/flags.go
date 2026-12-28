@@ -92,11 +92,9 @@ type initAnswers struct {
 // assertNoImagePluginConflict names the matching --plugins / --image rewrite
 // in the error so the fix is one edit.
 func assertNoImagePluginConflict(ans initAnswers) error {
-	conflict, hit := config.ImageProvidesPlugin[ans.Image]
-	if !hit {
-		return nil
-	}
-	if !slices.Contains(ans.Plugins, conflict) {
+	image, _ := config.FindImage(ans.Image)
+	conflict := image.ProvidesPlugin
+	if conflict == "" || !slices.Contains(ans.Plugins, conflict) {
 		return nil
 	}
 	return clihelpers.UsageErr(
@@ -156,9 +154,9 @@ func applyIdentityFlags(flags *initFlags, ans *initAnswers) error {
 // (which requires --image), --shell, --mount-root.
 func applyImageFlags(flags *initFlags, ans *initAnswers) error {
 	if flags.Image != "" {
-		if _, ok := config.SupportedImageVersions[flags.Image]; !ok {
+		if _, ok := config.FindImage(flags.Image); !ok {
 			return clihelpers.UsageErr("err_initflags_image_unsupported",
-				flags.Image, strings.Join(config.SupportedImages, ", "))
+				flags.Image, strings.Join(config.SupportedImageNames(), ", "))
 		}
 		ans.Image, ans.ImageSet = flags.Image, true
 	}
@@ -391,15 +389,15 @@ func applyListDefaults(ans *initAnswers) {
 	}
 }
 
-// defaultImageVersion returns SupportedImageVersions[image][0] — the first
-// entry, which is the default / recommended tag cocoon picks when
-// --image-version is omitted. Lists are usually newest-first, but the first
+// defaultImageVersion returns the first of the image's Tags, which is the
+// default / recommended tag cocoon picks when --image-version is omitted, or ""
+// for an unsupported image. Lists are usually newest-first, but the first
 // entry is whichever tag is the default (e.g. debian leads with 12, not the
 // newer 13).
 func defaultImageVersion(image string) string {
-	versions := config.SupportedImageVersions[image]
-	if len(versions) == 0 {
+	supported, ok := config.FindImage(image)
+	if !ok {
 		return ""
 	}
-	return versions[0]
+	return supported.Tags[0]
 }

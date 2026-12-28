@@ -66,8 +66,8 @@ type imagePathFix struct {
 
 // imagePathFixes lists every base image whose official Docker variant
 // writes user installs to a root-owned directory (or to a directory that
-// is not on PATH). Keys match config.SupportedImages exactly so the prompt
-// gate can rely on map lookup. Images absent from this map (ubuntu,
+// is not on PATH). Keys match the names in config.SupportedImages exactly so
+// the prompt gate can rely on map lookup. Images absent from this map (ubuntu,
 // debian) do not surface the prompt or the auto-comment.
 //
 // For rust, CARGO_INSTALL_ROOT is preferred over overriding CARGO_HOME:

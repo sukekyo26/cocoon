@@ -61,11 +61,11 @@ func promptIdentityAndImage(ans *initAnswers, cat *i18n.Catalog) error {
 		ans.ImageSet = true
 	}
 	if !ans.ImageVersionSet {
-		versions := config.SupportedImageVersions[ans.Image]
+		image, _ := config.FindImage(ans.Image)
 		if ans.ImageVersion == "" {
 			ans.ImageVersion = defaultImageVersion(ans.Image)
 		}
-		field := newSelectOrInputField("image_version", &ans.ImageVersion, versions,
+		field := newSelectOrInputField("image_version", &ans.ImageVersion, image.Tags,
 			cat.Msg("init_option_other_manual_input")).
 			Title(cat.Msg("init_prompt_image_version_static")).
 			Description(cat.Msg("init_desc_image_version_static")).
@@ -170,8 +170,8 @@ func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[stri
 		// Hide plugins whose toolchain duplicates the chosen base image so the
 		// user cannot accidentally pick a combination assertNoImagePluginConflict
 		// would later reject.
-		excludeID := config.ImageProvidesPlugin[ans.Image]
-		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, excludeID, &ans.Plugins)); err != nil {
+		image, _ := config.FindImage(ans.Image)
+		if err := runSingleFieldForm(pluginsMultiSelect(cat, plugins, image.ProvidesPlugin, &ans.Plugins)); err != nil {
 			return err
 		}
 		ans.PluginsSet = true

@@ -13,8 +13,8 @@ name: E2E
 # This workflow runs the lightweight half of the e2e coverage:
 #   - preset = minimal (0 plugins)
 #   - matrix axis = base image — every entry in
-#     internal/config/schema.go's SupportedImages, each at the first
-#     (default-recommended) tag from SupportedImageVersions.
+#     internal/config/images.go's SupportedImages, each at the first
+#     (default-recommended) of its Tags.
 #   - amd64 for all images + arm64 for ubuntu only (single arm64 job to
 #     surface arm64-specific generator drift without exploding queue
 #     time on the PR critical path).
@@ -36,7 +36,7 @@ name: E2E
 # job, with the two intentional Dockerfile misconfigs justified in
 # .trivyignore.yaml. Image CVEs are reported, never gated — they are upstream
 # base-image issues, so they land in the job summary as a delta signal for
-# SupportedImageVersions bumps instead of a red check. The plugin-side
+# bumps of an image's Tags instead of a red check. The plugin-side
 # counterpart lives in plugin-e2e.yml: that workflow does not run `trivy image`
 # (its single preset removes each image right after its rc check), but
 # plugin install scripts are in the .devcontainer/ it generates, so the
@@ -170,7 +170,7 @@ jobs:
         run: just trivy-static
 
       # Report-only: base image CVEs are upstream and unfixable in this repo.
-      # The value is the delta a SupportedImageVersions bump shows in the job
+      # The value is the delta a bump of an image's Tags shows in the job
       # summary. continue-on-error also absorbs operational failures (DB pull
       # rate limit, registry outage) instead of turning an informational scan
       # into a red check.

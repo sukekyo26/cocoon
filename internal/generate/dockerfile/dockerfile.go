@@ -13,11 +13,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sukekyo26/cocoon/internal/aptbase"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/shellrc"
-	"github.com/sukekyo26/cocoon/internal/generate/shellx"
 	"github.com/sukekyo26/cocoon/internal/generate/tmplx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 	"github.com/sukekyo26/cocoon/internal/warn"
@@ -48,22 +46,23 @@ type Options struct {
 	Warnings *warn.Sink
 }
 
+// osSetup holds the parts of the Dockerfile that depend on the base image's
+// package manager.
+type osSetup struct {
+	// packages are the root steps that come before the user is created: the
+	// package manager's configuration, the CA certificates and every package.
+	packages string
+	// sudoGroup is the group whose members may use sudo.
+	sudoGroup string
+	// certEnv points tools at the CA bundle; "" without [certificates].
+	certEnv string
+}
+
 type templateData struct {
 	Image                  string
 	ImageVersion           string
-	AptMirrorRewritePre    string
-	AptProxyConfPre        string
-	CertInstallRoot        string
-	AptCABootstrap         string
-	AptMirrorRewrite       string
-	AptThirdParty          string
-	AptBasePackages        string
-	AptShellPackages       string
-	AptPluginPackages      string
-	AptPluginPick          string
-	AptExtraPackages       string
-	AptExtraPick           string
-	LocaleSedScript        string
+	PackageSetup           string
+	SudoGroup              string
 	LocaleLang             string
 	LocaleLanguage         string
 	RepoDir                string
@@ -128,73 +127,7 @@ FROM ${IMAGE}:${IMAGE_VERSION}
 
 ARG USERNAME
 
-{{ with .AptMirrorRewritePre -}}
-{{ . }}
-
-{{ end -}}
-{{ with .AptProxyConfPre -}}
-{{ . }}
-
-{{ end -}}
-{{ with .CertInstallRoot -}}
-{{ . }}
-
-{{ end -}}
-{{ with .AptCABootstrap -}}
-{{ . }}
-
-{{ end -}}
-{{ with .AptMirrorRewrite -}}
-{{ . }}
-
-{{ end -}}
-{{ with .AptThirdParty -}}
-{{ . }}
-
-{{ end -}}
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    rm -f /etc/apt/apt.conf.d/docker-clean && \
-    apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-{{ .AptBasePackages }}
-{{- with .AptShellPackages }}
-{{ . }}
-{{- end }}
-    && sed -i -E {{ .LocaleSedScript }} /etc/locale.gen \
-    && locale-gen \
-    && rm -rf /tmp/* /var/tmp/*
-
-{{ with .AptExtraPackages -}}
-# Project-defined [apt].packages from cocoon.toml. A separate layer, before the
-# plugin layer and independent of plugin selection, so editing this list or
-# toggling plugins reuses the most build cache.
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && \
-{{- with $.AptExtraPick }}
-{{ . }}
-{{- end }}
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-{{ . }}
-    && rm -rf /tmp/* /var/tmp/*
-
-{{ end -}}
-{{ with .AptPluginPackages -}}
-# Plugin apt dependencies. The last apt layer because plugin selection is the
-# most volatile input. Packages already installed by the base or [apt] layer
-# above are omitted here.
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && \
-{{- with $.AptPluginPick }}
-{{ . }}
-{{- end }}
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-{{ . }}
-    && rm -rf /tmp/* /var/tmp/*
-
-{{ end -}}
+{{ .PackageSetup }}
 
 # The base image's account and group named ${USERNAME} (ubuntu:24.04 ships
 # 'ubuntu', node 'node') go before pre_user_setup, home included, so the home
@@ -240,7 +173,7 @@ RUN {{ .FragmentChecks.PreRoot }}{{ template "clearAccounts" "late" }} && \
 {{ template "giveToUser" }}
       true; \
     fi && \
-    usermod -aG sudo ${USERNAME} && \
+    usermod -aG {{ .SudoGroup }} ${USERNAME} && \
     echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} && \
     chmod 0440 /etc/sudoers.d/${USERNAME}
 
@@ -414,22 +347,13 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 	if err != nil {
 		return "", nil, err
 	}
-	var certInstallRoot, certInstallEnv string
-	if ctx.CertificatesEnabled() {
-		certInstallRoot, certInstallEnv = generateCertificateInstall()
+	setup, err := aptSetup(ctx, opts.Plugins, enabled, opts.Warnings)
+	if err != nil {
+		return "", nil, err
 	}
-	aptCABootstrap := buildAptCABootstrap(ctx)
-
-	mirrorRewritePre, mirrorRewrite, proxyConfPre := splitAptSetupForBootstrap(ctx)
-
-	apt := aptSections(ctx, opts.Plugins, enabled, opts.Warnings)
 
 	preUser, postPlugins := buildDockerfileHooks(ctx, opts.Warnings)
 	_, lang, language := ctx.ResolveLocale()
-	localeSed, err := ctx.LocaleSedScript()
-	if err != nil {
-		return "", nil, fmt.Errorf("dockerfile: %w", err)
-	}
 
 	loginShell := ctx.LoginShell()
 	rcPath := ctx.RCFilePath()
@@ -444,19 +368,8 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 	data := templateData{
 		Image:                  ctx.WS.Container.Image,
 		ImageVersion:           ctx.WS.Container.ImageVersion,
-		AptMirrorRewritePre:    mirrorRewritePre,
-		AptProxyConfPre:        proxyConfPre,
-		CertInstallRoot:        certInstallRoot,
-		AptCABootstrap:         aptCABootstrap,
-		AptMirrorRewrite:       mirrorRewrite,
-		AptThirdParty:          buildAptThirdParty(ctx),
-		AptBasePackages:        apt.base,
-		AptShellPackages:       apt.shell,
-		AptPluginPackages:      apt.plugin,
-		AptPluginPick:          apt.pluginPick,
-		AptExtraPackages:       apt.extra,
-		AptExtraPick:           apt.extraPick,
-		LocaleSedScript:        localeSed,
+		PackageSetup:           setup.packages,
+		SudoGroup:              setup.sudoGroup,
 		LocaleLang:             lang,
 		LocaleLanguage:         language,
 		RepoDir:                pickRepoDir(opts.RepoDir, cmp.Or(opts.WorkspaceRoot, ctx.ProjectDir)),
@@ -468,7 +381,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 		ShellHistoryInit:       buildShellHistoryInit(loginShell, rcPath),
 		DockerfilePreUserSetup: preUser,
 		SkelCopies:             buildSkelCopies(ctx),
-		CustomCertificates:     certInstallEnv,
+		CustomCertificates:     setup.certEnv,
 		PluginInstalls:         plugins.installs,
 		PluginScriptCopies:     plugins.scriptCopies,
 		ContainerEnv:           buildContainerEnv(ctx.WS.Container.Env),
@@ -616,18 +529,6 @@ RUN echo "${USERNAME} ALL=(ALL) ALL" > /etc/sudoers.d/${USERNAME} && \
 ENV COCOON_SUDO=` + config.SudoModePassword
 }
 
-// warnDuplicateAptExtras flags packages listed in config-file [apt]
-// that cocoon already installs as a MinimalBasePackage. A nil warnings
-// sink silently drops the diagnostics, matching the rest of Generate.
-// An "a | b" group is one key, so its candidates are never flagged.
-func warnDuplicateAptExtras(extras []string, basePkgNames map[string]struct{}, warnings *warn.Sink) {
-	for _, pkg := range extras {
-		if _, dup := basePkgNames[pkg]; dup {
-			warnings.Warn(warn.AptRedundant, pkg)
-		}
-	}
-}
-
 // pickRepoDir falls back to filepath.Base(WorkspaceRoot). Tests pass an
 // explicit override so the snapshot does not depend on the checkout name.
 func pickRepoDir(override, root string) string {
@@ -746,225 +647,6 @@ func buildShellHistoryInit(shell, rcFile string) string {
 	return "true"
 }
 
-// aptInstallArgs renders one apt layer's install arguments as RUN continuation
-// lines ("    pkg \\\n"). An entry with "|" alternatives becomes a
-// "$cocoon_alt_N" argument, resolved by the returned pick lines that run
-// between apt-get update and apt-get install. pick is "" when no entry has
-// alternatives, so such layers render exactly as before.
-func aptInstallArgs(packages []string) (pick, args string) {
-	var p, b strings.Builder
-	n := 0
-	for _, entry := range packages {
-		cands := config.SplitAptAlternatives(entry)
-		if len(cands) == 1 {
-			b.WriteString("    " + shellx.ShellQuote(cands[0]) + " \\\n")
-			continue
-		}
-		n++
-		if n == 1 {
-			p.WriteString(aptPickFunc)
-		}
-		quoted := make([]string, len(cands))
-		for i, c := range cands {
-			quoted[i] = shellx.ShellQuote(c)
-		}
-		fmt.Fprintf(&p, "    cocoon_alt_%d=$(cocoon_apt_pick %s) && \\\n", n, strings.Join(quoted, " "))
-		fmt.Fprintf(&b, "    \"$cocoon_alt_%d\" \\\n", n)
-	}
-	return p.String(), b.String()
-}
-
-// aptPickFunc prints the first installable candidate. `apt-get install -s`
-// (not apt-cache show) so a virtual package with a single provider counts as
-// installable. Each pick is a `var=$(...)` assignment, whose exit status is
-// the substitution's, so an unresolvable group stops the && chain.
-//
-//nolint:lll // shell RUN lines cannot be wrapped without changing semantics.
-const aptPickFunc = `    cocoon_apt_pick() { for p in "$@"; do if apt-get install -s -qq "$p" >/dev/null 2>&1; then echo "cocoon: apt alternative -> $p" >&2; echo "$p"; return 0; fi; done; echo "cocoon: none of the apt alternatives [$*] is installable on this image; fix the '|' candidates in [apt].packages" >&2; return 1; } && \
-`
-
-// splitAptSetupForBootstrap places [apt.mirror] / [apt.proxy] relative
-// to the bootstrap apt activity (cert install RUN / AptCABootstrap):
-// HTTP mirrors and proxy go pre-bootstrap (the bootstrap's apt-get
-// update must reach the archive); HTTPS mirrors go post-bootstrap (TLS
-// to them needs ca-certificates first).
-func splitAptSetupForBootstrap(
-	ctx *generate.WorkspaceContext,
-) (mirrorPre, mirrorPost, proxyPre string) {
-	proxyPre = buildAptProxyConf(ctx)
-	mirror := buildAptMirrorRewrite(ctx)
-	if mirror != "" {
-		if strings.HasPrefix(ctx.AptMirrorURL(), "https://") {
-			mirrorPost = mirror
-		} else {
-			mirrorPre = mirror
-		}
-	}
-	return mirrorPre, mirrorPost, proxyPre
-}
-
-// buildAptCABootstrap returns a RUN block that installs ca-certificates
-// from the default Ubuntu HTTP archive before any HTTPS mirror rewrite or
-// third-party HTTPS source takes effect. ubuntu:24.04 ships without a CA
-// bundle, so an apt-get update / curl against an HTTPS endpoint would fail
-// TLS handshake. Returns "" unless [apt.mirror].url is https:// or any
-// [[apt.sources]] entry uses an https:// URL or key_url, keeping the HTTP
-// and no-mirror paths byte-identical to today's output.
-func buildAptCABootstrap(ctx *generate.WorkspaceContext) string {
-	if !strings.HasPrefix(ctx.AptMirrorURL(), "https://") && !hasHTTPSAptSource(ctx) {
-		return ""
-	}
-	return "# Pre-install ca-certificates from the default HTTP archive so the\n" +
-		"# subsequent HTTPS [apt.mirror] can complete its TLS handshake.\n" +
-		"RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \\\n" +
-		"    --mount=type=cache,target=/var/lib/apt,sharing=locked \\\n" +
-		"    apt-get update && \\\n" +
-		"    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates"
-}
-
-// hasHTTPSAptSource reports whether any [[apt.sources]] entry has an
-// https:// URL or key_url, in which case the build needs ca-certificates
-// installed before apt-get update or the keyring curl can run.
-func hasHTTPSAptSource(ctx *generate.WorkspaceContext) bool {
-	for _, src := range ctx.AptSources() {
-		if strings.HasPrefix(src.URL, "https://") || strings.HasPrefix(src.KeyURL, "https://") {
-			return true
-		}
-	}
-	return false
-}
-
-// buildAptMirrorRewrite returns a RUN block that rewrites the default
-// upstream archive URLs to the configured mirror URL, touching both the
-// legacy sources.list path and the deb822 files under sources.list.d. The
-// pattern set is OS-specific: Ubuntu has three archive hosts
-// (archive.ubuntu.com / security.ubuntu.com / ports.ubuntu.com) while
-// Debian 12+ publishes from a single host with two paths
-// (deb.debian.org/debian for the main archive and deb.debian.org/debian-security
-// for security updates). Returns "" when no mirror is configured, or when
-// aptMirrorOriginHosts returns no hosts — that branch is unreachable in
-// practice (validateImage rejects images outside SupportedImages upstream)
-// but guards against a silent half-baked rewrite if validation regresses.
-// The URL passes containsUnsafeForSed validation (no whitespace, control
-// chars, `'`, `|`, `&`, or `\` — see internal/config/validate.go), so
-// single-quoting the sed expressions is safe without further escaping.
-func buildAptMirrorRewrite(ctx *generate.WorkspaceContext) string {
-	url := ctx.AptMirrorURL()
-	if url == "" {
-		return ""
-	}
-	originHosts := aptMirrorOriginHosts(ctx.WS.Container.Image)
-	if len(originHosts) == 0 {
-		return ""
-	}
-	var sedLines strings.Builder
-	for _, host := range originHosts {
-		sedLines.WriteString("    -e 's|" + host + "|" + url + "|g' \\\n")
-	}
-	return "# Rewrite upstream apt archive URLs to the configured [apt.mirror].url\n" +
-		"RUN sed -i \\\n" +
-		sedLines.String() +
-		"    /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true"
-}
-
-// aptMirrorOriginHosts returns the set of upstream archive URL prefixes the
-// generator rewrites when [apt.mirror].url is set. Ubuntu and Debian publish
-// from disjoint hosts; the family classification in config.ImageOSFamily
-// drives the branch so a Debian build does not emit useless Ubuntu sed
-// expressions (and vice versa).
-//
-// Returns nil when the image id has no row in ImageOSFamily — which
-// validateImage prevents upstream, and TestImageOSFamilyLockstep pins
-// against accidental desync — so any future regression skips the rewrite
-// block entirely instead of silently falling through to the Debian host
-// list. Adding an Ubuntu-derived image (e.g. eclipse-temurin) is therefore
-// just a one-line ImageOSFamily edit; this function needs no change.
-//
-// Order matters. The slice is consumed top-down by sed -e expressions, and
-// each expression sees the line as already-rewritten by every earlier one.
-// On Debian, "http://deb.debian.org/debian" is a strict prefix of
-// "http://deb.debian.org/debian-security", so the security entry must be
-// rewritten first — otherwise sed would replace the prefix and leave a
-// nonsensical "<mirror>-security" tail. The Ubuntu entries do not overlap
-// (different hostnames), but they are listed longest-first too so that the
-// invariant "more specific patterns precede their prefixes" stays uniform.
-func aptMirrorOriginHosts(image string) []string {
-	switch config.ImageOSFamily[image] {
-	case "ubuntu":
-		return []string{
-			"http://archive.ubuntu.com/ubuntu/",
-			"http://security.ubuntu.com/ubuntu/",
-			"http://ports.ubuntu.com/ubuntu-ports/",
-		}
-	case "debian":
-		return []string{
-			"http://deb.debian.org/debian-security",
-			"http://deb.debian.org/debian",
-		}
-	default:
-		return nil
-	}
-}
-
-// buildAptProxyConf writes /etc/apt/apt.conf.d/95proxy. Returns "" when
-// [apt.proxy] is unset or both fields are nil.
-func buildAptProxyConf(ctx *generate.WorkspaceContext) string {
-	p := ctx.AptProxy()
-	if p == nil || (p.HTTP == nil && p.HTTPS == nil) {
-		return ""
-	}
-	var lines []string
-	if p.HTTP != nil {
-		lines = append(lines, fmt.Sprintf("Acquire::http::Proxy %q;", *p.HTTP))
-	}
-	if p.HTTPS != nil {
-		lines = append(lines, fmt.Sprintf("Acquire::https::Proxy %q;", *p.HTTPS))
-	}
-	cmd := "RUN { "
-	for i, l := range lines {
-		if i > 0 {
-			cmd += " "
-		}
-		cmd += "echo " + shellx.ShellQuote(l) + ";"
-	}
-	cmd += " } > /etc/apt/apt.conf.d/95proxy"
-	return "# Configure apt HTTP(S) proxy from [apt.proxy]\n" + cmd
-}
-
-// buildAptThirdParty installs ca-certificates / curl / gpg, then writes one
-// keyring + sources.list.d entry per [[apt.sources]] block so subsequent
-// apt-get update sees the third-party repository. The key goes through a file:
-// the RUN's sh has no pipefail, so `curl | gpg` would pass a key cut short.
-func buildAptThirdParty(ctx *generate.WorkspaceContext) string {
-	sources := ctx.AptSources()
-	if len(sources) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("# Add third-party apt repositories from [[apt.sources]]\n")
-	b.WriteString("RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \\\n")
-	b.WriteString("    --mount=type=cache,target=/var/lib/apt,sharing=locked \\\n")
-	b.WriteString("    apt-get update && \\\n")
-	b.WriteString("    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\\n")
-	b.WriteString("        ca-certificates curl gnupg && \\\n")
-	b.WriteString("    install -d -m 0755 /etc/apt/keyrings")
-	for _, src := range sources {
-		archAttr := ""
-		if src.Arch != nil {
-			archAttr = "arch=" + *src.Arch + " "
-		}
-		debLine := fmt.Sprintf("deb [%ssigned-by=/etc/apt/keyrings/%s.gpg] %s %s %s",
-			archAttr, src.Name, src.URL, src.Suite, strings.Join(src.Components, " "))
-		fmt.Fprintf(&b, " && \\\n    curl -fsSL %s %s -o /tmp/cocoon-apt-key",
-			curlLimitFlags(), shellx.ShellQuote(src.KeyURL))
-		fmt.Fprintf(&b, " && \\\n    gpg --dearmor -o /etc/apt/keyrings/%s.gpg /tmp/cocoon-apt-key && rm /tmp/cocoon-apt-key",
-			src.Name)
-		fmt.Fprintf(&b, " && \\\n    echo %s > /etc/apt/sources.list.d/%s.list",
-			shellx.ShellQuote(debLine), src.Name)
-	}
-	return b.String()
-}
-
 // buildContainerEnv renders [container.env] as one ENV instruction with
 // sorted keys. It sits after the plugin installs so a PATH append lands
 // behind the plugins' PATH, and before the cocoon-path RUN so login shells
@@ -1013,149 +695,6 @@ func buildDockerfileHooks(ctx *generate.WorkspaceContext, warnings *warn.Sink) (
 	return wrap(ctx.DockerfilePreUserSetup(), "pre_user_setup"),
 		wrap(ctx.DockerfilePostPlugins(), "post_plugins")
 }
-
-// baseAptPackagesBlock formats aptbase.MinimalBasePackages as indented Dockerfile continuation lines.
-func baseAptPackagesBlock() string {
-	pkgs := aptbase.MinimalBasePackages
-	if len(pkgs) == 0 {
-		return ""
-	}
-	lines := make([]string, 0, len(pkgs))
-	for _, p := range pkgs {
-		lines = append(lines, "    "+p+" \\")
-	}
-	return strings.Join(lines, "\n") + "\n"
-}
-
-func parseBasePackages(aptBase string) map[string]struct{} {
-	out := map[string]struct{}{}
-	for _, line := range strings.Split(aptBase, "\n") {
-		s := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(line), `\`))
-		if s != "" {
-			out[s] = struct{}{}
-		}
-	}
-	return out
-}
-
-func pluginAptPackages(p *plugin.Plugin) []string {
-	if p == nil || p.Apt == nil {
-		return nil
-	}
-	return p.Apt.Packages
-}
-
-// aptSections assembles the apt install blocks as TrimRight'd Dockerfile
-// continuation strings, emitted as three cache layers in least→most volatile
-// order: base+login-shell, then [apt].packages, then plugin dependencies. The
-// [apt] layer dedups only against base+shell, so it stays cached when plugins
-// change (independent of plugin selection). The plugin layer additionally drops
-// anything the [apt] layer already installs, so a package both the user and a
-// plugin need is installed once — in the [apt] layer, which runs first — and
-// omitted from the plugin layer. This costs no cache: the plugin layer is
-// downstream of the [apt] layer and so rebuilds on an [apt] edit regardless,
-// and while the [apt] layer is unchanged the dropped set is unchanged too.
-// The plugin layer is listed by name, so toggling or reordering plugins moves no
-// other line; [apt].packages keeps the written order.
-// Within-section dedup still prevents `apt-get install jq jq`. basePkgNames
-// stays base-only because the redundancy warning only flags [apt] entries that
-// duplicate a base package.
-func aptSections(
-	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string, warnings *warn.Sink,
-) aptLayers {
-	aptBase := baseAptPackagesBlock()
-	basePkgNames := parseBasePackages(aptBase)
-
-	baseShellSeen := maps.Clone(basePkgNames)
-	shellList := dropSeen(ctx.LoginShellAptPackages(), baseShellSeen) // baseShellSeen now = base ∪ shell
-
-	extras := normalizeAptEntries(ctx.AptExtraPackages())
-	warnDuplicateAptExtras(extras, basePkgNames, warnings)
-	extraList := dropSeen(extras, maps.Clone(baseShellSeen))
-
-	pluginSeen := maps.Clone(baseShellSeen)
-	for _, p := range extraList {
-		pluginSeen[p] = struct{}{}
-	}
-	pluginList := dropSeen(normalizeAptEntries(pluginAptPackagesList(plugins, enabled)), pluginSeen)
-	slices.Sort(pluginList)
-
-	// Login-shell packages are fixed single names, so their pick is always "".
-	_, shellArgs := aptInstallArgs(shellList)
-	extraPick, extraArgs := aptInstallArgs(extraList)
-	pluginPick, pluginArgs := aptInstallArgs(pluginList)
-	trim := func(s string) string { return strings.TrimRight(s, "\n") }
-	return aptLayers{
-		base:       trim(aptBase),
-		shell:      trim(shellArgs),
-		extra:      trim(extraArgs),
-		extraPick:  trim(extraPick),
-		plugin:     trim(pluginArgs),
-		pluginPick: trim(pluginPick),
-	}
-}
-
-// aptLayers holds the rendered apt install blocks; *Pick are the "|"
-// alternative resolver lines of the matching layer ("" when it has none).
-type aptLayers struct {
-	base, shell, extra, extraPick, plugin, pluginPick string
-}
-
-// normalizeAptEntries rewrites each entry to its canonical "a | b" spelling so
-// dedup treats differently spaced copies of one alternative group as equal.
-func normalizeAptEntries(pkgs []string) []string {
-	out := make([]string, len(pkgs))
-	for i, p := range pkgs {
-		out[i] = strings.Join(config.SplitAptAlternatives(p), " | ")
-	}
-	return out
-}
-
-// pluginAptPackagesList flattens the apt dependencies of the enabled plugins in
-// enable order. Deduplication (plugin↔plugin and against the base/shell
-// sections) and sorting are left to aptSections.
-func pluginAptPackagesList(plugins map[string]*plugin.Plugin, enabled []string) []string {
-	var packages []string
-	for _, id := range enabled {
-		p, ok := plugins[id]
-		if !ok {
-			continue
-		}
-		packages = append(packages, pluginAptPackages(p)...)
-	}
-	return packages
-}
-
-// generateCertificateInstall returns the cert install RUN block + the
-// post-USER SSL_CERT_FILE ENV block. Only called when CertificatesEnabled().
-func generateCertificateInstall() (rootBlock, envBlock string) {
-	return certInstallRootBlock, certInstallEnvBlock
-}
-
-var certInstallRootBlock = `# Install custom CA certificates from ~/.cocoon/certs/ (no-op when the
-# host directory is empty). Runs before the main apt install so HTTPS
-# mirrors signed by a corporate CA can complete TLS handshake. *.cer files
-# are copied in renamed to *.crt because update-ca-certificates only ingests
-# the *.crt extension.
-RUN --mount=type=bind,from=` + generate.CertsBuildContextName + `,target=/tmp/cocoon-user-certs \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    if [ -n "$(find /tmp/cocoon-user-certs -maxdepth 1 \( -name '*.crt' -o -name '*.cer' \) -print -quit)" ]; then \
-        apt-get update && \
-        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates && \
-        mkdir -p /usr/local/share/ca-certificates/cocoon-user && \
-        find /tmp/cocoon-user-certs -maxdepth 1 -name '*.crt' \
-            -exec cp {} /usr/local/share/ca-certificates/cocoon-user/ \; && \
-        find /tmp/cocoon-user-certs -maxdepth 1 -name '*.cer' \
-            -exec sh -c 'cp "$1" "/usr/local/share/ca-certificates/cocoon-user/$(basename "$1" .cer).crt"' _ {} \; && \
-        update-ca-certificates; \
-    fi`
-
-const certInstallEnvBlock = `# CA bundle env vars for tools that read them directly.
-ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
-ENV CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
-ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
-ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`
 
 // pluginPathRC is pluginPathScript over the enabled plugins' dirs with
 // ${USERNAME} replaced by the user name, as the rc runs after that build

@@ -254,7 +254,7 @@ func TestPromptIdentityAndImage_ImagePickerStartsOnFirstRow(t *testing.T) {
 	var rows []string
 	for line := range strings.SplitSeq(view, "\n") {
 		row := strings.TrimSpace(strings.TrimPrefix(line, "┃"))
-		if slices.Contains(config.SupportedImages, strings.TrimPrefix(row, "> ")) {
+		if slices.Contains(config.SupportedImageNames(), strings.TrimPrefix(row, "> ")) {
 			rows = append(rows, row)
 		}
 	}
