@@ -138,6 +138,7 @@ enable = [
     "helm=3.16.0",
     "just=1.51.0",
     "kubectl=1.31.0",
+    "lazygit=0.44.1",
     "mise=2025.12.0",
     "nerd-fonts=3.4.0",
     "node=24.15.0",
@@ -148,8 +149,10 @@ enable = [
     "session-manager-plugin=1.2.814.0",
     "shellcheck=0.10.0",
     "shfmt=3.10.0",
+    "starship=1.21.1",
     "terraform=1.10.5",
     "uv=0.5.7",
+    "zig=0.17.1",
 ]
 
 # [plugins.methods] — for plugins that declare multiple [install.methods],
