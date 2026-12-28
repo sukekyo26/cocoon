@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
-	"github.com/sukekyo26/cocoon/internal/aptcategories"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -34,16 +34,16 @@ type initFlags struct {
 	ImagePathFix bool
 	// The *Set fields record whether the bool flag was typed (cobra's
 	// Changed), so --x=false is told apart from an omitted flag.
-	DevcontainerSet bool
-	CertificatesSet bool
-	ImagePathFixSet bool
-	AptCategories   string
-	Plugins         string
-	PluginVersions  string
-	PluginMethods   string
-	AliasBundles    string
-	Ports           string
-	Force           bool
+	DevcontainerSet   bool
+	CertificatesSet   bool
+	ImagePathFixSet   bool
+	PackageCategories string
+	Plugins           string
+	PluginVersions    string
+	PluginMethods     string
+	AliasBundles      string
+	Ports             string
+	Force             bool
 }
 
 // initAnswers is what gets written into cocoon.toml. The *Set companions
@@ -72,21 +72,21 @@ type initAnswers struct {
 	// SudoPassword is collected only in the interactive flow when Sudo ==
 	// "password"; it seeds .devcontainer/.env.local. Never sourced from a flag
 	// (a password on the command line leaks into shell history / ps / CI logs).
-	SudoPassword      string
-	ImagePathFix      bool
-	ImagePathFixSet   bool
-	AptCategories     []string
-	AptSet            bool
-	Plugins           []string
-	PluginsSet        bool
-	PluginVersions    map[string]string
-	PluginVersionsSet bool
-	PluginMethods     map[string]string
-	PluginMethodsSet  bool
-	AliasBundles      []string
-	AliasBundlesSet   bool
-	Ports             []string
-	PortsSet          bool
+	SudoPassword         string
+	ImagePathFix         bool
+	ImagePathFixSet      bool
+	PackageCategories    []string
+	PackageCategoriesSet bool
+	Plugins              []string
+	PluginsSet           bool
+	PluginVersions       map[string]string
+	PluginVersionsSet    bool
+	PluginMethods        map[string]string
+	PluginMethodsSet     bool
+	AliasBundles         []string
+	AliasBundlesSet      bool
+	Ports                []string
+	PortsSet             bool
 }
 
 // assertPluginsFitImage refuses a plugin whose toolchain the image already
@@ -271,12 +271,12 @@ func imagePathFixFlagUsageErr(flag, image string) error {
 // applyListFlags parses the comma-separated list flags: --package-categories,
 // --alias-bundles, --ports.
 func applyListFlags(flags *initFlags, ans *initAnswers) error {
-	if flags.AptCategories != "" {
-		ids, err := parseAptCategories(flags.AptCategories)
+	if flags.PackageCategories != "" {
+		ids, err := parsePackageCategories(flags.PackageCategories)
 		if err != nil {
 			return err
 		}
-		ans.AptCategories, ans.AptSet = ids, true
+		ans.PackageCategories, ans.PackageCategoriesSet = ids, true
 	}
 	if flags.AliasBundles != "" {
 		ids, err := parseAliasBundles(flags.AliasBundles)
@@ -386,8 +386,8 @@ func applyWorkspaceDefaults(ans *initAnswers) {
 
 // applyListDefaults fills the multi-select / plugin-related fields.
 func applyListDefaults(ans *initAnswers) {
-	if !ans.AptSet {
-		ans.AptCategories, ans.AptSet = aptcategories.DefaultAptCategoryIDs(), true
+	if !ans.PackageCategoriesSet {
+		ans.PackageCategories, ans.PackageCategoriesSet = packagecategories.DefaultIDs(), true
 	}
 	if !ans.PluginsSet {
 		ans.Plugins, ans.PluginsSet = nil, true

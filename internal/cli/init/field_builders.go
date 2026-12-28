@@ -11,9 +11,9 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
-	"github.com/sukekyo26/cocoon/internal/aptcategories"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -268,12 +268,13 @@ func formatPathFixVolumes(volumes []pathFixVolume) string {
 	return sb.String()
 }
 
-func aptMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *fitMultiSelect {
-	options := make([]huh.Option[string], len(aptcategories.AptCategories))
-	for i, c := range aptcategories.AptCategories {
+func packageCategoriesMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *fitMultiSelect {
+	options := make([]huh.Option[string], len(packagecategories.All))
+	for i, c := range packagecategories.All {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.DescriptionOn(image)), c.ID)
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_apt", string(image.Family)), cat.Msg("init_desc_apt"), options, target)
+	return newFitMultiSelect(cat.Msg("init_prompt_package_categories", string(image.Family)),
+		cat.Msg("init_desc_package_categories"), options, target)
 }
 
 func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {

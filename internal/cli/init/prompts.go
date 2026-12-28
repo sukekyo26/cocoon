@@ -7,10 +7,10 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
-	"github.com/sukekyo26/cocoon/internal/aptcategories"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -151,13 +151,13 @@ func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 		}
 		ans.Ports, ans.PortsSet = ports, true
 	}
-	if !ans.AptSet {
-		ans.AptCategories = aptcategories.DefaultAptCategoryIDs()
+	if !ans.PackageCategoriesSet {
+		ans.PackageCategories = packagecategories.DefaultIDs()
 		image, _ := config.FindImage(ans.Image)
-		if err := runSingleFieldForm(aptMultiSelect(cat, image, &ans.AptCategories)); err != nil {
+		if err := runSingleFieldForm(packageCategoriesMultiSelect(cat, image, &ans.PackageCategories)); err != nil {
 			return err
 		}
-		ans.AptSet = true
+		ans.PackageCategoriesSet = true
 	}
 	return nil
 }
