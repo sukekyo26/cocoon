@@ -32,22 +32,23 @@ esac
 
 base="https://s3.amazonaws.com/session-manager-downloads/plugin"
 
+workdir="$(mktemp -d)"
+GNUPGHOME="$(mktemp -d)"
+export GNUPGHOME
+trap 'rm -rf "$workdir" "$GNUPGHOME"' EXIT
+
 if [ -n "$PIN" ]; then
   VERSION="$PIN"
 else
-  VERSION="$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    "${base}/latest/VERSION" | head -n 1 | tr -d '[:space:]')"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    "${base}/latest/VERSION" -o "${workdir}/VERSION"
+  VERSION="$(head -n 1 "${workdir}/VERSION" | tr -d '[:space:]')"
   if [ -z "$VERSION" ]; then
     echo "ERROR: ${base}/latest/VERSION returned no version; pin one in [plugins].enable" >&2
     echo "       (e.g. \"session-manager-plugin=<version>\")." >&2
     exit 1
   fi
 fi
-
-workdir="$(mktemp -d)"
-GNUPGHOME="$(mktemp -d)"
-export GNUPGHOME
-trap 'rm -rf "$workdir" "$GNUPGHOME"' EXIT
 
 # A 403 from the bucket means the object is missing, so a failure here is
 # either a wrong version, an unsigned (pre-1.2.707.0) release, or the network.

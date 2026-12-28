@@ -31,9 +31,10 @@ else
   # Resolve latest stable from the official channel manifest. The endpoint
   # returns a small JSON document with a "version" field; extract it with
   # sed to avoid a jq dependency.
-  VERSION=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://storage.googleapis.com/dart-archive/channels/stable/release/latest/VERSION |
-    sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    https://storage.googleapis.com/dart-archive/channels/stable/release/latest/VERSION -o /tmp/dart-version.json
+  VERSION=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/dart-version.json | head -n 1)
+  rm /tmp/dart-version.json
   if [ -z "$VERSION" ]; then
     echo "Failed to resolve latest Dart stable version" >&2
     exit 1

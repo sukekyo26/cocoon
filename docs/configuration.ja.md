@@ -507,7 +507,7 @@ enable = [
 利用可能なプラグイン一覧は `cocoon plugin list` で確認できます (埋め込み + ユーザー / プロジェクト上書き含む)。
 
 一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」がありません
-（`aws-cli` / `zig` / `android-sdk` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
+（`aws-cli` / `zig` — [`cocoon lock`](commands.ja.md#source-なしプラグイン) 参照）。
 版を書かない要素では `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、
 再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例:
 `"aws-cli=2.34.48"`）。
@@ -529,7 +529,7 @@ checksum を一切持ちません。
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"
+rtk = "binary"
 ```
 
 プラグインが method を宣言する方法は
@@ -542,7 +542,8 @@ copilot-cli = "binary"
 ここに載るのはその追加つまみ **のみ** で、プラグイン自身のバージョンは `enable`
 配列に書きます（ここではない）。android-sdk が典型例です: `cmdline-tools` は
 `enable`（`"android-sdk=14742923"`）で pin し、`api_level` / `build_tools` は
-ここで選びます:
+ここで選びます（SDK のどの部品がビルドのたびに変わらないかは
+[`android-sdk`](plugins.ja.md#catalog-ツアー) 参照）:
 
 ```toml
 [plugins]
@@ -684,7 +685,7 @@ GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎる�
   パッケージ、lock 無しで `cocoon gen` したときの、版を固定していないプラグイン。ビルドは最新を入れます。
 - 設定した日数のうちに誰も気付かない攻撃。
 - 時計のずれ: 日数はマシンの時計で数えるため、進んでいると新しい版が通ります。
-- 日付は上流が示すものです。GitHub のリリース・`go`・`dart` では、公開の後に差し替えたファイルは新しい
+- 日付は上流が示すものです。GitHub のリリース・`go`・`dart`・`android-sdk` では、公開の後に差し替えたファイルは新しい
   ものとして数えます。`kubectl`・`terraform`・`session-manager-plugin`・`cocoon` は別の
   場所から落とし、見るのは GitHub のリリースの日付だけなので、その場所での差し替えには
   気付けません。`android-studio` と `flutter` は版・日付・checksum を 1 つの一覧から読むので、その中身が

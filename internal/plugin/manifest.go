@@ -250,6 +250,12 @@ const (
 	// version in one of Channels. The Checksum has one AssetPaths entry, which
 	// gives the codename of a "<version>-<codename>" version.
 	LatestJSONList = "json-list"
+	// LatestSDKRepository GETs URL, the XML list of Android SDK packages, and
+	// takes the version in the file name of the stable package whose path is
+	// Field, such as "cmdline-tools;latest". Checksum.AssetURL tells where the
+	// version is in the name. The older versions are the stable packages of the
+	// same kind (the path up to ";"), dated by Last-Modified of their files.
+	LatestSDKRepository = "sdk-repository"
 )
 
 // LatestSpec mirrors [version.source.latest].

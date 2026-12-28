@@ -292,6 +292,26 @@ func TestLockResolve_PinnedVersionHasNoDates(t *testing.T) {
 	}
 }
 
+// TestLockResolve_DatesNeedNoDownload pins that --download, whose files can be
+// large, is only for the lock whose checksum is checked.
+func TestLockResolve_DatesNeedNoDownload(t *testing.T) {
+	t.Parallel()
+	root := lockResolveTree(t, fakePins, map[string]string{"p": "[version.source.latest]\ntype = \"text\"\n" + downloadManifest})
+	cocoon, calls := filepath.Join(root, "cocoon"), filepath.Join(root, "calls")
+	sum := strings.Repeat("a", 64)
+	writeFake(t, cocoon, "#!/bin/sh\nversion=2\ngrep -q min_release_age_days cocoon.toml && version=1\n"+
+		"echo \"$version $*\" >>'"+calls+"'\n"+
+		"printf \"id = 'p'\\nversion = '%s'\\nchecksum_amd64 = '"+sum+"'\\n\" \"$version\" >cocoon.lock\n")
+	exit, out := runLockResolve(t, root, cocoon)
+	got, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "2 lock --download\n1 lock\n"; exit != 0 || string(got) != want {
+		t.Errorf("exit = %d, calls = %q, want 0 and %q\n%s", exit, got, want, out)
+	}
+}
+
 // datedCocoon is a cocoon that appends its days to the file calls and runs the
 // answer for them: "lock <version>", "none <date of the latest>" or "fail <why>".
 func datedCocoon(calls string, answers map[string]string) string {

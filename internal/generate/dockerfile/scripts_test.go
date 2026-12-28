@@ -66,20 +66,22 @@ func TestIsGeneratedScript_NotCocoons(t *testing.T) {
 	}
 }
 
-// TestScriptCopies pins the COPY lines of each form: the inline delimiter is
-// always on a line of its own, and the body is otherwise verbatim.
+// TestScriptCopies pins the COPY lines of each form: the .curlrc comes first
+// when there is a script, the inline delimiter is always on a line of its own,
+// and the body is otherwise verbatim.
 func TestScriptCopies(t *testing.T) {
 	t.Parallel()
 	one := func(body string) []Script { return []Script{{"a/install.apt.sh", body}} }
-	const head = "COPY --chmod=755 <<'COCOON_PLUGIN_EOF' /a/install.apt.sh\n"
+	rc := curlrcCopy() + "\n"
+	head := rc + "COPY --chmod=755 <<'COCOON_PLUGIN_EOF' /a/install.apt.sh\n"
 	cases := []struct {
 		name    string
 		scripts []Script
 		inline  bool
 		want    string
 	}{
-		{"files", one("echo a\n"), false, "COPY --chmod=755 .devcontainer/plugins /"},
-		{"files_delimiter_line", one("COCOON_PLUGIN_EOF\n"), false, "COPY --chmod=755 .devcontainer/plugins /"},
+		{"files", one("echo a\n"), false, rc + "COPY --chmod=755 .devcontainer/plugins /"},
+		{"files_delimiter_line", one("COCOON_PLUGIN_EOF\n"), false, rc + "COPY --chmod=755 .devcontainer/plugins /"},
 		{"files_none", nil, false, ""},
 		{"inline_none", nil, true, ""},
 		{"inline", one("echo \"$X\" \\\\ \\\n  b\n"), true, head + "echo \"$X\" \\\\ \\\n  b\nCOCOON_PLUGIN_EOF"},

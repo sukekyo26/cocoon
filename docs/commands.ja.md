@@ -233,7 +233,7 @@ TOML スキーマとパス解決ルールは [`configuration.ja.md` の `[code_w
 
 ### source なしプラグイン
 
-一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias) と **`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。**`android-sdk`** はビルド番号を SDK リポジトリの XML で公開しているが、`[version.source.latest]` にそれを読む型が無い。要素に版が無いとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"aws-cli=2.34.48"`)。その後 `cocoon lock` が pin を記録する。
+一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」が無い。**`aws-cli`** (バージョン無しのダウンロード alias) と **`zig`** (`master`（rolling dev ビルド）のみ) は、machine-readable な「latest」を上流が公開していない。要素に版が無いとき、`cocoon lock` はこれらを lock できないため **スキップ** し (lock エントリを書かない)、`cocoon gen` に委ねる。`cocoon gen` はビルド時に最新を導入するが、これは **再現性がない**: `cocoon gen` は警告し、`cocoon gen --locked` は失敗する。再現可能にするには `[plugins].enable` 配列でインラインに厳密バージョンを pin する (例: `"aws-cli=2.34.48"`)。その後 `cocoon lock` が pin を記録する。
 
 `zig` で `master` の開発ビルドを使うには、`"zig"` と書く。`"zig=master"` では `cocoon lock` が止まる。このビルドと checksum は毎日変わるため。Zig 0.5.0 以前も、arm64 のビルドが無いので止まる。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書く。
 
@@ -495,6 +495,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | `COCOON_LANG` | cocoon プロンプト・インライン TOML コメントの最優先ロケール。 |
 | `LC_ALL` / `LC_MESSAGES` / `LANG` | フォールバックロケールチェーン。`ja` で始まる値で日本語選択。 |
 | `COCOON_INSTALL_DIR` | `install.sh` のインストール先 (デフォルト: `$HOME/.local/bin`)。 |
+| `COCOON_INSTALL_TIMEOUT` | `install.sh` が、何も届かない状態を 1 回のリクエストごとに何秒まで待つか (デフォルト: `120`。`1` から `99999` の整数)。 |
 
 ---
 

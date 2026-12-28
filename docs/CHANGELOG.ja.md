@@ -6,6 +6,68 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+## [0.21.5] - 2026-12-28
+
+### 追加
+
+- `install.sh` に `COCOON_INSTALL_TIMEOUT` を追加した。何も届かない状態を、1 回のリクエストごとに
+  何秒まで待つかを指定する（既定は `120`）。
+- `plugin.toml` に、latest の型 `sdk-repository` を追加した。Android SDK のパッケージの一覧の XML
+  から最新の版を見つける。これを使った `plugin.toml` は、古い cocoon では拒否される。
+
+### 変更
+
+- **BREAKING**: `cocoon lock` を、`enable` に版を書かない `android-sdk` では最新の command-line tools を
+  記録するように変更した。今までは飛ばしていた。`cocoon gen --locked` も `"android-sdk"` のままで
+  通る。`min_release_age_days` も効き、`cocoon lock --download` で SHA-256 も記録できる。
+  `cocoon.lock` があり、版を書かずに `"android-sdk"` を有効にしているプロジェクトでは、
+  `cocoon lock` をもう一度実行し、その後に `cocoon gen` を実行する。`cocoon lock` をするまで、
+  `cocoon gen` は終了コード 3 で止まる。
+  `platform-tools` と platform のリビジョンは、今までどおりビルドのたびに最新が入る。
+- arm64 で動かない command-line tools（23.0 以降）を使う `android-sdk` のビルドが、止まる所を変更
+  した。版を固定していても、lock から来ても、最新でも、`sdkmanager` の失敗で止まり、動く版を示す
+  同じメッセージを出す。版を書かないときは、今まではダウンロードの前に止まっていた。
+- **BREAKING**: プラグインの `plugin.toml` の `[install.extra_versions].<key>.env` で、`CURL_HOME` を
+  拒むように変更した。cocoon がすべての install RUN でこれを設定するため。`plugin.toml` と、それを読む
+  install スクリプトの両方で、変数を別の名前にする。
+- **BREAKING**: `copilot-cli` のインストール方式を `binary` だけに変更し、既定だった `installer` を
+  無くした。同じファイルが同じ場所に入る。上げた後は `cocoon gen` を実行する。今ある `cocoon.lock` は
+  そのまま使える。`[plugins.methods]` に `copilot-cli = "installer"` があれば、先にその行を消す。残すと
+  `cocoon gen` も `cocoon lock` も終了コード 1 で止まる。自分で選んでいなくても、対話の `cocoon init` が
+  書いていることがある。0.0.370 より古い版は、照合に使うファイルが GitHub に無いので、ビルドが止まるように
+  なった。`0.0.370` 以降に固定する。
+
+### 修正
+
+- `install.sh` が、GitHub の一時的なエラー（503 など）1 回で失敗していたのを修正した。1・2・4 秒
+  待って、3 回まで取り直す。404 は今までどおりすぐ失敗する。
+- `install.sh` が、サーバーや途中のプロキシが応答しなくなると、いつまでも待ち続けていたのを修正した。
+  `COCOON_INSTALL_TIMEOUT` 秒で打ち切り、確かめることを示す。
+- `sh` が dash の所（Debian・Ubuntu）で `install.sh` を Ctrl+C か SIGTERM で止めると、一時
+  ディレクトリが残っていたのを修正した。
+- プラグインのダウンロードで、つながったまま何も届かなくなると、イメージのビルドがいつまでも
+  待ち続けていたのを修正した。
+  `curl` は、30 秒つながらないか、60 秒の間 1 バイトも届かなければ諦める。自作のプラグインと、
+  プラグインが走らせるインストーラの中でも効く。組み込みのプラグインのダウンロードは、取り直しを
+  含めて約 4 分半で失敗する。プラグインのスクリプトを走らせるユーザー（root か
+  コンテナのユーザー）のホームに `.curlrc` か `.config/curlrc` があれば、`curl` はそちらを使い、
+  この上限は付かない。上げた後は `cocoon gen` を実行する。次のビルドで 1 回だけ、全部の
+  プラグインが入れ直される。
+- プラグインのダウンロードが途中で切れて取り直すと、前半が 2 回入った中身を使っていたのを修正した。
+  多くはビルドが失敗していたが、上流のインストーラのスクリプトの前半が 2 回走ることや、版を書かない
+  `go`・`kubectl`・`session-manager-plugin` が誤った版を探すことがあった。最後まで取れなかった
+  ときに、インストーラのスクリプトが途中まで走ることも無くなった。上げた後は `cocoon gen` を実行
+  する。`cocoon plugin scaffold` の以前の `installer` と `apt` のひな形のように、`curl` の出力をパイプや
+  `$(…)` で受けている自作のプラグインは、そのままでは直らない。`curl` に `-o` を付けてファイルに取り、
+  そのファイルを読む形に直す。
+- 版を書かない `go`・`kubectl`・`terraform` のビルドが、上流の返事に版が無いと 404 で止まっていたのを
+  修正した。そのことを示して止まり、版を固定するよう案内する。
+- `[[apt.sources]]` の鍵のダウンロードが途中で切れると、壊れた鍵のままビルドが進むことがあったのを
+  修正した。その場でビルドが止まる。何も届かなくなったときも、60 秒で諦める。
+- **セキュリティ**: `copilot-cli` が、`SHA256SUMS.txt` をダウンロードできないと、何も言わずに照合せずに
+  入っていたのを修正した。ビルドが止まり、することを示す。既定では無視されていた `cocoon.lock` の
+  SHA-256 も、照合に使うようになった。
+
 ## [0.21.4] - 2026-12-27
 
 ### 追加
@@ -2192,7 +2254,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `COMPOSE_PROJECT_NAME` をプロジェクトディレクトリの basename から導出するように変更。docker compose の namespace がホストディレクトリと一致する。
 - 国際化 (英語 / 日本語) カタログを追加。CLI プロンプト・エラーメッセージ・`workspace.toml` インラインコメントすべてを `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG` で切替可能。
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.5...HEAD
+[0.21.5]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...v0.21.5
 [0.21.4]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...v0.21.4
 [0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2

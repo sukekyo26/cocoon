@@ -42,8 +42,9 @@ type Pick struct {
 // minAge before now. That is the latest version when it is old enough, else the
 // highest-numbered one below it that passes the same filter (no prerelease, LTS
 // only). Without a date for the latest version it picks none. With
-// releases.list_url, a version is as old as its newest file for req.Arches, which
-// is then every arch the plugin installs on. Every error is an *Error.
+// releases.list_url or an sdk-repository, a version is as old as its newest file
+// for req.Arches, which is then every arch the plugin installs on. Every error is
+// an *Error.
 func (r *Resolver) PickLatest(ctx context.Context, req Request, minAge time.Duration, now time.Time) (Pick, error) {
 	fail := func(err error) (Pick, error) {
 		return Pick{}, &Error{ID: req.ID, Arch: "", VersionMissing: false, Err: err}
@@ -95,6 +96,16 @@ func (r *Resolver) datedLatest(ctx context.Context, req Request) (Release, older
 		return rows[0], older, nil
 	case plugin.LatestJSONList:
 		return r.latestJSONList(ctx, req.Source)
+	case plugin.LatestSDKRepository:
+		version, versions, err := r.sdkVersions(ctx, req.Source)
+		if err != nil {
+			return Release{}, nil, err
+		}
+		published, err := r.filesPublished(ctx, req, version)
+		older := func(ctx context.Context, latest string, cutoff time.Time) (string, error) {
+			return r.highestPublished(ctx, req, versions, latest, cutoff)
+		}
+		return Release{Version: version, Published: published}, older, err
 	default:
 		version, err := r.resolveLatest(ctx, req.Source)
 		if err != nil {
@@ -175,8 +186,7 @@ func (r *Resolver) filesPublished(ctx context.Context, req Request, version stri
 	return last, nil
 }
 
-// olderListed reads the versions of releases.list_url and asks for the dates of
-// their files, highest version first, until one qualifies.
+// olderListed finds the older version among those of releases.list_url.
 // LIMIT: only the first page of the list is read. The one of dart has about 200
 // entries of the 1000 a page holds. When it fills up, the higher versions may be
 // missing: add nextPageToken to the fields its list_url asks for, and follow it.
@@ -193,19 +203,27 @@ func (r *Resolver) olderListed(req Request) olderFunc {
 		}
 		found := map[string]bool{}
 		collectVersions(doc, src.StripPrefix, src.StripSuffix, found)
-		maps.DeleteFunc(found, func(version string, _ bool) bool { return !higher(latest, version) })
-		versions := slices.SortedFunc(maps.Keys(found), func(a, b string) int { return release.Compare(b, a) })
-		for _, version := range versions[:min(len(versions), maxDatedVersions)] {
-			published, err := r.filesPublished(ctx, req, version)
-			if err != nil {
-				return "", err
-			}
-			if !published.IsZero() && !published.After(cutoff) {
-				return version, nil
-			}
-		}
-		return "", nil
+		return r.highestPublished(ctx, req, found, latest, cutoff)
 	}
+}
+
+// highestPublished asks for the dates of the files of found, highest version
+// first, until one below latest was published by cutoff. It returns "" for none.
+func (r *Resolver) highestPublished(
+	ctx context.Context, req Request, found map[string]bool, latest string, cutoff time.Time,
+) (string, error) {
+	versions := slices.DeleteFunc(slices.Collect(maps.Keys(found)), func(v string) bool { return !higher(latest, v) })
+	slices.SortFunc(versions, func(a, b string) int { return release.Compare(b, a) })
+	for _, version := range versions[:min(len(versions), maxDatedVersions)] {
+		published, err := r.filesPublished(ctx, req, version)
+		if err != nil {
+			return "", err
+		}
+		if !published.IsZero() && !published.After(cutoff) {
+			return version, nil
+		}
+	}
+	return "", nil
 }
 
 // collectVersions adds to found every string of doc, at any depth, that has

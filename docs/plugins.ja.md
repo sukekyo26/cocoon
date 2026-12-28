@@ -92,7 +92,7 @@ plugins/<id>/
 | カテゴリ | 選ぶ基準 |
 |:---|:---|
 | `binary`    | 単一 binary を /usr/local/bin 等に配置するだけ。tar/zip から「1 個だけ取り出す」も該当 (kubectl, helm, terraform, shellcheck) |
-| `installer` | vendor の curl-to-bash インストーラを pipe する。失敗ドメインは vendor 固有 (bun.sh, sh.rustup.rs, mise.run, astral.sh, gh.io) |
+| `installer` | vendor のインストーラのスクリプトをダウンロードし、`bash`/`sh` で走らせる。失敗ドメインは vendor 固有 (bun.sh, sh.rustup.rs, mise.run, astral.sh) |
 | `apt`       | apt repository 登録 or .deb 直 install (docker-cli, github-cli, google-chrome) |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
@@ -219,13 +219,13 @@ rc 編集も user 所有 config の書き込みも要らないなら `install_us
 `install.<name>.sh` がディスクに必要 (loader が enforce)。
 
 ```toml
-# plugin.toml — copilot-cli は 2 method
+# plugin.toml — rtk は 2 method
 [install]
 requires_root = false
 default_method = "installer"
 
 [install.methods.installer]
-description = "Install via the upstream gh.io install script (default)"
+description = "Install via the upstream install.sh (default)"
 
 [install.methods.binary]
 description = "Direct binary from GitHub Releases (no curl|sh)"
@@ -236,7 +236,7 @@ description = "Direct binary from GitHub Releases (no curl|sh)"
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"  # ここに無いプラグインは default_method を使う
+rtk = "binary"  # ここに無いプラグインは default_method を使う
 ```
 
 `cocoon init` は宣言された method が **2 つ以上** あるプラグインに対して
@@ -258,7 +258,7 @@ copilot-cli = "binary"  # ここに無いプラグインは default_method を�
 に検出できる。**シングル method プラグイン**はこのチェック不要 — loader の
 `[install.methods]` 必須化により `$COCOON_INSTALL_METHOD` は必ずセットされ、
 間違える対象の sibling スクリプトも存在しない。実装例は
-`internal/plugin/catalog/copilot-cli/install.installer.sh` と
+`internal/plugin/catalog/rtk/install.installer.sh` と
 `install.binary.sh`。
 
 **pin / checksum のスコープ。** バージョン pin は `[plugins].enable` 配列に
@@ -299,6 +299,7 @@ copilot-cli = "binary"  # ここに無いプラグインは default_method を�
 | `RC_SYNTAX`      | per-RUN env、常に | `posix`（bash/zsh）または `fish`。rc 行を出すときの分岐に使う |
 | `LOGIN_SHELL`    | per-RUN env、常に | `bash` / `zsh` / `fish` |
 | `TAR_OPTIONS`    | per-RUN env、常に | `--no-same-owner`。root の RUN の GNU tar がアーカイブの持ち主を保たないようにする（tarball の uid がコンテナユーザーの uid と同じことがある）。わざと持ち主を保つときは、その tar のコマンド行に `--same-owner` を付ける（`TAR_OPTIONS` より優先される）。効くのは RUN が直接走らせる GNU tar だけで、`sudo tar` では落ち（sudo が環境を消す）、ほかの展開（bsdtar、Python の `tarfile`、`unzip -X`）は読まない。それらで root に置くときは、展開の後に自分で持ち主を直す |
+| `CURL_HOME`      | per-RUN env、常に | 止まったダウンロードを `curl` に諦めさせる `.curlrc` のあるディレクトリ。30 秒つながらないか、60 秒の間 1 バイトも届かなければ打ち切る。スクリプトにそのためのフラグは要らず、スクリプトが走らせるインストーラの中の `curl` にも効く。`--retry` は、1 回ごとに同じだけ待つ。1 つのダウンロードだけ長く待つには、その `curl` に `--speed-time <秒>` を付ける（コマンド行が優先される）。スクリプトを走らせるユーザーのホームに `.curlrc` か `.config/curlrc` があれば（`[container.skel]` で入れたときなど）空になり、`curl` はそのファイルを読み、cocoon の上限は付かない。`sudo curl` にも届かない（sudo が環境を消す）ので、そのコマンド行に上限を付ける |
 | `USERNAME`       | Dockerfile `ARG`、常に | コンテナ内の非特権ユーザー名（生成 Dockerfile 冒頭の `ARG USERNAME` を BuildKit が env に昇格させる） |
 | `PIN`            | per-RUN env、`[version].version_capable = true` のときのみ | 設定ファイルの `[plugins].enable` 配列の `<id>=<version>` 要素の値（例: `"go=1.23.4"` → `PIN="1.23.4"`）。版の無い id で lock エントリも無いときは空で、upstream 最新を使う |
 | `CHECKSUM_AMD64` | per-RUN env、`version_capable = true` かつ `verify = "checksum"` のときのみ | `cocoon.lock` の amd64 アーティファクト `sha256`。`cocoon lock` 実行前は空（その場合スクリプトは上流公開 checksum で検証し、上流が公開していない場合のみ警告）。`verify = "pgp"` プラグインには渡されない |
@@ -337,6 +338,25 @@ fi
 定義を書き足す。`.devcontainer/plugins/<id>/` でも `plugin_scripts = "inline"`
 でも同じなので、どの層のプラグインからも呼べる。cocoon の外で走らせた
 スクリプトには、この関数は無い。
+
+### ダウンロードはファイルに取る
+
+何かをダウンロードする `curl` には必ず `-o <ファイル>` を付け、そのファイルを
+`bash`・`sed`・`jq` に読ませる:
+
+```bash
+curl -fsSL --retry 3 --retry-all-errors https://example.com/install.sh -o /tmp/mytool-install.sh
+bash /tmp/mytool-install.sh
+rm /tmp/mytool-install.sh
+```
+
+ダウンロードの中身を標準出力で受けない。`curl … | bash` も、`X=$(curl …)` も、
+`curl … > ファイル` も使わない。`--retry` を付けた `curl` は、途中で切れた
+ダウンロードを初めから取り直す。`-o` のファイルは先に空に戻すが、標準出力へ
+もう書いた分は取り消せないので、前半が 2 回届く。
+
+「最新」の URL の転送先だけを聞くのはよい。中身は `-o /dev/null` に捨てるため:
+`X=$(curl -fsSLI -o /dev/null -w '%{url_effective}' …)`。
 
 ## バージョン対応プラグイン（`version_capable = true`）
 
@@ -380,6 +400,14 @@ versioned プラグインは次の契約を守る:
     [`min_release_age_days`](configuration.ja.md#min_release_age_days) も使える。
     `[version.source.latest]` は省ける。省くと、`cocoon lock` は pin した版だけを
     lock する。
+    `latest.type = "sdk-repository"` なら（`android-sdk`）、`cocoon lock` は Android SDK の
+    パッケージの一覧の XML を `url` から読み、path が `field`（`"cmdline-tools;latest"`
+    など）のパッケージを選ぶ。版は、そのファイル名の、`checksum.asset_url` で
+    `${version}` にあたる所の数字。`checksum.type` は `sidecar` か `download` にする。
+    プレビュー、obsolete のパッケージ、安定版でないチャンネルは選ばない。一覧に
+    そのパッケージが無ければ `cocoon lock` が止まる。
+    [`min_release_age_days`](configuration.ja.md#min_release_age_days) も使える。古い版は
+    同じ一覧から探し、公開日はファイルの `Last-Modified` から読む。
     `latest.type` が `text` か `json-field` なら、`[version.source.releases]` の
     `repo` に GitHub のリポジトリを書く（タグに接頭辞があれば `strip_prefix = "v"`
     のように書く）。[`min_release_age_days`](configuration.ja.md#min_release_age_days) が
@@ -511,7 +539,7 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   root → user 境界の見本として両ファイルを併読する。
 - **`lazygit`** — `binary` メソッド、`[install.env]` 無し。
   versioned プラグインの最小構成。
-- **`copilot-cli`** — 2 メソッド (`installer` + `binary`) を持つ。
+- **`rtk`** — 2 メソッド (`installer` + `binary`) を持つ。
   `install.installer.sh` / `install.binary.sh` を併読すると、multi-method 専用の
   `$COCOON_INSTALL_METHOD` fail-fast パターンが見られる。
 - **`android-sdk`** — `archive` メソッド。ZIP を取得した上で同じ RUN 内で
@@ -523,9 +551,24 @@ android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
   `ndk;...`）を追加できる。emulator 約 800 MB・システムイメージ約 2.5 GB と
   大きく、ビルド専用イメージには不要なので既定は空。`emulator` を指定すると
   実行に必要な共有ライブラリ（`libpulse0` / `libxkbfile1`）も一緒に入る。
-  arm64 では `commandline-tools` の pin が要る。最新のリリースの `sdkmanager` は x86-64 の
-  バイナリ `bin/android` を動かすため、pin の無い arm64 のビルドはダウンロードの前に止まり、
-  Java だけのリリース（例 `"android-sdk=14742923"`、20.0）の pin を求める。
+  `cocoon.lock` で固定される部品と、ビルドのたびに最新が入る部品：
+
+  | 部品 | 版 |
+  |---|---|
+  | `cmdline-tools` | `cocoon lock` で固定。`enable` に版を書いても書かなくても同じ |
+  | `build-tools` | `build_tools` で固定 |
+  | `platforms` | API レベルは `api_level` で固定。リビジョンは最新 |
+  | `platform-tools`（`adb`） | 最新 |
+  | `extra_packages` の `ndk;...`・`cmake;...` | 固定（id に完全な版が入る） |
+  | `extra_packages` の `emulator`・`system-images;...` | 最新。システムイメージは、同じ id のままリビジョンが上がる |
+
+  API レベル 37 からは、パッケージの id に小さい方の番号が付く。`platforms;android-37` は
+  無いので、`api_level = "37.0"` と書く。
+
+  arm64 では `commandline-tools` の pin が要る。23.0 からの `sdkmanager` は x86-64 の
+  バイナリ `bin/android` を動かす。そのようなリリースの arm64 のビルドは、版が
+  `cocoon.lock` から来たときも、`sdkmanager` の失敗で止まり、Java だけのリリース
+  （例 `"android-sdk=14742923"`、20.0）の pin を求める。
 - **`android-studio`** — 数 GB の IDE（ダウンロード約 1.5 GB、`/opt/android-studio`
   に展開して約 3.5 GB）を入れる `archive` メソッド。x86_64 専用。tar.gz の
   ファイル名にリリースのコードネームが入るため、pin は

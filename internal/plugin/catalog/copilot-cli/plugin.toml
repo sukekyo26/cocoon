@@ -7,13 +7,10 @@ url = "https://github.com/github/copilot-cli"
 requires_root = false
 path = ["/home/${USERNAME}/.local/bin"]
 volumes = ["/home/${USERNAME}/.copilot"]
-default_method = "installer"
-
-[install.methods.installer]
-description = "Install via the upstream gh.io install script (default)"
+default_method = "binary"
 
 [install.methods.binary]
-description = "Direct binary tarball from GitHub Releases — for environments where the gh.io installer host / npm registry is unreachable, or where piping curl|sh into a shell is forbidden by policy"
+description = "Direct binary tarball from GitHub Releases"
 
 
 [version]

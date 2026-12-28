@@ -248,11 +248,11 @@ case "$PRESET" in
     enabled=("${all_plugins[@]}")
     plugins="$(join_csv "${enabled[@]}")"
     pins="$(pins_for "${enabled[@]}")"
-    # Exercise the [install.methods]=binary path for copilot-cli and rtk on
-    # this preset (matches the offline / no-curl|sh use case the method was
-    # added for). arm64-full keeps each plugin's default installer method so
-    # both install paths get real docker-build coverage per release.
-    methods="copilot-cli=binary,rtk=binary"
+    # Exercise the [install.methods]=binary path for rtk on this preset
+    # (matches the offline / no-curl|sh use case the method was added for).
+    # arm64-full keeps rtk's default installer method so both install paths
+    # get real docker-build coverage per release.
+    methods="rtk=binary"
     ;;
   arm64-full)
     enabled=()
@@ -270,8 +270,8 @@ case "$PRESET" in
     done
     plugins="$(join_csv "${enabled[@]}")"
     pins="$(pins_for "${enabled[@]}")"
-    # No --plugin-methods on arm64-full — exercises the default method
-    # (gh-cli) end-to-end as the counterpart to amd64-full's binary path.
+    # No --plugin-methods on arm64-full — exercises rtk's default method
+    # (installer) end-to-end as the counterpart to amd64-full's binary path.
     # Both real-Docker installs run per release.
     methods=""
     ;;

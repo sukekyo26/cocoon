@@ -6,6 +6,67 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+## [0.21.5] - 2026-12-28
+
+### Added
+
+- Add `COCOON_INSTALL_TIMEOUT` to `install.sh`: how many seconds each request waits for an answer
+  while nothing comes (default `120`).
+- Add the latest type `sdk-repository` to `plugin.toml`, which finds the latest version in the XML
+  list of Android SDK packages. A `plugin.toml` that uses it is rejected by an older cocoon.
+
+### Changed
+
+- **BREAKING**: Change `cocoon lock` to record the latest `android-sdk` command-line tools when
+  `enable` has no version, where it used to skip the plugin, so `cocoon gen --locked` now takes
+  `"android-sdk"`. `min_release_age_days` works for it too, and `cocoon lock --download` records
+  the SHA-256. If your project has a `cocoon.lock` and enables `"android-sdk"` without a version,
+  run `cocoon lock` again, then `cocoon gen`: until you run `cocoon lock`, `cocoon gen` stops with
+  exit code 3. `platform-tools` and the revision of the platform are still the newest at each build.
+- Change where an `android-sdk` build on arm64 stops when the command-line tools cannot run there
+  (23.0 and later): when `sdkmanager` fails, whether the version is pinned, locked or the latest,
+  with one message that names a version that works. Without a version it used to stop before the
+  download.
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `CURL_HOME` in
+  `[install.extra_versions].<key>.env`: cocoon now sets it in every install RUN. Give the variable
+  another name, both there and in the install script that reads it.
+- **BREAKING**: Change `copilot-cli` to have the install method `binary` only, without `installer`,
+  which was the default. The same file is installed in the same place. After upgrading, run
+  `cocoon gen`; an existing `cocoon.lock` stays valid. If `[plugins.methods]` has
+  `copilot-cli = "installer"`, delete that line first: with it, `cocoon gen` and `cocoon lock` stop
+  with exit code 1. An interactive `cocoon init` may have written it even if you never chose it.
+  Versions older than 0.0.370 have no checksum file on GitHub and now stop the build: pin `0.0.370`
+  or later.
+
+### Fixed
+
+- Fix `install.sh` failing at the first temporary error from GitHub, such as a 503. It now tries the
+  download again up to three times, after 1, 2 and 4 seconds. A 404 still fails at once.
+- Fix `install.sh` waiting forever for a server or a proxy that goes silent. It now gives up after
+  `COCOON_INSTALL_TIMEOUT` seconds and says what to check.
+- Fix `install.sh` leaving its temporary directory behind when Ctrl+C or SIGTERM stops it where
+  `sh` is dash (Debian, Ubuntu).
+- Fix an image build waiting forever when a plugin's download goes silent with the connection still
+  open. `curl` now gives up after 30 seconds without a connection or 60 seconds without a byte, in
+  your own plugins and in the installers a plugin runs too; with its retries, a built-in plugin's
+  download fails after about four and a half minutes. When the home of the user a plugin's script runs as (root or the
+  container user) has a `.curlrc` or `.config/curlrc`, `curl` uses that file instead, without these
+  limits. After upgrading, run `cocoon gen`; the next build installs every plugin again once.
+- Fix a plugin's download that is cut midway and tried again being used with its first part twice. The
+  build mostly failed, but an upstream installer script could run its first part twice, and `go`,
+  `kubectl` and `session-manager-plugin` without a version could look for a wrong one. When every try
+  fails, no part of an installer script runs any more. After upgrading, run `cocoon gen`. A plugin of
+  your own that takes the output of `curl` from a pipe or `$(…)`, as the `installer` and `apt` templates
+  of `cocoon plugin scaffold` did, keeps doing so: have `curl` write to a file with `-o` and read that
+  file.
+- Fix `go`, `kubectl` and `terraform` without a version stopping at a 404 when the upstream's answer has
+  no version. The build now says so and asks you to pin one.
+- Fix the build sometimes going on with a broken key when the download of an `[[apt.sources]]` key is
+  cut midway. The build now stops there, and gives up on a key when nothing comes for 60 seconds.
+- **Security**: Fix `copilot-cli` being installed unverified, without a word, when its
+  `SHA256SUMS.txt` could not be downloaded. The build now stops and says what to do. The SHA-256 in
+  `cocoon.lock`, which was ignored for `copilot-cli` by default, is now checked too.
+
 ## [0.21.4] - 2026-12-27
 
 ### Added
@@ -2374,7 +2435,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.21.5...HEAD
+[0.21.5]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...v0.21.5
 [0.21.4]: https://github.com/sukekyo26/cocoon/compare/v0.21.3...v0.21.4
 [0.21.3]: https://github.com/sukekyo26/cocoon/compare/v0.21.2...v0.21.3
 [0.21.2]: https://github.com/sukekyo26/cocoon/compare/v0.21.1...v0.21.2

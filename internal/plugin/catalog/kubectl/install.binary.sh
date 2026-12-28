@@ -21,8 +21,14 @@ if [ -n "$PIN" ]; then
 else
   # dl.k8s.io/release/stable.txt is a plain-text "v1.31.0" line refreshed
   # by the Kubernetes release pipeline.
-  VERSION=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://dl.k8s.io/release/stable.txt | sed 's/^v//')
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    https://dl.k8s.io/release/stable.txt -o /tmp/kubectl-stable.txt
+  VERSION=$(sed -n '1s/^v//p' /tmp/kubectl-stable.txt)
+  rm /tmp/kubectl-stable.txt
+  if [ -z "$VERSION" ]; then
+    echo "kubectl: https://dl.k8s.io/release/stable.txt has no version; pin one in [plugins].enable (\"kubectl=<version>\")" >&2
+    exit 1
+  fi
 fi
 
 url="https://dl.k8s.io/release/v${VERSION}/bin/linux/${ARCH}/kubectl"

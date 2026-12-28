@@ -25,7 +25,7 @@ vendor 名（例: `gh-cli`、`bun-sh`、`astral`）は **付けない** — 異�
 | カテゴリ | 選ぶ基準 |
 |:---|:---|
 | `binary`    | 単一 ELF binary を `/usr/local/bin` 等に配置するだけ。tar/zip から「1 個だけ取り出す」も該当 (kubectl, helm, terraform, shellcheck) |
-| `installer` | vendor の curl-to-bash インストーラ (例: `bun.sh/install`, `sh.rustup.rs`) を pipe する。失敗ドメインは vendor 固有 |
+| `installer` | vendor のインストーラのスクリプト (例: `bun.sh/install`, `sh.rustup.rs`) をダウンロードして走らせる。失敗ドメインは vendor 固有 |
 | `apt`       | apt repository 登録 or `.deb` 直 install (docker-cli, github-cli, google-chrome) |
 | `archive`   | 複数ファイルの tar/zip を展開してディレクトリツリーを作る (bin + lib + share 等)、または archive 内 installer 実行 (go, node, zig, nerd-fonts, aws-cli) |
 
@@ -79,7 +79,7 @@ cocoon plugin scaffold my-tool \
 - `[apt].packages` — 必要な OS パッケージ
 - `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
 - `[install].path` — `PATH` に足すディレクトリ。絶対パスと `${USERNAME}` だけ（`$GOPATH/bin` ではなく `/home/${USERNAME}/go/bin`）。並びは cocoon が決める
-- `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup
+- `install.<category>.sh` 本体 — 上流 URL / 依存ロジック / cleanup。`curl` の止まった通信の打ち切り（接続 30 秒、無通信 60 秒）は、cocoon が `CURL_HOME` の `.curlrc` で全部の `RUN` に渡すので書かない。1 つだけ長く待つときは、その行に `--speed-time <秒>` を付ける。`curl -q` は `.curlrc` を読まなくなるので使わない（contract test が落とす）。ダウンロードの中身は `-o <ファイル>` で取り、`curl … | bash`・`$(curl …)`・`>` の標準出力で受けない。途中で切れて取り直すと前半が 2 回届くため（contract test が落とす）。転送先だけを読む `-o /dev/null -w '%{url_effective}'` は使ってよい
 - 必要なら `install_user.sh` — rc 編集や `<tool> init` 系のユーザー権限処理（`PATH` は rc に書かず `[install].path` に書く）
 
 ## `[version.source]` — `cocoon lock` 対応の宣言
@@ -107,11 +107,12 @@ install スクリプトは空 `$PIN` で最新を解決できること。再現�
 | `json-field` | `url`, `field = "dotted.path"` | `strip_prefix` | JSON を取得し dotted path のフィールドを読む |
 | `tab` | `url` | `lts_only` | Node の `dist/index.tab` 形式。`lts_only = true` で LTS のみ対象 |
 | `json-list` | `version_field`, `channel_field`, `channels` | `date_field` | `checksum`（`json-list` に限る）の一覧から、`channel_field` が `channels` のどれかである中で番号が最大の版を選ぶ。番号でない版（`v1.12.13+hotfix.9` など）は、最大より古いと分かれば無視し、分からなければ止まる。`asset_paths` は `${arch}` を含まないもの 1 つだけ。コードネームは `asset_paths` の `${version_after_dash}` の所から取る。`date_field` は公開日（`December 7, 2026` か `2026-12-10T23:52:27Z` の形）の欄で、`[lockfile].min_release_age_days` が使う。catalog のプラグインでは contract test が求める |
+| `sdk-repository` | `url`, `field = "cmdline-tools;latest"` | — | Android SDK のパッケージの一覧の XML から、path が `field` の安定版（プレビューと obsolete を除く）を選ぶ。版は、`checksum.asset_url`（`sidecar` か `download`）のファイル名で `${version}` にあたる所の数字。古い版も同じ一覧から探し、公開日はファイルの `Last-Modified` から読む |
 
 ### `[version.source.releases]` — 版の公開日の取り先
 
-`latest.type` が `text` か `json-field` のときだけ書ける（`github-release` と `tab` は自分で公開日を
-持つ）。次のどちらか 1 つを書く。
+`latest.type` が `text` か `json-field` のときだけ書ける（`github-release`・`tab`・`sdk-repository` は自分で
+公開日を持つ）。次のどちらか 1 つを書く。
 
 - `repo = "owner/name"`：GitHub のリリースのうち、タグが `strip_prefix`（任意）+ 版のものの公開日を読む。
 - `list_url`：版の一覧の JSON。`strip_prefix` と `strip_suffix`（どちらも任意）に挟まれた文字列を、深さを
@@ -229,8 +230,7 @@ type = "none"
 ```
 
 source なし（`[version.source]` を持てない上流）の参考: `aws-cli`（バージョン無し
-ダウンロード alias）/ `android-sdk`（checksum の取り先 `download` はあり、`[version.source.latest]`
-だけ無い。ビルド番号は SDK リポジトリの XML にあるが、それを読む型が無い）/ `zig`（`master` のみ）。これらは `cocoon lock`
+ダウンロード alias）/ `zig`（`master` のみ）。これらは `cocoon lock`
 で `"latest"` がスキップされ（gen で installer が最新を解決、非再現）、install スクリプトは
 空 `$PIN` で最新を解決すること。再現可能にしたいなら `[plugins].enable` 配列にインライン
 （例: `"aws-cli=2.34.48"`）で厳密 pin する。
@@ -243,7 +243,7 @@ source なし（`[version.source]` を持てない上流）の参考: `aws-cli`�
 |:---|:---|:---|
 | `binary`    | `internal/plugin/catalog/kubectl/`     | `dl.k8s.io` 直 download、ARCH 切替、`sha256sum -c -` 検証 |
 | `binary`    | `internal/plugin/catalog/starship/`    | tar から単一抽出 + `install_user.sh` で rc 編集 |
-| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install \| bash` + `[install].path` で PATH |
+| `installer` | `internal/plugin/catalog/bun/`         | `bun.sh/install` をファイルに取って走らせる + `[install].path` で PATH |
 | `installer` | `internal/plugin/catalog/proto/`       | `moonrepo.dev/install/proto.sh` + `PROTO_HOME` |
 | `apt`       | `internal/plugin/catalog/docker-cli/`  | サードパーティ apt repo 追加（keyring + `sources.list.d`）からの install |
 | `apt`       | `internal/plugin/catalog/google-chrome/` | `.deb` を `apt-get install` |
@@ -251,7 +251,7 @@ source なし（`[version.source]` を持てない上流）の参考: `aws-cli`�
 | `archive`   | `internal/plugin/catalog/zig/`         | 上流 `index.json` 経由でアセット名解決 |
 | `archive`   | `internal/plugin/catalog/aws-cli/`     | `verify = "pgp"`、同梱署名鍵で in-script PGP 検証（SHA256 非公開の上流向け） |
 
-`copilot-cli` は同一プラグインが `installer` (gh.io) と `binary`
+`rtk` は同一プラグインが `installer` (raw.githubusercontent.com) と `binary`
 (GitHub Release) の **2 method** を提供する catalog 唯一の例。Zscaler 等で
 vendor ドメインが落ちる環境向けの「代替経路」設計の参考になる。
 

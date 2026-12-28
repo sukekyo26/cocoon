@@ -100,7 +100,7 @@ picked.
 | Category | Pick when … |
 |:---|:---|
 | `binary`    | The install is "drop a single binary on PATH". Includes the case where you `tar` a single file out of an archive. (kubectl, helm, terraform, shellcheck.) |
-| `installer` | The install pipes a vendor-provided shell installer through `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh, gh.io.) |
+| `installer` | The install downloads a vendor-provided shell installer and runs it with `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh.) |
 | `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) |
 | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
 
@@ -230,13 +230,13 @@ Each declared `<name>` must have a matching `install.<name>.sh` file on
 disk (loader-enforced).
 
 ```toml
-# plugin.toml — copilot-cli with two methods
+# plugin.toml — rtk with two methods
 [install]
 requires_root = false
 default_method = "installer"
 
 [install.methods.installer]
-description = "Install via the upstream gh.io install script (default)"
+description = "Install via the upstream install.sh (default)"
 
 [install.methods.binary]
 description = "Direct binary from GitHub Releases (no curl|sh)"
@@ -248,7 +248,7 @@ through the config file:
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"  # plugins absent here use their default_method
+rtk = "binary"  # plugins absent here use their default_method
 ```
 
 `cocoon init` shows a per-plugin method picker **only** when the plugin
@@ -272,7 +272,7 @@ down the wrong artifact after a rename. **Single-method plugins** can
 skip this check — the loader's `[install.methods]` enforcement
 guarantees `$COCOON_INSTALL_METHOD` is set, and there is no sibling
 script to mistake it for. See
-`internal/plugin/catalog/copilot-cli/install.installer.sh` and
+`internal/plugin/catalog/rtk/install.installer.sh` and
 `install.binary.sh` for the pattern.
 
 **Pin/checksum scope.** Version pins live in the `[plugins].enable` array
@@ -318,11 +318,12 @@ bash's environment for that step is composed from two sources:
 | `RC_SYNTAX`      | per-RUN env, always | `posix` (bash/zsh) or `fish`. Use this to branch when emitting rc lines. |
 | `LOGIN_SHELL`    | per-RUN env, always | `bash`, `zsh`, or `fish`. |
 | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
+| `CURL_HOME`      | per-RUN env, always | The directory of a `.curlrc` with which `curl` gives up on a download that stops: after 30 seconds without a connection, or 60 seconds without a byte. The script needs no flags for this, and the `curl` inside an installer it runs has the limits too. Each `--retry` waits as long again. To wait longer for one download, put `--speed-time <seconds>` on that `curl`; the command line wins. Empty when the home of the user the script runs as has a `.curlrc` or `.config/curlrc` (from `[container.skel]`, say): `curl` then reads that file and has no limits from cocoon. `sudo curl` does not get it either (sudo resets the environment); put the limits on that command line. |
 | `USERNAME`       | Dockerfile `ARG`, always | The unprivileged container user name (declared via `ARG USERNAME` near the top of the generated Dockerfile and promoted to env by BuildKit). |
 | `PIN`            | per-RUN env, only when `[version].version_capable = true` | Version string from the `<id>=<version>` element in the config file's `[plugins].enable` array (e.g. `"go=1.23.4"` → `PIN="1.23.4"`). Empty for an id without a version and no lock entry yet, meaning "use upstream latest". |
 | `CHECKSUM_AMD64` | per-RUN env, only when `version_capable = true` and `verify = "checksum"` | `sha256` of the amd64 artifact from `cocoon.lock`, or empty until you run `cocoon lock` (the script then verifies against the upstream-published checksum, warning only if the upstream ships none). Not passed to `verify = "pgp"` plugins. |
 | `CHECKSUM_ARM64` | same as above | `sha256` of the arm64 artifact. |
-| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `TAR_OPTIONS`, `PATH`, `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
+| `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `RC_SYNTAX`, `LOGIN_SHELL`, `TAR_OPTIONS`, `CURL_HOME`, `PATH`, `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
 
 Nothing on the developer's host machine evaluates the script — bash
 runs the body inside the build environment, with the env composed as
@@ -358,6 +359,26 @@ script with `set -e` (as the `cocoon plugin scaffold` scripts have).
 calls it (on a line other than a comment), in `.devcontainer/plugins/<id>/`
 and with `plugin_scripts = "inline"` alike, so a plugin in any layer can call
 it. A script run outside cocoon has no such function.
+
+### Downloading to a file
+
+Give each `curl` that downloads something an `-o <file>`, then have `bash`,
+`sed` or `jq` read the file:
+
+```bash
+curl -fsSL --retry 3 --retry-all-errors https://example.com/install.sh -o /tmp/mytool-install.sh
+bash /tmp/mytool-install.sh
+rm /tmp/mytool-install.sh
+```
+
+Do not take the download from stdout: not with `curl … | bash`, not with
+`X=$(curl …)`, not with `curl … > file`. With `--retry`, `curl` starts a
+download that was cut midway again from the beginning. It empties an `-o` file
+first, but cannot take back what it wrote to stdout, so the first part arrives
+twice.
+
+Asking only where a "latest" URL leads is fine, since the download itself goes
+to `-o /dev/null`: `X=$(curl -fsSLI -o /dev/null -w '%{url_effective}' …)`.
 
 ## Versioned plugins (`version_capable = true`)
 
@@ -406,6 +427,16 @@ A versioned plugin agrees to:
     [`min_release_age_days`](configuration.md#min_release_age_days) works too.
     `[version.source.latest]` may be left out; `cocoon lock` then locks only a
     pinned version.
+    With `latest.type = "sdk-repository"` (`android-sdk`) `cocoon lock` reads the
+    XML list of Android SDK packages at `url` and takes the package whose path is
+    `field`, such as `"cmdline-tools;latest"`. The version is the number in its file
+    name, where `checksum.asset_url` has `${version}`; `checksum.type` must be
+    `sidecar` or `download`. Previews, obsolete packages and channels other than
+    the stable one are left out. When the list has no such package,
+    `cocoon lock` stops.
+    [`min_release_age_days`](configuration.md#min_release_age_days) works too: the
+    older versions are in the same list, and the date of one is the
+    `Last-Modified` of its file.
     When `latest.type` is `text` or `json-field`, add
     `[version.source.releases]` with the GitHub repository in `repo` (and
     `strip_prefix`, such as `"v"`, when its tags have one), so that
@@ -550,7 +581,7 @@ Use these embedded plugins as templates when writing your own:
   both files together to understand the root → user split.
 - **`lazygit`** — `binary` method, no `[install.env]`. Smallest
   versioned plugin in the catalog.
-- **`copilot-cli`** — two methods (`installer` + `binary`). Read both
+- **`rtk`** — two methods (`installer` + `binary`). Read both
   `install.installer.sh` and `install.binary.sh` to see the multi-method
   `$COCOON_INSTALL_METHOD` fail-fast pattern in action.
 - **`android-sdk`** — `archive` method that downloads a ZIP and then
@@ -563,10 +594,25 @@ Use these embedded plugins as templates when writing your own:
   default because the emulator (~800 MB) and a system image (~2.5 GB)
   have no place in a build-only image; listing `emulator` also pulls in
   the runtime libraries the emulator needs (`libpulse0`, `libxkbfile1`).
-  On arm64 it needs a pinned `commandline-tools` build: the latest releases'
-  `sdkmanager` runs `bin/android`, an x86-64 binary, so an unpinned arm64
-  build stops before the download and asks for a pin of a Java-only release
-  such as `"android-sdk=14742923"` (20.0).
+  What `cocoon.lock` fixes, and what each build installs the newest of:
+
+  | Part | Version |
+  |---|---|
+  | `cmdline-tools` | fixed by `cocoon lock`, with or without a version in `enable` |
+  | `build-tools` | fixed by `build_tools` |
+  | `platforms` | the API level is fixed by `api_level`; its revision is the newest |
+  | `platform-tools` (`adb`) | the newest |
+  | `ndk;...`, `cmake;...` in `extra_packages` | fixed: the id has the full version |
+  | `emulator`, `system-images;...` in `extra_packages` | the newest; a system image gets new revisions under the same id |
+
+  From API level 37 the package ids have a minor number: write
+  `api_level = "37.0"`, as there is no `platforms;android-37`.
+
+  On arm64 it needs a pinned `commandline-tools` build: from 23.0,
+  `sdkmanager` runs `bin/android`, an x86-64 binary. An arm64 build with such
+  a release stops when `sdkmanager` fails, also when the version comes from
+  `cocoon.lock`, and asks for a pin of a Java-only release such as
+  `"android-sdk=14742923"` (20.0).
 - **`android-studio`** — `archive` method for a multi-GB IDE (~1.5 GB
   download, ~3.5 GB installed under `/opt/android-studio`), x86_64 only.
   The tarball name carries a release codename, so the pin is

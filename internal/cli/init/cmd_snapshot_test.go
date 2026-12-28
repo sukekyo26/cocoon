@@ -108,9 +108,9 @@ func TestRunInit_Snapshot(t *testing.T) {
 				// Mirrors the e2e amd64-full preset's --plugin-methods so the
 				// snapshot stays in lockstep with what the real Docker
 				// round-trip generates. arm64-full intentionally omits this
-				// flag (its e2e counterpart exercises each plugin's default
-				// installer method).
-				"--plugin-methods", "copilot-cli=binary,rtk=binary",
+				// flag (its e2e counterpart exercises rtk's default installer
+				// method).
+				"--plugin-methods", "rtk=binary",
 			},
 		},
 		{

@@ -1,23 +1,16 @@
 #!/usr/bin/env bash
 # Install GitHub Copilot CLI from the GitHub Releases binary tarball
-# (https://github.com/github/copilot-cli/releases). Picked when gh.io is
-# unreachable or policy forbids the `curl | bash` pattern that
-# install.installer.sh uses.
+# (https://github.com/github/copilot-cli/releases). The upstream gh.io
+# installer fetches the same tarball but, when SHA256SUMS.txt cannot be
+# fetched, installs it unverified without saying so: do not go back to it.
 #
 # Inputs (env):
-#   PIN                   : Copilot CLI version (without leading "v"); empty = latest
-#   CHECKSUM_AMD64        : sha256 of copilot-linux-x64.tar.gz; empty = verify
-#                           against the release SHA256SUMS.txt
-#   CHECKSUM_ARM64        : sha256 of copilot-linux-arm64.tar.gz; empty = verify
-#                           against the release SHA256SUMS.txt
-#   COCOON_INSTALL_METHOD : selected install method; must equal "binary"
+#   PIN            : Copilot CLI version (without leading "v"); empty = latest
+#   CHECKSUM_AMD64 : sha256 of copilot-linux-x64.tar.gz; empty = verify
+#                    against the release SHA256SUMS.txt
+#   CHECKSUM_ARM64 : sha256 of copilot-linux-arm64.tar.gz; empty = verify
+#                    against the release SHA256SUMS.txt
 set -euo pipefail
-
-: "${COCOON_INSTALL_METHOD:?missing}"
-if [ "$COCOON_INSTALL_METHOD" != "binary" ]; then
-  echo "install.binary.sh invoked with COCOON_INSTALL_METHOD=$COCOON_INSTALL_METHOD; expected binary" >&2
-  exit 1
-fi
 
 ARCH="$(dpkg --print-architecture)"
 case "$ARCH" in
@@ -30,8 +23,8 @@ case "$ARCH" in
     CHECKSUM="$CHECKSUM_ARM64"
     ;;
   *)
-    DOWNLOAD_ARCH="x64"
-    CHECKSUM="$CHECKSUM_AMD64"
+    echo "copilot-cli: unsupported architecture: $ARCH" >&2
+    exit 1
     ;;
 esac
 
@@ -53,8 +46,12 @@ if [ -n "$CHECKSUM" ]; then
   echo "${CHECKSUM}  /tmp/${TARBALL}" | sha256sum -c -
 else
   # No user checksum: verify against the release's own SHA256SUMS.txt.
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    "${base}/SHA256SUMS.txt" -o /tmp/copilot.sums
+  if ! curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    "${base}/SHA256SUMS.txt" -o /tmp/copilot.sums; then
+    echo "copilot-cli: could not download ${base}/SHA256SUMS.txt, so ${TARBALL} cannot be verified." >&2
+    echo "copilot-cli: if the network failed, build again. Versions older than 0.0.370 have no SHA256SUMS.txt: pin copilot-cli=0.0.370 or later." >&2
+    exit 1
+  fi
   # Match the asset name literally (awk field compare, not a regex; strip the
   # binary-mode '*' marker some manifests prepend) and fail loudly if it is
   # absent so a manifest-shape change does not collapse into an opaque error.

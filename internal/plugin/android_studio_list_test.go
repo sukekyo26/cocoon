@@ -73,14 +73,13 @@ func runStudioInstall(t *testing.T, list, pin, checksum string) (got, out string
 	bin, home := t.TempDir(), t.TempDir()
 	stubtest.Write(t, bin, map[string]string{
 		"dpkg": "#!/bin/sh\necho amd64\n",
-		"curl": "#!/bin/sh\nurl= out=\nfor a; do case \"$a\" in https://*) url=$a ;; -o) out=1 ;; esac; done\n" +
-			"if [ -n \"$out\" ]; then echo \"$url\" >\"$HOME/url\"; exit 0; fi\n" +
-			"[ \"$url\" = " + studioListURL + " ] || exit 22\n: >\"$HOME/asked\"\n[ -n \"$LIST\" ] || exit 22\nprintf '%s' \"$LIST\"\n",
+		"curl": "#!/bin/sh\nurl= out= prev=\nfor a; do case \"$a\" in https://*) url=$a ;; esac; [ \"$prev\" != -o ] || out=$a; prev=$a; done\n" +
+			"if [ \"$url\" != " + studioListURL + " ]; then echo \"$url\" >\"$HOME/url\"; exit 0; fi\n" +
+			": >\"$HOME/asked\"\n[ -n \"$LIST\" ] || exit 22\nprintf '%s' \"$LIST\" >\"$out\"\n",
 		"sha256sum": "#!/bin/sh\nread -r sum file\necho \"$sum\" >\"$HOME/sum\"\nexit 1\n",
 	})
-	//nolint:gosec // repo-internal script
-	cmd := exec.CommandContext(t.Context(), "bash",
-		filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "android-studio", "install.archive.sh"))
+	script := scriptWithTmp(t, "android-studio", "archive", t.TempDir())
+	cmd := exec.CommandContext(t.Context(), "bash", script)
 	cmd.Dir = home
 	cmd.Env = []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "LIST=" + list, "PIN=" + pin, "CHECKSUM_AMD64=" + checksum, "CHECKSUM_ARM64=",

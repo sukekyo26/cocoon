@@ -70,7 +70,7 @@ func TestLock_ManualLinesLockOffline(t *testing.T) {
 			t.Run(id+"/"+name, func(t *testing.T) {
 				seedProjectExtra(t, enable, extra, nil)
 				swapFetcher(t, offlineFetcher)
-				_, err := runLockCmd(t, "--download") // android-sdk asks only with it
+				_, err := runLockCmd(t)
 				part := manualPart(t, err, i18n.LangEN)
 				if part == "" {
 					if name == "plain" {
@@ -80,7 +80,7 @@ func TestLock_ManualLinesLockOffline(t *testing.T) {
 				}
 				manual, options := enable, ""
 				if m := rxManualVersion.FindStringSubmatch(part); m != nil {
-					manual = strings.NewReplacer("<version>", "1.2.3", "<codename>", "foo").Replace(m[1])
+					manual = strings.NewReplacer("<version>", "1.2.3", "<codename>", "foo", "<build number>", "123").Replace(m[1])
 				}
 				if m := rxManualChecksum.FindStringSubmatch(part); m != nil {
 					require.Equal(t, id, m[1])
@@ -97,7 +97,7 @@ func TestLock_ManualLinesLockOffline(t *testing.T) {
 			})
 		}
 	}
-	require.Equal(t, []string{"copilot-cli", "rtk"}, without)
+	require.Equal(t, []string{"rtk"}, without)
 }
 
 // TestLock_ManualLines pins which settings the error names.
@@ -128,6 +128,10 @@ func TestLock_ManualLines(t *testing.T) {
 		{
 			"shared_checksum", `"nerd-fonts"`, "",
 			"  [plugins].enable: \"nerd-fonts=<version>\"\n  [plugins.options].nerd-fonts: checksum_amd64",
+		},
+		{
+			"build_number", `"android-sdk"`, "",
+			"  [plugins].enable: \"android-sdk=<build number>\"\n  [plugins.options].android-sdk: checksum_amd64",
 		},
 		{"no_checksum", `"uv"`, "", "  [plugins].enable: \"uv=<version>\""},
 		{"installer", `"rtk=1.2.3"`, "", ""},

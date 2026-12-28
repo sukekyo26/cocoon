@@ -12,7 +12,7 @@ default_method = "installer"
 description = "Install via the upstream install.sh (default)"
 
 [install.methods.binary]
-description = "Direct binary tarball from GitHub Releases — for environments where raw.githubusercontent.com is blocked (e.g. Zscaler) or where piping curl|sh into a shell is forbidden by policy"
+description = "Direct binary tarball from GitHub Releases — for environments where raw.githubusercontent.com is blocked (e.g. Zscaler) or where running a downloaded script is forbidden by policy"
 
 
 [version]

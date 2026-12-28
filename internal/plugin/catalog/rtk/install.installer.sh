@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Install rtk via the upstream install.sh.
-# Method category: installer — pipes the upstream install.sh through sh,
-#                  exactly as the documented upstream flow does. Pick
-#                  install.binary.sh when raw.githubusercontent.com is
-#                  blocked (e.g. Zscaler) or curl|sh is forbidden.
+# Method category: installer — downloads the upstream install.sh and runs it
+#                  with sh. Pick install.binary.sh when
+#                  raw.githubusercontent.com is blocked (e.g. Zscaler) or
+#                  running a downloaded script is forbidden.
 #
 # Inputs (env):
 #   PIN                   : rtk version (without leading "v"); empty = latest
@@ -39,9 +39,9 @@ fi
 
 URL="https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh"
 if [ -n "$PIN" ]; then
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors "$URL" |
-    RTK_VERSION="v${PIN}" RTK_INSTALL_DIR="$HOME/.local/bin" sh
-else
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors "$URL" |
-    RTK_INSTALL_DIR="$HOME/.local/bin" sh
+  export RTK_VERSION="v${PIN}"
 fi
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  "$URL" -o /tmp/rtk-install.sh
+RTK_INSTALL_DIR="$HOME/.local/bin" sh /tmp/rtk-install.sh
+rm /tmp/rtk-install.sh

@@ -117,8 +117,9 @@ ENV COCOON_BIND_PATHS="{{ .CocoonBindPaths }}"
 ARG IMAGE={{ .Image }}
 ARG IMAGE_VERSION={{ .ImageVersion }}
 {{ with .PluginScriptCopies -}}
-# The plugins' install scripts, bind-mounted into the RUNs below. Not in the
-# image. --chmod lets the container user read them whatever the host's umask.
+# The plugins' install scripts and the .curlrc that gives up on a stalled
+# download, bind-mounted into the RUNs below. Not in the image. --chmod lets the
+# container user read them whatever the host's umask.
 FROM scratch AS plugin-scripts
 {{ . }}
 
@@ -963,7 +964,8 @@ func buildAptProxyConf(ctx *generate.WorkspaceContext) string {
 
 // buildAptThirdParty installs ca-certificates / curl / gpg, then writes one
 // keyring + sources.list.d entry per [[apt.sources]] block so subsequent
-// apt-get update sees the third-party repository.
+// apt-get update sees the third-party repository. The key goes through a file:
+// the RUN's sh has no pipefail, so `curl | gpg` would pass a key cut short.
 func buildAptThirdParty(ctx *generate.WorkspaceContext) string {
 	sources := ctx.AptSources()
 	if len(sources) == 0 {
@@ -984,8 +986,10 @@ func buildAptThirdParty(ctx *generate.WorkspaceContext) string {
 		}
 		debLine := fmt.Sprintf("deb [%ssigned-by=/etc/apt/keyrings/%s.gpg] %s %s %s",
 			archAttr, src.Name, src.URL, src.Suite, strings.Join(src.Components, " "))
-		fmt.Fprintf(&b, " && \\\n    curl -fsSL %s | gpg --dearmor -o /etc/apt/keyrings/%s.gpg",
-			shellx.ShellQuote(src.KeyURL), src.Name)
+		fmt.Fprintf(&b, " && \\\n    curl -fsSL %s %s -o /tmp/cocoon-apt-key",
+			curlLimitFlags(), shellx.ShellQuote(src.KeyURL))
+		fmt.Fprintf(&b, " && \\\n    gpg --dearmor -o /etc/apt/keyrings/%s.gpg /tmp/cocoon-apt-key && rm /tmp/cocoon-apt-key",
+			src.Name)
 		fmt.Fprintf(&b, " && \\\n    echo %s > /etc/apt/sources.list.d/%s.list",
 			shellx.ShellQuote(debLine), src.Name)
 	}

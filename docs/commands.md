@@ -233,7 +233,7 @@ A generated, committed TOML file — machine-owned, so do **not** hand-edit it; 
 
 ### Sourceless plugins
 
-A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest"; **`android-sdk`** publishes its build number in the SDK repository XML, which `[version.source.latest]` has no type to read. Without a version in the element, `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"aws-cli=2.34.48"`) to make them reproducible — `cocoon lock` then records the pin.
+A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest". Without a version in the element, `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"aws-cli=2.34.48"`) to make them reproducible — `cocoon lock` then records the pin.
 
 For `zig`, write `"zig"` to get the `master` dev build. `"zig=master"` stops `cocoon lock`: that build and its checksum change daily. Zig 0.5.0 and older stop it too, as they have no arm64 build: use 0.6.0 or newer, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
 
@@ -495,6 +495,7 @@ cocoon completion powershell | Out-String | Invoke-Expression
 | `COCOON_LANG` | Highest-priority locale override for cocoon prompts and inline TOML comments. |
 | `LC_ALL` / `LC_MESSAGES` / `LANG` | Fallback locale chain. Any value starting with `ja` selects Japanese. |
 | `COCOON_INSTALL_DIR` | `install.sh`: target directory (default: `$HOME/.local/bin`). |
+| `COCOON_INSTALL_TIMEOUT` | `install.sh`: how many seconds each request waits for an answer while nothing comes (default: `120`; a whole number from `1` to `99999`). |
 
 ---
 

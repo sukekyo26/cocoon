@@ -511,7 +511,7 @@ enable = [
 Run `cocoon plugin list` to see every available plugin (embedded + user / project overlays).
 
 A few plugins have no "latest" that cocoon can resolve to a reproducible
-version (`aws-cli`, `zig`, `android-sdk` — see [`cocoon lock`](commands.md#sourceless-plugins));
+version (`aws-cli`, `zig` — see [`cocoon lock`](commands.md#sourceless-plugins));
 `cocoon lock` skips these when the element has no version (the build then
 resolves the latest non-reproducibly), so pin an exact version in the `enable` array (e.g.
 `"aws-cli=2.34.48"`) when you need a reproducible build.
@@ -535,7 +535,7 @@ under `[install.methods]`, stops `cocoon gen` and `cocoon lock`.
 
 ```toml
 [plugins.methods]
-copilot-cli = "binary"
+rtk = "binary"
 ```
 
 See [Multiple install methods](plugins.md#multiple-install-methods-installmethods)
@@ -548,7 +548,8 @@ under `[install.extra_versions]` (run `cocoon plugin show <id>` to see them).
 It carries **only** those extra knobs — the plugin's own version stays in the
 `enable` array, not here. android-sdk is the motivating example: `cmdline-tools`
 is pinned in `enable` (`"android-sdk=14742923"`), while `api_level` /
-`build_tools` are selected here:
+`build_tools` are selected here (which parts of the SDK stay the same from build
+to build: [`android-sdk`](plugins.md#catalog-tour)):
 
 ```toml
 [plugins]
@@ -701,7 +702,7 @@ What it does not cover:
 - An attack nobody notices within the days you set.
 - A wrong clock: the age is counted from the clock of the machine, so one that is
   ahead lets a newer version through.
-- Dates are what the upstream says. For GitHub releases, `go` and `dart`, a file replaced
+- Dates are what the upstream says. For GitHub releases, `go`, `dart` and `android-sdk`, a file replaced
   after the release counts as new. `kubectl`, `terraform`, `session-manager-plugin` and
   `cocoon` are downloaded from elsewhere, and only their GitHub release is checked,
   so a file replaced there is not noticed. Nor is a changed entry in the lists
