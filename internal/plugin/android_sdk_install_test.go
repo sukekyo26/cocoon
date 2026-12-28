@@ -240,8 +240,8 @@ chmod +x "$bin/sdkmanager"
 
 // TestAndroidSDKEmulatorStarts pins that a build in which the emulator landed,
 // asked for or not, installs its libraries and stops when it does not start,
-// and that the check leaves no files behind. Where there is a dnf, dnf installs
-// them and the error names [dnf].
+// and that the check leaves no files behind. Where there is no apt-get, dnf
+// installs them and the error names [dnf].
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestAndroidSDKEmulatorStarts(t *testing.T) {
@@ -256,15 +256,16 @@ func TestAndroidSDKEmulatorStarts(t *testing.T) {
 		name, extra, emulatorExit string
 		wantExit                  int
 		wantInstall, wantRun      string
-		dnf                       bool
+		managers                  string
 	}{
-		{"starts", "emulator", "0", 0, apt, "-version\n", false},
-		{"starts-dnf", "emulator", "0", 0, dnf, "-version\n", true},
-		{"missing-library-dnf", "emulator", "127", 1, dnf, "-version\n", true},
-		{"no-emulator-dnf", "", "127", 0, "", "", true},
-		{"system-image-only", "system-images;android-30;aosp_atd;x86", "0", 0, apt, "-version\n", false},
-		{"missing-library", "emulator", "127", 1, apt, "-version\n", false},
-		{"no-emulator", "", "127", 0, "", "", false},
+		{"starts", "emulator", "0", 0, apt, "-version\n", "apt-get"},
+		{"starts-apt-with-dnf-installed", "emulator", "0", 0, apt, "-version\n", "apt-get dnf"},
+		{"starts-dnf", "emulator", "0", 0, dnf, "-version\n", "dnf"},
+		{"missing-library-dnf", "emulator", "127", 1, dnf, "-version\n", "dnf"},
+		{"no-emulator-dnf", "", "127", 0, "", "", "dnf"},
+		{"system-image-only", "system-images;android-30;aosp_atd;x86", "0", 0, apt, "-version\n", "apt-get"},
+		{"missing-library", "emulator", "127", 1, apt, "-version\n", "apt-get"},
+		{"no-emulator", "", "127", 0, "", "", "apt-get"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -272,21 +273,24 @@ func TestAndroidSDKEmulatorStarts(t *testing.T) {
 			emulatorLog, installLog := filepath.Join(dir, "emulator.log"), filepath.Join(dir, "install.log")
 			require.NoError(t, os.WriteFile(emulatorLog, nil, 0o600))
 			require.NoError(t, os.WriteFile(installLog, nil, 0o600))
-			manager, section := "apt-get", "[apt].packages"
-			if tc.dnf {
-				manager, section = "dnf", "[dnf].packages"
+			section := "[apt].packages"
+			if tc.managers == "dnf" {
+				section = "[dnf].packages"
 			}
-			stubtest.Write(t, bin, map[string]string{
+			stubs := map[string]string{
 				"uname": fakeUname("amd64"),
 				"curl":  "#!/bin/sh\nfor out; do :; done\n: >\"$out\"\n",
 				"unzip": androidSDKFakeUnzipOK,
-				manager: "#!/bin/sh\necho \"$*\" >>\"$INSTALL_LOG\"\n",
 				"chown": "#!/bin/sh\nexit 0\n",
-			})
+			}
+			for m := range strings.FieldsSeq(tc.managers) {
+				stubs[m] = "#!/bin/sh\necho \"$*\" >>\"$INSTALL_LOG\"\n"
+			}
+			stubtest.Write(t, bin, stubs)
 			script := androidSDKScriptIn(t, dir)
 			cmd := exec.CommandContext(t.Context(), "bash", script)
 			cmd.Env = []string{
-				"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + dir, "TMPDIR=" + tmp, "USERNAME=dev",
+				"PATH=" + bin + ":" + pathWithoutPackageManagers(t), "HOME=" + dir, "TMPDIR=" + tmp, "USERNAME=dev",
 				"COCOON_INSTALL_METHOD=archive", "PIN=14742923", "CHECKSUM_AMD64=", "CHECKSUM_ARM64=",
 				"ANDROID_SDK_API_LEVEL=35", "ANDROID_SDK_BUILD_TOOLS=35.0.0", "ANDROID_SDK_EXTRA_PACKAGES=" + tc.extra,
 				"INSTALL_LOG=" + installLog, "EMULATOR_LOG=" + emulatorLog, "EMULATOR_EXIT=" + tc.emulatorExit,
@@ -312,6 +316,28 @@ func TestAndroidSDKEmulatorStarts(t *testing.T) {
 			require.Empty(t, left)
 		})
 	}
+}
+
+// pathWithoutPackageManagers returns a dir with a link to every command on PATH
+// but apt-get and dnf, so a script finds only the ones a test puts in front.
+func pathWithoutPackageManagers(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
+		entries, err := os.ReadDir(d)
+		if err != nil {
+			continue // PATH may name a dir that does not exist
+		}
+		for _, e := range entries {
+			if e.Name() == "apt-get" || e.Name() == "dnf" {
+				continue
+			}
+			if err := os.Symlink(filepath.Join(d, e.Name()), filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, os.ErrExist) {
+				t.Fatal(err)
+			}
+		}
+	}
+	return dir
 }
 
 // sdkListFetcher serves the SDK repository XML to cocoon lock; "" fails.

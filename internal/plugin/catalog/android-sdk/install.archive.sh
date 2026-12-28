@@ -221,15 +221,16 @@ fi
 # reaches the image layer and wiping it would only throw away the index this
 # and the next build reuse.
 if [ -d "${ANDROID_SDK_ROOT}/emulator" ]; then
-  if command -v dnf >/dev/null; then
-    PACKAGE_SECTION="[dnf]"
-    dnf install -y --setopt=install_weak_deps=False --allowerasing \
-      expat libdrm libpng libSM libXext libXi libxkbfile nspr nss nss-util pulseaudio-libs
-  else
+  # apt-get first: Debian and Ubuntu have a dnf package too, without repositories.
+  if command -v apt-get >/dev/null; then
     PACKAGE_SECTION="[apt]"
     apt-get update
     apt-get install -y --no-install-recommends \
       libdrm2 libexpat1 libnss3 libpng16-16 libpulse0 libsm6 libxext6 libxi6 libxkbfile1
+  else
+    PACKAGE_SECTION="[dnf]"
+    dnf install -y --setopt=install_weak_deps=False --allowerasing \
+      expat libdrm libpng libSM libXext libXi libxkbfile nspr nss nss-util pulseaudio-libs
   fi
   if ! ANDROID_TMP="$CLI_HOME" "${ANDROID_SDK_ROOT}/emulator/emulator" -version; then
     echo "ERROR: android-sdk: the installed emulator does not start (its output is above)." >&2

@@ -24,7 +24,10 @@ const (
 
 // generatorReps are the jobs of the plugins detect builds when a generator
 // file changed (generator_reps in plugin-e2e-detect.sh), in its sorted order.
-var generatorReps = []string{"bun/amd64", "bun/arm64", "helm/amd64", "helm/arm64", "node/amd64", "node/arm64"}
+var generatorReps = []string{
+	"bun/amd64", "bun/arm64", "docker-cli/amd64", "docker-cli/arm64",
+	"helm/amd64", "helm/arm64", "node/amd64", "node/arm64",
+}
 
 // detectCatalog is a catalog with each way a plugin can stand to the
 // cocoon_rc_add definition: helm and plain do not call it, alpha calls it from
@@ -202,7 +205,7 @@ func TestPluginE2EDetect(t *testing.T) {
 		{
 			name: "the exclusion lists apply to the representatives", event: "pull_request", tree: excludedReps,
 			changed: []string{"internal/generate/dockerfile/plugins.go"},
-			want:    []string{"bun/amd64", "helm/amd64", "helm/arm64"}, wantStderr: "skipping node",
+			want:    []string{"bun/amd64", "docker-cli/amd64", "docker-cli/arm64", "helm/amd64", "helm/arm64"}, wantStderr: "skipping node",
 		},
 		{
 			name: "the generator list smokes helm", event: "pull_request",

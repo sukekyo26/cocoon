@@ -26,8 +26,9 @@ rc_add_def='internal/generate/dockerfile/(rcadd\.sh|scripts\.go)'
 
 # Plugins that between them take the main kinds of install step the generator
 # writes (one plugin per build image): helm (root), bun (not root,
-# [install.env], refresh_volumes, cocoon_rc_add), node (install_user.sh).
-generator_reps=(helm bun node)
+# [install.env], refresh_volumes, cocoon_rc_add), node (install_user.sh),
+# docker-cli (the apt or dnf method, by image).
+generator_reps=(helm bun node docker-cli)
 
 all_plugins() {
   local d

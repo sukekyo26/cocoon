@@ -75,7 +75,8 @@ applyTo: "internal/plugin/catalog/**"
   直に落とした `.rpm` は、入れる前に提供元の鍵の `gpg --verify` か `sha256sum -c -` で確かめているかを見る
   （`rpm -K` は署名が無くても 0 で終わるので、確かめたことにならない）。
   リポジトリの版は `$EL_RELEASE` で、`$releasever` は指摘（Amazon Linux の版になる）。
-- ほかの method のスクリプトに `apt-get` があれば、`dnf install` もある（contract test がガード）。`command -v dnf` で分けているかは人が見る。
+- ほかの method のスクリプトに `apt-get` があれば、`dnf install` もある（contract test がガード）。`command -v apt-get` を先に見て分けているかは人が見る
+  （`dnf` の有無で分けると、`dnf` を入れた Debian で止まる）。
 - `/tmp` の中間物は最後に `rm`。`install -o root -g root -m 0755` 等で明示権限。
 - install スクリプトは `.devcontainer/plugins/<id>/` に書き出され、bind mount で走る。
   標準入力は空。

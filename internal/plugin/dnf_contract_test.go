@@ -65,8 +65,10 @@ var (
 
 // TestDnfRepoFiles pins that every repository a catalog script adds checks
 // signatures, stops when it cannot be reached, and ranks with the image's own,
-// as [[dnf.repos]] does. The script has to spell the repository out: one fetched
-// or added by a command fails, as its settings cannot be read here.
+// as [[dnf.repos]] does, and that no catalog script turns the signature check off.
+// A script that names yum.repos.d has to spell the repository out there.
+// LIMIT: it does not see a repository or an rpm that another command adds, such
+// as dnf install <URL>.
 func TestDnfRepoFiles(t *testing.T) {
 	t.Parallel()
 	scripts, err := filepath.Glob(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "*", "*.sh"))
@@ -77,6 +79,9 @@ func TestDnfRepoFiles(t *testing.T) {
 		require.NoError(t, err)
 		code := shellComment.ReplaceAllString(string(body), "")
 		require.NotContainsf(t, code, "config-manager", "%s: write the repository to /etc/yum.repos.d/ instead", s)
+		for _, off := range []string{"--nogpgcheck", "gpgcheck=0"} {
+			require.NotContainsf(t, code, off, "%s: dnf must check signatures", s)
+		}
 		if !strings.Contains(code, "yum.repos.d") {
 			continue
 		}
