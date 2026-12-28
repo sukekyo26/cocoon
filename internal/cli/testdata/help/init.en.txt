@@ -8,7 +8,7 @@ project root is its parent.
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
 whether to emit .devcontainer/devcontainer.json, and which categories
-of common apt packages to install. service_name and username have no
+of common packages to install. service_name and username have no
 default — you must type them — because cocoon refuses to bake either
 the cwd basename or your host $USER into a file you may commit.
 
@@ -40,7 +40,7 @@ Flags:
       --image-version string          base image tag — any well-formed Docker tag (for amazonlinux, only 2023 or a dated 2023.* tag); --image must also be set
       --mount-root string             mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")
       --package-categories string     comma-separated package category IDs (skips the multi-select prompt)
-      --plugin-methods string         comma-separated <id>=<method> picks for plugins that declare multiple [install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)
+      --plugin-methods string         comma-separated <id>=<method> picks for plugins that declare multiple [install.methods] (each <id> must also appear in --plugins; <method> must be a declared key that works on the image)
       --plugin-versions string        comma-separated <id>=<ref> pins for version_capable plugins (each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)
       --plugins string                comma-separated plugin IDs to enable (skips the plugin multi-select prompt)
       --ports string                  comma-separated docker-compose short-form port mappings — [HOST_IP:][HOST:]CONTAINER[/PROTOCOL]; numeric ranges (N-M) and tcp|udp are accepted (e.g. 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp); skips the ports prompt

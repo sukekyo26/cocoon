@@ -118,7 +118,7 @@ project root is its parent.
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
 whether to emit .devcontainer/devcontainer.json, and which categories
-of common apt packages to install. service_name and username have no
+of common packages to install. service_name and username have no
 default — you must type them — because cocoon refuses to bake either
 the cwd basename or your host $USER into a file you may commit.
 
@@ -152,7 +152,7 @@ to drive non-interactively from CI.`,
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
 		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
 	"flag_init_plugin_methods_usage": "comma-separated <id>=<method> picks for plugins that declare multiple " +
-		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)",
+		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key that works on the image)",
 	"flag_init_alias_bundles_usage": "comma-separated shell-alias bundle IDs " +
 		"(skips the bundles multi-select prompt; e.g. git,ls)",
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
@@ -273,8 +273,8 @@ SOURCE column shows which layer each id is currently served from.`,
 	"cmd_plugin_show_long": `cocoon plugin show — print the resolved plugin manifest for <id>
 
 Resolves <id> through the same project > user > embedded layered view as
-` + "`cocoon plugin list`" + `, prints the metadata, install hints, apt packages,
-and the source layer it was read from.`,
+` + "`cocoon plugin list`" + `, prints the metadata, install hints, apt and dnf
+packages, and the source layer it was read from.`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "Emit a [plugins].enable entry for your config file (stdout, or in-place with --write)",
@@ -457,7 +457,7 @@ var messagesJA_cliHelp = map[string]string{
 
 対話実行時はサービス名・コンテナ内ユーザー名・ベースイメージ/バージョン・
 マウント範囲・.devcontainer/devcontainer.json を生成するかどうか・
-よく使う apt パッケージのカテゴリを順に質問します。
+よく使うパッケージのカテゴリを順に質問します。
 service_name と username にデフォルトは無く、必ず入力してください。
 cocoon は cwd のディレクトリ名やホストの $USER を、コミットされ得る
 ファイルに自動で焼き込みません。
@@ -491,7 +491,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",
 	"flag_init_plugin_methods_usage": "複数の [install.methods] を持つプラグイン向けの <id>=<method> 選択をカンマ区切りで指定" +
-		"（各 <id> は --plugins にも含めること。<method> は宣言済みキーであること）",
+		"（各 <id> は --plugins にも含めること。<method> は宣言済みで、そのイメージで使えるキーであること）",
 	"flag_init_alias_bundles_usage": "シェルエイリアス bundle ID のカンマ区切り" +
 		"（bundles 複数選択プロンプトをスキップ。例: git,ls）",
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
@@ -610,8 +610,8 @@ tarball）を持っている場合、internal/plugin/catalog/<id>/ から
 	"cmd_plugin_show_long": `cocoon plugin show — <id> の解決済みプラグインマニフェストを表示
 
 ` + "`cocoon plugin list`" + ` と同じ project > user > embedded のレイヤービューで
-<id> を解決し、メタデータ / インストールヒント / apt パッケージ / 読み込み元の
-source レイヤーを表示します。`,
+<id> を解決し、メタデータ / インストールヒント / apt と dnf のパッケージ /
+読み込み元の source レイヤーを表示します。`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "設定ファイル向けの [plugins].enable エントリを出力 (stdout、または --write で in-place)",

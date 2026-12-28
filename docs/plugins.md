@@ -358,7 +358,7 @@ dnf install -y --setopt=install_weak_deps=False --allowerasing mytool
   the repository is back or the user passes `--disablerepo=<id>`.
 - `priority=10` is that of Amazon Linux's own repositories, so the higher
   version wins. With the default of 99, a package both have never comes from
-  yours.
+  yours, unless its version is written out.
 - `--allowerasing` lets a full package replace the small one of the image
   (`curl` and `curl-minimal`).
 

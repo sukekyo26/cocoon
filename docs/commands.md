@@ -37,7 +37,7 @@ A flag that sets an answer skips the prompt for it, and `--yes` skips them all. 
 | `--yes` | bool | Skip prompts. `--service-name` and `--username` become required. |
 | `--service-name <name>` | string | Compose service name (required with `--yes`). |
 | `--username <name>` | string | In-container user (required with `--yes`). |
-| `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. |
+| `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. For `amazonlinux`, see [Amazon Linux 2023](configuration.md#amazon-linux-2023). |
 | `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon), except that `amazonlinux` takes only `2023` or a dated tag of it (`2023.` followed by digits and dots); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
 | `--image-path-fix` | bool | Turn on the [PATH auto-injection](configuration.md#language-image-path-auto-injection) of a language image; `--image-path-fix=false` turns it off. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
 | `--shell <id>` | string | Container login shell: `bash` \| `zsh`. |

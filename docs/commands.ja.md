@@ -37,7 +37,7 @@
 | `--yes` | bool | プロンプトをスキップ。`--service-name` と `--username` が必須になる。 |
 | `--service-name <name>` | string | Compose サービス名 (`--yes` 指定時必須)。 |
 | `--username <name>` | string | コンテナ内ユーザー名 (`--yes` 指定時必須)。 |
-| `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
+| `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。`amazonlinux` については [Amazon Linux 2023](configuration.ja.md#amazon-linux-2023) を参照。 |
 | `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理。ただし `amazonlinux` は `2023` か、`2023.` の後が数字と点だけのタグに限る (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
 | `--image-path-fix` | bool | 言語イメージの [PATH 自動設定](configuration.ja.md#言語イメージ向け-path-自動設定)を有効にする。`--image-path-fix=false` で無効にする。`--image` が `node`・`python`・`golang`・`rust` のどれかであること（これらでは既定で有効）。そうでなければ `cocoon init` は止まる。 |
 | `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh`。 |

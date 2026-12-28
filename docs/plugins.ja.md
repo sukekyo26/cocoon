@@ -343,8 +343,8 @@ dnf install -y --setopt=install_weak_deps=False --allowerasing mytool
   起動したコンテナの中の `dnf install` も、つながるようになるか、利用者が
   `--disablerepo=<id>` を付けるまで、全部止まる。
 - `priority=10` は Amazon Linux 自身のリポジトリと同じ値で、版の高い方が
-  入る。既定の 99 のままだと、両方にあるパッケージは、足したリポジトリからは
-  入らない。
+  入る。既定の 99 のままだと、両方にあるパッケージは、版を書かない限り、
+  足したリポジトリからは入らない。
 - `--allowerasing` は、イメージにある小さい版を完全な版に置き換えられる
   ようにする（`curl-minimal` を `curl` に）。
 

@@ -105,7 +105,7 @@ devcontainer = true
 | `service_name` | string | `^[a-z][a-z0-9_-]+$` (2 文字以上) | Compose の `services:` キーと `container_name`。`container_name` は 1 文字だと Compose が断る。`docker compose exec <service_name>` で参照される。 |
 | `username` | string | `^[a-z_][a-z0-9_-]*$` | コンテナ内に作成される Linux ユーザー。ベースイメージの uid 1000 のアカウントの名前 (ubuntu:24.04 の `ubuntu`、node のイメージの `node`) も使える。そのアカウントを置き換える。イメージが別の id で使う名前 (`root`・`daemon`・`users`) ではビルドが止まる。 |
 | `image` | string | `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust` | ベースイメージ。DockerHub の **正式名称** をそのまま記述します (`go` ではなく `golang`)。設定ファイルだけ見れば FROM 行が一意に決まり、cocoon 側のエイリアス解決は不要。 |
-| `image_version` | string | プレーンな Docker タグ: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止 | イメージタグ (例: `26.04` / `24-bookworm-slim` / `1.26-bookworm`)。下表は `cocoon init` で提示される推奨候補で、**正しい形式であれば上流レジストリが公開している任意のタグを受理**します。パッチや新マイナーが出た日にすぐ pin できます (例: `1.26.4-bookworm` を cocoon リリースを待たずに使う)。`amazonlinux` だけは限られ、`2023` か、`2023.` の後が数字と点だけのタグです。 |
+| `image_version` | string | プレーンな Docker タグ: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止 | イメージタグ (例: `26.04` / `24-bookworm-slim` / `1.26-bookworm`)。下表は `cocoon init` で提示される推奨候補で、**正しい形式であれば上流レジストリが公開している任意のタグを受理**します。パッチや新マイナーが出た日にすぐ pin できます (例: `1.26.4-bookworm` を cocoon リリースを待たずに使う)。`amazonlinux` で使えるのは 2023 のタグだけです (表の下を参照)。 |
 | `shared_image` | string | 小文字のイメージ名。タグとダイジェストは付けない | チームがレジストリで共有するイメージ。例: `ghcr.io/<owner>/<name>`。各自の機械でビルドする代わりに、これからコンテナを起動する。[下の節](#チームで-1-つのイメージを共有する)を参照。書かなければ、各自の機械でビルドする。 |
 | `docker_socket` | bool | — | `/var/run/docker.sock` をマウントして docker-in-docker を有効化。`docker-cli` プラグインと併用してコンテナ内にクライアントを用意すること。コンテナの中から別の cocoon プロジェクトを起動するときは[下の節](#コンテナの中から別のプロジェクトを起動する)を参照。デフォルト `false`。 |
 | `group_add` | `[]string` | 各エントリはグループ名 (`^[a-z_][a-z0-9_-]*\$?$`)、数値 GID、`device:<パス>` のどれか | コンテナユーザーが参加する補助グループ。名前と数値は Compose の `group_add:` に渡る。グループ**名**はイメージの `/etc/group` に既存である必要があるが、数値 GID は対応するエントリ不要。`device:<パス>` は、`devices` で渡したデバイスのグループを起動時に調べて追加する。[下の節](#デバイスのグループに入る)を参照。 |
@@ -113,7 +113,7 @@ devcontainer = true
 | `ipc` | string | `none` \| `host` \| `private` \| `shareable` \| `service:<名前>` \| `container:<名前>` | IPC 名前空間モード (Compose `ipc:`)。`host` は大きな共有メモリセグメントを与え、ML 用途でよく必要になる。 |
 | `gpus` | string | `all` | GPU アクセスを要求 (Compose `gpus:`)。現状はリテラル `all` のみサポート。 |
 
-**推奨される image / version の組合せ** (固定リストではありません — `amazonlinux` を除き、正しい形式の任意タグを受理):
+**推奨される image / version の組合せ** (固定リストではありません):
 
 | `image` | `image_version` (推奨候補) | 生成される FROM 行 |
 |---|---|---|
@@ -125,7 +125,7 @@ devcontainer = true
 | `golang` | `1.26-bookworm`, `1.26-trixie` | `FROM golang:<v>` |
 | `rust` | `1.96-bookworm`, `1.96-trixie` | `FROM rust:<v>` |
 
-`cocoon init` ではこれらがバージョン入力欄の **Tab 補完候補** として並びます。Tab キーで循環するか、任意のタグを直接入力できます。`--image-version <tag>` も非対話パスで同様に任意タグを受理します。バリデーションがチェックするのは、タグの形式 (スラッシュ・コロン禁止) と、`amazonlinux` のリリース（`2023` か、`2023.12.20261219.0` のような日付つきのタグ）だけです。`amazonlinux` のほかのタグは、別の OS のリリースか、dnf の無いもの（`2023-minimal`）です。レジストリ上の実在性は `docker pull` (ビルド時) に委ねます。
+`cocoon init` ではこれらがバージョン入力欄の **Tab 補完候補** として並びます。Tab キーで循環するか、任意のタグを直接入力できます。`--image-version <tag>` も非対話パスで同じものを受理します。バリデーションがチェックするのは、タグの形式 (スラッシュ・コロン禁止) と、`amazonlinux` のリリース（`2023` か、`2023.12.20261219.0` のような日付つきのタグ）だけです。`amazonlinux` のほかのタグ（`2`・`latest` など）は断ります。レジストリ上の実在性は `docker pull` (ビルド時) に委ねます。
 
 組み込みのプラグインは、どの image でも使えます。`amazonlinux` はパッケージを dnf で入れるので、追加のパッケージは [`[dnf]`](#dnf) に書きます。ほかの image は apt を使い、[`[apt]`](#apt) に書きます。image と合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。ほかの違いは [Amazon Linux 2023](#amazon-linux-2023) を参照してください。`ubuntu` は Ubuntu archives (archive.ubuntu.com) を引き、apt を使う残りの image は Debian ベース (bookworm または trixie) で deb.debian.org を引きます。apt mirror の書き換えは、image ごとの archive の URL を `AptArchives` から引きます (`internal/config/images.go` 参照)。
 
@@ -159,7 +159,7 @@ image_version = "12"
 
 `image = "amazonlinux"` は、Amazon Linux 2023 の上に作ります。書き始めの `cocoon.toml` の全体は [`[dnf]`](#dnf) にあります。
 
-**作り直す前に、イメージを取り直してください:** `docker pull amazonlinux:2023`。dnf が入れるパッケージの版は、ベースイメージのリリースで決まります。手元に古いイメージが残っていると、作り直しても古いパッケージがまた入り、セキュリティの直しが入りません。
+**作り直す前に、イメージを取り直してください:** `docker pull amazonlinux:2023`。dnf が入れるパッケージの版は、ベースイメージのリリースで決まります。手元に古いイメージが残っていると、作り直しても古いパッケージがまた入り、セキュリティの直しが入りません。`image_version` に日付つきのタグを書いているときは、取り直しても変わらないので、タグを新しい日付に替えてください。
 
 apt を使う image との違い:
 
@@ -175,12 +175,14 @@ apt を使う image との違い:
 | `openssl`・`passwd`・`chsh`・`pidof` などのコマンド | ある | 無い（入れたパッケージが要るときだけ、一緒に入る）。`[dnf].packages` に `openssl`・`passwd`・`util-linux-user`（`chsh`）・`procps-ng`（`pidof`）を足す |
 | `android-sdk` プラグインの Java | OpenJDK 17 | Amazon Corretto 21 |
 | ユーザーのホームの権限 | 0755 | 0700 |
-| 対話の bash の umask | 0022 | 0002。作ったファイルにグループも書ける |
-| ログインシェルでない対話の bash の `LC_ALL` | `LANG` と同じ値 | 空。`LANG` に値があるので、言語は変わらない |
+| ログインシェルでない対話の bash の umask | 0022 | 0002。作ったファイルにグループも書ける |
+| ログインシェルでない対話のシェルの `LC_ALL` | `LANG` と同じ値 | 空。`LANG` に値があるので、言語は変わらない |
 | `/etc/shadow` の権限 | 0640 | 0400。元のイメージは 0000 で、そのままだと一部のホスト（`docker-container` のビルダーを使う Ubuntu など）でビルド中の `sudo` が失敗する。0000 を求める検査（CIS ベンチマークなど）には指摘される |
 | [`[certificates]`](#certificates) をマージした CA のファイル | `/etc/ssl/certs/ca-certificates.crt` | `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` |
 
-**プラグイン。** 組み込みのプラグインは全部、`amd64` に入ります。`arm64` では、ほかの image と同じく `android-studio`・`flutter`・`lazygit`・`starship`・`zig` が入りません。CI は、`amazonlinux` の `arm64` ではプラグインをビルドしていません。ほかの image で apt で入るプラグインは、ここでは dnf で入ります（`docker-cli` は、Docker が Amazon Linux 用の rpm を出していないので、Enterprise Linux 9 用の rpm を使います）。選ぶことはありません。`[plugins.methods]` に `docker-cli = "apt"` と書くと、`cocoon gen` と `cocoon lock` が止まります。dnf での入れ方を書いていない自作のプラグインでも止まります。[dnf を使う image](plugins.ja.md#dnf-を使う-image) を参照してください。
+**プラグインと CPU。** 組み込みのプラグインは全部、`amd64` に入ります。`arm64` で入る物は、ほかの image と同じです。`android-studio` と `flutter` は、配布元に arm64 用が無いので入りません。CI は、`amazonlinux` の `arm64` ではプラグインをビルドしていません。
+
+**プラグインの入れ方。** ほかの image で apt で入るプラグインは、ここでは dnf で入ります（`docker-cli` は、Docker が Amazon Linux 用の rpm を出していないので、Enterprise Linux 9 用の rpm を使います）。選ぶことはありません。`[plugins.methods]` に `docker-cli = "apt"` と書くと、`cocoon gen` と `cocoon lock` が止まります。dnf での入れ方を書いていない自作のプラグインでも止まります。[dnf を使う image](plugins.ja.md#dnf-を使う-image) を参照してください。
 
 ### デバイスのグループに入る
 
@@ -501,7 +503,7 @@ target = ".bashrc"
 
 バインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）が項の `target` かその親のディレクトリにあると、ファイルは必ず隠れるので、`cocoon gen` と `cocoon lock` が止まります。`source` を読む `cocoon gen` は、`target` のファイルが受けられない物も止めます。その中のマウントと、その場所の [`[volumes]`](#volumes) の値やプラグインの volume（ボリュームはディレクトリ）です。`source` のディレクトリが置くファイルについては、その場所とその中のマウントをすべて止めます。バインド・[`[volumes]`](#volumes) の値・プラグインの volume です。
 
-`target` は、イメージの build が止まる場所には置けません。ログインシェルの rc ファイルや `/etc/skel` がどのホームにも置くファイルの中（`.bashrc/x`・`.profile/x`）と、`~/.image-sync` とその中は、`cocoon gen` と `cocoon lock` が止めます。`source` を読む `cocoon gen` は、`target` がそのファイルかほかの項のファイルのときのディレクトリの `source`、ほかの項のファイルの中の `target`（ファイル `.a` の下の `.a/b`）、`target` が `~/.local`・`~/.cocoon`・ほかの項の `source` が置くディレクトリ（ディレクトリ `.sdd` が `sub/` を持つときの `.sdd/sub`）のときのファイルの `source` も止めます。`~/.local`・`~/.cocoon` のディレクトリと、rc ファイルや `/etc/skel` が置くファイルの場所のファイルは構いません。イメージのファイルの代わりになります。
+`target` は、イメージの build が止まる場所には置けません。ログインシェルの rc ファイルや `/etc/skel` がどのホームにも置くファイルの中（`.bashrc/x`・`.profile/x`。`amazonlinux` では `.profile/x` の代わりに `.bash_profile/x`）と、`~/.image-sync` とその中は、`cocoon gen` と `cocoon lock` が止めます。`source` を読む `cocoon gen` は、`target` がそのファイルかほかの項のファイルのときのディレクトリの `source`、ほかの項のファイルの中の `target`（ファイル `.a` の下の `.a/b`）、`target` が `~/.local`・`~/.cocoon`・ほかの項の `source` が置くディレクトリ（ディレクトリ `.sdd` が `sub/` を持つときの `.sdd/sub`）のときのファイルの `source` も止めます。`~/.local`・`~/.cocoon` のディレクトリと、rc ファイルや `/etc/skel` が置くファイルの場所のファイルは構いません。イメージのファイルの代わりになります。
 
 そこが名前付きボリューム（[`[volumes]`](#volumes) の項、starship の `~/.config` のようなプラグインのボリューム、`~/.cocoon`）なら、ファイルが届くのは最初の起動だけです。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、ファイルを変えても、ボリュームを消すまで（`.devcontainer/manage.sh clean volumes`。中のデータも消えます）コンテナに届きません。`cocoon gen` が警告します。`~/.local` と、cocoon がイメージから写し直すプラグインのボリュームの下なら、作り直すたびに届きます。作り直すたびに届けたいときは、`target` をボリュームの外に置いてください。
 
@@ -790,7 +792,7 @@ signed-by GPG キー方式のサードパーティ apt リポジトリ。`key_ur
 
 ### `[[dnf.repos]]`
 
-サードパーティ dnf リポジトリ。ここから入れるパッケージは、どれも `key_url` の鍵で署名されている必要があります。この確認は切れません。
+サードパーティ dnf リポジトリ。ここから入れるパッケージは、どれも `key_url` の鍵で署名されている必要があります。この確認は切れません。リポジトリの HTTPS の証明書が社内などのプライベート CA のものなら、[`[certificates]`](#certificates) も設定してください。ビルドは、リポジトリを読む前にその CA を信頼します。
 
 | フィールド | 型 | 備考 |
 |---|---|---|
@@ -881,7 +883,7 @@ my-data = "/home/${USERNAME}/.my-tool"
 
 値はホームより下のディレクトリ（`/home/${USERNAME}/…`、または実のユーザー名で書いた同じパス）でなければならない。ホームそのもの（`/home/${USERNAME}`）、その上（`/home`）、ホームの外（`/var/lib/docker`・`/opt/data`・`/tmp`）の値は `cocoon gen` と `cocoon lock` が拒む。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの中身がボリュームの所に届かない。ホームの中では、シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身。ホームの外では、パッケージ、apt の記録、cocoon の設定。ホームの外の場所を残したいなら、[`[[mounts]]`](#mounts) の bind mount で書く。
 
-値は、cocoon とプラグインが持つ場所とも重ならないようにする。cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効なプラグインのボリューム（starship なら `~/.config/foo`）の中の値は、`cocoon gen` と `cocoon lock` が拒む。そこはもうボリュームで作り直しても残るので書かなくてよく、外のボリュームへのイメージからの写しもそこを飛ばすため。そのボリュームの中の bind mount（ワークスペース・`[[mounts]]` の target）の上の値は通る。値をいちばん近くで囲むマウントで決める。ほかの `[volumes]` の値の中の値も通る。それぞれが別のボリュームになる。別に分けたいなら `/home/${USERNAME}/.my-tool` のように外に書く。`cocoon gen` と `cocoon lock` は、`~/.local`・`~/.cocoon`・`~/.image-sync` そのものと `~/.image-sync` の中、ワークスペースそのもの、イメージの中のファイルとその中も拒む。イメージの中のファイルは、選んだシェルの rc ファイル（`~/.bashrc` か `~/.zshrc`）と、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`）。ボリュームはディレクトリで、ファイルの場所にもその中にも置けず、イメージの build が止まるため。[`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` と、項のディレクトリが置くファイルの、場所とその中の値も拒む。イメージにあるほかのファイル（`[dockerfile]` の段やプラグインが書くファイルなど）の場所なら、イメージの build が止まる。プラグインのボリュームと同じ値（starship なら `~/.config`）は、警告を出してそのボリュームにまとめる。
+値は、cocoon とプラグインが持つ場所とも重ならないようにする。cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効なプラグインのボリューム（starship なら `~/.config/foo`）の中の値は、`cocoon gen` と `cocoon lock` が拒む。そこはもうボリュームで作り直しても残るので書かなくてよく、外のボリュームへのイメージからの写しもそこを飛ばすため。そのボリュームの中の bind mount（ワークスペース・`[[mounts]]` の target）の上の値は通る。値をいちばん近くで囲むマウントで決める。ほかの `[volumes]` の値の中の値も通る。それぞれが別のボリュームになる。別に分けたいなら `/home/${USERNAME}/.my-tool` のように外に書く。`cocoon gen` と `cocoon lock` は、`~/.local`・`~/.cocoon`・`~/.image-sync` そのものと `~/.image-sync` の中、ワークスペースそのもの、イメージの中のファイルとその中も拒む。イメージの中のファイルは、選んだシェルの rc ファイル（`~/.bashrc` か `~/.zshrc`）と、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`。`amazonlinux` では `~/.profile` の代わりに `~/.bash_profile`）。ボリュームはディレクトリで、ファイルの場所にもその中にも置けず、イメージの build が止まるため。[`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` と、項のディレクトリが置くファイルの、場所とその中の値も拒む。イメージにあるほかのファイル（`[dockerfile]` の段やプラグインが書くファイルなど）の場所なら、イメージの build が止まる。プラグインのボリュームと同じ値（starship なら `~/.config`）は、警告を出してそのボリュームにまとめる。
 
 ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
 
@@ -932,7 +934,7 @@ readonly = true
 
 `target` の `${USERNAME}` は `cocoon gen` が `[container].username` に置き換える。`source` はホストのパスなのでそのまま書き、中の `${…}` は `[env]` の値と同じく Docker Compose がホストのシェル、次に `.devcontainer/.env` から補間する。ホストのシェルに別の `USERNAME` があると、`source` と `target` の `${USERNAME}` が別の値になりうる。
 
-Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` と `cocoon lock` が止める。プラグインの volume と同じパスの `target` は、その volume の代わりになる。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync の写しはそこを飛ばすのでホストのファイルはそのままで、イメージにあるそのプラグインのファイル（道具そのもの）がコンテナに無いことを `cocoon gen` が警告する。マウントの中のマウントは構わないが、イメージが写しを置く `~/.image-sync` の中と、ファイルの中は除く。ファイルは、[`[home_files]`](#home_files) の項、シェルの rc ファイル、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`）、`/var/run/docker.sock`。ファイルの中には何もマウントできず、イメージの build かコンテナの起動が止まるので、そこの `target` は `cocoon gen` と `cocoon lock` が止める。[`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` の中と、項のディレクトリが置くファイルの中の `target` も止める。rc ファイルや `/etc/skel` が置くファイルの場所そのものの `target` は、`source` がファイルなら構わない。ホストのファイルがその代わりになり（ディレクトリならコンテナの起動が止まる）、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。ホーム全体（`/home/${USERNAME}`）の `target` は、イメージのホームのファイルと image-sync の写しを隠す。
+Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` と `cocoon lock` が止める。プラグインの volume と同じパスの `target` は、その volume の代わりになる。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync の写しはそこを飛ばすのでホストのファイルはそのままで、イメージにあるそのプラグインのファイル（道具そのもの）がコンテナに無いことを `cocoon gen` が警告する。マウントの中のマウントは構わないが、イメージが写しを置く `~/.image-sync` の中と、ファイルの中は除く。ファイルは、[`[home_files]`](#home_files) の項、シェルの rc ファイル、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`。`amazonlinux` では `~/.profile` の代わりに `~/.bash_profile`）、`/var/run/docker.sock`。ファイルの中には何もマウントできず、イメージの build かコンテナの起動が止まるので、そこの `target` は `cocoon gen` と `cocoon lock` が止める。[`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` の中と、項のディレクトリが置くファイルの中の `target` も止める。rc ファイルや `/etc/skel` が置くファイルの場所そのものの `target` は、`source` がファイルなら構わない。ホストのファイルがその代わりになり（ディレクトリならコンテナの起動が止まる）、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。ホーム全体（`/home/${USERNAME}`）の `target` は、イメージのホームのファイルと image-sync の写しを隠す。
 
 ---
 
@@ -988,8 +990,8 @@ cocoon の生成物 `.devcontainer/*` の **cert 配線** は、ワークスペ�
 ### 注意点
 
 - `~/.cocoon/certs/` 配下のファイルは **すべて** ビルドコンテキストとして BuildKit に渡されます。`.crt` / `.cer` 以外 (特に秘密鍵 `.key` 等) を置かないでください。
-- 証明書は **PEM 形式** (`-----BEGIN CERTIFICATE-----` のテキスト形式) である必要があります。`.crt` / `.cer` の拡張子は命名慣習にすぎずエンコーディングを示しません。**DER 形式** (バイナリ) の `.cer` はリネーム後も `update-ca-certificates` に取り込まれずスキップされます。先に変換してください: `openssl x509 -inform der -in corp.cer -out corp.crt`。
-- `corp.crt` と `corp.cer` が両方存在する場合、コピー先ファイル名が同一になり一方が他方を上書きします (無害 — `update-ca-certificates` は内容で重複排除するため)。
+- 証明書は **PEM 形式** (`-----BEGIN CERTIFICATE-----` のテキスト形式) である必要があります。`.crt` / `.cer` の拡張子は命名慣習にすぎずエンコーディングを示しません。**DER 形式** (バイナリ) の `.cer` はリネーム後も `update-ca-certificates` に取り込まれずスキップされます。先に変換してください: `openssl x509 -inform der -in corp.cer -out corp.crt`。`amazonlinux` は DER 形式も取り込みます。
+- `corp.crt` と `corp.cer` が両方存在する場合、apt を使う image ではコピー先ファイル名が同一になり一方が他方を上書きします (無害 — `update-ca-certificates` は内容で重複排除するため)。
 - 証明書を更新したらコンテナを rebuild してください。BuildKit が bind-mount 内容ハッシュを cache key に含めるため、自動的に層が再構築されます。
 
 ---
