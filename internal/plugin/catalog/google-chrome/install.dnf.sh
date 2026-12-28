@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Install Google Chrome (https://www.google.com/chrome/) from Google's official
-# rpm repository. Chrome for Linux ships amd64 only (this plugin is in
-# e2e/arm64-exclude.txt).
+# rpm repository, which has rpms for x86_64 and aarch64.
 #
 # gpgcheck=1 makes dnf refuse a package that is not signed with gpgkey's key.
 # priority=10 is that of Amazon Linux's own repositories, so the newer version
@@ -11,7 +10,7 @@ set -euo pipefail
 cat >/etc/yum.repos.d/google-chrome.repo <<'EOF'
 [google-chrome]
 name=Google Chrome
-baseurl=https://dl.google.com/linux/chrome/rpm/stable/x86_64
+baseurl=https://dl.google.com/linux/chrome/rpm/stable/$basearch
 enabled=1
 gpgcheck=1
 gpgkey=https://dl.google.com/linux/linux_signing_key.pub

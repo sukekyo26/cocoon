@@ -321,7 +321,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "google-chrome", name: "Google Chrome",
 			requiresRoot: true,
 			mustContain: []string{
-				"dl.google.com/linux/chrome/rpm/stable/x86_64",
+				"dl.google.com/linux/chrome/rpm/stable/$basearch",
 				"dl.google.com/linux/chrome/deb", "signed-by",
 				"linux_signing_key.pub", "google-chrome-stable",
 				"retry 3", "tlsv1.2",
