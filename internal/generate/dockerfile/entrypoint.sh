@@ -162,11 +162,11 @@ if [ "${COCOON_SUDO:-}" = password ]; then
 fi
 
 # su - and sudo -i start the user's login shell from a clean environment;
-# /etc/profile.d/cocoon-env.sh (zsh: zprofile, fish: conf.d) sets what this
+# /etc/profile.d/cocoon-env.sh (zsh: zprofile) sets what this
 # saves: the container's environment as docker exec sees it, read with a
 # redirect so it is this shell's own. PATH has its own file and the rest left
-# out describe the session. The files hold [env] secrets, so only the user
-# may read them, as it may read its own processes' environment. The dir stays
+# out describe the session. The file holds [env] secrets, so only the user
+# may read it, as it may read its own processes' environment. The dir stays
 # root's and is emptied at each start, so nothing the user left in it steers
 # root's writes. Compose mounts a tmpfs here so the secrets never reach disk.
 write_login_env() (
@@ -175,9 +175,8 @@ write_login_env() (
   owner="$target_uid:$target_gid"
   mkdir -p "$dir" && chown -h 0:0 "$dir" && chmod 0711 "$dir" &&
     rm -rf -- "${dir:?}"/* || exit
-  sh_tmp="$(mktemp "$dir/.login-env.sh.XXXXXX")" || exit
-  trap 'rm -f "$sh_tmp" "${nul_tmp-}"' EXIT
-  nul_tmp="$(mktemp "$dir/.login-env.nul.XXXXXX")" || exit
+  tmp="$(mktemp "$dir/.login-env.sh.XXXXXX")" || exit
+  trap 'rm -f "$tmp"' EXIT
   q="'"
   while IFS= read -r -d '' kv; do
     n="${kv%%=*}"
@@ -189,12 +188,10 @@ write_login_env() (
     # stop zsh reading the file, so each line tries it in a subshell first.
     # LIMIT: one fork per variable at each login; with hundreds of variables
     # login slows down. Rework (a name list, say) if that gets reported.
-    printf '(export %s=%s) 2>/dev/null && export %s=%s\n' "$n" "$sv" "$n" "$sv" >&3 &&
-      printf '%s\0%s\0' "$n" "$v" >&4 || exit
-  done </proc/self/environ 3>"$sh_tmp" 4>"$nul_tmp" &&
-    chown -h "$owner" "$sh_tmp" "$nul_tmp" &&
-    mv -fT "$sh_tmp" "$dir/login-env.sh" &&
-    mv -fT "$nul_tmp" "$dir/login-env.nul"
+    printf '(export %s=%s) 2>/dev/null && export %s=%s\n' "$n" "$sv" "$n" "$sv" || exit
+  done </proc/self/environ >"$tmp" &&
+    chown -h "$owner" "$tmp" &&
+    mv -fT "$tmp" "$dir/login-env.sh"
 )
 if ! write_login_env; then
   echo "docker-entrypoint.sh: could not save the container's environment for login shells; su - and sudo -i start without it." >&2

@@ -1,5 +1,5 @@
 // Package e2escript_test runs e2e/check-rc-duplicates.sh against fixture home
-// and skel directories. Only bash is exercised: CI runners have no zsh or fish.
+// and skel directories. Only bash is exercised: CI runners have no zsh.
 package e2escript_test
 
 import (

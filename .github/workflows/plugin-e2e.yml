@@ -12,9 +12,8 @@ name: Plugin E2E
 # (e2e/check-install-prefix.sh)
 # and nothing a root install RUN unpacks keeping a non-root owner
 # (e2e/check-root-owned.sh) and su - / sudo -i seeing the docker exec
-# environment in the image's login shell (e2e/check-login-env.sh) and fish
-# reading the image's rc once past an older image's ~/.config volume
-# (e2e/check-fish-rc-volume.sh) are the checks. Each image is loaded only
+# environment in the image's login shell (e2e/check-login-env.sh)
+# are the checks. Each image is loaded only
 # for those checks and removed after them, so only one small image is on the
 # runner at a time — no all-plugins-in-one-image disk exhaustion like the
 # old amd64-full job. Entrypoint / identity / --sudo behaviour is plugin-independent and
@@ -38,7 +37,7 @@ name: Plugin E2E
 #     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
 #     e2e/check-install-prefix.sh,
 #     e2e/check-root-owned.sh, e2e/check-login-env.sh,
-#     e2e/check-mount-parents.sh, e2e/check-fish-rc-volume.sh, the shared data
+#     e2e/check-mount-parents.sh, the shared data
 #     files, e2e/plugin-e2e-detect.sh, this workflow, or the cocoon_rc_add
 #     definition), it
 #     smoke-builds one representative plugin ('helm', whose tarball is not
@@ -66,7 +65,7 @@ name: Plugin E2E
 # Each selected plugin builds twice: PIN_MODE=pinned (reproducible
 # baseline) and PIN_MODE=latest (floats to upstream LATEST to catch
 # packaging drift — a moved URL, a removed checksum manifest — before
-# users do). On amd64 the latest build also runs with zsh and fish as the
+# users do). On amd64 the latest build also runs with zsh as the
 # login shell, since installers write a different rc file per shell; one
 # mode is enough as the installer script is fetched fresh either way. One
 # latest build per arch (zsh on amd64, bash on arm64) leaves out the default
@@ -142,7 +141,7 @@ jobs:
     if: needs.detect.outputs.any == 'true'
     name: ${{ matrix.plugin }} / ${{ matrix.arch }}
     runs-on: ${{ matrix.runs-on }}
-    # amd64 builds 4 images in one job (pinned bash, latest bash/zsh/fish);
+    # amd64 builds 3 images in one job (pinned bash, latest bash/zsh);
     # flutter on a cold cache is expected to take about 27 minutes.
     timeout-minutes: 45
     strategy:
@@ -179,15 +178,15 @@ jobs:
           set -euo pipefail
           # The latest build reuses the pinned build's base+apt layers from
           # the local buildkit cache, so it only re-runs the plugin's own
-          # install RUN. zsh / fish change the apt layer, so they rebuild it.
+          # install RUN. zsh changes the apt layer, so it rebuilds it.
           # plugin-apt-only (PLUGIN_APT_ONLY in docker-roundtrip.sh) catches a
-          # package the plugin needs but does not list. It goes with zsh on
-          # amd64: fish pulls in python3, procps and more, which would hide one.
+          # package the plugin needs but does not list. It goes with zsh
+          # on amd64.
           # inline (PLUGIN_SCRIPTS in docker-roundtrip.sh) builds the Dockerfile
           # that holds the scripts in COPY heredocs. The image is the same, and
           # the other runs build the scripts from .devcontainer/plugins/.
           if [ "$ARCH" = amd64 ]; then
-            runs=("pinned bash" "latest bash inline" "latest zsh plugin-apt-only" "latest fish")
+            runs=("pinned bash" "latest bash inline" "latest zsh plugin-apt-only")
           else
             runs=("pinned bash" "latest bash plugin-apt-only")
             # Plugins whose latest does not install on arm64 build only their

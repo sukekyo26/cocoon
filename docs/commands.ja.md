@@ -40,7 +40,7 @@
 | `--image <id>` | string | ベースイメージ (DockerHub の正式名称): `debian` \| `ubuntu` \| `node` \| `python` \| `golang` \| `rust`。省略時の既定は `debian`。 |
 | `--image-version <ver>` | string | ベースイメージのタグ。正しい形式 (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止) なら任意の Docker タグを受理 (レジストリ実在性は `docker pull` に委ねる)。`--image` が設定されている必要あり。省略時はイメージの先頭サジェストタグ (`debian` → `12`)。 |
 | `--image-path-fix` | bool | 言語イメージの [PATH 自動設定](configuration.ja.md#言語イメージ向け-path-自動設定)を有効にする。`--image-path-fix=false` で無効にする。`--image` が `node`・`python`・`golang`・`rust` のどれかであること（これらでは既定で有効）。そうでなければ `cocoon init` は止まる。 |
-| `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh` \| `fish`。 |
+| `--shell <id>` | string | コンテナログインシェル: `bash` \| `zsh`。 |
 | `--mount-root <path>` | string | マウント範囲: `"."` (プロジェクトルート、既定)、`".."` (親)、または `/` でつないだもっと多くの `..` (`"../.."`)。 |
 | `--dir <path>` | string | `/home/<user>/` 配下のコンテナ内 workdir の親 (既定 `"workspace"`)。[`[workspace].dir`](configuration.ja.md#workspace) と同じ値を取る (例: `"work/myproject"`)。 |
 | `--devcontainer` | bool | `.devcontainer/devcontainer.json` を出力する（既定で有効）。`--devcontainer=false` で出力しない。 |

@@ -353,17 +353,14 @@ func TestValidate_ShellInvalidAliasKey(t *testing.T) {
 
 func TestValidate_ContainerShellInvalidDefault(t *testing.T) {
 	t.Parallel()
-	body := minimalWorkspace() + "\n[container.shell]\ndefault = \"nu\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "default")
-}
-
-func TestValidate_ContainerShellAcceptsFish(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() + "\n[container.shell]\ndefault = \"fish\"\nenv = { EDITOR = \"vim\" }\n"
-	err := loadWS(t, body)
-	require.NoError(t, err)
+	for _, sh := range []string{"nu", "fish"} {
+		t.Run(sh, func(t *testing.T) {
+			t.Parallel()
+			err := loadWS(t, minimalWorkspace()+"\n[container.shell]\ndefault = \""+sh+"\"\n")
+			require.Error(t, err)
+			require.Contains(t, err.Error(), `default must be one of "bash", "zsh"`)
+		})
+	}
 }
 
 func TestValidate_ShellValueRejectsNewline(t *testing.T) {

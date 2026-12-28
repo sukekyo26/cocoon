@@ -22,19 +22,19 @@ want_tmpfs="${2:-}"
 }
 fail=0
 
-# The entrypoint moves login-env.nul into place last, after the uid remap
+# The entrypoint moves login-env.sh into place last, after the uid remap
 # and the chown.
 for _ in $(seq 1 120); do
-  [ -e /run/cocoon/login-env.nul ] && break
+  [ -e /run/cocoon/login-env.sh ] && break
   sleep 1
 done
-[ -e /run/cocoon/login-env.nul ] || {
+[ -e /run/cocoon/login-env.sh ] || {
   echo "check-login-env: the entrypoint saved no environment in 120s" >&2
   exit 2
 }
 uid="$(id -u "$user")" && gid="$(id -g "$user")" || exit 2
 
-for f in "/run/cocoon:0:0 711" "/run/cocoon/login-env.sh:$uid:$gid 600" "/run/cocoon/login-env.nul:$uid:$gid 600"; do
+for f in "/run/cocoon:0:0 711" "/run/cocoon/login-env.sh:$uid:$gid 600"; do
   got="$(stat -c '%u:%g %a' "${f%%:*}")" || exit 2
   if [ "$got" != "${f#*:}" ]; then
     echo "check-login-env: ${f%%:*} is '$got', want '${f#*:}'" >&2
@@ -99,7 +99,7 @@ if command -v sudo >/dev/null; then
   check "sudo -i -u $user" sudo_i
 fi
 
-for sh in bash zsh fish; do
+for sh in bash zsh; do
   sh_path="$(command -v "$sh")" || continue
   su - -s "$sh_path" -c 'env -0' </dev/null >"$out" || {
     echo "check-login-env: root's su - -s $sh_path failed" >&2

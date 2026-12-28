@@ -37,28 +37,6 @@ func isSafe(s string) bool {
 	return true
 }
 
-// FishQuote returns s in a form safe to embed in a fish command line.
-//
-// fish's single-quoted strings are simpler than POSIX: only ' and \ need
-// escaping (with a leading backslash). $-expansion does not happen inside
-// single quotes, so values containing $ are emitted verbatim.
-func FishQuote(s string) string {
-	if s == "" {
-		return "''"
-	}
-	var b strings.Builder
-	b.Grow(len(s) + 2)
-	b.WriteByte('\'')
-	for _, r := range s {
-		if r == '\'' || r == '\\' {
-			b.WriteByte('\\')
-		}
-		b.WriteRune(r)
-	}
-	b.WriteByte('\'')
-	return b.String()
-}
-
 // PosixExportValue quotes s for use as the right-hand side of `export K=V`
 // in bash/zsh with double-quote semantics — meaning the shell expands $VAR
 // / ${VAR} / $(cmd) when the rc file is sourced. Empty becomes ""; a string
@@ -96,47 +74,6 @@ func PosixExportValue(s string) string {
 				b.WriteString(`\\`)
 			}
 		case '"', '`':
-			b.WriteByte('\\')
-			b.WriteRune(r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('"')
-	return b.String()
-}
-
-// FishExportValue quotes s for use as the value of `set -gx K V` in fish,
-// deliberately preserving $-expansion. fish single quotes block expansion
-// and fish double quotes expand $VAR, so the value is always wrapped in
-// double quotes. Inside the double quotes:
-//
-//   - $ passes through verbatim for fish variable expansion.
-//   - \ before $ passes through verbatim so callers can write `\$RAW` for
-//     a literal $ (the fish escape stays intact).
-//   - every other \ is doubled to \\ so the user's backslash survives
-//     fish's "..." parsing (fish recognises \\, \", \<newline> as escape
-//     sequences).
-//   - " is escaped to \".
-//
-// Empty becomes "".
-func FishExportValue(s string) string {
-	if s == "" {
-		return `""`
-	}
-	var b strings.Builder
-	b.Grow(len(s) + 2)
-	b.WriteByte('"')
-	runes := []rune(s)
-	for i, r := range runes {
-		switch r {
-		case '\\':
-			if i+1 < len(runes) && runes[i+1] == '$' {
-				b.WriteRune(r)
-			} else {
-				b.WriteString(`\\`)
-			}
-		case '"':
 			b.WriteByte('\\')
 			b.WriteRune(r)
 		default:

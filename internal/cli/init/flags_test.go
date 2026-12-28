@@ -257,7 +257,7 @@ func TestApplyFlags_AptCategoriesWhitespace(t *testing.T) {
 func TestApplyFlags_ShellValid(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	for _, sh := range []string{"bash", "zsh", "fish"} {
+	for _, sh := range []string{"bash", "zsh"} {
 		ans, err := applyFlags(&initFlags{Shell: sh}, plugins)
 		if err != nil {
 			t.Errorf("--shell %q: %v", sh, err)
@@ -272,7 +272,7 @@ func TestApplyFlags_ShellValid(t *testing.T) {
 func TestApplyFlags_InvalidShell(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	for _, bad := range []string{"csh", "tcsh", "sh", "BASH"} {
+	for _, bad := range []string{"csh", "tcsh", "sh", "BASH", "fish"} {
 		_, err := applyFlags(&initFlags{Shell: bad}, plugins)
 		if !errors.Is(err, clihelpers.ErrUsage) {
 			t.Errorf("--shell %q: expected ErrUsage, got %v", bad, err)

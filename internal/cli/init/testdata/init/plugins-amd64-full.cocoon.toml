@@ -89,14 +89,13 @@ image_version = "22.04"
 # target = ".bashrc"
 
 # [container.shell] — login shell + per-shell rc injection.
-#   default: bash | zsh | fish. The generator picks ~/.bashrc / ~/.zshrc / ~/.cocoonrc.fish.
-#   aliases / env: appended to the rc file inside the image at build time.
-#   bash & zsh use POSIX syntax (alias k='v', export K=V); fish translation is automatic.
+#   default: bash | zsh. The generator picks ~/.bashrc / ~/.zshrc.
+#   aliases / env: appended to the rc file inside the image at build time,
+#   as alias k='v' and export K=V.
 #   env values are expanded by the target shell when the rc is sourced, so $HOME / $PATH work
-#   (e.g. NPM_CONFIG_PREFIX = "$HOME/.local"). $(cmd) command substitution works on bash/zsh
-#   and on fish 3.4+; older fish needs the native (cmd) form. For a literal $, the value
-#   passed to the generator must contain \$ — in TOML that's a basic string "\\$RAW"
-#   or a literal string '\$RAW'.
+#   (e.g. NPM_CONFIG_PREFIX = "$HOME/.local"). $(cmd) command substitution works too.
+#   For a literal $, the value passed to the generator must contain \$ — in TOML
+#   that's a basic string "\\$RAW" or a literal string '\$RAW'.
 #   Alias bodies stay literal until the alias is invoked.
 #
 # env example (uncomment + edit):
@@ -214,11 +213,11 @@ packages = [
 # [[apt.sources]] — third-party apt repositories with signed-by GPG keys.
 #   The key is fetched from key_url and dearmored under /etc/apt/keyrings.
 # [[apt.sources]]
-# name       = "fish-stable"
-# suite      = "noble"
+# name       = "pgdg"
+# suite      = "noble-pgdg"
 # components = ["main"]
-# url        = "https://download.opensuse.org/repositories/shells:fish:release:3/xUbuntu_24.04/"
-# key_url    = "https://download.opensuse.org/repositories/shells:fish:release:3/xUbuntu_24.04/Release.key"
+# url        = "https://apt.postgresql.org/pub/repos/apt/"
+# key_url    = "https://www.postgresql.org/media/keys/ACCC4CF8.asc"
 
 # [ports] — host ports to forward into the container.
 #   Short form ("3000:3000") or long-form table; ranges and protocol/mode supported.

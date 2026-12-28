@@ -772,16 +772,16 @@ func TestRunInit_ShellFlagWritesContainerShell(t *testing.T) {
 
 	cmd := NewCommand(io.Discard, io.Discard)
 	cmd.SetArgs([]string{
-		"--yes", "--service-name", "svc", "--username", "y", "--shell", "fish",
+		"--yes", "--service-name", "svc", "--username", "y", "--shell", "zsh",
 	})
 	if err := cmd.Execute(); err != nil {
-		t.Fatalf("init --shell fish: %v", err)
+		t.Fatalf("init --shell zsh: %v", err)
 	}
 	body, err := os.ReadFile(filepath.Join(work, "cocoon.toml"))
 	if err != nil {
 		t.Fatalf("read cocoon.toml: %v", err)
 	}
-	want := "[container.shell]\ndefault = \"fish\""
+	want := "[container.shell]\ndefault = \"zsh\""
 	if !strings.Contains(string(body), want) {
 		t.Errorf("cocoon.toml missing %q\n--- got ---\n%s", want, body)
 	}

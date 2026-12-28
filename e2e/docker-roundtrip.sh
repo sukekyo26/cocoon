@@ -28,9 +28,9 @@
 #                     unset    -> default passwordless sudo posture.
 #                   The post-build / post-up checks assert the generated compose,
 #                   the live kernel flag, and sudo behaviour match the mode.
-#   LOGIN_SHELL     bash (default) | zsh | fish, passed to `cocoon init --shell`.
+#   LOGIN_SHELL     bash (default) | zsh, passed to `cocoon init --shell`.
 #                   Every loaded image is checked with e2e/check-rc-duplicates.sh
-#                   and e2e/check-login-path.sh in this shell. zsh / fish builds read the bash cache scope
+#                   and e2e/check-login-path.sh in this shell. zsh builds read the bash cache scope
 #                   and write none, so they do not grow the GHA cache.
 #   PRE_HOME        non-empty: [dockerfile].pre_user_setup makes the user's home
 #                   before useradd does, and the home-owner check also looks
@@ -324,9 +324,9 @@ extra=()
 [ -n "$methods" ] && extra+=(--plugin-methods "$methods")
 LOGIN_SHELL="${LOGIN_SHELL:-bash}"
 case "$LOGIN_SHELL" in
-  bash | zsh | fish) ;;
+  bash | zsh) ;;
   *)
-    echo "unknown LOGIN_SHELL: $LOGIN_SHELL (bash | zsh | fish)" >&2
+    echo "unknown LOGIN_SHELL: $LOGIN_SHELL (bash | zsh)" >&2
     exit 1
     ;;
 esac
@@ -615,7 +615,7 @@ dc() {
 image_name="$(dc config --images)"
 output_arg=(--load --set "*.tags=${image_name}")
 
-# zsh / fish builds read the bash scope (shared base layers) but never write
+# zsh builds read the bash scope (shared base layers) but never write
 # one: the repo's GHA cache is at its size limit.
 cache_to_arg=()
 if [ "$LOGIN_SHELL" = bash ]; then
@@ -670,33 +670,11 @@ if [ "$rc_check_rc" -ne 0 ]; then
   echo "::error::rc-file check failed (exit ${rc_check_rc}): plugin=${PLUGIN:-$PRESET} shell=${LOGIN_SHELL} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
   echo "::group::rc files of the image"
   docker run --rm -u dev -e HOME=/home/dev -w /home/dev --entrypoint bash "$image_name" -c \
-    'for f in .bashrc .profile .zshenv .zshrc .cocoonrc.fish .config/fish/config.fish .config/fish/conf.d/*.fish; do
+    'for f in .bashrc .profile .zshenv .zshrc; do
        [ -f "$f" ] && { echo "== ~/$f"; cat -n "$f"; }
      done; true'
   echo "::endgroup::"
   exit 1
-fi
-
-# fish reads the image's rc once even when ~/.config is a volume left by an
-# older image (Docker seeds only an empty volume, so fill it first), and root
-# with the user's HOME does not read it.
-if [ "$LOGIN_SHELL" = fish ]; then
-  fish_vol="cocoon-e2e-fishcfg-$$"
-  fish_rc_rc=0
-  docker run --rm -u root -v "$fish_vol:/c" --entrypoint sh "$image_name" -c \
-    'mkdir -p /c/fish && echo "# config.fish of an older image" >/c/fish/config.fish && chown -R "$(id -u dev):$(id -g dev)" /c' ||
-    fish_rc_rc=$?
-  if [ "$fish_rc_rc" -eq 0 ]; then
-    docker run --rm -i -u dev -e HOME=/home/dev -v "$fish_vol:/home/dev/.config" --entrypoint bash "$image_name" \
-      -s user <"$script_dir/check-fish-rc-volume.sh" || fish_rc_rc=$?
-  fi
-  docker volume rm -f "$fish_vol" >/dev/null
-  docker run --rm -i -u root -e HOME=/home/dev --entrypoint bash "$image_name" \
-    -s root <"$script_dir/check-fish-rc-volume.sh" || fish_rc_rc=$?
-  if [ "$fish_rc_rc" -ne 0 ]; then
-    echo "::error::fish rc check failed (exit ${fish_rc_rc}): plugin=${PLUGIN:-$PRESET} mode=${PIN_MODE} image=${IMAGE}:${IMAGE_VERSION}"
-    exit 1
-  fi
 fi
 
 # A login shell (bash -lc, sh -lc) must keep every directory of the image's

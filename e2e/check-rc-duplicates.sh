@@ -4,25 +4,21 @@
 #
 #   docker run --rm -i -u <user> --entrypoint bash <image> -s <shell> < e2e/check-rc-duplicates.sh
 #
-# Args:  <shell>   bash | zsh | fish (the image's login shell)
+# Args:  <shell>   bash | zsh (the image's login shell)
 # Env:   SKEL_DIR  where the base image's skel files are (default /etc/skel)
 # Exit:  0 no duplicate, 1 duplicate found (printed), 2 could not check
 #
 # Only the files an interactive shell reads are checked (bash: ~/.bashrc;
-# zsh: ~/.zshenv, ~/.zshrc; fish: conf.d/*.fish, ~/.cocoonrc.fish,
-# config.fish). Login-only
+# zsh: ~/.zshenv, ~/.zshrc). Login-only
 # files are left out on purpose: rustup writes ~/.profile and ~/.bashrc
 # alike, and the skel ~/.profile adds ~/.local/bin again after ~/.bashrc.
 #
 # Check A: source those files in a shell that reads no startup file itself,
 # from an empty environment, and fail when PATH holds a directory twice.
-# Catches duplicates written differently (set --export vs set -gx).
+# Catches duplicates written differently (export PATH= vs PATH=).
 # Check B: fail when a setting line appears more often than in the skel files
 # (Debian's skel .bashrc has `case "$TERM" in` twice of its own). Catches
 # duplicates that dedupe themselves on PATH, such as rustup's env script.
-#
-# LIMIT: fish universal variables (fish_user_paths, written by
-# fish_add_path) are not read under --no-config and are not checked.
 set -uo pipefail
 
 shell="${1:-}"
@@ -32,17 +28,8 @@ base_path=/usr/local/bin:/usr/bin:/bin
 case "$shell" in
   bash) files=(.bashrc) ;;
   zsh) files=(.zshenv .zshrc) ;;
-  fish)
-    files=()
-    for f in "$HOME"/.config/fish/conf.d/*.fish; do
-      [ -f "$f" ] && files+=("${f#"$HOME"/}")
-    done
-    # The image's rc, read from /etc/fish/config.fish, comes before the
-    # user's config.fish.
-    files+=(.cocoonrc.fish .config/fish/config.fish)
-    ;;
   *)
-    echo "check-rc-duplicates: unknown shell '$shell' (bash | zsh | fish)" >&2
+    echo "check-rc-duplicates: unknown shell '$shell' (bash | zsh)" >&2
     exit 2
     ;;
 esac
@@ -56,16 +43,12 @@ fail=0
 # --- Check A ---------------------------------------------------------------
 src=''
 for f in "${files[@]}"; do
-  case "$shell" in
-    fish) src+="test -f \"\$HOME/$f\"; and source \"\$HOME/$f\"; " ;;
-    *) src+="[ -f \"\$HOME/$f\" ] && . \"\$HOME/$f\"; " ;;
-  esac
+  src+="[ -f \"\$HOME/$f\" ] && . \"\$HOME/$f\"; "
 done
 # shellcheck disable=SC2016 # expanded by the checked shell, not here
 case "$shell" in
   bash) cmd=(bash --norc --noprofile -i -c "$src"'echo "__COCOON_PATH__=$PATH"') ;;
   zsh) cmd=(zsh -f -i -c "$src"'echo "__COCOON_PATH__=$PATH"') ;;
-  fish) cmd=(fish --no-config -i -c "$src"'echo "__COCOON_PATH__="(string join : $PATH)') ;;
 esac
 out=$(env -i HOME="$HOME" USER="$(id -un)" TERM=dumb PATH="$base_path" "${cmd[@]}" 2>/dev/null </dev/null)
 path=$(sed -n 's/^__COCOON_PATH__=//p' <<<"$out" | tail -n 1)

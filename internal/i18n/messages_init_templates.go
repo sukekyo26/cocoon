@@ -104,11 +104,11 @@ var messagesEN_initTemplates = map[string]string{
 	"init_toml_template_apt_sources": "# [[apt.sources]] — third-party apt repositories with signed-by GPG keys.\n" +
 		"#   The key is fetched from key_url and dearmored under /etc/apt/keyrings.\n" +
 		"# [[apt.sources]]\n" +
-		"# name       = \"fish-stable\"\n" +
-		"# suite      = \"noble\"\n" +
+		"# name       = \"pgdg\"\n" +
+		"# suite      = \"noble-pgdg\"\n" +
 		"# components = [\"main\"]\n" +
-		"# url        = \"https://download.opensuse.org/repositories/shells:fish:release:3/xUbuntu_24.04/\"\n" +
-		"# key_url    = \"https://download.opensuse.org/repositories/shells:fish:release:3/xUbuntu_24.04/Release.key\"",
+		"# url        = \"https://apt.postgresql.org/pub/repos/apt/\"\n" +
+		"# key_url    = \"https://www.postgresql.org/media/keys/ACCC4CF8.asc\"",
 
 	// Top-level extras (rendered at the end of the file).
 	"init_toml_template_ports": "# [ports] — host ports to forward into the container.\n" +
@@ -283,11 +283,11 @@ var messagesJA_initTemplates = map[string]string{
 	"init_toml_template_apt_sources": "# [[apt.sources]] — 第三者 apt リポジトリ (signed-by GPG キー方式)。\n" +
 		"#   key_url からキーを取得し /etc/apt/keyrings/ に dearmor して配置。\n" +
 		"# [[apt.sources]]\n" +
-		"# name       = \"fish-stable\"\n" +
-		"# suite      = \"noble\"\n" +
+		"# name       = \"pgdg\"\n" +
+		"# suite      = \"noble-pgdg\"\n" +
 		"# components = [\"main\"]\n" +
-		"# url        = \"https://download.opensuse.org/repositories/shells:fish:release:3/xUbuntu_24.04/\"\n" +
-		"# key_url    = \"https://download.opensuse.org/repositories/shells:fish:release:3/xUbuntu_24.04/Release.key\"",
+		"# url        = \"https://apt.postgresql.org/pub/repos/apt/\"\n" +
+		"# key_url    = \"https://www.postgresql.org/media/keys/ACCC4CF8.asc\"",
 
 	// Top-level extras
 	"init_toml_template_ports": "# [ports] — コンテナへ転送するホストポート。\n" +

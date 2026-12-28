@@ -6,6 +6,21 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 削除
+
+- **BREAKING**: コンテナのログインシェルから `fish` を削除した。`[container.shell] default` と
+  `cocoon init --shell` に書けるのは `bash` と `zsh` になり、`default = "fish"` のままだと、
+  `cocoon gen` と `cocoon lock` はこの 2 つを示して終了コード 1 で止まる。どちらかを選び、同じ節の
+  `aliases` に fish の文法があれば直して（`(cmd)` は `$(cmd)`）、`cocoon gen` を実行し、コンテナを
+  作り直す。`~/.cocoon/.shellrc.fish` のうち要る物は、選んだシェルの文法で `~/.cocoon/.shellrc` に
+  移す。元のファイルと `~/.local/share/fish`・`~/.config/fish` は、ボリュームにあれば残る。cocoon は
+  もう読まないので、消してよい。`cocoon completion fish` は残る。
+- **BREAKING**: プラグインの install スクリプトに渡す変数から `RC_SYNTAX` を削除した。値が `posix` しか
+  無くなったため。自作のプラグインでは、`RC_SYNTAX` を調べる所と fish の行を消す。`set -u` のまま読む
+  スクリプトは、`RC_SYNTAX: unbound variable` でビルドが止まる。書き方によっては、止まらずに fish の行を
+  書いたり、何も書かなかったりする。`RC_FILE` と `LOGIN_SHELL` は残る。上げた後は `cocoon gen` を実行
+  する。次のビルドで 1 回だけ、全部のプラグインが入れ直される。
+
 ## [0.21.5] - 2026-12-28
 
 ### 追加
