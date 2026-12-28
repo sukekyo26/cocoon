@@ -53,8 +53,8 @@ func TestRunPackageManagerMismatch(t *testing.T) {
 		},
 		{
 			name: "tag", config: fmt.Sprintf(pmConfig, "amazonlinux", "2", "", ""),
-			en: `cocoon supports only the amazonlinux tags 2023 and those that start with 2023. (got: 2)`,
-			ja: `amazonlinux で使えるのは 2023 か 2023. で始まるタグです（指定値: 2）`,
+			en: `cocoon supports only the amazonlinux tags 2023 and 2023. followed by digits and dots (got: 2)`,
+			ja: `amazonlinux で使えるのは 2023 か、2023. の後が数字と点だけのタグです（指定値: 2）`,
 		},
 		{
 			name: "packages-unknown", config: al(`"my-tool"`, ""), sections: apt, methods: []string{"binary"},

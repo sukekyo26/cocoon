@@ -29,6 +29,7 @@ RUN --mount=type=cache,target=/var/cache/dnf,sharing=locked \
     findutils \
     gzip \
     hostname \
+    ncurses \
     shadow-utils \
     sudo \
     tar \
@@ -43,7 +44,7 @@ RUN --mount=type=cache,target=/var/cache/dnf,sharing=locked \
 # Add third-party dnf repositories from [[dnf.repos]]. Their packages are
 # installed only when signed with the key, and the build stops when one cannot
 # be reached.
-RUN printf '%s\n' '[cocoon-hashicorp]' name=hashicorp 'baseurl=https://rpm.releases.hashicorp.com/AmazonLinux/$releasever/$basearch/stable' enabled=1 gpgcheck=1 gpgkey=https://rpm.releases.hashicorp.com/gpg skip_if_unavailable=0 \
+RUN printf '%s\n' '[cocoon-hashicorp]' name=hashicorp 'baseurl=https://rpm.releases.hashicorp.com/AmazonLinux/$releasever/$basearch/stable' enabled=1 gpgcheck=1 gpgkey=https://rpm.releases.hashicorp.com/gpg skip_if_unavailable=0 priority=10 \
     >/etc/yum.repos.d/cocoon-hashicorp.repo
 
 # [dnf].repo_packages: packages that add a repository.
@@ -220,8 +221,9 @@ COCOON_RC
 COCOON_RC_BLOCK
 
 # su - and sudo -i start the login shell with a PATH of their own, dropping the
-# ENV PATH above. Put back the image's dirs that are missing; root is left alone
-# so it never runs from a dir the user can write. They also drop
+# ENV PATH above. Put back the image's dirs that are missing, one that links to a
+# dir already there (/bin) at the end, or it would hide /usr/local/bin; root is
+# left alone so it never runs from a dir the user can write. They also drop
 # the rest of the container's environment: sh.local sets what the entrypoint
 # saved at start, again not for root. /etc/profile reads it last, after lang.sh,
 # which can unset LC_ALL; /etc/bashrc does not read it, so a bash started inside
@@ -238,17 +240,24 @@ if [ "$(command -p id -u)" != 0 ]; then
     set -f
     IFS=:
     add=
+    behind=
     for dir in $cocoon_image_path; do
       [ -n "$dir" ] || continue
+      for seen in $add${PATH-}; do
+        if [ "$dir" != "$seen" ] && [ "$dir" -ef "$seen" ]; then
+          case ":${PATH-}$behind:" in *":$dir:"*) ;; *) behind="$behind:$dir" ;; esac
+          continue 2
+        fi
+      done
       case ":$add${PATH-}:" in
         *":$dir:"*) ;;
         *) add="$add$dir:" ;;
       esac
     done
     if [ -n "${PATH-}" ]; then
-      printf '%s' "$add$PATH"
+      printf '%s' "$add$PATH$behind"
     else
-      printf '%s' "${add%:}"
+      printf '%s' "${add%:}$behind"
     fi
   )
   export PATH

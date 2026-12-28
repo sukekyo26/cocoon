@@ -58,6 +58,9 @@ type osSetup struct {
 	certEnv string
 	// loginPathComment says why the login shells need the image's PATH put back.
 	loginPathComment string
+	// linkedDirsBehind makes login shells put back a dir that is another name of
+	// one already in PATH behind the others: su - leaves out /bin here.
+	linkedDirsBehind bool
 	// loginEnvRedirect sends what loads the saved environment to a file that
 	// login shells read after every file that changes a variable.
 	loginEnvRedirect string
@@ -101,6 +104,7 @@ type templateData struct {
 	LoginShellPath         string
 	LoginPathComment       string
 	LoginEnvRedirect       string
+	LinkedDirsBehind       bool
 	Zprofile               string
 	RCFilePath             string
 	CustomShellRC          string
@@ -308,17 +312,28 @@ if [ "$(command -p id -u)" != 0 ]; then
     set -f
     IFS=:
     add=
+{{- if .LinkedDirsBehind }}
+    behind=
+{{- end }}
     for dir in $cocoon_image_path; do
       [ -n "$dir" ] || continue
+{{- if .LinkedDirsBehind }}
+      for seen in $add${PATH-}; do
+        if [ "$dir" != "$seen" ] && [ "$dir" -ef "$seen" ]; then
+          case ":${PATH-}$behind:" in *":$dir:"*) ;; *) behind="$behind:$dir" ;; esac
+          continue 2
+        fi
+      done
+{{- end }}
       case ":$add${PATH-}:" in
         *":$dir:"*) ;;
         *) add="$add$dir:" ;;
       esac
     done
     if [ -n "${PATH-}" ]; then
-      printf '%s' "$add$PATH"
+      printf '%s' "$add$PATH{{ if .LinkedDirsBehind }}$behind{{ end }}"
     else
-      printf '%s' "${add%:}"
+      printf '%s' "${add%:}{{ if .LinkedDirsBehind }}$behind{{ end }}"
     fi
   )
   export PATH
@@ -408,6 +423,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 		LoginShellPath:         ctx.LoginShellPath(),
 		LoginPathComment:       setup.loginPathComment,
 		LoginEnvRedirect:       setup.loginEnvRedirect,
+		LinkedDirsBehind:       setup.linkedDirsBehind,
 		Zprofile:               zprofile,
 		RCFilePath:             rcPath,
 		CustomShellRC:          customShellRC,

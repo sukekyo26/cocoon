@@ -146,7 +146,7 @@ func TestPackagesOn(t *testing.T) {
 		}
 	}
 	got := aptcategories.ExpandAptCategories([]string{"text-editors", "compression"}, al)
-	want := []string{"vim-enhanced", "nano", "zip", "unzip", "xz", "tar", "gzip", "bzip2"}
+	want := []string{"vim-enhanced", "vim-minimal", "nano", "zip", "unzip", "xz", "tar", "gzip", "bzip2"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("expanded packages: got %v, want %v", got, want)
 	}

@@ -66,25 +66,31 @@ func goPlugin(t *testing.T, packages ...string) map[string]*plugin.Plugin {
 // TestTrivyIgnore_DS0019PremiseStillHolds guards the reasoning behind the
 // AVD-DS-0019 suppression: with dnf's cache in a mount there is nothing for
 // "dnf clean all" to remove. A RUN that calls dnf without the mount would leave
-// the cache in the image, unseen by Trivy.
+// the cache in the image, unseen by Trivy. A plugin's install script may call it.
 func TestTrivyIgnore_DS0019PremiseStillHolds(t *testing.T) {
 	t.Parallel()
 	df := generateDnf(t, nil, goPlugin(t, "unzip"), warn.New())
-	n := 0
+	n, scripts := 0, 0
 	for _, run := range dockerfileRuns(df) {
-		if !strings.Contains(run, "dnf install") {
+		script := strings.Contains(run, "bash /run/cocoon-install.sh")
+		switch {
+		case script:
+			scripts++
+		case strings.Contains(run, "dnf install"):
+			n++
+		default:
 			continue
 		}
-		n++
 		if !strings.Contains(run, "--mount=type=cache,target=/var/cache/dnf") {
 			t.Errorf("a RUN calls dnf without the cache mount, so the AVD-DS-0019 suppression in %s is unjustified:\n%s", trivyIgnoreFile, run)
 		}
-		if !strings.Contains(run, "--setopt=install_weak_deps=False") {
+		if !script && !strings.Contains(run, "--setopt=install_weak_deps=False") {
 			t.Errorf("a RUN installs weak dependencies:\n%s", run)
 		}
 	}
 	// base, repo_packages, packages and the plugins' packages
 	require.Equal(t, 4, n)
+	require.Equal(t, 1, scripts)
 	require.Equal(t, strings.Count(df, "dnf install -y"), n, "a dnf install outside the RUNs this test reads")
 }
 
@@ -128,19 +134,33 @@ func TestGenerate_DnfHasNothingOfDebian(t *testing.T) {
 }
 
 // TestGenerate_DnfZshAutosuggestionsWarning pins that gen says which of the
-// login shell's packages the image lacks, and only when that shell is chosen.
+// login shell's packages the image lacks, only when that shell is chosen, and not
+// when [dnf].packages installs it from an added repository: .zshrc then loads it.
 func TestGenerate_DnfZshAutosuggestionsWarning(t *testing.T) {
 	t.Parallel()
-	for shell, want := range map[string]int{"bash": 0, "zsh": 1} {
+	for _, tc := range []struct {
+		shell      string
+		packages   []string
+		want       int
+		wantSource bool
+	}{
+		{"bash", nil, 0, false},
+		{"zsh", nil, 1, false},
+		{"zsh", []string{"zsh-autosuggestions"}, 0, true},
+	} {
 		sink := warn.New()
-		generateDnf(t, func(ws *config.Workspace) { ws.Container.Shell = &config.ContainerShellSpec{Default: &shell} }, nil, sink)
+		df := generateDnf(t, func(ws *config.Workspace) {
+			ws.Container.Shell = &config.ContainerShellSpec{Default: &tc.shell}
+			ws.Dnf.Packages = tc.packages
+		}, nil, sink)
 		n := 0
 		for _, w := range sink.All() {
 			if w.Code == warn.ShellPackageMissing {
 				n++
 			}
 		}
-		require.Equalf(t, want, n, "shell %s", shell)
+		require.Equalf(t, tc.want, n, "%+v", tc)
+		require.Equalf(t, tc.wantSource, strings.Contains(df, "zsh-autosuggestions.zsh"), "%+v", tc)
 	}
 }
 
@@ -152,6 +172,49 @@ func TestGenerate_DnfLoginEnvFile(t *testing.T) {
 	script := loginPathScript(t, generateDnf(t, nil, nil, warn.New()))
 	require.Contains(t, script, "cat >>/etc/profile.d/sh.local <<'COCOON_ENV_SH'\n")
 	require.NotContains(t, script, "cocoon-env.sh")
+}
+
+// TestGenerate_DnfLoginPathKeepsOrder pins that a dir that links to one already
+// in PATH goes behind it, not in front: su - leaves out /bin, a link to
+// /usr/bin, and in front it would hide every command of /usr/local/bin.
+func TestGenerate_DnfLoginPathKeepsOrder(t *testing.T) {
+	t.Parallel()
+	script := loginPathScript(t, generateDnf(t, nil, nil, warn.New()))
+	_, loader, ok := strings.Cut(script, "<<'COCOON_PATH_SH'\n")
+	require.True(t, ok)
+	loader, _, ok = strings.Cut(loader, "\nCOCOON_PATH_SH\n")
+	require.True(t, ok)
+	loader = strings.ReplaceAll(loader, loginPathUID, "echo 1000")
+
+	root := t.TempDir()
+	for _, d := range []string{"usr/local/bin", "usr/bin", "home/bin"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(root, d), 0o700))
+	}
+	require.NoError(t, os.Symlink("usr/bin", filepath.Join(root, "bin")))
+	const image = "R/usr/local/bin:R/usr/bin:R/bin:R/home/bin:R/gone"
+	for _, tc := range []struct{ name, incoming, want string }{
+		{"su", "R/usr/local/bin:R/usr/bin", "R/home/bin:R/gone:R/usr/local/bin:R/usr/bin:R/bin"},
+		{"link-only", "R/usr/local/bin:R/bin", "R/home/bin:R/gone:R/usr/local/bin:R/bin:R/usr/bin"},
+		{"nothing-missing", image, image},
+		{"empty", "", "R/usr/local/bin:R/usr/bin:R/home/bin:R/gone:R/bin"},
+	} {
+		for _, shell := range []string{"sh", "bash", "zsh"} {
+			t.Run(tc.name+"/"+shell, func(t *testing.T) {
+				t.Parallel()
+				path, err := exec.LookPath(shell)
+				if err != nil {
+					t.Skipf("%s not found", shell)
+				}
+				body := "cocoon_image_path='" + image + "'\nPATH='" + tc.incoming + "'\n" + loader + "\nprintf '%s' \"$PATH\"\n"
+				if shell == "zsh" {
+					body = "emulate sh\n" + body
+				}
+				out, err := exec.CommandContext(t.Context(), path, "-c", strings.ReplaceAll(body, "R/", root+"/")).CombinedOutput()
+				require.NoErrorf(t, err, "%s", out)
+				require.Equal(t, strings.ReplaceAll(tc.want, "R/", root+"/"), string(out))
+			})
+		}
+	}
 }
 
 // TestGenerate_DnfRepoFile runs the RUN that writes a [[dnf.repos]] entry: the
@@ -174,7 +237,7 @@ func TestGenerate_DnfRepoFile(t *testing.T) {
 	got, err := os.ReadFile(out)
 	require.NoError(t, err)
 	require.Equal(t, "[cocoon-x]\nname=x\nbaseurl=https://e.com/$releasever/it's/$(id)\nenabled=1\n"+
-		"gpgcheck=1\ngpgkey=https://e.com/k?a=1&b=%20\nskip_if_unavailable=0\n", string(got))
+		"gpgcheck=1\ngpgkey=https://e.com/k?a=1&b=%20\nskip_if_unavailable=0\npriority=10\n", string(got))
 }
 
 // runShell runs script under sh with only the stub dirs in PATH, or the test's

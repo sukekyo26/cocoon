@@ -13,8 +13,8 @@ import (
 )
 
 // dnfBasePackages are what every dnf image gets: what the generated Dockerfile,
-// the entrypoint and the plugins' install scripts call, as the image itself has
-// none of find, tar, gzip, useradd or sudo.
+// the entrypoint, the plugins' install scripts and a login shell call, as the
+// image itself has none of find, tar, gzip, useradd, sudo or clear.
 var dnfBasePackages = []string{
 	"ca-certificates",
 	"curl",
@@ -22,6 +22,7 @@ var dnfBasePackages = []string{
 	"findutils",
 	"gzip",
 	"hostname",
+	"ncurses",
 	"shadow-utils",
 	"sudo",
 	"tar",
@@ -121,7 +122,9 @@ func dnfSetup(
 	if ctx.CertificatesEnabled() {
 		certInstall, certEnv = dnfCertInstallBlock, certEnvBlock("/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem")
 	}
+	spec := ctx.Dnf()
 	shell, missing := ctx.LoginShellPackages()
+	missing = slices.DeleteFunc(missing, func(pkg string) bool { return slices.Contains(spec.Packages, pkg) })
 	for _, pkg := range missing {
 		warnings.Warn(warn.ShellPackageMissing, ctx.Image().Name, pkg)
 	}
@@ -131,7 +134,6 @@ func dnfSetup(
 		base = append(base, "glibc-langpack-"+l)
 	}
 	seen := map[string]struct{}{}
-	spec := ctx.Dnf()
 	data := dnfTemplateData{
 		Install:        dnfInstall,
 		CacheMounts:    dnfCacheMounts,
@@ -166,6 +168,7 @@ func dnfSetup(
 		certEnv:              certEnv,
 		loginPathComment:     dnfLoginPathComment,
 		loginEnvRedirect:     ">>/etc/profile.d/sh.local",
+		linkedDirsBehind:     true,
 		zprofile:             "",
 		bashCompletionSource: aptBashCompletionSource + "|/etc/bashrc",
 		zshAutosuggestions:   !slices.Contains(missing, "zsh-autosuggestions"),
@@ -183,6 +186,9 @@ func dnfInstallArgs(packages []string) string {
 
 // dnfRepoFiles renders [[dnf.repos]]. The id and the file name get a prefix, so
 // an entry cannot replace a repository of the image, or be dnf's [main].
+// LIMIT: priority=10 is that of Amazon Linux's own repositories, so the newer
+// version wins as with apt; the default, 99, would never be picked for a package
+// both have. Move it to the image table when an image with another one is added.
 func dnfRepoFiles(ctx *generate.WorkspaceContext) []dnfRepoFile {
 	repos := ctx.Dnf().Repos
 	out := make([]dnfRepoFile, len(repos))
@@ -190,7 +196,7 @@ func dnfRepoFiles(ctx *generate.WorkspaceContext) []dnfRepoFile {
 		id := "cocoon-" + r.Name
 		lines := []string{
 			"[" + id + "]", "name=" + r.Name, "baseurl=" + r.URL, "enabled=1",
-			"gpgcheck=1", "gpgkey=" + r.KeyURL, "skip_if_unavailable=0",
+			"gpgcheck=1", "gpgkey=" + r.KeyURL, "skip_if_unavailable=0", "priority=10",
 		}
 		for j, l := range lines {
 			lines[j] = shellx.ShellQuote(l)
@@ -215,8 +221,9 @@ RUN --mount=type=bind,from=` + generate.CertsBuildContextName + `,target=/tmp/co
     if [ -n "$found" ]; then update-ca-trust; fi`
 
 const dnfLoginPathComment = `# su - and sudo -i start the login shell with a PATH of their own, dropping the
-# ENV PATH above. Put back the image's dirs that are missing; root is left alone
-# so it never runs from a dir the user can write. They also drop
+# ENV PATH above. Put back the image's dirs that are missing, one that links to a
+# dir already there (/bin) at the end, or it would hide /usr/local/bin; root is
+# left alone so it never runs from a dir the user can write. They also drop
 # the rest of the container's environment: sh.local sets what the entrypoint
 # saved at start, again not for root. /etc/profile reads it last, after lang.sh,
 # which can unset LC_ALL; /etc/bashrc does not read it, so a bash started inside

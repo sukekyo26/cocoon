@@ -138,6 +138,7 @@ func aptSetup(
 		certEnv:              certEnv,
 		loginPathComment:     aptLoginPathComment,
 		loginEnvRedirect:     ">/etc/profile.d/cocoon-env.sh",
+		linkedDirsBehind:     false,
 		zprofile:             "/etc/zsh/zprofile",
 		bashCompletionSource: aptBashCompletionSource,
 		zshAutosuggestions:   true,

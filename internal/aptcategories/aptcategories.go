@@ -55,7 +55,8 @@ var AptCategories = []AptCategory{
 		Label:       "Text editors",
 		Description: "vim, nano",
 		Packages:    []string{"vim", "nano"},
-		DnfPackages: []string{"vim-enhanced", "nano"},
+		// vim-minimal has vi, which git opens when no editor is set.
+		DnfPackages: []string{"vim-enhanced", "vim-minimal", "nano"},
 		Default:     true,
 	},
 	{
@@ -63,7 +64,8 @@ var AptCategories = []AptCategory{
 		Label:       "Version control & SSH",
 		Description: "git, openssh-client, gnupg",
 		Packages:    []string{"git", "openssh-client", "gnupg"},
-		DnfPackages: []string{"git", "openssh-clients", "gnupg2"},
+		// pinentry asks for gpg's passphrase; gnupg2 only recommends it.
+		DnfPackages: []string{"git", "openssh-clients", "gnupg2", "pinentry"},
 		Default:     true,
 	},
 	{
