@@ -78,7 +78,7 @@ func TestChecksumSourceNamesTheInstalledFile(t *testing.T) {
 
 // TestJSONListNamesTheInstalledFile is TestChecksumSourceNamesTheInstalledFile
 // for a json-list plugin, whose script may ask the upstream before the download:
-// the fake curl answers that with listBody and stops at the first "-o".
+// the fake curl answers a .json with listBody and stops at any other file.
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestJSONListNamesTheInstalledFile(t *testing.T) {
@@ -111,11 +111,11 @@ func TestJSONListNamesTheInstalledFile(t *testing.T) {
 				urls := filepath.Join(home, "urls")
 				stubtest.Write(t, bin, map[string]string{
 					"dpkg": "#!/bin/sh\necho " + arch + "\n",
-					"curl": "#!/bin/sh\nurl= out=\nfor a; do case \"$a\" in https://*) url=$a ;; -o) out=1 ;; esac; done\n" +
-						"[ -n \"$out\" ] || { printf '%s' \"$LIST\"; exit 0; }\necho \"$url\" >\"$URLS\"\nexit 1\n",
+					"curl": "#!/bin/sh\nurl= out= prev=\nfor a; do case \"$a\" in https://*) url=$a ;; esac; [ \"$prev\" != -o ] || out=$a; prev=$a; done\n" +
+						"case \"$url\" in *.json) printf '%s' \"$LIST\" >\"$out\"; exit 0 ;; esac\necho \"$url\" >\"$URLS\"\nexit 1\n",
 				})
-				//nolint:gosec // repo-internal script
-				cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(catalog, e.Name(), "install."+p.Install.DefaultMethod+".sh"))
+				script := scriptWithTmp(t, e.Name(), p.Install.DefaultMethod, t.TempDir())
+				cmd := exec.CommandContext(t.Context(), "bash", script)
 				cmd.Dir = home
 				sum := strings.Repeat("a", 64)
 				cmd.Env = []string{

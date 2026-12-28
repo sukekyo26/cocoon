@@ -53,7 +53,7 @@ func ResolveMethod(p *Plugin, id string, methods map[string]string) (string, err
 
 // MethodVerifiesByChecksum reports whether the selected install method
 // category consumes the $CHECKSUM_AMD64 / $CHECKSUM_ARM64 env pair. Only binary
-// and archive download a discrete asset and run sha256sum -c; installer (pipes
+// and archive download a discrete asset and run sha256sum -c; installer (runs
 // an upstream installer script) and apt (apt-get) verify by other means and
 // ignore the variables. Any other (custom) category is treated as
 // checksum-capable.

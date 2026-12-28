@@ -1,6 +1,7 @@
 package plugin_test
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	plugincli "github.com/sukekyo26/cocoon/internal/cli/plugin"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -751,11 +753,10 @@ func TestInstallersLeaveRCToPlugin(t *testing.T) {
 	t.Parallel()
 	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
 	cases := []struct {
-		id, pipe string
-		want     int
+		id, env string
 	}{
-		{"bun", `| PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL" bash`, 2},
-		{"uv", `| UV_NO_MODIFY_PATH=1 bash`, 2},
+		{"bun", `PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL"`},
+		{"uv", `UV_NO_MODIFY_PATH=1`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.id, func(t *testing.T) {
@@ -764,12 +765,10 @@ func TestInstallersLeaveRCToPlugin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := strings.Count(string(b), tc.pipe); got != tc.want {
-				t.Errorf("%s: %q appears %d times, want %d (one per installer call)", tc.id, tc.pipe, got, tc.want)
-			}
-			if got := strings.Count(string(b), "| bash"); got != 0 {
-				t.Errorf("%s: %d installer call(s) piped to a bare bash", tc.id, got)
-			}
+			run := "bash /tmp/" + tc.id + "-install.sh"
+			calls := strings.Count(string(b), run)
+			require.NotZerof(t, calls, "%s: no %q", tc.id, run)
+			require.Equalf(t, calls, strings.Count(string(b), tc.env+" "+run), "%s: an installer call without %s", tc.id, tc.env)
 		})
 	}
 }
@@ -788,6 +787,109 @@ func TestInstallScriptsKeepCurlLimits(t *testing.T) {
 		require.NoError(t, err)
 		require.NotRegexpf(t, escapes, string(b), "%s: leave CURL_HOME and .curlrc to cocoon; "+
 			"to change a limit, put --speed-time or --connect-timeout on that curl", s)
+	}
+}
+
+var (
+	commentLine = regexp.MustCompile(`(?m)^\s*#.*$`)
+	curlCall    = regexp.MustCompile(`\bcurl\s[^|;)\n]*`)
+	curlOutput  = regexp.MustCompile(`\s-o\s+["']?([^\s"']+)`)
+)
+
+// curlsToStdout returns the curl calls of a script that have no "-o <file>".
+// curl cannot take back what it wrote to stdout, so when it tries a download
+// cut midway again, a pipe, a $(...) or a "> file" gets the first part twice.
+func curlsToStdout(script string) []string {
+	code := strings.ReplaceAll(commentLine.ReplaceAllString(script, ""), "\\\n", " ")
+	var bad []string
+	for _, call := range curlCall.FindAllString(code, -1) {
+		call, _, _ = strings.Cut(call, "&&")
+		out := curlOutput.FindStringSubmatch(call)
+		if out == nil || out[1] == "-" || out[1] == "/dev/stdout" {
+			bad = append(bad, call)
+		}
+	}
+	return bad
+}
+
+func TestCurlsToStdout(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, script string
+		want         int
+	}{
+		{"pipe", "curl -fsSL https://x.test/i | bash", 1},
+		{"pipe_on_next_line", "curl -fsSL https://x.test/i |\n  X=1 sh", 1},
+		{"continued_lines", "curl \\\n  -fsSL \\\n  https://x.test/i \\\n  | sh", 1},
+		{"variable", "V=\"$(curl -s https://x.test/v | sed 's/^v//')\"", 1},
+		{"variable_over_lines", "V=$(\n  curl -s https://x.test/v\n)", 1},
+		{"process_substitution", "bash <(curl -s https://x.test/i)", 1},
+		{"redirect", "curl -s https://x.test/i >/tmp/i", 1},
+		{"dash", "curl -s https://x.test/i -o - | sh", 1},
+		{"dev_stdout", "curl -s -o /dev/stdout https://x.test/i | sh", 1},
+		{"quoted_dash", "curl -s -o \"-\" https://x.test/i | sh", 1},
+		{"output_of_a_later_command", "curl -s https://x.test/i | gpg --dearmor -o /k\nsort -o f f", 1},
+		{"output_after_and", "curl -s https://x.test/i && sort -o f f", 1},
+		{"two_calls", "curl https://x.test/a -o a\ncurl https://x.test/b\ncurl https://x.test/c | sh", 2},
+		{"file", "curl -s https://x.test/i \\\n  -o /tmp/i", 0},
+		{"file_quoted", "if ! curl -s -o \"$2\" \"$1\"; then exit 1; fi", 0},
+		{"latest_from_redirect", "V=$(curl -fsSLI \\\n  -o /dev/null -w '%{url_effective}' https://x.test/latest | sed 's|.*/||')", 0},
+		{"comment", "  # curl https://x.test/i | sh\n:", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			require.Len(t, curlsToStdout(tc.script), tc.want)
+		})
+	}
+}
+
+const curlToFile = "%s: give each curl an \"-o <file>\" and read the file; a download that curl tries again reaches stdout twice"
+
+// TestInstallScriptsDownloadToFile pins that no catalog script takes a
+// download from curl's stdout.
+func TestInstallScriptsDownloadToFile(t *testing.T) {
+	t.Parallel()
+	scripts, err := filepath.Glob(filepath.Join(repoRoot(t), "internal", "plugin", "catalog", "*", "install*.sh"))
+	require.NoError(t, err)
+	require.NotEmpty(t, scripts)
+	for _, s := range scripts {
+		b, err := os.ReadFile(s)
+		require.NoError(t, err)
+		require.Emptyf(t, curlsToStdout(string(b)), curlToFile, s)
+	}
+}
+
+// TestScaffoldDownloadsToFile is TestInstallScriptsDownloadToFile for what
+// cocoon plugin scaffold writes, the commented-out examples of apt included.
+func TestScaffoldDownloadsToFile(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{
+		{"installer"},
+		{"installer", "--version-capable"},
+		{"binary", "--version-capable"},
+		{"apt"},
+		{"archive"},
+		{"archive", "--version-capable"},
+	} {
+		t.Run(strings.Join(args, ""), func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			cmd := plugincli.NewCommand(io.Discard, io.Discard)
+			cmd.SetArgs(append([]string{
+				"scaffold", "demo", "--plugins-dir", dir, "--name", "Demo", "--description", "Demo plugin",
+				"--url", "https://example.com", "--non-interactive", "--template",
+			}, args...))
+			require.NoError(t, cmd.Execute())
+			b, err := os.ReadFile(filepath.Join(dir, "demo", "install."+args[0]+".sh"))
+			require.NoError(t, err)
+			script := string(b)
+			if args[0] == "apt" {
+				script = strings.ReplaceAll(script, "\n#   ", "\n")
+			}
+			require.Regexp(t, curlCall, script)
+			require.Emptyf(t, curlsToStdout(script), curlToFile, args[0])
+		})
 	}
 }
 

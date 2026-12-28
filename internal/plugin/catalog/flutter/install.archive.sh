@@ -29,15 +29,15 @@ esac
 # The releases manifest carries both the version->hash mapping and each
 # build's sha256, so fetch it once and reuse it for version resolution and
 # integrity verification.
-MANIFEST=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-  https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json)
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json -o /tmp/flutter-releases.json
 
 if [ -n "$PIN" ]; then
   VERSION="$PIN"
 else
   # Cross-reference current_release.stable -> releases[].hash to pick the
   # correct version without depending on jq or the GitHub API.
-  STABLE_HASH=$(printf '%s' "$MANIFEST" | tr -d '\n' |
+  STABLE_HASH=$(tr -d '\n' </tmp/flutter-releases.json |
     sed -n 's/.*"current_release"[[:space:]]*:[[:space:]]*{[^}]*"stable"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
   if [ -z "$STABLE_HASH" ]; then
     echo "Failed to read current_release.stable from Flutter manifest" >&2
@@ -47,7 +47,7 @@ else
   # pipefail`, a no-match from `grep -oE` (e.g. manifest shape change) would
   # otherwise exit the script via the pipeline's non-zero status before the
   # friendly `-z "$VERSION"` check below could run.
-  VERSION=$(printf '%s' "$MANIFEST" | tr -d '\n' |
+  VERSION=$(tr -d '\n' </tmp/flutter-releases.json |
     grep -oE "\\{[^{}]*\"hash\"[[:space:]]*:[[:space:]]*\"${STABLE_HASH}\"[^{}]*\\}" |
     sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1) || true
   if [ -z "$VERSION" ]; then
@@ -68,7 +68,7 @@ else
   # Escape the dots in the archive path so they match literally rather than as
   # ERE wildcards (the path carries version dots like 3.44.0 and .tar.xz).
   archive_re="${archive//./\\.}"
-  expected=$(printf '%s' "$MANIFEST" | tr -d '\n' |
+  expected=$(tr -d '\n' </tmp/flutter-releases.json |
     grep -oE "\\{[^{}]*\"archive\"[[:space:]]*:[[:space:]]*\"${archive_re}\"[^{}]*\\}" |
     sed -n 's/.*"sha256"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1) || true
   if [ -z "$expected" ]; then
@@ -80,7 +80,7 @@ fi
 
 # Tarball root is "flutter/" — extract directly into /usr/local.
 tar -C /usr/local -xJf /tmp/flutter.tar.xz
-rm /tmp/flutter.tar.xz
+rm /tmp/flutter.tar.xz /tmp/flutter-releases.json
 
 # Flutter writes inside its own SDK tree at runtime (bin/cache/ for engine
 # binaries, dart-sdk stamps, pre-cached artifacts), so the non-root container

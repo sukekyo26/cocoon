@@ -29,7 +29,7 @@ const (
 // gives just enough context for `cocoon plugin show` to display
 // something useful immediately.
 var methodDescriptions = map[templateKind]string{
-	tmplInstaller: "Upstream installer script piped to bash",
+	tmplInstaller: "Upstream installer script run with bash",
 	tmplBinary:    "Single binary download",
 	tmplApt:       "Apt repository / .deb package",
 	tmplArchive:   "Multi-file archive extracted to a directory tree",
@@ -99,7 +99,7 @@ upstream_checksum = true
 
 var installInstallerTmpl = tmplx.MustParse("install.installer.sh", `#!/usr/bin/env bash
 # Install {{ .Name }} via the upstream installer script.
-# Method category: installer — pipes the vendor's curl-to-bash script.
+# Method category: installer — downloads the vendor's script and runs it.
 {{- if .VersionCapable }}
 #
 # Inputs (env):
@@ -108,18 +108,17 @@ var installInstallerTmpl = tmplx.MustParse("install.installer.sh", `#!/usr/bin/e
 set -euo pipefail
 
 # TODO: replace https://example.com/install.sh with the upstream installer URL.
-{{ if .VersionCapable -}}
+url="https://example.com/install.sh"
+{{- if .VersionCapable }}
 if [ -n "$PIN" ]; then
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    "https://example.com/${PIN}/install.sh" | bash
-else
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://example.com/install.sh | bash
+  url="https://example.com/${PIN}/install.sh"
 fi
-{{- else -}}
-curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-  https://example.com/install.sh | bash
 {{- end }}
+# curl writes to a file: a download it tries again would reach a pipe twice.
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  "$url" -o /tmp/{{ .ID }}-install.sh
+bash /tmp/{{ .ID }}-install.sh
+rm /tmp/{{ .ID }}-install.sh
 `, nil)
 
 var installBinaryTmpl = tmplx.MustParse("install.binary.sh", `#!/usr/bin/env bash
@@ -200,8 +199,8 @@ set -euo pipefail
 # Pattern A — third-party apt repository:
 #   install -d -m 0755 /etc/apt/keyrings
 #   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-#     https://example.com/keyring.asc | gpg --dearmor -o /etc/apt/keyrings/{{ .ID }}.gpg
-#   echo "deb [signed-by=/etc/apt/keyrings/{{ .ID }}.gpg] https://example.com/repo stable main" \
+#     https://example.com/keyring.asc -o /etc/apt/keyrings/{{ .ID }}.asc
+#   echo "deb [signed-by=/etc/apt/keyrings/{{ .ID }}.asc] https://example.com/repo stable main" \
 #     > /etc/apt/sources.list.d/{{ .ID }}.list
 #   apt-get update
 #   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {{ .ID }}

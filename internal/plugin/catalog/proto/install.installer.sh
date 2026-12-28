@@ -7,13 +7,14 @@
 #   RC_SYNTAX : "posix" (bash/zsh) or "fish"
 set -euo pipefail
 
+args=(--no-profile --yes)
 if [ -n "$PIN" ]; then
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://moonrepo.dev/install/proto.sh | bash -s -- "$PIN" --no-profile --yes
-else
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://moonrepo.dev/install/proto.sh | bash -s -- --no-profile --yes
+  args=("$PIN" "${args[@]}")
 fi
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  https://moonrepo.dev/install/proto.sh -o /tmp/proto-install.sh
+bash /tmp/proto-install.sh "${args[@]}"
+rm /tmp/proto-install.sh
 
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
   # shellcheck disable=SC2016

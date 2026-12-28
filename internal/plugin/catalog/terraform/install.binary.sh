@@ -23,22 +23,27 @@ set -euo pipefail
 
 ARCH="$(dpkg --print-architecture)"
 
+workdir="$(mktemp -d)"
+GNUPGHOME="$(mktemp -d)"
+export GNUPGHOME
+trap 'rm -rf "$workdir" "$GNUPGHOME"' EXIT
+
 if [ -n "$PIN" ]; then
   VERSION="$PIN"
 else
-  VERSION=$(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://checkpoint-api.hashicorp.com/v1/check/terraform |
-    sed -n 's/.*"current_version":"\([^"]*\)".*/\1/p')
+  latest_url="https://checkpoint-api.hashicorp.com/v1/check/terraform"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+    "$latest_url" -o "${workdir}/latest.json"
+  VERSION=$(sed -n 's/.*"current_version":"\([^"]*\)".*/\1/p' "${workdir}/latest.json")
+  if [ -z "$VERSION" ]; then
+    echo "terraform: ${latest_url} has no version; pin one in [plugins].enable (\"terraform=<version>\")" >&2
+    exit 1
+  fi
 fi
 
 base="https://releases.hashicorp.com/terraform/${VERSION}"
 asset="terraform_${VERSION}_linux_${ARCH}.zip"
 sums="terraform_${VERSION}_SHA256SUMS"
-
-workdir="$(mktemp -d)"
-GNUPGHOME="$(mktemp -d)"
-export GNUPGHOME
-trap 'rm -rf "$workdir" "$GNUPGHOME"' EXIT
 
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
   "${base}/${asset}" -o "${workdir}/${asset}"

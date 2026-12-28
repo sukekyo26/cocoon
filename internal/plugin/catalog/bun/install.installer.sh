@@ -11,13 +11,16 @@ set -euo pipefail
 # The upstream installer edits the rc file itself unless bun is already on
 # PATH, so put it there: PATH comes from [install].path alone. SHELL is what
 # its `bun completions` step reads to pick the shell.
+url="https://bun.sh/install"
+args=()
 if [ -n "$PIN" ]; then
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://bun.com/install | PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL" bash -s "bun-v${PIN}"
-else
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-    https://bun.sh/install | PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL" bash
+  url="https://bun.com/install"
+  args=("bun-v${PIN}")
 fi
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+  "$url" -o /tmp/bun-install.sh
+PATH="$HOME/.bun/bin:$PATH" SHELL="$LOGIN_SHELL" bash /tmp/bun-install.sh "${args[@]}"
+rm /tmp/bun-install.sh
 
 if [ "${RC_SYNTAX:-posix}" = "fish" ]; then
   # shellcheck disable=SC2016
