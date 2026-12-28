@@ -268,7 +268,7 @@ func imagePathFixFlagUsageErr(flag, image string) error {
 		flag, image)
 }
 
-// applyListFlags parses the comma-separated list flags: --apt-categories,
+// applyListFlags parses the comma-separated list flags: --package-categories,
 // --alias-bundles, --ports.
 func applyListFlags(flags *initFlags, ans *initAnswers) error {
 	if flags.AptCategories != "" {

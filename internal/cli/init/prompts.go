@@ -110,7 +110,7 @@ func promptImagePathFix(ans *initAnswers, cat *i18n.Catalog) error {
 
 // promptWorkspaceOptions prompts for alias bundles, mount root, the
 // devcontainer / certificates toggles, the sudo selection (and password when
-// password mode is chosen), ports, and apt categories.
+// password mode is chosen), ports, and package categories.
 func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 	if err := promptMountAndDir(ans, cat); err != nil {
 		return err

@@ -161,7 +161,7 @@ func TestPluginContracts(t *testing.T) {
 			requiresRoot: false, versionCapable: true,
 			mustContain: []string{
 				"SAM", "retry 3", "uname -m", "tlsv1.2", "sha256sum -c -", "PIN",
-				`packages = ["unzip"]`,
+				`packages = ["git", "unzip"]`,
 			},
 		},
 		{
@@ -273,6 +273,7 @@ func TestPluginContracts(t *testing.T) {
 				// gitleaks asset names use x64 / arm64 (not x86_64 / aarch64);
 				// pin to catch lazygit copy-paste accidents.
 				`DOWNLOAD_ARCH="x64"`,
+				"[apt]\npackages = [\"git\"]",
 			},
 			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
 		},
@@ -321,7 +322,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "google-chrome", name: "Google Chrome",
 			requiresRoot: true,
 			mustContain: []string{
-				"dl.google.com/linux/chrome/rpm/stable/x86_64",
+				"dl.google.com/linux/chrome/rpm/stable/$basearch",
 				"dl.google.com/linux/chrome/deb", "signed-by",
 				"linux_signing_key.pub", "google-chrome-stable",
 				"retry 3", "tlsv1.2",
@@ -395,7 +396,7 @@ func TestPluginContracts(t *testing.T) {
 			mustContain: []string{
 				"proto", "PROTO_HOME", `/home/${USERNAME}/.proto/shims`,
 				"tlsv1.2", "retry 3", "moonrepo.dev/install/proto.sh",
-				"cocoon_rc_add",
+				"cocoon_rc_add", "[apt]\npackages = [\n    \"git\",",
 			},
 			mustNotContain: []string{"{{FETCH}}", "{{VERSION}}", `>> ~/.bashrc`},
 		},

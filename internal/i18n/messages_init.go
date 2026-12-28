@@ -20,9 +20,9 @@ var messagesEN_init = map[string]string{
 	"init_err_username_fmt":            "must start with a lowercase letter or _; only lowercase letters, digits, _ and - allowed",
 	"init_err_required":                "required — please enter a value",
 	"init_prompt_image":                "Base image",
-	"init_desc_image":                  "Container base image (DockerHub canonical name). Pick ubuntu/debian/amazonlinux for plain Linux, or a language-runtime image (node, python, golang, rust) to skip an apt install step. Picking node, golang, or rust disables the matching cocoon plugin to prevent double-install.",
+	"init_desc_image":                  "Container base image (DockerHub canonical name). Pick ubuntu/debian/amazonlinux for plain Linux, or a language-runtime image (node, python, golang, rust) to skip installing it. Picking node, golang, or rust disables the matching cocoon plugin to prevent double-install.",
 	"init_prompt_image_version_static": "Image version",
-	"init_desc_image_version_static":   "Type a tag, or press Tab to cycle through curated suggestions (e.g. 1.26-bookworm). Any well-formed tag the upstream registry publishes is accepted. Rules: first character is a letter, digit, or underscore; trailing characters add `.` and `-`; no slash, no colon.",
+	"init_desc_image_version_static":   "Type a tag, or press Tab to cycle through curated suggestions (e.g. 1.26-bookworm). Any well-formed tag the upstream registry publishes is accepted; for amazonlinux, only 2023 and its dated tags (2023.*). Rules: first character is a letter, digit, or underscore; trailing characters add `.` and `-`; no slash, no colon.",
 	"init_option_other_manual_input":   "Other (manual input)",
 	"init_err_image_version_fmt":       "must be a plain Docker tag — first character alnum or underscore; trailing characters may add `.` and `-`; no slash or colon",
 	"init_prompt_shell":                "Login shell",
@@ -96,10 +96,10 @@ var messagesEN_init = map[string]string{
 		"#   auto-adds for language base images) both define the same `env` key, so TOML rejects\n" +
 		"#   mixing them. Pick one form and append every key under that one block.\n" +
 		"# Caveats:\n" +
-		"#   - EDITOR=vim / nano needs the `text-editors` %[1]s category enabled.\n" +
+		"#   - EDITOR=vim / nano needs the `text-editors` package category enabled.\n" +
 		"#   - EDITOR=code only works when launched from VS Code Dev Containers (the `code` shim is\n" +
 		"#     injected by VS Code, not by cocoon).\n" +
-		"#   - PAGER=less / less -R needs the `utilities` %[1]s category (less is not in cocoon's minimal base).",
+		"#   - PAGER=less / less -R needs the `utilities` package category (less is not in cocoon's minimal base).",
 	"init_toml_comment_image_path_fix_added":           "# Added by `cocoon init` so the container user can install user-local tools on the %s image.",
 	"init_toml_comment_image_path_fix_removal":         "# Removing this restores the default-image failure for `%s` (permission denied on root-owned prefixes, or the installed binary not being on PATH).",
 	"init_toml_comment_image_path_fix_container_env":   "# Added by `cocoon init` so scripts, `bash -c` and `docker exec` find the same tools; appended so root's PATH keeps the system dirs first (the interactive shell gets them first from [container.shell.env] above).",
@@ -192,11 +192,11 @@ var messagesJA_init = map[string]string{
 	"init_err_username_fmt":            "英小文字または _ で始め、英小文字・数字・_・- のみ使用可です",
 	"init_err_required":                "必須項目です。値を入力してください",
 	"init_prompt_image":                "ベースイメージ",
-	"init_desc_image":                  "コンテナのベースイメージ (DockerHub の正式名称)。Linux のみなら ubuntu/debian/amazonlinux を、言語ランタイム入りなら node / python / golang / rust を選ぶと apt 1 ステップ省ける。node / golang / rust を選んだ場合は対応する cocoon プラグインが無効化される（二重インストール回避）。",
+	"init_desc_image":                  "コンテナのベースイメージ (DockerHub の正式名称)。Linux のみなら ubuntu/debian/amazonlinux を、言語ランタイム入りなら node / python / golang / rust を選ぶと、それを入れる手間が省ける。node / golang / rust を選んだ場合は対応する cocoon プラグインが無効化される（二重インストール回避）。",
 	"init_prompt_image_version_static": "イメージのバージョン",
 	"init_option_other_manual_input":   "その他 (手動入力)",
 	"init_err_image_version_fmt":       "Docker タグの形式である必要があります (先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止)",
-	"init_desc_image_version_static":   "タグを入力するか、Tab キーで推奨候補を循環できます (例: 1.26-bookworm)。上流レジストリが公開している正しい形式のタグなら自由に入力可。形式: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止。",
+	"init_desc_image_version_static":   "タグを入力するか、Tab キーで推奨候補を循環できます (例: 1.26-bookworm)。上流レジストリが公開している正しい形式のタグなら自由に入力可（amazonlinux は 2023 と日付つきの 2023.* だけ）。形式: 先頭は英数字または `_`、2 文字目以降は `.` / `-` も可、スラッシュ・コロン禁止。",
 	"init_prompt_shell":                "ログインシェル",
 	"init_desc_shell":                  "コンテナ内のログインシェル。bash が cocoon のデフォルト。",
 	"init_prompt_mount_root":           "マウント範囲",
@@ -267,10 +267,10 @@ var messagesJA_init = map[string]string{
 		"#   `cocoon init` が自動追加することがある）は同じ env キーを定義するため、TOML としては\n" +
 		"#   併用できない。どちらか片方の形式に統一し、全てのキーをその 1 ブロックに追記する。\n" +
 		"# 注意:\n" +
-		"#   - EDITOR=vim / nano は %[1]s カテゴリ `text-editors` の有効化が前提。\n" +
+		"#   - EDITOR=vim / nano はパッケージカテゴリ `text-editors` の有効化が前提。\n" +
 		"#   - EDITOR=code は VS Code Dev Containers で開いたときのみ動く（`code` シムは\n" +
 		"#     VS Code が注入するもので、cocoon は関与しない）。\n" +
-		"#   - PAGER=less / less -R は %[1]s カテゴリ `utilities` が前提（less は cocoon の最小ベースに含まれない）。",
+		"#   - PAGER=less / less -R はパッケージカテゴリ `utilities` が前提（less は cocoon の最小ベースに含まれない）。",
 	"init_toml_comment_image_path_fix_added":           "# %s イメージで user-local ツールを入れられるよう `cocoon init` が追加。",
 	"init_toml_comment_image_path_fix_removal":         "# 削除すると `%s` がデフォルトイメージの失敗（root 所有プレフィックスへの書き込み拒否、または PATH に無いバイナリ）に戻ります。",
 	"init_toml_comment_image_path_fix_container_env":   "# スクリプト・`bash -c`・`docker exec` でも同じツールが見つかるよう `cocoon init` が追加。root の PATH でシステムのディレクトリが先に残るよう後ろに足す（対話シェルでは上の [container.shell.env] で先頭に来る）。",

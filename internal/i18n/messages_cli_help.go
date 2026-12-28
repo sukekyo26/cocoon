@@ -118,7 +118,7 @@ project root is its parent.
 Asks (when running interactively) for the container service name, the
 inside-the-container username, the base image / version, the mount range,
 whether to emit .devcontainer/devcontainer.json, and which categories
-of common apt packages to install. service_name and username have no
+of common packages to install. service_name and username have no
 default — you must type them — because cocoon refuses to bake either
 the cwd basename or your host $USER into a file you may commit.
 
@@ -132,13 +132,13 @@ scrolled under it.)
 
 Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /
---dir / --devcontainer / --apt-categories / --plugins / --alias-bundles
+--dir / --devcontainer / --package-categories / --plugins / --alias-bundles
 to drive non-interactively from CI.`,
 	"flag_init_yes_usage":           "skip optional prompts; --service-name and --username then required",
 	"flag_init_service_name_usage":  "compose service name (required with --yes)",
 	"flag_init_username_usage":      "in-container user (required with --yes)",
 	"flag_init_image_usage":         "base image: %s",
-	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag is accepted; --image must also be set",
+	"flag_init_image_version_usage": "base image tag — any well-formed Docker tag (for amazonlinux, only 2023 or a dated 2023.* tag); --image must also be set",
 	"flag_init_shell_usage":         "container login shell: %s (default: bash)",
 	"flag_init_mount_root_usage":    `mount range: "." (the project root, default), ".." (parent), or a deeper ".." chain (e.g. "../..")`,
 	"flag_init_dir_usage":           `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
@@ -147,12 +147,12 @@ to drive non-interactively from CI.`,
 	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (read at each container start); none: no_new_privileges = true (disables sudo)",
 	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
 		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
-	"flag_init_apt_categories_usage": "comma-separated apt category IDs (skips the multi-select prompt)",
-	"flag_init_plugins_usage":        "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
+	"flag_init_package_categories_usage": "comma-separated package category IDs (skips the multi-select prompt)",
+	"flag_init_plugins_usage":            "comma-separated plugin IDs to enable (skips the plugin multi-select prompt)",
 	"flag_init_plugin_versions_usage": "comma-separated <id>=<ref> pins for version_capable plugins " +
 		"(each <id> must also appear in --plugins; <ref> is a version, or latest to leave the plugin unpinned)",
 	"flag_init_plugin_methods_usage": "comma-separated <id>=<method> picks for plugins that declare multiple " +
-		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key)",
+		"[install.methods] (each <id> must also appear in --plugins; <method> must be a declared key that works on the image)",
 	"flag_init_alias_bundles_usage": "comma-separated shell-alias bundle IDs " +
 		"(skips the bundles multi-select prompt; e.g. git,ls)",
 	"flag_init_ports_usage": "comma-separated docker-compose short-form port mappings — " +
@@ -200,14 +200,16 @@ A plugin without a pinned version is frozen to the newest release, or, with
 days ago; a pinned version ("<id>=x.y.z") is kept and gains recorded checksums.
 Plugins with no [version.source] (e.g. aws-cli) must be pinned to an exact
 version. Re-running is idempotent: already-locked entries are reused without a
-network call unless --upgrade is passed.
+network call unless --upgrade is passed. With plugin ids (--upgrade go uv), only
+those are upgraded; one that is pinned or that the lock file does not record is
+left as it is, with a warning.
 
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
 	"flag_lock_config_usage":   "path to the config file (default: discovered from cwd)",
 	"flag_lock_check_usage":    "verify the lock file matches the config file without resolving (exit 3 when it is missing or differs; for CI)",
-	"flag_lock_upgrade_usage":  `re-resolve plugins without a pinned version even if already locked (pinned versions are unchanged)`,
+	"flag_lock_upgrade_usage":  `re-resolve plugins without a pinned version even if already locked, all of them or only the ids given (pinned versions are unchanged)`,
 	"flag_lock_download_usage": "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
@@ -271,8 +273,8 @@ SOURCE column shows which layer each id is currently served from.`,
 	"cmd_plugin_show_long": `cocoon plugin show — print the resolved plugin manifest for <id>
 
 Resolves <id> through the same project > user > embedded layered view as
-` + "`cocoon plugin list`" + `, prints the metadata, install hints, apt packages,
-and the source layer it was read from.`,
+` + "`cocoon plugin list`" + `, prints the metadata, install hints, apt and dnf
+packages, and the source layer it was read from.`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "Emit a [plugins].enable entry for your config file (stdout, or in-place with --write)",
@@ -455,7 +457,7 @@ var messagesJA_cliHelp = map[string]string{
 
 対話実行時はサービス名・コンテナ内ユーザー名・ベースイメージ/バージョン・
 マウント範囲・.devcontainer/devcontainer.json を生成するかどうか・
-よく使う apt パッケージのカテゴリを順に質問します。
+よく使うパッケージのカテゴリを順に質問します。
 service_name と username にデフォルトは無く、必ず入力してください。
 cocoon は cwd のディレクトリ名やホストの $USER を、コミットされ得る
 ファイルに自動で焼き込みません。
@@ -469,13 +471,13 @@ OptionsFunc 組み合わせで発生する viewport サイジング起因のカ�
 
 CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
---shell / --mount-root / --dir / --devcontainer / --apt-categories /
+--shell / --mount-root / --dir / --devcontainer / --package-categories /
 --plugins / --alias-bundles を渡します。`,
 	"flag_init_yes_usage":           "任意プロンプトをスキップ（--service-name と --username が必須になります）",
 	"flag_init_service_name_usage":  "Compose サービス名（--yes 指定時は必須）",
 	"flag_init_username_usage":      "コンテナ内ユーザー名（--yes 指定時は必須）",
 	"flag_init_image_usage":         "ベースイメージ: %s",
-	"flag_init_image_version_usage": "ベースイメージのタグ（任意の妥当な Docker タグを受け付け。--image も併せて指定が必要）",
+	"flag_init_image_version_usage": "ベースイメージのタグ（正しい形式の Docker タグ。amazonlinux は 2023 か日付つきの 2023.* だけ。--image も併せて指定が必要）",
 	"flag_init_shell_usage":         "コンテナのログインシェル: %s（既定: bash）",
 	"flag_init_mount_root_usage":    `マウント範囲: "."（プロジェクトルート、既定）/ ".."（親）/ より深い ".." 連結（例 "../.."）`,
 	"flag_init_dir_usage":           `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
@@ -484,12 +486,12 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（起動のたびに読む）/ none: no_new_privileges = true（sudo 無効化）",
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
 		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
-	"flag_init_apt_categories_usage": "カンマ区切り apt カテゴリ ID（複数選択プロンプトをスキップ）",
-	"flag_init_plugins_usage":        "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
+	"flag_init_package_categories_usage": "カンマ区切りのパッケージカテゴリ ID（複数選択プロンプトをスキップ）",
+	"flag_init_plugins_usage":            "有効化するプラグイン ID のカンマ区切り（プラグイン複数選択プロンプトをスキップ）",
 	"flag_init_plugin_versions_usage": "version_capable プラグイン向けの <id>=<ref> ピンをカンマ区切りで指定" +
 		"（各 <id> は --plugins にも含めること。<ref> は版、または固定しないなら latest）",
 	"flag_init_plugin_methods_usage": "複数の [install.methods] を持つプラグイン向けの <id>=<method> 選択をカンマ区切りで指定" +
-		"（各 <id> は --plugins にも含めること。<method> は宣言済みキーであること）",
+		"（各 <id> は --plugins にも含めること。<method> は宣言済みで、そのイメージで使えるキーであること）",
 	"flag_init_alias_bundles_usage": "シェルエイリアス bundle ID のカンマ区切り" +
 		"（bundles 複数選択プロンプトをスキップ。例: git,ls）",
 	"flag_init_ports_usage": "docker-compose の short-form ポートマッピングをカンマ区切りで指定 — " +
@@ -534,14 +536,16 @@ lock ファイル（既定 cocoon.lock、[lockfile].name で上書き可）を�
 その日数が経った中で最新のもの）へ凍結され、固定した版（"<id>=x.y.z"）はそのまま
 checksum を記録します。[version.source] を持たないプラグイン（例: aws-cli）は
 exact バージョンへの pin が必要です。再実行はべき等で、既にロック済みのエントリは
---upgrade を付けない限りネットワークアクセスなしで再利用されます。
+--upgrade を付けない限りネットワークアクセスなしで再利用されます。プラグインの id を書くと
+（--upgrade go uv）、それだけを上げます。版を固定した物と、lock ファイルに記録しない物は、
+警告してそのままにします。
 
 --download を付けない限り、プラグインのファイルは落としません。付けないと、その版の
 SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。
 付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
 	"flag_lock_config_usage":   "設定ファイルのパス（既定: cwd から探索）",
 	"flag_lock_check_usage":    "解決せずに lock ファイルが設定ファイルと一致するか検証（無いか違えば終了コード 3・CI 用）",
-	"flag_lock_upgrade_usage":  `既にロック済みでも版を固定していないプラグインを再解決（固定した版は不変）`,
+	"flag_lock_upgrade_usage":  `既にロック済みでも版を固定していないプラグインを再解決。id を書けばそれだけ（固定した版は不変）`,
 	"flag_lock_download_usage": "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace
@@ -606,8 +610,8 @@ tarball）を持っている場合、internal/plugin/catalog/<id>/ から
 	"cmd_plugin_show_long": `cocoon plugin show — <id> の解決済みプラグインマニフェストを表示
 
 ` + "`cocoon plugin list`" + ` と同じ project > user > embedded のレイヤービューで
-<id> を解決し、メタデータ / インストールヒント / apt パッケージ / 読み込み元の
-source レイヤーを表示します。`,
+<id> を解決し、メタデータ / インストールヒント / apt と dnf のパッケージ /
+読み込み元の source レイヤーを表示します。`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "設定ファイル向けの [plugins].enable エントリを出力 (stdout、または --write で in-place)",
