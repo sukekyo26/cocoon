@@ -4,7 +4,7 @@ main { display: grid; gap: 2.5rem; }
 h1, section > h2, .sub > h3, p.group, .site strong { font-family: var(--font-heading); font-weight: 700; }
 h1 { position: relative; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.25; }
 /* The band over the window's whole width, close under the menu: the margin takes back main's gap */
-header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 17rem; margin: -2.5rem calc(-1 * var(--page-pad)) 0; padding: 3rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
+header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 10rem; margin: -2.5rem calc(-1 * var(--page-pad)) 0; padding: 1.75rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
 header :is(.eyebrow, .lead) { position: relative; color: inherit; }
 .silk { position: absolute; right: calc(var(--page-pad) - 1rem); top: 50%; height: 24rem; translate: 0 -50%; stroke: var(--band-line); stroke-width: 0.7; fill: none; opacity: 0.75; }
 @media (max-width: 899.98px) { .silk { right: -8rem; opacity: 0.28; } }
