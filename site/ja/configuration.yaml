@@ -609,7 +609,7 @@ sections:
                 - `service_name` は、Compose の `services:` のキーと `container_name` になります。`devices`・`ipc`・`gpus` は Compose の同じ名前のキーに、`group_add` の名前と数値は `group_add:` に入ります。
                 - `username` には、イメージの uid 1000 のアカウントの名前（ubuntu:24.04 の `ubuntu`、node のイメージの `node`）も使えます。そのアカウントを置き換えます。イメージが別の id で使う名前（`root`・`daemon`・`users`）では、ビルドが止まります。
                 - `group_add` に名前で書くグループは、イメージの `/etc/group` に要ります。数値の GID なら要りません。
-                - `docker_socket` は、ホストの `/var/run/docker.sock` をコンテナにマウントします。
+                - `docker_socket` は、ホストの `/var/run/docker.sock` をコンテナにマウントします。コンテナの中のコードが、ホストの root と同じことをできるようになります。[信頼できないコードや AI エージェントを動かすコンテナ](#containersecurity_opt)では有効にしないでください。
     sections:
       - heading: 'イメージと版の選び方'
         anchor: 'image-と-version-の組合せ'
@@ -1488,6 +1488,7 @@ sections:
             - text: |-
                 - cocoon のイメージは `sudo` を入れ、ユーザーにパスワード無しの sudo を許します。`cocoon init --sudo none` は、この節を `no_new_privileges = true` で書きます。乗っ取られたプロセスが、`sudo` で root になれなくなります。
                 - UID・GID・DOCKER_GID の合わせ直しは、エントリポイントが権限を落とす前に root でするので、変わりません。止まるのは、起動した後の `sudo` だけです。
+                - [`docker_socket = true`](#container-必須) だと、`no_new_privileges = true` でも、コンテナの中のコードがホストの Docker を操作でき、ホストの root と同じことができます。信頼できないコードや AI エージェントを動かすコンテナでは有効にしないでください。
                 - root が要るときは、ホストから `docker exec -u root -it <container> su -` を実行します。docker socket の無いコンテナの中からは、この方法は使えません。
                 - `su -` を通すのは、`docker exec` の root の `PATH` の末尾に、ユーザーが書けるプラグインのディレクトリもあるためです（[`PATH` に入るプラグインのディレクトリ](plugins.html#path-に入るプラグインのディレクトリ)）。`su -`・`sudo -i`・`sudo` はそれを足しません。`bash -l` は、Ubuntu と Amazon Linux では残します。
                 - `seccomp` と `apparmor` に空の文字列は書けません。

@@ -609,7 +609,7 @@ sections:
                 - `service_name` becomes the key under `services:` and the `container_name` in Compose. `devices`, `ipc` and `gpus` go to the Compose keys of the same name; the names and numbers in `group_add` go to `group_add:`.
                 - `username` may be the name of the image's uid 1000 account (`ubuntu` in ubuntu:24.04, `node` in the node images). It replaces that account. The build fails with a name the image uses for another id (`root`, `daemon`, `users`).
                 - A group given by name in `group_add` must be in the image's `/etc/group`. A numeric GID need not be.
-                - `docker_socket` mounts the host's `/var/run/docker.sock` in the container.
+                - `docker_socket` mounts the host's `/var/run/docker.sock` in the container. Code in the container can then do anything root can on the host. Do not turn it on in [a container that runs untrusted code or AI agents](#containersecurity_opt).
     sections:
       - heading: 'Choosing the image and version'
         anchor: 'image-and-version'
@@ -1488,6 +1488,7 @@ sections:
             - text: |-
                 - cocoon images install `sudo` and let the user run it without a password. `cocoon init --sudo none` writes this section with `no_new_privileges = true`. A compromised process then cannot become root through `sudo`.
                 - Matching the UID, GID and DOCKER_GID still works, because the entrypoint does it as root before it drops privileges. Only `sudo` after startup stops working.
+                - With [`docker_socket = true`](#container-required), code in the container can control the host's Docker and do anything root can on the host, even with `no_new_privileges = true`. Do not turn it on in a container that runs untrusted code or AI agents.
                 - When you need root, run `docker exec -u root -it <container> su -` on the host. This does not work from inside a container without the docker socket.
                 - It goes through `su -` because root's `PATH` in `docker exec` ends with plugin directories the user can write to ([plugin directories in `PATH`](plugins.html#plugin-directories-in-path)). `su -`, `sudo -i` and `sudo` do not add them. `bash -l` keeps them on Ubuntu and Amazon Linux.
                 - `seccomp` and `apparmor` cannot be an empty string.
