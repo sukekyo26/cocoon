@@ -218,6 +218,12 @@ trivy-golden:
     @command -v trivy >/dev/null 2>&1 || { echo >&2 "trivy not installed; see https://github.com/aquasecurity/trivy/releases or 'brew install trivy'"; exit 1; }
     trivy config --quiet --exit-code 1 --misconfig-scanners dockerfile --ignorefile "{{trivy_ignore}}" --file-patterns 'dockerfile:.*\.expected' internal/generate/dockerfile/testdata
 
+# Not run in CI: it needs Chrome and the network. Run it when the screens of
+# `cocoon init` change.
+# Take the docs site's pictures of `cocoon init` again (site/*/images).
+site-images: build
+    python3 tools/site-images/shoot.py bin/cocoon site
+
 # Composite pre-push gate mirroring the GitHub Actions pipeline. The trivy-*
 # recipes are deliberately excluded: they audit `cocoon gen` OUTPUT, which
 # this repo does not carry and CI produces via e2e/docker-roundtrip.sh (which
