@@ -56,6 +56,11 @@
                   "minLength": 1,
                   "description": "A line of Markdown"
                 },
+                "anchor": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The heading's id, in place of the one made of its words: write the old one when the words change, so that links to it still arrive"
+                },
                 "parts": {
                   "$ref": "#/$defs/parts"
                 }

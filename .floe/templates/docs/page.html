@@ -68,7 +68,7 @@
    of page.html */}}
 {{- range $j, $t := $s.sections}}
 <section class="sub"{{if $.Calc.contents}} id="section.{{$i}}.{{$j}}"{{end}}>
-<h3>{{markdownLine $t.heading}}</h3>
+<h3{{with $t.anchor}} id="{{.}}"{{end}}>{{markdownLine $t.heading}}</h3>
 {{- range .parts}}{{range .}}{{with .}}
 {{.}}{{end}}{{end}}{{end}}
 </section>
