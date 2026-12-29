@@ -17,7 +17,7 @@ func TestApplyFlags_AllValid(t *testing.T) {
 		AutoYes: true, ServiceName: "myapp", Username: "dev",
 		Image: "ubuntu", ImageVersion: "24.04", MountRoot: "..",
 		Devcontainer: false, DevcontainerSet: true,
-		AptCategories: "text-editors,build", Force: false,
+		PackageCategories: "text-editors,build", Force: false,
 	}
 	ans, err := applyFlags(&flags, plugins)
 	if err != nil {
@@ -41,8 +41,8 @@ func TestApplyFlags_AllValid(t *testing.T) {
 	if ans.Devcontainer || !ans.DevcontainerSet {
 		t.Errorf("Devcontainer=%v DevcontainerSet=%v", ans.Devcontainer, ans.DevcontainerSet)
 	}
-	if !ans.AptSet || len(ans.AptCategories) != 2 {
-		t.Errorf("AptCategories=%v AptSet=%v", ans.AptCategories, ans.AptSet)
+	if !ans.PackageCategoriesSet || len(ans.PackageCategories) != 2 {
+		t.Errorf("PackageCategories=%v PackageCategoriesSet=%v", ans.PackageCategories, ans.PackageCategoriesSet)
 	}
 }
 
@@ -54,7 +54,7 @@ func TestApplyFlags_UnsetLeavesZero(t *testing.T) {
 		t.Fatalf("applyFlags: %v", err)
 	}
 	if ans.ServiceName != "" || ans.Username != "" || ans.ImageSet || ans.ImageVersionSet ||
-		ans.MountRootSet || ans.DevcontainerSet || ans.AptSet {
+		ans.MountRootSet || ans.DevcontainerSet || ans.PackageCategoriesSet {
 		t.Errorf("expected fully zero answers, got %+v", ans)
 	}
 }
@@ -249,24 +249,24 @@ func TestApplyFlags_Sudo(t *testing.T) {
 	}
 }
 
-func TestApplyFlags_UnknownAptCategory(t *testing.T) {
+func TestApplyFlags_UnknownPackageCategory(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	_, err := applyFlags(&initFlags{AptCategories: "text-editors,not-a-real-category"}, plugins)
+	_, err := applyFlags(&initFlags{PackageCategories: "text-editors,not-a-real-category"}, plugins)
 	if !errors.Is(err, clihelpers.ErrUsage) {
 		t.Errorf("expected ErrUsage for unknown package category, got %v", err)
 	}
 }
 
-func TestApplyFlags_AptCategoriesWhitespace(t *testing.T) {
+func TestApplyFlags_PackageCategoriesWhitespace(t *testing.T) {
 	t.Parallel()
 	plugins := loadPluginsForTest(t)
-	ans, err := applyFlags(&initFlags{AptCategories: " text-editors , build , "}, plugins)
+	ans, err := applyFlags(&initFlags{PackageCategories: " text-editors , build , "}, plugins)
 	if err != nil {
 		t.Fatalf("applyFlags: %v", err)
 	}
-	if len(ans.AptCategories) != 2 || ans.AptCategories[0] != "text-editors" || ans.AptCategories[1] != "build" {
-		t.Errorf("got %v", ans.AptCategories)
+	if len(ans.PackageCategories) != 2 || ans.PackageCategories[0] != "text-editors" || ans.PackageCategories[1] != "build" {
+		t.Errorf("got %v", ans.PackageCategories)
 	}
 }
 
@@ -330,8 +330,8 @@ func TestApplyDefaults_FillsMissingDefaults(t *testing.T) {
 	if !ans.Devcontainer || !ans.DevcontainerSet {
 		t.Errorf("Devcontainer default = %v", ans.Devcontainer)
 	}
-	if !ans.AptSet || len(ans.AptCategories) == 0 {
-		t.Errorf("AptCategories default empty: %v", ans.AptCategories)
+	if !ans.PackageCategoriesSet || len(ans.PackageCategories) == 0 {
+		t.Errorf("PackageCategories default empty: %v", ans.PackageCategories)
 	}
 	if ans.Shell != "bash" || !ans.ShellSet {
 		t.Errorf("Shell default = %q ShellSet=%v", ans.Shell, ans.ShellSet)
@@ -494,14 +494,14 @@ func TestApplyDefaults_PreservesExplicitSettings(t *testing.T) {
 		ImageVersion: "13", ImageVersionSet: true,
 		MountRoot: "..", MountRootSet: true,
 		Devcontainer: false, DevcontainerSet: true,
-		AptCategories: []string{"text-editors"}, AptSet: true,
+		PackageCategories: []string{"text-editors"}, PackageCategoriesSet: true,
 	}
 	ans, err := applyDefaults(in)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ans.Image != "debian" || ans.ImageVersion != "13" || ans.MountRoot != ".." ||
-		ans.Devcontainer || len(ans.AptCategories) != 1 {
+		ans.Devcontainer || len(ans.PackageCategories) != 1 {
 		t.Errorf("explicit values not preserved: %+v", ans)
 	}
 }

@@ -10,13 +10,13 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
-	"github.com/sukekyo26/cocoon/internal/aptcategories"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
@@ -52,7 +52,8 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&flags.Sudo, "sudo", "",
 		cat.Msg("flag_init_sudo_usage", strings.Join(sudoChoices, ", ")))
 	cmd.Flags().BoolVar(&flags.ImagePathFix, "image-path-fix", false, cat.Msg("flag_init_image_path_fix_usage"))
-	cmd.Flags().StringVar(&flags.AptCategories, "package-categories", "", cat.Msg("flag_init_package_categories_usage"))
+	cmd.Flags().StringVar(&flags.PackageCategories, "package-categories", "",
+		cat.Msg("flag_init_package_categories_usage"))
 	cmd.Flags().StringVar(&flags.Plugins, "plugins", "", cat.Msg("flag_init_plugins_usage"))
 	cmd.Flags().StringVar(&flags.PluginVersions, "plugin-versions", "", cat.Msg("flag_init_plugin_versions_usage"))
 	cmd.Flags().StringVar(&flags.PluginMethods, "plugin-methods", "", cat.Msg("flag_init_plugin_methods_usage"))
@@ -101,7 +102,7 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	}
 
 	image, _ := config.FindImage(ans.Image) // the flag and the prompt offer only supported ones
-	pkgs := aptcategories.ExpandAptCategories(ans.AptCategories, image)
+	pkgs := packagecategories.Expand(ans.PackageCategories, image)
 	aliases := aliasbundles.ExpandAliasBundles(ans.AliasBundles)
 	content := renderWorkspaceToml(containerSpec{
 		ServiceName:    ans.ServiceName,

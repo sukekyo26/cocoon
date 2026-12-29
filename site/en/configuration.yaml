@@ -1,0 +1,2658 @@
+template: docs
+theme: docs
+lang: en
+title: 'Configuring cocoon.toml'
+page: configuration
+lead: 'Every key you can write in `cocoon.toml`.'
+sections:
+  - group: 'The config file'
+    heading: 'Section index'
+    parts:
+      - text: '`cocoon init` writes a file with the defaults and with commented-out examples, so in most cases you only edit that. Write only the sections you need. The only required one is `[container]`.'
+      - table:
+          columns:
+            - 'Section'
+            - 'What it sets'
+          rows:
+            - - '[`[workspace]`](#workspace)'
+              - 'What part of the host is mounted'
+            - - '[`[container]`](#container-required)'
+              - 'Image and user'
+            - - '[`[container.resources]`](#containerresources)'
+              - 'Memory and CPU limits'
+            - - '[`[container.shell]`](#containershell)'
+              - 'Shell and aliases'
+            - - '[`[container.env]`](#containerenv)'
+              - 'Environment variables in the image'
+            - - '[`[container.hosts]`](#containerhosts)'
+              - 'Names in `/etc/hosts`'
+            - - '[`[container.dns]`](#containerdns)'
+              - 'DNS servers'
+            - - '[`[container.sysctls]`](#containersysctls)'
+              - 'Kernel parameters'
+            - - '[`[container.capabilities]`](#containercapabilities)'
+              - 'Linux capabilities'
+            - - '[`[container.security_opt]`](#containersecurity_opt)'
+              - 'Limits on privileges'
+            - - '[`[container.sudo]`](#containersudo)'
+              - 'sudo password'
+            - - '[`[[container.skel]]`](#containerskel)'
+              - 'Files placed in the home'
+            - - '[`[plugins]`](#plugins)'
+              - 'Plugins to install'
+            - - '[`[plugins.methods]`](#pluginsmethods)'
+              - 'How a plugin is installed'
+            - - '[`[plugins.options]`](#pluginsoptions)'
+              - 'Plugin settings'
+            - - '[`[lockfile]`](#lockfile)'
+              - 'The lock file'
+            - - '[`[apt]`](#apt)'
+              - 'apt packages'
+            - - '[`[apt.mirror]`](#aptmirror)'
+              - 'apt mirror'
+            - - '[`[apt.proxy]`](#aptproxy)'
+              - 'apt proxy'
+            - - '[`[[apt.sources]]`](#aptsources)'
+              - 'apt repositories'
+            - - '[`[dnf]`](#dnf)'
+              - 'dnf packages (`amazonlinux`)'
+            - - '[`[[dnf.repos]]`](#dnfrepos)'
+              - 'dnf repositories'
+            - - '[`[ports]`](#ports)'
+              - 'Ports opened on the host'
+            - - '[`[volumes]`](#volumes)'
+              - 'Directories to keep'
+            - - '[`[env]`](#env)'
+              - 'Environment variables'
+            - - '[`[[mounts]]`](#mounts)'
+              - 'Mounts from the host'
+            - - '[`[certificates]`](#certificates)'
+              - 'CA certificates'
+            - - '[`[home_files]`](#home_files)'
+              - 'Shared files'
+            - - '[`[locale]`](#locale)'
+              - 'Time zone and language'
+            - - '[`[dockerfile]`](#dockerfile)'
+              - 'Dockerfile instructions'
+            - - '[`[services.<name>]`](#servicesname)'
+              - 'Sidecars'
+            - - '[`[devcontainer.*]`](#devcontainer)'
+              - 'Values in `devcontainer.json`'
+            - - '[`[code_workspace]`](#code_workspace)'
+              - 'The `.code-workspace` file'
+  - heading: 'Discovery order'
+    parts:
+      - text: '`cocoon gen` looks for `cocoon.toml` or `.cocoon/cocoon.toml`, from the current directory upwards. It stops with an error if it finds none up to the directory that has `.git`, or `$HOME`. To use another file, pass `--config <path>` to `cocoon gen`, `cocoon gen workspace` or `cocoon lock`.'
+      - diagram:
+          title: 'How the config file is found'
+          parts:
+            - box:
+                name: cwd
+                x: 95
+                'y': 20
+                w: 174
+                h: 30
+                shape: pill
+                tone: accent
+                rows:
+                  - 'Current directory'
+            - box:
+                name: look
+                x: 72
+                'y': 92
+                w: 220
+                h: 64
+                rows:
+                  - 'Look in both places'
+                  - - '<dir>/cocoon.toml'
+                    - 'sub code'
+                  - - '<dir>/.cocoon/cocoon.toml'
+                    - 'sub code'
+            - box:
+                name: has
+                x: 72
+                'y': 186
+                w: 220
+                h: 34
+                shape: hex
+                rows:
+                  - 'Config file there?'
+            - box:
+                name: use
+                x: 362
+                'y': 188
+                w: 152
+                h: 30
+                shape: pill
+                tone: good
+                rows:
+                  - 'Use that file'
+            - box:
+                name: both
+                x: 362
+                'y': 234
+                w: 152
+                h: 48
+                shape: pill
+                tone: bad
+                rows:
+                  - 'Both paths'
+                  - 'shown; stop'
+            - box:
+                name: edge
+                x: 72
+                'y': 304
+                w: 220
+                h: 34
+                shape: hex
+                rows:
+                  - '.git or $HOME?'
+            - box:
+                name: stop
+                x: 362
+                'y': 306
+                w: 152
+                h: 30
+                shape: pill
+                tone: muted
+                rows:
+                  - 'Stop searching'
+            - box:
+                name: up
+                x: 72
+                'y': 380
+                w: 220
+                h: 34
+                rows:
+                  - 'Go up one directory'
+            - edge:
+                from: cwd
+                to: look
+                label: start
+                name: 'e-start'
+            - edge:
+                from: look
+                to: has
+            - edge:
+                from: has
+                to: use
+                label: one
+                'fromSide': right
+                'toSide': left
+                name: 'e-use'
+            - edge:
+                from:
+                  - 258
+                  - 220
+                to: both
+                label: both
+                'toSide': left
+                via:
+                  - 'y': 258
+                at:
+                  - 328
+                  - 258
+                name: 'e-both'
+            - edge:
+                from: has
+                to: edge
+                label: neither
+                name: 'e-none'
+            - edge:
+                from: edge
+                to: stop
+                label: 'yes'
+                'fromSide': right
+                'toSide': left
+                name: 'e-stop'
+            - edge:
+                from: edge
+                to: up
+                label: 'no'
+                name: 'e-up'
+            - edge:
+                from: up
+                to: look
+                label: repeat
+                'fromSide': left
+                'toSide': left
+                via:
+                  - x: 40
+                  - 'y': 124
+                at:
+                  - 40
+                  - 262
+                name: 'e-back'
+          steps:
+            - title: 'Look in the current directory'
+              text: 'What comes next depends on which of the two places has a config file.'
+              show:
+                - 'e-start'
+            - title: 'In one of them: use that file'
+              text: 'The search ends here.'
+              show:
+                - 'e-use'
+            - title: 'In both: stop'
+              text: 'The error names both paths. Remove or move one of them.'
+              show:
+                - has
+                - 'e-both'
+            - title: 'In neither: go to the parent directory'
+              text: 'Go up and search the same way again.'
+              show:
+                - 'e-none'
+                - 'e-up'
+                - 'e-back'
+            - title: 'Still none at `.git` or `$HOME`: stop'
+              text: 'Nothing above it is searched.'
+              show:
+                - 'e-stop'
+      - fold:
+          title: 'Details: a config in `.cocoon/`, and paths that cannot be read'
+          parts:
+            - text: |-
+                #### A config at `<dir>/.cocoon/cocoon.toml`
+
+                - It works exactly like one at `<dir>/cocoon.toml`. The project root is `<dir>`. Where `.devcontainer/` and `.code-workspace` are written, what is mounted, the Compose project name and the relative paths in the file are all based on `<dir>`.
+                - Project plugins go in `<dir>/.cocoon/plugins/`. Only `cocoon.lock` sits next to the config file (`<dir>/.cocoon/cocoon.lock`).
+                - The search skips a directory named `.cocoon`. Run inside `.cocoon/`, it finds the same file as run from its parent.
+                - If one directory has a config file in both places, the command names both paths and stops. Remove or move one, or pick one with `--config`.
+
+                #### Paths that cannot be read
+
+                In every directory the search passes, each of the two places must be either empty or a regular file your user can read. If one of these is there, the command stops even when the other place has a valid config file. It names the path and the fix, and exits with code 1.
+
+                - A directory or a named pipe
+                - A broken symlink, or a symlink loop
+                - A file your user cannot read
+
+                This applies to `cocoon gen`, `cocoon gen workspace` and `cocoon lock` without `--config`, and to the `cocoon plugin` commands (`cocoon plugin scaffold` only without `--plugins-dir`). `cocoon init` looks only at the project's own two places (the current directory, or its parent when run inside `.cocoon`) and stops the same way.
+  - heading: 'Commands that check the config'
+    parts:
+      - text: 'Where this page says "`cocoon gen` and `cocoon lock` stop", all of `cocoon gen`, `cocoon gen --check`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` stop, with any flags. Only the three checks that also read files on the host differ by command.'
+      - fold:
+          title: 'Details: the checks that differ, and how this page names them'
+          parts:
+            - text: 'Every command reads the config file and the enabled plugins. The checks below also read files on the host.'
+            - table:
+                columns:
+                  - 'Check'
+                  - '`cocoon gen`'
+                  - '`cocoon gen --check`'
+                  - 'The other three'
+                rows:
+                  - - '`source` of [`[[container.skel]]`](#containerskel)'
+                    - 'Yes'
+                    - 'Yes'
+                    - 'No'
+                  - - 'What is at the path of each [`[home_files]`](#home_files) entry'
+                    - 'Yes'
+                    - 'No'
+                    - 'No'
+                  - - 'Whether `~/.cocoon/certs` of [`[certificates]`](#certificates) can be read and entered'
+                    - 'Yes'
+                    - 'No'
+                    - 'No'
+            - text: |-
+                - "The `cocoon gen` that reads `source`" means both `cocoon gen` and `cocoon gen --check`.
+                - When these checks are described, plain "`cocoon gen`" means only `cocoon gen` without `--check`.
+  - group: 'Container'
+    heading: '`[workspace]`'
+    parts:
+      - text: 'Decides which host folder is visible in the container, and where. Without this section, the defaults below apply.'
+      - code:
+          lang: toml
+          text: |-
+            [workspace]
+            mount_root = "."
+            dir = "workspace"
+            devcontainer = true
+
+            # plugin_scripts = "files"
+      - fields:
+          - name: 'mount_root'
+            type: string
+            default: '"."'
+            text: 'The host folder visible in the container. `"."` is the project only, `".."` is everything in the folder one level up. [How to choose](#choosing-mount_root)'
+          - name: dir
+            type: string
+            default: '"workspace"'
+            text: 'Where it goes in the container: a folder under `/home/<user>/`. It can be nested, such as `"work/myproject"`.'
+          - name: devcontainer
+            type: bool
+            default: 'true'
+            text: 'Create `.devcontainer/devcontainer.json`, which Reopen in Container in VS Code uses.'
+          - name: 'plugin_scripts'
+            type: string
+            default: '"files"'
+            text: 'Where the plugin install scripts are written. `"files"` is `.devcontainer/plugins/`, `"inline"` is inside the Dockerfile.'
+      - fold:
+          title: 'Details: values of `dir`, and how the `plugin_scripts` modes differ'
+          parts:
+            - text: |-
+                #### Values of `dir`
+
+                - Change it for tools that need the path in the container to match the host, such as AWS SAM.
+                - It may contain `[A-Za-z0-9._+-]` and `/` between levels. A leading or trailing `/`, an empty level, and the levels `.` and `..` are not allowed.
+                - The mount point follows the same rules as `target` in [`[[mounts]]`](#mounts).
+                - `cocoon gen` and `cocoon lock` stop on a path inside `~/.image-sync`, or on or under a file of the image (`.bashrc`, `.profile`), because the image build would fail.
+
+                #### How the `plugin_scripts` modes differ
+
+                - With `"files"`, changes to the Dockerfile and to the scripts show up as separate diffs. With `"inline"`, the image builds without `plugins/`.
+                - Both give the same image.
+    sections:
+      - heading: 'Choosing `mount_root`'
+        anchor: 'choosing-mount_root'
+        parts:
+          - text: 'Here the project is at `/home/alice/src/team/app` on the host, with `username = "dev"`, `service_name = "app"` and the default `dir`. The diagram shows `mount_root = ".."`; the green folders are visible in the container.'
+          - table:
+              columns:
+                - '`mount_root`'
+                - 'Host folder that is mounted'
+                - 'Project in the container'
+                - 'Visible in the container'
+              rows:
+                - - '`"."` (default)'
+                  - '`/home/alice/src/team/app`'
+                  - '`/home/dev/workspace/app`'
+                  - 'Only `app`'
+                - - '`".."`'
+                  - '`/home/alice/src/team`'
+                  - '`/home/dev/workspace/app`'
+                  - '`app` and its neighbor `api`'
+                - - '`"../.."`'
+                  - '`/home/alice/src`'
+                  - '`/home/dev/workspace/team/app`'
+                  - 'Everything in `team`, and its neighbor `blog`'
+          - diagram:
+              title: 'With mount_root = "..", the inside of team on the host appears in /home/dev/workspace in the container. The neighbor api is visible; blog, outside team, is not'
+              parts:
+                - frame:
+                    x: 16
+                    'y': 16
+                    w: 268
+                    h: 284
+                    label: 'Host'
+                - frame:
+                    x: 380
+                    'y': 16
+                    w: 236
+                    h: 284
+                    label: 'Container'
+                - box:
+                    name: src
+                    x: 32
+                    'y': 56
+                    w: 160
+                    h: 34
+                    tone: muted
+                    rows:
+                      - - '/home/alice/src'
+                        - 'main code'
+                - box:
+                    name: blog
+                    x: 64
+                    'y': 104
+                    w: 160
+                    h: 34
+                    tone: muted
+                    rows:
+                      - - blog
+                        - 'main code'
+                - box:
+                    name: team
+                    x: 64
+                    'y': 152
+                    w: 160
+                    h: 34
+                    tone: good
+                    rows:
+                      - - team
+                        - 'main code'
+                - box:
+                    name: api
+                    x: 96
+                    'y': 200
+                    w: 160
+                    h: 34
+                    tone: good
+                    rows:
+                      - - api
+                        - 'main code'
+                - box:
+                    name: app
+                    x: 96
+                    'y': 248
+                    w: 160
+                    h: 34
+                    tone: good
+                    rows:
+                      - - app
+                        - 'main code'
+                - box:
+                    name: ws
+                    x: 396
+                    'y': 152
+                    w: 192
+                    h: 34
+                    tone: good
+                    rows:
+                      - - '/home/dev/workspace'
+                        - 'main code'
+                - box:
+                    name: capi
+                    x: 428
+                    'y': 200
+                    w: 160
+                    h: 34
+                    tone: good
+                    rows:
+                      - - api
+                        - 'main code'
+                - box:
+                    name: capp
+                    x: 428
+                    'y': 248
+                    w: 160
+                    h: 34
+                    tone: good
+                    rows:
+                      - - app
+                        - 'main code'
+                - edge:
+                    from:
+                      - 52
+                      - 90
+                    to: blog
+                    'toSide': left
+                    via:
+                      - 'y': 121
+                    end: none
+                - edge:
+                    from:
+                      - 44
+                      - 90
+                    to: team
+                    'toSide': left
+                    via:
+                      - 'y': 169
+                    end: none
+                - edge:
+                    from:
+                      - 84
+                      - 186
+                    to: api
+                    'toSide': left
+                    via:
+                      - 'y': 217
+                    end: none
+                - edge:
+                    from:
+                      - 76
+                      - 186
+                    to: app
+                    'toSide': left
+                    via:
+                      - 'y': 265
+                    end: none
+                - edge:
+                    from:
+                      - 416
+                      - 186
+                    to: capi
+                    'toSide': left
+                    via:
+                      - 'y': 217
+                    end: none
+                - edge:
+                    from:
+                      - 408
+                      - 186
+                    to: capp
+                    'toSide': left
+                    via:
+                      - 'y': 265
+                    end: none
+                - edge:
+                    from: team
+                    to: ws
+                    'fromSide': right
+                    'toSide': left
+                    label: mount
+                    bold: true
+          - fold:
+              title: 'Details: how the paths are decided'
+              parts:
+                - text: |-
+                    - With `"."`, the project goes to `/home/<user>/<dir>/<service>`. The last part is `service_name`, not the folder name.
+                    - When a parent is mounted, that folder becomes `/home/<user>/<dir>`, and the project keeps its depth below it.
+                    - The working directory when you open the container (`workspaceFolder` in `devcontainer.json`) is the project with `"."`, and `/home/<user>/<dir>` when a parent is mounted.
+                    - The value is `"."`, or only `".."` joined together. The folder that many levels up is mounted.
+  - heading: '`[container]` (required)'
+    parts:
+      - text: 'Sets the name and user of the container, and the image it is based on.'
+      - code:
+          lang: toml
+          text: |-
+            [container]
+            service_name = "myapp"
+            username = "dev"
+            image = "debian"
+            image_version = "12"
+
+            # docker_socket = true
+            # shared_image = "ghcr.io/<owner>/<name>"
+            # group_add = ["audio", "device:/dev/dri/renderD128"]
+            # devices = ["/dev/dri:/dev/dri"]
+            # gpus = "all"
+            # ipc = "host"
+      - fields:
+          - name: 'service_name'
+            type: string
+            required: true
+            text: 'Name of the Compose service and the container. You use it as in `docker compose exec <service_name>`.'
+          - name: username
+            type: string
+            required: true
+            text: 'Name of the Linux user created in the container.'
+          - name: image
+            type: string
+            required: true
+            text: 'The base image: `debian`, `ubuntu`, `amazonlinux`, `node`, `python`, `golang` or `rust`.'
+          - name: 'image_version'
+            type: string
+            required: true
+            text: 'The tag of the base image. See the [suggested tags](#image-and-version).'
+          - name: 'docker_socket'
+            type: bool
+            default: 'false'
+            text: 'Use the host''s Docker from inside the container. This gives full control of Docker, so the user in the container has the same power as root on the host. Install the client with the `docker-cli` plugin. [Starting another project](#starting-another-project-from-inside-the-container)'
+          - name: 'shared_image'
+            type: string
+            text: 'Name of the image your team shares. Without it, each machine builds its own. [How to use it](#sharing-one-image-in-a-team)'
+          - name: 'group_add'
+            type: '[]string'
+            text: 'Groups to add the user to: a name, a numeric GID, or `device:<path>`. [Device groups](#joining-a-devices-group)'
+          - name: devices
+            type: '[]string'
+            text: 'Host devices passed to the container, as `HOST:CONTAINER[:rwm]` (for example `/dev/dri:/dev/dri` for a rendering GPU).'
+          - name: gpus
+            type: string
+            text: 'Use the GPUs. The only value is `all`.'
+          - name: ipc
+            type: string
+            text: 'IPC namespace mode: `none`, `host`, `private`, `shareable`, `service:<name>` or `container:<name>`. `host` gives the large shared memory that ML work often needs.'
+      - fold:
+          title: 'Details: rules for the values, and how they map to Compose'
+          parts:
+            - table:
+                columns:
+                  - 'Key'
+                  - 'Rule'
+                rows:
+                  - - '`service_name`'
+                    - '`^[a-z][a-z0-9_-]+$` (2 characters or more; Compose rejects a one-character container name)'
+                  - - '`username`'
+                    - '`^[a-z_][a-z0-9_-]*$`'
+                  - - '`image`'
+                    - 'The official Docker Hub name (`golang`, not `go`)'
+                  - - '`image_version`'
+                    - 'A Docker tag. It starts with a letter, a digit or `_`; `.` and `-` are allowed after that. No slash or colon'
+                  - - '`shared_image`'
+                    - 'Lowercase only, without a tag or digest'
+                  - - '`group_add`'
+                    - 'Group names match `^[a-z_][a-z0-9_-]*\$?$`'
+                  - - '`devices`'
+                    - 'HOST and CONTAINER are both absolute paths. CDI notation is not supported'
+            - text: |-
+                - `service_name` becomes the key under `services:` and the `container_name` in Compose. `devices`, `ipc` and `gpus` go to the Compose keys of the same name; the names and numbers in `group_add` go to `group_add:`.
+                - `username` may be the name of the image's uid 1000 account (`ubuntu` in ubuntu:24.04, `node` in the node images). It replaces that account. The build fails with a name the image uses for another id (`root`, `daemon`, `users`).
+                - A group given by name in `group_add` must be in the image's `/etc/group`. A numeric GID need not be.
+                - `docker_socket` mounts the host's `/var/run/docker.sock` in the container.
+    sections:
+      - heading: 'Choosing the image and version'
+        anchor: 'image-and-version'
+        parts:
+          - text: 'Suggested `image_version` values for each `image`. Other published tags work too (only 2023 for `amazonlinux`). With the `golang`, `rust` and `node` images, you cannot use the plugin of the same language (`go`, `rust`, `node`).'
+          - table:
+              columns:
+                - '`image`'
+                - 'Suggested `image_version`'
+              rows:
+                - - '`ubuntu`'
+                  - '`26.04`, `24.04`, `22.04`'
+                - - '`debian`'
+                  - '`12`, `13`'
+                - - '`amazonlinux`'
+                  - '`2023`'
+                - - '`node`'
+                  - '`26-bookworm-slim`, `26-trixie-slim`, `24-bookworm-slim`, `24-trixie-slim`'
+                - - '`python`'
+                  - '`3.14-slim-bookworm`, `3.14-slim-trixie`'
+                - - '`golang`'
+                  - '`1.26-bookworm`, `1.26-trixie`'
+                - - '`rust`'
+                  - '`1.96-bookworm`, `1.96-trixie`'
+          - fold:
+              title: 'Details: how the tag is checked, how packages are installed, and images with plugins'
+              parts:
+                - text: |-
+                    #### How the tag is checked
+
+                    - The generated Dockerfile has `FROM <image>:<image_version>`. You can write a new version the day it comes out, without waiting for a cocoon release (for example `1.26.4-bookworm`).
+                    - Only two things are checked: the form of the tag, and that `amazonlinux` is `2023` or a dated tag (such as `2023.12.20261219.0`). `2`, `latest` and other `amazonlinux` tags are rejected. Whether the tag exists shows at build time.
+                    - `cocoon init` lets you pick a suggestion with the arrow keys, or type any tag in the last row. Without prompts, pass `--image-version <tag>`.
+
+                    #### How packages are installed
+
+                    - Write extra packages in [`[dnf]`](#dnf) for `amazonlinux`, and in [`[apt]`](#apt) for the other images. `cocoon gen` and `cocoon lock` stop if the section does not fit the image.
+                    - `ubuntu` downloads from `archive.ubuntu.com`, `security.ubuntu.com` and `ports.ubuntu.com`, the other apt images from `deb.debian.org` (they are all based on Debian bookworm or trixie). [`[apt.mirror]`](#aptmirror) rewrites all three on `ubuntu`, and only `http://deb.debian.org/debian` on the others.
+
+                    #### Images with plugins
+
+                    - Built-in plugins work with every image, except for the combinations below.
+                    - A language image already has its language. The plugin of the same language is rejected because `go` would overwrite the image's Go, while `rust` and `node` would put a second copy elsewhere, and which one runs would depend on the shell. Remove it from `enable`, or set `image` to `ubuntu`, `debian` or `amazonlinux` and write the version as in `"go=1.23.4"`.
+                    - The `python` image has no matching plugin. `uv` works with it: it only adds binaries and does not touch Python.
+      - heading: 'Using Amazon Linux 2023'
+        anchor: 'amazon-linux-2023'
+        parts:
+          - text: 'Packages are installed with dnf. Some versions and command names differ from the other images. [`[dnf]`](#dnf) has a complete example config.'
+          - note:
+              tone: warn
+              text: 'Run `docker pull amazonlinux:2023` before you rebuild. If your local image is old, a rebuild does not bring in security fixes for the packages. A dated tag stays the same even if you pull it again, so change it to a newer date.'
+          - fold:
+              title: 'Details: differences from the apt images, and plugins'
+              parts:
+                - table:
+                    columns:
+                      - ''
+                      - 'apt images (Debian 12 where releases differ)'
+                      - '`amazonlinux`'
+                    rows:
+                      - - 'Extra packages, proxy, repositories'
+                        - '[`[apt]`](#apt), [`[apt.proxy]`](#aptproxy), [`[[apt.sources]]`](#aptsources)'
+                        - '`packages` and `proxy` in [`[dnf]`](#dnf), [`[[dnf.repos]]`](#dnfrepos)'
+                      - - 'Mirror'
+                        - '[`[apt.mirror]`](#aptmirror)'
+                        - 'No setting'
+                      - - '`python3`'
+                        - '3.11'
+                        - '3.9. For a newer one, use `python3.14` in `[dnf].packages` or the `uv` plugin'
+                      - - 'glibc, `gcc`'
+                        - '2.36, 12.2'
+                        - '2.34, 11.5. A binary that needs a newer glibc does not run'
+                      - - '`/bin/sh`'
+                        - dash
+                        - 'bash. An `sh` script that uses bash-only syntax works only here'
+                      - - '`yq`'
+                        - 'The Python version'
+                        - 'The Go version (v4). Its expressions are written differently'
+                      - - '`fzf`, `fd-find`, `ncdu`'
+                        - 'In the image''s repositories'
+                        - '[In SPAL](#packages-amazon-linux-does-not-have). Add it yourself (the categories of `cocoon init` do not include it)'
+                      - - 'The command `fd-find` installs'
+                        - '`fdfind`'
+                        - '`fd`'
+                      - - '`vi`'
+                        - 'Installed with `vim`'
+                        - 'In `vim-minimal`. `vim-enhanced` alone installs only `vim`'
+                      - - '`shasum`, perl''s `Digest::SHA` and `JSON::PP`'
+                        - 'Installed with `git`'
+                        - 'Not installed. Use `sha256sum`, or add `perl-Digest-SHA` (which also has `shasum`) and `perl-JSON-PP`'
+                      - - '`bat`'
+                        - 'In the image''s repositories'
+                        - 'None'
+                      - - 'zsh suggestions as you type (`zsh-autosuggestions`)'
+                        - 'Installed with `default = "zsh"`'
+                        - 'None. `cocoon gen` warns, and zsh runs without suggestions'
+                      - - '`openssl`, `passwd`, `chsh`, `pidof` and so on'
+                        - 'Present'
+                        - 'Missing (installed only when a package you install needs them). Add `openssl`, `passwd`, `util-linux-user` (`chsh`), `procps-ng` (`pidof`)'
+                      - - 'Java for the `android-sdk` plugin'
+                        - 'OpenJDK 17'
+                        - 'Amazon Corretto 21'
+                      - - 'Mode of the user''s home'
+                        - '0755'
+                        - '0700'
+                      - - 'umask of an interactive bash that is not a login shell'
+                        - '0022'
+                        - '0002. The group can write to files you create'
+                      - - '`LC_ALL` in an interactive shell that is not a login shell'
+                        - 'Same as `LANG`'
+                        - 'Empty. `LANG` has a value, so the language is the same'
+                      - - 'Mode of `/etc/shadow`'
+                        - '0640'
+                        - '0400. With the original image''s 0000, `sudo` fails during the build on some hosts (such as Ubuntu with the `docker-container` builder). Checks that want 0000 (such as the CIS benchmark) report it'
+                      - - 'The CA file [`[certificates]`](#certificates) are merged into'
+                        - '`/etc/ssl/certs/ca-certificates.crt`'
+                        - '`/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`'
+                - text: |-
+                    **Plugins**
+
+                    - Plugins installed with apt on the other images are installed with dnf here. `docker-cli` uses the packages for Enterprise Linux 9, because there is no rpm for Amazon Linux.
+                    - You cannot choose the method. `cocoon gen` and `cocoon lock` stop if you write `docker-cli = "apt"` in `[plugins.methods]`, or use your own plugin that has no dnf method ([dnf images](plugins.html#supporting-amazon-linux)).
+                    - On `amd64`, every built-in plugin works. On `arm64`, the same ones work as on the other images: `android-studio` and `flutter` do not, as their vendors have no arm64 build. Plugins have not been tested on `amazonlinux` with `arm64`.
+      - heading: 'Using a device in the container'
+        anchor: 'joining-a-devices-group'
+        parts:
+          - text: 'Some devices, such as `/dev/kvm`, can be opened only by users in the group that owns them. Pass the device with `devices`, and add `device:<path in the container>` to `group_add`: the group is looked up and added when the container starts.'
+          - code:
+              lang: toml
+              text: |-
+                [container]
+                devices   = ["/dev/kvm:/dev/kvm"]
+                group_add = ["device:/dev/kvm"]
+          - note:
+              tone: warn
+              text: 'The device''s GID may be the same as another group in the container (such as `video`). The user can then also do everything that group is allowed to do.'
+          - fold:
+              title: 'Details: paths you can write, and when the device does not open'
+              parts:
+                - text: |-
+                    - The GID differs from host to host. It is not written in `cocoon.toml` or in the generated files, so you can share `.devcontainer/` with machines that have another GID.
+                    - Write a container-side path from `devices`, or a path under one. With `devices = ["/dev/dri:/dev/dri"]` you can write `device:/dev/dri/renderD128`.
+                    - Write each device on its own. A directory (`device:/dev/dri`) passes `cocoon gen`, but is skipped at startup.
+
+                    If the container starts but the device does not open, look at `docker logs <service_name>`. In these cases startup goes on, and the entrypoint prints one line.
+                - table:
+                    columns:
+                      - 'In the log'
+                      - 'Meaning'
+                    rows:
+                      - - '`not a device node in the container`'
+                        - 'A directory, or a path not in the container. No group is added.'
+                      - - '`its GID is 0` / `its GID is 65534`'
+                        - 'The device belongs to root''s group, or rootless Docker hides the GID. No group is added. If the device does not open, give it its own group with a udev rule on the host and recreate the container.'
+                      - - '`its GID 44 is the group video in the container`'
+                        - 'The GID belongs to another group in the container. The user joins that group.'
+      - heading: 'Starting another project from inside the container'
+        anchor: 'starting-another-project-from-inside-the-container'
+        parts:
+          - text: 'From a container with `docker_socket = true`, you can start another cocoon project, but only if that project''s path is the same in the container and on the host. The example is for projects directly under `/home/alice/work` on the host; write it in the container you start them from.'
+          - code:
+              lang: toml
+              text: |-
+                [workspace]
+                mount_root = ".."
+                dir = "work"
+
+                [container]
+                username = "alice"
+                docker_socket = true
+          - diagram:
+              title: 'How docker compose in the container asks the host''s Docker daemon'
+              parts:
+                - frame:
+                    x: 16
+                    'y': 128
+                    w: 460
+                    h: 252
+                    label: 'Host'
+                - box:
+                    name: dc
+                    x: 125
+                    'y': 16
+                    w: 200
+                    h: 48
+                    tone: accent
+                    rows:
+                      - 'Container'
+                      - - 'docker_socket = true'
+                        - 'sub code'
+                - box:
+                    name: dm
+                    x: 145
+                    'y': 152
+                    w: 160
+                    h: 34
+                    rows:
+                      - 'Docker daemon'
+                - box:
+                    name: src
+                    x: 75
+                    'y': 232
+                    w: 300
+                    h: 48
+                    shape: hex
+                    rows:
+                      - 'Looks for the bind source'
+                      - 'on the host'
+                - box:
+                    name: ok
+                    x: 50
+                    'y': 328
+                    w: 130
+                    h: 34
+                    shape: pill
+                    tone: good
+                    rows:
+                      - 'Starts'
+                - box:
+                    name: ng
+                    x: 196
+                    'y': 322
+                    w: 264
+                    h: 46
+                    shape: pill
+                    tone: bad
+                    rows:
+                      - 'Stops'
+                      - - 'bind source path does not exist'
+                        - 'sub code'
+                - edge:
+                    from: dc
+                    to: dm
+                    label: ['docker compose up', code]
+                    at:
+                      - 225
+                      - 96
+                    name: 'e-ask'
+                - edge:
+                    from: dm
+                    to: src
+                    label: 'look up'
+                    name: 'e-find'
+                - edge:
+                    from:
+                      - 115
+                      - 280
+                    to: ok
+                    label: 'same path'
+                    name: 'e-ok'
+                - edge:
+                    from:
+                      - 328
+                      - 280
+                    to: ng
+                    label: 'different path'
+                    name: 'e-ng'
+              steps:
+                - title: 'Ask the host''s daemon from inside the container'
+                  text: '`docker compose` talks to the Docker daemon on the host.'
+                  show:
+                    - 'e-ask'
+                - title: 'The daemon looks on the host'
+                  text: 'It looks up the source of every bind mount on the host.'
+                  show:
+                    - 'e-find'
+                - title: 'Same path in the container and on the host: it starts'
+                  text: 'You can start the other project from inside.'
+                  show:
+                    - src
+                    - 'e-ok'
+                - title: 'Different paths: it stops'
+                  text: '`docker compose up` stops with `bind source path does not exist`.'
+                  show:
+                    - src
+                    - 'e-ng'
+          - fold:
+              title: 'Details: when the paths cannot match, the home and certificates, and an empty workspace'
+              parts:
+                - text: |-
+                    - If the paths cannot match (another user name, a macOS home under `/Users/…`), start the project from the host.
+                    - If the paths match, `~` and `${HOME}` in [`[home_files]`](#home_files) and [`[[mounts]]`](#mounts) also point to the host's home.
+                    - [`[certificates]`](#certificates) are read by `docker compose`, not by the daemon. Put them in `~/.cocoon/certs/` of the container you start from.
+                    - If you did this with cocoon 0.20.2 or earlier, the project may start with an empty workspace. Docker left an empty directory on the host, at the same path as in the container. Check that it is empty and remove it with `rmdir` on the host (with `sudo`, as root owns it).
+      - heading: 'Sharing one image in a team'
+        anchor: 'sharing-one-image-in-a-team'
+        parts:
+          - text: |-
+              With `shared_image`, everyone starts the container from an image that CI built once. It works the same in VS Code and with `manage.sh up`.
+
+              - **The first time**: each person logs in to the registry. For ghcr.io, create a personal access token (classic) with `read:packages`, and paste it as the password of `docker login ghcr.io -u <GitHub name>`.
+              - **After pulling a change that alters the tag**: in VS Code, run "Rebuild Container". `manage.sh up` recreates the container by itself.
+          - code:
+              lang: toml
+              text: |-
+                [container]
+                service_name = "app"
+                username = "dev"
+                image = "debian"
+                image_version = "13"
+                # cocoon gen adds the tag
+                shared_image = "ghcr.io/<owner>/<name>"
+          - diagram:
+              title: 'How a team shares one image'
+              parts:
+                - graph:
+                    x: 20
+                    'y': 20
+                    direction: down
+                    nodes:
+                      - box:
+                          name: toml
+                          tone: accent
+                          rows:
+                            - - 'cocoon.toml'
+                              - 'main code'
+                      - box:
+                          name: dev
+                          rows:
+                            - - '.devcontainer/'
+                              - 'main code'
+                            - committed
+                      - box:
+                          name: reg
+                          rows:
+                            - 'Registry'
+                            - 'Image with a tag'
+                      - box:
+                          name: own
+                          rows:
+                            - 'Each machine'
+                            - 'Image with a tag'
+                      - box:
+                          name: run
+                          tone: good
+                          rows:
+                            - 'Container'
+                    edges:
+                      - from: toml
+                        to: dev
+                        label: ['cocoon gen', code]
+                        name: 'e-gen'
+                      - from: dev
+                        to: reg
+                        label: 'CI builds and pushes'
+                        name: 'e-push'
+                      - from: reg
+                        to: own
+                        label: ['manage.sh prepare', code]
+                        name: 'e-pull'
+                      - from: own
+                        to: run
+                        label: start
+                        name: 'e-run'
+              steps:
+                - title: 'Whoever changes the config runs `cocoon gen`'
+                  text: 'It computes the tag from what goes into the image. Commit `.devcontainer/`.'
+                  show:
+                    - 'e-gen'
+                - title: 'CI builds the image and pushes it'
+                  text: 'It is built once.'
+                  show:
+                    - 'e-push'
+                - title: '`manage.sh prepare` gets the image on each machine'
+                  text: 'If the machine has it, nothing is fetched. If the registry does not have it yet, this machine builds it.'
+                  show:
+                    - 'e-pull'
+                - title: 'The container starts'
+                  text: 'It starts from that image.'
+                  show:
+                    - 'e-run'
+          - fold:
+              title: 'Details: the tag, getting the image, building in CI, building on this machine, and limits'
+              parts:
+                - text: |-
+                    #### When the tag changes
+
+                    - `cocoon gen` computes the tag from what goes into the image: the Dockerfile, the entrypoint, the plugin install scripts, the build arguments, and the contents and execute bits of the [`[[container.skel]]`](#containerskel) files. When any of these change, the tag changes, so an old image is never used with a new config.
+                    - The tag also changes when you change mounts or volumes under the home, because those directories are part of the image. It does not change with `[ports]`, `[env]`, `[container.resources]` or `[devcontainer]`.
+                    - The name with its tag goes into `docker-compose.yml` and `SHARED_IMAGE` in `.env`. To keep everyone and CI on the same tag, commit `.devcontainer/` and use the same cocoon version on every machine that runs `cocoon gen`. A different version may give a different tag.
+                    - The name of the project directory does not affect the tag. It does go into `COMPOSE_PROJECT_NAME` in `.env`, so `cocoon gen --check` fails in a directory with another name.
+
+                    #### Getting the image
+
+                    `manage.sh prepare` runs before the container starts. VS Code runs it through the generated `initializeCommand`, and `manage.sh up` runs it first.
+                - table:
+                    columns:
+                      - 'Image'
+                      - 'What happens'
+                    rows:
+                      - - 'On this machine'
+                        - 'The container starts. Nothing is fetched, so it works offline.'
+                      - - 'In the registry'
+                        - 'It is pulled.'
+                      - - 'Not in the registry yet (this tag)'
+                        - 'This machine builds it. This happens right after you change the config. The image stays on this machine only; cocoon does not push it.'
+                      - - 'The registry refuses'
+                        - 'It stops and shows the `docker login` to run. ghcr.io gives the same answer when the package does not exist at all.'
+                      - - 'Unreachable, or not pulled for another reason'
+                        - 'It stops and shows Docker''s error.'
+                      - - 'Not for this machine''s CPU'
+                        - 'It stops. Build with `./.devcontainer/manage.sh build`, then start again.'
+                - text: |-
+                    - Where the table says it stops, it does not start an earlier container either, because that container is still on the old image.
+                    - If you only reopen in VS Code, the new image is fetched but the container stays old.
+                    - Your own `initializeCommand` in [`[devcontainer]`](#devcontainer) replaces the generated one. Add `./.devcontainer/manage.sh prepare` to it. Without that, Dev Containers pulls the image but does not build one that the registry lacks.
+
+                    #### Building and pushing in CI
+
+                    The build settings are in a separate `docker-compose.build.yml`, because Dev Containers always builds if they are in the compose file. To build, combine the two.
+                - code:
+                    lang: bash
+                    text: |-
+                      cocoon gen --check # a forgotten gen leaves the old tag
+                      cd .devcontainer
+                      image="$(sed -n 's/^SHARED_IMAGE=//p' .env)"
+                      docker buildx create --use --driver docker-container
+                      docker buildx bake --allow=fs.read=.. \
+                        -f docker-compose.yml -f docker-compose.build.yml --push <service_name>
+                - text: |-
+                    - If `docker buildx imagetools inspect "$image"` finds the tag, you can skip the build.
+                    - Push on pull requests too. The image is then there when the change is merged.
+                    - The image needs no secrets. Even with `mode = "password"` in [`[container.sudo]`](#containersudo), the password is set when the container starts.
+
+                    #### Building on this machine
+
+                    - `manage.sh build` and `rebuild` build on this machine under the shared tag, and the container runs from that. To go back to the shared image, run `./.devcontainer/manage.sh clean image` and start again.
+                    - Of the images, `clean image` and `clean` remove only the one with the current tag. Images of earlier tags stay. If another container uses the image, such as the same project cloned elsewhere, they stop with Docker's error.
+                    - Remove `shared_image` to go back to building on each machine. `cocoon gen` then deletes the `docker-compose.build.yml` it wrote.
+
+                    #### Limits
+
+                    - The tag does not cover files that a `COPY` in [`[dockerfile]`](#dockerfile) copies, or `.dockerignore`. When you change those, change the snippet too (a comment is enough).
+                    - If `source` in [`[[container.skel]]`](#containerskel) is a directory, the tag counts everything in it, including files outside git such as `.DS_Store`. The tag then differs from CI's and `cocoon gen --check` fails there. Delete the file and run `cocoon gen` again.
+                    - Do not include `.devcontainer` in `source`. It holds the previous tag, so the tag would change on every `cocoon gen`.
+                    - While the tag stays the same, the image stays as it was built. This affects distribution packages, and plugins with neither a pinned version nor a record in `cocoon.lock`.
+                    - It cannot be combined with `enable = true` in [`[certificates]`](#certificates), which bakes each host's CA files into the image.
+  - heading: '`[container.resources]`'
+    parts:
+      - text: 'Limits the memory, CPU and so on that the container may use. Without this section, the defaults below apply.'
+      - code:
+          lang: toml
+          text: |-
+            [container.resources]
+            shm_size = "2gb"
+            cpus = 2.0
+            memory = "8g"
+
+            # pids_limit = 4096
+            # stop_grace_period = "30s"
+            # nofile_soft = 65536
+            # nofile_hard = 1048576
+      - fields:
+          - name: 'shm_size'
+            type: string
+            default: '"1gb"'
+            text: 'Size of the shared memory, such as `"2gb"` or `"512m"`.'
+          - name: cpus
+            type: float
+            text: 'Number of CPUs it may use, such as `2.0` or `0.5`. Without it, there is no limit.'
+          - name: memory
+            type: string
+            text: 'Amount of memory it may use, written like `shm_size`. Without it, there is no limit.'
+          - name: 'pids_limit'
+            type: int
+            default: '4096'
+            text: 'Maximum number of processes. `-1` means no limit.'
+          - name: 'stop_grace_period'
+            type: string
+            default: '"30s"'
+            text: 'How long to wait when stopping the container, such as `"1m30s"`. `"0s"` stops without waiting.'
+          - name: 'nofile_soft'
+            type: int
+            default: '65536'
+            text: 'Limit on open files (soft). At most `nofile_hard`.'
+          - name: 'nofile_hard'
+            type: int
+            default: '1048576'
+            text: 'Limit on open files (hard).'
+      - fold:
+          title: 'Details: how to write the values'
+          parts:
+            - text: |-
+                - A size is a whole number of bytes, or a number with `b`, `k`, `m`, `g`, `t` or `p`. The time units are only `h`, `m`, `s`, `ms`, `us` and `ns`; `d` and `w` do not work.
+                - Values must be greater than 0. The exceptions are `-1` for `pids_limit` and 0 for `stop_grace_period`.
+                - `cpus` goes from `0.00001` to `3.4e38`. Below that, Docker sets no limit.
+                - An empty string (`""`) is the same as leaving the key out. If you leave out `cpus` or `memory`, it is left out of the compose file too. `memory` becomes `mem_limit` in Compose.
+  - heading: '`[container.shell]`'
+    parts:
+      - text: 'Sets the shell, and aliases and environment variables that apply only in the container user''s interactive shells (not for root and others). They are written to the shell''s rc file when the image is built.'
+      - code:
+          lang: toml
+          text: |-
+            [container.shell]
+            default = "bash"
+            aliases = { ll = "ls -lah", gs = "git status" }
+            env     = { EDITOR = "vim", PAGER = "less -R" }
+      - fields:
+          - name: default
+            type: string
+            default: '"bash"'
+            text: 'The login shell, `bash` or `zsh`.'
+          - name: aliases
+            type: 'inline table'
+            text: 'Alias names and what they run.'
+          - name: env
+            type: 'inline table'
+            text: 'Environment variables for interactive shells. The shell expands `$HOME` and `$PATH` in the values.'
+      - fold:
+          title: 'Details: allowed names, writing values, the form of the table, and personal settings'
+          parts:
+            - text: |-
+                #### Allowed names
+
+                - An alias name matches `^[a-zA-Z_][a-zA-Z0-9_-]*$`. A variable name is uppercase: `^[A-Z_][A-Z0-9_]*$`.
+                - Names that cocoon or the container user sets, and `COMPOSE_*`, are not allowed (see [`[env]`](#env)).
+                - `PATH` and the names [`[locale]`](#locale) sets are allowed, because only the container user's shell changes. The `LC_ALL` of the image wins over the other `LC_*`, so to change an `LC_*` also write `LC_ALL = ""`.
+
+                #### Writing values
+
+                - `env` is written as `export K=V`. A value with only safe characters gets no quotes (`export EDITOR=vim`). Others are put in `"..."`, so `$HOME`, `$PATH` and `$(cmd)` expand when the rc file is read (`NPM_CONFIG_PREFIX = "$HOME/.local"` becomes `/home/<user>/.local`).
+                - To keep a literal `$`, write `"\\$RAW"` or `'\$RAW'`. `"\$RAW"` is a TOML error.
+                - An alias is written as `alias k='v'`. The shell reads it again on each call, so `$1` and `$HOME` work too.
+                - `vim` and `nano` in `EDITOR` need the package category `text-editors`; `less` in `PAGER` needs `utilities`. `EDITOR=code` works when started from VS Code Dev Containers, because VS Code adds `code`.
+
+                #### The form of the table
+
+                Use either `env = { ... }` or `[container.shell.env]`, not both. With both, the key is defined twice, and `cocoon gen` and `cocoon lock` stop with `toml: key env should be a table, not a value`. In a file where `cocoon init` added `[container.shell.env]`, add your lines there and leave the `env = { ... }` example commented out. A comment in the generated file says the same.
+
+                #### Personal settings
+
+                - `[container.shell]` is committed and shared by everyone. Put your own settings in `~/.cocoon/.shellrc` in the container.
+                - How it is read, and how long it stays, is in ["How shell settings arrive" in Architecture](architecture.html#how-shell-settings-arrive).
+    sections:
+      - heading: 'Using tools you install yourself in a language image'
+        anchor: 'language-image-path-auto-injection'
+        parts:
+          - text: 'When you choose a `node`, `python`, `golang` or `rust` image, `cocoon init` asks whether to add lines for the install location, `PATH` and the volume (yes by default). The example is for `golang`.'
+          - code:
+              lang: toml
+              text: |-
+                [container.shell.env]
+                PATH = "$HOME/go/bin:$PATH"
+
+                [container.env]
+                GOPATH = "/home/${USERNAME}/go"
+                PATH = "$PATH:/home/${USERNAME}/go/bin"
+
+                [volumes]
+                go = "/home/${USERNAME}/go"
+          - note:
+              tone: warn
+              text: 'Install `golang` and `rust` tools as the user, not as root. If you install as root, root owns the location, and the user''s next install fails with permission denied.'
+          - fold:
+              title: 'Details: the added lines, what happens without them, and answering the question'
+              parts:
+                - text: 'With these lines, tools go under the user''s home, and their `bin` directory is in `PATH`. Without the `[volumes]` line, the tools you installed are lost when the container is recreated. `python` has no such line because `~/.local` is always a volume. For `node`, `~/.npmrc` is placed as well.'
+                - table:
+                    columns:
+                      - '`image`'
+                      - 'Added to `[container.shell.env]`'
+                      - 'Added to `[container.env]`'
+                      - 'Added to `[volumes]`'
+                    rows:
+                      - - '`node`'
+                        - '`PATH = "$HOME/.npm-global/bin:$PATH"`'
+                        - '`PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`'
+                        - '`npm-global = "/home/${USERNAME}/.npm-global"`, `npm = "/home/${USERNAME}/.npm"`'
+                      - - '`python`'
+                        - '`PATH = "$HOME/.local/bin:$PATH"`'
+                        - '`PATH = "$PATH:/home/${USERNAME}/.local/bin"`'
+                        - 'None'
+                      - - '`golang`'
+                        - '`PATH = "$HOME/go/bin:$PATH"`'
+                        - '`GOPATH = "/home/${USERNAME}/go"`, `PATH = "$PATH:/home/${USERNAME}/go/bin"`'
+                        - '`go = "/home/${USERNAME}/go"`'
+                      - - '`rust`'
+                        - '`PATH = "$HOME/.cargo/bin:$PATH"`'
+                        - '`CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`, `PATH = "$PATH:/home/${USERNAME}/.cargo/bin"`'
+                        - '`cargo = "/home/${USERNAME}/.cargo"`'
+                - text: |-
+                    #### Without them
+
+                    - `npm install -g` and `pip install` try to write to root's `/usr/local/...` and fail with `EACCES`. From Python 3.11, PEP 668 also stops them.
+                    - `go install` (`/go/bin`) and `cargo install` (`/usr/local/cargo/bin`) write outside a volume, so the tools are lost when the container is recreated.
+                    - `pip install --user` installs to `$HOME/.local/bin`, which is not in `PATH`, so the command is not found.
+
+                    #### Answering the question
+
+                    - `cocoon init` shows the keys and values before it asks. It leaves comments where it adds them: why they are there, what removing them does, that they cannot be combined with `env = { ... }`, why `[container.env]` appends, and the effect on root.
+                    - To remove them later, answer no in `cocoon init --force` or pass `--image-path-fix=false`. To add them without prompts, pass `--image-path-fix`. These two flags work only when `--image` is `node`, `python`, `golang` or `rust`.
+                    - `ubuntu`, `debian` and `amazonlinux` have no language in them, so it does not ask.
+                    - The plugin of the same language (`node`, `go`, `rust`) cannot be used with these images. These lines are for using the official image without the plugin.
+          - fold:
+              title: 'Details: the order of `PATH`'
+              parts:
+                - text: 'The two tables put the directories in `PATH`, depending on the kind of shell. Directories are searched from the top.'
+                - diagram:
+                    title: 'The order in PATH. The top is found first'
+                    parts:
+                      - box:
+                          name: sh
+                          x: 190
+                          'y': 16
+                          w: 120
+                          h: 34
+                          tone: accent
+                          rows:
+                            - 'Container'
+                      - box:
+                          name: 's2'
+                          x: 24
+                          'y': 124
+                          w: 212
+                          h: 48
+                          rows:
+                            - - '[container.shell.env]'
+                              - 'main code'
+                            - 'Added in front'
+                      - box:
+                          name: 's3'
+                          x: 24
+                          'y': 204
+                          w: 212
+                          h: 34
+                          rows:
+                            - 'PATH of the image'
+                      - box:
+                          name: 's4'
+                          x: 24
+                          'y': 270
+                          w: 212
+                          h: 48
+                          rows:
+                            - - '[container.env]'
+                              - 'main code'
+                            - 'Added at the end'
+                      - box:
+                          name: 'n3'
+                          x: 264
+                          'y': 124
+                          w: 212
+                          h: 34
+                          rows:
+                            - 'PATH of the image'
+                      - box:
+                          name: 'n4'
+                          x: 264
+                          'y': 190
+                          w: 212
+                          h: 48
+                          rows:
+                            - - '[container.env]'
+                              - 'main code'
+                            - 'Added at the end'
+                      - edge:
+                          from: sh
+                          to: 's2'
+                          label: 'interactive shell'
+                          'fromSide': left
+                          'toSide': top
+                          via:
+                            - x: 130
+                          at:
+                            - 130
+                            - 82
+                      - edge:
+                          from: 's2'
+                          to: 's3'
+                      - edge:
+                          from: 's3'
+                          to: 's4'
+                      - edge:
+                          from: sh
+                          to: 'n3'
+                          label: 'scripts, docker exec etc.'
+                          'fromSide': right
+                          'toSide': top
+                          via:
+                            - x: 370
+                          at:
+                            - 370
+                            - 82
+                      - edge:
+                          from: 'n3'
+                          to: 'n4'
+                - text: |-
+                    - Interactive shells (the VS Code terminal, `docker exec -it … bash`) put them in front, so a tool you upgraded yourself (`npm install -g npm`) is found before the image's.
+                    - Scripts, `bash -c`, `postCreateCommand` and `docker exec` put them at the end, so the image's command of the same name comes first. Root sees them too, and this keeps the system directories first in root's `PATH`.
+                    - The same directory appears twice in the `PATH` of an interactive shell, which is harmless. Plugins that add the same place (uv, mise, rtk, claude-code and copilot-cli add `~/.local/bin`) add it once more to the image's `PATH` and to interactive shells. cocoon does not merge plugin directories with the values in these tables.
+                    - In login shells (`bash -l`, `sh -l`, `su -`), these directories come before the system ones. `/etc/profile.d/cocoon-path.sh` puts the image's directories back in front of the list that Debian's `/etc/profile` sets.
+          - fold:
+              title: 'Details: where `golang`, `rust` and `node` install'
+              parts:
+                - text: |-
+                    #### `golang` and `rust`
+
+                    - The variables (`GOPATH`, `CARGO_INSTALL_ROOT`) point to a directory kept by a named volume. `go install` and `cargo install` from scripts and `docker exec` go there too, and survive a rebuild. Scripts and Makefiles that read `$GOPATH` see the same place.
+                    - Root sees the variables too. If root runs `go install` before the user, root owns `~/go/bin`. To fix it, run `sudo chown -R "$(id -un)": ~/go` (or `~/.cargo`) in the container. Without `sudo`, run `docker exec -u root <container> chown -R <user>: /home/<user>/go` on the host.
+                    - `CARGO_HOME` is not changed for `rust`, because rustup updates itself in `$CARGO_HOME/bin`. It stays at the image's `/usr/local/cargo`, with rustup and the registry cache of `cargo build`. That is not a volume, so the cache is empty after a rebuild. Only what `cargo install` installs goes to `~/.cargo`.
+
+                    #### `node`
+
+                    - The location is set by `~/.npmrc`, not by an environment variable. `cocoon init` also writes `.cocoon/skel/npmrc` (`prefix=${HOME}/.npm-global`) and the [`[[container.skel]]`](#containerskel) entry that copies it to the home. The `node` plugin writes the same line.
+                    - `npm install -g` from scripts and `docker exec` also goes to `~/.npm-global`. Root reads only its own `~/.npmrc`, so it keeps the image's `/usr/local`.
+                    - If you also write `.npmrc` in [`[home_files]`](#home_files), the mount hides the file in the image, so `cocoon gen` and `cocoon lock` stop. To share the host's `~/.npmrc`, add `prefix=${HOME}/.npm-global` to it (npm on the host uses it too), and remove the `[[container.skel]]` entry and `.cocoon/skel/npmrc`. The `node` plugin's line is hidden too, so then also add the same line or pass `--prefix ~/.npm-global`.
+                    - npm expands `${HOME}` when it reads the file. In a process without `HOME` (`env -u HOME`), it is relative to the working directory.
+  - heading: '`[container.env]`'
+    parts:
+      - text: 'Environment variables baked into the image. Every process in the container sees them, including scripts, `docker exec` and root.'
+      - code:
+          lang: toml
+          text: |-
+            [container.env]
+            PATH = "$PATH:/home/${USERNAME}/tools/bin"
+            TOOL_HOME = "/opt/tool"
+      - fields:
+          - name: '<variable>'
+            type: string
+            text: 'The value. It can use the image''s `$PATH`, `${USERNAME}` and so on. Write the home as `/home/${USERNAME}`.'
+      - note:
+          tone: warn
+          text: 'Add directories the user can write to at the end of `PATH` (`"$PATH:<dir>"`). In front, a file the user put there could run in place of a system command for root.'
+      - fold:
+          title: 'Details: names and values that are not allowed'
+          parts:
+            - text: |-
+                They are written after the plugin installs as one Dockerfile `ENV`, sorted by name. The build only expands `$VAR` and `${VAR}` from earlier `ENV` and `ARG`; it does not run commands. So these are rejected, with a message that says how to fix them:
+
+                - **Names**: these are rejected: names that do not match `^[A-Za-z_][A-Za-z0-9_]*$`; the names [`[env]`](#env) rejects (`HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, `COCOON_*`, `COMPOSE_*`; `PATH` is allowed here); and `TZ`, `LANG`, `LANGUAGE` and `LC_*`, which [`[locale]`](#locale) sets. `USERNAME` is rejected because later `USER`, `WORKDIR` and `RUN` lines read it.
+                - **`$HOME` and `$USER`** (also `${HOME}`, `${USER}`): empty during the build. Write `/home/${USERNAME}` and `${USERNAME}`. Longer names such as `$HOMEBREW_PREFIX` and `$USERNAME` are fine.
+                - **`$(cmd)` and backticks**: not run; they stay as text.
+                - **`~` at the start or right after `:`**: not expanded.
+                - **`${...}` other than `${NAME}`, `${NAME:-word}` and `${NAME:+word}`**, or without the closing `}`: the build fails.
+                - **`"`, `\` and control characters other than tab** (newline, CR, NUL and so on): they break the `ENV` line or the build.
+                - **`PATH` without `$PATH` or `${PATH}`**: it replaces the image's `PATH`, and the rest of the build and the entrypoint cannot find their commands.
+      - fold:
+          title: 'Details: which command is found first, `su -` and `sudo -i`'
+          parts:
+            - text: |-
+                #### Which command is found first
+
+                - Whether a plugin's or the image's command is found first depends on the kind of shell ([The order of `PATH`](plugins.html#plugin-directories-in-path)).
+                - Where the image comes first, a command of the same name in the image comes first. For example, `node` of a language image is found before the `node` of proto or mise, and `java` from apt or dnf before the `java` of mise.
+                - To use the plugin's, run it from an interactive or login shell (`bash -lc`), or call it by its full path. If you accept the root warning above, you can also put it in front here (`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`).
+                - For a command that no system directory has (`adb`, `flutter`, `cargo`, `uv`, the mise shims), root also runs the one in a directory the user can write to.
+
+                #### `su -` and `sudo -i`
+
+                - Both start a login shell from an empty environment. So that `su - <user>` and `sudo -i -u <user>` still see the same values as `docker exec -u <user>`, the entrypoint saves the container's environment in `/run/cocoon/` at each start (`[env]`, `[container.env]`, plugin `[install.env]`, the locale, and the base image's `ENV`). Only the container user can read it.
+                - A login shell (bash or zsh) loads the values from there before `~/.profile` and the rc files. They also override values from PAM and `/etc/profile` (Ubuntu's `LANG`); your own settings come later and win.
+                - The shell's own names (`UID`, `PPID`) are not changed. Root's login shell does not load them.
+                - A container started as the user (Compose `user:`, `docker run --user`) skips the entrypoint's root part, so nothing is saved.
+    sections:
+      - heading: 'Choosing the table for an environment variable'
+        anchor: 'choosing-the-table-for-an-environment-variable'
+        parts:
+          - text: 'Three tables take environment variables. Put secrets in `[env]`.'
+          - table:
+              columns:
+                - 'Table'
+                - 'Good for'
+                - 'Seen by'
+              rows:
+                - - '[`[env]`](#env)'
+                  - 'Secrets, values passed from the host'
+                  - 'Everything (after startup)'
+                - - '`[container.env]`'
+                  - 'Settings for the whole image (such as adding to the end of `PATH`)'
+                  - 'Everything (also later build steps, and root)'
+                - - '[`[container.shell.env]`](#containershell)'
+                  - 'Shell settings (install locations, adding to the front of `PATH`, editor and pager)'
+                  - 'Only the container user''s interactive shells'
+          - fold:
+              title: 'Details: where each is written, and what `$HOME` means there'
+              parts:
+                - table:
+                    columns:
+                      - 'Table'
+                      - 'Written to'
+                      - '`$HOME`'
+                    rows:
+                      - - '`[env]`'
+                        - '`environment:` in Compose'
+                        - 'The host''s (Docker Compose [resolves it on each run](#env))'
+                      - - '`[container.env]`'
+                        - '`ENV` in the Dockerfile'
+                        - 'Rejected (write `/home/${USERNAME}`)'
+                      - - '`[container.shell.env]`'
+                        - 'The login shell''s rc file'
+                        - 'Expanded'
+  - heading: '`[container.hosts]`'
+    parts:
+      - text: 'Adds names to `/etc/hosts` in the container.'
+      - code:
+          lang: toml
+          text: |-
+            [container.hosts]
+            "db.local"     = "host-gateway"
+            "corp.example" = "10.0.0.42"
+      - fields:
+          - name: '<host name>'
+            type: string
+            text: 'The IPv4 or IPv6 address of that name. `"host-gateway"` means the host machine. The name follows RFC 1123.'
+  - heading: '`[container.dns]`'
+    parts:
+      - text: 'Changes the DNS servers the container uses.'
+      - code:
+          lang: toml
+          text: |-
+            [container.dns]
+            servers = ["1.1.1.1", "8.8.8.8"]
+            search  = ["corp.example"]
+      - fields:
+          - name: servers
+            type: '[]string'
+            text: 'IPv4 or IPv6 addresses of DNS servers.'
+          - name: search
+            type: '[]string'
+            text: 'Domains appended to short names in a lookup (RFC 1123 host names).'
+  - heading: '`[container.sysctls]`'
+    parts:
+      - text: 'Sets kernel parameters of the container. The values go to Compose as they are.'
+      - code:
+          lang: toml
+          text: |-
+            [container.sysctls]
+            "vm.max_map_count" = 262144
+      - fields:
+          - name: '<parameter>'
+            type: 'int / string'
+            text: 'The value. The name matches `^[a-z][a-z0-9._-]*$`; quote it, because it has dots.'
+  - heading: '`[container.capabilities]`'
+    parts:
+      - text: 'Adds or drops Linux capabilities. Write the names in uppercase, without `CAP_`.'
+      - code:
+          lang: toml
+          text: |-
+            [container.capabilities]
+            add  = ["SYS_PTRACE"]
+            drop = ["AUDIT_WRITE"]
+      - fields:
+          - name: add
+            type: '[]string'
+            text: 'Capabilities to add.'
+          - name: drop
+            type: '[]string'
+            text: 'Capabilities to drop. `CHOWN`, `SETUID` and `SETGID`, which startup needs, and `ALL` cannot be dropped.'
+  - heading: '`[container.security_opt]`'
+    parts:
+      - text: 'Loosens or tightens the limits on what the container may do. It becomes `security_opt` in Compose.'
+      - code:
+          lang: toml
+          text: |-
+            [container.security_opt]
+            seccomp = "unconfined"
+
+            # apparmor = "unconfined"
+            # no_new_privileges = true
+      - fields:
+          - name: seccomp
+            type: string
+            text: '`"unconfined"`, or a profile file (a path from `.devcontainer/`). See the [example for Chrome](plugins.html#running-chrome-in-the-container).'
+          - name: apparmor
+            type: string
+            text: '`"unconfined"`, or the name of a profile loaded on the host (such as `"docker-default"`).'
+          - name: 'no_new_privileges'
+            type: bool
+            text: '`true` blocks every way to gain privileges through setuid, such as `sudo`.'
+      - note:
+          tone: warn
+          text: 'With `no_new_privileges = true`, `sudo` does not work in the running container. Use it only when you never need more privileges after startup.'
+      - fold:
+          title: 'Details: running untrusted code or AI agents'
+          parts:
+            - text: |-
+                - cocoon images install `sudo` and let the user run it without a password. `cocoon init --sudo none` writes this section with `no_new_privileges = true`. A compromised process then cannot become root through `sudo`.
+                - Matching the UID, GID and DOCKER_GID still works, because the entrypoint does it as root before it drops privileges. Only `sudo` after startup stops working.
+                - When you need root, run `docker exec -u root -it <container> su -` on the host. This does not work from inside a container without the docker socket.
+                - It goes through `su -` because root's `PATH` in `docker exec` ends with plugin directories the user can write to ([plugin directories in `PATH`](plugins.html#plugin-directories-in-path)). `su -`, `sudo -i` and `sudo` do not add them. `bash -l` keeps them on Ubuntu and Amazon Linux.
+                - `seccomp` and `apparmor` cannot be an empty string.
+  - heading: '`[container.sudo]`'
+    parts:
+      - text: 'Decides whether `sudo` in the container asks for a password.'
+      - code:
+          lang: toml
+          text: |-
+            [container.sudo]
+            mode = "password"
+      - fields:
+          - name: mode
+            type: string
+            default: '"nopasswd"'
+            text: '`"nopasswd"` asks for no password, `"password"` asks for one.'
+      - note:
+          tone: warn
+          text: 'With `"password"`, write `SUDO_PASSWORD=<password>` in `.devcontainer/.env.local`. Without a usable line, `sudo` refuses every password. Without the file, the container does not start.'
+      - fold:
+          title: 'Details: the password file, checks before startup, and turning `sudo` off'
+          parts:
+            - text: |-
+                #### The password file
+
+                - It is read every time the container starts. Compose mounts it as a secret and the entrypoint sets the password. To change it, edit the file and restart the container.
+                - The password does not appear in the image, the container's environment or `docker inspect`, and neither does a hash. The image builds without the file.
+                - The file is on each person's host, so every developer creates their own. If you choose `password` in the questions of `cocoon init`, or pass `--sudo password`, it asks for the password and creates the file (mode 0600). With `--yes` it does not ask, so create the file yourself.
+                - If the file already exists, `cocoon init` only warns and does not overwrite it, not even with `--force`. `cocoon gen` does not rewrite it either.
+                - `cocoon init` and `cocoon gen` add a line to `.devcontainer/.gitignore` that keeps the file out of git. The earlier lines and the file's permissions are kept.
+                - If you stop using `"password"`, cocoon does not delete `.devcontainer/.gitignore`. Delete it yourself if you do not need it.
+
+                #### Checks before startup
+
+                - If `.env.local` is missing or empty, `cocoon gen` warns, and `./.devcontainer/manage.sh prepare` shows the line to write and stops. `manage.sh up`, `rebuild` and VS Code (through the generated `initializeCommand`) run it first.
+                - Your own `initializeCommand` in [`[devcontainer]`](#devcontainer) replaces the generated one. To keep the check, add `./.devcontainer/manage.sh prepare`.
+                - Do not drop `DAC_OVERRIDE` in [`[container.capabilities]`](#containercapabilities). The entrypoint could not read a file only you can read, and `sudo` would refuse.
+
+                #### Turning `sudo` off
+
+                - `mode` has no `"none"`. Use `no_new_privileges` in [`[container.security_opt]`](#containersecurity_opt).
+                - `cocoon gen` and `cocoon lock` stop if you write both `no_new_privileges = true` and `"password"`, because the password could not be used.
+  - heading: '`[[container.skel]]`'
+    parts:
+      - text: 'Puts files from the project in the container user''s home. They are copied through `/etc/skel`, so they are part of the image. You can write any number of entries.'
+      - code:
+          lang: toml
+          text: |-
+            [[container.skel]]
+            source = ".cocoon/skel/example.bashrc"
+            target = ".bashrc"
+      - fields:
+          - name: source
+            type: string
+            required: true
+            text: 'The file or directory to copy, as a path from the project root.'
+          - name: target
+            type: string
+            required: true
+            text: 'Where to put it, as a path from the home.'
+      - fold:
+          title: 'Details: path rules, overlaps with mounts, places you cannot use, and changes that do not arrive'
+          parts:
+            - text: |-
+                #### Path rules
+
+                - Each level may contain only `[A-Za-z0-9._+-]`. A leading `/` or `-`, an empty level, and the levels `.` and `..` are not allowed. `target` cannot end with `/` either. The path goes unquoted into a Dockerfile `COPY`, where `$`, `*`, `?` and quotes would change what is copied, so `cocoon gen` and `cocoon lock` reject them.
+                - For a file with other characters in its name, put it in a directory and write the directory as `source`. Names inside it are not checked.
+                - Strictly, `source` is relative to the build context. That is normally the project root; with `cocoon gen --output` it is the output directory.
+                - A symlink at `source`, or in a directory on the way to it, must be relative, have `..` only at the start, and not leave the build context. The build treats the build context as `/`, so any other link would lead somewhere else.
+                - The `cocoon gen` that reads `source` stops if `source` is missing, if your user cannot read it or something in it, or if a link breaks this rule.
+
+                #### Overlaps with mounts
+
+                - If a bind mount ([`[[mounts]]`](#mounts), [`[home_files]`](#home_files), the workspace) is at `target` or a parent of it, the file is always hidden, so `cocoon gen` and `cocoon lock` stop.
+                - When `target` is a file, the `cocoon gen` that reads `source` stops on a mount inside it, and on a [`[volumes]`](#volumes) value or a plugin volume at that path.
+                - When `source` is a directory, the `cocoon gen` that reads `source` stops on any bind mount, `[volumes]` value or plugin volume at or inside the path of a file it places.
+
+                #### Places you cannot use
+
+                The image build would fail at these places.
+
+                - `cocoon gen` and `cocoon lock` stop: inside an rc file or a file of `/etc/skel` (`.bashrc/x`, `.profile/x`; on `amazonlinux`, `.bash_profile/x` instead of `.profile/x`), and `~/.image-sync` or inside it.
+                - The `cocoon gen` that reads `source` stops:
+                  - A directory at the path of one of those files, or of a file from another entry
+                  - Something inside a file of another entry (`.a/b` under `.a`)
+                  - A file at the path of `~/.local`, `~/.cocoon`, or a directory that another entry's directory creates (`.sdd/sub` when `.sdd` has `sub/`)
+                - A directory at `~/.local` or `~/.cocoon`, and a file at the path of an rc file or a file of `/etc/skel`, are fine. Such a file replaces the image's.
+
+                #### Changes that do not arrive
+
+                - If `target` is inside a named volume (a `[volumes]` entry, a plugin volume such as `~/.config` of starship, or `~/.cocoon`), the file arrives only on the first start, because Docker copies the image's content only into an empty volume. `cocoon gen` warns.
+                - To deliver it on every rebuild, put `target` outside volumes. Under `~/.local`, and under plugin volumes that cocoon copies again from the image, it arrives on every rebuild without moving `target`.
+                - Deleting the volumes with `.devcontainer/manage.sh clean volumes` also delivers it, but deletes the data in them.
+  - group: 'Plugins and packages'
+    heading: '`[plugins]`'
+    parts:
+      - text: 'The plugins to install, and their versions. `cocoon plugin list` shows the plugins you can use.'
+      - code:
+          lang: toml
+          text: |-
+            [plugins]
+            enable = [
+                "go=1.23.4",  # pinned to this version
+                "uv",         # the newest
+                "github-cli",
+            ]
+      - fields:
+          - name: enable
+            type: '[]string'
+            text: 'Ids of the plugins to install. `"<id>=<version>"` installs that version, `"<id>"` alone the newest. Plugins that need root are installed first, and each group follows the order written.'
+      - fold:
+          title: 'Details: writing `enable`, keeping the same version, and checksums'
+          parts:
+            - text: |-
+                #### Writing `enable`
+
+                - An id matches `^[a-z][a-z0-9-]*$` and may appear only once. `cocoon gen` and `cocoon lock` stop on an id with no `plugin.toml` in any of the project's `.cocoon/plugins/<id>/`, the user's `~/.cocoon/plugins/<id>/` and the built-in plugins. `cocoon plugin list` shows everything in these three places.
+                - Write the version as it is (`"go=1.23.4"`, not `"go==1.23.4"`). The install script gets it as `$PIN`.
+                - `cocoon gen` and `cocoon lock` stop and say what is wrong on `"<id>=latest"` and `"<id>=*"` (write `"<id>"`), range signs (`>=`, `^`, `~`, `<` and so on), a second `=`, and a space anywhere in the item.
+
+                #### Keeping the same version
+
+                - For a plugin without a version, `cocoon lock` records the newest version at that time in `cocoon.lock`. Every later build uses that version. The two kinds below are not recorded.
+                - Plugins whose version cannot be chosen (`version_capable = false`, such as `claude-code` and `rust`) cannot be locked. Each build installs what is current then.
+                - Plugins whose newest version cocoon cannot determine (`aws-cli`, `zig`) are recorded only when you write a version ([Using a plugin whose newest version cannot be determined](commands.html#plugins-without-a-source)).
+
+                #### Checksums
+
+                - You do not write them in the config file. `cocoon lock` records a SHA-256 for each architecture in `cocoon.lock`.
+                - Without a record, most install scripts still compare the download with the checksum that upstream publishes with the release (trust on first use). The rest download without a check, and `cocoon gen` warns if you pinned the version.
+                - Plugins with `verify = "pgp"` (such as `aws-cli`) are checked by their signature and have no checksum.
+  - heading: '`[plugins.methods]`'
+    parts:
+      - text: 'Chooses the install method of a plugin that has two or more.'
+      - code:
+          lang: toml
+          text: |-
+            [plugins]
+            enable = ["rtk"]
+
+            [plugins.methods]
+            rtk = "binary"
+      - fields:
+          - name: '<plugin id>'
+            type: string
+            text: 'Name of the method. Without it, the plugin''s `default_method`.'
+      - fold:
+          title: 'Details: ids and names you can write'
+          parts:
+            - text: '`cocoon gen` and `cocoon lock` stop on an id that is not in `[plugins].enable`, and on a name the plugin does not have in `[install.methods]`. How to give a plugin several methods is in [Offering two or more methods](plugins.html#multiple-install-methods).'
+  - heading: '`[plugins.options]`'
+    parts:
+      - text: 'Extra settings of a plugin, such as the versions of its parts. `options:` in [`cocoon plugin show <id>`](commands.html#cocoon-plugin-show-id) shows what you can write. The settings of `android-sdk` in the example are explained under [`android-sdk`](plugins.html#android-sdk).'
+      - code:
+          lang: toml
+          text: |-
+            [plugins]
+            enable = ["android-sdk=14742923"]
+
+            [plugins.options]
+            android-sdk = { api_level = "36", build_tools = "36.0.0" }
+      - fields:
+          - name: '<plugin id>'
+            type: 'inline table'
+            text: 'Settings of that plugin and their values: `api_level` and so on, and also `checksum_amd64` and `checksum_arm64`.'
+      - note:
+          tone: warn
+          text: 'If you use `sdkmanager` (command-line tools 24.0 or later) in the container, the Android CLI sends usage data. `android --no-metrics sdk install <package>` installs without sending it.'
+      - fold:
+          title: 'Details: settings you can write, package lists, and the Android CLI'
+          parts:
+            - text: |-
+                #### Settings you can write
+
+                - The version of the plugin itself goes in `enable`, not here. `14742923` in the example is the version of `cmdline-tools`. Which SDK parts stay the same in every build is described under [`android-sdk`](plugins.html#android-sdk).
+                - You can write only the settings the plugin has in `[install.extra_versions]`. On an id that is not in `enable`, or an unknown setting (a typo, or one removed upstream), `cocoon gen` and `cocoon lock` stop instead of using the default.
+                - A value cannot contain `"`, `\`, `\n`, `\r`, `$` or a backtick, because it goes into the Dockerfile as `KEY="..."` before a `RUN` command.
+
+                #### Package lists
+
+                A setting that takes a list is written as an array of strings. `extra_packages` of `android-sdk` is the `sdkmanager` packages to install besides the default platform-tools, platform and build-tools.
+            - code:
+                lang: toml
+                text: |-
+                  [plugins.options]
+                  android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
+                      "emulator",
+                      "system-images;android-36;google_apis;x86_64",
+                  ] }
+            - text: |-
+                The items are joined with spaces for the install script, so an empty string and an item with a space are rejected. An array for a setting that takes one value (`api_level = ["36", "37"]`) is rejected too.
+
+                #### The Android CLI
+
+                The first time you use `sdkmanager` in the container, the Android CLI downloads itself (about 275 MB) to `~/.android`. The image build passes `--no-metrics` on its own and leaves nothing in root's `~/.android`.
+      - fold:
+          title: 'Details: writing a checksum by hand'
+          parts:
+            - text: '`cocoon lock` normally records checksums in `cocoon.lock` (with `--download` if upstream publishes none). To force a value you checked yourself, write it here. It takes priority over `cocoon.lock`, and `cocoon lock` does not fetch one.'
+            - code:
+                lang: toml
+                text: |-
+                  [plugins.options]
+                  codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
+            - text: |-
+                - The value is 64 lowercase hex digits and belongs to one version. Write a new one when you change the version.
+                - One value is enough in two cases. A plugin with `[metadata].arches` needs only those architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`). A plugin with `shared_checksum` uses the same file on every architecture (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
+                - For `flutter`, `zig` and `android-studio`, `cocoon lock` records the value from upstream's list. It stops on a version that is not in the list; write the value by hand only then.
+                - You cannot write it for plugins with `verify = "pgp"` (checked by signature), or for plugins installed with `installer`, `apt` or `dnf` (they do not use `$CHECKSUM_*`).
+                - How a plugin declares this is in [`[version]`](plugins.html#version).
+  - heading: '`[lockfile]`'
+    parts:
+      - text: 'Sets the name of the lock file `cocoon lock` writes, and how new a version it may pick. The lock file sits next to the config file, and `cocoon gen` reads it.'
+      - code:
+          lang: toml
+          text: |-
+            [lockfile]
+            name = "deps.lock"
+            min_release_age_days = 7
+      - fields:
+          - name: name
+            type: string
+            default: '"cocoon.lock"'
+            text: 'Name of the lock file. It must end in `.lock`.'
+          - name: 'min_release_age_days'
+            type: int
+            text: 'For plugins without a version, pick only versions published at least this many days ago. 1 to 365. [How to use it](#min_release_age_days). Without it, age is not considered.'
+      - fold:
+          title: 'Details: rules for `name`, and changing it'
+          parts:
+            - text: |-
+                #### Rules for `name`
+
+                - It is a single file name with only `[A-Za-z0-9._-]`. `/`, `.` and `..` are not allowed. The case of `.lock` does not matter (`deps.lock`, `Deps.LOCK`).
+                - It must end in `.lock` so that it never overwrites the config file, `<name>.code-workspace`, `.cocoon` or `.devcontainer`. The answer is the same on every host: `Cocoon.toml`, which is the config file itself on a case-insensitive macOS, is rejected on Linux too.
+
+                #### Changing `name`
+
+                - Rename the file to match. Every command looks only for the new name, and neither deletes nor changes the file with the old name.
+                - If you do not rename it, `cocoon gen` generates without a lock, `cocoon gen --locked` and `cocoon lock --check` stop because there is no lock, and `cocoon lock` picks versions again for plugins without one and writes a new lock.
+                - The name is not part of `inputs_hash` in the lock, so changing it does not make the lock out of date.
+    sections:
+      - heading: 'Avoiding versions that just came out'
+        anchor: 'min_release_age_days'
+        parts:
+          - text: 'Versions published from a stolen account are often found and withdrawn within a few days. With `min_release_age_days = 7`, `cocoon lock` picks the newest version published at least 7 days (7 × 24 hours) ago.'
+          - code:
+              title: 'Output of cocoon lock'
+              text: 'Locked uv 0.13.13 (the latest, 0.13.17, was published on 2026-12-16, less than 7 day(s) ago)'
+          - fold:
+              title: 'Details: when a version is picked, and which one'
+              parts:
+                - text: |-
+                    Dates are considered only in these three cases. Otherwise the version in the lock is used as it is, whatever its date.
+
+                    - The plugin is not in the lock yet
+                    - The plugin was locked from a version you wrote (you locked `"uv=0.13.17"` and then went back to `"uv"`)
+                    - You passed `cocoon lock --upgrade`
+
+                    It then compares the newest version that is old enough, upstream's newest version, and the version in the lock. A version in the lock that is higher than upstream's newest (one upstream withdrew) counts as missing.
+                - table:
+                    columns:
+                      - 'Old enough version'
+                      - 'Version in the lock'
+                      - '`cocoon lock`'
+                    rows:
+                      - - 'The newest'
+                        - 'Any'
+                        - 'Use the newest'
+                      - - 'Older than the newest'
+                        - 'Newer than the old enough version'
+                        - 'Keep the version in the lock, and warn'
+                      - - 'Older than the newest'
+                        - 'None, or not newer than the old enough version'
+                        - 'Use the old enough version'
+                      - - 'None, or upstream gives no date for the newest'
+                        - 'Locked without a written version'
+                        - 'Keep the version in the lock, and warn'
+                      - - 'None, or upstream gives no date for the newest'
+                        - 'None, or locked from a version you wrote'
+                        - 'Stop, and leave the lock file unchanged. Write a version in `enable`'
+                - text: |-
+                    - For your own plugin that does not [declare](plugins.html#versioned-plugins) where to find release dates, upstream gives no date.
+                    - This setting is not part of `inputs_hash` either, and versions already in the lock stay. To pick again, delete the lock file and run `cocoon lock`.
+          - fold:
+              title: 'Details: installing a fix without waiting'
+              parts:
+                - text: |-
+                    1. Write the version, as in `"uv=0.13.17"`, and run `cocoon lock`. The date of a version you wrote is not checked.
+                    2. When you go back to `"uv"`, the next `cocoon lock` picks as in the table above. As long as no newer version is old enough, it keeps this one; it goes back to an older one only if upstream withdraws this one. While no version at all is old enough, it stops, so keep the version written until then.
+                    3. The version it kept or picked stays in later `cocoon lock` runs. When a newer version is old enough, move up with `cocoon lock --upgrade` (`cocoon lock --upgrade uv` for this plugin only).
+          - fold:
+              title: 'Details: what this does not protect, and GitHub API calls'
+              parts:
+                - text: |-
+                    #### What this does not protect
+
+                    - Versions you wrote, and versions already in the lock.
+                    - What is installed without the lock: plugins that cannot be locked (such as `claude-code` and `rust`), apt and dnf packages, and plugins without a version when you run `cocoon gen` with no lock. The build installs the newest.
+                    - An attack nobody notices within the days you set.
+                    - A wrong clock. Days are counted with your machine's clock, so newer versions pass if it runs ahead.
+                    - Replaced files that do not show in upstream's dates. For GitHub releases, `go`, `dart` and `android-sdk`, a file replaced after publication counts as new. `kubectl`, `terraform`, `session-manager-plugin` and `cocoon` download from another place and only the date of the GitHub release is checked, so a replacement there goes unnoticed. `android-studio` and `flutter` read version, date and checksum from one list, so later changes to that list go unnoticed too.
+
+                    #### GitHub API calls
+
+                    Most plugins whose newest version is too new need 1 or 2 more calls; codex with 30 days set needs up to 9. Without a token the limit is 60 calls an hour, so set `GITHUB_TOKEN` if you use many plugins.
+  - heading: '`[apt]`'
+    parts:
+      - text: 'The apt packages to add. On `amazonlinux`, use [`[dnf]`](#dnf) instead.'
+      - code:
+          lang: toml
+          text: |-
+            [apt]
+            packages = ["ripgrep", "fonts-noto-cjk"]
+      - fields:
+          - name: packages
+            type: '[]string'
+            text: 'Debian package names. They are added to cocoon''s minimal base and to the categories you chose in `cocoon init`.'
+      - fold:
+          title: 'Details: how to write names'
+          parts:
+            - text: |-
+                - The form is `name[:arch][=version|/release]`, with a lowercase name (`^[a-z0-9][a-z0-9+.-]+$`).
+                - Spaces around a name are removed. Spaces inside it, shell symbols and apt-get options are rejected.
+    sections:
+      - heading: 'Installing a package whose name differs by image'
+        anchor: 'alternatives-a--b'
+        parts:
+          - text: 'Write the candidates separated by `|`. They are tried from the left, and the first that can be installed is installed. For example, `libasound2` is `libasound2t64` on Debian 13 and Ubuntu 24.04.'
+          - code:
+              lang: toml
+              text: |-
+                [apt]
+                packages = ["libasound2t64 | libasound2", "fonts-noto-cjk"]
+          - fold:
+              title: 'Details: how they are tried, how to write them, and duplicates'
+              parts:
+                - text: |-
+                    - The build tries them with `apt-get install -s`. The build log shows the one chosen (`cocoon: apt alternative -> …`). If none can be installed, the build stops and shows the candidates.
+                    - A virtual package with only one provider also counts as installable.
+                    - Spaces around `|` are optional. An empty candidate (`"a |"`, `"a || b"`) is rejected.
+                    - They also work in `[apt].packages` of a plugin's `plugin.toml`.
+                    - When duplicates are removed, the whole list of candidates counts as one item. Lists that differ only in spaces become one, but the candidates are not compared with single names, and there is no warning about duplicates of the base packages.
+                    - The names changed because of the move to a 64-bit `time_t`. Layers without candidates are generated as before.
+  - heading: '`[apt.mirror]`'
+    parts:
+      - text: 'Switches apt to a nearby mirror. Use a mirror of the same distribution as `image`. On Debian-based images, only security updates still come from the original `http://deb.debian.org/debian-security`.'
+      - code:
+          lang: toml
+          text: |-
+            # with the ubuntu image
+            [apt.mirror]
+            url = "http://jp.archive.ubuntu.com/ubuntu/"
+      - fields:
+          - name: url
+            type: string
+            required: true
+            text: 'URL of the mirror, starting with `http://` or `https://`. No spaces, `''`, `|`, `&` or `\`.'
+      - fold:
+          title: 'Details: security updates, and characters you cannot use'
+          parts:
+            - text: |-
+                Debian mirrors do not have security under the same URL, so it comes from the original place. On `ubuntu`, security also comes from the mirror.
+
+                Some characters are not allowed because the generated Dockerfile rewrites the sources with `sed`. Which URLs it rewrites is under [How packages are installed](#how-packages-are-installed).
+  - heading: '`[apt.proxy]`'
+    parts:
+      - text: 'The proxy apt-get uses. It stays in the image, so it applies both during the build and in the running container.'
+      - code:
+          lang: toml
+          text: |-
+            [apt.proxy]
+            http  = "http://proxy.example:3128"
+            https = "http://proxy.example:3128"
+      - fields:
+          - name: http
+            type: string
+            text: 'URL of the proxy for HTTP, starting with `http://` or `https://`.'
+          - name: https
+            type: string
+            text: 'URL of the proxy for HTTPS, starting with `http://` or `https://`.'
+  - heading: '`[[apt.sources]]`'
+    parts:
+      - text: 'Adds apt repositories from outside Debian and Ubuntu. Packages are checked with the repository''s signing key. You can write any number of entries.'
+      - code:
+          lang: toml
+          text: |-
+            [[apt.sources]]
+            name       = "hashicorp"
+            suite      = "bookworm"
+            components = ["main"]
+            url        = "https://apt.releases.hashicorp.com"
+            key_url    = "https://apt.releases.hashicorp.com/gpg"
+
+            # arch = "amd64"
+      - fields:
+          - name: name
+            type: string
+            required: true
+            text: 'A name for the repository, different from the other entries.'
+          - name: suite
+            type: string
+            required: true
+            text: 'The suite of the repository, such as `bookworm` or `stable`.'
+          - name: components
+            type: '[]string'
+            required: true
+            text: 'The components to use, at least one.'
+          - name: url
+            type: string
+            required: true
+            text: 'URL of the repository, starting with `http://` or `https://`.'
+          - name: 'key_url'
+            type: string
+            required: true
+            text: 'URL of the signing key, starting with `http://` or `https://`.'
+          - name: arch
+            type: string
+            text: 'The architecture to fetch, one of `amd64`, `arm64`, `i386`, `armhf`, `ppc64el` or `s390x`.'
+      - fold:
+          title: 'Details: allowed characters, and where the key goes'
+          parts:
+            - text: |-
+                - `name` matches `^[a-z][a-z0-9-]*$`, `suite` matches `^[a-z][a-z0-9._-]*$`, and each item of `components` matches `^[a-z][a-z0-9_-]*$`.
+                - The key from `key_url` is dearmored and put in `/etc/apt/keyrings/`.
+  - heading: '`[dnf]`'
+    parts:
+      - text: 'The packages to add on `amazonlinux`. The names are dnf names, which often differ from Debian''s (`xz`, not `xz-utils`).'
+      - code:
+          lang: toml
+          text: |-
+            [dnf]
+            packages = ["jq", "vim-enhanced"]
+
+            # proxy = "http://proxy.example:3128"
+            # repo_packages = ["spal-release"]
+      - fields:
+          - name: packages
+            type: '[]string'
+            text: 'Package names. A version can be added, as in `"nginx-1.31.11"`. They are added to cocoon''s minimal base and to the categories you chose in `cocoon init`.'
+          - name: proxy
+            type: string
+            text: 'URL of the proxy for dnf, starting with `http://` or `https://`. It applies to both HTTP and HTTPS.'
+          - name: 'repo_packages'
+            type: '[]string'
+            text: 'Packages that add a repository (such as `spal-release`). They are installed first, so `packages` can use what the new repository has.'
+      - fold:
+          title: 'Details: names you cannot write, names that do not exist, install order, and the proxy'
+          parts:
+            - text: |-
+                - `packages` and `repo_packages` do not take options, groups (`@…`), paths, URLs or wildcards. Names such as `"python3.14"` are fine.
+                - Whether a package exists shows at build time. If no repository has it, the build stops with `No match for argument: <name>`.
+                - The install order is [`[[dnf.repos]]`](#dnfrepos), `repo_packages`, `packages`.
+                - `proxy` is written to `/etc/dnf/dnf.conf`, so `dnf` in the running container uses it too.
+  - heading: '`[[dnf.repos]]`'
+    parts:
+      - text: 'Adds dnf repositories from outside Amazon Linux. Packages are always checked with the key at `key_url`. This check cannot be turned off.'
+      - code:
+          lang: toml
+          text: |-
+            [[dnf.repos]]
+            name = "hashicorp"
+            url = "https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable"
+            key_url = "https://rpm.releases.hashicorp.com/gpg"
+      - fields:
+          - name: name
+            type: string
+            required: true
+            text: 'A name for the repository, different from the other entries.'
+          - name: url
+            type: string
+            required: true
+            text: 'URL of the directory that has `repodata/`, starting with `http://` or `https://`. `$basearch` becomes `x86_64` or `aarch64`.'
+          - name: 'key_url'
+            type: string
+            required: true
+            text: 'URL of the signing key, starting with `http://` or `https://`.'
+      - note:
+          tone: warn
+          text: 'If a repository cannot be reached, the build stops. Every `dnf install` in the container stops too, even when it needs nothing from that repository.'
+      - fold:
+          title: 'Details: a complete example'
+          parts:
+            - text: 'A complete `cocoon.toml` that installs two plugins, Amazon Linux packages, and a package from an added repository (`packer`).'
+            - code:
+                lang: toml
+                text: |-
+                  [container]
+                  service_name = "myapp"
+                  username = "dev"
+                  image = "amazonlinux"
+                  image_version = "2023"
+                  docker_socket = true
+
+                  [plugins]
+                  enable = ["node", "docker-cli"]
+
+                  [dnf]
+                  packages = ["git", "jq", "vim-enhanced", "packer"]
+
+                  [[dnf.repos]]
+                  name = "hashicorp"
+                  url = "https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable"
+                  key_url = "https://rpm.releases.hashicorp.com/gpg"
+      - fold:
+          title: 'Details: rules for `name`, unreachable repositories, the same package in two places, and a corporate CA'
+          parts:
+            - text: |-
+                - **`name`**: matches `^[a-z][a-z0-9-]*$`. The id of the repository in the container is `cocoon-<name>`.
+                - **When it cannot be reached**: to leave it out once, pass its id (`sudo dnf install --disablerepo=cocoon-hashicorp <package>`). `dnf repolist` shows the ids. The same goes for repositories that plugins add (`docker-cli`, `github-cli` and so on).
+                - **When Amazon Linux has the same package**: the higher version is installed. dnf first compares the number in front of the version (the epoch), so nginx from nginx.org loses to Amazon Linux's even when its version is newer. Writing the version in `packages` (`"nginx-1.31.11"`) installs it.
+                - **When the HTTPS certificate is from a corporate or other CA of your own**: also set [`[certificates]`](#certificates). The build trusts that CA before it reads the repository.
+    sections:
+      - heading: 'Installing `fzf`, `fd-find` or `ncdu`'
+        anchor: 'packages-amazon-linux-does-not-have'
+        parts:
+          - text: 'Amazon Linux does not have them, but SPAL (Supplementary Packages for Amazon Linux) does. Add SPAL with `repo_packages`.'
+          - code:
+              lang: toml
+              text: |-
+                [dnf]
+                repo_packages = ["spal-release"]
+                packages = ["fzf", "fd-find", "ncdu"]
+          - note:
+              tone: warn
+              text: 'AWS does not track CVEs for SPAL packages. A scan that finds nothing does not mean they are safe.'
+          - fold:
+              title: 'Details: what SPAL does not have either'
+              parts:
+                - text: 'SPAL has neither `bat` nor `zsh-autosuggestions`. cocoon does not add SPAL silently because of the warning above.'
+  - group: 'Ports, mounts, environment'
+    heading: '`[ports]`'
+    parts:
+      - text: 'Makes ports of the container available on the host.'
+      - code:
+          lang: toml
+          text: |-
+            [ports]
+            forward = [
+              "8000:8000",           # host:container
+              "127.0.0.1:8001:8001", # this machine only
+              # "3000",              # container port only
+              # "3000-3005",         # a range
+              # "49100:22",          # different numbers
+              # "9090-9091:8080-8081",         # two ranges
+              # "127.0.0.1:5000-5010:5000-5010",
+              # "6060:6060/udp",     # UDP
+              # "[::1]:80:80",       # IPv6
+            ]
+      - fields:
+          - name: forward
+            type: array
+            text: 'The ports to open. Each is a string such as `HOST:CONTAINER`, or a table.'
+      - fold:
+          title: 'Details: writing strings and tables'
+          parts:
+            - text: |-
+                - A string has the form `[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]`. Ports are 1 to 65535, and a range is `N-M`. The protocol is `tcp` or `udp`.
+                - With `HOST_IP`, only that address of the host accepts connections. It works with a range too (`"127.0.0.1:5000-5010:5000-5010"`).
+                - A table has the keys `target` (required), `published`, `host_ip`, `protocol` and `mode` (the long form of Compose).
+                - `cocoon init --ports` checks strings by the same rules.
+  - heading: '`[volumes]`'
+    parts:
+      - text: 'Directories to keep when the container is recreated. Their contents go in named Docker volumes.'
+      - code:
+          lang: toml
+          text: |-
+            [volumes]
+            my-data = "/home/${USERNAME}/.my-tool"
+      - fields:
+          - name: '<volume name>'
+            type: string
+            text: 'The directory to keep: an absolute path under the home, as `/home/${USERNAME}/…`.'
+      - diagram:
+          title: 'Where the contents of the container''s home come from'
+          parts:
+            - graph:
+                x: 20
+                'y': 20
+                direction: down
+                nodes:
+                  - box:
+                      name: img
+                      tone: accent
+                      rows:
+                        - 'Image'
+                  - box:
+                      name: host
+                      tone: accent
+                      rows:
+                        - 'Host files'
+                  - box:
+                      name: vol
+                      rows:
+                        - - '[volumes]'
+                          - 'main code'
+                        - 'Named volume'
+                  - box:
+                      name: loc
+                      rows:
+                        - - '~/.local'
+                          - 'main code'
+                        - 'and plugin volumes that'
+                        - 'cocoon copies again'
+                  - box:
+                      name: bind
+                      rows:
+                        - - '[[mounts]]'
+                          - 'main code'
+                        - - '[home_files]'
+                          - 'main code'
+                        - 'bind mount'
+                  - box:
+                      name: home
+                      tone: good
+                      rows:
+                        - 'Home in the container'
+                        - - '/home/<user>/…'
+                          - 'sub code'
+                edges:
+                  - from: img
+                    to: vol
+                    label: 'copied only when empty'
+                  - from: img
+                    to: loc
+                    label: 'copied when the image changes'
+                  - from: host
+                    to: bind
+                  - from: vol
+                    to: home
+                  - from: loc
+                    to: home
+                  - from: bind
+                    to: home
+      - note:
+          tone: warn
+          text: '`.devcontainer/manage.sh clean volumes` deletes the data in the volumes.'
+      - fold:
+          title: 'Details: rules for names and paths'
+          parts:
+            - text: |-
+                #### Volume names
+
+                - A name may contain `[A-Za-z0-9._-]` and cannot start with `.`. It comes first in the docker-compose entry, where a leading `.` would be read as a host path. A key in `volumes` of a sidecar may start with `.`, because its name becomes `<sidecar>_<key>`.
+                - Every volume in the generated compose file has its own name. `cocoon gen` and `cocoon lock` stop if the name is the same as one of these:
+                  - `<sidecar>_<key>` of a sidecar
+                  - A plugin volume at another path
+                  - `local` and `cocoon`, which cocoon uses
+                - They also stop if the Docker name of a sidecar volume, `<sidecar>_<key>`, is the same as `<service_name>_<name>` of the main container.
+
+                #### Paths
+
+                - An absolute path whose levels contain only `[A-Za-z0-9._+-]` and `${USERNAME}`. An empty level and the levels `.` and `..` are not allowed. One trailing `/` is fine. The path goes unquoted into a Dockerfile `RUN` and docker-compose. `target` in [`[[mounts]]`](#mounts), and `volumes` values and `mounts` `target` of sidecars, follow the same rules (except that they need not be under the home).
+                - `cocoon gen` replaces `${USERNAME}` with `[container].username`. `USERNAME` in the host's shell does not affect it. Writing the real user name gives the same result.
+      - fold:
+          title: 'Details: places you cannot use'
+          parts:
+            - text: |-
+                `cocoon gen` and `cocoon lock` reject these places.
+
+                - **The home itself (`/home/${USERNAME}`), above it (`/home`), and outside it (`/var/lib/docker`, `/opt/data`, `/tmp`)**: Docker copies the image's content only into an empty volume. After the first start, the content of a rebuilt image would no longer arrive (in the home: rc files, [`[[container.skel]]`](#containerskel) files and what image-sync copies; outside: packages, apt records and cocoon's settings). To keep something outside the home, use [`[[mounts]]`](#mounts).
+                - **Inside `~/.local`, `~/.cocoon` and the volumes of enabled plugins** (`~/.config/foo` with starship): they already survive a rebuild, so you do not need to write them. The copy from the image would also skip them.
+                - **`~/.local`, `~/.cocoon` and `~/.image-sync` themselves, inside `~/.image-sync`, and the workspace itself**.
+                - **Files in the image, and inside them**: the rc file of the shell you chose (`~/.bashrc` or `~/.zshrc`) and the files `/etc/skel` places (`~/.bashrc`, `~/.profile`, `~/.bash_logout`; on `amazonlinux`, `~/.bash_profile` instead of `~/.profile`). A volume is a directory, so the image build would fail.
+
+                These stop in other ways.
+
+                - The `cocoon gen` that reads `source` rejects the path of a file that [`[[container.skel]]`](#containerskel) places, and anything inside it.
+                - At the path of any other file in the image (such as one written by `[dockerfile]` or a plugin), the image build fails.
+      - fold:
+          title: 'Details: overlaps with other volumes and mounts, and directories owned by root'
+          parts:
+            - text: |-
+                #### Overlaps
+
+                - Whether a path is "inside" is decided by the nearest mount around it. Inside a plugin volume you can still write one if a bind mount (the workspace, or a `target` in `[[mounts]]`) is in between.
+                - You can also write a path inside another `[volumes]` value. Each becomes its own volume.
+                - To keep something separate, put it outside, as in `/home/${USERNAME}/.my-tool`.
+                - A value equal to a plugin volume (`~/.config` with starship) is merged into that volume, with a warning.
+
+                #### Directories owned by root
+
+                - The directories on the way to a mount point under the home (a volume, a `target` in `[[mounts]]`, a `[home_files]` file, the workspace) are created in the image and belong to the user.
+                - If you later add a mount inside an existing volume, root owns the directories Docker creates in it. Run `chown` with `docker exec -u root`, or recreate the volume (`.devcontainer/manage.sh clean volumes`).
+  - heading: '`[env]`'
+    parts:
+      - text: 'Environment variables passed to the container. For secrets and values that differ by host, write `${VAR}`: the value comes from the host''s shell at startup.'
+      - code:
+          lang: toml
+          text: |-
+            [env]
+            OPENAI_API_KEY = "${OPENAI_API_KEY}"
+            DEBUG          = "1"
+      - fields:
+          - name: '<variable>'
+            type: string
+            text: 'The value. The name matches `^[A-Za-z_][A-Za-z0-9_]*$`.'
+      - note:
+          tone: warn
+          text: 'If you start with `docker run` instead of the generated Compose file, `/run/cocoon` (where the variables for login shells are kept) has no tmpfs, so secrets also stay in the container''s writable layer.'
+      - fold:
+          title: 'Details: the value of `${VAR}`, and changing a value'
+          parts:
+            - text: |-
+                - `cocoon gen` writes `${VAR}` into the compose file as it is, and Docker Compose resolves it on each run. It uses the environment of the shell that runs `docker compose` first, then `.devcontainer/.env`. If neither has it, there is a warning and the value is empty.
+                - `cocoon gen` rewrites `.devcontainer/.env`, so set your own variables in the shell.
+                - A container keeps the values it was created with. After changing one, recreate it with `docker compose up` (`.devcontainer/manage.sh up`). `docker compose restart` does not change them.
+                - Values baked into the image go in [`[container.env]`](#containerenv). [Choosing the table](#choosing-the-table-for-an-environment-variable) compares them.
+      - fold:
+          title: 'Details: names that are not allowed'
+          parts:
+            - text: |-
+                #### Names that have their own place
+
+                They are rejected so that one value never silently cancels the other.
+            - table:
+                columns:
+                  - 'Name'
+                  - 'Rejected in'
+                  - 'Write it in'
+                rows:
+                  - - '`TZ`'
+                    - '`[env]`, `[container.env]`, plugin `[install.env]`'
+                    - '`timezone` in [`[locale]`](#locale)'
+                  - - '`LANG`, `LANGUAGE`, `LC_*`'
+                    - '`[env]`, `[container.env]`, plugin `[install.env]`'
+                    - '`lang` in [`[locale]`](#locale)'
+                  - - '`PATH`'
+                    - '`[env]`'
+                    - '[`[container.env]`](#containerenv), as `"$PATH:<dir>"`'
+            - text: |-
+                - `PATH` in `[env]` would replace the image's `PATH` (`$PATH` is the host's value), and plugin tools and the entrypoint would not be found.
+                - To change one only in the container user's shell, use [`[container.shell.env]`](#containershell). `[services.<name>.env]` of a sidecar takes any of them.
+
+                #### Names not allowed in `[env]`, `[container.env]`, `[container.shell.env]` or plugin `[install.env]`
+
+                - `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and `COCOON_*`, which cocoon or the container user sets.
+                - All of `COMPOSE_*`. Docker Compose reads the environment before the project's `.env`, so they would also affect other projects started inside the container. With `COMPOSE_PROJECT_NAME`, that project would take this container's project name, and its `manage.sh clean` would stop and remove this container. To pass one to a single command, put it in front (`COMPOSE_PROJECT_NAME=x docker compose …`).
+
+                Allowed names also reach other projects started inside the container. Docker Compose resolves the `${…}` left in a compose file (`[env]` values, `source` in `[[mounts]]`) from this container's environment first.
+  - heading: '`[[mounts]]`'
+    parts:
+      - text: 'Makes files and directories of the host available in the container. You can write any number of entries.'
+      - code:
+          lang: toml
+          text: |-
+            [[mounts]]
+            source   = "~/.ssh"
+            target   = "/home/${USERNAME}/.ssh"
+            readonly = true
+      - fields:
+          - name: source
+            type: string
+            required: true
+            text: 'A path on the host. It starts with `/`, `.`, `~` or `$`.'
+          - name: target
+            type: string
+            required: true
+            text: 'An absolute path in the container. It may be outside the home.'
+          - name: readonly
+            type: bool
+            default: 'false'
+            text: '`true` makes it read-only in the container.'
+      - fold:
+          title: 'Details: path rules'
+          parts:
+            - text: |-
+                - If `source` starts with another character, Docker Compose reads it as a volume name. A `:` outside `${…}` is not allowed either, because it would be read as the end of the host path. Docker Compose expands `${…}` before it reads the entry, so a `:` or a first character that comes from the expansion is not checked.
+                - `target` follows the same path rules as [`[volumes]`](#volumes) values: each level may contain only `[A-Za-z0-9._+-]` and `${USERNAME}`, and an empty level and the levels `.` and `..` are not allowed.
+                - `cocoon gen` replaces `${USERNAME}` in `target` with `[container].username`. Docker Compose fills in `${…}` in `source` from the host's shell, then `.devcontainer/.env`, as for [`[env]`](#env) values. If the host's shell has another `USERNAME`, the two `${USERNAME}` may differ.
+      - fold:
+          title: 'Details: overlaps with other mounts, and hiding files of the image'
+          parts:
+            - text: |-
+                #### The same place
+
+                - One path in the container takes one mount. `cocoon gen` and `cocoon lock` stop on a `target` equal to that of another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon uses.
+                - A `target` equal to a plugin volume replaces that volume. At a path in the plugin's `refresh_volumes` (`~/.bun` for bun), image-sync skips it, so the host's files do not change. `cocoon gen` warns that the plugin's tools from the image are then missing in the container.
+
+                #### Inside a mount
+
+                You can mount inside another mount, but not inside the following. The image build or the container start would fail, so `cocoon gen` and `cocoon lock` stop.
+
+                - `~/.image-sync`, where the image keeps its copies
+                - Files: `[home_files]` entries, the shell's rc file, files that `/etc/skel` places (`~/.bashrc`, `~/.profile`, `~/.bash_logout`; on `amazonlinux`, `~/.bash_profile` instead of `~/.profile`), and `/var/run/docker.sock`
+                - Files that [`[[container.skel]]`](#containerskel) places (the `cocoon gen` that reads `source` stops)
+
+                #### Hiding files of the image
+
+                - A `target` at an rc file or a file of `/etc/skel` is fine if `source` is a file: the host's file takes its place. If it is a directory, the container does not start. `cocoon gen` warns when you hide the shell's rc file.
+                - A `target` at the whole home (`/home/${USERNAME}`) hides the image's files in the home and the copies of image-sync.
+  - heading: '`[certificates]`'
+    parts:
+      - text: 'Makes the container trust your own CA certificates, such as those of a corporate proxy or a self-signed one for development. Put them in `~/.cocoon/certs/` on the host.'
+      - code:
+          lang: toml
+          text: |-
+            [certificates]
+            enable = true
+      - fields:
+          - name: enable
+            type: bool
+            default: 'false'
+            text: '`true` brings in the `.crt` and `.cer` files of `~/.cocoon/certs/` during the build.'
+      - note:
+          tone: warn
+          text: 'Every file in `~/.cocoon/certs/` is passed to the build. Do not put private keys (`.key` and so on) there.'
+      - fold:
+          title: 'Details: placing certificates, and their format'
+          parts:
+            - code:
+                lang: bash
+                text: |-
+                  mkdir -p ~/.cocoon/certs
+                  cp /path/to/corp-ca.crt ~/.cocoon/certs/
+                  # after writing [certificates] in cocoon.toml
+                  cocoon gen
+                  ./.devcontainer/manage.sh build
+                  ./.devcontainer/manage.sh up
+            - text: |-
+                - The directory belongs to the host, so several cocoon projects can use the same certificates.
+                - Use PEM (text with `-----BEGIN CERTIFICATE-----`). The extension does not tell the format. DER (binary) is skipped everywhere except on `amazonlinux`. Convert it first: `openssl x509 -inform der -in corp.cer -out corp.crt`.
+                - After changing certificates, rebuild the container. Layers whose content changed are built again automatically.
+                - If both `corp.crt` and `corp.cer` exist, they get the same name on the apt images and one overwrites the other. This is harmless only if they hold the same certificate; otherwise give them different names.
+                - If your user cannot read or enter `~/.cocoon/certs/`, `cocoon gen` stops before writing anything. The build would fail if it cannot be entered, and would miss the certificates if it cannot be read.
+      - fold:
+          title: 'Details: what is generated'
+          parts:
+            - text: |-
+                #### When not enabled
+
+                None of the generated files has anything for certificates in `additional_contexts`, `RUN --mount=type=bind`, `initializeCommand`, or the variables `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE` and `NODE_EXTRA_CA_CERTS`.
+
+                #### When enabled
+
+                - **`docker-compose.yml`**: `additional_contexts: cocoon_user_certs: ${HOME:?…}/.cocoon/certs` reads `~/.cocoon/certs/` directly, without a copy. It stops there if `HOME` is not set.
+                - **`Dockerfile`**: `RUN --mount=type=bind,from=cocoon_user_certs …` brings them in.
+                  - Only ca-certificates is installed first, and the certificates come in before any other package, so the build works behind a proxy that intercepts TLS.
+                  - `update-ca-certificates` takes only `.crt`, so a `.cer` is copied under a `.crt` name. `update-ca-trust` on `amazonlinux` takes both.
+                  - The four variables above point to the merged CA file (`/etc/ssl/certs/ca-certificates.crt`; on `amazonlinux`, `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`). curl, Python requests, Node.js and others then use the new CA too.
+                - **`devcontainer.json`**: `initializeCommand: "mkdir -p ${HOME:?…}/.cocoon/certs"` creates the directory before VS Code Dev Containers creates the container.
+    sections:
+      - heading: 'Using them in a team'
+        anchor: 'using-certificates-in-a-team'
+        parts:
+          - text: 'If you commit the generated `.devcontainer/`, people without cocoon can build it as it is. Whoever needs certificates puts them on their own host.'
+          - table:
+              columns:
+                - 'Use'
+                - cocoon
+                - 'What to do'
+              rows:
+                - - 'Whoever generates'
+                  - 'Needed'
+                  - 'Run `cocoon gen` and commit. `~/.cocoon/certs/` is created automatically (0700)'
+                - - 'Whoever opens it in VS Code'
+                  - 'Not needed'
+                  - 'Only if certificates are needed: put them in `~/.cocoon/certs/` and run Rebuild Container'
+                - - '`manage.sh`, `docker compose`, CI'
+                  - 'Not needed'
+                  - '`mkdir -p ~/.cocoon/certs` the first time. If certificates are needed, add them before building'
+          - fold:
+              title: 'Details: why it can be committed, and projects without it'
+              parts:
+                - text: |-
+                    - `.env` has no `UID`, `GID` or `DOCKER_GID`. `docker-entrypoint.sh` takes the user's ids from the workspace mount at startup.
+                    - The parts for certificates depend only on whether the project enables `[certificates]`, so everyone uses the same generated files.
+                    - In a project that does not enable it, there is nothing to do for certificates, and `~/.cocoon/certs/` is not created.
+                    - In VS Code, `initializeCommand` creates `~/.cocoon/certs/`. In CI, add one line, `mkdir -p ~/.cocoon/certs`, to the setup step.
+                    - Other settings that read host files (such as [`[home_files]`](#home_files) and [`[[mounts]]`](#mounts)) also need those files on each host.
+  - heading: '`[home_files]`'
+    parts:
+      - text: 'Shares files in the host''s home with the container, such as `~/.gitconfig`. Share directories with [`[[mounts]]`](#mounts).'
+      - code:
+          lang: toml
+          text: |-
+            [home_files]
+            files = [".gitconfig", ".claude.json"]
+      - fields:
+          - name: files
+            type: '[]string'
+            text: 'The files to share, as paths from `~/`. If one is missing on the host, `cocoon gen` creates an empty file.'
+      - fold:
+          title: 'Details: path rules'
+          parts:
+            - text: |-
+                #### What you cannot write
+
+                - A leading or trailing `/`, `~`, an empty level, and the levels `.` and `..`.
+                - Each level may contain only `[A-Za-z0-9._+-]`. The path goes as it is into a shell command in the generated `initializeCommand`. Shell symbols (`$`, backtick, `;`, `&`, `|`, `<`, `>`, `*`, `?`, `!`, quotes, backslash, space) are rejected so that a config file in a repository cannot run commands on your host.
+
+                #### Other entries and mounts
+
+                - An entry is one file, so nothing can be mounted under it. `cocoon gen` and `cocoon lock` stop if another entry, a `target` in [`[[mounts]]`](#mounts), a [`[volumes]`](#volumes) value or the workspace is under an entry (`.foo/bar` under `.foo`). For the workspace, remove the entry or change `[workspace].dir`.
+                - It follows the same rules about places as `target` in `[[mounts]]`. It cannot go inside `~/.image-sync` or inside a file in the container (`.bashrc/x`, `.profile/x`).
+                - It does not replace a plugin volume, because a file cannot be mounted over a directory.
+
+                #### Inside `~/.cocoon`
+
+                - Entries are not allowed there (`.cocoon/certs`, `.cocoon/plugins/foo`, `.cocoon/.shellrc`). `~/.cocoon` on the host holds your own plugins (`~/.cocoon/plugins`) and the certificates of [`[certificates]`](#certificates), and `cocoon gen` would create files among them. `cocoon gen` and `cocoon lock` stop whether or not you use `[certificates]`.
+                - To put a host file in the container's `~/.cocoon` (such as your own `.shellrc`), use `[[mounts]]` (`source = "~/.cocoon/.shellrc"`, `target = "/home/${USERNAME}/.cocoon/.shellrc"`). `cocoon gen` does not create `source`, so create the host file yourself.
+                - Inside `~/.local` (`.local/share/foo/history`) is fine.
+
+                #### Paths that differ only in case
+
+                On a file system that ignores case, such as the macOS default, they are the same place, so these stop on every host.
+
+                - An entry that is `~/.cocoon` or inside it, written in another case (`.Cocoon/certs`, `.COCOON`)
+                - Two entries that differ only in case (`.foo` and `.FOO`, `.FOO/bar` and `.foo/BAR`)
+                - Entries where, ignoring case, one is under the other (`.foo` and `.FOO/bar`)
+
+                Everything else is compared with case, so `.Local/x` is allowed.
+      - fold:
+          title: 'Details: how the host file is created, and when `cocoon gen` stops'
+          parts:
+            - text: |-
+                #### Who creates it
+
+                - Without the file on the host, `docker compose up` stops with `bind source path does not exist: <path>`. So `cocoon gen`, and `initializeCommand` in the generated `devcontainer.json`, create an empty file first (mode `0600`). An existing file is not changed. With "Reopen in Container" in VS Code, you do not need to run `cocoon gen` again.
+                - If neither runs (for example, you clone without installing cocoon and run `./.devcontainer/manage.sh up`), create it yourself: `touch ~/.gitconfig`. For an entry such as `.config/gh/hosts.yml`, run `mkdir -p ~/.config/gh` first.
+
+                #### When `cocoon gen` stops
+
+                It stops before writing anything.
+
+                - **A directory is there**: an entry is a file, so share a directory with [`[[mounts]]`](#mounts). Remove it with `rmdir` only if it is an empty directory that Docker created. With cocoon 0.20.2 or earlier, Docker created an empty directory there. Check that it is empty, remove it (with `sudo` if root owns it), and create the file.
+                - **A symlink that leads nowhere** (broken, a loop, or through a file): fix the link or the entry. Any other symlink is used as it is, even if it leads to a directory or your user cannot follow it.
+                - **Something that is not a directory is on the way** (a file `~/.config` for `.config/gh/hosts.yml`): make it a directory (for a symlink, fix what it points to), or fix the entry.
+
+                #### Running `cocoon gen` inside a container
+
+                - If `/.dockerenv` exists, it warns and goes on. The empty files are created in the container's home, not on the host. Run `cocoon gen` on the host too before `docker compose up`.
+                - The compose file has `${HOME:?HOME must be set on the host}/<rel>`, so the path depends on `$HOME` of the host that runs `docker compose up`. It stays right even if you run `cocoon gen` elsewhere.
+  - heading: '`[locale]`'
+    parts:
+      - text: 'Sets the time zone and language of the container. It becomes `TZ`, `LANG`, `LANGUAGE` and `LC_ALL`.'
+      - code:
+          lang: toml
+          text: |-
+            [locale]
+            timezone = "Asia/Tokyo"
+            lang     = "ja_JP.UTF-8"
+      - fields:
+          - name: timezone
+            type: string
+            text: 'An IANA time zone name (such as `"Asia/Tokyo"` or `"UTC"`). `"${TZ}"` uses the host''s value. Without it, the image''s default applies (normally UTC).'
+          - name: lang
+            type: string
+            default: '"en_US.UTF-8"'
+            text: 'The language, written like `ja_JP.UTF-8` (`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`).'
+      - fold:
+          title: 'Details: writing `timezone`, and changing them only in the shell'
+          parts:
+            - text: |-
+                - Spell `timezone` exactly. Names that do not exist, old names (`"Japan"`, `"US/Pacific"`; the error shows the current name), and other forms of `TZ` (`"JST-9"`) are rejected.
+                - `"${TZ}"` becomes the host's value when the container is created, and is not checked. Without `timezone`, `TZ` is not set.
+                - Tables that every process sees, such as [`[env]`](#env), reject these names. To change them only in the container user's shell, use [`[container.shell.env]`](#containershell).
+  - group: 'Extensions and editors'
+    heading: '`[dockerfile]`'
+    parts:
+      - text: 'Adds your own instructions at two fixed places in the generated Dockerfile. They are used as they are, without checks, so check the `RUN` commands yourself.'
+      - code:
+          lang: toml
+          text: |-
+            [dockerfile]
+            pre_user_setup = """
+            RUN apt-get update && apt-get install -y my-extra-pkg
+            """
+
+            # post_plugins = """
+            # RUN echo done
+            # """
+      - fields:
+          - name: 'pre_user_setup'
+            type: string
+            text: 'Instructions that run before the user is created, as the user of the base image. On `amazonlinux`, use `dnf install -y`.'
+          - name: 'post_plugins'
+            type: string
+            text: 'Instructions that run after all plugins are installed, as the container user.'
+      - fold:
+          title: 'Details: rules for each place'
+          parts:
+            - text: |-
+                #### `pre_user_setup`
+
+                - What you create under `/home/<user>` will belong to the user, and missing files of `/etc/skel` are added.
+                - The home cannot be a symlink.
+                - A home you create first keeps the mode you gave it. When `useradd` creates it, it has the image's default (750 on ubuntu:24.04).
+
+                #### `post_plugins`
+
+                - It runs after `install.<category>.sh` of every plugin. Plugin directories are at the end of the image's `PATH`, so if the image has a command of the same name, call the plugin's tool by its full path.
+                - What a root step creates in `~/.local`, or in a plugin's `[install].refresh_volumes`, will belong to the user ([How volumes are updated](architecture.html#how-volumes-are-updated)).
+      - fold:
+          title: 'Details: how long your changes last, and instructions you cannot use'
+          parts:
+            - text: |-
+                cocoon sets again what later steps rely on. `USER`, `SHELL` and `COCOON_*` variables you set apply only inside your snippet.
+
+                - After `pre_user_setup`: `USER root` and `SHELL ["/bin/sh", "-c"]`. To use another `SHELL` in `post_plugins` too, write it at the top there as well.
+                - After `post_plugins`: `SHELL ["/bin/sh", "-c"]` and the `COCOON_*` variables the entrypoint reads.
+
+                Do not write these two.
+
+                - `HOME` and `USERNAME` in `ENV` or `ARG`. They cannot be set back, so the next step stops the build and names where they changed. Write paths as `/home/${USERNAME}/...`.
+                - A new stage with `FROM`. In most cases `ARG USERNAME` is lost, and the build stops with the same message.
+  - heading: '`[services.<name>]`'
+    parts:
+      - text: 'Containers that run next to yours (sidecars), such as a database. `<name>` is their name on the shared Compose network.'
+      - code:
+          lang: toml
+          text: |-
+            [services.postgres]
+            image = "postgres:16-alpine"
+            env   = { POSTGRES_PASSWORD = "dev" }
+            ports = ["5432:5432"]
+
+            # Android emulator
+            [services.emulator]
+            image      = "redroid/redroid:13.0.0-latest"
+            privileged = true
+            devices    = ["/dev/binder:/dev/binder"]
+            ports      = ["5555:5555"]
+      - fields:
+          - name: image
+            type: string
+            required: true
+            text: 'The image to run.'
+          - name: ports
+            type: array
+            text: 'Ports to open on the host, written like [`[ports].forward`](#ports).'
+          - name: env
+            type: map
+            text: 'Environment variables to pass.'
+          - name: volumes
+            type: map
+            text: 'Directories to keep: a name, and an absolute path in the container (such as `/var/lib/postgresql/data`).'
+          - name: mounts
+            type: 'array of tables'
+            text: 'Mounts from the host, written like [`[[mounts]]`](#mounts).'
+          - name: command
+            type: 'string / []string'
+            text: 'The command to run instead of the image''s CMD.'
+          - name: 'depends_on'
+            type: '[]string'
+            text: 'Names of other sidecars to start first.'
+          - name: healthcheck
+            type: table
+            text: 'A check that it is running, written as in Compose.'
+          - name: restart
+            type: string
+            text: 'What to do when it stops: `no`, `always`, `on-failure` or `unless-stopped`.'
+          - name: privileged
+            type: bool
+            text: '`true` runs it with `privileged` of Compose.'
+          - name: devices
+            type: '[]string'
+            text: 'Host devices to pass, written like `devices` in [`[container]`](#container-required).'
+          - name: capabilities
+            type: table
+            text: 'Capabilities to add or drop, written like [`[container.capabilities]`](#containercapabilities).'
+          - name: 'security_opt'
+            type: table
+            text: 'Limits on what the sidecar may do, written like [`[container.security_opt]`](#containersecurity_opt).'
+      - fold:
+          title: 'Details: rules for names, paths and values'
+          parts:
+            - text: |-
+                - `<name>` matches `^[a-z][a-z0-9_-]*$` and cannot be the same as `[container].service_name`.
+                - `image` cannot be an empty string. A name in `env` matches `^[A-Za-z_][A-Za-z0-9_]*$`.
+                - `privileged` is for images that use host devices or kernel features, such as an Android emulator that needs `/dev/binder`.
+                - A name in `volumes` may contain `[A-Za-z0-9._-]` and cannot be `local`, which cocoon uses. The path follows the same rules as [`[volumes]`](#volumes) values, but may be outside the home.
+                - An array in `command` goes to Compose as a list. `[]` or `""` removes the image's CMD.
+                - `depends_on` cannot name the sidecar itself or the main container.
+                - `healthcheck` goes to Compose as it is. Values are strings, numbers, booleans, arrays and tables. TOML dates and times are rejected.
+                - `devices` is `HOST:CONTAINER[:rwm]`, both absolute paths.
+                - `drop` in `capabilities` may also list those you cannot drop in the main container, because a sidecar runs its own image.
+  - heading: '`[devcontainer.*]`'
+    parts:
+      - text: 'Values for `devcontainer.json`, such as VS Code extensions. A key that cocoon also writes takes your value.'
+      - code:
+          lang: toml
+          text: |-
+            [devcontainer.customizations.vscode]
+            extensions = [
+                "ms-azuretools.vscode-docker",
+                "eamodio.gitlens",
+            ]
+      - fields:
+          - name: '<key>'
+            type: any
+            text: 'The value for the key of the same name in `devcontainer.json`.'
+      - fold:
+          title: 'Details: keys that are not replaced, and working without `devcontainer.json`'
+          parts:
+            - text: |-
+                When cocoon writes the same key and both values are tables, they are merged key by key. `forwardPorts` is added to the ports cocoon writes (duplicates become one).
+
+                It cannot be combined with `devcontainer = false` in `[workspace]`: `cocoon gen` and `cocoon lock` stop. Remove this table or set `devcontainer = true`.
+  - heading: '`[code_workspace]`'
+    parts:
+      - text: 'Describes the `.code-workspace` file, which opens several folders together in VS Code. Only `cocoon gen workspace` writes it, not `cocoon gen`.'
+      - code:
+          lang: toml
+          text: |-
+            [code_workspace]
+            name = "my-stack"
+            folders = [
+                { path = "." },
+                { path = "~/.claude" },
+                { path = "../sibling-repo" },
+                { path = "~/.config/nvim", name = "Neovim" },
+            ]
+
+            [code_workspace.settings]
+            "editor.tabSize" = 2
+            "files.autoSave" = "afterDelay"
+
+            [code_workspace.extensions]
+            recommendations = ["golang.go"]
+      - fields:
+          - name: name
+            type: string
+            text: 'Name of the file, without the extension `.code-workspace`. Without it, the name of the project directory.'
+          - name: folders
+            type: array
+            text: 'Folders to open: `path` (required), and `name` to show in VS Code.'
+          - name: settings
+            type: table
+            text: 'Workspace settings. They go into `"settings"` of the file as they are.'
+          - name: extensions
+            type: table
+            text: 'In `recommendations`, the ids of extensions to recommend.'
+      - fold:
+          title: 'Details: where it is written, and keys you leave out'
+          parts:
+            - text: |-
+                - By default it goes in the project root, not in `.devcontainer/`. `cocoon gen workspace --output <dir>` changes that. The flags are under [`cocoon gen workspace`](commands.html#cocoon-gen-workspace).
+                - Without `name` in `folders`, the last part of the resolved path is used (for `.`, the name of the project directory).
+                - If `settings` or `recommendations` is empty, the file does not have that key. `recommendations` becomes `"extensions": { "recommendations": [...] }`.
+    sections:
+      - heading: 'Writing folder paths'
+        anchor: 'path-resolution'
+        parts:
+          - text: 'Write relative paths from the project root. `cocoon gen workspace` changes them to paths from the directory it writes the file in.'
+          - table:
+              columns:
+                - 'Path you write'
+                - 'Path in the file'
+              rows:
+                - - '`.`'
+                  - '`.`'
+                - - '`../sibling-repo`'
+                  - '`../sibling-repo`'
+                - - '`~/.claude`'
+                  - '`../.claude`'
+                - - '`~/.config/nvim`'
+                  - '`../.config/nvim`'
+                - - '`/etc/nginx`'
+                  - '`../../../etc/nginx`'
+          - fold:
+              title: 'Details: what the table assumes, `--output`, and `~`'
+              parts:
+                - text: |-
+                    - The table is for a project at `/home/u/proj` with `$HOME` at `/home/u`, written to the default place.
+                    - `--output` does not change what your paths mean. They are changed to paths from where the file is written, so VS Code opens the right folders.
+                    - Only `~` and `~/<rest>` of the current user work. `~user` (another user's home) is rejected.

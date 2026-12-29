@@ -1,8 +1,8 @@
-// Package aptcategories defines the curated package groups offered by
+// Package packagecategories defines the curated package groups offered by
 // `cocoon init`'s interactive bootstrap. Categories are presented as a
 // multi-select; selected categories are expanded into [apt] or [dnf] packages
 // in the generated cocoon.toml.
-package aptcategories
+package packagecategories
 
 import (
 	"strings"
@@ -10,8 +10,8 @@ import (
 	"github.com/sukekyo26/cocoon/internal/config"
 )
 
-// AptCategory bundles packages into one multi-select checkbox.
-type AptCategory struct {
+// Category bundles packages into one multi-select checkbox.
+type Category struct {
 	ID          string
 	Label       string
 	Description string
@@ -24,8 +24,8 @@ type AptCategory struct {
 	Default bool
 }
 
-// AptCategories is the curated list `cocoon init` shows; slice order = UI order.
-var AptCategories = []AptCategory{
+// All is the curated list `cocoon init` shows; slice order = UI order.
+var All = []Category{
 	{
 		ID:    "agent",
 		Label: "AI agent essentials",
@@ -34,8 +34,8 @@ var AptCategories = []AptCategory{
 		// plain system python3 (+pip/venv) stays on $PATH for one-liners —
 		// separate from the python image base and the uv plugin (no
 		// `uv run python` wrapping, no specific image required). ripgrep,
-		// fd-find, and tree also live in search / utilities; ExpandAptCategories
-		// dedupes, so selecting agent alongside them is idempotent.
+		// fd-find, and tree also live in search / utilities; Expand dedupes,
+		// so selecting agent alongside them is idempotent.
 		Description: "jq, yq, ripgrep, fd-find, tree, python3 (+pip/venv)",
 		Packages: []string{
 			"jq",
@@ -149,7 +149,7 @@ var AptCategories = []AptCategory{
 
 // PackagesOn returns the category's packages by the names image installs them
 // with, without those its repositories lack.
-func (c AptCategory) PackagesOn(image config.Image) []string {
+func (c Category) PackagesOn(image config.Image) []string {
 	if image.Family != config.FamilyDnf {
 		return c.Packages
 	}
@@ -163,27 +163,27 @@ func (c AptCategory) PackagesOn(image config.Image) []string {
 }
 
 // DescriptionOn returns what the multi-select shows beside the label on image.
-func (c AptCategory) DescriptionOn(image config.Image) string {
+func (c Category) DescriptionOn(image config.Image) string {
 	if image.Family != config.FamilyDnf {
 		return c.Description
 	}
 	return strings.Join(c.PackagesOn(image), ", ")
 }
 
-// AptCategoryByID returns nil when id is not in AptCategories.
-func AptCategoryByID(id string) *AptCategory {
-	for i := range AptCategories {
-		if AptCategories[i].ID == id {
-			return &AptCategories[i]
+// ByID returns nil when id is not in All.
+func ByID(id string) *Category {
+	for i := range All {
+		if All[i].ID == id {
+			return &All[i]
 		}
 	}
 	return nil
 }
 
-// DefaultAptCategoryIDs preserves catalog order.
-func DefaultAptCategoryIDs() []string {
+// DefaultIDs preserves catalog order.
+func DefaultIDs() []string {
 	var ids []string
-	for _, c := range AptCategories {
+	for _, c := range All {
 		if c.Default {
 			ids = append(ids, c.ID)
 		}
@@ -191,13 +191,13 @@ func DefaultAptCategoryIDs() []string {
 	return ids
 }
 
-// ExpandAptCategories returns the packages of the categories on image. It
-// dedupes packages and skips unknown IDs.
-func ExpandAptCategories(ids []string, image config.Image) []string {
+// Expand returns the packages of the categories on image. It dedupes packages
+// and skips unknown IDs.
+func Expand(ids []string, image config.Image) []string {
 	seen := make(map[string]struct{})
 	var pkgs []string
 	for _, id := range ids {
-		cat := AptCategoryByID(id)
+		cat := ByID(id)
 		if cat == nil {
 			continue
 		}

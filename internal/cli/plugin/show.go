@@ -86,5 +86,31 @@ func runShow(stdout, stderr io.Writer, id string) error {
 			log.Infof("  %s=%s", k, p.Install.Env[k])
 		}
 	}
+	printOptions(log, p)
 	return nil
+}
+
+// printOptions prints the settings [plugins.options] takes for p.
+func printOptions(log *logx.Logger, p *plugin.Plugin) {
+	// gen refuses [plugins.options] for a plugin that is not version_capable.
+	if !p.Version.VersionCapable || len(p.Install.ExtraVersions) == 0 {
+		return
+	}
+	log.Info(log.Bold("options:"))
+	for _, k := range slices.Sorted(maps.Keys(p.Install.ExtraVersions)) {
+		log.Infof("  %s=%s", k, optionDefault(p.Install.ExtraVersions[k]))
+	}
+}
+
+// optionDefault returns the default of spec, a list as the array the config
+// file takes. The manifest check keeps quotes and backslashes out of it.
+func optionDefault(spec plugin.ExtraVersionSpec) string {
+	if !spec.List {
+		return spec.Default
+	}
+	tokens := strings.Fields(spec.Default)
+	if len(tokens) == 0 {
+		return "[]"
+	}
+	return `["` + strings.Join(tokens, `", "`) + `"]`
 }

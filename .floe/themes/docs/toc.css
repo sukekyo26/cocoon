@@ -1,0 +1,5 @@
+:scope { font-size: 0.875rem; border: 0; padding-left: 0; scrollbar-color: var(--line) transparent; }
+:scope code { font-size: 0.8125rem; background: none; padding: 0; }
+:scope a { color: var(--muted); border: 0; padding-left: 0; margin-left: 0; }
+:scope a:hover { color: var(--fg); }
+:scope a[aria-current] { color: var(--accent); font-weight: 600; }

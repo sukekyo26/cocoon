@@ -1,27 +1,27 @@
-package aptcategories_test
+package packagecategories_test
 
 import (
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/sukekyo26/cocoon/internal/aptcategories"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 )
 
-// e2eAptCategoriesPath is the shared data file docker-roundtrip.sh reads to
+// e2ePackageCategoriesPath is the shared data file docker-roundtrip.sh reads to
 // build its --package-categories set. Relative to this package dir (the go test
 // cwd) the repo root is two levels up.
-const e2eAptCategoriesPath = "../../e2e/package-categories.txt"
+const e2ePackageCategoriesPath = "../../e2e/package-categories.txt"
 
-// readE2EAptCategories parses the shared file the same way
+// readE2EPackageCategories parses the shared file the same way
 // docker-roundtrip.sh does: one category id per line, skipping blanks and
 // #-comments, trimming surrounding space — keep them in lockstep so a stray
 // space can't pass this guard yet expand differently at runtime.
-func readE2EAptCategories(t *testing.T) []string {
+func readE2EPackageCategories(t *testing.T) []string {
 	t.Helper()
-	data, err := os.ReadFile(e2eAptCategoriesPath)
+	data, err := os.ReadFile(e2ePackageCategoriesPath)
 	if err != nil {
-		t.Fatalf("read %s: %v", e2eAptCategoriesPath, err)
+		t.Fatalf("read %s: %v", e2ePackageCategoriesPath, err)
 	}
 	var ids []string
 	for _, line := range strings.Split(string(data), "\n") {
@@ -34,15 +34,15 @@ func readE2EAptCategories(t *testing.T) []string {
 	return ids
 }
 
-// TestE2EAptCategoriesCoversAll guards that e2e/package-categories.txt lists every
-// category in AptCategories — so the round-trip build actually `apt-get
-// install`s every catalog package — and lists nothing stale, since a
+// TestE2EPackageCategoriesCoversAll guards that e2e/package-categories.txt
+// lists every category — so the round-trip build actually installs every
+// catalog package, with apt-get or dnf — and lists nothing stale, since a
 // renamed/removed category would otherwise fail the build with an
 // unknown-category usage error.
-func TestE2EAptCategoriesCoversAll(t *testing.T) {
+func TestE2EPackageCategoriesCoversAll(t *testing.T) {
 	t.Parallel()
 
-	fileIDs := readE2EAptCategories(t)
+	fileIDs := readE2EPackageCategories(t)
 	if len(fileIDs) == 0 {
 		t.Fatal("e2e/package-categories.txt parsed empty — path or format drift")
 	}
@@ -56,7 +56,7 @@ func TestE2EAptCategoriesCoversAll(t *testing.T) {
 	}
 
 	// Every category must be exercised by the e2e build.
-	for _, c := range aptcategories.AptCategories {
+	for _, c := range packagecategories.All {
 		if !inFile[c.ID] {
 			t.Errorf("category %q missing from e2e/package-categories.txt — add it so the round-trip installs its packages", c.ID)
 		}
@@ -64,7 +64,7 @@ func TestE2EAptCategoriesCoversAll(t *testing.T) {
 
 	// No stale entries: every file id must be a real category.
 	for _, id := range fileIDs {
-		if aptcategories.AptCategoryByID(id) == nil {
+		if packagecategories.ByID(id) == nil {
 			t.Errorf("e2e/package-categories.txt id %q is not a known package category", id)
 		}
 	}

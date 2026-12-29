@@ -1,4 +1,9 @@
-# cocoon
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cocoon-dark.svg">
+    <img alt="cocoon" src="docs/assets/cocoon-light.svg" width="480">
+  </picture>
+</h1>
 
 [![Go CI](https://github.com/sukekyo26/cocoon/actions/workflows/go-ci.yml/badge.svg)](https://github.com/sukekyo26/cocoon/actions/workflows/go-ci.yml)
 [![E2E](https://github.com/sukekyo26/cocoon/actions/workflows/e2e.yml/badge.svg)](https://github.com/sukekyo26/cocoon/actions/workflows/e2e.yml)
@@ -6,147 +11,63 @@
 
 [日本語版 README](docs/README.ja.md)
 
+**Creates a Docker development environment from one config file.**
+
+You write neither `Dockerfile` nor `docker-compose.yml`. Write what you need in `cocoon.toml` and run `cocoon gen`, and you get everything in `.devcontainer/`. To change something later, edit `cocoon.toml`, then generate and build again.
+
 > [!WARNING]
-> **Project status: Alpha (v0.x).** cocoon is under active development. By using it, please understand and accept that the CLI flags, the config file schema, and plugin contracts may change before 1.0, and that breaking changes can land in any release. Read the **BREAKING** lines in the [CHANGELOG](CHANGELOG.md) before upgrading.
+> **Project status: alpha (v0.x).** Commands, the config file and the plugin format can change in any release. Read the [CHANGELOG](CHANGELOG.md) before you upgrade.
 
 ## Why cocoon?
 
-**A tool for people who don't want to write `Dockerfile` or `docker-compose.yml` themselves.**
+Besides sparing you the Docker files, cocoon keeps your logins and settings and updates your tools when you rebuild the container. Plugins install the tools: `cocoon plugin list` shows the built-in ones.
 
-Standing up a Docker-based dev environment by hand means writing all of this for every project:
-
-- `Dockerfile` (60–120 lines) — base image, OS packages, user creation, per-CLI install steps
-- `docker-compose.yml` (30–80 lines) — service / mounts / volumes / env / ports
-- `devcontainer.json` (20–40 lines) — VS Code Dev Containers wiring
-
-cocoon turns that into:
-
-```bash
-cocoon init   # answer "Which base image? Which shell? Which CLIs?"
-cocoon gen    # .devcontainer/ is regenerated from scratch
-./.devcontainer/manage.sh up
-```
-
-A ~30-line `cocoon.toml` is the source of truth. `cocoon gen` regenerates the whole `.devcontainer/` from it deterministically. To change anything, edit `cocoon.toml` and re-run `cocoon gen` — never hand-edit `.devcontainer/`. The generated artifacts are host-independent, so you can either keep `cocoon.toml` as the only checked-in file and regenerate per host, or commit `.devcontainer/` once and have every teammate build it as-is, or [share one image built in CI](docs/configuration.md#sharing-one-image-in-a-team).
-
-## What you get
-
-`cocoon gen` writes the following under `.devcontainer/`:
-
-| File | Role |
+| Trouble when you rebuild a container | What cocoon does |
 |---|---|
-| `Dockerfile` | Multi-stage build that runs the install script of every enabled plugin |
-| `plugins/` | Install scripts of the enabled plugins, which the Dockerfile mounts |
-| `docker-compose.yml` | Service + named volumes + ports + optional sidecars |
-| `docker-compose.build.yml` | How to build the image, only when the team [shares one](docs/configuration.md#sharing-one-image-in-a-team) |
-| `devcontainer.json` | VS Code Reopen-in-Container support (skippable) |
-| `docker-entrypoint.sh` | Remaps the container user to the host UID/GID, then restores image-baked binaries, on each start |
-| `manage.sh` | Project-scoped Docker start / build / clean helper (run on the host) |
-| `.env` | `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME`, `USERNAME` — host-independent, safe to commit |
+| Logins and settings are lost | Enable a plugin, and the directories it wants to keep become named volumes, such as `~/.claude` for `claude-code` |
+| Old tools left in a volume hide the new ones in the image | At startup, it updates `~/.local`, and the directories that plugins specify, from the new image. Files you added stay |
+| File owners differ from the host, so you cannot write | At startup, it gives the container user the UID and GID of the project's owner |
 
-The same artifacts power both `docker compose up` from the CLI and VS Code's "Reopen in Container".
-
-> **Note**: VS Code's "Reopen in Container" takes `COMPOSE_PROJECT_NAME` from VS Code's own environment, then from a `.env` at the project root, before `.devcontainer/.env`, so either can start the container as another project. If your shell exports `COMPOSE_PROJECT_NAME` (VS Code may have taken it from there) or the root `.env` sets it, unset it or remove it, quit every VS Code window, and start VS Code again. `manage.sh` is not affected.
-
-### Starting, cleaning up and rebuilding
-
-Docker accumulates unused images, volumes, and build cache that eat disk. `.devcontainer/manage.sh` starts, builds, cleans up or rebuilds **only this project's** resources — scoping is automatic because the script drives `docker compose` against the generated compose file with the project name from `.devcontainer/.env`, even when the shell exports another `COMPOSE_PROJECT_NAME`.
-
-```bash
-./.devcontainer/manage.sh up                # start the container (always detached), building the image if it is missing (with shared_image, pulling it first)
-./.devcontainer/manage.sh prepare           # get ready what the container needs from this host: password sudo, shared image (up and VS Code run it too)
-./.devcontainer/manage.sh build             # build the image, reusing the build cache
-./.devcontainer/manage.sh clean             # containers + networks + volumes + image
-./.devcontainer/manage.sh clean containers  # containers only (networks, volumes, image kept)
-./.devcontainer/manage.sh clean image       # containers + networks + image (volume data kept)
-./.devcontainer/manage.sh clean volumes     # containers + networks + volumes (image kept — fast rebuild)
-./.devcontainer/manage.sh rebuild           # rebuild the image with --no-cache and recreate the container
-./.devcontainer/manage.sh prune-cache       # prune the GLOBAL Docker build cache (affects every project)
-```
-
-Destructive commands ask for confirmation first; pass `-y` to skip it. Build cache cannot be scoped to one project, so `prune-cache` is global by nature — it is deliberately separate from `clean`. Run `./.devcontainer/manage.sh -h` for the full command list.
-
-## Requirements
-
-- Linux, macOS 13 Ventura+, or WSL2
-- Docker 23+ with BuildKit, and `docker compose` v2.18+
-- Go 1.27+ (only when building from source)
-
-## Install
-
-```bash
-# Default: prebuilt binary with SHA256 verification.
-curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh
-
-# A specific version.
-curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.21.0 sh
-
-# From source (Go 1.27+)
-go install github.com/sukekyo26/cocoon/cmd/cocoon@latest
-```
+When the container is recreated, files are lost unless they are in a volume or in a place shared from the host, such as your project. `manage.sh clean`, `manage.sh clean volumes` and `docker compose down -v` delete the volumes too. How it works is in [Architecture](https://sukekyo26.github.io/cocoon/en/architecture.html).
 
 ## Quick start
 
+You need Linux, macOS 13 or later, or WSL2, with Docker 23 or later (BuildKit enabled) and `docker compose` v2.18 or later.
+
+Install cocoon in `~/.local/bin`. If that is not in your `PATH`, add it.
+
 ```bash
-cd ~/projects/my-api
-cocoon init                                              # answer the prompts
-cocoon gen                                               # generate .devcontainer/
-./.devcontainer/manage.sh up                             # or VS Code → "Reopen in Container"
+curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh
 ```
 
-## What `cocoon init` asks you
+Create the environment in your project's directory, and start it.
 
-1. **Service name** and **username** for the container
-2. **Base image** — `debian` / `ubuntu` / `amazonlinux` / `node` / `python` / `golang` / `rust` (DockerHub canonical names)
-3. **Image version** — pick a curated suggestion or type any Docker tag directly (for `amazonlinux`, a 2023 one)
-4. **User-local install prefix / PATH** (language images only) — auto-injects `[container.shell.env]` and `[container.env]` so `npm install -g` / `pip` / `go install` / `cargo install` work without `sudo`; defaults to yes for `node` / `python` / `golang` / `rust`. See [`docs/configuration.md#language-image-path-auto-injection`](docs/configuration.md#language-image-path-auto-injection).
-5. **Login shell** — `bash` or `zsh`
-6. **Alias bundles** — `git`, `ls`, `docker` shortcut sets (multi-select)
-7. **Mount range** — cwd only, or its parent (for fat workspaces where sibling repos must be visible)
-8. **Container workdir name** — the parent directory under `/home/<user>/` (defaults to `workspace`; slashes allowed for nested paths like `work/myproject`, useful when a tool such as AWS SAM expects the in-container path to mirror a specific host layout)
-9. **VS Code Dev Containers** support — emit `devcontainer.json` or skip
-10. **Corporate CA auto-bake** — opt in to picking up `.crt` / `.cer` files from `~/.cocoon/certs/` at build time (off by default; see below)
-11. **Port forwards** — comma-separated docker-compose short forms (e.g. `3000:3000,5432:5432`); blank to skip and the `[ports]` template stays as a commented-out hint
-12. **package categories** — agent, text-editors, vcs, utilities, build, network, … (multi-select)
-13. **Plugins** to enable from the embedded catalog (multi-select)
+```bash
+cd ~/projects/myapp
+cocoon init                           # create cocoon.toml (only the first time)
+cocoon gen                            # generate .devcontainer/
+./.devcontainer/manage.sh up          # or "Reopen in Container" in VS Code
+./.devcontainer/manage.sh exec bash   # open a shell in the container
+```
 
-Each answer becomes a self-documenting line in the config file. Pass `--yes` together with the value flags (`--service-name`, `--username`, `--image`, `--dir`, `--plugins`, `--certificates`, `--ports`, …) to drive it from CI without a TTY.
+After you change `cocoon.toml`, generate with `cocoon gen` and recreate the container.
 
-## Plugins
+- **With VS Code**: Run "Rebuild Container" after `cocoon gen`. VS Code builds and starts the container.
+- **Without VS Code**: Build with `manage.sh`, and start again.
 
-cocoon ships a catalog of plugins embedded in the binary via `go:embed`. Run `cocoon plugin list` for the full catalog and `cocoon plugin show <id>` for a single plugin's details — the command is the authoritative source, so this README does not duplicate (and drift from) the list.
-
-Override or add your own under `~/.cocoon/plugins/<id>/` (user scope) or `<project>/.cocoon/plugins/<id>/` (project scope, checked into the repo) — both layers win over the embedded catalog. See [`docs/plugins.md`](docs/plugins.md) for the authoring guide.
-
-## Corporate CA support
-
-Need to trust a private CA inside the container (a TLS-intercepting proxy, a dev self-signed cert, etc.)? Run `cocoon init --certificates` (or set `[certificates] enable = true` in the config file), then drop the `.crt` / `.cer` files into `~/.cocoon/certs/` on the host. They are picked up automatically at container build time. Cert-free workspaces stay cert-free — no wiring lands in the generated artifacts unless you opt in. See [`[certificates]`](docs/configuration.md#certificates) for the team workflow.
-
-## Persistent personal shellrc
-
-cocoon mounts a named Docker volume at `~/.cocoon/` inside the container so per-user shell tweaks survive container rebuilds. The container's rc file (bash / zsh) automatically sources `~/.cocoon/.shellrc`, so editing that file from inside the container persists across `docker compose down && up --build` (only `docker compose down -v` resets it).
-
-## i18n
-
-Every prompt, error message, and inline config-file comment renders in English or Japanese. The locale is detected from `COCOON_LANG`, then `LC_ALL` / `LC_MESSAGES` / `LANG` — any value starting with `ja` selects Japanese.
+  ```bash
+  cocoon gen
+  ./.devcontainer/manage.sh build
+  ./.devcontainer/manage.sh up
+  ```
 
 ## Documentation
 
-| Topic | English | 日本語 |
-|---|---|---|
-| Architecture | [architecture.md](docs/architecture.md) | [architecture.ja.md](docs/architecture.ja.md) |
-| Configuration (`cocoon.toml`) | [configuration.md](docs/configuration.md) | [configuration.ja.md](docs/configuration.ja.md) |
-| Commands | [commands.md](docs/commands.md) | [commands.ja.md](docs/commands.ja.md) |
-| Plugin authoring (`plugin.toml`, `install.<category>.sh`, `install_user.sh`) | [plugins.md](docs/plugins.md) | [plugins.ja.md](docs/plugins.ja.md) |
-| Changelog | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.ja.md](docs/CHANGELOG.ja.md) |
-
-## Developing
-
-`just ci` is the single pre-push gate (Go fmt/vet/lint/test/vuln/mod-verify/mod-tidy-check + `shellcheck` + `shfmt-check`). Optional pre-commit integration runs the fast subset on each `git commit` — `shellcheck`, `shfmt`, `golangci-lint fmt --diff`, `go vet`, `golangci-lint run`, `go mod verify`, and a `go mod tidy` drift check. Slow gates (test / coverage / govulncheck / cross-compile) stay in `just ci`.
-
-```bash
-pip install pre-commit  # or `brew install pre-commit`
-pre-commit install      # hooks fire on each `git commit`
-```
-
-Required on `$PATH`: `just`, `shellcheck`, `go`, `golangci-lint` (`just setup` installs the pinned version). For `shellcheck`, see [how to install it](https://github.com/koalaman/shellcheck#installing). `shfmt` and `govulncheck` are pinned as tools in `go.mod` and run via `go tool`.
+| Page | When you want to |
+|---|---|
+| [Home](https://sukekyo26.github.io/cocoon/en/index.html) | Go through the first steps with pictures |
+| [Architecture](https://sukekyo26.github.io/cocoon/en/architecture.html) | Know what is generated, and what happens inside the container |
+| [cocoon.toml](https://sukekyo26.github.io/cocoon/en/configuration.html) | Look up what you can write in `cocoon.toml` |
+| [Commands](https://sukekyo26.github.io/cocoon/en/commands.html) | Enter, rebuild or delete the container, look up flags, or use cocoon in CI |
+| [Plugins](https://sukekyo26.github.io/cocoon/en/plugins.html) | Add a tool that is not built in |
+| [CHANGELOG](CHANGELOG.md) | See what changed in each release |

@@ -1,0 +1,988 @@
+template: docs
+theme: docs
+lang: ja
+title: 'コマンドリファレンス'
+page: 'commands'
+'lead': '全部のコマンドとフラグの説明です。'
+sections:
+  - group: 'コマンドの一覧'
+    heading: 'することから選ぶ'
+    parts:
+      - table:
+          columns:
+            - 'コマンド'
+            - 'すること'
+          rows:
+            - - '[`cocoon init`](#cocoon-init)'
+              - '設定ファイルを作る'
+            - - '[`cocoon gen`](#cocoon-gen)'
+              - '`.devcontainer/` を書き出す'
+            - - '[`cocoon gen workspace`](#cocoon-gen-workspace)'
+              - '`.code-workspace` を書き出す'
+            - - '[`cocoon lock`](#cocoon-lock)'
+              - 'プラグインの版を記録する'
+            - - '[`manage.sh`](#managesh)'
+              - 'コンテナを起動・ビルド・掃除する'
+            - - '[`cocoon plugin list`](#cocoon-plugin-list)'
+              - '使えるプラグインを並べる'
+            - - '[`cocoon plugin show <id>`](#cocoon-plugin-show-id)'
+              - 'プラグインの中身を見る'
+            - - '[`cocoon plugin pin <id> <ref>`](#cocoon-plugin-pin-id-ref)'
+              - 'プラグインの版を固定する'
+            - - '[`cocoon plugin scaffold <id>`](#cocoon-plugin-scaffold-id)'
+              - 'プラグインの雛形を作る'
+            - - '[`cocoon self-update`](#cocoon-self-update)'
+              - 'cocoon を最新にする'
+            - - '[`cocoon version`](#cocoon-version)'
+              - 'cocoon の版を見る'
+            - - '[`cocoon help [command]`](#cocoon-help-command)'
+              - '使い方を見る'
+            - - '[`cocoon completion {bash,zsh,fish,powershell}`](#cocoon-completion-bashzshfishpowershell)'
+              - 'シェルの補完を入れる'
+      - fold:
+          title: '詳しく：真偽のフラグの書き方'
+          parts:
+            - text: '型が `bool` のフラグは、名前だけ書くと「する」です。「しない」は `=false` を付けます（`--devcontainer=false`）。空白で区切ると、`false` はフラグの値にならず、ただの引数になります。コマンドが止まるか、`false` を版や id として使います。たとえば `cocoon plugin pin go --write false` は、`"go=false"` を書き込みます。'
+  - group: '設定を作る・書き出す'
+    heading: '`cocoon init`'
+    parts:
+      - text: '質問に答えて、今のディレクトリに `cocoon.toml` を作ります。フラグで答えた質問は出ません。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon init'
+            - 'run': |-
+                cocoon init --yes \
+                    --service-name myapp --username dev \
+                    --image debian --image-version 12 \
+                    --plugins go,uv,github-cli \
+                    --ports 3000:3000
+              'out': |-
+                /home/alice/proj/cocoon.toml を書き出しました
+
+                次のステップ:
+                  1. cocoon gen
+                  2. ./.devcontainer/manage.sh up
+                     (または VS Code で「Reopen in Container」を実行)
+      - fields:
+          - name: '--service-name'
+            type: 'string'
+            text: 'Compose のサービスの名前。`--yes` では必須。'
+          - name: '--username'
+            type: 'string'
+            text: 'コンテナの中のユーザーの名前。`--yes` では必須。'
+          - name: '--image'
+            type: 'string'
+            default: 'debian'
+            text: '元にするイメージ。[書ける名前](configuration.html#image-と-version-の組合せ)'
+          - name: '--image-version'
+            type: 'string'
+            text: 'イメージのタグ。`--image` と一緒に使う。書かなければ、候補の最初のタグ（debian は 12）。'
+          - name: '--image-path-fix'
+            type: 'bool'
+            text: '言語のイメージで、[ツールの入れ先と `PATH`](configuration.html#言語イメージ向け-path-自動設定) を設定する。書かなければ、言語のイメージでは設定する。'
+          - name: '--shell'
+            type: 'string'
+            default: bash
+            text: 'ログインシェル。`bash` か `zsh`。'
+          - name: '--mount-root'
+            type: 'string'
+            default: '.'
+            text: 'コンテナに見せる範囲。[選び方](configuration.html#mount_root-の選び方)'
+          - name: '--dir'
+            type: 'string'
+            default: 'workspace'
+            text: 'コンテナの中の置き場所。[`[workspace]`](configuration.html#workspace) の `dir` と同じ。'
+          - name: '--devcontainer'
+            type: 'bool'
+            default: 'true'
+            text: '`devcontainer.json` を作る。'
+          - name: '--certificates'
+            type: 'bool'
+            default: 'false'
+            text: '[CA 証明書](configuration.html#certificates)を取り込む。'
+          - name: '--sudo'
+            type: 'string'
+            default: 'nopasswd'
+            text: '`nopasswd`・`password`・`none` のどれか。[違い](#sudo-の選び方)'
+          - name: '--package-categories'
+            type: 'string'
+            text: '入れるパッケージのカテゴリ。カンマで区切る。書かなければ、エディタ・git などのよく使うカテゴリ。'
+          - name: '--plugins'
+            type: 'string'
+            text: '入れるプラグインの id。カンマで区切る。'
+          - name: '--plugin-versions'
+            type: 'string'
+            text: 'プラグインの版。`go=1.23.4` の形で、カンマで区切る。'
+          - name: '--plugin-methods'
+            type: 'string'
+            text: 'プラグインの入れ方。`rtk=binary` の形で、カンマで区切る。'
+          - name: '--alias-bundles'
+            type: 'string'
+            text: 'エイリアスの組。`git,ls` のようにカンマで区切る。'
+          - name: '--ports'
+            type: 'string'
+            text: '開くポート。`3000:3000,5432:5432` のようにカンマで区切る。'
+          - name: '--yes'
+            type: 'bool'
+            default: 'false'
+            text: '質問をせずに作る。'
+          - name: '--force'
+            type: 'bool'
+            default: 'false'
+            text: '今ある設定ファイルを上書きする。'
+      - note:
+          tone: warn
+          text: '`--force` は、設定ファイルを最初から書き直します。自分で書き足した所は残りません。'
+      - fold:
+          title: '詳しく：作る場所、もう設定ファイルがあるとき'
+          parts:
+            - text: |-
+                - `cocoon.toml` か `.cocoon/cocoon.toml` がもうあると止まります。`--force` を付けると、その場所のファイルを書き直します。両方にあるときは、`--force` でも止まります。
+                - `--force` は、`node` のイメージのために書く `.cocoon/skel/npmrc` も上書きします。
+                - `.cocoon` という名前のディレクトリの中で実行すると、プロジェクトルートはその親です。設定のほかに書くファイル（`.cocoon/skel/npmrc`、`.devcontainer/.env.local`）も、プロジェクトルートの下に置きます。
+      - fold:
+          title: '詳しく：質問の順番'
+          parts:
+            - text: |-
+                1 画面に 1 つずつ、次の順に聞きます。
+
+                1. サービスの名前
+                2. ユーザーの名前
+                3. イメージ
+                4. イメージのタグ
+                5. ツールの入れ先と `PATH` を設定するか（`node`・`python`・`golang`・`rust` のときだけ）
+                6. ログインシェル
+                7. エイリアスの組
+                8. マウントする範囲
+                9. コンテナの中の置き場所
+                10. `devcontainer.json` を作るか
+                11. `~/.cocoon/certs/` の証明書を取り込むか
+                12. sudo の方針（`password` なら、パスワードも）
+                13. 開くポート（空のまま Enter を押すと、コメントの雛形だけを書く）
+                14. パッケージのカテゴリ
+                15. プラグイン
+                16. 選んだプラグインの入れ方（そのイメージで使える入れ方が 2 つ以上あるとき）
+                17. 選んだプラグインの版（版を選べるとき）
+      - fold:
+          title: '詳しく：選べるエイリアスの組と、パッケージのカテゴリ'
+          parts:
+            - text: '`--alias-bundles` には、次の名前を書けます。選んだ組は [`[container.shell]`](configuration.html#containershell) に書くので、後で直せます。'
+            - table:
+                columns:
+                  - '名前'
+                  - 'エイリアス'
+                rows:
+                  - - '`git`'
+                    - 'gs, ga, gc, gp, gco, gd, gl'
+                  - - '`ls`'
+                    - 'll, la, lt'
+                  - - '`docker`'
+                    - 'd, dc, dcup, dcdown'
+            - text: '`--package-categories` には、次の名前を書けます。パッケージの名前は `apt` の物です。`amazonlinux` では、`dnf` で同じ役目の物を入れ、リポジトリに無い物は入れません。'
+            - table:
+                columns:
+                  - '名前'
+                  - '入るパッケージ'
+                  - '書かないとき'
+                rows:
+                  - - '`agent`'
+                    - 'jq, yq, ripgrep, fd-find, tree, python3 (+pip/venv)'
+                    - '入らない'
+                  - - '`text-editors`'
+                    - 'vim, nano'
+                    - '入る'
+                  - - '`vcs`'
+                    - 'git, openssh-client, gnupg'
+                    - '入る'
+                  - - '`utilities`'
+                    - 'tree, less, rsync, file, bc, wget, gettext-base, uuid-runtime'
+                    - '入る'
+                  - - '`compression`'
+                    - 'zip, unzip, xz-utils, tar, gzip, bzip2'
+                    - '入る'
+                  - - '`build`'
+                    - 'build-essential, pkg-config, make, patch'
+                    - '入る'
+                  - - '`search`'
+                    - 'fzf, ripgrep, bat, fd-find'
+                    - '入らない'
+                  - - '`network`'
+                    - 'netcat-openbsd, dnsutils, traceroute, iproute2, iputils-ping, net-tools'
+                    - '入らない'
+                  - - '`monitoring`'
+                    - 'htop, iotop, ncdu, procps'
+                    - '入らない'
+                  - - '`dev-tools`'
+                    - 'git-lfs, strace, tmux'
+                    - '入らない'
+      - fold:
+          title: '詳しく：フラグの決まり'
+          parts:
+            - text: |-
+                - `--image-version`：先頭は英数字か `_`、2 文字目からは `.` と `-` も使えます。`/` と `:` は書けません。`amazonlinux` は、`2023` か、`2023.` の後が数字と点だけのタグに限ります。タグが実在するかは、ビルドのときに分かります。
+                - `--image-path-fix`：`--image` が `node`・`python`・`golang`・`rust` のどれかでないと止まります。
+                - `--mount-root`：`.`、`..`、`../..` のように `..` をつないだ物を書けます。
+                - `--certificates`：`[certificates] enable = true` を書きます。`false` なら、この節を書きません。
+                - `--package-categories`：パッケージは `[apt]` に書きます。`amazonlinux` では [`[dnf]`](configuration.html#dnf) です。
+                - `--plugin-versions`：id は `--plugins` にもあり、版を選べる（`version_capable = true`）プラグインに限ります。同じ id は 2 回書けません。`[plugins].enable` に `"go=1.23.4"` のように書きます。`go=latest` は版を固定せず、`"go"` と書きます。checksum は書きません。
+                - `--plugin-methods`：id は `--plugins` にもあり、入れ方は、そのプラグインの `[install.methods]` にあってそのイメージで使える物に限ります。`amazonlinux` では `apt` を、ほかでは `dnf` を使えません。`[plugins.methods]` に書きます。
+                - `--ports`：[`[ports].forward`](configuration.html#ports) の文字列と同じ書き方です。書かなければ、コメントの雛形だけを書きます。
+    sections:
+      - heading: 'CI など、質問に答えられない所で使いたいとき'
+        anchor: '質問なしで使う'
+        parts:
+          - text: '`--yes` に、`--service-name` と `--username` を付けます。ほかは、付けなければ既定で決まります。'
+          - fold:
+              title: '詳しく：`--yes` を付けないとき'
+              parts:
+                - text: '聞くことが残っていて、答えを読むターミナルが無いと（CI や、`TERM=dumb` で入力がターミナルでないとき）、何も聞かずに終了コード 2 で止まります。'
+      - heading: '`--sudo` の選び方'
+        anchor: 'sudo-の選び方'
+        parts:
+          - text: 'コンテナの中の `sudo` をどう使わせるかで選びます。'
+          - table:
+              columns:
+                - '値'
+                - '`sudo`'
+                - '書く設定'
+              rows:
+                - - '`nopasswd`（既定）'
+                  - 'パスワード無しで使える'
+                  - '無し'
+                - - '`password`'
+                  - 'パスワードを求める'
+                  - '[`[container.sudo]`](configuration.html#containersudo)'
+                - - '`none`'
+                  - '使えない'
+                  - '[`no_new_privileges = true`](configuration.html#containersecurity_opt)'
+      - heading: '小さなターミナルで、質問が画面に収まらないとき'
+        anchor: '小さなターミナル'
+        parts:
+          - text: 'ターミナルを広げるか、その質問のフラグ（`--sudo`・`--alias-bundles`・`--package-categories`・`--plugins`）を付けて飛ばします。'
+          - fold:
+              title: '詳しく：どう収まらないか'
+              parts:
+                - text: '低いターミナルでは答えの候補が出ません。狭いターミナルでは、プラグインのような長い一覧で、カーソルが画面の外に出ます。ごく小さなターミナルでは、題の行が隠れます。'
+  - heading: '`cocoon gen`'
+    parts:
+      - text: '設定ファイルを読み、`.devcontainer/` を書き出します。設定を変えたら、もう一度実行し、コンテナを作り直します（[設定を変えたとき](index.html#設定を変えたとき)）。生成にはネットワークを使いません。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon gen'
+            - 'run': |-
+                cocoon gen --config ./infra/cocoon.toml \
+                    --output ./infra
+      - fields:
+          - name: '--config'
+            type: 'string'
+            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。書かなければ、今のディレクトリから上へ探す。'
+          - name: '--output'
+            type: 'string'
+            text: '書き出す先のプロジェクトルート。書かなければ、設定ファイルのあるディレクトリ（それが `.cocoon` なら 1 つ上）。'
+          - name: '--check'
+            type: 'bool'
+            default: 'false'
+            text: '何も書かず、`.devcontainer/` が最新かを確かめる。違えば終了コード 3。[使い方](#ci-で-devcontainer-を確かめる)'
+          - name: '--locked'
+            type: 'bool'
+            default: 'false'
+            text: '`cocoon.lock` が無いときと、版を選べるプラグインに、固定も記録もしていない物があるときに止まる。'
+      - note:
+          tone: warn
+          text: '`.devcontainer/` をコミットするなら、`.devcontainer/plugins/` もコミットしてください。無いと Dockerfile をビルドできません。'
+      - fold:
+          title: '詳しく：`cocoon.lock` があるとき、無いとき'
+          parts:
+            - text: |-
+                - あると、記録した版と、アーキテクチャごとの checksum を Dockerfile に書き込みます（`PIN`・`CHECKSUM_*`）。記録したプラグインは、いつビルドしても同じ版になります。
+                - 設定ファイルと合っていなければ、何も書かずに終了コード 3 で止まります（[`cocoon lock --check`](#cocoon-lock) と同じ検査）。版・有効なプラグイン・`[plugins.options]`・checksum の取り先を変えたときです。`cocoon lock` を実行してから、もう一度 `cocoon gen` します。
+                - 壊れていれば、終了コード 1 で止まります。`cocoon lock` で書き直せます。
+                - 無ければ、そのまま動きます。版を固定していないプラグインは警告が出て、ビルドのときの最新が入ります。
+                - `--locked` は、`cocoon.lock` が無ければ終了コード 3 で止まります（lock できるプラグインが 1 つも無ければ止まりません）。[最新の版を決められないプラグイン](#source-なしプラグイン)に版を書いていなければ、終了コード 1 で止まります。版を選べないプラグイン（`claude-code` など）は、記録が無くても通ります。`--locked` が通っても、全部の版が固定されているとは限りません。
+      - fold:
+          title: '詳しく：`plugins/` のファイル、`--output`'
+          parts:
+            - text: |-
+                - プラグインは、プロジェクト、ユーザー、組み込みの順に探します（[置き場所](plugins.html#プラグインの置き場所)）。install スクリプトを `.devcontainer/plugins/<id>/` に書き、Dockerfile がビルドのときにマウントします。ビルドに、プロジェクトの外のプラグインのファイルは要りません。
+                - もう使わないスクリプトは消します。消すのは、1 行目か 2 行目が `# Auto-generated by cocoon — do not edit directly.` の、自分が書いたファイルだけです。
+                - `plugins/` か、有効なプラグインの `<id>/` が、シンボリックリンクかファイルだと、何も書かずに止まります。
+                - [`plugin_scripts = "inline"`](configuration.html#workspace) と書くと、スクリプトは Dockerfile の中に入り、`plugins/` はできません。前に書いたスクリプトは消します。スクリプトに `COCOON_PLUGIN_EOF` だけの行があると止まります。
+                - `--output` の場所は build context でもあります。[`[[container.skel]]`](configuration.html#containerskel) の `source` はそこから読むので、ファイルもそこに置きます。
+    sections:
+      - heading: 'CI で確かめたいとき'
+        anchor: 'ci-で-devcontainer-を確かめる'
+        parts:
+          - text: 'コミットした `.devcontainer/` が、設定ファイルと合っているかを確かめます。違うと、ファイルを並べて終了コード 3 で終わります。'
+          - 'terminal':
+              'steps':
+                - 'run': 'cocoon gen --check --locked'
+                  'out': |-
+                    cocoon: .devcontainer が `cocoon gen` の書く内容と違います。`cocoon gen` を実行し、結果をコミットしてください:
+                      .devcontainer/Dockerfile（中身が違う）
+                      .devcontainer/manage.sh（無い）
+          - note:
+              tone: warn
+              text: 'CI の cocoon は、生成したときと同じ版にしてください。版が違うと、書く内容も違うことがあります。'
+          - fold:
+              title: '詳しく：並ぶファイル、比べないファイル'
+              parts:
+                - text: |-
+                    並ぶのは、`cocoon gen` を実行すれば変わるファイルです。
+
+                    - 中身が違う、または無い。
+                    - `cocoon gen` がファイルを書く所に、シンボリックリンクなど、通常のファイルでない物がある。
+                    - 所有者の実行の権限が違う。ほかの権限は比べません。git が記録するのは、実行できるかどうかだけだからです。
+                    - `cocoon gen` が消すファイル。`.devcontainer/plugins/` のもう使わないスクリプトと、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) をやめた後の `docker-compose.build.yml` です。
+                    - `[container.sudo]` が `mode = "password"` のときの、`.devcontainer/.gitignore`。ファイルか、`.env.local` の行が無いときに並びます。
+
+                    `.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べません。
+          - fold:
+              title: '詳しく：止まるとき、`cocoon gen` との違い'
+              parts:
+                - text: |-
+                    - `cocoon.lock` が設定ファイルと合わないときは、`cocoon gen` と同じく終了コード 3 で止まります。`--locked` も同じ働きです。
+                    - 読めないファイルがあるとき、`plugins/` がシンボリックリンクかファイルのとき、`cocoon gen` がファイルを書く所にディレクトリがあるときは、終了コード 1 で止まります。ディレクトリは `cocoon gen` も置き換えられないので、消してから `cocoon gen` を実行します。
+                    - `--check` は、`~/.cocoon/certs/` と [`[home_files]`](configuration.html#home_files) のファイルを、作りも見もしません。それらの場所をふさぐ物があると、`--check` は通っても `cocoon gen` は止まります。
+          - fold:
+              title: '詳しく：機械によって結果が変わるとき'
+              parts:
+                - text: |-
+                    - `.devcontainer/.env` の `COMPOSE_PROJECT_NAME` は、プロジェクトのディレクトリの名前で決まります。生成したときと同じ名前のディレクトリに checkout してください。GitHub Actions は、リポジトリの名前を使います。
+                    - `~/.cocoon/plugins/<id>/` で置き換えたプラグインがあると、その機械では書く内容が変わります。
+                    - 版を固定も記録もしていないプラグインは、ビルドのときに版が決まります。新しい版が出ても、結果は変わりません。
+      - heading: '`"/.devcontainer/plugins": not found` でビルドが止まるとき'
+        anchor: 'dockerignore'
+        parts:
+          - text: '`.dockerignore` が `plugins` を除いています。除いている行の後に、次の 2 行を足します。'
+          - code:
+              title: '.dockerignore'
+              text: |-
+                !.devcontainer/docker-entrypoint.sh
+                !.devcontainer/plugins
+          - fold:
+              title: '詳しく：`.dockerignore` を変えられないとき'
+              parts:
+                - text: 'プロジェクトルートの `.dockerignore` が、全部（`*`）か、すべての `plugins`（`**/plugins`）を除いているときに起きます。ファイルを変えられないなら、[`plugin_scripts = "inline"`](configuration.html#workspace) にします。'
+  - heading: '`cocoon gen workspace`'
+    parts:
+      - text: 'VS Code で複数のフォルダをまとめて開く `.code-workspace` ファイルを書き出します。中身は [`[code_workspace]`](configuration.html#code_workspace) に書きます。'
+      - 'terminal':
+          'steps':
+            - 'run': |-
+                cocoon gen workspace --name my-stack \
+                    --folder ../sibling-repo=Sibling
+              'out': |-
+                my-stack.code-workspace を書き出しました
+
+                次のステップ:
+                  VS Code で開く: code ./my-stack.code-workspace
+      - fields:
+          - name: '--config'
+            type: 'string'
+            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。書かなければ、今のディレクトリから上へ探す。'
+          - name: '--output'
+            type: 'string'
+            text: '書き出す先のディレクトリ。書かなければ、プロジェクトルート。'
+          - name: '--name'
+            type: 'string'
+            text: 'ファイルの名前。拡張子は書かない。書かなければ、設定の `name`、それも無ければプロジェクトのディレクトリの名前。'
+          - name: '--folder'
+            type: 'string'
+            text: '足すフォルダ。何回でも書ける。`=<名前>` を付けると、VS Code に出る名前になる。'
+      - fold:
+          title: '詳しく：フォルダのパス、名前の決まり'
+          parts:
+            - text: |-
+                - `--folder` のフォルダは、設定ファイルの `folders` の後ろに並びます。設定ファイルは変えません。`~` も使えます。
+                - パスは、書き出すディレクトリからの相対パスに直します。`--output` で場所を変えても、VS Code が正しく開けます。[直し方](configuration.html#パス解決)
+                - `--name` は 1 つのファイル名です。`/` で区切ったパスは書けません。
+                - `cocoon gen` は、このファイルを書きません。
+  - heading: '`cocoon lock`'
+    parts:
+      - text: 'プラグインの版と checksum を調べ、設定ファイルの隣の `cocoon.lock` に記録します。後の `cocoon gen` は、記録した版を使います。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon lock'
+              'out': |-
+                ロックしました go 1.23.4
+                ロックしました uv 0.5.11
+                /home/alice/proj/cocoon.lock を書き出しました (2 個のプラグイン)
+            - 'run': 'cocoon lock --upgrade go uv'
+      - fields:
+          - name: '--config'
+            type: 'string'
+            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。書かなければ、今のディレクトリから上へ探す。'
+          - name: '--check'
+            type: 'bool'
+            default: 'false'
+            text: '何も調べず、`cocoon.lock` が設定ファイルと合うかを確かめる。違えば終了コード 3。'
+          - name: '--upgrade [<id>...]'
+            type: 'bool'
+            default: 'false'
+            text: '版を書いていないプラグインを最新にする。id を書くと、それだけ。'
+          - name: '--download'
+            type: 'bool'
+            default: 'false'
+            text: '上流が checksum を公開していないファイルを落とし、計算して記録する。'
+      - fold:
+          title: '詳しく：どの版を記録するか'
+          parts:
+            - text: |-
+                - 版を選べる（`version_capable` の）プラグインだけを記録します。
+                - 版を書いた物（`"<id>=x.y.z"`）は、その版と checksum を記録します。
+                - 版を書いていない物は、最新の版を記録します。[`min_release_age_days`](configuration.html#min_release_age_days) を書くと、公開からその日数が経った中でいちばん新しい版になります。
+                - もう記録した物は、上流に聞かずにそのまま使います。設定（版・`[plugins.options]` など）を変えなければ、変わるのは、`--upgrade` を付けたときと、checksum を取り直すとき（プラグインにアーキテクチャが増えた、checksum の取り先が変わった、`--download` で足りない分を計算する）だけです。取り直しは、記録した版のままします。
+                - `--upgrade` は、版を書いた物を変えません。id で名指しした物が、版を書いた物か、記録しない物なら、警告してそのままにします。`[plugins].enable` に無い id なら、何も書かずに終了コード 2 で止まります。
+                - lock ファイルの名前は、[`[lockfile]`](configuration.html#lockfile) の `name` で変えられます。
+      - fold:
+          title: '詳しく：もう一度 `cocoon lock` が要るとき'
+          parts:
+            - text: |-
+                次を変えると、`cocoon.lock` が古くなり、`cocoon gen` が止まります。
+
+                - 版（[`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) で変えたときも）
+                - 有効なプラグイン（足す・外す）
+                - `[plugins.options]` の値
+                - プラグインの checksum の取り先（`plugin.toml` の `[version.source.checksum]` と `[version.source.arch]`）。cocoon を新しくして、組み込みのプラグインが変わったときも
+
+                プラグインを外すだけ、`[plugins.options]` を変えるだけなら、ネットワークは要りません。
+      - fold:
+          title: '詳しく：checksum、GitHub の API'
+          parts:
+            - text: |-
+                - 上流がその版の SHA-256 を公開していなければ、版だけを記録して警告します。GitHub には、2025 年 6 月より前に上げたファイルの値がありません。ビルドは、それを検証なしでダウンロードします。
+                - `--download` は、そのファイルを 1 回だけ落として SHA-256 を記録します。最初のダウンロードが正しいことは確かめられませんが、以後のビルドは同じファイルになります。版と取り先が同じ間は、計算した値を使い続けます。
+                - `--download` が計算するのは、まだ無い checksum だけです。版は変えないので、最新にするなら `--upgrade` も付けます。`--upgrade` に id を書いても、`--download` は全部のプラグインに効きます。
+                - GitHub でリリースされるプラグインの checksum は、GitHub の API から取ります。トークン無しでは 1 時間に 60 回までです。`GITHUB_TOKEN` を設定すると増えます。無効か期限切れのトークンだと、トークン無しなら通るときでも止まります。
+                - 最新の版を GitHub のリリースで調べ、checksum を記録しないプラグイン（`mise`・`uv` など）に新しく版を書いたときは、次の `cocoon lock` が、その版があるかを API に 1 回聞き、無ければ止まります。聞けなければ（つながらない、回数の上限、無効なトークン）そのまま記録し、確かめられなかった版をまとめて警告します。
+      - fold:
+          title: '詳しく：`--check` が見ること'
+          parts:
+            - text: |-
+                ネットワークは使いません。次のどれかだと、終了コード 3 で終わります。
+
+                - `cocoon.lock` が無い（lock できるプラグインが 1 つも無ければ、無くても通ります）。
+                - 有効なプラグインか、その版・`[plugins.options]` が、記録と違う。記録しないはずのプラグインの項がある。
+                - 対応するアーキテクチャ（`[metadata].arches`）の checksum が無い。`checksum_unavailable` にあるものは除きます。
+                - checksum の取り先が、今のプラグインと違う。
+
+                `--check` は、`--download` や `--upgrade` の id とは一緒に使えません。
+    sections:
+      - heading: '最新の版を決められないプラグインを使うとき'
+        anchor: 'source-なしプラグイン'
+        parts:
+          - text: '`aws-cli` と `zig` は、版を書いていないと記録できません。いつも同じ版にするには、版を書きます。'
+          - code:
+              lang: toml
+              text: |-
+                [plugins]
+                enable = ["aws-cli=2.34.48"]
+          - fold:
+              title: '詳しく：書かないとき、`zig` の版'
+              parts:
+                - text: |-
+                    - 上流が、最新の版を機械で読める形で公開していないためです。`aws-cli` には版の無いダウンロード先だけが、`zig` には毎日変わる `master` だけがあります。
+                    - 版を書かないと `cocoon lock` は飛ばし、ビルドのときの最新が入ります。`cocoon gen` は警告し、`cocoon gen --locked` は止まります。
+                    - `zig` の `master` を使うには `"zig"` と書きます。`"zig=master"` では `cocoon lock` が止まります。中身と checksum が毎日変わるためです。
+                    - `zig` の 0.5.0 以前も、arm64 のビルドが無いので止まります。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書きます。
+      - heading: '上流につながらない機械で使いたいとき'
+        anchor: '上流につながらないときの-lock'
+        parts:
+          - text: 'つながる機械で `cocoon lock` を実行し、`cocoon.lock` を共有します。記録したプラグインの版は、もう上流に聞きません。'
+          - fold:
+              title: '詳しく：つながらない機械で、初めて記録するとき'
+              parts:
+                - text: '`[plugins].enable` に版を、`[plugins.options]` に checksum を書くと、そのプラグインについては上流に聞きません。'
+                - code:
+                    lang: toml
+                    text: |-
+                      [plugins]
+                      enable = ["android-studio=<version>-<codename>"]
+
+                      [plugins.options]
+                      android-studio = { checksum_amd64 = "<64-hex>" }
+                - text: |-
+                    - 両方のアーキテクチャに入るプラグインでは、`checksum_arm64` も要ります。checksum を書けないプラグインは、[`[plugins.options]`](configuration.html#pluginsoptions) にあります。
+                    - checksum を記録しないプラグインでは、版だけで足ります。最新の版を GitHub のリリースで調べる物では、版があるかを聞こうとし、聞けなければ警告して記録します。
+                    - この書き方で済むプラグインなら、止まったときの文が、書く物を示します。
+                    - もう記録したプラグインだけなら、`--upgrade` などを付けない `cocoon lock` と `cocoon gen` は、つながらなくても動きます。ビルドも、版を上流に聞きません。プラグインのファイルそのものは、ビルドのときにダウンロードします。
+      - heading: '`cocoon.lock` の中身'
+        anchor: 'cocoonlock'
+        parts:
+          - text: '`cocoon lock` が書き、コミットして共有するファイルです。手で直さず、変えるときは `cocoon lock` を実行します。'
+          - code:
+              lang: toml
+              title: 'cocoon.lock（抜粋）'
+              text: |-
+                lock_version = 2
+                inputs_hash = '…'
+
+                [[plugins]]
+                id = 'go'
+                requested = 'latest'
+                version = '1.23.4'
+                checksum_amd64 = '…'
+                checksum_arm64 = '…'
+                checksum_source_hash = '…'
+          - fold:
+              title: '詳しく：それぞれの項目'
+              parts:
+                - table:
+                    columns:
+                      - '項目'
+                      - '意味'
+                    rows:
+                      - - '`lock_version`'
+                        - 'lock ファイルの形式の版。'
+                      - - '`inputs_hash`'
+                        - '有効なプラグインとその版などの指紋。設定ファイルと合うかを確かめるのに使う。'
+                      - - '`id`'
+                        - 'プラグインの id。'
+                      - - '`requested`'
+                        - '版を書いていなければ `"latest"`、書いていれば `"=x.y.z"`。'
+                      - - '`version`'
+                        - '記録した版。'
+                      - - '`checksum_amd64`・`checksum_arm64`'
+                        - 'ダウンロードするファイルの SHA-256。'
+                      - - '`checksum_computed`'
+                        - '`--download` で計算した checksum のアーキテクチャ。'
+                      - - '`checksum_unavailable`'
+                        - '上流が checksum を公開していないアーキテクチャ。`--download` で記録するまで、検証なしでダウンロードする。'
+                      - - '`checksum_source_hash`'
+                        - 'checksum の取り先の指紋。プラグインの取り先が変わると、項が古くなる。checksum を取らないプラグインには無い。'
+                      - - '`extra`'
+                        - '`android-sdk` の `api_level` のような、部品の版。持つプラグインだけ。'
+                - text: 'checksum の項目が無いのは、checksum を記録しないプラグイン（`verify = "pgp"` や、`| bash` のインストーラ）、`checksum_unavailable` にあるアーキテクチャ、`[plugins.options]` に手で書いたアーキテクチャ、プラグインが対応しないアーキテクチャです。`checksum_source_hash` は、`[version.source.checksum]` と `[version.source.arch]` から作ります。`github-asset` では、リポジトリとタグの接頭辞も入ります。'
+          - fold:
+              title: '詳しく：自分だけのプラグインで、ほかの機械の記録が古くなるとき'
+              parts:
+                - text: '`~/.cocoon/plugins/<id>/` に置いたプラグインは、コミットされません。それでも、記録できるか、要る checksum、その取り先を決めるので、コミットした `cocoon.lock` が、置いていない機械で古くなることがあります。そのときは `cocoon gen`・`cocoon lock`・`cocoon lock --check` が、そのプラグインを名指しします。共有するなら、プロジェクトの `.cocoon/plugins/<id>/` に移します。'
+  - group: 'コンテナを動かす'
+    heading: '`manage.sh`'
+    parts:
+      - text: 'コンテナの起動・ビルド・掃除をするスクリプトです。`cocoon gen` が `.devcontainer/` に作ります。コンテナの中でなく、ホストで実行します。`prune-cache` のほかは、このプロジェクトの物だけを扱います。'
+      - terminal:
+          steps:
+            - run: './.devcontainer/manage.sh up'
+            - run: './.devcontainer/manage.sh exec bash'
+            - run: './.devcontainer/manage.sh rebuild'
+      - fields:
+          - name: 'up'
+            text: 'コンテナをバックグラウンドで起動する。イメージが無ければ、先にビルドする。'
+          - name: 'build'
+            text: 'イメージをビルドする。前のビルドのキャッシュを使う。'
+          - name: 'rebuild'
+            text: 'キャッシュを使わずにビルドし、コンテナを作り直す。ボリュームは残る。'
+          - name: 'exec <cmd...>'
+            text: '起動しているコンテナの中で、コンテナのユーザーとしてコマンドを実行する。'
+          - name: 'clean'
+            text: 'コンテナ・ネットワーク・ボリューム・イメージを消す。'
+          - name: 'clean containers'
+            text: 'コンテナだけを消す。'
+          - name: 'clean image'
+            text: 'コンテナ・ネットワーク・イメージを消す。ボリュームは残る。'
+          - name: 'clean volumes'
+            text: 'コンテナ・ネットワーク・ボリュームを消す。イメージは残る。'
+          - name: 'prune-cache'
+            text: 'Docker のビルドのキャッシュを消す。この機械の全部のプロジェクトに効く。'
+          - name: 'prepare'
+            text: '起動の前に要る物を確かめる。`up` と VS Code が先に実行するので、普段は使わない。'
+          - name: '-y, --yes'
+            text: '確認の質問をしない。'
+          - name: '-h, --help'
+            text: '使い方を表示する。'
+      - note:
+          tone: warn
+          text: '`clean` と `clean volumes` は、ボリュームの中のデータも消します。[`[volumes]`](configuration.html#volumes) に書いた物のほか、[いつもあるボリューム](architecture.html#いつもあるボリューム)のシェルの履歴や自分の設定も消え、元に戻せません。'
+      - fold:
+          title: '詳しく：設定を変えた後、確認の質問、`prepare` がすること'
+          parts:
+            - text: |-
+                - `up` は、イメージが既にあればビルドしません。`cocoon gen` で `Dockerfile` が変わったら、`build` の後に `up` を実行します。
+                - `clean`・`rebuild`・`prune-cache` は、実行する前に確認の質問をします。CI のようにターミナルが無い所では、`-y` を付けないと止まります。
+                - `prepare` は、[sudo のパスワード](configuration.html#containersudo)を使うならそれが書いてあるかを確かめ、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) を使うならそのイメージを取ってきます。
+                - `shared_image` を使うときの `up` は、イメージをビルドせずに取ってきます。レジストリにまだ無いときだけビルドします。
+                - ビルドには Docker の buildx が要ります。無ければ、入れ方を示して止まります。
+    sections:
+      - heading: 'VS Code が、別のプロジェクトとして起動するとき'
+        anchor: 'vs-code-の名前'
+        parts:
+          - text: '環境変数 `COMPOSE_PROJECT_NAME` を消し、プロジェクトの直下の `.env` に同じ名前の行があれば、それも消します。その後、VS Code の窓を全部閉じて、起動し直します。'
+          - fold:
+              title: '詳しく：なぜ起きるか'
+              parts:
+                - text: '「Reopen in Container」は、プロジェクトの名前を、VS Code の環境の `COMPOSE_PROJECT_NAME`、プロジェクトの直下の `.env`、`.devcontainer/.env` の順に探します。先の 2 つのどちらかにあると、`cocoon gen` が書いた名前は使われません。VS Code は、起動したシェルから環境変数を受け継いでいることがあります。`manage.sh` は、いつも `.devcontainer/.env` の名前を使います。'
+  - group: 'プラグイン'
+    heading: '`cocoon plugin`'
+    parts:
+      - text: 'プラグインを調べたり、作ったりするコマンドの集まりです。使うだけなら、[`[plugins].enable`](configuration.html#plugins) に id を書きます。探す場所と順番は、[プラグインの置き場所](plugins.html#プラグインの置き場所)にあります。'
+  - heading: '`cocoon plugin list`'
+    parts:
+      - text: '使えるプラグインを、置き場所と一緒に並べます。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon plugin list'
+              'out': |-
+                ID           SOURCE    …
+                claude-code  embedded  …
+                go           embedded  …
+                my-internal  user      …
+                …
+      - text: '例は抜粋です。実際には、右に説明（`DESCRIPTION`）と URL（`URL`）の列が続きます。'
+      - fields:
+          - name: '--source'
+            type: 'string'
+            text: '1 つの置き場所の物だけを並べる。`embedded`・`user`・`project` のどれか。'
+      - fold:
+          title: '詳しく：同じ id が 2 か所以上にあるとき'
+          parts:
+            - text: '並ぶのは、優先する方だけです（[順番](plugins.html#プラグインの置き場所)）。下に隠れた方を見るには、上の置き場所のディレクトリを移すか消します（`~/.cocoon/plugins/<id>` など）。'
+  - heading: '`cocoon plugin show <id>`'
+    parts:
+      - text: '1 つのプラグインの中身を、置き場所と一緒に見せます。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon plugin show go'
+              'out': |-
+                id:           go
+                source:       embedded
+                name:         Go
+                description:  Go programming language
+                url:          https://github.com/golang/go
+                requires_root: true
+                version_capable: true
+                verify:       checksum
+                apt_packages: build-essential
+                dnf_packages: gcc, gcc-c++, make
+                path:         /usr/local/go/bin, /home/${USERNAME}/go/bin
+                volumes:      /home/${USERNAME}/go
+                env:
+                  GOPATH=/home/${USERNAME}/go
+      - fold:
+          title: '詳しく：`options:`、並び順、無い id'
+          parts:
+            - text: '[`[plugins.options]`](configuration.html#pluginsoptions) に書ける設定は、最後の `options:` に、既定値と一緒に並びます。設定の無いプラグインと、版を選べないプラグインでは出ません。`android-sdk` では次のとおりです。'
+            - code:
+                text: |-
+                  options:
+                    api_level=35
+                    build_tools=35.0.0
+                    extra_packages=[]
+            - text: '`apt_packages`・`dnf_packages`・`env`・`options` は、差分を見やすいようにアルファベット順です。`plugin.toml` に書いた順とは違います。どこにも無い id だと、終了コード 2 で止まります。'
+  - heading: '`cocoon plugin pin <id> <ref>`'
+    parts:
+      - text: 'プラグインの版を固定する 1 行を作ります。`--write` を付けると、設定ファイルに書き込みます。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon plugin pin go 1.23.4'
+              'out': |-
+                # 設定ファイルの [plugins].enable 配列に次のエントリを追加（または更新）してください:
+
+                "go=1.23.4"
+            - 'run': 'cocoon plugin pin go 1.23.4 --write'
+              'out': '/home/alice/proj/cocoon.toml を更新しました: [plugins].enable "go=1.23.4"'
+      - fields:
+          - name: '<id>'
+            type: 'string'
+            required: true
+            text: '版を固定するプラグイン。'
+          - name: '<ref>'
+            type: 'string'
+            required: true
+            text: '版。`1.23.4` のようにそのまま書く。`latest` で固定を外す。'
+          - name: '--write'
+            type: 'bool'
+            default: 'false'
+            text: '設定ファイルの `[plugins].enable` を書き換える。'
+          - name: '--method'
+            type: 'string'
+            text: '入れ方も決める。[`[plugins.methods]`](configuration.html#pluginsmethods) の行も作る。'
+      - note:
+          tone: warn
+          text: '`cocoon.lock` があるときは、続けて `cocoon lock` を実行してください。記録が新しい版になるまで、`cocoon gen` が止まります。'
+      - fold:
+          title: '詳しく：固定できる版とプラグイン'
+          parts:
+            - text: |-
+                - 版を選べる（`version_capable = true` の）プラグインだけです。ほかのプラグインに版を書くと、`cocoon gen` と `cocoon lock` が止まります。
+                - `*`、先頭の `=`、範囲（`>=`・`^` など）は、使い方の誤り（終了コード 2）です。
+                - 版は、install スクリプトに `$PIN` で渡ります。
+                - checksum は書きません。`cocoon lock` が記録します。それまでは、ほとんどの install スクリプトが、上流がリリースと一緒に公開する checksum と照合します。照合しない物の扱いは、[`[plugins]`](configuration.html#plugins) の「checksum」にあります。
+      - fold:
+          title: '詳しく：`--write` が書き換える範囲、止まるとき'
+          parts:
+            - text: |-
+                #### 書き換える範囲
+
+                - `enable` にその id があれば置き換え、無ければ足します。`--method` を付けると、`[plugins.methods]` の行も同じようにします。ほかの要素・コメント・並び順は変えません。
+                - 書く前に、結果を TOML として読み直して確かめます。
+                - 設定ファイルがシンボリックリンクなら、リンク先を書き換え、リンクは残します。リンク先のディレクトリに書けなければ、何も変えずに止まります。
+
+                #### 止まるとき
+
+                どの場合も、ファイルは変えません。
+
+                - 設定ファイルが、今のディレクトリから見つからない。
+                - 設定ファイルを読めない（TOML の誤り、知らない表やキー、型の違う値）。`cocoon gen` と同じ文で止まります。値の中身の誤り（空の `username` など）では止まりません。
+                - `[plugins]` と `[plugins.methods]` を、見出しの表で書いていない（`plugins.enable = …` や、インラインの表）。`[plugins]` の下に `enable = [ … ]`、`[plugins.methods]` の下に 1 行ずつ `<id> = "<入れ方>"` と書いてください。`enable` に同じ id が 2 回あるときも止まります。どの行をどう直すかを示し、終了コード 1 で終わります。
+
+                #### `--write` を付けないとき
+
+                設定ファイルは要りません。ただし、id を確かめるためにプロジェクトのプラグインも探すので、途中に読めない[置き場](configuration.html#探索順序)があると止まります。
+  - heading: '`cocoon plugin scaffold <id>`'
+    parts:
+      - text: '新しいプラグインの雛形を作ります。`plugin.toml` と install スクリプトが、プロジェクトの `.cocoon/plugins/<id>/` にできます。'
+      - 'terminal':
+          'steps':
+            - 'run': |-
+                cocoon plugin scaffold gh-cli \
+                    --template installer \
+                    --version-capable \
+                    --name "GitHub CLI" \
+                    --description "GitHub CLI" \
+                    --url "https://cli.github.com" \
+                    --non-interactive
+              'out': 'OK: /home/alice/proj/.cocoon/plugins/gh-cli を生成 (2 ファイル)'
+      - fields:
+          - name: '<id>'
+            type: 'string'
+            required: true
+            text: '作るプラグインの id。'
+          - name: '--template'
+            type: 'string'
+            default: 'installer'
+            text: '雛形の種類。[選び方](#雛形の選び方)'
+          - name: '--name'
+            type: 'string'
+            text: '表示する名前。`--non-interactive` では必須。'
+          - name: '--description'
+            type: 'string'
+            text: '短い説明。URL は書かず、`--url` に書く。`--non-interactive` では必須。'
+          - name: '--url'
+            type: 'string'
+            text: '上流の URL。`https://` で始める。`--non-interactive` では必須。'
+          - name: '--requires-root'
+            type: 'bool'
+            default: 'false'
+            text: 'install スクリプトを root で実行する。'
+          - name: '--version-capable'
+            type: 'bool'
+            default: 'false'
+            text: '版を選べるようにする（`$PIN` などを使う雛形）。`binary` では必須。'
+          - name: '--with-install-user'
+            type: 'bool'
+            default: 'false'
+            text: '`install_user.sh` も作る。install スクリプトの後に、コンテナのユーザーで走る。'
+          - name: '--plugins-dir'
+            type: 'string'
+            text: '作る場所。書かなければ、プロジェクトの `.cocoon/plugins`。'
+          - name: '--non-interactive'
+            type: 'bool'
+            default: 'false'
+            text: '足りない答えを聞かない。'
+          - name: '--force'
+            type: 'bool'
+            default: 'false'
+            text: '同じ id のディレクトリがあっても作る。'
+      - note:
+          tone: warn
+          text: '`--force` は、雛形と同じ名前のファイルを上書きします。`plugin.toml` などに書いた物は残りません。'
+      - fold:
+          title: '詳しく：作った後、止まるとき'
+          parts:
+            - text: |-
+                - 使うには、[`[plugins].enable`](configuration.html#plugins) に id を足します。
+                - 作った `plugin.toml` は、使うときと同じ検査で読み直します。誤りがあれば、作ったディレクトリを消して止まります。`--force` で元からあったディレクトリは消しません。
+                - `--force` でも、雛形が書かないファイル（別の種類の install スクリプトなど）は残ります。`<id>` がディレクトリでなくファイルなら止まるので、先に消します。
+                - cocoon のプロジェクトの外では止まります。`--plugins-dir` で場所を書いてください。
+                - 聞くことが残っていて、答えを読むターミナルが無いと、終了コード 2 で止まります。`--non-interactive` を付けます。
+    sections:
+      - heading: '雛形の選び方'
+        anchor: '雛形の選び方'
+        parts:
+          - text: '上流が何を配っているかで、`--template` を選びます。[入れ方の名前](plugins.html#method-名のカテゴリ規約)と同じ名前です。'
+          - table:
+              columns:
+                - '種類'
+                - '版の指定'
+                - 'checksum'
+              rows:
+                - - '`installer`'
+                  - '`--version-capable` で'
+                  - '確かめない'
+                - - '`binary`'
+                  - 'できる（`--version-capable` が必須）'
+                  - '確かめる'
+                - - '`archive`'
+                  - '`--version-capable` で'
+                  - '確かめる'
+                - - '`apt`'
+                  - '無し'
+                  - '署名の鍵'
+                - - '`dnf`'
+                  - '無し'
+                  - '署名の鍵'
+          - fold:
+              title: '詳しく：雛形の中身、apt と dnf の両方が要るとき'
+              parts:
+                - text: |-
+                    - `binary` と `archive` は、`$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` を使います。`$PIN` を使うのは、`--version-capable` を付けたときです。`binary` は `uname -m` でアーキテクチャを分け、`archive` は `tar --strip-components=1` で展開します。
+                    - `installer` は、`--version-capable` を付けると `$PIN` を使います。
+                    - `apt` には鍵と `sources.list` の行、`dnf` には署名の確認を付けた `/etc/yum.repos.d` のファイルの例が、コメントで入っています。ファイルを直接落とす例もあり、どちらかを選んで使います。
+                    - どの雛形も、上流の URL は仮の物です。`TODO` の所を書き換えてください。
+                    - できる入れ方は 1 つです。イメージで apt と dnf を使い分けるなら、2 つ目の `[install.methods.<名前>]` とスクリプトを手で足します（[Amazon Linux でも使えるようにしたいとき](plugins.html#dnf-を使う-image)）。
+  - group: 'cocoon 自身'
+    heading: '`cocoon self-update`'
+    parts:
+      - text: 'cocoon を最新のリリースに置き換えます。ダウンロードしたファイルは、`SHA256SUMS` と照合します。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon self-update'
+            - 'run': 'cocoon self-update --check-only'
+      - fields:
+          - name: '--check-only'
+            type: 'bool'
+            default: 'false'
+            text: '新しいリリースがあるかだけを見る。あれば終了コード 3。'
+          - name: '--force'
+            type: 'bool'
+            default: 'false'
+            text: 'もう最新でも入れ直す。'
+      - fold:
+          title: '詳しく：置き換え方'
+          parts:
+            - text: '新しいファイルと一度に入れ替えるので、途中の状態は残りません。別のファイルシステムにあるときは、コピーしてから入れ替えます。cocoon のあるディレクトリに書けなければ、ダウンロードの前に止まります。`--check-only` は、書けなくても使えます。'
+      - fold:
+          title: '詳しく：新しい版の知らせ'
+          parts:
+            - text: 'cocoon は、ターミナルでコマンドを実行したとき、1 日 1 回、GitHub に新しいリリースがあるかを確かめ、あれば 1 行で知らせます。確かめられなくても、コマンドは止まりません。`version`・`self-update`・`help` のときと、エラー出力がターミナルでないとき（CI など）は確かめません。止めるには `COCOON_NO_UPDATE_CHECK=1` を設定します。'
+  - heading: '`cocoon version`'
+    parts:
+      - text: 'cocoon の版を表示します。`cocoon --version` と `cocoon -v` も同じです。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon version'
+              'out': '0.22.1'
+  - heading: '`cocoon help [command]`'
+    parts:
+      - text: 'コマンドの使い方を表示します。`cocoon <command> --help` も同じです。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon help gen'
+            - 'run': 'cocoon gen --help'
+      - fold:
+          title: '詳しく：無いコマンドを書いたとき'
+          parts:
+            - text: |-
+                - 無いコマンド（`cocoon help nope`・`cocoon help gen nope`）は、使い方の誤り（終了コード 2）です。
+                - `--help` や `--version` を付けても、無いコマンドや余分な語があれば同じ誤りになります（`cocoon nope --help`・`cocoon gen nope --help`・`cocoon --version nope`）。
+                - 引数が足りないだけなら、`--help` は使い方を表示します（`cocoon plugin pin go --help`）。
+  - heading: '`cocoon completion {bash,zsh,fish,powershell}`'
+    parts:
+      - text: 'Tab キーでコマンドを補うスクリプトを出力します。使うシェルの行を実行します。'
+      - code:
+          lang: bash
+          text: |-
+            # bash（機械の全員）
+            cocoon completion bash | sudo tee /etc/bash_completion.d/cocoon
+
+            # zsh（自分だけ）
+            cocoon completion zsh > "${fpath[1]}/_cocoon"
+
+            # fish
+            cocoon completion fish > ~/.config/fish/completions/cocoon.fish
+
+            # PowerShell
+            cocoon completion powershell | Out-String | Invoke-Expression
+      - fold:
+          title: '詳しく：知らないシェルのとき'
+          parts:
+            - text: '`cocoon completion nope` のように知らないシェルを書くと、使い方の誤り（終了コード 2）です。'
+  - group: '環境変数と終了コード'
+    heading: '環境変数'
+    parts:
+      - text: 'cocoon と、cocoon を入れる `install.sh` が読む、主な環境変数です。'
+      - code:
+          lang: bash
+          text: 'COCOON_LANG=ja cocoon gen'
+      - fields:
+          - name: 'COCOON_LANG'
+            type: 'string'
+            text: 'cocoon の表示と、書き出す TOML のコメントの言語。`ja` か `en` で始まる値。書かなければ、`LC_ALL`・`LC_MESSAGES`・`LANG` の順に見る。'
+          - name: 'GITHUB_TOKEN'
+            type: 'string'
+            text: '`cocoon lock` が GitHub の API に渡すトークン。1 時間に使える回数が増える。'
+          - name: 'COCOON_NO_UPDATE_CHECK'
+            type: 'string'
+            text: '`1` にすると、[新しい版の確認](#cocoon-self-update)をしない。ほかの値では変わらない。'
+          - name: 'NO_COLOR'
+            type: 'string'
+            text: '空でない値にすると、色を付けない。`FORCE_COLOR` より優先する。'
+          - name: 'FORCE_COLOR'
+            type: 'string'
+            text: '空でない値にすると、ターミナルでない所への出力にも色を付ける。'
+          - name: 'COCOON_VERSION'
+            type: 'string'
+            default: 'latest'
+            text: '`install.sh` が入れる cocoon の版。`0.21.0` のように書く。'
+          - name: 'COCOON_INSTALL_DIR'
+            type: 'string'
+            default: '$HOME/.local/bin'
+            text: '`install.sh` が cocoon を置くディレクトリ。'
+          - name: 'COCOON_INSTALL_TIMEOUT'
+            type: 'int'
+            default: '120'
+            text: '`install.sh` が、何も届かないまま待つ秒数。1〜99999。'
+      - fold:
+          title: '詳しく：言語の決まり方、待つ秒数'
+          parts:
+            - text: |-
+                - `COCOON_LANG`・`LC_ALL`・`LC_MESSAGES`・`LANG` の順に見て、最初に `ja` か `en` で始まる値を使います。どれも違えば英語です。決めるのは、cocoon を起動したときの 1 回だけです。`cocoon init` の質問も、その言語になります。
+                - `COCOON_INSTALL_TIMEOUT` は、1 回のリクエストごとに数えます。整数で書きます。
+  - heading: '終了コード'
+    parts:
+      - text: 'スクリプトや CI では、終了コードで結果を見分けます。'
+      - table:
+          columns:
+            - 'コード'
+            - '意味'
+            - '例'
+          rows:
+            - - '`0`'
+              - '成功'
+              - ''
+            - - '`1`'
+              - '失敗'
+              - '設定ファイルの値の誤り、読めない・書けないファイル、壊れた lock ファイル'
+            - - '`2`'
+              - '使い方の誤り'
+              - 'フラグの誤り、設定ファイルが見つからない'
+            - - '`3`'
+              - '古い'
+              - '`.devcontainer/` や lock ファイルが設定と合わない、新しい cocoon がある'
+            - - '`130`'
+              - '中断'
+              - '質問の途中で Ctrl-C を押した'
+      - fold:
+          title: '詳しく：1・2・3 になるとき'
+          parts:
+            - text: |-
+                #### 1：失敗
+
+                - cocoon が断る値や、TOML として読めない設定ファイル。
+                - 壊れた lock ファイルは `cocoon lock` で書き直せます。新しい cocoon が書いた lock ファイルなら、cocoon を新しくします。
+
+                #### 2：使い方の誤り
+
+                - `--config` の値が、あなたのユーザーが読める通常のファイルでない（パイプも不可）。
+                - `cocoon init` か `cocoon plugin scaffold` に聞くことが残っているのに、答えを読むターミナルが無い。
+
+                #### 3：古い
+
+                設定ファイルと lock ファイルを読めたうえで、合わないときです。
+
+                - `cocoon gen --check` が違うファイルを見つけた。`cocoon gen` を実行します。
+                - lock ファイルが設定ファイルと合わない。`--locked` や `cocoon lock --check` では、lock ファイルが無いときも（lock できるプラグインがあれば）。`cocoon lock` を実行します。
+                - `cocoon self-update --check-only` が新しいリリースを見つけた。
+
+                言われたコマンドを実行しても、必ず通るとは限りません。`cocoon gen` は、`--check` が見ない物で止まることがあります（[CI で確かめたいとき](#ci-で-devcontainer-を確かめる)）。

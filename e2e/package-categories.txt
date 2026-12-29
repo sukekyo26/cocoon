@@ -3,8 +3,8 @@
 # not that they exist and install from the target's repositories.
 # One category id per line; blank lines and #-comments are ignored.
 # docker-roundtrip.sh expands these via --package-categories, and
-# internal/aptcategories/e2e_categories_test.go guards that this file lists
-# every category in internal/aptcategories/aptcategories.go (none missing,
+# internal/packagecategories/e2e_categories_test.go guards that this file lists
+# every category in internal/packagecategories/packagecategories.go (none missing,
 # none stale).
 agent
 text-editors

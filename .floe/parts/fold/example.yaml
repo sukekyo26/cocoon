@@ -1,0 +1,9 @@
+template: report
+lang: ja
+title: 'ポート'
+sections:
+  - parts:
+      - fold:
+          title: '詳しく：書ける形'
+          parts:
+            - text: 'ポートは 1〜65535 です。'

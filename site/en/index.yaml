@@ -1,0 +1,180 @@
+template: docs
+theme: docs
+lang: en
+title: cocoon
+page: index
+toc: true
+lead: 'Creates a Docker development environment from one config file.'
+sections:
+  - heading: 'Introduction'
+    parts:
+      - text: 'You write neither `Dockerfile` nor `docker-compose.yml`. Write what you need in `cocoon.toml` and run `cocoon gen`, and you get everything in `.devcontainer/`. To change something later, edit `cocoon.toml`, then generate and build again.'
+      - diagram:
+          title: 'From the config file to a running container'
+          parts:
+            - graph:
+                x: 20
+                'y': 20
+                direction: down
+                nodes:
+                  - box:
+                      name: toml
+                      tone: accent
+                      rows:
+                        - - 'cocoon.toml'
+                          - 'main code'
+                  - box:
+                      name: lockf
+                      rows:
+                        - - 'cocoon.lock'
+                          - 'main code'
+                        - 'only if needed'
+                  - box:
+                      name: dev
+                      rows:
+                        - - '.devcontainer/'
+                          - 'main code'
+                  - box:
+                      name: run
+                      tone: good
+                      rows:
+                        - 'Container'
+                edges:
+                  - from: toml
+                    to: lockf
+                    label: ['cocoon lock', code]
+                    name: 'e-lock'
+                  - from: toml
+                    to: dev
+                    label: ['cocoon gen', code]
+                    name: 'e-gen'
+                  - from: lockf
+                    to: dev
+                    label: 'read if present'
+                    name: 'e-read'
+                  - from: dev
+                    to: run
+                    label: 'build and start'
+                    name: 'e-run'
+          steps:
+            - title: '`cocoon init` creates `cocoon.toml`'
+              text: 'Answer the questions, and you have a config file.'
+              show:
+                - toml
+            - title: 'To record versions: `cocoon lock`'
+              text: 'Looks up the versions and checksums of the plugins over the network, and writes them to `cocoon.lock`.'
+              show:
+                - 'e-lock'
+            - title: '`cocoon gen` writes `.devcontainer/`'
+              text: 'If there is a `cocoon.lock`, its versions are used.'
+              show:
+                - 'e-gen'
+                - 'e-read'
+            - title: 'The container starts'
+              text: 'Start it with `docker compose`, or with "Reopen in Container" in VS Code.'
+              show:
+                - 'e-run'
+      - note:
+          tone: warn
+          text: 'cocoon is v0.x (alpha). Commands, the config file and the plugin format can change in any release. Read the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) before you upgrade.'
+  - heading: 'Quick start'
+    parts:
+      - text: 'You need Linux, macOS 13 or later, or WSL2, with Docker 23 or later (BuildKit enabled) and `docker compose` v2.18 or later.'
+    sections:
+      - heading: 'Step 1: Install cocoon'
+        parts:
+          - text: 'Downloads the prebuilt binary, and checks its SHA-256 before installing it in `~/.local/bin`. If that is not in your `PATH`, add it.'
+          - terminal:
+              steps:
+                - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
+          - text: 'The first time, this is all you need. Use one of the two below instead of the command above only when you need it.'
+          - columns:
+              - parts:
+                  - text: |-
+                      **A certain version**
+
+                      Write the version in [`COCOON_VERSION`](commands.html#environment-variables).
+                  - terminal:
+                      steps:
+                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.1 sh'
+              - parts:
+                  - text: |-
+                      **From source**
+
+                      You need Go 1.27 or later.
+                  - terminal:
+                      steps:
+                        - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
+      - heading: 'Step 2: Create the config file'
+        parts:
+          - text: 'Run this once, in your project''s directory. Type the names, and move through the lists with the arrow keys. Where you can choose several, mark them with Space. Enter goes on. Your answers go into `cocoon.toml`. From then on, edit that file. Plugins install the tools: `cocoon plugin list` shows the built-in ones.'
+          - terminal:
+              steps:
+                - run: 'cd ~/projects/myapp'
+                - run: 'cocoon init'
+          - columns:
+              - parts:
+                  - image:
+                      file: 'images/init-image.png'
+                      alt: 'The screen of cocoon init. Choose the base image from debian, ubuntu, amazonlinux, node, python, golang and rust'
+                      caption: 'Choose the base image'
+              - parts:
+                  - image:
+                      file: 'images/init-packages.png'
+                      alt: 'The screen of cocoon init. Check the categories of packages to install'
+                      caption: 'Choose the kinds of packages (dnf on amazonlinux)'
+              - parts:
+                  - image:
+                      file: 'images/init-plugins.png'
+                      alt: 'The screen of cocoon init. Check the plugins to install'
+                      caption: 'Choose the tools to install'
+      - heading: 'Step 3: Generate .devcontainer/'
+        parts:
+          - text: 'Do not edit `.devcontainer/` by hand. Always generate it from `cocoon.toml`. If you see a warning about versions, the files were still generated. To pin the versions, use [`cocoon lock`](commands.html#cocoon-lock).'
+          - terminal:
+              steps:
+                - run: 'cocoon gen'
+      - heading: 'Step 4: Start it'
+        parts:
+          - text: 'The first time, the image is built before the container starts. In VS Code, choose "Reopen in Container" instead of running the command. `exec bash` opens a shell in the container.'
+          - terminal:
+              steps:
+                - run: './.devcontainer/manage.sh up'
+                - run: './.devcontainer/manage.sh exec bash'
+      - heading: 'After you change the config file'
+        parts:
+          - text: 'After you change `cocoon.toml`, generate with `cocoon gen` and recreate the container.'
+          - columns:
+              - parts:
+                  - text: |-
+                      **With VS Code**
+
+                      Run "Rebuild Container" after `cocoon gen`. VS Code builds and starts the container.
+                  - terminal:
+                      steps:
+                        - run: 'cocoon gen'
+              - parts:
+                  - text: |-
+                      **Without VS Code**
+
+                      Build with [`manage.sh`](commands.html#managesh), and start again.
+                  - terminal:
+                      steps:
+                        - run: 'cocoon gen'
+                        - run: './.devcontainer/manage.sh build'
+                        - run: './.devcontainer/manage.sh up'
+  - heading: 'What to read next'
+    parts:
+      - table:
+          columns:
+            - 'Page'
+            - 'When you want to'
+          rows:
+            - - '[Architecture](architecture.html)'
+              - 'Know what is generated, and what happens inside the container'
+            - - '[cocoon.toml](configuration.html)'
+              - 'Look up what you can write in `cocoon.toml`'
+            - - '[Commands](commands.html)'
+              - 'Enter, rebuild or delete the container, look up flags, or use cocoon in CI'
+            - - '[Plugins](plugins.html)'
+              - 'Add a tool that is not built in'

@@ -14,10 +14,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
-	"github.com/sukekyo26/cocoon/internal/aptcategories"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 )
 
 var debianImage, _ = config.FindImage("debian")
@@ -129,9 +129,9 @@ func TestMultiSelects_FitEveryWidth(t *testing.T) {
 	for i, b := range aliasbundles.AliasBundles {
 		aliasIDs[i] = b.ID
 	}
-	aptIDs := make([]string, len(aptcategories.AptCategories))
-	for i, c := range aptcategories.AptCategories {
-		aptIDs[i] = c.ID
+	categoryIDs := make([]string, len(packagecategories.All))
+	for i, c := range packagecategories.All {
+		categoryIDs[i] = c.ID
 	}
 	pluginIDs := slices.Sorted(maps.Keys(plugins))
 	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
@@ -143,7 +143,7 @@ func TestMultiSelects_FitEveryWidth(t *testing.T) {
 			step  int
 		}{
 			{"alias", func(v *[]string) huh.Field { return aliasBundlesMultiSelect(cat, v) }, aliasIDs, 1},
-			{"apt", func(v *[]string) huh.Field { return aptMultiSelect(cat, debianImage, v) }, aptIDs, 1},
+			{"package_categories", func(v *[]string) huh.Field { return packageCategoriesMultiSelect(cat, debianImage, v) }, categoryIDs, 1},
 			{"plugins", func(v *[]string) huh.Field { return pluginsMultiSelect(cat, plugins, debianImage, v) }, pluginIDs, 10},
 		}
 		for _, tc := range cases {
@@ -243,7 +243,7 @@ func TestFitMultiSelect_FilterMatchesTheWholeOption(t *testing.T) {
 	t.Parallel()
 	const word = "ripgrep"
 	var want int
-	for _, c := range aptcategories.AptCategories {
+	for _, c := range packagecategories.All {
 		if strings.Contains(strings.ToLower(fmt.Sprintf("%s (%s)", c.Label, c.Description)), word) {
 			want++
 		}
@@ -252,7 +252,7 @@ func TestFitMultiSelect_FilterMatchesTheWholeOption(t *testing.T) {
 		t.Fatalf("no package category mentions %q", word)
 	}
 	var target []string
-	form := huh.NewForm(huh.NewGroup(aptMultiSelect(i18n.New(i18n.LangEN), debianImage, &target)))
+	form := huh.NewForm(huh.NewGroup(packageCategoriesMultiSelect(i18n.New(i18n.LangEN), debianImage, &target)))
 	form.Init()
 	form, _ = resizeForm(t, form, 40)
 	for _, r := range "/" + word {
@@ -280,8 +280,8 @@ func TestFitMultiSelect_CursorStaysPut(t *testing.T) {
 		}
 		return -1
 	}
-	target := []string{aptcategories.AptCategories[2].ID, aptcategories.AptCategories[4].ID}
-	form := huh.NewForm(huh.NewGroup(aptMultiSelect(i18n.New(i18n.LangEN), debianImage, &target)))
+	target := []string{packagecategories.All[2].ID, packagecategories.All[4].ID}
+	form := huh.NewForm(huh.NewGroup(packageCategoriesMultiSelect(i18n.New(i18n.LangEN), debianImage, &target)))
 	form.Init()
 	form, view := resizeForm(t, form, 80)
 	if got := cursorRow(view); got != 0 {

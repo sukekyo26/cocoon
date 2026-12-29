@@ -1,0 +1,13 @@
+:scope { --bg: #f9f4f7; }
+:scope .floe-zoom { border: 0; border-radius: var(--radius); }
+:scope .dg :is(.box, .table) :is(rect, path) { stroke: color-mix(in srgb, var(--tone, var(--muted)) 45%, var(--surface)); stroke-width: 1; }
+:scope .dg .frame rect { stroke: color-mix(in srgb, var(--muted) 45%, var(--surface)); stroke-width: 1; }
+:scope .dg .main { font-weight: 700; }
+:scope .dg .main.code { font-weight: 500; }
+:scope .dg .edge { stroke-width: 1.2; }
+:scope .dg .edge.bold { stroke-width: 2; }
+/* As wide as a diagram grows, so that no empty ground stands beside it */
+:scope > .floe-zoom { max-width: 52rem; }
+:scope .floe-steps-list .number { border-color: var(--line); color: var(--muted); font-size: 0.85rem; }
+:scope .floe-steps-side .head { color: var(--muted); font-size: 0.9rem; }
+:scope .floe-steps-side .head path { stroke-width: 1.5; }

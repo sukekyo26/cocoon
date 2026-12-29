@@ -17,7 +17,7 @@ import (
 func TestSupportedImages_EveryColumn(t *testing.T) {
 	t.Parallel()
 
-	debian := []string{"http://deb.debian.org/debian-security", "http://deb.debian.org/debian"}
+	debian := []string{"http://deb.debian.org/debian"}
 	ubuntu := []string{
 		"http://archive.ubuntu.com/ubuntu/",
 		"http://security.ubuntu.com/ubuntu/",

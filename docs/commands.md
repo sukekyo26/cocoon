@@ -358,7 +358,7 @@ env:
   GOPATH=/home/${USERNAME}/go
 ```
 
-**Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. `apt_packages`, `dnf_packages` and `env` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
+**Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. A plugin that takes settings in [`[plugins.options]`](configuration.md#pluginsoptions) also gets an `options:` block with their defaults. `apt_packages`, `dnf_packages`, `env` and `options` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
 
 ### `cocoon plugin pin <id> <ref>`
 
