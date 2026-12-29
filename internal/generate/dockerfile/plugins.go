@@ -579,7 +579,7 @@ func buildInstallEnvPairs(
 ) []string {
 	// RC_FILE / LOGIN_SHELL are passed unconditionally so plugin
 	// install scripts can append shell-aware lines to the right rc file
-	// without hardcoding ~/.bashrc. See docs/plugins.md for the contract.
+	// without hardcoding ~/.bashrc. See site/en/plugins.yaml for the contract.
 	pairs := []string{
 		fmt.Sprintf(`RC_FILE="%s"`, sh.rcFileAbs),
 		fmt.Sprintf(`LOGIN_SHELL="%s"`, sh.loginShell),
