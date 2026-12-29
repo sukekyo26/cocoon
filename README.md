@@ -68,6 +68,6 @@ After you change `cocoon.toml`, generate with `cocoon gen` and recreate the cont
 | [Home](https://sukekyo26.github.io/cocoon/en/index.html) | Go through the first steps with pictures |
 | [Architecture](https://sukekyo26.github.io/cocoon/en/architecture.html) | Know what is generated, and what happens inside the container |
 | [cocoon.toml](https://sukekyo26.github.io/cocoon/en/configuration.html) | Look up what you can write in `cocoon.toml` |
-| [Commands](https://sukekyo26.github.io/cocoon/en/commands.html) | Look up flags, work with the container, or use cocoon in CI |
+| [Commands](https://sukekyo26.github.io/cocoon/en/commands.html) | Enter, rebuild or delete the container, look up flags, or use cocoon in CI |
 | [Plugins](https://sukekyo26.github.io/cocoon/en/plugins.html) | Add a tool that is not built in |
 | [CHANGELOG](CHANGELOG.md) | See what changed in each release |

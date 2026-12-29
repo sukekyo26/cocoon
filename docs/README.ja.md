@@ -68,6 +68,6 @@ cocoon gen                            # .devcontainer/ を書き出す
 | [ホーム](https://sukekyo26.github.io/cocoon/ja/index.html) | 最初の手順を、画面の絵つきで見たい |
 | [アーキテクチャ](https://sukekyo26.github.io/cocoon/ja/architecture.html) | 何が書き出され、コンテナの中で何が起きるかを知りたい |
 | [cocoon.toml](https://sukekyo26.github.io/cocoon/ja/configuration.html) | `cocoon.toml` に書ける物を調べたい |
-| [コマンド](https://sukekyo26.github.io/cocoon/ja/commands.html) | フラグ、コンテナの操作、CI での使い方を知りたい |
+| [コマンド](https://sukekyo26.github.io/cocoon/ja/commands.html) | コンテナに入る・作り直す・消すコマンドや、フラグ、CI での使い方を知りたい |
 | [プラグイン](https://sukekyo26.github.io/cocoon/ja/plugins.html) | 組み込みに無いツールを、自分で足したい |
 | [CHANGELOG](CHANGELOG.ja.md) | リリースごとの変更を見たい |
