@@ -101,7 +101,7 @@ sections:
             - edge:
                 from: ins
                 to: dev
-                label: 'cocoon gen'
+                label: ['cocoon gen', code]
                 name: 'e1'
             - edge:
                 from:
@@ -122,15 +122,15 @@ sections:
                 label: finish
                 name: 'e3'
           steps:
-            - title: 'cocoon gen writes the plugin into .devcontainer/'
+            - title: '`cocoon gen` writes the plugin into `.devcontainer/`'
               text: 'It reads `plugin.toml` and copies the scripts to `.devcontainer/plugins/<id>/`.'
               show:
                 - 'e1'
-            - title: 'During the build, install.<name>.sh installs the tool'
+            - title: 'During the build, `install.<name>.sh` installs the tool'
               text: 'Only the script of the chosen method runs. `requires_root` decides whether it runs as root or as the container user.'
               show:
                 - 'e2'
-            - title: 'install_user.sh sets things up for the user'
+            - title: '`install_user.sh` sets things up for the user'
               text: 'If there is one, it runs as the container user.'
               show:
                 - 'e3'

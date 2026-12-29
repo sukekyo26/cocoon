@@ -243,7 +243,7 @@ sections:
                 - 'e-none'
                 - 'e-up'
                 - 'e-back'
-            - title: '無いまま .git 境界か $HOME に来たとき：停止'
+            - title: '無いまま `.git` 境界か `$HOME` に来たとき：停止'
               text: 'そこより上は探しません。'
               'show':
                 - 'e-stop'
@@ -843,7 +843,7 @@ sections:
                 - 'edge':
                     from: 'dc'
                     to: 'dm'
-                    label: 'docker compose up'
+                    label: ['docker compose up', code]
                     'at':
                       - 225
                       - 96
@@ -950,7 +950,7 @@ sections:
                     edges:
                       - from: toml
                         to: 'dev'
-                        label: 'cocoon gen'
+                        label: ['cocoon gen', code]
                         name: 'e-gen'
                       - from: 'dev'
                         to: 'reg'
@@ -958,14 +958,14 @@ sections:
                         name: 'e-push'
                       - from: 'reg'
                         to: 'own'
-                        label: 'manage.sh prepare'
+                        label: ['manage.sh prepare', code]
                         name: 'e-pull'
                       - from: 'own'
                         to: 'run'
                         label: '起動'
                         name: 'e-run'
               'steps':
-                - title: '設定を変えた人が cocoon gen を実行する'
+                - title: '設定を変えた人が `cocoon gen` を実行する'
                   text: 'イメージの材料からタグを計算します。`.devcontainer/` をコミットします。'
                   'show':
                     - 'e-gen'
@@ -973,7 +973,7 @@ sections:
                   text: 'ビルドは 1 回です。'
                   'show':
                     - 'e-push'
-                - title: '各自の機械で manage.sh prepare がイメージを用意する'
+                - title: '各自の機械で `manage.sh prepare` がイメージを用意する'
                   text: 'この機械にあれば、何も取りに行きません。レジストリにまだ無ければ、この機械でビルドします。'
                   'show':
                     - 'e-pull'

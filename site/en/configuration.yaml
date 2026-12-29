@@ -243,7 +243,7 @@ sections:
                 - 'e-none'
                 - 'e-up'
                 - 'e-back'
-            - title: 'Still none at .git or $HOME: stop'
+            - title: 'Still none at `.git` or `$HOME`: stop'
               text: 'Nothing above it is searched.'
               show:
                 - 'e-stop'
@@ -843,7 +843,7 @@ sections:
                 - edge:
                     from: dc
                     to: dm
-                    label: 'docker compose up'
+                    label: ['docker compose up', code]
                     at:
                       - 225
                       - 96
@@ -950,7 +950,7 @@ sections:
                     edges:
                       - from: toml
                         to: dev
-                        label: 'cocoon gen'
+                        label: ['cocoon gen', code]
                         name: 'e-gen'
                       - from: dev
                         to: reg
@@ -958,14 +958,14 @@ sections:
                         name: 'e-push'
                       - from: reg
                         to: own
-                        label: 'manage.sh prepare'
+                        label: ['manage.sh prepare', code]
                         name: 'e-pull'
                       - from: own
                         to: run
                         label: start
                         name: 'e-run'
               steps:
-                - title: 'Whoever changes the config runs cocoon gen'
+                - title: 'Whoever changes the config runs `cocoon gen`'
                   text: 'It computes the tag from what goes into the image. Commit `.devcontainer/`.'
                   show:
                     - 'e-gen'
@@ -973,7 +973,7 @@ sections:
                   text: 'It is built once.'
                   show:
                     - 'e-push'
-                - title: 'manage.sh prepare gets the image on each machine'
+                - title: '`manage.sh prepare` gets the image on each machine'
                   text: 'If the machine has it, nothing is fetched. If the registry does not have it yet, this machine builds it.'
                   show:
                     - 'e-pull'

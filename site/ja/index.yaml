@@ -42,11 +42,11 @@ sections:
                 edges:
                   - from: toml
                     to: 'lockf'
-                    label: 'cocoon lock'
+                    label: ['cocoon lock', code]
                     name: 'e-lock'
                   - from: toml
                     to: 'dev'
-                    label: 'cocoon gen'
+                    label: ['cocoon gen', code]
                     name: 'e-gen'
                   - from: 'lockf'
                     to: 'dev'
@@ -57,15 +57,15 @@ sections:
                     label: 'ビルドして起動'
                     name: 'e-run'
           'steps':
-            - title: 'cocoon init が cocoon.toml を作る'
+            - title: '`cocoon init` が `cocoon.toml` を作る'
               text: '質問に答えると、設定ファイルができます。'
               'show':
                 - toml
-            - title: '版を記録しておくとき：cocoon lock'
+            - title: '版を記録しておくとき：`cocoon lock`'
               text: 'プラグインの版と checksum をネットワークで調べ、`cocoon.lock` に書きます。'
               'show':
                 - 'e-lock'
-            - title: 'cocoon gen が .devcontainer/ を書く'
+            - title: '`cocoon gen` が `.devcontainer/` を書く'
               text: '`cocoon.lock` があれば、その版を使います。'
               'show':
                 - 'e-gen'

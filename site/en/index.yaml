@@ -42,11 +42,11 @@ sections:
                 edges:
                   - from: toml
                     to: lockf
-                    label: 'cocoon lock'
+                    label: ['cocoon lock', code]
                     name: 'e-lock'
                   - from: toml
                     to: dev
-                    label: 'cocoon gen'
+                    label: ['cocoon gen', code]
                     name: 'e-gen'
                   - from: lockf
                     to: dev
@@ -57,15 +57,15 @@ sections:
                     label: 'build and start'
                     name: 'e-run'
           steps:
-            - title: 'cocoon init creates cocoon.toml'
+            - title: '`cocoon init` creates `cocoon.toml`'
               text: 'Answer the questions, and you have a config file.'
               show:
                 - toml
-            - title: 'To record versions: cocoon lock'
+            - title: 'To record versions: `cocoon lock`'
               text: 'Looks up the versions and checksums of the plugins over the network, and writes them to `cocoon.lock`.'
               show:
                 - 'e-lock'
-            - title: 'cocoon gen writes .devcontainer/'
+            - title: '`cocoon gen` writes `.devcontainer/`'
               text: 'If there is a `cocoon.lock`, its versions are used.'
               show:
                 - 'e-gen'
