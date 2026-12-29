@@ -6,6 +6,12 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Added
+
+- Add the settings that `[plugins.options]` takes to `cocoon plugin show`: an `options:` block lists the
+  name and the default of each, such as `api_level=35` for `android-sdk`. The output for a plugin
+  without such settings is unchanged.
+
 ### Fixed
 
 - Fix the image build stopping when `[apt.mirror].url` is a Debian mirror. The security archive was

@@ -2,7 +2,7 @@ cocoon plugin show — <id> の解決済みプラグインマニフェストを�
 
 `cocoon plugin list` と同じ project > user > embedded のレイヤービューで
 <id> を解決し、メタデータ / インストールヒント / apt と dnf のパッケージ /
-読み込み元の source レイヤーを表示します。
+[plugins.options] に書ける設定と既定値 / 読み込み元の source レイヤーを表示します。
 
 使い方:
   cocoon plugin show <id> [flags]
