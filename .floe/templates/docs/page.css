@@ -3,8 +3,8 @@ body { line-height: 1.8; padding-bottom: 5rem; }
 main { display: grid; gap: 2.5rem; }
 h1, section > h2, .sub > h3, p.group, .site strong { font-family: var(--font-heading); font-weight: 700; }
 h1 { position: relative; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.25; }
-/* The band over the window's whole width, close under the menu: the margin takes back main's gap */
-header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 12rem; margin: -2.5rem calc(-1 * var(--page-pad)) 0; padding: 1.75rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
+/* The band over the window's whole width, close under the menu */
+header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 12rem; margin-inline: calc(-1 * var(--page-pad)); padding: 1.75rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
 header :is(.eyebrow, .lead) { position: relative; color: inherit; }
 /* The page's code ground is a light one: on the band it would hide the band's light words */
 header .lead code { background: color-mix(in srgb, var(--band-fg) 16%, transparent); color: inherit; }
@@ -20,9 +20,14 @@ section > h2 { font-size: 1.65rem; }
 .eyebrow code { font-size: inherit; }
 .lead { color: var(--muted); font-size: 1.05rem; }
 
-/* The menu of the pages, ruled over the window's whole width */
-.site { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; align-items: baseline; margin-inline: calc(-1 * var(--page-pad)); padding: 0.8rem var(--page-pad); border-bottom: var(--rule); font-size: 0.925rem; }
+/* The menu of the pages, ruled over the window's whole width and kept in sight. It stands outside main, whose grid would
+   hold it in its own row. What a link leads to stops under it: two lines of it on a narrow screen, one on a wide one */
+:scope { --menu: 6rem; scroll-padding-top: var(--menu); }
+@media (min-width: 700px) { :scope { --menu: 3.6rem; } }
+.site { position: sticky; top: 0; z-index: 10; background: var(--bg); display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; align-items: baseline; padding: 0.8rem var(--page-pad); border-bottom: var(--rule); font-size: 0.925rem; }
 .site strong { font-size: 1.05rem; margin-right: 0.8rem; }
+/* Closer together on a small phone, or the menu takes a third line, more than --menu holds */
+@media (max-width: 400px) { .site { column-gap: 0.55rem; } .site strong { margin-right: 0.3rem; } }
 .site a { color: var(--muted); text-decoration: none; }
 .site :is(strong a, a:hover) { color: var(--fg); }
 .site a[aria-current] { color: var(--fg); font-weight: 600; }
@@ -43,10 +48,9 @@ main > .body > nav { overflow-y: auto; scrollbar-width: thin; }
 @media screen and (min-width: 1000px) {
   main:has(> .body) { grid-template-columns: 15rem minmax(0, 1fr); column-gap: 4rem; align-content: start; }
   main > .body { display: contents; }
-  main:has(> .body) > .site { grid-column: 1 / -1; }
-  main:has(> .body) > header { grid-column: 1 / -1; grid-row: 2; }
-  main > .body > nav { grid-column: 1; grid-row: 3; align-self: start; position: sticky; top: 2rem; max-height: calc(100vh - 4rem); }
-  main > .body > .sections { grid-column: 2; grid-row: 3; }
+  main:has(> .body) > header { grid-column: 1 / -1; grid-row: 1; }
+  main > .body > nav { grid-column: 1; grid-row: 2; align-self: start; position: sticky; top: calc(var(--menu) + 2rem); max-height: calc(100vh - var(--menu) - 4rem); }
+  main > .body > .sections { grid-column: 2; grid-row: 2; }
   main > .body > nav li:not(:has([aria-current])) > ol { display: none; }
   /* The contents hang on a thread, a knot at the section being read */
   main > .body > nav > ol { margin-left: 5px; padding-left: 1.2rem; border-left: 1px solid var(--thread); }
@@ -80,6 +84,7 @@ p.group::after { content: ""; flex: 1; height: 1px; background: var(--thread); }
 
 /* What stacks parts or sections is a column of flex on paper, no grid in a grid: see base.css */
 @media print {
+  .site { position: static; margin-bottom: 2rem; }
   main, section, main > .body, .sections { display: flex; flex-direction: column; }
   /* Paper drops the band's ground, so its words take the page's colour */
   header { min-height: 0; margin: 0; padding: 0; background: none; color: var(--fg); }

@@ -7,13 +7,13 @@
 <title>{{.Title}}</title>
 </head>
 <body>
-<main class="floe-column" data-page="{{.Data.page}}">
 <nav class="site" aria-label="{{word "site"}}"><strong><a href="index.html">{{word "site"}}</a></strong>
 {{- range .Calc.pages}}
 <a href="{{.}}.html"{{if eq . $.Data.page}} aria-current="page"{{end}}>{{word .}}</a>
 {{- end}}
 {{if eq .Lang "ja"}}<a class="lang" href="../en/{{.Data.page}}.html" lang="en">English</a>{{else}}<a class="lang" href="../ja/{{.Data.page}}.html" lang="ja">日本語</a>{{end}}
 </nav>
+<main class="floe-column" data-page="{{.Data.page}}">
 <header>
 <svg class="silk" viewBox="-320 -200 640 400" aria-hidden="true">
 <ellipse rx="252" ry="8" transform="rotate(-20)"/>
