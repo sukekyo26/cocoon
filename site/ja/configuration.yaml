@@ -13,7 +13,7 @@ sections:
 
             詳細は [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) と README の「プロジェクトステータス」を参照してください。
       - text: |-
-          `cocoon.toml` は `cocoon gen` の唯一の入力です（探す場所は下記「[探索順序](#探索順序)」）。
+          `cocoon.toml` は `cocoon gen` の入力です（探す場所は下記「[探索順序](#探索順序)」）。`cocoon.lock` があれば、それも読みます。
 
           本ページではスキーマが受理する全セクション・全フィールドを説明します。
       - diagram:
@@ -68,6 +68,9 @@ sections:
                           - 'sub code'
                         - - 'manage.sh'
                           - 'sub code'
+                        - - 'plugins/'
+                          - 'sub code'
+                        - 'など'
                   - 'box':
                       name: 'cw'
                       rows:
@@ -85,7 +88,7 @@ sections:
                     label: '書く'
                   - from: 'lockf'
                     to: 'gen'
-                    label: '読む'
+                    label: 'あれば読む'
                   - from: 'gen'
                     to: 'dev'
                     label: '書く'
@@ -436,44 +439,138 @@ sections:
               ホスト上で数段深くネストしたプロジェクトでも上位の兄弟群を見せたいときに深い連結を使う — 例: プロジェクトルートが `…/org/workspace/app` のとき `mount_root = "../../.."` で `org` の親まで見える。
             parts:
               - diagram:
-                  title: 'mount_root の値ごとの、ホストとコンテナの場所の対応'
+                  title: 'mount_root = "../../.." のとき、ホストの org の親から下が、コンテナの /home/<user>/<dir> から下に見える'
                   parts:
-                    - graph:
-                        'x': 20
-                        'y': 20
-                        direction: 'down'
-                        'nodes':
-                          - 'box':
-                              name: 'h1'
-                              rows:
-                                - 'プロジェクトルート'
-                                - 'ホスト'
-                          - 'box':
-                              name: 'h2'
-                              rows:
-                                - 'マウントした祖先'
-                                - 'ホスト'
-                          - 'box':
-                              name: 'c1'
-                              tone: accent
-                              rows:
-                                - - '/home/<user>/<dir>/<service>'
-                                  - 'main code'
-                                - 'コンテナ'
-                          - 'box':
-                              name: 'c2'
-                              tone: accent
-                              rows:
-                                - - '/home/<user>/<dir>'
-                                  - 'main code'
-                                - 'コンテナ'
-                        edges:
-                          - from: 'h1'
-                            to: 'c1'
-                            label: 'mount_root = "."'
-                          - from: 'h2'
-                            to: 'c2'
-                            label: '".."・"../.."'
+                    - 'frame':
+                        'x': 16
+                        'y': 16
+                        'w': 196
+                        'h': 300
+                        label: 'ホスト'
+                    - 'frame':
+                        'x': 312
+                        'y': 16
+                        'w': 228
+                        'h': 300
+                        label: 'コンテナ'
+                    - 'box':
+                        name: 'h0'
+                        'x': 32
+                        'y': 52
+                        'w': 164
+                        'h': 48
+                        tone: accent
+                        rows:
+                          - '…'
+                          - 'org の親'
+                    - 'box':
+                        name: 'h1'
+                        'x': 32
+                        'y': 116
+                        'w': 164
+                        'h': 48
+                        rows:
+                          - - 'org'
+                            - 'main code'
+                    - 'box':
+                        name: 'h2'
+                        'x': 32
+                        'y': 180
+                        'w': 164
+                        'h': 48
+                        rows:
+                          - - 'workspace'
+                            - 'main code'
+                    - 'box':
+                        name: 'h3'
+                        'x': 32
+                        'y': 244
+                        'w': 164
+                        'h': 48
+                        tone: good
+                        rows:
+                          - - 'app'
+                            - 'main code'
+                          - 'プロジェクトルート'
+                    - 'edge':
+                        from: 'h0'
+                        to: 'h1'
+                        'end': 'none'
+                    - 'edge':
+                        from: 'h1'
+                        to: 'h2'
+                        'end': 'none'
+                    - 'edge':
+                        from: 'h2'
+                        to: 'h3'
+                        'end': 'none'
+                    - 'box':
+                        name: 'c0'
+                        'x': 328
+                        'y': 52
+                        'w': 196
+                        'h': 48
+                        tone: accent
+                        rows:
+                          - - '/home/<user>/<dir>'
+                            - 'main code'
+                    - 'box':
+                        name: 'c1'
+                        'x': 328
+                        'y': 116
+                        'w': 196
+                        'h': 48
+                        rows:
+                          - - 'org'
+                            - 'main code'
+                    - 'box':
+                        name: 'c2'
+                        'x': 328
+                        'y': 180
+                        'w': 196
+                        'h': 48
+                        rows:
+                          - - 'workspace'
+                            - 'main code'
+                    - 'box':
+                        name: 'c3'
+                        'x': 328
+                        'y': 244
+                        'w': 196
+                        'h': 48
+                        tone: good
+                        rows:
+                          - - 'app'
+                            - 'main code'
+                          - 'プロジェクト'
+                    - 'edge':
+                        from: 'c0'
+                        to: 'c1'
+                        'end': 'none'
+                    - 'edge':
+                        from: 'c1'
+                        to: 'c2'
+                        'end': 'none'
+                    - 'edge':
+                        from: 'c2'
+                        to: 'c3'
+                        'end': 'none'
+                    - 'edge':
+                        from: 'h0'
+                        to: 'c0'
+                        label: 'マウント'
+                    - 'edge':
+                        from: 'h1'
+                        to: 'c1'
+                        'dashed': true
+                    - 'edge':
+                        from: 'h2'
+                        to: 'c2'
+                        'dashed': true
+                    - 'edge':
+                        from: 'h3'
+                        to: 'c3'
+                        'dashed': true
   - heading: '`[container]` (必須)'
     parts:
       - text: 'イメージの素性。`service_name` / `username` / `image` / `image_version` は必須。'
@@ -897,7 +994,7 @@ sections:
                         to: 'reg'
                       - from: 'reg'
                         to: 'prep'
-                        label: '取ってくる'
+                        label: 'この機械に無ければ取ってくる'
                       - from: 'prep'
                         to: 'run'
           - code:
@@ -1071,14 +1168,18 @@ sections:
 
               このパスは Docker named volume でバックされているため、`docker compose down && up --build` を跨いでも編集が残り、`docker compose down -v` でのみリセットされます。
 
-              rc ファイルがビルド時にどう組み立てられるか、コンテナ内 `~/.cocoon/` とホスト側の cocoon CLI 作業領域がどう違うかは [`architecture.ja.md` の「シェル注入」](architecture.html#シェル注入) を参照してください。
+              rc ファイルがビルド時にどう組み立てられるか、コンテナ内 `~/.cocoon/` とホスト側の cocoon CLI 作業領域がどう違うかは [「仕組み」の「シェル注入」](architecture.html#シェル注入) を参照してください。
     sections:
       - heading: '言語イメージ向け PATH 自動設定'
         parts:
           - text: |-
               `cocoon init` は、言語ベースイメージを選んだとき `[container.shell.env]` と [`[container.env]`](#containerenv) への自動追加を提示します（既定 on）。
 
-              これを入れないと、公式イメージは（a）user install を root 所有の `/usr/local/...` に書き込もうとして失敗する（`npm install -g` / `pip install` が `EACCES`、python 3.11+ では PEP 668 もヒット）か、（b）ユーザーのボリュームの外の共有の場所に入れ、コンテナを作り直すと消える（`go install` → `/go/bin`、`cargo install` → `/usr/local/cargo/bin`）か、（c）書き込み可能な user ディレクトリに置くが `PATH` に無くて呼び出せない（`pip install --user` → `$HOME/.local/bin`）。
+              これを入れないと、公式イメージは次のどれかになります。
+
+              - user install を root 所有の `/usr/local/...` に書き込もうとして失敗する（`npm install -g` / `pip install` が `EACCES`、python 3.11+ では PEP 668 もヒット）
+              - ユーザーのボリュームの外の共有の場所に入れ、コンテナを作り直すと消える（`go install` → `/go/bin`、`cargo install` → `/usr/local/cargo/bin`）
+              - 書き込み可能な user ディレクトリに置くが `PATH` に無くて呼び出せない（`pip install --user` → `$HOME/.local/bin`）
 
               自動追加は、イメージが別の場所に入れるツールの入れ先をユーザーのホームの下に向け、対応する bin ディレクトリを `PATH` に通します。
           - entries:
@@ -1932,7 +2033,7 @@ sections:
                     label: '空のときだけ写す'
                   - from: 'img'
                     to: 'loc'
-                    label: '作り直すたびに写す'
+                    label: 'イメージが変わったら写す'
                   - from: 'host'
                     to: 'bind'
                   - from: 'vol'
