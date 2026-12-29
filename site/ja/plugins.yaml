@@ -16,10 +16,13 @@ sections:
                     --description "My tool" \
                     --url "https://example.com" \
                     --non-interactive
-      - text: '雛形が `.cocoon/plugins/mytool/` にできます。install スクリプトを書き、`[plugins].enable` に `"mytool"` を足して、`cocoon gen` を実行します。'
       - note:
           tone: warn
           text: 'cocoon は v0.x（alpha）です。1.0 までは、`plugin.toml` の書き方・スクリプトに渡す環境変数・版の書き方が変わることがあり、どのリリースにも互換性の無い変更が入りえます。詳しくは [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) と README の「プロジェクトステータス」にあります。'
+      - fold:
+          title: '詳しく：雛形ができた後にすること'
+          parts:
+            - text: '雛形は `.cocoon/plugins/mytool/` にできます。install スクリプトを書き、`[plugins].enable` に `"mytool"` を足して、`cocoon gen` を実行します。'
       - fold:
           title: '詳しく：ほかのページにあること'
           parts:
@@ -365,7 +368,6 @@ sections:
                 - ディレクトリを作り、持ち主をコンテナのユーザーにして、Docker の名前付きボリュームにします。コンテナを作り直しても中身が残ります。
                 - `<名前>` は 1 段だけです。使える文字は `A-Z a-z 0-9 . _ -` で、`.` だけの名前は書けません。先頭の `.` を除いた名前が、ボリュームの名前にもなります。
                 - 深いディレクトリが要るなら、ユーザーで走るスクリプト（`requires_root = true` なら `install_user.sh`）で、`mkdir -p $HOME/.cache/foo/bar` のように作ります。
-                - install スクリプトも `env` も要らないプラグインでも、`volumes` は働きます。
     sections:
       - heading: '`PATH` の順番'
         anchor: 'path-に入るプラグインのディレクトリ'
@@ -497,7 +499,7 @@ sections:
                 - text: |-
                     - `cocoon init` が聞くのは、選んだイメージで動く入れ方が 2 つ以上あるときだけです。`apt` と `dnf` の 2 つだけなら聞きません。最初に選ばれているのは、聞かないときに cocoon が選ぶ入れ方です。
                     - 版は、入れ方ごとではなく、プラグインごとに 1 つです。
-                    - 入れ方を変えたら `cocoon lock` を実行します。記録した checksum が新しいファイルと合わないと、スクリプトの `sha256sum -c -` が止まります。
+                    - `cocoon.lock` は、入れ方を記録しません。checksum は 1 組だけなので、別のファイルを落とす入れ方に変えると、スクリプトの `sha256sum -c -` が止まります。`cocoon lock` をもう一度実行しても変わりません。
           - fold:
               title: '詳しく：違うスクリプトが走るのを防ぐ'
               parts:
@@ -513,7 +515,7 @@ sections:
                       fi
   - heading: '`[install.extra_versions]`'
     parts:
-      - text: '本体のほかに落とす部品の版を、使う人が選べるようにします。`<key>` ごとに 1 行書きます。'
+      - text: '本体のほかに落とす部品の版を、使う人が選べるようにします。`<key>` ごとに 1 行書き、使う人は [`[plugins.options]`](configuration.html#pluginsoptions) に同じ名前で書きます。'
       - code:
           lang: toml
           text: |-
@@ -534,7 +536,6 @@ sections:
             type: 'bool'
             default: 'false'
             text: '値を 1 つでなく、配列で書けるようにする。'
-      - text: '使う人は、設定ファイルの [`[plugins.options]`](configuration.html#pluginsoptions) に同じ名前で書きます。'
       - fold:
           title: '詳しく：使う人の書き方'
           parts:
@@ -572,7 +573,7 @@ sections:
           - name: 'verify'
             type: 'string'
             default: 'checksum'
-            text: '確かめ方。`checksum` か `pgp`（スクリプトの中で署名を確かめる）。'
+            text: '確かめ方。`checksum` か `pgp`（スクリプトの中で署名を確かめる）。`version_capable = true` のときだけ書ける。'
           - name: 'upstream_checksum'
             type: 'bool'
             default: 'false'
@@ -626,12 +627,12 @@ sections:
                 - text: |-
                     - checksum があれば、それで確かめます。`cocoon.lock` に記録した値か、使う人が `[plugins.options]` に書いた値です。
                     - 無ければ、上流がリリースと一緒に公開する checksum（`.sha256` のファイル、`checksums.txt`、`SHA256SUMS`、リリースの JSON の欄）を取って確かめます。
-                    - 上流がどこにも公開していなければ、警告を出して続けます（`shfmt`・`shellcheck` など）。黙って飛ばしてはいけません。
+                    - 上流のリリースに checksum のファイルが無く、記録も無ければ、警告を出して続けます（`shfmt`・`shellcheck` など）。黙って飛ばしてはいけません。
                     - 上流から取る checksum は、壊れたファイルや取り違えを防ぎます。上流そのものが乗っ取られたときは防げません。`cocoon lock` で記録しておくか、`verify = "pgp"` のプラグインを使います。
           - fold:
               title: '詳しく：`verify = "pgp"` のとき'
               parts:
-                - text: 'SHA256 を公開せず、署名だけを配る上流のための物です（`aws-cli`）。スクリプトに入れた公開鍵で確かめます。`$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` は渡らず、`cocoon.lock` にも checksum を記録しません。'
+                - text: '上流の署名で確かめるときに使います。ファイルに署名が付く物（`aws-cli`）と、署名の付いた `SHA256SUMS` を配る物（`terraform`・`opentofu`）があります。スクリプトに入れた公開鍵で確かめます。`$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` は渡らず、`cocoon.lock` にも checksum を記録しません。'
       - heading: '`cocoon lock` で記録できるようにしたいとき'
         anchor: 'version-source'
         parts:
@@ -656,7 +657,7 @@ sections:
               parts:
                 - text: |-
                     - `[version.source]` が無いと、版を書いた物だけを、checksum 無しで記録します。値を記録するには、使う人が上流の値を `[plugins.options]` に写します。
-                    - `latest` だけを省くと、版を書いた物だけを記録します。
+                    - `latest` だけを省くと、版を書いた物だけを記録します。`checksum` の `type` が `none` か `github-asset` のときは省けません。
                     - `[version.source]` は、`version_capable = true` のときだけ書けます。`checksum` はいつも要ります。
                     - 組み込みのプラグインを自分の置き場所に写すときは、`[version.source]` も写します。置き場所どうしで中身は合わせません。
   - group: 'cocoon lock の調べ方'
@@ -825,8 +826,9 @@ sections:
               title: '詳しく：URL とファイルの名前の決まり'
               parts:
                 - text: |-
-                    - URL は `https://` で始めます。`${version}` と `${arch}` を使えます。`${arch}` を使うなら [`[version.source.arch]`](#versionsourcearch) も書きます。
-                    - `${version}` に、先頭の `v` は付きません。要るときは `v${version}` と書きます。
+                    - URL は `https://` で始めます。`${version}` と `${arch}` を使えます（`json-list` の `manifest_url` を除く）。`${arch}` を使うなら [`[version.source.arch]`](#versionsourcearch) も書きます。
+                    - `json-list` の `manifest_url` には、版の入らない、全リリースの一覧の URL を書きます。
+                    - `${version}` には、[`strip_prefix`](#versionsourcelatest) で外した後の版が入ります。`strip_prefix = "v"` なら `1.2.3` なので、URL に `v` が要れば `v${version}` と書きます。`strip_prefix` を書かなければ、`v1.2.3` のまま入ります。`tab` の版には、いつも `v` が付きません。
                     - `verify = "pgp"` のプラグインでは、`none` だけを書けます。
                     - `github-asset` は、`latest.type = "github-release"` のときだけ使えます。GitHub に値が無ければ、`--download` を付けたときに計算して記録します。
           - fold:
@@ -894,10 +896,10 @@ sections:
             text: '`bash` か `zsh`。'
           - name: 'RC_FILE'
             type: 'string'
-            text: 'スクリプトを走らせるユーザーの、シェルの設定のファイル（`~/.bashrc` か `~/.zshrc`）。'
+            text: 'スクリプトを走らせるユーザーの、シェルの設定のファイル（`~/.bashrc` か `~/.zshrc`）。ボリュームの外にあるので、ここに書いた設定は、作り直したときに届く。'
           - name: 'COCOON_INSTALL_METHOD'
             type: 'string'
-            text: '選ばれた入れ方の名前。`install.<name>.sh` に渡す。'
+            text: '選ばれた入れ方の名前。'
           - name: 'PIN'
             type: 'string'
             text: '使う人が書いた版か、`cocoon.lock` の版。無ければ空。`version_capable = true` のとき。'
@@ -1127,7 +1129,7 @@ sections:
                 - `<version>-<codename>` の形で書きます。どちらも、[アーカイブのページ](https://developer.android.com/studio/archive)の `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` の URL にあります。
                 - 書かなければ、`Release` と `Patch` のチャンネルでいちばん新しい版です。[ダウンロードのページ](https://developer.android.com/studio)と同じ版です。
                 - 最新の版と SHA-256 は、`cocoon lock` でも、lock 無しのビルドでも、JetBrains の[全リリースの一覧](https://jb.gg/android-studio-releases-list.json)から取ります。新しい版が載るまで数時間かかります。
-                - 一覧に版が無いか、つながらなければ、`cocoon lock` は止まり、lock 無しのビルドもダウンロードの前に止まります。進めるには、版を書き、その SHA-256 を `[plugins.options]` の `android-studio` の `checksum_amd64` に書きます。版を書かないと、次のリリースで合わなくなります。
+                - 一覧に版が無いか、つながらなければ、`cocoon lock` は止まり、lock 無しのビルドもダウンロードの前に止まります。進めるには、版を書き、その SHA-256 を `[plugins.options]` の `android-studio` の `checksum_amd64` に書きます。SHA-256 は、上流のダウンロードのページにあります。版を書かないと、次のリリースで合わなくなります。
                 - 版が `cocoon.lock` にあれば、`cocoon gen` もビルドも一覧を読みません。
       - fold:
           title: '詳しく：文字、設定、SDK の場所'
@@ -1156,12 +1158,12 @@ sections:
       - fold:
           title: '詳しく：起動しない理由'
           parts:
-            - text: '`setuid sandbox: failed to move to new namespaces` と出て終わります。Docker の既定の seccomp のプロファイルが、Chrome のサンドボックスに要る名前空間を作らせないためです。下の 2 つの方法は、AppArmor の無いホストの Docker 29.10 で確かめました。'
+            - text: '`setuid sandbox: failed to move to new namespaces` と出て終わります。Docker の既定の seccomp のプロファイルが、Chrome のサンドボックスに要る名前空間を作らせないためです。どちらの方法も、AppArmor の無いホストの Docker 29.10 で確かめました。'
     sections:
-      - heading: 'サンドボックスを残して起動したいとき'
+      - heading: '手順 1：seccomp のプロファイルを用意する'
         anchor: 'chrome-seccomp'
         parts:
-          - text: 'ホストのプロジェクトルートで次を実行し、Docker の既定のプロファイルに許可を足した写しを作ります。`curl` と `jq` が要ります。'
+          - text: 'サンドボックスを残して起動するための手順です。ホストのプロジェクトルートで次を実行し、Docker の既定のプロファイルに許可を足した写しを作ります。`curl` と `jq` が要ります。'
           - code:
               lang: bash
               text: |-
@@ -1169,6 +1171,9 @@ sections:
                 curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json \
                   | jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' \
                   > .cocoon/chrome-seccomp.json
+      - heading: '手順 2：cocoon.toml に書いて、コンテナを作り直す'
+        anchor: 'chrome-seccomp-config'
+        parts:
           - text: '`cocoon.toml` に、`.devcontainer/` から見たパスを書きます。`cocoon gen` を実行し、コンテナを作り直します。'
           - code:
               lang: toml
