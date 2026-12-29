@@ -6,7 +6,81 @@ page: configuration
 'lead': '`cocoon.toml` に書ける、全部の項目の説明です。'
 sections:
   - group: '設定ファイル'
-    heading: '探索順序'
+    heading: 'セクション一覧'
+    parts:
+      - text: '`cocoon init` が、既定の値と、コメントにした書き方の入ったファイルを作るので、多くの場合はそれを直すだけで済みます。要る節だけを書きます。必ず書くのは `[container]` だけです。'
+      - table:
+          columns:
+            - '節'
+            - '決めること'
+          rows:
+            - - '[`[workspace]`](#workspace)'
+              - 'マウントする範囲'
+            - - '[`[container]`](#container-必須)'
+              - 'イメージとユーザー'
+            - - '[`[container.resources]`](#containerresources)'
+              - 'メモリや CPU の上限'
+            - - '[`[container.shell]`](#containershell)'
+              - 'シェルとエイリアス'
+            - - '[`[container.env]`](#containerenv)'
+              - 'イメージの環境変数'
+            - - '[`[container.hosts]`](#containerhosts)'
+              - '`/etc/hosts` の名前'
+            - - '[`[container.dns]`](#containerdns)'
+              - 'DNS サーバー'
+            - - '[`[container.sysctls]`](#containersysctls)'
+              - 'カーネルパラメータ'
+            - - '[`[container.capabilities]`](#containercapabilities)'
+              - 'Linux capabilities'
+            - - '[`[container.security_opt]`](#containersecurity_opt)'
+              - '権限の制限'
+            - - '[`[container.sudo]`](#containersudo)'
+              - 'sudo のパスワード'
+            - - '[`[[container.skel]]`](#containerskel)'
+              - 'ホームに置くファイル'
+            - - '[`[plugins]`](#plugins)'
+              - '入れるプラグイン'
+            - - '[`[plugins.methods]`](#pluginsmethods)'
+              - 'プラグインの入れ方'
+            - - '[`[plugins.options]`](#pluginsoptions)'
+              - 'プラグインの設定'
+            - - '[`[lockfile]`](#lockfile)'
+              - 'lock ファイル'
+            - - '[`[apt]`](#apt)'
+              - 'apt のパッケージ'
+            - - '[`[apt.mirror]`](#aptmirror)'
+              - 'apt のミラー'
+            - - '[`[apt.proxy]`](#aptproxy)'
+              - 'apt のプロキシ'
+            - - '[`[[apt.sources]]`](#aptsources)'
+              - 'apt のリポジトリ'
+            - - '[`[dnf]`](#dnf)'
+              - 'dnf のパッケージ（`amazonlinux`）'
+            - - '[`[[dnf.repos]]`](#dnfrepos)'
+              - 'dnf のリポジトリ'
+            - - '[`[ports]`](#ports)'
+              - 'ホストに開くポート'
+            - - '[`[volumes]`](#volumes)'
+              - '残すディレクトリ'
+            - - '[`[env]`](#env)'
+              - '環境変数'
+            - - '[`[[mounts]]`](#mounts)'
+              - 'ホストからのマウント'
+            - - '[`[certificates]`](#certificates)'
+              - 'CA 証明書'
+            - - '[`[home_files]`](#home_files)'
+              - '共有するファイル'
+            - - '[`[locale]`](#locale)'
+              - 'タイムゾーンと言語'
+            - - '[`[dockerfile]`](#dockerfile)'
+              - 'Dockerfile の命令'
+            - - '[`[services.<name>]`](#servicesname)'
+              - 'サイドカー'
+            - - '[`[devcontainer.*]`](#devcontainer)'
+              - '`devcontainer.json` の値'
+            - - '[`[code_workspace]`](#code_workspace)'
+              - '`.code-workspace` ファイル'
+  - heading: '探索順序'
     parts:
       - text: '`cocoon gen` は、今のディレクトリから上へ順に、`cocoon.toml` か `.cocoon/cocoon.toml` を探します。`.git` のある所か `$HOME` まで見て、無ければ止まります。別のファイルを使うときは、`cocoon gen`・`cocoon gen workspace`・`cocoon lock` に `--config <path>` を付けます。'
       - diagram:
@@ -14,9 +88,9 @@ sections:
           parts:
             - 'box':
                 name: 'cwd'
-                'x': 97
+                'x': 95
                 'y': 20
-                'w': 170
+                'w': 174
                 'h': 30
                 'shape': 'pill'
                 tone: accent
@@ -222,80 +296,6 @@ sections:
             - text: |-
                 - 「`source` を読む `cocoon gen`」は、`cocoon gen` と `cocoon gen --check` の両方です。
                 - これらの検査の話で、ただ「`cocoon gen`」と書いたときは、`--check` を付けない `cocoon gen` だけです。
-  - heading: 'セクション一覧'
-    parts:
-      - text: '`cocoon init` が、既定の値と、コメントにした書き方の入ったファイルを作るので、多くの場合はそれを直すだけで済みます。要る節だけを書きます。必ず書くのは `[container]` だけです。'
-      - table:
-          columns:
-            - '節'
-            - '決めること'
-          rows:
-            - - '[`[workspace]`](#workspace)'
-              - 'マウントする範囲'
-            - - '[`[container]`](#container-必須)'
-              - 'イメージとユーザー'
-            - - '[`[container.resources]`](#containerresources)'
-              - 'メモリや CPU の上限'
-            - - '[`[container.shell]`](#containershell)'
-              - 'シェルとエイリアス'
-            - - '[`[container.env]`](#containerenv)'
-              - 'イメージの環境変数'
-            - - '[`[container.hosts]`](#containerhosts)'
-              - '`/etc/hosts` の名前'
-            - - '[`[container.dns]`](#containerdns)'
-              - 'DNS サーバー'
-            - - '[`[container.sysctls]`](#containersysctls)'
-              - 'カーネルパラメータ'
-            - - '[`[container.capabilities]`](#containercapabilities)'
-              - 'Linux capabilities'
-            - - '[`[container.security_opt]`](#containersecurity_opt)'
-              - '権限の制限'
-            - - '[`[container.sudo]`](#containersudo)'
-              - 'sudo のパスワード'
-            - - '[`[[container.skel]]`](#containerskel)'
-              - 'ホームに置くファイル'
-            - - '[`[plugins]`](#plugins)'
-              - '入れるプラグイン'
-            - - '[`[plugins.methods]`](#pluginsmethods)'
-              - 'プラグインの入れ方'
-            - - '[`[plugins.options]`](#pluginsoptions)'
-              - 'プラグインの設定'
-            - - '[`[lockfile]`](#lockfile)'
-              - 'lock ファイル'
-            - - '[`[apt]`](#apt)'
-              - 'apt のパッケージ'
-            - - '[`[apt.mirror]`](#aptmirror)'
-              - 'apt のミラー'
-            - - '[`[apt.proxy]`](#aptproxy)'
-              - 'apt のプロキシ'
-            - - '[`[[apt.sources]]`](#aptsources)'
-              - 'apt のリポジトリ'
-            - - '[`[dnf]`](#dnf)'
-              - 'dnf のパッケージ（`amazonlinux`）'
-            - - '[`[[dnf.repos]]`](#dnfrepos)'
-              - 'dnf のリポジトリ'
-            - - '[`[ports]`](#ports)'
-              - 'ホストに開くポート'
-            - - '[`[volumes]`](#volumes)'
-              - '残すディレクトリ'
-            - - '[`[env]`](#env)'
-              - '環境変数'
-            - - '[`[[mounts]]`](#mounts)'
-              - 'ホストからのマウント'
-            - - '[`[certificates]`](#certificates)'
-              - 'CA 証明書'
-            - - '[`[home_files]`](#home_files)'
-              - '共有するファイル'
-            - - '[`[locale]`](#locale)'
-              - 'タイムゾーンと言語'
-            - - '[`[dockerfile]`](#dockerfile)'
-              - 'Dockerfile の命令'
-            - - '[`[services.<name>]`](#servicesname)'
-              - 'サイドカー'
-            - - '[`[devcontainer.*]`](#devcontainer)'
-              - '`devcontainer.json` の値'
-            - - '[`[code_workspace]`](#code_workspace)'
-              - '`.code-workspace` ファイル'
   - group: 'コンテナ'
     heading: '`[workspace]`'
     parts:
@@ -642,12 +642,12 @@ sections:
 
                     - 生成する Dockerfile の行は `FROM <image>:<image_version>` です。新しい版は、cocoon のリリースを待たずに、出た日から書けます（例: `1.26.4-bookworm`）。
                     - 検査するのは、タグの形と、`amazonlinux` が `2023` か日付つきのタグ（`2023.12.20261219.0` など）であることだけです。`amazonlinux` の `2`・`latest` などは断ります。タグが実在するかは、ビルドのときに分かります。
-                    - `cocoon init` では、候補を Tab キーで選ぶか、好きなタグを入力します。質問なしで使うなら `--image-version <tag>` で渡します。
+                    - `cocoon init` では、候補を矢印キーで選ぶか、いちばん下の行に好きなタグを入力します。質問なしで使うなら `--image-version <tag>` で渡します。
 
                     #### image とパッケージの入れ方
 
                     - 追加のパッケージは、`amazonlinux` では [`[dnf]`](#dnf)、ほかの image では [`[apt]`](#apt) に書きます。image と合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。
-                    - 取り先は、`ubuntu` が archive.ubuntu.com、apt を使うほかの image が deb.debian.org です（どれも Debian の bookworm か trixie が元）。[`[apt.mirror]`](#aptmirror) が書き換えるのは、この取り先です。
+                    - 取り先は、`ubuntu` が `archive.ubuntu.com`・`security.ubuntu.com`・`ports.ubuntu.com`、apt を使うほかの image が `deb.debian.org` です（どれも Debian の bookworm か trixie が元）。[`[apt.mirror]`](#aptmirror) が書き換えるのは、`ubuntu` ではこの 3 つ全部、ほかの image では `http://deb.debian.org/debian` だけです。
 
                     #### image とプラグインの組合せ
 
@@ -1141,9 +1141,8 @@ sections:
 
                 #### 個人の設定
 
-                - `[container.shell]` は、リポジトリに入れて全員で使う設定です。自分だけの設定は、コンテナの `~/.cocoon/.shellrc` に書きます。起動のときに rc ファイルが読みます。
-                - このファイルは名前付きボリュームにあるので、`docker compose down && up --build` の後も残り、`docker compose down -v` で消えます。
-                - rc ファイルの組み立て方と、ホストの `~/.cocoon/` との違いは、[「アーキテクチャ」の「シェルの設定の届け方」](architecture.html#シェルの設定の届け方)にあります。
+                - `[container.shell]` は、リポジトリに入れて全員で使う設定です。自分だけの設定は、コンテナの `~/.cocoon/.shellrc` に書きます。
+                - 読まれ方と残り方は、[「アーキテクチャ」の「シェルの設定の届け方」](architecture.html#シェルの設定の届け方)にあります。
     sections:
       - heading: '言語のイメージで、自分で入れたツールを使いたいとき'
         anchor: '言語イメージ向け-path-自動設定'
@@ -1516,7 +1515,9 @@ sections:
 
                 - コンテナの起動のたびに読みます。compose が secret としてマウントし、エントリポイントがパスワードを設定します。変えるときは、ファイルを直してコンテナを再起動します。
                 - イメージ・コンテナの環境変数・`docker inspect` に、パスワードは出ません。ハッシュも入れません。ファイルが無くても、イメージのビルドはできます。
-                - 各自のホストに置くファイルなので、開発者ごとに用意します。`cocoon init --sudo password` は、聞きながら作ります（mode 0600）。`cocoon gen` は、これを除く `.devcontainer/.gitignore` を書きます。
+                - 各自のホストに置くファイルなので、開発者ごとに用意します。`cocoon init` は、質問で `password` を選ぶか `--sudo password` を付けると、パスワードを聞いて作ります（mode 0600）。`--yes` を付けると聞かないので、自分で作ります。
+                - ファイルがもうあれば、`cocoon init` は警告だけ出して上書きしません。`--force` を付けても同じです。`cocoon gen` も書き直しません。
+                - `cocoon init` と `cocoon gen` は、このファイルを git から除く行を `.devcontainer/.gitignore` に足します。前からの行と、ファイルの権限は残します。
                 - `"password"` をやめても、cocoon は `.devcontainer/.gitignore` を消しません。要らなければ手で消してください。
 
                 #### 起動の前の検査
@@ -1616,7 +1617,7 @@ sections:
 
                 #### checksum
 
-                - 設定ファイルには書かず、`cocoon lock` がアーキテクチャごとの SHA256 を `cocoon.lock` に記録します。
+                - 設定ファイルには書かず、`cocoon lock` がアーキテクチャごとの SHA-256 を `cocoon.lock` に記録します。
                 - 記録が無いときも、ほとんどの install スクリプトは、上流がリリースと一緒に公開する checksum とダウンロードを照合します（trust-on-first-use）。残りは検証なしでダウンロードし、版を固定していれば `cocoon gen` が警告します。
                 - `verify = "pgp"` のプラグイン（`aws-cli` など）は、同梱の署名で検証し、checksum を持ちません。
   - heading: '`[plugins.methods]`'
@@ -2477,7 +2478,7 @@ sections:
                 #### `post_plugins`
 
                 - 各プラグインの `install.<category>.sh` の後に走ります。プラグインのディレクトリはイメージの `PATH` の後ろにあるので、イメージに同じ名前のコマンドがあれば、プラグインのツールはフルパスで呼びます。
-                - root の段が `~/.local` やプラグインの `[install].refresh_volumes` の中に作ったものは、ユーザーの物になります。setuid・setgid のビットと file capability は落ちます。
+                - root の段が `~/.local` やプラグインの `[install].refresh_volumes` の中に作ったものは、ユーザーの物になります（[ボリュームの更新](architecture.html#ボリュームの更新)）。
       - fold:
           title: '詳しく：命令で変えた設定が残る範囲、書けない命令'
           parts:

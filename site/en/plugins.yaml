@@ -143,16 +143,16 @@ sections:
           parts:
             - text: |-
                 - A diff of the Dockerfile shows how the image changed, and a diff of `plugins/` shows how the scripts changed.
-                - When you change a script, only the step that runs it and the steps after it are built again.
+                - When you change a script, only the `RUN` that runs it and the layers after it are built again.
                 - One line is added to the copy: a comment that says it is generated. A script that calls [`cocoon_rc_add`](#adding-a-line-to-the-shell-settings) also gets its definition. The rest is unchanged.
-                - The permissions are set at build time, so the container user can read a script even if its permissions on the host do not allow it.
+                - The permissions are set at build time, so the container user can read a script even if only you can read it on the host (0600, for example).
   - heading: 'Where plugins are kept'
     parts:
       - text: 'Plugins are looked for in three places. If an id is in more than one, only the higher one is used. Their contents are not merged.'
       - table:
           columns:
             - 'Priority'
-            - 'Location'
+            - 'Place'
             - 'Who can use it'
             - 'Shown in `SOURCE`'
           rows:
@@ -252,7 +252,7 @@ sections:
       - fold:
           title: 'Details: when one side needs nothing'
           parts:
-            - text: 'If dnf needs nothing, write only the header `[dnf]`. It means "checked, and nothing is needed". If apt needs nothing, write `packages = []` under `[apt]`. Without it, apt images stop. A plugin that needs no packages on any image has neither `[apt]` nor `[dnf]`.'
+            - text: 'If dnf needs nothing, write only the header `[dnf]`. It means "checked, and nothing is needed". If apt needs nothing, write `packages = []` under `[apt]`. Without it, `cocoon gen` and `cocoon lock` stop on images that use apt. A plugin that needs no packages on any image has neither `[apt]` nor `[dnf]`.'
     sections:
       - heading: 'Supporting Amazon Linux'
         anchor: 'supporting-amazon-linux'
@@ -391,8 +391,12 @@ sections:
               rows:
                 - - 'Interactive shells (such as the VS Code terminal)'
                   - 'Plugins'
-                - - 'Login shells of bash and sh (`bash -lc`), `su - <user>`'
+                - - '`su - <user>`'
                   - 'Plugins'
+                - - '`bash -lc` (Debian-based images, Amazon Linux), `sh -lc` (Debian-based images)'
+                  - 'Plugins'
+                - - '`bash -lc` (Ubuntu), `sh -lc` (Ubuntu, Amazon Linux)'
+                  - 'Image'
                 - - 'Scripts, `docker exec`, `bash -c`, root'
                   - 'Image'
                 - - 'Install scripts during the build'
@@ -410,7 +414,7 @@ sections:
                 - text: |-
                     - In the image, one `ENV PATH` line after the plugins are installed adds them at the end of the original `PATH`.
                     - In interactive shells, the rc file reads a file that puts the directories in front.
-                    - In login shells and `su - <user>`, `/etc/profile.d/cocoon-path.sh` puts back in front the directories that Debian's `/etc/profile` or `su -` removed.
+                    - In login shells and `su - <user>`, `/etc/profile.d/cocoon-path.sh` adds in front only the directories missing from `PATH`. Debian's `/etc/profile` and `su -` remove the plugins' directories, so they come in front. The `/etc/profile` of Ubuntu and Amazon Linux keeps them, so they stay at the end. `bash -l` on Amazon Linux also reads the rc file, so they come in front.
                     - Directories the user can write to (`/home/${USERNAME}/…`, and those `flutter` and `android-sdk` hand to the user) are included. When root types the name of a plugin's command, it runs from there. With `su -`, `sudo -i` and `sudo`, root does not have them (`bash -l` keeps them on Ubuntu and Amazon Linux).
       - heading: 'Choosing `refresh_volumes`'
         anchor: 'refresh_volumes'
@@ -432,13 +436,11 @@ sections:
                   - 'No'
                   - '`~/.npm-global` of `node`'
           - fold:
-              title: 'Details: when files are copied, and which'
+              title: 'Details: how to write it, and when files are copied'
               parts:
                 - text: |-
-                    - Docker copies the image's files into a volume only when the volume is empty. With `refresh_volumes`, they are also copied on the first start after the image changes. `~/.local` is copied without listing it.
-                    - Files users added stay, and nothing is deleted.
                     - Every entry must also be in `volumes`. The name `.image-sync` is not allowed.
-                    - What a script running as root creates there is given to the user during the build. The setuid and setgid bits and file capabilities are lost.
+                    - When files are copied, and which, is in [How volumes are updated](architecture.html#how-volumes-are-updated).
   - heading: '`[install.methods.<name>]`'
     parts:
       - text: 'Describes one install method. Each name needs an `install.<name>.sh`. At least one is required.'
@@ -525,7 +527,7 @@ sections:
                       fi
   - heading: '`[install.extra_versions]`'
     parts:
-      - text: 'Lets users choose the versions of parts downloaded besides the tool itself. Write one line per `<key>`; users write the same name in [`[plugins.options]`](configuration.html#pluginsoptions).'
+      - text: 'Lets users choose the versions of parts downloaded besides the tool itself. Write one line per `<key>`; users write the same name in [`[plugins.options]`](configuration.html#pluginsoptions). It needs `version_capable = true` in `[version]`. Without it, `cocoon gen` and `cocoon lock` stop when a user writes `[plugins.options]`.'
       - code:
           lang: toml
           text: |-
@@ -533,6 +535,9 @@ sections:
             api_level = { env = "MYSDK_API_LEVEL", default = "35" }
 
             # extra_packages = { env = "MYSDK_EXTRA", default = "", list = true }
+
+            [version]
+            version_capable = true
       - fields:
           - name: '<key>.env'
             type: string
@@ -666,8 +671,8 @@ sections:
               title: 'Details: when you leave them out'
               parts:
                 - text: |-
-                    - Without `[version.source]`, only plugins with a version are recorded, without a checksum. To record one, the user copies the upstream's value into `[plugins.options]`.
-                    - If you leave out only `latest`, only plugins with a version are recorded. It cannot be left out when `type` of `checksum` is `none` or `github-asset`.
+                    - Without `[version.source]`, the plugin is recorded only when the user writes a version in `[plugins].enable`, and without a checksum. To record one, the user copies the upstream's value into `[plugins.options]`.
+                    - If you leave out only `latest`, the plugin is recorded only when the user writes a version in `[plugins].enable`. It cannot be left out when `type` of `checksum` is `none` or `github-asset`.
                     - `[version.source]` is allowed only with `version_capable = true`. `checksum` is always required.
                     - When you copy a built-in plugin to your own place, copy `[version.source]` too. Contents of different places are not merged.
   - group: 'How cocoon lock finds things'
@@ -749,13 +754,13 @@ sections:
                 - text: |-
                     - With `checksum.type = "none"`, `cocoon lock` asks GitHub, for each newly written version, whether there is a release with the tag `strip_prefix` + version, and stops if there is none.
                     - For a private repository, set `GITHUB_TOKEN`. Without it, GitHub answers that there is no release.
-                    - Leave out `[version.source]` if the plugin also installs from tags without a release, if old tags have another prefix, or if versions are distributed before the GitHub release. Versions are then recorded without asking, and a plugin without a version is not recorded.
+                    - Leave out `[version.source]` if the plugin also installs from tags without a release, if old tags have another prefix, or if versions are distributed before the GitHub release. A version the user writes in `[plugins].enable` is then recorded without asking the upstream. If the user writes none, nothing is recorded.
           - fold:
               title: 'Details: `json-list`'
               parts:
                 - text: |-
                     - Set `checksum.type` to `json-list` too. Both read the same list.
-                    - Of the entries that have both `version_field` and `channel_field`, the one with the highest number in `channels` is chosen.
+                    - Of the entries that have both `version_field` and `channel_field`, and whose channel is in `channels`, the one with the highest version is chosen.
                     - Write exactly one `asset_paths`, without `${arch}`. The codename is taken from that file's name.
                     - If the chosen version cannot be read, `cocoon lock` stops instead of recording an older one. A version that is not only digits and dots, such as `v1.12.13+hotfix.9`, is not chosen: if its number is lower than the highest version it is ignored, otherwise `cocoon lock` stops.
                     - The value of `date_field` looks like `December 7, 2026` or `2026-12-10T23:52:27Z`. With it, [`min_release_age_days`](configuration.html#min_release_age_days) works too.
@@ -951,7 +956,7 @@ sections:
             - text: |-
                 - `curl` gives up if it cannot connect for 30 seconds, or if not one byte arrives for 60 seconds. This also covers `curl` inside installers the script runs. `--retry` waits as long each time.
                 - To wait longer, pass `--speed-time <seconds>` to that `curl`.
-                - If the home of the user who runs the script has `.curlrc` or `.config/curlrc` (for example from [`[[container.skel]]`](configuration.html#containerskel)), it is empty. `curl` then reads that file, without cocoon's limits.
+                - If the home of the user who runs the script has `.curlrc` or `.config/curlrc` (for example from [`[[container.skel]]`](configuration.html#containerskel)), `CURL_HOME` is empty. `curl` then reads that file, without cocoon's limits.
                 - It does not reach `sudo curl`, so set the limits on that line.
   - heading: 'Setting things up for the user'
     parts:
@@ -1139,7 +1144,7 @@ sections:
                 - Write it as `<version>-<codename>`. Both are in the URLs `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` on the [archive page](https://developer.android.com/studio/archive).
                 - Without it, the newest version in the `Release` and `Patch` channels is used. It is the same as on the [download page](https://developer.android.com/studio).
                 - The newest version and its SHA-256 come from JetBrains's [list of every release](https://jb.gg/android-studio-releases-list.json), both for `cocoon lock` and for a build without a lock. A new version takes a few hours to appear there.
-                - If the version is not in the list, or the list cannot be reached, `cocoon lock` stops, and a build without a lock also stops before the download. To go on, write the version, and its SHA-256 as `checksum_amd64` of `android-studio` in `[plugins.options]`. The SHA-256 is on the upstream's download page. Without the version, it stops matching at the next release.
+                - If the version is not in the list, or the list cannot be reached, `cocoon lock` stops, and a build without a lock also stops before the download. To go on, write the version, and its SHA-256 as `checksum_amd64` of `android-studio` in `[plugins.options]`. The upstream's download page has only the SHA-256 of the current release. Without the version, it stops matching at the next release.
                 - If the version is in `cocoon.lock`, neither `cocoon gen` nor the build reads the list.
       - fold:
           title: 'Details: fonts, settings, and where the SDK is'
@@ -1213,7 +1218,7 @@ sections:
             - - '`unknown plugin`'
               - 'Check the spelling with `cocoon plugin list`, add the plugin, or remove it from `[plugins].enable`.'
             - - '`has no plugin.toml`'
-              - 'Put a `plugin.toml` in the directory shown, or delete the directory. It also hides the built-in plugin with the same id.'
+              - 'Put a `plugin.toml` in the directory shown, or delete the directory. If a user or built-in plugin has the same id, that one is then used. If not, remove the id from `[plugins].enable` too.'
       - fold:
           title: 'Details: when a path in `volumes` is rejected'
           parts:

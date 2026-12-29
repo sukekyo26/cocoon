@@ -76,7 +76,7 @@ sections:
                 - 'e-run'
       - note:
           tone: warn
-          text: 'cocoon is v0.x (alpha). Until 1.0, commands, the config file and the plugin format can change, and any release can contain incompatible changes. Read the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) before you upgrade.'
+          text: 'cocoon is v0.x (alpha). Commands, the config file and the plugin format can change in any release. Read the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) before you upgrade.'
   - heading: 'Quick start'
     parts:
       - text: 'Works on Linux, macOS and WSL2. You need Docker.'
@@ -89,13 +89,13 @@ sections:
     sections:
       - heading: 'Step 1: Install cocoon'
         parts:
-          - text: 'Downloads the prebuilt binary, and checks its SHA-256 before installing it.'
+          - text: 'Downloads the prebuilt binary, and checks its SHA-256 before installing it in `~/.local/bin`. If that is not in your `PATH`, add it.'
           - terminal:
               steps:
                 - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
       - heading: 'Step 2: Create the config file'
         parts:
-          - text: 'Run this once, in your project''s directory. Move with the arrow keys, select with Space, and go on with Enter. Your answers go into `cocoon.toml`. From then on, edit that file.'
+          - text: 'Run this once, in your project''s directory. Type the names, and move through the lists with the arrow keys. Where you can choose several, mark them with Space. Enter goes on. Your answers go into `cocoon.toml`. From then on, edit that file.'
           - terminal:
               steps:
                 - run: 'cd ~/projects/myapp'

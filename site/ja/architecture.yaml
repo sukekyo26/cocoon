@@ -29,7 +29,7 @@ sections:
           parts:
             - text: |-
                 - 生成にはネットワークを使いません。版を調べるのは `cocoon lock` です。
-                - 同じ版の cocoon で、設定ファイル・`cocoon.lock`・プラグインが同じなら、`.devcontainer/` も同じになります。
+                - 同じ版の cocoon で、設定ファイル・`cocoon.lock`・プラグインと、プロジェクトのディレクトリの名前が同じなら、`.devcontainer/` も同じになります。
                 - 記録するのは、版を選べるプラグイン（[`version_capable = true`](plugins.html#version)）の版と、CPU の種類ごとの checksum です。checksum を取れないプラグインでは、版だけを記録します。
                 - 記録の形とフラグは [`cocoon lock`](commands.html#cocoon-lock) にあります。
   - heading: '生成されるファイル'
@@ -74,15 +74,14 @@ sections:
             - text: |-
                 - `plugins/<id>/*.sh` は、[`plugin_scripts = "inline"`](configuration.html#workspace) のときはできません。
                 - `docker-compose.build.yml` は、ビルドのときに `docker-compose.yml` に重ねます。
-                - `.env` には `COMPOSE_PROJECT_NAME`・`CONTAINER_SERVICE_NAME`・`USERNAME` が入ります。sudo が `password` なら `SUDO_MODE`、`shared_image` があれば `SHARED_IMAGE` も入ります。どれもホストによって変わりません。
+                - `.env` には `COMPOSE_PROJECT_NAME`・`CONTAINER_SERVICE_NAME`・`USERNAME` が入ります。sudo が `password` なら `SUDO_MODE`、`shared_image` があれば `SHARED_IMAGE` も入ります。`COMPOSE_PROJECT_NAME` は、プロジェクトのディレクトリの名前から決まります。ホストの UID や GID は入りません。
                 - `.gitignore` には行を足すだけで、もうある行は残します。
       - fold:
           title: '詳しく：`cocoon init` が書くファイル'
           parts:
             - text: |-
                 - `cocoon init` が書くのは、ふつう `cocoon.toml` だけです。
-                - [sudo](configuration.html#containersudo) の `password` を質問で選ぶと、パスワードを `.devcontainer/.env.local` に書き、それを無視する行を `.devcontainer/.gitignore` に足します。`.gitignore` の前からの行と、ファイルの権限は残します。
-                - `.env.local` は、Compose の secret としてコンテナにマウントします。イメージには入らず、コミットもされません。`cocoon gen` も書き直しません。
+                - sudo を `password` にすると、`.devcontainer/.env.local` と `.devcontainer/.gitignore` も書きます（[`[container.sudo]`](configuration.html#containersudo)）。
                 - `node` のイメージで、`npm install -g` の入れ先をユーザーのホームの下にすると、その設定を `.cocoon/skel/npmrc` に書きます。コンテナの `~/.npmrc` になるファイルです。
       - fold:
           title: '詳しく：書くとき'

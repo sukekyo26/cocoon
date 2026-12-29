@@ -28,8 +28,8 @@ sections:
           title: 'Details: how to always get the same result'
           parts:
             - text: |-
-                - Generating uses no network. Only `cocoon lock` looks up versions.
-                - With the same version of cocoon, and the same config file, `cocoon.lock` and plugins, `.devcontainer/` is the same too.
+                - Generating uses no network. Versions are looked up by `cocoon lock`.
+                - With the same version of cocoon, and the same config file, `cocoon.lock`, plugins and name of the project directory, `.devcontainer/` is the same too.
                 - The lock records the versions of plugins that let you choose one ([`version_capable = true`](plugins.html#version)), and a checksum for each CPU type. For a plugin whose checksum cannot be obtained, it records only the version.
                 - The format of the record and the flags are in [`cocoon lock`](commands.html#cocoon-lock).
   - heading: 'Generated files'
@@ -74,15 +74,14 @@ sections:
             - text: |-
                 - `plugins/<id>/*.sh` is not generated with [`plugin_scripts = "inline"`](configuration.html#workspace).
                 - `docker-compose.build.yml` is combined with `docker-compose.yml` for a build.
-                - `.env` has `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME` and `USERNAME`. It also has `SUDO_MODE` if sudo is `password`, and `SHARED_IMAGE` if there is a `shared_image`. None of them depends on the host.
+                - `.env` has `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME` and `USERNAME`. It also has `SUDO_MODE` if sudo is `password`, and `SHARED_IMAGE` if there is a `shared_image`. `COMPOSE_PROJECT_NAME` comes from the name of the project directory. The UID and GID of the host are not in it.
                 - Lines are only added to `.gitignore`. The lines already there stay.
       - fold:
           title: 'Details: files that `cocoon init` writes'
           parts:
             - text: |-
                 - `cocoon init` normally writes only `cocoon.toml`.
-                - If you choose `password` for [sudo](configuration.html#containersudo) in the questions, it writes the password to `.devcontainer/.env.local`, and adds a line that ignores that file to `.devcontainer/.gitignore`. The earlier lines of `.gitignore` and the file's permissions are kept.
-                - `.env.local` is mounted in the container as a Compose secret. It does not go into the image and is not committed. `cocoon gen` does not rewrite it either.
+                - With `password` for sudo, it also writes `.devcontainer/.env.local` and `.devcontainer/.gitignore` ([`[container.sudo]`](configuration.html#containersudo)).
                 - If you make `npm install -g` install under the user's home on a `node` image, that setting is written to `.cocoon/skel/npmrc`. It becomes `~/.npmrc` in the container.
       - fold:
           title: 'Details: how files are written'
@@ -90,7 +89,7 @@ sections:
             - text: |-
                 - If there is a place it cannot write to, it stops before it starts writing.
                 - Each file is written in full under another name and then put in place, so no half-written file is left.
-                - In case it stops partway, the install scripts are written before the Dockerfile. After that, scripts the settings no longer use are deleted, but only those with the mark that cocoon wrote them.
+                - In case it stops partway, the install scripts are written before the Dockerfile. After that, scripts the config file no longer uses are deleted, but only those with the mark that cocoon wrote them.
   - group: 'Inside the container'
     heading: 'What happens at startup'
     parts:
@@ -255,7 +254,7 @@ sections:
                 - A hard-linked file is first replaced with a copy. The owner of the same file outside the directory does not change.
   - heading: 'Volumes that are always there'
     parts:
-      - text: 'These two are mounted even if you do not write them in the settings. Their files stay when the container is recreated.'
+      - text: 'These two are mounted even if you do not write them in the config file. Their files stay when the container is recreated.'
       - table:
           columns:
             - 'Volume'
@@ -301,6 +300,6 @@ sections:
           title: 'Details: when you rebuild'
           parts:
             - text: |-
-                - The rc file is outside the volumes, so when you change the settings and rebuild the image, the new contents arrive.
+                - The rc file is outside the volumes, so when you change the config file and rebuild the image, the new contents arrive.
                 - The line that reads `.shellrc` is there even without `[container.shell]`. You do not need to rebuild after editing `.shellrc`.
                 - How values are quoted is in the details of [`[container.shell]`](configuration.html#containershell).

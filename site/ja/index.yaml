@@ -76,7 +76,7 @@ sections:
                 - 'e-run'
       - note:
           tone: warn
-          text: 'cocoon は v0.x（alpha）です。1.0 までは、コマンド・設定ファイル・プラグインの書き方が変わることがあり、どのリリースにも互換性の無い変更が入りえます。上げる前に [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) を見てください。'
+          text: 'cocoon は v0.x（alpha）です。コマンド・設定ファイル・プラグインの書き方は、どのリリースでも変わることがあります。上げる前に [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) を見てください。'
   - heading: 'クイックスタート'
     parts:
       - text: 'Linux・macOS・WSL2 で使えます。Docker が要ります。'
@@ -89,13 +89,13 @@ sections:
     sections:
       - heading: '手順 1：cocoon を入れる'
         parts:
-          - text: 'ビルド済みのバイナリを落とし、SHA-256 を確かめてから入れます。'
+          - text: 'ビルド済みのバイナリを落とし、SHA-256 を確かめてから `~/.local/bin` に入れます。`PATH` に無ければ足してください。'
           - 'terminal':
               'steps':
                 - 'run': 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
       - heading: '手順 2：設定ファイルを作る'
         parts:
-          - text: '最初の 1 回だけ、プロジェクトのディレクトリで実行します。矢印キーで動かし、スペースで印を付け、Enter で次へ進みます。答えは `cocoon.toml` に入ります。後は、このファイルを直して使います。'
+          - text: '最初の 1 回だけ、プロジェクトのディレクトリで実行します。名前は入力し、一覧は矢印キーで動かします。複数選ぶ所はスペースで印を付け、Enter で次へ進みます。答えは `cocoon.toml` に入ります。後は、このファイルを直して使います。'
           - 'terminal':
               'steps':
                 - 'run': 'cd ~/projects/myapp'

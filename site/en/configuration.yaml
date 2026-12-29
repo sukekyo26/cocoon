@@ -6,7 +6,81 @@ page: configuration
 lead: 'Every key you can write in `cocoon.toml`.'
 sections:
   - group: 'The config file'
-    heading: 'Discovery order'
+    heading: 'Section index'
+    parts:
+      - text: '`cocoon init` writes a file with the defaults and with commented-out examples, so in most cases you only edit that. Write only the sections you need. The only required one is `[container]`.'
+      - table:
+          columns:
+            - 'Section'
+            - 'What it sets'
+          rows:
+            - - '[`[workspace]`](#workspace)'
+              - 'What part of the host is mounted'
+            - - '[`[container]`](#container-required)'
+              - 'Image and user'
+            - - '[`[container.resources]`](#containerresources)'
+              - 'Memory and CPU limits'
+            - - '[`[container.shell]`](#containershell)'
+              - 'Shell and aliases'
+            - - '[`[container.env]`](#containerenv)'
+              - 'Environment variables in the image'
+            - - '[`[container.hosts]`](#containerhosts)'
+              - 'Names in `/etc/hosts`'
+            - - '[`[container.dns]`](#containerdns)'
+              - 'DNS servers'
+            - - '[`[container.sysctls]`](#containersysctls)'
+              - 'Kernel parameters'
+            - - '[`[container.capabilities]`](#containercapabilities)'
+              - 'Linux capabilities'
+            - - '[`[container.security_opt]`](#containersecurity_opt)'
+              - 'Limits on privileges'
+            - - '[`[container.sudo]`](#containersudo)'
+              - 'sudo password'
+            - - '[`[[container.skel]]`](#containerskel)'
+              - 'Files placed in the home'
+            - - '[`[plugins]`](#plugins)'
+              - 'Plugins to install'
+            - - '[`[plugins.methods]`](#pluginsmethods)'
+              - 'How a plugin is installed'
+            - - '[`[plugins.options]`](#pluginsoptions)'
+              - 'Plugin settings'
+            - - '[`[lockfile]`](#lockfile)'
+              - 'The lock file'
+            - - '[`[apt]`](#apt)'
+              - 'apt packages'
+            - - '[`[apt.mirror]`](#aptmirror)'
+              - 'apt mirror'
+            - - '[`[apt.proxy]`](#aptproxy)'
+              - 'apt proxy'
+            - - '[`[[apt.sources]]`](#aptsources)'
+              - 'apt repositories'
+            - - '[`[dnf]`](#dnf)'
+              - 'dnf packages (`amazonlinux`)'
+            - - '[`[[dnf.repos]]`](#dnfrepos)'
+              - 'dnf repositories'
+            - - '[`[ports]`](#ports)'
+              - 'Ports opened on the host'
+            - - '[`[volumes]`](#volumes)'
+              - 'Directories to keep'
+            - - '[`[env]`](#env)'
+              - 'Environment variables'
+            - - '[`[[mounts]]`](#mounts)'
+              - 'Mounts from the host'
+            - - '[`[certificates]`](#certificates)'
+              - 'CA certificates'
+            - - '[`[home_files]`](#home_files)'
+              - 'Shared files'
+            - - '[`[locale]`](#locale)'
+              - 'Time zone and language'
+            - - '[`[dockerfile]`](#dockerfile)'
+              - 'Dockerfile instructions'
+            - - '[`[services.<name>]`](#servicesname)'
+              - 'Sidecars'
+            - - '[`[devcontainer.*]`](#devcontainer)'
+              - 'Values in `devcontainer.json`'
+            - - '[`[code_workspace]`](#code_workspace)'
+              - 'The `.code-workspace` file'
+  - heading: 'Discovery order'
     parts:
       - text: '`cocoon gen` looks for `cocoon.toml` or `.cocoon/cocoon.toml`, from the current directory upwards. It stops with an error if it finds none up to the directory that has `.git`, or `$HOME`. To use another file, pass `--config <path>` to `cocoon gen`, `cocoon gen workspace` or `cocoon lock`.'
       - diagram:
@@ -14,14 +88,14 @@ sections:
           parts:
             - box:
                 name: cwd
-                x: 97
+                x: 95
                 'y': 20
-                w: 170
+                w: 174
                 h: 30
                 shape: pill
                 tone: accent
                 rows:
-                  - 'Current folder'
+                  - 'Current directory'
             - box:
                 name: look
                 x: 72
@@ -222,80 +296,6 @@ sections:
             - text: |-
                 - "The `cocoon gen` that reads `source`" means both `cocoon gen` and `cocoon gen --check`.
                 - When these checks are described, plain "`cocoon gen`" means only `cocoon gen` without `--check`.
-  - heading: 'Section index'
-    parts:
-      - text: '`cocoon init` writes a file with the defaults and with commented-out examples, so in most cases you only edit that. Write only the sections you need. The only required one is `[container]`.'
-      - table:
-          columns:
-            - 'Section'
-            - 'What it sets'
-          rows:
-            - - '[`[workspace]`](#workspace)'
-              - 'What part of the host is mounted'
-            - - '[`[container]`](#container-required)'
-              - 'Image and user'
-            - - '[`[container.resources]`](#containerresources)'
-              - 'Memory and CPU limits'
-            - - '[`[container.shell]`](#containershell)'
-              - 'Shell and aliases'
-            - - '[`[container.env]`](#containerenv)'
-              - 'Environment variables in the image'
-            - - '[`[container.hosts]`](#containerhosts)'
-              - 'Names in `/etc/hosts`'
-            - - '[`[container.dns]`](#containerdns)'
-              - 'DNS servers'
-            - - '[`[container.sysctls]`](#containersysctls)'
-              - 'Kernel parameters'
-            - - '[`[container.capabilities]`](#containercapabilities)'
-              - 'Linux capabilities'
-            - - '[`[container.security_opt]`](#containersecurity_opt)'
-              - 'Limits on privileges'
-            - - '[`[container.sudo]`](#containersudo)'
-              - 'sudo password'
-            - - '[`[[container.skel]]`](#containerskel)'
-              - 'Files placed in the home'
-            - - '[`[plugins]`](#plugins)'
-              - 'Plugins to install'
-            - - '[`[plugins.methods]`](#pluginsmethods)'
-              - 'How a plugin is installed'
-            - - '[`[plugins.options]`](#pluginsoptions)'
-              - 'Plugin settings'
-            - - '[`[lockfile]`](#lockfile)'
-              - 'The lock file'
-            - - '[`[apt]`](#apt)'
-              - 'apt packages'
-            - - '[`[apt.mirror]`](#aptmirror)'
-              - 'apt mirror'
-            - - '[`[apt.proxy]`](#aptproxy)'
-              - 'apt proxy'
-            - - '[`[[apt.sources]]`](#aptsources)'
-              - 'apt repositories'
-            - - '[`[dnf]`](#dnf)'
-              - 'dnf packages (`amazonlinux`)'
-            - - '[`[[dnf.repos]]`](#dnfrepos)'
-              - 'dnf repositories'
-            - - '[`[ports]`](#ports)'
-              - 'Ports opened on the host'
-            - - '[`[volumes]`](#volumes)'
-              - 'Directories to keep'
-            - - '[`[env]`](#env)'
-              - 'Environment variables'
-            - - '[`[[mounts]]`](#mounts)'
-              - 'Mounts from the host'
-            - - '[`[certificates]`](#certificates)'
-              - 'CA certificates'
-            - - '[`[home_files]`](#home_files)'
-              - 'Shared files'
-            - - '[`[locale]`](#locale)'
-              - 'Time zone and language'
-            - - '[`[dockerfile]`](#dockerfile)'
-              - 'Dockerfile instructions'
-            - - '[`[services.<name>]`](#servicesname)'
-              - 'Sidecars'
-            - - '[`[devcontainer.*]`](#devcontainer)'
-              - 'Values in `devcontainer.json`'
-            - - '[`[code_workspace]`](#code_workspace)'
-              - 'The `.code-workspace` file'
   - group: 'Container'
     heading: '`[workspace]`'
     parts:
@@ -642,12 +642,12 @@ sections:
 
                     - The generated Dockerfile has `FROM <image>:<image_version>`. You can write a new version the day it comes out, without waiting for a cocoon release (for example `1.26.4-bookworm`).
                     - Only two things are checked: the form of the tag, and that `amazonlinux` is `2023` or a dated tag (such as `2023.12.20261219.0`). `2`, `latest` and other `amazonlinux` tags are rejected. Whether the tag exists shows at build time.
-                    - `cocoon init` lets you pick a suggestion with Tab or type any tag. Without prompts, pass `--image-version <tag>`.
+                    - `cocoon init` lets you pick a suggestion with the arrow keys, or type any tag in the last row. Without prompts, pass `--image-version <tag>`.
 
                     #### How packages are installed
 
                     - Write extra packages in [`[dnf]`](#dnf) for `amazonlinux`, and in [`[apt]`](#apt) for the other images. `cocoon gen` and `cocoon lock` stop if the section does not fit the image.
-                    - `ubuntu` downloads from archive.ubuntu.com, the other apt images from deb.debian.org (they are all based on Debian bookworm or trixie). These are the sources that [`[apt.mirror]`](#aptmirror) rewrites.
+                    - `ubuntu` downloads from `archive.ubuntu.com`, `security.ubuntu.com` and `ports.ubuntu.com`, the other apt images from `deb.debian.org` (they are all based on Debian bookworm or trixie). [`[apt.mirror]`](#aptmirror) rewrites all three on `ubuntu`, and only `http://deb.debian.org/debian` on the others.
 
                     #### Images with plugins
 
@@ -1141,9 +1141,8 @@ sections:
 
                 #### Personal settings
 
-                - `[container.shell]` is committed and shared by everyone. Put your own settings in `~/.cocoon/.shellrc` in the container. The rc file reads it at startup.
-                - That file is in a named volume, so it stays after `docker compose down && up --build` and is deleted by `docker compose down -v`.
-                - How the rc file is built, and how this differs from `~/.cocoon/` on the host, is in ["How shell settings arrive" in Architecture](architecture.html#how-shell-settings-arrive).
+                - `[container.shell]` is committed and shared by everyone. Put your own settings in `~/.cocoon/.shellrc` in the container.
+                - How it is read, and how long it stays, is in ["How shell settings arrive" in Architecture](architecture.html#how-shell-settings-arrive).
     sections:
       - heading: 'Using tools you install yourself in a language image'
         anchor: 'language-image-path-auto-injection'
@@ -1516,7 +1515,9 @@ sections:
 
                 - It is read every time the container starts. Compose mounts it as a secret and the entrypoint sets the password. To change it, edit the file and restart the container.
                 - The password does not appear in the image, the container's environment or `docker inspect`, and neither does a hash. The image builds without the file.
-                - The file is on each person's host, so every developer creates their own. `cocoon init --sudo password` asks for the password and creates it (mode 0600). `cocoon gen` writes a `.devcontainer/.gitignore` that excludes it.
+                - The file is on each person's host, so every developer creates their own. If you choose `password` in the questions of `cocoon init`, or pass `--sudo password`, it asks for the password and creates the file (mode 0600). With `--yes` it does not ask, so create the file yourself.
+                - If the file already exists, `cocoon init` only warns and does not overwrite it, not even with `--force`. `cocoon gen` does not rewrite it either.
+                - `cocoon init` and `cocoon gen` add a line to `.devcontainer/.gitignore` that keeps the file out of git. The earlier lines and the file's permissions are kept.
                 - If you stop using `"password"`, cocoon does not delete `.devcontainer/.gitignore`. Delete it yourself if you do not need it.
 
                 #### Checks before startup
@@ -1616,7 +1617,7 @@ sections:
 
                 #### Checksums
 
-                - You do not write them in the config file. `cocoon lock` records a SHA256 for each architecture in `cocoon.lock`.
+                - You do not write them in the config file. `cocoon lock` records a SHA-256 for each architecture in `cocoon.lock`.
                 - Without a record, most install scripts still compare the download with the checksum that upstream publishes with the release (trust on first use). The rest download without a check, and `cocoon gen` warns if you pinned the version.
                 - Plugins with `verify = "pgp"` (such as `aws-cli`) are checked by their signature and have no checksum.
   - heading: '`[plugins.methods]`'
@@ -2335,7 +2336,7 @@ sections:
               columns:
                 - 'Use'
                 - cocoon
-                - 'What it does'
+                - 'What to do'
               rows:
                 - - 'Whoever generates'
                   - 'Needed'
@@ -2477,7 +2478,7 @@ sections:
                 #### `post_plugins`
 
                 - It runs after `install.<category>.sh` of every plugin. Plugin directories are at the end of the image's `PATH`, so if the image has a command of the same name, call the plugin's tool by its full path.
-                - What a root step creates in `~/.local`, or in a plugin's `[install].refresh_volumes`, will belong to the user. The setuid and setgid bits and file capabilities are lost.
+                - What a root step creates in `~/.local`, or in a plugin's `[install].refresh_volumes`, will belong to the user ([How volumes are updated](architecture.html#how-volumes-are-updated)).
       - fold:
           title: 'Details: how long your changes last, and instructions you cannot use'
           parts:

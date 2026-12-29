@@ -143,9 +143,9 @@ sections:
           parts:
             - text: |-
                 - Dockerfile の差分ではイメージの形が、`plugins/` の差分ではスクリプトの変更が分かります。
-                - スクリプトを変えると、それを走らせる段と、それより後の段だけが作り直されます。
+                - スクリプトを変えると、それを走らせる `RUN` と、それより後の層だけが作り直されます。
                 - 写すときに足すのは、生成した物だと示すコメント 1 行です。[`cocoon_rc_add`](#シェルの設定に行を足したいとき) を呼ぶスクリプトには、その定義も足します。ほかは元のままです。
-                - 権限はビルドのときに決めるので、ホストで読めない権限になっていても、コンテナのユーザーが読めます。
+                - 権限はビルドのときに決めるので、ホストで自分しか読めない権限（0600 など）でも、コンテナのユーザーが読めます。
   - heading: 'プラグインの置き場所'
     parts:
       - text: 'プラグインは 3 か所から探します。同じ id があると、上の物だけを使います。中身は合わせません。'
@@ -391,8 +391,12 @@ sections:
               rows:
                 - - '対話シェル（VS Code の端末など）'
                   - 'プラグイン'
-                - - 'bash と sh のログインシェル（`bash -lc`）、`su - <user>`'
+                - - '`su - <user>`'
                   - 'プラグイン'
+                - - '`bash -lc`（Debian が元のイメージ、Amazon Linux）、`sh -lc`（Debian が元のイメージ）'
+                  - 'プラグイン'
+                - - '`bash -lc`（Ubuntu）、`sh -lc`（Ubuntu、Amazon Linux）'
+                  - 'イメージ'
                 - - 'スクリプト、`docker exec`、`bash -c`、root'
                   - 'イメージ'
                 - - 'ビルド中の install スクリプト'
@@ -410,7 +414,7 @@ sections:
                 - text: |-
                     - イメージには、プラグインを入れた後に、`ENV PATH` の 1 行で、元の `PATH` の後ろに足します。
                     - 対話シェルでは、rc ファイルが、ディレクトリを前に置くファイルを読みます。
-                    - ログインシェルと `su - <user>` では、Debian の `/etc/profile` や `su -` が外したディレクトリを、`/etc/profile.d/cocoon-path.sh` が前に戻します。
+                    - ログインシェルと `su - <user>` では、`/etc/profile.d/cocoon-path.sh` が、`PATH` に無いディレクトリだけを前に足します。Debian の `/etc/profile` と `su -` はプラグインのディレクトリを外すので、前に来ます。Ubuntu と Amazon Linux の `/etc/profile` は残すので、後ろのままです。Amazon Linux の `bash -l` は、rc ファイルも読むので前に来ます。
                     - ユーザーが書けるディレクトリ（`/home/${USERNAME}/…` と、`flutter`・`android-sdk` がユーザーに渡す所）も入ります。root がプラグインのコマンドを名前で打つと、そこから走ります。`su -`・`sudo -i`・`sudo` では、root にこれらは入りません（`bash -l` は、Ubuntu と Amazon Linux では残します）。
       - heading: '`refresh_volumes` の選び方'
         anchor: 'refresh_volumes'
@@ -432,13 +436,11 @@ sections:
                   - '書かない'
                   - '`node` の `~/.npm-global`'
           - fold:
-              title: '詳しく：いつ、何を写すか'
+              title: '詳しく：書き方、いつ何を写すか'
               parts:
                 - text: |-
-                    - Docker がイメージのファイルをボリュームへ写すのは、ボリュームが空のときだけです。`refresh_volumes` に書くと、イメージが変わった後の最初の起動でも写します。`~/.local` は、書かなくても写します。
-                    - 使う人が足したファイルは残り、何も消しません。
                     - どの項も `volumes` にも書きます。`.image-sync` という名前は使えません。
-                    - root で走るスクリプトがこの中に作った物は、ビルドのときにユーザーの物になります。setuid・setgid のビットと file capability は落ちます。
+                    - いつ、何を写すかは、[ボリュームの更新](architecture.html#ボリュームの更新)にあります。
   - heading: '`[install.methods.<name>]`'
     parts:
       - text: '入れ方を 1 つ書きます。名前ごとに `install.<name>.sh` を置きます。少なくとも 1 つ要ります。'
@@ -525,7 +527,7 @@ sections:
                       fi
   - heading: '`[install.extra_versions]`'
     parts:
-      - text: '本体のほかに落とす部品の版を、使う人が選べるようにします。`<key>` ごとに 1 行書き、使う人は [`[plugins.options]`](configuration.html#pluginsoptions) に同じ名前で書きます。'
+      - text: '本体のほかに落とす部品の版を、使う人が選べるようにします。`<key>` ごとに 1 行書き、使う人は [`[plugins.options]`](configuration.html#pluginsoptions) に同じ名前で書きます。`[version]` の `version_capable = true` が要ります。無いと、使う人が `[plugins.options]` を書いたときに、`cocoon gen` と `cocoon lock` が止まります。'
       - code:
           lang: toml
           text: |-
@@ -533,6 +535,9 @@ sections:
             api_level = { env = "MYSDK_API_LEVEL", default = "35" }
 
             # extra_packages = { env = "MYSDK_EXTRA", default = "", list = true }
+
+            [version]
+            version_capable = true
       - fields:
           - name: '<key>.env'
             type: 'string'
@@ -666,8 +671,8 @@ sections:
               title: '詳しく：書かないとき'
               parts:
                 - text: |-
-                    - `[version.source]` が無いと、版を書いた物だけを、checksum 無しで記録します。値を記録するには、使う人が上流の値を `[plugins.options]` に写します。
-                    - `latest` だけを省くと、版を書いた物だけを記録します。`checksum` の `type` が `none` か `github-asset` のときは省けません。
+                    - `[version.source]` が無いと、使う人が `[plugins].enable` に版を書いたときだけ、checksum 無しで記録します。値を記録するには、使う人が上流の値を `[plugins.options]` に写します。
+                    - `latest` だけを省くと、使う人が `[plugins].enable` に版を書いたときだけ記録します。`checksum` の `type` が `none` か `github-asset` のときは省けません。
                     - `[version.source]` は、`version_capable = true` のときだけ書けます。`checksum` はいつも要ります。
                     - 組み込みのプラグインを自分の置き場所に写すときは、`[version.source]` も写します。置き場所どうしで中身は合わせません。
   - group: 'cocoon lock の調べ方'
@@ -749,7 +754,7 @@ sections:
                 - text: |-
                     - `checksum.type = "none"` なら、`cocoon lock` は、新しく書いた版ごとに、`strip_prefix` と版をつないだタグのリリースがあるかを GitHub に聞き、無ければ止まります。
                     - 非公開のリポジトリでは `GITHUB_TOKEN` を設定します。無いと、GitHub はリリースが無いと答えます。
-                    - リリースの無いタグからも入れる、古いタグの接頭辞が違う、GitHub のリリースより先に配られる、というプラグインでは、`[version.source]` を外します。版は聞かずに記録し、版を書いていなければ記録しなくなります。
+                    - リリースの無いタグからも入れる、古いタグの接頭辞が違う、GitHub のリリースより先に配られる、というプラグインでは、`[version.source]` を外します。使う人が `[plugins].enable` に版を書けば、上流に聞かずに記録し、書かなければ記録しません。
           - fold:
               title: '詳しく：`json-list` のとき'
               parts:
@@ -1139,7 +1144,7 @@ sections:
                 - `<version>-<codename>` の形で書きます。どちらも、[アーカイブのページ](https://developer.android.com/studio/archive)の `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` の URL にあります。
                 - 書かなければ、`Release` と `Patch` のチャンネルでいちばん新しい版です。[ダウンロードのページ](https://developer.android.com/studio)と同じ版です。
                 - 最新の版と SHA-256 は、`cocoon lock` でも、lock 無しのビルドでも、JetBrains の[全リリースの一覧](https://jb.gg/android-studio-releases-list.json)から取ります。新しい版が載るまで数時間かかります。
-                - 一覧に版が無いか、つながらなければ、`cocoon lock` は止まり、lock 無しのビルドもダウンロードの前に止まります。進めるには、版を書き、その SHA-256 を `[plugins.options]` の `android-studio` の `checksum_amd64` に書きます。SHA-256 は、上流のダウンロードのページにあります。版を書かないと、次のリリースで合わなくなります。
+                - 一覧に版が無いか、つながらなければ、`cocoon lock` は止まり、lock 無しのビルドもダウンロードの前に止まります。進めるには、版を書き、その SHA-256 を `[plugins.options]` の `android-studio` の `checksum_amd64` に書きます。上流のダウンロードのページにあるのは、今のリリースの SHA-256 です。版を書かないと、次のリリースで合わなくなります。
                 - 版が `cocoon.lock` にあれば、`cocoon gen` もビルドも一覧を読みません。
       - fold:
           title: '詳しく：文字、設定、SDK の場所'
@@ -1213,7 +1218,7 @@ sections:
             - - '`不明なプラグイン`'
               - '`cocoon plugin list` で綴りを確かめるか、プラグインを置くか、`[plugins].enable` から外します。'
             - - '`plugin.toml がありません`'
-              - '示されたディレクトリに `plugin.toml` を置くか、ディレクトリを消します。同じ id の組み込みのプラグインも隠れています。'
+              - '示されたディレクトリに `plugin.toml` を置くか、ディレクトリを消します。同じ id のユーザーか組み込みのプラグインがあれば、消すとそちらを使います。無ければ、`[plugins].enable` からも id を外します。'
       - fold:
           title: '詳しく：`volumes` のパスが断られるとき'
           parts:
