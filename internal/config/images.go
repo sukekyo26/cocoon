@@ -44,8 +44,7 @@ type Image struct {
 	// have it.
 	Missing []string
 
-	// AptArchives are the archive URL prefixes [apt.mirror] rewrites, in the
-	// order they are applied: a URL comes before any URL that is its prefix.
+	// AptArchives are the archive URLs [apt.mirror] rewrites.
 	AptArchives []string
 
 	// ProvidesPlugin is the id of the plugin that installs the toolchain the
@@ -69,10 +68,9 @@ func (i Image) AcceptsTag(tag string) bool {
 func (i Image) Lacks(pkg string) bool { return slices.Contains(i.Missing, pkg) }
 
 var (
-	// debian-security comes first: rewriting its prefix first would leave a
-	// "<mirror>-security" URL.
+	// debian-security is left out: Debian mirrors do not carry it under the URL
+	// of the main archive.
 	debianArchives = []string{
-		"http://deb.debian.org/debian-security",
 		"http://deb.debian.org/debian",
 	}
 	ubuntuArchives = []string{

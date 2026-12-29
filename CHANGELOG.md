@@ -6,6 +6,13 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix the image build stopping when `[apt.mirror].url` is a Debian mirror. The security archive was
+  rewritten to the mirror too, which does not carry it there. On the Debian-based images (`debian`,
+  `node`, `python`, `golang`, `rust`), security updates now always come from
+  `http://deb.debian.org/debian-security`. `ubuntu` is unchanged.
+
 ## [0.22.0] - 2026-12-29
 
 ### Added
