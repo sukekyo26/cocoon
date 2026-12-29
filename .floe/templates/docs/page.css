@@ -1,7 +1,7 @@
 /* The colours and faces are the theme's palette; the page lays them out */
 body { line-height: 1.8; padding-bottom: 5rem; }
 main { display: grid; gap: 2.5rem; }
-h1, section > h2, .sub > h3, p.group { font-family: var(--font-heading); font-weight: 700; }
+h1, section > h2, .sub > h3, p.group { font-weight: 700; }
 h1 { position: relative; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.25; }
 h1 svg { display: block; height: 1em; max-width: 100%; }
 /* The band over the window's whole width, close under the menu */
