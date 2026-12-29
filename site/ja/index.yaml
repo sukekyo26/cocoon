@@ -1,0 +1,145 @@
+template: docs
+theme: docs
+lang: ja
+title: 'cocoon'
+page: 'index'
+'toc': true
+'lead': '1 つの設定ファイルから、Docker の開発環境を作る道具です。'
+sections:
+  - heading: 'はじめに'
+    parts:
+      - text: '`Dockerfile` も `docker-compose.yml` も、自分で書きません。`cocoon.toml` に要る物を書いて `cocoon gen` を実行すると、`.devcontainer/` が全部できます。設定を変えるときも、`cocoon.toml` を直して、もう一度 `cocoon gen` を実行します。'
+      - diagram:
+          title: '設定ファイルから、コンテナが起動するまで'
+          parts:
+            - graph:
+                'x': 20
+                'y': 20
+                direction: 'down'
+                'nodes':
+                  - 'box':
+                      name: toml
+                      tone: accent
+                      rows:
+                        - - 'cocoon.toml'
+                          - 'main code'
+                  - 'box':
+                      name: 'lockf'
+                      rows:
+                        - - 'cocoon.lock'
+                          - 'main code'
+                        - '要るときだけ'
+                  - 'box':
+                      name: 'dev'
+                      rows:
+                        - - '.devcontainer/'
+                          - 'main code'
+                  - 'box':
+                      name: 'run'
+                      tone: good
+                      rows:
+                        - 'コンテナ'
+                edges:
+                  - from: toml
+                    to: 'lockf'
+                    label: 'cocoon lock'
+                    name: 'e-lock'
+                  - from: toml
+                    to: 'dev'
+                    label: 'cocoon gen'
+                    name: 'e-gen'
+                  - from: 'lockf'
+                    to: 'dev'
+                    label: 'あれば読む'
+                    name: 'e-read'
+                  - from: 'dev'
+                    to: 'run'
+                    label: 'ビルドして起動'
+                    name: 'e-run'
+          'steps':
+            - title: 'cocoon init が cocoon.toml を作る'
+              text: '質問に答えると、設定ファイルができます。'
+              'show':
+                - toml
+            - title: '版を記録しておくとき：cocoon lock'
+              text: 'プラグインの版と checksum をネットワークで調べ、`cocoon.lock` に書きます。'
+              'show':
+                - 'e-lock'
+            - title: 'cocoon gen が .devcontainer/ を書く'
+              text: '`cocoon.lock` があれば、その版を使います。'
+              'show':
+                - 'e-gen'
+                - 'e-read'
+            - title: 'コンテナを起動する'
+              text: '`docker compose` か、VS Code の「Reopen in Container」で起動します。'
+              'show':
+                - 'e-run'
+      - note:
+          tone: warn
+          text: 'cocoon は v0.x（alpha）です。1.0 までは、コマンド・設定ファイル・プラグインの書き方が変わることがあり、どのリリースにも互換性の無い変更が入りえます。上げる前に [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) を見てください。'
+  - heading: 'クイックスタート'
+    parts:
+      - text: 'Linux・macOS・WSL2 で使えます。Docker が要ります。'
+      - fold:
+          title: '詳しく：要る物の版'
+          parts:
+            - text: |-
+                - macOS は 13 Ventura 以上
+                - Docker は 23 以上（BuildKit が有効）、`docker compose` は v2.18 以上
+    sections:
+      - heading: '手順 1：cocoon を入れる'
+        parts:
+          - text: 'ビルド済みのバイナリを落とし、SHA-256 を確かめてから入れます。'
+          - 'terminal':
+              'steps':
+                - 'run': 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
+      - heading: '手順 2：設定ファイルを作る'
+        parts:
+          - text: '最初の 1 回だけ、プロジェクトのディレクトリで実行します。矢印キーで動かし、スペースで印を付け、Enter で次へ進みます。答えは `cocoon.toml` に入ります。後は、このファイルを直して使います。'
+          - 'terminal':
+              'steps':
+                - 'run': 'cd ~/projects/myapp'
+                - 'run': 'cocoon init'
+          - columns:
+              - parts:
+                  - 'image':
+                      'file': 'images/init-image.png'
+                      'alt': 'cocoon init の画面。ベースイメージを debian・ubuntu・amazonlinux・node・python・golang・rust から選ぶ'
+                      'caption': '元にするイメージを選ぶ'
+              - parts:
+                  - 'image':
+                      'file': 'images/init-packages.png'
+                      'alt': 'cocoon init の画面。入れるパッケージのカテゴリにチェックを付ける'
+                      'caption': 'パッケージの種類を選ぶ'
+              - parts:
+                  - 'image':
+                      'file': 'images/init-plugins.png'
+                      'alt': 'cocoon init の画面。入れるプラグインにチェックを付ける'
+                      'caption': '入れるツールを選ぶ'
+      - heading: '手順 3：.devcontainer/ を書き出す'
+        parts:
+          - text: '設定を変えたときも、`.devcontainer/` を手で直さず、`cocoon.toml` を直してもう一度実行します。'
+          - 'terminal':
+              'steps':
+                - 'run': 'cocoon gen'
+      - heading: '手順 4：起動する'
+        parts:
+          - text: '初めてのときは、イメージをビルドしてから起動します。VS Code なら、コマンドの代わりに「Reopen in Container」を選びます。'
+          - 'terminal':
+              'steps':
+                - 'run': './.devcontainer/manage.sh up'
+  - heading: '次に読むページ'
+    parts:
+      - table:
+          columns:
+            - 'ページ'
+            - 'こんなとき'
+          rows:
+            - - '[仕組み](architecture.html)'
+              - '何が書き出され、コンテナの中で何が起きるかを知りたい'
+            - - '[設定](configuration.html)'
+              - '`cocoon.toml` に書ける物を調べたい'
+            - - '[コマンド](commands.html)'
+              - 'フラグや、CI での使い方を知りたい'
+            - - '[プラグイン](plugins.html)'
+              - '組み込みに無いツールを、自分で足したい'

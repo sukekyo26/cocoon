@@ -3,124 +3,10 @@ theme: docs
 lang: ja
 title: '設定 (cocoon.toml)'
 page: configuration
+'lead': '`cocoon.toml` に書ける項目の、全部の説明です。'
 sections:
   - group: '設定ファイル'
-    heading: 'はじめに'
-    parts:
-      - text: '`cocoon.toml` に、作りたい開発環境を書きます。`cocoon init` が、既定の値と、コメントにした書き方の入ったファイルを作るので、多くの場合はそれを直すだけで済みます。このページでは、書ける項目を全部説明します。'
-      - diagram:
-          title: 'cocoon.toml から、どのコマンドが何を書くか'
-          parts:
-            - 'box':
-                name: toml
-                'x': 20
-                'y': 168
-                'w': 130
-                'h': 34
-                tone: accent
-                rows:
-                  - - 'cocoon.toml'
-                    - 'main code'
-            - 'box':
-                name: 'lockf'
-                'x': 314
-                'y': 20
-                'w': 200
-                'h': 34
-                rows:
-                  - - 'cocoon.lock'
-                    - 'main code'
-            - 'box':
-                name: 'dev'
-                'x': 314
-                'y': 102
-                'w': 200
-                'h': 166
-                tone: good
-                rows:
-                  - - '.devcontainer/'
-                    - 'main code'
-                  - - 'Dockerfile'
-                    - 'sub code'
-                  - - 'docker-compose.yml'
-                    - 'sub code'
-                  - - 'devcontainer.json'
-                    - 'sub code'
-                  - - 'docker-entrypoint.sh'
-                    - 'sub code'
-                  - - '.env'
-                    - 'sub code'
-                  - - 'manage.sh'
-                    - 'sub code'
-                  - - 'plugins/'
-                    - 'sub code'
-                  - 'など'
-            - 'box':
-                name: 'cw'
-                'x': 314
-                'y': 316
-                'w': 200
-                'h': 34
-                rows:
-                  - - '<name>.code-workspace'
-                    - 'main code'
-            - 'edge':
-                from: toml
-                to: 'lockf'
-                label: 'cocoon lock'
-                'fromSide': 'top'
-                'toSide': 'left'
-                'via':
-                  - 'y': 37
-                'at':
-                  - 200
-                  - 37
-                name: 'e-lock'
-            - 'edge':
-                from: toml
-                to: 'dev'
-                label: 'cocoon gen'
-                'fromSide': 'right'
-                'toSide': 'left'
-                'at':
-                  - 232
-                  - 185
-                name: 'e-dev'
-            - 'edge':
-                from: 'lockf'
-                to: 'dev'
-                label: 'あれば cocoon gen が読む'
-                name: 'e-read'
-            - 'edge':
-                from: toml
-                to: 'cw'
-                label: 'cocoon gen workspace'
-                'fromSide': 'bottom'
-                'toSide': 'left'
-                'via':
-                  - 'y': 333
-                'at':
-                  - 200
-                  - 333
-                name: 'e-ws'
-          'steps':
-            - title: '版を記録しておくとき：cocoon lock'
-              text: '版を書かないプラグインの版を決め、`cocoon.lock` に記録します。'
-              'show':
-                - 'e-lock'
-            - title: 'cocoon gen が .devcontainer/ を書く'
-              text: '`cocoon.toml` を読み、`Dockerfile` や `docker-compose.yml` などを書きます。`cocoon.lock` があれば、それも読みます。'
-              'show':
-                - 'e-dev'
-                - 'e-read'
-            - title: '.code-workspace が要るとき：cocoon gen workspace'
-              text: '明示的に実行したときだけ書きます。`cocoon gen` では書きません。'
-              'show':
-                - 'e-ws'
-      - note:
-          tone: warn
-          text: 'cocoon は v0.x（alpha）です。1.0 までは、設定ファイルの書き方・CLI のフラグ・プラグインの契約が変わることがあり、どのリリースにも互換性の無い変更が入りえます。詳しくは [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) と README の「プロジェクトステータス」にあります。'
-  - heading: '探索順序'
+    heading: '探索順序'
     parts:
       - text: '`cocoon gen` は、今のディレクトリから上へ順に、`cocoon.toml` か `.cocoon/cocoon.toml` を探します。`.git` のある所か `$HOME` まで見て、無ければ止まります。別のファイルを使うときは、`cocoon gen`・`cocoon gen workspace`・`cocoon lock` に `--config <path>` を付けます。'
       - diagram:
@@ -338,7 +224,7 @@ sections:
                 - これらの検査の話で、ただ「`cocoon gen`」と書いたときは、`--check` を付けない `cocoon gen` だけです。
   - heading: 'セクション一覧'
     parts:
-      - text: '要る節だけを書きます。必ず書くのは `[container]` だけです。'
+      - text: '`cocoon init` が、既定の値と、コメントにした書き方の入ったファイルを作るので、多くの場合はそれを直すだけで済みます。要る節だけを書きます。必ず書くのは `[container]` だけです。'
       - table:
           columns:
             - '節'
@@ -641,7 +527,7 @@ sections:
                 - text: |-
                     - `"."` のとき、プロジェクトは `/home/<user>/<dir>/<service>` に入ります。最後は、フォルダの名前でなく `service_name` です。
                     - 親をマウントするとき、そのフォルダが `/home/<user>/<dir>` になり、プロジェクトはその下の元の深さに入ります。
-                    - コンテナを開いたときの作業ディレクトリは、`"."` ならプロジェクト、親をマウントするときは `/home/<user>/<dir>` です。
+                    - コンテナを開いたときの作業ディレクトリ（`devcontainer.json` の `workspaceFolder`）は、`"."` ならプロジェクト、親をマウントするときは `/home/<user>/<dir>` です。
                     - 書けるのは `"."` か、`".."` だけをつないだ物です。段の数だけ上のフォルダをマウントします。
   - heading: '`[container]` (必須)'
     parts:
@@ -761,7 +647,7 @@ sections:
                     #### image とパッケージの入れ方
 
                     - 追加のパッケージは、`amazonlinux` では [`[dnf]`](#dnf)、ほかの image では [`[apt]`](#apt) に書きます。image と合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。
-                    - 取り先は、`ubuntu` が archive.ubuntu.com、apt を使うほかの image が deb.debian.org です（どれも Debian の bookworm か trixie が元）。[`[apt.mirror]`](#aptmirror) が書き換える URL は、image ごとに `internal/config/images.go` の `AptArchives` にあります。
+                    - 取り先は、`ubuntu` が archive.ubuntu.com、apt を使うほかの image が deb.debian.org です（どれも Debian の bookworm か trixie が元）。[`[apt.mirror]`](#aptmirror) が書き換えるのは、この取り先です。
 
                     #### image とプラグインの組合せ
 
@@ -1127,7 +1013,8 @@ sections:
                       - - 'この機械の CPU 用ではない'
                         - '止まる。`./.devcontainer/manage.sh build` でビルドしてから、起動し直す。'
                 - text: |-
-                    - 前のコンテナがあるときも止まります。そのコンテナは古いイメージのままだからです。VS Code で開くだけだと、新しいイメージは取りますが、コンテナは古いままです。
+                    - 表の「止まる」のときは、前のコンテナがあっても、それで起動せずに止まります。そのコンテナは、古いイメージのままだからです。
+                    - VS Code で開くだけだと、新しいイメージは取りますが、コンテナは古いままです。
                     - [`[devcontainer]`](#devcontainer) に自分の `initializeCommand` を書くと、生成されたものを置き換えます。そこに `./.devcontainer/manage.sh prepare` を足してください。足さないと、Dev Containers はイメージを取りますが、レジストリに無いイメージをビルドしません。
 
                     #### CI でのビルドと push
@@ -1150,7 +1037,7 @@ sections:
                     #### この機械でビルドする
 
                     - `manage.sh build` と `rebuild` は、共有のタグの名前でこの機械にビルドし、コンテナはそれで動きます。共有のイメージに戻すには、`./.devcontainer/manage.sh clean image` の後に起動し直します。
-                    - `clean image` と `clean` が消すのは、今のタグのイメージだけです。前のタグのものは残ります。別の場所に clone した同じプロジェクトなど、ほかのコンテナが使っていると、Docker のエラーで止まります。
+                    - `clean image` と `clean` が、イメージのうちで消すのは、今のタグの物だけです。前のタグのものは残ります。別の場所に clone した同じプロジェクトなど、ほかのコンテナが使っていると、Docker のエラーで止まります。
                     - `shared_image` を消すと、各自の機械でのビルドに戻ります。`cocoon gen` は、自分が書いた `docker-compose.build.yml` を消します。
 
                     #### 限界
@@ -2142,7 +2029,7 @@ sections:
             forward = [
                 "8000:8000",             # ホスト:コンテナ
                 "127.0.0.1:8001:8001",   # 自分の機械だけ
-                # "3000",                # コンテナだけ
+                # "3000",                # コンテナのポートだけ
                 # "3000-3005",           # 範囲
                 # "49100:22",            # 違う番号
                 # "9090-9091:8080-8081", # 範囲どうし
@@ -2421,7 +2308,7 @@ sections:
                 - このディレクトリはホストの設定なので、複数の cocoon プロジェクトで同じ証明書を使えます。
                 - 証明書は PEM 形式（`-----BEGIN CERTIFICATE-----` のテキスト）にします。拡張子は形式を示しません。DER 形式（バイナリ）は、`amazonlinux` のほかでは取り込まれず、飛ばされます。先に変換してください：`openssl x509 -inform der -in corp.cer -out corp.crt`。
                 - 証明書を変えたら、コンテナをリビルドします。中身が変わった層は、自動でビルドし直されます。
-                - `corp.crt` と `corp.cer` の両方があると、apt を使う image では、同じ名前になって片方が上書きされます。`update-ca-certificates` が内容で重複を除くので、害はありません。
+                - `corp.crt` と `corp.cer` の両方があると、apt を使う image では、同じ名前になって片方が上書きされます。中身が同じ証明書なら害はありません。違う証明書なら、別の名前にしてください。
                 - あなたのユーザーが `~/.cocoon/certs/` を読めないか入れないときは、`cocoon gen` が何も書く前に止まります。入れないとビルドが止まり、読めないと証明書が入らないためです。
       - fold:
           title: '詳しく：生成されるファイル'
@@ -2511,7 +2398,7 @@ sections:
 
                 ほかは区別して比べるので、`.Local/x` は書けます。
       - fold:
-          title: '詳しく：ホストのファイルの作られ方、起動が止まるとき'
+          title: '詳しく：ホストのファイルの作られ方、`cocoon gen` が止まるとき'
           parts:
             - text: |-
                 #### 誰が作るか

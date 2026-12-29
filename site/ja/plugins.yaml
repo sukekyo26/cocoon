@@ -3,11 +3,12 @@ theme: docs
 lang: ja
 title: 'プラグイン'
 page: 'plugins'
+'lead': 'プラグインを作る人と、直す人のための説明です。'
 sections:
   - group: 'プラグインを作る'
-    heading: 'はじめに'
+    heading: '雛形から始める'
     parts:
-      - text: '組み込みに無いツールを、自分のプラグインで入れられます。このページは、プラグインを作る人と直す人のための説明です。使うだけなら、[`[plugins].enable`](configuration.html#plugins) に id を書けば足ります。'
+      - text: '組み込みに無いツールを、自分のプラグインで入れられます。使うだけなら、[`[plugins].enable`](configuration.html#plugins) に id を書けば足ります。'
       - 'terminal':
           'steps':
             - 'run': |-
@@ -16,9 +17,6 @@ sections:
                     --description "My tool" \
                     --url "https://example.com" \
                     --non-interactive
-      - note:
-          tone: warn
-          text: 'cocoon は v0.x（alpha）です。1.0 までは、`plugin.toml` の書き方・スクリプトに渡す環境変数・版の書き方が変わることがあり、どのリリースにも互換性の無い変更が入りえます。詳しくは [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) と README の「プロジェクトステータス」にあります。'
       - fold:
           title: '詳しく：雛形ができた後にすること'
           parts:
@@ -29,7 +27,7 @@ sections:
             - text: |-
                 - 雛形を作るコマンド：[`cocoon plugin scaffold <id>`](commands.html#cocoon-plugin-scaffold-id)
                 - 使う人が書く設定：[`[plugins]`](configuration.html#plugins)・[`[plugins.methods]`](configuration.html#pluginsmethods)・[`[plugins.options]`](configuration.html#pluginsoptions)
-                - 置き場所とスクリプトの渡し方を、なぜそうしたか：[仕組み](architecture.html)
+                - 起動のときに、ツールがボリュームへ届くまで：[ボリュームの更新](architecture.html#ボリュームの更新)
   - heading: 'プラグインの中身'
     parts:
       - text: '1 つのディレクトリに、説明の `plugin.toml` と、ツールを入れるスクリプトを置きます。パッケージの名前を書くだけで済む物は、プラグインにせず [`[apt]`](configuration.html#apt) か [`[dnf]`](configuration.html#dnf) に書きます。'
@@ -138,8 +136,16 @@ sections:
           parts:
             - text: |-
                 - `install.<name>.sh` は、[`[install.methods.<name>]`](#installmethodsname) に書いた入れ方ごとに 1 つ要ります。入れ方は、少なくとも 1 つ要ります。
-                - スクリプトは `bash` で走ります。標準入力は空で、ファイルは `/tmp` の外に、読み取り専用でマウントします。
+                - スクリプトは `bash` で走ります。標準入力は空で、ファイルは `/tmp` の外に、読み取り専用でマウントします。イメージには残りません。
                 - [`plugin_scripts = "inline"`](configuration.html#workspace) と書いたプロジェクトでは、スクリプトは Dockerfile の中に入ります。
+      - fold:
+          title: '詳しく：スクリプトを Dockerfile と分けている理由、写すときに足す物'
+          parts:
+            - text: |-
+                - Dockerfile の差分ではイメージの形が、`plugins/` の差分ではスクリプトの変更が分かります。
+                - スクリプトを変えると、それを走らせる段と、それより後の段だけが作り直されます。
+                - 写すときに足すのは、生成した物だと示すコメント 1 行です。[`cocoon_rc_add`](#シェルの設定に行を足したいとき) を呼ぶスクリプトには、その定義も足します。ほかは元のままです。
+                - 権限はビルドのときに決めるので、ホストで読めない権限になっていても、コンテナのユーザーが読めます。
   - heading: 'プラグインの置き場所'
     parts:
       - text: 'プラグインは 3 か所から探します。同じ id があると、上の物だけを使います。中身は合わせません。'
@@ -147,21 +153,26 @@ sections:
           columns:
             - '優先順'
             - '置き場所'
+            - '誰が使えるか'
             - '`SOURCE` の表示'
           rows:
             - - '1. プロジェクト'
               - '`<プロジェクト>/.cocoon/plugins/<id>/`'
+              - 'コミットすれば、リポジトリを使う全員'
               - '`project`'
             - - '2. ユーザー'
               - '`~/.cocoon/plugins/<id>/`'
+              - '自分だけ'
               - '`user`'
             - - '3. 組み込み'
               - 'cocoon のバイナリの中'
+              - 'cocoon を使う全員'
               - '`embedded`'
       - fold:
           title: '詳しく：どれを使っているか、組み込みを変えたいとき'
           parts:
             - text: |-
+                - 置いただけでは使われません。[`[plugins].enable`](configuration.html#plugins) に id を書きます。
                 - どの置き場所の物を使っているかは、[`cocoon plugin list`](commands.html#cocoon-plugin-list) の `SOURCE` の列か、[`cocoon plugin show <id>`](commands.html#cocoon-plugin-show-id) で分かります。
                 - 組み込みのプラグインを変えたいときは、`cocoon plugin scaffold <新しい id>` で新しい id を作り、中身を移します。cocoon のリポジトリの clone か、GitHub Release のソースの tarball があれば、`cp -r internal/plugin/catalog/<id> ~/.cocoon/plugins/<id>/` が近道です。バイナリだけを入れたときは、元のファイルがディスクにありません。
                 - `plugin.toml` とスクリプトは、同じ置き場所に揃えます。スクリプトだけを別の置き場所に置くことはできません。
@@ -206,7 +217,7 @@ sections:
       - fold:
           title: '詳しく：`arches` を書くとき'
           parts:
-            - text: 'install スクリプトが、もう片方の CPU で失敗するときに書きます（`android-studio` と `flutter` は `["amd64"]`）。`cocoon gen` と `cocoon lock` は、書いた種類の checksum だけを扱います。組み込みのプラグインなら、`e2e/arm64-exclude.txt` にも足します。URL の中の CPU の名前を決める [`[version.source.arch]`](#versionsourcearch) とは別の物です。'
+            - text: 'install スクリプトが、もう片方の CPU で失敗するときに書きます（`android-studio` と `flutter` は `["amd64"]`）。`cocoon gen` と `cocoon lock` は、書いた種類の checksum だけを扱います。URL の中の CPU の名前を決める [`[version.source.arch]`](#versionsourcearch) とは別の物です。'
   - heading: '`[apt]`'
     parts:
       - text: 'install スクリプトの前に、apt で入れるパッケージを書きます。Debian と Ubuntu のイメージで使います。'
@@ -475,7 +486,6 @@ sections:
               parts:
                 - text: |-
                     - `apt` は apt を使うイメージだけで、`dnf` は `amazonlinux` だけで動きます。[2 つを組で書きます](#dnf-を使う-image)。ほかの名前は、どのイメージでも動きます。
-                    - 組み込みのプラグインは、必ずこの 5 つから選びます。
                     - 自分のプラグインで、どれにも当てはまらない入れ方なら、ほかの名前も使えます（英小文字で始まり、英小文字・数字・`_`・`-`）。`gh-cli` のような、プラグインの名前は付けません。
                     - [`cocoon plugin scaffold`](commands.html#cocoon-plugin-scaffold-id) の `--template` も同じ名前です。
       - heading: '入れ方を 2 つ以上用意したいとき'
@@ -1139,7 +1149,7 @@ sections:
                 - IDE の設定は `~/.config` のボリュームに、IDE から入れたプラグインは `~/.local` に残ります。`~/.cache`（インデックス）は、コンテナを作り直すと作り直しになります。
                 - `android-sdk` と一緒に使うなら、最初の画面で SDK の場所に `/usr/local/android-sdk` を選びます。既定の `~/Android/Sdk` は、コンテナを作り直すと消えます。
                 - NDK の `lldb` が要る ncurses のライブラリは入りません。ネイティブのデバッグをするなら、`[apt]` か `[dnf]` に足します。
-                - cocoon の自動テスト（plugin-e2e）では、ビルドを確かめていません（`e2e/plugin-e2e-exclude.txt`）。
+                - cocoon の CI では、ビルドを確かめていません。
   - heading: 'コンテナの中で Chrome を起動する'
     parts:
       - text: '`google-chrome` の Chrome は、既定の設定では起動しません。画面の無い headless でも同じです。開くページによって、次のどちらかにします。'
@@ -1208,7 +1218,3 @@ sections:
           title: '詳しく：`volumes` のパスが断られるとき'
           parts:
             - text: '`/home/${USERNAME}/<名前>` の、1 段だけのパスを書きます。深いディレクトリは、スクリプトで作ります（[`[install]`](#install) の「`volumes` の働き」）。'
-      - fold:
-          title: '詳しく：`ErrNilPluginsFS` が出るとき'
-          parts:
-            - text: 'cocoon の本体のコードを変えているときだけに出ます。`WorkspaceContext` を作った側が、プラグインの置き場所をつないでいません。'
