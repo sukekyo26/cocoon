@@ -50,13 +50,16 @@ cocoon gen                            # generate .devcontainer/
 ./.devcontainer/manage.sh exec bash   # open a shell in the container
 ```
 
-After you change `cocoon.toml`, generate, build and start again. In VS Code, run "Rebuild Container" after `cocoon gen`.
+After you change `cocoon.toml`, generate with `cocoon gen` and recreate the container, in one of these two ways.
 
-```bash
-cocoon gen
-./.devcontainer/manage.sh build
-./.devcontainer/manage.sh up
-```
+- **VS Code**: after `cocoon gen`, run "Rebuild Container". VS Code builds and starts the container.
+- **Terminal**: run these commands.
+
+  ```bash
+  cocoon gen
+  ./.devcontainer/manage.sh build
+  ./.devcontainer/manage.sh up
+  ```
 
 ## Documentation
 

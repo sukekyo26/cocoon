@@ -50,13 +50,16 @@ cocoon gen                            # .devcontainer/ を書き出す
 ./.devcontainer/manage.sh exec bash   # コンテナの中でシェルを開く
 ```
 
-`cocoon.toml` を変えたら、書き出し、ビルドして、起動し直します。VS Code なら、`cocoon gen` の後に「Rebuild Container」を実行します。
+`cocoon.toml` を変えたら、`cocoon gen` で書き出し、コンテナを作り直します。次のどちらか一方で足ります。
 
-```bash
-cocoon gen
-./.devcontainer/manage.sh build
-./.devcontainer/manage.sh up
-```
+- **VS Code**：`cocoon gen` の後に「Rebuild Container」を実行します。ビルドと起動は、VS Code がします。
+- **端末**：次のコマンドを実行します。
+
+  ```bash
+  cocoon gen
+  ./.devcontainer/manage.sh build
+  ./.devcontainer/manage.sh up
+  ```
 
 ## ドキュメント
 
