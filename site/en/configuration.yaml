@@ -732,7 +732,7 @@ sections:
 
                     - Plugins installed with apt on the other images are installed with dnf here. `docker-cli` uses the packages for Enterprise Linux 9, because there is no rpm for Amazon Linux.
                     - You cannot choose the method. `cocoon gen` and `cocoon lock` stop if you write `docker-cli = "apt"` in `[plugins.methods]`, or use your own plugin that has no dnf method ([dnf images](plugins.html#supporting-amazon-linux)).
-                    - On `amd64`, every built-in plugin works. On `arm64`, the same ones work as on the other images: `android-studio` and `flutter` do not, as their vendors have no arm64 build. CI does not test builds of `amazonlinux` on `arm64`.
+                    - On `amd64`, every built-in plugin works. On `arm64`, the same ones work as on the other images: `android-studio` and `flutter` do not, as their vendors have no arm64 build. Plugins have not been tested on `amazonlinux` with `arm64`.
       - heading: 'Using a device in the container'
         anchor: 'joining-a-devices-group'
         parts:

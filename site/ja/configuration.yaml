@@ -732,7 +732,7 @@ sections:
 
                     - ほかのイメージで apt で入るプラグインは、ここでは dnf で入ります。`docker-cli` は、Amazon Linux 用の rpm が無いので、Enterprise Linux 9 用を使います。
                     - 入れ方は選べません。`[plugins.methods]` に `docker-cli = "apt"` と書くか、dnf での入れ方を書いていない自作のプラグインを使うと、`cocoon gen` と `cocoon lock` が止まります（[Amazon Linux でも使えるようにしたいとき](plugins.html#dnf-を使う-image)）。
-                    - `amd64` には、組み込みのプラグインが全部入ります。`arm64` で入る物はほかのイメージと同じで、配布元に arm64 用が無い `android-studio` と `flutter` は入りません。`amazonlinux` の `arm64` でのビルドは、CI では試していません。
+                    - `amd64` には、組み込みのプラグインが全部入ります。`arm64` で入る物はほかのイメージと同じで、配布元に arm64 用が無い `android-studio` と `flutter` は入りません。プラグインは、`amazonlinux` の `arm64` では動作を確かめていません。
       - heading: 'デバイスをコンテナで使いたいとき'
         anchor: 'デバイスのグループに入る'
         parts:
