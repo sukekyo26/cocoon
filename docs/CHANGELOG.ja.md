@@ -8,7 +8,7 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
-- cocoon と `manage.sh` の案内のうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
+- cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
 
 ## [0.22.1] - 2026-12-29

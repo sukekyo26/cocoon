@@ -46,8 +46,7 @@ if [ -n "$CHECKSUM" ]; then
 else
   # No user checksum: verify against the checksum the upstream publishes with
   # the release. Replace the URL + asset name to match your upstream's layout
-  # (a "<asset>.sha256" sidecar, a "checksums.txt", or "SHA256SUMS"); see
-  # https://sukekyo26.github.io/cocoon/en/plugins.html#versioned-plugins
+  # (a "<asset>.sha256" sidecar, a "checksums.txt", or "SHA256SUMS").
   # If the upstream ships no fetchable checksum and you make
   # this branch warn and skip instead, remove upstream_checksum from plugin.toml.
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \

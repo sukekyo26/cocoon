@@ -101,8 +101,20 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// TestNoAddressInWrittenFiles keeps the site's address to what cocoon prints:
+// the files it writes into a user's project hold none.
+func TestNoAddressInWrittenFiles(t *testing.T) {
+	t.Parallel()
+	for place := range siteAddresses(t) {
+		if strings.HasPrefix(place, "internal/") && place != "internal/i18n/messages_plugin.go" &&
+			!strings.HasPrefix(place, "internal/cli/testdata/help/") {
+			t.Errorf("%s holds an address of the docs site: only help and errors may give it", place)
+		}
+	}
+}
+
 // siteAddresses returns, by file, what follows siteURL in the addresses that
-// cocoon prints or writes and the READMEs hold.
+// the READMEs and cocoon's sources hold.
 func siteAddresses(t *testing.T) map[string][]string {
 	t.Helper()
 	address := regexp.MustCompile(regexp.QuoteMeta(siteURL) + `([^\s"')\\]*)`)

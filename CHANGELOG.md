@@ -8,9 +8,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ### Changed
 
-- Change the messages of cocoon and `manage.sh` that named a guide, such as `docs/plugins.md`, to give
-  the address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in
-  `docs/` are now there.
+- Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
+  address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
+  are now there.
 
 ## [0.22.1] - 2026-12-29
 

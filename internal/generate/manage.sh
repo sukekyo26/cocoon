@@ -195,8 +195,8 @@ up_failed() {
   local rc=$?
   if [ -e /.dockerenv ]; then
     echo "manage.sh: this is running inside a container, but the Docker daemon looks up bind mounts on the host." >&2
-    echo "  Run it on the host, or make this project's path the same in both places:" >&2
-    echo "  https://sukekyo26.github.io/cocoon/en/configuration.html#starting-another-project-from-inside-the-container" >&2
+    echo "  Run it on the host, or make this project's path the same in both places" >&2
+    echo "  (see docker_socket in cocoon's docs)." >&2
   fi
   exit "$rc"
 }
