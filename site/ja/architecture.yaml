@@ -1,0 +1,315 @@
+template: docs
+theme: docs
+lang: ja
+title: 'アーキテクチャ'
+page: 'architecture'
+'lead': '何が書き出され、コンテナの中で何が起きるかの説明です。'
+sections:
+  - group: '全体'
+    heading: 'cocoon の 3 つの決まり'
+    parts:
+      - text: 'cocoon は、設定ファイルから `.devcontainer/` を書き出すだけの道具です。'
+      - table:
+          columns:
+            - '決まり'
+            - 'よいこと'
+          rows:
+            - - '書き出すだけで、コンテナは動かさない'
+              - '出力は普通の Compose と Dockerfile なので、読めるツールならそのまま使える'
+            - - 'エディタを選ばない'
+              - '同じ `.devcontainer/` を、VS Code でもコマンドラインでも使える'
+            - - '1 つのバイナリで済む'
+              - 'プラグインも中に入っているので、入れるのは 1 ファイル'
+      - fold:
+          title: '詳しく：コンテナを動かす物'
+          parts:
+            - text: 'ビルド・起動・停止・コンテナの中でのコマンドの実行は、`docker compose` か VS Code Dev Containers がします。'
+      - fold:
+          title: '詳しく：いつも同じ物を作るには'
+          parts:
+            - text: |-
+                - 生成にはネットワークを使いません。版を調べるのは `cocoon lock` です。
+                - 同じ版の cocoon で、設定ファイル・`cocoon.lock`・プラグインと、プロジェクトのディレクトリの名前が同じなら、`.devcontainer/` も同じになります。
+                - 記録するのは、版を選べるプラグイン（[`version_capable = true`](plugins.html#version)）の版と、CPU の種類ごとの checksum です。checksum を取れないプラグインでは、版だけを記録します。
+                - 記録の形とフラグは [`cocoon lock`](commands.html#cocoon-lock) にあります。
+  - heading: '生成されるファイル'
+    parts:
+      - text: 'どれも `.devcontainer/` の下にできます。`cocoon gen` が書き直すので、手で直さず、設定ファイルを変えてください。読む物を全部読み、組み立ててから書くので、途中で誤りが見つかれば何も書きません。'
+      - table:
+          columns:
+            - 'ファイル'
+            - '中身'
+            - 'できるとき'
+          rows:
+            - - '`Dockerfile`'
+              - 'イメージの作り方'
+              - 'いつも'
+            - - '`plugins/<id>/*.sh`'
+              - 'プラグインの install スクリプト'
+              - 'プラグインを使うとき'
+            - - '`docker-compose.yml`'
+              - '開発コンテナと、横に並べるサービス'
+              - 'いつも'
+            - - '`docker-compose.build.yml`'
+              - '共有するイメージのビルドの設定'
+              - '`shared_image` を書いたとき'
+            - - '`docker-entrypoint.sh`'
+              - '[起動したときの動き](#起動したときの動き)'
+              - 'いつも'
+            - - '`manage.sh`'
+              - '[起動や掃除のコマンド](commands.html#managesh)'
+              - 'いつも'
+            - - '`.env`'
+              - 'プロジェクト・サービス・ユーザーの名前など'
+              - 'いつも'
+            - - '`devcontainer.json`'
+              - 'VS Code の設定'
+              - '`devcontainer = false` でなければ'
+            - - '`.gitignore`'
+              - '`.env.local` を無視する行'
+              - 'sudo が `password` のとき'
+      - fold:
+          title: '詳しく：何をコミットするか'
+          parts:
+            - text: |-
+                どちらかを選べます。
+
+                - **設定だけをコミットする**：`cocoon.toml` と、あれば `cocoon.lock` と `.cocoon/` をコミットし、`.devcontainer/` は `.gitignore` に書きます。使う人は、それぞれ cocoon を入れて `cocoon gen` を実行します。
+                - **`.devcontainer/` もコミットする**：cocoon の無い人も、そのままビルドして起動できます。設定を変えた人が `cocoon gen` を実行し、結果を一緒にコミットします。忘れは [CI で確かめられます](commands.html#ci-で-devcontainer-を確かめる)。
+
+                [1 つのイメージを共有する](configuration.html#チームで-1-つのイメージを共有する)なら、`.devcontainer/` もコミットします。sudo のパスワードを書く `.devcontainer/.env.local` は、どちらでもコミットしません。
+      - fold:
+          title: '詳しく：各ファイルの中身'
+          parts:
+            - text: |-
+                - `plugins/<id>/*.sh` は、[`plugin_scripts = "inline"`](configuration.html#workspace) のときはできません。
+                - `docker-compose.build.yml` は、ビルドのときに `docker-compose.yml` に重ねます。
+                - `.env` には `COMPOSE_PROJECT_NAME`・`CONTAINER_SERVICE_NAME`・`USERNAME` が入ります。sudo が `password` なら `SUDO_MODE`、`shared_image` があれば `SHARED_IMAGE` も入ります。`COMPOSE_PROJECT_NAME` は、プロジェクトのディレクトリの名前から決まります。ホストの UID や GID は入りません。
+                - `.gitignore` には行を足すだけで、もうある行は残します。
+      - fold:
+          title: '詳しく：`cocoon init` が書くファイル'
+          parts:
+            - text: |-
+                - `cocoon init` が書くのは、ふつう `cocoon.toml` だけです。
+                - sudo を `password` にすると、`.devcontainer/.env.local` と `.devcontainer/.gitignore` も書きます（[`[container.sudo]`](configuration.html#containersudo)）。
+                - `node` のイメージで、`npm install -g` の入れ先をユーザーのホームの下にすると、その設定を `.cocoon/skel/npmrc` に書きます。コンテナの `~/.npmrc` になるファイルです。
+      - fold:
+          title: '詳しく：書くとき'
+          parts:
+            - text: |-
+                - 書き込めない場所があれば、書き始める前に止まります。
+                - 1 つのファイルは、別の名前で書き終えてから置き換えます。中身が半分のファイルは残りません。
+                - 書く途中で止まることに備え、install スクリプトを Dockerfile より先に書きます。書いた後に、設定がもう使わないスクリプトを消します。消すのは、cocoon が作った印のある物だけです。
+  - group: 'コンテナの中'
+    heading: '起動したときの動き'
+    parts:
+      - text: 'コンテナを起動するたびに、`docker-entrypoint.sh` が root で走ります。ユーザーの番号をホストに合わせてから、root をやめてコマンドを実行します。'
+      - diagram:
+          title: 'docker-entrypoint.sh が、コマンドを実行するまで'
+          parts:
+            - graph:
+                'x': 20
+                'y': 20
+                direction: 'down'
+                'nodes':
+                  - 'box':
+                      name: 'ws'
+                      rows:
+                        - 'ワークスペース'
+                        - 'ホストのディレクトリ'
+                  - 'box':
+                      name: 'root'
+                      tone: accent
+                      rows:
+                        - - 'docker-entrypoint.sh'
+                          - 'main code'
+                        - 'root で走る'
+                  - 'box':
+                      name: 'user'
+                      rows:
+                        - - 'docker-entrypoint.sh'
+                          - 'main code'
+                        - 'コンテナのユーザーで走る'
+                  - 'box':
+                      name: 'vol'
+                      rows:
+                        - 'ボリューム'
+                  - 'box':
+                      name: 'cmd'
+                      tone: good
+                      rows:
+                        - 'コマンド'
+                edges:
+                  - from: 'ws'
+                    to: 'root'
+                    label: '持ち主を見る'
+                    name: 'e1'
+                  - from: 'root'
+                    to: 'user'
+                    label: 'root をやめる'
+                    name: 'e2'
+                  - from: 'user'
+                    to: 'vol'
+                    label: '更新する'
+                    name: 'e3'
+                  - from: 'user'
+                    to: 'cmd'
+                    label: '実行する'
+                    name: 'e4'
+          'steps':
+            - title: 'ホストの持ち主に、ユーザーの番号を合わせる'
+              text: 'ワークスペースの持ち主の UID と GID を使います。'
+              'show':
+                - 'e1'
+            - title: 'root をやめて、自分をもう 1 度実行する'
+              text: '`setpriv` で、コンテナのユーザーに切り替えます。'
+              'show':
+                - 'e2'
+            - title: 'ボリュームを更新する'
+              text: 'イメージが新しくなったときだけです。'
+              'show':
+                - 'e3'
+            - title: 'コマンドを実行する'
+              text: 'ここからは、普通のユーザーで動きます。'
+              'show':
+                - 'e4'
+      - fold:
+          title: '詳しく：番号の合わせ方'
+          parts:
+            - text: |-
+                - 起動のときに合わせるので、`.devcontainer/` にホストの番号は入りません。同じファイルを、どの機械でも使えます。
+                - 環境変数 `HOST_UID` と `HOST_GID` があれば、持ち主よりそちらを使います。
+                - 使う番号のどちらかが 0（root）のときは、合わせません。rootless Docker や macOS の Docker Desktop では、持ち主が root に見えることがあるためです。
+      - fold:
+          title: '詳しく：root の間にすること'
+          parts:
+            - text: |-
+                - [sudo](configuration.html#containersudo) が `password` なら、パスワードを設定します。
+                - `su -` と `sudo -i` のシェルに渡す環境変数を保存します。
+                - Docker のソケットや、[`group_add`](configuration.html#container-必須) に書いたデバイスのグループに、ユーザーを入れます。
+                - Docker がマウントのために root の物として作ったディレクトリを、ユーザーの物にします。
+  - heading: 'ボリュームの更新'
+    parts:
+      - text: 'Docker がイメージのファイルをボリュームに写すのは、ボリュームが空のときだけです。そのままではイメージを新しくしても古いファイルが見えるので、cocoon が起動のときに写します。'
+      - diagram:
+          title: 'イメージの新しいファイルが、ボリュームに届くまで'
+          parts:
+            - graph:
+                'x': 20
+                'y': 20
+                direction: 'down'
+                'nodes':
+                  - 'box':
+                      name: 'dir'
+                      tone: accent
+                      rows:
+                        - 'イメージのディレクトリ'
+                        - - '~/.local など'
+                          - 'sub code'
+                  - 'box':
+                      name: 'tar'
+                      rows:
+                        - '写しと印'
+                        - - '~/.image-sync/'
+                          - 'sub code'
+                  - 'box':
+                      name: 'vol'
+                      tone: good
+                      rows:
+                        - 'ボリューム'
+                        - '同じディレクトリ'
+                edges:
+                  - from: 'dir'
+                    to: 'tar'
+                    label: 'ビルドのとき'
+                    name: 'e1'
+                  - from: 'tar'
+                    to: 'vol'
+                    label: '起動のとき'
+                    name: 'e2'
+          'steps':
+            - title: 'ビルドのとき、写しと印を作る'
+              text: 'ディレクトリごとに 1 つの tar にし、そのビルドを表す印を付けます。'
+              'show':
+                - 'e1'
+            - title: '起動のとき、印が違えば写す'
+              text: '写した後に、ボリュームにも新しい印を書きます。次の起動では何もしません。'
+              'show':
+                - 'e2'
+      - note:
+          tone: warn
+          text: 'イメージと同じ名前のファイルは、自分で直していても置き換わります。ほかのファイルは残り、何も消しません。'
+      - fold:
+          title: '詳しく：写す所'
+          parts:
+            - text: |-
+                - 写すのは、`~/.local` と、使っているプラグインの [`refresh_volumes`](plugins.html#install) です。
+                - [`[[mounts]]`](configuration.html#mounts) の `target` が指すディレクトリは写しません。写すと、ホストのファイルを上書きするためです。
+                - ボリュームの下にある別のマウント（ホストのディレクトリ、別のボリューム、[`[home_files]`](configuration.html#home_files) のファイル）の中にも書きません。そこには、イメージの新しいファイルが入りません。マウントは `/proc/self/mountinfo` で調べます。
+                - 前のイメージにだけあったファイルは、ボリュームに残ります。
+      - fold:
+          title: '詳しく：写し方、失敗したとき'
+          parts:
+            - text: |-
+                - 写しは `~/.image-sync/files/<dir>.tar`、印は `~/.image-sync/stamps/<dir>` とディレクトリの中の `.cocoon-image-stamp` です。
+                - 写しは、コンテナのユーザーが `tar -xp` で展開します。ファイルの権限はそのままです。ボリュームの中のシンボリックリンクは、リンク先に書かずに置き換えます。
+                - 失敗しても、警告を出してコンテナは起動します。印が古いままなので、次の起動でやり直します。
+                - 写しの持ち主は root です。ユーザーの番号を合わせるときも持ち主を変えないので、写しがコンテナの書き込み層に増えることはありません。
+      - fold:
+          title: '詳しく：写しを作る前の持ち主'
+          parts:
+            - text: |-
+                - ビルドは、写すディレクトリの中の、ユーザーの物でないファイルとディレクトリを、全部ユーザーの物にします。root で入れるプラグインや [`post_plugins`](configuration.html#dockerfile) の root の段が残すことがあり、そのままではボリュームの中で置き換えられないためです。
+                - そのとき、setuid・setgid のビットと file capability は落ちます。
+                - ハードリンクのファイルは、先に写しに置き換えます。ディレクトリの外の同じファイルの持ち主は変わりません。
+  - heading: 'いつもあるボリューム'
+    parts:
+      - text: '次の 2 つは、設定に書かなくてもマウントします。コンテナを作り直しても、中のファイルは残ります。'
+      - table:
+          columns:
+            - 'ボリューム'
+            - 'コンテナの中の場所'
+            - '入る物'
+          rows:
+            - - '`local`'
+              - '`/home/<user>/.local`'
+              - 'シェルの履歴、ツールのキャッシュなど'
+            - - '`cocoon`'
+              - '`/home/<user>/.cocoon`'
+              - '自分だけのシェルの設定（`.shellrc`）'
+      - note:
+          tone: warn
+          text: '`manage.sh clean`・`manage.sh clean volumes`・`docker compose down -v` は、この 2 つも消します。履歴と、自分で書いた `.shellrc` は戻りません。'
+      - fold:
+          title: '詳しく：`~/.cocoon` の中身'
+          parts:
+            - text: |-
+                - イメージには、コメントだけの `~/.cocoon/.shellrc` が入っています。最初の起動で、Docker が空のボリュームに写します。その後は、ボリュームの物を使います。
+                - ホストの `~/.cocoon/` とは別の物です。ホストの方は、cocoon が自作のプラグインと証明書を探す所です。
+  - heading: 'シェルの設定の届け方'
+    parts:
+      - text: '[`[container.shell]`](configuration.html#containershell) の `env` と `aliases` は、ビルドのときに rc ファイル（`~/.bashrc` か `~/.zshrc`）の終わりに書きます。最後の行で、自分だけの設定の `~/.cocoon/.shellrc` を読みます。'
+      - code:
+          lang: toml
+          title: 'cocoon.toml'
+          text: |-
+            [container.shell]
+            env = { EDITOR = "vim" }
+            aliases = { gs = "git status" }
+      - code:
+          lang: bash
+          title: '~/.bashrc（抜粋、改行を足した物）'
+          text: |-
+            export EDITOR=vim
+            alias gs='git status'
+
+            # Source persistent user shellrc …
+            [ -f "$HOME/.cocoon/.shellrc" ] \
+              && . "$HOME/.cocoon/.shellrc"
+      - fold:
+          title: '詳しく：作り直したとき'
+          parts:
+            - text: |-
+                - rc ファイルはボリュームの外にあるので、設定を変えてイメージを作り直すと、新しい内容が届きます。
+                - `.shellrc` を読む行は、`[container.shell]` を書かなくても入ります。`.shellrc` を直すのに、作り直しは要りません。
+                - 値の囲み方は、[`[container.shell]`](configuration.html#containershell) の「詳しく」にあります。

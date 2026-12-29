@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cocoon</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='translate(20.4 4.1) scale(0.224)'%3E%3Cg transform='rotate(28)'%3E%3Cpath d='M0 19C4 2 22 -4 37 5C62 20 58 58 35 86C22 102 7 110 0 138C-7 110 -22 102 -35 86C-58 58 -62 20 -37 5C-22 -4 -4 2 0 19Z' fill='%23c0508a' fill-rule='evenodd'/%3E%3Cpath d='M0 28A30 21 90 0 1 0 88A30 21 90 0 1 0 28Z' fill='%23ffffff'/%3E%3Cpath d='M0 15C0 8 2 0 8 -7' fill='none' stroke='%23c0508a' stroke-width='10' stroke-linecap='round'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
+<script>
+// The first of the reader's languages that the site is in, else English. replace keeps this page out of the history,
+// so that Back does not return here and forward again
+const lang = navigator.languages.map((l) => l.toLowerCase().split('-')[0]).find((l) => l === 'ja' || l === 'en') ?? 'en';
+location.replace(lang + '/index.html');
+</script>
+<style>
+body { display: grid; gap: 2rem; place-content: center; justify-items: center; min-height: 100vh; margin: 0; background: #3b1329; color: #fff; font: 1.125rem/1.8 system-ui, sans-serif; }
+h1 { margin: 0; }
+svg { display: block; height: 3.5rem; }
+nav { display: flex; gap: 2rem; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<h1 aria-label="cocoon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92.9 22" aria-hidden="true"><g transform="translate(11.6 2.8) scale(0.155)"><g transform="rotate(28)"><path d="M0 19C4 2 22 -4 37 5C62 20 58 58 35 86C22 102 7 110 0 138C-7 110 -22 102 -35 86C-58 58 -62 20 -37 5C-22 -4 -4 2 0 19ZM0 29A29 20 90 0 1 0 87A29 20 90 0 1 0 29Z" fill="currentColor" fill-rule="evenodd"/><path d="M0 15C0 8 2 0 8 -7" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/></g></g><g transform="translate(22 5.8) scale(0.105)"><path d="M85.7 18.9A45.5 39.6 -28 1 0 84.5 75.6M121.8 71.4A45.5 39.6 -28 0 1 202.2 28.6A45.5 39.6 -28 0 1 121.8 71.4ZM316 18.9A45.5 39.6 -28 1 0 314.7 75.6M352.1 71.4A45.5 39.6 -28 0 1 432.4 28.6A45.5 39.6 -28 0 1 352.1 71.4ZM473.6 71.4A45.5 39.6 -28 0 1 554 28.6A45.5 39.6 -28 0 1 473.6 71.4ZM591.1 91V9M591.1 42A35 33 0 0 1 661.1 42V91" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></g></svg></h1>
+<nav aria-label="Language"><a href="en/index.html" hreflang="en">English</a><a href="ja/index.html" hreflang="ja" lang="ja">日本語</a></nav>
+</body>
+</html>

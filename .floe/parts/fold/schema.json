@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fold",
+  "description": "What only a reader who looks for it needs, folded under a quiet line that a click opens: a setting rarely written, or the conditions and exceptions of one",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A line of Markdown"
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "$ref": "floe:///parts/any.json"
+      }
+    }
+  },
+  "required": [
+    "title",
+    "parts"
+  ],
+  "additionalProperties": false
+}

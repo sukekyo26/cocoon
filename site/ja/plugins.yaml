@@ -1,0 +1,1220 @@
+template: docs
+theme: docs
+lang: ja
+title: 'プラグイン'
+page: 'plugins'
+'lead': 'プラグインを作る・直す人と、Android や Chrome のツールを使う人のための説明です。'
+sections:
+  - group: 'プラグインを作る'
+    heading: '雛形から始める'
+    parts:
+      - text: '組み込みに無いツールを、自分のプラグインで入れられます。使うだけなら、[`[plugins].enable`](configuration.html#plugins) に id を書けば足ります。'
+      - 'terminal':
+          'steps':
+            - 'run': |-
+                cocoon plugin scaffold mytool \
+                    --name "My Tool" \
+                    --description "My tool" \
+                    --url "https://example.com" \
+                    --non-interactive
+      - text: |-
+          雛形は `.cocoon/plugins/mytool/` にできます。URL は仮の物で、そのままでも `cocoon gen` は通り、ビルドで止まります。
+
+          1. install スクリプトの `TODO` の所を、本物の URL と入れ方に書き換えます。
+          2. `[plugins].enable` に `"mytool"` を足します。
+          3. `cocoon gen` を実行します。
+          4. [`manage.sh build`](commands.html#managesh) でビルドします。
+      - fold:
+          title: '詳しく：ほかのページにあること'
+          parts:
+            - text: |-
+                - 雛形を作るコマンド：[`cocoon plugin scaffold <id>`](commands.html#cocoon-plugin-scaffold-id)
+                - 使う人が書く設定：[`[plugins]`](configuration.html#plugins)・[`[plugins.methods]`](configuration.html#pluginsmethods)・[`[plugins.options]`](configuration.html#pluginsoptions)
+                - 起動のときに、ツールがボリュームへ届くまで：[ボリュームの更新](architecture.html#ボリュームの更新)
+  - heading: 'プラグインの中身'
+    parts:
+      - text: '1 つのディレクトリに、説明の `plugin.toml` と、ツールを入れるスクリプトを置きます。パッケージの名前を書くだけで済む物は、プラグインにせず [`[apt]`](configuration.html#apt) か [`[dnf]`](configuration.html#dnf) に書きます。'
+      - code:
+          text: |-
+            plugins/<id>/
+            ├── plugin.toml        # 必須
+            ├── install.<name>.sh  # 必須。入れ方ごと
+            └── install_user.sh    # 要るときだけ
+      - diagram:
+          title: 'プラグインが、イメージに入るまで'
+          parts:
+            - 'frame':
+                'x': 16
+                'y': 16
+                'w': 212
+                'h': 214
+                label: 'プラグイン'
+            - 'box':
+                name: toml
+                'x': 32
+                'y': 48
+                'w': 180
+                'h': 34
+                tone: accent
+                rows:
+                  - - 'plugin.toml'
+                    - 'main code'
+            - 'box':
+                name: 'ins'
+                'x': 32
+                'y': 98
+                'w': 180
+                'h': 48
+                rows:
+                  - - 'install.<name>.sh'
+                    - 'main code'
+                  - '入れ方ごとに 1 つ'
+            - 'box':
+                name: 'usr'
+                'x': 32
+                'y': 162
+                'w': 180
+                'h': 48
+                rows:
+                  - - 'install_user.sh'
+                    - 'main code'
+                  - '要るときだけ'
+            - 'box':
+                name: 'dev'
+                'x': 350
+                'y': 98
+                'w': 200
+                'h': 48
+                rows:
+                  - - '.devcontainer/'
+                    - 'main code'
+                  - 'Dockerfile とスクリプト'
+            - 'box':
+                name: 'img'
+                'x': 350
+                'y': 250
+                'w': 200
+                'h': 34
+                tone: good
+                rows:
+                  - 'イメージ'
+            - 'edge':
+                from: 'ins'
+                to: 'dev'
+                label: ['cocoon gen', code]
+                name: 'e1'
+            - 'edge':
+                from:
+                  - 400
+                  - 146
+                to:
+                  - 400
+                  - 250
+                label: '入れる'
+                name: 'e2'
+            - 'edge':
+                from:
+                  - 500
+                  - 146
+                to:
+                  - 500
+                  - 250
+                label: '仕上げる'
+                name: 'e3'
+          'steps':
+            - title: '`cocoon gen` が、プラグインを `.devcontainer/` に書く'
+              text: '`plugin.toml` を読み、スクリプトを `.devcontainer/plugins/<id>/` に写します。'
+              'show':
+                - 'e1'
+            - title: 'ビルドのとき、`install.<name>.sh` がツールを入れる'
+              text: '走るのは、選んだ入れ方の 1 つだけです。root で走るか、コンテナのユーザーで走るかは、`requires_root` で決まります。'
+              'show':
+                - 'e2'
+            - title: '`install_user.sh` が、ユーザーの設定をする'
+              text: 'あるときだけ、コンテナのユーザーで走ります。'
+              'show':
+                - 'e3'
+      - fold:
+          title: '詳しく：スクリプトの走り方'
+          parts:
+            - text: |-
+                - `install.<name>.sh` は、[`[install.methods.<name>]`](#installmethodsname) に書いた入れ方ごとに 1 つ要ります。入れ方は、少なくとも 1 つ要ります。
+                - スクリプトは `bash` で走ります。標準入力は空で、ファイルは `/tmp` の外に、読み取り専用でマウントします。イメージには残りません。
+                - [`plugin_scripts = "inline"`](configuration.html#workspace) と書いたプロジェクトでは、スクリプトは Dockerfile の中に入ります。
+      - fold:
+          title: '詳しく：スクリプトを Dockerfile と分けている理由、写すときに足す物'
+          parts:
+            - text: |-
+                - Dockerfile の差分ではイメージの形が、`plugins/` の差分ではスクリプトの変更が分かります。
+                - スクリプトを変えると、それを走らせる `RUN` と、それより後の層だけが作り直されます。
+                - 写すときに足すのは、生成した物だと示すコメント 1 行です。[`cocoon_rc_add`](#シェルの設定に行を足したいとき) を呼ぶスクリプトには、その定義も足します。ほかは元のままです。
+                - 権限はビルドのときに決めるので、ホストで自分しか読めない権限（0600 など）でも、コンテナのユーザーが読めます。
+  - heading: 'プラグインの置き場所'
+    parts:
+      - text: 'プラグインは 3 か所から探します。同じ id があると、上の物だけを使います。中身は合わせません。'
+      - table:
+          columns:
+            - '優先順'
+            - '置き場所'
+            - '誰が使えるか'
+            - '`SOURCE` の表示'
+          rows:
+            - - '1. プロジェクト'
+              - '`<プロジェクト>/.cocoon/plugins/<id>/`'
+              - 'コミットすれば、リポジトリを使う全員'
+              - '`project`'
+            - - '2. ユーザー'
+              - '`~/.cocoon/plugins/<id>/`'
+              - '自分だけ'
+              - '`user`'
+            - - '3. 組み込み'
+              - 'cocoon のバイナリの中'
+              - 'cocoon を使う全員'
+              - '`embedded`'
+      - fold:
+          title: '詳しく：どれを使っているか、組み込みを変えたいとき'
+          parts:
+            - text: |-
+                - 置いただけでは使われません。[`[plugins].enable`](configuration.html#plugins) に id を書きます。
+                - どの置き場所の物を使っているかは、[`cocoon plugin list`](commands.html#cocoon-plugin-list) の `SOURCE` の列か、[`cocoon plugin show <id>`](commands.html#cocoon-plugin-show-id) で分かります。
+                - 組み込みのプラグインを変えたいときは、`cocoon plugin scaffold <新しい id>` で新しい id を作り、中身を移します。cocoon のリポジトリの clone か、GitHub Release のソースの tarball があれば、`cp -r internal/plugin/catalog/<id> ~/.cocoon/plugins/<id>/` が近道です。バイナリだけを入れたときは、元のファイルがディスクにありません。
+                - `plugin.toml` とスクリプトは、同じ置き場所に揃えます。スクリプトだけを別の置き場所に置くことはできません。
+      - fold:
+          title: '詳しく：ディレクトリの名前、リンク'
+          parts:
+            - text: |-
+                - id は、英小文字で始まり、英小文字・数字・`-` でできた名前です。`.DS_Store`・`README.md`・`.git` のような、その形でない名前は無視します。
+                - プロジェクトとユーザーのプラグインのディレクトリは、ほかのディレクトリへのシンボリックリンクでも構いません。
+                - id の形の名前なのにディレクトリでない物（ファイル、切れたリンク、ファイルへのリンク）も、下の置き場所の同じ id を隠します。それを読むコマンドは、場所を示して止まります。
+                - `plugins/` と親の `.cocoon` は、無いか、ディレクトリ（ディレクトリへのリンクでもよい）でなければなりません。
+  - group: 'plugin.toml'
+    heading: '`[metadata]`'
+    parts:
+      - text: 'プラグインの名前と説明を書きます。`cocoon init` と `cocoon plugin list` などに出ます。'
+      - code:
+          lang: toml
+          text: |-
+            [metadata]
+            name = "Starship"
+            description = "Cross-shell prompt"
+            url = "https://starship.rs"
+
+            # arches = ["amd64"]
+      - fields:
+          - name: name
+            type: 'string'
+            required: true
+            text: '表示する名前。改行やタブを含まない 1 行。'
+          - name: 'description'
+            type: 'string'
+            required: true
+            text: '短い説明。URL は書かず、`url` に書く。'
+          - name: 'url'
+            type: 'string'
+            required: true
+            text: '上流のプロジェクトの URL。`https://` で始め、空白を含まない。'
+          - name: 'arches'
+            type: '[]string'
+            default: '["amd64", "arm64"]'
+            text: '入れられる CPU の種類。`amd64` と `arm64` から 1 つ以上。'
+      - fold:
+          title: '詳しく：`arches` を書くとき'
+          parts:
+            - text: 'install スクリプトが、もう片方の CPU で失敗するときに書きます（`android-studio` と `flutter` は `["amd64"]`）。`cocoon gen` と `cocoon lock` は、書いた種類の checksum だけを扱います。URL の中の CPU の名前を決める [`[version.source.arch]`](#versionsourcearch) とは別の物です。'
+  - heading: '`[apt]`'
+    parts:
+      - text: 'install スクリプトの前に、apt で入れるパッケージを書きます。Debian と Ubuntu のイメージで使います。'
+      - code:
+          lang: toml
+          text: |-
+            [apt]
+            packages = ["gnupg", "unzip"]
+      - fields:
+          - name: 'packages'
+            type: '[]string'
+            default: '[]'
+            text: 'パッケージの名前。設定ファイルの [`[apt].packages`](configuration.html#apt) と同じ決まりで、イメージで名前が違うときは `"a | b"` と書ける。'
+      - note:
+          tone: warn
+          text: '`[apt].packages` を書いたら、[`[dnf]`](#dnf) も書いてください。無いと、`amazonlinux` で `cocoon gen` と `cocoon lock` が止まります。'
+  - heading: '`[dnf]`'
+    parts:
+      - text: 'install スクリプトの前に、dnf で入れるパッケージを書きます。`amazonlinux` のイメージで使います。'
+      - code:
+          lang: toml
+          text: |-
+            [apt]
+            packages = ["gnupg", "unzip"]
+
+            [dnf]
+            packages = ["gnupg2", "unzip"]
+      - fields:
+          - name: 'packages'
+            type: '[]string'
+            text: 'dnf でのパッケージの名前（`xz-utils` でなく `xz`）。設定ファイルの [`[dnf].packages`](configuration.html#dnf) と同じ決まり。'
+      - fold:
+          title: '詳しく：片方では何も要らないとき'
+          parts:
+            - text: 'dnf では何も要らなければ、見出しの `[dnf]` だけを書きます。「確かめたうえで、何も要らない」という意味になります。逆に apt では何も要らなければ、`[apt]` に `packages = []` と書きます。無いと、apt を使うイメージで止まります。どのイメージでもパッケージの要らないプラグインは、`[apt]` も `[dnf]` も書きません。'
+    sections:
+      - heading: 'Amazon Linux でも使えるようにしたいとき'
+        anchor: 'dnf-を使う-image'
+        parts:
+          - text: '`apt` の入れ方があるなら、`dnf` の入れ方と `install.dnf.sh` を足します。`binary`・`installer`・`archive` のスクリプトは、どちらのイメージでも走ります。'
+          - code:
+              lang: toml
+              text: |-
+                [apt]
+                packages = ["gnupg", "xz-utils"]
+
+                [dnf]
+                packages = ["gnupg2", "xz"]
+
+                [install]
+                requires_root = true
+                default_method = "apt"
+
+                [install.methods.apt]
+                description = "Vendor's apt repository"
+
+                [install.methods.dnf]
+                description = "Vendor's rpm repository"
+          - fold:
+              title: '詳しく：入れ方の選ばれ方、両方のイメージで動くスクリプト'
+              parts:
+                - text: |-
+                    - `default_method = "apt"` はそのままで構いません。`amazonlinux` では、cocoon が `dnf` を選びます。
+                    - `apt` しか無いと、`amazonlinux` で `cocoon gen` と `cocoon lock` が止まります。
+                    - `binary` などのスクリプトの中でパッケージを入れるなら、`if command -v apt-get >/dev/null; then … else dnf install …; fi` と分けます。
+                    - CPU の種類は `uname -m` で調べます。`dpkg` はありません。
+          - fold:
+              title: '詳しく：`install.dnf.sh` の書き方'
+              parts:
+                - code:
+                    lang: bash
+                    title: 'install.dnf.sh'
+                    text: |-
+                      cat >/etc/yum.repos.d/mytool.repo <<EOF
+                      [mytool]
+                      name=My Tool
+                      baseurl=https://example.com/rpm/el${EL_RELEASE}/\$basearch
+                      enabled=1
+                      gpgcheck=1
+                      gpgkey=https://example.com/rpm/key.asc
+                      skip_if_unavailable=0
+                      priority=10
+                      EOF
+                      dnf install -y --setopt=install_weak_deps=False --allowerasing mytool
+                - text: |-
+                    - `EL_RELEASE` は、イメージに合う Enterprise Linux の版です（Amazon Linux 2023 では `9`）。Amazon Linux 用の rpm が無いベンダーのために使います。渡すのは、`dnf` の入れ方だけです。
+                    - `gpgcheck=1` と `gpgkey` で、ベンダーの署名の無いパッケージを断ります。
+                    - `skip_if_unavailable=0` で、リポジトリにつながらないときにビルドが止まります。起動したコンテナの中の `dnf install` も、つながるようになるか、`--disablerepo=<id>` を付けるまで、全部止まります。
+                    - `priority=10` は Amazon Linux のリポジトリと同じ値で、版の高い方が入ります。既定の 99 だと、両方にあるパッケージは、版を書かない限り、足したリポジトリからは入りません。
+                    - `--allowerasing` は、イメージにある小さい版を、完全な版に置き換えられるようにします（`curl-minimal` を `curl` に）。
+                    - 自分で落とした `.rpm` の署名を、dnf は確かめません。入れる前に `sha256sum -c -` か `gpg --verify` で確かめます。
+  - heading: '`[install]`'
+    parts:
+      - text: 'install スクリプトを誰で走らせるかと、コンテナに足す物を書きます。'
+      - code:
+          lang: toml
+          text: |-
+            [install]
+            requires_root = true
+            default_method = "archive"
+            path = ["/usr/local/go/bin"]
+            volumes = ["/home/${USERNAME}/go"]
+
+            [install.methods.archive]
+            description = "Tarball from go.dev"
+
+            [install.env]
+            GOPATH = "/home/${USERNAME}/go"
+      - fields:
+          - name: 'default_method'
+            type: 'string'
+            required: true
+            text: '使う人が選ばなかったときの[入れ方](#installmethodsname)。'
+          - name: 'requires_root'
+            type: 'bool'
+            default: 'false'
+            text: '`install.<name>.sh` を root で走らせる。`false` ならコンテナのユーザー。'
+          - name: 'path'
+            type: '[]string'
+            default: '[]'
+            text: '`PATH` に足すディレクトリ。探す順に書く。[順番](#path-に入るプラグインのディレクトリ)'
+          - name: 'env'
+            type: 'map'
+            default: '{}'
+            text: 'スクリプトの後に設定する環境変数。'
+          - name: 'volumes'
+            type: '[]string'
+            default: '[]'
+            text: '残しておくディレクトリ。`/home/${USERNAME}/<名前>` の形で書く。'
+          - name: 'refresh_volumes'
+            type: '[]string'
+            default: '[]'
+            text: '`volumes` のうち、イメージが変わったら中身を写し直す物。[選び方](#refresh_volumes)'
+      - note:
+          tone: warn
+          text: '`refresh_volumes` は、イメージにあるファイルを上書きします。ツールがコンテナの中で自分を更新するディレクトリや、使う人がパッケージを入れるディレクトリは書かないでください。2 つの版のファイルが混ざります。'
+      - fold:
+          title: '詳しく：`path` に書ける物'
+          parts:
+            - text: |-
+                - 絶対パスです。使える文字は `A-Z a-z 0-9 . _ + -` と `/` で、変数は `${USERNAME}` だけです。空の段、`.` と `..` の段、末尾の `/` は書けません。
+                - `$GOPATH/bin` は `/home/${USERNAME}/go/bin` と書きます。シェルの設定が `PATH` を組み立てるときに分かるのは、ユーザーの名前だけだからです。
+                - 入れ先の名前に版が入るなら、決まった名前のリンクを張り、そちらを書きます。
+                - ほかのプラグインと同じディレクトリ（`/home/${USERNAME}/.local/bin` など）は、同じ綴りで書きます。文字が同じなら 1 回だけ足します。
+      - fold:
+          title: '詳しく：`env` に書けない名前'
+          parts:
+            - text: |-
+                値の中では、前にある `ENV` と `ARG` の変数を使えます。改行と `"` は書けません。次の名前は書けません。
+
+                - `PATH`。`path` に書きます。止まったときの文が、書く行を示します。
+                - cocoon かコンテナのユーザーが決める `HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*`。
+                - コンテナの中の `docker compose` が読む `COMPOSE_*`。
+                - 使う人が [`[locale]`](configuration.html#locale) で決める `TZ`・`LANG`・`LANGUAGE`・`LC_*`。
+      - fold:
+          title: '詳しく：`volumes` の働き'
+          parts:
+            - text: |-
+                - ディレクトリを作り、持ち主をコンテナのユーザーにして、Docker の名前付きボリュームにします。コンテナを作り直しても中身が残ります。
+                - `<名前>` は 1 段だけです。使える文字は `A-Z a-z 0-9 . _ -` で、`.` だけの名前は書けません。先頭の `.` を除いた名前が、ボリュームの名前にもなります。
+                - 深いディレクトリが要るなら、ユーザーで走るスクリプト（`requires_root = true` なら `install_user.sh`）で、`mkdir -p $HOME/.cache/foo/bar` のように作ります。
+    sections:
+      - heading: '`PATH` の順番'
+        anchor: 'path-に入るプラグインのディレクトリ'
+        parts:
+          - text: '`PATH` の並びは、cocoon が決めます。シェルの種類で、プラグインのツールとイメージのコマンドのどちらが先に見つかるかが変わります。'
+          - table:
+              columns:
+                - 'どこで'
+                - '先に見つかる物'
+              rows:
+                - - '対話シェル（VS Code のターミナルなど）'
+                  - 'プラグイン'
+                - - '`su - <user>`'
+                  - 'プラグイン'
+                - - '`bash -lc`（Debian が元のイメージ、Amazon Linux）、`sh -lc`（Debian が元のイメージ）'
+                  - 'プラグイン'
+                - - '`bash -lc`（Ubuntu）、`sh -lc`（Ubuntu、Amazon Linux）'
+                  - 'イメージ'
+                - - 'スクリプト、`docker exec`、`bash -c`、root'
+                  - 'イメージ'
+                - - 'ビルド中の install スクリプト'
+                  - 'それより前に入ったプラグイン'
+          - fold:
+              title: '詳しく：プラグインどうしの順番'
+              parts:
+                - text: |-
+                    - 後に入るプラグインが前に来ます。root の要るプラグインが先に入り、それぞれの組の中は `[plugins].enable` の順です。
+                    - 1 つのプラグインの中は、`path` に書いた順です。
+                    - `install_user.sh` には、全部のプラグインのディレクトリを渡します。
+          - fold:
+              title: '詳しく：どうやって入れるか、root のとき'
+              parts:
+                - text: |-
+                    - イメージには、プラグインを入れた後に、`ENV PATH` の 1 行で、元の `PATH` の後ろに足します。
+                    - 対話シェルでは、rc ファイルが、ディレクトリを前に置くファイルを読みます。
+                    - ログインシェルと `su - <user>` では、`/etc/profile.d/cocoon-path.sh` が、`PATH` に無いディレクトリだけを前に足します。Debian の `/etc/profile` と `su -` はプラグインのディレクトリを外すので、前に来ます。Ubuntu と Amazon Linux の `/etc/profile` は残すので、後ろのままです。Amazon Linux の `bash -l` は、rc ファイルも読むので前に来ます。
+                    - ユーザーが書けるディレクトリ（`/home/${USERNAME}/…` と、`flutter`・`android-sdk` がユーザーに渡す所）も入ります。root がプラグインのコマンドを名前で打つと、そこから走ります。`su -`・`sudo -i`・`sudo` では、root にこれらは入りません（`bash -l` は、Ubuntu と Amazon Linux では残します）。
+      - heading: '`refresh_volumes` の選び方'
+        anchor: 'refresh_volumes'
+        parts:
+          - text: 'ツールそのものを置くボリュームなら書きます。書かないと、イメージを新しくしても、ボリュームの中のツールは古いままです（`~/.local` を除く）。'
+          - table:
+              columns:
+                - 'ボリュームに入る物'
+                - '書く？'
+                - '例'
+              rows:
+                - - 'ツールそのもの'
+                  - '書く'
+                  - '`bun` の `~/.bun`'
+                - - 'ツールが自分で更新する物'
+                  - '書かない'
+                  - '`rust` の `~/.rustup`'
+                - - '使う人が入れるパッケージ'
+                  - '書かない'
+                  - '`node` の `~/.npm-global`'
+          - fold:
+              title: '詳しく：書き方、いつ何を写すか'
+              parts:
+                - text: |-
+                    - どの項も `volumes` にも書きます。`.image-sync` という名前は使えません。
+                    - いつ、何を写すかは、[ボリュームの更新](architecture.html#ボリュームの更新)にあります。
+  - heading: '`[install.methods.<name>]`'
+    parts:
+      - text: '入れ方を 1 つ書きます。名前ごとに `install.<name>.sh` を置きます。少なくとも 1 つ要ります。'
+      - code:
+          lang: toml
+          text: |-
+            [install]
+            default_method = "binary"
+
+            [install.methods.binary]
+            description = "Binary from GitHub Releases"
+      - fields:
+          - name: 'description'
+            type: 'string'
+            required: true
+            text: '`cocoon init` で入れ方を選ぶときに出る、1 行の説明。'
+    sections:
+      - heading: '入れ方の名前の選び方'
+        anchor: 'method-名のカテゴリ規約'
+        parts:
+          - text: '名前は、次の 5 つから選びます。使う人が `[plugins.methods]` を読んだときに、`plugin.toml` を見なくても入れ方が分かります。'
+          - table:
+              columns:
+                - '名前'
+                - '入れ方'
+                - '例'
+              rows:
+                - - '`binary`'
+                  - '実行ファイルを 1 つ置く。tar や zip から 1 つだけ取り出すときも'
+                  - 'kubectl・helm・terraform'
+                - - '`installer`'
+                  - 'ベンダーのスクリプトを落として走らせる'
+                  - 'uv・proto・mise'
+                - - '`apt`'
+                  - 'apt のリポジトリか `.deb`'
+                  - 'docker-cli・github-cli'
+                - - '`dnf`'
+                  - 'rpm のリポジトリか `.rpm`'
+                  - 'docker-cli・github-cli'
+                - - '`archive`'
+                  - 'tar や zip を、ディレクトリごと展開する。中のインストーラを走らせるときも'
+                  - 'go・node・aws-cli'
+          - fold:
+              title: '詳しく：動くイメージ、ほかの名前'
+              parts:
+                - text: |-
+                    - `apt` は apt を使うイメージだけで、`dnf` は `amazonlinux` だけで動きます。[2 つを組で書きます](#dnf-を使う-image)。ほかの名前は、どのイメージでも動きます。
+                    - 自分のプラグインで、どれにも当てはまらない入れ方なら、ほかの名前も使えます（英小文字で始まり、英小文字・数字・`_`・`-`）。`gh-cli` のような、プラグインの名前は付けません。
+                    - [`cocoon plugin scaffold`](commands.html#cocoon-plugin-scaffold-id) の `--template` も同じ名前です。
+      - heading: '入れ方を 2 つ以上用意したいとき'
+        anchor: '複数インストール方式installmethods'
+        parts:
+          - text: '入れ方ごとに見出しとスクリプトを足します。使う人は、`cocoon init` か [`[plugins.methods]`](configuration.html#pluginsmethods) で選びます。'
+          - code:
+              lang: toml
+              text: |-
+                [install]
+                default_method = "installer"
+
+                [install.methods.installer]
+                description = "Upstream install.sh"
+
+                [install.methods.binary]
+                description = "Binary from GitHub Releases"
+          - fold:
+              title: '詳しく：`cocoon init` の質問、版と checksum'
+              parts:
+                - text: |-
+                    - `cocoon init` が聞くのは、選んだイメージで動く入れ方が 2 つ以上あるときだけです。`apt` と `dnf` の 2 つだけなら聞きません。最初に選ばれているのは、聞かないときに cocoon が選ぶ入れ方です。
+                    - 版は、入れ方ごとではなく、プラグインごとに 1 つです。
+                    - `cocoon.lock` は、入れ方を記録しません。checksum は 1 組だけなので、別のファイルを落とす入れ方に変えると、スクリプトの `sha256sum -c -` が止まります。`cocoon lock` をもう一度実行しても変わりません。
+          - fold:
+              title: '詳しく：違うスクリプトが走るのを防ぐ'
+              parts:
+                - text: '入れ方が 2 つ以上あるプラグインでは、スクリプトの初めで `COCOON_INSTALL_METHOD` を確かめます。スクリプトの名前を変えたのに設定が古いままのとき、違うファイルを落とす前に止まります。入れ方が 1 つなら要りません。'
+                - code:
+                    lang: bash
+                    title: 'install.binary.sh'
+                    text: |-
+                      : "${COCOON_INSTALL_METHOD:?missing}"
+                      if [ "$COCOON_INSTALL_METHOD" != "binary" ]; then
+                        echo "expected binary, got $COCOON_INSTALL_METHOD" >&2
+                        exit 1
+                      fi
+  - heading: '`[install.extra_versions]`'
+    parts:
+      - text: '本体のほかに落とす部品の版を、使う人が選べるようにします。`<key>` ごとに 1 行書き、使う人は [`[plugins.options]`](configuration.html#pluginsoptions) に同じ名前で書きます。`[version]` の `version_capable = true` が要ります。無いと、使う人が `[plugins.options]` を書いたときに、`cocoon gen` と `cocoon lock` が止まります。'
+      - code:
+          lang: toml
+          text: |-
+            [install.extra_versions]
+            api_level = { env = "MYSDK_API_LEVEL", default = "35" }
+
+            # extra_packages = { env = "MYSDK_EXTRA", default = "", list = true }
+
+            [version]
+            version_capable = true
+      - fields:
+          - name: '<key>.env'
+            type: 'string'
+            required: true
+            text: 'スクリプトに渡す環境変数の名前。英大文字・数字・`_`。'
+          - name: '<key>.default'
+            type: 'string'
+            required: true
+            text: '使う人が書かなかったときの値。空にできるのは `list = true` のときだけ。'
+          - name: '<key>.list'
+            type: 'bool'
+            default: 'false'
+            text: '値を 1 つでなく、配列で書けるようにする。'
+      - fold:
+          title: '詳しく：使う人の書き方'
+          parts:
+            - text: '例は [`[plugins.options]`](configuration.html#pluginsoptions) にあります。本体の版は `[plugins].enable` に書き、スクリプトには `$PIN` で渡ります。無い名前（`api_levle` のような打ち間違い）を書くと、`cocoon gen` と `cocoon lock` が、その名前を示して止まります。`list = true` でない名前に配列を書いたときも止まります。`cocoon plugin pin --write` は、`[plugins.options]` を変えません。'
+      - fold:
+          title: '詳しく：名前と値の決まり'
+          parts:
+            - text: |-
+                - `<key>` は、英小文字で始まり、英小文字・数字・`_` です。`checksum_amd64` と `checksum_arm64` は使えません。
+                - `env` には、cocoon が渡す[環境変数](#使える環境変数)、`PATH`・`HOME`・`USER`・`CONTAINER_SERVICE_NAME`・`COCOON_*`、ほかの `<key>` の `env` と同じ名前を使えません。
+                - 値には、`"`・`\`・改行・`$`・バッククォートを書けません。Dockerfile の `RUN` の行に入るためです。
+                - `list = true` の値は、空白 1 つでつないで渡します。スクリプトで `read -r -a PKGS <<<"$MYSDK_EXTRA"` のように分けます。空の要素と、空白を含む要素は書けません。
+                - スクリプトは、変数が必ずあるものとして書きます（`: "${MYSDK_API_LEVEL:?missing}"`）。
+  - heading: '`[version]`'
+    parts:
+      - text: '使う人が版を選べるかと、ダウンロードの確かめ方を書きます。'
+      - code:
+          lang: toml
+          text: |-
+            [version]
+            version_capable = true
+      - fields:
+          - name: 'version_capable'
+            type: 'bool'
+            default: 'false'
+            text: '版を選べるようにする。スクリプトは `$PIN` で版を受け取る。'
+          - name: 'verify'
+            type: 'string'
+            default: 'checksum'
+            text: '確かめ方。`checksum` か `pgp`（スクリプトの中で署名を確かめる）。`version_capable = true` のときだけ書ける。'
+          - name: 'upstream_checksum'
+            type: 'bool'
+            default: 'false'
+            text: '`cocoon lock` は checksum を記録できないが、スクリプトが上流の checksum で必ず確かめるときに `true`。'
+          - name: 'shared_checksum'
+            type: 'bool'
+            default: 'false'
+            text: 'どの CPU でも同じファイルを落とすときに `true`。checksum が 1 つで足りる。'
+      - note:
+          tone: warn
+          text: '`version_capable = false` のプラグインに版を書くと、`cocoon gen` と `cocoon lock` が止まります。'
+      - fold:
+          title: '詳しく：`upstream_checksum` を書くとき'
+          parts:
+            - text: |-
+                - `[version.source]` が無いか `checksum.type = "none"` で、checksum が空のときにスクリプトが上流の公開する checksum で確かめ、取れなければ失敗する場合に書きます。`cocoon plugin scaffold` の `binary` と `archive` の雛形（`--version-capable` 付き）には入っています。
+                - `cocoon gen` は、検証なしの警告の代わりに、情報を 1 行出します。
+                - `[version.source.checksum]` で記録できるとき、`verify = "pgp"` のとき、`version_capable = true` でないときは書けません。
+      - fold:
+          title: '詳しく：`shared_checksum` を書くとき'
+          parts:
+            - text: |-
+                - `android-sdk` と `nerd-fonts` が使っています。`checksum_amd64` か `checksum_arm64` の片方だけがあれば、`cocoon gen` が両方の変数に渡します。どちらも無いときだけ警告します。
+                - 手で書いた 2 つが違うと、`cocoon gen`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` が止まります。
+                - `verify = "pgp"` のとき、`version_capable = true` でないとき、`[version.source]` が `${arch}` を使うときは書けません。
+
+                `upstream_checksum` と `shared_checksum` のどちらも、書くと古い cocoon では読めなくなります。
+    sections:
+      - heading: '版を選べるプラグインにしたいとき'
+        anchor: 'バージョン対応プラグインversion_capable-true'
+        parts:
+          - text: 'スクリプトで、版・CPU の種類・checksum の 3 つを扱います。版が空なら、上流の最新を入れます。'
+          - code:
+              lang: bash
+              title: 'install.binary.sh（抜粋）'
+              text: |-
+                ARCH="$(uname -m |
+                  sed 's/x86_64/amd64/; s/aarch64/arm64/')"
+                case "$ARCH" in
+                  amd64) CHECKSUM="$CHECKSUM_AMD64" ;;
+                  arm64) CHECKSUM="$CHECKSUM_ARM64" ;;
+                esac
+                if [ -n "$PIN" ]; then
+                  VERSION="$PIN"
+                else
+                  VERSION="…"  # 上流の最新を調べる
+                fi
+          - fold:
+              title: '詳しく：`verify = "checksum"` の確かめ方'
+              parts:
+                - text: |-
+                    - checksum があれば、それで確かめます。`cocoon.lock` に記録した値か、使う人が `[plugins.options]` に書いた値です。
+                    - 無ければ、上流がリリースと一緒に公開する checksum（`.sha256` のファイル、`checksums.txt`、`SHA256SUMS`、リリースの JSON の欄）を取って確かめます。
+                    - 上流のリリースに checksum のファイルが無く、記録も無ければ、警告を出して続けます（`shfmt`・`shellcheck` など）。黙って飛ばしてはいけません。
+                    - 上流から取る checksum は、壊れたファイルや取り違えを防ぎます。上流そのものが乗っ取られたときは防げません。`cocoon lock` で記録しておくか、`verify = "pgp"` のプラグインを使います。
+          - fold:
+              title: '詳しく：`verify = "pgp"` のとき'
+              parts:
+                - text: '上流の署名で確かめるときに使います。ファイルに署名が付く物（`aws-cli`）と、署名の付いた `SHA256SUMS` を配る物（`terraform`・`opentofu`）があります。スクリプトに入れた公開鍵で確かめます。`$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` は渡らず、`cocoon.lock` にも checksum を記録しません。'
+      - heading: '`cocoon lock` で記録できるようにしたいとき'
+        anchor: 'version-source'
+        parts:
+          - text: '最新の版の調べ方を [`[version.source.latest]`](#versionsourcelatest) に、checksum の取り先を [`[version.source.checksum]`](#versionsourcechecksum) に書きます。'
+          - code:
+              lang: toml
+              text: |-
+                [version.source.latest]
+                type = "github-release"
+                repo = "owner/mytool"
+                strip_prefix = "v"
+
+                [version.source.checksum]
+                type = "github-asset"
+                asset_name = "mytool-${arch}"
+
+                [version.source.arch]
+                amd64 = "x86_64"
+                arm64 = "aarch64"
+          - fold:
+              title: '詳しく：書かないとき'
+              parts:
+                - text: |-
+                    - `[version.source]` が無いと、使う人が `[plugins].enable` に版を書いたときだけ、checksum 無しで記録します。値を記録するには、使う人が上流の値を `[plugins.options]` に写します。
+                    - `latest` だけを省くと、使う人が `[plugins].enable` に版を書いたときだけ記録します。`checksum` の `type` が `none` か `github-asset` のときは省けません。
+                    - `[version.source]` は、`version_capable = true` のときだけ書けます。`checksum` はいつも要ります。
+                    - 組み込みのプラグインを自分の置き場所に写すときは、`[version.source]` も写します。置き場所どうしで中身は合わせません。
+  - group: 'cocoon lock の調べ方'
+    heading: '`[version.source.latest]`'
+    parts:
+      - text: '最新の版の調べ方を書きます。`type` で調べる所を選び、ほかの項目はその種類に合わせて書きます。'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.latest]
+            type = "github-release"
+            repo = "starship/starship"
+            strip_prefix = "v"
+      - fields:
+          - name: type
+            type: 'string'
+            required: true
+            text: '調べ方。[選び方](#latest-の-type)'
+          - name: 'repo'
+            type: 'string'
+            text: 'GitHub のリポジトリ（`owner/name`）。`github-release` で必須。'
+          - name: 'url'
+            type: 'string'
+            text: '調べる URL。`text`・`json-field`・`tab`・`sdk-repository` で必須。'
+          - name: 'strip_prefix'
+            type: 'string'
+            text: '版の前に付く文字。`v`・`go` など。'
+          - name: 'field'
+            type: 'string'
+            text: '値のある欄。`json-field` と `sdk-repository` で必須。'
+          - name: 'lts_only'
+            type: 'bool'
+            default: 'false'
+            text: '`tab` で、LTS の版だけから選ぶ。'
+          - name: 'version_field'
+            type: 'string'
+            text: '版の欄の名前。`json-list` で必須。'
+          - name: 'channel_field'
+            type: 'string'
+            text: 'チャンネルの欄の名前。`json-list` で必須。'
+          - name: 'channels'
+            type: '[]string'
+            text: '使うチャンネル。`json-list` で必須。'
+          - name: 'date_field'
+            type: 'string'
+            text: '公開日の欄の名前。`json-list` だけで書ける。'
+    sections:
+      - heading: '`type` の選び方'
+        anchor: 'latest-の-type'
+        parts:
+          - text: '上流が、最新の版をどこで公開しているかで選びます。'
+          - table:
+              columns:
+                - '`type`'
+                - '調べる所'
+                - '使っている例'
+              rows:
+                - - '`github-release`'
+                  - 'GitHub の最新のリリースのタグ'
+                  - 'starship・uv'
+                - - '`text`'
+                  - 'ファイルの 1 行目'
+                  - 'go'
+                - - '`json-field`'
+                  - 'JSON の 1 つの欄'
+                  - 'terraform'
+                - - '`tab`'
+                  - 'Node.js の `index.tab` の形の表'
+                  - 'node'
+                - - '`json-list`'
+                  - '全リリースを並べた JSON'
+                  - 'android-studio・flutter'
+                - - '`sdk-repository`'
+                  - 'Android SDK のパッケージの一覧の XML'
+                  - 'android-sdk'
+          - fold:
+              title: '詳しく：`github-release` で、checksum を記録しないとき'
+              parts:
+                - text: |-
+                    - `checksum.type = "none"` なら、`cocoon lock` は、新しく書いた版ごとに、`strip_prefix` と版をつないだタグのリリースがあるかを GitHub に聞き、無ければ止まります。
+                    - 非公開のリポジトリでは `GITHUB_TOKEN` を設定します。無いと、GitHub はリリースが無いと答えます。
+                    - リリースの無いタグからも入れる、古いタグの接頭辞が違う、GitHub のリリースより先に配られる、というプラグインでは、`[version.source]` を外します。使う人が `[plugins].enable` に版を書けば、上流に聞かずに記録し、書かなければ記録しません。
+          - fold:
+              title: '詳しく：`json-list` のとき'
+              parts:
+                - text: |-
+                    - `checksum.type` も `json-list` にします。同じ一覧を読みます。
+                    - `version_field` と `channel_field` の両方を持つ物のうち、`channels` にあって番号がいちばん大きい版を選びます。
+                    - `asset_paths` は 1 つだけ書き、`${arch}` は使えません。コードネームを、そのファイルの名前から取ります。
+                    - 選んだ版を読めなければ、古い版を記録せずに `cocoon lock` が止まります。`v1.12.13+hotfix.9` のような、数字と点だけでない版は選びません。その番号がいちばん大きい版より小さければ無視し、そうでなければ止まります。
+                    - `date_field` の値は、`December 7, 2026` か `2026-12-10T23:52:27Z` の形です。書くと [`min_release_age_days`](configuration.html#min_release_age_days) も使えます。
+          - fold:
+              title: '詳しく：`sdk-repository` のとき'
+              parts:
+                - text: |-
+                    - `field` に書いたパッケージ（`"cmdline-tools;latest"` など）のファイルの名前から、版の数字を取ります。
+                    - `checksum.type` は `sidecar` か `download` で、`asset_url` のファイルの名前に `${version}` を 1 つ書きます。`${arch}` は使えません。
+                    - プレビュー、廃止になったパッケージ、安定版でないチャンネルは選びません。一覧に無ければ `cocoon lock` が止まります。
+                    - [`min_release_age_days`](configuration.html#min_release_age_days) も使えます。古い版も同じ一覧から探し、公開日はファイルの `Last-Modified` から読みます。
+  - heading: '`[version.source.checksum]`'
+    parts:
+      - text: 'checksum の取り先を書きます。`[version.source]` を書くなら、いつも要ります。'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.checksum]
+            type = "shasums-file"
+            manifest_url = "https://example.com/v${version}/SHA256SUMS"
+            asset_name = "mytool-${arch}.tar.gz"
+      - fields:
+          - name: type
+            type: 'string'
+            required: true
+            text: '取り方。[選び方](#checksum-の-type)'
+          - name: 'asset_url'
+            type: 'string'
+            text: '落とすファイルの URL。`sidecar` と `download` で必須。'
+          - name: 'suffix'
+            type: 'string'
+            text: '`sidecar` で、URL の後ろに足す文字。`.sha256` など。'
+          - name: 'manifest_url'
+            type: 'string'
+            text: 'checksum の一覧の URL。`shasums-file` と `json-list` で必須。'
+          - name: 'asset_name'
+            type: 'string'
+            text: '一覧の中のファイルの名前。`shasums-file` と `github-asset` で必須。'
+          - name: 'asset_paths'
+            type: '[]string'
+            text: 'ファイルのパスの終わりの部分。`json-list` で必須。'
+          - name: 'asset_field'
+            type: 'string'
+            text: 'パスの欄の名前。`json-list` で必須。'
+          - name: 'checksum_field'
+            type: 'string'
+            text: 'SHA-256 の欄の名前。`json-list` で必須。'
+    sections:
+      - heading: '`type` の選び方'
+        anchor: 'checksum-の-type'
+        parts:
+          - text: '上流が、SHA-256 をどこで公開しているかで選びます。'
+          - table:
+              columns:
+                - '`type`'
+                - '取る所'
+                - '使っている例'
+              rows:
+                - - '`sidecar`'
+                  - 'ファイルごとの checksum のファイル'
+                  - 'go・starship'
+                - - '`shasums-file`'
+                  - '`SHA256SUMS` や `checksums.txt` のような一覧'
+                  - 'node・rtk'
+                - - '`github-asset`'
+                  - 'GitHub の API が、リリースのファイルに付けた値'
+                  - 'shfmt'
+                - - '`json-list`'
+                  - '全リリースを並べた JSON'
+                  - 'zig・flutter'
+                - - '`download`'
+                  - 'どこにも無い。`cocoon lock --download` のときだけ計算する'
+                  - 'android-sdk'
+                - - '`none`'
+                  - '記録しない'
+                  - 'uv'
+          - fold:
+              title: '詳しく：URL とファイルの名前の決まり'
+              parts:
+                - text: |-
+                    - URL は `https://` で始めます。`${version}` と `${arch}` を使えます（`json-list` の `manifest_url` を除く）。`${arch}` を使うなら [`[version.source.arch]`](#versionsourcearch) も書きます。
+                    - `json-list` の `manifest_url` には、版の入らない、全リリースの一覧の URL を書きます。
+                    - `${version}` には、[`strip_prefix`](#versionsourcelatest) で外した後の版が入ります。`strip_prefix = "v"` なら `1.2.3` なので、URL に `v` が要れば `v${version}` と書きます。`strip_prefix` を書かなければ、`v1.2.3` のまま入ります。`tab` の版には、いつも `v` が付きません。
+                    - `verify = "pgp"` のプラグインでは、`none` だけを書けます。
+                    - `github-asset` は、`latest.type = "github-release"` のときだけ使えます。GitHub に値が無ければ、`--download` を付けたときに計算して記録します。
+          - fold:
+              title: '詳しく：`json-list` のとき'
+              parts:
+                - text: |-
+                    - どの深さでも、`asset_field` の値が `asset_paths` のどれかと同じか、`/` とそれで終わる物を探し、その `checksum_field` を取ります。
+                    - `asset_paths` では、`<version>-<codename>` の形の版のために、`${version_before_dash}` と `${version_after_dash}` も使えます。
+                    - 一覧に無い版では、`cocoon lock` が止まります。
+  - heading: '`[version.source.arch]`'
+    parts:
+      - text: '`${arch}` に入れる、上流での CPU の名前を書きます。URL かファイルの名前に `${arch}` を使うときは必須です。'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.arch]
+            amd64 = "x86_64"
+            arm64 = "aarch64"
+      - fields:
+          - name: 'amd64'
+            type: 'string'
+            text: 'Intel・AMD の CPU の名前。'
+          - name: 'arm64'
+            type: 'string'
+            text: 'ARM の CPU の名前。'
+  - heading: '`[version.source.releases]`'
+    parts:
+      - text: '版の公開日の調べ方を書きます。使う人が [`min_release_age_days`](configuration.html#min_release_age_days) を書いたときに使います。`latest.type` が `text` か `json-field` のときだけ書けます。'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.releases]
+            repo = "owner/mytool"
+            strip_prefix = "v"
+      - fields:
+          - name: 'repo'
+            type: 'string'
+            text: 'GitHub のリポジトリ。`list_url` とどちらか 1 つを書く。'
+          - name: 'list_url'
+            type: 'string'
+            text: 'すべての版が載っている JSON の URL。'
+          - name: 'strip_prefix'
+            type: 'string'
+            text: '版の前に付く文字。'
+          - name: 'strip_suffix'
+            type: 'string'
+            text: '版の後ろに付く文字。`list_url` のときだけ。'
+      - fold:
+          title: '詳しく：`list_url` のとき'
+          parts:
+            - text: '版が GitHub に無いときに使います（`go`・`dart`）。JSON の中の、`strip_prefix` と `strip_suffix` に挟まれた文字列を版として読みます。公開日は、`checksum.asset_url` のファイルの `Last-Modified` から読むので、`checksum.type` は `sidecar` か `download` にし、`asset_url` に `${version}` を書きます。'
+  - group: 'install スクリプト'
+    heading: '使える環境変数'
+    parts:
+      - text: 'install スクリプトの中で、次の環境変数を使えます。どれも、ビルドのときの `bash` に渡します。'
+      - code:
+          lang: bash
+          text: 'echo "$USERNAME のシェルは $LOGIN_SHELL です"'
+      - fields:
+          - name: 'USERNAME'
+            type: 'string'
+            text: 'コンテナのユーザーの名前。'
+          - name: 'LOGIN_SHELL'
+            type: 'string'
+            text: '`bash` か `zsh`。'
+          - name: 'RC_FILE'
+            type: 'string'
+            text: 'スクリプトを走らせるユーザーの、シェルの設定のファイル（`~/.bashrc` か `~/.zshrc`）。ボリュームの外にあるので、ここに書いた設定は、作り直したときに届く。'
+          - name: 'COCOON_INSTALL_METHOD'
+            type: 'string'
+            text: '選ばれた入れ方の名前。'
+          - name: 'PIN'
+            type: 'string'
+            text: '使う人が書いた版か、`cocoon.lock` の版。無ければ空。`version_capable = true` のとき。'
+          - name: 'CHECKSUM_AMD64'
+            type: 'string'
+            text: 'amd64 のファイルの SHA-256。無ければ空。`version_capable = true` で `verify = "checksum"` のとき。入れ方が `installer`・`apt`・`dnf` なら渡さない。'
+          - name: 'CHECKSUM_ARM64'
+            type: 'string'
+            text: 'arm64 のファイルの SHA-256。渡すときは `CHECKSUM_AMD64` と同じ。'
+          - name: 'EL_RELEASE'
+            type: 'string'
+            text: 'イメージに合う Enterprise Linux の版。`dnf` の入れ方のとき。'
+          - name: 'TAR_OPTIONS'
+            type: 'string'
+            default: '--no-same-owner'
+            text: '`tar` が、アーカイブの持ち主を残さないようにする。'
+          - name: 'CURL_HOME'
+            type: 'string'
+            text: '止まったダウンロードを `curl` に諦めさせる、設定のあるディレクトリ。'
+      - note:
+          tone: warn
+          text: 'root で走るスクリプトの `RC_FILE` は、root の設定です。コンテナのユーザーのシェルは読みません。ユーザーの設定は [`install_user.sh`](#ユーザーの設定をしたいとき) から書きます。'
+      - fold:
+          title: '詳しく：渡し方'
+          parts:
+            - text: |-
+                - Dockerfile の `RUN` の行で、`RC_FILE="…" bash <スクリプト>` のように渡します。その `RUN` の間だけ有効です。`USERNAME` は、Dockerfile の `ARG` から来ます。
+                - スクリプトの中の `$VAR` は、`bash` が走るときに置き換えます。ホストや Dockerfile の側では置き換えません。
+                - [`[install.extra_versions]`](#installextra_versions) に書いた変数も渡します。
+      - fold:
+          title: '詳しく：`TAR_OPTIONS` が効かないとき'
+          parts:
+            - text: |-
+                - root で展開した物の持ち主が、たまたまコンテナのユーザーになるのを防ぎます。わざと残すときは、その `tar` に `--same-owner` を付けます。
+                - 効くのは、スクリプトが直接走らせる GNU tar だけです。`sudo tar` には届きません。bsdtar、Python の `tarfile`、`unzip -X` は読みません。それらを root で使うときは、展開の後に持ち主を直します。
+      - fold:
+          title: '詳しく：`CURL_HOME` の働き'
+          parts:
+            - text: |-
+                - 30 秒つながらないか、60 秒の間 1 バイトも届かなければ、`curl` が諦めます。スクリプトが走らせるインストーラの中の `curl` にも効きます。`--retry` は、1 回ごとに同じだけ待ちます。
+                - 長く待ちたいときは、その `curl` に `--speed-time <秒>` を付けます。
+                - スクリプトを走らせるユーザーのホームに `.curlrc` か `.config/curlrc` があれば（[`[[container.skel]]`](configuration.html#containerskel) で入れたときなど）、空になります。`curl` はそのファイルを読み、cocoon の上限は付きません。
+                - `sudo curl` には届かないので、その行に上限を付けます。
+  - heading: 'ユーザーの設定をしたいとき'
+    parts:
+      - text: 'root で入れるプラグインが、ユーザーのファイルも書くときは、`install_user.sh` を足します。コンテナのユーザーで走ります。'
+      - table:
+          columns:
+            - '`requires_root`'
+            - 'スクリプトがすること'
+            - '要るスクリプト'
+          rows:
+            - - '`false`'
+              - '入れるだけ'
+              - '`install.<name>.sh`'
+            - - '`false`'
+              - 'シェルの設定も書く'
+              - '`install.<name>.sh`'
+            - - '`true`'
+              - '`apt-get`・`dnf`・`/usr/local/bin` だけ'
+              - '`install.<name>.sh`'
+            - - '`true`'
+              - 'シェルの設定や `~/.config/` も書く'
+              - '`install.<name>.sh` と `install_user.sh`'
+      - fold:
+          title: '詳しく：分ける理由'
+          parts:
+            - text: 'root で走るスクリプトの `~`・`$HOME`・`$RC_FILE` は `/root` を指すので、そこに書いてもユーザーのシェルに届きません。`/home/<user>` に作ったファイルは root の物になり、ユーザーが直せません。`<tool> init` のような、ユーザーで走らせる物も `install_user.sh` に書きます。`PATH` は、どちらのスクリプトにも書かず、[`[install].path`](#install) に書きます。'
+      - fold:
+          title: '詳しく：分け方の例'
+          parts:
+            - table:
+                columns:
+                  - 'ツール'
+                  - '`install.<name>.sh`（root）'
+                  - '`install_user.sh`（ユーザー）'
+                rows:
+                  - - 'starship'
+                    - '`/usr/local/bin/starship` を置く'
+                    - '`starship init` の行を `$RC_FILE` に足す'
+                  - - 'fzf（組み込みには無い例）'
+                    - '`apt-get install fzf`'
+                    - '`~/.fzf` に clone して、付属の `install --bash` を走らせる'
+                  - - 'oh-my-zsh（組み込みには無い例）'
+                    - '`apt-get install zsh`'
+                    - '上流のインストーラで `~/.oh-my-zsh` を作る'
+                  - - 'miniconda（組み込みには無い例）'
+                    - '`/opt/conda` に展開する'
+                    - '`conda init bash` を走らせる'
+  - heading: 'シェルの設定に行を足したいとき'
+    parts:
+      - text: '`$RC_FILE` に行を足すときは、`>>` でなく `cocoon_rc_add` を使います。同じ行がもうあれば足しません。'
+      - code:
+          lang: bash
+          text: 'cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""'
+      - fold:
+          title: '詳しく：同じ行とみなす物'
+          parts:
+            - text: |-
+                - 前後の空白を除いて同じなら、同じ行です。`if` や関数の中に字下げした行も数えます。[`[[container.skel]]`](configuration.html#containerskel) の dotfiles や、ツールのインストーラが書いた行も、2 回入りません。
+                - コメントにした行（`# eval …`）は数えません。
+                - 行は、渡したとおりに書きます。ファイルの終わりに改行が無ければ先に足し、ファイルが無ければ作ります。
+      - fold:
+          title: '詳しく：渡し方、使える所'
+          parts:
+            - text: |-
+                - 1 回に 1 行を、引用符で囲んだ 1 つの引数で渡します。何行にもなる設定（`if …; then …; fi`）は、1 行に書きます。
+                - 引数が 1 つでないとき、改行を含むとき、空白だけのときは、理由を出して 1 を返します。`set -e` のスクリプト（雛形もそうです）では、ビルドが止まります。
+                - `cocoon gen` が、この関数を呼ぶスクリプトの初めに定義を書き足します。どの置き場所のプラグインでも使えます。cocoon の外でスクリプトを走らせたときは、使えません。
+  - heading: 'ファイルをダウンロードしたいとき'
+    parts:
+      - text: '`curl` には必ず `-o <ファイル>` を付け、落としたファイルを `bash` などに読ませます。'
+      - code:
+          lang: bash
+          text: |-
+            curl -fsSL --retry 3 --retry-all-errors \
+              https://example.com/install.sh \
+              -o /tmp/mytool-install.sh
+            bash /tmp/mytool-install.sh
+            rm /tmp/mytool-install.sh
+      - note:
+          tone: warn
+          text: '`curl … | bash`・`X=$(curl …)`・`curl … > ファイル` は使わないでください。途中で切れて取り直すと、前半が 2 回届きます。'
+      - fold:
+          title: '詳しく：理由、使ってよい形'
+          parts:
+            - text: '`--retry` を付けた `curl` は、切れたダウンロードを初めから取り直します。`-o` のファイルは先に空に戻しますが、標準出力に書いた分は取り消せません。「最新」の URL の転送先だけを聞く `X=$(curl -fsSLI -o /dev/null -w ''%{url_effective}'' …)` は、中身を捨てるので使えます。'
+  - group: '組み込みのプラグイン'
+    heading: '参考になるプラグイン'
+    parts:
+      - text: '作りたい物に近い、組み込みのプラグインを読むと早いです。ソースは、cocoon のリポジトリの `internal/plugin/catalog/<id>/` にあります。'
+      - table:
+          columns:
+            - '作りたい物'
+            - '見る物'
+          rows:
+            - - '実行ファイルを 1 つ置く'
+              - '`lazygit`'
+            - - 'ディレクトリごと展開し、環境変数も設定する'
+              - '`go`'
+            - - '上流のインストーラに任せ、版は選べる'
+              - '`proto`'
+            - - 'apt と dnf のリポジトリから入れる'
+              - '`docker-cli`'
+            - - '落としたパッケージの署名を確かめる'
+              - '`session-manager-plugin`'
+            - - 'ユーザーのシェルも設定する'
+              - '`starship`'
+            - - '入れ方を 2 つ用意する'
+              - '`rtk`'
+            - - '部品の版も選べるようにする'
+              - '`android-sdk`'
+      - fold:
+          title: '詳しく：`docker-cli` を使うとき'
+          parts:
+            - text: 'ホストの Docker につなぐには、設定ファイルに [`[container].docker_socket = true`](configuration.html#container-必須) も書きます。'
+  - heading: '`android-sdk`'
+    parts:
+      - text: 'Android のコマンドラインのツールを入れます。部品の版は `[plugins.options]` で選びます。'
+      - code:
+          lang: toml
+          text: |-
+            [plugins]
+            enable = ["android-sdk=14742923"]
+
+            [plugins.options]
+            android-sdk = { api_level = "36", build_tools = "36.0.0" }
+      - fields:
+          - name: 'api_level'
+            type: 'string'
+            default: '35'
+            text: '`platforms` の API レベル。37 からは小さい番号も要り、`"37.0"` と書く。'
+          - name: 'build_tools'
+            type: 'string'
+            default: '35.0.0'
+            text: '`build-tools` の版。'
+          - name: 'extra_packages'
+            type: '[]string'
+            default: '[]'
+            text: '追加で入れる `sdkmanager` のパッケージ。`"emulator"`・`"ndk;…"` など。'
+      - note:
+          tone: warn
+          text: 'エミュレータは約 800 MB、システムイメージは約 2.5 GB あります。ビルドだけに使うイメージには要りません。'
+      - fold:
+          title: '詳しく：版が決まる部品、いつも最新の部品'
+          parts:
+            - table:
+                columns:
+                  - '部品'
+                  - '版'
+                rows:
+                  - - '`cmdline-tools`'
+                    - '`cocoon lock` で固定。`enable` に版を書いても書かなくても同じ'
+                  - - '`build-tools`'
+                    - '`build_tools` で固定'
+                  - - '`platforms`'
+                    - 'API レベルは `api_level` で固定。リビジョンは最新'
+                  - - '`platform-tools`（`adb`）'
+                    - '最新'
+                  - - '`extra_packages` の `ndk;…`・`cmake;…`'
+                    - '固定（名前に完全な版が入る）'
+                  - - '`extra_packages` の `emulator`・`system-images;…`'
+                    - '最新。システムイメージは、同じ名前のままリビジョンが上がる'
+      - fold:
+          title: '詳しく：エミュレータを入れるとき'
+          parts:
+            - text: '`emulator` か、エミュレータも一緒に入るシステムイメージを書くと、動かすのに要る共有ライブラリ（`libdrm2`・`libexpat1`・`libnss3`・`libpng16-16`・`libpulse0`・`libsm6`・`libxext6`・`libxi6`・`libxkbfile1`。`amazonlinux` では、それらを持つパッケージ）も入ります。`emulator -version` が失敗すると、ビルドが止まります。'
+      - fold:
+          title: '詳しく：arm64 のとき'
+          parts:
+            - text: '版を書く必要があります。`sdkmanager` が、23.0 から x86-64 の実行ファイルを使うためです。新しい版の arm64 のビルドは、`cocoon.lock` から来た版でも止まり、Java だけで動く版（例：`"android-sdk=14742923"`、20.0）を書くように示します。'
+  - heading: '`android-studio`'
+    parts:
+      - text: 'Android Studio を入れます。x86_64 だけで動きます。コンテナの中で `android-studio` と打って起動します。'
+      - code:
+          lang: toml
+          text: |-
+            [plugins]
+            enable = ["android-studio=2026.1.4.8-quail4-patch1"]
+      - note:
+          tone: warn
+          text: 'ダウンロードは約 1.5 GB、展開すると約 3.5 GB です。画面の転送はプラグインではしません。ホストの X11 か Wayland のソケットを [`[[mounts]]`](configuration.html#mounts) でマウントし、[`[env]`](configuration.html#env) で `DISPLAY` か `WAYLAND_DISPLAY` を設定します。'
+      - fold:
+          title: '詳しく：版の書き方'
+          parts:
+            - text: |-
+                - `<version>-<codename>` の形で書きます。どちらも、[アーカイブのページ](https://developer.android.com/studio/archive)の `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` の URL にあります。
+                - 書かなければ、`Release` と `Patch` のチャンネルでいちばん新しい版です。[ダウンロードのページ](https://developer.android.com/studio)と同じ版です。
+                - 最新の版と SHA-256 は、`cocoon lock` でも、lock 無しのビルドでも、JetBrains の[全リリースの一覧](https://jb.gg/android-studio-releases-list.json)から取ります。新しい版が載るまで数時間かかります。
+                - 一覧に版が無いか、つながらなければ、`cocoon lock` は止まり、lock 無しのビルドもダウンロードの前に止まります。進めるには、版を書き、その SHA-256 を `[plugins.options]` の `android-studio` の `checksum_amd64` に書きます。上流のダウンロードのページにあるのは、今のリリースの SHA-256 です。版を書かないと、次のリリースで合わなくなります。
+                - 版が `cocoon.lock` にあれば、`cocoon gen` もビルドも一覧を読みません。
+      - fold:
+          title: '詳しく：文字、設定、SDK の場所'
+          parts:
+            - text: |-
+                - 日本語・中国語・韓国語が四角になるなら、[`[apt]`](configuration.html#apt) に `fonts-noto-cjk` などを足します（`amazonlinux` では `[dnf]` に `google-noto-sans-cjk-ttc-fonts`）。
+                - IDE の設定は `~/.config` のボリュームに、IDE から入れたプラグインは `~/.local` に残ります。`~/.cache`（インデックス）は、コンテナを作り直すと作り直しになります。
+                - `android-sdk` と一緒に使うなら、最初の画面で SDK の場所に `/usr/local/android-sdk` を選びます。既定の `~/Android/Sdk` は、コンテナを作り直すと消えます。
+                - NDK の `lldb` が要る ncurses のライブラリは入りません。ネイティブのデバッグをするなら、`[apt]` か `[dnf]` に足します。
+                - ビルドできるかは、確かめていません。
+  - heading: 'コンテナの中で Chrome を起動する'
+    parts:
+      - text: '`google-chrome` の Chrome は、既定の設定では起動しません。画面の無い headless でも同じです。開くページによって、次のどちらかにします。'
+      - table:
+          columns:
+            - '使い方'
+            - '方法'
+          rows:
+            - - '自分のページのテストなど、信頼できるページだけを開く'
+              - '`google-chrome-stable --no-sandbox`'
+            - - 'よそのサイトも開く、フラグを付けずに起動する'
+              - '[seccomp のプロファイル](#chrome-seccomp)'
+      - note:
+          tone: warn
+          text: '`--no-sandbox` は、ページを閉じ込める守りを外します。悪意のあるページがブラウザを破ると、コンテナのユーザーができることは全部できます（既定では `sudo` も）。'
+      - fold:
+          title: '詳しく：起動しない理由'
+          parts:
+            - text: '`setuid sandbox: failed to move to new namespaces` と出て終わります。Docker の既定の seccomp のプロファイルが、Chrome のサンドボックスに要る名前空間を作らせないためです。どちらの方法も、AppArmor の無いホストの Docker 29.10 で確かめました。'
+    sections:
+      - heading: '手順 1：seccomp のプロファイルを用意する'
+        anchor: 'chrome-seccomp'
+        parts:
+          - text: 'サンドボックスを残して起動するための手順です。ホストのプロジェクトルートで次を実行し、Docker の既定のプロファイルに許可を足した写しを作ります。`curl` と `jq` が要ります。'
+          - code:
+              lang: bash
+              text: |-
+                mkdir -p .cocoon
+                curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json \
+                  | jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' \
+                  > .cocoon/chrome-seccomp.json
+      - heading: '手順 2：cocoon.toml に書いて、コンテナを作り直す'
+        anchor: 'chrome-seccomp-config'
+        parts:
+          - text: '`cocoon.toml` に、`.devcontainer/` から見たパスを書きます。`cocoon gen` を実行し、コンテナを作り直します。'
+          - code:
+              lang: toml
+              text: |-
+                [container.security_opt]
+                seccomp = "../.cocoon/chrome-seccomp.json"
+          - note:
+              tone: warn
+              text: 'Chrome だけでなく、コンテナのどのプロセスもユーザー名前空間を作れるようになり、カーネルの攻撃されうる範囲が広がります。`seccomp = "unconfined"` でも起動しますが、システムコールの制限が全部外れるので勧めません。'
+          - fold:
+              title: '詳しく：Docker を新しくしたとき'
+              parts:
+                - text: 'ファイルは、作ったときの Docker の既定の写しです。Docker を新しくしたら、作り直します。'
+  - group: '困ったとき'
+    heading: 'プラグインのエラーを直す'
+    parts:
+      - text: '出た文から、直す所を探します。'
+      - table:
+          columns:
+            - '出た文'
+            - '直し方'
+          rows:
+            - - '`このキーは使えません`'
+              - '`plugin.toml` の、下に印の付いたキーを直します。打ち間違いか、名前が変わったか無くなった項目です。このページの項目と照らします。'
+            - - '`どのレイヤーにも見つかりませんでした`'
+              - 'ディレクトリの名前と、渡した id を合わせます。'
+            - - '`不明なプラグイン`'
+              - '`cocoon plugin list` で綴りを確かめるか、プラグインを置くか、`[plugins].enable` から外します。'
+            - - '`plugin.toml がありません`'
+              - '示されたディレクトリに `plugin.toml` を置くか、ディレクトリを消します。同じ id のユーザーか組み込みのプラグインがあれば、消すとそちらを使います。無ければ、`[plugins].enable` からも id を外します。'
+      - fold:
+          title: '詳しく：`volumes` のパスが断られるとき'
+          parts:
+            - text: '`/home/${USERNAME}/<名前>` の、1 段だけのパスを書きます。深いディレクトリは、スクリプトで作ります（[`[install]`](#install) の「`volumes` の働き」）。'
