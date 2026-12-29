@@ -1,4 +1,5 @@
-# The site's own words, with computed.yaml's pages: another repository changes these two files alone
+# The site's own words. Another repository changes these, computed.yaml's pages, and page.html's marks: the icon, the
+# menu's and the home page's title
 en:
   contents: Contents
   site: cocoon

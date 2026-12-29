@@ -1,8 +1,9 @@
 /* The colours and faces are the theme's palette; the page lays them out */
 body { line-height: 1.8; padding-bottom: 5rem; }
 main { display: grid; gap: 2.5rem; }
-h1, section > h2, .sub > h3, p.group, .site strong { font-family: var(--font-heading); font-weight: 700; }
+h1, section > h2, .sub > h3, p.group { font-family: var(--font-heading); font-weight: 700; }
 h1 { position: relative; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.25; }
+h1 svg { display: block; height: 1em; max-width: 100%; }
 /* The band over the window's whole width, close under the menu */
 header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 12rem; margin-inline: calc(-1 * var(--page-pad)); padding: 1.75rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
 header :is(.eyebrow, .lead) { position: relative; color: inherit; }
@@ -23,9 +24,11 @@ section > h2 { font-size: 1.65rem; }
 /* The menu of the pages, ruled over the window's whole width and kept in sight. It stands outside main, whose grid would
    hold it in its own row. What a link leads to stops under it: two lines of it on a narrow screen, one on a wide one */
 :scope { --menu: 6rem; scroll-padding-top: var(--menu); }
-@media (min-width: 700px) { :scope { --menu: 3.6rem; } }
+@media (min-width: 720px) { :scope { --menu: 3.4rem; } }
 .site { position: sticky; top: 0; z-index: 10; background: var(--bg); display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; align-items: baseline; padding: 0.8rem var(--page-pad); border-bottom: var(--rule); font-size: 0.925rem; }
-.site strong { font-size: 1.05rem; margin-right: 0.8rem; }
+.site strong { align-self: center; margin-right: 0.8rem; }
+.site strong a { position: relative; }
+.site strong svg { display: block; height: 22px; }
 /* Closer together on a small phone, or the menu takes a third line, more than --menu holds */
 @media (max-width: 400px) { .site { column-gap: 0.55rem; } .site strong { margin-right: 0.3rem; } }
 .site a { color: var(--muted); text-decoration: none; }
