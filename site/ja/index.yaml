@@ -118,7 +118,7 @@ sections:
                   - 'image':
                       'file': 'images/init-packages.png'
                       'alt': 'cocoon init の画面。入れるパッケージのカテゴリにチェックを付ける'
-                      'caption': 'パッケージの種類を選ぶ'
+                      'caption': 'パッケージの種類を選ぶ（amazonlinux では dnf）'
               - parts:
                   - 'image':
                       'file': 'images/init-plugins.png'

@@ -118,7 +118,7 @@ sections:
                   - image:
                       file: 'images/init-packages.png'
                       alt: 'The screen of cocoon init. Check the categories of packages to install'
-                      caption: 'Choose the kinds of packages'
+                      caption: 'Choose the kinds of packages (dnf on amazonlinux)'
               - parts:
                   - image:
                       file: 'images/init-plugins.png'
