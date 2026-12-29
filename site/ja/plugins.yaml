@@ -3,7 +3,7 @@ theme: docs
 lang: ja
 title: 'プラグイン'
 page: 'plugins'
-'lead': 'プラグインを作る人と、直す人のための説明です。'
+'lead': 'プラグインを作る・直す人と、Android や Chrome のツールを使う人のための説明です。'
 sections:
   - group: 'プラグインを作る'
     heading: '雛形から始める'
@@ -17,10 +17,13 @@ sections:
                     --description "My tool" \
                     --url "https://example.com" \
                     --non-interactive
-      - fold:
-          title: '詳しく：雛形ができた後にすること'
-          parts:
-            - text: '雛形は `.cocoon/plugins/mytool/` にできます。install スクリプトを書き、`[plugins].enable` に `"mytool"` を足して、`cocoon gen` を実行します。'
+      - text: |-
+          雛形は `.cocoon/plugins/mytool/` にできます。URL は仮の物で、そのままでも `cocoon gen` は通り、ビルドで止まります。
+
+          1. install スクリプトの `TODO` の所を、本物の URL と入れ方に書き換えます。
+          2. `[plugins].enable` に `"mytool"` を足します。
+          3. `cocoon gen` を実行します。
+          4. [`manage.sh build`](commands.html#managesh) でビルドします。
       - fold:
           title: '詳しく：ほかのページにあること'
           parts:
@@ -554,15 +557,7 @@ sections:
       - fold:
           title: '詳しく：使う人の書き方'
           parts:
-            - code:
-                lang: toml
-                text: |-
-                  [plugins]
-                  enable = ["android-sdk=14742923"]
-
-                  [plugins.options]
-                  android-sdk = { api_level = "36", build_tools = "36.0.0" }
-            - text: '本体の版は `[plugins].enable` に書き、スクリプトには `$PIN` で渡ります。無い名前（`api_levle` のような打ち間違い）を書くと、`cocoon gen` と `cocoon lock` が、その名前を示して止まります。`list = true` でない名前に配列を書いたときも止まります。`cocoon plugin pin --write` は、`[plugins.options]` を変えません。'
+            - text: '例は [`[plugins.options]`](configuration.html#pluginsoptions) にあります。本体の版は `[plugins].enable` に書き、スクリプトには `$PIN` で渡ります。無い名前（`api_levle` のような打ち間違い）を書くと、`cocoon gen` と `cocoon lock` が、その名前を示して止まります。`list = true` でない名前に配列を書いたときも止まります。`cocoon plugin pin --write` は、`[plugins.options]` を変えません。'
       - fold:
           title: '詳しく：名前と値の決まり'
           parts:
@@ -1203,7 +1198,7 @@ sections:
               parts:
                 - text: 'ファイルは、作ったときの Docker の既定の写しです。Docker を新しくしたら、作り直します。'
   - group: '困ったとき'
-    heading: 'トラブルシューティング'
+    heading: 'プラグインのエラーを直す'
     parts:
       - text: '出た文から、直す所を探します。'
       - table:

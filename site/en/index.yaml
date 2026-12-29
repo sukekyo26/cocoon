@@ -8,7 +8,7 @@ lead: 'Creates a Docker development environment from one config file.'
 sections:
   - heading: 'Introduction'
     parts:
-      - text: 'You write neither `Dockerfile` nor `docker-compose.yml`. Write what you need in `cocoon.toml` and run `cocoon gen`, and you get everything in `.devcontainer/`. To change something later, edit `cocoon.toml` and run `cocoon gen` again.'
+      - text: 'You write neither `Dockerfile` nor `docker-compose.yml`. Write what you need in `cocoon.toml` and run `cocoon gen`, and you get everything in `.devcontainer/`. To change something later, edit `cocoon.toml`, then generate and build again.'
       - diagram:
           title: 'From the config file to a running container'
           parts:
@@ -103,7 +103,7 @@ sections:
                       - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
       - heading: 'Step 2: Create the config file'
         parts:
-          - text: 'Run this once, in your project''s directory. Type the names, and move through the lists with the arrow keys. Where you can choose several, mark them with Space. Enter goes on. Your answers go into `cocoon.toml`. From then on, edit that file.'
+          - text: 'Run this once, in your project''s directory. Type the names, and move through the lists with the arrow keys. Where you can choose several, mark them with Space. Enter goes on. Your answers go into `cocoon.toml`. From then on, edit that file. Plugins install the tools: `cocoon plugin list` shows the built-in ones.'
           - terminal:
               steps:
                 - run: 'cd ~/projects/myapp'
@@ -126,15 +126,24 @@ sections:
                       caption: 'Choose the tools to install'
       - heading: 'Step 3: Generate .devcontainer/'
         parts:
-          - text: 'After a change too, do not edit `.devcontainer/` by hand. Edit `cocoon.toml` and run this again.'
+          - text: 'Do not edit `.devcontainer/` by hand. Always generate it from `cocoon.toml`. If you see a warning about versions, the files were still generated. To pin the versions, use [`cocoon lock`](commands.html#cocoon-lock).'
           - terminal:
               steps:
                 - run: 'cocoon gen'
       - heading: 'Step 4: Start it'
         parts:
-          - text: 'The first time, the image is built before the container starts. In VS Code, choose "Reopen in Container" instead of running the command.'
+          - text: 'The first time, the image is built before the container starts. In VS Code, choose "Reopen in Container" instead of running the command. `exec bash` opens a shell in the container.'
           - terminal:
               steps:
+                - run: './.devcontainer/manage.sh up'
+                - run: './.devcontainer/manage.sh exec bash'
+      - heading: 'After you change the config file'
+        parts:
+          - text: 'After you change `cocoon.toml`, generate, build and start again. In VS Code, run "Rebuild Container" after `cocoon gen`. The other commands are in [`manage.sh`](commands.html#managesh).'
+          - terminal:
+              steps:
+                - run: 'cocoon gen'
+                - run: './.devcontainer/manage.sh build'
                 - run: './.devcontainer/manage.sh up'
   - heading: 'What to read next'
     parts:
@@ -148,6 +157,6 @@ sections:
             - - '[cocoon.toml](configuration.html)'
               - 'Look up what you can write in `cocoon.toml`'
             - - '[Commands](commands.html)'
-              - 'Look up flags, or use cocoon in CI'
+              - 'Enter, rebuild or delete the container, look up flags, or use cocoon in CI'
             - - '[Plugins](plugins.html)'
               - 'Add a tool that is not built in'

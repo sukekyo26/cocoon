@@ -611,7 +611,7 @@ sections:
                 - A group given by name in `group_add` must be in the image's `/etc/group`. A numeric GID need not be.
                 - `docker_socket` mounts the host's `/var/run/docker.sock` in the container.
     sections:
-      - heading: 'Choosing image and version'
+      - heading: 'Choosing the image and version'
         anchor: 'image-and-version'
         parts:
           - text: 'Suggested `image_version` values for each `image`. Other published tags work too (only 2023 for `amazonlinux`). With the `golang`, `rust` and `node` images, you cannot use the plugin of the same language (`go`, `rust`, `node`).'
@@ -652,7 +652,7 @@ sections:
                     #### Images with plugins
 
                     - Built-in plugins work with every image, except for the combinations below.
-                    - A language image already has its language. The plugin of the same language is rejected because `go` would overwrite the image's Go, while `rust` and `node` would put a second copy elsewhere, and which one runs would depend on the shell. Remove it from `enable`, or set image to `ubuntu`, `debian` or `amazonlinux` and write the version as in `"go=1.23.4"`.
+                    - A language image already has its language. The plugin of the same language is rejected because `go` would overwrite the image's Go, while `rust` and `node` would put a second copy elsewhere, and which one runs would depend on the shell. Remove it from `enable`, or set `image` to `ubuntu`, `debian` or `amazonlinux` and write the version as in `"go=1.23.4"`.
                     - The `python` image has no matching plugin. `uv` works with it: it only adds binaries and does not touch Python.
       - heading: 'Using Amazon Linux 2023'
         anchor: 'amazon-linux-2023'
@@ -1339,7 +1339,7 @@ sections:
             - text: |-
                 They are written after the plugin installs as one Dockerfile `ENV`, sorted by name. The build only expands `$VAR` and `${VAR}` from earlier `ENV` and `ARG`; it does not run commands. So these are rejected, with a message that says how to fix them:
 
-                - **Names**: any that do not match `^[A-Za-z_][A-Za-z0-9_]*$`. The names [`[env]`](#env) rejects (`HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, `COCOON_*`, `COMPOSE_*`), except `PATH`. Later `USER`, `WORKDIR` and `RUN` lines read `USERNAME`. `TZ`, `LANG`, `LANGUAGE` and `LC_*`, which [`[locale]`](#locale) sets.
+                - **Names**: these are rejected: names that do not match `^[A-Za-z_][A-Za-z0-9_]*$`; the names [`[env]`](#env) rejects (`HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, `COCOON_*`, `COMPOSE_*`; `PATH` is allowed here); and `TZ`, `LANG`, `LANGUAGE` and `LC_*`, which [`[locale]`](#locale) sets. `USERNAME` is rejected because later `USER`, `WORKDIR` and `RUN` lines read it.
                 - **`$HOME` and `$USER`** (also `${HOME}`, `${USER}`): empty during the build. Write `/home/${USERNAME}` and `${USERNAME}`. Longer names such as `$HOMEBREW_PREFIX` and `$USERNAME` are fine.
                 - **`$(cmd)` and backticks**: not run; they stay as text.
                 - **`~` at the start or right after `:`**: not expanded.
@@ -1352,8 +1352,8 @@ sections:
             - text: |-
                 #### Which command is found first
 
-                - Plugin directories also go at the end of the image's `PATH`. Interactive shells, and bash and sh login shells, put them in front ([plugin directories in `PATH`](plugins.html#plugin-directories-in-path)).
-                - In a non-interactive shell, a command of the same name in the image comes first. For example, `node` of a language image is found before the `node` of proto or mise, and `java` from apt or dnf before the `java` of mise.
+                - Whether a plugin's or the image's command is found first depends on the kind of shell ([The order of `PATH`](plugins.html#plugin-directories-in-path)).
+                - Where the image comes first, a command of the same name in the image comes first. For example, `node` of a language image is found before the `node` of proto or mise, and `java` from apt or dnf before the `java` of mise.
                 - To use the plugin's, run it from an interactive or login shell (`bash -lc`), or call it by its full path. If you accept the root warning above, you can also put it in front here (`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`).
                 - For a command that no system directory has (`adb`, `flutter`, `cargo`, `uv`, the mise shims), root also runs the one in a directory the user can write to.
 
@@ -1598,7 +1598,7 @@ sections:
       - fields:
           - name: enable
             type: '[]string'
-            text: 'Ids of the plugins to install. `"<id>=<version>"` installs that version, `"<id>"` alone the newest. They are installed in the order written.'
+            text: 'Ids of the plugins to install. `"<id>=<version>"` installs that version, `"<id>"` alone the newest. Plugins that need root are installed first, and each group follows the order written.'
       - fold:
           title: 'Details: writing `enable`, keeping the same version, and checksums'
           parts:
@@ -1613,7 +1613,7 @@ sections:
 
                 - For a plugin without a version, `cocoon lock` records the newest version at that time in `cocoon.lock`. Every later build uses that version. The two kinds below are not recorded.
                 - Plugins whose version cannot be chosen (`version_capable = false`, such as `claude-code` and `rust`) cannot be locked. Each build installs what is current then.
-                - Plugins whose newest version cocoon cannot determine (`aws-cli`, `zig`) are skipped by `cocoon lock`, and each build installs the newest. To keep the same version, write it, as in `"aws-cli=2.34.48"` (see [`cocoon lock`](commands.html#plugins-without-a-source)).
+                - Plugins whose newest version cocoon cannot determine (`aws-cli`, `zig`) are recorded only when you write a version ([Using a plugin whose newest version cannot be determined](commands.html#plugins-without-a-source)).
 
                 #### Checksums
 
@@ -1641,7 +1641,7 @@ sections:
             - text: '`cocoon gen` and `cocoon lock` stop on an id that is not in `[plugins].enable`, and on a name the plugin does not have in `[install.methods]`. How to give a plugin several methods is in [Offering two or more methods](plugins.html#multiple-install-methods).'
   - heading: '`[plugins.options]`'
     parts:
-      - text: 'Extra settings of a plugin, such as the versions of its parts. `cocoon plugin show <id>` shows what you can write.'
+      - text: 'Extra settings of a plugin, such as the versions of its parts. What you can write for `android-sdk` is in [its section](plugins.html#android-sdk). For your own plugin, it is the names in [`[install.extra_versions]`](plugins.html#installextra_versions) of its `plugin.toml`.'
       - code:
           lang: toml
           text: |-
@@ -1698,7 +1698,7 @@ sections:
                 - One value is enough in two cases. A plugin with `[metadata].arches` needs only those architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`). A plugin with `shared_checksum` uses the same file on every architecture (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
                 - For `flutter`, `zig` and `android-studio`, `cocoon lock` records the value from upstream's list. It stops on a version that is not in the list; write the value by hand only then.
                 - You cannot write it for plugins with `verify = "pgp"` (checked by signature), or for plugins installed with `installer`, `apt` or `dnf` (they do not use `$CHECKSUM_*`).
-                - How a plugin declares this is in the [plugin guide](plugins.html).
+                - How a plugin declares this is in [`[version]`](plugins.html#version).
   - heading: '`[lockfile]`'
     parts:
       - text: 'Sets the name of the lock file `cocoon lock` writes, and how new a version it may pick. The lock file sits next to the config file, and `cocoon gen` reads it.'
@@ -2304,7 +2304,10 @@ sections:
                 text: |-
                   mkdir -p ~/.cocoon/certs
                   cp /path/to/corp-ca.crt ~/.cocoon/certs/
+                  # after writing [certificates] in cocoon.toml
+                  cocoon gen
                   ./.devcontainer/manage.sh build
+                  ./.devcontainer/manage.sh up
             - text: |-
                 - The directory belongs to the host, so several cocoon projects can use the same certificates.
                 - Use PEM (text with `-----BEGIN CERTIFICATE-----`). The extension does not tell the format. DER (binary) is skipped everywhere except on `amazonlinux`. Convert it first: `openssl x509 -inform der -in corp.cer -out corp.crt`.

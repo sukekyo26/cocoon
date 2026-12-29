@@ -279,7 +279,7 @@ sections:
               - 'Your own shell settings (`.shellrc`)'
       - note:
           tone: warn
-          text: '`docker compose down -v` deletes these two as well. The history, and the `.shellrc` you wrote, cannot be recovered.'
+          text: '`manage.sh clean`, `manage.sh clean volumes` and `docker compose down -v` delete these two as well. The history, and the `.shellrc` you wrote, cannot be recovered.'
       - fold:
           title: 'Details: what is in `~/.cocoon`'
           parts:

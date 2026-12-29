@@ -3,7 +3,7 @@ theme: docs
 lang: en
 title: 'Plugins'
 page: plugins
-lead: 'For people who create or change plugins.'
+lead: 'For people who create or change plugins, and for people who use the Android or Chrome tools.'
 sections:
   - group: 'Creating plugins'
     heading: 'Start from a template'
@@ -17,10 +17,13 @@ sections:
                     --description "My tool" \
                     --url "https://example.com" \
                     --non-interactive
-      - fold:
-          title: 'Details: what to do with the new template'
-          parts:
-            - text: 'The template is created in `.cocoon/plugins/mytool/`. Write the install script, add `"mytool"` to `[plugins].enable`, and run `cocoon gen`.'
+      - text: |-
+          The template is created in `.cocoon/plugins/mytool/`. Its URL is a placeholder. `cocoon gen` passes even if you leave it, but the build stops.
+
+          1. Replace the parts marked `TODO` in the install script with the real URL and steps.
+          2. Add `"mytool"` to `[plugins].enable`.
+          3. Run `cocoon gen`.
+          4. Build with [`manage.sh build`](commands.html#managesh).
       - fold:
           title: 'Details: what the other pages cover'
           parts:
@@ -554,15 +557,7 @@ sections:
       - fold:
           title: 'Details: what users write'
           parts:
-            - code:
-                lang: toml
-                text: |-
-                  [plugins]
-                  enable = ["android-sdk=14742923"]
-
-                  [plugins.options]
-                  android-sdk = { api_level = "36", build_tools = "36.0.0" }
-            - text: 'The version of the tool itself goes in `[plugins].enable` and reaches the script as `$PIN`. A name that does not exist (a typo such as `api_levle`) stops `cocoon gen` and `cocoon lock`, which show the name. So does an array for a name without `list = true`. `cocoon plugin pin --write` does not change `[plugins.options]`.'
+            - text: 'An example is in [`[plugins.options]`](configuration.html#pluginsoptions). The version of the tool itself goes in `[plugins].enable` and reaches the script as `$PIN`. A name that does not exist (a typo such as `api_levle`) stops `cocoon gen` and `cocoon lock`, which show the name. So does an array for a name without `list = true`. `cocoon plugin pin --write` does not change `[plugins.options]`.'
       - fold:
           title: 'Details: rules for names and values'
           parts:
@@ -1203,7 +1198,7 @@ sections:
               parts:
                 - text: 'The file is a copy of Docker''s default at the time you made it. After updating Docker, make it again.'
   - group: 'Troubleshooting'
-    heading: 'Troubleshooting'
+    heading: 'Fixing plugin errors'
     parts:
       - text: 'Find what to fix from the message.'
       - table:

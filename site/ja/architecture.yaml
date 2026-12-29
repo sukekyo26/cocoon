@@ -279,7 +279,7 @@ sections:
               - '自分だけのシェルの設定（`.shellrc`）'
       - note:
           tone: warn
-          text: '`docker compose down -v` は、この 2 つも消します。履歴と、自分で書いた `.shellrc` は戻りません。'
+          text: '`manage.sh clean`・`manage.sh clean volumes`・`docker compose down -v` は、この 2 つも消します。履歴と、自分で書いた `.shellrc` は戻りません。'
       - fold:
           title: '詳しく：`~/.cocoon` の中身'
           parts:

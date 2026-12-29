@@ -611,7 +611,7 @@ sections:
                 - `group_add` に名前で書くグループは、イメージの `/etc/group` に要ります。数値の GID なら要りません。
                 - `docker_socket` は、ホストの `/var/run/docker.sock` をコンテナにマウントします。
     sections:
-      - heading: 'image と version の選び方'
+      - heading: 'イメージと版の選び方'
         anchor: 'image-と-version-の組合せ'
         parts:
           - text: '`image` ごとの `image_version` の候補です。ほかの公開済みのタグも書けます（`amazonlinux` は 2023 だけ）。`golang`・`rust`・`node` のイメージでは、同じ言語のプラグイン（`go`・`rust`・`node`）を使えません。'
@@ -644,30 +644,30 @@ sections:
                     - 検査するのは、タグの形と、`amazonlinux` が `2023` か日付つきのタグ（`2023.12.20261219.0` など）であることだけです。`amazonlinux` の `2`・`latest` などは断ります。タグが実在するかは、ビルドのときに分かります。
                     - `cocoon init` では、候補を矢印キーで選ぶか、いちばん下の行に好きなタグを入力します。質問なしで使うなら `--image-version <tag>` で渡します。
 
-                    #### image とパッケージの入れ方
+                    #### イメージとパッケージの入れ方
 
-                    - 追加のパッケージは、`amazonlinux` では [`[dnf]`](#dnf)、ほかの image では [`[apt]`](#apt) に書きます。image と合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。
-                    - 取り先は、`ubuntu` が `archive.ubuntu.com`・`security.ubuntu.com`・`ports.ubuntu.com`、apt を使うほかの image が `deb.debian.org` です（どれも Debian の bookworm か trixie が元）。[`[apt.mirror]`](#aptmirror) が書き換えるのは、`ubuntu` ではこの 3 つ全部、ほかの image では `http://deb.debian.org/debian` だけです。
+                    - 追加のパッケージは、`amazonlinux` では [`[dnf]`](#dnf)、ほかのイメージでは [`[apt]`](#apt) に書きます。イメージと合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。
+                    - 取り先は、`ubuntu` が `archive.ubuntu.com`・`security.ubuntu.com`・`ports.ubuntu.com`、apt を使うほかのイメージが `deb.debian.org` です（どれも Debian の bookworm か trixie が元）。[`[apt.mirror]`](#aptmirror) が書き換えるのは、`ubuntu` ではこの 3 つ全部、ほかのイメージでは `http://deb.debian.org/debian` だけです。
 
-                    #### image とプラグインの組合せ
+                    #### イメージとプラグインの組合せ
 
-                    - 組み込みのプラグインは、下の組合せのほかは、どの image でも使えます。
-                    - 言語のイメージには、その言語がもう入っています。同じ言語のプラグインを断るのは、`go` ではプラグインがイメージの Go を上書きし、`rust` と `node` では 2 つ目が別の場所に入って、どちらが動くかがシェルで変わるためです。`enable` から外すか、image を `ubuntu`・`debian`・`amazonlinux` のどれかにして、版を `"go=1.23.4"` のように書いてください。
+                    - 組み込みのプラグインは、下の組合せのほかは、どのイメージでも使えます。
+                    - 言語のイメージには、その言語がもう入っています。同じ言語のプラグインを断るのは、`go` ではプラグインがイメージの Go を上書きし、`rust` と `node` では 2 つ目が別の場所に入って、どちらが動くかがシェルで変わるためです。`enable` から外すか、`image` を `ubuntu`・`debian`・`amazonlinux` のどれかにして、版を `"go=1.23.4"` のように書いてください。
                     - `python` のイメージには、対応するプラグインがありません。`uv` は使えます。バイナリを足すだけで、Python に触りません。
       - heading: 'Amazon Linux 2023 を使いたいとき'
         anchor: 'amazon-linux-2023'
         parts:
-          - text: 'パッケージは dnf で入れます。入る版やコマンドの名前が、ほかの image と違うものがあります。設定の全体の例は [`[dnf]`](#dnf) にあります。'
+          - text: 'パッケージは dnf で入れます。入る版やコマンドの名前が、ほかのイメージと違うものがあります。設定の全体の例は [`[dnf]`](#dnf) にあります。'
           - note:
               tone: warn
               text: '作り直す前に `docker pull amazonlinux:2023` を実行してください。手元のイメージが古いままだと、作り直しても、パッケージにセキュリティの直しが入りません。日付つきのタグのときは、取り直しても変わらないので、タグを新しい日付に替えます。'
           - fold:
-              title: '詳しく：apt を使う image との違い、プラグイン'
+              title: '詳しく：apt を使うイメージとの違い、プラグイン'
               parts:
                 - table:
                     columns:
                       - ''
-                      - 'apt を使う image（リリースで違うものは Debian 12）'
+                      - 'apt を使うイメージ（リリースで違うものは Debian 12）'
                       - '`amazonlinux`'
                     rows:
                       - - '追加のパッケージ・プロキシ・リポジトリ'
@@ -730,9 +730,9 @@ sections:
                 - text: |-
                     **プラグイン**
 
-                    - ほかの image で apt で入るプラグインは、ここでは dnf で入ります。`docker-cli` は、Amazon Linux 用の rpm が無いので、Enterprise Linux 9 用を使います。
-                    - 入れ方は選べません。`[plugins.methods]` に `docker-cli = "apt"` と書くか、dnf での入れ方を書いていない自作のプラグインを使うと、`cocoon gen` と `cocoon lock` が止まります（[dnf を使う image](plugins.html#dnf-を使う-image)）。
-                    - `amd64` には、組み込みのプラグインが全部入ります。`arm64` で入る物はほかの image と同じで、配布元に arm64 用が無い `android-studio` と `flutter` は入りません。`amazonlinux` の `arm64` でのビルドは、CI では試していません。
+                    - ほかのイメージで apt で入るプラグインは、ここでは dnf で入ります。`docker-cli` は、Amazon Linux 用の rpm が無いので、Enterprise Linux 9 用を使います。
+                    - 入れ方は選べません。`[plugins.methods]` に `docker-cli = "apt"` と書くか、dnf での入れ方を書いていない自作のプラグインを使うと、`cocoon gen` と `cocoon lock` が止まります（[Amazon Linux でも使えるようにしたいとき](plugins.html#dnf-を使う-image)）。
+                    - `amd64` には、組み込みのプラグインが全部入ります。`arm64` で入る物はほかのイメージと同じで、配布元に arm64 用が無い `android-studio` と `flutter` は入りません。`amazonlinux` の `arm64` でのビルドは、CI では試していません。
       - heading: 'デバイスをコンテナで使いたいとき'
         anchor: 'デバイスのグループに入る'
         parts:
@@ -1352,8 +1352,8 @@ sections:
             - text: |-
                 #### プラグインのコマンドが見つかる順番
 
-                - プラグインのディレクトリも、イメージの `PATH` の後ろに足します。対話シェルと、bash と sh のログインシェルでは前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.html#path-に入るプラグインのディレクトリ)）。
-                - 非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先です。たとえば、言語のイメージの `node` が proto や mise の `node` より、apt や dnf の `java` が mise の `java` より先に見つかります。
+                - プラグインとイメージのどちらが先に見つかるかは、シェルの種類で変わります（[`PATH` の順番](plugins.html#path-に入るプラグインのディレクトリ)）。
+                - イメージが先のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先です。たとえば、言語のイメージの `node` が proto や mise の `node` より、apt や dnf の `java` が mise の `java` より先に見つかります。
                 - プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼びます。上の root の注意を承知のうえで、ここで前に足すこともできます（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`）。
                 - システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
 
@@ -1562,7 +1562,7 @@ sections:
 
                 #### ほかのマウントと重なるとき
 
-                - バインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）が `target` かその親にあると、ファイルが必ず隠れるので、`cocoon gen` と `cocoon lock` が止まります。
+                - バインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・ワークスペース）が `target` かその親にあると、ファイルが必ず隠れるので、`cocoon gen` と `cocoon lock` が止まります。
                 - `target` がファイルのとき、その中のマウントと、その場所の [`[volumes]`](#volumes) の値やプラグインのボリュームは、`source` を読む `cocoon gen` が止めます。
                 - `source` がディレクトリのとき、それが置くファイルの場所とその中の、バインド・`[volumes]` の値・プラグインのボリュームは、すべて `source` を読む `cocoon gen` が止めます。
 
@@ -1598,7 +1598,7 @@ sections:
       - fields:
           - name: 'enable'
             type: '[]string'
-            text: '入れるプラグインの id。`"<id>=<version>"` と書くとその版、`"<id>"` だけなら最新。書いた順に入れる。'
+            text: '入れるプラグインの id。`"<id>=<version>"` と書くとその版、`"<id>"` だけなら最新。root の要るプラグインを先に、それぞれの中では書いた順に入れる。'
       - fold:
           title: '詳しく：`enable` の書き方、いつも同じ版にする、checksum'
           parts:
@@ -1613,7 +1613,7 @@ sections:
 
                 - 版を書かないプラグインは、`cocoon lock` が、そのときの最新の版を `cocoon.lock` に記録します。その後のビルドは、いつもその版になります。次の 2 つは記録されません。
                 - 版を選べないプラグイン（`claude-code`・`rust` など、`version_capable = false` の物）は、lock できません。ビルドのたびに、そのときの物が入ります。
-                - cocoon が最新の版を決められないプラグイン（`aws-cli`・`zig`）は、`cocoon lock` が飛ばし、ビルドのたびに最新が入ります。いつも同じ版にするには、`"aws-cli=2.34.48"` のように版を書いてください（[`cocoon lock`](commands.html#source-なしプラグイン) を参照）。
+                - cocoon が最新の版を決められないプラグイン（`aws-cli`・`zig`）は、版を書いたときだけ記録されます（[最新の版を決められないプラグインを使うとき](commands.html#source-なしプラグイン)）。
 
                 #### checksum
 
@@ -1641,7 +1641,7 @@ sections:
             - text: '`[plugins].enable` に無い id や、プラグインが `[install.methods]` に持っていない名前を書くと、`cocoon gen` と `cocoon lock` が止まります。プラグインに入れ方を持たせる書き方は、[複数インストール方式](plugins.html#複数インストール方式installmethods)にあります。'
   - heading: '`[plugins.options]`'
     parts:
-      - text: 'プラグインの部品の版など、追加の設定を書きます。何を書けるかは `cocoon plugin show <id>` で分かります。'
+      - text: 'プラグインの部品の版など、追加の設定を書きます。`android-sdk` で書ける物は[その節](plugins.html#android-sdk)にあります。自作のプラグインで書けるのは、`plugin.toml` の [`[install.extra_versions]`](plugins.html#installextra_versions) にある名前です。'
       - code:
           lang: toml
           text: |-
@@ -1698,7 +1698,7 @@ sections:
                 - 1 つでよいとき：`[metadata].arches` のあるプラグインは、そのアーキテクチャの分だけ（`android-studio = { checksum_amd64 = "<64-hex>" }`）。`shared_checksum` のあるプラグインは、どのアーキテクチャも同じファイルなので 1 つ（`android-sdk = { checksum_amd64 = "<64-hex>" }`）。
                 - `flutter`・`zig`・`android-studio` は、上流の一覧にある値を `cocoon lock` が記録します。一覧に無い版では止まるので、そのときだけ手で書きます。
                 - 書けないとき：`verify = "pgp"` のプラグイン（署名で確かめる）と、入れ方が `installer`・`apt`・`dnf` のプラグイン（`$CHECKSUM_*` を使わない）。
-                - 宣言の仕方は[プラグイン作成ガイド](plugins.html)にあります。
+                - プラグインでの宣言の仕方は、[`[version]`](plugins.html#version) にあります。
   - heading: '`[lockfile]`'
     parts:
       - text: '`cocoon lock` が書く lock ファイルの名前と、選んでよい版の新しさを決めます。lock ファイルは設定ファイルの隣に置かれ、`cocoon gen` が読みます。'
@@ -1853,7 +1853,7 @@ sections:
             - text: |-
                 Debian のミラーは、同じ URL の下に security を持たないので、元の場所から取ります。`ubuntu` では、security もミラーから取ります。
 
-                使えない文字があるのは、生成する Dockerfile が、`sed` で取得元を書き換えるためです。どの URL を書き換えるかは、[image とパッケージの入れ方](#image-とパッケージの入れ方)にあります。
+                使えない文字があるのは、生成する Dockerfile が、`sed` で取得元を書き換えるためです。どの URL を書き換えるかは、[イメージとパッケージの入れ方](#イメージとパッケージの入れ方)にあります。
   - heading: '`[apt.proxy]`'
     parts:
       - text: 'apt-get が使うプロキシを書きます。イメージに残るので、ビルドのときも、起動したコンテナの中でも使います。'
@@ -2265,7 +2265,7 @@ sections:
             - text: |-
                 #### 同じ場所
 
-                - コンテナの 1 つのパスに使えるマウントは 1 つです。ほかの `[[mounts]]` の項・[`[home_files]`](#home_files)・[`[volumes]`](#volumes)・作業ディレクトリ・`docker_socket`・cocoon が使う `~/.local`・`~/.cocoon`・`~/.image-sync` と同じ `target` は、`cocoon gen` と `cocoon lock` が止めます。
+                - コンテナの 1 つのパスに使えるマウントは 1 つです。ほかの `[[mounts]]` の項・[`[home_files]`](#home_files)・[`[volumes]`](#volumes)・ワークスペース・`docker_socket`・cocoon が使う `~/.local`・`~/.cocoon`・`~/.image-sync` と同じ `target` は、`cocoon gen` と `cocoon lock` が止めます。
                 - プラグインのボリュームと同じ `target` は、そのボリュームの代わりになります。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync はそこを飛ばすので、ホストのファイルは変わりません。イメージにあるそのプラグインの道具がコンテナに無くなることを、`cocoon gen` が警告します。
 
                 #### マウントの中
@@ -2304,12 +2304,15 @@ sections:
                 text: |-
                   mkdir -p ~/.cocoon/certs
                   cp /path/to/corp-ca.crt ~/.cocoon/certs/
+                  # cocoon.toml に [certificates] を書いてから
+                  cocoon gen
                   ./.devcontainer/manage.sh build
+                  ./.devcontainer/manage.sh up
             - text: |-
                 - このディレクトリはホストの設定なので、複数の cocoon プロジェクトで同じ証明書を使えます。
                 - 証明書は PEM 形式（`-----BEGIN CERTIFICATE-----` のテキスト）にします。拡張子は形式を示しません。DER 形式（バイナリ）は、`amazonlinux` のほかでは取り込まれず、飛ばされます。先に変換してください：`openssl x509 -inform der -in corp.cer -out corp.crt`。
                 - 証明書を変えたら、コンテナをリビルドします。中身が変わった層は、自動でビルドし直されます。
-                - `corp.crt` と `corp.cer` の両方があると、apt を使う image では、同じ名前になって片方が上書きされます。中身が同じ証明書なら害はありません。違う証明書なら、別の名前にしてください。
+                - `corp.crt` と `corp.cer` の両方があると、apt を使うイメージでは、同じ名前になって片方が上書きされます。中身が同じ証明書なら害はありません。違う証明書なら、別の名前にしてください。
                 - あなたのユーザーが `~/.cocoon/certs/` を読めないか入れないときは、`cocoon gen` が何も書く前に止まります。入れないとビルドが止まり、読めないと証明書が入らないためです。
       - fold:
           title: '詳しく：生成されるファイル'
@@ -2379,7 +2382,7 @@ sections:
 
                 #### ほかの項やマウントとの関係
 
-                - 項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値・作業ディレクトリが項の下にあると（`.foo` の下の `.foo/bar`）、`cocoon gen` と `cocoon lock` が止まります。作業ディレクトリのときは、項を消すか `[workspace].dir` を変えます。
+                - 項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値・ワークスペースが項の下にあると（`.foo` の下の `.foo/bar`）、`cocoon gen` と `cocoon lock` が止まります。ワークスペースのときは、項を消すか `[workspace].dir` を変えます。
                 - `[[mounts]]` の `target` と同じ場所の決まりに従います。`~/.image-sync` の中と、コンテナの中のファイルの中（`.bashrc/x`・`.profile/x`）には置けません。
                 - プラグインのボリュームの代わりにはなりません。ディレクトリにファイルは重ねられないためです。
 

@@ -286,7 +286,7 @@ sections:
           - name: '--locked'
             type: 'bool'
             default: 'false'
-            text: '`cocoon.lock` が無いときと、版を固定も記録もしていないプラグインがあるときに止まる。'
+            text: '`cocoon.lock` が無いときと、版を選べるプラグインに、固定も記録もしていない物があるときに止まる。'
       - note:
           tone: warn
           text: '`.devcontainer/` をコミットするなら、`.devcontainer/plugins/` もコミットしてください。無いと Dockerfile をビルドできません。'
@@ -298,7 +298,7 @@ sections:
                 - 設定ファイルと合っていなければ、何も書かずに終了コード 3 で止まります（[`cocoon lock --check`](#cocoon-lock) と同じ検査）。版・有効なプラグイン・`[plugins.options]`・checksum の取り先を変えたときです。`cocoon lock` を実行してから、もう一度 `cocoon gen` します。
                 - 壊れていれば、終了コード 1 で止まります。`cocoon lock` で書き直せます。
                 - 無ければ、そのまま動きます。版を固定していないプラグインは警告が出て、ビルドのときの最新が入ります。
-                - `--locked` は、`cocoon.lock` が無ければ終了コード 3 で止まります（lock できるプラグインが 1 つも無ければ止まりません）。[最新の版を決められないプラグイン](#source-なしプラグイン)に版を書いていなければ、終了コード 1 で止まります。
+                - `--locked` は、`cocoon.lock` が無ければ終了コード 3 で止まります（lock できるプラグインが 1 つも無ければ止まりません）。[最新の版を決められないプラグイン](#source-なしプラグイン)に版を書いていなければ、終了コード 1 で止まります。版を選べないプラグイン（`claude-code` など）は、記録が無くても通ります。`--locked` が通っても、全部の版が固定されているとは限りません。
       - fold:
           title: '詳しく：`plugins/` のファイル、`--output`'
           parts:
@@ -461,7 +461,7 @@ sections:
             - text: |-
                 ネットワークは使いません。次のどれかだと、終了コード 3 で終わります。
 
-                - `cocoon.lock` が無い。
+                - `cocoon.lock` が無い（lock できるプラグインが 1 つも無ければ、無くても通ります）。
                 - 有効なプラグインか、その版・`[plugins.options]` が、記録と違う。記録しないはずのプラグインの項がある。
                 - 対応するアーキテクチャ（`[metadata].arches`）の checksum が無い。`checksum_unavailable` にあるものは除きます。
                 - checksum の取り先が、今のプラグインと違う。
@@ -700,7 +700,7 @@ sections:
                 - 版を選べる（`version_capable = true` の）プラグインだけです。ほかのプラグインに版を書くと、`cocoon gen` と `cocoon lock` が止まります。
                 - `*`、先頭の `=`、範囲（`>=`・`^` など）は、使い方の誤り（終了コード 2）です。
                 - 版は、install スクリプトに `$PIN` で渡ります。
-                - checksum は書きません。`cocoon lock` が記録します。それまでは、ほとんどの install スクリプトが、上流がリリースと一緒に公開する checksum と照合します（[例外](configuration.html#plugins)）。
+                - checksum は書きません。`cocoon lock` が記録します。それまでは、ほとんどの install スクリプトが、上流がリリースと一緒に公開する checksum と照合します。照合しない物の扱いは、[`[plugins]`](configuration.html#plugins) の「checksum」にあります。
       - fold:
           title: '詳しく：`--write` が書き換える範囲、止まるとき'
           parts:
@@ -793,7 +793,7 @@ sections:
       - heading: '雛形の選び方'
         anchor: '雛形の選び方'
         parts:
-          - text: '上流が何を配っているかで、`--template` を選びます。[種類の一覧](plugins.html#method-名のカテゴリ規約)と同じ名前です。'
+          - text: '上流が何を配っているかで、`--template` を選びます。[入れ方の名前](plugins.html#method-名のカテゴリ規約)と同じ名前です。'
           - table:
               columns:
                 - '種類'
@@ -823,7 +823,7 @@ sections:
                     - `installer` は、`--version-capable` を付けると `$PIN` を使います。
                     - `apt` には鍵と `sources.list` の行、`dnf` には署名の確認を付けた `/etc/yum.repos.d` のファイルの例が、コメントで入っています。ファイルを直接落とす例もあり、どちらかを選んで使います。
                     - どの雛形も、上流の URL は仮の物です。`TODO` の所を書き換えてください。
-                    - できる入れ方は 1 つです。image で apt と dnf を使い分けるなら、2 つ目の `[install.methods.<名前>]` とスクリプトを手で足します（[dnf を使う image](plugins.html#dnf-を使う-image)）。
+                    - できる入れ方は 1 つです。イメージで apt と dnf を使い分けるなら、2 つ目の `[install.methods.<名前>]` とスクリプトを手で足します（[Amazon Linux でも使えるようにしたいとき](plugins.html#dnf-を使う-image)）。
   - group: 'cocoon 自身'
     heading: '`cocoon self-update`'
     parts:
@@ -975,7 +975,7 @@ sections:
                 設定ファイルと lock ファイルを読めたうえで、合わないときです。
 
                 - `cocoon gen --check` が違うファイルを見つけた。`cocoon gen` を実行します。
-                - lock ファイルが設定ファイルと合わない。`--locked` や `cocoon lock --check` では、lock ファイルが無いときも。`cocoon lock` を実行します。
+                - lock ファイルが設定ファイルと合わない。`--locked` や `cocoon lock --check` では、lock ファイルが無いときも（lock できるプラグインがあれば）。`cocoon lock` を実行します。
                 - `cocoon self-update --check-only` が新しいリリースを見つけた。
 
                 言われたコマンドを実行しても、必ず通るとは限りません。`cocoon gen` は、`--check` が見ない物で止まることがあります（[CI で確かめたいとき](#ci-で-devcontainer-を確かめる)）。

@@ -286,7 +286,7 @@ sections:
           - name: '--locked'
             type: bool
             default: 'false'
-            text: 'Stop if there is no `cocoon.lock`, or if a plugin''s version is neither pinned nor recorded.'
+            text: 'Stop if there is no `cocoon.lock`, or if a plugin whose version can be chosen is neither pinned nor recorded.'
       - note:
           tone: warn
           text: 'If you commit `.devcontainer/`, commit `.devcontainer/plugins/` too. Without it, the Dockerfile cannot be built.'
@@ -298,7 +298,7 @@ sections:
                 - If it does not match the config file, `cocoon gen` writes nothing and stops with exit code 3 (the same check as [`cocoon lock --check`](#cocoon-lock)). This happens when you change a version, the enabled plugins, `[plugins.options]`, or where a checksum comes from. Run `cocoon lock`, then `cocoon gen` again.
                 - If it is broken, it stops with exit code 1. `cocoon lock` rewrites it.
                 - Without it, `cocoon gen` still works. Plugins without a pinned version give a warning and get the newest version at build time.
-                - `--locked` stops with exit code 3 when there is no `cocoon.lock` (unless no plugin can be locked). It stops with exit code 1 when you did not write a version for a [plugin whose newest version cannot be determined](#plugins-without-a-source).
+                - `--locked` stops with exit code 3 when there is no `cocoon.lock` (unless no plugin can be locked). It stops with exit code 1 when you did not write a version for a [plugin whose newest version cannot be determined](#plugins-without-a-source). Plugins whose version cannot be chosen (such as `claude-code`) pass without a record, so passing `--locked` does not mean every version is pinned.
       - fold:
           title: 'Details: files in `plugins/`, and `--output`'
           parts:
@@ -461,7 +461,7 @@ sections:
             - text: |-
                 It does not use the network. It ends with exit code 3 in these cases.
 
-                - There is no `cocoon.lock`.
+                - There is no `cocoon.lock` (this passes if no plugin can be locked).
                 - The enabled plugins, their versions or `[plugins.options]` differ from the record, or there is an entry for a plugin that should not be recorded.
                 - A checksum is missing for a supported architecture (`[metadata].arches`), except those in `checksum_unavailable`.
                 - The place a checksum comes from differs from the current plugin.
@@ -700,7 +700,7 @@ sections:
                 - Only plugins whose version can be chosen (`version_capable = true`). A version on any other plugin stops `cocoon gen` and `cocoon lock`.
                 - `*`, a leading `=`, and ranges (`>=`, `^` and so on) are usage errors (exit code 2).
                 - The install script gets the version as `$PIN`.
-                - It writes no checksum. `cocoon lock` records them. Until then, most install scripts check against the checksum the upstream publishes with the release ([exceptions](configuration.html#plugins)).
+                - It writes no checksum. `cocoon lock` records them. Until then, most install scripts check against the checksum the upstream publishes with the release. For those that do not, see "Checksums" in [`[plugins]`](configuration.html#plugins).
       - fold:
           title: 'Details: what `--write` rewrites, and when it stops'
           parts:
@@ -793,7 +793,7 @@ sections:
       - heading: 'Choosing a template'
         anchor: 'choosing-a-template'
         parts:
-          - text: 'Choose `--template` by what the upstream provides. The names are the same as in the [list of kinds](plugins.html#method-name-categories).'
+          - text: 'Choose `--template` by what the upstream provides. The names are the same as of the [install methods](plugins.html#method-name-categories).'
           - table:
               columns:
                 - 'Kind'
@@ -823,7 +823,7 @@ sections:
                     - `installer` uses `$PIN` with `--version-capable`.
                     - `apt` has commented examples of a key and a `sources.list` line, and `dnf` of a file for `/etc/yum.repos.d` with signature checks on. Both also have an example that downloads the file directly. Choose one of them.
                     - The upstream URL in every template is a placeholder. Replace the parts marked `TODO`.
-                    - You get one install method. To use apt or dnf depending on the image, add a second `[install.methods.<name>]` and its script by hand ([images that use dnf](plugins.html#supporting-amazon-linux)).
+                    - You get one install method. To use apt or dnf depending on the image, add a second `[install.methods.<name>]` and its script by hand ([Supporting Amazon Linux](plugins.html#supporting-amazon-linux)).
   - group: 'cocoon itself'
     heading: '`cocoon self-update`'
     parts:
@@ -975,7 +975,7 @@ sections:
                 The config file and the lock file could be read, but something does not match.
 
                 - `cocoon gen --check` found files that differ. Run `cocoon gen`.
-                - The lock file does not match the config file. With `--locked` or `cocoon lock --check`, also when there is no lock file. Run `cocoon lock`.
+                - The lock file does not match the config file. With `--locked` or `cocoon lock --check`, also when there is no lock file and a plugin can be locked. Run `cocoon lock`.
                 - `cocoon self-update --check-only` found a new release.
 
                 Running the suggested command does not always succeed. `cocoon gen` may stop on something `--check` does not look at ([Checking in CI](#checking-devcontainer-in-ci)).

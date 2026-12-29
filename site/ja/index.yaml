@@ -8,7 +8,7 @@ page: 'index'
 sections:
   - heading: 'はじめに'
     parts:
-      - text: '`Dockerfile` も `docker-compose.yml` も、自分で書きません。`cocoon.toml` に要る物を書いて `cocoon gen` を実行すると、`.devcontainer/` が全部できます。設定を変えるときも、`cocoon.toml` を直して、もう一度 `cocoon gen` を実行します。'
+      - text: '`Dockerfile` も `docker-compose.yml` も、自分で書きません。`cocoon.toml` に要る物を書いて `cocoon gen` を実行すると、`.devcontainer/` が全部できます。設定を変えるときも、`cocoon.toml` を直して、書き出しとビルドをやり直します。'
       - diagram:
           title: '設定ファイルから、コンテナが起動するまで'
           parts:
@@ -103,7 +103,7 @@ sections:
                       - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
       - heading: '手順 2：設定ファイルを作る'
         parts:
-          - text: '最初の 1 回だけ、プロジェクトのディレクトリで実行します。名前は入力し、一覧は矢印キーで動かします。複数選ぶ所はスペースで印を付け、Enter で次へ進みます。答えは `cocoon.toml` に入ります。後は、このファイルを直して使います。'
+          - text: '最初の 1 回だけ、プロジェクトのディレクトリで実行します。名前は入力し、一覧は矢印キーで動かします。複数選ぶ所はスペースで印を付け、Enter で次へ進みます。答えは `cocoon.toml` に入ります。後は、このファイルを直して使います。ツールを入れる部品がプラグインで、組み込みの物は `cocoon plugin list` で見られます。'
           - 'terminal':
               'steps':
                 - 'run': 'cd ~/projects/myapp'
@@ -126,15 +126,24 @@ sections:
                       'caption': '入れるツールを選ぶ'
       - heading: '手順 3：.devcontainer/ を書き出す'
         parts:
-          - text: '設定を変えたときも、`.devcontainer/` を手で直さず、`cocoon.toml` を直してもう一度実行します。'
+          - text: '`.devcontainer/` は手で直さず、いつも `cocoon.toml` から書き出します。版の警告が出ても、書き出しはできています。版を固定するなら [`cocoon lock`](commands.html#cocoon-lock) を使います。'
           - 'terminal':
               'steps':
                 - 'run': 'cocoon gen'
       - heading: '手順 4：起動する'
         parts:
-          - text: '初めてのときは、イメージをビルドしてから起動します。VS Code なら、コマンドの代わりに「Reopen in Container」を選びます。'
+          - text: '初めてのときは、イメージをビルドしてから起動します。VS Code なら、コマンドの代わりに「Reopen in Container」を選びます。`exec bash` は、コンテナの中でシェルを開きます。'
           - 'terminal':
               'steps':
+                - 'run': './.devcontainer/manage.sh up'
+                - 'run': './.devcontainer/manage.sh exec bash'
+      - heading: '設定を変えたとき'
+        parts:
+          - text: '`cocoon.toml` を変えたら、書き出し、ビルドして、起動し直します。VS Code なら、`cocoon gen` の後に「Rebuild Container」を実行します。ほかのコマンドは [`manage.sh`](commands.html#managesh) にあります。'
+          - 'terminal':
+              'steps':
+                - 'run': 'cocoon gen'
+                - 'run': './.devcontainer/manage.sh build'
                 - 'run': './.devcontainer/manage.sh up'
   - heading: '次に読むページ'
     parts:
@@ -148,6 +157,6 @@ sections:
             - - '[cocoon.toml](configuration.html)'
               - '`cocoon.toml` に書ける物を調べたい'
             - - '[コマンド](commands.html)'
-              - 'フラグや、CI での使い方を知りたい'
+              - 'コンテナに入る・作り直す・消すコマンドや、フラグ、CI での使い方を知りたい'
             - - '[プラグイン](plugins.html)'
               - '組み込みに無いツールを、自分で足したい'
