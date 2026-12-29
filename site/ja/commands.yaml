@@ -21,6 +21,8 @@ sections:
               - '`.code-workspace` を書き出す'
             - - '[`cocoon lock`](#cocoon-lock)'
               - 'プラグインの版を記録する'
+            - - '[`manage.sh`](#managesh)'
+              - 'コンテナを起動・ビルド・掃除する'
             - - '[`cocoon plugin list`](#cocoon-plugin-list)'
               - '使えるプラグインを並べる'
             - - '[`cocoon plugin show <id>`](#cocoon-plugin-show-id)'
@@ -503,6 +505,61 @@ sections:
               title: '詳しく：自分だけのプラグインで、ほかの機械の記録が古くなるとき'
               parts:
                 - text: '`~/.cocoon/plugins/<id>/` に置いたプラグインは、コミットされません。それでも、記録できるか、要る checksum、その取り先を決めるので、コミットした `cocoon.lock` が、置いていない機械で古くなることがあります。そのときは `cocoon gen`・`cocoon lock`・`cocoon lock --check` が、そのプラグインを名指しします。共有するなら、プロジェクトの `.cocoon/plugins/<id>/` に移します。'
+  - group: 'コンテナを動かす'
+    heading: '`manage.sh`'
+    parts:
+      - text: 'コンテナの起動・ビルド・掃除をするスクリプトです。`cocoon gen` が `.devcontainer/` に作ります。コンテナの中でなく、ホストで実行します。`prune-cache` のほかは、このプロジェクトの物だけを扱います。'
+      - terminal:
+          steps:
+            - run: './.devcontainer/manage.sh up'
+            - run: './.devcontainer/manage.sh exec bash'
+            - run: './.devcontainer/manage.sh rebuild'
+      - fields:
+          - name: 'up'
+            text: 'コンテナをバックグラウンドで起動する。イメージが無ければ、先にビルドする。'
+          - name: 'build'
+            text: 'イメージをビルドする。前のビルドのキャッシュを使う。'
+          - name: 'rebuild'
+            text: 'キャッシュを使わずにビルドし、コンテナを作り直す。ボリュームは残る。'
+          - name: 'exec <cmd...>'
+            text: '起動しているコンテナの中で、コンテナのユーザーとしてコマンドを実行する。'
+          - name: 'clean'
+            text: 'コンテナ・ネットワーク・ボリューム・イメージを消す。'
+          - name: 'clean containers'
+            text: 'コンテナだけを消す。'
+          - name: 'clean image'
+            text: 'コンテナ・ネットワーク・イメージを消す。ボリュームは残る。'
+          - name: 'clean volumes'
+            text: 'コンテナ・ネットワーク・ボリュームを消す。イメージは残る。'
+          - name: 'prune-cache'
+            text: 'Docker のビルドのキャッシュを消す。この機械の全部のプロジェクトに効く。'
+          - name: 'prepare'
+            text: '起動の前に要る物を確かめる。`up` と VS Code が先に実行するので、普段は使わない。'
+          - name: '-y, --yes'
+            text: '確認の質問をしない。'
+          - name: '-h, --help'
+            text: '使い方を表示する。'
+      - note:
+          tone: warn
+          text: '`clean` と `clean volumes` は、ボリュームの中のデータも消します。[`[volumes]`](configuration.html#volumes) に書いた物のほか、[いつもあるボリューム](architecture.html#いつもあるボリューム)のシェルの履歴や自分の設定も消え、元に戻せません。'
+      - fold:
+          title: '詳しく：設定を変えた後、確認の質問、`prepare` がすること'
+          parts:
+            - text: |-
+                - `up` は、イメージが既にあればビルドしません。`cocoon gen` で `Dockerfile` が変わったら、`build` の後に `up` を実行します。
+                - `clean`・`rebuild`・`prune-cache` は、実行する前に確認の質問をします。CI のように端末が無い所では、`-y` を付けないと止まります。
+                - `prepare` は、[sudo のパスワード](configuration.html#containersudo)を使うならそれが書いてあるかを確かめ、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) を使うならそのイメージを取ってきます。
+                - `shared_image` を使うときの `up` は、イメージをビルドせずに取ってきます。レジストリにまだ無いときだけビルドします。
+                - ビルドには Docker の buildx が要ります。無ければ、入れ方を示して止まります。
+    sections:
+      - heading: 'VS Code が、別のプロジェクトとして起動するとき'
+        anchor: 'vs-code-の名前'
+        parts:
+          - text: '環境変数 `COMPOSE_PROJECT_NAME` を消し、プロジェクトの直下の `.env` に同じ名前の行があれば、それも消します。その後、VS Code の窓を全部閉じて、起動し直します。'
+          - fold:
+              title: '詳しく：なぜ起きるか'
+              parts:
+                - text: '「Reopen in Container」は、プロジェクトの名前を、VS Code の環境の `COMPOSE_PROJECT_NAME`、プロジェクトの直下の `.env`、`.devcontainer/.env` の順に探します。先の 2 つのどちらかにあると、`cocoon gen` が書いた名前は使われません。VS Code は、起動したシェルから環境変数を受け継いでいることがあります。`manage.sh` は、いつも `.devcontainer/.env` の名前を使います。'
   - group: 'プラグイン'
     heading: '`cocoon plugin`'
     parts:

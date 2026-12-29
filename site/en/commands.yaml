@@ -21,6 +21,8 @@ sections:
               - 'Write a `.code-workspace` file'
             - - '[`cocoon lock`](#cocoon-lock)'
               - 'Record plugin versions'
+            - - '[`manage.sh`](#managesh)'
+              - 'Start, build or clean up the container'
             - - '[`cocoon plugin list`](#cocoon-plugin-list)'
               - 'List the plugins you can use'
             - - '[`cocoon plugin show <id>`](#cocoon-plugin-show-id)'
@@ -503,6 +505,61 @@ sections:
               title: 'Details: when your own plugin makes the record out of date on other machines'
               parts:
                 - text: 'Plugins in `~/.cocoon/plugins/<id>/` are not committed. Yet they decide whether the plugin can be recorded, which checksums it needs and where those come from, so the `cocoon.lock` you commit can be out of date on a machine without them. `cocoon gen`, `cocoon lock` and `cocoon lock --check` then name the plugin. To share it, move it to `.cocoon/plugins/<id>/` in the project.'
+  - group: 'Running the container'
+    heading: '`manage.sh`'
+    parts:
+      - text: 'A script that starts, builds and cleans up the container. `cocoon gen` puts it in `.devcontainer/`. Run it on the host, not in the container. Except for `prune-cache`, it touches only what belongs to this project.'
+      - terminal:
+          steps:
+            - run: './.devcontainer/manage.sh up'
+            - run: './.devcontainer/manage.sh exec bash'
+            - run: './.devcontainer/manage.sh rebuild'
+      - fields:
+          - name: 'up'
+            text: 'Start the container in the background. If there is no image, build it first.'
+          - name: 'build'
+            text: 'Build the image, using the cache of earlier builds.'
+          - name: 'rebuild'
+            text: 'Build without the cache and recreate the container. Volumes stay.'
+          - name: 'exec <cmd...>'
+            text: 'Run a command in the running container, as the container user.'
+          - name: 'clean'
+            text: 'Remove the containers, networks, volumes and image.'
+          - name: 'clean containers'
+            text: 'Remove only the containers.'
+          - name: 'clean image'
+            text: 'Remove the containers, networks and image. Volumes stay.'
+          - name: 'clean volumes'
+            text: 'Remove the containers, networks and volumes. The image stays.'
+          - name: 'prune-cache'
+            text: 'Remove Docker''s build cache. This affects every project on the machine.'
+          - name: 'prepare'
+            text: 'Check what is needed before the start. `up` and VS Code run it first, so you rarely need it.'
+          - name: '-y, --yes'
+            text: 'Do not ask for confirmation.'
+          - name: '-h, --help'
+            text: 'Show how to use it.'
+      - note:
+          tone: warn
+          text: '`clean` and `clean volumes` also delete the data in the volumes. Besides what you wrote in [`[volumes]`](configuration.html#volumes), the shell history and your own settings in the [volumes that are always there](architecture.html#volumes-that-are-always-there) are deleted, and cannot be recovered.'
+      - fold:
+          title: 'Details: after changing the config, confirmation, and what `prepare` does'
+          parts:
+            - text: |-
+                - `up` does not build when there is already an image. If `cocoon gen` changed the `Dockerfile`, run `build` and then `up`.
+                - `clean`, `rebuild` and `prune-cache` ask for confirmation before they run. Where there is no terminal, such as in CI, they stop without `-y`.
+                - `prepare` checks that the [sudo password](configuration.html#containersudo) is written, if you use one, and gets the image of [`shared_image`](configuration.html#sharing-one-image-in-a-team), if you use that.
+                - With `shared_image`, `up` gets the image instead of building it. It builds only when the registry does not have the image yet.
+                - Building needs Docker's buildx. Without it, the script shows how to install it and stops.
+    sections:
+      - heading: 'When VS Code starts it as another project'
+        anchor: 'vs-code-project-name'
+        parts:
+          - text: 'Unset the environment variable `COMPOSE_PROJECT_NAME`, and if the `.env` at the top of the project has a line for it, delete that too. Then close every VS Code window and start VS Code again.'
+          - fold:
+              title: 'Details: why it happens'
+              parts:
+                - text: '"Reopen in Container" looks for the project name in `COMPOSE_PROJECT_NAME` in the environment of VS Code, then in the `.env` at the top of the project, then in `.devcontainer/.env`. If either of the first two has it, the name that `cocoon gen` wrote is not used. VS Code may have taken the variable from the shell it was started from. `manage.sh` always uses the name in `.devcontainer/.env`.'
   - group: 'Plugins'
     heading: '`cocoon plugin`'
     parts:

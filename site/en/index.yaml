@@ -93,6 +93,14 @@ sections:
           - terminal:
               steps:
                 - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
+          - fold:
+              title: 'Details: installing a certain version, or from source'
+              parts:
+                - text: 'To install a certain version, set [`COCOON_VERSION`](commands.html#environment-variables). Installing from source needs Go 1.27 or later.'
+                - terminal:
+                    steps:
+                      - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.0 sh'
+                      - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
       - heading: 'Step 2: Create the config file'
         parts:
           - text: 'Run this once, in your project''s directory. Type the names, and move through the lists with the arrow keys. Where you can choose several, mark them with Space. Enter goes on. Your answers go into `cocoon.toml`. From then on, edit that file.'

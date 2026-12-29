@@ -93,6 +93,14 @@ sections:
           - 'terminal':
               'steps':
                 - 'run': 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
+          - fold:
+              title: '詳しく：版を決めて入れる、ソースから入れる'
+              parts:
+                - text: '版を決めて入れるには、[`COCOON_VERSION`](commands.html#環境変数) を付けます。ソースから入れるには、Go 1.27 以上が要ります。'
+                - terminal:
+                    steps:
+                      - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.0 sh'
+                      - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
       - heading: '手順 2：設定ファイルを作る'
         parts:
           - text: '最初の 1 回だけ、プロジェクトのディレクトリで実行します。名前は入力し、一覧は矢印キーで動かします。複数選ぶ所はスペースで印を付け、Enter で次へ進みます。答えは `cocoon.toml` に入ります。後は、このファイルを直して使います。'

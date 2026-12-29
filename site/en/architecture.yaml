@@ -57,7 +57,7 @@ sections:
               - '[What happens at startup](#what-happens-at-startup)'
               - 'Always'
             - - '`manage.sh`'
-              - 'Commands to start, clean up and so on'
+              - '[Commands to start, clean up and so on](commands.html#managesh)'
               - 'Always'
             - - '`.env`'
               - 'The names of the project, the service, the user and so on'
