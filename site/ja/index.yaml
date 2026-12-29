@@ -79,13 +79,7 @@ sections:
           text: 'cocoon は v0.x（alpha）です。コマンド・設定ファイル・プラグインの書き方は、どのリリースでも変わることがあります。上げる前に [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) を見てください。'
   - heading: 'クイックスタート'
     parts:
-      - text: 'Linux・macOS・WSL2 で使えます。Docker が要ります。'
-      - fold:
-          title: '詳しく：要る物の版'
-          parts:
-            - text: |-
-                - macOS は 13 Ventura 以上
-                - Docker は 23 以上（BuildKit が有効）、`docker compose` は v2.18 以上
+      - text: 'Linux・macOS 13 以上・WSL2 のどれかと、Docker 23 以上（BuildKit が有効）、`docker compose` v2.18 以上が要ります。'
     sections:
       - heading: '手順 1：cocoon を入れる'
         parts:
@@ -93,14 +87,24 @@ sections:
           - 'terminal':
               'steps':
                 - 'run': 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
-          - fold:
-              title: '詳しく：版を決めて入れる、ソースから入れる'
-              parts:
-                - text: '版を決めて入れるには、[`COCOON_VERSION`](commands.html#環境変数) を付けます。ソースから入れるには、Go 1.27 以上が要ります。'
-                - terminal:
-                    steps:
-                      - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.0 sh'
-                      - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
+          - text: '初めてなら、これだけで済みます。次の 2 つは、要るときだけ、上のコマンドの代わりに使います。'
+          - columns:
+              - parts:
+                  - text: |-
+                      **版を決めて入れるとき**
+
+                      [`COCOON_VERSION`](commands.html#環境変数) に版を書きます。
+                  - terminal:
+                      steps:
+                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.0 sh'
+              - parts:
+                  - text: |-
+                      **ソースから入れるとき**
+
+                      Go 1.27 以上が要ります。
+                  - terminal:
+                      steps:
+                        - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
       - heading: '手順 2：設定ファイルを作る'
         parts:
           - text: '最初の 1 回だけ、プロジェクトのディレクトリで実行します。名前は入力し、一覧は矢印キーで動かします。複数選ぶ所はスペースで印を付け、Enter で次へ進みます。答えは `cocoon.toml` に入ります。後は、このファイルを直して使います。ツールを入れる部品がプラグインで、組み込みの物は `cocoon plugin list` で見られます。'

@@ -79,13 +79,7 @@ sections:
           text: 'cocoon is v0.x (alpha). Commands, the config file and the plugin format can change in any release. Read the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) before you upgrade.'
   - heading: 'Quick start'
     parts:
-      - text: 'Works on Linux, macOS and WSL2. You need Docker.'
-      - fold:
-          title: 'Details: required versions'
-          parts:
-            - text: |-
-                - macOS 13 Ventura or later
-                - Docker 23 or later (with BuildKit enabled), and `docker compose` v2.18 or later
+      - text: 'You need Linux, macOS 13 or later, or WSL2, with Docker 23 or later (BuildKit enabled) and `docker compose` v2.18 or later.'
     sections:
       - heading: 'Step 1: Install cocoon'
         parts:
@@ -93,14 +87,24 @@ sections:
           - terminal:
               steps:
                 - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | sh'
-          - fold:
-              title: 'Details: installing a certain version, or from source'
-              parts:
-                - text: 'To install a certain version, set [`COCOON_VERSION`](commands.html#environment-variables). Installing from source needs Go 1.27 or later.'
-                - terminal:
-                    steps:
-                      - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.0 sh'
-                      - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
+          - text: 'The first time, this is all you need. Use one of the two below instead of the command above only when you need it.'
+          - columns:
+              - parts:
+                  - text: |-
+                      **A certain version**
+
+                      Write the version in [`COCOON_VERSION`](commands.html#environment-variables).
+                  - terminal:
+                      steps:
+                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.0 sh'
+              - parts:
+                  - text: |-
+                      **From source**
+
+                      You need Go 1.27 or later.
+                  - terminal:
+                      steps:
+                        - run: 'go install github.com/sukekyo26/cocoon/cmd/cocoon@latest'
       - heading: 'Step 2: Create the config file'
         parts:
           - text: 'Run this once, in your project''s directory. Type the names, and move through the lists with the arrow keys. Where you can choose several, mark them with Space. Enter goes on. Your answers go into `cocoon.toml`. From then on, edit that file. Plugins install the tools: `cocoon plugin list` shows the built-in ones.'
