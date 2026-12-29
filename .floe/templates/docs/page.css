@@ -61,14 +61,15 @@ p.group { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 2rem; 
 p.group::before { content: ""; flex: none; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--accent); }
 p.group::after { content: ""; flex: 1; height: 1px; background: var(--thread); }
 
-/* A section of settings on a wide screen: what is told at the left, its example at the right */
+/* What is told at the left, its example at the right, on a wide screen: in a section with both a list of fields and an
+   example, and in what belongs to it */
 @media screen and (min-width: 1500px) {
-  main[data-page="configuration"] { --example: clamp(26rem, 36%, 36rem); }
-  [data-page="configuration"] :is(section:has(> [data-floe-part="fields"]), .sub:has(> [data-floe-part="code"])) { display: flow-root; }
-  [data-page="configuration"] :is(section:has(> [data-floe-part="fields"]), .sub:has(> [data-floe-part="code"])) > * + * { margin-top: var(--floe-room); }
-  [data-page="configuration"] :is(section:has(> [data-floe-part="fields"]), .sub:has(> [data-floe-part="code"])) > :not(h2, h3, .group, .sub, [data-floe-part="code"]) { margin-right: calc(var(--example) + 3rem); }
-  [data-page="configuration"] :is(section:has(> [data-floe-part="fields"]), .sub) > [data-floe-part="code"] { float: right; clear: right; width: var(--example); }
-  [data-page="configuration"] section:has(> [data-floe-part="fields"]) > .sub { clear: both; margin-top: 3rem; }
+  main { --example: clamp(26rem, 36%, 36rem); }
+  :is(section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])), section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])) > .sub:has(> :is([data-floe-part="code"], [data-floe-part="terminal"]))) { display: flow-root; }
+  :is(section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])), section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])) > .sub:has(> :is([data-floe-part="code"], [data-floe-part="terminal"]))) > * + * { margin-top: var(--floe-room); }
+  :is(section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])), section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])) > .sub:has(> :is([data-floe-part="code"], [data-floe-part="terminal"]))) > :not(h2, h3, .group, .sub, :is([data-floe-part="code"], [data-floe-part="terminal"])) { margin-right: calc(var(--example) + 3rem); }
+  :is(section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])), section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])) > .sub:has(> :is([data-floe-part="code"], [data-floe-part="terminal"]))) > :is([data-floe-part="code"], [data-floe-part="terminal"]) { float: right; clear: right; width: var(--example); }
+  section:has(> [data-floe-part="fields"]):has(> :is([data-floe-part="code"], [data-floe-part="terminal"])) > .sub.sub { clear: both; margin-top: 3rem; }
 }
 
 /* What stacks parts or sections is a column of flex on paper, no grid in a grid: see base.css */
