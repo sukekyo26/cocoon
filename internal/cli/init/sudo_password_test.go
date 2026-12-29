@@ -132,8 +132,8 @@ func TestRunInit_SudoPasswordNotAsked(t *testing.T) {
 		name, body, want string
 		inContainer      bool
 	}{
-		{"no file", "", "does not hold one yet", false},
-		{"something else", "hunter2", "does not hold one yet", false},
+		{"no file", "", "does not hold a usable one yet", false},
+		{"something else", "hunter2", "does not hold a usable one yet", false},
 		{"a hash", sudoHash, "already set", false},
 		{"in a container", "", "on the host before you start the container", true},
 	} {
