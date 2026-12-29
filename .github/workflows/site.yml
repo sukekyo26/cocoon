@@ -1,0 +1,82 @@
+name: Site
+
+# The documentation site: https://sukekyo26.github.io/cocoon/
+#
+# Draws site/*/*.yaml with floe and checks the pages on every PR, and
+# publishes them to GitHub Pages from main. The site tells of the released
+# cocoon, so develop does not publish. The checks that need no floe
+# (tests/site) run in go-ci.yml.
+#
+# GitHub Pages must be enabled with "GitHub Actions" as its source
+# (Settings → Pages), or the deploy job fails.
+
+on:
+  # No paths filter: a required check that does not run blocks the PR, and
+  # drawing takes seconds. No branches filter: PRs go into develop, main and
+  # the parent branch of a feature split over several PRs.
+  pull_request:
+  push:
+    branches: [main]
+  # Publishes when run on main; on another branch it only checks.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A deploy under way is left to finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: just
+      # The version comes from .floe/repository.yaml. Change the checksum with
+      # it: the release's own SHA256SUMS would not tell a replaced release.
+      - name: Install floe
+        env:
+          FLOE_SHA256: 4078aea331d08377eca0103dcd00a0fef5d80bb3c333d952520510808fda70d2
+        run: |
+          version=$(sed -n "s/^version: '\(.*\)'$/\1/p" .floe/repository.yaml)
+          floe="$RUNNER_TEMP/bin/floe"
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 -o "$floe" \
+            "https://github.com/sukekyo26/floe/releases/download/v${version:?no version in .floe/repository.yaml}/floe-linux-amd64"
+          if ! echo "$FLOE_SHA256  $floe" | sha256sum -c -; then
+            echo "::error::floe v${version} is not the file FLOE_SHA256 in site.yml names; when the version changed, change the checksum too" >&2
+            exit 1
+          fi
+          chmod +x "$floe"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: just site-check
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: [build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

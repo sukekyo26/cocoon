@@ -24,8 +24,9 @@ __pycache__/
 .vscode/
 *.code-workspace
 
-# Pages floe draws from site/*.yaml
+# Pages floe draws from site/*.yaml; the way in to them is written by hand
 /site/**/*.html
+!/site/index.html
 
 # claude
 .claude/scheduled_tasks.lock
