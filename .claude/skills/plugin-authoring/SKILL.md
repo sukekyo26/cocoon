@@ -160,7 +160,8 @@ install スクリプトがアーキテクチャによらず同じファイルを
 
 ### `${version}` / `${arch}` テンプレート
 
-`url` / `asset_url` / `manifest_url` / `asset_name` では次を展開できる:
+`asset_url` / `asset_name` / `asset_paths` / `manifest_url`（`shasums-file` だけ）では次を展開できる。
+`latest` の `url`・`list_url`・`json-list` の `manifest_url`・`suffix` は書いたまま使うので、`${...}` があると拒否する:
 
 - `${version}` — 解決後のクリーンなバージョン（先頭の `v` は付かない）。上流タグが
   `v` を持つ URL には **リテラルで** `v${version}` と書く。

@@ -170,8 +170,9 @@ func (v Version) VerifiesByChecksum() bool {
 // The two axes are independent: Latest answers "what is the newest version",
 // Checksum answers "what is the SHA256 of the <version>/<arch> artifact". A
 // plugin with no Source or no Latest cannot resolve "latest" (the user must pin
-// an exact version), and one with no Source records no checksum. URLs may use ${version} and ${arch}
-// placeholders; ${arch} is substituted via the Arch map (e.g. node needs
+// an exact version), and one with no Source records no checksum. Checksum.AssetURL and the
+// ManifestURL of a shasums-file may use ${version} and ${arch}
+// placeholders, any other URL is used as written; ${arch} is substituted via the Arch map (e.g. node needs
 // x64/arm64, just needs x86_64/aarch64). ${version} is always the clean
 // version with no leading "v"; templates spell out a literal "v${version}"
 // where the upstream tag carries one.

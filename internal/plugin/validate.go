@@ -169,7 +169,7 @@ func (s *VersionSource) validateReleases(a *config.Accumulator) {
 		a.AddCode("err_pval_releases_one_source", nil)
 	}
 	if s.Releases.ListURL != "" {
-		validateSourceURL(a, s.Releases.ListURL, "list_url")
+		validateSourceURL(a, s.Releases.ListURL, "list_url", notExpanded)
 		// The types that validate asset_url and download from it.
 		fromAssetURL := s.Checksum.Type == ChecksumSidecar || s.Checksum.Type == ChecksumDownload
 		if !fromAssetURL || !strings.Contains(s.Checksum.AssetURL, "${version}") {
@@ -183,10 +183,11 @@ func (s *VersionSource) validateReleases(a *config.Accumulator) {
 	}
 }
 
+// usesArch looks only at the fields the resolver expands: ${arch} in any other
+// is a mistake of its own, not a file per architecture.
 func (s *VersionSource) usesArch() bool {
-	return hasArch(s.Latest.URL) ||
-		hasArch(s.Checksum.AssetURL) ||
-		hasArch(s.Checksum.ManifestURL) ||
+	return hasArch(s.Checksum.AssetURL) ||
+		(s.Checksum.Type != ChecksumJSONList && hasArch(s.Checksum.ManifestURL)) ||
 		hasArch(s.Checksum.AssetName) ||
 		slices.ContainsFunc(s.Checksum.AssetPaths, hasArch)
 }
@@ -203,9 +204,9 @@ func (l *LatestSpec) validate(a *config.Accumulator) {
 			a.AddCode("err_pval_latest_repo_required", nil, "repo")
 		}
 	case LatestText, LatestTab:
-		validateSourceURL(a, l.URL, "url")
+		validateSourceURL(a, l.URL, "url", notExpanded)
 	case LatestJSONField, LatestSDKRepository:
-		validateSourceURL(a, l.URL, "url")
+		validateSourceURL(a, l.URL, "url", notExpanded)
 		if l.Field == "" {
 			a.AddCode("err_pval_latest_field_required", []any{l.Type}, "field")
 		}
@@ -242,14 +243,15 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 	switch c.Type {
 	case ChecksumNone:
 	case ChecksumSidecar:
-		validateSourceURL(a, c.AssetURL, "asset_url")
+		validateSourceURL(a, c.AssetURL, "asset_url", expandedVersionArch)
+		validatePlaceholders(a, c.Suffix, "suffix", notExpanded)
 	case ChecksumShasumsFile:
-		validateSourceURL(a, c.ManifestURL, "manifest_url")
+		validateSourceURL(a, c.ManifestURL, "manifest_url", expandedVersionArch)
 		c.validateAssetName(a)
 	case ChecksumGitHubAsset:
 		c.validateAssetName(a)
 	case ChecksumDownload:
-		validateSourceURL(a, c.AssetURL, "asset_url")
+		validateSourceURL(a, c.AssetURL, "asset_url", expandedVersionArch)
 	case ChecksumJSONList:
 		c.validateJSONList(a)
 	case "":
@@ -272,11 +274,11 @@ func (c *ChecksumSpec) validateAssetName(a *config.Accumulator) {
 		a.AddCode("err_pval_checksum_asset_required", []any{c.Type}, "asset_name")
 		return
 	}
-	validateTemplatePlaceholders(a, c.AssetName, "asset_name")
+	validatePlaceholders(a, c.AssetName, "asset_name", expandedVersionArch)
 }
 
 func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
-	validateSourceURL(a, c.ManifestURL, "manifest_url")
+	validateSourceURL(a, c.ManifestURL, "manifest_url", notExpanded)
 	if len(c.AssetPaths) == 0 {
 		a.AddCode("err_pval_field_required", nil, "asset_paths")
 	}
@@ -286,7 +288,7 @@ func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
 			at.AddCode("err_pval_field_required", nil, strconv.Itoa(i))
 			continue
 		}
-		validateTemplatePlaceholders(at, p, strconv.Itoa(i), "${version_before_dash}", "${version_after_dash}")
+		validatePlaceholders(at, p, strconv.Itoa(i), expandedVersionParts)
 	}
 	if c.AssetField == "" {
 		a.AddCode("err_pval_field_required", nil, "asset_field")
@@ -296,29 +298,42 @@ func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
 	}
 }
 
-// validateTemplatePlaceholders rejects any ${...} the resolver does not expand
-// (only ${version} / ${arch}, and extra where the field takes more) in a
-// template-expanded field, so a typo fails at plugin.toml load instead of with
-// a confusing lock-time fetch / not-found.
-func validateTemplatePlaceholders(a *config.Accumulator, raw, field string, extra ...string) {
-	known := append([]string{"${version}", "${arch}"}, extra...)
-	for _, ph := range rxTemplatePlaceholder.FindAllString(raw, -1) {
-		if !slices.Contains(known, ph) {
-			a.AddCode("err_pval_unknown_placeholder", []any{ph, strings.Join(known, ", ")}, field)
+// What the resolver expands in a field of [version.source].
+var (
+	expandedVersionArch  = []string{"${version}", "${arch}"}
+	expandedVersionParts = append(slices.Clone(expandedVersionArch), "${version_before_dash}", "${version_after_dash}")
+	// notExpanded is for a field the resolver uses as written.
+	notExpanded []string
+)
+
+// validatePlaceholders rejects any ${...} not in expanded, so a mistake fails at
+// plugin.toml load instead of with a confusing lock-time fetch / not-found. A
+// field that is notExpanded gets one error for all of them.
+func validatePlaceholders(a *config.Accumulator, raw, field string, expanded []string) {
+	found := rxTemplatePlaceholder.FindAllString(raw, -1)
+	if len(expanded) == 0 {
+		if len(found) > 0 {
+			a.AddCode("err_pval_placeholder_not_expanded", []any{strings.Join(found, ", ")}, field)
+		}
+		return
+	}
+	for _, ph := range found {
+		if !slices.Contains(expanded, ph) {
+			a.AddCode("err_pval_unknown_placeholder", []any{ph, strings.Join(expanded, ", ")}, field)
 		}
 	}
 }
 
-// validateSourceURL checks a source URL: every ${...} placeholder must be one
-// the resolver expands (${version} / ${arch}), and after stripping them the
-// https-only / no-whitespace contract must hold for the literal parts a
-// third-party plugin.toml supplies. Untrusted-input gate per defensive-coding §5.
-func validateSourceURL(a *config.Accumulator, raw, field string) {
+// validateSourceURL checks a source URL: every ${...} placeholder must be in
+// expanded, and after stripping them the https-only / no-whitespace contract
+// must hold for the literal parts a third-party plugin.toml supplies.
+// Untrusted-input gate per defensive-coding §5.
+func validateSourceURL(a *config.Accumulator, raw, field string, expanded []string) {
 	if raw == "" {
 		a.AddCode("err_pval_field_required", nil, field)
 		return
 	}
-	validateTemplatePlaceholders(a, raw, field)
+	validatePlaceholders(a, raw, field, expanded)
 	stripped := rxTemplatePlaceholder.ReplaceAllString(raw, "x")
 	if !rxPluginURL.MatchString(stripped) {
 		a.AddCode("err_pval_field_https", nil, field)

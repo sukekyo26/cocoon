@@ -11,6 +11,11 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
   address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
   are now there.
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `${version}`, `${arch}` and any other `${...}` in
+  the fields of `[version.source]` that are used as written: `url` of `latest`, `list_url` of `releases`,
+  and `suffix` and the `manifest_url` of `json-list` in `checksum`. `cocoon lock` asked for a URL with the
+  placeholder still in it. Write a value that is the same for every version and architecture. The
+  built-in plugins are not affected.
 
 ## [0.22.1] - 2026-12-29
 
