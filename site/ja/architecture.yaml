@@ -1,7 +1,7 @@
 template: docs
 theme: docs
 lang: ja
-title: '仕組み'
+title: 'アーキテクチャ'
 page: 'architecture'
 'lead': '何が書き出され、コンテナの中で何が起きるかの説明です。'
 sections:

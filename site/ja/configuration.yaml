@@ -1,9 +1,9 @@
 template: docs
 theme: docs
 lang: ja
-title: '設定 (cocoon.toml)'
+title: 'cocoon.toml の設定'
 page: configuration
-'lead': '`cocoon.toml` に書ける項目の、全部の説明です。'
+'lead': '`cocoon.toml` に書ける、全部の項目の説明です。'
 sections:
   - group: '設定ファイル'
     heading: '探索順序'
@@ -1143,7 +1143,7 @@ sections:
 
                 - `[container.shell]` は、リポジトリに入れて全員で使う設定です。自分だけの設定は、コンテナの `~/.cocoon/.shellrc` に書きます。起動のときに rc ファイルが読みます。
                 - このファイルは名前付きボリュームにあるので、`docker compose down && up --build` の後も残り、`docker compose down -v` で消えます。
-                - rc ファイルの組み立て方と、ホストの `~/.cocoon/` との違いは、[「仕組み」の「シェルの設定の届け方」](architecture.html#シェルの設定の届け方)にあります。
+                - rc ファイルの組み立て方と、ホストの `~/.cocoon/` との違いは、[「アーキテクチャ」の「シェルの設定の届け方」](architecture.html#シェルの設定の届け方)にあります。
     sections:
       - heading: '言語のイメージで、自分で入れたツールを使いたいとき'
         anchor: '言語イメージ向け-path-自動設定'
