@@ -13,14 +13,14 @@
 
 **1 つの設定ファイルから、Docker の開発環境を作る道具です。**
 
-`Dockerfile` も `docker-compose.yml` も、自分で書きません。`cocoon.toml` に要る物を書いて `cocoon gen` を実行すると、`.devcontainer/` が全部できます。設定を変えるときも、`cocoon.toml` を直して、もう一度 `cocoon gen` を実行します。
+`Dockerfile` も `docker-compose.yml` も、自分で書きません。`cocoon.toml` に要る物を書いて `cocoon gen` を実行すると、`.devcontainer/` が全部できます。設定を変えるときも、`cocoon.toml` を直して、書き出しとビルドをやり直します。
 
 > [!WARNING]
 > **プロジェクトステータス：alpha（v0.x）。** コマンド・設定ファイル・プラグインの書き方は、どのリリースでも変わることがあります。上げる前に [CHANGELOG](CHANGELOG.ja.md) を見てください。
 
 ## なぜ cocoon を使うのか
 
-Docker のファイルを書かずに済むだけでなく、コンテナを作り直しても、ログインや設定は残り、ツールは新しくなります。
+Docker のファイルを書かずに済むだけでなく、コンテナを作り直しても、ログインや設定は残り、ツールは新しくなります。ツールを入れる部品がプラグインで、組み込みの物は `cocoon plugin list` で見られます。
 
 | コンテナを作り直すときの困りごと | cocoon がすること |
 |---|---|
@@ -28,7 +28,7 @@ Docker のファイルを書かずに済むだけでなく、コンテナを作�
 | ボリュームに残った古いツールが、新しいイメージの物を隠す | 起動時に、`~/.local` と、プラグインが指定したディレクトリを、新しいイメージの物に更新する。自分で足したファイルは残る |
 | ファイルの持ち主がホストとずれて、書き込めない | 起動時に、コンテナのユーザーの UID と GID を、プロジェクトの持ち主に合わせる |
 
-ボリュームとプロジェクトの外に置いたファイルは、コンテナを作り直すと消えます。`manage.sh clean`・`manage.sh clean volumes`・`docker compose down -v` は、ボリュームも消します。仕組みは[アーキテクチャ](https://sukekyo26.github.io/cocoon/ja/architecture.html)にあります。
+ボリュームと、ホストから共有した所（プロジェクトなど）の外に置いたファイルは、コンテナを作り直すと消えます。`manage.sh clean`・`manage.sh clean volumes`・`docker compose down -v` は、ボリュームも消します。仕組みは[アーキテクチャ](https://sukekyo26.github.io/cocoon/ja/architecture.html)にあります。
 
 ## クイックスタート
 
@@ -44,9 +44,18 @@ curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | 
 
 ```bash
 cd ~/projects/myapp
-cocoon init                    # cocoon.toml を作る（最初の 1 回だけ）
-cocoon gen                     # .devcontainer/ を書き出す
-./.devcontainer/manage.sh up   # VS Code なら「Reopen in Container」でもよい
+cocoon init                           # cocoon.toml を作る（最初の 1 回だけ）
+cocoon gen                            # .devcontainer/ を書き出す
+./.devcontainer/manage.sh up          # VS Code なら「Reopen in Container」でもよい
+./.devcontainer/manage.sh exec bash   # コンテナの中でシェルを開く
+```
+
+`cocoon.toml` を変えたら、書き出し、ビルドして、起動し直します。VS Code なら、`cocoon gen` の後に「Rebuild Container」を実行します。
+
+```bash
+cocoon gen
+./.devcontainer/manage.sh build
+./.devcontainer/manage.sh up
 ```
 
 ## ドキュメント
@@ -56,6 +65,6 @@ cocoon gen                     # .devcontainer/ を書き出す
 | [ホーム](https://sukekyo26.github.io/cocoon/ja/index.html) | 最初の手順を、画面の絵つきで見たい |
 | [アーキテクチャ](https://sukekyo26.github.io/cocoon/ja/architecture.html) | 何が書き出され、コンテナの中で何が起きるかを知りたい |
 | [cocoon.toml](https://sukekyo26.github.io/cocoon/ja/configuration.html) | `cocoon.toml` に書ける物を調べたい |
-| [コマンド](https://sukekyo26.github.io/cocoon/ja/commands.html) | フラグや、CI での使い方を知りたい |
+| [コマンド](https://sukekyo26.github.io/cocoon/ja/commands.html) | フラグ、コンテナの操作、CI での使い方を知りたい |
 | [プラグイン](https://sukekyo26.github.io/cocoon/ja/plugins.html) | 組み込みに無いツールを、自分で足したい |
 | [CHANGELOG](CHANGELOG.ja.md) | リリースごとの変更を見たい |
