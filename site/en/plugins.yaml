@@ -4,814 +4,1211 @@ lang: en
 title: 'Plugins'
 page: plugins
 sections:
-  - heading: 'Introduction'
+  - group: 'Creating plugins'
+    heading: 'Introduction'
     parts:
-      - text: |2
-          > [!WARNING]
-          > cocoon is in v0.x (alpha). By using it, please understand and accept that the plugin contracts (`plugin.toml` schema, install-script env vars, version-pin layout) may change before 1.0, and that breaking changes can land in any release. See the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) and the README's "Project status" section.
-
-          This page is the single source of truth for **plugin authoring**:
-          the `plugin.toml` schema, the rules for `install.<name>.sh` and
-          `install_user.sh`, the environment variables those scripts receive,
-          and the version-pin contract.
-
-          If you are an end user just trying to enable an existing plugin, you
-          only need one thing: list the plugin's id in `[plugins].enable` in
-          the config file. The rest of this page is for people writing or
-          modifying a plugin, except
-          [Running Chrome in the container](#running-chrome-in-the-container).
-  - heading: 'What a plugin is'
+      - text: 'With your own plugin you can install a tool that is not built in. This page is for people who create or change plugins. To use one, just write its id in [`[plugins].enable`](configuration.html#plugins).'
+      - terminal:
+          steps:
+            - run: |-
+                cocoon plugin scaffold mytool \
+                    --name "My Tool" \
+                    --description "My tool" \
+                    --url "https://example.com" \
+                    --non-interactive
+      - note:
+          tone: warn
+          text: 'cocoon is v0.x (alpha). Until 1.0, the format of `plugin.toml`, the environment variables passed to scripts and the way versions are written may change, and any release may include breaking changes. See the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) and "Project status" in the README.'
+      - fold:
+          title: 'Details: what to do with the new template'
+          parts:
+            - text: 'The template is created in `.cocoon/plugins/mytool/`. Write the install script, add `"mytool"` to `[plugins].enable`, and run `cocoon gen`.'
+      - fold:
+          title: 'Details: what the other pages cover'
+          parts:
+            - text: |-
+                - The command that creates a template: [`cocoon plugin scaffold <id>`](commands.html#cocoon-plugin-scaffold-id)
+                - Settings for people who use plugins: [`[plugins]`](configuration.html#plugins), [`[plugins.methods]`](configuration.html#pluginsmethods), [`[plugins.options]`](configuration.html#pluginsoptions)
+                - Why the locations and the passing of scripts are the way they are: [Architecture](architecture.html)
+  - heading: 'What a plugin contains'
     parts:
-      - text: |2
-          A plugin is a self-contained installer that the dockerfile generator
-          folds into the build. It has a `plugin.toml`, which describes the plugin
-          and declares one or more install methods, and shell scripts:
-
-          - `install.<name>.sh`, one for each method `plugin.toml` declares, runs
-            during `docker build` to install the tool (the build runs the one method
-            chosen). It may run as root or as the unprivileged user depending on
-            `[install].requires_root`.
-          - `install_user.sh` (optional) runs **always** as the unprivileged user
-            after `install.<name>.sh`. It exists to handle the small set of cases
-            where root-owned install needs to be paired with user-owned
-            configuration (see "`install.<name>.sh` vs `install_user.sh`" below).
-
-          The whole point of plugins is to keep cocoon's generator small while
-          still letting users add anything that is not in `[apt].packages` or
-          `[dnf].packages`.
-  - heading: 'The three layers'
-    parts:
-      - text: |2
-          Plugins are read from a layered filesystem that resolves
-          **project > user > embedded** priority:
-
-          | Layer | Path | Notes |
-          |---|---|---|
-          | project  | `<workspace>/.cocoon/plugins/<id>/`              | overrides everything else; on disk |
-          | user     | `~/.cocoon/plugins/<id>/`                        | overrides embedded; on disk |
-          | embedded | `internal/plugin/catalog/<id>/` (in the cocoon source repo, compiled into the binary via `go:embed`) | shipped inside the binary; **not present on a single-binary install** |
-
-          A project or user plugin directory may be a symlink to a directory
-          anywhere on disk. Only an entry named like a plugin id (lowercase letters,
-          digits and `-`, starting with a letter) claims that id; other names such as
-          `.DS_Store`, `README.md` or `.git` are ignored. An entry named like an id that
-          is not a directory (a file, a broken symlink, a symlink to a file) still hides
-          the lower layers' plugin of that id, and the commands that load it stop and
-          name it. The layer directory itself, and its parent `.cocoon`, must be absent
-          or a directory (a symlink to one is fine). Same-id directories are **not merged**: the highest-priority layer
-          wins completely. Inspect what wins with `cocoon plugin list` (the
-          `SOURCE` column shows the layer) and `cocoon plugin show <id>`.
-
-          To customise an embedded plugin, the supported workflow is to
-          **scaffold a new id with `cocoon plugin scaffold <new-id>`** and
-          adapt logic from there. If you have a clone of the cocoon repo,
-          you can also copy the embedded source directly into your overlay:
-          `cp -r internal/plugin/catalog/<id> ~/.cocoon/plugins/<id>/`. A
-          single-binary install does not include the embedded source on
-          disk, so this shortcut requires either a `git clone` of cocoon
-          or unpacking a source tarball (e.g. the GitHub Release source
-          archive).
-  - heading: 'Directory layout'
-    parts:
+      - text: 'One directory holds `plugin.toml`, which describes the plugin, and the scripts that install the tool. If writing package names is enough, use [`[apt]`](configuration.html#apt) or [`[dnf]`](configuration.html#dnf) instead of a plugin.'
       - code:
-          text: |2
+          text: |-
             plugins/<id>/
-            ├── plugin.toml         # required
-            ├── install.<name>.sh   # required — one file per declared [install.methods.<name>] entry
-            └── install_user.sh     # optional (plugin-scoped, runs after whichever install.<name>.sh ran)
-      - text: |2
-          Every plugin declares one or more `[install.methods.<name>]` entries in
-          `plugin.toml` and ships one `install.<name>.sh` per entry. Plugins with a
-          single method still declare one `[install.methods.<name>]` entry; pick the
-          category that matches your install style (see "Method name categories" below).
-
-          The category vocabulary is also used by `cocoon plugin scaffold --template <name>`.
-
-          A plugin's **install snippet** (the `# Install …` comment + RUN block in
-          the generated Dockerfile) is emitted only when at least one of these is
-          present:
-
-          - `install.<name>.sh` (at least one — required by the loader)
-          - `install_user.sh`
-          - `[install.env]`
-  - heading: 'Method name categories'
+            ├── plugin.toml        # required
+            ├── install.<name>.sh  # required, per method
+            └── install_user.sh    # only if needed
+      - diagram:
+          title: 'How a plugin gets into the image'
+          parts:
+            - frame:
+                x: 16
+                'y': 16
+                w: 212
+                h: 214
+                label: 'Plugins'
+            - box:
+                name: toml
+                x: 32
+                'y': 48
+                w: 180
+                h: 34
+                tone: accent
+                rows:
+                  - - 'plugin.toml'
+                    - 'main code'
+            - box:
+                name: ins
+                x: 32
+                'y': 98
+                w: 180
+                h: 48
+                rows:
+                  - - 'install.<name>.sh'
+                    - 'main code'
+                  - 'one per method'
+            - box:
+                name: usr
+                x: 32
+                'y': 162
+                w: 180
+                h: 48
+                rows:
+                  - - 'install_user.sh'
+                    - 'main code'
+                  - 'only if needed'
+            - box:
+                name: dev
+                x: 350
+                'y': 98
+                w: 200
+                h: 48
+                rows:
+                  - - '.devcontainer/'
+                    - 'main code'
+                  - 'Dockerfile and scripts'
+            - box:
+                name: img
+                x: 350
+                'y': 250
+                w: 200
+                h: 34
+                tone: good
+                rows:
+                  - 'Image'
+            - edge:
+                from: ins
+                to: dev
+                label: 'cocoon gen'
+                name: 'e1'
+            - edge:
+                from:
+                  - 400
+                  - 146
+                to:
+                  - 400
+                  - 250
+                label: install
+                name: 'e2'
+            - edge:
+                from:
+                  - 500
+                  - 146
+                to:
+                  - 500
+                  - 250
+                label: finish
+                name: 'e3'
+          steps:
+            - title: 'cocoon gen writes the plugin into .devcontainer/'
+              text: 'It reads `plugin.toml` and copies the scripts to `.devcontainer/plugins/<id>/`.'
+              show:
+                - 'e1'
+            - title: 'During the build, install.<name>.sh installs the tool'
+              text: 'Only the script of the chosen method runs. `requires_root` decides whether it runs as root or as the container user.'
+              show:
+                - 'e2'
+            - title: 'install_user.sh sets things up for the user'
+              text: 'If there is one, it runs as the container user.'
+              show:
+                - 'e3'
+      - fold:
+          title: 'Details: how the scripts run'
+          parts:
+            - text: |-
+                - Each method written as [`[install.methods.<name>]`](#installmethodsname) needs its own `install.<name>.sh`. A plugin needs at least one method.
+                - Scripts run with `bash`. Their standard input is empty, and the file is mounted read-only, outside `/tmp`.
+                - In a project with [`plugin_scripts = "inline"`](configuration.html#workspace), the scripts go inside the Dockerfile.
+  - heading: 'Where plugins are kept'
     parts:
-      - text: |2
-          Method names (the `<name>` in `[install.methods.<name>]` and the
-          corresponding `install.<name>.sh` filename) follow the categories
-          below so the config file `[plugins.methods]` table reads the
-          same way across the catalog. Plugin-specific names (e.g. `gh-cli`,
-          `bun-sh`) make users look up plugin.toml to figure out what they
-          picked.
-
-          | Category | Pick when … |
-          |:---|:---|
-          | `binary`    | The install is "drop a single binary on PATH". Includes the case where you `tar` a single file out of an archive. (kubectl, helm, terraform, shellcheck.) |
-          | `installer` | The install downloads a vendor-provided shell installer and runs it with `bash`/`sh`. Failure mode is "vendor domain blocked". (bun.sh, sh.rustup.rs, mise.run, astral.sh.) |
-          | `apt`       | The install registers an apt repository (or fetches a `.deb`) and runs `apt-get install`. (docker-cli, github-cli, google-chrome.) Works only on images that use apt. |
-          | `dnf`       | The install registers an rpm repository (or fetches an `.rpm`) and runs `dnf install`. (The same plugins.) Works only on images that use dnf (`amazonlinux`). |
-          | `archive`   | The install extracts a multi-file tar/zip into a directory tree (bin + lib + share + …) **or** runs a vendor installer that lives inside the archive. (go, node, zig, nerd-fonts, aws-cli.) |
-
-          **Catalog plugins must use one of these category names.** Custom plugins
-          under `~/.cocoon/plugins/<id>/` or `<workspace>/.cocoon/plugins/<id>/`
-          may use any name matching the validator's pattern
-          `^[a-z][a-z0-9_-]*$` when a genuinely novel install path doesn't fit,
-          but the category names above are strongly recommended even for
-          overlays — anything outside it is an authoring mistake to be flagged
-          in review.
-
-          `apt` and `dnf` go together: declare both, and each image takes its own
-          (see [Images that use dnf](#images-that-use-dnf)). The other categories
-          work on every image.
-
-          Plugins that declare only `[install].volumes` (no install hook, no env)
-          still affect the generated artifacts — `volumes` flows through a
-          separate path that produces the `mkdir -p` / `chown` block at the top
-          of the install phase and the named-volume declaration in
-          `docker-compose.yml`. Just no per-plugin install snippet.
-  - heading: '`plugin.toml` schema'
+      - text: 'Plugins are looked for in three places. If an id is in more than one, only the higher one is used. Their contents are not merged.'
+      - table:
+          columns:
+            - 'Priority'
+            - 'Location'
+            - 'Shown in `SOURCE`'
+          rows:
+            - - '1. Project'
+              - '`<project>/.cocoon/plugins/<id>/`'
+              - '`project`'
+            - - '2. User'
+              - '`~/.cocoon/plugins/<id>/`'
+              - '`user`'
+            - - '3. Built-in'
+              - 'In the cocoon binary'
+              - '`embedded`'
+      - fold:
+          title: 'Details: which one is used, and changing a built-in plugin'
+          parts:
+            - text: |-
+                - To see which place a plugin comes from, look at the `SOURCE` column of [`cocoon plugin list`](commands.html#cocoon-plugin-list), or run [`cocoon plugin show <id>`](commands.html#cocoon-plugin-show-id).
+                - To change a built-in plugin, create a new id with `cocoon plugin scaffold <new id>` and move the contents there. If you have a clone of the cocoon repository, or the source tarball of a GitHub Release, `cp -r internal/plugin/catalog/<id> ~/.cocoon/plugins/<id>/` is quicker. If you installed only the binary, the original files are not on your disk.
+                - Keep `plugin.toml` and the scripts in the same place. You cannot put only a script in another place.
+      - fold:
+          title: 'Details: directory names, and links'
+          parts:
+            - text: |-
+                - An id starts with a lowercase letter and has only lowercase letters, digits and `-`. Names of another form, such as `.DS_Store`, `README.md` and `.git`, are ignored.
+                - A project or user plugin directory may be a symlink to another directory.
+                - Something named like an id that is not a directory (a file, a broken link, a link to a file) also hides the same id in lower places. A command that reads it stops and shows where it is.
+                - `plugins/` and its parent `.cocoon` must be missing or be a directory (a link to a directory is fine).
+  - group: 'plugin.toml'
+    heading: '`[metadata]`'
     parts:
-      - text: |2
-          | Section | Field | Type | Default | Required | Meaning |
-          |---|---|---|---|---|---|
-          | `[metadata]` | `name`            | string             | —     | ✓ | Human-readable display name. One line, without control characters such as a line break or a tab. |
-          | `[metadata]` | `description`     | string             | —     | ✓ | Short description. Should not embed the upstream URL — use the dedicated `url` field instead. |
-          | `[metadata]` | `url`             | string             | —     | ✓ | Upstream project URL (`https://...`, no whitespace). Surfaced by `cocoon init`'s per-plugin version picker, `cocoon plugin show` (`url:` row), and `cocoon plugin list` (`URL` column). |
-          | `[metadata]` | `arches`          | list of strings    | `["amd64", "arm64"]` |   | Architectures the plugin installs on: `amd64` and/or `arm64`, at least one, no duplicates. `cocoon gen` asks for (and `cocoon lock` fetches) the checksums of these architectures only. Set it when the install script fails on the others (`android-studio` and `flutter` declare `["amd64"]`), and add such a plugin to `e2e/arm64-exclude.txt`. Not the same as `[version.source.arch]`, which maps architecture names into URLs. |
-          | `[apt]`      | `packages`        | list of strings    | `[]`  |   | Apt packages installed before the install scripts run. Validated like `cocoon.toml` `[apt].packages`; write `"a \| b"` for a package named differently per image (see [`[apt]`](configuration.html#apt)). |
-          | `[dnf]`      | `packages`        | list of strings    | —     |   | The same for images that use dnf (`amazonlinux`), by dnf's names (`xz`, not `xz-utils`). Validated like `cocoon.toml` [`[dnf].packages`](configuration.html#dnf). A plugin with `[apt].packages` and no `[dnf]` stops `cocoon gen` on those images; see [Images that use dnf](#images-that-use-dnf). |
-          | `[install]`  | `requires_root`   | bool               | —     | ✓ | If true, the `install.<name>.sh` scripts run as root; otherwise as the unprivileged user. |
-          | `[install]`  | `env`             | map<string,string> | `{}`  |   | `ENV` lines emitted after the install runs. Values can reference earlier `ENV`/`ARG` vars. `PATH` is rejected here: list the directories in `[install].path`. `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and any `COCOON_*` or `COMPOSE_*` name are rejected too, as in [`[env]`](configuration.html#env): cocoon and the container user set the first ones, and every `docker compose` run in the container would read a `COMPOSE_*` one. So are `TZ`, `LANG`, `LANGUAGE` and `LC_*`, which the user sets in [`[locale]`](configuration.html#locale). |
-          | `[install]`  | `path`            | list of strings    | `[]`  |   | Directories the plugin adds to `PATH`, in the order to search them. Each is an absolute path of `A-Z a-z 0-9 . _ + -` and `${USERNAME}` (the only variable), with no empty, `.` or `..` segment and no trailing `/`. cocoon owns their order (see [Plugin directories on `PATH`](#plugin-directories-on-path)); list a tool's directory here, not in `$RC_FILE`. |
-          | `[install]`  | `volumes`         | list of strings    | `[]`  |   | Per-user paths `/home/${USERNAME}/<name>`, where `<name>` is one segment of `A-Z a-z 0-9 . _ -` with a character other than `.` (it also names the Docker volume, which drops the leading dots and takes no `+`); each one is `mkdir -p`'d, `chown`'d, and declared as a docker named volume so its contents persist across rebuilds. Docker copies the image's files into a named volume only while the volume is empty, so a volume that holds the plugin's tool also needs `refresh_volumes`. |
-          | `[install]`  | `refresh_volumes` | list of strings    | `[]`  |   | The `volumes` entries whose files from the image are copied into the volume on the first container start after the image changes (`~/.local` always is). Files the user added to the volume are kept and nothing is deleted; files the image provides are overwritten. List a volume that holds the tool itself (bun's `~/.bun`); leave out volumes a tool updates by itself inside the container (rust's `~/.rustup`) or that hold packages the user installs (node's `~/.npm-global`), where overwriting would mix files of two versions. Each entry must also be in `volumes` (and so follow its rule) and must not be `.image-sync`. What a root install creates in these volumes becomes the user's at build time, with setuid and setgid bits and file capabilities dropped. |
-          | `[install]`  | `default_method`  | string             | —     | ✓ | Name of the method picked when the config file's `[plugins.methods]` does not pin one. Must be a key under `[install.methods]`. Required because `[install.methods]` is now mandatory (single-method plugins still declare one entry). |
-          | `[install.methods.<name>]` | `description` | string | — | ✓ | One-line description shown in `cocoon init`'s method picker. `<name>` matches `^[a-z][a-z0-9_-]*$` and must have a matching `install.<name>.sh` file on disk. **At least one method entry is required** per plugin. Pick `<name>` from the category words (see "Method name categories"). |
-          | `[install.extra_versions.<key>]` | `env`, `default` | inline table | — |   | Declare a user-overridable subcomponent version. `<key>` matches `^[a-z][a-z0-9_]*$`; `env` is the variable name passed to the install script (`^[A-Z_][A-Z0-9_]*$`, must not collide with reserved env names); `default` is used when `[plugins.options].<id>` does not set the key. See "Subcomponent versions" below. |
-          | `[version]`  | `version_capable` | bool               | —     | ✓ | If true, the install script accepts `$PIN` for version pinning (see "Versioned plugins" below). |
-          | `[version]`  | `verify`          | string             | `"checksum"` |   | Integrity mechanism: `"checksum"` (the install script verifies `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64`) or `"pgp"` (the script verifies a bundled signature in-script and takes no per-workspace checksum). Only meaningful when `version_capable = true`. |
-          | `[version]`  | `upstream_checksum` | bool             | `false` |   | Set to `true` when `cocoon lock` cannot record the plugin's checksum (no `[version.source]`, or `checksum.type = "none"`) but the install script, given an empty `$CHECKSUM_<arch>`, verifies the download against the checksum the upstream publishes for the release and fails if it cannot get one (plugins from `cocoon plugin scaffold`'s binary and archive templates). `cocoon gen` then prints an info note instead of the unverified-download warning. Rejected when `[version.source.checksum]` resolves a checksum, with `verify = "pgp"`, or without `version_capable = true`. Older cocoon versions reject a `plugin.toml` that sets it. |
-          | `[version]`  | `shared_checksum` | bool             | `false` |   | Set to `true` when the install script downloads the same file on every architecture (`android-sdk`, `nerd-fonts`), so one checksum verifies them all. `cocoon gen` then passes a lone `checksum_amd64` or `checksum_arm64` (hand-typed or from `cocoon.lock`) as both `$CHECKSUM_AMD64` and `$CHECKSUM_ARM64`, and warns only when neither is set. When the two hand-typed values differ, `cocoon gen`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` stop. The script reads its own architecture's variable, like any other plugin. Rejected with `verify = "pgp"`, without `version_capable = true`, or when `[version.source]` uses `${arch}` (it fetches a different file per architecture). Older cocoon versions reject a `plugin.toml` that sets it. |
-
-          Strict unmarshal: unknown top-level fields and unknown keys inside
-          known sections are rejected loud. If loading a plugin prints
-          `unknown fields:` with `unknown field` under a key, something in
-          `plugin.toml` was renamed or removed — check this page for the current
-          schema.
-    sections:
-      - heading: 'Plugin directories on `PATH`'
-        parts:
-          - text: |2
-              cocoon collects every enabled plugin's `[install].path` and places the
-              directories itself, each one once:
-
-              - **The image (`ENV PATH`)**: behind the image's own `PATH`, in one line
-                after the plugin installs. Root and non-interactive shells (`bash -c`,
-                `docker exec`, scripts) find the plugins' tools, but a command the
-                image also has (from the base image or a package) wins there. Some of these
-                directories are the user's (`/home/${USERNAME}/…`, and the trees
-                flutter and android-sdk hand to the user), so root runs a plugin's
-                command by name from a directory the user can write. `su -`,
-                `sudo -i` and `sudo` do not give them to root (`bash -l` keeps them
-                on Ubuntu and Amazon Linux).
-              - **Interactive shells**: the rc file sources a file that puts the
-                directories in front, so the plugins' tools win in the VS Code terminal.
-                bash and sh login shells (`bash -lc`) and `su - <user>` (with any
-                login shell) also get them in front, because
-                `/etc/profile.d/cocoon-path.sh` puts back the image's directories that
-                Debian's `/etc/profile` or `su -` drops.
-              - **Install scripts during the build**: each `install.<name>.sh` RUN gets
-                the directories of the plugins installed before it in front of `PATH`,
-                and `install_user.sh` gets every plugin's, so a script can call an
-                earlier plugin's tool by name.
-
-              Among plugins, the one installed later comes first (root-requiring plugins
-              install before the others, each group in `[plugins].enable` order); within
-              a plugin, the order written. Directories are compared as written, so
-              spell a shared one (`/home/${USERNAME}/.local/bin`) the same way. A
-              variable other than `${USERNAME}` is rejected because the rc side runs
-              after the build, where only the user name is known: write `$GOPATH/bin`
-              as `/home/${USERNAME}/go/bin`. For a versioned install directory, link it
-              to a fixed name and list that.
-
-              `[install.env]` `PATH` is rejected with the `[install].path` line to
-              write instead.
-  - heading: '`install.<name>.sh` vs `install_user.sh`'
-    parts:
-      - text: |2
-          Most plugins only need `install.<name>.sh`. Reach for `install_user.sh`
-          when **all** of these are true:
-
-          1. `[install].requires_root = true` (so `install.<name>.sh` runs as root), and
-          2. The plugin must touch user-owned files (`~/.bashrc`,
-             `~/.config/<tool>/`, `~/.local/share/`, …) **or** run a setup
-             command that has to execute as the unprivileged user (`<tool> init`,
-             `git clone ~/.<tool>`, `conda init bash`, …).
-
-          The reason for the split: in a script that runs as root, `~`, `$HOME`
-          and `$RC_FILE` point into `/root`, so a line written there never reaches
-          the user's shell, and a file created under `/home/<user>` belongs to
-          root, so the user can't edit it. `install_user.sh` runs as the user:
-          write the user's shell setup there.
-    sections:
-      - heading: 'Decision matrix'
-        parts:
-          - text: |2
-              | Situation | Pick |
-              |---|---|
-              | `requires_root = false`; no rc edit needed | `install.<name>.sh` only |
-              | `requires_root = false`; rc edit needed (not for `PATH`, which goes in `[install].path`) | `install.<name>.sh` only — add the lines to `$RC_FILE` with `cocoon_rc_add` from inside `install.<name>.sh` |
-              | `requires_root = true`; only `apt-get` / `dnf` / `/usr/local/bin` work | `install.<name>.sh` only |
-              | `requires_root = true`; rc edit / `~/.config/<tool>` write / `<tool> init` | `install.<name>.sh` **and** `install_user.sh` |
-      - heading: 'Concrete examples'
-        parts:
-          - text: |2
-              | Plugin | `install.<name>.sh` does | `install_user.sh` does |
-              |---|---|---|
-              | starship (real)              | downloads & places `/usr/local/bin/starship` (root)        | adds `eval "$(starship init …)"` to `$RC_FILE` with `cocoon_rc_add` (user) |
-              | fzf (hypothetical)           | `apt-get install fzf` (root)                               | `git clone https://github.com/junegunn/fzf.git ~/.fzf && ~/.fzf/install --bash` (user) |
-              | oh-my-zsh (hypothetical)     | `apt-get install zsh` (root)                               | runs the upstream installer to populate `~/.oh-my-zsh` (user) |
-              | miniconda (hypothetical)     | extracts `/opt/conda` (root)                               | `conda init bash` writes a multi-line block into `$RC_FILE` (user); lines a tool writes itself do not go through `cocoon_rc_add` |
-
-              If there is no rc edit and no user-owned config to write, you don't
-              need `install_user.sh`, and most plugins in the catalog have none.
-  - heading: 'Multiple install methods (`[install.methods]`)'
-    parts:
-      - text: |2
-          Every plugin declares at least one `[install.methods.<name>]` entry; a
-          plugin offering multiple install paths simply declares more entries.
-          Each declared `<name>` must have a matching `install.<name>.sh` file on
-          disk (loader-enforced).
+      - text: 'The plugin''s name and description. They appear in `cocoon init`, `cocoon plugin list` and so on.'
       - code:
-          lang: 'toml'
-          text: |2
-            # plugin.toml — rtk with two methods
-            [install]
-            requires_root = false
-            default_method = "installer"
+          lang: toml
+          text: |-
+            [metadata]
+            name = "Starship"
+            description = "Cross-shell prompt"
+            url = "https://starship.rs"
 
-            [install.methods.installer]
-            description = "Install via the upstream install.sh (default)"
-
-            [install.methods.binary]
-            description = "Direct binary from GitHub Releases (no curl|sh)"
-      - text: |2
-          With the matching `install.installer.sh` and `install.binary.sh` files
-          on disk, the plugin offers two install paths. The selection flows
-          through the config file:
-      - code:
-          lang: 'toml'
-          text: |2
-            [plugins.methods]
-            rtk = "binary"  # plugins absent here use their default_method
-      - text: |2
-          `cocoon init` shows a per-plugin method picker **only** when two or more
-          of the plugin's methods work on the chosen image; otherwise there is no
-          real choice. `apt` and `dnf` never work on the same image, so a plugin
-          with just these two gets no picker. The picker's pre-selected row is the
-          method cocoon would take by itself, so accepting the recommendation is
-          just Enter.
-
-          The chosen script receives every standard env var (`$PIN`,
-          `$CHECKSUM_AMD64`, `$CHECKSUM_ARM64`, `$RC_FILE`,
-          `$LOGIN_SHELL`) plus one additional value:
-
-          | Var | Meaning |
-          |---|---|
-          | `$COCOON_INSTALL_METHOD` | Selected method name (e.g. `"binary"`). Always set since every plugin declares `[install.methods]`. |
-
-          **Multi-method plugins** should fail-fast when the env is missing
-          (`: "${COCOON_INSTALL_METHOD:?missing}"`) and reject mismatched values
-          so a stale config file reference is caught before the script pulls
-          down the wrong artifact after a rename. **Single-method plugins** can
-          skip this check — the loader's `[install.methods]` enforcement
-          guarantees `$COCOON_INSTALL_METHOD` is set, and there is no sibling
-          script to mistake it for. See
-          `internal/plugin/catalog/rtk/install.installer.sh` and
-          `install.binary.sh` for the pattern.
-
-          **Pin/checksum scope.** Version pins live in the `[plugins].enable` array
-          (inline, e.g. `"go=1.23.4"`) and are **workspace-scoped, not method-scoped** —
-          the catalog deliberately keeps `plugin.toml` free of per-method checksums to
-          bound the diff every upstream release produces. Per-arch checksums are recorded
-          in `cocoon.lock` by `cocoon lock`, not in the config file. When switching
-          methods, re-run `cocoon lock` to refresh the recorded checksums so the install
-          script's `sha256sum -c -` still matches the new artifact.
-
-          **3-layer overlay.** Method resolution is currently **same-layer only**:
-          a plugin's `plugin.toml` and every declared `install.<name>.sh` must
-          live in the same layer (embedded / user / project). Cross-layer
-          distribution (e.g. one method script in the user layer and another in
-          the project layer) is not supported yet.
-  - heading: 'Images that use dnf'
+            # arches = ["amd64"]
+      - fields:
+          - name: name
+            type: string
+            required: true
+            text: 'The name to show: one line, without line breaks or tabs.'
+          - name: description
+            type: string
+            required: true
+            text: 'A short description. Put the URL in `url`, not here.'
+          - name: url
+            type: string
+            required: true
+            text: 'URL of the upstream project, starting with `https://` and without spaces.'
+          - name: arches
+            type: '[]string'
+            default: '["amd64", "arm64"]'
+            text: 'The CPUs it installs on: one or more of `amd64` and `arm64`.'
+      - fold:
+          title: 'Details: when to write `arches`'
+          parts:
+            - text: 'Write it when the install script fails on the other CPU (`android-studio` and `flutter` have `["amd64"]`). `cocoon gen` and `cocoon lock` then handle only the checksums of the CPUs you wrote. For a built-in plugin, add it to `e2e/arm64-exclude.txt` too. This is not [`[version.source.arch]`](#versionsourcearch), which sets the CPU names used in URLs.'
+  - heading: '`[apt]`'
     parts:
-      - text: |2
-          `image = "amazonlinux"` installs packages with dnf; every other image uses
-          apt. A plugin says how it installs with dnf in `plugin.toml`:
-
-          - **Packages.** With `[apt].packages`, write `[dnf].packages` too, by dnf's
-            names. When dnf needs none, write `[dnf]` with nothing under it: that says
-            you looked. Without `[dnf]`, `cocoon gen` and `cocoon lock` stop on
-            `amazonlinux`, as cocoon cannot know what the plugin needs there. A plugin
-            that needs no package on any image writes neither.
-          - **Method.** With an `apt` method, add `dnf`: `[install.methods.dnf]` and
-            `install.dnf.sh`. Leave `default_method = "apt"` as it is; cocoon takes
-            `dnf` where apt does not exist. With only `apt`, `cocoon gen` and
-            `cocoon lock` stop on `amazonlinux`. `binary`, `installer` and `archive`
-            scripts run on both; when one of them installs packages itself, let it
-            check: `if command -v apt-get >/dev/null; then … else dnf install …; fi`.
-          - **CPU architecture.** Use `uname -m`; `dpkg` does not exist there.
+      - text: 'Packages to install with apt before the install script. Used on Debian and Ubuntu images.'
       - code:
-          lang: 'toml'
-          text: |2
-            # plugin.toml — installs from the vendor's own repositories
+          lang: toml
+          text: |-
             [apt]
-            packages = ["gnupg", "xz-utils"]
+            packages = ["gnupg", "unzip"]
+      - fields:
+          - name: packages
+            type: '[]string'
+            default: '[]'
+            text: 'Package names. They follow the same rules as [`[apt].packages`](configuration.html#apt) in the config file, including `"a | b"` for names that differ by image.'
+      - note:
+          tone: warn
+          text: 'If you write `[apt].packages`, write [`[dnf]`](#dnf) too. Without it, `cocoon gen` and `cocoon lock` stop on `amazonlinux`.'
+  - heading: '`[dnf]`'
+    parts:
+      - text: 'Packages to install with dnf before the install script. Used on the `amazonlinux` image.'
+      - code:
+          lang: toml
+          text: |-
+            [apt]
+            packages = ["gnupg", "unzip"]
 
             [dnf]
-            packages = ["gnupg2", "xz"]
+            packages = ["gnupg2", "unzip"]
+      - fields:
+          - name: packages
+            type: '[]string'
+            text: 'Package names in dnf (`xz`, not `xz-utils`). They follow the same rules as [`[dnf].packages`](configuration.html#dnf) in the config file.'
+      - fold:
+          title: 'Details: when one side needs nothing'
+          parts:
+            - text: 'If dnf needs nothing, write only the header `[dnf]`. It means "checked, and nothing is needed". If apt needs nothing, write `packages = []` under `[apt]`. Without it, apt images stop. A plugin that needs no packages on any image has neither `[apt]` nor `[dnf]`.'
+    sections:
+      - heading: 'Supporting Amazon Linux'
+        anchor: 'supporting-amazon-linux'
+        parts:
+          - text: 'If the plugin has an `apt` method, add a `dnf` method and `install.dnf.sh`. Scripts for `binary`, `installer` and `archive` run on both kinds of image.'
+          - code:
+              lang: toml
+              text: |-
+                [apt]
+                packages = ["gnupg", "xz-utils"]
 
+                [dnf]
+                packages = ["gnupg2", "xz"]
+
+                [install]
+                requires_root = true
+                default_method = "apt"
+
+                [install.methods.apt]
+                description = "Vendor's apt repository"
+
+                [install.methods.dnf]
+                description = "Vendor's rpm repository"
+          - fold:
+              title: 'Details: how the method is chosen, and scripts that work on both kinds of image'
+              parts:
+                - text: |-
+                    - `default_method = "apt"` can stay. On `amazonlinux`, cocoon chooses `dnf`.
+                    - With only `apt`, `cocoon gen` and `cocoon lock` stop on `amazonlinux`.
+                    - If a script such as `binary` installs packages itself, branch with `if command -v apt-get >/dev/null; then … else dnf install …; fi`.
+                    - Get the CPU from `uname -m`. There is no `dpkg`.
+          - fold:
+              title: 'Details: writing `install.dnf.sh`'
+              parts:
+                - code:
+                    lang: bash
+                    title: 'install.dnf.sh'
+                    text: |-
+                      cat >/etc/yum.repos.d/mytool.repo <<EOF
+                      [mytool]
+                      name=My Tool
+                      baseurl=https://example.com/rpm/el${EL_RELEASE}/\$basearch
+                      enabled=1
+                      gpgcheck=1
+                      gpgkey=https://example.com/rpm/key.asc
+                      skip_if_unavailable=0
+                      priority=10
+                      EOF
+                      dnf install -y --setopt=install_weak_deps=False --allowerasing mytool
+                - text: |-
+                    - `EL_RELEASE` is the Enterprise Linux version that matches the image (`9` on Amazon Linux 2023), for vendors that have no rpm for Amazon Linux. Only the `dnf` method gets it.
+                    - `gpgcheck=1` and `gpgkey` reject packages without the vendor's signature.
+                    - `skip_if_unavailable=0` stops the build when the repository cannot be reached. Every `dnf install` in the running container stops too, until the repository is back or you pass `--disablerepo=<id>`.
+                    - `priority=10` is the same as Amazon Linux's repositories, so the higher version is installed. With the default, 99, a package that both have does not come from the added repository unless you write its version.
+                    - `--allowerasing` lets a small version in the image be replaced by the full one (`curl-minimal` by `curl`).
+                    - dnf does not check the signature of an `.rpm` you downloaded yourself. Check it with `sha256sum -c -` or `gpg --verify` before installing.
+  - heading: '`[install]`'
+    parts:
+      - text: 'Who runs the install script, and what is added to the container.'
+      - code:
+          lang: toml
+          text: |-
             [install]
             requires_root = true
-            default_method = "apt"
+            default_method = "archive"
+            path = ["/usr/local/go/bin"]
+            volumes = ["/home/${USERNAME}/go"]
 
-            [install.methods.apt]
-            description = "Vendor's apt repository"
+            [install.methods.archive]
+            description = "Tarball from go.dev"
 
-            [install.methods.dnf]
-            description = "Vendor's rpm repository"
-      - text: |2
-          An `install.dnf.sh` that adds a repository writes it like this:
-      - code:
-          lang: 'bash'
-          text: |2
-            cat >/etc/yum.repos.d/mytool.repo <<EOF
-            [mytool]
-            name=My Tool
-            baseurl=https://example.com/rpm/el${EL_RELEASE}/\$basearch
-            enabled=1
-            gpgcheck=1
-            gpgkey=https://example.com/rpm/key.asc
-            skip_if_unavailable=0
-            priority=10
-            EOF
-            dnf install -y --setopt=install_weak_deps=False --allowerasing mytool
-      - text: |2
-          - `EL_RELEASE` is the Enterprise Linux release whose rpms fit the image (`9`
-            for Amazon Linux 2023), for a vendor that has rpms for Enterprise Linux but
-            not for Amazon Linux. Only the `dnf` method gets it.
-          - `gpgcheck=1` with `gpgkey` refuses a package that the vendor did not sign.
-          - `skip_if_unavailable=0` stops the build when the repository cannot be
-            reached. In the running container it stops every `dnf install` too, until
-            the repository is back or the user passes `--disablerepo=<id>`.
-          - `priority=10` is that of Amazon Linux's own repositories, so the higher
-            version wins. With the default of 99, a package both have never comes from
-            yours, unless its version is written out.
-          - `--allowerasing` lets a full package replace the small one of the image
-            (`curl` and `curl-minimal`).
+            [install.env]
+            GOPATH = "/home/${USERNAME}/go"
+      - fields:
+          - name: 'default_method'
+            type: string
+            required: true
+            text: 'The [method](#installmethodsname) used when the user does not choose one.'
+          - name: 'requires_root'
+            type: bool
+            default: 'false'
+            text: 'Run `install.<name>.sh` as root. With `false`, as the container user.'
+          - name: path
+            type: '[]string'
+            default: '[]'
+            text: 'Directories to add to `PATH`, in the order to search. [The order](#plugin-directories-in-path)'
+          - name: env
+            type: map
+            default: '{}'
+            text: 'Environment variables to set after the script.'
+          - name: volumes
+            type: '[]string'
+            default: '[]'
+            text: 'Directories to keep, as `/home/${USERNAME}/<name>`.'
+          - name: 'refresh_volumes'
+            type: '[]string'
+            default: '[]'
+            text: 'Those of `volumes` whose contents are copied again when the image changes. [How to choose](#refresh_volumes)'
+      - note:
+          tone: warn
+          text: '`refresh_volumes` overwrites the files that the image also has. Do not list a directory where the tool updates itself in the container, or where users install packages: files of two versions would mix.'
+      - fold:
+          title: 'Details: what `path` takes'
+          parts:
+            - text: |-
+                - Absolute paths. The allowed characters are `A-Z a-z 0-9 . _ + -` and `/`, and the only variable is `${USERNAME}`. An empty level, the levels `.` and `..`, and a trailing `/` are not allowed.
+                - Write `$GOPATH/bin` as `/home/${USERNAME}/go/bin`. The user name is all that the shell settings know when they build `PATH`.
+                - If the install directory has the version in its name, make a link with a fixed name and write that.
+                - Spell a directory shared with other plugins (such as `/home/${USERNAME}/.local/bin`) the same way. Identical text is added only once.
+      - fold:
+          title: 'Details: names `env` does not take'
+          parts:
+            - text: |-
+                A value can use the `ENV` and `ARG` variables that come before it. It cannot have line breaks or `"`. These names are not allowed.
 
-          dnf does not check the signature of an `.rpm` file you downloaded yourself:
-          check it before you install it, with `sha256sum -c -` or `gpg --verify`.
-  - heading: 'Environment variables passed to install scripts'
-    parts:
-      - text: |2
-          `cocoon gen` writes both scripts to `.devcontainer/plugins/<id>/` (or into the
-          Dockerfile, with `plugin_scripts = "inline"` in `[workspace]`), and the
-          Dockerfile mounts each into its `RUN` and runs `bash` on the file. Standard
-          input is empty, and the file is mounted read-only outside `/tmp`. BuildKit and
-          `/bin/sh` do not touch the body — no `${VAR}` substitution happens before
-          bash. **bash, executing the body, expands
-          `$VAR` references at runtime using its environment.** The plugin
-          author writes `${USERNAME}`, `$RC_FILE`, etc. directly in the script;
-          they are resolved when bash runs the body.
-
-          bash's environment for that step is composed from two sources:
-
-          - **Per-RUN env prefix**: the generator emits `NAME="value"` pairs on
-            the `bash …` line in the Dockerfile (e.g. `RC_FILE="…" bash <script>`).
-            These bind `NAME` for that single RUN step only.
-          - **Dockerfile `ARG` promotion**: BuildKit promotes every `ARG`
-            declared in the Dockerfile to a real environment variable for
-            subsequent `RUN` commands (with a couple of internal-only
-            exceptions). So `ARG USERNAME` makes `$USERNAME` available to the
-            bash body without any per-RUN prefix.
-
-          | Variable | Source | What it is |
-          |---|---|---|
-          | `RC_FILE`        | per-RUN env, always | Absolute path to the login-shell rc file in the home of the user the script runs as. In a script that runs as the container user: `/home/<user>/.bashrc` or `/home/<user>/.zshrc`. In `install.<name>.sh` with `requires_root = true` it is root's (`/root/.bashrc`, …), which the user's shell does not read: write the user's shell setup from `install_user.sh`. The user's file sits directly in the home, outside every volume: write the shell's setup here, not under a plugin's `volumes`, so a rebuild reaches it. |
-          | `LOGIN_SHELL`    | per-RUN env, always | `bash` or `zsh`. |
-          | `TAR_OPTIONS`    | per-RUN env, always | `--no-same-owner`, so a root RUN's GNU tar does not keep the archive's owner (a tarball's uid can be the container user's). To keep the owner on purpose, put `--same-owner` on that tar's command line; it wins over `TAR_OPTIONS`. It reaches only the GNU tar the RUN runs directly: `sudo tar` drops it (sudo resets the environment), and other unpackers (bsdtar, Python's `tarfile`, `unzip -X`) ignore it, so fix the owner yourself after unpacking with those as root. |
-          | `CURL_HOME`      | per-RUN env, always | The directory of a `.curlrc` with which `curl` gives up on a download that stops: after 30 seconds without a connection, or 60 seconds without a byte. The script needs no flags for this, and the `curl` inside an installer it runs has the limits too. Each `--retry` waits as long again. To wait longer for one download, put `--speed-time <seconds>` on that `curl`; the command line wins. Empty when the home of the user the script runs as has a `.curlrc` or `.config/curlrc` (from `[container.skel]`, say): `curl` then reads that file and has no limits from cocoon. `sudo curl` does not get it either (sudo resets the environment); put the limits on that command line. |
-          | `USERNAME`       | Dockerfile `ARG`, always | The unprivileged container user name (declared via `ARG USERNAME` near the top of the generated Dockerfile and promoted to env by BuildKit). |
-          | `PIN`            | per-RUN env, only when `[version].version_capable = true` | Version string from the `<id>=<version>` element in the config file's `[plugins].enable` array (e.g. `"go=1.23.4"` → `PIN="1.23.4"`). Empty for an id without a version and no lock entry yet, meaning "use upstream latest". |
-          | `CHECKSUM_AMD64` | per-RUN env, only when `version_capable = true` and `verify = "checksum"` | `sha256` of the amd64 artifact from `cocoon.lock`, or empty until you run `cocoon lock` (the script then verifies against the upstream-published checksum, warning only if the upstream ships none). Not passed to `verify = "pgp"` plugins. |
-          | `CHECKSUM_ARM64` | same as above | `sha256` of the arm64 artifact. |
-          | `EL_RELEASE`     | per-RUN env, only for the `dnf` method | The Enterprise Linux release whose rpms fit the image: `9` for Amazon Linux 2023. See [Images that use dnf](#images-that-use-dnf). |
-          | `<EXTRA_ENV>`    | per-RUN env, when declared under `[install.extra_versions]` | One env var per declared subcomponent version. The plugin spells out the env name and a default; the user can override the value from the config file's `[plugins.options].<id>` inline table by writing the same key (e.g. `android-sdk = { api_level = "36" }`, with the main version pinned separately in `[plugins].enable` as `"android-sdk=..."`). A knob declared `list = true` takes an array instead, joined with single spaces. The reserved env names above (`PIN`, `CHECKSUM_AMD64`, `CHECKSUM_ARM64`, `RC_FILE`, `LOGIN_SHELL`, `TAR_OPTIONS`, `CURL_HOME`, `EL_RELEASE`, `PATH`, `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME`, and any `COCOON_*` name) are off-limits for collision reasons. See "Subcomponent versions" below. |
-
-          Nothing on the developer's host machine evaluates the script — bash
-          runs the body inside the build environment, with the env composed as
-          above.
+                - `PATH`. Write it in `path`. The message shown when it stops gives the line to write.
+                - `HOME`, `USER`, `USERNAME`, `CONTAINER_SERVICE_NAME` and `COCOON_*`, which cocoon or the container user sets.
+                - `COMPOSE_*`, which `docker compose` in the container reads.
+                - `TZ`, `LANG`, `LANGUAGE` and `LC_*`, which users set in [`[locale]`](configuration.html#locale).
+      - fold:
+          title: 'Details: how `volumes` works'
+          parts:
+            - text: |-
+                - The directory is created, given to the container user, and made a named Docker volume. Its contents stay when the container is recreated.
+                - `<name>` is a single level. The allowed characters are `A-Z a-z 0-9 . _ -`, and a name of only `.` is not allowed. The name without its leading `.` is also the name of the volume.
+                - If you need a deeper directory, create it in a script that runs as the user (`install_user.sh` if `requires_root = true`), as in `mkdir -p $HOME/.cache/foo/bar`.
     sections:
-      - heading: 'Adding lines to the rc file'
+      - heading: 'The order of `PATH`'
+        anchor: 'plugin-directories-in-path'
         parts:
-          - text: |2
-              Add a line to `$RC_FILE` with `cocoon_rc_add`, not with `>>`:
-          - code:
-              lang: 'bash'
-              text: |2
-                cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""
-          - text: |2
-              `cocoon_rc_add LINE` appends `LINE` to `$RC_FILE` unless a line of the file
-              is already `LINE`, blanks at either end aside; a line indented inside an
-              `if`, a `case` or a function counts too. A line that a dotfile from
-              `[[container.skel]]` or the tool's own installer has written is then not
-              written twice; a commented-out line (`# eval …`) is not the same line. It
-              writes `LINE` as given, after a newline when the file does not end in one,
-              and creates the file when there is none.
-
-              Give one line per call, quoted as one argument. Each line is checked on its
-              own, so write a setting that takes several lines (`if …; then …; fi`) on one
-              line. A call with other than one argument, or a line with a newline in it or
-              with nothing but blanks, prints why and returns 1, which stops the build in a
-              script with `set -e` (as the `cocoon plugin scaffold` scripts have).
-
-              `cocoon gen` defines the function at the top of each install script that
-              calls it (on a line other than a comment), in `.devcontainer/plugins/<id>/`
-              and with `plugin_scripts = "inline"` alike, so a plugin in any layer can call
-              it. A script run outside cocoon has no such function.
-      - heading: 'Downloading to a file'
+          - text: 'cocoon decides the order of `PATH`. Whether a plugin''s tool or the image''s command is found first depends on the kind of shell.'
+          - table:
+              columns:
+                - 'Where'
+                - 'Found first'
+              rows:
+                - - 'Interactive shells (such as the VS Code terminal)'
+                  - 'Plugins'
+                - - 'Login shells of bash and sh (`bash -lc`), `su - <user>`'
+                  - 'Plugins'
+                - - 'Scripts, `docker exec`, `bash -c`, root'
+                  - 'Image'
+                - - 'Install scripts during the build'
+                  - 'Plugins installed before it'
+          - fold:
+              title: 'Details: the order among plugins'
+              parts:
+                - text: |-
+                    - A plugin installed later comes earlier. Plugins that need root are installed first, and each group follows the order of `[plugins].enable`.
+                    - Within one plugin, the order is that of `path`.
+                    - `install_user.sh` gets the directories of all plugins.
+          - fold:
+              title: 'Details: how they are added, and root'
+              parts:
+                - text: |-
+                    - In the image, one `ENV PATH` line after the plugins are installed adds them at the end of the original `PATH`.
+                    - In interactive shells, the rc file reads a file that puts the directories in front.
+                    - In login shells and `su - <user>`, `/etc/profile.d/cocoon-path.sh` puts back in front the directories that Debian's `/etc/profile` or `su -` removed.
+                    - Directories the user can write to (`/home/${USERNAME}/…`, and those `flutter` and `android-sdk` hand to the user) are included. When root types the name of a plugin's command, it runs from there. With `su -`, `sudo -i` and `sudo`, root does not have them (`bash -l` keeps them on Ubuntu and Amazon Linux).
+      - heading: 'Choosing `refresh_volumes`'
+        anchor: 'refresh_volumes'
         parts:
-          - text: |2
-              Give each `curl` that downloads something an `-o <file>`, then have `bash`,
-              `sed` or `jq` read the file:
-          - code:
-              lang: 'bash'
-              text: |2
-                curl -fsSL --retry 3 --retry-all-errors https://example.com/install.sh -o /tmp/mytool-install.sh
-                bash /tmp/mytool-install.sh
-                rm /tmp/mytool-install.sh
-          - text: |2
-              Do not take the download from stdout: not with `curl … | bash`, not with
-              `X=$(curl …)`, not with `curl … > file`. With `--retry`, `curl` starts a
-              download that was cut midway again from the beginning. It empties an `-o` file
-              first, but cannot take back what it wrote to stdout, so the first part arrives
-              twice.
-
-              Asking only where a "latest" URL leads is fine, since the download itself goes
-              to `-o /dev/null`: `X=$(curl -fsSLI -o /dev/null -w '%{url_effective}' …)`.
-  - heading: 'Versioned plugins (`version_capable = true`)'
+          - text: 'List a volume that holds the tool itself. Otherwise the tool in the volume stays old after the image is updated (except in `~/.local`).'
+          - table:
+              columns:
+                - 'What the volume holds'
+                - 'List it?'
+                - 'Example'
+              rows:
+                - - 'The tool itself'
+                  - 'Yes'
+                  - '`~/.bun` of `bun`'
+                - - 'Something the tool updates itself'
+                  - 'No'
+                  - '`~/.rustup` of `rust`'
+                - - 'Packages users install'
+                  - 'No'
+                  - '`~/.npm-global` of `node`'
+          - fold:
+              title: 'Details: when files are copied, and which'
+              parts:
+                - text: |-
+                    - Docker copies the image's files into a volume only when the volume is empty. With `refresh_volumes`, they are also copied on the first start after the image changes. `~/.local` is copied without listing it.
+                    - Files users added stay, and nothing is deleted.
+                    - Every entry must also be in `volumes`. The name `.image-sync` is not allowed.
+                    - What a script running as root creates there is given to the user during the build. The setuid and setgid bits and file capabilities are lost.
+  - heading: '`[install.methods.<name>]`'
     parts:
-      - text: |2
-          A versioned plugin agrees to:
-
-          - Read `$PIN` and use it as the version. If `$PIN` is empty, fall
-            back to upstream "latest" (curl-redirect, GitHub API, etc.).
-          - Choose the artifact by CPU architecture from `uname -m`, which prints
-            `x86_64` or `aarch64`. To get `amd64` or `arm64`, as the built-in
-            plugins do, write
-            `ARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')"`.
-          - Verify the download. The `[version].verify` field picks how:
-            - `verify = "checksum"` (the default) — when the user pins a checksum
-              (`$CHECKSUM_AMD64` on amd64, `$CHECKSUM_ARM64` on arm64; a plugin
-              declaring `shared_checksum = true` gets the same value in both) the script
-              verifies the artifact against it. When no checksum is pinned, the
-              script verifies the artifact against the checksum the **upstream
-              publishes with the release** — a `.sha256` / `.sha256sum` sidecar, a
-              `checksums.txt` / `SHA256SUMS` manifest, or a `shasum` / `sha256`
-              field in the upstream's release JSON — fetched from the same upstream
-              as the artifact. A few upstreams publish no checksum file with the
-              release (e.g. `shfmt`, `shellcheck`): those scripts **warn loudly** and
-              proceed whenever no checksum is recorded (they never silently skip). Run
-              `cocoon lock` for a verified build: with
-              `[version.source.checksum].type = "github-asset"` it records the SHA-256
-              the GitHub API lists for the release file, and with `--download` it
-              computes one when GitHub lists none. With `type = "download"` and the
-              file's URL in `asset_url` (`android-sdk`), for an upstream that publishes
-              no SHA-256 anywhere, only `cocoon lock --download` records one. With
-              `type = "json-list"` it reads a JSON document at `manifest_url` that lists
-              every release (`flutter`, `zig`, `android-studio`): it looks for the object,
-              at any depth, whose `asset_field` is, or ends in `/` and, one of
-              `asset_paths`, and takes the SHA-256 in its `checksum_field`. `asset_paths`
-              may use `${version_before_dash}` and `${version_after_dash}` for a
-              `<version>-<codename>` pin. A version the list does not have stops
-              `cocoon lock`.
-              With that checksum, `[version.source.latest]` may be `type = "json-list"`
-              too (`android-studio`, `flutter`): of the objects in the same list that have both
-              `version_field` and `channel_field`, it takes the highest version whose
-              channel is in `channels`, and the codename from the file that matches
-              `asset_paths`, which must then be a single entry without `${arch}`.
-              `cocoon lock` stops when that version cannot be read, rather than lock an
-              older one. A version that is not dotted numbers, such as `v1.12.13+hotfix.9`,
-              is never taken: it is ignored when its number is below the highest version,
-              and stops `cocoon lock` otherwise. With `date_field`, the field that has when
-              each version was published, such as `December 7, 2026` or
-              `2026-12-10T23:52:27Z`,
-              [`min_release_age_days`](configuration.html#min_release_age_days) works too.
-              `[version.source.latest]` may be left out; `cocoon lock` then locks only a
-              pinned version.
-              With `latest.type = "sdk-repository"` (`android-sdk`) `cocoon lock` reads the
-              XML list of Android SDK packages at `url` and takes the package whose path is
-              `field`, such as `"cmdline-tools;latest"`. The version is the number in its file
-              name, where `checksum.asset_url` has `${version}`; `checksum.type` must be
-              `sidecar` or `download`. Previews, obsolete packages and channels other than
-              the stable one are left out. When the list has no such package,
-              `cocoon lock` stops.
-              [`min_release_age_days`](configuration.html#min_release_age_days) works too: the
-              older versions are in the same list, and the date of one is the
-              `Last-Modified` of its file.
-              When `latest.type` is `text` or `json-field`, add
-              `[version.source.releases]` with the GitHub repository in `repo` (and
-              `strip_prefix`, such as `"v"`, when its tags have one), so that
-              [`min_release_age_days`](configuration.html#min_release_age_days) can tell
-              when a version was published. When the versions are not on GitHub, write
-              `list_url` instead of `repo`: a JSON document that has every version as a
-              string, between `strip_prefix` and `strip_suffix`. The date of a version is
-              then the `Last-Modified` of its files at `checksum.asset_url`, which must
-              have `${version}`, with `checksum.type` `sidecar` or `download` (see `go` and
-              `dart`). An override of a built-in plugin needs its
-              own copy: layers of the same id are not merged.
-              With `latest.type` `github-release` and `checksum.type` `none`, `cocoon lock`
-              asks GitHub, for each new pin, whether there is a release tagged
-              `strip_prefix` followed by the version, and stops when there is none. For a
-              private repository, set `GITHUB_TOKEN`: without it GitHub answers that there is
-              no release. Remove `[version.source]` if the plugin also installs from tags
-              without a release, if old tags have another prefix, or if versions come out
-              before their GitHub release: a pin is then locked without asking, and the
-              plugin without a pinned version is no longer locked.
-              `cocoon lock` also cannot record a checksum the upstream does publish
-              when the plugin has no `[version.source]` or the resolver cannot read
-              the upstream's format. If such a plugin's script still verifies against
-              the upstream value and fails without one, declare
-              `upstream_checksum = true` in `[version]`: `cocoon gen` then prints an
-              info note rather than the unverified-download warning. To record the
-              value, copy the one the upstream lists into `[plugins.options]`.
-              The fetched-checksum path defends against CDN/mirror corruption and
-              accidental swaps; on its own it is not proof against a fully
-              compromised upstream — record a checksum with `cocoon lock`, or prefer
-              a `verify = "pgp"` plugin, when you need that.
-            - `verify = "pgp"` — for upstreams that publish a detached signature
-              but no SHA256 (e.g. AWS CLI). The script verifies the download
-              in-script against a signing key bundled in the install script;
-              `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` are not passed, and such a
-              plugin never carries a checksum.
-
-          Users pin versions inline in the `[plugins].enable` array — the version goes
-          right after `=` on the same element as the id. Checksums are not recorded here —
-          they live in `cocoon.lock` (via `cocoon lock`):
+      - text: 'Describes one install method. Each name needs an `install.<name>.sh`. At least one is required.'
       - code:
-          lang: 'toml'
-          text: |2
+          lang: toml
+          text: |-
+            [install]
+            default_method = "binary"
+
+            [install.methods.binary]
+            description = "Binary from GitHub Releases"
+      - fields:
+          - name: description
+            type: string
+            required: true
+            text: 'A one-line description shown when choosing a method in `cocoon init`.'
+    sections:
+      - heading: 'Choosing the name of a method'
+        anchor: 'method-name-categories'
+        parts:
+          - text: 'Choose one of these five names. Someone who reads `[plugins.methods]` then knows how it is installed without looking at `plugin.toml`.'
+          - table:
+              columns:
+                - 'Name'
+                - 'How it installs'
+                - 'Example'
+              rows:
+                - - '`binary`'
+                  - 'Puts one executable in place, also when it is taken out of a tar or zip'
+                  - 'kubectl, helm, terraform'
+                - - '`installer`'
+                  - 'Downloads and runs the vendor''s script'
+                  - 'uv, proto, mise'
+                - - '`apt`'
+                  - 'An apt repository or a `.deb`'
+                  - 'docker-cli, github-cli'
+                - - '`dnf`'
+                  - 'An rpm repository or an `.rpm`'
+                  - 'docker-cli, github-cli'
+                - - '`archive`'
+                  - 'Unpacks a whole tar or zip, also when it runs an installer inside'
+                  - 'go, node, aws-cli'
+          - fold:
+              title: 'Details: images they work on, and other names'
+              parts:
+                - text: |-
+                    - `apt` works only on images that use apt, and `dnf` only on `amazonlinux`. [Write them as a pair](#supporting-amazon-linux). Other names work on every image.
+                    - Built-in plugins always use one of these five.
+                    - If none of them fits your own plugin, you can use another name (it starts with a lowercase letter and has only lowercase letters, digits, `_` and `-`). Do not use the plugin's name, such as `gh-cli`.
+                    - `--template` of [`cocoon plugin scaffold`](commands.html#cocoon-plugin-scaffold-id) uses the same names.
+      - heading: 'Offering two or more methods'
+        anchor: 'multiple-install-methods'
+        parts:
+          - text: 'Add a header and a script for each method. Users choose in `cocoon init` or [`[plugins.methods]`](configuration.html#pluginsmethods).'
+          - code:
+              lang: toml
+              text: |-
+                [install]
+                default_method = "installer"
+
+                [install.methods.installer]
+                description = "Upstream install.sh"
+
+                [install.methods.binary]
+                description = "Binary from GitHub Releases"
+          - fold:
+              title: 'Details: the question in `cocoon init`, versions and checksums'
+              parts:
+                - text: |-
+                    - `cocoon init` asks only when two or more methods work on the chosen image. With only `apt` and `dnf` it does not ask. The one selected at first is the one cocoon would use without asking.
+                    - There is one version per plugin, not per method.
+                    - `cocoon.lock` does not record the method. It has only one set of checksums, so if you switch to a method that downloads another file, `sha256sum -c -` in the script stops. Running `cocoon lock` again does not change that.
+          - fold:
+              title: 'Details: keeping the wrong script from running'
+              parts:
+                - text: 'In a plugin with two or more methods, check `COCOON_INSTALL_METHOD` at the start of each script. If a script was renamed but the config is old, it stops before it downloads the wrong file. With one method, this is not needed.'
+                - code:
+                    lang: bash
+                    title: 'install.binary.sh'
+                    text: |-
+                      : "${COCOON_INSTALL_METHOD:?missing}"
+                      if [ "$COCOON_INSTALL_METHOD" != "binary" ]; then
+                        echo "expected binary, got $COCOON_INSTALL_METHOD" >&2
+                        exit 1
+                      fi
+  - heading: '`[install.extra_versions]`'
+    parts:
+      - text: 'Lets users choose the versions of parts downloaded besides the tool itself. Write one line per `<key>`; users write the same name in [`[plugins.options]`](configuration.html#pluginsoptions).'
+      - code:
+          lang: toml
+          text: |-
+            [install.extra_versions]
+            api_level = { env = "MYSDK_API_LEVEL", default = "35" }
+
+            # extra_packages = { env = "MYSDK_EXTRA", default = "", list = true }
+      - fields:
+          - name: '<key>.env'
+            type: string
+            required: true
+            text: 'Name of the environment variable passed to the script: uppercase letters, digits and `_`.'
+          - name: '<key>.default'
+            type: string
+            required: true
+            text: 'The value when the user writes none. It can be empty only with `list = true`.'
+          - name: '<key>.list'
+            type: bool
+            default: 'false'
+            text: 'Take an array instead of a single value.'
+      - fold:
+          title: 'Details: what users write'
+          parts:
+            - code:
+                lang: toml
+                text: |-
+                  [plugins]
+                  enable = ["android-sdk=14742923"]
+
+                  [plugins.options]
+                  android-sdk = { api_level = "36", build_tools = "36.0.0" }
+            - text: 'The version of the tool itself goes in `[plugins].enable` and reaches the script as `$PIN`. A name that does not exist (a typo such as `api_levle`) stops `cocoon gen` and `cocoon lock`, which show the name. So does an array for a name without `list = true`. `cocoon plugin pin --write` does not change `[plugins.options]`.'
+      - fold:
+          title: 'Details: rules for names and values'
+          parts:
+            - text: |-
+                - `<key>` starts with a lowercase letter and has only lowercase letters, digits and `_`. `checksum_amd64` and `checksum_arm64` are not allowed.
+                - `env` cannot be the same as an [environment variable](#environment-variables-you-can-use) cocoon passes, `PATH`, `HOME`, `USER`, `CONTAINER_SERVICE_NAME`, `COCOON_*`, or the `env` of another `<key>`.
+                - A value cannot have `"`, `\`, a line break, `$` or a backtick, because it goes into a `RUN` line of the Dockerfile.
+                - The values of `list = true` are joined with one space. Split them in the script, as in `read -r -a PKGS <<<"$MYSDK_EXTRA"`. Empty items and items with spaces are not allowed.
+                - Write the script as if the variable is always there (`: "${MYSDK_API_LEVEL:?missing}"`).
+  - heading: '`[version]`'
+    parts:
+      - text: 'Whether users can choose the version, and how downloads are checked.'
+      - code:
+          lang: toml
+          text: |-
+            [version]
+            version_capable = true
+      - fields:
+          - name: 'version_capable'
+            type: bool
+            default: 'false'
+            text: 'Let the version be chosen. The script gets it in `$PIN`.'
+          - name: verify
+            type: string
+            default: checksum
+            text: 'How to check: `checksum`, or `pgp` (the script checks a signature). Allowed only with `version_capable = true`.'
+          - name: 'upstream_checksum'
+            type: bool
+            default: 'false'
+            text: '`true` when `cocoon lock` cannot record a checksum, but the script always checks against the upstream''s.'
+          - name: 'shared_checksum'
+            type: bool
+            default: 'false'
+            text: '`true` when every CPU downloads the same file. One checksum is then enough.'
+      - note:
+          tone: warn
+          text: 'If a user writes a version for a plugin with `version_capable = false`, `cocoon gen` and `cocoon lock` stop.'
+      - fold:
+          title: 'Details: when to write `upstream_checksum`'
+          parts:
+            - text: |-
+                - Write it when there is no `[version.source]`, or `checksum.type = "none"`, and the script, given no checksum, checks against the one the upstream publishes and fails if it cannot get it. The `binary` and `archive` templates of `cocoon plugin scaffold` (with `--version-capable`) have it.
+                - `cocoon gen` then prints one line of information instead of the warning about an unchecked download.
+                - It is not allowed when `[version.source.checksum]` can record one, with `verify = "pgp"`, or without `version_capable = true`.
+      - fold:
+          title: 'Details: when to write `shared_checksum`'
+          parts:
+            - text: |-
+                - `android-sdk` and `nerd-fonts` use it. If only one of `checksum_amd64` and `checksum_arm64` is there, `cocoon gen` passes it in both variables. It warns only when neither is.
+                - If two written by hand differ, `cocoon gen`, `cocoon gen workspace`, `cocoon lock` and `cocoon lock --check` stop.
+                - It is not allowed with `verify = "pgp"`, without `version_capable = true`, or when `[version.source]` uses `${arch}`.
+
+                Older versions of cocoon cannot read a plugin that has `upstream_checksum` or `shared_checksum`.
+    sections:
+      - heading: 'Letting users choose the version'
+        anchor: 'versioned-plugins'
+        parts:
+          - text: 'The script handles three things: the version, the CPU and the checksum. If the version is empty, install the upstream''s newest.'
+          - code:
+              lang: bash
+              title: 'install.binary.sh (excerpt)'
+              text: |-
+                ARCH="$(uname -m |
+                  sed 's/x86_64/amd64/; s/aarch64/arm64/')"
+                case "$ARCH" in
+                  amd64) CHECKSUM="$CHECKSUM_AMD64" ;;
+                  arm64) CHECKSUM="$CHECKSUM_ARM64" ;;
+                esac
+                if [ -n "$PIN" ]; then
+                  VERSION="$PIN"
+                else
+                  VERSION="…"  # find the upstream's newest
+                fi
+          - fold:
+              title: 'Details: how `verify = "checksum"` checks'
+              parts:
+                - text: |-
+                    - If there is a checksum, check against it. It is the one recorded in `cocoon.lock`, or the one the user wrote in `[plugins.options]`.
+                    - If not, fetch the checksum the upstream publishes with the release (a `.sha256` file, `checksums.txt`, `SHA256SUMS`, a field in the release JSON) and check against that.
+                    - If the upstream's release has no checksum file and none is recorded, warn and go on (`shfmt`, `shellcheck` and others). Never skip it silently.
+                    - A checksum from the upstream protects against broken or mixed-up files, but not when the upstream itself is taken over. For that, record it with `cocoon lock`, or use a plugin with `verify = "pgp"`.
+          - fold:
+              title: 'Details: `verify = "pgp"`'
+              parts:
+                - text: 'Use it to check the upstream''s signature. Some sign the file itself (`aws-cli`), others provide a signed `SHA256SUMS` (`terraform`, `opentofu`). The script checks with a public key it contains. `$CHECKSUM_AMD64` and `$CHECKSUM_ARM64` are not passed, and no checksum is recorded in `cocoon.lock`.'
+      - heading: 'Making it recordable with `cocoon lock`'
+        anchor: 'version-source'
+        parts:
+          - text: 'Write how to find the newest version in [`[version.source.latest]`](#versionsourcelatest), and where the checksum comes from in [`[version.source.checksum]`](#versionsourcechecksum).'
+          - code:
+              lang: toml
+              text: |-
+                [version.source.latest]
+                type = "github-release"
+                repo = "owner/mytool"
+                strip_prefix = "v"
+
+                [version.source.checksum]
+                type = "github-asset"
+                asset_name = "mytool-${arch}"
+
+                [version.source.arch]
+                amd64 = "x86_64"
+                arm64 = "aarch64"
+          - fold:
+              title: 'Details: when you leave them out'
+              parts:
+                - text: |-
+                    - Without `[version.source]`, only plugins with a version are recorded, without a checksum. To record one, the user copies the upstream's value into `[plugins.options]`.
+                    - If you leave out only `latest`, only plugins with a version are recorded. It cannot be left out when `type` of `checksum` is `none` or `github-asset`.
+                    - `[version.source]` is allowed only with `version_capable = true`. `checksum` is always required.
+                    - When you copy a built-in plugin to your own place, copy `[version.source]` too. Contents of different places are not merged.
+  - group: 'How cocoon lock finds things'
+    heading: '`[version.source.latest]`'
+    parts:
+      - text: 'How to find the newest version. `type` chooses where to look, and the other keys depend on it.'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.latest]
+            type = "github-release"
+            repo = "starship/starship"
+            strip_prefix = "v"
+      - fields:
+          - name: type
+            type: string
+            required: true
+            text: 'Where to look. [How to choose](#type-of-latest)'
+          - name: repo
+            type: string
+            text: 'The GitHub repository (`owner/name`). Required for `github-release`.'
+          - name: url
+            type: string
+            text: 'The URL to look at. Required for `text`, `json-field`, `tab` and `sdk-repository`.'
+          - name: 'strip_prefix'
+            type: string
+            text: 'Characters in front of the version, such as `v` or `go`.'
+          - name: field
+            type: string
+            text: 'The field that has the value. Required for `json-field` and `sdk-repository`.'
+          - name: 'lts_only'
+            type: bool
+            default: 'false'
+            text: 'For `tab`, choose only among LTS versions.'
+          - name: 'version_field'
+            type: string
+            text: 'Name of the version field. Required for `json-list`.'
+          - name: 'channel_field'
+            type: string
+            text: 'Name of the channel field. Required for `json-list`.'
+          - name: channels
+            type: '[]string'
+            text: 'The channels to use. Required for `json-list`.'
+          - name: 'date_field'
+            type: string
+            text: 'Name of the release date field. Only for `json-list`.'
+    sections:
+      - heading: 'Choosing `type`'
+        anchor: 'type-of-latest'
+        parts:
+          - text: 'Choose by where the upstream publishes its newest version.'
+          - table:
+              columns:
+                - '`type`'
+                - 'Where it looks'
+                - 'Used by'
+              rows:
+                - - '`github-release`'
+                  - 'The tag of the latest GitHub release'
+                  - 'starship, uv'
+                - - '`text`'
+                  - 'The first line of a file'
+                  - go
+                - - '`json-field`'
+                  - 'One field of a JSON file'
+                  - terraform
+                - - '`tab`'
+                  - 'A table like Node.js''s `index.tab`'
+                  - node
+                - - '`json-list`'
+                  - 'A JSON file that lists every release'
+                  - 'android-studio, flutter'
+                - - '`sdk-repository`'
+                  - 'The XML list of Android SDK packages'
+                  - 'android-sdk'
+          - fold:
+              title: 'Details: `github-release` without recording a checksum'
+              parts:
+                - text: |-
+                    - With `checksum.type = "none"`, `cocoon lock` asks GitHub, for each newly written version, whether there is a release with the tag `strip_prefix` + version, and stops if there is none.
+                    - For a private repository, set `GITHUB_TOKEN`. Without it, GitHub answers that there is no release.
+                    - Leave out `[version.source]` if the plugin also installs from tags without a release, if old tags have another prefix, or if versions are distributed before the GitHub release. Versions are then recorded without asking, and a plugin without a version is not recorded.
+          - fold:
+              title: 'Details: `json-list`'
+              parts:
+                - text: |-
+                    - Set `checksum.type` to `json-list` too. Both read the same list.
+                    - Of the entries that have both `version_field` and `channel_field`, the one with the highest number in `channels` is chosen.
+                    - Write exactly one `asset_paths`, without `${arch}`. The codename is taken from that file's name.
+                    - If the chosen version cannot be read, `cocoon lock` stops instead of recording an older one. A version that is not only digits and dots, such as `v1.12.13+hotfix.9`, is not chosen: if its number is lower than the highest version it is ignored, otherwise `cocoon lock` stops.
+                    - The value of `date_field` looks like `December 7, 2026` or `2026-12-10T23:52:27Z`. With it, [`min_release_age_days`](configuration.html#min_release_age_days) works too.
+          - fold:
+              title: 'Details: `sdk-repository`'
+              parts:
+                - text: |-
+                    - The digits of the version are taken from the file name of the package in `field` (such as `"cmdline-tools;latest"`).
+                    - `checksum.type` is `sidecar` or `download`, and the file name in `asset_url` has exactly one `${version}`. `${arch}` is not allowed.
+                    - Previews, obsolete packages and channels other than stable are not chosen. If the package is not in the list, `cocoon lock` stops.
+                    - [`min_release_age_days`](configuration.html#min_release_age_days) works too. Older versions are looked for in the same list, and the release date is the file's `Last-Modified`.
+  - heading: '`[version.source.checksum]`'
+    parts:
+      - text: 'Where the checksum comes from. Always required with `[version.source]`.'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.checksum]
+            type = "shasums-file"
+            manifest_url = "https://example.com/v${version}/SHA256SUMS"
+            asset_name = "mytool-${arch}.tar.gz"
+      - fields:
+          - name: type
+            type: string
+            required: true
+            text: 'How to get it. [How to choose](#type-of-checksum)'
+          - name: 'asset_url'
+            type: string
+            text: 'URL of the file to download. Required for `sidecar` and `download`.'
+          - name: suffix
+            type: string
+            text: 'For `sidecar`, what to add to the end of the URL, such as `.sha256`.'
+          - name: 'manifest_url'
+            type: string
+            text: 'URL of the checksum list. Required for `shasums-file` and `json-list`.'
+          - name: 'asset_name'
+            type: string
+            text: 'The file''s name in the list. Required for `shasums-file` and `github-asset`.'
+          - name: 'asset_paths'
+            type: '[]string'
+            text: 'The last part of the file''s path. Required for `json-list`.'
+          - name: 'asset_field'
+            type: string
+            text: 'Name of the path field. Required for `json-list`.'
+          - name: 'checksum_field'
+            type: string
+            text: 'Name of the SHA-256 field. Required for `json-list`.'
+    sections:
+      - heading: 'Choosing `type`'
+        anchor: 'type-of-checksum'
+        parts:
+          - text: 'Choose by where the upstream publishes the SHA-256.'
+          - table:
+              columns:
+                - '`type`'
+                - 'Where it comes from'
+                - 'Used by'
+              rows:
+                - - '`sidecar`'
+                  - 'A checksum file for each file'
+                  - 'go, starship'
+                - - '`shasums-file`'
+                  - 'A list such as `SHA256SUMS` or `checksums.txt`'
+                  - 'node, rtk'
+                - - '`github-asset`'
+                  - 'The value the GitHub API gives for a release file'
+                  - shfmt
+                - - '`json-list`'
+                  - 'A JSON file that lists every release'
+                  - 'zig, flutter'
+                - - '`download`'
+                  - 'Nowhere. Computed only with `cocoon lock --download`'
+                  - 'android-sdk'
+                - - '`none`'
+                  - 'Not recorded'
+                  - uv
+          - fold:
+              title: 'Details: rules for URLs and file names'
+              parts:
+                - text: |-
+                    - URLs start with `https://`. They can use `${version}` and `${arch}` (except `manifest_url` of `json-list`). If you use `${arch}`, write [`[version.source.arch]`](#versionsourcearch) too.
+                    - For `json-list`, `manifest_url` is the URL of the list of every release, without a version in it.
+                    - `${version}` is the version after [`strip_prefix`](#versionsourcelatest) is removed. With `strip_prefix = "v"` it is `1.2.3`, so write `v${version}` if the URL needs the `v`. Without `strip_prefix`, it stays `v1.2.3`. Versions from `tab` never have the `v`.
+                    - A plugin with `verify = "pgp"` can use only `none`.
+                    - `github-asset` works only with `latest.type = "github-release"`. If GitHub has no value, it is computed and recorded when you pass `--download`.
+          - fold:
+              title: 'Details: `json-list`'
+              parts:
+                - text: |-
+                    - At any depth, cocoon looks for an entry whose `asset_field` equals one of `asset_paths`, or ends with `/` and one of them, and takes its `checksum_field`.
+                    - For versions like `<version>-<codename>`, `asset_paths` can also use `${version_before_dash}` and `${version_after_dash}`.
+                    - For a version that is not in the list, `cocoon lock` stops.
+  - heading: '`[version.source.arch]`'
+    parts:
+      - text: 'The upstream''s names for the CPUs, used for `${arch}`. Required if a URL or a file name uses `${arch}`.'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.arch]
+            amd64 = "x86_64"
+            arm64 = "aarch64"
+      - fields:
+          - name: 'amd64'
+            type: string
+            text: 'The name for Intel and AMD CPUs.'
+          - name: 'arm64'
+            type: string
+            text: 'The name for ARM CPUs.'
+  - heading: '`[version.source.releases]`'
+    parts:
+      - text: 'How to find when a version was published. Used when the user sets [`min_release_age_days`](configuration.html#min_release_age_days). Allowed only when `latest.type` is `text` or `json-field`.'
+      - code:
+          lang: toml
+          text: |-
+            [version.source.releases]
+            repo = "owner/mytool"
+            strip_prefix = "v"
+      - fields:
+          - name: repo
+            type: string
+            text: 'The GitHub repository. Write either this or `list_url`.'
+          - name: 'list_url'
+            type: string
+            text: 'URL of a JSON file that has every version.'
+          - name: 'strip_prefix'
+            type: string
+            text: 'Characters in front of the version.'
+          - name: 'strip_suffix'
+            type: string
+            text: 'Characters after the version. Only with `list_url`.'
+      - fold:
+          title: 'Details: `list_url`'
+          parts:
+            - text: 'Use it when the versions are not on GitHub (`go`, `dart`). Strings in the JSON between `strip_prefix` and `strip_suffix` are read as versions. The release date is the `Last-Modified` of the file at `checksum.asset_url`, so `checksum.type` must be `sidecar` or `download`, and `asset_url` must have `${version}`.'
+  - group: 'Install scripts'
+    heading: 'Environment variables you can use'
+    parts:
+      - text: 'An install script can use these environment variables. They are all passed to `bash` during the build.'
+      - code:
+          lang: bash
+          text: 'echo "The shell of $USERNAME is $LOGIN_SHELL"'
+      - fields:
+          - name: 'USERNAME'
+            type: string
+            text: 'Name of the container user.'
+          - name: 'LOGIN_SHELL'
+            type: string
+            text: '`bash` or `zsh`.'
+          - name: 'RC_FILE'
+            type: string
+            text: 'The shell settings file (`~/.bashrc` or `~/.zshrc`) of the user who runs the script. It is outside the volumes, so what you write here arrives when the container is recreated.'
+          - name: 'COCOON_INSTALL_METHOD'
+            type: string
+            text: 'Name of the chosen method.'
+          - name: 'PIN'
+            type: string
+            text: 'The version the user wrote, or the one in `cocoon.lock`. Empty if neither. With `version_capable = true`.'
+          - name: 'CHECKSUM_AMD64'
+            type: string
+            text: 'SHA-256 of the amd64 file. Empty if there is none. With `version_capable = true` and `verify = "checksum"`. Not passed when the method is `installer`, `apt` or `dnf`.'
+          - name: 'CHECKSUM_ARM64'
+            type: string
+            text: 'SHA-256 of the arm64 file. Passed in the same cases as `CHECKSUM_AMD64`.'
+          - name: 'EL_RELEASE'
+            type: string
+            text: 'The Enterprise Linux version that matches the image. For the `dnf` method.'
+          - name: 'TAR_OPTIONS'
+            type: string
+            default: '--no-same-owner'
+            text: 'Keeps `tar` from restoring the owner stored in an archive.'
+          - name: 'CURL_HOME'
+            type: string
+            text: 'A directory with settings that make `curl` give up on a stalled download.'
+      - note:
+          tone: warn
+          text: 'In a script that runs as root, `RC_FILE` is root''s settings file. The container user''s shell does not read it. Write the user''s settings from [`install_user.sh`](#setting-things-up-for-the-user).'
+      - fold:
+          title: 'Details: how they are passed'
+          parts:
+            - text: |-
+                - A `RUN` line of the Dockerfile passes them, as in `RC_FILE="…" bash <script>`. They exist only during that `RUN`. `USERNAME` comes from an `ARG` of the Dockerfile.
+                - `$VAR` in the script is replaced when `bash` runs, not on the host or in the Dockerfile.
+                - Variables written in [`[install.extra_versions]`](#installextra_versions) are passed too.
+      - fold:
+          title: 'Details: when `TAR_OPTIONS` has no effect'
+          parts:
+            - text: |-
+                - It keeps files unpacked as root from happening to belong to the container user. To keep the owner on purpose, pass `--same-owner` to that `tar`.
+                - It works only for GNU tar run directly by the script. It does not reach `sudo tar`, and bsdtar, `tarfile` of Python and `unzip -X` do not read it. If you use those as root, fix the owner after unpacking.
+      - fold:
+          title: 'Details: how `CURL_HOME` works'
+          parts:
+            - text: |-
+                - `curl` gives up if it cannot connect for 30 seconds, or if not one byte arrives for 60 seconds. This also covers `curl` inside installers the script runs. `--retry` waits as long each time.
+                - To wait longer, pass `--speed-time <seconds>` to that `curl`.
+                - If the home of the user who runs the script has `.curlrc` or `.config/curlrc` (for example from [`[[container.skel]]`](configuration.html#containerskel)), it is empty. `curl` then reads that file, without cocoon's limits.
+                - It does not reach `sudo curl`, so set the limits on that line.
+  - heading: 'Setting things up for the user'
+    parts:
+      - text: 'When a plugin that installs as root also writes files of the user, add `install_user.sh`. It runs as the container user.'
+      - table:
+          columns:
+            - '`requires_root`'
+            - 'What the script does'
+            - 'Scripts you need'
+          rows:
+            - - '`false`'
+              - 'Only installs'
+              - '`install.<name>.sh`'
+            - - '`false`'
+              - 'Also writes shell settings'
+              - '`install.<name>.sh`'
+            - - '`true`'
+              - 'Only `apt-get`, `dnf`, `/usr/local/bin`'
+              - '`install.<name>.sh`'
+            - - '`true`'
+              - 'Also writes shell settings or `~/.config/`'
+              - '`install.<name>.sh` and `install_user.sh`'
+      - fold:
+          title: 'Details: why they are separate'
+          parts:
+            - text: 'In a script that runs as root, `~`, `$HOME` and `$RC_FILE` point to `/root`, so what you write there does not reach the user''s shell. Files created in `/home/<user>` belong to root, and the user cannot change them. Things to run as the user, such as `<tool> init`, also go in `install_user.sh`. Do not write `PATH` in either script; use [`[install].path`](#install).'
+      - fold:
+          title: 'Details: examples'
+          parts:
+            - table:
+                columns:
+                  - 'Tool'
+                  - '`install.<name>.sh` (root)'
+                  - '`install_user.sh` (user)'
+                rows:
+                  - - starship
+                    - 'Puts `/usr/local/bin/starship` in place'
+                    - 'Adds the `starship init` line to `$RC_FILE`'
+                  - - 'fzf (an example, not built in)'
+                    - '`apt-get install fzf`'
+                    - 'Clones into `~/.fzf` and runs its `install --bash`'
+                  - - 'oh-my-zsh (an example, not built in)'
+                    - '`apt-get install zsh`'
+                    - 'Creates `~/.oh-my-zsh` with the upstream''s installer'
+                  - - 'miniconda (an example, not built in)'
+                    - 'Unpacks into `/opt/conda`'
+                    - 'Runs `conda init bash`'
+  - heading: 'Adding a line to the shell settings'
+    parts:
+      - text: 'To add a line to `$RC_FILE`, use `cocoon_rc_add`, not `>>`. It adds nothing if the line is already there.'
+      - code:
+          lang: bash
+          text: 'cocoon_rc_add "eval \"\$(mytool init $LOGIN_SHELL)\""'
+      - fold:
+          title: 'Details: what counts as the same line'
+          parts:
+            - text: |-
+                - Lines are the same if they match without the spaces at both ends. An indented line inside an `if` or a function counts too. Lines from the dotfiles of [`[[container.skel]]`](configuration.html#containerskel) or from the tool's installer are not added twice either.
+                - A commented line (`# eval …`) does not count.
+                - The line is written as you pass it. If the file does not end with a line break, one is added first; if there is no file, it is created.
+      - fold:
+          title: 'Details: passing a line, and where it works'
+          parts:
+            - text: |-
+                - Pass one line at a time, as a single quoted argument. Write settings that would take several lines (`if …; then …; fi`) on one line.
+                - If there is not exactly one argument, or it has a line break or only spaces, it prints the reason and returns 1. In a script with `set -e` (the templates have it), the build stops.
+                - `cocoon gen` adds the definition to the start of scripts that call the function. It works for plugins in every place, but not when you run the script outside cocoon.
+  - heading: 'Downloading a file'
+    parts:
+      - text: 'Always pass `-o <file>` to `curl`, and let `bash` or another command read the downloaded file.'
+      - code:
+          lang: bash
+          text: |-
+            curl -fsSL --retry 3 --retry-all-errors \
+              https://example.com/install.sh \
+              -o /tmp/mytool-install.sh
+            bash /tmp/mytool-install.sh
+            rm /tmp/mytool-install.sh
+      - note:
+          tone: warn
+          text: 'Do not use `curl … | bash`, `X=$(curl …)` or `curl … > file`. If the download breaks and is retried, the first half arrives twice.'
+      - fold:
+          title: 'Details: the reason, and a form you can use'
+          parts:
+            - text: '`curl` with `--retry` starts a broken download again from the beginning. It empties the `-o` file first, but it cannot take back what it wrote to standard output. `X=$(curl -fsSLI -o /dev/null -w ''%{url_effective}'' …)`, which only asks where a "latest" URL leads, is fine because it throws the content away.'
+  - group: 'Built-in plugins'
+    heading: 'Plugins to learn from'
+    parts:
+      - text: 'The quickest way is to read a built-in plugin close to what you want to make. The sources are in `internal/plugin/catalog/<id>/` of the cocoon repository.'
+      - table:
+          columns:
+            - 'What you want to make'
+            - 'What to read'
+          rows:
+            - - 'Put one executable in place'
+              - '`lazygit`'
+            - - 'Unpack a whole directory, and set environment variables'
+              - '`go`'
+            - - 'Use the upstream''s installer, with a choice of version'
+              - '`proto`'
+            - - 'Install from an apt and a dnf repository'
+              - '`docker-cli`'
+            - - 'Check the signature of a downloaded package'
+              - '`session-manager-plugin`'
+            - - 'Also set up the user''s shell'
+              - '`starship`'
+            - - 'Offer two methods'
+              - '`rtk`'
+            - - 'Let users choose the versions of parts too'
+              - '`android-sdk`'
+      - fold:
+          title: 'Details: using `docker-cli`'
+          parts:
+            - text: 'To connect to the host''s Docker, also write [`[container].docker_socket = true`](configuration.html#container-required) in the config file.'
+  - heading: '`android-sdk`'
+    parts:
+      - text: 'Installs the Android command-line tools. Choose the versions of the parts in `[plugins.options]`.'
+      - code:
+          lang: toml
+          text: |-
             [plugins]
-            enable = [
-                "go=1.23.4",
-                "aws-cli=2.34.48",   # verify = "pgp" — checksum handled by cocoon.lock
-            ]
-      - text: |2
-          `cocoon plugin pin <id> <ref> --write` upserts the element for you.
-          See `docs/commands.md` for the full flag list.
+            enable = ["android-sdk=14742923"]
 
-          A plugin where `version_capable = false` cannot be pinned: `cocoon gen`
-          and `cocoon lock` stop on an `<id>=<version>` element for it, and
-          `cocoon plugin pin` refuses to emit one.
-    sections:
-      - heading: 'Subcomponent versions (`[install.extra_versions]`)'
-        parts:
-          - text: |2
-              Some plugins install a primary artifact (pinned via `$PIN`) and then
-              fetch additional components whose versions the user may want to choose
-              independently — Android SDK's `cmdline-tools` (pinned) plus
-              `platforms;android-<level>` and `build-tools;<ver>` (separately
-              selectable) is the motivating example.
-
-              To expose a subcomponent as a user-overridable knob, declare it under
-              `[install.extra_versions]`:
-          - code:
-              lang: 'toml'
-              text: |2
-                [install.extra_versions]
-                api_level      = { env = "ANDROID_SDK_API_LEVEL",      default = "35" }
-                build_tools    = { env = "ANDROID_SDK_BUILD_TOOLS",    default = "35.0.0" }
-                extra_packages = { env = "ANDROID_SDK_EXTRA_PACKAGES", default = "", list = true }
-          - text: |2
-              - **Key** (`api_level`, `build_tools`) — what the user writes in
-                `[plugins.options].<id>`. Matches `^[a-z][a-z0-9_]*$`. `checksum_amd64`
-                and `checksum_arm64` are refused: in `[plugins.options]` they set the
-                plugin's checksums.
-              - **`env`** — the env name the install script reads. Matches
-                `^[A-Z_][A-Z0-9_]*$`, must not collide with the reserved env
-                variables above or with another declared `env` inside
-                `extra_versions`.
-              - **`list`** — optional, defaults to `false`. Marks the knob as a list
-                of whitespace-free tokens instead of a single version string. The
-                config file may then write an array (`extra_packages = ["emulator",
-                "system-images;android-36;google_apis;x86_64"]`), which is joined with
-                one space before it reaches `env`; the install script splits it back
-                apart (`read -r -a PKGS <<<"$ANDROID_SDK_EXTRA_PACKAGES"`). An element
-                that is empty or contains whitespace is rejected, since it could not
-                survive that round trip. A list knob may declare an empty `default`
-                (meaning "nothing extra"); a scalar knob may not.
-              - **`default`** — required, non-empty unless `list = true`. Used when the config file does
-                not override the key. The install script should treat the env as
-                required (e.g. `: "${ANDROID_SDK_API_LEVEL:?...}"`) so a misconfigured
-                generator fails fast instead of producing a half-installed SDK. Both
-                the `default` and any workspace override are rejected if they contain
-                `"`, `\`, `\n`, `\r`, `$`, or backtick: the value is interpolated
-                into the Dockerfile RUN-prefix `KEY="..."` env pair, where the first
-                four runes would break the shell quoting and `$` / backtick would
-                trigger parameter or command substitution at build time instead of
-                passing through as a literal version string.
-
-              End-user override uses the `[plugins.options]` inline-table side table; the
-              plugin's own version stays in the `[plugins].enable` array:
-          - code:
-              lang: 'toml'
-              text: |2
-                [plugins]
-                enable = [
-                    "android-sdk=14742923",   # the cmdline-tools version (→ $PIN)
-                ]
-
-                [plugins.options]
-                android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
-                    "emulator",
-                    "system-images;android-36;google_apis;x86_64",
-                ] }
-          - text: |2
-              Keys that are **not** declared under the plugin's
-              `[install.extra_versions]` stop `cocoon gen` and `cocoon lock`, naming
-              the key (`plugins.options.<id>.<key>`), so a typo (`api_levle = "..."`)
-              does not silently fall through to the default. An array written for a key
-              the plugin did **not** declare with `list = true` stops them the same way,
-              rather than silently joining into a multi-token value. `cocoon plugin pin <id> <ref>
-              --write` rewrites only the version pin in the `enable` array — it leaves
-              the plugin's `[plugins.options]` entry untouched.
-  - heading: 'Catalog tour'
+            [plugins.options]
+            android-sdk = { api_level = "36", build_tools = "36.0.0" }
+      - fields:
+          - name: 'api_level'
+            type: string
+            default: '35'
+            text: 'API level of `platforms`. From 37 on, the minor number is needed too, as in `"37.0"`.'
+          - name: 'build_tools'
+            type: string
+            default: '35.0.0'
+            text: 'Version of `build-tools`.'
+          - name: 'extra_packages'
+            type: '[]string'
+            default: '[]'
+            text: 'More `sdkmanager` packages to install, such as `"emulator"` or `"ndk;…"`.'
+      - note:
+          tone: warn
+          text: 'The emulator is about 800 MB, and a system image about 2.5 GB. An image used only for builds does not need them.'
+      - fold:
+          title: 'Details: parts with a fixed version, and parts that are always the newest'
+          parts:
+            - table:
+                columns:
+                  - 'Part'
+                  - 'Version'
+                rows:
+                  - - '`cmdline-tools`'
+                    - 'Fixed by `cocoon lock`, with or without a version in `enable`'
+                  - - '`build-tools`'
+                    - 'Fixed by `build_tools`'
+                  - - '`platforms`'
+                    - 'The API level is fixed by `api_level`. The revision is the newest'
+                  - - '`platform-tools` (`adb`)'
+                    - 'The newest'
+                  - - '`ndk;…` and `cmake;…` in `extra_packages`'
+                    - 'Fixed (the name has the full version)'
+                  - - '`emulator` and `system-images;…` in `extra_packages`'
+                    - 'The newest. A system image keeps its name while its revision goes up'
+      - fold:
+          title: 'Details: installing the emulator'
+          parts:
+            - text: 'If you list `emulator`, or a system image, which brings the emulator with it, the shared libraries it needs are installed too (`libdrm2`, `libexpat1`, `libnss3`, `libpng16-16`, `libpulse0`, `libsm6`, `libxext6`, `libxi6`, `libxkbfile1`; on `amazonlinux`, the packages that have them). If `emulator -version` fails, the build stops.'
+      - fold:
+          title: 'Details: arm64'
+          parts:
+            - text: 'You need to write a version, because `sdkmanager` uses an x86-64 executable from 23.0 on. An arm64 build of a newer version stops, even when the version comes from `cocoon.lock`, and tells you to write one that runs on Java alone (for example `"android-sdk=14742923"`, 20.0).'
+  - heading: '`android-studio`'
     parts:
-      - text: |2
-          Use these embedded plugins as templates when writing your own:
-
-          - **`go`** — `archive` method, `[install.env]` heavy. Good reference
-            for `$PIN` + `$CHECKSUM_*` + arch switch.
-          - **`docker-cli`** — `apt` and `dnf` methods; each adds a third-party
-            repository (keyring + `sources.list.d` entry, or a file in
-            `/etc/yum.repos.d` that uses `$EL_RELEASE`) then installs from it.
-            Reference for plugins that install from a vendor's repository. Disabled by default; enable it explicitly and
-            set `[container].docker_socket = true` so the client reaches the host
-            daemon.
-          - **`session-manager-plugin`** — `apt` and `dnf` methods that download a
-            package file and check the vendor's signature with `gpg --verify` before
-            they install it.
-          - **`proto`** — `installer` method; minimal install script because
-            the upstream installer does the work, but with a `$PIN`-respecting
-            version selection.
-          - **`starship`** — `binary` method, with `install_user.sh` too. Read
-            both files together to understand the root → user split.
-          - **`lazygit`** — `binary` method, no `[install.env]`. Smallest
-            versioned plugin in the catalog.
-          - **`rtk`** — two methods (`installer` + `binary`). Read both
-            `install.installer.sh` and `install.binary.sh` to see the multi-method
-            `$COCOON_INSTALL_METHOD` fail-fast pattern in action.
-          - **`android-sdk`** — `archive` method that downloads a ZIP and then
-            drives a follow-up installer (`sdkmanager`) inside the same RUN.
-            Reference for `[install.extra_versions]`: `api_level` and
-            `build_tools` are declared so users can pin platform / build-tools
-            versions independently of the `commandline-tools` `pin`, and
-            `extra_packages` (a `list` knob) adds arbitrary `sdkmanager` package
-            ids — `emulator`, `system-images;...`, `ndk;...`. It is empty by
-            default because the emulator (~800 MB) and a system image (~2.5 GB)
-            have no place in a build-only image; listing `emulator`, or a
-            system image, which brings the emulator with it, also pulls in the
-            runtime libraries the emulator needs (`libdrm2`, `libexpat1`,
-            `libnss3`, `libpng16-16`, `libpulse0`, `libsm6`, `libxext6`, `libxi6`,
-            `libxkbfile1`; on `amazonlinux`, the packages that have them there), and the build stops if `emulator -version` fails.
-            What `cocoon.lock` fixes, and what each build installs the newest of:
-
-            | Part | Version |
-            |---|---|
-            | `cmdline-tools` | fixed by `cocoon lock`, with or without a version in `enable` |
-            | `build-tools` | fixed by `build_tools` |
-            | `platforms` | the API level is fixed by `api_level`; its revision is the newest |
-            | `platform-tools` (`adb`) | the newest |
-            | `ndk;...`, `cmake;...` in `extra_packages` | fixed: the id has the full version |
-            | `emulator`, `system-images;...` in `extra_packages` | the newest; a system image gets new revisions under the same id |
-
-            From API level 37 the package ids have a minor number: write
-            `api_level = "37.0"`, as there is no `platforms;android-37`.
-
-            On arm64 it needs a pinned `commandline-tools` build: from 23.0,
-            `sdkmanager` runs `bin/android`, an x86-64 binary. An arm64 build with such
-            a release stops when `sdkmanager` fails, also when the version comes from
-            `cocoon.lock`, and asks for a pin of a Java-only release such as
-            `"android-sdk=14742923"` (20.0).
-          - **`android-studio`** — `archive` method for a multi-GB IDE (~1.5 GB
-            download, ~3.5 GB installed under `/opt/android-studio`), x86_64 only.
-            The tarball name carries a release codename, so the pin is
-            `"android-studio=<version>-<codename>"` (e.g.
-            `"android-studio=2026.1.4.8-quail4-patch1"`; both parts are in the
-            `.../ide-zips/<version>/android-studio-<codename>-linux.tar.gz` URL on the
-            [archive page](https://developer.android.com/studio/archive)). The latest version
-            and the SHA-256 come from the
-            [list of every release](https://jb.gg/android-studio-releases-list.json) that
-            JetBrains publishes, both in `cocoon lock` and in a build without a lock.
-            The latest is the newest of its `Release` and `Patch` channels, as on
-            [the download page](https://developer.android.com/studio); a new release is
-            in the list some hours later. When the list lacks the version or cannot be
-            reached, `cocoon lock` stops, and so does a build without a lock, before the
-            download. To go on without the list, pin the version and set its SHA-256,
-            which the download page shows for the current release, as `checksum_amd64` in
-            `[plugins.options].android-studio`. Without a pin, that value stops matching
-            at the next release. With the version in `cocoon.lock`, neither `cocoon gen`
-            nor the build reads the list.
-            Launch it with `android-studio`. The plugin does not forward the display:
-            bind-mount your host's X11 / Wayland socket with `[[mounts]]` and set
-            `DISPLAY` / `WAYLAND_DISPLAY` in `[env]` for your environment. No CJK fonts
-            are installed; add e.g. `fonts-noto-cjk` to `[apt]`, or
-            `google-noto-sans-cjk-ttc-fonts` to `[dnf]` on `amazonlinux`, if Japanese /
-            Chinese / Korean text renders as boxes. IDE settings persist in the
-            `~/.config` volume and IDE-installed plugins in `~/.local`; `~/.cache`
-            (indexes) is rebuilt after a container rebuild. With the `android-sdk`
-            plugin, choose `/usr/local/android-sdk` as the SDK location in the setup
-            wizard — the default `~/Android/Sdk` is lost on rebuild. The NDK's `lldb`
-            needs ncurses libraries the plugin does not install; add them to `[apt]`
-            or `[dnf]` for native debugging. Excluded from the automatic plugin-e2e runs
-            (`e2e/plugin-e2e-exclude.txt`).
+      - text: 'Installs Android Studio. It works only on x86_64. Start it by typing `android-studio` in the container.'
+      - code:
+          lang: toml
+          text: |-
+            [plugins]
+            enable = ["android-studio=2026.1.4.8-quail4-patch1"]
+      - note:
+          tone: warn
+          text: 'The download is about 1.5 GB, and about 3.5 GB unpacked. The plugin does not forward the screen. Mount the host''s X11 or Wayland socket with [`[[mounts]]`](configuration.html#mounts), and set `DISPLAY` or `WAYLAND_DISPLAY` in [`[env]`](configuration.html#env).'
+      - fold:
+          title: 'Details: writing the version'
+          parts:
+            - text: |-
+                - Write it as `<version>-<codename>`. Both are in the URLs `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` on the [archive page](https://developer.android.com/studio/archive).
+                - Without it, the newest version in the `Release` and `Patch` channels is used. It is the same as on the [download page](https://developer.android.com/studio).
+                - The newest version and its SHA-256 come from JetBrains's [list of every release](https://jb.gg/android-studio-releases-list.json), both for `cocoon lock` and for a build without a lock. A new version takes a few hours to appear there.
+                - If the version is not in the list, or the list cannot be reached, `cocoon lock` stops, and a build without a lock also stops before the download. To go on, write the version, and its SHA-256 as `checksum_amd64` of `android-studio` in `[plugins.options]`. The SHA-256 is on the upstream's download page. Without the version, it stops matching at the next release.
+                - If the version is in `cocoon.lock`, neither `cocoon gen` nor the build reads the list.
+      - fold:
+          title: 'Details: fonts, settings, and where the SDK is'
+          parts:
+            - text: |-
+                - If Japanese, Chinese or Korean shows as boxes, add a font such as `fonts-noto-cjk` to [`[apt]`](configuration.html#apt) (on `amazonlinux`, `google-noto-sans-cjk-ttc-fonts` to `[dnf]`).
+                - The IDE's settings stay in the `~/.config` volume, and plugins installed from the IDE in `~/.local`. `~/.cache` (the indexes) is built again when the container is recreated.
+                - With `android-sdk`, choose `/usr/local/android-sdk` as the SDK location on the first screen. The default, `~/Android/Sdk`, is lost when the container is recreated.
+                - The ncurses library that `lldb` of the NDK needs is not installed. For native debugging, add it to `[apt]` or `[dnf]`.
+                - cocoon's automated tests (plugin-e2e) do not check that it builds (`e2e/plugin-e2e-exclude.txt`).
+  - heading: 'Running Chrome in the container'
+    parts:
+      - text: 'Chrome from `google-chrome` does not start with the default settings, not even headless. Choose one of these by the pages you open.'
+      - table:
+          columns:
+            - 'Use'
+            - 'What to do'
+          rows:
+            - - 'Open only pages you trust, such as tests of your own pages'
+              - '`google-chrome-stable --no-sandbox`'
+            - - 'Also open other sites, or start it without flags'
+              - '[A seccomp profile](#chrome-seccomp)'
+      - note:
+          tone: warn
+          text: '`--no-sandbox` removes the protection that keeps a page contained. If a malicious page breaks the browser, it can do everything the container user can (including `sudo` by default).'
+      - fold:
+          title: 'Details: why it does not start'
+          parts:
+            - text: 'It ends with `setuid sandbox: failed to move to new namespaces`, because Docker''s default seccomp profile does not allow the namespaces that Chrome''s sandbox needs. Both ways were tested with Docker 29.10 on a host without AppArmor.'
     sections:
-      - heading: 'Running Chrome in the container'
+      - heading: 'Step 1: prepare a seccomp profile'
+        anchor: 'chrome-seccomp'
         parts:
-          - text: |2
-              With the default settings, Chrome from the `google-chrome` plugin starts neither
-              with a GUI nor headless: it ends with `setuid sandbox: failed to move to new
-              namespaces`. Docker's default seccomp profile does not let it create the
-              namespaces its sandbox needs.
-
-              | Use | How |
-              |---|---|
-              | Open only pages you trust, such as tests of your own pages | `google-chrome-stable --no-sandbox` |
-              | Open other sites too, or start Chrome without a flag | the seccomp profile below |
-
-              `--no-sandbox` leaves the container's settings alone, but removes the protection
-              that confines a page. A malicious page that breaks into the browser can do
-              everything the container user can, by default including `sudo`.
-
-              To keep the sandbox, make a copy of Docker's default seccomp profile that also
-              allows `clone` and `unshare`. Run this on the host, not in the container, at the
-              project root; it needs `curl` and `jq`:
+          - text: 'These steps start Chrome with its sandbox on. In the project root on the host, run this to make a copy of Docker''s default profile with the permissions added. It needs `curl` and `jq`.'
           - code:
-              lang: 'bash'
-              text: |2
+              lang: bash
+              text: |-
                 mkdir -p .cocoon
                 curl -fsSL https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json \
                   | jq '.syscalls += [{"names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW"}]' \
                   > .cocoon/chrome-seccomp.json
-          - text: |2
-              Then name the file in `cocoon.toml`, as a path from `.devcontainer/`:
+      - heading: 'Step 2: write it in cocoon.toml, and recreate the container'
+        anchor: 'chrome-seccomp-config'
+        parts:
+          - text: 'Write the path from `.devcontainer/` in `cocoon.toml`. Run `cocoon gen`, and recreate the container.'
           - code:
-              lang: 'toml'
-              text: |2
+              lang: toml
+              text: |-
                 [container.security_opt]
                 seccomp = "../.cocoon/chrome-seccomp.json"
-          - text: |2
-              Run `cocoon gen` and recreate the container. The profile lets every process in
-              the container, not only Chrome, create user namespaces, which exposes more of the
-              kernel to attack. `seccomp = "unconfined"` also works, but is not recommended: it
-              removes every limit on system calls. The file is a copy of Docker's defaults at
-              the time you made it, so make it again when you upgrade Docker.
-
-              Both ways were checked with Docker 29.10 on a host without AppArmor.
-  - heading: 'Troubleshooting'
+          - note:
+              tone: warn
+              text: 'Every process in the container, not only Chrome, can then create user namespaces, so more of the kernel is open to attack. `seccomp = "unconfined"` also works, but it removes every limit on system calls, so it is not recommended.'
+          - fold:
+              title: 'Details: when you update Docker'
+              parts:
+                - text: 'The file is a copy of Docker''s default at the time you made it. After updating Docker, make it again.'
+  - group: 'Troubleshooting'
+    heading: troubleshooting
     parts:
-      - text: |2
-          - **`unknown field` under a key from `cocoon plugin show` / `gen`** — your
-            `plugin.toml` carries a field that was renamed or removed. Cross
-            reference the "`plugin.toml` schema" section above for the current
-            schema. Common offenders are old fields that were dropped during
-            refactors.
-          - **`ErrNilPluginsFS`** — internal: a caller built a
-            `WorkspaceContext` without wiring up the layered plugin FS. Surface
-            this only happens when cocoon's own integration code is being
-            modified.
-          - **`cocoon plugin show <id>` says "not found in any layer"** — the
-            id isn't in the embedded catalog and there is no overlay for it.
-            Double-check the directory name matches the id you're passing.
-          - **`cocoon gen` / `cocoon lock` say "unknown plugin" for a `[plugins].enable`
-            entry** — no layer has a `plugin.toml` for that id. Check the spelling with
-            `cocoon plugin list`, put your plugin in `.cocoon/plugins/<id>/` or
-            `~/.cocoon/plugins/<id>/`, or remove the id from `[plugins].enable`. When
-            the error says a directory "has no plugin.toml", that project or user
-            directory claims the id (and hides a user or built-in plugin of the same id): add
-            `plugin.toml` there or remove the directory.
-          - **A volume path is rejected** — `[install].volumes` entries must
-            match `^/home/\$\{USERNAME\}/[^/]+$`: a single segment under
-            `/home/${USERNAME}/`, no nested paths. Create nested paths
-            (`mkdir -p $HOME/.cache/foo/bar`) in a script that runs as the user
-            (`install_user.sh` when `requires_root = true`) instead of declaring
-            them as volumes.
-  - heading: 'Related docs'
-    parts:
-      - text: |2
-          - [`architecture.md`](architecture.html) — why the layered FS and
-            the mounted-script design exist.
-          - [`configuration.md`](configuration.html) — the `[plugins]`,
-            `[plugins.methods]`, and `[plugins.options]` sections of the config file.
-          - [`commands.md`](commands.html) — `cocoon plugin <subcmd>` reference.
+      - text: 'Find what to fix from the message.'
+      - table:
+          columns:
+            - 'Message'
+            - 'Fix'
+          rows:
+            - - '`unknown field`'
+              - 'Fix the marked key in `plugin.toml`. It is a typo, or a key that was renamed or removed. Compare it with the keys on this page.'
+            - - '`not found in any layer`'
+              - 'Make the directory name and the id you passed the same.'
+            - - '`unknown plugin`'
+              - 'Check the spelling with `cocoon plugin list`, add the plugin, or remove it from `[plugins].enable`.'
+            - - '`has no plugin.toml`'
+              - 'Put a `plugin.toml` in the directory shown, or delete the directory. It also hides the built-in plugin with the same id.'
+      - fold:
+          title: 'Details: when a path in `volumes` is rejected'
+          parts:
+            - text: 'Write a path of a single level, `/home/${USERNAME}/<name>`. Create deeper directories in a script (see "how `volumes` works" under [`[install]`](#install)).'
+      - fold:
+          title: 'Details: when you see `ErrNilPluginsFS`'
+          parts:
+            - text: 'This appears only when you are changing cocoon''s own code. Whatever created the `WorkspaceContext` did not connect the plugin locations.'
