@@ -65,9 +65,6 @@ sections:
             - - '`devcontainer.json`'
               - 'VS Code の設定'
               - '`devcontainer = false` でなければ'
-            - - '`.gitignore`'
-              - '`.env.local` を無視する行'
-              - 'sudo が `password` のとき'
       - fold:
           title: '詳しく：何をコミットするか'
           parts:
@@ -77,7 +74,7 @@ sections:
                 - **設定だけをコミットする**：`cocoon.toml` と、あれば `cocoon.lock` と `.cocoon/` をコミットし、`.devcontainer/` は `.gitignore` に書きます。使う人は、それぞれ cocoon を入れて `cocoon gen` を実行します。
                 - **`.devcontainer/` もコミットする**：cocoon の無い人も、そのままビルドして起動できます。設定を変えた人が `cocoon gen` を実行し、結果を一緒にコミットします。忘れは [CI で確かめられます](commands.html#ci-で-devcontainer-を確かめる)。
 
-                [1 つのイメージを共有する](configuration.html#チームで-1-つのイメージを共有する)なら、`.devcontainer/` もコミットします。sudo のパスワードを書く `.devcontainer/.env.local` は、どちらでもコミットしません。
+                [1 つのイメージを共有する](configuration.html#チームで-1-つのイメージを共有する)なら、`.devcontainer/` もコミットします。sudo のパスワードは `.devcontainer/` に入らないので、どちらでもコミットされません。
       - fold:
           title: '詳しく：各ファイルの中身'
           parts:
@@ -85,13 +82,12 @@ sections:
                 - `plugins/<id>/*.sh` は、[`plugin_scripts = "inline"`](configuration.html#workspace) のときはできません。
                 - `docker-compose.build.yml` は、ビルドのときに `docker-compose.yml` に重ねます。
                 - `.env` には `COMPOSE_PROJECT_NAME`・`CONTAINER_SERVICE_NAME`・`USERNAME` が入ります。sudo が `password` なら `SUDO_MODE`、`shared_image` があれば `SHARED_IMAGE` も入ります。`COMPOSE_PROJECT_NAME` は、プロジェクトのディレクトリの名前から決まります。ホストの UID や GID は入りません。
-                - `.gitignore` には行を足すだけで、もうある行は残します。
       - fold:
           title: '詳しく：`cocoon init` が書くファイル'
           parts:
             - text: |-
                 - `cocoon init` が書くのは、ふつう `cocoon.toml` だけです。
-                - sudo を `password` にすると、`.devcontainer/.env.local` と `.devcontainer/.gitignore` も書きます（[`[container.sudo]`](configuration.html#containersudo)）。
+                - sudo を `password` にして、パスワードをまだ決めていなければ、聞いてそのハッシュを `~/.cocoon/sudo-password` に書きます（[`[container.sudo]`](configuration.html#containersudo)）。
                 - `node` のイメージで、`npm install -g` の入れ先をユーザーのホームの下にすると、その設定を `.cocoon/skel/npmrc` に書きます。コンテナの `~/.npmrc` になるファイルです。
       - fold:
           title: '詳しく：書くとき'
@@ -184,7 +180,7 @@ sections:
           title: '詳しく：root の間にすること'
           parts:
             - text: |-
-                - [sudo](configuration.html#containersudo) が `password` なら、パスワードを設定します。
+                - [sudo](configuration.html#containersudo) が `password` なら、ホストの `~/.cocoon/sudo-password` のハッシュを設定します。
                 - `su -` と `sudo -i` のシェルに渡す環境変数を保存します。
                 - Docker のソケットや、[`group_add`](configuration.html#container-必須) に書いたデバイスのグループに、ユーザーを入れます。
                 - Docker がマウントのために root の物として作ったディレクトリを、ユーザーの物にします。
