@@ -901,7 +901,7 @@ sections:
               `shared_image` を書くと、CI が 1 回ビルドしたイメージから、全員がコンテナを起動します。VS Code でも `manage.sh up` でも同じです。
 
               - **最初の 1 回**：各自がレジストリにログインします。ghcr.io なら、`read:packages` の権限を持つ personal access token (classic) を作り、`docker login ghcr.io -u <GitHub の名前>` のパスワードに貼ります。
-              - **タグが変わる変更を取り込んだとき**：VS Code では「コンテナーのリビルド」をします。`manage.sh up` は、自分でコンテナを作り直します。
+              - **タグが変わる変更を取り込んだとき**：VS Code では「Rebuild Container」を実行します。`manage.sh up` は、自分でコンテナを作り直します。
           - code:
               lang: toml
               text: |-
