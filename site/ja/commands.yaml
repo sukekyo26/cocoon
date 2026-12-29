@@ -623,7 +623,7 @@ sections:
                 /home/alice/.cocoon/sudo-password に sudo のパスワードのハッシュを書きました
       - note:
           tone: accent
-          text: '起動中のコンテナは、起動し直すまで前のパスワードのままです。VS Code なら、窓を閉じて「Reopen in Container」で開き直します。`manage.sh up` で起動したなら、プロジェクトで `docker compose -f .devcontainer/docker-compose.yml restart` を実行します。'
+          text: '起動中のコンテナは、起動し直すまで前のパスワードのままです。VS Code なら、ウィンドウを閉じて「Reopen in Container」で開き直します。`manage.sh up` で起動したなら、プロジェクトで `docker compose -f .devcontainer/docker-compose.yml restart` を実行します。'
       - fold:
           title: '詳しく：使える文字、CI で決めるとき、コンテナの中で実行したとき'
           parts:
