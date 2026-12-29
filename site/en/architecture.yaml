@@ -1,0 +1,315 @@
+template: docs
+theme: docs
+lang: en
+title: 'Architecture'
+page: architecture
+lead: 'What is generated, and what happens inside the container.'
+sections:
+  - group: 'Overview'
+    heading: 'The three rules of cocoon'
+    parts:
+      - text: 'cocoon only generates `.devcontainer/` from a config file.'
+      - table:
+          columns:
+            - 'Rule'
+            - 'What you gain'
+          rows:
+            - - 'It only generates files, and does not run containers'
+              - 'The output is plain Compose and a plain Dockerfile, so any tool that reads them can use it'
+            - - 'It is not tied to an editor'
+              - 'The same `.devcontainer/` works in VS Code and on the command line'
+            - - 'It is a single binary'
+              - 'The plugins are inside it, so you install one file'
+      - fold:
+          title: 'Details: what runs the container'
+          parts:
+            - text: '`docker compose` or VS Code Dev Containers builds, starts and stops the container, and runs commands in it.'
+      - fold:
+          title: 'Details: how to always get the same result'
+          parts:
+            - text: |-
+                - Generating uses no network. Versions are looked up by `cocoon lock`.
+                - With the same version of cocoon, and the same config file, `cocoon.lock`, plugins and name of the project directory, `.devcontainer/` is the same too.
+                - The lock records the versions of plugins that let you choose one ([`version_capable = true`](plugins.html#version)), and a checksum for each CPU type. For a plugin whose checksum cannot be obtained, it records only the version.
+                - The format of the record and the flags are in [`cocoon lock`](commands.html#cocoon-lock).
+  - heading: 'Generated files'
+    parts:
+      - text: 'All of them go under `.devcontainer/`. `cocoon gen` rewrites them, so change the config file instead of editing them by hand. It reads everything and puts the output together before it writes, so if it finds an error on the way, it writes nothing.'
+      - table:
+          columns:
+            - 'File'
+            - 'Contents'
+            - 'Generated when'
+          rows:
+            - - '`Dockerfile`'
+              - 'How to build the image'
+              - 'Always'
+            - - '`plugins/<id>/*.sh`'
+              - 'The plugins'' install scripts'
+              - 'You use plugins'
+            - - '`docker-compose.yml`'
+              - 'The dev container, and the services beside it'
+              - 'Always'
+            - - '`docker-compose.build.yml`'
+              - 'The build settings of a shared image'
+              - '`shared_image` is set'
+            - - '`docker-entrypoint.sh`'
+              - '[What happens at startup](#what-happens-at-startup)'
+              - 'Always'
+            - - '`manage.sh`'
+              - '[Commands to start, clean up and so on](commands.html#managesh)'
+              - 'Always'
+            - - '`.env`'
+              - 'The names of the project, the service, the user and so on'
+              - 'Always'
+            - - '`devcontainer.json`'
+              - 'The settings for VS Code'
+              - 'Unless `devcontainer = false`'
+            - - '`.gitignore`'
+              - 'A line that ignores `.env.local`'
+              - 'sudo is `password`'
+      - fold:
+          title: 'Details: what to commit'
+          parts:
+            - text: |-
+                You can choose either way.
+
+                - **Commit only the config**: commit `cocoon.toml`, and `cocoon.lock` and `.cocoon/` if you have them, and write `.devcontainer/` in `.gitignore`. Everyone installs cocoon and runs `cocoon gen`.
+                - **Commit `.devcontainer/` too**: people without cocoon can build and start it as it is. Whoever changes the config runs `cocoon gen` and commits the result with it. [CI can check](commands.html#checking-devcontainer-in-ci) that nobody forgot.
+
+                To [share one image](configuration.html#sharing-one-image-in-a-team), commit `.devcontainer/` too. Either way, do not commit `.devcontainer/.env.local`, which holds the sudo password.
+      - fold:
+          title: 'Details: what is in each file'
+          parts:
+            - text: |-
+                - `plugins/<id>/*.sh` is not generated with [`plugin_scripts = "inline"`](configuration.html#workspace).
+                - `docker-compose.build.yml` is combined with `docker-compose.yml` for a build.
+                - `.env` has `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME` and `USERNAME`. It also has `SUDO_MODE` if sudo is `password`, and `SHARED_IMAGE` if there is a `shared_image`. `COMPOSE_PROJECT_NAME` comes from the name of the project directory. The UID and GID of the host are not in it.
+                - Lines are only added to `.gitignore`. The lines already there stay.
+      - fold:
+          title: 'Details: files that `cocoon init` writes'
+          parts:
+            - text: |-
+                - `cocoon init` normally writes only `cocoon.toml`.
+                - With `password` for sudo, it also writes `.devcontainer/.env.local` and `.devcontainer/.gitignore` ([`[container.sudo]`](configuration.html#containersudo)).
+                - If you make `npm install -g` install under the user's home on a `node` image, that setting is written to `.cocoon/skel/npmrc`. It becomes `~/.npmrc` in the container.
+      - fold:
+          title: 'Details: how files are written'
+          parts:
+            - text: |-
+                - If there is a place it cannot write to, it stops before it starts writing.
+                - Each file is written in full under another name and then put in place, so no half-written file is left.
+                - In case it stops partway, the install scripts are written before the Dockerfile. After that, scripts the config file no longer uses are deleted, but only those with the mark that cocoon wrote them.
+  - group: 'Inside the container'
+    heading: 'What happens at startup'
+    parts:
+      - text: 'Each time the container starts, `docker-entrypoint.sh` runs as root. It matches the user''s IDs to the host, then drops root and runs the command.'
+      - diagram:
+          title: 'What docker-entrypoint.sh does before it runs the command'
+          parts:
+            - graph:
+                x: 20
+                'y': 20
+                direction: down
+                nodes:
+                  - box:
+                      name: ws
+                      rows:
+                        - 'Workspace'
+                        - 'a directory on the host'
+                  - box:
+                      name: root
+                      tone: accent
+                      rows:
+                        - - 'docker-entrypoint.sh'
+                          - 'main code'
+                        - 'runs as root'
+                  - box:
+                      name: user
+                      rows:
+                        - - 'docker-entrypoint.sh'
+                          - 'main code'
+                        - 'runs as the container user'
+                  - box:
+                      name: vol
+                      rows:
+                        - 'Volume'
+                  - box:
+                      name: cmd
+                      tone: good
+                      rows:
+                        - 'Command'
+                edges:
+                  - from: ws
+                    to: root
+                    label: 'check owner'
+                    name: 'e1'
+                  - from: root
+                    to: user
+                    label: 'drop root'
+                    name: 'e2'
+                  - from: user
+                    to: vol
+                    label: update
+                    name: 'e3'
+                  - from: user
+                    to: cmd
+                    label: run
+                    name: 'e4'
+          steps:
+            - title: 'Match the user''s IDs to the owner on the host'
+              text: 'It uses the UID and GID of the owner of the workspace.'
+              show:
+                - 'e1'
+            - title: 'Drop root and run itself again'
+              text: '`setpriv` switches to the container user.'
+              show:
+                - 'e2'
+            - title: 'Update the volumes'
+              text: 'Only when the image is new.'
+              show:
+                - 'e3'
+            - title: 'Run the command'
+              text: 'From here on, everything runs as a normal user.'
+              show:
+                - 'e4'
+      - fold:
+          title: 'Details: how the IDs are matched'
+          parts:
+            - text: |-
+                - They are matched at startup, so `.devcontainer/` holds no IDs of the host. The same files work on every machine.
+                - If the environment variables `HOST_UID` and `HOST_GID` are set, they are used instead of the owner.
+                - If either of the IDs to use is 0 (root), they are not matched. With rootless Docker, or Docker Desktop on macOS, the owner can look like root.
+      - fold:
+          title: 'Details: what is done as root'
+          parts:
+            - text: |-
+                - If [sudo](configuration.html#containersudo) is `password`, the password is set.
+                - The environment variables for the shells of `su -` and `sudo -i` are saved.
+                - The user is added to the groups of the Docker socket, and of the devices written in [`group_add`](configuration.html#container-required).
+                - Directories that Docker created as root for a mount are given to the user.
+  - heading: 'How volumes are updated'
+    parts:
+      - text: 'Docker copies the image''s files to a volume only when the volume is empty. Left like that, you would see old files even with a new image, so cocoon copies them at startup.'
+      - diagram:
+          title: 'How new files in the image reach the volume'
+          parts:
+            - graph:
+                x: 20
+                'y': 20
+                direction: down
+                nodes:
+                  - box:
+                      name: dir
+                      tone: accent
+                      rows:
+                        - 'Image directory'
+                        - - '~/.local etc.'
+                          - 'sub code'
+                  - box:
+                      name: tar
+                      rows:
+                        - 'Copy and stamp'
+                        - - '~/.image-sync/'
+                          - 'sub code'
+                  - box:
+                      name: vol
+                      tone: good
+                      rows:
+                        - 'Volume'
+                        - 'the same directory'
+                edges:
+                  - from: dir
+                    to: tar
+                    label: 'at build'
+                    name: 'e1'
+                  - from: tar
+                    to: vol
+                    label: 'at startup'
+                    name: 'e2'
+          steps:
+            - title: 'At build, make a copy and a stamp'
+              text: 'Each directory becomes one tar, with a stamp that identifies the build.'
+              show:
+                - 'e1'
+            - title: 'At startup, copy if the stamps differ'
+              text: 'After copying, the new stamp is written to the volume too. The next start does nothing.'
+              show:
+                - 'e2'
+      - note:
+          tone: warn
+          text: 'A file with the same name as one in the image is replaced, even if you edited it. Other files stay, and nothing is deleted.'
+      - fold:
+          title: 'Details: what is copied'
+          parts:
+            - text: |-
+                - `~/.local`, and the [`refresh_volumes`](plugins.html#install) of the plugins you use, are copied.
+                - A directory that the `target` of [`[[mounts]]`](configuration.html#mounts) points to is not copied, because that would overwrite files on the host.
+                - Nothing is written inside another mount below the volume either (a host directory, another volume, or a file of [`[home_files]`](configuration.html#home_files)). The image's new files do not get there. Mounts are found in `/proc/self/mountinfo`.
+                - Files that only the previous image had stay in the volume.
+      - fold:
+          title: 'Details: how it copies, and what happens on failure'
+          parts:
+            - text: |-
+                - The copy is `~/.image-sync/files/<dir>.tar`. The stamps are `~/.image-sync/stamps/<dir>` and `.cocoon-image-stamp` in the directory.
+                - The container user unpacks the copy with `tar -xp`. File permissions are kept. A symlink in the volume is replaced, and nothing is written to where it points.
+                - If it fails, it prints a warning and the container still starts. The stamp stays old, so the next start tries again.
+                - The copy is owned by root. Its owner is not changed when the user's IDs are matched, so the copy never takes space again in the container's writable layer.
+      - fold:
+          title: 'Details: file owners before the copy is made'
+          parts:
+            - text: |-
+                - The build gives the user every file and directory in the directories to copy that the user does not own. Plugins that install as root, and root steps in [`post_plugins`](configuration.html#dockerfile), can leave some, and those could not be replaced in the volume.
+                - This clears setuid and setgid bits and file capabilities.
+                - A hard-linked file is first replaced with a copy. The owner of the same file outside the directory does not change.
+  - heading: 'Volumes that are always there'
+    parts:
+      - text: 'These two are mounted even if you do not write them in the config file. Their files stay when the container is recreated.'
+      - table:
+          columns:
+            - 'Volume'
+            - 'Location in the container'
+            - 'What it holds'
+          rows:
+            - - '`local`'
+              - '`/home/<user>/.local`'
+              - 'Shell history, tool caches and so on'
+            - - '`cocoon`'
+              - '`/home/<user>/.cocoon`'
+              - 'Your own shell settings (`.shellrc`)'
+      - note:
+          tone: warn
+          text: '`manage.sh clean`, `manage.sh clean volumes` and `docker compose down -v` delete these two as well. The history, and the `.shellrc` you wrote, cannot be recovered.'
+      - fold:
+          title: 'Details: what is in `~/.cocoon`'
+          parts:
+            - text: |-
+                - The image has a `~/.cocoon/.shellrc` with only comments. On the first start, Docker copies it to the empty volume. After that, the one in the volume is used.
+                - It is not the `~/.cocoon/` on the host. That one is where cocoon looks for your own plugins and certificates.
+  - heading: 'How shell settings arrive'
+    parts:
+      - text: '`env` and `aliases` in [`[container.shell]`](configuration.html#containershell) are written at build time to the end of the rc file (`~/.bashrc` or `~/.zshrc`). Its last line reads `~/.cocoon/.shellrc`, which holds your own settings.'
+      - code:
+          lang: toml
+          title: 'cocoon.toml'
+          text: |-
+            [container.shell]
+            env = { EDITOR = "vim" }
+            aliases = { gs = "git status" }
+      - code:
+          lang: bash
+          title: '~/.bashrc (excerpt, with line breaks added)'
+          text: |-
+            export EDITOR=vim
+            alias gs='git status'
+
+            # Source persistent user shellrc …
+            [ -f "$HOME/.cocoon/.shellrc" ] \
+              && . "$HOME/.cocoon/.shellrc"
+      - fold:
+          title: 'Details: when you rebuild'
+          parts:
+            - text: |-
+                - The rc file is outside the volumes, so when you change the config file and rebuild the image, the new contents arrive.
+                - The line that reads `.shellrc` is there even without `[container.shell]`. You do not need to rebuild after editing `.shellrc`.
+                - How values are quoted is in the details of [`[container.shell]`](configuration.html#containershell).

@@ -1,0 +1,19 @@
+:scope { border: 0; border-top: var(--rule); border-radius: 0; background: none; }
+:scope td { padding-block: 0.9rem; overflow-wrap: anywhere; }
+:scope tr:last-child td { border-bottom: var(--rule); }
+:scope td:first-child { padding-left: 0; }
+:scope .name code { font-weight: 500; font-size: 0.95rem; color: var(--accent); }
+:scope .type { display: inline; margin: 0 0 0 0.7rem; padding: 0; background: none; font-size: 0.8rem; }
+:scope .required { margin-left: 0.7rem; color: var(--fg); font-weight: 600; font-size: 0.75rem; white-space: nowrap; }
+:scope .default { margin-top: 0.25rem; font-size: 0.85rem; }
+:scope .default code { background: none; padding: 0; font-size: inherit; color: var(--fg); }
+/* Every list's words start at one place down the page, however long a name is */
+@media (min-width: 1000px) {
+  :scope table { table-layout: fixed; }
+  :scope td.name { width: 17rem; }
+}
+@media (max-width: 599.98px) {
+  :scope :is(tr, td) { display: block; width: auto; }
+  :scope :is(tr, tr:last-child) td.name { width: auto; border: 0; padding-bottom: 0.2rem; }
+  :scope tr td:last-child { padding: 0 0 0.9rem; border: 0; border-bottom: var(--rule); }
+}

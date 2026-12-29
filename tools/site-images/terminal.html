@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" crossorigin integrity="sha384-tStR1zLfWgsiXCF3IgfB3lBa8KmBe/lG287CL9WCeKgQYcp1bjb4/+mwN6oti4Co">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;600&display=block">
+<style>
+html, body { margin: 0; background: #2a0e1e; overflow: hidden; }
+#terminal { padding: 18px 20px; width: max-content; }
+.xterm-viewport { overflow: hidden !important; }
+</style>
+<div id="terminal"></div>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js" crossorigin integrity="sha384-J4qzUjBl1FxyLsl/kQPQIOeINsmp17OHYXDOMpMxlKX53ZfYsL+aWHpgArvOuof9"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-unicode11@0.8.0/lib/addon-unicode11.min.js" crossorigin integrity="sha384-ehPNtYMGsNR0D1D+wbENM9EGGpCtHqf7ZRGzp/jbVfiutFchCdDErbpnwTF2KlOT"></script>
+<script src="recording.js"></script>
+<script>
+// shoot.py takes the picture once this is done
+const drawn = (async () => {
+  const output = Uint8Array.from(atob(recording.output), (c) => c.charCodeAt(0));
+  const text = new TextDecoder().decode(output);
+  await Promise.all([400, 600].map((w) => document.fonts.load(w + ' 15px "M PLUS 1 Code"', text)));
+  const terminal = new Terminal({
+    cols: recording.cols, rows: recording.rows, allowProposedApi: true, cursorBlink: false,
+    fontFamily: '"M PLUS 1 Code", monospace', fontSize: 15, fontWeightBold: 600, lineHeight: 1.35,
+    theme: { background: '#2a0e1e', foreground: '#f8eef3', cursor: '#e9a6c6' },
+  });
+  terminal.loadAddon(new Unicode11Addon.Unicode11Addon());
+  terminal.unicode.activeVersion = '11';
+  terminal.open(document.getElementById('terminal'));
+  await new Promise((done) => terminal.write(output, done));
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+})();
+</script>

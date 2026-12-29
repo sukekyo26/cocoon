@@ -218,6 +218,28 @@ trivy-golden:
     @command -v trivy >/dev/null 2>&1 || { echo >&2 "trivy not installed; see https://github.com/aquasecurity/trivy/releases or 'brew install trivy'"; exit 1; }
     trivy config --quiet --exit-code 1 --misconfig-scanners dockerfile --ignorefile "{{trivy_ignore}}" --file-patterns 'dockerfile:.*\.expected' internal/generate/dockerfile/testdata
 
+# Needs floe: its version is in .floe/repository.yaml, and floe refuses another.
+_floe:
+    @command -v floe >/dev/null 2>&1 || { echo >&2 "floe not installed; get the version .floe/repository.yaml names from https://github.com/sukekyo26/floe/releases"; exit 1; }
+
+# The pages are not committed: site.yml draws and publishes them.
+# Draw the docs site's pages (site/*/*.html) from their data files.
+site: _floe
+    floe repository render
+
+# The checks that need no floe (both languages match, the examples work) are
+# in `just test`. Not part of `just ci`, which must run without floe.
+# Draw the docs site and check its templates, pages and links (CI gate).
+site-check: site
+    floe repository check
+    SITE_DRAWN=1 go test -count=1 -run '^TestPages$' ./tests/site
+
+# Not run in CI: it needs Chrome and the network. Run it when the screens of
+# `cocoon init` change.
+# Take the docs site's pictures of `cocoon init` again (site/*/images).
+site-images: build
+    python3 tools/site-images/shoot.py bin/cocoon site
+
 # Composite pre-push gate mirroring the GitHub Actions pipeline. The trivy-*
 # recipes are deliberately excluded: they audit `cocoon gen` OUTPUT, which
 # this repo does not carry and CI produces via e2e/docker-roundtrip.sh (which

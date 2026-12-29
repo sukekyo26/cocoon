@@ -1,0 +1,7 @@
+:scope { background: var(--code-bg); --code-head-bg: none; }
+:scope :is(figcaption:not(:has(.names)), figcaption > .lang) { display: none; }
+:scope pre { font-size: 0.85rem; line-height: 1.75; padding-block: 1.25rem; }
+:scope c-k { color: var(--accent); }
+:scope :is(c-s, c-n) { color: var(--code-value); }
+:scope c-c { color: var(--muted); }
+:scope > .floe-copy { color: var(--muted); }

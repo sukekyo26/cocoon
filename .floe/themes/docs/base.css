@@ -1,0 +1,5 @@
+:scope { --floe-room: 1rem; --floe-heading-top: 0; --floe-code-scheme: light;
+  /* The mono face stops at 500: a bolder code takes that, no smeared bold */
+  font-synthesis-weight: none; }
+a { text-decoration-thickness: 1px; text-underline-offset: 0.25em; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); }
+a:hover { text-decoration-color: currentColor; }
