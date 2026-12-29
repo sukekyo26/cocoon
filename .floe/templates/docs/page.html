@@ -8,7 +8,7 @@
 </head>
 <body>
 <main class="floe-column" data-page="{{.Data.page}}">
-<nav class="site" aria-label="{{word "site"}}"><strong>{{word "site"}}</strong>
+<nav class="site" aria-label="{{word "site"}}"><strong><a href="index.html">{{word "site"}}</a></strong>
 {{- range .Calc.pages}}
 <a href="{{.}}.html"{{if eq . $.Data.page}} aria-current="page"{{end}}>{{word .}}</a>
 {{- end}}

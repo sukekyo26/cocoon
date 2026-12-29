@@ -2,6 +2,7 @@
 en:
   contents: Contents
   site: cocoon
+  index: Home
   commands: Commands
   configuration: Configuration
   plugins: Plugins
@@ -9,6 +10,7 @@ en:
 ja:
   contents: '目次'
   site: cocoon
+  index: 'ホーム'
   commands: 'コマンド'
   configuration: '設定'
   plugins: 'プラグイン'

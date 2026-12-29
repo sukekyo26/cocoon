@@ -4,7 +4,7 @@ main { display: grid; gap: 2.5rem; }
 h1, section > h2, .sub > h3, p.group, .site strong { font-family: var(--font-heading); font-weight: 700; }
 h1 { position: relative; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.25; }
 /* The band over the window's whole width, close under the menu: the margin takes back main's gap */
-header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 10rem; margin: -2.5rem calc(-1 * var(--page-pad)) 0; padding: 1.75rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
+header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 12rem; margin: -2.5rem calc(-1 * var(--page-pad)) 0; padding: 1.75rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
 header :is(.eyebrow, .lead) { position: relative; color: inherit; }
 .silk { position: absolute; right: calc(var(--page-pad) - 1rem); top: 50%; height: 24rem; translate: 0 -50%; stroke: var(--band-line); stroke-width: 0.7; fill: none; opacity: 0.75; }
 @media (max-width: 899.98px) { .silk { right: -8rem; opacity: 0.28; } }
@@ -19,11 +19,11 @@ section > h2 { font-size: 1.65rem; }
 .lead { color: var(--muted); font-size: 1.05rem; }
 
 /* The menu of the pages, ruled over the window's whole width */
-.site { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; align-items: baseline; margin-inline: calc(-1 * var(--page-pad)); padding: 1.1rem var(--page-pad); border-bottom: var(--rule); font-size: 0.925rem; }
+.site { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; align-items: baseline; margin-inline: calc(-1 * var(--page-pad)); padding: 0.8rem var(--page-pad); border-bottom: var(--rule); font-size: 0.925rem; }
 .site strong { font-size: 1.05rem; margin-right: 0.8rem; }
 .site a { color: var(--muted); text-decoration: none; }
-.site a:hover { color: var(--fg); }
-.site a[aria-current] { color: var(--fg); font-weight: 600; box-shadow: 0 calc(1.1rem + 1px) 0 -1.1rem var(--accent); }
+.site :is(strong a, a:hover) { color: var(--fg); }
+.site a[aria-current] { color: var(--fg); font-weight: 600; }
 .site .lang { margin-left: auto; }
 
 /* The contents: over the sections on a narrow screen, with the sections alone in them, where a long list would push the
@@ -61,18 +61,20 @@ p.group { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 2rem; 
 p.group::before { content: ""; flex: none; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--accent); }
 p.group::after { content: ""; flex: 1; height: 1px; background: var(--thread); }
 
-/* What is told at the left, its examples at the right, on a wide screen */
+/* What is told at the left, its examples at the right, on a wide screen: not on the home page, whose steps are read down */
 @media screen and (min-width: 1500px) {
   main { --example: clamp(26rem, 36%, 36rem); }
-  section:has(> :is([data-floe-part="code"], [data-floe-part="terminal"])) {
+  main:not([data-page="index"]) section:has(> :is([data-floe-part="code"], [data-floe-part="terminal"])) {
     display: flow-root;
     > * { margin-right: calc(var(--example) + 3rem); }
     > * + * { margin-top: var(--floe-room); }
     > :is(h2, h3, .group, .sub) { margin-right: 0; }
-    > :is([data-floe-part="code"], [data-floe-part="terminal"]) { float: right; clear: right; width: var(--example); margin-right: 0; }
+    > :is([data-floe-part="code"], [data-floe-part="terminal"], [data-floe-part="image"]) { float: right; clear: right; width: var(--example); margin-right: 0; }
     > .sub { clear: both; margin-top: 3rem; }
   }
 }
+
+[data-page="index"] [data-floe-part="terminal"] { max-width: 48rem; }
 
 /* What stacks parts or sections is a column of flex on paper, no grid in a grid: see base.css */
 @media print {
