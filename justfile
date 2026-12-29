@@ -114,11 +114,10 @@ cover-check:
 vuln:
     go tool govulncheck ./...
 
-# Run after intentional changes to generators or `cocoon init` output,
-# then commit the updated golden / snapshot files under each package's
-# testdata/ along with the source change (covers `*.expected` and
-# `testdata/init/*.cocoon.toml`). CI runs without -update-golden,
-# so any drift fails the test job.
+# Run after intentional changes to generators, help, or the output of
+# `cocoon init` or `cocoon plugin scaffold`, then commit the updated golden /
+# snapshot files under each package's testdata/ along with the source change.
+# CI runs without -update-golden, so any drift fails the test job.
 # Regenerate all golden / snapshot files in one shot.
 regen-snapshots:
     go test ./internal/generate/dockerfile       -update-golden
@@ -126,6 +125,7 @@ regen-snapshots:
     go test ./internal/generate/devcontainerjson -update-golden
     go test ./internal/generate/codeworkspace    -update-golden
     go test ./internal/cli/init                  -update-golden
+    go test ./internal/cli/plugin                -run TestScaffoldGolden -update-golden
     go test ./internal/cli                       -run TestHelpGolden -update-golden
 
 # Build a cocoon binary for the host OS/arch.

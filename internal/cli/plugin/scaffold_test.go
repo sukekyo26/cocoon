@@ -3,6 +3,7 @@ package plugincli_test
 import (
 	"bytes"
 	"errors"
+	"flag"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,15 +31,23 @@ func mustRead(t *testing.T, path string) string {
 	return string(b)
 }
 
+var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/scaffold-* from current scaffold output")
+
 func assertGoldenDir(t *testing.T, gotDir, wantDir string, files []string) {
 	t.Helper()
 	for _, name := range files {
 		gotPath := filepath.Join(gotDir, name)
 		wantPath := filepath.Join(wantDir, name)
 		got := mustRead(t, gotPath)
+		if *updateGolden {
+			if err := os.WriteFile(wantPath, []byte(got), 0o600); err != nil {
+				t.Fatalf("update golden: %v", err)
+			}
+			continue
+		}
 		want := mustRead(t, wantPath)
 		if got != want {
-			t.Errorf("%s mismatch (golden %s)\n--- got ---\n%s\n--- want ---\n%s",
+			t.Errorf("%s mismatch (golden %s; run `just regen-snapshots` if the change is intended)\n--- got ---\n%s\n--- want ---\n%s",
 				name, wantPath, got, want)
 		}
 	}
