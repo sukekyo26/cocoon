@@ -96,7 +96,7 @@ sections:
                       [`COCOON_VERSION`](commands.html#環境変数) に版を書きます。
                   - terminal:
                       steps:
-                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.0 sh'
+                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.1 sh'
               - parts:
                   - text: |-
                       **ソースから入れるとき**
