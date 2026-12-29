@@ -1297,7 +1297,7 @@ sections:
                           from: 'n3'
                           to: 'n4'
                 - text: |-
-                    - 対話シェル（VS Code の端末、`docker exec -it … bash`）では前に足すので、自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
+                    - 対話シェル（VS Code のターミナル、`docker exec -it … bash`）では前に足すので、自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
                     - スクリプト・`bash -c`・`postCreateCommand`・`docker exec` では後ろに足すので、同じ名前のコマンドはイメージのものが先です。root にも見えるため、root の `PATH` でシステムのディレクトリを先に残します。
                     - 対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じ所を足すプラグイン（`~/.local/bin` を足す uv・mise・rtk・claude-code・copilot-cli）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。
                     - ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。

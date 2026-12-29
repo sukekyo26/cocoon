@@ -235,7 +235,7 @@ sections:
           - fold:
               title: '詳しく：`--yes` を付けないとき'
               parts:
-                - text: '聞くことが残っていて、答えを読む端末が無いと（CI や、`TERM=dumb` で入力が端末でないとき）、何も聞かずに終了コード 2 で止まります。'
+                - text: '聞くことが残っていて、答えを読むターミナルが無いと（CI や、`TERM=dumb` で入力がターミナルでないとき）、何も聞かずに終了コード 2 で止まります。'
       - heading: '`--sudo` の選び方'
         anchor: 'sudo-の選び方'
         parts:
@@ -255,14 +255,14 @@ sections:
                 - - '`none`'
                   - '使えない'
                   - '[`no_new_privileges = true`](configuration.html#containersecurity_opt)'
-      - heading: '小さな端末で、質問が画面に収まらないとき'
-        anchor: '小さな端末'
+      - heading: '小さなターミナルで、質問が画面に収まらないとき'
+        anchor: '小さなターミナル'
         parts:
-          - text: '端末を広げるか、その質問のフラグ（`--sudo`・`--alias-bundles`・`--package-categories`・`--plugins`）を付けて飛ばします。'
+          - text: 'ターミナルを広げるか、その質問のフラグ（`--sudo`・`--alias-bundles`・`--package-categories`・`--plugins`）を付けて飛ばします。'
           - fold:
               title: '詳しく：どう収まらないか'
               parts:
-                - text: '低い端末では答えの候補が出ません。狭い端末では、プラグインのような長い一覧で、カーソルが画面の外に出ます。ごく小さな端末では、題の行が隠れます。'
+                - text: '低いターミナルでは答えの候補が出ません。狭いターミナルでは、プラグインのような長い一覧で、カーソルが画面の外に出ます。ごく小さなターミナルでは、題の行が隠れます。'
   - heading: '`cocoon gen`'
     parts:
       - text: '設定ファイルを読み、`.devcontainer/` を書き出します。設定を変えたら、もう一度実行します。生成にはネットワークを使いません。'
@@ -599,7 +599,7 @@ sections:
           parts:
             - text: |-
                 - `up` は、イメージが既にあればビルドしません。`cocoon gen` で `Dockerfile` が変わったら、`build` の後に `up` を実行します。
-                - `clean`・`rebuild`・`prune-cache` は、実行する前に確認の質問をします。CI のように端末が無い所では、`-y` を付けないと止まります。
+                - `clean`・`rebuild`・`prune-cache` は、実行する前に確認の質問をします。CI のようにターミナルが無い所では、`-y` を付けないと止まります。
                 - `prepare` は、[sudo のパスワード](configuration.html#containersudo)を使うならそれが書いてあるかを確かめ、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) を使うならそのイメージを取ってきます。
                 - `shared_image` を使うときの `up` は、イメージをビルドせずに取ってきます。レジストリにまだ無いときだけビルドします。
                 - ビルドには Docker の buildx が要ります。無ければ、入れ方を示して止まります。
@@ -788,7 +788,7 @@ sections:
                 - 作った `plugin.toml` は、使うときと同じ検査で読み直します。誤りがあれば、作ったディレクトリを消して止まります。`--force` で元からあったディレクトリは消しません。
                 - `--force` でも、雛形が書かないファイル（別の種類の install スクリプトなど）は残ります。`<id>` がディレクトリでなくファイルなら止まるので、先に消します。
                 - cocoon のプロジェクトの外では止まります。`--plugins-dir` で場所を書いてください。
-                - 聞くことが残っていて、答えを読む端末が無いと、終了コード 2 で止まります。`--non-interactive` を付けます。
+                - 聞くことが残っていて、答えを読むターミナルが無いと、終了コード 2 で止まります。`--non-interactive` を付けます。
     sections:
       - heading: '雛形の選び方'
         anchor: '雛形の選び方'
@@ -848,7 +848,7 @@ sections:
       - fold:
           title: '詳しく：新しい版の知らせ'
           parts:
-            - text: 'cocoon は、端末でコマンドを実行したとき、1 日 1 回、GitHub に新しいリリースがあるかを確かめ、あれば 1 行で知らせます。確かめられなくても、コマンドは止まりません。`version`・`self-update`・`help` のときと、エラー出力が端末でないとき（CI など）は確かめません。止めるには `COCOON_NO_UPDATE_CHECK=1` を設定します。'
+            - text: 'cocoon は、ターミナルでコマンドを実行したとき、1 日 1 回、GitHub に新しいリリースがあるかを確かめ、あれば 1 行で知らせます。確かめられなくても、コマンドは止まりません。`version`・`self-update`・`help` のときと、エラー出力がターミナルでないとき（CI など）は確かめません。止めるには `COCOON_NO_UPDATE_CHECK=1` を設定します。'
   - heading: '`cocoon version`'
     parts:
       - text: 'cocoon の版を表示します。`cocoon --version` と `cocoon -v` も同じです。'
@@ -913,7 +913,7 @@ sections:
             text: '空でない値にすると、色を付けない。`FORCE_COLOR` より優先する。'
           - name: 'FORCE_COLOR'
             type: 'string'
-            text: '空でない値にすると、端末でない所への出力にも色を付ける。'
+            text: '空でない値にすると、ターミナルでない所への出力にも色を付ける。'
           - name: 'COCOON_VERSION'
             type: 'string'
             default: 'latest'
@@ -968,7 +968,7 @@ sections:
                 #### 2：使い方の誤り
 
                 - `--config` の値が、あなたのユーザーが読める通常のファイルでない（パイプも不可）。
-                - `cocoon init` か `cocoon plugin scaffold` に聞くことが残っているのに、答えを読む端末が無い。
+                - `cocoon init` か `cocoon plugin scaffold` に聞くことが残っているのに、答えを読むターミナルが無い。
 
                 #### 3：古い
 

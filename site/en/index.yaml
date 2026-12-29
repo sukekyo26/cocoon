@@ -139,11 +139,11 @@ sections:
                 - run: './.devcontainer/manage.sh exec bash'
       - heading: 'After you change the config file'
         parts:
-          - text: 'After you change `cocoon.toml`, generate with `cocoon gen` and recreate the container. Do it either in VS Code or in a terminal, not both.'
+          - text: 'After you change `cocoon.toml`, generate with `cocoon gen` and recreate the container.'
           - columns:
               - parts:
                   - text: |-
-                      **In VS Code**
+                      **With VS Code**
 
                       Run "Rebuild Container" after `cocoon gen`. VS Code builds and starts the container.
                   - terminal:
@@ -151,9 +151,9 @@ sections:
                         - run: 'cocoon gen'
               - parts:
                   - text: |-
-                      **In a terminal**
+                      **Without VS Code**
 
-                      Generate, build and start again. The other commands are in [`manage.sh`](commands.html#managesh).
+                      Build with [`manage.sh`](commands.html#managesh), and start again.
                   - terminal:
                       steps:
                         - run: 'cocoon gen'

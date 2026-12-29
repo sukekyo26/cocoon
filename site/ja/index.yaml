@@ -139,11 +139,11 @@ sections:
                 - 'run': './.devcontainer/manage.sh exec bash'
       - heading: '設定を変えたとき'
         parts:
-          - text: '`cocoon.toml` を変えたら、`cocoon gen` で書き出し、コンテナを作り直します。VS Code か端末の、どちらか一方だけで済みます。'
+          - text: '`cocoon.toml` を変えたら、`cocoon gen` で書き出し、コンテナを作り直します。'
           - columns:
               - parts:
                   - text: |-
-                      **VS Code で使うとき**
+                      **VS Code を使うとき**
 
                       `cocoon gen` の後に「Rebuild Container」を実行します。ビルドと起動は、VS Code がします。
                   - 'terminal':
@@ -151,9 +151,9 @@ sections:
                         - 'run': 'cocoon gen'
               - parts:
                   - text: |-
-                      **端末で使うとき**
+                      **VS Code を使わないとき**
 
-                      書き出し、ビルドして、起動し直します。ほかのコマンドは [`manage.sh`](commands.html#managesh) にあります。
+                      [`manage.sh`](commands.html#managesh) でビルドして、起動し直します。
                   - 'terminal':
                       'steps':
                         - 'run': 'cocoon gen'
