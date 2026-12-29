@@ -10,7 +10,8 @@ header :is(.eyebrow, .lead) { position: relative; color: inherit; }
 /* The page's code ground is a light one: on the band it would hide the band's light words */
 header .lead code { background: color-mix(in srgb, var(--band-fg) 16%, transparent); color: inherit; }
 .silk { position: absolute; right: calc(var(--page-pad) - 1rem); top: 50%; height: 24rem; translate: 0 -50%; stroke: var(--band-line); stroke-width: 0.7; fill: none; opacity: 0.75; }
-@media (max-width: 899.98px) { .silk { right: -8rem; opacity: 0.28; } }
+/* Where a long title would reach the threads, they step aside and fade */
+@media (max-width: 1279.98px) { .silk { right: -8rem; opacity: 0.28; } }
 section { display: grid; gap: var(--floe-room); scroll-margin-top: 1rem; }
 section > h2 { font-size: 1.65rem; }
 .sub { margin-top: 1.75rem; }
