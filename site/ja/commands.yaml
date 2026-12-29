@@ -164,6 +164,58 @@ sections:
                 16. 選んだプラグインの入れ方（そのイメージで使える入れ方が 2 つ以上あるとき）
                 17. 選んだプラグインの版（版を選べるとき）
       - fold:
+          title: '詳しく：選べるエイリアスの組と、パッケージのカテゴリ'
+          parts:
+            - text: '`--alias-bundles` には、次の名前を書けます。選んだ組は [`[container.shell]`](configuration.html#containershell) に書くので、後で直せます。'
+            - table:
+                columns:
+                  - '名前'
+                  - 'エイリアス'
+                rows:
+                  - - '`git`'
+                    - 'gs, ga, gc, gp, gco, gd, gl'
+                  - - '`ls`'
+                    - 'll, la, lt'
+                  - - '`docker`'
+                    - 'd, dc, dcup, dcdown'
+            - text: '`--package-categories` には、次の名前を書けます。パッケージの名前は `apt` の物です。`amazonlinux` では、`dnf` で同じ役目の物を入れ、リポジトリに無い物は入れません。'
+            - table:
+                columns:
+                  - '名前'
+                  - '入るパッケージ'
+                  - '書かないとき'
+                rows:
+                  - - '`agent`'
+                    - 'jq, yq, ripgrep, fd-find, tree, python3 (+pip/venv)'
+                    - '入らない'
+                  - - '`text-editors`'
+                    - 'vim, nano'
+                    - '入る'
+                  - - '`vcs`'
+                    - 'git, openssh-client, gnupg'
+                    - '入る'
+                  - - '`utilities`'
+                    - 'tree, less, rsync, file, bc, wget, gettext-base, uuid-runtime'
+                    - '入る'
+                  - - '`compression`'
+                    - 'zip, unzip, xz-utils, tar, gzip, bzip2'
+                    - '入る'
+                  - - '`build`'
+                    - 'build-essential, pkg-config, make, patch'
+                    - '入る'
+                  - - '`search`'
+                    - 'fzf, ripgrep, bat, fd-find'
+                    - '入らない'
+                  - - '`network`'
+                    - 'netcat-openbsd, dnsutils, traceroute, iproute2, iputils-ping, net-tools'
+                    - '入らない'
+                  - - '`monitoring`'
+                    - 'htop, iotop, ncdu, procps'
+                    - '入らない'
+                  - - '`dev-tools`'
+                    - 'git-lfs, strace, tmux'
+                    - '入らない'
+      - fold:
           title: '詳しく：フラグの決まり'
           parts:
             - text: |-

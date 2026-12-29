@@ -69,6 +69,16 @@ sections:
               - '`.env.local` を無視する行'
               - 'sudo が `password` のとき'
       - fold:
+          title: '詳しく：何をコミットするか'
+          parts:
+            - text: |-
+                どちらかを選べます。
+
+                - **設定だけをコミットする**：`cocoon.toml` と、あれば `cocoon.lock` と `.cocoon/` をコミットし、`.devcontainer/` は `.gitignore` に書きます。使う人は、それぞれ cocoon を入れて `cocoon gen` を実行します。
+                - **`.devcontainer/` もコミットする**：cocoon の無い人も、そのままビルドして起動できます。設定を変えた人が `cocoon gen` を実行し、結果を一緒にコミットします。忘れは [CI で確かめられます](commands.html#ci-で-devcontainer-を確かめる)。
+
+                [1 つのイメージを共有する](configuration.html#チームで-1-つのイメージを共有する)なら、`.devcontainer/` もコミットします。sudo のパスワードを書く `.devcontainer/.env.local` は、どちらでもコミットしません。
+      - fold:
           title: '詳しく：各ファイルの中身'
           parts:
             - text: |-

@@ -17,6 +17,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	"github.com/sukekyo26/cocoon/internal/aliasbundles"
+	"github.com/sukekyo26/cocoon/internal/packagecategories"
 )
 
 const siteDir = "../../site"
@@ -131,6 +134,48 @@ func compare(t *testing.T, at string, ja, en any) {
 			t.Errorf("%s: ja %v, en %v", at, ja, en)
 		}
 	}
+}
+
+// TestInitChoices keeps the tables of what `cocoon init` offers the same as
+// the code's, in both languages.
+func TestInitChoices(t *testing.T) {
+	t.Parallel()
+	for lang, installed := range map[string]map[bool]string{
+		"ja": {true: "入る", false: "入らない"},
+		"en": {true: "Installed", false: "Not installed"},
+	} {
+		bundles := make([]any, 0, len(aliasbundles.AliasBundles))
+		categories := make([]any, 0, len(packagecategories.All))
+		for _, b := range aliasbundles.AliasBundles {
+			bundles = append(bundles, []any{"`" + b.ID + "`", b.Description})
+		}
+		for _, c := range packagecategories.All {
+			categories = append(categories, []any{"`" + c.ID + "`", c.Description, installed[c.Default]})
+		}
+		rows := tableRows(readPage(t, lang, "commands"))
+		assert.Containsf(t, rows, bundles, "site/%s/commands.yaml: no table holds the alias sets as they are now", lang)
+		assert.Containsf(t, rows, categories,
+			"site/%s/commands.yaml: no table holds the package categories as they are now", lang)
+	}
+}
+
+// tableRows returns the rows of each table in v.
+func tableRows(v any) []any {
+	var out []any
+	switch v := v.(type) {
+	case []any:
+		for _, e := range v {
+			out = append(out, tableRows(e)...)
+		}
+	case map[string]any:
+		if rows, ok := v["rows"].([]any); ok && v["columns"] != nil {
+			return []any{rows}
+		}
+		for _, e := range v {
+			out = append(out, tableRows(e)...)
+		}
+	}
+	return out
 }
 
 // example is a block of TOML shown under a heading.

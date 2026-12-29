@@ -164,6 +164,58 @@ sections:
                 16. Install methods of the plugins you chose (when two or more work on the image)
                 17. Versions of the plugins you chose (when a version can be chosen)
       - fold:
+          title: 'Details: the alias sets and package categories you can choose'
+          parts:
+            - text: '`--alias-bundles` takes these names. The sets you choose are written to [`[container.shell]`](configuration.html#containershell), so you can edit them later.'
+            - table:
+                columns:
+                  - 'Name'
+                  - 'Aliases'
+                rows:
+                  - - '`git`'
+                    - 'gs, ga, gc, gp, gco, gd, gl'
+                  - - '`ls`'
+                    - 'll, la, lt'
+                  - - '`docker`'
+                    - 'd, dc, dcup, dcdown'
+            - text: '`--package-categories` takes these names. The package names are those of `apt`. On `amazonlinux`, packages that do the same job are installed with `dnf`, except those its repositories do not have.'
+            - table:
+                columns:
+                  - 'Name'
+                  - 'Packages'
+                  - 'Without the flag'
+                rows:
+                  - - '`agent`'
+                    - 'jq, yq, ripgrep, fd-find, tree, python3 (+pip/venv)'
+                    - 'Not installed'
+                  - - '`text-editors`'
+                    - 'vim, nano'
+                    - 'Installed'
+                  - - '`vcs`'
+                    - 'git, openssh-client, gnupg'
+                    - 'Installed'
+                  - - '`utilities`'
+                    - 'tree, less, rsync, file, bc, wget, gettext-base, uuid-runtime'
+                    - 'Installed'
+                  - - '`compression`'
+                    - 'zip, unzip, xz-utils, tar, gzip, bzip2'
+                    - 'Installed'
+                  - - '`build`'
+                    - 'build-essential, pkg-config, make, patch'
+                    - 'Installed'
+                  - - '`search`'
+                    - 'fzf, ripgrep, bat, fd-find'
+                    - 'Not installed'
+                  - - '`network`'
+                    - 'netcat-openbsd, dnsutils, traceroute, iproute2, iputils-ping, net-tools'
+                    - 'Not installed'
+                  - - '`monitoring`'
+                    - 'htop, iotop, ncdu, procps'
+                    - 'Not installed'
+                  - - '`dev-tools`'
+                    - 'git-lfs, strace, tmux'
+                    - 'Not installed'
+      - fold:
           title: 'Details: rules for the flags'
           parts:
             - text: |-

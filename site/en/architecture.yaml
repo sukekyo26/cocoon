@@ -69,6 +69,16 @@ sections:
               - 'A line that ignores `.env.local`'
               - 'sudo is `password`'
       - fold:
+          title: 'Details: what to commit'
+          parts:
+            - text: |-
+                You can choose either way.
+
+                - **Commit only the config**: commit `cocoon.toml`, and `cocoon.lock` and `.cocoon/` if you have them, and write `.devcontainer/` in `.gitignore`. Everyone installs cocoon and runs `cocoon gen`.
+                - **Commit `.devcontainer/` too**: people without cocoon can build and start it as it is. Whoever changes the config runs `cocoon gen` and commits the result with it. [CI can check](commands.html#checking-devcontainer-in-ci) that nobody forgot.
+
+                To [share one image](configuration.html#sharing-one-image-in-a-team), commit `.devcontainer/` too. Either way, do not commit `.devcontainer/.env.local`, which holds the sudo password.
+      - fold:
           title: 'Details: what is in each file'
           parts:
             - text: |-
