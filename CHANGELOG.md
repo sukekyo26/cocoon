@@ -12,6 +12,10 @@ release, may contain breaking changes; they are marked **BREAKING**.
   rewritten to the mirror too, which does not carry it there. On the Debian-based images (`debian`,
   `node`, `python`, `golang`, `rust`), security updates now always come from
   `http://deb.debian.org/debian-security`. `ubuntu` is unchanged.
+- Fix the closing message of `cocoon gen` naming only `manage.sh up`, which does not rebuild an existing
+  image, so a tool added to the config file did not reach the container. It now also says how to apply a
+  config change to a container you already started: `manage.sh build` then `manage.sh up`, or "Rebuild
+  Container" in VS Code. With `shared_image`, it names `manage.sh up` alone, which gets the new image.
 
 ## [0.22.0] - 2026-12-29
 
