@@ -46,7 +46,7 @@ jobs:
       # it: the release's own SHA256SUMS would not tell a replaced release.
       - name: Install floe
         env:
-          FLOE_SHA256: 4078aea331d08377eca0103dcd00a0fef5d80bb3c333d952520510808fda70d2
+          FLOE_SHA256: 2b80e2c0c37db883b2687d5abd9b945163e7cd431c6d0cd3aee32b1d0570eab9
         run: |
           version=$(sed -n "s/^version: '\(.*\)'$/\1/p" .floe/repository.yaml)
           floe="$RUNNER_TEMP/bin/floe"
