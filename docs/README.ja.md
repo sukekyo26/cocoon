@@ -51,6 +51,7 @@ cocoon gen                            # .devcontainer/ を書き出す
 ```
 
 `cocoon.toml` を変えたら、`cocoon gen` で書き出し、コンテナを作り直します。
+
 - **VS Code を使うとき**：`cocoon gen` の後に「Rebuild Container」を実行します。ビルドと起動は、VS Code がします。
 - **VS Code を使わないとき**：`manage.sh` でビルドして、起動し直します。
 
