@@ -1510,28 +1510,34 @@ sections:
           text: '`"password"` prevents running `sudo` by accident. It does not protect against code in the container. To run AI agents or untrusted code, set [`no_new_privileges = true`](#containersecurity_opt) instead.'
       - note:
           tone: warn
-          text: 'With `"password"`, write `SUDO_PASSWORD=<password>` in `.devcontainer/.env.local`. Without a usable line, `sudo` refuses every password. Without the file, the container does not start.'
+          text: 'With `"password"`, run [`cocoon sudo-password`](commands.html#cocoon-sudo-password) on the host to set the password. Once is enough: all your projects use the same one. Until you do, the container does not start.'
       - fold:
-          title: 'Details: the password file, what it does not stop, checks before startup, and turning `sudo` off'
+          title: 'Details: the password file, what it does not stop, settings that do not go with it, checks before startup, and turning `sudo` off'
           parts:
             - text: |-
                 #### The password file
 
-                - It is read every time the container starts. Compose mounts it as a secret and the entrypoint sets the password. To change it, edit the file and restart the container.
-                - The password does not appear in the image, the container's environment or `docker inspect`, and neither does a hash. The image builds without the file.
-                - The file is on each person's host, so every developer creates their own. If you choose `password` in the questions of `cocoon init`, or pass `--sudo password`, it asks for the password and creates the file (mode 0600). With `--yes` it does not ask, so create the file yourself.
-                - If the file already exists, `cocoon init` only warns and does not overwrite it, not even with `--force`. `cocoon gen` does not rewrite it either.
-                - `cocoon init` and `cocoon gen` add a line to `.devcontainer/.gitignore` that keeps the file out of git. The earlier lines and the file's permissions are kept.
-                - If you stop using `"password"`, cocoon does not delete `.devcontainer/.gitignore`. Delete it yourself if you do not need it.
+                - `~/.cocoon/sudo-password` on the host holds only the hash of the password. Nothing is written in the project, so it cannot be committed.
+                - It is read every time the container starts. Compose mounts it as a read-only secret and the entrypoint sets the password.
+                - Neither the password nor its hash appears in the image, the container's environment or `docker inspect`. The image builds without the file.
+                - Every developer sets their own password on their host. `cocoon init` also asks for it when you choose `password` and have not set one yet. With `--yes` it does not ask.
+                - If the file already exists, `cocoon init` does not ask and does not overwrite it.
 
                 #### What `"password"` does not stop
 
-                - The container user can read the password from both `.devcontainer/.env.local` and `/run/secrets/sudo_password`. Code in the container can read it too, and become root.
-                - If you set your AI agent not to read these two files, the agent does not read them by accident. That does not stop scripts and packages the agent runs.
+                - The container user can read the hash in `/run/secrets/sudo_password`. A weak password can be guessed from it.
+                - Code in the container can put a fake `sudo` in place and steal the password the next time you type it.
+                - The project's files can be changed from the container. A change to `cocoon.toml` or `.devcontainer/` takes effect the next time you recreate the container. This is the same with `no_new_privileges = true`. Look at `git diff` before you recreate it.
+
+                #### Settings that do not go with it
+
+                - If the container could see `~/.cocoon`, code in it could replace the hash with its own. With `"password"`, `cocoon gen` stops and names the setting when [`mount_root`](#workspace), [`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or [`[[services.<name>.mounts]]`](#servicesname) does that. It stops with `readonly = true` too.
+                - For example, `mount_root = ".."` in the project `~/app` shows the whole home, so it stops. In `~/work/app` it shows only `~/work`, so it works.
+                - When the container starts, the entrypoint also looks at the real mounts. If the file can be seen, `sudo` refuses every password, and the reason is in the container's log.
 
                 #### Checks before startup
 
-                - If `.env.local` is missing or empty, `cocoon gen` warns, and `./.devcontainer/manage.sh prepare` shows the line to write and stops. `manage.sh up`, `rebuild` and VS Code (through the generated `initializeCommand`) run it first.
+                - If you have not set a password, or the file does not hold a hash, `cocoon gen` warns, and `./.devcontainer/manage.sh prepare` shows what to do and stops. `manage.sh up`, `rebuild` and VS Code (through the generated `initializeCommand`) run it first.
                 - Your own `initializeCommand` in [`[devcontainer]`](#devcontainer) replaces the generated one. To keep the check, add `./.devcontainer/manage.sh prepare`.
                 - Do not drop `DAC_OVERRIDE` in [`[container.capabilities]`](#containercapabilities). The entrypoint could not read a file only you can read, and `sudo` would refuse.
 

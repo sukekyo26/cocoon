@@ -35,7 +35,7 @@ Actual:
 
 ## Environment
 <!-- Required. Paste cocoon.toml below, and only the generated files that matter (e.g. Dockerfile, docker-compose.yml).
-     Never paste .devcontainer/.env.local: it holds SUDO_PASSWORD in plain text. Mask secret values, e.g. in [container.shell.env]. -->
+     Never paste ~/.cocoon/sudo-password, or the .devcontainer/.env.local of older versions. Mask secret values, e.g. in [container.shell.env]. -->
 - cocoon version: <!-- output of `cocoon version`; built from source: branch and commit -->
 - OS / arch: <!-- e.g. Linux x86_64 / macOS arm64 / WSL2 -->
 - Docker: <!-- `docker --version` -->

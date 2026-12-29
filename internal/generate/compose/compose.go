@@ -92,14 +92,14 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, error) {
 		{Key: "volumes", Value: volumeDefs(plan.top)},
 	}
 	if ctx.PasswordSudoEnabled() {
-		// File-based source: compose mounts .devcontainer/.env.local into the
-		// container, so it works the same via manage.sh and VS Code without
-		// loading it into the container env. A missing file fails `up`.
+		// File-based source: compose mounts it read-only, so it works the same
+		// via manage.sh and VS Code without loading it into the container env.
+		// A missing file fails `up`.
 		docPairs = append(docPairs, yamlx.Pair{
 			Key: "secrets",
 			Value: yamlx.Map(yamlx.Pair{
 				Key:   generate.SudoPasswordSecretName,
-				Value: yamlx.Map(yamlx.Pair{Key: "file", Value: yamlx.Quoted(generate.SudoPasswordSecretFile)}),
+				Value: yamlx.Map(yamlx.Pair{Key: "file", Value: yamlx.Quoted(generate.SudoPasswordHostPath)}),
 			}),
 		})
 	}

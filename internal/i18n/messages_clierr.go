@@ -10,6 +10,7 @@ func init() {
 	register(LangJA, cliErrJA)
 }
 
+//nolint:gosec // G101 false positive on the sudo password keys.
 var cliErrEN = map[string]string{
 	"err_field_plugins_packages_unknown":           "cocoon does not know which packages plugin %q needs on image = %q. In its plugin.toml, set [%s].packages to the %s package names ([] when it needs none), or remove it from [plugins].enable",
 	"err_field_plugins_no_method":                  "plugin %q has no way to install on image = %q. Add [install.methods.%s] to its plugin.toml and install.%s.sh beside it, or remove it from [plugins].enable",
@@ -160,6 +161,9 @@ var cliErrEN = map[string]string{
 	"err_field_shared_image_vs_certificates":       "shared_image cannot be combined with [certificates] enable = true: that builds the CA files of each host into the image, and an image built elsewhere does not have them. Drop shared_image, or drop [certificates].",
 	"err_field_skel_path_dash":                     "must not start with `-` (would look like a Dockerfile flag in the COPY line)",
 	"err_mount_home_file_holds_workspace":          "%s is a [home_files] entry, which is a single file, but the workspace is mounted at %s inside it: nothing can be mounted inside a file. Remove the entry, or change [workspace].dir",
+	"err_sudo_password_visible":                    "%s is shown to the container, and with it the sudo password file %s: code in the container could replace the file and become root. Choose a place without that file (for mount_root: remove it, or move the project into a directory such as ~/work/), or do not use [container.sudo] mode = \"password\"",
+	"err_sudo_password_stdin":                      "read the password from stdin",
+	"err_sudo_password_unusable":                   "%s; nothing was written",
 	"err_host_path":                                "%s",
 	"err_home_file_is_dir":                         "%s is a directory, but a [home_files] entry is a single file: to share a directory, use [[mounts]] instead of this entry. If it is an empty directory Docker made, delete it with `rmdir` (`sudo rmdir` if root owns it), then run `cocoon gen`",
 	"err_resolve_config":                           "resolve --config",
@@ -224,12 +228,9 @@ var cliErrEN = map[string]string{
 	"err_genws_invalid_name":                       "%s",
 	"err_genws_no_folders":                         "%s",
 	"err_genws_resolve_home":                       "resolve home dir",
-	"err_initcmd_close_env_local":                  "close %s",
-	"err_initcmd_create_env_local":                 "create %s",
 	"err_initcmd_plugin_load":                      "%s",
 	"err_initcmd_workspace_exists":                 "%s already exists; use --force to overwrite",
 	"err_config_root_and_dot_cocoon":               "found two config files, %s and %s, and cannot tell which to use; delete or move one of them",
-	"err_initcmd_write_env_local":                  "write %s",
 	"err_initcmd_skel_exists":                      "%s already exists with other content; use --force to overwrite",
 	"err_initflags_dir_invalid":                    "--dir %q must be one or more path segments of [A-Za-z0-9._+-] joined by \"/\" (no leading/trailing slash, no \".\" or \"..\" segments)",
 	"err_initflags_image_path_fix_no_fix":          "%s only applies to language images (node, python, golang, rust); --image=%q has no fix",
@@ -263,7 +264,7 @@ var cliErrEN = map[string]string{
 	"err_initparse_unknown_package_category":       "unknown package category %q (run `cocoon init --help` for the list)",
 	"err_initparse_unknown_plugin":                 "unknown plugin %q (run `cocoon plugin list` for the catalog)",
 	"err_prompt_canceled":                          "canceled",
-	"err_initprompts_prompt":                       "prompt",
+	"err_prompt":                                   "prompt",
 	"err_init_no_tty":                              "cannot show the prompts: no terminal to read the answers from. Run cocoon init with --yes, --service-name and --username, and a flag for any other answer",
 	"err_plugin_scaffold_no_tty":                   "cannot show the prompts: no terminal to read the answers from. Run cocoon plugin scaffold with --non-interactive, --name, --description and --url, and a flag for any other answer",
 	"err_plugin_scaffold_prompt":                   "plugin scaffold: prompt",
@@ -421,6 +422,7 @@ var cliErrEN = map[string]string{
 	"err_volume_name_clash":                        "the Docker volume %q is also the volume of %s, so the two mounts would share one volume's contents: rename one of them",
 }
 
+//nolint:gosec // G101 false positive on the sudo password keys.
 var cliErrJA = map[string]string{
 	"err_field_plugins_packages_unknown":           "プラグイン %q が image = %q で要るパッケージが分かりません。plugin.toml の [%s].packages に %s のパッケージ名を書くか（要らなければ []）、[plugins].enable から外してください",
 	"err_field_plugins_no_method":                  "プラグイン %q には image = %q で使える入れ方がありません。plugin.toml に [install.methods.%s] を、同じ場所に install.%s.sh を足すか、[plugins].enable から外してください",
@@ -572,6 +574,9 @@ var cliErrJA = map[string]string{
 	"err_field_shared_image_vs_certificates":       "shared_image は [certificates] enable = true と併用できません。[certificates] は各ホストの CA ファイルをイメージに焼き込みますが、ほかで作ったイメージには入っていません。shared_image か [certificates] のどちらかを外してください。",
 	"err_field_skel_path_dash":                     "`-` で始めないでください (COPY 行で Dockerfile のフラグと誤認されます)。",
 	"err_mount_home_file_holds_workspace":          "%s は [home_files] の項で 1 つのファイルですが、作業ディレクトリがその中の %s にマウントされます。ファイルの中には何もマウントできません。この項を消すか、[workspace].dir を変えてください",
+	"err_sudo_password_visible":                    "%s をコンテナに見せると、sudo のパスワードのファイル %s も見えます。コンテナの中のコードがこのファイルを書き換えれば、root になれてしまいます。ファイルの入らない場所を指定するか（mount_root なら、消すか、プロジェクトを ~/work/ のような別のフォルダに移す）、[container.sudo] の mode = \"password\" をやめてください",
+	"err_sudo_password_stdin":                      "標準入力からパスワードを読めませんでした",
+	"err_sudo_password_unusable":                   "%s。何も書いていません",
 	"err_host_path":                                "%s",
 	"err_home_file_is_dir":                         "%s はディレクトリですが、[home_files] の項は 1 つのファイルです。ディレクトリを共有するなら、この項の代わりに [[mounts]] を使ってください。Docker が作った空のディレクトリなら、`rmdir`（root の持ち物なら `sudo rmdir`）で消してから `cocoon gen` を実行してください",
 	"err_skel_source_link":                         "%s はシンボリックリンク %s を通りますが、イメージの build はそれをあなたのシステムと同じにはたどりません。build は build context を「/」として読むので、そこのリンクは相対で、「..」は先頭だけにし、build context の中に留まる必要があります。そういうリンクにするか、ファイルかディレクトリそのものを置いてください。または、この項を変えてください。そのあと、コマンドをもう一度実行してください",
@@ -635,12 +640,9 @@ var cliErrJA = map[string]string{
 	"err_genws_invalid_name":                       "%s",
 	"err_genws_no_folders":                         "%s",
 	"err_genws_resolve_home":                       "ホームディレクトリの解決",
-	"err_initcmd_close_env_local":                  "%s のクローズに失敗しました",
-	"err_initcmd_create_env_local":                 "%s の作成に失敗しました",
 	"err_initcmd_plugin_load":                      "%s",
 	"err_initcmd_workspace_exists":                 "%s は既に存在します。上書きするには --force を指定してください",
 	"err_config_root_and_dot_cocoon":               "設定ファイルが 2 つあります（%s と %s）。どちらを使うか決められないので、片方を消すか移してください",
-	"err_initcmd_write_env_local":                  "%s の書き込みに失敗しました",
 	"err_initcmd_skel_exists":                      "%s は既に別の内容で存在します。上書きするには --force を指定してください",
 	"err_initflags_dir_invalid":                    "--dir %q は [A-Za-z0-9._+-] からなる 1 つ以上のパスセグメントを \"/\" で連結したものを指定してください (先頭・末尾のスラッシュ不可、\".\" や \"..\" セグメント不可)",
 	"err_initflags_image_path_fix_no_fix":          "%s は言語イメージ (node, python, golang, rust) にのみ適用されます。--image=%q には修正がありません",
@@ -674,7 +676,7 @@ var cliErrJA = map[string]string{
 	"err_initparse_unknown_package_category":       "不明なパッケージカテゴリ %q です（一覧は `cocoon init --help` を実行してください）",
 	"err_initparse_unknown_plugin":                 "不明なプラグイン %q です（カタログは `cocoon plugin list` を実行してください）",
 	"err_prompt_canceled":                          "中断しました",
-	"err_initprompts_prompt":                       "プロンプト",
+	"err_prompt":                                   "プロンプト",
 	"err_init_no_tty":                              "端末が無いため問いを出せません。--yes・--service-name・--username と、ほかの答えのフラグを付けて cocoon init を実行してください",
 	"err_plugin_scaffold_no_tty":                   "端末が無いため問いを出せません。--non-interactive・--name・--description・--url と、ほかの答えのフラグを付けて cocoon plugin scaffold を実行してください",
 	"err_plugin_scaffold_prompt":                   "plugin scaffold: プロンプト",

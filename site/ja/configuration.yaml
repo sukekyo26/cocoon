@@ -1510,28 +1510,34 @@ sections:
           text: '`"password"` は、うっかり `sudo` を実行するのを防ぐ物で、コンテナの中のコードからは守れません。AI エージェントや信頼できないコードを動かすなら、[`no_new_privileges = true`](#containersecurity_opt) にします。'
       - note:
           tone: warn
-          text: '`"password"` のパスワードは、`.devcontainer/.env.local` に `SUDO_PASSWORD=<パスワード>` と書きます。使える行が無いと、`sudo` はどのパスワードも断ります。ファイルが無いと、コンテナが起動しません。'
+          text: '`"password"` にしたら、ホストで [`cocoon sudo-password`](commands.html#cocoon-sudo-password) を実行し、パスワードを決めます。全プロジェクトで共通なので、1 回だけです。決めるまで、コンテナは起動しません。'
       - fold:
-          title: '詳しく：パスワードのファイル、守れないもの、起動の前の検査、`sudo` を使えなくするとき'
+          title: '詳しく：パスワードのファイル、守れないもの、止まる組み合わせ、起動の前の検査、`sudo` を使えなくするとき'
           parts:
             - text: |-
                 #### パスワードのファイル
 
-                - コンテナの起動のたびに読みます。compose が secret としてマウントし、エントリポイントがパスワードを設定します。変えるときは、ファイルを直してコンテナを再起動します。
-                - イメージ・コンテナの環境変数・`docker inspect` に、パスワードは出ません。ハッシュも入れません。ファイルが無くても、イメージのビルドはできます。
-                - 各自のホストに置くファイルなので、開発者ごとに用意します。`cocoon init` は、質問で `password` を選ぶか `--sudo password` を付けると、パスワードを聞いて作ります（mode 0600）。`--yes` を付けると聞かないので、自分で作ります。
-                - ファイルがもうあれば、`cocoon init` は警告だけ出して上書きしません。`--force` を付けても同じです。`cocoon gen` も書き直しません。
-                - `cocoon init` と `cocoon gen` は、このファイルを git から除く行を `.devcontainer/.gitignore` に足します。前からの行と、ファイルの権限は残します。
-                - `"password"` をやめても、cocoon は `.devcontainer/.gitignore` を消しません。要らなければ手で消してください。
+                - ホストの `~/.cocoon/sudo-password` に、パスワードのハッシュだけを置きます。プロジェクトの中には何も書かないので、コミットされることはありません。
+                - コンテナの起動のたびに読みます。compose が読み取り専用の secret としてマウントし、エントリポイントがパスワードを設定します。
+                - イメージ・コンテナの環境変数・`docker inspect` に、パスワードもハッシュも出ません。ファイルが無くても、イメージのビルドはできます。
+                - 開発者ごとに、自分のホストで決めます。`cocoon init` で `password` を選んだときも、まだ決めていなければその場で聞きます。`--yes` を付けると聞きません。
+                - ファイルがもうあれば、`cocoon init` は聞かず、上書きしません。
 
                 #### `"password"` で守れないもの
 
-                - コンテナのユーザーは、`.devcontainer/.env.local` と `/run/secrets/sudo_password` のどちらからもパスワードを読めます。コンテナの中のコードも、それを読んで root になれます。
-                - AI エージェントの設定で、この 2 つを読めないようにすると、エージェントがうっかり読むのは防げます。エージェントが動かしたスクリプトやパッケージは止められません。
+                - コンテナのユーザーは、`/run/secrets/sudo_password` のハッシュを読めます。弱いパスワードは、そこから割り出されます。
+                - コンテナの中のコードは、偽の `sudo` を置いて、次に入力されるパスワードを盗めます。
+                - プロジェクトのファイルは、コンテナの中から書き換えられます。`cocoon.toml` や `.devcontainer/` を書き換えられると、次にコンテナを作り直したときに効きます。`no_new_privileges = true` でも同じです。作り直す前に `git diff` で見てください。
+
+                #### 止まる組み合わせ
+
+                - `~/.cocoon` がコンテナから見えると、中のコードがハッシュを自分の物に置き換えられます。`"password"` のとき、`cocoon gen` は、[`mount_root`](#workspace)・[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・[`[[services.<name>.mounts]]`](#servicesname) のどれかでそうなると、その設定を示して止まります。`readonly = true` でも止まります。
+                - たとえば、`~/app` のプロジェクトで `mount_root = ".."` にすると、ホーム全部が見えるので止まります。`~/work/app` なら、見えるのは `~/work` なので使えます。
+                - コンテナの起動のときにも、エントリポイントが実際のマウントを見ます。見えていれば、`sudo` はどのパスワードも断り、理由をコンテナのログに出します。
 
                 #### 起動の前の検査
 
-                - `.env.local` が無いか空なら、`cocoon gen` が警告し、`./.devcontainer/manage.sh prepare` が書くべき行を示して止まります。`manage.sh up`・`rebuild` と、VS Code（生成された `initializeCommand`）は、最初にこれを実行します。
+                - パスワードをまだ決めていないか、ファイルの中身がハッシュでなければ、`cocoon gen` が警告し、`./.devcontainer/manage.sh prepare` が、することを示して止まります。`manage.sh up`・`rebuild` と、VS Code（生成された `initializeCommand`）は、最初にこれを実行します。
                 - [`[devcontainer]`](#devcontainer) に自分の `initializeCommand` を書くと、生成されたものを置き換えます。検査を残すには、`./.devcontainer/manage.sh prepare` を足してください。
                 - [`[container.capabilities]`](#containercapabilities) で `DAC_OVERRIDE` を外さないでください。自分だけが読めるファイルをエントリポイントが読めず、`sudo` は断ります。
 

@@ -8,14 +8,15 @@ cocoon — プロジェクト連動のコンテナ ワークスペース生成�
   cocoon [command]
 
 サブコマンド:
-  completion  指定したシェル向けの補完スクリプトを生成
-  gen         設定ファイルから .devcontainer/ の成果物を生成
-  help        任意のコマンドのヘルプを表示
-  init        カレントディレクトリに cocoon.toml を生成
-  lock        プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保
-  plugin      cocoon プラグインを参照・作成 (list / show / pin / scaffold)
-  self-update このバイナリを最新リリースで置き換える
-  version     cocoon バイナリのバージョンを表示
+  completion    指定したシェル向けの補完スクリプトを生成
+  gen           設定ファイルから .devcontainer/ の成果物を生成
+  help          任意のコマンドのヘルプを表示
+  init          カレントディレクトリに cocoon.toml を生成
+  lock          プラグインのバージョンを解決し lock ファイルを書き出して再現性を確保
+  plugin        cocoon プラグインを参照・作成 (list / show / pin / scaffold)
+  self-update   このバイナリを最新リリースで置き換える
+  sudo-password password sudo で使うパスワードを決める
+  version       cocoon バイナリのバージョンを表示
 
 フラグ:
   -h, --help[=true|false]      cocoon のヘルプを表示

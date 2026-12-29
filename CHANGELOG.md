@@ -6,8 +6,24 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+### Added
+
+- Add `cocoon sudo-password`, which sets the password for `mode = "password"` in `[container.sudo]`. Run
+  it once on the host: all your projects use the same password. It asks twice, or reads the first line
+  of stdin when stdin is not a terminal.
+
 ### Changed
 
+- **BREAKING**: Change password sudo to take the password from `~/.cocoon/sudo-password` on the host, which
+  holds only a hash, instead of the plain text in each project's `.devcontainer/.env.local`. If you use
+  `mode = "password"`, run `cocoon sudo-password` and then `cocoon gen`, and recreate the container with a
+  newly built image (`./.devcontainer/manage.sh rebuild`, or "Rebuild Container" in VS Code). An image built
+  before refuses every password. Then delete `.devcontainer/.env.local`: nothing reads it, and it still
+  holds the password in plain text. Only after that, remove its line from `.devcontainer/.gitignore`.
+  cocoon leaves both files as they are.
+- **BREAKING**: Change `cocoon gen` to stop when password sudo is on and `mount_root`, `[[mounts]]`,
+  `[home_files]` or `[[services.<name>.mounts]]` shows `~/.cocoon/sudo-password` to a container, such as
+  `mount_root = ".."` in a project directly under your home.
 - Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
   address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
   are now there.
@@ -24,8 +40,11 @@ release, may contain breaking changes; they are marked **BREAKING**.
   tag at "Other (manual input)". In Japanese, the screens for `devcontainer.json` and certificates now
   call the button `はい`, as it is labeled, instead of `Yes`.
 - **Security**: Fix `cocoon init` recommending `password` sudo, as well as `none`, for running untrusted
-  code or AI agents. Code in the container can read the password and become root. The text now recommends
-  only `none`. What `password` does is unchanged: it prevents accidental `sudo`.
+  code or AI agents. The text now recommends only `none`: `password` prevents accidental `sudo`, but code
+  in the container can still steal the password when you type it.
+- **Security**: Fix code in the container being able to become root with password sudo by reading the
+  password, which was there in plain text, or by writing another one for the next start. The container now
+  sees only a hash and cannot change it.
 
 ## [0.22.1] - 2026-12-29
 

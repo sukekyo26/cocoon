@@ -1,5 +1,5 @@
-# The project every hostpaths cell starts from: password sudo (so gen writes
-# .devcontainer/.gitignore and reads .env.local), a skel source, a project and
+# The project every hostpaths cell starts from: password sudo (so gen reads
+# ~/.cocoon/sudo-password), a skel source, a project and
 # a user plugin, certificates, a [home_files] entry and a code workspace.
 [workspace]
 mount_root = "."

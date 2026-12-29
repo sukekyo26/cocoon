@@ -19,12 +19,15 @@
 #                     none     -> --sudo none; presets [container.security_opt]
 #                                 no_new_privileges=true (sudo escalation blocked).
 #                     password -> --sudo password; docker-entrypoint.sh sets the
-#                                 password from .devcontainer/.env.local at each
-#                                 start. This path also asserts the core invariant:
-#                                 the image builds without the file and holds no
-#                                 password, and without a SUDO_PASSWORD line
-#                                 manage.sh prepare stops and sudo refuses — no
-#                                 silent fallback to passwordless.
+#                                 password from the hash in the host's
+#                                 ~/.cocoon/sudo-password at each start (the run
+#                                 writes that file and removes it, and stops when
+#                                 there is one already). This path also asserts the
+#                                 core invariant: the image builds without the file
+#                                 and holds no password, without a hash manage.sh
+#                                 prepare stops and sudo refuses — no silent
+#                                 fallback to passwordless — and the container
+#                                 cannot change the file.
 #                     unset    -> default passwordless sudo posture.
 #                   The post-build / post-up checks assert the generated compose,
 #                   the live kernel flag, and sudo behaviour match the mode.
@@ -478,7 +481,7 @@ test ! -d config
 # the committed artifact a regression would ship. The live-container
 # counterpart (kernel flag + sudo) is asserted after `up -d` below.
 #   none     -> security_opt: ["no-new-privileges:true"]
-#   password -> a sudo_password secret sourced from .env.local; no no-new-privileges
+#   password -> a sudo_password secret sourced from ~/.cocoon/sudo-password; no no-new-privileges
 #   default  -> neither
 case "$SUDO_MODE" in
   none)
@@ -489,9 +492,9 @@ case "$SUDO_MODE" in
       }
     ;;
   password)
-    grep -q 'sudo_password' .devcontainer/docker-compose.yml ||
+    grep -qF '/.cocoon/sudo-password"' .devcontainer/docker-compose.yml ||
       {
-        echo "SUDO_MODE=password but compose is missing the sudo_password secret" >&2
+        echo "SUDO_MODE=password but compose does not take the secret from ~/.cocoon/sudo-password" >&2
         exit 1
       }
     ! grep -q no-new-privileges .devcontainer/docker-compose.yml ||
@@ -624,10 +627,9 @@ if [ "$LOGIN_SHELL" = bash ] && [ "$PRESET/$IMAGE" != single/amazonlinux ]; then
   cache_to_arg=(--set "*.cache-to=type=gha,scope=${cache_scope},mode=max")
 fi
 
-# A password with a space, ':' and '=' proves those survive the .env.local
-# round-trip: the entrypoint strips only the SUDO_PASSWORD= prefix, and chpasswd
-# splits user:pass on the FIRST colon, so a ':' in the value is preserved.
-e2e_sudo_password='e2e p@s:w=rd'
+# Spaces, also at an end, ':' and '=' must survive the way into the hash.
+e2e_sudo_password=' e2e p@s:w=rd'
+sudo_password_file="$HOME/.cocoon/sudo-password"
 
 env "${env_args[@]}" docker buildx bake \
   -f .devcontainer/docker-compose.yml \
@@ -640,10 +642,13 @@ env "${env_args[@]}" docker buildx bake \
   --set "*.platform=linux/${arch}" \
   dev
 
-# Password mode: the build above had no .env.local, so the image must hold a
-# locked account, and manage.sh prepare must stop until the file has the line.
+# Password mode: the build above had no password file, so the image must hold a
+# locked account, and manage.sh prepare must stop until the file holds a hash.
 if [ "$SUDO_MODE" = password ]; then
-  test ! -e .devcontainer/.env.local
+  if [ -e "$sudo_password_file" ]; then
+    echo "$sudo_password_file exists; this check replaces and removes it, so move it away first" >&2
+    exit 1
+  fi
   shadow="$(docker run --rm -u root --entrypoint getent "$image_name" shadow dev | cut -d: -f2)"
   case "$shadow" in
     '!'*) ;;
@@ -652,15 +657,41 @@ if [ "$SUDO_MODE" = password ]; then
       exit 1
       ;;
   esac
-  prepare_rc=0
-  .devcontainer/manage.sh prepare 2>prepare.log || prepare_rc=$?
-  if [ "$prepare_rc" -ne 1 ] || ! grep -q 'write the line SUDO_PASSWORD=' prepare.log; then
-    echo "manage.sh prepare without .env.local: rc=${prepare_rc}, want 1 and the line to write" >&2
-    cat prepare.log >&2
+  prepare_must_stop() {
+    local rc=0
+    .devcontainer/manage.sh prepare 2>prepare.log || rc=$?
+    if [ "$rc" -ne 1 ] || ! grep -qF "$1" prepare.log || ! grep -qF "run 'cocoon sudo-password'" prepare.log; then
+      echo "manage.sh prepare: rc=${rc}, want 1, '$1' and the command to run" >&2
+      cat prepare.log >&2
+      exit 1
+    fi
+  }
+  prepare_must_stop 'no sudo password yet'
+  trap 'rm -f "$sudo_password_file"' EXIT
+  printf '%s\n' "$e2e_sudo_password" >"$sudo_password_file"
+  prepare_must_stop 'does not hold the hash of a password'
+  printf '%s\n' "$e2e_sudo_password" | "$COCOON" sudo-password
+  test "$(stat -c %a "$sudo_password_file")" = 600
+  .devcontainer/manage.sh prepare
+
+  # Where the container also sees the file through another mount, the
+  # entrypoint must refuse the password.
+  in_reach="$(docker run -d -v "$sudo_password_file:/run/secrets/sudo_password:ro" -v "$HOME:/mnt" \
+    "$image_name" sleep infinity)"
+  for _ in $(seq 1 30); do
+    docker logs "$in_reach" 2>&1 | grep 'also in reach through /mnt' >/dev/null && break
+    sleep 1
+  done
+  in_reach_ok=1
+  docker logs "$in_reach" 2>&1 | grep 'also in reach through /mnt' >/dev/null || in_reach_ok=0
+  if printf '%s\n' "$e2e_sudo_password" | docker exec -i -u dev "$in_reach" sudo -S -k -p '' true; then
+    in_reach_ok=0
+  fi
+  docker rm -f "$in_reach" >/dev/null
+  if [ "$in_reach_ok" -ne 1 ]; then
+    echo "password sudo was not refused though the container could replace the password file" >&2
     exit 1
   fi
-  printf 'SUDO_PASSWORD=%s\n' "$e2e_sudo_password" >.devcontainer/.env.local
-  .devcontainer/manage.sh prepare
 fi
 
 # No setting may be written twice into the rc files the login shell reads
@@ -809,7 +840,11 @@ dc up -d
 # mid-test failure leaves containers behind — irrelevant on
 # ephemeral GHA runners but matters for local reruns and any
 # future self-hosted runner.
-trap 'dc down -v >/dev/null 2>&1 || true' EXIT
+cleanup() {
+  dc down -v >/dev/null 2>&1 || true
+  [ "$SUDO_MODE" != password ] || rm -f "$sudo_password_file"
+}
+trap cleanup EXIT
 dc exec -T dev bash -lc 'echo cocoon-e2e-ok'
 
 # docker-entrypoint.sh remaps the fixed-uid/gid (1000:1000) container
@@ -903,25 +938,40 @@ case "$SUDO_MODE" in
         echo "SUDO_MODE=password but the seeded password failed to authenticate (rc=$pw_rc)" >&2
         exit 1
       }
-    # Without the line, a restart must drop the password of the start before.
+    # The user has the uid of the file's owner on the host, so only the
+    # read-only mount keeps it from putting in a hash of its own.
+    before="$(cat "$sudo_password_file")"
+    # shellcheck disable=SC2016 # expands in the container
+    if dc exec -T -u dev dev sh -c \
+      'f=/run/secrets/sudo_password; echo x >"$f" || rm -f "$f" || mv -f /etc/hostname "$f" || chmod 666 "$f"'; then
+      echo "the container's user changed /run/secrets/sudo_password" >&2
+      exit 1
+    fi
+    test "$(cat "$sudo_password_file")" = "$before" ||
+      {
+        echo "the container changed the password file on the host" >&2
+        exit 1
+      }
+    # Without a hash, a restart must drop the password of the start before.
     # The entrypoint warns after it locked the account, so wait for that.
-    printf '# no password\n' >.devcontainer/.env.local
+    printf 'not a hash\n' >"$sudo_password_file"
     dc restart dev
     for _ in $(seq 1 30); do
-      dc logs --no-log-prefix dev 2>&1 | grep 'no sudo password is set' >/dev/null && break
+      dc logs --no-log-prefix dev 2>&1 | grep 'does not hold the hash of a password' >/dev/null && break
       sleep 1
     done
-    dc logs --no-log-prefix dev 2>&1 | grep 'no sudo password is set' >/dev/null ||
+    dc logs --no-log-prefix dev 2>&1 | grep 'does not hold the hash of a password' >/dev/null ||
       {
-        echo "no warning from the entrypoint after the SUDO_PASSWORD line was removed" >&2
+        echo "no warning from the entrypoint about a password file without a hash" >&2
         exit 1
       }
     if printf '%s\n' "$e2e_sudo_password" | dc exec -T -u dev dev sudo -S -k -p '' true; then
-      echo "the previous sudo password still works after its line was removed and the container restarted" >&2
+      echo "the previous sudo password still works after its hash was removed and the container restarted" >&2
       exit 1
     fi
-    # A new password takes a restart, not a rebuild.
-    printf 'SUDO_PASSWORD=changed\n' >.devcontainer/.env.local
+    # A new password takes a restart, not a new container, though the command
+    # replaces the file the container has mounted.
+    printf 'changed\n' | "$COCOON" sudo-password
     dc restart dev
     pw_rc=1
     for _ in $(seq 1 30); do
@@ -981,7 +1031,7 @@ fi
 # the snapshot over them without a warning. COCOON_SUDO is off because plain
 # docker run mounts no password file, which would warn in password mode.
 noremap_vol="cocoon-e2e-noremap-$$"
-trap 'dc down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
+trap 'cleanup; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
 noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 -e COCOON_SUDO= "$image_name")
 "${noremap_run[@]}" sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp'
 noremap_rc=0

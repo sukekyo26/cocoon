@@ -45,6 +45,6 @@ CI など非対話実行では --yes に加えて --service-name / --username
       --ports string                  docker-compose の short-form ポートマッピングをカンマ区切りで指定 — [HOST_IP:][HOST:]CONTAINER[/PROTOCOL]。数値レンジ (N-M) と tcp|udp 可（例: 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp）。ports プロンプトをスキップ
       --service-name string           Compose サービス名（--yes 指定時は必須）
       --shell string                  コンテナのログインシェル: bash, zsh（既定: bash）
-      --sudo string                   コンテナ内 sudo の方針 — nopasswd, password, none のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（起動のたびに読む）/ none: no_new_privileges = true（sudo 無効化）
+      --sudo string                   コンテナ内 sudo の方針 — nopasswd, password, none のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: cocoon sudo-password で決めたパスワードを要求/ none: no_new_privileges = true（sudo 無効化）
       --username string               コンテナ内ユーザー名（--yes 指定時は必須）
       --yes[=true|false]              任意プロンプトをスキップ（--service-name と --username が必須になります）

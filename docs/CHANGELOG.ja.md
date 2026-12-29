@@ -6,8 +6,23 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `[container.sudo]` の `mode = "password"` で使うパスワードを決める `cocoon sudo-password` を追加した。
+  全プロジェクトで共通なので、ホストで 1 回だけ実行する。パスワードは 2 回聞く。標準入力がターミナルで
+  なければ、その 1 行目を読む。
+
 ### 変更
 
+- **BREAKING**: password sudo のパスワードを、プロジェクトごとの `.devcontainer/.env.local` の平文でなく、ホストの
+  `~/.cocoon/sudo-password` から読むように変更した。このファイルにはハッシュだけを置く。`mode = "password"` を
+  使っているなら、`cocoon sudo-password` と `cocoon gen` を実行し、イメージをビルドし直してコンテナを作り直す
+  （`./.devcontainer/manage.sh rebuild` か、VS Code の「Rebuild Container」）。前にビルドしたイメージは、どの
+  パスワードも断る。その後、`.devcontainer/.env.local` を消す。もう読まないが、平文のパスワードが残っている。
+  `.devcontainer/.gitignore` のこのファイルの行は、消した後に外す。cocoon はどちらのファイルも変えない。
+- **BREAKING**: password sudo のとき、`mount_root`・`[[mounts]]`・`[home_files]`・`[[services.<name>.mounts]]` の
+  どれかで `~/.cocoon/sudo-password` がコンテナから見えると、`cocoon gen` が止まるように変更した。ホームの直下の
+  プロジェクトで `mount_root = ".."` にしたときなどである。
 - cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
 - **BREAKING**: `plugin.toml` の `[version.source]` のうち、書いたまま使う欄（`latest` の `url`、`releases` の
@@ -21,8 +36,10 @@ cocoon の主要な変更を記録します。フォーマットは
   Tab は今の候補で確定して次へ進む。矢印キーで選ぶことと、ほかのタグは「その他 (手動入力)」で入力することを案内する。
   `devcontainer.json` と証明書の画面の説明も、ボタンの名前を `Yes` でなく、画面のとおり「はい」と書く。
 - **セキュリティ**: `cocoon init` が、未信頼コードや AI エージェントを動かすときに、`none` だけでなく `password` の
-  sudo も勧めていた不具合を修正した。コンテナの中のコードはパスワードを読んで root になれる。`none` だけを勧める。
-  `password` の動きは変わらず、うっかり `sudo` を実行するのを防ぐ物である。
+  sudo も勧めていた不具合を修正した。`none` だけを勧める。`password` はうっかり `sudo` を実行するのを防ぐ物で、
+  コンテナの中のコードは、入力されるパスワードを盗める。
+- **セキュリティ**: password sudo で、コンテナの中のコードが、平文で見えるパスワードを読むか、次の起動のために
+  別のパスワードを書いて、root になれる不具合を修正した。コンテナから見えるのはハッシュだけで、書き換えもできない。
 
 ## [0.22.1] - 2026-12-29
 

@@ -23,6 +23,8 @@ sections:
               - 'プラグインの版を記録する'
             - - '[`manage.sh`](#managesh)'
               - 'コンテナを起動・ビルド・掃除する'
+            - - '[`cocoon sudo-password`](#cocoon-sudo-password)'
+              - 'sudo のパスワードを決める'
             - - '[`cocoon plugin list`](#cocoon-plugin-list)'
               - '使えるプラグインを並べる'
             - - '[`cocoon plugin show <id>`](#cocoon-plugin-show-id)'
@@ -139,7 +141,7 @@ sections:
             - text: |-
                 - `cocoon.toml` か `.cocoon/cocoon.toml` がもうあると止まります。`--force` を付けると、その場所のファイルを書き直します。両方にあるときは、`--force` でも止まります。
                 - `--force` は、`node` のイメージのために書く `.cocoon/skel/npmrc` も上書きします。
-                - `.cocoon` という名前のディレクトリの中で実行すると、プロジェクトルートはその親です。設定のほかに書くファイル（`.cocoon/skel/npmrc`、`.devcontainer/.env.local`）も、プロジェクトルートの下に置きます。
+                - `.cocoon` という名前のディレクトリの中で実行すると、プロジェクトルートはその親です。設定のほかに書く `.cocoon/skel/npmrc` も、プロジェクトルートの下に置きます。
       - fold:
           title: '詳しく：質問の順番'
           parts:
@@ -157,7 +159,7 @@ sections:
                 9. コンテナの中の置き場所
                 10. `devcontainer.json` を作るか
                 11. `~/.cocoon/certs/` の証明書を取り込むか
-                12. sudo の方針（`password` なら、パスワードも）
+                12. sudo の方針（`password` で、パスワードをまだ決めていなければ、パスワードも）
                 13. 開くポート（空のまま Enter を押すと、コメントの雛形だけを書く）
                 14. パッケージのカテゴリ
                 15. プラグイン
@@ -333,9 +335,8 @@ sections:
                     - `cocoon gen` がファイルを書く所に、シンボリックリンクなど、通常のファイルでない物がある。
                     - 所有者の実行の権限が違う。ほかの権限は比べません。git が記録するのは、実行できるかどうかだけだからです。
                     - `cocoon gen` が消すファイル。`.devcontainer/plugins/` のもう使わないスクリプトと、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) をやめた後の `docker-compose.build.yml` です。
-                    - `[container.sudo]` が `mode = "password"` のときの、`.devcontainer/.gitignore`。ファイルか、`.env.local` の行が無いときに並びます。
 
-                    `.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べません。
+                    自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べません。
           - fold:
               title: '詳しく：止まるとき、`cocoon gen` との違い'
               parts:
@@ -600,7 +601,7 @@ sections:
             - text: |-
                 - `up` は、イメージが既にあればビルドしません。`cocoon gen` で `Dockerfile` が変わったら、`build` の後に `up` を実行します。
                 - `clean`・`rebuild`・`prune-cache` は、実行する前に確認の質問をします。CI のようにターミナルが無い所では、`-y` を付けないと止まります。
-                - `prepare` は、[sudo のパスワード](configuration.html#containersudo)を使うならそれが書いてあるかを確かめ、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) を使うならそのイメージを取ってきます。
+                - `prepare` は、[sudo のパスワード](configuration.html#containersudo)を使うなら、決めてあるかを確かめ、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) を使うならそのイメージを取ってきます。
                 - `shared_image` を使うときの `up` は、イメージをビルドせずに取ってきます。レジストリにまだ無いときだけビルドします。
                 - ビルドには Docker の buildx が要ります。無ければ、入れ方を示して止まります。
     sections:
@@ -612,6 +613,26 @@ sections:
               title: '詳しく：なぜ起きるか'
               parts:
                 - text: '「Reopen in Container」は、プロジェクトの名前を、VS Code の環境の `COMPOSE_PROJECT_NAME`、プロジェクトの直下の `.env`、`.devcontainer/.env` の順に探します。先の 2 つのどちらかにあると、`cocoon gen` が書いた名前は使われません。VS Code は、起動したシェルから環境変数を受け継いでいることがあります。`manage.sh` は、いつも `.devcontainer/.env` の名前を使います。'
+  - heading: '`cocoon sudo-password`'
+    parts:
+      - text: 'コンテナの `sudo` で使うパスワードを決めます。[`[container.sudo]`](configuration.html#containersudo) が `mode = "password"` の全プロジェクトで共通なので、ホストで 1 回だけ実行します。変えるときも、同じコマンドです。'
+      - terminal:
+          steps:
+            - run: 'cocoon sudo-password'
+              out: |-
+                /home/alice/.cocoon/sudo-password に sudo のパスワードのハッシュを書きました
+      - note:
+          tone: accent
+          text: '起動中のコンテナは、起動し直すまで前のパスワードのままです。VS Code なら、ウィンドウを閉じて「Reopen in Container」で開き直します。`manage.sh up` で起動したなら、プロジェクトで `docker compose -f .devcontainer/docker-compose.yml restart` を実行します。'
+      - fold:
+          title: '詳しく：使える文字、CI で決めるとき、コンテナの中で実行したとき'
+          parts:
+            - text: |-
+                - パスワードは 2 回聞かれ、画面には出ません。保存するのはハッシュ（bcrypt）だけです。元のパスワードは、どこにも残りません。
+                - 使えるのは 72 バイトまでの 1 行です。空や、空白だけの物は使えません。
+                - 標準入力がターミナルでなければ、質問せずに、標準入力の 1 行目をパスワードとして読みます。
+                - `~/.cocoon/sudo-password` がシンボリックリンクなら、リンク先には書かず、通常のファイルに置き換えます。
+                - コンテナの中で実行すると、コンテナの中のファイルに書くだけなので、警告が出ます。ホストで実行してください。
   - group: 'プラグイン'
     heading: '`cocoon plugin`'
     parts:
