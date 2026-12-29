@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;family=Zen+Maru+Gothic:wght@700&amp;display=swap">
 <title>{{.Title}}</title>
 </head>
 <body>
@@ -15,6 +15,54 @@
 {{if eq .Lang "ja"}}<a class="lang" href="../en/{{.Data.page}}.html" lang="en">English</a>{{else}}<a class="lang" href="../ja/{{.Data.page}}.html" lang="ja">日本語</a>{{end}}
 </nav>
 <header>
+<svg class="silk" viewBox="-320 -200 640 400" aria-hidden="true">
+<ellipse rx="252" ry="8" transform="rotate(-20)"/>
+<ellipse rx="259.3" ry="26.2" transform="rotate(-11.9)"/>
+<ellipse rx="253.4" ry="33.7" transform="rotate(-32)"/>
+<ellipse rx="254.7" ry="39.5" transform="rotate(-10.5)"/>
+<ellipse rx="257.3" ry="44.4" transform="rotate(-22)"/>
+<ellipse rx="252.2" ry="48.7" transform="rotate(-26.5)"/>
+<ellipse rx="261.5" ry="52.5" transform="rotate(-8.4)"/>
+<ellipse rx="252.5" ry="56.1" transform="rotate(-30.6)"/>
+<ellipse rx="256.4" ry="59.4" transform="rotate(-16)"/>
+<ellipse rx="255.5" ry="62.6" transform="rotate(-15.3)"/>
+<ellipse rx="252.9" ry="65.5" transform="rotate(-30.9)"/>
+<ellipse rx="260.4" ry="68.3" transform="rotate(-8.6)"/>
+<ellipse rx="252.1" ry="71" transform="rotate(-25.9)"/>
+<ellipse rx="258.3" ry="73.6" transform="rotate(-22.7)"/>
+<ellipse rx="254" ry="76" transform="rotate(-10.1)"/>
+<ellipse rx="254" ry="78.4" transform="rotate(-31.9)"/>
+<ellipse rx="258.3" ry="80.7" transform="rotate(-12.4)"/>
+<ellipse rx="252.1" ry="83" transform="rotate(-19.3)"/>
+<ellipse rx="260.4" ry="85.2" transform="rotate(-28.6)"/>
+<ellipse rx="252.9" ry="87.3" transform="rotate(-8)"/>
+<ellipse rx="255.5" ry="89.3" transform="rotate(-29.1)"/>
+<ellipse rx="256.4" ry="91.3" transform="rotate(-18.6)"/>
+<ellipse rx="252.5" ry="93.3" transform="rotate(-12.9)"/>
+<ellipse rx="261.5" ry="95.2" transform="rotate(-31.8)"/>
+<ellipse rx="252.2" ry="97.1" transform="rotate(-9.7)"/>
+<ellipse rx="257.3" ry="98.9" transform="rotate(-23.4)"/>
+<ellipse rx="254.7" ry="100.7" transform="rotate(-25.3)"/>
+<ellipse rx="253.4" ry="102.5" transform="rotate(-8.8)"/>
+<ellipse rx="259.3" ry="104.2" transform="rotate(-31.2)"/>
+<ellipse rx="252" ry="105.9" transform="rotate(-14.7)"/>
+<ellipse rx="259.3" ry="107.6" transform="rotate(-16.6)"/>
+<ellipse rx="253.4" ry="109.3" transform="rotate(-30.3)"/>
+<ellipse rx="254.7" ry="110.9" transform="rotate(-8.2)"/>
+<ellipse rx="257.3" ry="112.5" transform="rotate(-27)"/>
+<ellipse rx="252.2" ry="114" transform="rotate(-21.4)"/>
+<ellipse rx="261.5" ry="115.6" transform="rotate(-10.9)"/>
+<ellipse rx="252.5" ry="117.1" transform="rotate(-32)"/>
+<ellipse rx="256.4" ry="118.6" transform="rotate(-11.4)"/>
+<ellipse rx="255.5" ry="120.1" transform="rotate(-20.7)"/>
+<ellipse rx="252.9" ry="121.6" transform="rotate(-27.6)"/>
+<ellipse rx="260.4" ry="123" transform="rotate(-8.1)"/>
+<ellipse rx="252.1" ry="124.5" transform="rotate(-29.9)"/>
+<ellipse rx="258.3" ry="125.9" transform="rotate(-17.3)"/>
+<ellipse rx="254" ry="127.3" transform="rotate(-14.1)"/>
+<ellipse rx="254" ry="128.6" transform="rotate(-31.4)"/>
+<ellipse rx="258.3" ry="130" transform="rotate(-9.1)"/>
+</svg>
 {{- /* LIMIT: an eyebrow is a line of Markdown, as the lead below is: the lead's LIMIT holds for it too */}}
 {{- with .Data.eyebrow}}
 <p class="eyebrow" {{place "eyebrow"}}>{{markdownLine .}}</p>

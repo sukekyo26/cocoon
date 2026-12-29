@@ -1,12 +1,17 @@
 /* The colours and faces are the theme's palette; the page lays them out */
 body { line-height: 1.8; padding-bottom: 5rem; }
 main { display: grid; gap: 2.5rem; }
-h1 { font-size: clamp(1.8rem, 4.5vw, 2.25rem); font-weight: 600; letter-spacing: -0.01em; }
-header { display: grid; gap: 0.7rem; }
+h1, section > h2, .sub > h3, p.group, .site strong { font-family: var(--font-heading); font-weight: 700; }
+h1 { position: relative; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.25; }
+/* The band over the window's whole width, close under the menu: the margin takes back main's gap */
+header { position: relative; display: grid; gap: 0.7rem; align-content: center; min-height: 17rem; margin: -2.5rem calc(-1 * var(--page-pad)) 0; padding: 3rem var(--page-pad); overflow: hidden; background: var(--band); color: var(--band-fg); }
+header :is(.eyebrow, .lead) { position: relative; color: inherit; }
+.silk { position: absolute; right: calc(var(--page-pad) - 1rem); top: 50%; height: 24rem; translate: 0 -50%; stroke: var(--band-line); stroke-width: 0.7; fill: none; opacity: 0.75; }
+@media (max-width: 899.98px) { .silk { right: -8rem; opacity: 0.28; } }
 section { display: grid; gap: var(--floe-room); scroll-margin-top: 1rem; }
-section > h2 { font-size: 1.5rem; font-weight: 600; }
+section > h2 { font-size: 1.65rem; }
 .sub { margin-top: 1.75rem; }
-.sub > h3 { font-size: 1.125rem; font-weight: 600; }
+.sub > h3 { font-size: 1.125rem; }
 :is(h1, h2, h3, nav) code { background: none; padding: 0; }
 .eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; color: var(--muted); }
 /* The eyebrow is small and mono already: its code keeps its size, not base.css's smaller one */
@@ -15,7 +20,7 @@ section > h2 { font-size: 1.5rem; font-weight: 600; }
 
 /* The menu of the pages, ruled over the window's whole width */
 .site { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; align-items: baseline; margin-inline: calc(-1 * var(--page-pad)); padding: 1.1rem var(--page-pad); border-bottom: var(--rule); font-size: 0.925rem; }
-.site strong { font-size: 1.05rem; font-weight: 600; margin-right: 0.8rem; }
+.site strong { font-size: 1.05rem; margin-right: 0.8rem; }
 .site a { color: var(--muted); text-decoration: none; }
 .site a:hover { color: var(--fg); }
 .site a[aria-current] { color: var(--fg); font-weight: 600; box-shadow: 0 calc(1.1rem + 1px) 0 -1.1rem var(--accent); }
@@ -37,10 +42,14 @@ main > .body > nav { overflow-y: auto; scrollbar-width: thin; }
   main:has(> .body) { grid-template-columns: 15rem minmax(0, 1fr); column-gap: 4rem; align-content: start; }
   main > .body { display: contents; }
   main:has(> .body) > .site { grid-column: 1 / -1; }
-  main:has(> .body) > header { grid-column: 2; grid-row: 2; }
-  main > .body > nav { grid-column: 1; grid-row: 2 / span 2; align-self: start; position: sticky; top: 2rem; max-height: calc(100vh - 4rem); }
+  main:has(> .body) > header { grid-column: 1 / -1; grid-row: 2; }
+  main > .body > nav { grid-column: 1; grid-row: 3; align-self: start; position: sticky; top: 2rem; max-height: calc(100vh - 4rem); }
   main > .body > .sections { grid-column: 2; grid-row: 3; }
   main > .body > nav li:not(:has([aria-current])) > ol { display: none; }
+  /* The contents hang on a thread, a knot at the section being read */
+  main > .body > nav > ol { margin-left: 5px; padding-left: 1.2rem; border-left: 1px solid var(--thread); }
+  main > .body > nav > ol > li:has(> a[aria-current]) { position: relative; }
+  main > .body > nav > ol > li:has(> a[aria-current])::before { content: ""; position: absolute; left: calc(-1.2rem - 5px); top: 0.55em; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 }
 
 /* Sections told apart by a rule, what belongs to one kept close under it */
@@ -48,7 +57,9 @@ main > .body > nav { overflow-y: auto; scrollbar-width: thin; }
 .sections > section { padding-block: 2.75rem 3.5rem; border-top: var(--rule); }
 .sections > section:first-child { padding-top: 0; border-top: 0; }
 .sections > section:has(> .group):not(:first-child) { padding-top: 2rem; border-top: 0; }
-p.group { margin-bottom: 1.5rem; padding-bottom: 0.7rem; border-bottom: 2px solid var(--accent); font-weight: 600; letter-spacing: 0.02em; color: var(--accent); }
+p.group { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 2rem; font-size: 1.45rem; letter-spacing: 0.02em; color: var(--accent); }
+p.group::before { content: ""; flex: none; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--accent); }
+p.group::after { content: ""; flex: 1; height: 1px; background: var(--thread); }
 
 /* A section of settings on a wide screen: what is told at the left, its example at the right */
 @media screen and (min-width: 1500px) {
@@ -61,4 +72,9 @@ p.group { margin-bottom: 1.5rem; padding-bottom: 0.7rem; border-bottom: 2px soli
 }
 
 /* What stacks parts or sections is a column of flex on paper, no grid in a grid: see base.css */
-@media print { main, section, main > .body, .sections { display: flex; flex-direction: column; } }
+@media print {
+  main, section, main > .body, .sections { display: flex; flex-direction: column; }
+  /* Paper drops the band's ground, so its words take the page's colour */
+  header { min-height: 0; margin: 0; padding: 0; background: none; color: var(--fg); }
+  .silk { display: none; }
+}

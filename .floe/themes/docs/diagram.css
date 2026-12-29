@@ -1,8 +1,8 @@
-:scope { --bg: #fafbfb; }
+:scope { --bg: #f9f4f7; }
 :scope .floe-zoom { border: 0; border-radius: var(--radius); }
 :scope .dg :is(.box, .table) :is(rect, path) { stroke: color-mix(in srgb, var(--tone, var(--muted)) 45%, var(--surface)); stroke-width: 1; }
 :scope .dg .frame rect { stroke: color-mix(in srgb, var(--muted) 45%, var(--surface)); stroke-width: 1; }
-:scope .dg .main { font-weight: 600; }
+:scope .dg .main { font-weight: 500; }
 :scope .dg .edge { stroke-width: 1.2; }
 :scope .dg .edge.bold { stroke-width: 2; }
 /* As wide as a diagram grows, so that no empty ground stands beside it */

@@ -2,9 +2,9 @@
 :scope td { padding-block: 0.9rem; overflow-wrap: anywhere; }
 :scope tr:last-child td { border-bottom: var(--rule); }
 :scope td:first-child { padding-left: 0; }
-:scope .name code { font-weight: 600; font-size: 0.9rem; }
+:scope .name code { font-weight: 500; font-size: 0.95rem; color: var(--accent); }
 :scope .type { display: inline; margin: 0 0 0 0.7rem; padding: 0; background: none; font-size: 0.8rem; }
-:scope .required { margin-left: 0.7rem; color: var(--accent); font-weight: 600; white-space: nowrap; }
+:scope .required { margin-left: 0.7rem; color: var(--fg); font-weight: 600; font-size: 0.75rem; white-space: nowrap; }
 :scope .default { margin-top: 0.25rem; font-size: 0.85rem; }
 :scope .default code { background: none; padding: 0; font-size: inherit; color: var(--fg); }
 /* Every list's words start at one place down the page, however long a name is */
