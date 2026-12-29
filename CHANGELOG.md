@@ -16,7 +16,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 - Fix the "Image version" screen of `cocoon init` saying that Tab cycles through the suggestions. Tab
   accepts the current one and goes on. The text now says to pick with the arrow keys, or to type another
-  tag at "Other (manual input)".
+  tag at "Other (manual input)". In Japanese, the screens for `devcontainer.json` and certificates now
+  call the button `はい`, as it is labeled, instead of `Yes`.
 
 ## [0.22.1] - 2026-12-29
 

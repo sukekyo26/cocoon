@@ -49,6 +49,19 @@ func TestImageVersionDescMatchesTheScreen(t *testing.T) {
 	}
 }
 
+// TestJapaneseConfirmDescNamesTheButton keeps the descriptions that tell which
+// button to pick to the label the button has.
+func TestJapaneseConfirmDescNamesTheButton(t *testing.T) {
+	t.Parallel()
+	cat := i18n.New(i18n.LangJA)
+	button := "「" + cat.Msg("init_confirm_yes") + "」"
+	for _, key := range []string{"init_desc_devcontainer", "init_desc_certificates"} {
+		if desc := cat.Msg(key); !strings.Contains(desc, button) {
+			t.Errorf("%s: %q does not name the button %s", key, desc, button)
+		}
+	}
+}
+
 // TestFormatPathFixEntries pins the [container.shell.env] preview layout:
 // a 2-space indent, keys left-padded to the widest entry, and the value
 // quoted with %q. Empty input yields an empty string (no header line).
