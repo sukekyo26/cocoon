@@ -265,7 +265,7 @@ sections:
                 - text: 'In a short terminal, the choices do not appear. In a narrow one, the cursor leaves the screen in long lists such as the plugins. In a very small one, the title line is hidden.'
   - heading: '`cocoon gen`'
     parts:
-      - text: 'Reads the config file and writes `.devcontainer/`. Run it again after you change the config. It does not use the network.'
+      - text: 'Reads the config file and writes `.devcontainer/`. After a change, run it again and recreate the container ([After you change the config file](index.html#after-you-change-the-config-file)). It does not use the network.'
       - terminal:
           steps:
             - run: 'cocoon gen'
