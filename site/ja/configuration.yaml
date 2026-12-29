@@ -1,4 +1,5 @@
 template: docs
+theme: docs
 lang: ja
 title: '設定 (cocoon.toml)'
 page: configuration
@@ -8,14 +9,8 @@ sections:
     parts:
       - note:
           tone: warn
-          text: |-
-            cocoon は v0.x（alpha）開発段階です。お使いになる場合は、1.0 までに設定ファイルスキーマ・CLI フラグ・プラグイン契約が変更され得ること、各リリースに breaking change が含まれうることをご了承のうえご利用ください。
-
-            詳細は [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) と README の「プロジェクトステータス」を参照してください。
-      - text: |-
-          `cocoon.toml` は `cocoon gen` の入力です（探す場所は下記「[探索順序](#探索順序)」）。`cocoon.lock` があれば、それも読みます。
-
-          本ページではスキーマが受理する全セクション・全フィールドを説明します。
+          text: 'cocoon は v0.x（alpha）です。1.0 までは、設定ファイルの書き方・CLI のフラグ・プラグインの契約が変わることがあり、どのリリースにも互換性の無い変更が入りえます。詳しくは [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/docs/CHANGELOG.ja.md) と README の「プロジェクトステータス」にあります。'
+      - text: '`cocoon.toml` に、作りたい開発環境を書きます。`cocoon init` が、既定の値と、コメントにした書き方の入ったファイルを作るので、多くの場合はそれを直すだけで済みます。このページでは、書ける項目を全部説明します。'
       - diagram:
           title: 'cocoon.toml から、どのコマンドが何を書くか'
           parts:
@@ -125,19 +120,9 @@ sections:
               text: '明示的に実行したときだけ書きます。`cocoon gen` では書きません。'
               'show':
                 - 'e-ws'
-      - text: '`cocoon init` は妥当なデフォルトとコメントアウト済の雛形を含むファイルを書き出すので、多くの場合は生成物を編集するだけで済みます。本リファレンスは必要に応じて参照してください。'
   - heading: '探索順序'
     parts:
-      - text: '`cocoon gen` はカレントディレクトリから上方向に設定ファイルを探します。各ディレクトリで次の 2 つの置き場を見ます:'
-      - text: |-
-          1. `<dir>/cocoon.toml`
-          2. `<dir>/.cocoon/cocoon.toml`
-      - text: |-
-          その後、親ディレクトリへ上昇して同じ探索を繰り返し、`.git` 境界か `$HOME` で停止します。設定ファイルのあるいちばん近いディレクトリのものを使います。
-
-          名前が `.cocoon` のディレクトリは探索で飛ばすため、`.cocoon/` の中から実行してもその親から実行したときと同じファイルが見つかります。
-
-          `cocoon gen`・`cocoon gen workspace`・`cocoon lock` は `--config <path>` で探索を上書きできます。
+      - text: '`cocoon gen` は、今のディレクトリから上へ順に、`cocoon.toml` か `.cocoon/cocoon.toml` を探します。`.git` のある所か `$HOME` まで見て、無ければ止まります。別のファイルを使うときは、`cocoon gen`・`cocoon gen workspace`・`cocoon lock` に `--config <path>` を付けます。'
       - diagram:
           title: '設定ファイルの探索の流れ'
           parts:
@@ -302,198 +287,163 @@ sections:
               text: 'そこより上は探しません。'
               'show':
                 - 'e-stop'
-      - entries:
-          - title: '`<dir>/.cocoon/` に置いたとき'
-            text: |-
-              `<dir>/.cocoon/` に置いた設定ファイルは `<dir>` に置いたものとまったく同じに動きます。プロジェクトルートは `<dir>` です（`.devcontainer/` と `.code-workspace` の書き出し先、マウントする範囲、Compose のプロジェクト名の元、ファイル内の相対パスの起点）。
+      - fold:
+          title: '詳しく：`.cocoon/` に置いたとき、読めない物があるとき'
+          parts:
+            - text: |-
+                #### `<dir>/.cocoon/cocoon.toml` に置いたとき
 
-              プロジェクトのプラグインは `<dir>/.cocoon/plugins/` に置きます。`cocoon.lock` だけは設定ファイルの隣（`<dir>/.cocoon/cocoon.lock`）です。
-          - title: '両方に設定ファイルがあるとき'
-            text: '`<dir>` の直下と `.cocoon/` の両方に設定ファイルがあると、探索は両方の path を示して止まります。片方を消すか移してください（または `--config` で指定します）。'
-          - title: '置き場に読めない物があるとき'
-            text: |-
-              探索が通るどのディレクトリでも、これらの置き場は、何も無いか、あなたのユーザーが読める通常のファイルでなければなりません。
+                - `<dir>/cocoon.toml` に置いたときと、まったく同じに動きます。プロジェクトルートは `<dir>` です。`.devcontainer/` と `.code-workspace` の書き出し先、マウントする範囲、Compose のプロジェクト名、ファイルの中の相対パスは、どれも `<dir>` を基準にします。
+                - プロジェクトのプラグインは `<dir>/.cocoon/plugins/` に置きます。`cocoon.lock` だけは設定ファイルの隣（`<dir>/.cocoon/cocoon.lock`）です。
+                - 探すときは、名前が `.cocoon` のディレクトリを飛ばします。`.cocoon/` の中で実行しても、その親で実行したときと同じファイルが見つかります。
+                - 1 つのディレクトリの両方の置き場に設定ファイルがあると、両方の path を示して止まります。片方を消すか移すか、`--config` で指定してください。
 
-              どれかにディレクトリ・壊れたシンボリックリンク・輪になったシンボリックリンク・名前付きパイプ・あなたのユーザーが読めないファイルがあると、ほかの置き場に正しい設定ファイルがあっても、設定ファイルを探すコマンドは止まります。`--config` を付けない `cocoon gen`・`cocoon gen workspace`・`cocoon lock` と、`cocoon plugin` のコマンド（`cocoon plugin scaffold` は `--plugins-dir` を付けないとき）です。その置き場と直し方を言い、終了コード 1 で終わります。
+                #### 置き場に読めない物があるとき
 
-              `cocoon init` はプロジェクトの 2 つの置き場だけ（今のディレクトリ。`.cocoon` の中で実行したときはその親）を見て、同じように止まります。
+                探索が通るどのディレクトリでも、2 つの置き場は、何も無いか、あなたのユーザーが読める通常のファイルでなければなりません。次の物があると、ほかの置き場に正しい設定ファイルがあっても止まり、その置き場と直し方を示して、終了コード 1 で終わります。
+
+                - ディレクトリ、名前付きパイプ
+                - 壊れたシンボリックリンク、輪になったシンボリックリンク
+                - あなたのユーザーが読めないファイル
+
+                止まるのは、`--config` を付けない `cocoon gen`・`cocoon gen workspace`・`cocoon lock` と、`cocoon plugin` のコマンド（`cocoon plugin scaffold` は `--plugins-dir` を付けないとき）です。`cocoon init` は、プロジェクトの 2 つの置き場だけ（今のディレクトリ。`.cocoon` の中で実行したときはその親）を見て、同じように止まります。
   - heading: '設定を検査するコマンド'
     parts:
-      - text: |-
-          `cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` は、どれも設定ファイルと有効なプラグインを読み、その中の同じ誤りで止まります。ほかのフラグを付けても同じです。
-
-          このページでは、これらをまとめて「`cocoon gen` と `cocoon lock` が止める」と書きます。
-      - text: '次の検査は設定ファイルのほかにホストのファイルも読むので、走らせるコマンドが限られます。'
-      - table:
-          columns:
-            - '検査'
-            - title: '`cocoon gen`'
-              pills:
-                'する': good
-                'しない': muted
-            - title: '`cocoon gen --check`'
-              pills:
-                'する': good
-                'しない': muted
-            - title: '`gen workspace`・`lock`・`lock --check`'
-              pills:
-                'する': good
-                'しない': muted
-          rows:
-            - - '[`[[container.skel]]`](#containerskel) の `source` の中身と、それがあり、あなたのユーザーが中まで読めて、`source` そのものか、そこまでの途中のディレクトリにあるシンボリックリンクが相対で、`..` は先頭だけで、build context の中に留まること'
-              - 'する'
-              - 'する'
-              - 'しない'
-            - - 'ホームの [`[home_files]`](#home_files) の項の場所にある物'
-              - 'する'
-              - 'しない'
-              - 'しない'
-            - - '[`[certificates]`](#certificates) の `~/.cocoon/certs` を、あなたのユーザーが読めて入れるか'
-              - 'する'
-              - 'しない'
-              - 'しない'
-      - text: 'これらの検査について、下の節は `cocoon gen` と `cocoon gen --check` を「`source` を読む `cocoon gen`」と書き、`--check` を付けない `cocoon gen` だけを「`cocoon gen`」と書きます。'
+      - text: 'このページで「`cocoon gen` と `cocoon lock` が止める」と書いた誤りは、`cocoon gen`・`cocoon gen --check`・`cocoon gen workspace`・`cocoon lock`・`cocoon lock --check` のどれでも、どのフラグを付けても止まります。ホストのファイルも読む 3 つの検査だけは、コマンドで違います。'
+      - fold:
+          title: '詳しく：コマンドで違う検査、このページでの書き分け'
+          parts:
+            - text: 'どのコマンドも、設定ファイルと有効なプラグインを読みます。次の検査は、ホストのファイルも読みます。'
+            - table:
+                columns:
+                  - '検査'
+                  - '`cocoon gen`'
+                  - '`cocoon gen --check`'
+                  - 'ほかの 3 つ'
+                rows:
+                  - - '[`[[container.skel]]`](#containerskel) の `source`'
+                    - 'する'
+                    - 'する'
+                    - 'しない'
+                  - - '[`[home_files]`](#home_files) の項の場所にある物'
+                    - 'する'
+                    - 'しない'
+                    - 'しない'
+                  - - '[`[certificates]`](#certificates) の `~/.cocoon/certs` を読めて、入れるか'
+                    - 'する'
+                    - 'しない'
+                    - 'しない'
+            - text: |-
+                - 「`source` を読む `cocoon gen`」は、`cocoon gen` と `cocoon gen --check` の両方です。
+                - これらの検査の話で、ただ「`cocoon gen`」と書いたときは、`--check` を付けない `cocoon gen` だけです。
   - heading: 'セクション一覧'
     parts:
-      - text: '**コンテナ**'
+      - text: '要る節だけを書きます。必ず書くのは `[container]` だけです。'
       - table:
           columns:
-            - 'セクション'
-            - title: '必須?'
-              pills:
-                required: accent
-                'optional': muted
-            - '役割'
+            - '節'
+            - '決めること'
+            - 'まとまり'
           rows:
             - - '[`[workspace]`](#workspace)'
-              - 'optional'
-              - '生成全体の挙動 (マウント範囲、コンテナ内 workdir 親、Dev Container 出力切替)'
+              - 'マウントする範囲'
+              - 'コンテナ'
             - - '[`[container]`](#container-必須)'
-              - required
-              - 'イメージの素性 (サービス名、ユーザー名、イメージ / バージョン)'
+              - 'イメージとユーザー'
+              - 'コンテナ'
             - - '[`[container.resources]`](#containerresources)'
-              - 'optional'
-              - 'Compose のリソース上限'
+              - 'メモリや CPU の上限'
+              - 'コンテナ'
             - - '[`[container.shell]`](#containershell)'
-              - 'optional'
-              - 'ログインシェル + シェル別 rc 注入'
+              - 'シェルとエイリアス'
+              - 'コンテナ'
             - - '[`[container.env]`](#containerenv)'
-              - 'optional'
-              - 'イメージの環境変数（Dockerfile の `ENV`）'
+              - 'イメージの環境変数'
+              - 'コンテナ'
             - - '[`[container.hosts]`](#containerhosts)'
-              - 'optional'
-              - '`/etc/hosts` 追加エントリ'
+              - '`/etc/hosts` の名前'
+              - 'コンテナ'
             - - '[`[container.dns]`](#containerdns)'
-              - 'optional'
-              - 'カスタム DNS リゾルバと検索ドメイン'
+              - 'DNS サーバー'
+              - 'コンテナ'
             - - '[`[container.sysctls]`](#containersysctls)'
-              - 'optional'
               - 'カーネルパラメータ'
+              - 'コンテナ'
             - - '[`[container.capabilities]`](#containercapabilities)'
-              - 'optional'
-              - 'Linux capabilities 追加 / 剥奪'
+              - 'Linux capabilities'
+              - 'コンテナ'
             - - '[`[container.security_opt]`](#containersecurity_opt)'
-              - 'optional'
-              - 'Compose の `security_opt`'
+              - '権限の制限'
+              - 'コンテナ'
             - - '[`[container.sudo]`](#containersudo)'
-              - 'optional'
-              - 'sudo のパスワード方針（`mode`）'
+              - 'sudo のパスワード'
+              - 'コンテナ'
             - - '[`[[container.skel]]`](#containerskel)'
-              - 'optional'
-              - '`/etc/skel` 経由で配置する dotfiles'
-      - text: '**プラグインとパッケージ**'
-      - table:
-          columns:
-            - 'セクション'
-            - title: '必須?'
-              pills:
-                required: accent
-                'optional': muted
-            - '役割'
-          rows:
-            - - '[`[plugins]`](#plugins-必須)'
-              - required
-              - '有効化するプラグイン（バージョンは `enable` 内にインライン pin）'
+              - 'ホームに置くファイル'
+              - 'コンテナ'
+            - - '[`[plugins]`](#plugins)'
+              - '入れるプラグイン'
+              - 'プラグインとパッケージ'
             - - '[`[plugins.methods]`](#pluginsmethods)'
-              - 'optional'
-              - 'プラグインごとの install method 選択'
+              - 'プラグインの入れ方'
+              - 'プラグインとパッケージ'
             - - '[`[plugins.options]`](#pluginsoptions)'
-              - 'optional'
-              - 'プラグインごとのサブコンポーネント版つまみ'
+              - 'プラグインの設定'
+              - 'プラグインとパッケージ'
             - - '[`[lockfile]`](#lockfile)'
-              - 'optional'
-              - 'lock ファイルの設定（名前、公開からの最短日数）'
+              - 'lock ファイル'
+              - 'プラグインとパッケージ'
             - - '[`[apt]`](#apt)'
-              - 'optional'
-              - '追加 apt パッケージ'
+              - 'apt のパッケージ'
+              - 'プラグインとパッケージ'
             - - '[`[apt.mirror]`](#aptmirror)'
-              - 'optional'
-              - '地域 apt ミラー'
+              - 'apt のミラー'
+              - 'プラグインとパッケージ'
             - - '[`[apt.proxy]`](#aptproxy)'
-              - 'optional'
-              - 'apt-get の HTTP/HTTPS プロキシ'
+              - 'apt のプロキシ'
+              - 'プラグインとパッケージ'
             - - '[`[[apt.sources]]`](#aptsources)'
-              - 'optional'
-              - 'サードパーティ apt リポジトリ'
+              - 'apt のリポジトリ'
+              - 'プラグインとパッケージ'
             - - '[`[dnf]`](#dnf)'
-              - 'optional'
-              - '追加の dnf パッケージと dnf のプロキシ。`amazonlinux` で `[apt]` の代わりに使う'
+              - 'dnf のパッケージ（`amazonlinux`）'
+              - 'プラグインとパッケージ'
             - - '[`[[dnf.repos]]`](#dnfrepos)'
-              - 'optional'
-              - 'サードパーティ dnf リポジトリ'
-      - text: '**ポート・マウント・環境**'
-      - table:
-          columns:
-            - 'セクション'
-            - title: '必須?'
-              pills:
-                required: accent
-                'optional': muted
-            - '役割'
-          rows:
+              - 'dnf のリポジトリ'
+              - 'プラグインとパッケージ'
             - - '[`[ports]`](#ports)'
-              - 'optional'
-              - 'ホストポート転送'
+              - 'ホストに開くポート'
+              - 'ポート・マウント・環境'
             - - '[`[volumes]`](#volumes)'
-              - 'optional'
-              - 'named Docker ボリューム'
+              - '残すディレクトリ'
+              - 'ポート・マウント・環境'
             - - '[`[env]`](#env)'
-              - 'optional'
-              - 'コンテナ環境変数'
+              - '環境変数'
+              - 'ポート・マウント・環境'
             - - '[`[[mounts]]`](#mounts)'
-              - 'optional'
-              - '追加バインドマウント'
-            - - '[`[home_files]`](#home_files)'
-              - 'optional'
-              - '`~/` 配下のファイル単位 bind mount'
-            - - '[`[locale]`](#locale)'
-              - 'optional'
-              - 'タイムゾーンと言語'
+              - 'ホストからのマウント'
+              - 'ポート・マウント・環境'
             - - '[`[certificates]`](#certificates)'
-              - 'optional'
-              - '`~/.cocoon/certs/` からの TLS 自動取り込み opt-in（デフォルト off）'
-      - text: '**拡張とエディタ**'
-      - table:
-          columns:
-            - 'セクション'
-            - title: '必須?'
-              pills:
-                required: accent
-                'optional': muted
-            - '役割'
-          rows:
+              - 'CA 証明書'
+              - 'ポート・マウント・環境'
+            - - '[`[home_files]`](#home_files)'
+              - '共有するファイル'
+              - 'ポート・マウント・環境'
+            - - '[`[locale]`](#locale)'
+              - 'タイムゾーンと言語'
+              - 'ポート・マウント・環境'
             - - '[`[dockerfile]`](#dockerfile)'
-              - 'optional'
-              - 'Dockerfile への独自フラグメント注入'
+              - 'Dockerfile の命令'
+              - '拡張とエディタ'
             - - '[`[services.<name>]`](#servicesname)'
-              - 'optional'
-              - 'サイドカーサービス'
+              - 'サイドカー'
+              - '拡張とエディタ'
             - - '[`[devcontainer.*]`](#devcontainer)'
-              - 'optional'
-              - '`devcontainer.json` への pass-through'
+              - '`devcontainer.json` の値'
+              - '拡張とエディタ'
             - - '[`[code_workspace]`](#code_workspace)'
-              - 'optional'
-              - '`cocoon gen workspace` が書く `.code-workspace` ファイル'
+              - '`.code-workspace` ファイル'
+              - '拡張とエディタ'
   - group: 'コンテナ'
     heading: '`[workspace]`'
     parts:
@@ -507,25 +457,21 @@ sections:
             devcontainer = true
 
             # plugin_scripts = "files"
-      - settings:
+      - fields:
           - name: 'mount_root'
             type: 'string'
-            required: false
             default: '"."'
             text: 'コンテナに見せるホストのフォルダ。`"."` はプロジェクトだけ、`".."` は 1 つ上のフォルダの全部。[選び方](#mount_root-の選び方)'
           - name: 'dir'
             type: 'string'
-            required: false
             default: '"workspace"'
             text: 'コンテナの中の置き場所。`/home/<user>/` の下のフォルダで、`"work/myproject"` のように深くもできる。'
           - name: 'devcontainer'
             type: 'bool'
-            required: false
             default: 'true'
             text: 'VS Code の Reopen in Container が使う `.devcontainer/devcontainer.json` を作る。'
           - name: 'plugin_scripts'
             type: 'string'
-            required: false
             default: '"files"'
             text: 'プラグインの install スクリプトを書く所。`"files"` は `.devcontainer/plugins/`、`"inline"` は Dockerfile の中。'
       - fold:
@@ -750,7 +696,7 @@ sections:
             # devices = ["/dev/dri:/dev/dri"]
             # gpus = "all"
             # ipc = "host"
-      - settings:
+      - fields:
           - name: 'service_name'
             type: 'string'
             required: true
@@ -769,28 +715,22 @@ sections:
             text: '元にするイメージのタグ。[候補の表](#image-と-version-の組合せ)がある。'
           - name: 'docker_socket'
             type: 'bool'
-            required: false
             default: 'false'
             text: 'コンテナの中からホストの Docker を使う。Docker を全部操作できるので、コンテナの中のユーザーがホストの root と同じ力を持つ。クライアントは `docker-cli` プラグインで入れる。[別のプロジェクトを起動するとき](#コンテナの中から別のプロジェクトを起動する)'
           - name: 'shared_image'
             type: 'string'
-            required: false
             text: 'チームで共有するイメージの名前。書かなければ、各自の機械でビルドする。[使い方](#チームで-1-つのイメージを共有する)'
           - name: 'group_add'
             type: '[]string'
-            required: false
             text: 'ユーザーを足すグループ。名前・数値の GID・`device:<パス>` のどれかで書く。[デバイスのグループ](#デバイスのグループに入る)'
           - name: 'devices'
             type: '[]string'
-            required: false
             text: 'コンテナに渡すホストのデバイス。`HOST:CONTAINER[:rwm]` の形で書く（例: 描画用の GPU は `/dev/dri:/dev/dri`）。'
           - name: 'gpus'
             type: 'string'
-            required: false
             text: 'GPU を使う。書けるのは `all` だけ。'
           - name: 'ipc'
             type: 'string'
-            required: false
             text: 'IPC 名前空間のモード。`none`・`host`・`private`・`shareable`・`service:<名前>`・`container:<名前>` のどれかで、`host` にすると、ML でよく要る大きな共有メモリを使える。'
       - fold:
           title: '詳しく：書き方の決まり、Compose との対応'
@@ -843,7 +783,6 @@ sections:
                   - '`1.26-bookworm`・`1.26-trixie`'
                 - - '`rust`'
                   - '`1.96-bookworm`・`1.96-trixie`'
-          - text: '言語のイメージには、その言語がもう入っています。`golang`・`rust`・`node` のイメージで、同じ言語のプラグイン（`go`・`rust`・`node`）は使えません。'
           - fold:
               title: '詳しく：タグの検査、パッケージの入れ方、プラグインとの組合せ'
               parts:
@@ -862,7 +801,8 @@ sections:
                     #### image とプラグインの組合せ
 
                     - 組み込みのプラグインは、下の組合せのほかは、どの image でも使えます。
-                    - 同じ言語のプラグインを断るのは、`go` ではプラグインがイメージの Go を上書きし、`rust` と `node` では 2 つ目が別の場所に入って、どちらが動くかがシェルで変わるためです。`enable` から外すか、image を `ubuntu`・`debian`・`amazonlinux` のどれかにして、版を `"go=1.23.4"` のように書いてください。
+                    - 言語のイメージには、その言語がもう入っています。`golang`・`rust`・`node` のイメージで、同じ言語のプラグイン（`go`・`rust`・`node`）は使えません。
+                    - 断るのは、`go` ではプラグインがイメージの Go を上書きし、`rust` と `node` では 2 つ目が別の場所に入って、どちらが動くかがシェルで変わるためです。`enable` から外すか、image を `ubuntu`・`debian`・`amazonlinux` のどれかにして、版を `"go=1.23.4"` のように書いてください。
                     - `python` のイメージには、対応するプラグインがありません。`uv` は使えます。バイナリを足すだけで、Python に触りません。
       - heading: 'Amazon Linux 2023 を使いたいとき'
         anchor: 'amazon-linux-2023'
@@ -979,7 +919,17 @@ sections:
       - heading: 'コンテナの中から別のプロジェクトを起動したいとき'
         anchor: 'コンテナの中から別のプロジェクトを起動する'
         parts:
-          - text: '`docker_socket = true` のコンテナの中から、別の cocoon プロジェクトを起動できます。そのプロジェクトのパスが、コンテナの中とホストで同じときだけです。'
+          - text: '`docker_socket = true` のコンテナの中から、別の cocoon プロジェクトを起動できます。ただし、そのプロジェクトのパスが、コンテナの中とホストで同じときだけです。例は、ホストの `/home/alice/work` の直下にあるプロジェクトどうしのとき、起動に使うコンテナに書く設定です。'
+          - code:
+              lang: toml
+              text: |-
+                [workspace]
+                mount_root = ".."
+                dir = "work"
+
+                [container]
+                username = "alice"
+                docker_socket = true
           - diagram:
               title: 'コンテナの中の docker compose が、ホストの Docker デーモンに頼む流れ'
               parts:
@@ -1086,17 +1036,6 @@ sections:
                   'show':
                     - 'src'
                     - 'e-ng'
-          - text: 'たとえば、ホストの `/home/alice/work` の直下にあるプロジェクトどうしなら、起動に使うコンテナの設定を次のようにします。'
-          - code:
-              lang: toml
-              text: |-
-                [workspace]
-                mount_root = ".."
-                dir = "work"
-
-                [container]
-                username = "alice"
-                docker_socket = true
           - fold:
               title: '詳しく：パスを同じにできないとき、ホームと証明書、起動してもワークスペースが空のとき'
               parts:
@@ -1117,7 +1056,8 @@ sections:
                 username = "dev"
                 image = "debian"
                 image_version = "13"
-                shared_image = "ghcr.io/<owner>/<name>" # タグは書かない。cocoon gen が付ける
+                # タグは cocoon gen が付ける
+                shared_image = "ghcr.io/<owner>/<name>"
           - diagram:
               title: 'チームで 1 つのイメージを共有する流れ'
               parts:
@@ -1270,40 +1210,33 @@ sections:
             # stop_grace_period = "30s"
             # nofile_soft = 65536
             # nofile_hard = 1048576
-      - settings:
+      - fields:
           - name: 'shm_size'
             type: 'string'
-            required: false
             default: '"1gb"'
             text: '共有メモリの大きさ。`"2gb"`・`"512m"` のように書く。'
           - name: 'cpus'
             type: 'float'
-            required: false
             default: '制限なし'
             text: '使える CPU の数。`2.0`・`0.5` のように書く。'
           - name: 'memory'
             type: 'string'
-            required: false
             default: '制限なし'
             text: '使えるメモリの量。`shm_size` と同じ書き方。'
           - name: 'pids_limit'
             type: 'int'
-            required: false
             default: '4096'
             text: 'プロセスの数の上限。`-1` で制限なし。'
           - name: 'stop_grace_period'
             type: 'string'
-            required: false
             default: '"30s"'
             text: 'コンテナを止めるときに待つ時間。`"1m30s"` のように書き、`"0s"` なら待たずに止める。'
           - name: 'nofile_soft'
             type: 'int'
-            required: false
             default: '65536'
             text: '開けるファイルの数の上限（soft）。`nofile_hard` 以下にする。'
           - name: 'nofile_hard'
             type: 'int'
-            required: false
             default: '1048576'
             text: '開けるファイルの数の上限（hard）。'
       - fold:
@@ -1316,7 +1249,7 @@ sections:
                 - 空の文字列（`""`）は、書かないのと同じです。`cpus` と `memory` は、書かなければ compose にも書きません。`memory` は compose の `mem_limit` になります。
   - heading: '`[container.shell]`'
     parts:
-      - text: 'ログインシェルとシェル別 rc 注入。aliases / env はイメージビルド時にコンテナ内 rc ファイルへ `alias k=''v''` と `export K=V` の形で追記されます。'
+      - text: '使うシェルと、あなたのシェルだけで効くエイリアス・環境変数を決めます。イメージをビルドするときに、シェルの rc ファイルに書きます。'
       - code:
           lang: toml
           text: |-
@@ -1324,851 +1257,905 @@ sections:
             default = "bash"
             aliases = { ll = "ls -lah", gs = "git status" }
             env     = { EDITOR = "vim", PAGER = "less -R" }
-      - entries:
-          - title: '`default`'
-            tags:
-              - 'string'
-              - 'デフォルト `"bash"`'
-            text: '`bash` か `zsh`。'
-          - title: '`aliases`'
-            tags:
-              - 'inline table'
-            text: 'エイリアスキーは `^[a-zA-Z_][a-zA-Z0-9_-]*$`。'
-          - title: '`env`'
-            tags:
-              - 'inline table'
-            text: |-
-              環境変数キーは `^[A-Z_][A-Z0-9_]*$` (大文字)。cocoon かコンテナのユーザーが決める名前と `COMPOSE_*` の名前は書けない（[`[env]`](#env) を参照）。
+      - fields:
+          - name: default
+            type: 'string'
+            default: '"bash"'
+            text: 'ログインシェル。`bash` か `zsh`。'
+          - name: 'aliases'
+            type: 'inline table'
+            text: 'エイリアスの名前と中身。'
+          - name: 'env'
+            type: 'inline table'
+            text: '対話シェルで使う環境変数。値の `$HOME`・`$PATH` はシェルが展開する。'
+      - fold:
+          title: '詳しく：使える名前、値の書き方、表の形、個人の設定'
+          parts:
+            - text: |-
+                #### 使える名前
 
-              `PATH` と、[`[locale]`](#locale) が決める名前は、自分のシェルだけを変えるのでここに書ける。イメージが置く `LC_ALL` はほかの `LC_*` に勝つので、そのどれかを変えるときは `LC_ALL = ""` も書く。
-      - note:
-          tone: accent
-          text: |-
-            `EDITOR=vim` / `nano` はパッケージカテゴリ `text-editors` の有効化が前提。`EDITOR=code` は VS Code Dev Containers から起動したとき (VS Code が `code` シムを注入) に使えます。
+                - エイリアスの名前は `^[a-zA-Z_][a-zA-Z0-9_-]*$`、環境変数の名前は大文字の `^[A-Z_][A-Z0-9_]*$` です。
+                - cocoon かコンテナのユーザーが決める名前と、`COMPOSE_*` は書けません（[`[env]`](#env) を参照）。
+                - `PATH` と、[`[locale]`](#locale) が決める名前は書けます。変わるのが自分のシェルだけだからです。イメージが置く `LC_ALL` はほかの `LC_*` に勝つので、`LC_*` を変えるときは `LC_ALL = ""` も書きます。
 
-            `PAGER=less` はパッケージカテゴリ `utilities` が前提。
-      - entries:
-          - title: '`env` の値の展開'
-            text: |-
-              env の値はダブルクォートのセマンティクスで出力します — 安全文字のみの値はクォート無し (`export EDITOR=vim`)、それ以外は `"..."` で囲む — ため、rc を source した時点で `$HOME` / `$PATH` がシェルにより展開されます（例: `NPM_CONFIG_PREFIX = "$HOME/.local"` は `/home/<user>/.local` になります）。
+                #### 値の書き方
 
-              POSIX の `$(cmd)` コマンド置換も展開されます。
+                - `env` は `export K=V` として書きます。安全な文字だけの値には引用符が付かず（`export EDITOR=vim`）、ほかは `"..."` で囲むので、rc を読むときに `$HOME`・`$PATH`・`$(cmd)` が展開されます（`NPM_CONFIG_PREFIX = "$HOME/.local"` は `/home/<user>/.local`）。
+                - `$` の文字そのものを残すには、`"\\$RAW"` か `'\$RAW'` と書きます。`"\$RAW"` は TOML の誤りです。
+                - エイリアスは `alias k='v'` として書きます。シェルが呼び出しのときに読み直すので、`$1` や `$HOME` も使えます。
+                - `EDITOR` の `vim`・`nano` にはパッケージカテゴリ `text-editors` が、`PAGER` の `less` には `utilities` が要ります。`EDITOR=code` は、VS Code Dev Containers から起動したときに使えます（VS Code が `code` を足すため）。
 
-              リテラルの `$` を残したい場合、生成器に渡す値が `\$` を含む必要があります — TOML では通常文字列 `"\\$RAW"` か リテラル文字列 `'\$RAW'` と書きます (`"\$RAW"` は TOML として無効なエスケープになります)。
-          - title: 'alias の本文'
-            text: 'alias の本文はシングルクォートのまま出力します。alias は呼び出し時にシェルが本文を再パースするので、`$1` や `$HOME` を含めても呼び出し時に正しく解釈されます。'
-          - title: '個人ごとの設定'
-            text: |-
-              `[container.shell]` はリポジトリにチェックインするプロジェクト共通設定向けです。**個人ごと、コンテナリビルドを跨いで永続化したい**設定は、起動時に rc ファイルから自動 source される `~/.cocoon/.shellrc` に書いてください。
+                #### 表の形
 
-              このパスは Docker named volume でバックされているため、`docker compose down && up --build` を跨いでも編集が残り、`docker compose down -v` でのみリセットされます。
+                `env = { ... }` と `[container.shell.env]` は、どちらかだけを使います。両方書くと、同じキーの 2 重の定義になり、`cocoon gen` と `cocoon lock` が `toml: key env should be a table, not a value` で止まります。`cocoon init` が `[container.shell.env]` を足したファイルでは、その中に書き足し、`env = { ... }` の例のコメントは外さないでください。生成されたファイルのコメントにも、同じ注意があります。
 
-              rc ファイルがビルド時にどう組み立てられるか、コンテナ内 `~/.cocoon/` とホスト側の cocoon CLI 作業領域がどう違うかは [「仕組み」の「シェル注入」](architecture.html#シェル注入) を参照してください。
+                #### 個人の設定
+
+                - `[container.shell]` は、リポジトリに入れて全員で使う設定です。自分だけの設定は、コンテナの `~/.cocoon/.shellrc` に書きます。起動のときに rc ファイルが読みます。
+                - このファイルは名前付きボリュームにあるので、`docker compose down && up --build` の後も残り、`docker compose down -v` で消えます。
+                - rc ファイルの組み立て方と、ホストの `~/.cocoon/` との違いは、[「仕組み」の「シェル注入」](architecture.html#シェル注入)にあります。
     sections:
-      - heading: '言語イメージ向け PATH 自動設定'
+      - heading: '言語のイメージで、自分で入れたツールを使いたいとき'
+        anchor: '言語イメージ向け-path-自動設定'
         parts:
-          - text: |-
-              `cocoon init` は、言語ベースイメージを選んだとき `[container.shell.env]` と [`[container.env]`](#containerenv) への自動追加を提示します（既定 on）。
+          - text: '`node`・`python`・`golang`・`rust` のイメージを選ぶと、`cocoon init` が、入れ先と `PATH` の行を足すか聞きます（既定は「はい」）。例は `golang` のときです。'
+          - code:
+              lang: toml
+              text: |-
+                [container.shell.env]
+                PATH = "$HOME/go/bin:$PATH"
 
-              これを入れないと、公式イメージは次のどれかになります。
-
-              - user install を root 所有の `/usr/local/...` に書き込もうとして失敗する（`npm install -g` / `pip install` が `EACCES`、python 3.11+ では PEP 668 もヒット）
-              - ユーザーのボリュームの外の共有の場所に入れ、コンテナを作り直すと消える（`go install` → `/go/bin`、`cargo install` → `/usr/local/cargo/bin`）
-              - 書き込み可能な user ディレクトリに置くが `PATH` に無くて呼び出せない（`pip install --user` → `$HOME/.local/bin`）
-
-              自動追加は、イメージが別の場所に入れるツールの入れ先をユーザーのホームの下に向け、対応する bin ディレクトリを `PATH` に通します。
-          - entries:
-              - title: '`PATH` に入る場所'
-                text: 'bin ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` に入ります。'
-                parts:
-                  - text: |-
-                      - `[container.shell.env]` は、対話シェル（VS Code の端末、`docker exec -it … bash`）で前に足します。自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
-                      - `[container.env]` は、イメージの `PATH` の後ろに足します。スクリプト・`bash -c`・`postCreateCommand`・`docker exec` でも、自分で入れたツールが見つかります。root にも見えるので後ろに足し、root の `PATH` ではシステムのディレクトリが先に残ります。これらのシェルでは、同じ名前のコマンドはイメージのものが先に見つかります。
-                  - text: '上にあるディレクトリから順に探します。'
-                  - diagram:
-                      title: 'PATH の中の順番。上が先に見つかる'
-                      parts:
-                        - 'box':
-                            name: sh
-                            'x': 190
-                            'y': 16
-                            'w': 120
-                            'h': 34
-                            tone: accent
-                            rows:
-                              - 'コンテナ'
-                        - 'box':
-                            name: 's2'
-                            'x': 24
-                            'y': 124
-                            'w': 212
-                            'h': 48
-                            rows:
-                              - - '[container.shell.env]'
-                                - 'main code'
-                              - '前に足したディレクトリ'
-                        - 'box':
-                            name: 's3'
-                            'x': 24
-                            'y': 204
-                            'w': 212
-                            'h': 34
-                            rows:
-                              - 'イメージの PATH'
-                        - 'box':
-                            name: 's4'
-                            'x': 24
-                            'y': 270
-                            'w': 212
-                            'h': 48
-                            rows:
-                              - - '[container.env]'
-                                - 'main code'
-                              - '後ろに足したディレクトリ'
-                        - 'box':
-                            name: 'n3'
-                            'x': 264
-                            'y': 124
-                            'w': 212
-                            'h': 34
-                            rows:
-                              - 'イメージの PATH'
-                        - 'box':
-                            name: 'n4'
-                            'x': 264
-                            'y': 190
-                            'w': 212
-                            'h': 48
-                            rows:
-                              - - '[container.env]'
-                                - 'main code'
-                              - '後ろに足したディレクトリ'
-                        - 'edge':
-                            from: sh
-                            to: 's2'
-                            label: '対話シェル'
-                            'fromSide': 'left'
-                            'toSide': 'top'
-                            'via':
-                              - 'x': 130
-                            'at':
-                              - 130
-                              - 82
-                        - 'edge':
-                            from: 's2'
-                            to: 's3'
-                        - 'edge':
-                            from: 's3'
-                            to: 's4'
-                        - 'edge':
-                            from: sh
-                            to: 'n3'
-                            label: 'スクリプト・docker exec など'
-                            'fromSide': 'right'
-                            'toSide': 'top'
-                            'via':
-                              - 'x': 370
-                            'at':
-                              - 370
-                              - 82
-                        - 'edge':
-                            from: 'n3'
-                            to: 'n4'
-                  - text: |-
-                      そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。
-
-                      同じディレクトリを足すプラグイン（uv・mise・rtk・claude-code・copilot-cli は `~/.local/bin` を足します）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。
-
-                      ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。
-              - title: '`golang`・`rust` の入れ先'
-                text: |-
-                  `golang`・`rust` では、`[container.env]` がツールの入れ先の変数（`GOPATH`・`CARGO_INSTALL_ROOT`）も、名前付きボリュームが残すユーザーのホームの下のディレクトリにします。
-
-                  これで `go install`・`cargo install` は、スクリプトや `docker exec` を含むどのシェルからもそこに入り、作り直しても残ります。`$GOPATH` を読むスクリプトや Makefile も同じディレクトリを見ます。
-
-                  これらの変数は root にも見えます。root で入れると root の物がそこに残り、ユーザーが書くディレクトリが root の物になると、ユーザーの次の install は permission denied で失敗します（たとえば、ユーザーより先に root が `go install` すると `~/go/bin` が root の物になります）。これらのツールはユーザーで入れてください。
-
-                  直すには、コンテナの中で `sudo chown -R "$(id -un)": ~/go`（または `~/.cargo`）を実行します。`sudo` が無ければ、ホストから `docker exec -u root <container> chown -R <user>: /home/<user>/go` を実行します。
-              - title: 'npm の入れ先'
-                text: |-
-                  npm の入れ先は環境変数にしません。`node` では、`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをユーザーの `~/.npmrc` に写す [`[[container.skel]]`](#containerskel) の項も書きます。
-
-                  これで `npm install -g` は、スクリプトや `docker exec` を含むどのシェルからも `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。`node` プラグインも同じ行を書きます。
-
-                  `.npmrc` をこの項と [`[home_files]`](#home_files) の両方に書くと、マウントがイメージのファイルを必ず隠すので、`cocoon gen` と `cocoon lock` が止まります。
-
-                  ホストの `~/.npmrc` を共有するなら、ホストのファイルに `prefix=${HOME}/.npm-global` を足し（ホストの npm もそれを使うようになります）、`[[container.skel]]` の項と `.cocoon/skel/npmrc` を消してください。`node` プラグインを使うときは、共有したファイルがプラグインの行も隠すので、同じ行を足すか、`--prefix ~/.npm-global` を付けてください。
-
-                  npm は読むときに `${HOME}` を展開するので、`HOME` の無いプロセス（`env -u HOME`）では、入れ先が作業ディレクトリからの相対になります。
-              - title: 'プロンプトと外し方'
-                text: |-
-                  対話プロンプトは確認前に追加されるキー / 値をプレビューし、生成されたブロックの直上には自動コメント（追加理由 / 削除した場合の影響 / インライン `env = { ... }` 形式とは併用不可の警告、`[container.env]` で後ろに足す理由、入れ先の変数が root に及ぼすこと）が付与されるので、時間が経っても「何が・なぜ追加されたか」が読み取れます。
-
-                  外すには `cocoon init --force` で再実行して「いいえ」と答えるか、`--image-path-fix=false` を渡します。スクリプト用途で問わずに入れるには `--image-path-fix` を使います（どちらの書き方も、`--image` が自動設定のある `node`・`python`・`golang`・`rust` のどれかであることが必須）。
-          - table:
-              columns:
-                - '`[container].image`'
-                - '自動追加される `[container.shell.env]` のエントリ'
-                - '自動追加される `[container.env]` のエントリ'
-              rows:
-                - - '`node`'
-                  - '`PATH = "$HOME/.npm-global/bin:$PATH"`（ほかに上の `~/.npmrc`）'
-                  - '`PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`'
-                - - '`python`'
-                  - '`PATH = "$HOME/.local/bin:$PATH"`'
-                  - '`PATH = "$PATH:/home/${USERNAME}/.local/bin"`'
-                - - '`golang`'
-                  - '`PATH = "$HOME/go/bin:$PATH"`'
-                  - '`GOPATH = "/home/${USERNAME}/go"`、`PATH = "$PATH:/home/${USERNAME}/go/bin"`'
-                - - '`rust`'
-                  - '`PATH = "$HOME/.cargo/bin:$PATH"`'
-                  - '`CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`、`PATH = "$PATH:/home/${USERNAME}/.cargo/bin"`'
-          - text: |-
-              `ubuntu` / `debian` / `amazonlinux` はプロンプトが出ません（修正すべき言語ランタイムを持っていないため）。
-
-              `rust` は `CARGO_HOME` でなく `CARGO_INSTALL_ROOT` を設定します。rustup は `$CARGO_HOME/bin` で自分を更新するので、`CARGO_HOME` はイメージの `/usr/local/cargo` のままにし、rustup と `cargo build` のレジストリキャッシュもそこに残ります（ボリュームではないので、作り直すとキャッシュは空になります）。`~/.cargo` に入るのは `cargo install` の出力だけです。
+                [container.env]
+                GOPATH = "/home/${USERNAME}/go"
+                PATH = "$PATH:/home/${USERNAME}/go/bin"
           - note:
               tone: warn
-              text: |-
-                **インライン `env = { ... }` と `[container.shell.env]` は併用できません。**
+              text: '`golang`・`rust` のツールは、root でなくユーザーで入れてください。root で入れると、入れ先が root の物になり、ユーザーの次の install が permission denied で失敗します。'
+          - fold:
+              title: '詳しく：足す行、足さないとどうなるか、質問の答え方'
+              parts:
+                - text: '足すと、ツールの入れ先がユーザーのホームの下になり、その `bin` ディレクトリが `PATH` に入ります。`node` では、ほかに `~/.npmrc` も置きます。'
+                - table:
+                    columns:
+                      - '`image`'
+                      - '`[container.shell.env]` に足す行'
+                      - '`[container.env]` に足す行'
+                    rows:
+                      - - '`node`'
+                        - '`PATH = "$HOME/.npm-global/bin:$PATH"`'
+                        - '`PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`'
+                      - - '`python`'
+                        - '`PATH = "$HOME/.local/bin:$PATH"`'
+                        - '`PATH = "$PATH:/home/${USERNAME}/.local/bin"`'
+                      - - '`golang`'
+                        - '`PATH = "$HOME/go/bin:$PATH"`'
+                        - '`GOPATH = "/home/${USERNAME}/go"`、`PATH = "$PATH:/home/${USERNAME}/go/bin"`'
+                      - - '`rust`'
+                        - '`PATH = "$HOME/.cargo/bin:$PATH"`'
+                        - '`CARGO_INSTALL_ROOT = "/home/${USERNAME}/.cargo"`、`PATH = "$PATH:/home/${USERNAME}/.cargo/bin"`'
+                - text: |-
+                    #### 足さないとどうなるか
 
-                TOML としては `[container.shell]` 配下の同一キー `env` に対する 2 重定義になるため、`cocoon gen` と `cocoon lock` が `toml: key env should be a table, not a value` で止まります。
+                    - `npm install -g` と `pip install` は、root の `/usr/local/...` に書こうとして `EACCES` で失敗します。Python 3.11 からは PEP 668 でも止まります。
+                    - `go install`（`/go/bin`）と `cargo install`（`/usr/local/cargo/bin`）は、ボリュームの外に入るので、コンテナを作り直すと消えます。
+                    - `pip install --user` は `$HOME/.local/bin` に入りますが、`PATH` に無いので呼び出せません。
 
-                自動追加されたサブセクションがある場合、追加 env はそのサブセクション内に書いてください（上のインライン形式のヒントを uncomment しないでください）。
+                    #### 質問の答え方
 
-                生成された設定ファイルでは、`[container.shell]` の env 例ブロック側と、自動追加されたサブセクション直上のコメント両方に同じ注意書きが入るので、どちらから編集を始めても制約が見えるようになっています。
-          - text: '同じイメージに対応する cocoon プラグイン（`node` / `go` / `rust`）は元から競合として弾かれるため、この自動追加は「cocoon プラグインを使わずに公式イメージをそのまま使う」場合にだけ働きます。'
+                    - `cocoon init` は、足すキーと値を見せてから聞きます。足した所には、理由・消したときの影響・`env = { ... }` と併用できないこと・`[container.env]` では後ろに足す理由・root への影響を、コメントで残します。
+                    - 後で外すには、`cocoon init --force` で「いいえ」と答えるか、`--image-path-fix=false` を付けます。質問なしで足すには `--image-path-fix` を付けます。どちらも、`--image` が `node`・`python`・`golang`・`rust` のときだけ使えます。
+                    - `ubuntu`・`debian`・`amazonlinux` では、言語が入っていないので聞きません。
+                    - 同じ言語のプラグイン（`node`・`go`・`rust`）は、これらのイメージでは使えません。この設定は、プラグインを使わずに公式のイメージを使うときのものです。
+          - fold:
+              title: '詳しく：`PATH` の順番'
+              parts:
+                - text: 'ディレクトリは、シェルの種類ごとに 2 つの表で `PATH` に入ります。上にあるディレクトリから順に探します。'
+                - diagram:
+                    title: 'PATH の中の順番。上が先に見つかる'
+                    parts:
+                      - 'box':
+                          name: sh
+                          'x': 190
+                          'y': 16
+                          'w': 120
+                          'h': 34
+                          tone: accent
+                          rows:
+                            - 'コンテナ'
+                      - 'box':
+                          name: 's2'
+                          'x': 24
+                          'y': 124
+                          'w': 212
+                          'h': 48
+                          rows:
+                            - - '[container.shell.env]'
+                              - 'main code'
+                            - '前に足したディレクトリ'
+                      - 'box':
+                          name: 's3'
+                          'x': 24
+                          'y': 204
+                          'w': 212
+                          'h': 34
+                          rows:
+                            - 'イメージの PATH'
+                      - 'box':
+                          name: 's4'
+                          'x': 24
+                          'y': 270
+                          'w': 212
+                          'h': 48
+                          rows:
+                            - - '[container.env]'
+                              - 'main code'
+                            - '後ろに足したディレクトリ'
+                      - 'box':
+                          name: 'n3'
+                          'x': 264
+                          'y': 124
+                          'w': 212
+                          'h': 34
+                          rows:
+                            - 'イメージの PATH'
+                      - 'box':
+                          name: 'n4'
+                          'x': 264
+                          'y': 190
+                          'w': 212
+                          'h': 48
+                          rows:
+                            - - '[container.env]'
+                              - 'main code'
+                            - '後ろに足したディレクトリ'
+                      - 'edge':
+                          from: sh
+                          to: 's2'
+                          label: '対話シェル'
+                          'fromSide': 'left'
+                          'toSide': 'top'
+                          'via':
+                            - 'x': 130
+                          'at':
+                            - 130
+                            - 82
+                      - 'edge':
+                          from: 's2'
+                          to: 's3'
+                      - 'edge':
+                          from: 's3'
+                          to: 's4'
+                      - 'edge':
+                          from: sh
+                          to: 'n3'
+                          label: 'スクリプト・docker exec など'
+                          'fromSide': 'right'
+                          'toSide': 'top'
+                          'via':
+                            - 'x': 370
+                          'at':
+                            - 370
+                            - 82
+                      - 'edge':
+                          from: 'n3'
+                          to: 'n4'
+                - text: |-
+                    - 対話シェル（VS Code の端末、`docker exec -it … bash`）では前に足すので、自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
+                    - スクリプト・`bash -c`・`postCreateCommand`・`docker exec` では後ろに足すので、同じ名前のコマンドはイメージのものが先です。root にも見えるため、root の `PATH` でシステムのディレクトリを先に残します。
+                    - 対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じ所を足すプラグイン（`~/.local/bin` を足す uv・mise・rtk・claude-code・copilot-cli）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。
+                    - ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。
+          - fold:
+              title: '詳しく：`golang`・`rust`・`node` の入れ先'
+              parts:
+                - text: |-
+                    #### `golang`・`rust`
+
+                    - 入れ先の変数（`GOPATH`・`CARGO_INSTALL_ROOT`）は、名前付きボリュームが残すディレクトリを指します。スクリプトや `docker exec` からの `go install`・`cargo install` も同じ所に入り、作り直しても残ります。`$GOPATH` を読むスクリプトや Makefile も同じ所を見ます。
+                    - 変数は root にも見えます。ユーザーより先に root が `go install` すると、`~/go/bin` が root の物になります。直すには、コンテナの中で `sudo chown -R "$(id -un)": ~/go`（または `~/.cargo`）を実行します。`sudo` が無ければ、ホストから `docker exec -u root <container> chown -R <user>: /home/<user>/go` を実行します。
+                    - `rust` で `CARGO_HOME` を変えないのは、rustup が `$CARGO_HOME/bin` で自分を更新するためです。イメージの `/usr/local/cargo` のままで、rustup と `cargo build` のレジストリキャッシュもそこに残ります。ボリュームではないので、作り直すとキャッシュは空になります。`~/.cargo` に入るのは、`cargo install` で入れた物だけです。
+
+                    #### `node`
+
+                    - 入れ先は、環境変数でなく `~/.npmrc` で決めます。`cocoon init` が `.cocoon/skel/npmrc`（`prefix=${HOME}/.npm-global`）と、それをホームに写す [`[[container.skel]]`](#containerskel) の項も書きます。`node` プラグインも同じ行を書きます。
+                    - スクリプトや `docker exec` からの `npm install -g` も `~/.npm-global` に入ります。root は自分の `~/.npmrc` だけを読むので、イメージの `/usr/local` のままです。
+                    - `.npmrc` を [`[home_files]`](#home_files) にも書くと、マウントがイメージのファイルを隠すので、`cocoon gen` と `cocoon lock` が止まります。ホストの `~/.npmrc` を共有するなら、ホストのファイルに `prefix=${HOME}/.npm-global` を足し（ホストの npm もそれを使います）、`[[container.skel]]` の項と `.cocoon/skel/npmrc` を消してください。`node` プラグインの行も隠れるので、そのときも同じ行を足すか、`--prefix ~/.npm-global` を付けます。
+                    - npm は読むときに `${HOME}` を展開します。`HOME` の無いプロセス（`env -u HOME`）では、作業ディレクトリからの相対になります。
   - heading: '`[container.env]`'
     parts:
-      - text: |-
-          イメージに焼き込む環境変数です。プラグインのインストールの後に、1 つの Dockerfile の `ENV`（キーは名前順）として書かれます。
-
-          コンテナの全部のプロセス（非対話のシェル、`docker exec`、root も含む）に見えます。
+      - text: 'イメージに焼き込む環境変数を書きます。スクリプト・`docker exec`・root も含めて、コンテナの全部のプロセスに見えます。'
       - code:
           lang: toml
           text: |-
             [container.env]
             PATH = "$PATH:/home/${USERNAME}/tools/bin"
             TOOL_HOME = "/opt/tool"
-      - entries:
-          - title: '書けない名前と値'
-            text: 'ビルドは、イメージのそれより前の `ENV` と `ARG`（`$PATH`、`${USERNAME}`）から `$VAR` / `${VAR}` を展開するだけで、コマンドは実行しません。そのため、次のものは案内付きで拒否します。'
-            parts:
-              - text: |-
-                  - キー：`^[A-Za-z_][A-Za-z0-9_]*$` に合わないもの。
-
-                    `PATH` を除く、[`[env]`](#env) が断る名前：`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*`・`COMPOSE_*`（`USERNAME` は、後の `USER`・`WORKDIR`・`RUN` が読むビルドの引数です）と、[`[locale]`](#locale) が決める `TZ`・`LANG`・`LANGUAGE`・`LC_*`。
-
-                  - `$HOME` / `$USER`（`${HOME}`・`${USER}` も）：ビルド中は空です。`/home/${USERNAME}` / `${USERNAME}` と書いてください。`$HOMEBREW_PREFIX` や `$USERNAME` のような長い名前は通ります。
-
-                  - `$(cmd)` とバッククォート：実行されず、文字のまま残ります。
-
-                  - 先頭か `:` の直後の `~`：展開されません。
-
-                  - `${NAME}`・`${NAME:-word}`・`${NAME:+word}` 以外の `${...}` と、閉じの `}` が無いもの：ビルドが失敗します。
-
-                  - `"`・`\`・タブ以外の制御文字（改行・CR・NUL など）：引用符で囲んだ `ENV` の行か、ビルドを壊します。
-
-                  - `$PATH` / `${PATH}` を含まない `PATH`：イメージの `PATH` を置き換えてしまい、後のビルドの手順とエントリポイントがコマンドを見つけられません。`"$PATH:<dir>"` と書いてください。
+      - fields:
+          - name: '<変数名>'
+            type: 'string'
+            text: '変数の値。イメージの `$PATH` と `${USERNAME}` などを使える。ホームは `/home/${USERNAME}` と書く。'
       - note:
           tone: warn
-          title: 'root にも見えます'
-          text: 'コンテナのユーザーが書けるディレクトリは後ろに足してください（`"$PATH:<dir>"`）。前に足すと root の `PATH` でシステムのディレクトリより前に来て、ユーザーが置いたファイルが、root にとってシステムのコマンドの代わりに走りえます。'
-      - entries:
-          - title: 'プラグインのディレクトリの順序'
-            text: |-
-              プラグインのディレクトリも同じ線です。イメージの `PATH` の後ろに足し、対話シェルと、bash と sh のログインシェルでは前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.html#path-に入るプラグインのディレクトリ)）。
+          text: 'ユーザーが書けるディレクトリは、`PATH` の後ろに足してください（`"$PATH:<dir>"`）。前に足すと、ユーザーが置いたファイルが、root にとってシステムのコマンドの代わりに走りえます。'
+      - fold:
+          title: '詳しく：書けない名前と値'
+          parts:
+            - text: |-
+                プラグインのインストールの後に、1 つの Dockerfile の `ENV`（名前順）として書きます。ビルドは、それより前の `ENV` と `ARG` から `$VAR`・`${VAR}` を展開するだけで、コマンドは実行しません。そのため、次のものは、直し方を示して断ります。
 
-              非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先に見つかります。たとえば、言語のイメージの `node` が proto や mise で入れた `node` より、apt や dnf の `java` が mise の `java` より先です。
+                - **名前**：`^[A-Za-z_][A-Za-z0-9_]*$` に合わないもの。`PATH` を除く、[`[env]`](#env) が断る名前（`HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*`・`COMPOSE_*`）。`USERNAME` は、後の `USER`・`WORKDIR`・`RUN` が読みます。[`[locale]`](#locale) が決める `TZ`・`LANG`・`LANGUAGE`・`LC_*`。
+                - **`$HOME`・`$USER`**（`${HOME}`・`${USER}` も）：ビルド中は空です。`/home/${USERNAME}`・`${USERNAME}` と書きます。`$HOMEBREW_PREFIX` や `$USERNAME` のような長い名前は通ります。
+                - **`$(cmd)` とバッククォート**：実行されず、文字のまま残ります。
+                - **先頭か `:` の直後の `~`**：展開されません。
+                - **`${NAME}`・`${NAME:-word}`・`${NAME:+word}` 以外の `${...}`** と、閉じの `}` が無いもの：ビルドが失敗します。
+                - **`"`・`\`・タブ以外の制御文字**（改行・CR・NUL など）：`ENV` の行かビルドを壊します。
+                - **`$PATH`・`${PATH}` を含まない `PATH`**：イメージの `PATH` を置き換え、後のビルドとエントリポイントがコマンドを見つけられません。
+      - fold:
+          title: '詳しく：プラグインのコマンドが見つかる順番、`su -` と `sudo -i`'
+          parts:
+            - text: |-
+                #### プラグインのコマンドが見つかる順番
 
-              プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼ぶか、ここでそのディレクトリを前に足してください（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`。上の root の注意を承知のうえで）。
+                - プラグインのディレクトリも、イメージの `PATH` の後ろに足します。対話シェルと、bash と sh のログインシェルでは前に置きます（[`PATH` に入るプラグインのディレクトリ](plugins.html#path-に入るプラグインのディレクトリ)）。
+                - 非対話のシェルでは、イメージにも同じ名前のコマンドがあれば、そちらが先です。たとえば、言語のイメージの `node` が proto や mise の `node` より、apt や dnf の `java` が mise の `java` より先に見つかります。
+                - プラグインのものを使いたいときは、対話シェルかログインシェル（`bash -lc`）から実行するか、フルパスで呼びます。上の root の注意を承知のうえで、ここで前に足すこともできます（`PATH = "/home/${USERNAME}/.proto/shims:$PATH"`）。
+                - システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
 
-              システムのディレクトリに無い名前のコマンド（`adb`・`flutter`・`cargo`・`uv`・mise の shims）は、root も、ユーザーが書けるディレクトリのものを走らせます。
-          - title: '`su -` と `sudo -i`'
-            text: |-
-              どちらも、ユーザーのログインシェルを空の環境から始めます。
+                #### `su -` と `sudo -i`
 
-              エントリポイントは起動のたびに、`docker exec` が見るのと同じコンテナの環境（`[env]`・`[container.env]`・プラグインの `[install.env]`・ロケール・元のイメージの `ENV`）を `/run/cocoon/` に書き残します。読めるのはコンテナのユーザーだけです。
-
-              ユーザーのログインシェル（bash か zsh）は、`~/.profile` や rc ファイルを読む前に、そこから値を入れます。PAM や `/etc/profile` が入れた値（Ubuntu の `LANG`）も上書きするので、`su - <user>` と `sudo -i -u <user>` でも `docker exec -u <user>` と同じ値が見え、自分の設定は後から勝ちます。
-
-              シェル自身の名前（`UID`・`PPID`）は、シェルの値のままです。root のログインシェルには入れません。
-
-              ユーザーとして起動したコンテナ（Compose の `user:`、`docker run --user`）は、エントリポイントの root の段を飛ばすので、何も書き残しません。
-
-              生成する Compose のファイルは `/run/cocoon` に tmpfs を付けます。付けずに起動したイメージ（`docker run`）では、書き残した値（`[env]` の秘密も）がコンテナの書き込み層に残ります。
+                - どちらも、ログインシェルを空の環境から始めます。それでも `su - <user>` と `sudo -i -u <user>` で `docker exec -u <user>` と同じ値が見えるように、エントリポイントが起動のたびに、コンテナの環境（`[env]`・`[container.env]`・プラグインの `[install.env]`・ロケール・元のイメージの `ENV`）を `/run/cocoon/` に書き残します。読めるのはコンテナのユーザーだけです。
+                - ログインシェル（bash か zsh）は、`~/.profile` や rc ファイルより先に、そこから値を入れます。PAM や `/etc/profile` の値（Ubuntu の `LANG`）も上書きし、自分の設定は後から勝ちます。
+                - シェル自身の名前（`UID`・`PPID`）は変えません。root のログインシェルには入れません。
+                - ユーザーとして起動したコンテナ（Compose の `user:`、`docker run --user`）は、エントリポイントの root の段を飛ばすので、何も書き残しません。
     sections:
-      - heading: '環境変数の表の使い分け'
+      - heading: '環境変数を書く表の選び方'
+        anchor: '環境変数の表の使い分け'
         parts:
+          - text: '環境変数を書ける表は 3 つあります。秘密の値は `[env]` に書きます。'
           - table:
               columns:
                 - '表'
-                - '書かれる所'
-                - '見えるもの'
-                - '`$HOME`'
                 - '向く用途'
+                - '見えるプロセス'
               rows:
                 - - '[`[env]`](#env)'
-                  - 'Compose の `environment:`'
-                  - '全部のプロセス（実行時）'
-                  - 'ホストのもの（`$VAR` / `${VAR}` は Docker Compose が[走るたびに解決](#env)）'
-                  - '秘密の値・ホストの値'
+                  - '秘密の値、ホストから渡す値'
+                  - '全部（起動した後）'
                 - - '`[container.env]`'
-                  - 'Dockerfile の `ENV`'
-                  - '全部のプロセス（それより後のビルドの手順、root も）'
-                  - '拒否（`/home/${USERNAME}` と書く）'
                   - 'イメージ全体の設定（後ろに足す `PATH` など）'
+                  - '全部（後のビルドの手順、root も）'
                 - - '[`[container.shell.env]`](#containershell)'
-                  - 'ログインシェルの rc ファイル'
-                  - '対話シェル'
-                  - '展開される'
-                  - 'ユーザーだけの設定（入れ先の変数、前に足す `PATH`、エディタやページャ）'
+                  - '自分だけの設定（入れ先の変数、前に足す `PATH`、エディタやページャ）'
+                  - '対話シェルだけ'
+          - fold:
+              title: '詳しく：書かれる所と `$HOME` の扱い'
+              parts:
+                - table:
+                    columns:
+                      - '表'
+                      - '書かれる所'
+                      - '`$HOME`'
+                    rows:
+                      - - '`[env]`'
+                        - 'Compose の `environment:`'
+                        - 'ホストのもの（Docker Compose が[走るたびに解決](#env)）'
+                      - - '`[container.env]`'
+                        - 'Dockerfile の `ENV`'
+                        - '断る（`/home/${USERNAME}` と書く）'
+                      - - '`[container.shell.env]`'
+                        - 'ログインシェルの rc ファイル'
+                        - '展開される'
   - heading: '`[container.hosts]`'
     parts:
-      - text: '`/etc/hosts` の追加エントリ。キーはホスト名 (RFC 1123)、値は IPv4 / IPv6 アドレスまたはリテラル `"host-gateway"` (ホスト機を指す)。'
+      - text: 'コンテナの `/etc/hosts` に足す名前を書きます。'
       - code:
           lang: toml
           text: |-
             [container.hosts]
             "db.local"     = "host-gateway"
             "corp.example" = "10.0.0.42"
+      - fields:
+          - name: '<ホスト名>'
+            type: 'string'
+            text: 'その名前の IPv4 か IPv6 のアドレス。`"host-gateway"` と書くと、ホストの機械を指す。名前は RFC 1123 の形で書く。'
   - heading: '`[container.dns]`'
     parts:
-      - text: 'カスタム DNS 設定。'
-      - settings:
+      - text: 'コンテナが使う DNS サーバーを変えます。'
+      - code:
+          lang: toml
+          text: |-
+            [container.dns]
+            servers = ["1.1.1.1", "8.8.8.8"]
+            search  = ["corp.example"]
+      - fields:
           - name: 'servers'
-            type: 'array of strings'
-            text: 'IPv4 / IPv6 として検証。'
+            type: '[]string'
+            text: 'DNS サーバーの IPv4 か IPv6 のアドレス。'
           - name: 'search'
-            type: 'array of strings'
-            text: 'RFC 1123 ホスト名として検証。'
+            type: '[]string'
+            text: '短い名前に足して探すドメイン（RFC 1123 のホスト名）。'
   - heading: '`[container.sysctls]`'
     parts:
-      - text: 'Compose にそのまま渡されるカーネルパラメータ。キーは `^[a-z][a-z0-9._-]*$`、値は int か string。'
+      - text: 'コンテナのカーネルパラメータを書きます。値は、そのまま Compose に渡します。'
       - code:
           lang: toml
           text: |-
             [container.sysctls]
             "vm.max_map_count" = 262144
+      - fields:
+          - name: '<パラメータ名>'
+            type: 'int / string'
+            text: 'パラメータの値。名前は `^[a-z][a-z0-9._-]*$` で、点があるので引用符で囲む。'
   - heading: '`[container.capabilities]`'
     parts:
-      - text: 'Linux capabilities。名前は `CAP_` プレフィックスなし、すべて大文字。'
+      - text: 'コンテナに足す・外す Linux capabilities を書きます。名前は大文字で、`CAP_` を付けずに書きます。'
       - code:
           lang: toml
           text: |-
             [container.capabilities]
             add  = ["SYS_PTRACE"]
             drop = ["AUDIT_WRITE"]
+      - fields:
+          - name: 'add'
+            type: '[]string'
+            text: '足す capability。'
+          - name: 'drop'
+            type: '[]string'
+            text: '外す capability。起動に要る `CHOWN`・`SETUID`・`SETGID` と `ALL` は外せない。'
   - heading: '`[container.security_opt]`'
     parts:
-      - settings:
+      - text: 'コンテナの権限を絞ります。Compose の `security_opt` になります。'
+      - code:
+          lang: toml
+          text: |-
+            [container.security_opt]
+            seccomp = "unconfined"
+
+            # apparmor = "unconfined"
+            # no_new_privileges = true
+      - fields:
           - name: 'seccomp'
             type: 'string'
-            text: '`"unconfined"`、または `.devcontainer/` から見たプロファイルのファイルのパス（例: [Chrome 用](plugins.html#コンテナの中で-chrome-を起動する)）。設定する場合は空文字列不可。'
+            text: '`"unconfined"` か、プロファイルのファイル（`.devcontainer/` からのパス）。[Chrome 用の例](plugins.html#コンテナの中で-chrome-を起動する)がある。'
           - name: 'apparmor'
             type: 'string'
-            text: '同上。'
+            text: '`seccomp` と同じ書き方。'
           - name: 'no_new_privileges'
             type: 'bool'
-            text: 'setuid 権限昇格を遮断。'
+            text: '`true` で、`sudo` などの setuid による権限の昇格を全部止める。'
       - note:
           tone: warn
-          title: '注意'
-          text: |-
-            `no_new_privileges = true` は `sudo` を含む **すべての** setuid 権限昇格を遮断します。
-
-            cocoon が生成するイメージは `sudo` をインストールしコンテナユーザーに passwordless sudo を付与します（プラグインの install 手順が `sudo -u` を使い、`cocoon exec` も依存）。
-
-            そのため有効化すると実行中コンテナ内の `sudo` が黙って no-op になります。実行時の権限昇格が一切不要なワークフロー以外では未設定のままにしてください。
-
-            `cocoon init --sudo none` はこのブロックを `no_new_privileges = true` で事前設定します。
-
-            想定用途は **コンテナ内で未信頼コードや AI エージェントを実行する** ケースで、乗っ取られたプロセスが `sudo` で root へ昇格できなくなります。
-
-            UID/GID/DOCKER_GID の再マップは無影響 — entrypoint が降格前に root で実行するため — 止まるのは起動後の手動 `sudo` のみです。
-
-            硬化したコンテナで root が要るときはホストから `docker exec -u root -it <container> su -` で取得してください（docker socket が無いコンテナ内プロセスにはこの経路がありません）。
-
-            `su -` を通すのは、`docker exec` の root の `PATH` の末尾にはプラグインのディレクトリがあり、その一部はユーザーが書けるためです（[`PATH` に入るプラグインのディレクトリ](plugins.html#path-に入るプラグインのディレクトリ)）。
-
-            `su -`・ `sudo -i`・`sudo` はそれを足しません。`bash -l` は Ubuntu と Amazon Linux では残します。
+          text: '`no_new_privileges = true` にすると、起動したコンテナの中で `sudo` を使えなくなります。起動した後に権限の昇格がまったく要らないときだけ使ってください。'
+      - fold:
+          title: '詳しく：信頼できないコードや AI エージェントを動かすとき'
+          parts:
+            - text: |-
+                - cocoon のイメージは `sudo` を入れ、ユーザーにパスワード無しの sudo を許します。`cocoon init --sudo none` は、この節を `no_new_privileges = true` で書きます。乗っ取られたプロセスが、`sudo` で root になれなくなります。
+                - UID・GID・DOCKER_GID の合わせ直しは、エントリポイントが権限を落とす前に root でするので、変わりません。止まるのは、起動した後の `sudo` だけです。
+                - root が要るときは、ホストから `docker exec -u root -it <container> su -` を実行します。docker socket の無いコンテナの中からは、この方法は使えません。
+                - `su -` を通すのは、`docker exec` の root の `PATH` の末尾に、ユーザーが書けるプラグインのディレクトリもあるためです（[`PATH` に入るプラグインのディレクトリ](plugins.html#path-に入るプラグインのディレクトリ)）。`su -`・`sudo -i`・`sudo` はそれを足しません。`bash -l` は、Ubuntu と Amazon Linux では残します。
+                - `seccomp` と `apparmor` に空の文字列は書けません。
   - heading: '`[container.sudo]`'
     parts:
-      - settings:
+      - text: 'コンテナの中の `sudo` に、パスワードを求めるかを決めます。'
+      - code:
+          lang: toml
+          text: |-
+            [container.sudo]
+            mode = "password"
+      - fields:
           - name: 'mode'
             type: 'string'
-            text: '`"nopasswd"`（既定）または `"password"`。'
-      - text: |-
-          イメージに焼き込む sudoers の方針を選びます。
+            default: '"nopasswd"'
+            text: '`"nopasswd"` はパスワード無し、`"password"` はパスワードを求める。'
+      - note:
+          tone: warn
+          text: '`"password"` のパスワードは、`.devcontainer/.env.local` に `SUDO_PASSWORD=<パスワード>` と書きます。使える行が無いと、`sudo` はどのパスワードも断ります。ファイルが無いと、コンテナが起動しません。'
+      - fold:
+          title: '詳しく：パスワードのファイル、起動の前の検査、`sudo` を使えなくするとき'
+          parts:
+            - text: |-
+                #### パスワードのファイル
 
-          `"nopasswd"`（またはセクション省略）は passwordless sudo を付与します。
+                - コンテナの起動のたびに読みます。compose が secret としてマウントし、エントリポイントがパスワードを設定します。変えるときは、ファイルを直してコンテナを再起動します。
+                - イメージ・コンテナの環境変数・`docker inspect` に、パスワードは出ません。ハッシュも入れません。ファイルが無くても、イメージのビルドはできます。
+                - 各自のホストに置くファイルなので、開発者ごとに用意します。`cocoon init --sudo password` は、聞きながら作ります（mode 0600）。`cocoon gen` は、これを除く `.devcontainer/.gitignore` を書きます。
+                - `"password"` をやめても、cocoon は `.devcontainer/.gitignore` を消しません。要らなければ手で消してください。
 
-          `"password"` は `sudo` にパスワードを要求します。
-      - entries:
-          - title: 'パスワードの置き場所'
-            text: |-
-              `mode = "password"` のとき、パスワードは**コンテナの起動のたびに** `.devcontainer/.env.local` の `SUDO_PASSWORD=<パスワード>` の行から読みます。 compose がこのファイルを secret としてコンテナにマウントし、エントリポイントがそこからパスワードを設定します。
+                #### 起動の前の検査
 
-              イメージには平文もハッシュも入らないので、ファイルが無くてもビルドできます。コンテナの環境変数や `docker inspect` にもパスワードは出ません。
+                - `.env.local` が無いか空なら、`cocoon gen` が警告し、`./.devcontainer/manage.sh prepare` が書くべき行を示して止まります。`manage.sh up`・`rebuild` と、VS Code（生成された `initializeCommand`）は、最初にこれを実行します。
+                - [`[devcontainer]`](#devcontainer) に自分の `initializeCommand` を書くと、生成されたものを置き換えます。検査を残すには、`./.devcontainer/manage.sh prepare` を足してください。
+                - [`[container.capabilities]`](#containercapabilities) で `DAC_OVERRIDE` を外さないでください。自分だけが読めるファイルをエントリポイントが読めず、`sudo` は断ります。
 
-              変えるときは、ファイルを編集してコンテナを再起動してください。
-          - title: 'パスワードが無いとき'
-            text: |-
-              **ファイルに使える `SUDO_PASSWORD` の行が無ければ、`sudo` はどのパスワードも断ります** — password モードは passwordless へ暗黙にフォールバックしません。ファイル自体が無いと、compose はコンテナを起動しません。
+                #### `sudo` を使えなくするとき
 
-              [`[container.capabilities]`](#containercapabilities) で `DAC_OVERRIDE` を落とさないでください。落とすと、自分だけが読めるファイルをエントリポイントが読めず、`sudo` は断ります。
-
-              `.env.local` が無いか空なら `cocoon gen` が警告し、`./.devcontainer/manage.sh prepare` は書くべき行を示して止まります。`manage.sh up` と `rebuild` は最初にこれを実行し、VS Code は生成された `initializeCommand` で実行します。
-
-              [`[devcontainer]`](#devcontainer) に自分の `initializeCommand` を書くと、生成されたものを置き換えます。検査を残すには、そこに `./.devcontainer/manage.sh prepare` を足してください。
-          - title: '`.env.local` の扱い'
-            text: |-
-              `cocoon gen` は `.env.local` を除外する `.devcontainer/.gitignore` も書きます。
-
-              このファイルは各自のホストに置くものなので、各開発者が自分で用意します。 `cocoon init --sudo password` は対話的にこれを生成します（mode 0600）。
-          - title: '`no_new_privileges` との関係'
-            text: |-
-              `mode = "password"` は `[container.security_opt] no_new_privileges = true` とは排他です（後者は setuid 昇格を遮断するためパスワードが使えなくなる）。`cocoon gen` と `cocoon lock` はこの組合せを拒否します。
-
-              sudo を完全に無効化したいときは `mode = "none"` ではなく `no_new_privileges` を使ってください（`mode` に `"none"` はありません）。
-
-              password モードをやめた場合、不要になった `.devcontainer/.gitignore` は手動で削除してください（cocoon は再生成を止めますが削除はしません）。
+                - `mode` に `"none"` はありません。[`[container.security_opt]`](#containersecurity_opt) の `no_new_privileges` を使います。
+                - `no_new_privileges = true` と `"password"` を両方書くと、パスワードが使えなくなるので、`cocoon gen` と `cocoon lock` が止まります。
   - heading: '`[[container.skel]]`'
     parts:
-      - text: '`/etc/skel` 経由で新規ユーザーのホームに dotfiles を配置。配列なので複数指定可能。'
+      - text: 'プロジェクトにあるファイルを、コンテナのユーザーのホームに置きます。`/etc/skel` を通して写すので、イメージに入ります。項はいくつでも書けます。'
       - code:
           lang: toml
           text: |-
             [[container.skel]]
             source = ".cocoon/skel/example.bashrc"
             target = ".bashrc"
-      - entries:
-          - title: '`source`'
-            tags:
-              - 'string'
-            text: |-
-              build context（プロジェクトルート。`cocoon gen --output` のときはその出力先）からの相対。各段は `[A-Za-z0-9._+-]` だけ。先頭の `/`・`-` と、空の段・`.`・`..` の段は不可。
+      - fields:
+          - name: 'source'
+            type: 'string'
+            required: true
+            text: '写す元のファイルかディレクトリ。プロジェクトルートからの相対パスで書く。'
+          - name: 'target'
+            type: 'string'
+            required: true
+            text: '置く場所。ホームからの相対パスで書く。'
+      - fold:
+          title: '詳しく：パスの決まり、ほかのマウントと重なるとき、置けない場所、変えたファイルが届かないとき'
+          parts:
+            - text: |-
+                #### パスの決まり
 
-              イメージの build は build context を `/` として読むので、`source` そのものか、build context からそこまでの途中のディレクトリにあるシンボリックリンクは、相対で、`..` は先頭だけで、build context の上へ出ないものでなければならない（そうでないと、build はあなたのシステムと違う所へたどる）。
+                - 各段に使えるのは `[A-Za-z0-9._+-]` だけです。先頭の `/`・`-`、空の段、`.` と `..` の段は書けません。`target` は末尾の `/` も書けません。Dockerfile の `COPY` に引用符なしで入り、`$`・`*`・`?`・引用符は写る物を変えるので、`cocoon gen` と `cocoon lock` が断ります。
+                - ほかの文字の名前を持つファイルは、ディレクトリに入れて、そのディレクトリを `source` に書きます。中の名前は検査しません。
+                - `source` は、正しくは build context からの相対です。ふつうはプロジェクトルートで、`cocoon gen --output` のときはその出力先です。
+                - `source` か、そこまでの途中のディレクトリにあるシンボリックリンクは、相対で、`..` は先頭だけで、build context の上へ出ないものにします。ビルドは build context を `/` として読むので、そうでないと違う所をたどります。
+                - `source` が無いとき、あなたのユーザーがそれか中の物を読めないとき、そうでないリンクがあるときは、`source` を読む `cocoon gen` が止まります。
 
-              無いとき、あなたのユーザーがそれか中の物を読めないとき、そこにそうでないリンクがあるときは、`source` を読む `cocoon gen` が止まる。
-          - title: '`target`'
-            tags:
-              - 'string'
-            text: '`/etc/skel` 相対。同上、末尾の `/` も不可。'
-      - entries:
-          - title: 'パスに使えない文字'
-            text: |-
-              どちらのパスも生成される Dockerfile の `COPY` の行に引用なしで入り、`$`・ワイルドカード（`*`・`?`）・引用符は写る物を変えるので、`cocoon gen` と `cocoon lock` はほかの文字を拒む。
+                #### ほかのマウントと重なるとき
 
-              そういう文字を名前に持つファイルを配るには、ディレクトリに入れてそのディレクトリを `source` に書く。中の名前は検査されない。
-          - title: 'マウントやボリュームと重なるとき'
-            text: |-
-              バインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）が項の `target` かその親のディレクトリにあると、ファイルは必ず隠れるので、`cocoon gen` と `cocoon lock` が止まります。
+                - バインドマウント（[`[[mounts]]`](#mounts)・[`[home_files]`](#home_files)・作業ディレクトリ）が `target` かその親にあると、ファイルが必ず隠れるので、`cocoon gen` と `cocoon lock` が止まります。
+                - `target` がファイルのとき、その中のマウントと、その場所の [`[volumes]`](#volumes) の値やプラグインのボリュームは、`source` を読む `cocoon gen` が止めます。
+                - `source` がディレクトリのとき、それが置くファイルの場所とその中の、バインド・`[volumes]` の値・プラグインのボリュームは、すべて `source` を読む `cocoon gen` が止めます。
 
-              `source` を読む `cocoon gen` は、`target` のファイルが受けられない物も止めます。その中のマウントと、その場所の [`[volumes]`](#volumes) の値やプラグインの volume（ボリュームはディレクトリ）です。
+                #### 置けない場所
 
-              `source` のディレクトリが置くファイルについては、その場所とその中のマウントをすべて止めます。バインド・[`[volumes]`](#volumes) の値・プラグインの volume です。
-          - title: '`target` に置けない場所'
-            text: |-
-              `target` は、イメージの build が止まる場所には置けません。ログインシェルの rc ファイルや `/etc/skel` がどのホームにも置くファイルの中（`.bashrc/x`・`.profile/x`。`amazonlinux` では `.profile/x` の代わりに `.bash_profile/x`）と、`~/.image-sync` とその中は、`cocoon gen` と `cocoon lock` が止めます。
+                イメージのビルドが止まる場所です。
 
-              `source` を読む `cocoon gen` は、`target` がそのファイルかほかの項のファイルのときのディレクトリの `source`、ほかの項のファイルの中の `target`（ファイル `.a` の下の `.a/b`）、`target` が `~/.local`・`~/.cocoon`・ほかの項の `source` が置くディレクトリ（ディレクトリ `.sdd` が `sub/` を持つときの `.sdd/sub`）のときのファイルの `source` も止めます。
+                - `cocoon gen` と `cocoon lock` が止める：rc ファイルや `/etc/skel` のファイルの中（`.bashrc/x`・`.profile/x`。`amazonlinux` では `.profile/x` の代わりに `.bash_profile/x`）、`~/.image-sync` とその中。
+                - `source` を読む `cocoon gen` が止める：
+                  - そのファイルか、ほかの項のファイルの場所に、ディレクトリを置く
+                  - ほかの項のファイルの中に置く（`.a` の下の `.a/b`）
+                  - `~/.local`・`~/.cocoon`・ほかの項のディレクトリが作るディレクトリ（`.sdd` が `sub/` を持つときの `.sdd/sub`）の場所に、ファイルを置く
+                - `~/.local`・`~/.cocoon` にディレクトリを置くのと、rc ファイルや `/etc/skel` のファイルの場所にファイルを置くのは構いません。イメージのファイルの代わりになります。
 
-              `~/.local`・`~/.cocoon` のディレクトリと、rc ファイルや `/etc/skel` が置くファイルの場所のファイルは構いません。イメージのファイルの代わりになります。
-          - title: '名前付きボリュームの中に置くとき'
-            text: |-
-              そこが名前付きボリューム（[`[volumes]`](#volumes) の項、starship の `~/.config` のようなプラグインのボリューム、`~/.cocoon`）なら、ファイルが届くのは最初の起動だけです。Docker は名前付きボリュームが空のときだけイメージの中身を写すので、ファイルを変えても、ボリュームを消すまで（`.devcontainer/manage.sh clean volumes`。中のデータも消えます）コンテナに届きません。`cocoon gen` が警告します。
+                #### 変えたファイルが届かないとき
 
-              `~/.local` と、cocoon がイメージから写し直すプラグインのボリュームの下なら、イメージを作り直すたびに届きます。
-
-              イメージを作り直すたびに届けたいときは、`target` をボリュームの外に置いてください。
+                - `target` が名前付きボリューム（`[volumes]` の項、starship の `~/.config` のようなプラグインのボリューム、`~/.cocoon`）の中だと、届くのは最初の起動だけです。Docker は、ボリュームが空のときだけイメージの中身を写すためです。`cocoon gen` が警告します。
+                - イメージを作り直すたびに届けるには、`target` をボリュームの外に置きます。`~/.local` と、cocoon がイメージから写し直すプラグインのボリュームの下なら、そのままで届きます。
+                - `.devcontainer/manage.sh clean volumes` でボリュームを消しても届きますが、中のデータも消えます。
   - group: 'プラグインとパッケージ'
-    heading: '`[plugins]` (必須)'
+    heading: '`[plugins]`'
     parts:
-      - entries:
-          - title: '`enable`'
-            tags:
-              - 'array of strings'
-            text: |-
-              各要素は `"<id>"` か `"<id>=<version>"`。id は `^[a-z][a-z0-9-]*$`。id の重複不可。
-
-              どのレイヤー（プロジェクトの `.cocoon/plugins/<id>/`・ユーザーの `~/.cocoon/plugins/<id>/`・組み込み）にも `plugin.toml` の無い id は、`cocoon gen` と `cocoon lock` が誤りで止まる。
-
-              **配列の順序が install 順序**（保持される）。
-      - text: |-
-          `enable` は有効化リストであると同時にバージョン pin リストでもあります — バージョンは id と同じ要素の `=` の後にインラインで書きます。
-
-          各要素は次のいずれか:
-      - table:
-          columns:
-            - '要素の形式'
-            - '意味'
-          rows:
-            - - '`"<id>"`'
-              - '有効化、未 pin。upstream 最新へ解決し、`cocoon lock` が具体バージョンへ凍結。'
-            - - '`"<id>=<version>"`'
-              - '厳密 pin。バージョンは **そのまま**（例: `"go=1.23.4"`、`"go==1.23.4"` ではない）。install スクリプトへ `$PIN` 経由で渡る。'
-      - text: |-
-          ほかの形は受け付けない。
-
-          次の形では `cocoon gen` と `cocoon lock` が止まり、何が誤りかを言う: `"<id>=latest"` と `"<id>=*"`（`"<id>"` と書く）、範囲演算子 (`>=`, `^`, `~`, `<` …)、 2 つ目の `=`、要素のどこかの空白。
+      - text: '入れるプラグインと、その版を書きます。使えるプラグインは `cocoon plugin list` で分かります。'
       - code:
           lang: toml
           text: |-
             [plugins]
             enable = [
-                "go=1.23.4",       # 厳密 pin
-                "uv",              # 未 pin: 最新。cocoon lock が凍結
+                "go=1.23.4",  # この版に固定
+                "uv",         # 最新
                 "github-cli",
             ]
-      - entries:
-          - title: '利用可能なプラグイン一覧'
-            text: '利用可能なプラグイン一覧は `cocoon plugin list` で確認できます (埋め込み + ユーザー / プロジェクト上書き含む)。'
-          - title: '「latest」が無いプラグイン'
-            text: |-
-              一部のプラグインには、cocoon が再現可能なバージョンへ解決できる「latest」がありません（`aws-cli` / `zig` — [`cocoon lock`](commands.html#source-なしプラグイン) 参照）。
+      - fields:
+          - name: 'enable'
+            type: '[]string'
+            text: '入れるプラグインの id。`"<id>=<version>"` と書くとその版、`"<id>"` だけなら最新。書いた順に入れる。'
+      - fold:
+          title: '詳しく：`enable` の書き方、いつも同じ版にする、checksum'
+          parts:
+            - text: |-
+                #### `enable` の書き方
 
-              版を書かない要素では `cocoon lock` はこれらをスキップし（ビルドが非再現的に最新を解決）、再現可能なビルドが必要なら `enable` 配列で厳密バージョンに pin します（例: `"aws-cli=2.34.48"`）。
-          - title: 'checksum'
-            text: |-
-              checksum は設定ファイルには **書きません**。per-arch SHA256 checksum は `cocoon lock` が `cocoon.lock` ファイルに記録し、同時に版を書かない要素を具体的なバージョンへ解決します。
+                - id は `^[a-z][a-z0-9-]*$` で、同じ id は 2 回書けません。プロジェクトの `.cocoon/plugins/<id>/`、ユーザーの `~/.cocoon/plugins/<id>/`、組み込みのどれにも `plugin.toml` が無い id は、`cocoon gen` と `cocoon lock` が止めます。`cocoon plugin list` には、この 3 か所の物が全部出ます。
+                - 版はそのまま書きます（`"go=1.23.4"`。`"go==1.23.4"` ではない）。install スクリプトには `$PIN` で渡ります。
+                - `"<id>=latest"`・`"<id>=*"`（`"<id>"` と書く）、範囲の記号（`>=`・`^`・`~`・`<` など）、2 つ目の `=`、要素のどこかの空白があると、`cocoon gen` と `cocoon lock` が、何が誤りかを示して止まります。
 
-              checksum が未記録のときも、ほとんどの install スクリプトは上流がリリースと共に公開する checksum とダウンロードを照合します (trust-on-first-use)。残りは検証なしでダウンロードし、版を pin していれば `cocoon gen` が警告します。
+                #### いつも同じ版にする
 
-              `verify = "pgp"` のプラグイン (例: `aws-cli`) は同梱署名でダウンロードを検証し、 checksum を一切持ちません。
+                - 版を書かないプラグインは、`cocoon lock` が、そのときの最新の版を `cocoon.lock` に記録します。その後のビルドは、いつもその版になります。
+                - cocoon が最新の版を決められないプラグイン（`aws-cli`・`zig`）は、`cocoon lock` が飛ばし、ビルドのたびに最新が入ります。いつも同じ版にするには、`"aws-cli=2.34.48"` のように版を書いてください（[`cocoon lock`](commands.html#source-なしプラグイン) を参照）。
+
+                #### checksum
+
+                - 設定ファイルには書かず、`cocoon lock` がアーキテクチャごとの SHA256 を `cocoon.lock` に記録します。
+                - 記録が無いときも、ほとんどの install スクリプトは、上流がリリースと一緒に公開する checksum とダウンロードを照合します（trust-on-first-use）。残りは検証なしでダウンロードし、版を固定していれば `cocoon gen` が警告します。
+                - `verify = "pgp"` のプラグイン（`aws-cli` など）は、同梱の署名で検証し、checksum を持ちません。
   - heading: '`[plugins.methods]`'
     parts:
-      - text: '`[install.methods]` を複数宣言するプラグインの install method を選びます。各キーは `[plugins].enable` にあるプラグイン id、各値は method 名で、ここに無いプラグインは `default_method` を使います。`[plugins].enable` に無いキーや、プラグインが `[install.methods]` に宣言していない method があると `cocoon gen` と `cocoon lock` は止まります。'
-      - code:
-          lang: toml
-          text: |-
-            [plugins.methods]
-            rtk = "binary"
-      - text: 'プラグインが method を宣言する方法は [複数インストール方式](plugins.html#複数インストール方式installmethods) を参照。'
-  - heading: '`[plugins.options]`'
-    parts:
-      - text: |-
-          プラグインが `[install.extra_versions]` で宣言する **サブコンポーネント版つまみ** （`cocoon plugin show <id>` で確認可能）のためのプラグインごとサイドテーブル。
-
-          ここに載るのはその追加つまみ **のみ** で、プラグイン自身のバージョンは `enable` 配列に書きます（ここではない）。
-
-          android-sdk が典型例です: `cmdline-tools` は `enable`（`"android-sdk=14742923"`）で pin し、`api_level` / `build_tools` はここで選びます（SDK のどの部品がビルドのたびに変わらないかは [`android-sdk`](plugins.html#catalog-ツアー) 参照）:
+      - text: '入れ方が 2 つ以上あるプラグインで、どれで入れるかを選びます。'
       - code:
           lang: toml
           text: |-
             [plugins]
-            enable = [
-                "android-sdk=14742923",   # cmdline-tools のバージョン
-            ]
+            enable = ["rtk"]
+
+            [plugins.methods]
+            rtk = "binary"
+      - fields:
+          - name: '<プラグインの id>'
+            type: 'string'
+            text: '入れ方の名前。書かなければ、プラグインの `default_method`。'
+      - fold:
+          title: '詳しく：書ける id と名前'
+          parts:
+            - text: '`[plugins].enable` に無い id や、プラグインが `[install.methods]` に持っていない名前を書くと、`cocoon gen` と `cocoon lock` が止まります。プラグインに入れ方を持たせる書き方は、[複数インストール方式](plugins.html#複数インストール方式installmethods)にあります。'
+  - heading: '`[plugins.options]`'
+    parts:
+      - text: 'プラグインの部品の版など、追加の設定を書きます。何を書けるかは `cocoon plugin show <id>` で分かります。'
+      - code:
+          lang: toml
+          text: |-
+            [plugins]
+            enable = ["android-sdk=14742923"]
 
             [plugins.options]
             android-sdk = { api_level = "36", build_tools = "36.0.0" }
-      - text: |-
-          各キーは `[plugins].enable` にあるプラグイン id（無いキーがあると `cocoon gen` と `cocoon lock` は止まります）、各値はインラインテーブル。
+      - fields:
+          - name: '<プラグインの id>'
+            type: 'inline table'
+            text: 'そのプラグインの設定と値。`api_level` などのほか、`checksum_amd64`・`checksum_arm64` も書ける。'
+      - note:
+          tone: warn
+          text: 'コンテナの中で `sdkmanager`（command-line tools 24.0 以降）を使うと、Android CLI が利用状況を送信します。`android --no-metrics sdk install <package>` なら、送信せずに入れられます。'
+      - fold:
+          title: '詳しく：書ける設定、パッケージの一覧、Android CLI'
+          parts:
+            - text: |-
+                #### 書ける設定
 
-          プラグインが `[install.extra_versions]` で宣言したキーのみ受理されます — 未知のキー（typo や上流で削除された宣言）は default に黙ってフォールバックせず `cocoon gen` と `cocoon lock` が止まります。
-      - text: |-
-          プラグインが **list** として宣言したつまみは、単一の値ではなく文字列の配列を取ります。
+                - プラグイン自身の版は、ここでなく `enable` に書きます。例の `14742923` は `cmdline-tools` の版です。SDK のどの部品がビルドのたびに変わらないかは、[`android-sdk`](plugins.html#catalog-ツアー) にあります。
+                - 書けるのは、プラグインが `[install.extra_versions]` に持つ設定だけです。`enable` に無い id や、知らない設定（書き誤りや、上流で消えたもの）があると、既定で済ませずに `cocoon gen` と `cocoon lock` が止まります。
+                - 値に `"`・`\`・`\n`・`\r`・`$`・バッククォートは書けません。Dockerfile の `RUN` の前に `KEY="..."` として入るためです。
 
-          android-sdk の `extra_packages` は、既定の platform-tools / platform / build-tools に加えて任意の `sdkmanager` パッケージ（例: エミュレータとシステムイメージ）を入れます:
-      - code:
-          lang: toml
-          text: |-
-            [plugins.options]
-            android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
-                "emulator",
-                "system-images;android-36;google_apis;x86_64",
-            ] }
-      - text: |-
-          要素は空白 1 つで連結されて install スクリプトに渡るため、各要素は 1 つのトークンである必要があります。空文字列や空白を含む要素は拒否されます。
+                #### パッケージの一覧
 
-          プラグインが単一値として宣言しているキーに配列を書いた場合（`api_level = ["36", "37"]`）も拒否されます。
-      - entries:
-          - title: '`sdkmanager` と Android CLI'
-            text: |-
-              command-line tools 24.0 以降の `sdkmanager` は Android CLI を呼びます。コンテナの中で `sdkmanager` を使うと、Android CLI が初回に自身（約 275MB）を `~/.android` にダウンロードし、利用状況を送信します。
+                一覧を受け取る設定には、文字列の配列を書きます。`android-sdk` の `extra_packages` は、既定の platform-tools・platform・build-tools のほかに入れる `sdkmanager` のパッケージです。
+            - code:
+                lang: toml
+                text: |-
+                  [plugins.options]
+                  android-sdk = { api_level = "36", build_tools = "36.0.0", extra_packages = [
+                      "emulator",
+                      "system-images;android-36;google_apis;x86_64",
+                  ] }
+            - text: |-
+                要素は空白でつないで install スクリプトに渡すので、空の文字列と、空白を含む要素は断ります。値が 1 つの設定に配列を書いた場合（`api_level = ["36", "37"]`）も断ります。
 
-              送信せずにパッケージを入れるには、代わりに `android --no-metrics sdk install <package>` を使います。イメージのビルドは自分で `--no-metrics` を渡し、root の `~/.android` に何も残しません。
-          - title: '手動 checksum'
-            text: |-
-              per-arch checksum は通常 `cocoon.lock` にあり、`cocoon lock` が記録します（上流が公開していなければ `--download` を付けたとき）。
+                #### Android CLI
 
-              ここに手書きすることもできます。たとえば、自分で確かめた値を必須にしたいときです。
-
-              手書きの checksum は `cocoon.lock` の値より優先され、`cocoon lock` はその checksum を取りに行きません:
-            parts:
-              - code:
-                  lang: toml
-                  text: |-
-                    [plugins.options]
-                    codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
-              - text: |-
-                  `[metadata].arches` を宣言したプラグインは、そのアーキテクチャの checksum だけでよい（`android-studio = { checksum_amd64 = "<64-hex>" }`）。
-
-                  `shared_checksum` を宣言したプラグインは、どのアーキテクチャでも同じファイルを落とすので、checksum は 1 つでよい（`android-sdk = { checksum_amd64 = "<64-hex>" }`）。
-              - text: '`flutter`・`zig`・`android-studio` も、手書きの checksum は要りません。その版について上流の一覧が載せている値を、`cocoon lock` が記録します。一覧に無い版では `cocoon lock` が止まるので、そのときだけ手書きします。'
-              - text: |-
-                  `checksum_*` の値は 64 桁の小文字 16 進数で、1 つの版のものです。pin を変えたら書き直します。
-
-                  `verify = "pgp"` プラグイン（スクリプト内で署名検証）や、install method が `installer` / `apt` / `dnf` のプラグイン（上流スクリプト・apt-get・dnf で導入し `$CHECKSUM_*` を消費しない）への設定は拒否されます。
-
-                  override 値はインラインバージョンと同じ文字制約に従います: `"`, `\`, `\n`, `\r`, `$`, backtick は不可（いずれも Dockerfile の RUN プレフィックス `KEY="..."` env ペアに展開されるため）。
-
-                  宣言方法は[プラグイン作成ガイド](plugins.html)を参照。
+                コンテナの中で `sdkmanager` を使うと、Android CLI が初回に自身（約 275MB）を `~/.android` にダウンロードします。イメージのビルドは自分で `--no-metrics` を渡し、root の `~/.android` に何も残しません。
+      - fold:
+          title: '詳しく：checksum を手で書くとき'
+          parts:
+            - text: 'checksum は、ふつう `cocoon lock` が `cocoon.lock` に記録します（上流が公開していなければ、`--download` を付けたとき）。自分で確かめた値を必ず使わせたいときは、ここに書きます。`cocoon.lock` の値より優先し、`cocoon lock` は取りに行きません。'
+            - code:
+                lang: toml
+                text: |-
+                  [plugins.options]
+                  codex = { checksum_amd64 = "<64-hex>", checksum_arm64 = "<64-hex>" }
+            - text: |-
+                - 値は 64 桁の小文字の 16 進数で、1 つの版のものです。版を変えたら書き直します。
+                - 1 つでよいとき：`[metadata].arches` のあるプラグインは、そのアーキテクチャの分だけ（`android-studio = { checksum_amd64 = "<64-hex>" }`）。`shared_checksum` のあるプラグインは、どのアーキテクチャも同じファイルなので 1 つ（`android-sdk = { checksum_amd64 = "<64-hex>" }`）。
+                - `flutter`・`zig`・`android-studio` は、上流の一覧にある値を `cocoon lock` が記録します。一覧に無い版では止まるので、そのときだけ手で書きます。
+                - 書けないとき：`verify = "pgp"` のプラグイン（署名で確かめる）と、入れ方が `installer`・`apt`・`dnf` のプラグイン（`$CHECKSUM_*` を使わない）。
+                - 宣言の仕方は[プラグイン作成ガイド](plugins.html)にあります。
   - heading: '`[lockfile]`'
     parts:
-      - text: '任意。lock ファイルの設定です。lock ファイルは、探索された設定ファイルと同じディレクトリに `cocoon lock` が書き、`cocoon gen` が読みます。'
+      - text: '`cocoon lock` が書く lock ファイルの名前と、選んでよい版の新しさを決めます。lock ファイルは設定ファイルの隣に置かれ、`cocoon gen` が読みます。'
       - code:
           lang: toml
           text: |-
             [lockfile]
             name = "deps.lock"
             min_release_age_days = 7
-      - entries:
-          - title: '`name`'
-            tags:
-              - 'string'
-              - 'デフォルト `cocoon.lock`'
-            text: |-
-              lock ファイルの basename。
+      - fields:
+          - name: name
+            type: 'string'
+            default: '"cocoon.lock"'
+            text: 'lock ファイルの名前。`.lock` で終わる名前にする。'
+          - name: 'min_release_age_days'
+            type: 'int'
+            default: '制限なし'
+            text: '公開からこの日数が経った版だけを、版を書いていないプラグインに選ぶ。1〜365。[使い方](#min_release_age_days)'
+      - fold:
+          title: '詳しく：`name` の決まり、`name` を変えるとき'
+          parts:
+            - text: |-
+                #### `name` の決まり
 
-              `[A-Za-z0-9._-]` の単一ファイル名で、`.lock` で終わること（大文字・小文字は問わない。`deps.lock`、`Deps.LOCK`）— `/` 不可（lock は常に設定ファイルの隣に置かれる）、`.` / `..` 不可。
+                - 1 つのファイル名で、使えるのは `[A-Za-z0-9._-]` です。`/` と、`.`・`..` は書けません。`.lock` の大文字・小文字は問いません（`deps.lock`・`Deps.LOCK`）。
+                - `.lock` で終わる決まりは、設定ファイル、`<名前>.code-workspace`、`.cocoon`・`.devcontainer` を上書きしないためです。答えはどのホストでも同じです。大文字と小文字を区別しない macOS で設定ファイルそのものになる `Cocoon.toml` は、Linux でも断ります。
 
-              `.lock` で終わる決まりは、lock が設定ファイル、`cocoon gen workspace` の書く `<名前>.code-workspace` のファイル、`.cocoon`・`.devcontainer` のディレクトリを上書きしないためのもの（どれも `.lock` で終わらない）。
+                #### `name` を変えるとき
 
-              答えはホストで変わらないので、大文字と小文字を区別しないファイルシステム（macOS の既定）では設定ファイルそのものになる `Cocoon.toml` も、Linux で同じく断る。
-          - title: '`min_release_age_days`'
-            tags:
-              - 'integer'
-              - 'デフォルト 制限なし'
-            text: '公開から何日経った版を、`cocoon lock` が版を固定していないプラグインに選んでよいか。1〜365。[下記](#min_release_age_days)を参照。'
-      - entries:
-          - title: '`name` を変えるとき'
-            text: |-
-              `name` を省略すればデフォルトの `cocoon.lock` のまま。名前は lock の `inputs_hash` に含まれないため、変えても `cocoon gen` / `cocoon lock --check` に対して lock が古くはなりません。
-
-              どのコマンドも新しい名前のファイルだけを探すので、ファイルも同じ名前に変えてください。変えないと `cocoon gen` は lock を見つけられず lock 無しで作り、 `cocoon gen --locked` と `cocoon lock --check` は lock が無いとして止まり、`cocoon lock` は版を固定していないプラグインの版をすべて選び直して新しい lock を書きます。
-
-              古い名前のファイルは、cocoon は消しも変えもしません。
+                - ファイルの名前も同じに変えてください。どのコマンドも新しい名前だけを探し、古い名前のファイルは消しも変えもしません。
+                - 変えないと、`cocoon gen` は lock 無しで作り、`cocoon gen --locked` と `cocoon lock --check` は lock が無いとして止まり、`cocoon lock` は版を全部選び直して新しい lock を書きます。
+                - 名前は lock の `inputs_hash` に入らないので、変えても lock は古くなりません。
     sections:
-      - heading: '`min_release_age_days`'
+      - heading: '出たばかりの版を避けたいとき'
+        anchor: 'min_release_age_days'
         parts:
-          - text: |-
-              盗まれたアカウントで公開された版は、数日のうちに見つかって取り下げられることが多くあります。
-
-              `min_release_age_days = 7` と書くと、`cocoon lock` と `cocoon lock --upgrade` は、公開から 7 日（7 × 24 時間）以上経った中でいちばん新しい版を版を固定していないプラグインに選びます。
+          - text: '盗まれたアカウントで公開された版は、数日のうちに見つかって取り下げられることが多くあります。`min_release_age_days = 7` と書くと、`cocoon lock` は、公開から 7 日（7 × 24 時間）以上経った中でいちばん新しい版を選びます。'
           - code:
               lang: text
               text: 'ロックしました uv 0.13.13（最新の 0.13.17 は 2026-12-16 の公開で、まだ 7 日経っていません）'
-          - entries:
-              - title: '版の選び方'
-                text: |-
-                  `cocoon lock` が版を固定していないプラグインの版を選ぶのは、まだ lock に無いプラグイン、lock の項を手で書いた版から lock したプラグイン（`"uv=0.13.17"` を lock した後に `"uv"` へ戻したとき）、`--upgrade` を付けたときです。それ以外は、日付を見ずに lock の項をそのまま使います。
+          - fold:
+              title: '詳しく：いつ、どの版を選ぶか'
+              parts:
+                - text: |-
+                    日付を見て選ぶのは、次の 3 つのときだけです。ほかは、日付を見ずに lock の版をそのまま使います。
 
-                  選ぶときは、公開から日数を満たした中でいちばん新しい版（以下「日数を満たす版」）、上流の最新の版、lock にある版の 3 つを比べます。上流の最新より大きい lock の版（上流が取り下げた版）は、無いものとして扱います。
-                parts:
-                  - table:
-                      columns:
-                        - '日数を満たす版'
-                        - 'lock にある版'
-                        - '`cocoon lock`'
-                      rows:
-                        - - '最新の版'
-                          - '問わない'
-                          - '最新の版を lock する'
-                        - - '最新より古い'
-                          - '日数を満たす版より新しい'
-                          - 'lock の版を残し、警告する'
-                        - - '最新より古い'
-                          - '無い、または日数を満たす版より新しくない'
-                          - '日数を満たす版を lock する'
-                        - - '無い、または上流が最新の公開日を示さない'
-                          - '版を固定せずに lock した版'
-                          - 'lock の版を残し、警告する'
-                        - - '無い、または上流が最新の公開日を示さない'
-                          - '無い、または手で書いた版から lock した版'
-                          - '止まり、lock ファイルを変えない。`[plugins].enable` で版を指定する'
-                  - text: '公開日の取り先を[宣言](plugins.html#バージョン対応プラグインversion_capable-true)していない自作のプラグインでは、上流が公開日を示しません。'
-              - title: '日数を待たずに修正版を入れる'
-                text: |-
-                  日数を待たずに修正版を入れるには、`"uv=0.13.17"` と版を書きます。手で書いた版の公開日は見ません。
+                    - まだ lock に無いプラグイン
+                    - 手で書いた版から lock したプラグイン（`"uv=0.13.17"` を lock した後に `"uv"` へ戻したとき）
+                    - `cocoon lock --upgrade` を付けたとき
 
-                  後で `"uv"` に戻すと、次の `cocoon lock` は、手で書いた版を lock にある版として表のとおりに選びます。日数を満たすもっと新しい版が無い間はその版を残し、それより古い版にするのは上流がその版を取り下げたときだけです。
+                    選ぶときは、日数を満たす中でいちばん新しい版、上流の最新の版、lock にある版を比べます。上流の最新より大きい lock の版（上流が取り下げた版）は、無いものとして扱います。
+                - table:
+                    columns:
+                      - '日数を満たす版'
+                      - 'lock にある版'
+                      - '`cocoon lock`'
+                    rows:
+                      - - '最新の版'
+                        - '問わない'
+                        - '最新の版にする'
+                      - - '最新より古い'
+                        - '日数を満たす版より新しい'
+                        - 'lock の版を残し、警告する'
+                      - - '最新より古い'
+                        - '無い、または日数を満たす版より新しくない'
+                        - '日数を満たす版にする'
+                      - - '無い、または上流が最新の公開日を示さない'
+                        - '版を書かずに lock した版'
+                        - 'lock の版を残し、警告する'
+                      - - '無い、または上流が最新の公開日を示さない'
+                        - '無い、または手で書いた版から lock した版'
+                        - '止まり、lock ファイルを変えない。`enable` に版を書く'
+                - text: |-
+                    - 公開日の取り先を[宣言](plugins.html#バージョン対応プラグインversion_capable-true)していない自作のプラグインでは、上流が公開日を示しません。
+                    - この設定も `inputs_hash` に入らず、既に lock にある版は残ります。選び直すには、lock ファイルを消して `cocoon lock` を実行します。
+          - fold:
+              title: '詳しく：日数を待たずに修正版を入れるとき'
+              parts:
+                - text: |-
+                    1. `"uv=0.13.17"` と版を書いて `cocoon lock` を実行します。手で書いた版の公開日は見ません。
+                    2. 後で `"uv"` に戻すと、次の `cocoon lock` は上の表のとおりに選びます。日数を満たすもっと新しい版が無い間はその版を残し、古い版に戻すのは、上流がその版を取り下げたときだけです。日数を満たす版が 1 つも無い間は止まるので、それまでは版を書いたままにします。
+                    3. 残すか選んだ版は、その後の `cocoon lock` でもそのままです。新しい版が日数を満たしたら、`cocoon lock --upgrade`（このプラグインだけなら `cocoon lock --upgrade uv`）で上げます。
+          - fold:
+              title: '詳しく：守れないもの、GitHub の API の回数'
+              parts:
+                - text: |-
+                    #### 守れないもの
 
-                  日数を満たす版が 1 つも無い間は止まるので、それまでは版を書いたままにしてください。
+                    - 手で書いた版と、既に lock にある版。
+                    - lock を使わずに入るもの。lock できないプラグイン（`claude-code`・`rust` など）、apt と dnf のパッケージ、lock 無しで `cocoon gen` したときの版を書いていないプラグインです。ビルドは最新を入れます。
+                    - 設定した日数のうちに誰も気付かない攻撃。
+                    - 時計のずれ。日数はあなたの機械の時計で数えるので、進んでいると新しい版が通ります。
+                    - 上流の日付に出ない差し替え。GitHub のリリース・`go`・`dart`・`android-sdk` では、公開の後に差し替えたファイルは新しいものとして数えます。`kubectl`・`terraform`・`session-manager-plugin`・`cocoon` は別の場所から落とし、見るのは GitHub のリリースの日付だけなので、その場所での差し替えには気付けません。`android-studio`・`flutter` は版・日付・checksum を 1 つの一覧から読むので、その中身が後から変わっても気付けません。
 
-                  版を残すか選ぶと、その項は版を固定せずに lock した版になります。その後の `cocoon lock` は日付を見ずにその版を使い続けるので、日数を満たす新しい版が出たら `cocoon lock --upgrade`（このプラグインだけなら `cocoon lock --upgrade uv`）で上げてください。
-              - title: '既に lock にある版'
-                text: 'この設定は `inputs_hash` に含まれず、既に lock にある版はそのまま残ります。それも選び直すには、lock ファイルを消して `cocoon lock` を実行してください。'
-              - title: 'GitHub の API を呼ぶ回数'
-                text: |-
-                  GitHub の API を呼ぶ回数が増えます。最新の版が新しすぎるプラグインの多くは 1〜2 回、 30 日を設定した codex では最大 9 回です。
+                    #### GitHub の API の回数
 
-                  多くのプラグインを有効にするなら `GITHUB_TOKEN` を設定してください。トークン無しでは 1 時間に 60 回までです。
-              - title: '守れないもの'
-                text: |-
-                  - 手で書いた版と、既に lock にある版。
-
-                  - lock を使わずに入るもの: lock できないプラグイン（`claude-code`・`rust` など）、apt と dnf のパッケージ、lock 無しで `cocoon gen` したときの、版を固定していないプラグイン。ビルドは最新を入れます。
-
-                  - 設定した日数のうちに誰も気付かない攻撃。
-
-                  - 時計のずれ: 日数はマシンの時計で数えるため、進んでいると新しい版が通ります。
-
-                  - 日付は上流が示すものです。GitHub のリリース・`go`・`dart`・`android-sdk` では、公開の後に差し替えたファイルは新しいものとして数えます。
-
-                    `kubectl`・`terraform`・`session-manager-plugin`・`cocoon` は別の場所から落とし、見るのは GitHub のリリースの日付だけなので、その場所での差し替えには気付けません。
-
-                    `android-studio` と `flutter` は版・日付・checksum を 1 つの一覧から読むので、その中身が後から変わっても気付けません。
+                    最新の版が新しすぎるプラグインの多くは 1〜2 回、30 日を設定した codex では最大 9 回、多く呼びます。トークン無しでは 1 時間に 60 回までなので、多くのプラグインを使うなら `GITHUB_TOKEN` を設定してください。
   - heading: '`[apt]`'
     parts:
-      - text: 'パッケージを apt で入れる image のための節です。`amazonlinux` だけは [`[dnf]`](#dnf) を使います。'
-      - entries:
-          - title: '`packages`'
-            tags:
-              - 'array of strings'
-            text: |-
-              cocoon の最小ベース + init で選択したカテゴリに追加する Debian パッケージ。
-
-              各要素は `name[:arch][=version|/release]` の形で、名前は小文字の Debian パッケージ名（`^[a-z0-9][a-z0-9+.-]+$`）。
-
-              前後の空白は取り除かれるが、名前の途中の空白・シェル記号・apt-get のオプションは拒否される。イメージによって名前が違うパッケージは `"a | b"` の形で代替候補を並べられる（下記）。
+      - text: '足したい apt のパッケージを書きます。`amazonlinux` では、代わりに [`[dnf]`](#dnf) を使います。'
+      - code:
+          lang: toml
+          text: |-
+            [apt]
+            packages = ["ripgrep", "fonts-noto-cjk"]
+      - fields:
+          - name: 'packages'
+            type: '[]string'
+            text: 'Debian のパッケージの名前。cocoon の最小のベースと、`cocoon init` で選んだカテゴリに足す。'
+      - fold:
+          title: '詳しく：名前の書き方'
+          parts:
+            - text: |-
+                - `name[:arch][=version|/release]` の形で、名前は小文字です（`^[a-z0-9][a-z0-9+.-]+$`）。
+                - 前後の空白は取り除きます。名前の途中の空白・シェルの記号・apt-get のオプションは断ります。
     sections:
-      - heading: '代替候補（`"a | b"`）'
+      - heading: 'イメージで名前が違うパッケージを入れたいとき'
+        anchor: '代替候補a-b'
         parts:
-          - text: |-
-              リリースの間で改名されたライブラリがあり（例: 64bit `time_t` 移行で Debian 13 / Ubuntu 24.04 の `libasound2` は `libasound2t64` になった）、対応イメージすべてで通る名前が無いことがある。
-
-              1 つの要素の中に `|` で区切って候補を書く:
+          - text: '`|` で区切って候補を並べると、左から順に試し、最初に入れられた物を入れます。たとえば `libasound2` は、Debian 13 と Ubuntu 24.04 では `libasound2t64` です。'
           - code:
               lang: toml
               text: |-
                 [apt]
                 packages = ["libasound2t64 | libasound2", "fonts-noto-cjk"]
-          - text: |-
-              - ビルド時に左から順に `apt-get install -s` で試し、最初にインストールできた候補を入れる。選んだ候補はビルドログに出る（`cocoon: apt alternative -> …`）。提供元が 1 つだけの仮想パッケージもインストール可能とみなす。
-              - どの候補も入らない場合は、候補を示すエラーでビルドが止まる。
-              - `|` の前後の空白は任意。空の候補（`"a |"`、`"a || b"`）は拒否される。
-              - プラグインの `plugin.toml` の `[apt].packages` でも同じ記法が使える。
-              - 重複除去ではグループを 1 つの要素として扱う。空白の違いだけの同じグループは 1 つにまとまるが、グループ内の候補は単一名の要素とは比較せず、ベースパッケージとの重複警告もグループには出ない。
-              - グループを含まない層の出力はこれまでと変わらない。
+          - fold:
+              title: '詳しく：試し方、書き方、重複'
+              parts:
+                - text: |-
+                    - ビルドのときに `apt-get install -s` で試します。選んだ候補はビルドログに出ます（`cocoon: apt alternative -> …`）。どれも入らなければ、候補を示してビルドが止まります。
+                    - 提供元が 1 つだけの仮想パッケージも、入れられるとみなします。
+                    - `|` の前後の空白は、あってもなくても構いません。空の候補（`"a |"`・`"a || b"`）は断ります。
+                    - プラグインの `plugin.toml` の `[apt].packages` でも使えます。
+                    - 重複を除くときは、候補の並び全体を 1 つの要素として扱います。空白だけが違う同じ並びは 1 つにまとまりますが、中の候補と 1 つだけの名前は比べず、ベースのパッケージとの重複の警告も出ません。
+                    - 改名があったのは、64bit の `time_t` への移行のためです。候補を使わない層の出力は変わりません。
   - heading: '`[apt.mirror]`'
     parts:
-      - settings:
-          - name: 'url'
-            type: 'string'
-            text: '`http://` または `https://` で始まる必要あり。生成 Dockerfile の sed 処理を壊さないため空白・`''`・`|`・`&`・`\` 不可。'
-  - heading: '`[apt.proxy]`'
-    parts:
-      - settings:
-          - name: 'http'
-            type: 'string'
-            text: '`http://` または `https://`。'
-          - name: 'https'
-            type: 'string'
-            text: '同上。'
-  - heading: '`[[apt.sources]]`'
-    parts:
-      - text: 'signed-by GPG キー方式のサードパーティ apt リポジトリ。`key_url` から取得したキーを `/etc/apt/keyrings/` 配下に dearmor して配置。'
-      - settings:
-          - name: name
-            type: 'string'
-            text: '`^[a-z][a-z0-9-]*$`。一意。'
-          - name: 'suite'
-            type: 'string'
-            text: '`^[a-z][a-z0-9._-]*$`。'
-          - name: 'components'
-            type: 'array of strings'
-            text: '1 件以上。各要素は `^[a-z][a-z0-9_-]*$`。'
-          - name: 'url'
-            type: 'string'
-            text: '`http://` または `https://`。'
-          - name: 'key_url'
-            type: 'string'
-            text: '`http://` または `https://`。'
-          - name: 'arch'
-            type: 'string'
-            text: '`amd64` | `arm64` | `i386` | `armhf` | `ppc64el` | `s390x` (任意)。'
-  - heading: '`[dnf]`'
-    parts:
-      - text: 'パッケージを dnf で入れる `image = "amazonlinux"` のための節です。パッケージは dnf の名前で書きます。Debian の名前とは違うことがよくあります（`xz-utils` でなく `xz`）。'
-      - entries:
-          - title: '`packages`'
-            tags:
-              - 'array of strings'
-            text: |-
-              cocoon の最小ベース + init で選択したカテゴリに追加するパッケージ。各要素はパッケージ名で、版も付けられる: `"jq"`・`"python3.14"`・`"nginx-1.31.11"`。
-
-              オプション・グループ（`@…`）・パス・URL・ワイルドカードは拒否される。
-          - title: '`proxy`'
-            tags:
-              - 'string'
-            text: 'dnf のプロキシ。HTTP と HTTPS の両方に効く。`http://` または `https://`。`/etc/dnf/dnf.conf` に書くので、起動したコンテナの中の `dnf` も使う。'
-          - title: '`repo_packages`'
-            tags:
-              - 'array of strings'
-            text: '`spal-release` のような、リポジトリを足すパッケージ。`[[dnf.repos]]` の後、`packages` の前に入れるので、足したリポジトリの物を `packages` に書ける。書き方は `packages` と同じ。'
-      - text: 'パッケージが実在するかは、ビルドのときに初めて分かります。どのリポジトリにも無い名前だと、ビルドが `No match for argument: <名前>` で止まります。'
-  - heading: '`[[dnf.repos]]`'
-    parts:
-      - text: |-
-          サードパーティ dnf リポジトリ。ここから入れるパッケージは、どれも `key_url` の鍵で署名されている必要があります。この確認は切れません。
-
-          リポジトリの HTTPS の証明書が社内などのプライベート CA のものなら、[`[certificates]`](#certificates) も設定してください。ビルドは、リポジトリを読む前にその CA を信頼します。
-      - settings:
-          - name: name
-            type: 'string'
-            text: '必須。`^[a-z][a-z0-9-]*$`。一意。コンテナの中でのリポジトリの id は `cocoon-<name>`。'
-          - name: 'url'
-            type: 'string'
-            text: '必須。`http://` または `https://`。`repodata/` のあるディレクトリ。`$basearch` は `x86_64` か `aarch64` になる。'
-          - name: 'key_url'
-            type: 'string'
-            text: '必須。`http://` または `https://`。'
-      - text: 'プラグイン 2 つ、Amazon Linux のパッケージ、自分で足したリポジトリのパッケージ 1 つを入れる `cocoon.toml` の全体:'
+      - text: 'apt の取得元を、近くのミラーに変えます。'
       - code:
           lang: toml
           text: |-
-            [container]
-            service_name = "myapp"
-            username = "dev"
-            image = "amazonlinux"
-            image_version = "2023"
-            docker_socket = true
+            [apt.mirror]
+            url = "http://ftp.jp.debian.org/debian"
+      - fields:
+          - name: 'url'
+            type: 'string'
+            required: true
+            text: 'ミラーの URL。`http://` か `https://` で始める。空白と `''`・`|`・`&`・`\` は書けない。'
+      - fold:
+          title: '詳しく：使えない文字がある理由'
+          parts:
+            - text: '生成する Dockerfile が、`sed` で取得元を書き換えるためです。どの URL を書き換えるかは、[image とパッケージの入れ方](#image-とパッケージの入れ方)にあります。'
+  - heading: '`[apt.proxy]`'
+    parts:
+      - text: 'ビルドのときに apt-get が使うプロキシを書きます。'
+      - code:
+          lang: toml
+          text: |-
+            [apt.proxy]
+            http  = "http://proxy.example:3128"
+            https = "http://proxy.example:3128"
+      - fields:
+          - name: 'http'
+            type: 'string'
+            text: 'HTTP の取得に使うプロキシの URL。`http://` か `https://` で始める。'
+          - name: 'https'
+            type: 'string'
+            text: 'HTTPS の取得に使うプロキシの URL。`http://` か `https://` で始める。'
+  - heading: '`[[apt.sources]]`'
+    parts:
+      - text: 'Debian や Ubuntu の外の apt リポジトリを足します。パッケージは、リポジトリの署名の鍵で確かめます。項はいくつでも書けます。'
+      - code:
+          lang: toml
+          text: |-
+            [[apt.sources]]
+            name       = "hashicorp"
+            suite      = "bookworm"
+            components = ["main"]
+            url        = "https://apt.releases.hashicorp.com"
+            key_url    = "https://apt.releases.hashicorp.com/gpg"
 
-            [plugins]
-            enable = ["node", "docker-cli"]
-
+            # arch = "amd64"
+      - fields:
+          - name: name
+            type: 'string'
+            required: true
+            text: 'リポジトリに付ける、ほかの項と重ならない名前。'
+          - name: 'suite'
+            type: 'string'
+            required: true
+            text: 'リポジトリのスイート。`bookworm`・`stable` など。'
+          - name: 'components'
+            type: '[]string'
+            required: true
+            text: '使うコンポーネント。1 つ以上書く。'
+          - name: 'url'
+            type: 'string'
+            required: true
+            text: 'リポジトリの URL。`http://` か `https://` で始める。'
+          - name: 'key_url'
+            type: 'string'
+            required: true
+            text: '署名の鍵の URL。`http://` か `https://` で始める。'
+          - name: 'arch'
+            type: 'string'
+            text: '取るアーキテクチャ。`amd64`・`arm64`・`i386`・`armhf`・`ppc64el`・`s390x` のどれか。'
+      - fold:
+          title: '詳しく：使える文字、鍵の置き場所'
+          parts:
+            - text: |-
+                - `name` は `^[a-z][a-z0-9-]*$`、`suite` は `^[a-z][a-z0-9._-]*$`、`components` の各要素は `^[a-z][a-z0-9_-]*$` です。
+                - `key_url` の鍵は、dearmor して `/etc/apt/keyrings/` に置きます。
+  - heading: '`[dnf]`'
+    parts:
+      - text: '`amazonlinux` で足したいパッケージを書きます。名前は dnf のもので、Debian とはよく違います（`xz-utils` でなく `xz`）。'
+      - code:
+          lang: toml
+          text: |-
             [dnf]
-            packages = ["git", "jq", "vim-enhanced", "packer"]
+            packages = ["jq", "vim-enhanced"]
 
+            # proxy = "http://proxy.example:3128"
+            # repo_packages = ["spal-release"]
+      - fields:
+          - name: 'packages'
+            type: '[]string'
+            text: 'パッケージの名前。`"nginx-1.31.11"` のように版も付けられる。cocoon の最小のベースと、`cocoon init` で選んだカテゴリに足す。'
+          - name: 'proxy'
+            type: 'string'
+            text: 'dnf のプロキシの URL。`http://` か `https://` で始める。HTTP と HTTPS の両方に効く。'
+          - name: 'repo_packages'
+            type: '[]string'
+            text: 'リポジトリを足すパッケージ（`spal-release` など）。先に入れるので、足したリポジトリの物を `packages` に書ける。'
+      - fold:
+          title: '詳しく：書けない名前、無い名前、入れる順番、プロキシ'
+          parts:
+            - text: |-
+                - `packages` と `repo_packages` には、オプション・グループ（`@…`）・パス・URL・ワイルドカードは書けません。`"python3.14"` のような名前は書けます。
+                - パッケージが実在するかは、ビルドのときに分かります。どのリポジトリにも無いと、`No match for argument: <名前>` で止まります。
+                - 入れる順番は、[`[[dnf.repos]]`](#dnfrepos)、`repo_packages`、`packages` です。
+                - `proxy` は `/etc/dnf/dnf.conf` に書くので、起動したコンテナの中の `dnf` も使います。
+  - heading: '`[[dnf.repos]]`'
+    parts:
+      - text: 'Amazon Linux の外の dnf リポジトリを足します。パッケージは必ず `key_url` の鍵で確かめます。この確認は切れません。'
+      - code:
+          lang: toml
+          text: |-
             [[dnf.repos]]
             name = "hashicorp"
             url = "https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable"
             key_url = "https://rpm.releases.hashicorp.com/gpg"
-      - text: |-
-          - **つながらないリポジトリ**があると、ビルドが止まります。後からコンテナの中で走らせる `dnf install` も、そのリポジトリの物が要らないときまで含めて、全部止まります。
+      - fields:
+          - name: name
+            type: 'string'
+            required: true
+            text: 'リポジトリに付ける、ほかの項と重ならない名前。'
+          - name: 'url'
+            type: 'string'
+            required: true
+            text: '`repodata/` のあるディレクトリの URL。`http://` か `https://` で始める。`$basearch` は `x86_64` か `aarch64` になる。'
+          - name: 'key_url'
+            type: 'string'
+            required: true
+            text: '署名の鍵の URL。`http://` か `https://` で始める。'
+      - note:
+          tone: warn
+          text: 'つながらないリポジトリがあると、ビルドが止まります。コンテナの中の `dnf install` も、そのリポジトリの物が要らないときまで含めて、全部止まります。'
+      - fold:
+          title: '詳しく：全体の例'
+          parts:
+            - text: 'プラグイン 2 つ、Amazon Linux のパッケージ、足したリポジトリのパッケージ（`packer`）を入れる `cocoon.toml` の全体です。'
+            - code:
+                lang: toml
+                text: |-
+                  [container]
+                  service_name = "myapp"
+                  username = "dev"
+                  image = "amazonlinux"
+                  image_version = "2023"
+                  docker_socket = true
 
-            プラグイン（`docker-cli`・`github-cli` など）が足すリポジトリも同じです。その回だけ外すには、id を渡します: `sudo dnf install --disablerepo=cocoon-hashicorp <パッケージ>`。
+                  [plugins]
+                  enable = ["node", "docker-cli"]
 
-            id は `dnf repolist` で分かります。
+                  [dnf]
+                  packages = ["git", "jq", "vim-enhanced", "packer"]
 
-          - **自分のリポジトリと Amazon Linux の両方にあるパッケージ**は、版の高い方が入ります。dnf は、版の前に付く番号（エポック）を先に比べます。そのため nginx.org の nginx は、版が新しくても Amazon Linux の物に負けます。`packages` に版まで書く（`"nginx-1.31.11"`）と入ります。
+                  [[dnf.repos]]
+                  name = "hashicorp"
+                  url = "https://rpm.releases.hashicorp.com/AmazonLinux/latest/$basearch/stable"
+                  key_url = "https://rpm.releases.hashicorp.com/gpg"
+      - fold:
+          title: '詳しく：`name` の決まり、つながらないとき、同じパッケージがあるとき、社内の CA'
+          parts:
+            - text: |-
+                - **`name`**：`^[a-z][a-z0-9-]*$` で書きます。コンテナの中でのリポジトリの id は `cocoon-<name>` です。
+                - **つながらないとき**：その回だけ外すには、id を渡します（`sudo dnf install --disablerepo=cocoon-hashicorp <パッケージ>`）。id は `dnf repolist` で分かります。プラグイン（`docker-cli`・`github-cli` など）が足すリポジトリも同じです。
+                - **Amazon Linux にも同じパッケージがあるとき**：版の高い方が入ります。dnf は、版の前に付く番号（エポック）を先に比べるので、nginx.org の nginx は、版が新しくても Amazon Linux の物に負けます。`packages` に版まで書く（`"nginx-1.31.11"`）と入ります。
+                - **HTTPS の証明書が社内などの CA のものとき**：[`[certificates]`](#certificates) も設定します。ビルドは、リポジトリを読む前にその CA を信頼します。
     sections:
-      - heading: 'Amazon Linux に無いパッケージ'
+      - heading: '`fzf`・`fd-find`・`ncdu` を入れたいとき'
+        anchor: 'amazon-linux-に無いパッケージ'
         parts:
-          - text: '`fzf`・`fd-find`・`ncdu` は、SPAL（Supplementary Packages for Amazon Linux）にあります。自分で足すリポジトリです:'
+          - text: 'Amazon Linux には無く、SPAL（Supplementary Packages for Amazon Linux）にあります。`repo_packages` で SPAL を足します。'
           - code:
               lang: toml
               text: |-
                 [dnf]
                 repo_packages = ["spal-release"]
                 packages = ["fzf", "fd-find", "ncdu"]
-          - text: |-
-              cocoon が SPAL を黙って足さないのは、AWS が SPAL のパッケージの CVE を追跡していないためです。検査で何も見つからなくても、安全とは言えません。
-
-              `bat` と `zsh-autosuggestions` は SPAL にもありません。
+          - note:
+              tone: warn
+              text: 'AWS は、SPAL のパッケージの CVE を追跡していません。検査で何も見つからなくても、安全とは言えません。'
+          - fold:
+              title: '詳しく：SPAL にも無い物'
+              parts:
+                - text: '`bat` と `zsh-autosuggestions` は SPAL にもありません。cocoon が SPAL を黙って足さないのは、上の注意のためです。'
   - group: 'ポート・マウント・環境'
     heading: '`[ports]`'
     parts:
@@ -2178,36 +2165,40 @@ sections:
           text: |-
             [ports]
             forward = [
-                "8000:8000",                       # ホスト:コンテナ
-                "127.0.0.1:8001:8001",             # ホストのこのアドレスだけで受ける
-                # "3000",                          # コンテナのポートだけ
-                # "3000-3005",                     # 範囲
-                # "49100:22",                      # ホストとコンテナで違う番号
-                # "9090-9091:8080-8081",           # 範囲どうし
-                # "127.0.0.1:5000-5010:5000-5010", # アドレスと範囲
-                # "6060:6060/udp",                 # UDP
-                # "[::1]:80:80",                   # IPv6 のアドレス
+                "8000:8000",             # ホスト:コンテナ
+                "127.0.0.1:8001:8001",   # 自分の機械だけ
+                # "3000",                # コンテナだけ
+                # "3000-3005",           # 範囲
+                # "49100:22",            # 違う番号
+                # "9090-9091:8080-8081", # 範囲どうし
+                # "127.0.0.1:5000-5010:5000-5010",
+                # "6060:6060/udp",       # UDP
+                # "[::1]:80:80",         # IPv6
             ]
-      - settings:
+      - fields:
           - name: 'forward'
             type: 'array'
-            required: false
             text: '開くポートの一覧。`HOST:CONTAINER` のような文字列か、表で書く。'
       - fold:
           title: '詳しく：文字列と表の書き方'
           parts:
             - text: |-
                 - 文字列は `[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]` の形です。ポートは 1〜65535 で、範囲は `N-M` と書きます。プロトコルは `tcp` か `udp` です。
-                - 表で書くときのキーは、`target`・`published`・`host_ip`・`protocol`・`mode` です（Compose の long form）。
+                - `HOST_IP` を付けると、ホストのそのアドレスだけで受けます。範囲にも付けられます（`"127.0.0.1:5000-5010:5000-5010"`）。
+                - 表で書くときのキーは、`target`（必須）・`published`・`host_ip`・`protocol`・`mode` です（Compose の long form）。
                 - `cocoon init --ports` も、文字列を同じ規則で検査します。
   - heading: '`[volumes]`'
     parts:
-      - text: 'コンテナホーム配下にマウントする named Docker ボリューム。書式: `<ボリューム名> = <コンテナ内パス>`。'
+      - text: 'コンテナを作り直しても残したいディレクトリを書きます。中身は、名前付きの Docker ボリュームに入ります。'
       - code:
           lang: toml
           text: |-
             [volumes]
             my-data = "/home/${USERNAME}/.my-tool"
+      - fields:
+          - name: '<ボリューム名>'
+            type: 'string'
+            text: '残すディレクトリ。`/home/${USERNAME}/…` と、ホームの下の絶対パスで書く。'
       - diagram:
           title: 'コンテナのホームの中身が、どこから来るか'
           parts:
@@ -2269,104 +2260,115 @@ sections:
                     to: 'home'
                   - from: 'bind'
                     to: 'home'
-      - entries:
-          - title: 'ボリューム名'
-            text: |-
-              ボリューム名は `[A-Za-z0-9._-]` からなり、`.` で始めない。名前は docker-compose の volume 指定の先頭にそのまま入り、`.` で始まるとホストのパスと読まれるため。
+      - note:
+          tone: warn
+          text: '`.devcontainer/manage.sh clean volumes` を実行すると、ボリュームの中のデータは消えます。'
+      - fold:
+          title: '詳しく：名前とパスの決まり'
+          parts:
+            - text: |-
+                #### ボリュームの名前
 
-              サイドカーの `volumes` のキーは、ボリュームが `<サイドカー名>_<キー>` の名前になるので `.` で始めてよい。
+                - 使えるのは `[A-Za-z0-9._-]` で、`.` では始められません。docker-compose の指定の先頭に入り、`.` で始まるとホストのパスと読まれるためです。サイドカーの `volumes` のキーは、名前が `<サイドカー名>_<キー>` になるので、`.` で始められます。
+                - 生成する compose のボリュームの名前は、1 つずつ別にします。次と同じだと、`cocoon gen` と `cocoon lock` が止まります。
+                  - サイドカーの `<サイドカー名>_<キー>`
+                  - 別の場所のプラグインのボリューム
+                  - cocoon が使う `local`・`cocoon`
+                - サイドカーのボリュームの Docker の名前 `<サイドカー名>_<キー>` が、本体の `<service_name>_<名前>` と同じときも止まります。
 
-              生成する compose のボリュームは名前が 1 つずつ別でなければならない。`[volumes]` のキーがサイドカーの `<サイドカー名>_<キー>`・別の場所のプラグインのボリューム・`local` か `cocoon`（cocoon 自身のもの）と同じだと `cocoon gen` と `cocoon lock` が止まる。サイドカーのボリュームの Docker の名前 `<サイドカー名>_<キー>` が本体の `<service_name>_<名前>` と同じときも止まる。
-          - title: 'パスの書き方'
-            text: |-
-              各値はコンテナのパスで、絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可（末尾の `/` 1 つは可）。パスは生成される Dockerfile の `RUN` の行と docker-compose の volume 指定に引用なしで入るので、`cocoon gen` と `cocoon lock` はほかの値を拒む。
+                #### パス
 
-              `[[mounts]]` の `target` と、サイドカーの `volumes` の値・`mounts` の target もこのパスの決まりに従う（下のホームの決まりは当たらない）。
-            parts:
-              - text: 'パスの `${USERNAME}` は `cocoon gen` が `[container].username` に置き換えるので、ホストのシェルの `USERNAME` では変わらない。'
-          - title: '値に書ける場所'
-            text: |-
-              値はホームより下のディレクトリ（`/home/${USERNAME}/…`、または実のユーザー名で書いた同じパス）でなければならない。
+                - 絶対パスで、各段に使えるのは `[A-Za-z0-9._+-]` と `${USERNAME}` だけです。空の段・`.`・`..` の段は書けません。末尾の `/` は 1 つなら書けます。Dockerfile の `RUN` と docker-compose に引用符なしで入るためです。[`[[mounts]]`](#mounts) の `target` と、サイドカーの `volumes` の値・`mounts` の `target` も同じ決まりです（ホームの下という決まりは、これらには当たりません）。
+                - `${USERNAME}` は、`cocoon gen` が `[container].username` に置き換えます。ホストのシェルの `USERNAME` では変わりません。実のユーザー名で書いても同じです。
+      - fold:
+          title: '詳しく：書けない場所'
+          parts:
+            - text: |-
+                次の場所は、`cocoon gen` と `cocoon lock` が断ります。
 
-              ホームそのもの（`/home/${USERNAME}`）、その上（`/home`）、ホームの外（`/var/lib/docker`・`/opt/data`・`/tmp`）の値は `cocoon gen` と `cocoon lock` が拒む。
+                - **ホームそのもの（`/home/${USERNAME}`）、その上（`/home`）、ホームの外（`/var/lib/docker`・`/opt/data`・`/tmp`）**：Docker は、ボリュームが空のときだけイメージの中身を写します。最初の起動の後は、作り直したイメージの中身（ホームなら rc ファイル・[`[[container.skel]]`](#containerskel) のファイル・image-sync が写す物、ホームの外ならパッケージ・apt の記録・cocoon の設定）が届かなくなります。ホームの外を残すなら、[`[[mounts]]`](#mounts) を使います。
+                - **`~/.local`・`~/.cocoon` と、有効なプラグインのボリュームの中**（starship なら `~/.config/foo`）：もう作り直しても残るので、書かなくて構いません。イメージからの写しもそこを飛ばしてしまいます。
+                - **`~/.local`・`~/.cocoon`・`~/.image-sync` そのものと `~/.image-sync` の中、ワークスペースそのもの**。
+                - **イメージの中のファイルと、その中**：選んだシェルの rc ファイル（`~/.bashrc` か `~/.zshrc`）と、`/etc/skel` が置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`。`amazonlinux` では `~/.profile` の代わりに `~/.bash_profile`）です。ボリュームはディレクトリなので、イメージのビルドが止まります。
 
-              Docker は名前付きボリュームが空のときだけイメージの中身を写すので、最初の起動の後は、作り直したイメージの中身がボリュームの所に届かない。ホームの中では、シェルの rc ファイル、[`[[container.skel]]`](#containerskel) のファイル、image-sync が `~/.local` とプラグインのボリュームに写す中身。ホームの外では、パッケージ、apt の記録、cocoon の設定。
+                次は、止まり方が違います。
 
-              ホームの外の場所を残したいなら、[`[[mounts]]`](#mounts) の bind mount で書く。
-          - title: 'ほかのボリュームとの重なり'
-            text: |-
-              値は、cocoon とプラグインが持つ場所とも重ならないようにする。cocoon のボリューム（`~/.local`・`~/.cocoon`）か有効なプラグインのボリューム（starship なら `~/.config/foo`）の中の値は、`cocoon gen` と `cocoon lock` が拒む。そこはもうボリュームで作り直しても残るので書かなくてよく、外のボリュームへのイメージからの写しもそこを飛ばすため。
+                - [`[[container.skel]]`](#containerskel) が置くファイルの場所とその中は、`source` を読む `cocoon gen` が断ります。
+                - イメージにあるほかのファイル（`[dockerfile]` やプラグインが書くファイルなど）の場所だと、イメージのビルドが止まります。
+      - fold:
+          title: '詳しく：ほかのボリュームやマウントと重なるとき、root の物になったとき'
+          parts:
+            - text: |-
+                #### 重なるとき
 
-              そのボリュームの中の bind mount（ワークスペース・`[[mounts]]` の target）の上の値は通る。値をいちばん近くで囲むマウントで決める。
+                - 中かどうかは、値をいちばん近くで囲むマウントで決めます。プラグインのボリュームの中でも、間に bind mount（ワークスペース・`[[mounts]]` の `target`）があれば書けます。
+                - ほかの `[volumes]` の値の中にも書けます。それぞれが別のボリュームになります。
+                - 別に分けたいなら、`/home/${USERNAME}/.my-tool` のように外に書きます。
+                - プラグインのボリュームと同じ値（starship なら `~/.config`）は、警告を出して、そのボリュームにまとめます。
 
-              ほかの `[volumes]` の値の中の値も通る。それぞれが別のボリュームになる。別に分けたいなら `/home/${USERNAME}/.my-tool` のように外に書く。
+                #### root の物になったとき
 
-              プラグインのボリュームと同じ値（starship なら `~/.config`）は、警告を出してそのボリュームにまとめる。
-          - title: 'ほかに拒む場所'
-            text: |-
-              `cocoon gen` と `cocoon lock` は、`~/.local`・`~/.cocoon`・`~/.image-sync` そのものと `~/.image-sync` の中、ワークスペースそのもの、イメージの中のファイルとその中も拒む。
-
-              イメージの中のファイルは、選んだシェルの rc ファイル（`~/.bashrc` か `~/.zshrc`）と、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`。`amazonlinux` では `~/.profile` の代わりに `~/.bash_profile`）。ボリュームはディレクトリで、ファイルの場所にもその中にも置けず、イメージの build が止まるため。
-
-              [`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` と、項のディレクトリが置くファイルの、場所とその中の値も拒む。
-
-              イメージにあるほかのファイル（`[dockerfile]` の段やプラグインが書くファイルなど）の場所なら、イメージの build が止まる。
-          - title: '途中のディレクトリの持ち主'
-            text: |-
-              ホームの下の各マウント先（ボリューム・`[[mounts]]` の target・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作る。
-
-              既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物のまま残る。ボリュームを作り直す（`.devcontainer/manage.sh clean volumes`。中のデータは消える）か、`docker exec -u root` で `chown` する。
+                - ホームの下のマウント先（ボリューム・`[[mounts]]` の `target`・`[home_files]` のファイル・ワークスペース）までの途中のディレクトリは、イメージがユーザーの物として作ります。
+                - 既にあるボリュームの中に後からマウントを足すと、Docker がその中に作るディレクトリは root の物になります。`docker exec -u root` で `chown` するか、ボリュームを作り直します（`.devcontainer/manage.sh clean volumes`）。
   - heading: '`[env]`'
     parts:
-      - text: 'コンテナへ渡す環境変数。キーは `^[A-Za-z_][A-Za-z0-9_]*$`。'
+      - text: 'コンテナに渡す環境変数を書きます。秘密の値や、ホストごとに違う値は `${VAR}` と書くと、起動のときにホストのシェルから入ります。'
       - code:
           lang: toml
           text: |-
             [env]
             OPENAI_API_KEY = "${OPENAI_API_KEY}"
             DEBUG          = "1"
-      - entries:
-          - title: '`${VAR}` の解決'
-            text: |-
-              値には `${VAR}` を書けます。`cocoon gen` はそのまま compose ファイルに書き、Docker Compose が走るたびに解決します。まず `docker compose` を走らせるシェルの環境、次に `.devcontainer/.env` の値を使います。どちらにも無い変数は、警告が出て空文字になります。
+      - fields:
+          - name: '<変数名>'
+            type: 'string'
+            text: '変数の値。名前は `^[A-Za-z_][A-Za-z0-9_]*$`。'
+      - note:
+          tone: warn
+          text: '生成した Compose を使わずに `docker run` で起動すると、`/run/cocoon` に tmpfs が付かず、秘密の値もコンテナの書き込み層に残ります。'
+      - fold:
+          title: '詳しく：`${VAR}` の値、値を変えたとき'
+          parts:
+            - text: |-
+                - `cocoon gen` は `${VAR}` をそのまま compose ファイルに書き、Docker Compose が走るたびに解決します。まず `docker compose` を走らせるシェルの環境、次に `.devcontainer/.env` の値を使います。どちらにも無ければ、警告が出て空の文字になります。
+                - `.devcontainer/.env` は `cocoon gen` が書き直すので、自分の変数はシェルに置きます。
+                - コンテナは、作られたときの値を持ち続けます。値を変えたら `docker compose up`（`.devcontainer/manage.sh up`）で作り直します。`docker compose restart` では変わりません。
+                - イメージに焼き込む値は [`[container.env]`](#containerenv) に書きます。[表の選び方](#環境変数の表の使い分け)で比べています。
+      - fold:
+          title: '詳しく：書けない名前'
+          parts:
+            - text: |-
+                #### 専用の書き場所がある名前
 
-              `.devcontainer/.env` は `cocoon gen` が書き直すので、自分の変数はそこではなくシェルに置いてください。
+                片方の値が、もう片方を黙って打ち消さないように断ります。
+            - table:
+                columns:
+                  - '名前'
+                  - '断る表'
+                  - '書き場所'
+                rows:
+                  - - '`TZ`'
+                    - '`[env]`・`[container.env]`・プラグインの `[install.env]`'
+                    - '[`[locale]`](#locale) の `timezone`'
+                  - - '`LANG`・`LANGUAGE`・`LC_*`'
+                    - '`[env]`・`[container.env]`・プラグインの `[install.env]`'
+                    - '[`[locale]`](#locale) の `lang`'
+                  - - '`PATH`'
+                    - '`[env]`'
+                    - '[`[container.env]`](#containerenv) に `"$PATH:<dir>"` の形で'
+            - text: |-
+                - `[env]` の `PATH` は、イメージの `PATH` を置き換えてしまい（`$PATH` はホストの値）、プラグインのツールやエントリポイントが見つからなくなります。
+                - 自分のシェルでだけ変えるなら [`[container.shell.env]`](#containershell) に書きます。サイドカーの `[services.<name>.env]` には、どれも書けます。
 
-              コンテナは作られたときの値を持ち続けます。値を変えた後は、`docker compose up`（`.devcontainer/manage.sh up`）なら新しい値で作り直され、`docker compose restart` では変わりません。
-          - title: 'イメージに焼き込む値'
-            text: 'イメージに焼き込む値（後ろに足す `PATH` など）は [`[container.env]`](#containerenv) を使ってください。[そこの表](#containerenv)で環境変数の表を比べています。'
-          - title: '書けない名前'
-            text: |-
-              次の名前は、ここでも [`[container.env]`](#containerenv)・[`[container.shell.env]`](#containershell)・プラグインの `[install.env]` でも書けません。どれもコンテナの環境に入るためです。cocoon かコンテナのユーザーが決める `HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*` と、`COMPOSE_*` の名前すべてです。
+                #### `[env]`・`[container.env]`・`[container.shell.env]`・プラグインの `[install.env]` のどれにも書けない名前
 
-              Docker Compose は `COMPOSE_*` をプロジェクトの `.env` より先に環境から読むので、コンテナの中で走る `docker compose` はどれもその値を使い、そこで起動した別のプロジェクトも同じです。`COMPOSE_PROJECT_NAME` なら、そのプロジェクトはこのコンテナのプロジェクト名になり、その `manage.sh clean` はこのコンテナを止めて消します。1 つのコマンドにだけ渡すときは、コマンドの前に付けてください（`COMPOSE_PROJECT_NAME=x docker compose …`）。
+                - cocoon かコンテナのユーザーが決める `HOME`・`USER`・`USERNAME`・`CONTAINER_SERVICE_NAME`・`COCOON_*`。
+                - `COMPOSE_*` の全部。Docker Compose は、プロジェクトの `.env` より先に環境から読むので、コンテナの中で起動した別のプロジェクトにも効いてしまいます。`COMPOSE_PROJECT_NAME` なら、そのプロジェクトがこのコンテナのプロジェクト名になり、その `manage.sh clean` がこのコンテナを止めて消します。1 つのコマンドにだけ渡すときは、前に付けます（`COMPOSE_PROJECT_NAME=x docker compose …`）。
 
-              ほかの名前もそのようなプロジェクトに届きます。Docker Compose は、compose ファイルに残る `${…}`（`[env]` の値、`[[mounts]] source`）を、まずこのコンテナの環境から読みます。
-          - title: '専用の書き場所がある名前'
-            text: '設定ファイルに専用の書き場所がある名前も、片方の値がもう片方を黙って打ち消さないように断ります。'
-            parts:
-              - table:
-                  columns:
-                    - '名前'
-                    - '断る表'
-                    - '書き場所'
-                  rows:
-                    - - '`TZ`'
-                      - '`[env]`・`[container.env]`・プラグインの `[install.env]`'
-                      - '[`[locale]`](#locale) の `timezone`'
-                    - - '`LANG`・`LANGUAGE`・`LC_*`'
-                      - '同上'
-                      - '[`[locale]`](#locale) の `lang`'
-                    - - '`PATH`'
-                      - '`[env]`'
-                      - '[`[container.env]`](#containerenv) に `"$PATH:<dir>"` の形で'
-              - text: |-
-                  ここの `PATH` はイメージの `PATH` を置き換え（`$PATH` はホストの値です）、プラグインのツールやエントリポイントが見つからなくなります。どれも、自分のシェルでだけ変えるなら [`[container.shell.env]`](#containershell) に書いてください。
-
-                  サイドカーの `[services.<name>.env]` にはどれも書けます。
+                書ける名前も、コンテナの中で起動した別のプロジェクトに届きます。Docker Compose は、compose ファイルに残る `${…}`（`[env]` の値、`[[mounts]]` の `source`）を、まずこのコンテナの環境から読みます。
   - heading: '`[[mounts]]`'
     parts:
-      - text: 'ホストからコンテナへの追加バインドマウント。配列なので複数指定可能。'
+      - text: 'ホストのファイルやディレクトリを、コンテナから使えるようにします。項はいくつでも書けます。'
       - code:
           lang: toml
           text: |-
@@ -2374,261 +2376,215 @@ sections:
             source   = "~/.ssh"
             target   = "/home/${USERNAME}/.ssh"
             readonly = true
-      - entries:
-          - title: '`source`'
-            tags:
-              - 'string'
-              - 'pill': '必須'
-                tone: accent
-            text: |-
-              ホスト側パス。`/`・`.`・`~`・`$` のどれかで始める（ほかの値は Docker Compose が volume の名前と読む）。`${…}` の外の `:` は不可（Docker Compose がホストのパスの終わりと読む）。
+      - fields:
+          - name: 'source'
+            type: 'string'
+            required: true
+            text: 'ホストのパス。`/`・`.`・`~`・`$` のどれかで始める。'
+          - name: 'target'
+            type: 'string'
+            required: true
+            text: 'コンテナの中の絶対パス。ホームの外でもよい。'
+          - name: 'readonly'
+            type: 'bool'
+            default: 'false'
+            text: '`true` で、コンテナから書き込めなくする。'
+      - fold:
+          title: '詳しく：パスの決まり'
+          parts:
+            - text: |-
+                - `source` がほかの文字で始まると、Docker Compose がボリュームの名前と読みます。`${…}` の外の `:` も、ホストのパスの終わりと読まれるので書けません。Docker Compose は `${…}` を展開してから読むので、展開で入る `:` や先頭の文字は検査しません。
+                - `target` は、[`[volumes]`](#volumes) の値と同じパスの決まりです。各段に使えるのは `[A-Za-z0-9._+-]` と `${USERNAME}` だけで、空の段・`.`・`..` の段は書けません。
+                - `target` の `${USERNAME}` は、`cocoon gen` が `[container].username` に置き換えます。`source` の `${…}` は、[`[env]`](#env) の値と同じく、Docker Compose がホストのシェル、次に `.devcontainer/.env` から入れます。ホストのシェルに別の `USERNAME` があると、2 つの `${USERNAME}` が違う値になることがあります。
+      - fold:
+          title: '詳しく：ほかのマウントと重なるとき、イメージのファイルを隠すとき'
+          parts:
+            - text: |-
+                #### 同じ場所
 
-              Docker Compose は `${…}` を展開してからパスを読むので、展開で入る `:` や先頭は検査されない。
-          - title: '`target`'
-            tags:
-              - 'string'
-              - 'pill': '必須'
-                tone: accent
-            text: 'コンテナ側パス。[`[volumes]`](#volumes) の値と同じパスの決まり：絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可。ホームの外でもよい。'
-          - title: '`readonly`'
-            tags:
-              - 'bool'
-              - '任意'
-            text: 'デフォルト `false`。'
-      - entries:
-          - title: '`${USERNAME}` の置き換え'
-            text: |-
-              `target` の `${USERNAME}` は `cocoon gen` が `[container].username` に置き換える。`source` はホストのパスなのでそのまま書き、中の `${…}` は `[env]` の値と同じく Docker Compose がホストのシェル、次に `.devcontainer/.env` から補間する。
+                - コンテナの 1 つのパスに使えるマウントは 1 つです。ほかの `[[mounts]]` の項・[`[home_files]`](#home_files)・[`[volumes]`](#volumes)・作業ディレクトリ・`docker_socket`・cocoon が使う `~/.local`・`~/.cocoon`・`~/.image-sync` と同じ `target` は、`cocoon gen` と `cocoon lock` が止めます。
+                - プラグインのボリュームと同じ `target` は、そのボリュームの代わりになります。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync はそこを飛ばすので、ホストのファイルは変わりません。イメージにあるそのプラグインの道具がコンテナに無くなることを、`cocoon gen` が警告します。
 
-              ホストのシェルに別の `USERNAME` があると、`source` と `target` の `${USERNAME}` が別の値になりうる。
-          - title: '同じ `target` のマウント'
-            text: |-
-              Docker Compose はコンテナの 1 つのパスに 1 つのマウントだけを使うので、ほかのマウント（ほかの `[[mounts]]` の項、[`[home_files]`](#home_files)、[`[volumes]`](#volumes)、作業ディレクトリ、`[container].docker_socket`、cocoon が自分で使う `~/.local`・`~/.cocoon`・`~/.image-sync`）と同じ `target` は `cocoon gen` と `cocoon lock` が止める。
+                #### マウントの中
 
-              プラグインの volume と同じパスの `target` は、その volume の代わりになる。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync の写しはそこを飛ばすのでホストのファイルはそのままで、イメージにあるそのプラグインのファイル（道具そのもの）がコンテナに無いことを `cocoon gen` が警告する。
-          - title: 'マウントの中のマウント'
-            text: |-
-              マウントの中のマウントは構わないが、イメージが写しを置く `~/.image-sync` の中と、ファイルの中は除く。ファイルは、[`[home_files]`](#home_files) の項、シェルの rc ファイル、`/etc/skel` がどのホームにも置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`。`amazonlinux` では `~/.profile` の代わりに `~/.bash_profile`）、`/var/run/docker.sock`。
+                マウントの中にもマウントできます。ただし、次の中には置けません。イメージのビルドかコンテナの起動が止まるので、`cocoon gen` と `cocoon lock` が止めます。
 
-              ファイルの中には何もマウントできず、イメージの build かコンテナの起動が止まるので、そこの `target` は `cocoon gen` と `cocoon lock` が止める。
+                - イメージが写しを置く `~/.image-sync`
+                - ファイル：`[home_files]` の項、シェルの rc ファイル、`/etc/skel` が置くファイル（`~/.bashrc`・`~/.profile`・`~/.bash_logout`。`amazonlinux` では `~/.profile` の代わりに `~/.bash_profile`）、`/var/run/docker.sock`
+                - [`[[container.skel]]`](#containerskel) が置くファイル（`source` を読む `cocoon gen` が止める）
 
-              [`[[container.skel]]`](#containerskel) の source を読む `cocoon gen` は、ファイルの項の `target` の中と、項のディレクトリが置くファイルの中の `target` も止める。
-          - title: 'イメージのファイルを隠すマウント'
-            text: |-
-              rc ファイルや `/etc/skel` が置くファイルの場所そのものの `target` は、`source` がファイルなら構わない。ホストのファイルがその代わりになり（ディレクトリならコンテナの起動が止まる）、バインドがシェルの rc ファイルを隠すと `cocoon gen` が警告する。
+                #### イメージのファイルを隠すとき
 
-              ホーム全体（`/home/${USERNAME}`）の `target` は、イメージのホームのファイルと image-sync の写しを隠す。
+                - rc ファイルや `/etc/skel` のファイルと同じ場所の `target` は、`source` がファイルなら構いません。ホストのファイルが代わりになります。ディレクトリだと、コンテナの起動が止まります。シェルの rc ファイルを隠すと、`cocoon gen` が警告します。
+                - ホーム全体（`/home/${USERNAME}`）の `target` は、イメージのホームのファイルと image-sync の写しを隠します。
   - heading: '`[certificates]`'
     parts:
-      - text: '`~/.cocoon/certs/` からの TLS 証明書自動取り込みを opt-in で有効化する。'
+      - text: '社内のプロキシや開発用の自己署名など、独自の CA 証明書をコンテナで信頼させます。証明書は、ホストの `~/.cocoon/certs/` に置きます。'
       - code:
           lang: toml
           text: |-
             [certificates]
             enable = true
-      - settings:
+      - fields:
           - name: 'enable'
             type: 'bool'
             default: 'false'
-            text: '`true` のときジェネレータがホスト TLS 証明書を build に配線する。'
-      - entries:
-          - title: '有効にしないとき'
-            text: |-
-              セクション不在 / `enable = false` のときは、生成される `Dockerfile` / `docker-compose.yml` / `devcontainer.json` に **cert 関連の配線は一切乗りません** (`additional_contexts` / `RUN --mount=type=bind` / `initializeCommand` / `SSL_CERT_FILE` / `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `NODE_EXTRA_CA_CERTS` ENV のいずれも出力されない)。
+            text: '`true` で、`~/.cocoon/certs/` の `.crt`・`.cer` をビルドのときに取り込む。'
+      - note:
+          tone: warn
+          text: '`~/.cocoon/certs/` のファイルは、全部ビルドに渡ります。秘密鍵（`.key` など）を置かないでください。'
+      - fold:
+          title: '詳しく：証明書を置く手順、証明書の形'
+          parts:
+            - code:
+                lang: bash
+                text: |-
+                  mkdir -p ~/.cocoon/certs
+                  cp /path/to/corp-ca.crt ~/.cocoon/certs/
+                  ./.devcontainer/manage.sh build
+            - text: |-
+                - このディレクトリはホストの設定なので、複数の cocoon プロジェクトで同じ証明書を使えます。
+                - 証明書は PEM 形式（`-----BEGIN CERTIFICATE-----` のテキスト）にします。拡張子は形式を示しません。DER 形式（バイナリ）は、`amazonlinux` のほかでは取り込まれず、飛ばされます。先に変換してください：`openssl x509 -inform der -in corp.cer -out corp.crt`。
+                - 証明書を変えたら、コンテナをリビルドします。中身が変わった層は、自動でビルドし直されます。
+                - `corp.crt` と `corp.cer` の両方があると、apt を使う image では、同じ名前になって片方が上書きされます。`update-ca-certificates` が内容で重複を除くので、害はありません。
+                - あなたのユーザーが `~/.cocoon/certs/` を読めないか入れないときは、`cocoon gen` が何も書く前に止まります。入れないとビルドが止まり、読めないと証明書が入らないためです。
+      - fold:
+          title: '詳しく：生成されるファイル'
+          parts:
+            - text: |-
+                #### 有効にしないとき
 
-              社内 CA を扱わないチームは、corp-CA 機構ゼロの成果物を commit できます。
-          - title: '有効にしたとき'
-            text: |-
-              有効化時、プライベート CA (TLS インターセプトプロキシ、開発用自己署名 CA 等) をコンテナで信頼させたい場合、PEM 形式の `.crt` / `.cer` ファイルを **`~/.cocoon/certs/`** に置きます。
+                `additional_contexts`・`RUN --mount=type=bind`・`initializeCommand` と、環境変数 `SSL_CERT_FILE`・`CURL_CA_BUNDLE`・`REQUESTS_CA_BUNDLE`・`NODE_EXTRA_CA_CERTS` のうち、証明書のためのものは、どの生成物にも出ません。
 
-              コンテナビルド時に自動的にトラストストアへ取り込まれます。
-            parts:
-              - text: 'あなたのユーザーが `~/.cocoon/certs/` を読めない・入れないときは、`cocoon gen` が何も書く前に止まります（入れないと build が止まり、読めないと証明書が入らないため）。'
-              - code:
-                  lang: sh
-                  text: |-
-                    mkdir -p ~/.cocoon/certs
-                    cp /path/to/corp-ca.crt ~/.cocoon/certs/
-                    ./.devcontainer/manage.sh build
-              - text: |-
-                  このディレクトリは設定ファイルのセクションではなくホスト側のグローバル設定です。
+                #### 仕組み (有効化時)
 
-                  **複数の cocoon プロジェクトで同じ corp CA を共有できます** (プロジェクトごとに証明書をコピーする必要はありません)。
+                - **`docker-compose.yml`**：`additional_contexts: cocoon_user_certs: ${HOME:?…}/.cocoon/certs` で、`~/.cocoon/certs/` を写さずに直接読みます。`HOME` が無い環境では、そこで止まります。
+                - **`Dockerfile`**：`RUN --mount=type=bind,from=cocoon_user_certs …` で取り込みます。
+                  - パッケージを入れる前に走るので、TLS を中継するプロキシの下でもビルドが通ります。
+                  - `update-ca-certificates` は `.crt` しか取り込まないので、`.cer` は `.crt` に名前を変えて写します。`amazonlinux` の `update-ca-trust` は、どちらも取り込みます。
+                  - 上の 4 つの環境変数を、まとめた CA のファイル（`/etc/ssl/certs/ca-certificates.crt`。`amazonlinux` では `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`）に向けます。curl・Python の requests・Node.js なども、新しい CA を使います。
+                - **`devcontainer.json`**：`initializeCommand: "mkdir -p ${HOME:?…}/.cocoon/certs"` で、VS Code Dev Containers がコンテナを作る前にディレクトリを作ります。
     sections:
-      - heading: 'チーム運用シナリオ'
+      - heading: 'チームで使いたいとき'
+        anchor: 'チーム運用シナリオ'
         parts:
-          - text: |-
-              生成される `.devcontainer/` はホスト非依存で、コミットして共有する前提です: `.env` に `UID`/`GID`/`DOCKER_GID` は含まれず、`docker-entrypoint.sh` が起動時にバインドマウントされたワークスペースからコンテナユーザーの identity を解決します。
-
-              ディレクトリ一式をコミットすれば全員がそのままビルドでき、各自での再生成も cocoon バイナリの共有も不要です。
-
-              ただし、ホストのファイルを読む設定（以下の corp CA 配線、[`[home_files]`](#home_files)、[`[[mounts]]`](#mounts) など）は、各メンバーのホストにそのファイルが要ります。
-          - text: |-
-              cocoon の生成物 `.devcontainer/*` の **cert 配線** は、ワークスペースが `[certificates]` を有効化しているかどうかで内容が変わります。
-
-              有効化したワークスペースは team 全員で同じ cert 配線付き成果物を共有し、無効化 (デフォルト) のワークスペースは cert 配線ゼロの成果物を共有します。
+          - text: '生成した `.devcontainer/` をコミットすれば、cocoon の無い人もそのままビルドできます。証明書が要る人は、自分のホストに置きます。'
           - table:
               columns:
-                - 'メンバー'
-                - 'cocoon バイナリ'
-                - '`~/.cocoon/certs/` 作成'
-                - '必要な操作'
+                - '使い方'
+                - 'cocoon'
+                - 'すること'
               rows:
-                - - '生成担当 (有効化済み)'
-                  - 'あり'
-                  - '`cocoon gen` が自動作成 (0700)'
-                  - '`cocoon gen && commit`'
-                - - '生成担当 (無効化)'
-                  - 'あり'
-                  - '作成されない'
-                  - 'cert 関連は何もしなくて良い'
-                - - 'VS Code 利用者 (cert 不要)'
-                  - '不要'
-                  - '有効化時のみ `initializeCommand` が自動作成'
-                  - 'なし。dev container を開くだけ'
-                - - 'VS Code 利用者 (cert 必要)'
-                  - '不要'
-                  - '有効化時のみ `initializeCommand` が自動作成'
-                  - '`cp corp.crt ~/.cocoon/certs/` して Rebuild Container'
-                - - '`manage.sh` / `docker compose` 直接利用 / CI (有効化済み)'
-                  - '不要'
-                  - '**手動 `mkdir -p ~/.cocoon/certs`**'
-                  - '初回のみ手動 mkdir、cert 必要なら配置して build'
-          - note:
-              tone: accent
-              title: 'Note'
-              text: |-
-                VS Code Dev Containers を使わずにビルドする場合（`./.devcontainer/manage.sh build`、`docker compose build` の直接実行、CI など）は、初回のみホスト側で `mkdir -p ~/.cocoon/certs` を実行してください。
-
-                VS Code 経由のメンバーは `initializeCommand` により自動作成されます。CI 環境ではセットアップステップに `mkdir -p ~/.cocoon/certs` を 1 行追加してください。
-      - heading: '仕組み (有効化時)'
-        parts:
-          - entries:
-              - title: '`.devcontainer/docker-compose.yml`'
-                text: |-
-                  `additional_contexts: cocoon_user_certs: ${HOME:?…}/.cocoon/certs` により `~/.cocoon/certs/` をビルドコンテキストとして直接参照 (コピー無し)。
-
-                  `${HOME:?…}` 形式で HOME 未設定環境では fail-fast。
-              - title: '`.devcontainer/Dockerfile`'
-                text: |-
-                  `RUN --mount=type=bind,from=cocoon_user_certs … if find … ; then … update-ca-certificates ; fi` により build 時に `*.crt` / `*.cer` を取り込む。
-
-                  `update-ca-certificates` は `.crt` 拡張子しか取り込まないため、`.cer` は `.crt` にリネームしてコピーする。`amazonlinux` で使うのは `update-ca-trust` で、どちらの拡張子も取り込む。
-
-                  パッケージの本インストールより前に実行されるため、TLS インターセプト下（プライベート CA を要する環境）でも build が通る。
-
-                  同 RUN の後に `SSL_CERT_FILE` / `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `NODE_EXTRA_CA_CERTS` をマージ済み trust store (`/etc/ssl/certs/ca-certificates.crt`。`amazonlinux` では `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`) に設定するため、これら環境変数を読む言語ランタイム (curl / Python requests / Node.js 等) も新しい CA を参照できる。
-              - title: '`.devcontainer/devcontainer.json`'
-                text: '`initializeCommand: "mkdir -p ${HOME:?…}/.cocoon/certs"` により VS Code Dev Containers がコンテナ作成前にホスト側ディレクトリを自動作成する。'
-      - heading: '注意点'
-        parts:
-          - text: |-
-              - `~/.cocoon/certs/` 配下のファイルは **すべて** ビルドコンテキストとして BuildKit に渡されます。`.crt` / `.cer` 以外 (特に秘密鍵 `.key` 等) を置かないでください。
-
-              - 証明書は **PEM 形式** (`-----BEGIN CERTIFICATE-----` のテキスト形式) である必要があります。`.crt` / `.cer` の拡張子は命名慣習にすぎずエンコーディングを示しません。
-
-                **DER 形式** (バイナリ) の `.cer` はリネーム後も `update-ca-certificates` に取り込まれずスキップされます。
-
-                先に変換してください: `openssl x509 -inform der -in corp.cer -out corp.crt`。`amazonlinux` は DER 形式も取り込みます。
-
-              - `corp.crt` と `corp.cer` が両方存在する場合、apt を使う image ではコピー先ファイル名が同一になり一方が他方を上書きします (無害 — `update-ca-certificates` は内容で重複排除するため)。
-
-              - 証明書を更新したらコンテナを rebuild してください。BuildKit が bind-mount 内容ハッシュを cache key に含めるため、自動的に層が再構築されます。
+                - - '生成する人'
+                  - '要る'
+                  - '`cocoon gen` してコミットする。`~/.cocoon/certs/` は自動でできる（0700）'
+                - - 'VS Code で開く人'
+                  - '要らない'
+                  - '証明書が要るときだけ、`~/.cocoon/certs/` に置いて Rebuild Container'
+                - - '`manage.sh`・`docker compose`・CI'
+                  - '要らない'
+                  - '初回に `mkdir -p ~/.cocoon/certs`。証明書が要れば置いてからビルドする'
+          - fold:
+              title: '詳しく：コミットできる理由、有効にしていないプロジェクト'
+              parts:
+                - text: |-
+                    - `.env` に `UID`・`GID`・`DOCKER_GID` は入りません。`docker-entrypoint.sh` が、起動のときにワークスペースのマウントからユーザーの id を決めます。
+                    - 証明書のための部分は、プロジェクトが `[certificates]` を有効にしたかだけで決まり、全員が同じ生成物を使います。
+                    - 有効にしていないプロジェクトでは、証明書のためにすることはありません。`~/.cocoon/certs/` も作られません。
+                    - VS Code では、`initializeCommand` が `~/.cocoon/certs/` を作ります。CI では、準備の段に `mkdir -p ~/.cocoon/certs` を 1 行足します。
+                    - ホストのファイルを読むほかの設定（[`[home_files]`](#home_files)・[`[[mounts]]`](#mounts) など）も、各自のホストにそのファイルが要ります。
   - heading: '`[home_files]`'
     parts:
-      - text: |-
-          ファイル単位 bind mount による永続化。ホスト側の `~/.gitconfig` 等をコンテナ内で共有する用途。
-
-          各パスは `~/` 相対 (先頭・末尾の `/` 不可、`~` 不可、空の段・`.`・`..` 不可)。
-
-          各セグメントの文字集合は `[A-Za-z0-9._+-]` に限定されます — 生成される `initializeCommand` のシェルスニペットに verbatim 埋め込まれるため、シェル特殊文字 (`$`、バッククォート、`;`、`&`、`|`、`<`、`>`、`*`、`?`、`!`、引用符、バックスラッシュ、空白) は repo 提供の設定ファイルからホストシェルへコマンド注入される経路を塞ぐ目的で reject されます。
+      - text: 'ホストのホームにあるファイルを、コンテナと共有します。`~/.gitconfig` などに使います。ディレクトリは [`[[mounts]]`](#mounts) で共有します。'
       - code:
           lang: toml
           text: |-
             [home_files]
             files = [".gitconfig", ".claude.json"]
-      - entries:
-          - title: '項の場所の決まり'
-            text: |-
-              項は [`[[mounts]]`](#mounts) の `target` と同じ決まりに従います。
+      - fields:
+          - name: 'files'
+            type: '[]string'
+            text: '共有するファイル。`~/` からの相対パスで書く。ホストに無ければ、`cocoon gen` が空のファイルを作る。'
+      - fold:
+          title: '詳しく：パスの決まり'
+          parts:
+            - text: |-
+                #### 使えない書き方
 
-              ただしプラグインの volume の代わりにはなりません。volume のディレクトリにファイルは重ねられないので、ディレクトリは `[[mounts]]` で共有してください。
-            parts:
-              - text: |-
-                  項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値が項の下にあると（`.foo` の下の `.foo/bar`）、`cocoon gen` と `cocoon lock` が止まります。
+                - 先頭と末尾の `/`、`~`、空の段・`.`・`..` の段は書けません。
+                - 各段に使えるのは `[A-Za-z0-9._+-]` だけです。パスは、生成する `initializeCommand` のシェルのコマンドにそのまま入ります。シェルの記号（`$`・バッククォート・`;`・`&`・`|`・`<`・`>`・`*`・`?`・`!`・引用符・バックスラッシュ・空白）を断るのは、リポジトリの設定ファイルからホストでコマンドを実行されないためです。
 
-                  作業ディレクトリが項の下にあるときも止まるので、その項を消すか `[workspace].dir` を変えてください。ディレクトリを共有するなら `[[mounts]]` を使ってください。
+                #### ほかの項やマウントとの関係
 
-                  項は `[[mounts]]` の `target` の場所の決まりにも従います。`~/.image-sync` の中と、コンテナの中のファイルの中（`.bashrc/x`・`.profile/x`）の項は、`cocoon gen` と `cocoon lock` が止めます。
-          - title: '`~/.cocoon` の中'
-            text: |-
-              項は `~/.cocoon` の中には置けません（`.cocoon/certs`、`.cocoon/plugins/foo`、`.cocoon/.shellrc`）。ホストの `~/.cocoon` には cocoon が自分のファイル（`~/.cocoon/plugins` の自作プラグイン、[`[certificates]`](#certificates) の `~/.cocoon/certs` の証明書）を置いていて、`cocoon gen` がその中にファイルを作ってしまうためです。
+                - 項は 1 つのファイルなので、その下には何もマウントできません。ほかの項・[`[[mounts]]`](#mounts) の `target`・[`[volumes]`](#volumes) の値・作業ディレクトリが項の下にあると（`.foo` の下の `.foo/bar`）、`cocoon gen` と `cocoon lock` が止まります。作業ディレクトリのときは、項を消すか `[workspace].dir` を変えます。
+                - `[[mounts]]` の `target` と同じ場所の決まりに従います。`~/.image-sync` の中と、コンテナの中のファイルの中（`.bashrc/x`・`.profile/x`）には置けません。
+                - プラグインのボリュームの代わりにはなりません。ディレクトリにファイルは重ねられないためです。
 
-              `[certificates]` の有無によらず `cocoon gen` と `cocoon lock` が止まります。
+                #### `~/.cocoon` の中
 
-              個人用の rc の `~/.cocoon/.shellrc` など、コンテナの `~/.cocoon` にホストのファイルを置くなら、[`[[mounts]]`](#mounts)（`source = "~/.cocoon/.shellrc"`、`target = "/home/${USERNAME}/.cocoon/.shellrc"`）を使い、ホストのファイルは自分で作ってください。`cocoon gen` は `[[mounts]]` の `source` を作りません。
+                - 項は置けません（`.cocoon/certs`・`.cocoon/plugins/foo`・`.cocoon/.shellrc`）。ホストの `~/.cocoon` には、自作のプラグイン（`~/.cocoon/plugins`）や [`[certificates]`](#certificates) の証明書があり、`cocoon gen` がその中にファイルを作ってしまうためです。`[certificates]` の有無によらず、`cocoon gen` と `cocoon lock` が止まります。
+                - コンテナの `~/.cocoon` にホストのファイル（個人用の `.shellrc` など）を置くなら、`[[mounts]]` を使います（`source = "~/.cocoon/.shellrc"`、`target = "/home/${USERNAME}/.cocoon/.shellrc"`）。`cocoon gen` は `source` を作らないので、ホストのファイルは自分で作ります。
+                - `~/.local` の中（`.local/share/foo/history`）には置けます。
 
-              `~/.local` の中の項（`.local/share/foo/history`）は構いません。
-          - title: '大文字・小文字だけ違うパス'
-            text: |-
-              `~/.cocoon` かその中を大文字・小文字だけ変えて書いた項（`.Cocoon/certs`、`.COCOON`）も、ホストの種類によらず止まります。大文字と小文字を区別しないファイルシステム（macOS の既定）では同じ場所になるためです。
+                #### 大文字と小文字だけが違うパス
 
-              パスが大文字・小文字だけ違う 2 つの項（`.foo` と `.FOO`、`.FOO/bar` と `.foo/BAR`）や、大文字・小文字を変えると一方がもう一方の下になる項（`.foo` と `.FOO/bar`）も、同じ理由でホストの種類によらず止まります。1 つのファイルになるか、一方がもう一方の中になるためです。
+                macOS の既定のように大文字と小文字を区別しないファイルシステムでは同じ場所になるので、どのホストでも止まります。
 
-              これらのほかは大文字・小文字を区別して比べるので、`.Local/x` は構いません。
-          - title: 'ホスト側ファイルの準備'
-            text: |-
-              生成される `docker-compose.yml` はソースパスを `${HOME:?HOME must be set on the host}/<rel>` の形で出力するため、bind パスは `docker compose up` を実行したホストの `$HOME` を基準に解決されます (gen を実行した環境と up を実行する環境が異なっていても整合します)。
+                - `~/.cocoon` かその中を、大文字・小文字だけ変えて書いた項（`.Cocoon/certs`・`.COCOON`）
+                - 大文字・小文字だけが違う 2 つの項（`.foo` と `.FOO`、`.FOO/bar` と `.foo/BAR`）
+                - 変えると、一方がもう一方の下になる項（`.foo` と `.FOO/bar`）
 
-              ホストにファイルが無いと、`docker compose up` は `bind source path does not exist: <パス>` で止まります。次のものが、前もって空のファイルを作ります (mode `0600`):
-            parts:
-              - text: |-
-                  - `cocoon gen` 自体が `~/<rel>` を idempotent に touch する (既存ファイルは触らない)。そこにあるシンボリックリンクは、リンク先がディレクトリでも、あなたのユーザーがたどれなくても、そのまま使う。
+                ほかは区別して比べるので、`.Local/x` は書けます。
+      - fold:
+          title: '詳しく：ホストのファイルの作られ方、起動が止まるとき'
+          parts:
+            - text: |-
+                #### 誰が作るか
 
-                    どこにも届かないリンク（壊れたシンボリックリンク・輪になったシンボリックリンク・ファイルを通るシンボリックリンク）は、`docker compose up` がそこで止まるので、`cocoon gen` が何も書く前に止まる。リンクか項を直す。
+                - ホストにファイルが無いと、`docker compose up` が `bind source path does not exist: <パス>` で止まります。そのため、`cocoon gen` と、生成された `devcontainer.json` の `initializeCommand` が、先に空のファイルを作ります（mode `0600`）。既にあるファイルは変えません。VS Code の「Reopen in Container」なら、`cocoon gen` を実行し直さなくて構いません。
+                - どちらも通らないとき（cocoon を入れずに clone して `./.devcontainer/manage.sh up` を実行するなど）は、自分で作ります：`touch ~/.gitconfig`。`.config/gh/hosts.yml` のような項は、先に `mkdir -p ~/.config/gh` を実行します。
 
-                    そこにディレクトリがあると、何も書く前に止まる。
+                #### `cocoon gen` が止まるとき
 
-                    項は 1 つのファイルなので、ディレクトリは [`[[mounts]]`](#mounts) で共有し、ディレクトリを `rmdir` で消すのは Docker が作った空のディレクトリのときだけにする (下を参照)。
+                何も書く前に止まります。
 
-                    途中のディレクトリの所にディレクトリでない物があるとき（`.config/gh/hosts.yml` に対してファイルの `~/.config`）も止まるので、そこをディレクトリにする（シンボリックリンクならリンク先を直す）か、項を直す。
+                - **ディレクトリがある**：項はファイルなので、ディレクトリは [`[[mounts]]`](#mounts) で共有します。`rmdir` で消すのは、Docker が作った空のディレクトリのときだけにします。cocoon 0.20.2 以前では、Docker がそこに空のディレクトリを作っていました。空であることを確かめて消し（root の持ち物なら `sudo` を使う）、ファイルを作ってください。
+                - **どこにも届かないシンボリックリンクがある**（壊れたもの、輪になったもの、ファイルを通るもの）：リンクか項を直します。ほかのシンボリックリンクは、リンク先がディレクトリでも、あなたのユーザーがたどれなくても、そのまま使います。
+                - **途中のディレクトリの所に、ディレクトリでない物がある**（`.config/gh/hosts.yml` に対してファイルの `~/.config`）：そこをディレクトリにする（シンボリックリンクならリンク先を直す）か、項を直します。
 
-                  - 生成された `devcontainer.json` の `initializeCommand` で同等の touch を実行するので、VS Code「Reopen in Container」利用時は `cocoon gen` を別途実行する必要はありません。
-              - text: |-
-                  これらを通らないとき（cocoon を入れずに、clone したリポジトリで `./.devcontainer/manage.sh up` を実行するなど）は、誤りに出たファイルを自分で作ってください: `touch ~/.gitconfig`。`.config/gh/hosts.yml` のような項は、先に `mkdir -p ~/.config/gh` を実行します。
+                #### コンテナの中で `cocoon gen` を実行したとき
 
-                  cocoon 0.20.2 以前では、そこに空の**ディレクトリ**を Docker が作っていました。ひとりでには直らないので、空であることを確かめて `rmdir` で消し（root の持ち物なら `sudo` を使う）、ファイルを作ってください。
-          - title: 'コンテナ内で `cocoon gen` を実行した場合'
-            text: |-
-              `/.dockerenv` を検出した場合、`cocoon gen` は stderr に警告を出した上で処理を続行します。compose のソースは `${HOME:?…}` 形式なので後から `docker compose up` をホストで実行すれば bind 自体は正しく解決されますが、touch はコンテナ内の HOME に対して行われている点に注意してください。
-
-              `docker compose up` を実行する前に必ずホスト側で `cocoon gen` を実行することを推奨します。
+                - `/.dockerenv` があると警告を出して続けます。空のファイルは、ホストでなくコンテナのホームに作られます。`docker compose up` の前に、ホストでも `cocoon gen` を実行してください。
+                - compose ファイルには `${HOME:?HOME must be set on the host}/<rel>` と書くので、パスは `docker compose up` を実行したホストの `$HOME` で決まります。`cocoon gen` を別の環境で実行しても、ずれません。
   - heading: '`[locale]`'
     parts:
-      - entries:
-          - title: '`timezone`'
-            tags:
-              - 'string'
-              - 'デフォルト なし'
-            text: |-
-              IANA タイムゾーンの名前を、そのとおりのつづりで書く (例: `"Asia/Tokyo"`・`"UTC"`)。
-
-              無い名前、古い名前 (`"Japan"`・`"US/Pacific"`。誤りの文が今の名前を言う)、`TZ` のほかの形 (`"JST-9"`) は断る。`"${TZ}"` は、コンテナを作るときのホストの値になり、調べない。
-
-              省くと `TZ` を設定せず、イメージの既定 (ふつう UTC) になる。
-          - title: '`lang`'
-            tags:
-              - 'string'
-              - 'デフォルト `"en_US.UTF-8"`'
-            text: 'パターン `^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`。'
-      - text: |-
-          コンテナ全体の `TZ`・`LANG`・`LANGUAGE`・`LC_ALL` を決めます。
-
-          [`[env]`](#env) など、全部のプロセスに見える表はこれらの名前を断ります。自分のシェルでだけ別の値にするときは [`[container.shell.env]`](#containershell) に書いてください。
+      - text: 'コンテナのタイムゾーンと言語を決めます。`TZ`・`LANG`・`LANGUAGE`・`LC_ALL` になります。'
+      - code:
+          lang: toml
+          text: |-
+            [locale]
+            timezone = "Asia/Tokyo"
+            lang     = "ja_JP.UTF-8"
+      - fields:
+          - name: 'timezone'
+            type: 'string'
+            default: 'イメージの既定（ふつう UTC）'
+            text: 'IANA のタイムゾーンの名前（`"Asia/Tokyo"`・`"UTC"` など）。`"${TZ}"` と書くとホストの値になる。'
+          - name: lang
+            type: 'string'
+            default: '"en_US.UTF-8"'
+            text: '言語。`ja_JP.UTF-8` のように書く（`^[a-z]{2,3}_[A-Z]{2}\.UTF-8$`）。'
+      - fold:
+          title: '詳しく：`timezone` の書き方、自分のシェルだけ変えるとき'
+          parts:
+            - text: |-
+                - `timezone` は、そのとおりのつづりで書きます。無い名前、古い名前（`"Japan"`・`"US/Pacific"`。誤りの文が今の名前を示します）、`TZ` のほかの形（`"JST-9"`）は断ります。
+                - `"${TZ}"` は、コンテナを作るときのホストの値になり、検査しません。書かなければ、`TZ` を設定しません。
+                - [`[env]`](#env) など、全部のプロセスに見える表は、これらの名前を断ります。自分のシェルだけ変えるときは、[`[container.shell.env]`](#containershell) に書きます。
   - group: '拡張とエディタ'
     heading: '`[dockerfile]`'
     parts:
-      - text: 'Dockerfile の所定フックポイントへ独自フラグメントを注入。注入された内容はそのまま使われるので、各 RUN コマンドは自分で検証してください。'
+      - text: '生成する Dockerfile の決まった 2 か所に、自分の命令を足します。命令は検査せずにそのまま使うので、`RUN` のコマンドは自分で確かめてください。'
       - code:
           lang: toml
           text: |-
@@ -2636,39 +2592,47 @@ sections:
             pre_user_setup = """
             RUN apt-get update && apt-get install -y my-extra-pkg
             """
-      - text: '`amazonlinux` では `dnf install -y my-extra-pkg` で入れます。'
-      - entries:
-          - title: '`pre_user_setup`'
-            tags:
-              - 'string'
-            text: |-
-              `useradd` の前。ベースイメージのユーザーで走る。`/home/<user>` の下に作ったものはユーザーの持ち物になり、書かなかった `/etc/skel` のファイルが足される。ホームをシンボリックリンクにはできない。
 
-              先に作ったホームのモードは、作ったときのまま (useradd が作るときはイメージの既定で、例えば ubuntu:24.04 では 750)。
-          - title: '`post_plugins`'
-            tags:
-              - 'string'
-            text: |-
-              各プラグインの `install.<category>.sh` の後。コンテナのユーザーで走る。ここではプラグインのディレクトリはイメージの `PATH` の後ろにあるので、イメージに同じ名前のコマンドがあるときは、プラグインのツールをフルパスで呼ぶ。
+            # post_plugins = """
+            # RUN echo done
+            # """
+      - fields:
+          - name: 'pre_user_setup'
+            type: 'string'
+            text: 'ユーザーを作る前に走る命令。ベースイメージのユーザーで走る。`amazonlinux` では `dnf install -y` を使う。'
+          - name: 'post_plugins'
+            type: 'string'
+            text: 'プラグインを全部入れた後に走る命令。コンテナのユーザーで走る。'
+      - fold:
+          title: '詳しく：それぞれの場所の決まり'
+          parts:
+            - text: |-
+                #### `pre_user_setup`
 
-              ここの root の段が `~/.local` やプラグインの `[install].refresh_volumes` の中に作ったものはユーザーの持ち物になり、setuid・setgid のビットと file capability は落ちる。
-      - entries:
-          - title: 'フラグメントの後に置き直すもの'
-            text: '各フラグメントの後で、cocoon は自分の手順が頼るものを置き直します。フラグメントで置いた `USER`・`SHELL`・`COCOON_*` の変数は、そのフラグメントの中だけに効きます。'
-            parts:
-              - text: |-
-                  - `pre_user_setup` の後：`USER root` と `SHELL ["/bin/sh", "-c"]`。そこで置いた `SHELL` は、後の手順と `post_plugins` に効きません。`post_plugins` でも使うなら、`post_plugins` の頭にも書いてください。
-                  - `post_plugins` の後：`SHELL ["/bin/sh", "-c"]` と、コンテナの entrypoint が読む `COCOON_*` の変数。
-          - title: '置き直せない変数'
-            text: |-
-              `HOME` と `USERNAME` は置き直せません。フラグメントで `ENV`・`ARG` で置かないでください (パスは `/home/${USERNAME}/...` と書きます)。
+                - `/home/<user>` の下に作ったものはユーザーの物になり、無い `/etc/skel` のファイルが足されます。
+                - ホームをシンボリックリンクにはできません。
+                - 先に作ったホームの権限は、作ったときのままです。`useradd` が作るときは、イメージの既定です（ubuntu:24.04 では 750）。
 
-              フラグメントがこれらを変えると、次の生成された手順が、フラグメントの名前を言う文でビルドを止めます。
-          - title: '`FROM` による新しい段'
-            text: 'フラグメントで `FROM` により新しい段を始めることは、支えていません。多くの場合、新しい段では `ARG USERNAME` が切れるので、同じ文でビルドが止まります。'
+                #### `post_plugins`
+
+                - 各プラグインの `install.<category>.sh` の後に走ります。プラグインのディレクトリはイメージの `PATH` の後ろにあるので、イメージに同じ名前のコマンドがあれば、プラグインのツールはフルパスで呼びます。
+                - root の段が `~/.local` やプラグインの `[install].refresh_volumes` の中に作ったものは、ユーザーの物になります。setuid・setgid のビットと file capability は落ちます。
+      - fold:
+          title: '詳しく：命令で変えた設定が残る範囲、書けない命令'
+          parts:
+            - text: |-
+                cocoon は、後の手順が頼るものを置き直します。命令で置いた `USER`・`SHELL`・`COCOON_*` の変数は、その中だけに効きます。
+
+                - `pre_user_setup` の後：`USER root` と `SHELL ["/bin/sh", "-c"]`。`post_plugins` でも別の `SHELL` を使うなら、その頭にも書きます。
+                - `post_plugins` の後：`SHELL ["/bin/sh", "-c"]` と、エントリポイントが読む `COCOON_*` の変数。
+
+                次の 2 つは書かないでください。
+
+                - `ENV`・`ARG` での `HOME` と `USERNAME`。置き直せないので、次の手順が、変えた所の名前を示してビルドを止めます。パスは `/home/${USERNAME}/...` と書きます。
+                - `FROM` による新しい段。多くは `ARG USERNAME` が切れるので、同じ文でビルドが止まります。
   - heading: '`[services.<name>]`'
     parts:
-      - text: '同じ Compose ネットワーク上のサイドカー (postgres / redis 等)。各 `<name>` は `^[a-z][a-z0-9_-]*$`、`[container].service_name` と衝突不可。'
+      - text: 'データベースなど、並べて動かすコンテナ（サイドカー）を書きます。`<name>` は同じ Compose のネットワークでの名前です。'
       - code:
           lang: toml
           text: |-
@@ -2677,90 +2641,69 @@ sections:
             env   = { POSTGRES_PASSWORD = "dev" }
             ports = ["5432:5432"]
 
-            # ホストデバイスを伴う privileged サイドカー — 例: Android エミュレータ (redroid)。
+            # Android エミュレータ
             [services.emulator]
             image      = "redroid/redroid:13.0.0-latest"
             privileged = true
             devices    = ["/dev/binder:/dev/binder"]
             ports      = ["5555:5555"]
-      - entries:
-          - title: '`image`'
-            tags:
-              - 'string'
-              - 'pill': '必須'
-                tone: accent
-            text: 'OCI イメージ。空文字列不可。'
-          - title: '`ports`'
-            tags:
-              - 'array'
-              - '任意'
-            text: '[`[ports].forward`](#ports) と同じ形と決まり：短い形の文字列か、long form の表。'
-          - title: '`env`'
-            tags:
-              - 'map'
-              - '任意'
-            text: 'キーは `^[A-Za-z_][A-Za-z0-9_]*$`。'
-          - title: '`volumes`'
-            tags:
-              - 'map'
-              - '任意'
-            text: |-
-              キーは `[A-Za-z0-9._-]` からなる。
-
-              値はコンテナのパスで、[`[volumes]`](#volumes) の値と同じパスの決まり（絶対パス、各段は `[A-Za-z0-9._+-]` と `${USERNAME}` プレースホルダだけ、空の段・`.`・`..` の段は不可）。
-
-              ホームの外（`/var/lib/postgresql/data` など）でもよい。予約キー `local` は不可。
-          - title: '`mounts`'
-            tags:
-              - 'array of tables'
-              - '任意'
-            text: '`[[mounts]]` と同形式・同じ決まり。'
-          - title: '`command`'
-            tags:
-              - 'string or array of strings'
-              - '任意'
-            text: 'イメージの CMD を上書き。配列は Compose にリストで渡る。`[]` か `""` でイメージの CMD を消す。'
-          - title: '`depends_on`'
-            tags:
-              - 'array of strings'
-              - '任意'
-            text: '他のサイドカー名のみ。自分自身やメインサービスは不可。'
-          - title: '`healthcheck`'
-            tags:
-              - table
-              - '任意'
-            text: 'Compose にそのまま転送。値は文字列・数・真偽値・配列・テーブル。TOML の日付・時刻は断る。'
-          - title: '`restart`'
-            tags:
-              - 'string'
-              - '任意'
-            text: '`no` / `always` / `on-failure` / `unless-stopped` のいずれか。'
-          - title: '`privileged`'
-            tags:
-              - 'bool'
-              - '任意'
-            text: 'Compose `privileged:`。ホストデバイスやカーネル機能を注入するイメージ向け (例: `/dev/binder` を要する Android エミュレータ)。'
-          - title: '`devices`'
-            tags:
-              - '`[]string`'
-              - '任意'
-            text: '`HOST:CONTAINER[:rwm]`、両パス絶対。`[container].devices` と同形式。'
-          - title: '`[services.<name>.capabilities]`'
-            tags:
-              - table
-              - '任意'
-            text: 'Linux capabilities の `add` / `drop`。`[container.capabilities]` と同形式。(サイドカーは自前のイメージで動くため、entrypoint 必須 cap の drop 禁止は適用されない。)'
-          - title: '`security_opt`'
-            tags:
-              - table
-              - '任意'
-            text: '`[container.security_opt]` と同形式 (`seccomp` / `apparmor` / `no_new_privileges`)。'
+      - fields:
+          - name: 'image'
+            type: 'string'
+            required: true
+            text: '動かすイメージ。'
+          - name: 'ports'
+            type: 'array'
+            text: 'ホストに開くポート。[`[ports].forward`](#ports) と同じ書き方。'
+          - name: 'env'
+            type: 'map'
+            text: '渡す環境変数。'
+          - name: 'volumes'
+            type: 'map'
+            text: '残すディレクトリ。名前と、コンテナの中の絶対パス（`/var/lib/postgresql/data` など）を書く。'
+          - name: 'mounts'
+            type: 'array of tables'
+            text: 'ホストからのマウント。[`[[mounts]]`](#mounts) と同じ書き方。'
+          - name: 'command'
+            type: 'string / []string'
+            text: 'イメージの CMD の代わりに走らせるコマンド。'
+          - name: 'depends_on'
+            type: '[]string'
+            text: '先に起動するほかのサイドカーの名前。'
+          - name: 'healthcheck'
+            type: table
+            text: '動いているかの検査。Compose と同じ書き方。'
+          - name: 'restart'
+            type: 'string'
+            text: '止まったときの動き。`no`・`always`・`on-failure`・`unless-stopped` のどれか。'
+          - name: 'privileged'
+            type: 'bool'
+            text: '`true` で、Compose の `privileged` で動かす。'
+          - name: 'devices'
+            type: '[]string'
+            text: '渡すホストのデバイス。[`[container]`](#container-必須) の `devices` と同じ書き方。'
+          - name: 'capabilities'
+            type: table
+            text: '足す・外す capability。[`[container.capabilities]`](#containercapabilities) と同じ書き方。'
+          - name: 'security_opt'
+            type: table
+            text: '権限の制限。[`[container.security_opt]`](#containersecurity_opt) と同じ書き方。'
+      - fold:
+          title: '詳しく：名前・パス・値の決まり'
+          parts:
+            - text: |-
+                - `<name>` は `^[a-z][a-z0-9_-]*$` で、`[container].service_name` と同じ名前は使えません。
+                - `image` に空の文字列は書けません。`env` の名前は `^[A-Za-z_][A-Za-z0-9_]*$` です。
+                - `privileged` は、ホストのデバイスやカーネルの機能を使うイメージのためのものです。`/dev/binder` が要る Android エミュレータなどです。
+                - `volumes` の名前に使えるのは `[A-Za-z0-9._-]` で、cocoon が使う `local` は書けません。パスは [`[volumes]`](#volumes) の値と同じ決まりですが、ホームの外でも構いません。
+                - `command` の配列は、そのままリストで Compose に渡ります。`[]` か `""` で、イメージの CMD を消します。
+                - `depends_on` に、自分自身とメインのコンテナは書けません。
+                - `healthcheck` は、そのまま Compose に渡します。値は、文字列・数・真偽値・配列・テーブルです。TOML の日付と時刻は断ります。
+                - `devices` は `HOST:CONTAINER[:rwm]` で、どちらも絶対パスです。
+                - `capabilities` の `drop` には、メインのコンテナで外せない物も書けます。サイドカーは自分のイメージで動くためです。
   - heading: '`[devcontainer.*]`'
     parts:
-      - text: |-
-          `[devcontainer.*]` 配下のすべてが、生成 `devcontainer.json` にそのままマージされます。
-
-          `devcontainer.json` を書かない `[workspace] devcontainer = false` とは併用できず、`cocoon gen` と `cocoon lock` が止まります。表を消すか、`devcontainer = true` にしてください。
+      - text: 'VS Code の拡張など、`devcontainer.json` に足したい値を書きます。`[devcontainer]` の下に書いた物を、そのまま足します。'
       - code:
           lang: toml
           text: |-
@@ -2769,23 +2712,22 @@ sections:
                 "ms-azuretools.vscode-docker",
                 "eamodio.gitlens",
             ]
+      - fields:
+          - name: '<キー>'
+            type: 'any'
+            text: '`devcontainer.json` の同じ名前のキーに入れる値。'
+      - fold:
+          title: '詳しく：`devcontainer.json` を作らないとき'
+          parts:
+            - text: '`[workspace]` の `devcontainer = false` とは併用できず、`cocoon gen` と `cocoon lock` が止まります。この表を消すか、`devcontainer = true` にしてください。'
   - heading: '`[code_workspace]`'
     parts:
-      - text: |-
-          VS Code の `.code-workspace` ファイルを定義します。
-
-          `cocoon gen workspace` が既定ではプロジェクトルート (`.devcontainer/` 配下ではない) に書き出します。出力先は `--output <dir>` で変更でき、ジェネレータは folder path を **実際に書き出されるディレクトリ** 起点で相対化するため、出力先が変わっても VS Code が正しく解決できます。
-
-          `~` 展開にも対応するので、`"~/.claude"` のようなエントリで VS Code が `$HOME` 隣接ディレクトリへ上方向に辿れます。
-      - text: 'このセクションは `cocoon gen` 本体には影響しません。`.code-workspace` は `cocoon gen workspace` を明示的に実行したときだけ書き出されます。'
+      - text: 'VS Code で複数のフォルダをまとめて開く `.code-workspace` ファイルを決めます。書き出すのは `cocoon gen workspace` だけで、`cocoon gen` では書きません。'
       - code:
           lang: toml
           text: |-
             [code_workspace]
-            # 出力ファイル名 (拡張子 ".code-workspace" は除く) — 省略時はプロジェクトディレクトリの basename。
             name = "my-stack"
-
-            # inline table の配列。name は省略可で、省略時は path の basename を採用。
             folders = [
                 { path = "." },
                 { path = "~/.claude" },
@@ -2798,15 +2740,37 @@ sections:
             "files.autoSave" = "afterDelay"
 
             [code_workspace.extensions]
-            recommendations = ["golang.go", "ms-azuretools.vscode-docker"]
+            recommendations = ["golang.go"]
+      - fields:
+          - name: name
+            type: 'string'
+            default: 'プロジェクトのディレクトリの名前'
+            text: 'ファイルの名前。拡張子 `.code-workspace` は書かない。'
+          - name: 'folders'
+            type: 'array'
+            text: '開くフォルダ。`path`（必須）と、VS Code に出す `name` を書く。'
+          - name: settings
+            type: table
+            text: 'ワークスペースの設定。そのままファイルの `"settings"` に入る。'
+          - name: 'extensions'
+            type: table
+            text: '`recommendations` に、薦める拡張の id を書く。'
+      - fold:
+          title: '詳しく：書き出す場所、書かないとき'
+          parts:
+            - text: |-
+                - 既定では、`.devcontainer/` でなくプロジェクトルートに書きます。`cocoon gen workspace --output <dir>` で変えられます。フラグは [`cocoon gen workspace`](commands.html#cocoon-gen-workspace) にあります。
+                - `folders` の `name` を書かなければ、解決したパスの最後の名前になります（`.` ならプロジェクトのディレクトリの名前）。
+                - `settings` と `recommendations` が空なら、ファイルにそのキーを書きません。`recommendations` は `"extensions": { "recommendations": [...] }` になります。
     sections:
-      - heading: 'パス解決'
+      - heading: 'フォルダのパスの書き方'
+        anchor: 'パス解決'
         parts:
-          - text: 'folder path は **`.code-workspace` ファイルが実際に置かれるディレクトリ** を起点に相対化されます。デフォルトではプロジェクトルートが起点ですが、`--output` 指定時はそちらに切り替わります。'
+          - text: '相対パスは、プロジェクトルートから見て書きます。`cocoon gen workspace` が、ファイルを書き出すディレクトリからのパスに直します。'
           - table:
               columns:
-                - '入力'
-                - '解決結果 (出力先デフォルト, project = `/home/u/proj`, `$HOME=/home/u`)'
+                - '書いたパス'
+                - 'ファイルに入るパス'
               rows:
                 - - '`.`'
                   - '`.`'
@@ -2818,10 +2782,10 @@ sections:
                   - '`../.config/nvim`'
                 - - '`/etc/nginx`'
                   - '`../../../etc/nginx`'
-          - text: '`../sibling-repo` のような相対エントリは「プロジェクトルートから見た」意味で解釈されます (`--output` の有無で値の意味が変わらない)。そのうえで結果のパスを出力先ディレクトリ起点に再相対化して VS Code に渡します。'
-          - text: |-
-              - `name` は省略可。省略時は解決済みパスの basename (`.` の場合はプロジェクトディレクトリの basename) を使用。
-              - `~user` (他ユーザーの home 展開) は拒否。サポート対象は現ユーザーの `~` と `~/<rest>` のみ。
-              - `settings` はそのまま `.code-workspace` の `"settings"` オブジェクトに流し込まれます。空の場合はキーごと省略。
-              - `extensions.recommendations` は `"extensions": { "recommendations": [...] }` ブロックになります。空配列なら `"extensions"` 自体を省略。
-          - text: 'CLI 側のフラグについては [`cocoon gen workspace`](commands.html#cocoon-gen-workspace) を参照。'
+          - fold:
+              title: '詳しく：表の前提、`--output` と `~`'
+              parts:
+                - text: |-
+                    - 表は、プロジェクトが `/home/u/proj`、`$HOME` が `/home/u` で、既定の場所に書き出すときです。
+                    - `--output` を付けても、書いたパスの意味は変わりません。書き出した先からのパスに直すので、VS Code が正しく開けます。
+                    - `~` は、今のユーザーの `~` と `~/<rest>` だけ使えます。`~user`（ほかのユーザーのホーム）は断ります。

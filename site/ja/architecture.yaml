@@ -1,4 +1,5 @@
 template: docs
+theme: docs
 lang: ja
 title: 'アーキテクチャ'
 page: architecture

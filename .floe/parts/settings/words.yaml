@@ -1,2 +1,0 @@
-en: { required: required, optional: optional, default: 'Default:' }
-ja: { required: '必須', optional: '任意', default: '既定:' }

@@ -1,4 +1,5 @@
 template: docs
+theme: docs
 lang: en
 title: 'Commands'
 page: commands

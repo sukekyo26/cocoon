@@ -1,6 +1,0 @@
-:scope :is(.required, .optional) { display: inline-block; white-space: nowrap; }
-:scope .optional { margin-left: 0.5rem; font-size: var(--floe-text-small); font-weight: 400; color: var(--muted); }
-:scope td { overflow-wrap: anywhere; }
-@media (min-width: 700px) {
-  :scope td.name { width: 1%; white-space: nowrap; padding-right: 2.5rem; }
-}

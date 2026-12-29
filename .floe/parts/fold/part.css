@@ -1,6 +1,9 @@
-/* A line without a ground, quieter than the headings and the settings around it: floe's details is a panel as strong as they are */
-:scope { border-left: 2px solid var(--line); }
-:scope > summary { padding: 0.1rem 0.9rem; cursor: pointer; font-size: 0.92rem; color: var(--muted); }
-:scope > summary:hover { color: var(--accent); }
-:scope > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--floe-room); padding: 0.8rem 0 0.6rem 0.9rem; }
+/* A quiet line that opens, no panel: floe's details stands as strong as the headings and the fields around it */
+:scope > summary { padding-block: 0.1rem; cursor: pointer; list-style: none; font-size: 0.9rem; color: var(--muted); }
+:scope > summary::-webkit-details-marker { display: none; }
+:scope > summary::before { content: ""; display: inline-block; width: 0.4rem; height: 0.4rem; margin: 0 0.7rem 0.15rem 0.15rem; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+:scope[open] > summary::before { transform: rotate(135deg); }
+:scope > summary:hover { color: var(--fg); }
+:scope > summary code { background: none; padding: 0; }
+:scope > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--floe-room); padding: 0.8rem 0 0.6rem 1.25rem; }
 @media print { :scope > div { display: flex; flex-direction: column; } }

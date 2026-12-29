@@ -1,0 +1,7 @@
+:scope { background: var(--code-bg); --code-head-bg: none; }
+:scope figcaption:not(:has(.names)) { display: none; }
+:scope pre { font-size: 0.85rem; line-height: 1.75; }
+/* Two colours alone: what is set, and what is said about it */
+:scope :is(c-s, c-k, c-n) { color: var(--accent); }
+:scope c-c { color: var(--muted); }
+:scope > .floe-copy { color: var(--muted); }
