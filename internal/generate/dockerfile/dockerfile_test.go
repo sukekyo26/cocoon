@@ -649,33 +649,88 @@ func TestGenerate_AptMirrorHTTP_NoBootstrap(t *testing.T) {
 	}
 }
 
-// TestGenerate_AptMirrorDebian_LongerPatternFirst pins the Debian sed-pattern
-// order so the rewrite block cannot regress to the broken layout where
-// "deb.debian.org/debian" runs before "deb.debian.org/debian-security". With
-// the broken order, sed rewrites the prefix first and produces "<mirror>-security"
-// — an invalid URL. This test loads the snapshot fixture, switches it to
-// Debian, sets a mirror, and asserts the security pattern appears before the
-// shorter prefix in the generated RUN block.
-func TestGenerate_AptMirrorDebian_LongerPatternFirst(t *testing.T) {
+// TestGenerate_AptMirror_RewritesSources runs the generated rewrite on the
+// sources the images ship, in both apt formats. On Debian the security archive
+// has to keep its URL: mirrors do not carry it, and the main archive's URL is a
+// prefix of it.
+func TestGenerate_AptMirror_RewritesSources(t *testing.T) {
 	t.Parallel()
 
-	got := generateDebianWithMirrorURL(t, "http://ftp.jp.debian.org/debian/")
+	const debianMirror = "http://ftp.jp.debian.org/debian"
+	const ubuntuMirror = "http://jp.archive.ubuntu.com/ubuntu/"
+	cases := []struct {
+		name       string
+		dockerfile func(t *testing.T, mirrorURL string) string
+		mirror     string
+		file       string
+		in, want   string
+	}{
+		{
+			"debian trixie deb822", generateDebianWithMirrorURL, debianMirror, "sources.list.d/debian.sources",
+			"URIs: http://deb.debian.org/debian\nSuites: trixie trixie-updates\n\n" +
+				"URIs: http://deb.debian.org/debian-security\nSuites: trixie-security\n",
+			"URIs: http://ftp.jp.debian.org/debian\nSuites: trixie trixie-updates\n\n" +
+				"URIs: http://deb.debian.org/debian-security\nSuites: trixie-security\n",
+		},
+		{
+			"debian bookworm deb822", generateDebianWithMirrorURL, debianMirror, "sources.list.d/debian.sources",
+			"URIs: http://deb.debian.org/debian\nSuites: bookworm bookworm-updates\n\n" +
+				"URIs: http://deb.debian.org/debian-security\nSuites: bookworm-security\n",
+			"URIs: http://ftp.jp.debian.org/debian\nSuites: bookworm bookworm-updates\n\n" +
+				"URIs: http://deb.debian.org/debian-security\nSuites: bookworm-security\n",
+		},
+		{
+			"debian one-line", generateDebianWithMirrorURL, debianMirror, "sources.list",
+			"deb http://deb.debian.org/debian bookworm main\n" +
+				"deb http://deb.debian.org/debian-security bookworm-security main\n",
+			"deb http://ftp.jp.debian.org/debian bookworm main\n" +
+				"deb http://deb.debian.org/debian-security bookworm-security main\n",
+		},
+		{
+			"debian trailing slash", generateDebianWithMirrorURL, debianMirror, "sources.list.d/extra.list",
+			"deb http://deb.debian.org/debian/ bookworm main\n" +
+				"deb http://deb.debian.org/debian-security/ bookworm-security main\n",
+			"deb http://ftp.jp.debian.org/debian/ bookworm main\n" +
+				"deb http://deb.debian.org/debian-security/ bookworm-security main\n",
+		},
+		{
+			"ubuntu deb822", generateWithMirrorURL, ubuntuMirror, "sources.list.d/ubuntu.sources",
+			"URIs: http://archive.ubuntu.com/ubuntu/\nSuites: noble\n\n" +
+				"URIs: http://security.ubuntu.com/ubuntu/\nSuites: noble-security\n",
+			"URIs: http://jp.archive.ubuntu.com/ubuntu/\nSuites: noble\n\n" +
+				"URIs: http://jp.archive.ubuntu.com/ubuntu/\nSuites: noble-security\n",
+		},
+		{
+			"ubuntu one-line", generateWithMirrorURL, ubuntuMirror, "sources.list",
+			"deb http://archive.ubuntu.com/ubuntu/ jammy main\n" +
+				"deb http://ports.ubuntu.com/ubuntu-ports/ jammy-security main\n",
+			"deb http://jp.archive.ubuntu.com/ubuntu/ jammy main\n" +
+				"deb http://jp.archive.ubuntu.com/ubuntu/ jammy-security main\n",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	const securityHost = "http://deb.debian.org/debian-security"
-	const mainHost = "http://deb.debian.org/debian|"
-	secIdx := strings.Index(got, securityHost)
-	if secIdx < 0 {
-		t.Fatalf("debian-security sed pattern missing from output:\n%s", got)
-	}
-	mainIdx := strings.Index(got, mainHost)
-	if mainIdx < 0 {
-		t.Fatalf("debian (main) sed pattern missing from output:\n%s", got)
-	}
-	if secIdx > mainIdx {
-		t.Errorf("debian-security pattern must precede debian (secIdx=%d mainIdx=%d) — sed runs top-down and the shorter prefix would otherwise win", secIdx, mainIdx)
-	}
-	if strings.Contains(got, "security.debian.org") {
-		t.Errorf("Debian rewrite must not target security.debian.org (Debian 12+ uses deb.debian.org/debian-security):\n%s", got)
+			_, block, ok := strings.Cut(tc.dockerfile(t, tc.mirror), "\nRUN sed -i ")
+			require.True(t, ok, "mirror rewrite block missing")
+			script, _, ok := strings.Cut(block, "|| true")
+			require.True(t, ok, "end of the mirror rewrite block missing")
+
+			aptDir := t.TempDir()
+			path := filepath.Join(aptDir, tc.file)
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+			require.NoError(t, os.WriteFile(path, []byte(tc.in), 0o600))
+
+			// sed exits non-zero for the source files the image does not have, as in the build.
+			script = "sed -i " + strings.ReplaceAll(script, "/etc/apt/", aptDir+"/") + "|| true"
+			out, err := exec.CommandContext(t.Context(), "sh", "-c", script).CombinedOutput()
+			require.NoErrorf(t, err, "%s", out)
+
+			got, err := os.ReadFile(path)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, string(got))
+		})
 	}
 }
 

@@ -249,8 +249,7 @@ func hasHTTPSAptSource(ctx *generate.WorkspaceContext) bool {
 // buildAptMirrorRewrite returns a RUN block that rewrites the default
 // upstream archive URLs to the configured mirror URL, touching both the
 // legacy sources.list path and the deb822 files under sources.list.d. The
-// patterns are the image's AptArchives, in order: each sed expression sees the
-// line as rewritten by the ones before it. Returns "" when no mirror is
+// patterns are the image's AptArchives. Returns "" when no mirror is
 // configured. The URL passes containsUnsafeForSed validation (no whitespace, control
 // chars, `'`, `|`, `&`, or `\` — see internal/config/validate.go), so
 // single-quoting the sed expressions is safe without further escaping.
@@ -264,8 +263,15 @@ func buildAptMirrorRewrite(ctx *generate.WorkspaceContext) string {
 		return ""
 	}
 	var sedLines strings.Builder
-	for _, host := range image.AptArchives {
-		sedLines.WriteString("    -e 's|" + host + "|" + url + "|g' \\\n")
+	for _, archive := range image.AptArchives {
+		if strings.HasSuffix(archive, "/") {
+			sedLines.WriteString("    -e 's|" + archive + "|" + url + "|g' \\\n")
+			continue
+		}
+		// Match only a whole path segment: .../debian is also the start of
+		// .../debian-security, which has to stay as it is.
+		sedLines.WriteString("    -e 's|" + archive + "\\([/[:space:]]\\)|" + url + "\\1|g' \\\n")
+		sedLines.WriteString("    -e 's|" + archive + "$|" + url + "|' \\\n")
 	}
 	return "# Rewrite upstream apt archive URLs to the configured [apt.mirror].url\n" +
 		"RUN sed -i \\\n" +
