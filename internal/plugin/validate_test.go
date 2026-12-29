@@ -536,13 +536,13 @@ func TestValidate_VersionSourceRejected(t *testing.T) {
 		{
 			name:           "arch_template_without_map",
 			versionCapable: true,
-			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/${arch}/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}},
+			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/${arch}/x"}},
 			wantContains:   "arch map is required",
 		},
 		{
 			name:           "unknown_placeholder",
 			versionCapable: true,
-			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/${foo}/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}},
+			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/${foo}/x"}},
 			wantContains:   "unknown placeholder ${foo}",
 		},
 		{
@@ -550,7 +550,7 @@ func TestValidate_VersionSourceRejected(t *testing.T) {
 			// any ${...}, not just [a-z]+), else an ${ARCH} typo slips past load.
 			name:           "unknown_placeholder_uppercase",
 			versionCapable: true,
-			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/${ARCH}/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}},
+			src:            plugin.VersionSource{Latest: plugin.LatestSpec{Type: plugin.LatestText, URL: "https://x.test/v"}, Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumSidecar, AssetURL: "https://x.test/${ARCH}/x"}},
 			wantContains:   "unknown placeholder ${ARCH}",
 		},
 		{
@@ -1555,6 +1555,47 @@ func TestValidate_ReleasesListNeedsVersionedFile(t *testing.T) {
 	}
 }
 
+// TestValidate_PlaceholderNotExpanded pins that a field the resolver uses as
+// written takes no ${...}: one error, whatever is in the braces, and none about
+// the arch map or shared_checksum, which are for the fields that are expanded.
+func TestValidate_PlaceholderNotExpanded(t *testing.T) {
+	t.Parallel()
+	const head = "[metadata]\nname = \"x\"\ndescription = \"y\"\nurl = \"https://example.com/x\"\n" +
+		"[install]\nrequires_root = false\ndefault_method = \"archive\"\n[install.methods.archive]\ndescription = \"a\"\n" +
+		"[version]\nversion_capable = true\nshared_checksum = true\n"
+	const (
+		text    = "[version.source.latest]\ntype = \"text\"\nurl = \"https://x.test/v\"\n"
+		noSum   = "[version.source.checksum]\ntype = \"none\"\n"
+		sidecar = "[version.source.checksum]\ntype = \"sidecar\"\nasset_url = \"https://x.test/${version}.zip\"\n"
+	)
+	fields := []struct {
+		name, toml, wantLoc string // PH in toml is where the placeholder goes
+	}{
+		{"latest_text", "[version.source.latest]\ntype = \"text\"\nurl = \"https://x.test/PH/v\"\n" + noSum, "latest.url"},
+		{"latest_tab", "[version.source.latest]\ntype = \"tab\"\nurl = \"https://x.test/PH/v\"\n" + noSum, "latest.url"},
+		{"latest_json_field", "[version.source.latest]\ntype = \"json-field\"\nfield = \"f\"\nurl = \"https://x.test/PH/v\"\n" + noSum, "latest.url"},
+		{"latest_sdk_repository", "[version.source.latest]\ntype = \"sdk-repository\"\nfield = \"f\"\nurl = \"https://x.test/PH/v\"\n" + sidecar, "latest.url"},
+		{"list_url", text + "[version.source.releases]\nlist_url = \"https://x.test/PH/list\"\n" + sidecar, "releases.list_url"},
+		{"suffix", text + sidecar + "suffix = \".PH.sha256\"\n", "checksum.suffix"},
+		{
+			"json_list_manifest_url",
+			"[version.source.checksum]\ntype = \"json-list\"\nmanifest_url = \"https://x.test/PH/list\"\n" +
+				"asset_paths = [\"x-${version}.tgz\"]\nasset_field = \"file\"\nchecksum_field = \"sum\"\n",
+			"checksum.manifest_url",
+		},
+	}
+	for _, f := range fields {
+		t.Run(f.name, func(t *testing.T) {
+			t.Parallel()
+			requireLoads(t, head+strings.Replace(f.toml, "PH", "x", 1), "", "")
+			for _, ph := range []string{"${version}", "${arch}", "${pin}", "${version}-${arch}"} {
+				requireLoads(t, head+strings.Replace(f.toml, "PH", ph, 1),
+					"version.source."+f.wantLoc, "err_pval_placeholder_not_expanded")
+			}
+		})
+	}
+}
+
 // TestValidate_GitHubAssetChecksum pins what checksum.type = "github-asset"
 // needs: an asset_name with known placeholders, and a github-release latest,
 // which names the repository and the tag.
@@ -1634,7 +1675,7 @@ func TestValidate_JSONListChecksum(t *testing.T) {
 		{"insecure_manifest_url", "manifest_url = \"http://example.com/x\"\n" + paths + file + sum, at + "manifest_url", "err_pval_field_https"},
 		{
 			"version_part_in_manifest_url",
-			"manifest_url = \"https://example.com/${version_before_dash}\"\n" + paths + file + sum, at + "manifest_url", "err_pval_unknown_placeholder",
+			"manifest_url = \"https://example.com/${version_before_dash}\"\n" + paths + file + sum, at + "manifest_url", "err_pval_placeholder_not_expanded",
 		},
 		{"no_asset_paths", url + file + sum, at + "asset_paths", "err_pval_field_required"},
 		{"empty_asset_paths", url + "asset_paths = []\n" + file + sum, at + "asset_paths", "err_pval_field_required"},
@@ -1763,6 +1804,12 @@ func TestValidate_SharedChecksum(t *testing.T) {
 	const perArch = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
 		"manifest_url = \"https://example.com/${version}/SHA256SUMS\"\nasset_name = \"x-${arch}.tar.xz\"\n" +
 		"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+	const perArchURL = latest + "[version.source.checksum]\ntype = \"shasums-file\"\n" +
+		"manifest_url = \"https://example.com/${arch}/SHA256SUMS\"\nasset_name = \"x.tar.xz\"\n" +
+		"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
+	const perArchPath = "[version.source.checksum]\ntype = \"json-list\"\nmanifest_url = \"https://example.com/list.json\"\n" +
+		"asset_paths = [\"x-${arch}.tgz\"]\nasset_field = \"file\"\nchecksum_field = \"sum\"\n" +
+		"[version.source.arch]\namd64 = \"x86_64\"\narm64 = \"aarch64\"\n"
 	cases := []struct {
 		name     string
 		version  string
@@ -1774,6 +1821,8 @@ func TestValidate_SharedChecksum(t *testing.T) {
 		{"true_one_file_source", "version_capable = true\nshared_checksum = true\n" + oneFile, "", true},
 		{"false_one_file_source", "version_capable = true\nshared_checksum = false\n" + oneFile, "", false},
 		{"true_arch_source", "version_capable = true\nshared_checksum = true\n" + perArch, "err_pval_shared_checksum_with_arch_source", false},
+		{"true_arch_manifest_url", "version_capable = true\nshared_checksum = true\n" + perArchURL, "err_pval_shared_checksum_with_arch_source", false},
+		{"true_arch_asset_path", "version_capable = true\nshared_checksum = true\n" + perArchPath, "err_pval_shared_checksum_with_arch_source", false},
 		{"true_pgp", "version_capable = true\nverify = \"pgp\"\nshared_checksum = true\n", "err_pval_shared_checksum_for_pgp", false},
 		{"true_not_capable", "version_capable = false\nshared_checksum = true\n", "err_pval_shared_checksum_needs_capable", false},
 	}

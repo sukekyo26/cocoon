@@ -691,7 +691,7 @@ sections:
             text: 'The GitHub repository (`owner/name`). Required for `github-release`.'
           - name: url
             type: string
-            text: 'The URL to look at. Required for `text`, `json-field`, `tab` and `sdk-repository`.'
+            text: 'The URL to look at. Required for `text`, `json-field`, `tab` and `sdk-repository`. It cannot use `${version}` or `${arch}`.'
           - name: 'strip_prefix'
             type: string
             text: 'Characters in front of the version, such as `v` or `go`.'
@@ -787,7 +787,7 @@ sections:
             text: 'URL of the file to download. Required for `sidecar` and `download`.'
           - name: suffix
             type: string
-            text: 'For `sidecar`, what to add to the end of the URL, such as `.sha256`.'
+            text: 'For `sidecar`, what to add to the end of the URL, such as `.sha256`. It cannot use `${version}` or `${arch}`.'
           - name: 'manifest_url'
             type: string
             text: 'URL of the checksum list. Required for `shasums-file` and `json-list`.'
@@ -879,7 +879,7 @@ sections:
             text: 'The GitHub repository. Write either this or `list_url`.'
           - name: 'list_url'
             type: string
-            text: 'URL of a JSON file that has every version.'
+            text: 'URL of a JSON file that has every version. It cannot use `${version}` or `${arch}`.'
           - name: 'strip_prefix'
             type: string
             text: 'Characters in front of the version.'

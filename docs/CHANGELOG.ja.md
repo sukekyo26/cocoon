@@ -10,6 +10,10 @@ cocoon の主要な変更を記録します。フォーマットは
 
 - cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
+- **BREAKING**: `plugin.toml` の `[version.source]` のうち、書いたまま使う欄（`latest` の `url`、`releases` の
+  `list_url`、`checksum` の `suffix` と `json-list` の `manifest_url`）に、`${version}`・`${arch}` などの `${...}` が
+  あると断るように変更した。今までは `cocoon lock` が、置き換えないままの URL を取りに行っていた。どの版・
+  どのアーキテクチャでも同じ値に書き直す。組み込みのプラグインには影響しない。
 
 ### 修正
 
