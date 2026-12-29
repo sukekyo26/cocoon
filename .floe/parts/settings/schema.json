@@ -17,7 +17,8 @@
         "description": "Such as string or number"
       },
       "required": {
-        "type": "boolean"
+        "type": "boolean",
+        "description": "true marks the key required, false optional; left out, neither is said"
       },
       "default": {
         "type": [

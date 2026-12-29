@@ -6,4 +6,5 @@ sections:
       - settings:
           - name: forward
             type: array
+            required: false
             text: '開くポートの一覧。'

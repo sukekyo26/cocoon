@@ -499,38 +499,44 @@ sections:
             mount_root = "."
             dir = "workspace"
             devcontainer = true
+
+            # plugin_scripts = "files"
       - settings:
           - name: 'mount_root'
             type: 'string'
+            required: false
             default: '"."'
             text: 'コンテナに見せるホストのフォルダ。`"."` はプロジェクトだけ、`".."` は 1 つ上のフォルダの全部。[選び方](#mount_root-の選び方)'
           - name: 'dir'
             type: 'string'
+            required: false
             default: '"workspace"'
             text: 'コンテナの中の置き場所。`/home/<user>/` の下のフォルダで、`"work/myproject"` のように深くもできる。'
           - name: 'devcontainer'
             type: 'bool'
+            required: false
             default: 'true'
             text: 'VS Code の Reopen in Container が使う `.devcontainer/devcontainer.json` を作る。'
+          - name: 'plugin_scripts'
+            type: 'string'
+            required: false
+            default: '"files"'
+            text: 'プラグインの install スクリプトを書く所。`"files"` は `.devcontainer/plugins/`、`"inline"` は Dockerfile の中。'
       - fold:
-          title: '必要なときだけ：`plugin_scripts`'
-          parts:
-            - settings:
-                - name: 'plugin_scripts'
-                  type: 'string'
-                  default: '"files"'
-                  text: 'プラグインの install スクリプトを書く所。`"files"` は `.devcontainer/plugins/`、`"inline"` は Dockerfile の中。'
-            - text: |-
-                - `"files"` では、Dockerfile の差分とスクリプトの差分が分かれます。`"inline"` では、`plugins/` 無しでビルドできます。
-                - どちらでも、できるイメージは同じです。
-      - fold:
-          title: '詳しく：`dir` に書ける値'
+          title: '詳しく：`dir` に書ける値、`plugin_scripts` の違い'
           parts:
             - text: |-
+                #### `dir` に書ける値
+
                 - AWS SAM のように、コンテナの中のパスをホストの構成に合わせたいツールのときに変えます。
                 - 使える文字は `[A-Za-z0-9._+-]` と、段を分ける `/` です。先頭と末尾の `/`、空の段、`.` と `..` の段は書けません。
                 - マウントする場所は、[`[[mounts]]`](#mounts) の `target` と同じ決まりに従います。
                 - `~/.image-sync` の中と、イメージの中のファイル（`.bashrc`・`.profile`）と同じ場所やその中は、`cocoon gen` と `cocoon lock` が止めます。イメージのビルドが止まるためです。
+
+                #### `plugin_scripts` の違い
+
+                - `"files"` では、Dockerfile の差分とスクリプトの差分が分かれます。`"inline"` では、`plugins/` 無しでビルドできます。
+                - どちらでも、できるイメージは同じです。
     sections:
       - heading: '`mount_root` の選び方'
         anchor: 'mount_root-の選び方'
@@ -731,6 +737,13 @@ sections:
             username = "dev"
             image = "debian"
             image_version = "12"
+
+            # docker_socket = true
+            # shared_image = "ghcr.io/<owner>/<name>"
+            # group_add = ["audio", "device:/dev/dri/renderD128"]
+            # devices = ["/dev/dri:/dev/dri"]
+            # gpus = "all"
+            # ipc = "host"
       - settings:
           - name: 'service_name'
             type: 'string'
@@ -743,73 +756,58 @@ sections:
           - name: 'image'
             type: 'string'
             required: true
-            text: '元にするイメージ。[選べるイメージ](#image-と-version-の組合せ)。'
+            text: '元にするイメージ。`debian`・`ubuntu`・`amazonlinux`・`node`・`python`・`golang`・`rust` のどれか。'
           - name: 'image_version'
             type: 'string'
             required: true
             text: '元にするイメージのタグ。[候補の表](#image-と-version-の組合せ)がある。'
+          - name: 'docker_socket'
+            type: 'bool'
+            required: false
+            default: 'false'
+            text: 'コンテナの中からホストの Docker を使う。Docker を全部操作できるので、コンテナの中のユーザーがホストの root と同じ力を持つ。クライアントは `docker-cli` プラグインで入れる。[別のプロジェクトを起動するとき](#コンテナの中から別のプロジェクトを起動する)'
+          - name: 'shared_image'
+            type: 'string'
+            required: false
+            text: 'チームで共有するイメージの名前。書かなければ、各自の機械でビルドする。[使い方](#チームで-1-つのイメージを共有する)'
+          - name: 'group_add'
+            type: '[]string'
+            required: false
+            text: 'ユーザーを足すグループ。名前・数値の GID・`device:<パス>` のどれかで書く。[デバイスのグループ](#デバイスのグループに入る)'
+          - name: 'devices'
+            type: '[]string'
+            required: false
+            text: 'コンテナに渡すホストのデバイス。`HOST:CONTAINER[:rwm]` の形で書く（例: 描画用の GPU は `/dev/dri:/dev/dri`）。'
+          - name: 'gpus'
+            type: 'string'
+            required: false
+            text: 'GPU を使う。書けるのは `all` だけ。'
+          - name: 'ipc'
+            type: 'string'
+            required: false
+            text: 'IPC 名前空間のモード。`none`・`host`・`private`・`shareable`・`service:<名前>`・`container:<名前>` のどれかで、`host` にすると、ML でよく要る大きな共有メモリを使える。'
       - fold:
-          title: '必要なときだけ：`shared_image`・`docker_socket`・`group_add`・`devices`・`ipc`・`gpus`'
-          parts:
-            - settings:
-                - name: 'shared_image'
-                  type: 'string'
-                  text: 'チームで共有するイメージの名前。書かなければ、各自の機械でビルドする。[使い方](#チームで-1-つのイメージを共有する)'
-                - name: 'docker_socket'
-                  type: 'bool'
-                  default: 'false'
-                  text: 'コンテナの中からホストの Docker を使う。Docker を全部操作できるので、コンテナの中のユーザーがホストの root と同じ力を持つ。クライアントは `docker-cli` プラグインで入れる。[別のプロジェクトを起動するとき](#コンテナの中から別のプロジェクトを起動する)'
-                - name: 'group_add'
-                  type: '[]string'
-                  text: 'ユーザーを足すグループ。名前・GID・`device:<パス>` で書く。[デバイスのグループ](#デバイスのグループに入る)'
-                - name: 'devices'
-                  type: '[]string'
-                  text: 'コンテナに渡すホストのデバイス。`HOST:CONTAINER[:rwm]` の形で書く（例: 描画用の GPU は `/dev/dri:/dev/dri`）。'
-                - name: 'ipc'
-                  type: 'string'
-                  text: 'IPC 名前空間のモード。`host` にすると、ML でよく要る大きな共有メモリを使える。'
-                - name: 'gpus'
-                  type: 'string'
-                  text: 'GPU を使う。書けるのは `all` だけ。'
-            - code:
-                lang: toml
-                text: |-
-                  [container]
-                  service_name = "myapp"
-                  username = "dev"
-                  image = "node"
-                  image_version = "24-bookworm-slim"
-                  docker_socket = true
-                  group_add = ["audio", "device:/dev/dri/renderD128"]
-                  devices = ["/dev/dri:/dev/dri"]
-                  ipc = "host"
-                  gpus = "all"
-      - fold:
-          title: '詳しく：書ける値と、名前の決まり'
+          title: '詳しく：書き方の決まり、Compose との対応'
           parts:
             - table:
                 columns:
                   - '項目'
-                  - '書ける値'
+                  - '決まり'
                 rows:
                   - - '`service_name`'
                     - '`^[a-z][a-z0-9_-]+$`（2 文字以上。1 文字のコンテナ名は Compose が断る）'
                   - - '`username`'
                     - '`^[a-z_][a-z0-9_-]*$`'
                   - - '`image`'
-                    - '`debian`・`ubuntu`・`amazonlinux`・`node`・`python`・`golang`・`rust`。Docker Hub の正式な名前で書く（`go` でなく `golang`）'
+                    - 'Docker Hub の正式な名前で書く（`go` でなく `golang`）'
                   - - '`image_version`'
                     - 'Docker のタグ。先頭は英数字か `_`、2 文字目からは `.`・`-` も可。スラッシュとコロンは不可'
                   - - '`shared_image`'
-                    - '小文字のイメージ名（例: `ghcr.io/<owner>/<name>`）。タグとダイジェストは付けない'
+                    - '小文字だけ。タグとダイジェストは付けない'
                   - - '`group_add`'
-                    - 'グループ名（`^[a-z_][a-z0-9_-]*\$?$`）、数値の GID、`device:<パス>` のどれか'
+                    - 'グループの名前は `^[a-z_][a-z0-9_-]*\$?$`'
                   - - '`devices`'
-                    - '`HOST:CONTAINER[:rwm]`。どちらも絶対パス。CDI の書き方は使えない'
-                  - - '`ipc`'
-                    - '`none`・`host`・`private`・`shareable`・`service:<名前>`・`container:<名前>`'
-                  - - '`gpus`'
-                    - '`all`'
+                    - 'HOST も CONTAINER も絶対パス。CDI の書き方は使えない'
             - text: |-
                 - `service_name` は、Compose の `services:` のキーと `container_name` になります。`devices`・`ipc`・`gpus` は Compose の同じ名前のキーに、`group_add` の名前と数値は `group_add:` に入ります。
                 - `username` には、イメージの uid 1000 のアカウントの名前（ubuntu:24.04 の `ubuntu`、node のイメージの `node`）も使えます。そのアカウントを置き換えます。イメージが別の id で使う名前（`root`・`daemon`・`users`）では、ビルドが止まります。
@@ -1244,39 +1242,47 @@ sections:
             shm_size = "2gb"
             cpus = 2.0
             memory = "8g"
+
+            # pids_limit = 4096
+            # stop_grace_period = "30s"
+            # nofile_soft = 65536
+            # nofile_hard = 1048576
       - settings:
           - name: 'shm_size'
             type: 'string'
+            required: false
             default: '"1gb"'
             text: '共有メモリの大きさ。`"2gb"`・`"512m"` のように書く。'
           - name: 'cpus'
             type: 'float'
+            required: false
             default: '制限なし'
             text: '使える CPU の数。`2.0`・`0.5` のように書く。'
           - name: 'memory'
             type: 'string'
+            required: false
             default: '制限なし'
             text: '使えるメモリの量。`shm_size` と同じ書き方。'
-      - fold:
-          title: '必要なときだけ：`pids_limit`・`stop_grace_period`・`nofile_soft`・`nofile_hard`'
-          parts:
-            - settings:
-                - name: 'pids_limit'
-                  type: 'int'
-                  default: '4096'
-                  text: 'プロセスの数の上限。`-1` で制限なし。'
-                - name: 'stop_grace_period'
-                  type: 'string'
-                  default: '"30s"'
-                  text: 'コンテナを止めるときに待つ時間。`"1m30s"` のように書き、`"0s"` なら待たずに止める。'
-                - name: 'nofile_soft'
-                  type: 'int'
-                  default: '65536'
-                  text: '開けるファイルの数の上限（soft）。`nofile_hard` 以下にする。'
-                - name: 'nofile_hard'
-                  type: 'int'
-                  default: '1048576'
-                  text: '開けるファイルの数の上限（hard）。'
+          - name: 'pids_limit'
+            type: 'int'
+            required: false
+            default: '4096'
+            text: 'プロセスの数の上限。`-1` で制限なし。'
+          - name: 'stop_grace_period'
+            type: 'string'
+            required: false
+            default: '"30s"'
+            text: 'コンテナを止めるときに待つ時間。`"1m30s"` のように書き、`"0s"` なら待たずに止める。'
+          - name: 'nofile_soft'
+            type: 'int'
+            required: false
+            default: '65536'
+            text: '開けるファイルの数の上限（soft）。`nofile_hard` 以下にする。'
+          - name: 'nofile_hard'
+            type: 'int'
+            required: false
+            default: '1048576'
+            text: '開けるファイルの数の上限（hard）。'
       - fold:
           title: '詳しく：値の書き方'
           parts:
@@ -2118,31 +2124,24 @@ sections:
           text: |-
             [ports]
             forward = [
-                "8000:8000",            # ホスト:コンテナ
-                "127.0.0.1:8001:8001",  # ホストのこのアドレスだけで受ける
+                "8000:8000",                       # ホスト:コンテナ
+                "127.0.0.1:8001:8001",             # ホストのこのアドレスだけで受ける
+                # "3000",                          # コンテナのポートだけ
+                # "3000-3005",                     # 範囲
+                # "49100:22",                      # ホストとコンテナで違う番号
+                # "9090-9091:8080-8081",           # 範囲どうし
+                # "127.0.0.1:5000-5010:5000-5010", # アドレスと範囲
+                # "6060:6060/udp",                 # UDP
+                # "[::1]:80:80",                   # IPv6 のアドレス
             ]
       - settings:
           - name: 'forward'
             type: 'array'
+            required: false
             text: '開くポートの一覧。`HOST:CONTAINER` のような文字列か、表で書く。'
       - fold:
-          title: '詳しく：書ける形の全部'
+          title: '詳しく：文字列と表の書き方'
           parts:
-            - code:
-                lang: toml
-                text: |-
-                  [ports]
-                  forward = [
-                      "3000",                            # コンテナポートのみ
-                      "3000-3005",                       # コンテナ範囲
-                      "8000:8000",                       # host:container
-                      "9090-9091:8080-8081",             # host 範囲:container 範囲
-                      "49100:22",                        # host:container
-                      "127.0.0.1:8001:8001",             # IPv4 バインド:host:container
-                      "127.0.0.1:5000-5010:5000-5010",   # IPv4 バインド:host 範囲:container 範囲
-                      "6060:6060/udp",                   # host:container/protocol
-                      "[::1]:80:80",                     # IPv6 バインド:host:container
-                  ]
             - text: |-
                 - 文字列は `[HOST_IP:][HOST:]CONTAINER[/PROTOCOL]` の形です。ポートは 1〜65535 で、範囲は `N-M` と書きます。プロトコルは `tcp` か `udp` です。
                 - 表で書くときのキーは、`target`・`published`・`host_ip`・`protocol`・`mode` です（Compose の long form）。
