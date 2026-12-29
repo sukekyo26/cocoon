@@ -34,7 +34,7 @@ sections:
           text: |-
             plugins/<id>/
             ├── plugin.toml        # 必須
-            ├── install.<name>.sh  # 必須。入れ方ごとに 1 つ
+            ├── install.<name>.sh  # 必須。入れ方ごと
             └── install_user.sh    # 要るときだけ
       - diagram:
           title: 'プラグインが、イメージに入るまで'
@@ -180,7 +180,7 @@ sections:
             [metadata]
             name = "Starship"
             description = "Cross-shell prompt"
-            url = "https://github.com/starship/starship"
+            url = "https://starship.rs"
 
             # arches = ["amd64"]
       - fields:

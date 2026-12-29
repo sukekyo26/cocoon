@@ -641,10 +641,12 @@ sections:
           'steps':
             - 'run': 'cocoon plugin list'
               'out': |-
-                ID           SOURCE    DESCRIPTION                                             URL
-                claude-code  embedded  Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
-                go           embedded  Go programming language                                 https://github.com/golang/go
-                my-internal  user      internal CLI                                            https://git.example.com/team/internal-cli
+                ID           SOURCE    …
+                claude-code  embedded  …
+                go           embedded  …
+                my-internal  user      …
+                …
+      - text: '例は抜粋です。実際には、右に説明（`DESCRIPTION`）と URL（`URL`）の列が続きます。'
       - fields:
           - name: '--source'
             type: 'string'
