@@ -2,4 +2,5 @@
 :scope { border-left: 2px solid var(--line); }
 :scope > summary { padding: 0.1rem 0.9rem; cursor: pointer; font-size: 0.92rem; color: var(--muted); }
 :scope > summary:hover { color: var(--accent); }
-:scope > div { padding: 0.8rem 0 0.6rem 0.9rem; }
+:scope > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--floe-room); padding: 0.8rem 0 0.6rem 0.9rem; }
+@media print { :scope > div { display: flex; flex-direction: column; } }

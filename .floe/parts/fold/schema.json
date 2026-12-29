@@ -10,7 +10,10 @@
       "description": "A line of Markdown"
     },
     "parts": {
-      "$ref": "floe:///parts/stack.json"
+      "type": "array",
+      "items": {
+        "$ref": "floe:///parts/any.json"
+      }
     }
   },
   "required": [

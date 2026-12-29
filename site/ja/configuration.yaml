@@ -491,7 +491,7 @@ sections:
   - group: 'コンテナ'
     heading: '`[workspace]`'
     parts:
-      - text: '生成全体の挙動。すべて optional、未設定時はデフォルトが適用されます。'
+      - text: 'ホストのどのフォルダを、コンテナのどこに見せるかを決めます。書かなければ、下の既定で動きます。'
       - code:
           lang: toml
           text: |-
@@ -499,181 +499,227 @@ sections:
             mount_root = "."
             dir = "workspace"
             devcontainer = true
-      - entries:
-          - title: '`mount_root`'
-            tags:
-              - 'string'
-              - 'デフォルト `"."`'
-            text: '`"."` はプロジェクトルートをマウント。`".."` を連結すると、その段数だけ上の祖先をマウントする（`".."` = 親で兄弟リポも見える、`"../.."` = 2 段上、…）。受け付けるのは `"."` か `".."` のみの連結だけ。'
-          - title: '`dir`'
-            tags:
-              - 'string'
-              - 'デフォルト `"workspace"`'
-            text: |-
-              コンテナ内 workdir の親ディレクトリ (`/home/<user>/` 配下)。スラッシュで多段階層も可 (例: `"work/myproject"`)。AWS SAM などコンテナ内パスをホスト構成に合わせたいツール向け。
-
-              許容文字はセグメントごとに `[A-Za-z0-9._+-]`。先頭/末尾スラッシュ・空の段・`.`/`..` セグメント禁止。
-
-              作業ディレクトリのマウントは [`[[mounts]]`](#mounts) の `target` の場所の決まりに従い、`~/.image-sync` の中と、イメージの中のファイルの場所とその中（`.bashrc`・`.profile`）の `dir` は、イメージの build が止まるので `cocoon gen` と `cocoon lock` が止める。
-          - title: '`devcontainer`'
-            tags:
-              - 'bool'
-              - 'デフォルト `true`'
-            text: 'VS Code Reopen-in-Container 用の `.devcontainer/devcontainer.json` を生成。'
-          - title: '`plugin_scripts`'
-            tags:
-              - 'string'
-              - 'デフォルト `"files"`'
-            text: |-
-              `cocoon gen` がプラグインの install スクリプトを書く所。
-
-              `"files"`：`.devcontainer/plugins/`。Dockerfile の差分とスクリプトの差分が分かれる。
-
-              `"inline"`：Dockerfile の中。`plugins/` 無しでビルドできる。
-
-              どちらでもイメージは同じ。
-      - entries:
-          - title: '`mount_root` とコンテナ内パス'
-            text: |-
-              `mount_root = "."` (デフォルト) ではコンテナ内パスは `/home/<user>/<dir>/<service>`。
-
-              親マウント (`".."`, `"../.."`, …) ではマウントした祖先が `/home/<user>/<dir>` にフラットに対応し、プロジェクトはその下の元の深さに位置する。
-
-              ホスト上で数段深くネストしたプロジェクトでも上位の兄弟群を見せたいときに深い連結を使う — 例: プロジェクトルートが `…/org/workspace/app` のとき `mount_root = "../../.."` で `org` の親まで見える。
-            parts:
-              - diagram:
-                  title: 'mount_root = "../../.." のとき、ホストの org の親から下が、コンテナの /home/<user>/<dir> から下に見える'
-                  parts:
-                    - 'frame':
-                        'x': 16
-                        'y': 16
-                        'w': 196
-                        'h': 300
-                        label: 'ホスト'
-                    - 'frame':
-                        'x': 312
-                        'y': 16
-                        'w': 228
-                        'h': 300
-                        label: 'コンテナ'
-                    - 'box':
-                        name: 'h0'
-                        'x': 32
-                        'y': 52
-                        'w': 164
-                        'h': 48
-                        tone: accent
-                        rows:
-                          - '…'
-                          - 'org の親'
-                    - 'box':
-                        name: 'h1'
-                        'x': 32
-                        'y': 116
-                        'w': 164
-                        'h': 48
-                        rows:
-                          - - 'org'
-                            - 'main code'
-                    - 'box':
-                        name: 'h2'
-                        'x': 32
-                        'y': 180
-                        'w': 164
-                        'h': 48
-                        rows:
-                          - - 'workspace'
-                            - 'main code'
-                    - 'box':
-                        name: 'h3'
-                        'x': 32
-                        'y': 244
-                        'w': 164
-                        'h': 48
-                        tone: good
-                        rows:
-                          - - 'app'
-                            - 'main code'
-                          - 'プロジェクトルート'
-                    - 'edge':
-                        from: 'h0'
-                        to: 'h1'
-                        'end': 'none'
-                    - 'edge':
-                        from: 'h1'
-                        to: 'h2'
-                        'end': 'none'
-                    - 'edge':
-                        from: 'h2'
-                        to: 'h3'
-                        'end': 'none'
-                    - 'box':
-                        name: 'c0'
-                        'x': 328
-                        'y': 52
-                        'w': 196
-                        'h': 48
-                        tone: accent
-                        rows:
-                          - - '/home/<user>/<dir>'
-                            - 'main code'
-                    - 'box':
-                        name: 'c1'
-                        'x': 328
-                        'y': 116
-                        'w': 196
-                        'h': 48
-                        rows:
-                          - - 'org'
-                            - 'main code'
-                    - 'box':
-                        name: 'c2'
-                        'x': 328
-                        'y': 180
-                        'w': 196
-                        'h': 48
-                        rows:
-                          - - 'workspace'
-                            - 'main code'
-                    - 'box':
-                        name: 'c3'
-                        'x': 328
-                        'y': 244
-                        'w': 196
-                        'h': 48
-                        tone: good
-                        rows:
-                          - - 'app'
-                            - 'main code'
-                          - 'プロジェクト'
-                    - 'edge':
-                        from: 'c0'
-                        to: 'c1'
-                        'end': 'none'
-                    - 'edge':
-                        from: 'c1'
-                        to: 'c2'
-                        'end': 'none'
-                    - 'edge':
-                        from: 'c2'
-                        to: 'c3'
-                        'end': 'none'
-                    - 'edge':
-                        from: 'h0'
-                        to: 'c0'
-                        label: 'マウント'
-                    - 'edge':
-                        from: 'h1'
-                        to: 'c1'
-                        'dashed': true
-                    - 'edge':
-                        from: 'h2'
-                        to: 'c2'
-                        'dashed': true
-                    - 'edge':
-                        from: 'h3'
-                        to: 'c3'
-                        'dashed': true
+      - settings:
+          - name: 'mount_root'
+            type: 'string'
+            default: '"."'
+            text: 'コンテナに見せるホストのフォルダ。`"."` はプロジェクトだけ、`".."` は 1 つ上のフォルダの全部。[選び方](#mount_root-の選び方)'
+          - name: 'dir'
+            type: 'string'
+            default: '"workspace"'
+            text: 'コンテナの中の置き場所。`/home/<user>/` の下のフォルダで、`"work/myproject"` のように深くもできる。'
+          - name: 'devcontainer'
+            type: 'bool'
+            default: 'true'
+            text: 'VS Code の Reopen in Container が使う `.devcontainer/devcontainer.json` を作る。'
+      - fold:
+          title: '必要なときだけ：`plugin_scripts`'
+          parts:
+            - settings:
+                - name: 'plugin_scripts'
+                  type: 'string'
+                  default: '"files"'
+                  text: 'プラグインの install スクリプトを書く所。`"files"` は `.devcontainer/plugins/`、`"inline"` は Dockerfile の中。'
+            - text: |-
+                - `"files"` では、Dockerfile の差分とスクリプトの差分が分かれます。`"inline"` では、`plugins/` 無しでビルドできます。
+                - どちらでも、できるイメージは同じです。
+      - fold:
+          title: '詳しく：`dir` に書ける値'
+          parts:
+            - text: |-
+                - AWS SAM のように、コンテナの中のパスをホストの構成に合わせたいツールのときに変えます。
+                - 使える文字は `[A-Za-z0-9._+-]` と、段を分ける `/` です。先頭と末尾の `/`、空の段、`.` と `..` の段は書けません。
+                - マウントする場所は、[`[[mounts]]`](#mounts) の `target` と同じ決まりに従います。
+                - `~/.image-sync` の中と、イメージの中のファイル（`.bashrc`・`.profile`）と同じ場所やその中は、`cocoon gen` と `cocoon lock` が止めます。イメージのビルドが止まるためです。
+    sections:
+      - heading: '`mount_root` の選び方'
+        anchor: 'mount_root-の選び方'
+        parts:
+          - text: 'プロジェクトがホストの `/home/alice/src/team/app` にあり、`username = "dev"`、`service_name = "app"`、`dir` は既定のときです。'
+          - table:
+              columns:
+                - '`mount_root`'
+                - 'マウントされるホストのフォルダ'
+                - 'コンテナの中のプロジェクト'
+                - 'コンテナから見える物'
+              rows:
+                - - '`"."`（既定）'
+                  - '`/home/alice/src/team/app`'
+                  - '`/home/dev/workspace/app`'
+                  - '`app` だけ'
+                - - '`".."`'
+                  - '`/home/alice/src/team`'
+                  - '`/home/dev/workspace/app`'
+                  - '`app` と、隣の `api`'
+                - - '`"../.."`'
+                  - '`/home/alice/src`'
+                  - '`/home/dev/workspace/team/app`'
+                  - '`team` の中の全部と、その隣の `blog`'
+          - text: '`mount_root = ".."` のとき、緑のフォルダがコンテナから見えます。'
+          - diagram:
+              title: 'mount_root = ".." のとき、ホストの team の中が、コンテナの /home/dev/workspace の中に見える。隣の api も見え、team の外の blog は見えない'
+              parts:
+                - 'frame':
+                    'x': 16
+                    'y': 16
+                    'w': 268
+                    'h': 284
+                    label: 'ホスト'
+                - 'frame':
+                    'x': 380
+                    'y': 16
+                    'w': 236
+                    'h': 284
+                    label: 'コンテナ'
+                - 'box':
+                    name: 'src'
+                    'x': 32
+                    'y': 56
+                    'w': 160
+                    'h': 34
+                    tone: muted
+                    rows:
+                      - - '/home/alice/src'
+                        - 'main code'
+                - 'box':
+                    name: 'blog'
+                    'x': 64
+                    'y': 104
+                    'w': 160
+                    'h': 34
+                    tone: muted
+                    rows:
+                      - - 'blog'
+                        - 'main code'
+                - 'box':
+                    name: 'team'
+                    'x': 64
+                    'y': 152
+                    'w': 160
+                    'h': 34
+                    tone: good
+                    rows:
+                      - - 'team'
+                        - 'main code'
+                - 'box':
+                    name: 'api'
+                    'x': 96
+                    'y': 200
+                    'w': 160
+                    'h': 34
+                    tone: good
+                    rows:
+                      - - 'api'
+                        - 'main code'
+                - 'box':
+                    name: 'app'
+                    'x': 96
+                    'y': 248
+                    'w': 160
+                    'h': 34
+                    tone: good
+                    rows:
+                      - - 'app'
+                        - 'main code'
+                - 'box':
+                    name: 'ws'
+                    'x': 396
+                    'y': 152
+                    'w': 192
+                    'h': 34
+                    tone: good
+                    rows:
+                      - - '/home/dev/workspace'
+                        - 'main code'
+                - 'box':
+                    name: 'capi'
+                    'x': 428
+                    'y': 200
+                    'w': 160
+                    'h': 34
+                    tone: good
+                    rows:
+                      - - 'api'
+                        - 'main code'
+                - 'box':
+                    name: 'capp'
+                    'x': 428
+                    'y': 248
+                    'w': 160
+                    'h': 34
+                    tone: good
+                    rows:
+                      - - 'app'
+                        - 'main code'
+                - 'edge':
+                    from:
+                      - 52
+                      - 90
+                    to: 'blog'
+                    'toSide': 'left'
+                    'via':
+                      - 'y': 121
+                    'end': 'none'
+                - 'edge':
+                    from:
+                      - 44
+                      - 90
+                    to: 'team'
+                    'toSide': 'left'
+                    'via':
+                      - 'y': 169
+                    'end': 'none'
+                - 'edge':
+                    from:
+                      - 84
+                      - 186
+                    to: 'api'
+                    'toSide': 'left'
+                    'via':
+                      - 'y': 217
+                    'end': 'none'
+                - 'edge':
+                    from:
+                      - 76
+                      - 186
+                    to: 'app'
+                    'toSide': 'left'
+                    'via':
+                      - 'y': 265
+                    'end': 'none'
+                - 'edge':
+                    from:
+                      - 416
+                      - 186
+                    to: 'capi'
+                    'toSide': 'left'
+                    'via':
+                      - 'y': 217
+                    'end': 'none'
+                - 'edge':
+                    from:
+                      - 408
+                      - 186
+                    to: 'capp'
+                    'toSide': 'left'
+                    'via':
+                      - 'y': 265
+                    'end': 'none'
+                - 'edge':
+                    from: 'team'
+                    to: 'ws'
+                    'fromSide': 'right'
+                    'toSide': 'left'
+                    label: 'マウント'
+                    'bold': true
+          - fold:
+              title: '詳しく：パスの決まり方'
+              parts:
+                - text: |-
+                    - `"."` のとき、プロジェクトは `/home/<user>/<dir>/<service>` に入ります。最後は、フォルダの名前でなく `service_name` です。
+                    - 親をマウントするとき、そのフォルダが `/home/<user>/<dir>` になり、プロジェクトはその下の元の深さに入ります。
+                    - コンテナを開いたときの作業ディレクトリは、`"."` ならプロジェクト、親をマウントするときは `/home/<user>/<dir>` です。
+                    - 書けるのは `"."` か、`".."` だけをつないだ物です。段の数だけ上のフォルダをマウントします。
   - heading: '`[container]` (必須)'
     parts:
       - text: 'コンテナの名前・ユーザーと、元にするイメージを決めます。'
@@ -685,7 +731,7 @@ sections:
             username = "dev"
             image = "debian"
             image_version = "12"
-      - fields:
+      - settings:
           - name: 'service_name'
             type: 'string'
             required: true
@@ -705,7 +751,7 @@ sections:
       - fold:
           title: '必要なときだけ：`shared_image`・`docker_socket`・`group_add`・`devices`・`ipc`・`gpus`'
           parts:
-            - fields:
+            - settings:
                 - name: 'shared_image'
                   type: 'string'
                   text: 'チームで共有するイメージの名前。書かなければ、各自の機械でビルドする。[使い方](#チームで-1-つのイメージを共有する)'
@@ -1198,7 +1244,7 @@ sections:
             shm_size = "2gb"
             cpus = 2.0
             memory = "8g"
-      - fields:
+      - settings:
           - name: 'shm_size'
             type: 'string'
             default: '"1gb"'
@@ -1214,7 +1260,7 @@ sections:
       - fold:
           title: '必要なときだけ：`pids_limit`・`stop_grace_period`・`nofile_soft`・`nofile_hard`'
           parts:
-            - fields:
+            - settings:
                 - name: 'pids_limit'
                   type: 'int'
                   default: '4096'
@@ -1529,7 +1575,7 @@ sections:
   - heading: '`[container.dns]`'
     parts:
       - text: 'カスタム DNS 設定。'
-      - fields:
+      - settings:
           - name: 'servers'
             type: 'array of strings'
             text: 'IPv4 / IPv6 として検証。'
@@ -1555,7 +1601,7 @@ sections:
             drop = ["AUDIT_WRITE"]
   - heading: '`[container.security_opt]`'
     parts:
-      - fields:
+      - settings:
           - name: 'seccomp'
             type: 'string'
             text: '`"unconfined"`、または `.devcontainer/` から見たプロファイルのファイルのパス（例: [Chrome 用](plugins.html#コンテナの中で-chrome-を起動する)）。設定する場合は空文字列不可。'
@@ -1588,7 +1634,7 @@ sections:
             `su -`・ `sudo -i`・`sudo` はそれを足しません。`bash -l` は Ubuntu と Amazon Linux では残します。
   - heading: '`[container.sudo]`'
     parts:
-      - fields:
+      - settings:
           - name: 'mode'
             type: 'string'
             text: '`"nopasswd"`（既定）または `"password"`。'
@@ -1949,13 +1995,13 @@ sections:
               - グループを含まない層の出力はこれまでと変わらない。
   - heading: '`[apt.mirror]`'
     parts:
-      - fields:
+      - settings:
           - name: 'url'
             type: 'string'
             text: '`http://` または `https://` で始まる必要あり。生成 Dockerfile の sed 処理を壊さないため空白・`''`・`|`・`&`・`\` 不可。'
   - heading: '`[apt.proxy]`'
     parts:
-      - fields:
+      - settings:
           - name: 'http'
             type: 'string'
             text: '`http://` または `https://`。'
@@ -1965,7 +2011,7 @@ sections:
   - heading: '`[[apt.sources]]`'
     parts:
       - text: 'signed-by GPG キー方式のサードパーティ apt リポジトリ。`key_url` から取得したキーを `/etc/apt/keyrings/` 配下に dearmor して配置。'
-      - fields:
+      - settings:
           - name: name
             type: 'string'
             text: '`^[a-z][a-z0-9-]*$`。一意。'
@@ -2010,7 +2056,7 @@ sections:
           サードパーティ dnf リポジトリ。ここから入れるパッケージは、どれも `key_url` の鍵で署名されている必要があります。この確認は切れません。
 
           リポジトリの HTTPS の証明書が社内などのプライベート CA のものなら、[`[certificates]`](#certificates) も設定してください。ビルドは、リポジトリを読む前にその CA を信頼します。
-      - fields:
+      - settings:
           - name: name
             type: 'string'
             text: '必須。`^[a-z][a-z0-9-]*$`。一意。コンテナの中でのリポジトリの id は `cocoon-<name>`。'
@@ -2075,7 +2121,7 @@ sections:
                 "8000:8000",            # ホスト:コンテナ
                 "127.0.0.1:8001:8001",  # ホストのこのアドレスだけで受ける
             ]
-      - fields:
+      - settings:
           - name: 'forward'
             type: 'array'
             text: '開くポートの一覧。`HOST:CONTAINER` のような文字列か、表で書く。'
@@ -2327,7 +2373,7 @@ sections:
           text: |-
             [certificates]
             enable = true
-      - fields:
+      - settings:
           - name: 'enable'
             type: 'bool'
             default: 'false'

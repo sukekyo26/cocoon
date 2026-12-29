@@ -28,9 +28,9 @@ main > .body, .body > .sections { display: grid; gap: 2.5rem; grid-template-colu
 @media screen and (max-width: 999.98px) {
   main > .body > nav li li { display: none; }
 }
-/* With contents the page is wider than a column, but stops where a line would run long to read */
+/* The page takes the window's whole width, but for the padding at its sides */
 @media screen {
-  main:has(> .body) { --column-width: 84rem; }
+  main { --column-width: 100%; }
 }
 /* What stacks parts or sections is a column of flex on paper, no grid in a grid: see base.css */
 @media print { main, section, main > .body, .body > .sections { display: flex; flex-direction: column; } }

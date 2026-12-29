@@ -1,0 +1,4 @@
+:scope td { overflow-wrap: anywhere; }
+@media (min-width: 700px) {
+  :scope td.name { width: 1%; white-space: nowrap; padding-right: 2.5rem; }
+}

@@ -1,0 +1,9 @@
+template: report
+lang: ja
+title: 'ポート'
+sections:
+  - parts:
+      - settings:
+          - name: forward
+            type: array
+            text: '開くポートの一覧。'
