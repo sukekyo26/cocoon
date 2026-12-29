@@ -49,9 +49,9 @@
 #                   keeps the default "files".
 #
 # The presets differ in cost / coverage:
-#   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
+#   - minimal (PR e2e.yml)  — 0 plugins, runs across every supported
 #     base image so generator image-family branching (apt-mirror, OS
-#     family, dnf) is exercised on every PR.
+#     family, dnf) is exercised on every PR that changes more than documents.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
 #     image on debian 12 or amazonlinux 2023, build-only (BUILD_ONLY): the install RUN succeeding
 #     and the rc-file and login PATH checks below passing are the checks, so
