@@ -19,102 +19,108 @@ sections:
       - diagram:
           title: 'cocoon.toml から、どのコマンドが何を書くか'
           parts:
-            - graph:
+            - 'box':
+                name: toml
                 'x': 20
+                'y': 168
+                'w': 130
+                'h': 34
+                tone: accent
+                rows:
+                  - - 'cocoon.toml'
+                    - 'main code'
+            - 'box':
+                name: 'lockf'
+                'x': 314
                 'y': 20
-                direction: 'down'
-                'nodes':
-                  - 'box':
-                      name: toml
-                      tone: accent
-                      rows:
-                        - - 'cocoon.toml'
-                          - 'main code'
-                  - 'box':
-                      name: 'lock'
-                      rows:
-                        - - 'cocoon lock'
-                          - 'main code'
-                  - 'box':
-                      name: 'gen'
-                      rows:
-                        - - 'cocoon gen'
-                          - 'main code'
-                  - 'box':
-                      name: 'ws'
-                      rows:
-                        - - 'cocoon gen workspace'
-                          - 'main code'
-                  - 'box':
-                      name: 'lockf'
-                      rows:
-                        - - 'cocoon.lock'
-                          - 'main code'
-                  - 'box':
-                      name: 'dev'
-                      tone: good
-                      rows:
-                        - - '.devcontainer/'
-                          - 'main code'
-                        - - 'Dockerfile'
-                          - 'sub code'
-                        - - 'docker-compose.yml'
-                          - 'sub code'
-                        - - 'devcontainer.json'
-                          - 'sub code'
-                        - - 'docker-entrypoint.sh'
-                          - 'sub code'
-                        - - '.env'
-                          - 'sub code'
-                        - - 'manage.sh'
-                          - 'sub code'
-                        - - 'plugins/'
-                          - 'sub code'
-                        - 'など'
-                  - 'box':
-                      name: 'cw'
-                      rows:
-                        - - '<name>.code-workspace'
-                          - 'main code'
-                edges:
-                  - from: toml
-                    to: 'lock'
-                  - from: toml
-                    to: 'gen'
-                    label: '読む'
-                    name: 'e-toml'
-                  - from: toml
-                    to: 'ws'
-                  - from: 'lock'
-                    to: 'lockf'
-                    label: '書く'
-                    name: 'e-lock'
-                  - from: 'lockf'
-                    to: 'gen'
-                    label: 'あれば読む'
-                    name: 'e-read'
-                  - from: 'gen'
-                    to: 'dev'
-                    label: '書く'
-                    name: 'e-dev'
-                  - from: 'ws'
-                    to: 'cw'
-                    label: '書く'
-                    name: 'e-ws'
+                'w': 200
+                'h': 34
+                rows:
+                  - - 'cocoon.lock'
+                    - 'main code'
+            - 'box':
+                name: 'dev'
+                'x': 314
+                'y': 102
+                'w': 200
+                'h': 166
+                tone: good
+                rows:
+                  - - '.devcontainer/'
+                    - 'main code'
+                  - - 'Dockerfile'
+                    - 'sub code'
+                  - - 'docker-compose.yml'
+                    - 'sub code'
+                  - - 'devcontainer.json'
+                    - 'sub code'
+                  - - 'docker-entrypoint.sh'
+                    - 'sub code'
+                  - - '.env'
+                    - 'sub code'
+                  - - 'manage.sh'
+                    - 'sub code'
+                  - - 'plugins/'
+                    - 'sub code'
+                  - 'など'
+            - 'box':
+                name: 'cw'
+                'x': 314
+                'y': 316
+                'w': 200
+                'h': 34
+                rows:
+                  - - '<name>.code-workspace'
+                    - 'main code'
+            - 'edge':
+                from: toml
+                to: 'lockf'
+                label: 'cocoon lock'
+                'fromSide': 'top'
+                'toSide': 'left'
+                'via':
+                  - 'y': 37
+                'at':
+                  - 200
+                  - 37
+                name: 'e-lock'
+            - 'edge':
+                from: toml
+                to: 'dev'
+                label: 'cocoon gen'
+                'fromSide': 'right'
+                'toSide': 'left'
+                'at':
+                  - 232
+                  - 185
+                name: 'e-dev'
+            - 'edge':
+                from: 'lockf'
+                to: 'dev'
+                label: 'あれば cocoon gen が読む'
+                name: 'e-read'
+            - 'edge':
+                from: toml
+                to: 'cw'
+                label: 'cocoon gen workspace'
+                'fromSide': 'bottom'
+                'toSide': 'left'
+                'via':
+                  - 'y': 333
+                'at':
+                  - 200
+                  - 333
+                name: 'e-ws'
           'steps':
             - title: '版を記録しておくとき：cocoon lock'
               text: '版を書かないプラグインの版を決め、`cocoon.lock` に記録します。'
               'show':
                 - 'e-lock'
-            - title: 'cocoon gen が入力を読む'
-              text: '`cocoon.toml` を読みます。`cocoon.lock` があれば、それも読みます。'
-              'show':
-                - 'e-toml'
-                - 'e-read'
             - title: 'cocoon gen が .devcontainer/ を書く'
-              text: '`Dockerfile` や `docker-compose.yml` などを書きます。'
+              text: '`cocoon.toml` を読み、`Dockerfile` や `docker-compose.yml` などを書きます。`cocoon.lock` があれば、それも読みます。'
               'show':
                 - 'e-dev'
+                - 'e-read'
             - title: '.code-workspace が要るとき：cocoon gen workspace'
               text: '明示的に実行したときだけ書きます。`cocoon gen` では書きません。'
               'show':
@@ -977,63 +983,90 @@ sections:
           - diagram:
               title: 'コンテナの中の docker compose が、ホストの Docker デーモンに頼む流れ'
               parts:
-                - graph:
-                    'x': 20
-                    'y': 20
-                    direction: 'down'
-                    'nodes':
-                      - group:
-                          label: 'コンテナ'
-                          'nodes':
-                            - 'box':
-                                name: 'dc'
-                                rows:
-                                  - - 'docker compose up'
-                                    - 'main code'
-                      - group:
-                          label: 'ホスト'
-                          'nodes':
-                            - 'box':
-                                name: 'dm'
-                                rows:
-                                  - 'Docker デーモン'
-                            - 'box':
-                                name: 'src'
-                                'shape': 'hex'
-                                rows:
-                                  - 'バインドマウントの元を'
-                                  - 'ホストで探す'
-                            - 'box':
-                                name: 'ok'
-                                'shape': 'pill'
-                                tone: good
-                                rows:
-                                  - '起動する'
-                            - 'box':
-                                name: 'ng'
-                                'shape': 'pill'
-                                tone: 'bad'
-                                rows:
-                                  - '止まる'
-                                  - - 'bind source path does not exist'
-                                    - 'sub code'
-                    edges:
-                      - from: 'dc'
-                        to: 'dm'
-                        label: '頼む'
-                        name: 'e-ask'
-                      - from: 'dm'
-                        to: 'src'
-                        label: '探す'
-                        name: 'e-find'
-                      - from: 'src'
-                        to: 'ok'
-                        label: 'パスが同じ'
-                        name: 'e-ok'
-                      - from: 'src'
-                        to: 'ng'
-                        label: 'パスが違う'
-                        name: 'e-ng'
+                - 'frame':
+                    'x': 16
+                    'y': 128
+                    'w': 460
+                    'h': 252
+                    label: 'ホスト'
+                - 'box':
+                    name: 'dc'
+                    'x': 125
+                    'y': 16
+                    'w': 200
+                    'h': 48
+                    tone: accent
+                    rows:
+                      - 'コンテナ'
+                      - - 'docker_socket = true'
+                        - 'sub code'
+                - 'box':
+                    name: 'dm'
+                    'x': 145
+                    'y': 152
+                    'w': 160
+                    'h': 34
+                    rows:
+                      - 'Docker デーモン'
+                - 'box':
+                    name: 'src'
+                    'x': 75
+                    'y': 232
+                    'w': 300
+                    'h': 48
+                    'shape': 'hex'
+                    rows:
+                      - 'バインドマウントの元を'
+                      - 'ホストで探す'
+                - 'box':
+                    name: 'ok'
+                    'x': 50
+                    'y': 328
+                    'w': 130
+                    'h': 34
+                    'shape': 'pill'
+                    tone: good
+                    rows:
+                      - '起動する'
+                - 'box':
+                    name: 'ng'
+                    'x': 196
+                    'y': 322
+                    'w': 264
+                    'h': 46
+                    'shape': 'pill'
+                    tone: 'bad'
+                    rows:
+                      - '止まる'
+                      - - 'bind source path does not exist'
+                        - 'sub code'
+                - 'edge':
+                    from: 'dc'
+                    to: 'dm'
+                    label: 'docker compose up'
+                    'at':
+                      - 225
+                      - 96
+                    name: 'e-ask'
+                - 'edge':
+                    from: 'dm'
+                    to: 'src'
+                    label: '探す'
+                    name: 'e-find'
+                - 'edge':
+                    from:
+                      - 115
+                      - 280
+                    to: 'ok'
+                    label: 'パスが同じ'
+                    name: 'e-ok'
+                - 'edge':
+                    from:
+                      - 328
+                      - 280
+                    to: 'ng'
+                    label: 'パスが違う'
+                    name: 'e-ng'
               'steps':
                 - title: 'コンテナの中から、ホストのデーモンに頼む'
                   text: '`docker compose` は、ホストの Docker デーモンと話します。'
@@ -1046,10 +1079,12 @@ sections:
                 - title: 'パスがコンテナの中とホストで同じとき：起動する'
                   text: '別のプロジェクトを中から起動できます。'
                   'show':
+                    - 'src'
                     - 'e-ok'
                 - title: 'パスが違うとき：止まる'
                   text: '`docker compose up` が `bind source path does not exist` で止まります。'
                   'show':
+                    - 'src'
                     - 'e-ng'
           - text: 'たとえば、ホストの `/home/alice/work` の直下にあるプロジェクトどうしなら、起動に使うコンテナの設定を次のようにします。'
           - code:
@@ -1092,58 +1127,46 @@ sections:
                     direction: 'down'
                     'nodes':
                       - 'box':
-                          name: 'gen'
+                          name: toml
                           tone: accent
                           rows:
-                            - - 'cocoon gen'
+                            - - 'cocoon.toml'
                               - 'main code'
-                            - 'タグを計算する'
                       - 'box':
-                          name: 'commit'
+                          name: 'dev'
                           rows:
                             - - '.devcontainer/'
                               - 'main code'
                             - 'コミットする'
-                      - 'box':
-                          name: 'ci'
-                          rows:
-                            - 'CI'
-                            - 'イメージをビルドする'
                       - 'box':
                           name: 'reg'
                           rows:
                             - 'レジストリ'
                             - 'タグ付きのイメージ'
                       - 'box':
-                          name: 'prep'
+                          name: 'own'
                           rows:
-                            - - 'manage.sh prepare'
-                              - 'main code'
-                            - '各自の機械で、起動の前に走る'
+                            - '各自の機械'
+                            - 'タグ付きのイメージ'
                       - 'box':
                           name: 'run'
-                          'shape': 'pill'
                           tone: good
                           rows:
-                            - 'コンテナを起動'
+                            - 'コンテナ'
                     edges:
-                      - from: 'gen'
-                        to: 'commit'
-                        label: '書く'
-                        name: 'e-commit'
-                      - from: 'commit'
-                        to: 'ci'
-                      - from: 'commit'
-                        to: 'prep'
-                      - from: 'ci'
+                      - from: toml
+                        to: 'dev'
+                        label: 'cocoon gen'
+                        name: 'e-gen'
+                      - from: 'dev'
                         to: 'reg'
-                        label: 'push'
+                        label: 'CI がビルドして push'
                         name: 'e-push'
                       - from: 'reg'
-                        to: 'prep'
-                        label: 'この機械に無ければ取ってくる'
+                        to: 'own'
+                        label: 'manage.sh prepare'
                         name: 'e-pull'
-                      - from: 'prep'
+                      - from: 'own'
                         to: 'run'
                         label: '起動'
                         name: 'e-run'
@@ -1151,7 +1174,7 @@ sections:
                 - title: '設定を変えた人が cocoon gen を実行する'
                   text: 'イメージの材料からタグを計算します。`.devcontainer/` をコミットします。'
                   'show':
-                    - 'e-commit'
+                    - 'e-gen'
                 - title: 'CI がイメージをビルドして push する'
                   text: 'ビルドは 1 回です。'
                   'show':
@@ -1364,62 +1387,92 @@ sections:
                   - diagram:
                       title: 'PATH の中の順番。上が先に見つかる'
                       parts:
-                        - graph:
-                            'x': 20
-                            'y': 20
-                            direction: 'down'
-                            'nodes':
-                              - 'box':
-                                  name: 's1'
-                                  'shape': 'pill'
-                                  tone: accent
-                                  rows:
-                                    - '対話シェル'
-                                    - '上から順に探す'
-                              - 'box':
-                                  name: 's2'
-                                  rows:
-                                    - - '[container.shell.env]'
-                                      - 'main code'
-                                    - '前に足したディレクトリ'
-                              - 'box':
-                                  name: 's3'
-                                  rows:
-                                    - 'イメージの PATH'
-                              - 'box':
-                                  name: 's4'
-                                  rows:
-                                    - - '[container.env]'
-                                      - 'main code'
-                                    - '後ろに足したディレクトリ'
-                              - 'box':
-                                  name: 'n1'
-                                  'shape': 'pill'
-                                  tone: accent
-                                  rows:
-                                    - 'スクリプト・docker exec など'
-                                    - '上から順に探す'
-                              - 'box':
-                                  name: 'n3'
-                                  rows:
-                                    - 'イメージの PATH'
-                              - 'box':
-                                  name: 'n4'
-                                  rows:
-                                    - - '[container.env]'
-                                      - 'main code'
-                                    - '後ろに足したディレクトリ'
-                            edges:
-                              - from: 's1'
-                                to: 's2'
-                              - from: 's2'
-                                to: 's3'
-                              - from: 's3'
-                                to: 's4'
-                              - from: 'n1'
-                                to: 'n3'
-                              - from: 'n3'
-                                to: 'n4'
+                        - 'box':
+                            name: sh
+                            'x': 190
+                            'y': 16
+                            'w': 120
+                            'h': 34
+                            tone: accent
+                            rows:
+                              - 'コンテナ'
+                        - 'box':
+                            name: 's2'
+                            'x': 24
+                            'y': 124
+                            'w': 212
+                            'h': 48
+                            rows:
+                              - - '[container.shell.env]'
+                                - 'main code'
+                              - '前に足したディレクトリ'
+                        - 'box':
+                            name: 's3'
+                            'x': 24
+                            'y': 204
+                            'w': 212
+                            'h': 34
+                            rows:
+                              - 'イメージの PATH'
+                        - 'box':
+                            name: 's4'
+                            'x': 24
+                            'y': 270
+                            'w': 212
+                            'h': 48
+                            rows:
+                              - - '[container.env]'
+                                - 'main code'
+                              - '後ろに足したディレクトリ'
+                        - 'box':
+                            name: 'n3'
+                            'x': 264
+                            'y': 124
+                            'w': 212
+                            'h': 34
+                            rows:
+                              - 'イメージの PATH'
+                        - 'box':
+                            name: 'n4'
+                            'x': 264
+                            'y': 190
+                            'w': 212
+                            'h': 48
+                            rows:
+                              - - '[container.env]'
+                                - 'main code'
+                              - '後ろに足したディレクトリ'
+                        - 'edge':
+                            from: sh
+                            to: 's2'
+                            label: '対話シェル'
+                            'fromSide': 'left'
+                            'toSide': 'top'
+                            'via':
+                              - 'x': 130
+                            'at':
+                              - 130
+                              - 82
+                        - 'edge':
+                            from: 's2'
+                            to: 's3'
+                        - 'edge':
+                            from: 's3'
+                            to: 's4'
+                        - 'edge':
+                            from: sh
+                            to: 'n3'
+                            label: 'スクリプト・docker exec など'
+                            'fromSide': 'right'
+                            'toSide': 'top'
+                            'via':
+                              - 'x': 370
+                            'at':
+                              - 370
+                              - 82
+                        - 'edge':
+                            from: 'n3'
+                            to: 'n4'
                   - text: |-
                       そのため、対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。
 
