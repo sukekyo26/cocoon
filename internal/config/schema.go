@@ -456,7 +456,7 @@ type LocaleSpec struct {
 }
 
 // CertificatesSpec gates TLS certificate auto-bake from ~/.cocoon/certs/.
-// See docs/configuration.md `[certificates]`.
+// See `[certificates]` in site/en/configuration.yaml.
 type CertificatesSpec struct {
 	// Pointer distinguishes "field omitted" (default false) from explicit
 	// `enable = false`.

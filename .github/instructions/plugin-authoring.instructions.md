@@ -5,7 +5,7 @@ applyTo: "internal/plugin/catalog/**"
 # プラグイン追加・改修レビュー観点
 
 `internal/plugin/catalog/<id>/` の新規追加・改修 PR をレビューする際の確認観点。
-仕様の単一ソースは [`docs/plugins.ja.md`](../../docs/plugins.ja.md)、作業手順は
+仕様の単一ソースは [`site/ja/plugins.yaml`](../../site/ja/plugins.yaml)、作業手順は
 `plugin-authoring` スキル。本ファイルは **レビューで落とすべき点** に絞る。
 
 ## 1. method カテゴリ語彙
@@ -103,5 +103,5 @@ applyTo: "internal/plugin/catalog/**"
   ソース変更と同一コミットに入れる（CI は `-update-golden` 無しで落ちる）。
 - ユーザー可視の追加（新プラグイン）は `CHANGELOG.md` と `docs/CHANGELOG.ja.md` の
   `[Unreleased]` を **両言語同期**で更新（`### Added` / `### 追加`）。
-- `docs/plugins.md` / `docs/plugins.ja.md` の catalog tour は例示であり網羅リスト
+- `site/en/plugins.yaml` / `site/ja/plugins.yaml` の「参考になるプラグイン」は例示であり網羅リスト
   ではない。件数ハードコードや全プラグイン列挙を足さない。

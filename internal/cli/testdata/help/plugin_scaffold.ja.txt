@@ -22,7 +22,7 @@ apt (apt repo / .deb) / dnf (rpm repo / .rpm) / archive (複数ファイル展�
       --non-interactive[=true|false]     対話プロンプトをスキップ（上記フィールドの指定が必須）
       --plugins-dir string               出力先ディレクトリ（既定: 設定ファイルから自動探索した <workspace>/.cocoon/plugins）
       --requires-root[=true|false]       install スクリプトを root で実行
-      --template string                  install メソッドカテゴリ: installer | binary | apt | dnf | archive（カタログ正規名 — docs/plugins.md 参照） (default "installer")
+      --template string                  install メソッドカテゴリ: installer | binary | apt | dnf | archive（カタログ正規名 — https://sukekyo26.github.io/cocoon/ja/plugins.html#installmethodsname を参照） (default "installer")
       --url string                       上流の URL（例: https://github.com/owner/repo）
       --version-capable[=true|false]     $PIN / $CHECKSUM_* の雛形を生成
       --with-install-user[=true|false]   install_user.sh も生成
