@@ -157,7 +157,7 @@ func runGen(stdout, stderr io.Writer, configFlag, outputFlag string, locked, che
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
 	printArtifacts(log, cat, cwd, outDir, arts, removed)
 	managePath := clihelpers.CommandPath(cwd, filepath.Join(outDir, ".devcontainer", "manage.sh"))
-	printNextSteps(log, cat, managePath, ctx.WS.Workspace.DevContainerOrDefault())
+	printNextSteps(log, cat, managePath, ctx)
 	if ctx.CertificatesEnabled() {
 		printCertNotice(log, cat)
 	}
@@ -340,7 +340,8 @@ func ensureUserCertsDir(log *logx.Logger, cat *i18n.Catalog) error {
 }
 
 // printNextSteps prints managePath as given: pass clihelpers.CommandPath's form.
-func printNextSteps(log *logx.Logger, cat *i18n.Catalog, managePath string, devcontainer bool) {
+func printNextSteps(log *logx.Logger, cat *i18n.Catalog, managePath string, ctx *generate.WorkspaceContext) {
+	devcontainer := ctx.WS.Workspace.DevContainerOrDefault()
 	log.Info("")
 	log.Info(log.Bold(cat.Msg("gen_next_header")))
 	log.Info(cat.Msg("gen_next_step_compose", managePath))
@@ -348,6 +349,17 @@ func printNextSteps(log *logx.Logger, cat *i18n.Catalog, managePath string, devc
 		log.Info(cat.Msg("gen_next_step_vscode"))
 	}
 	log.Info(cat.Msg("gen_next_step_manage", managePath))
+
+	log.Info(log.Bold(cat.Msg("gen_rebuild_header")))
+	if ctx.SharedImageEnabled() {
+		// up gets the image of the new tag; build would make a local one under it.
+		log.Info(cat.Msg("gen_next_step_compose", managePath))
+	} else {
+		log.Info(cat.Msg("gen_rebuild_compose", managePath, managePath))
+	}
+	if devcontainer {
+		log.Info(cat.Msg("gen_rebuild_vscode"))
+	}
 }
 
 // applyLock loads cocoon.lock into ctx and applies the reproducibility policy.

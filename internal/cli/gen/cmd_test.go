@@ -667,6 +667,56 @@ func TestGen_NoDevcontainerSuppressesVSCodeHint(t *testing.T) {
 	}
 }
 
+// TestGen_RebuildHint pins the whole hint for applying a config change: build
+// before up, except with shared_image, where up alone gets the new image.
+func TestGen_RebuildHint(t *testing.T) {
+	const (
+		header = "To apply a config change to a container you already started:\n"
+		vscode = "  (or in VS Code → \"Rebuild Container\")\n"
+	)
+	noDevcontainer := strings.Replace(minimalWorkspaceTOML, "devcontainer = true", "devcontainer = false", 1)
+	for _, tc := range []struct {
+		name, body, output string
+		want               string
+	}{
+		{
+			"default", minimalWorkspaceTOML, "",
+			header + "  ./.devcontainer/manage.sh build && ./.devcontainer/manage.sh up\n" + vscode,
+		},
+		{
+			"output with a space", minimalWorkspaceTOML, "my out",
+			header + "  './my out/.devcontainer/manage.sh' build && './my out/.devcontainer/manage.sh' up\n" + vscode,
+		},
+		{
+			"devcontainer = false", noDevcontainer, "",
+			header + "  ./.devcontainer/manage.sh build && ./.devcontainer/manage.sh up\n",
+		},
+		{"shared_image", sharedImageTOML, "", header + "  ./.devcontainer/manage.sh up\n" + vscode},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			mustDo(t, os.MkdirAll(filepath.Join(work, "home"), 0o755))
+			pinEnglish(t)
+			t.Chdir(work)
+			mustDo(t, os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(tc.body), 0o600))
+			var args []string
+			if tc.output != "" {
+				mustDo(t, os.MkdirAll(filepath.Join(work, tc.output), 0o755))
+				args = []string{"--output", tc.output}
+			}
+			stdout, stderr, err := runGenArgs(t, args...)
+			if err != nil {
+				t.Fatalf("gen: %v\nstderr:\n%s", err, stderr)
+			}
+			_, after, found := strings.Cut(stdout, header)
+			if got := header + after; !found || got != tc.want {
+				t.Errorf("rebuild hint = %q, want %q\n--- stdout ---\n%s", got, tc.want, stdout)
+			}
+		})
+	}
+}
+
 // TestGen_ResourcesRefusesBrokenValue pins that gen, gen --check and gen
 // workspace stop on a [container.resources] value Compose does not read.
 func TestGen_ResourcesRefusesBrokenValue(t *testing.T) {
