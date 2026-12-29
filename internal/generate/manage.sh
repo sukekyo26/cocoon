@@ -28,9 +28,9 @@ Usage: ./manage.sh [-y] <command>
 
 Commands:
   prepare            Get ready what the container needs from this host before
-                     it starts: with password sudo, check the SUDO_PASSWORD line
-                     in .env.local; with shared_image, get the image. up runs it
-                     too, and so does VS Code.
+                     it starts: with password sudo, check that a password
+                     is set; with shared_image, get the image. up runs it too,
+                     and so does VS Code.
   up                 Start the container in the background (always detached),
                      building the image first if it does not exist yet. With
                      shared_image, the image comes from its registry, and is
@@ -202,26 +202,23 @@ up_failed() {
 }
 
 # require_password stops when password sudo has no usable password: the
-# container would start with a sudo that refuses every password. The line is read
-# by the same rule as in docker-entrypoint.sh.
+# container would start with a sudo that refuses every password. A usable file
+# is what docker-entrypoint.sh takes: one bcrypt hash.
 require_password() {
-  local mode line pass="" file="${SCRIPT_DIR}/.env.local"
+  local mode file hash LC_ALL=C # C: another locale's [A-Za-z] can hold more letters
+  # shellcheck disable=SC2016 # a regular expression, not an expansion
+  local re='^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$'
   mode="$(env_value SUDO_MODE)"
   [ "$mode" = password ] || return 0
-  if [ -e "$file" ]; then
-    [ -f "$file" ] && [ -r "$file" ] || die "cannot read ${file}; make it a file your user can read"
-    while IFS= read -r line || [ -n "$line" ]; do
-      case "$line" in
-        SUDO_PASSWORD=*)
-          line="${line#*=}"
-          pass="${line%$'\r'}"
-          break
-          ;;
-      esac
-    done <"$file"
-  fi
-  [ -n "$pass" ] ||
-    die "no sudo password; write the line SUDO_PASSWORD=<your password> in ${file} (git ignores it) and run this again"
+  [ -n "${HOME:-}" ] || die "HOME is not set, so the sudo password file cannot be found"
+  file="${HOME}/.cocoon/sudo-password"
+  [ -e "$file" ] || [ -L "$file" ] ||
+    die "no sudo password yet (${file}); run 'cocoon sudo-password' on the host, then run this again"
+  [ -f "$file" ] && [ -r "$file" ] ||
+    die "cannot read ${file}; make it a file your user can read, or remove it and run 'cocoon sudo-password' on the host"
+  hash="$(<"$file")"
+  [[ "$hash" =~ $re ]] ||
+    die "${file} does not hold the hash of a password. Do not write the password there yourself; run 'cocoon sudo-password' on the host, which replaces the file, then run this again"
 }
 
 # get_shared_image makes sure the image named $1 is on this machine. It builds

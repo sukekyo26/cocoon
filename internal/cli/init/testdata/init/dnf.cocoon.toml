@@ -75,9 +75,8 @@ image_version = "2023"
 # no_new_privileges = true
 
 # [container.sudo] — sudo password policy (alternative to passwordless sudo / no_new_privileges).
-#   mode = "password" requires a password for sudo, read each time the container starts
-#   from .devcontainer/.env.local (SUDO_PASSWORD=...; gitignored, never committed, not in the
-#   image). With a missing/empty SUDO_PASSWORD sudo refuses. Mutually exclusive with
+#   mode = "password" requires a password for sudo. Set it on the host with
+#   `cocoon sudo-password`, once for all your projects. Mutually exclusive with
 #   no_new_privileges above. Omit for passwordless sudo (the default).
 # [container.sudo]
 # mode = "password"

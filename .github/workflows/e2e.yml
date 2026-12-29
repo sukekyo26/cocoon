@@ -146,9 +146,10 @@ jobs:
           # Extra ubuntu jobs exercise the non-default sudo postures end to
           # end (compose artifact + live kernel flag + sudo behaviour):
           #   none     -> no-new-privileges blocks escalation.
-          #   password -> the entrypoint sets the .env.local password at each
-          #               start; without one sudo refuses (no silent passwordless
-          #               fallback), and the seeded password authenticates.
+          #   password -> the entrypoint sets the password from the hash in
+          #               ~/.cocoon/sudo-password at each start; without one sudo
+          #               refuses (no silent passwordless fallback), and the
+          #               container cannot change the file.
           # The other entries leave SUDO_MODE unset for the default posture, so
           # all three paths get a real Docker round-trip.
           # pre-home: the sudo=none leg also builds with a pre_user_setup that

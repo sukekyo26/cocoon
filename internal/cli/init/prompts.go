@@ -1,17 +1,22 @@
 package initcli
 
 import (
-	"errors"
+	"os"
 	"regexp"
 
 	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	sudopasswordcli "github.com/sukekyo26/cocoon/internal/cli/sudopassword"
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/fsx"
+	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/logx"
 	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/sudopass"
 )
 
 // promptForMissing uses single-field huh.Forms (one prompt per screen).
@@ -137,12 +142,10 @@ func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 		ans.SudoSet = true
 	}
 	// Collect the password whenever password mode is in effect (chosen here or
-	// via --sudo password) and not yet supplied. Only the interactive path
-	// reaches here, so `--yes` never seeds .env.local.
-	if ans.Sudo == config.SudoModePassword && ans.SudoPassword == "" {
-		if err := runSingleFieldForm(sudoPasswordInput(cat, &ans.SudoPassword)); err != nil {
-			return err
-		}
+	// via --sudo password) and the host has no password file yet. Only the
+	// interactive path reaches here, so `--yes` never asks.
+	if err := promptSudoPassword(ans, cat); err != nil {
+		return err
 	}
 	if !ans.PortsSet {
 		ports, err := promptForPorts(cat)
@@ -160,6 +163,32 @@ func promptWorkspaceOptions(ans *initAnswers, cat *i18n.Catalog) error {
 		ans.PackageCategoriesSet = true
 	}
 	return nil
+}
+
+// askSudoPassword is a var so tests can stand in for a terminal.
+var askSudoPassword = func(cat *i18n.Catalog) (string, error) {
+	if err := ensurePromptable("err_init_no_tty"); err != nil {
+		return "", err
+	}
+
+	return sudopasswordcli.Ask(logx.New(os.Stdout, os.Stderr), cat)
+}
+
+// promptSudoPassword asks only where the answer has a place to go: not inside a
+// container, whose HOME is not the host's, and not over a file that is there.
+func promptSudoPassword(ans *initAnswers, cat *i18n.Catalog) error {
+	if ans.Sudo != config.SudoModePassword || ans.SudoPassword != "" || generate.InContainer() {
+		return nil
+	}
+	path, err := sudopass.Path()
+	if err != nil {
+		return clihelpers.FailureWrap(err, "")
+	}
+	if !fsx.Is(sudopass.Check(path), fsx.KindMissing) {
+		return nil
+	}
+	ans.SudoPassword, err = askSudoPassword(cat)
+	return err
 }
 
 // promptPluginSelection prompts for the enabled plugins, then their install
@@ -196,15 +225,6 @@ func promptPluginSelection(ans *initAnswers, cat *i18n.Catalog, plugins map[stri
 	return nil
 }
 
-// runSingleFieldForm wraps a single huh.Field into a one-Group, one-
-// Field Form and runs it. Centralises the ErrUserAborted / generic-
-// failure error wrapping so the call sites stay readable.
-//
-// Every prompt is its own form (see initLong), so Shift+Tab has no
-// previous field to land on. The form keymap below blanks the Prev
-// binding's help text in every field profile so huh's help bar stops
-// advertising a "shift+tab back" affordance that does nothing.
-//
 // runSingleFieldForm is a package-level var rather than a func so tests
 // can replace it with a no-op (or counter) and exercise the surrounding
 // prompt flow's branching logic without a real TTY.
@@ -212,37 +232,11 @@ var runSingleFieldForm = func(field huh.Field) error {
 	if err := ensurePromptable("err_init_no_tty"); err != nil {
 		return err
 	}
-	return formErr(clihelpers.FitToTerminal(huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMapWithoutPrevHelp())).Run())
+	return clihelpers.RunField(field)
 }
 
 // ensurePromptable is a var so tests can stand in for a terminal.
 var ensurePromptable = clihelpers.EnsurePromptable
-
-// formErr classifies the error of a prompt form's Run.
-func formErr(err error) error {
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, huh.ErrUserAborted) {
-		return clihelpers.CanceledErr()
-	}
-	return clihelpers.FailureWrap(err, "err_initprompts_prompt")
-}
-
-// keyMapWithoutPrevHelp strips the Shift+Tab "back" help text from every
-// field profile. The binding still routes through Update (no-op) so the
-// keystroke is silently ignored rather than erroring.
-func keyMapWithoutPrevHelp() *huh.KeyMap {
-	km := huh.NewDefaultKeyMap()
-	km.Confirm.Prev.SetHelp("", "")
-	km.FilePicker.Prev.SetHelp("", "")
-	km.Input.Prev.SetHelp("", "")
-	km.MultiSelect.Prev.SetHelp("", "")
-	km.Note.Prev.SetHelp("", "")
-	km.Select.Prev.SetHelp("", "")
-	km.Text.Prev.SetHelp("", "")
-	return km
-}
 
 // runStrictIdentForm uses a strict-on-empty validator. Safe only because
 // the single-Group / single-Field form has no previous group to navigate

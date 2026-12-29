@@ -97,7 +97,7 @@ func TestCheckArtifacts_DoesNotAskForWrite(t *testing.T) {
 		}
 	})
 	arts := []generatecli.Artifact{{Rel: ".devcontainer/Dockerfile", Body: "x", Mode: 0}}
-	diffs, err := generatecli.CheckArtifacts(arts, out, ".devcontainer/.gitignore")
+	diffs, err := generatecli.CheckArtifacts(arts, out)
 	if err != nil || len(diffs) != 1 {
 		t.Fatalf("CheckArtifacts = %v, %v, want the Dockerfile as new", diffs, err)
 	}

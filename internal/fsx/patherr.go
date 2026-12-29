@@ -111,7 +111,6 @@ const (
 	RolePluginFile    Role = "plugin_file"
 	RoleGenerated     Role = "generated"
 	RoleOutputDir     Role = "output_dir"
-	RoleGitignore     Role = "gitignore"
 	RoleSudoSecret    Role = "sudo_secret"
 	RoleCerts         Role = "certs"
 	RoleHomeFile      Role = "home_file"
@@ -124,7 +123,7 @@ const (
 // Roles lists every Role; the tests walk it.
 var Roles = []Role{
 	RoleConfig, RoleLock, RolePluginLayer, RolePluginDir, RolePluginFile, RoleGenerated, RoleOutputDir,
-	RoleGitignore, RoleSudoSecret, RoleCerts, RoleHomeFile, RoleSkelSource, RoleCodeWorkspace, RoleSkelSeed,
+	RoleSudoSecret, RoleCerts, RoleHomeFile, RoleSkelSource, RoleCodeWorkspace, RoleSkelSeed,
 	RoleBinary,
 }
 

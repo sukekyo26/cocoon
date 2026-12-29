@@ -70,7 +70,7 @@ type initAnswers struct {
 	Sudo            string
 	SudoSet         bool
 	// SudoPassword is collected only in the interactive flow when Sudo ==
-	// "password"; it seeds .devcontainer/.env.local. Never sourced from a flag
+	// "password"; its hash goes to ~/.cocoon/sudo-password. Never sourced from a flag
 	// (a password on the command line leaks into shell history / ps / CI logs).
 	SudoPassword         string
 	ImagePathFix         bool

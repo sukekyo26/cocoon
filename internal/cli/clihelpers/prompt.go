@@ -14,6 +14,9 @@ var (
 	openTTY         = tea.OpenTTY
 )
 
+// StdinIsTerminal reports whether stdin is a terminal.
+func StdinIsTerminal() bool { return stdinIsTerminal() }
+
 // EnsurePromptable returns a usage error with the message key when a prompt
 // would have no terminal to read the answer from, and nil when it has one.
 // It checks what huh and bubbletea read: with TERM=dumb exactly, huh's

@@ -12,11 +12,9 @@ import (
 	generatecli "github.com/sukekyo26/cocoon/internal/cli/generate"
 )
 
-const gitignoreRel = ".devcontainer/.gitignore"
-
 // TestCheckTargets_Blocked pins that WriteArtifacts and CheckArtifacts stop
-// with the same error, before anything is written, where an artifact or one
-// of others cannot be written: a directory at its path, or something other
+// with the same error, before anything is written, where an artifact
+// cannot be written: a directory at its path, or something other
 // than a directory at outDir or .devcontainer.
 func TestCheckTargets_Blocked(t *testing.T) {
 	t.Parallel()
@@ -47,16 +45,6 @@ func TestCheckTargets_Blocked(t *testing.T) {
 			t.Helper()
 			mustMkdir(t, filepath.Join(out, ".devcontainer", "plugins", "go", "install.apt.sh"))
 		}, ".devcontainer/plugins/go/install.apt.sh", isDir},
-		{"directory at others", false, func(t *testing.T, _, out string) {
-			t.Helper()
-			mustMkdir(t, filepath.Join(out, ".devcontainer", ".gitignore"))
-		}, gitignoreRel, isDir},
-		{"others is a symlink to a directory", false, func(t *testing.T, root, out string) {
-			t.Helper()
-			mustMkdir(t, filepath.Join(root, "g"))
-			mustMkdir(t, filepath.Join(out, ".devcontainer"))
-			symlink(t, filepath.Join(root, "g"), filepath.Join(out, ".devcontainer", ".gitignore"))
-		}, gitignoreRel, isDir},
 		{".devcontainer/plugins is a file", true, func(t *testing.T, _, out string) {
 			t.Helper()
 			seedFiles(t, out, map[string]string{".devcontainer/plugins": "x"})
@@ -100,8 +88,8 @@ func TestCheckTargets_Blocked(t *testing.T) {
 			}
 			before := tree(t, root)
 
-			_, writeErr := generatecli.WriteArtifacts(arts, out, gitignoreRel)
-			_, checkErr := generatecli.CheckArtifacts(arts, out, gitignoreRel)
+			_, writeErr := generatecli.WriteArtifacts(arts, out)
+			_, checkErr := generatecli.CheckArtifacts(arts, out)
 
 			bad := filepath.Join(out, filepath.FromSlash(tc.bad))
 			for name, err := range map[string]error{"WriteArtifacts": writeErr, "CheckArtifacts": checkErr} {
@@ -142,14 +130,14 @@ func TestWriteArtifacts_FollowsSymlinkedDevcontainer(t *testing.T) {
 		t.Skipf("symlink not supported: %v", err)
 	}
 	arts := []generatecli.Artifact{{Rel: ".devcontainer/Dockerfile", Body: "x", Mode: 0}}
-	if _, err := generatecli.CheckArtifacts(arts, out, gitignoreRel); err != nil {
+	if _, err := generatecli.CheckArtifacts(arts, out); err != nil {
 		t.Fatalf("CheckArtifacts: %v", err)
 	}
-	if _, err := generatecli.WriteArtifacts(arts, out, gitignoreRel); err != nil {
+	if _, err := generatecli.WriteArtifacts(arts, out); err != nil {
 		t.Fatalf("WriteArtifacts: %v", err)
 	}
 	if got := tree(t, dest); !slices.Equal(got, []string{"Dockerfile"}) {
-		t.Errorf("behind the symlink = %q, want only Dockerfile (others are not written)", got)
+		t.Errorf("behind the symlink = %q, want only Dockerfile", got)
 	}
 }
 

@@ -1213,9 +1213,7 @@ packages = []
 // runGenForWarn runs `cocoon gen` over body in an isolated tempdir and
 // returns captured stderr. It fails the test if gen itself errors.
 // runGenForWarn runs `cocoon gen` in an isolated tempdir and returns stderr.
-// Pass an optional envLocal to seed .devcontainer/.env.local before gen (""
-// seeds an empty file); omit it to leave the secret absent.
-func runGenForWarn(t *testing.T, body string, envLocal ...string) string {
+func runGenForWarn(t *testing.T, body string) string {
 	t.Helper()
 	work := t.TempDir()
 	home := filepath.Join(work, "home")
@@ -1228,15 +1226,6 @@ func runGenForWarn(t *testing.T, body string, envLocal ...string) string {
 
 	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600); err != nil {
 		t.Fatalf("write cocoon.toml: %v", err)
-	}
-	if len(envLocal) > 0 {
-		devDir := filepath.Join(work, ".devcontainer")
-		if err := os.MkdirAll(devDir, 0o755); err != nil {
-			t.Fatalf("mkdir .devcontainer: %v", err)
-		}
-		if err := os.WriteFile(filepath.Join(devDir, ".env.local"), []byte(envLocal[0]), 0o600); err != nil {
-			t.Fatalf("seed .env.local: %v", err)
-		}
 	}
 	var stdout, stderr bytes.Buffer
 	cmd := gencli.NewCommand(&stdout, &stderr)
@@ -1286,152 +1275,6 @@ func TestGen_NoDockerCLI_NoWarn(t *testing.T) {
 	stderr := runGenForWarn(t, minimalWorkspaceTOML)
 	if strings.Contains(stderr, dockerCLIWarnSubstr) {
 		t.Errorf("docker_socket warning should not fire without docker-cli\n--- got ---\n%s", stderr)
-	}
-}
-
-// passwordSudoWorkspaceTOML selects password sudo so gen wires the compose
-// secret and (when .env.local is absent) warns.
-//
-//nolint:gosec // G101 false positive: a cocoon.toml fixture, not a credential.
-const passwordSudoWorkspaceTOML = `[workspace]
-mount_root = "."
-devcontainer = false
-
-[container]
-service_name = "demo"
-username = "alice"
-image = "ubuntu"
-image_version = "24.04"
-
-[container.sudo]
-mode = "password"
-
-[plugins]
-enable = []
-
-[apt]
-packages = []
-`
-
-const passwordSudoWarnSubstr = "password sudo is enabled"
-
-// TestGen_PasswordSudoMissingSecret_Warns asserts gen flags password mode when
-// .devcontainer/.env.local is absent (the container would not start without it).
-//
-//nolint:paralleltest // runGenForWarn uses t.Setenv + t.Chdir
-func TestGen_PasswordSudoMissingSecret_Warns(t *testing.T) {
-	// No t.Parallel(): t.Setenv blocks parallel execution.
-	stderr := runGenForWarn(t, passwordSudoWorkspaceTOML)
-	if !strings.Contains(stderr, passwordSudoWarnSubstr) {
-		t.Errorf("expected password-sudo missing-secret warning on stderr\n--- got ---\n%s", stderr)
-	}
-}
-
-// genPasswordSudoDir runs `cocoon gen` over passwordSudoWorkspaceTOML in an
-// isolated tempdir and returns the work dir so callers can inspect generated
-// files. preGitignore, when non-empty, seeds .devcontainer/.gitignore first.
-func genPasswordSudoDir(t *testing.T, preGitignore string) string {
-	t.Helper()
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(passwordSudoWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-	if preGitignore != "" {
-		if err := os.MkdirAll(filepath.Join(work, ".devcontainer"), 0o755); err != nil {
-			t.Fatalf("mkdir .devcontainer: %v", err)
-		}
-		if err := os.WriteFile(filepath.Join(work, ".devcontainer", ".gitignore"), []byte(preGitignore), 0o644); err != nil { //nolint:gosec // test fixture
-			t.Fatalf("seed .gitignore: %v", err)
-		}
-	}
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs(nil)
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen: %v\nstderr:\n%s", err, stderr.String())
-	}
-	return work
-}
-
-// TestGen_PasswordSudoWritesGitignore pins that `cocoon gen` in password mode
-// writes .devcontainer/.gitignore ignoring the .env.local secret.
-//
-//nolint:paralleltest // t.Setenv + t.Chdir
-func TestGen_PasswordSudoWritesGitignore(t *testing.T) {
-	work := genPasswordSudoDir(t, "")
-	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".gitignore"))
-	if err != nil {
-		t.Fatalf("read .gitignore: %v", err)
-	}
-	if !strings.Contains(string(body), ".env.local") {
-		t.Errorf(".gitignore does not ignore .env.local:\n%s", body)
-	}
-}
-
-// TestGenCheck_PasswordSudoBrokenGitignoreIsMissing pins that gen --check
-// reads a .devcontainer/.gitignore that is a broken symbolic link as missing:
-// a difference (exit 3), not a failure.
-//
-//nolint:paralleltest // t.Setenv + t.Chdir
-func TestGenCheck_PasswordSudoBrokenGitignoreIsMissing(t *testing.T) {
-	work := genPasswordSudoDir(t, "")
-	gi := filepath.Join(work, ".devcontainer", ".gitignore")
-	mustDo(t, os.Remove(gi))
-	mustDo(t, os.Symlink("gone", gi))
-	_, _, err := runGenArgs(t, "--check")
-	if !errors.Is(err, clihelpers.ErrOutOfDate) || !strings.Contains(err.Error(), ".devcontainer/.gitignore (missing)") {
-		t.Fatalf("err = %v, want an out-of-date error listing .devcontainer/.gitignore (missing)", err)
-	}
-}
-
-// TestGen_PasswordSudoPreservesExistingGitignore pins that an existing
-// user-managed .devcontainer/.gitignore keeps its rules — gen upserts the
-// .env.local line rather than overwriting the file.
-//
-//nolint:paralleltest // t.Setenv + t.Chdir
-func TestGen_PasswordSudoPreservesExistingGitignore(t *testing.T) {
-	work := genPasswordSudoDir(t, "# user rules\n*.log\nscratch/\n")
-	body, err := os.ReadFile(filepath.Join(work, ".devcontainer", ".gitignore"))
-	if err != nil {
-		t.Fatalf("read .gitignore: %v", err)
-	}
-	for _, want := range []string{"*.log", "scratch/", ".env.local"} {
-		if !strings.Contains(string(body), want) {
-			t.Errorf(".gitignore missing %q (user rules must be preserved):\n%s", want, body)
-		}
-	}
-}
-
-// TestGen_PasswordSudoEmptySecret_Warns asserts the warning also fires when
-// .devcontainer/.env.local exists but is empty (size 0). manage.sh prepare stops the start in that case too, so gen
-// surfaces it early — matching the "missing or empty" wording.
-//
-//nolint:paralleltest // runGenForWarn uses t.Setenv + t.Chdir
-func TestGen_PasswordSudoEmptySecret_Warns(t *testing.T) {
-	// No t.Parallel(): t.Setenv blocks parallel execution.
-	stderr := runGenForWarn(t, passwordSudoWorkspaceTOML, "")
-	if !strings.Contains(stderr, passwordSudoWarnSubstr) {
-		t.Errorf("expected password-sudo warning for empty .env.local\n--- got ---\n%s", stderr)
-	}
-}
-
-// TestGen_PasswordSudoWithSecret_NoWarn asserts the warning stays silent once
-// .devcontainer/.env.local has content (size > 0). gen never reads that file's
-// contents, so a non-empty file is trusted (manage.sh prepare rejects an unusable one).
-//
-//nolint:paralleltest // runGenForWarn uses t.Setenv + t.Chdir
-func TestGen_PasswordSudoWithSecret_NoWarn(t *testing.T) {
-	// No t.Parallel(): t.Setenv blocks parallel execution.
-	stderr := runGenForWarn(t, passwordSudoWorkspaceTOML, "SUDO_PASSWORD=x\n")
-	if strings.Contains(stderr, passwordSudoWarnSubstr) {
-		t.Errorf("warning should be silent when .env.local has content\n--- got ---\n%s", stderr)
 	}
 }
 
