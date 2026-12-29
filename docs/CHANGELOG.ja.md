@@ -6,6 +6,11 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `cocoon plugin show` に、`[plugins.options]` に書ける設定を追加した。`options:` に、`android-sdk` の
+  `api_level=35` のように、設定の名前と既定値を並べる。設定の無いプラグインの出力は変わらない。
+
 ### 修正
 
 - `[apt.mirror].url` に Debian のミラーを書くと、イメージのビルドが止まる不具合を修正した。security の

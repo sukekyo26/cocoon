@@ -3,6 +3,8 @@ package plugincli_test
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -83,6 +85,60 @@ func TestPluginShow_PrintsResolvedManifest(t *testing.T) {
 	}
 	if strings.Contains(out, "default:") {
 		t.Errorf("show prints a default: row:\n%s", out)
+	}
+}
+
+// TestPluginShow_Options pins the options: block: every setting
+// [plugins.options] takes with its default, sorted, a list as an array, and no
+// block for a plugin that takes none.
+//
+//nolint:paralleltest // t.Setenv on HOME forbids t.Parallel.
+func TestPluginShow_Options(t *testing.T) {
+	const custom = `[metadata]
+name = "Mine"
+description = "x"
+
+[install]
+requires_root = false
+
+[install.extra_versions]
+two = { env = "MINE_TWO", default = "a  b", list = true }
+one = { env = "MINE_ONE", default = "1.0" }
+
+[version]
+version_capable = `
+	for _, tc := range []struct {
+		name, id, toml string
+		want           string
+	}{
+		{"built-in", "android-sdk", "", "options:\n  api_level=35\n  build_tools=35.0.0\n  extra_packages=[]\n"},
+		{"list with a default", "mine", custom + "true\n", "options:\n  one=1.0\n  two=[\"a\", \"b\"]\n"},
+		{"not version_capable", "mine", custom + "false\n", ""},
+		{"no settings", "uv", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := withIsolatedHome(t)
+			if tc.toml != "" {
+				dir := filepath.Join(home, ".cocoon", "plugins", tc.id)
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "plugin.toml"), []byte(tc.toml), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, err := runPluginCmd(t, "show", tc.id)
+			if err != nil {
+				t.Fatalf("show: %v\n%s", err, out)
+			}
+			got := ""
+			if i := strings.Index(out, "options:"); i >= 0 {
+				got = out[i:]
+			}
+			if got != tc.want {
+				t.Errorf("options block = %q, want %q\n--- output ---\n%s", got, tc.want, out)
+			}
+		})
 	}
 }
 

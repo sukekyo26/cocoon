@@ -274,7 +274,8 @@ SOURCE column shows which layer each id is currently served from.`,
 
 Resolves <id> through the same project > user > embedded layered view as
 ` + "`cocoon plugin list`" + `, prints the metadata, install hints, apt and dnf
-packages, and the source layer it was read from.`,
+packages, the settings [plugins.options] takes with their defaults, and
+the source layer it was read from.`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "Emit a [plugins].enable entry for your config file (stdout, or in-place with --write)",
@@ -611,7 +612,7 @@ tarball）を持っている場合、internal/plugin/catalog/<id>/ から
 
 ` + "`cocoon plugin list`" + ` と同じ project > user > embedded のレイヤービューで
 <id> を解決し、メタデータ / インストールヒント / apt と dnf のパッケージ /
-読み込み元の source レイヤーを表示します。`,
+[plugins.options] に書ける設定と既定値 / 読み込み元の source レイヤーを表示します。`,
 
 	// cocoon plugin pin
 	"cmd_plugin_pin_short": "設定ファイル向けの [plugins].enable エントリを出力 (stdout、または --write で in-place)",
