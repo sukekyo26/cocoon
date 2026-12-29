@@ -1,282 +1,568 @@
 template: docs
 theme: docs
 lang: en
-title: 'Commands'
+title: 'Command reference'
 page: commands
 sections:
-  - heading: 'Introduction'
+  - group: 'Commands'
+    heading: 'Introduction'
     parts:
-      - text: |2
-          > [!WARNING]
-          > cocoon is in v0.x (alpha). By using it, please understand and accept that the CLI flags and subcommands may change before 1.0, and that breaking changes can land in any release. See the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) and the README's "Project status" section.
-
-          Reference for every command exposed by the `cocoon` binary.
+      - text: 'This page describes every `cocoon` command. To get started, run these three in order.'
+      - terminal:
+          steps:
+            - run: 'cocoon init'
+            - run: 'cocoon gen'
+            - run: './.devcontainer/manage.sh up'
+      - note:
+          tone: warn
+          text: 'cocoon is v0.x (alpha). Until 1.0, CLI flags and subcommands may change, and any release may include breaking changes. See the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) and "Project status" in the README.'
+      - fold:
+          title: 'Details: writing true/false flags'
+          parts:
+            - text: 'A flag of type `bool` means yes when you write only its name. For no, add `=false` (`--devcontainer=false`). With a space, `false` is not the flag''s value but a plain argument: the command stops, or uses `false` as a version or an id. For example, `cocoon plugin pin go --write false` writes `"go=false"`.'
   - heading: 'Quick reference'
     parts:
-      - text: |2
-          | Command | Purpose |
-          |---|---|
-          | `cocoon init` | Generate `cocoon.toml` interactively |
-          | `cocoon gen` | Generate `.devcontainer/` artifacts |
-          | `cocoon gen workspace` | Generate `<name>.code-workspace` at the project root |
-          | `cocoon lock` | Resolve plugin versions and write `cocoon.lock` for reproducible builds |
-          | `cocoon plugin list` | List every available plugin (embedded + overlays) |
-          | `cocoon plugin show <id>` | Print the resolved manifest for one plugin |
-          | `cocoon plugin pin <id> <ref>` | Emit a `[plugins].enable` array element pinning the version (stdout, or in-place with `--write`) |
-          | `cocoon plugin scaffold <id>` | Create a new `<id>/` directory from a template |
-          | `cocoon self-update` | Replace this binary with the latest GitHub release |
-          | `cocoon version` | Print binary version |
-          | `cocoon help [command]` | Print help (Cobra builtin) |
-          | `cocoon completion {bash,zsh,fish,powershell}` | Generate shell completion scripts (Cobra builtin) |
-
-          ---
-  - heading: '`cocoon init`'
+      - text: 'Choose a command by what you want to do.'
+      - table:
+          columns:
+            - 'Command'
+            - 'What it does'
+          rows:
+            - - '[`cocoon init`](#cocoon-init)'
+              - 'Create a config file'
+            - - '[`cocoon gen`](#cocoon-gen)'
+              - 'Write `.devcontainer/`'
+            - - '[`cocoon gen workspace`](#cocoon-gen-workspace)'
+              - 'Write a `.code-workspace` file'
+            - - '[`cocoon lock`](#cocoon-lock)'
+              - 'Record plugin versions'
+            - - '[`cocoon plugin list`](#cocoon-plugin-list)'
+              - 'List the plugins you can use'
+            - - '[`cocoon plugin show <id>`](#cocoon-plugin-show-id)'
+              - 'Show what a plugin does'
+            - - '[`cocoon plugin pin <id> <ref>`](#cocoon-plugin-pin-id-ref)'
+              - 'Pin a plugin''s version'
+            - - '[`cocoon plugin scaffold <id>`](#cocoon-plugin-scaffold-id)'
+              - 'Create a plugin template'
+            - - '[`cocoon self-update`](#cocoon-self-update)'
+              - 'Update cocoon'
+            - - '[`cocoon version`](#cocoon-version)'
+              - 'Show cocoon''s version'
+            - - '[`cocoon help [command]`](#cocoon-help-command)'
+              - 'Show how to use a command'
+            - - '[`cocoon completion {bash,zsh,fish,powershell}`](#cocoon-completion-bashzshfishpowershell)'
+              - 'Set up shell completion'
+  - group: 'Creating and writing config'
+    heading: '`cocoon init`'
     parts:
-      - text: |2
-          Generate `cocoon.toml` in the current directory. An existing config file of the project (`cocoon.toml` here or in `.cocoon/`) is refused unless `--force`, which rewrites that file in place; with config files both here and in `.cocoon/`, init stops. Run in a directory named `.cocoon`, the project root is its parent, and files init writes besides the config (the image path fix's skel file, `.devcontainer/.env.local`) go under the project root.
-
-          A flag that sets an answer skips the prompt for it, and `--yes` skips them all. A bool flag says no with `=false` (`--devcontainer=false`); with a space, `false` is an extra argument and `cocoon init` stops. Without `--yes`, `--sudo password` still asks for the password. With a question left to ask and no terminal to read the answer from (in CI, or with `TERM=dumb` and an input that is not a terminal), `cocoon init` asks nothing and stops with exit code 2: pass `--yes` with `--service-name` and `--username`.
-    sections:
-      - heading: 'Flags'
-        parts:
-          - text: |2
-              | Flag | Type | Description |
-              |---|---|---|
-              | `--yes` | bool | Skip prompts. `--service-name` and `--username` become required. |
-              | `--service-name <name>` | string | Compose service name (required with `--yes`). |
-              | `--username <name>` | string | In-container user (required with `--yes`). |
-              | `--image <id>` | string | Base image (DockerHub canonical name): `debian` \| `ubuntu` \| `amazonlinux` \| `node` \| `python` \| `golang` \| `rust`. Defaults to `debian` when omitted. For `amazonlinux`, see [Amazon Linux 2023](configuration.html#amazon-linux-2023). |
-              | `--image-version <ver>` | string | Base image tag. Any well-formed Docker tag is accepted (first character alnum or `_`; `.` / `-` allowed in trailing positions; no slash, no colon), except that `amazonlinux` takes only `2023` or a dated tag of it (`2023.` followed by digits and dots); existence in the upstream registry is left to `docker pull`. Requires `--image` to be set. When omitted, defaults to the image's first suggested tag (`debian` → `12`). |
-              | `--image-path-fix` | bool | Turn on the [PATH auto-injection](configuration.html#language-image-path-auto-injection) of a language image; `--image-path-fix=false` turns it off. Needs `--image` set to `node`, `python`, `golang` or `rust`, for which it is on by default; `cocoon init` stops otherwise. |
-              | `--shell <id>` | string | Container login shell: `bash` \| `zsh`. |
-              | `--mount-root <path>` | string | Mount range: `"."` (the project root, default), `".."` (parent), or more `..` joined with `/` (`"../.."`). |
-              | `--dir <path>` | string | In-container workdir parent under `/home/<user>/` (default `"workspace"`). Takes the values of [`[workspace].dir`](configuration.html#workspace), such as `"work/myproject"`. |
-              | `--devcontainer` | bool | Write `.devcontainer/devcontainer.json` (on by default); `--devcontainer=false` skips it. |
-              | `--certificates` | bool | Write `[certificates] enable = true` (host TLS auto-bake from `~/.cocoon/certs/`); `--certificates=false` omits the section (the default). |
-              | `--sudo <mode>` | string | In-container sudo policy: `nopasswd` (default, passwordless), `password` (requires `SUDO_PASSWORD` from `.devcontainer/.env.local`, set each time the container starts), or `none` (`no_new_privileges = true`, disables sudo). Interactive `password` prompts for the password and writes `.env.local` (0600). |
-              | `--package-categories <ids>` | string | Comma-separated package category IDs. The packages go to `[apt]`, or to [`[dnf]`](configuration.html#dnf) with `--image amazonlinux`. |
-              | `--plugins <ids>` | string | Comma-separated plugin IDs to enable. |
-              | `--plugin-versions <id>=<ref>,...` | string | Comma-separated `<id>=<ref>` pins for `version_capable` plugins. Each `<id>` must also appear in `--plugins`, must be `version_capable`, and may not repeat. The version is written inline in the generated config file's `[plugins].enable` array (e.g. `--plugin-versions go=1.23.4` → the element `"go=1.23.4"`); `<id>=latest` leaves the plugin unpinned (the element `"go"`); no checksums. |
-              | `--plugin-methods <id>=<method>,...` | string | Comma-separated `<id>=<method>` choices of install method, written to `[plugins.methods]`. Each `<id>` must also appear in `--plugins`, and `<method>` must be one the plugin declares under `[install.methods]` that works on the image: `apt` does not on `amazonlinux`, nor `dnf` on the others. |
-              | `--alias-bundles <ids>` | string | Comma-separated shell-alias bundle IDs (e.g. `git,ls`). |
-              | `--ports <values>` | string | Comma-separated docker-compose short-form port mappings (e.g. `3000:3000,5432:5432`). Accepts every form documented for `[ports].forward`: container-only `3000`, ranges `3000-3005:3000-3005`, IPv4/IPv6 binds `127.0.0.1:8001:8001` / `[::1]:80:80`, and protocols `6060:6060/udp`. Empty / omitted = no active `[ports]` block (the commented-out template stays so the section is discoverable). |
-              | `--force` | bool | Overwrite the existing config file in place (`cocoon.toml` or `.cocoon/cocoon.toml`), and a skel file the image path fix writes (`.cocoon/skel/npmrc`). |
-      - heading: 'Interactive flow'
-        parts:
-          - text: |2
-              When run without `--yes`, prompts are shown one screen at a time:
-
-              1. service name
-              2. username
-              3. base image
-              4. image version (filtered by the chosen image)
-              5. login shell
-              6. alias bundles (multi-select)
-              7. mount range
-              8. devcontainer y/n
-              9. certificates y/n (opt in to host TLS auto-bake from `~/.cocoon/certs/`; default no)
-              10. sudo policy: `nopasswd` (default, passwordless), `password`, or `none` (`no_new_privileges = true`); choosing `password` also asks for the password
-              11. port forwards (comma-separated docker-compose short forms; blank to skip — the commented-out `[ports]` template stays for later opt-in)
-              12. package categories (multi-select)
-              13. plugins (multi-select)
-
-              On a small terminal a prompt may not fit: in a short one a prompt can show no options, in a narrow one the cursor of a long list such as the plugins can leave the screen, and in a very small one the title line can be hidden. Make the terminal wider or taller, or skip that prompt by passing its flag (`--sudo`, `--alias-bundles`, `--package-categories`, `--plugins`).
-      - heading: 'Examples'
-        parts:
-          - code:
-              lang: 'bash'
-              text: |2
-                # Fully interactive
-                cocoon init
-
-                # Non-interactive
+      - text: 'Creates `cocoon.toml` in the current directory from your answers. Questions answered by flags are not asked.'
+      - terminal:
+          steps:
+            - run: 'cocoon init'
+            - run: |-
                 cocoon init --yes \
                     --service-name myapp --username dev \
                     --image debian --image-version 12 \
-                    --shell bash --mount-root . --devcontainer \
-                    --package-categories text-editors,vcs,utilities,compression,build \
                     --plugins go,uv,github-cli \
-                    --alias-bundles git,ls \
-                    --ports 3000:3000,5432:5432
-          - text: |2
-              ---
+                    --ports 3000:3000
+              out: |-
+                wrote /home/alice/proj/cocoon.toml
+
+                Next steps:
+                  1. cocoon gen
+                  2. ./.devcontainer/manage.sh up
+                     (or open in VS Code → "Reopen in Container")
+      - fields:
+          - name: '--service-name'
+            type: string
+            text: 'Name of the Compose service. Required with `--yes`.'
+          - name: '--username'
+            type: string
+            text: 'Name of the user in the container. Required with `--yes`.'
+          - name: '--image'
+            type: string
+            default: debian
+            text: 'The base image. [Names you can write](configuration.html#image-and-version)'
+          - name: '--image-version'
+            type: string
+            text: 'The image''s tag. Use it with `--image`. Without it, the first suggested tag (12 for debian).'
+          - name: '--image-path-fix'
+            type: bool
+            text: 'On a language image, set [where tools are installed, and `PATH`](configuration.html#language-image-path-auto-injection). Without it, language images are set up this way.'
+          - name: '--shell'
+            type: string
+            default: bash
+            text: 'The login shell, `bash` or `zsh`.'
+          - name: '--mount-root'
+            type: string
+            default: '.'
+            text: 'What part of the host the container sees. [How to choose](configuration.html#choosing-mount_root)'
+          - name: '--dir'
+            type: string
+            default: workspace
+            text: 'Where it goes in the container. The same as `dir` in [`[workspace]`](configuration.html#workspace).'
+          - name: '--devcontainer'
+            type: bool
+            default: 'true'
+            text: 'Create `devcontainer.json`.'
+          - name: '--certificates'
+            type: bool
+            default: 'false'
+            text: 'Bring in [CA certificates](configuration.html#certificates).'
+          - name: '--sudo'
+            type: string
+            default: nopasswd
+            text: '`nopasswd`, `password` or `none`. [How they differ](#choosing-sudo)'
+          - name: '--package-categories'
+            type: string
+            text: 'Package categories to install, separated by commas. Without it, the common ones such as editors and git.'
+          - name: '--plugins'
+            type: string
+            text: 'Ids of the plugins to install, separated by commas.'
+          - name: '--plugin-versions'
+            type: string
+            text: 'Plugin versions, as `go=1.23.4`, separated by commas.'
+          - name: '--plugin-methods'
+            type: string
+            text: 'Plugin install methods, as `rtk=binary`, separated by commas.'
+          - name: '--alias-bundles'
+            type: string
+            text: 'Sets of aliases, separated by commas, as in `git,ls`.'
+          - name: '--ports'
+            type: string
+            text: 'Ports to open, separated by commas, as in `3000:3000,5432:5432`.'
+          - name: '--yes'
+            type: bool
+            default: 'false'
+            text: 'Create it without asking questions.'
+          - name: '--force'
+            type: bool
+            default: 'false'
+            text: 'Overwrite an existing config file.'
+      - note:
+          tone: warn
+          text: '`--force` writes the config file from scratch. What you added yourself is lost.'
+      - fold:
+          title: 'Details: where it is created, and when a config file already exists'
+          parts:
+            - text: |-
+                - It stops if `cocoon.toml` or `.cocoon/cocoon.toml` already exists. With `--force`, it rewrites the file where it is. If both exist, it stops even with `--force`.
+                - `--force` also overwrites `.cocoon/skel/npmrc`, which it writes for the `node` image.
+                - When you run it in a directory named `.cocoon`, the project root is the parent. Files it writes besides the config (`.cocoon/skel/npmrc`, `.devcontainer/.env.local`) also go under the project root.
+      - fold:
+          title: 'Details: the order of the questions'
+          parts:
+            - text: |-
+                It asks one question per screen, in this order.
+
+                1. Service name
+                2. User name
+                3. Image
+                4. Image tag
+                5. Whether to set where tools are installed, and `PATH` (only for `node`, `python`, `golang` and `rust`)
+                6. Login shell
+                7. Sets of aliases
+                8. What to mount
+                9. Where it goes in the container
+                10. Whether to create `devcontainer.json`
+                11. Whether to bring in the certificates of `~/.cocoon/certs/`
+                12. sudo policy (for `password`, also the password)
+                13. Ports to open (pressing Enter on an empty line writes only a commented template)
+                14. Package categories
+                15. Plugins
+                16. Install methods of the plugins you chose (when two or more work on the image)
+                17. Versions of the plugins you chose (when a version can be chosen)
+      - fold:
+          title: 'Details: rules for the flags'
+          parts:
+            - text: |-
+                - `--image-version`: starts with a letter, digit or `_`; from the second character `.` and `-` also work. `/` and `:` do not. For `amazonlinux`, only `2023`, or a tag with only digits and dots after `2023.`. Whether the tag exists shows at build time.
+                - `--image-path-fix`: stops unless `--image` is `node`, `python`, `golang` or `rust`.
+                - `--mount-root`: `.`, `..`, or a chain of `..` such as `../..`.
+                - `--certificates`: writes `[certificates] enable = true`. With `false`, the section is not written.
+                - `--package-categories`: packages are written to `[apt]`, or [`[dnf]`](configuration.html#dnf) for `amazonlinux`.
+                - `--plugin-versions`: only for ids that are also in `--plugins` and whose version can be chosen (`version_capable = true`). An id can be written only once. They become entries like `"go=1.23.4"` in `[plugins].enable`. `go=latest` does not pin a version and is written as `"go"`. No checksum is written.
+                - `--plugin-methods`: only for ids that are also in `--plugins`, with a method that is in the plugin's `[install.methods]` and works on the image. `apt` does not work on `amazonlinux`, and `dnf` does not work elsewhere. They are written to `[plugins.methods]`.
+                - `--ports`: written like the strings in [`[ports].forward`](configuration.html#ports). Without it, only a commented template is written.
+    sections:
+      - heading: 'Using it where nobody can answer, such as CI'
+        anchor: 'running-without-questions'
+        parts:
+          - text: 'Use `--yes` with `--service-name` and `--username`. Everything else takes its default unless you pass its flag.'
+          - fold:
+              title: 'Details: without `--yes`'
+              parts:
+                - text: 'If a question is left and there is no terminal to read the answer from (in CI, or with `TERM=dumb` when the input is not a terminal), it stops with exit code 2 without asking anything.'
+      - heading: 'Choosing `--sudo`'
+        anchor: 'choosing-sudo'
+        parts:
+          - text: 'Choose by how `sudo` should work in the container.'
+          - table:
+              columns:
+                - 'Value'
+                - '`sudo`'
+                - 'Setting it writes'
+              rows:
+                - - '`nopasswd` (default)'
+                  - 'Works without a password'
+                  - 'None'
+                - - '`password`'
+                  - 'Asks for a password'
+                  - '[`[container.sudo]`](configuration.html#containersudo)'
+                - - '`none`'
+                  - 'Does not work'
+                  - '[`no_new_privileges = true`](configuration.html#containersecurity_opt)'
+          - fold:
+              title: 'Details: where the password is kept'
+              parts:
+                - text: 'With `password`, it asks for the password and writes `SUDO_PASSWORD` to `.devcontainer/.env.local` (0600). The container reads it on every start. Even with `--sudo password`, it asks for the password unless you pass `--yes`. With `--yes`, create the file yourself.'
+      - heading: 'When a question does not fit a small terminal'
+        anchor: 'small-terminals'
+        parts:
+          - text: 'Make the terminal larger, or skip the question by passing its flag (`--sudo`, `--alias-bundles`, `--package-categories`, `--plugins`).'
+          - fold:
+              title: 'Details: what does not fit'
+              parts:
+                - text: 'In a short terminal, the choices do not appear. In a narrow one, the cursor leaves the screen in long lists such as the plugins. In a very small one, the title line is hidden.'
   - heading: '`cocoon gen`'
     parts:
-      - text: |2
-          Read the config file, resolve the layered plugin catalog (project ∪ user ∪ embedded), and write `.devcontainer/`. Plugin install scripts go into `.devcontainer/plugins/<id>/`, which the generated Dockerfile mounts, so the build needs no external context beyond the project tree. Generation is fully offline: when a [`cocoon.lock`](#cocoon-lock) is present, each locked plugin's resolved version and per-arch checksums are baked into the Dockerfile (`PIN` / `CHECKSUM_*`) so the build is reproducible. The lock must match the config file — the same check as [`cocoon lock --check`](#cocoon-lock): when it does not (a pin, an enabled plugin, a `[plugins.options]` value or where a plugin fetches its checksums changed since the last `cocoon lock`), `cocoon gen` stops with the same message and exit code 3 and writes nothing. A malformed lock stops it too, with exit code 1. Re-run `cocoon lock`, then `cocoon gen`. Without a lock file, `cocoon gen` runs as before.
-
-          With [`plugin_scripts = "inline"`](configuration.html#workspace) in `[workspace]`, the scripts go into the Dockerfile instead, there is no `plugins/`, and the notes below on `plugins/` do not apply, except that `cocoon gen` deletes the scripts it wrote there before. A script with the line `COCOON_PLUGIN_EOF` then stops `cocoon gen`.
-
-          When you commit `.devcontainer/`, commit `.devcontainer/plugins/` too: the Dockerfile does not build without it. A `.dockerignore` at the project root must not leave it out either, or the build stops with `"/.devcontainer/plugins": not found`. If yours leaves out everything (`*`) or every `plugins` directory (`**/plugins`), add these lines after that, or set `plugin_scripts = "inline"` if you cannot change the file:
-      - code:
-          lang: 'text'
-          text: |2
-            !.devcontainer/docker-entrypoint.sh
-            !.devcontainer/plugins
-      - text: |2
-          `cocoon gen` deletes the scripts in `.devcontainer/plugins/` that the config no longer uses, and only files it wrote itself, which have the comment `# Auto-generated by cocoon — do not edit directly.` as their first or second line. It stops, writing nothing, when `plugins/` or the `<id>/` of an enabled plugin is a symbolic link or a file.
+      - text: 'Reads the config file and writes `.devcontainer/`. Run it again after you change the config. It does not use the network.'
+      - terminal:
+          steps:
+            - run: 'cocoon gen'
+            - run: |-
+                cocoon gen --config ./infra/cocoon.toml \
+                    --output ./infra
+      - fields:
+          - name: '--config'
+            type: string
+            text: 'Path of the config file. It must be a regular file your user can read (not a pipe, for example). Without it, cocoon looks from the current directory upwards.'
+          - name: '--output'
+            type: string
+            text: 'The project root to write to. Without it, the directory of the config file (or its parent, if that is `.cocoon`).'
+          - name: '--check'
+            type: bool
+            default: 'false'
+            text: 'Write nothing, and check that `.devcontainer/` is up to date. If not, exit code 3. [How to use it](#checking-devcontainer-in-ci)'
+          - name: '--locked'
+            type: bool
+            default: 'false'
+            text: 'Stop if there is no `cocoon.lock`, or if a plugin''s version is neither pinned nor recorded.'
+      - note:
+          tone: warn
+          text: 'If you commit `.devcontainer/`, commit `.devcontainer/plugins/` too. Without it, the Dockerfile cannot be built.'
+      - fold:
+          title: 'Details: with and without `cocoon.lock`'
+          parts:
+            - text: |-
+                - With it, the recorded versions and the checksums for each architecture are written into the Dockerfile (`PIN`, `CHECKSUM_*`). Recorded plugins get the same version whenever you build.
+                - If it does not match the config file, `cocoon gen` writes nothing and stops with exit code 3 (the same check as [`cocoon lock --check`](#cocoon-lock)). This happens when you change a version, the enabled plugins, `[plugins.options]`, or where a checksum comes from. Run `cocoon lock`, then `cocoon gen` again.
+                - If it is broken, it stops with exit code 1. `cocoon lock` rewrites it.
+                - Without it, `cocoon gen` still works. Plugins without a pinned version give a warning and get the newest version at build time.
+                - `--locked` stops when there is no `cocoon.lock` (unless no plugin can be locked), and when a plugin without a pinned version is not recorded ([plugins whose newest version cannot be determined](#plugins-without-a-source)).
+      - fold:
+          title: 'Details: files in `plugins/`, and `--output`'
+          parts:
+            - text: |-
+                - Plugins are looked for in the project, then the user's plugins, then the built-in ones ([`cocoon plugin`](#cocoon-plugin)). Their install scripts are written to `.devcontainer/plugins/<id>/`, and the Dockerfile mounts them during the build. The build needs no plugin file from outside the project.
+                - Scripts no longer used are deleted, but only files cocoon wrote: those whose first or second line is `# Auto-generated by cocoon — do not edit directly.`
+                - If `plugins/`, or the `<id>/` of an enabled plugin, is a symlink or a file, it stops without writing anything.
+                - With [`plugin_scripts = "inline"`](configuration.html#workspace), the scripts go inside the Dockerfile and there is no `plugins/`. Scripts written earlier are deleted. It stops if a script has a line that is only `COCOON_PLUGIN_EOF`.
+                - The place given to `--output` is also the build context. `source` in [`[[container.skel]]`](configuration.html#containerskel) is read from there, so put those files there too.
+      - fold:
+          title: 'Details: the parts for certificates'
+          parts:
+            - text: '`Dockerfile`, `docker-compose.yml` and `devcontainer.json` have parts for certificates only when [`[certificates]`](configuration.html#certificates) has `enable = true`. The build then trusts the `.crt` and `.cer` files of `~/.cocoon/certs/`. Otherwise there is no `additional_contexts`, `RUN --mount=type=bind` or `initializeCommand` for certificates.'
     sections:
-      - heading: 'Flags'
+      - heading: 'Checking in CI'
+        anchor: 'checking-devcontainer-in-ci'
         parts:
-          - text: |2
-              | Flag | Type | Description |
-              |---|---|---|
-              | `--config <path>` | string | Path to the config file (default: discovered from cwd). It must be a regular file your user can read: anything else, a pipe or a process substitution (`<(…)`) too, is a usage error (exit code 2). |
-              | `--output <dir>` | string | Project root to write artifacts under (default: the project root — the config file's directory, or its parent when that is `.cocoon`). It is also the build context, so a [`[[container.skel]]`](configuration.html#containerskel) `source` is read from there: put it there. |
-              | `--check` | bool | Write nothing: compare `.devcontainer/` with what `cocoon gen` writes, and exit 3 when they differ. See [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci). |
-              | `--locked` | bool | For reproducible CI, also fail when `cocoon.lock` is missing (unless no plugin can be locked) and when an enabled plugin without a pinned version has no `cocoon.lock` entry (a [sourceless plugin](#sourceless-plugins)). Without it, gen runs without a lock and such plugins warn and fall back to resolving the latest version at build time. |
-      - heading: 'Examples'
+          - text: 'Checks that the `.devcontainer/` you committed matches the config file. If not, it lists the files and ends with exit code 3.'
+          - terminal:
+              steps:
+                - run: 'cocoon gen --check --locked'
+                  out: |-
+                    cocoon: .devcontainer differs from what `cocoon gen` writes; run `cocoon gen` and commit the result:
+                      .devcontainer/Dockerfile (changed)
+                      .devcontainer/manage.sh (missing)
+          - note:
+              tone: warn
+              text: 'Use the same version of cocoon in CI as when you generated the files. Another version may write something different.'
+          - fold:
+              title: 'Details: files it lists, and files it does not compare'
+              parts:
+                - text: |-
+                    It lists the files that running `cocoon gen` would change.
+
+                    - The content differs, or the file is missing.
+                    - Something other than a regular file, such as a symlink, is where `cocoon gen` writes a file.
+                    - The owner's execute permission differs. Other permissions are not compared, because git records only whether a file is executable.
+                    - Files `cocoon gen` would delete: scripts in `.devcontainer/plugins/` that are no longer used, and `docker-compose.build.yml` after you stop using [`shared_image`](configuration.html#sharing-one-image-in-a-team).
+                    - `.devcontainer/.gitignore` when `[container.sudo]` has `mode = "password"` and the file, or its `.env.local` line, is missing.
+
+                    Files `cocoon gen` does not write, such as `.devcontainer/.env.local` and files you put there yourself, are not compared.
+          - fold:
+              title: 'Details: when it stops, and how it differs from `cocoon gen`'
+              parts:
+                - text: |-
+                    - If `cocoon.lock` does not match the config file, it stops with exit code 3, as `cocoon gen` does. `--locked` also works the same way.
+                    - It stops with exit code 1 if a file cannot be read, if `plugins/` is a symlink or a file, or if a directory is where `cocoon gen` writes a file. `cocoon gen` cannot replace the directory either, so delete it before you run `cocoon gen`.
+                    - `--check` neither creates nor looks at `~/.cocoon/certs/` and the files of [`[home_files]`](configuration.html#home_files). If something blocks those places, `cocoon gen` stops even though `--check` passes.
+          - fold:
+              title: 'Details: when the result differs by machine'
+              parts:
+                - text: |-
+                    - `COMPOSE_PROJECT_NAME` in `.devcontainer/.env` comes from the name of the project directory. Check out into a directory with the same name as when you generated it. GitHub Actions uses the repository name.
+                    - A plugin replaced in `~/.cocoon/plugins/<id>/` changes what is written on that machine.
+                    - The version of a plugin that is neither pinned nor recorded is decided at build time. A new release does not change the result.
+      - heading: 'When the build stops with `"/.devcontainer/plugins": not found`'
+        anchor: dockerignore
         parts:
+          - text: '`.dockerignore` leaves out `plugins`. Add these two lines after the line that does.'
           - code:
-              lang: 'bash'
-              text: |2
-                # From the project root
-                cocoon gen
+              title: '.dockerignore'
+              text: |-
+                !.devcontainer/docker-entrypoint.sh
+                !.devcontainer/plugins
+          - fold:
+              title: 'Details: when you cannot change `.dockerignore`'
+              parts:
+                - text: 'This happens when `.dockerignore` in the project root leaves out everything (`*`) or every `plugins` (`**/plugins`). If you cannot change that file, use [`plugin_scripts = "inline"`](configuration.html#workspace).'
+  - heading: '`cocoon gen workspace`'
+    parts:
+      - text: 'Writes a `.code-workspace` file, which opens several folders together in VS Code. Describe its contents in [`[code_workspace]`](configuration.html#code_workspace).'
+      - terminal:
+          steps:
+            - run: |-
+                cocoon gen workspace --name my-stack \
+                    --folder ../sibling-repo=Sibling
+              out: |-
+                wrote my-stack.code-workspace
 
-                # Specify a config file elsewhere
-                cocoon gen --config ./infra/cocoon.toml --output ./infra
-      - heading: 'Checking `.devcontainer/` in CI'
-        parts:
-          - text: |2
-              `cocoon gen --check` runs the same steps as `cocoon gen` and compares the result with the files under `.devcontainer/` instead of writing them. It writes nothing under `.devcontainer/`, and does not create `~/.cocoon/certs/` or the `[home_files]` files, nor look at them: something in their way (a directory where a `[home_files]` file goes, a file at `~/.cocoon/certs`) stops `cocoon gen`, not `--check`. When the files match, it prints one line and exits 0. When they differ, it lists each file and exits 3: run `cocoon gen` and commit the result. `cocoon gen` can then still stop on what `--check` does not look at, as above.
-          - code:
-              lang: 'text'
-              text: |2
-                cocoon: .devcontainer differs from what `cocoon gen` writes; run `cocoon gen` and commit the result:
-                  .devcontainer/Dockerfile (changed)
-                  .devcontainer/manage.sh (missing)
-          - text: |2
-              A file is listed when `cocoon gen` would change it:
-
-              - Its content differs (`changed`), it is not there (`missing`), or a symbolic link or another file that is not a regular one (not a directory) is where `cocoon gen` writes a file (`not a regular file`).
-              - Its owner execute permission differs (`execute permission differs`). Other permission bits are not compared: git records only whether a file is executable.
-              - It is a script in `.devcontainer/plugins/` that `cocoon gen` deletes (`cocoon gen deletes it`), or a `docker-compose.build.yml` it wrote for a [`shared_image`](configuration.html#sharing-one-image-in-a-team) that is no longer set.
-              - With `[container.sudo] mode = "password"`, `.devcontainer/.gitignore` is missing or lacks the `.env.local` line.
-
-              Files `cocoon gen` does not write, such as `.devcontainer/.env.local` or files of your own, are not compared. A `cocoon.lock` that does not match the config file stops `--check` as it stops `cocoon gen` (exit code 3), and so does `--locked`. A file it cannot read, or a `plugins/` that is a symbolic link or a file, stops it with exit code 1. So does a directory where `cocoon gen` writes a file, which `cocoon gen` cannot replace either: remove the directory, then run `cocoon gen`.
-
-              The result depends on the config file, `cocoon.lock`, the plugins and the cocoon version, and on these things of the machine:
-
-              - `.devcontainer/.env` sets `COMPOSE_PROJECT_NAME` from the name of the project directory. Check the repository out in a directory with the same name as where you ran `cocoon gen` (GitHub Actions uses the repository's name).
-              - A plugin overridden in `~/.cocoon/plugins/<id>/` gives other files on that machine.
-
-              In CI, use the cocoon version the files were generated with: another version may write them differently. A plugin without a pinned version and without a `cocoon.lock` entry does not change the result when a new version comes out, as the build resolves it.
-          - code:
-              lang: 'bash'
-              text: |2
-                cocoon gen --check --locked
-      - heading: 'TLS certificates'
-        parts:
-          - text: |2
-              The generated `Dockerfile` / `docker-compose.yml` / `devcontainer.json` carry cert auto-bake wiring **only when the workspace opts in** via `[certificates] enable = true` (or `cocoon init --certificates`). Cert-free workspaces commit cert-free artifacts (no `additional_contexts`, no `RUN --mount=type=bind`, no `initializeCommand`). When opted in, the trust store ingests any `~/.cocoon/certs/*.crt` and `*.cer` files at build time. See [`[certificates]` in `configuration.md`](configuration.html#certificates) for the full setup and team workflow.
-      - heading: '`cocoon gen workspace`'
-        parts:
-          - text: |2
-              Generate a VS Code `.code-workspace` file from the `[code_workspace]` section of the config file. By default the file is written in the project root (**not** under `.devcontainer/`), so VS Code can open it with `code <name>.code-workspace` and treat it as the project's entry point. Pass `--output <dir>` to redirect the file elsewhere — folder paths are always relativized against the directory the file is actually written to, so VS Code resolves them correctly from that location. Paths in `folders[]` are `~`-expanded as well, which is what lets entries like `"~/.claude"` resolve to a path VS Code can traverse upward.
-
-              `cocoon gen` itself does **not** emit this file — the subcommand is opt-in.
-
-              #### Flags
-
-              | Flag | Type | Description |
-              |---|---|---|
-              | `--config <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
-              | `--output <dir>` | string | Project root to write the `.code-workspace` under (default: the project root). |
-              | `--name <basename>` | string | Output file basename without `.code-workspace` (default: `[code_workspace].name` or project directory basename). Validated as a single path segment. |
-              | `--folder <path>[=<name>]` | repeatable | Append a folder after `[code_workspace].folders`. Supports `~` expansion. Pass `=<name>` to override the auto-derived display name. |
-
-              #### Examples
-          - code:
-              lang: 'bash'
-              text: |2
-                # Use [code_workspace] from the config file as-is
-                cocoon gen workspace
-
-                # Add ad-hoc folders without editing the config file
-                cocoon gen workspace --folder ~/.config/nvim --folder ../sibling-repo=Sibling
-
-                # Override the file name
-                cocoon gen workspace --name my-stack
-          - text: |2
-              See [`[code_workspace]` in `configuration.md`](configuration.html#code_workspace) for the TOML schema and path-resolution rules.
-
-              ---
+                Next steps:
+                  Open in VS Code: code ./my-stack.code-workspace
+      - fields:
+          - name: '--config'
+            type: string
+            text: 'Path of the config file. It must be a regular file your user can read (not a pipe, for example). Without it, cocoon looks from the current directory upwards.'
+          - name: '--output'
+            type: string
+            text: 'The directory to write to. Without it, the project root.'
+          - name: '--name'
+            type: string
+            text: 'Name of the file, without the extension. Without it, `name` in the config, or else the name of the project directory.'
+          - name: '--folder'
+            type: string
+            text: 'A folder to add. You can repeat it. `=<name>` sets the name shown in VS Code.'
+      - fold:
+          title: 'Details: folder paths, and rules for the name'
+          parts:
+            - text: |-
+                - Folders from `--folder` come after `folders` in the config file. The config file is not changed. `~` works too.
+                - Paths are changed to paths from the directory the file is written in, so VS Code opens the right folders even with `--output`. [How they are changed](configuration.html#path-resolution)
+                - `--name` is a single file name. A path with `/` does not work.
+                - `cocoon gen` does not write this file.
   - heading: '`cocoon lock`'
     parts:
-      - text: |2
-          Resolve every enabled `version_capable` plugin's `[plugins].enable` version pin to a concrete version (plus per-arch SHA256 checksums) over the network, and write `cocoon.lock` next to the config file. `cocoon gen` then consumes `cocoon.lock` offline so the generated `.devcontainer/` is reproducible — same plugin versions, same checksums, no network call at generation time.
-
-          - A plugin without a pinned version is frozen to the newest release. A pinned version (`"<id>=x.y.z"`) keeps its version and gains recorded per-arch checksums.
-          - With [`[lockfile].min_release_age_days`](configuration.html#min_release_age_days), a plugin without a pinned version is frozen to the newest release published at least that many days ago.
-          - Re-run `cocoon lock` after every change it records, then `cocoon gen`: a version pin (by hand or with [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref)), a plugin added to or removed from `[plugins].enable`, a `[plugins.options]` value, or where a plugin fetches its checksums (`[version.source.checksum]` or `[version.source.arch]` in its `plugin.toml`, including a new cocoon whose built-in plugin changed them). Until then `cocoon gen` stops, because the lock no longer matches. Removing a plugin or changing only `[plugins.options]` needs no network (the recorded versions are reused); a new version or a newly added plugin is resolved over the network, and a changed checksum source is fetched again at the locked version.
-          - A plugin overridden in `~/.cocoon/plugins/<id>/` (the user layer) is not committed, yet it decides whether that plugin can be locked, which checksums it needs and where they are fetched from, so a committed lock can go stale on machines without the override. When a drift involves such a plugin, `cocoon gen`, `cocoon lock --check` and `cocoon lock` name it; to share one lock, move the override to the project layer (`.cocoon/plugins/<id>/`), which is committed.
-          - The lock file is named `cocoon.lock` by default; set [`[lockfile].name`](configuration.html#lockfile) in the config file to use a different basename (both `cocoon lock` and `cocoon gen` honor it).
-          - `cocoon lock` downloads no plugin file unless you pass `--download`. When the upstream publishes no SHA-256 for a version (GitHub has none for files uploaded before June 2025), the version is still locked, `cocoon lock` warns that it stays unverified, and the build downloads it without verification. `cocoon lock --download` downloads such files once, computes their SHA-256 and records it. Nothing confirms that first download; the recorded value makes every later build get the same file.
-          - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests per hour without a token. Set `GITHUB_TOKEN` to raise the limit. An invalid or expired token stops `cocoon lock`, also where it would work without one.
-          - A new pin of a plugin whose latest version is a GitHub release, and which has no checksum to record (such as `mise` and `uv`), is checked with one request to the GitHub API: when the version has no release, `cocoon lock` stops. When GitHub cannot be asked (no connection, the request limit, an invalid token), the pin is locked all the same, and one warning names the versions that were not confirmed.
-          - Re-running is idempotent: already-locked entries are reused with **no network call** unless `--upgrade` is passed or the entry needs its checksums again (a newly declared architecture or a changed checksum source, fetched at the locked version, or `--download` with a checksum still missing). A computed checksum is kept as long as the version and the checksum source stay the same. `--upgrade` re-resolves the plugins without a pinned version to the current newest release (with `min_release_age_days`, as above); pinned versions never change. `--upgrade <id>...` re-resolves only the plugins named; every other plugin is handled as by `cocoon lock` without `--upgrade`. A named plugin that is pinned, or that `cocoon.lock` does not record, is left as it is with a warning. An id that is not in `[plugins].enable` is a usage error (exit code 2), and nothing is written.
-    sections:
-      - heading: '`cocoon.lock`'
-        parts:
-          - text: |2
-              A generated, committed TOML file — machine-owned, so do **not** hand-edit it; re-run `cocoon lock` instead. It carries a top-level `lock_version` (lock-format version) and `inputs_hash` (a digest of the enabled plugins and their constraints, used by `cocoon gen` and `cocoon lock --check` to detect drift from the config file), then one `[[plugins]]` entry per resolved plugin:
-
-              | Field | Meaning |
-              |---|---|
-              | `id` | Plugin id. |
-              | `requested` | How the entry was locked: `"latest"` for an element without a version, `"=x.y.z"` for a pinned one. |
-              | `version` | The concrete resolved version. |
-              | `checksum_amd64` / `checksum_arm64` | Per-arch SHA256 of the downloaded artifact. Omitted for plugins without a checksum to record (e.g. `verify = "pgp"` or `| bash` installers), for an architecture in `checksum_unavailable` or with a hand-written checksum in `[plugins.options]`, and for an architecture the plugin leaves out of `[metadata].arches`. |
-              | `checksum_computed` | The architectures whose checksum `cocoon lock --download` computed from the downloaded file, not one the upstream publishes. |
-              | `checksum_unavailable` | The architectures the upstream publishes no checksum for. The build downloads them without verification until `cocoon lock --download` records one. |
-              | `checksum_source_hash` | A digest of where the checksums were fetched from (the plugin's `[version.source.checksum]` and `[version.source.arch]`, plus the repository and tag prefix for `github-asset`). When the plugin now declares another source, the entry is stale. Omitted when the plugin fetches no checksum. |
-              | `extra` | Frozen subcomponent selectors, when the plugin has them (e.g. android-sdk's `api_level`). |
-      - heading: 'Flags'
-        parts:
-          - text: |2
-              | Flag | Type | Description |
-              |---|---|---|
-              | `--config <path>` | string | Path to the config file (default: discovered from cwd), as for [`cocoon gen`](#cocoon-gen). |
-              | `--check` | bool | Verify `cocoon.lock` matches the config file **without resolving** (no network). Exits 3 on drift — a missing lock, a changed `inputs_hash`, any enabled plugin whose recorded `requested` or `[plugins.options]` values no longer match, an entry for a plugin the config file no longer locks, an entry without the checksum of an architecture the plugin declares in `[metadata].arches` (for a plugin whose checksums `cocoon lock` can fetch, unless the entry lists the architecture in `checksum_unavailable`), or an entry whose checksums were fetched from another source than the plugin declares now (`checksum_source_hash`). Plain `cocoon lock` fetches such checksums again at the locked version. For CI. Cannot be combined with `--download`. |
-              | `--download` | bool | Download the files whose upstream publishes no SHA-256, compute it and record it. Only checksums still missing are computed, at the locked version; combine with `--upgrade` to move to the newest release first. It applies to every plugin, also when `--upgrade` names some. |
-              | `--upgrade [<id>...]` | bool | Re-resolve the plugins without a pinned version, or only those named by the ids, to the current newest release, or, with [`min_release_age_days`](configuration.html#min_release_age_days), the newest one that is old enough. Pinned versions are untouched. Ids cannot be combined with `--check`. |
-      - heading: 'Sourceless plugins'
-        parts:
-          - text: |2
-              A few plugins have no "latest" that cocoon can resolve to a reproducible version. The upstreams of **`aws-cli`** (unversioned download alias) and **`zig`** (only `master`, a rolling dev build) expose no machine-readable "latest". Without a version in the element, `cocoon lock` cannot lock them, so it **skips** them (no lock entry is written) and leaves them to `cocoon gen`, which installs the latest at build time. That build is **not reproducible**: `cocoon gen` warns and `cocoon gen --locked` fails. Pin an exact version inline in the `[plugins].enable` array (e.g. `"aws-cli=2.34.48"`) to make them reproducible — `cocoon lock` then records the pin.
-
-              For `zig`, write `"zig"` to get the `master` dev build. `"zig=master"` stops `cocoon lock`: that build and its checksum change daily. Zig 0.5.0 and older stop it too, as they have no arm64 build: use 0.6.0 or newer, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
-      - heading: 'Locking without the upstream'
-        parts:
-          - text: |2
-              A plugin that is already in `cocoon.lock` is not asked for again, so plain `cocoon lock`, `cocoon gen` and a build with the lock work when its upstream cannot be reached. To get a first lock on a machine that cannot reach it, run `cocoon lock` on one that can, and share `cocoon.lock`. Or write the version in `[plugins].enable` and its checksum in `[plugins.options]`; `cocoon lock` then asks nothing for that plugin. For one with no checksum to record, the version is enough. If its latest version is a GitHub release, `cocoon lock` still tries to confirm that the version exists, and when it cannot ask, locks it with a warning. For a plugin this works for, the error that stops it names what to write:
-          - code:
-              lang: 'toml'
-              text: |2
-                [plugins]
-                enable = ["android-studio=<version>-<codename>"]
-
-                [plugins.options]
-                android-studio = { checksum_amd64 = "<64-hex>" }
-          - text: |2
-              A plugin that installs on both architectures needs `checksum_arm64` too. Where a checksum is not accepted is in [`[plugins.options]`](configuration.html#pluginsoptions).
-      - heading: 'Examples'
-        parts:
-          - code:
-              lang: 'console'
-              text: |2
-                $ cocoon lock
+      - text: 'Looks up the versions and checksums of the plugins, and records them in `cocoon.lock` next to the config file. Later runs of `cocoon gen` use the recorded versions.'
+      - terminal:
+          steps:
+            - run: 'cocoon lock'
+              out: |-
                 Locked go 1.23.4
                 Locked uv 0.5.11
                 Wrote /home/alice/proj/cocoon.lock (2 plugin(s))
-          - text: |2
-              Resulting `cocoon.lock` (excerpt):
-          - code:
-              lang: 'toml'
-              text: |2
-                # cocoon.lock — generated by `cocoon lock`; do not edit by hand.
-                # Records resolved plugin versions + per-arch checksums for reproducible builds.
+            - run: 'cocoon lock --upgrade go uv'
+      - fields:
+          - name: '--config'
+            type: string
+            text: 'Path of the config file. It must be a regular file your user can read (not a pipe, for example). Without it, cocoon looks from the current directory upwards.'
+          - name: '--check'
+            type: bool
+            default: 'false'
+            text: 'Look up nothing, and check that `cocoon.lock` matches the config file. If not, exit code 3.'
+          - name: '--upgrade [<id>...]'
+            type: bool
+            default: 'false'
+            text: 'Move plugins without a version to the newest one. With ids, only those.'
+          - name: '--download'
+            type: bool
+            default: 'false'
+            text: 'Download files whose checksum the upstream does not publish, compute it and record it.'
+      - diagram:
+          title: 'How cocoon lock records versions and cocoon gen uses them'
+          parts:
+            - box:
+                name: toml
+                x: 20
+                'y': 20
+                w: 150
+                h: 34
+                tone: accent
+                rows:
+                  - - 'cocoon.toml'
+                    - 'main code'
+            - box:
+                name: up
+                x: 330
+                'y': 20
+                w: 220
+                h: 48
+                rows:
+                  - 'Upstream'
+                  - 'Versions and checksums'
+            - box:
+                name: lockf
+                x: 165
+                'y': 140
+                w: 200
+                h: 34
+                tone: good
+                rows:
+                  - - 'cocoon.lock'
+                    - 'main code'
+            - box:
+                name: dev
+                x: 165
+                'y': 250
+                w: 200
+                h: 34
+                tone: good
+                rows:
+                  - - '.devcontainer/'
+                    - 'main code'
+            - edge:
+                from: toml
+                to: lockf
+                label: 'cocoon lock'
+                'fromSide': bottom
+                'toSide': left
+                via:
+                  - 'y': 157
+                at:
+                  - 95
+                  - 100
+                name: 'e1'
+            - edge:
+                from: up
+                to: lockf
+                label: 'choose versions'
+                'fromSide': bottom
+                'toSide': right
+                via:
+                  - 'y': 157
+                at:
+                  - 440
+                  - 110
+                name: 'e2'
+            - edge:
+                from: lockf
+                to: dev
+                label: 'cocoon gen'
+                name: 'e3'
+          steps:
+            - title: 'cocoon lock reads the config file'
+              text: 'A plugin with a version gets that version, and one without gets the newest.'
+              show:
+                - 'e1'
+            - title: 'It asks the upstream, and records versions and checksums'
+              text: 'This is the only one of the three that uses the network.'
+              show:
+                - 'e2'
+            - title: 'cocoon gen writes files with the recorded versions'
+              text: 'It does not use the network.'
+              show:
+                - 'e3'
+      - fold:
+          title: 'Details: which version is recorded'
+          parts:
+            - text: |-
+                - Only plugins whose version can be chosen (`version_capable`) are recorded.
+                - With a version (`"<id>=x.y.z"`), that version and its checksums are recorded.
+                - Without one, the newest version is recorded. With [`min_release_age_days`](configuration.html#min_release_age_days), it is the newest of the versions published at least that many days ago.
+                - What is already recorded is kept without asking the upstream. Unless you change the config (versions, `[plugins.options]` and so on), it changes only with `--upgrade`, or when checksums are fetched again (the plugin gained an architecture, the checksums come from another place, or `--download` computes missing ones). Fetching them again keeps the recorded version.
+                - `--upgrade` does not change plugins with a version. If you name one of those, or one that is not recorded, it warns and leaves it. If you name an id that is not in `[plugins].enable`, it writes nothing and stops with exit code 2.
+                - To rename the lock file, set `name` in [`[lockfile]`](configuration.html#lockfile).
+      - fold:
+          title: 'Details: when you need to run `cocoon lock` again'
+          parts:
+            - text: |-
+                Changing any of these makes `cocoon.lock` out of date, and `cocoon gen` stops.
 
+                - A version (also when [`cocoon plugin pin --write`](#cocoon-plugin-pin-id-ref) changes it)
+                - The enabled plugins (adding or removing one)
+                - Values in `[plugins.options]`
+                - Where a plugin's checksums come from (`[version.source.checksum]` and `[version.source.arch]` in `plugin.toml`), including when a new cocoon changes a built-in plugin
+
+                Only removing plugins or changing `[plugins.options]` does not need the network.
+      - fold:
+          title: 'Details: checksums, and the GitHub API'
+          parts:
+            - text: |-
+                - If the upstream does not publish a SHA-256 for the version, only the version is recorded, with a warning. GitHub has none for files uploaded before June 2025. The build then downloads the file without checking it.
+                - `--download` downloads that file once and records its SHA-256. It cannot tell whether the first download is right, but later builds get the same file. The computed value is used as long as the version and the place it comes from stay the same.
+                - `--download` computes only missing checksums. It does not change versions, so add `--upgrade` to move to the newest. Even with ids after `--upgrade`, `--download` applies to every plugin.
+                - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests an hour without a token. Setting `GITHUB_TOKEN` raises the limit. An invalid or expired token stops it even when it would work without one.
+                - For plugins that find their newest version in GitHub releases and record no checksum (such as `mise` and `uv`), writing a new version asks the API once whether it exists. If it does not, it stops. If it cannot ask (no connection, the rate limit, an invalid token), it records the version anyway and warns about all the versions it could not check.
+      - fold:
+          title: 'Details: what `--check` looks at'
+          parts:
+            - text: |-
+                It does not use the network. It ends with exit code 3 in these cases.
+
+                - There is no `cocoon.lock`.
+                - The enabled plugins, their versions or `[plugins.options]` differ from the record, or there is an entry for a plugin that should not be recorded.
+                - A checksum is missing for a supported architecture (`[metadata].arches`), except those in `checksum_unavailable`.
+                - The place a checksum comes from differs from the current plugin.
+
+                `--check` cannot be used with `--download` or with ids for `--upgrade`.
+    sections:
+      - heading: 'Using a plugin whose newest version cannot be determined'
+        anchor: 'plugins-without-a-source'
+        parts:
+          - text: '`aws-cli` and `zig` can be recorded only with a version. To always get the same version, write one.'
+          - code:
+              lang: toml
+              text: |-
+                [plugins]
+                enable = ["aws-cli=2.34.48"]
+          - fold:
+              title: 'Details: without a version, and versions of `zig`'
+              parts:
+                - text: |-
+                    - Their upstreams do not publish the newest version in a form a program can read. `aws-cli` has only a download URL without a version, and `zig` only `master`, which changes daily.
+                    - Without a version, `cocoon lock` skips it and the newest at build time is installed. `cocoon gen` warns, and `cocoon gen --locked` stops.
+                    - To use `master` of `zig`, write `"zig"`. `"zig=master"` stops `cocoon lock`, because its content and checksum change daily.
+                    - `zig` 0.5.0 and earlier also stops, because there is no arm64 build. Use 0.6.0 or later, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
+      - heading: 'Using it on a machine that cannot reach the upstream'
+        anchor: 'lock-without-upstream-access'
+        parts:
+          - text: 'Run `cocoon lock` on a machine that can, and share `cocoon.lock`. Versions of recorded plugins are not asked for again.'
+          - fold:
+              title: 'Details: recording for the first time on a machine that cannot'
+              parts:
+                - text: 'If you write the version in `[plugins].enable` and the checksums in `[plugins.options]`, the upstream is not asked about that plugin.'
+                - code:
+                    lang: toml
+                    text: |-
+                      [plugins]
+                      enable = ["android-studio=<version>-<codename>"]
+
+                      [plugins.options]
+                      android-studio = { checksum_amd64 = "<64-hex>" }
+                - text: |-
+                    - A plugin that installs on both architectures also needs `checksum_arm64`. Plugins that cannot take a checksum are listed under [`[plugins.options]`](configuration.html#pluginsoptions).
+                    - For plugins that record no checksum, the version is enough. If the newest version is found in GitHub releases, it tries to ask whether the version exists, and if it cannot, it warns and records it.
+                    - If this works for a plugin, the message shown when it stops says what to write.
+                    - With only recorded plugins, `cocoon lock` without flags such as `--upgrade`, and `cocoon gen`, work without a connection. The build does not ask the upstream for versions either. The plugin's files themselves are downloaded during the build.
+      - heading: 'What `cocoon.lock` contains'
+        anchor: cocoonlock
+        parts:
+          - text: '`cocoon lock` writes this file, and you commit and share it. Do not edit it by hand; run `cocoon lock` to change it.'
+          - code:
+              lang: toml
+              title: 'cocoon.lock (excerpt)'
+              text: |-
                 lock_version = 2
                 inputs_hash = '…'
 
@@ -287,73 +573,95 @@ sections:
                 checksum_amd64 = '…'
                 checksum_arm64 = '…'
                 checksum_source_hash = '…'
-
-                [[plugins]]
-                id = 'uv'
-                requested = 'latest'
-                version = '0.5.11'
-          - code:
-              lang: 'bash'
-              text: |2
-                # Refresh the plugins without a pinned version to the newest releases
-                cocoon lock --upgrade
-
-                # Refresh only these two
-                cocoon lock --upgrade go uv
-
-                # CI gate: fail if the committed lock no longer matches the config file
-                cocoon lock --check
-          - text: |2
-              ---
-  - heading: '`cocoon plugin`'
+          - fold:
+              title: 'Details: each key'
+              parts:
+                - table:
+                    columns:
+                      - 'Key'
+                      - 'Meaning'
+                    rows:
+                      - - '`lock_version`'
+                        - 'Version of the lock file format.'
+                      - - '`inputs_hash`'
+                        - 'A fingerprint of the enabled plugins, their versions and so on, used to check that it matches the config file.'
+                      - - '`id`'
+                        - 'The plugin''s id.'
+                      - - '`requested`'
+                        - '`"latest"` without a version, `"=x.y.z"` with one.'
+                      - - '`version`'
+                        - 'The recorded version.'
+                      - - '`checksum_amd64`, `checksum_arm64`'
+                        - 'SHA256 of the file to download.'
+                      - - '`checksum_computed`'
+                        - 'Architectures whose checksum `--download` computed.'
+                      - - '`checksum_unavailable`'
+                        - 'Architectures whose checksum the upstream does not publish. Until `--download` records it, the file is downloaded without a check.'
+                      - - '`checksum_source_hash`'
+                        - 'A fingerprint of where the checksums come from. If the plugin changes that, the entry is out of date. Plugins that fetch no checksum do not have it.'
+                      - - '`extra`'
+                        - 'Versions of parts, such as `api_level` of `android-sdk`. Only for plugins that have them.'
+                - text: 'There is no checksum key for plugins that record none (`verify = "pgp"`, or `| bash` installers), architectures in `checksum_unavailable`, architectures you wrote by hand in `[plugins.options]`, and architectures the plugin does not support. `checksum_source_hash` is made from `[version.source.checksum]` and `[version.source.arch]`. For `github-asset`, the repository and the tag prefix are included too.'
+          - fold:
+              title: 'Details: when your own plugin makes the record out of date on other machines'
+              parts:
+                - text: 'Plugins in `~/.cocoon/plugins/<id>/` are not committed. Yet they decide whether the plugin can be recorded, which checksums it needs and where those come from, so the `cocoon.lock` you commit can be out of date on a machine without them. `cocoon gen`, `cocoon lock` and `cocoon lock --check` then name the plugin. To share it, move it to `.cocoon/plugins/<id>/` in the project.'
+  - group: 'Plugins'
+    heading: '`cocoon plugin`'
     parts:
-      - text: |2
-          Inspect and author cocoon plugins. Plugins live in three layers, resolved with priority **project > user > embedded**:
-
-          | Layer | Path | Source |
-          |---|---|---|
-          | project | `<workspace>/.cocoon/plugins/<id>/` | overlay scaffolded in place or copied from another overlay |
-          | user | `~/.cocoon/plugins/<id>/` | overlay scaffolded or copied from another overlay |
-          | embedded | `internal/plugin/catalog/<id>/` (in the cocoon source repo, compiled into the binary via `go:embed`) | shipped with cocoon; **not on disk** for single-binary installs |
-
-          To enable an embedded plugin, just add its id to `[plugins].enable` in the config file. To customise an embedded plugin, the supported workflow is `cocoon plugin scaffold <new-id>` and adapting logic. If you have a clone of the cocoon repo (or an unpacked source tarball), `cp -r internal/plugin/catalog/<id> ~/.cocoon/plugins/<id>/` works as a shortcut; on a single-binary install the embedded source is not present on disk.
-
-          Overlays are read at `gen` time only; placing files in `~/.cocoon/plugins/<id>/` does not enable a plugin on its own — `[plugins].enable` is the activation list.
-
-          > Authoring a plugin? See [`docs/plugins.md`](plugins.html) for the full `plugin.toml` schema, the `install.<method>.sh` / `install_user.sh` rules, and the version-pin contract.
-    sections:
-      - heading: '`cocoon plugin list`'
-        parts:
-          - text: |2
-              **Purpose:** show every plugin id reachable through the layered view, with the source layer that wins for each id.
-
-              **Example (excerpt):**
-          - code:
-              lang: 'console'
-              text: |2
-                $ cocoon plugin list
-                ID           SOURCE    DESCRIPTION                                             URL
-                claude-code  embedded  Claude Code — AI-powered coding assistant by Anthropic  https://github.com/anthropics/claude-code
-                go           embedded  Go programming language                                 https://github.com/golang/go
-                my-internal  user      internal CLI                                            https://git.example.com/team/internal-cli
-          - text: |2
-              **Flags:**
-
-              | Flag | Description |
-              |---|---|
-              | `--source <embedded\|user\|project>` | Filter to plugins resolved from a single layer (single value only). |
-
-              **Gotchas:** when the same id exists in multiple layers, only the highest-priority layer is shown. Delete the overlay directory directly (e.g. `rm -rf ~/.cocoon/plugins/<id>`) to reveal the next layer.
-      - heading: '`cocoon plugin show <id>`'
-        parts:
-          - text: |2
-              **Purpose:** print the resolved `plugin.toml` (parsed and re-rendered into a stable diff-friendly form) plus the source layer that owns it.
-
-              **Example:**
-          - code:
-              lang: 'console'
-              text: |2
-                $ cocoon plugin show go
+      - text: 'Commands to look at plugins and create them. To use a plugin, just write its id in [`[plugins].enable`](configuration.html#plugins).'
+      - table:
+          columns:
+            - 'Priority'
+            - 'Location'
+            - 'Who can use it'
+          rows:
+            - - '1. Project'
+              - '`<project>/.cocoon/plugins/<id>/`'
+              - 'Everyone who uses the repository, once committed'
+            - - '2. User'
+              - '`~/.cocoon/plugins/<id>/`'
+              - 'Only you'
+            - - '3. Built-in'
+              - 'In the cocoon binary'
+              - 'Everyone who uses cocoon'
+      - fold:
+          title: 'Details: the same id in several places, and changing a built-in plugin'
+          parts:
+            - text: |-
+                - If an id is in two or more places, only the one higher in the table is used. Their contents are not merged.
+                - Putting a plugin there does not enable it. Write its id in `[plugins].enable`.
+                - To change a built-in plugin, create a new id with [`cocoon plugin scaffold <new id>`](#cocoon-plugin-scaffold-id) and move the contents there.
+                - If you have a clone of the cocoon repository, or the source tarball of a GitHub Release, `cp -r internal/plugin/catalog/<id> ~/.cocoon/plugins/<id>/` is quicker. If you installed only the binary, the original files are not on your disk.
+                - How to write `plugin.toml` and install scripts is in [Plugins](plugins.html).
+  - heading: '`cocoon plugin list`'
+    parts:
+      - text: 'Lists the plugins you can use, and where they are.'
+      - terminal:
+          steps:
+            - run: 'cocoon plugin list'
+              out: |-
+                ID           SOURCE    …
+                claude-code  embedded  …
+                go           embedded  …
+                my-internal  user      …
+                …
+      - text: 'The example is an excerpt. The real output has two more columns on the right, `DESCRIPTION` and `URL`.'
+      - fields:
+          - name: '--source'
+            type: string
+            text: 'List only the plugins from one place: `embedded`, `user` or `project`.'
+      - fold:
+          title: 'Details: the same id in several places'
+          parts:
+            - text: 'Only the one used is listed ([the order](#cocoon-plugin)). To see the hidden one, move or delete the directory of the higher one (such as `~/.cocoon/plugins/<id>`).'
+  - heading: '`cocoon plugin show <id>`'
+    parts:
+      - text: 'Shows what one plugin does, and where it is.'
+      - terminal:
+          steps:
+            - run: 'cocoon plugin show go'
+              out: |-
                 id:           go
                 source:       embedded
                 name:         Go
@@ -368,133 +676,235 @@ sections:
                 volumes:      /home/${USERNAME}/go
                 env:
                   GOPATH=/home/${USERNAME}/go
-          - text: |2
-              **Gotchas:** errors with `plugin "<id>" not found in any layer` if the id is unknown. `apt_packages`, `dnf_packages` and `env` are sorted alphabetically for stable diffs — the order does not match `plugin.toml` source order.
-      - heading: '`cocoon plugin pin <id> <ref>`'
-        parts:
-          - text: |2
-              **Purpose:** pin a version for a `version_capable` plugin in the config file's `[plugins].enable` array. The pin is emitted as an array element — `"<id>=<ref>"` — that the plugin's install script reads via `$PIN`. A bare `<ref>` (e.g. `1.23.4`) is written with the version spelled bare (`"go=1.23.4"`); passing `latest` drops the pin and writes `"go"`; `*`, a leading `=` or a range (`>=`, `^`, …) is rejected with a usage error.
-
-              **Example (default — stdout, manual paste):**
-          - code:
-              lang: 'console'
-              text: |2
-                $ cocoon plugin pin go 1.23.4
+      - fold:
+          title: 'Details: order, and unknown ids'
+          parts:
+            - text: '`apt_packages`, `dnf_packages` and `env` are in alphabetical order to make differences easy to see, not in the order of `plugin.toml`. An id that is nowhere stops it with exit code 2.'
+  - heading: '`cocoon plugin pin <id> <ref>`'
+    parts:
+      - text: 'Makes the line that pins a plugin''s version. With `--write`, it is written to the config file.'
+      - terminal:
+          steps:
+            - run: 'cocoon plugin pin go 1.23.4'
+              out: |-
                 # Add (or update) this entry in the [plugins].enable array in your config file:
 
                 "go=1.23.4"
-          - text: |2
-              **Example (`--write` — in-place mutation):**
-          - code:
-              lang: 'console'
-              text: |2
-                $ cocoon plugin pin go 1.23.4 --write
-                Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"
-          - text: |2
-              If the project has a `cocoon.lock`, run `cocoon lock` next: `cocoon gen` stops until the lock records the new pin.
+            - run: 'cocoon plugin pin go 1.23.4 --write'
+              out: 'Updated /home/alice/proj/cocoon.toml: [plugins].enable "go=1.23.4"'
+      - fields:
+          - name: '<id>'
+            type: string
+            required: true
+            text: 'The plugin to pin.'
+          - name: '<ref>'
+            type: string
+            required: true
+            text: 'The version, written as it is, such as `1.23.4`. `latest` removes the pin.'
+          - name: '--write'
+            type: bool
+            default: 'false'
+            text: 'Rewrite `[plugins].enable` in the config file.'
+          - name: '--method'
+            type: string
+            text: 'Also choose the install method. It makes the line for [`[plugins.methods]`](configuration.html#pluginsmethods) too.'
+      - note:
+          tone: warn
+          text: 'If there is a `cocoon.lock`, run `cocoon lock` next. `cocoon gen` stops until the new version is recorded.'
+      - fold:
+          title: 'Details: versions and plugins you can pin'
+          parts:
+            - text: |-
+                - Only plugins whose version can be chosen (`version_capable = true`). A version on any other plugin stops `cocoon gen` and `cocoon lock`.
+                - `*`, a leading `=`, and ranges (`>=`, `^` and so on) are usage errors (exit code 2).
+                - The install script gets the version as `$PIN`.
+                - It writes no checksum. `cocoon lock` records them. Until then, most install scripts check against the checksum the upstream publishes with the release ([exceptions](configuration.html#plugins)).
+      - fold:
+          title: 'Details: what `--write` rewrites, and when it stops'
+          parts:
+            - text: |-
+                #### What it rewrites
 
-              `--write` upserts the `<id>` element in the `[plugins].enable` array — replacing the existing `"<id>"` / `"<id>=..."` element if the id is already enabled, or appending a new one — and changes nothing else: the array's other elements, comments and layout, and the rest of the file, stay as they were. With `--method`, it replaces or adds the `<id>` key under `[plugins.methods]` the same way. The result is read back as TOML before it is written.
+                - If `enable` has the id, the entry is replaced; if not, it is added. With `--method`, the line in `[plugins.methods]` is handled the same way. Other entries, comments and the order are not changed.
+                - Before writing, the result is read again as TOML and checked.
+                - If the config file is a symlink, the file it points to is rewritten and the link stays. If the directory of that file is not writable, it stops without changing anything.
 
-              **Flags:**
+                #### When it stops
 
-              | Flag | Description |
-              |---|---|
-              | `--method <name>` | Install method to validate the ref against (when the plugin declares more than one). |
-              | `--write` | Upsert the pin element in the config file's `[plugins].enable` array (auto-discovered from cwd). |
+                In every case, the file is not changed.
 
-              **Gotchas:**
+                - No config file is found from the current directory.
+                - The config file cannot be read (a TOML mistake, an unknown table or key, a value of the wrong type). It stops with the same message as `cocoon gen`. A mistake inside a value (such as an empty `username`) does not stop it.
+                - `[plugins]` or `[plugins.methods]` is not written as a table with a header (`plugins.enable = …`, or an inline table). Write `enable = [ … ]` under `[plugins]`, and one line `<id> = "<method>"` each under `[plugins.methods]`. It also stops if `enable` has the same id twice. It says which line to fix and how, and ends with exit code 1.
 
-              - A pin only makes sense for plugins whose `[version].version_capable = true`. For any other plugin, such an element stops `cocoon gen` and `cocoon lock`.
-              - Checksums are not pinned here. They are recorded in `cocoon.lock` by `cocoon lock`; until then the install script's fallback verifies each download against the checksum the upstream publishes with the release.
-              - `--write` requires a discoverable config file from cwd. Without `--write`, the command needs no config file: it reads the plugin layers to check the id, and also the project's (`.cocoon/plugins`) when it finds a config file. It looks for one as the other commands do, so a wrong config place on the way (see [Discovery order](configuration.html#discovery-order)) stops it, also outside a project.
-              - `--write` reads the config file as `cocoon gen` does. When gen cannot read it (not valid TOML, unknown tables or keys, or values of the wrong type), `--write` stops with gen's error and leaves the file unchanged. Values only gen's later checks refuse (an empty `username`, a version range in `enable`) do not stop `--write`.
-              - `--write` edits `[plugins]` and `[plugins.methods]` only when each is written as a table header (`[plugins]` with `enable = [ … ]` under it, `[plugins.methods]` with one `<id> = "<method>"` per line). When the file writes them another way (an inline table, or dotted keys such as `plugins.enable = …`) or lists an id twice in `enable`, `--write` stops with exit code 1, names the key, the line and the form to write instead, and leaves the file unchanged.
-              - When the config file is a symlink, `--write` rewrites the file it leads to and keeps the symlink. If that file's directory is not writable, it stops and changes nothing.
-      - heading: '`cocoon plugin scaffold <id>`'
-        parts:
-          - text: |2
-              **Purpose:** create a new `<id>/` directory containing a `plugin.toml` and an `install.<category>.sh` skeleton from a template named after a catalog method-name category (`installer`, `binary`, `apt`, `dnf` or `archive`; see [Method name categories](plugins.html#method-name-categories)). Use it to bootstrap a new project- or user-scope plugin without copying boilerplate by hand.
+                #### Without `--write`
 
-              **Example:**
-          - code:
-              lang: 'console'
-              text: |2
-                $ cd ~/projects/myapp
-                $ cocoon plugin scaffold gh-cli \
-                    --template installer --version-capable \
-                    --name "GitHub CLI" --description "GitHub CLI" \
+                It needs no config file. It still looks for the project's plugins to check the id, so it stops if a [place](configuration.html#discovery-order) on the way cannot be read.
+  - heading: '`cocoon plugin scaffold <id>`'
+    parts:
+      - text: 'Creates a template for a new plugin: `plugin.toml` and an install script, in `.cocoon/plugins/<id>/` of the project.'
+      - terminal:
+          steps:
+            - run: |-
+                cocoon plugin scaffold gh-cli \
+                    --template installer \
+                    --version-capable \
+                    --name "GitHub CLI" \
+                    --description "GitHub CLI" \
                     --url "https://cli.github.com" \
                     --non-interactive
-                OK: scaffolded /home/alice/projects/myapp/.cocoon/plugins/gh-cli (2 files)
-          - text: |2
-              **Templates:**
-
-              | Template | Use when | Boilerplate |
-              |---|---|---|
-              | `installer` | upstream ships `curl ... \| bash` (uv, proto, mise) | `$PIN` env-var-driven version; no checksum verification |
-              | `binary` | upstream ships a single binary you drop on PATH (helm, kubectl, terraform) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `uname -m` switch |
-              | `apt` | apt repository or `.deb` package (docker-cli, github-cli, google-chrome) | apt keyring + sources.list scaffold; no `$PIN` plumbing |
-              | `dnf` | rpm repository or `.rpm` package, for images that use dnf (the same plugins) | `/etc/yum.repos.d` scaffold with the signature check on; no `$PIN` plumbing |
-              | `archive` | upstream ships multi-file tar/zip extracted to a tree (go, node, zig) | `$PIN` + `$CHECKSUM_AMD64` / `$CHECKSUM_ARM64` + `tar --strip-components=1` |
-
-              **Flags:**
-
-              | Flag | Description |
-              |---|---|
-              | `--plugins-dir <path>` | Output directory. Default: `<workspace>/.cocoon/plugins` (auto-discovered from the config file). |
-              | `--name <name>` | Display name (e.g. `"GitHub CLI"`). |
-              | `--description <text>` | Short description. Do not embed the upstream URL — pass it via `--url`. |
-              | `--url <url>` | Upstream project URL (`https://...`, no whitespace). Required under `--non-interactive`. |
-              | `--requires-root` | The install script runs as root. |
-              | `--version-capable` | Generate `$PIN` / `$CHECKSUM_*` boilerplate. |
-              | `--template <kind>` | `installer` \| `binary` \| `apt` \| `dnf` \| `archive`. |
-              | `--with-install-user` | Also generate `install_user.sh` (runs as the unprivileged user after `install.<category>.sh`). |
-              | `--non-interactive` | Skip prompts; require all fields above. With a question left to ask and no terminal to read the answer from, scaffold stops (exit code 2) unless this is given. |
-              | `--force` | When `<plugins-dir>/<id>/` already exists, write the scaffold's files over the ones of the same name. Other files in the directory stay, including the install script of another template. A file at `<plugins-dir>/<id>` stops the scaffold even with `--force`: remove it first. |
-
-              **Gotchas:**
-
-              - Without `--plugins-dir` and outside a cocoon project (no discoverable config file), scaffold refuses with an actionable error rather than silently writing to `./plugins/<id>/`.
-              - `--template binary` requires `--version-capable`; the scaffold rejects `binary` without `--version-capable`.
-              - A scaffold has one method. For a plugin that installs with apt on some images and dnf on others, add the second `[install.methods.<name>]` and its script by hand; see [Images that use dnf](plugins.html#images-that-use-dnf).
-              - After scaffolding, the generated `plugin.toml` is reloaded under the same strict validator the runtime uses; if it fails (bad name, missing or malformed `url`, etc.), the directory is rolled back.
-              - Like overlays from `add`, a scaffolded plugin still needs to be listed in `[plugins].enable` to take effect at `gen` time.
-
-              ---
-  - heading: '`cocoon self-update`'
+              out: 'OK: scaffolded /home/alice/proj/.cocoon/plugins/gh-cli (2 files)'
+      - fields:
+          - name: '<id>'
+            type: string
+            required: true
+            text: 'Id of the plugin to create.'
+          - name: '--template'
+            type: string
+            default: installer
+            text: 'The kind of template. [How to choose](#choosing-a-template)'
+          - name: '--name'
+            type: string
+            text: 'The name to show. Required with `--non-interactive`.'
+          - name: '--description'
+            type: string
+            text: 'A short description. Put the URL in `--url`, not here. Required with `--non-interactive`.'
+          - name: '--url'
+            type: string
+            text: 'URL of the upstream, starting with `https://`. Required with `--non-interactive`.'
+          - name: '--requires-root'
+            type: bool
+            default: 'false'
+            text: 'Run the install script as root.'
+          - name: '--version-capable'
+            type: bool
+            default: 'false'
+            text: 'Let the version be chosen (a template that uses `$PIN` and so on). Required for `binary`.'
+          - name: '--with-install-user'
+            type: bool
+            default: 'false'
+            text: 'Also create `install_user.sh`. It runs after the install script, as the container user.'
+          - name: '--plugins-dir'
+            type: string
+            text: 'Where to create it. Without it, `.cocoon/plugins` of the project.'
+          - name: '--non-interactive'
+            type: bool
+            default: 'false'
+            text: 'Do not ask for missing answers.'
+          - name: '--force'
+            type: bool
+            default: 'false'
+            text: 'Create it even if a directory with the same id exists.'
+      - note:
+          tone: warn
+          text: '`--force` overwrites files with the same names as the template''s. What you wrote in `plugin.toml` and the others is lost.'
+      - fold:
+          title: 'Details: after creating it, and when it stops'
+          parts:
+            - text: |-
+                - To use it, add its id to [`[plugins].enable`](configuration.html#plugins).
+                - The new `plugin.toml` is read again with the same checks as when it is used. If there is a mistake, the new directory is deleted and it stops. With `--force`, a directory that was already there is not deleted.
+                - Even with `--force`, files the template does not write stay (such as the install script of another kind). If `<id>` is a file, not a directory, it stops, so delete it first.
+                - Outside a cocoon project, it stops. Give the place with `--plugins-dir`.
+                - If a question is left and there is no terminal to read the answer from, it stops with exit code 2. Add `--non-interactive`.
+    sections:
+      - heading: 'Choosing a template'
+        anchor: 'Choosing a template'
+        parts:
+          - text: 'Choose `--template` by what the upstream provides.'
+          - table:
+              columns:
+                - 'Kind'
+                - 'What the upstream provides'
+                - 'Choosing a version'
+                - checksum
+              rows:
+                - - '`installer`'
+                  - 'A `curl … | bash` script (uv, proto, mise)'
+                  - 'With `--version-capable`'
+                  - 'Not checked'
+                - - '`binary`'
+                  - 'A single executable (helm, kubectl, terraform)'
+                  - 'Yes (`--version-capable` is required)'
+                  - 'Checked'
+                - - '`archive`'
+                  - 'A tar or zip of a whole directory (go, node, zig)'
+                  - 'With `--version-capable`'
+                  - 'Checked'
+                - - '`apt`'
+                  - 'An apt repository or a `.deb` (docker-cli, github-cli, google-chrome)'
+                  - 'None'
+                  - 'Signing key'
+                - - '`dnf`'
+                  - 'An rpm repository or an `.rpm` (the same plugins, for images that use dnf)'
+                  - 'None'
+                  - 'Signing key'
+          - fold:
+              title: 'Details: what the templates contain, and when you need both apt and dnf'
+              parts:
+                - text: |-
+                    - The names are the same as the [kinds of install method](plugins.html#method-name-categories) of the built-in plugins.
+                    - `binary` and `archive` use `$CHECKSUM_AMD64` and `$CHECKSUM_ARM64`. They use `$PIN` with `--version-capable`. `binary` tells the architecture by `uname -m`, and `archive` unpacks with `tar --strip-components=1`.
+                    - `installer` uses `$PIN` with `--version-capable`.
+                    - `apt` has commented examples of a key and a `sources.list` line, and `dnf` of a file for `/etc/yum.repos.d` with signature checks on. Both also have an example that downloads the file directly. Choose one of them.
+                    - The upstream URL in every template is a placeholder. Replace the parts marked `TODO`.
+                    - You get one install method. To use apt or dnf depending on the image, add a second `[install.methods.<name>]` and its script by hand ([images that use dnf](plugins.html#supporting-amazon-linux)).
+  - group: 'cocoon itself'
+    heading: '`cocoon self-update`'
     parts:
-      - text: |2
-          Replace the running binary with the latest GitHub release. The new binary is fetched together with `SHA256SUMS`, verified, and swapped in via atomic rename (with a cross-device fallback).
-
-          | Flag | Description |
-          |---|---|
-          | `--check-only` | Report whether an update is available without downloading. Exit 3 means an update exists. |
-          | `--force` | Re-install even when already at the latest version. |
-
-          ---
+      - text: 'Replaces cocoon with the latest release. The downloaded file is checked against `SHA256SUMS`.'
+      - terminal:
+          steps:
+            - run: 'cocoon self-update'
+            - run: 'cocoon self-update --check-only'
+      - fields:
+          - name: '--check-only'
+            type: bool
+            default: 'false'
+            text: 'Only see whether there is a new release. If there is, exit code 3.'
+          - name: '--force'
+            type: bool
+            default: 'false'
+            text: 'Install again even if it is already the latest.'
+      - fold:
+          title: 'Details: how it is replaced'
+          parts:
+            - text: 'The new file takes the old one''s place in one step, so no half-written state is left. If it is on another file system, it is copied there first. If the directory of cocoon is not writable, it stops before the download. `--check-only` works even then.'
+      - fold:
+          title: 'Details: news of a new version'
+          parts:
+            - text: 'When you run a command in a terminal, cocoon checks GitHub once a day for a new release, and tells you in one line if there is one. If it cannot check, the command goes on. It does not check for `version`, `self-update` and `help`, or when the error output is not a terminal (such as in CI). To turn it off, set `COCOON_NO_UPDATE_CHECK=1`.'
   - heading: '`cocoon version`'
     parts:
-      - text: |2
-          Print the cocoon binary version (set at build time via `-X main.Version`). `cocoon --version` and `cocoon -v` print the same.
-
-          ---
+      - text: 'Shows cocoon''s version. `cocoon --version` and `cocoon -v` do the same.'
+      - terminal:
+          steps:
+            - run: 'cocoon version'
+              out: '0.22.0'
   - heading: '`cocoon help [command]`'
     parts:
-      - text: |2
-          Cobra builtin. Prints help for the given command. `cocoon help <command>` is equivalent to `cocoon <command> --help`. A topic that names no command (`cocoon help nope`, `cocoon help gen nope`) is a usage error (exit code 2). So is a word next to `--help` or `--version` that names no command or is more than the command takes (`cocoon nope --help`, `cocoon gen nope --help`, `cocoon --version nope`): the error is the one printed without the flag. With fewer arguments than the command takes, `--help` still prints its help (`cocoon plugin pin go --help`).
-
-          ---
+      - text: 'Shows how to use a command. `cocoon <command> --help` does the same.'
+      - terminal:
+          steps:
+            - run: 'cocoon help gen'
+            - run: 'cocoon gen --help'
+      - fold:
+          title: 'Details: a command that does not exist'
+          parts:
+            - text: |-
+                - A command that does not exist (`cocoon help nope`, `cocoon help gen nope`) is a usage error (exit code 2).
+                - With `--help` or `--version` too, a command that does not exist or an extra word is the same error (`cocoon nope --help`, `cocoon gen nope --help`, `cocoon --version nope`).
+                - If only arguments are missing, `--help` shows the usage (`cocoon plugin pin go --help`).
   - heading: '`cocoon completion {bash,zsh,fish,powershell}`'
     parts:
-      - text: |2
-          Cobra builtin. Generates shell completion scripts; an unknown shell (`cocoon completion nope`) is a usage error (exit code 2):
+      - text: 'Prints a script that completes commands with the Tab key. Run the line for your shell.'
       - code:
-          lang: 'bash'
-          text: |2
-            # bash (system-wide)
+          lang: bash
+          text: |-
+            # bash (everyone on the machine)
             cocoon completion bash | sudo tee /etc/bash_completion.d/cocoon
 
-            # zsh (user-local)
+            # zsh (only you)
             cocoon completion zsh > "${fpath[1]}/_cocoon"
 
             # fish
@@ -502,26 +912,91 @@ sections:
 
             # PowerShell
             cocoon completion powershell | Out-String | Invoke-Expression
-      - text: |2
-          ---
-  - heading: 'Environment variables'
+      - fold:
+          title: 'Details: an unknown shell'
+          parts:
+            - text: 'An unknown shell, as in `cocoon completion nope`, is a usage error (exit code 2).'
+  - group: 'Environment variables and exit codes'
+    heading: 'Environment variables'
     parts:
-      - text: |2
-          | Variable | Purpose |
-          |---|---|
-          | `COCOON_LANG` | Highest-priority locale override for cocoon prompts and inline TOML comments. |
-          | `LC_ALL` / `LC_MESSAGES` / `LANG` | Fallback locale chain. Any value starting with `ja` selects Japanese. |
-          | `COCOON_INSTALL_DIR` | `install.sh`: target directory (default: `$HOME/.local/bin`). |
-          | `COCOON_INSTALL_TIMEOUT` | `install.sh`: how many seconds each request waits for an answer while nothing comes (default: `120`; a whole number from `1` to `99999`). |
-
-          ---
+      - text: 'The environment variables that cocoon, and `install.sh` which installs it, read.'
+      - code:
+          lang: bash
+          text: 'COCOON_LANG=ja cocoon gen'
+      - fields:
+          - name: 'COCOON_LANG'
+            type: string
+            text: 'Language of cocoon''s messages and of the comments in the TOML it writes: a value starting with `ja` or `en`. Without it, `LC_ALL`, `LC_MESSAGES` and `LANG` are used, in that order.'
+          - name: 'GITHUB_TOKEN'
+            type: string
+            text: 'The token `cocoon lock` sends to the GitHub API. It raises the number of requests allowed per hour.'
+          - name: 'COCOON_NO_UPDATE_CHECK'
+            type: string
+            text: '`1` turns off the [check for a new version](#cocoon-self-update). Other values change nothing.'
+          - name: 'NO_COLOR'
+            type: string
+            text: 'Any non-empty value turns colors off. It wins over `FORCE_COLOR`.'
+          - name: 'FORCE_COLOR'
+            type: string
+            text: 'Any non-empty value keeps colors on when the output is not a terminal.'
+          - name: 'COCOON_INSTALL_DIR'
+            type: string
+            default: '$HOME/.local/bin'
+            text: 'The directory `install.sh` puts cocoon in.'
+          - name: 'COCOON_INSTALL_TIMEOUT'
+            type: int
+            default: '120'
+            text: 'How many seconds `install.sh` waits while nothing arrives. 1 to 99999.'
+      - fold:
+          title: 'Details: how the language is decided, and the seconds to wait'
+          parts:
+            - text: |-
+                - `COCOON_LANG`, `LC_ALL`, `LC_MESSAGES` and `LANG` are looked at in that order, and the first value starting with `ja` or `en` is used. If none does, it is English.
+                - `COCOON_INSTALL_TIMEOUT` is counted for each request. Write a whole number.
   - heading: 'Exit codes'
     parts:
-      - text: |2
-          | Code | Meaning |
-          |---|---|
-          | `0` | Success |
-          | `1` | Failure (`ErrFailure`-wrapped), such as a mistake in the config file (a value cocoon refuses, or text that is not valid TOML), or a file cocoon cannot read or write. Also a lock file cocoon cannot read: malformed (run `cocoon lock` to write it again) or written by a newer cocoon (upgrade cocoon) |
-          | `2` | Usage error (`ErrUsage`-wrapped), such as a wrong flag, no config file found, a `--config` value that is not a regular file your user can read (a pipe is not), or a prompt of `cocoon init` or `cocoon plugin scaffold` with no terminal to read the answer from |
-          | `3` | Out of date (`ErrOutOfDate`-wrapped): cocoon read the config file and the lock file, and what it checked does not match. `cocoon gen --check` finds files that differ (run `cocoon gen`), the lock file does not match the config file or, with `--locked` or `cocoon lock --check`, is missing (run `cocoon lock`), or `cocoon self-update --check-only` finds a newer release. The command it names does not promise to pass: `cocoon gen` can still stop on what `--check` does not look at (see [Checking `.devcontainer/` in CI](#checking-devcontainer-in-ci)) |
-          | `130` | A prompt of `cocoon init` or `cocoon plugin scaffold` was canceled (Ctrl-C) |
+      - text: 'Scripts and CI can tell the result by the exit code.'
+      - table:
+          columns:
+            - 'Code'
+            - 'Meaning'
+            - 'Examples'
+          rows:
+            - - '`0`'
+              - 'Success'
+              - ''
+            - - '`1`'
+              - 'Failure'
+              - 'A wrong value in the config file, a file that cannot be read or written, a broken lock file'
+            - - '`2`'
+              - 'Usage error'
+              - 'A wrong flag, no config file found'
+            - - '`3`'
+              - 'Out of date'
+              - '`.devcontainer/` or the lock file does not match the config, or there is a new cocoon'
+            - - '`130`'
+              - 'Canceled'
+              - 'You pressed Ctrl-C during the questions'
+      - fold:
+          title: 'Details: when you get 1, 2 or 3'
+          parts:
+            - text: |-
+                #### 1: failure
+
+                - A config file with a value cocoon rejects, or that cannot be read as TOML.
+                - A broken lock file can be rewritten with `cocoon lock`. If a newer cocoon wrote it, update cocoon.
+
+                #### 2: usage error
+
+                - The value of `--config` is not a regular file your user can read (a pipe does not work either).
+                - `cocoon init` or `cocoon plugin scaffold` still has a question to ask, but there is no terminal to read the answer from.
+
+                #### 3: out of date
+
+                The config file and the lock file could be read, but something does not match.
+
+                - `cocoon gen --check` found files that differ. Run `cocoon gen`.
+                - The lock file does not match the config file. With `--locked` or `cocoon lock --check`, also when there is no lock file. Run `cocoon lock`.
+                - `cocoon self-update --check-only` found a new release.
+
+                Running the suggested command does not always succeed. `cocoon gen` may stop on something `--check` does not look at ([Checking in CI](#checking-devcontainer-in-ci)).
