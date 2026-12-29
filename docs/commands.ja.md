@@ -358,7 +358,7 @@ env:
   GOPATH=/home/${USERNAME}/go
 ```
 
-**落とし穴:** id が見つからなければ `プラグイン "<id>" がどのレイヤーにも見つかりませんでした。` エラー。`apt_packages` / `dnf_packages` / `env` は安定化のためアルファベット順ソート — `plugin.toml` 上の記述順とは一致しない。
+**落とし穴:** id が見つからなければ `プラグイン "<id>" がどのレイヤーにも見つかりませんでした。` エラー。[`[plugins.options]`](configuration.ja.md#pluginsoptions) に書ける設定があるプラグインでは、`options:` に設定の名前と既定値も並ぶ。`apt_packages` / `dnf_packages` / `env` / `options` は安定化のためアルファベット順ソート — `plugin.toml` 上の記述順とは一致しない。
 
 ### `cocoon plugin pin <id> <ref>`
 

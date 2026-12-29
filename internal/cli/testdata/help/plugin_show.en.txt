@@ -2,7 +2,8 @@ cocoon plugin show — print the resolved plugin manifest for <id>
 
 Resolves <id> through the same project > user > embedded layered view as
 `cocoon plugin list`, prints the metadata, install hints, apt and dnf
-packages, and the source layer it was read from.
+packages, the settings [plugins.options] takes with their defaults, and
+the source layer it was read from.
 
 Usage:
   cocoon plugin show <id> [flags]

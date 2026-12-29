@@ -6,12 +6,21 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ## [Unreleased]
 
+### 追加
+
+- `cocoon plugin show` に、`[plugins.options]` に書ける設定を追加した。`options:` に、`android-sdk` の
+  `api_level=35` のように、設定の名前と既定値を並べる。設定の無いプラグインの出力は変わらない。
+
 ### 修正
 
 - `[apt.mirror].url` に Debian のミラーを書くと、イメージのビルドが止まる不具合を修正した。security の
   取得元まで、security を持たないミラーに書き換えていた。Debian ベースのイメージ（`debian`・`node`・
   `python`・`golang`・`rust`）では、security の更新はいつも `http://deb.debian.org/debian-security`
   から取る。`ubuntu` は変わらない。
+- `cocoon gen` の最後の案内が `manage.sh up` だけを勧めていた不具合を修正した。`up` は既にあるイメージを
+  ビルドし直さないので、設定ファイルに足したツールがコンテナに入らなかった。起動した後で設定を変えたときの
+  手順（`manage.sh build` の後に `manage.sh up`、VS Code なら「Rebuild Container」）も出す。`shared_image`
+  があるときは、新しいイメージを取る `manage.sh up` だけを出す。
 
 ## [0.22.0] - 2026-12-29
 
