@@ -23,6 +23,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   accepts the current one and goes on. The text now says to pick with the arrow keys, or to type another
   tag at "Other (manual input)". In Japanese, the screens for `devcontainer.json` and certificates now
   call the button `はい`, as it is labeled, instead of `Yes`.
+- **Security**: Fix `cocoon init` recommending `password` sudo, as well as `none`, for running untrusted
+  code or AI agents. Code in the container can read the password and become root. The text now recommends
+  only `none`. What `password` does is unchanged: it prevents accidental `sudo`.
 
 ## [0.22.1] - 2026-12-29
 

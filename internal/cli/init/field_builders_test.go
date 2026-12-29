@@ -62,6 +62,20 @@ func TestJapaneseConfirmDescNamesTheButton(t *testing.T) {
 	}
 }
 
+// TestSudoDescRecommendsOnlyNoneForUntrustedCode pins the advice of
+// init_desc_sudo: code in the container can read the password of password mode.
+func TestSudoDescRecommendsOnlyNoneForUntrustedCode(t *testing.T) {
+	t.Parallel()
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		desc := i18n.New(lang).Msg("init_desc_sudo")
+		sentences := strings.FieldsFunc(desc, func(r rune) bool { return r == '.' || r == '。' })
+		advice := sentences[len(sentences)-1]
+		if !strings.Contains(advice, "AI") || !strings.Contains(advice, "none") || strings.Contains(advice, "password") {
+			t.Errorf("%v: the last sentence must recommend only none for AI agents, got %q", lang, advice)
+		}
+	}
+}
+
 // TestFormatPathFixEntries pins the [container.shell.env] preview layout:
 // a 2-space indent, keys left-padded to the widest entry, and the value
 // quoted with %q. Empty input yields an empty string (no header line).

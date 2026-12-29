@@ -1506,9 +1506,12 @@ sections:
             text: '`"nopasswd"` はパスワード無し、`"password"` はパスワードを求める。'
       - note:
           tone: warn
+          text: '`"password"` は、うっかり `sudo` を実行するのを防ぐ物で、コンテナの中のコードからは守れません。AI エージェントや信頼できないコードを動かすなら、[`no_new_privileges = true`](#containersecurity_opt) にします。'
+      - note:
+          tone: warn
           text: '`"password"` のパスワードは、`.devcontainer/.env.local` に `SUDO_PASSWORD=<パスワード>` と書きます。使える行が無いと、`sudo` はどのパスワードも断ります。ファイルが無いと、コンテナが起動しません。'
       - fold:
-          title: '詳しく：パスワードのファイル、起動の前の検査、`sudo` を使えなくするとき'
+          title: '詳しく：パスワードのファイル、守れないもの、起動の前の検査、`sudo` を使えなくするとき'
           parts:
             - text: |-
                 #### パスワードのファイル
@@ -1519,6 +1522,11 @@ sections:
                 - ファイルがもうあれば、`cocoon init` は警告だけ出して上書きしません。`--force` を付けても同じです。`cocoon gen` も書き直しません。
                 - `cocoon init` と `cocoon gen` は、このファイルを git から除く行を `.devcontainer/.gitignore` に足します。前からの行と、ファイルの権限は残します。
                 - `"password"` をやめても、cocoon は `.devcontainer/.gitignore` を消しません。要らなければ手で消してください。
+
+                #### `"password"` で守れないもの
+
+                - コンテナのユーザーは、`.devcontainer/.env.local` と `/run/secrets/sudo_password` のどちらからもパスワードを読めます。コンテナの中のコードも、それを読んで root になれます。
+                - AI エージェントの設定で、この 2 つを読めないようにすると、エージェントがうっかり読むのは防げます。エージェントが動かしたスクリプトやパッケージは止められません。
 
                 #### 起動の前の検査
 

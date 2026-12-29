@@ -1506,9 +1506,12 @@ sections:
             text: '`"nopasswd"` asks for no password, `"password"` asks for one.'
       - note:
           tone: warn
+          text: '`"password"` prevents running `sudo` by accident. It does not protect against code in the container. To run AI agents or untrusted code, set [`no_new_privileges = true`](#containersecurity_opt) instead.'
+      - note:
+          tone: warn
           text: 'With `"password"`, write `SUDO_PASSWORD=<password>` in `.devcontainer/.env.local`. Without a usable line, `sudo` refuses every password. Without the file, the container does not start.'
       - fold:
-          title: 'Details: the password file, checks before startup, and turning `sudo` off'
+          title: 'Details: the password file, what it does not stop, checks before startup, and turning `sudo` off'
           parts:
             - text: |-
                 #### The password file
@@ -1519,6 +1522,11 @@ sections:
                 - If the file already exists, `cocoon init` only warns and does not overwrite it, not even with `--force`. `cocoon gen` does not rewrite it either.
                 - `cocoon init` and `cocoon gen` add a line to `.devcontainer/.gitignore` that keeps the file out of git. The earlier lines and the file's permissions are kept.
                 - If you stop using `"password"`, cocoon does not delete `.devcontainer/.gitignore`. Delete it yourself if you do not need it.
+
+                #### What `"password"` does not stop
+
+                - The container user can read the password from both `.devcontainer/.env.local` and `/run/secrets/sudo_password`. Code in the container can read it too, and become root.
+                - If you set your AI agent not to read these two files, the agent does not read them by accident. That does not stop scripts and packages the agent runs.
 
                 #### Checks before startup
 
