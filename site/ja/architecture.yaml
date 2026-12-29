@@ -153,7 +153,7 @@ sections:
                 - `cocoon init` が書くのは、ふつう `cocoon.toml` だけです。
                 - [sudo](configuration.html#containersudo) の `password` を質問で選ぶと、パスワードを `.devcontainer/.env.local` に書き、それを無視する行を `.devcontainer/.gitignore` に足します。`.gitignore` の前からの行と、ファイルの権限は残します。
                 - `.env.local` は、Compose の secret としてコンテナにマウントします。イメージには入らず、コミットもされません。`cocoon gen` も書き直しません。
-                - `node` のイメージで入れ先を直すときは、`~/.npmrc` の元のファイルも書きます。
+                - `node` のイメージで、`npm install -g` の入れ先をユーザーのホームの下にすると、その設定を `.cocoon/skel/npmrc` に書きます。コンテナの `~/.npmrc` になるファイルです。
   - group: 'cocoon の中'
     heading: '`cocoon gen` の動き'
     parts:
@@ -315,7 +315,7 @@ sections:
                 - Dockerfile の差分ではイメージの形が、`plugins/` の差分ではスクリプトの変更が分かります。
                 - スクリプトを変えると、その `RUN` と、それより後の層が作り直されます。
                 - `PIN`・`CHECKSUM_*`・`RC_FILE` などの[環境変数](plugins.html#使える環境変数)は、同じ `RUN` の行に書きます。後の層やイメージに残りません。
-                - ビルドに要るのは、プロジェクトの中のファイルだけです。ホストに別のキャッシュのディレクトリを作らないので、`cocoon gen` はホストでもコンテナの中でも同じように動きます。
+                - ビルドに要るのは、プロジェクトの中のファイルだけです。[`[certificates]`](configuration.html#certificates) を使うときは、ホストの `~/.cocoon/certs/` も渡します。ホストに別のキャッシュのディレクトリを作らないので、`cocoon gen` はホストでもコンテナの中でも同じように動きます。
       - fold:
           title: '詳しく：写すときに足す物、inline のとき'
           parts:
@@ -812,4 +812,7 @@ sections:
       - fold:
           title: '詳しく：途中で落ちたとき'
           parts:
-            - text: 'リリースがあるかどうかで決めるので、タグだけができて公開に失敗しても、ワークフローをやり直せます。手でも走らせられます（`workflow_dispatch`）。'
+            - text: |-
+                - リリースがあるかどうかで決めるので、タグだけができて公開に失敗しても、やり直せます。
+                - 落ちた実行をやり直すと、同じコミットで走るので、できているタグをそのまま使います。
+                - 手で走らせると（`workflow_dispatch`）、`main` の先端で走ります。タグができた後に `main` が進んでいれば、タグが別のコミットを指すので止まります。
