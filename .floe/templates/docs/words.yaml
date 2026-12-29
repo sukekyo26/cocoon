@@ -1,0 +1,15 @@
+# The site's own words, with computed.yaml's pages: another repository changes these two files alone
+en:
+  contents: Contents
+  site: cocoon
+  commands: Commands
+  configuration: Configuration
+  plugins: Plugins
+  architecture: Architecture
+ja:
+  contents: '目次'
+  site: cocoon
+  commands: 'コマンド'
+  configuration: '設定'
+  plugins: 'プラグイン'
+  architecture: '仕組み'

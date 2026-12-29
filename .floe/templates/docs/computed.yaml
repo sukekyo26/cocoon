@@ -1,0 +1,4 @@
+# Whether the page holds contents: as toc says, or from 4 sections with a heading up.
+contents: 'toc ?? (len(filter(sections ?? [], .heading != nil)) >= 4)'
+# The pages of the menu, in order: each is <name>.html, named in the menu by the word of that name in words.yaml
+pages: '["commands", "configuration", "plugins", "architecture"]'

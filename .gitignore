@@ -24,6 +24,9 @@ __pycache__/
 .vscode/
 *.code-workspace
 
+# Pages floe draws from site/*.yaml
+/site/**/*.html
+
 # claude
 .claude/scheduled_tasks.lock
 settings.local.json

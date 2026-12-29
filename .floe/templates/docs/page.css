@@ -1,0 +1,50 @@
+/* The colours and faces are the theme's palette; the page lays them out */
+body {
+  line-height: 1.85; padding-block: 2.5rem 4rem;
+}
+main { display: grid; gap: 2.5rem; }
+h1 { font-size: clamp(1.8rem, 4.5vw, 2.5rem); font-weight: 800; letter-spacing: 0.01em; }
+h2 { font-size: 1.4rem; }
+header { display: grid; gap: 0.7rem; }
+section { display: grid; gap: var(--floe-room); }
+section > h2 { border-top: var(--rule); padding-top: var(--floe-heading-top, 1.3rem); }
+.sub { margin-top: 0.5rem; }
+.sub > h3 { font-size: 1.15rem; }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; color: var(--muted); }
+/* The eyebrow is small and mono already: its code keeps its size, not base.css's smaller one */
+.eyebrow code { font-size: inherit; }
+.lead { color: var(--muted); font-size: 1.05rem; }
+.muted { color: var(--muted); }
+/* The contents beside the sections on a wide screen, stuck in sight and scrolling within where they are longer; over the
+   sections with the sections alone in them on a narrow one, where a long list would push the page down. Each column
+   keeps what it holds from widening it */
+section { scroll-margin-top: 1rem; }
+main > .body, .body > .sections { display: grid; gap: 2.5rem; grid-template-columns: minmax(0, 1fr); }
+.body > .sections { align-content: start; }
+@media screen and (min-width: 1000px) {
+  main > .body { grid-template-columns: 16rem minmax(0, 1fr); }
+  main > .body > nav { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow-y: auto; scrollbar-width: thin; }
+}
+@media screen and (max-width: 999.98px) {
+  main > .body > nav li li { display: none; }
+}
+/* With contents the page is wider than a column, but stops where a line would run long to read */
+@media screen {
+  main:has(> .body) { --column-width: 84rem; }
+}
+/* What stacks parts or sections is a column of flex on paper, no grid in a grid: see base.css */
+@media print { main, section, main > .body, .body > .sections { display: flex; flex-direction: column; } }
+.site { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; align-items: baseline; border-bottom: var(--rule); padding-bottom: 0.8rem; }
+.site [aria-current] { font-weight: 700; }
+.site .lang { margin-left: auto; }
+p.group { font-weight: 700; color: var(--accent); letter-spacing: 0.04em; }
+nav li.group { list-style: none; margin-top: 0.9rem; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+/* A long page's contents hold the subsections of the section being read alone */
+@supports selector(:has(a)) {
+  @media screen and (min-width: 1000px) {
+    main > .body > nav li:not(:has([aria-current])) > ol { display: none; }
+  }
+}
+@media screen and (max-width: 999.98px) {
+  main > .body > nav { max-height: 45vh; overflow-y: auto; }
+}

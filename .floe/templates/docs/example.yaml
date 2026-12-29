@@ -1,0 +1,8 @@
+template: docs
+lang: en
+title: 'Commands'
+page: commands
+sections:
+  - heading: 'One'
+    parts:
+      - text: 'Text.'

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+</head>
+<body>
+<main class="floe-column">
+<nav class="site" aria-label="{{word "site"}}"><strong>{{word "site"}}</strong>
+{{- range .Calc.pages}}
+<a href="{{.}}.html"{{if eq . $.Data.page}} aria-current="page"{{end}}>{{word .}}</a>
+{{- end}}
+{{if eq .Lang "ja"}}<a class="lang" href="../en/{{.Data.page}}.html" lang="en">English</a>{{else}}<a class="lang" href="../ja/{{.Data.page}}.html" lang="ja">日本語</a>{{end}}
+</nav>
+<header>
+{{- /* LIMIT: an eyebrow is a line of Markdown, as the lead below is: the lead's LIMIT holds for it too */}}
+{{- with .Data.eyebrow}}
+<p class="eyebrow" {{place "eyebrow"}}>{{markdownLine .}}</p>
+{{- end}}
+<h1{{with index .Data "title"}} {{place "title"}}{{end}}>{{.Title}}</h1>
+{{- /* LIMIT: a lead is a line of Markdown, so that, with no mistake, marks pair up ("*" and "*", __init__), a backslash
+   before a mark goes (C:\_x), a bare URL or email address becomes a link (not one of an IP address or localhost) and
+   an image file named in it is not shown, only a data URI. Tell of it where Markdown is read if writers keep losing
+   words */}}
+{{- with .Data.lead}}
+<p class="lead" {{place "lead"}}>{{markdownLine .}}</p>
+{{- end}}
+</header>
+{{- /* The contents link to ids of the sections' elements, of a dot no heading's id holds, so that the ids floe makes of
+   the headings' text stay as they were.
+   LIMIT: a heading is a line of Markdown and its id is made of the words drawn, so a tag, a mark, a backslash, a
+   character reference or a link's address in it changes the id it had. On a narrow screen the contents hold the
+   sections alone, a long list on a page of very many sections. toc: true on a page of no heading draws an empty list
+   in an empty column: the writer asked for it, and nothing refuses it */}}
+{{- if .Calc.contents}}
+<div class="body">
+<nav data-floe-look="toc" aria-label="{{word "contents"}}"><p class="title" aria-hidden="true">{{word "contents"}}</p>
+<ol>
+{{- range $i, $s := .Data.sections}}
+{{- $label := ""}}{{with $s.heading}}{{$label = markdownLabel .}}{{end}}
+{{- $subs := false}}{{range $s.sections}}{{if markdownLabel .heading}}{{$subs = true}}{{end}}{{end}}
+{{- with $s.group}}
+<li class="group">{{.}}</li>
+{{- end}}
+{{- if $label}}
+<li><a href="#section.{{$i}}">{{$label}}</a>{{if $subs}}<ol>{{range $j, $t := $s.sections}}{{with markdownLabel $t.heading}}<li><a href="#section.{{$i}}.{{$j}}">{{.}}</a></li>{{end}}{{end}}</ol>{{end}}</li>
+{{- else}}{{range $j, $t := $s.sections}}{{with markdownLabel $t.heading}}
+<li><a href="#section.{{$i}}.{{$j}}">{{.}}</a></li>{{end}}{{end}}
+{{- end}}
+{{- end}}
+</ol>
+</nav>{{contents}}
+<div class="sections">
+{{- end}}
+{{- range $i, $s := .Data.sections}}
+<section{{if $.Calc.contents}} id="section.{{$i}}"{{end}}>
+{{- with $s.group}}
+<p class="group">{{.}}</p>
+{{- end}}
+{{- with $s.heading}}
+<h2>{{markdownLine .}}</h2>
+{{- end}}
+{{- range $s.parts}}{{range .}}{{with .}}
+{{.}}{{end}}{{end}}{{end}}
+{{- /* LIMIT: subsections are one level, drawn after the section's parts. For a deeper level or parts after them, draw a
+   section by a defined template that takes its level, and place its mistakes at page.html's lines, as draw does those
+   of page.html */}}
+{{- range $j, $t := $s.sections}}
+<section class="sub"{{if $.Calc.contents}} id="section.{{$i}}.{{$j}}"{{end}}>
+<h3>{{markdownLine $t.heading}}</h3>
+{{- range .parts}}{{range .}}{{with .}}
+{{.}}{{end}}{{end}}{{end}}
+</section>
+{{- end}}
+</section>
+{{- end}}
+{{- if .Calc.contents}}
+</div>
+</div>
+{{- end}}
+</main>
+</body>
+</html>
