@@ -4,7 +4,7 @@ en:
   site: cocoon
   index: Home
   commands: Commands
-  configuration: Configuration
+  configuration: cocoon.toml
   plugins: Plugins
   architecture: Architecture
 ja:
@@ -12,6 +12,6 @@ ja:
   site: cocoon
   index: 'ホーム'
   commands: 'コマンド'
-  configuration: '設定'
+  configuration: 'cocoon.toml'
   plugins: 'プラグイン'
-  architecture: '仕組み'
+  architecture: 'アーキテクチャ'
