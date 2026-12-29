@@ -33,6 +33,35 @@ func TestImageDescNamesEveryPluginProvidingImage(t *testing.T) {
 	}
 }
 
+// TestImageVersionDescMatchesTheScreen keeps init_desc_image_version_static to
+// what selectOrInputField does: Tab submits, and other tags go in the last row.
+func TestImageVersionDescMatchesTheScreen(t *testing.T) {
+	t.Parallel()
+	for _, lang := range []i18n.Lang{i18n.LangEN, i18n.LangJA} {
+		cat := i18n.New(lang)
+		desc := cat.Msg("init_desc_image_version_static")
+		if row := cat.Msg("init_option_other_manual_input"); !strings.Contains(desc, row) {
+			t.Errorf("%v: %q does not name the row %q", lang, desc, row)
+		}
+		if strings.Contains(desc, "Tab") {
+			t.Errorf("%v: %q offers Tab, which submits the current row", lang, desc)
+		}
+	}
+}
+
+// TestJapaneseConfirmDescNamesTheButton keeps the descriptions that tell which
+// button to pick to the label the button has.
+func TestJapaneseConfirmDescNamesTheButton(t *testing.T) {
+	t.Parallel()
+	cat := i18n.New(i18n.LangJA)
+	button := "「" + cat.Msg("init_confirm_yes") + "」"
+	for _, key := range []string{"init_desc_devcontainer", "init_desc_certificates"} {
+		if desc := cat.Msg(key); !strings.Contains(desc, button) {
+			t.Errorf("%s: %q does not name the button %s", key, desc, button)
+		}
+	}
+}
+
 // TestFormatPathFixEntries pins the [container.shell.env] preview layout:
 // a 2-space indent, keys left-padded to the widest entry, and the value
 // quoted with %q. Empty input yields an empty string (no header line).
