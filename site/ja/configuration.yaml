@@ -1182,12 +1182,10 @@ sections:
             text: '共有メモリの大きさ。`"2gb"`・`"512m"` のように書く。'
           - name: 'cpus'
             type: 'float'
-            default: '制限なし'
-            text: '使える CPU の数。`2.0`・`0.5` のように書く。'
+            text: '使える CPU の数。`2.0`・`0.5` のように書く。書かなければ、制限なし。'
           - name: 'memory'
             type: 'string'
-            default: '制限なし'
-            text: '使えるメモリの量。`shm_size` と同じ書き方。'
+            text: '使えるメモリの量。`shm_size` と同じ書き方。書かなければ、制限なし。'
           - name: 'pids_limit'
             type: 'int'
             default: '4096'
@@ -1829,8 +1827,7 @@ sections:
             text: 'lock ファイルの名前。`.lock` で終わる名前にする。'
           - name: 'min_release_age_days'
             type: 'int'
-            default: '制限なし'
-            text: '公開からこの日数が経った版だけを、版を書いていないプラグインに選ぶ。1〜365。[使い方](#min_release_age_days)'
+            text: '公開からこの日数が経った版だけを、版を書いていないプラグインに選ぶ。1〜365。[使い方](#min_release_age_days)。書かなければ、日数では選ばない。'
       - fold:
           title: '詳しく：`name` の決まり、`name` を変えるとき'
           parts:
@@ -2546,8 +2543,7 @@ sections:
       - fields:
           - name: 'timezone'
             type: 'string'
-            default: 'イメージの既定（ふつう UTC）'
-            text: 'IANA のタイムゾーンの名前（`"Asia/Tokyo"`・`"UTC"` など）。`"${TZ}"` と書くとホストの値になる。'
+            text: 'IANA のタイムゾーンの名前（`"Asia/Tokyo"`・`"UTC"` など）。`"${TZ}"` と書くとホストの値になる。書かなければ、イメージの既定（ふつう UTC）。'
           - name: lang
             type: 'string'
             default: '"en_US.UTF-8"'
@@ -2725,8 +2721,7 @@ sections:
       - fields:
           - name: name
             type: 'string'
-            default: 'プロジェクトのディレクトリの名前'
-            text: 'ファイルの名前。拡張子 `.code-workspace` は書かない。'
+            text: 'ファイルの名前。拡張子 `.code-workspace` は書かない。書かなければ、プロジェクトのディレクトリの名前。'
           - name: 'folders'
             type: 'array'
             text: '開くフォルダ。`path`（必須）と、VS Code に出す `name` を書く。'

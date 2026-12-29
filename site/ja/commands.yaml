@@ -4,7 +4,7 @@ lang: ja
 title: 'コマンドリファレンス'
 page: 'commands'
 sections:
-  - group: 'はじめに'
+  - group: 'コマンドの一覧'
     heading: 'はじめに'
     parts:
       - text: '`cocoon` の全部のコマンドを説明します。初めて使うときは、次の 3 つを順に実行します。'
@@ -19,7 +19,7 @@ sections:
       - fold:
           title: '詳しく：真偽のフラグの書き方'
           parts:
-            - text: '型が `bool` のフラグは、名前だけ書くと「する」です。「しない」は `=false` を付けます（`--devcontainer=false`）。空白で区切ると `false` は余った引数になり、コマンドが止まります。'
+            - text: '型が `bool` のフラグは、名前だけ書くと「する」です。「しない」は `=false` を付けます（`--devcontainer=false`）。空白で区切ると、`false` はフラグの値にならず、ただの引数になります。コマンドが止まるか、`false` を版や id として使います。たとえば `cocoon plugin pin go --write false` は、`"go=false"` を書き込みます。'
   - heading: 'クイックリファレンス'
     parts:
       - text: 'することから、コマンドを選びます。'
@@ -60,9 +60,11 @@ sections:
           'steps':
             - 'run': 'cocoon init'
             - 'run': |-
-                cocoon init --yes --service-name myapp --username dev \
+                cocoon init --yes \
+                    --service-name myapp --username dev \
                     --image debian --image-version 12 \
-                    --plugins go,uv,github-cli --ports 3000:3000
+                    --plugins go,uv,github-cli \
+                    --ports 3000:3000
               'out': |-
                 /home/alice/proj/cocoon.toml を書き出しました
 
@@ -83,12 +85,10 @@ sections:
             text: '元にするイメージ。[書ける名前](configuration.html#image-と-version-の組合せ)'
           - name: '--image-version'
             type: 'string'
-            default: 'イメージの最初の候補（debian は 12）'
-            text: 'イメージのタグ。`--image` と一緒に使う。'
+            text: 'イメージのタグ。`--image` と一緒に使う。書かなければ、候補の最初のタグ（debian は 12）。'
           - name: '--image-path-fix'
             type: 'bool'
-            default: '言語のイメージでは true'
-            text: '言語のイメージで、[ツールの入れ先と `PATH`](configuration.html#言語イメージ向け-path-自動設定) を設定する。'
+            text: '言語のイメージで、[ツールの入れ先と `PATH`](configuration.html#言語イメージ向け-path-自動設定) を設定する。書かなければ、言語のイメージでは設定する。'
           - name: '--shell'
             type: 'string'
             default: bash
@@ -115,8 +115,7 @@ sections:
             text: '`nopasswd`・`password`・`none` のどれか。[違い](#sudo-の選び方)'
           - name: '--package-categories'
             type: 'string'
-            default: 'エディタ・git などのよく使うカテゴリ'
-            text: '入れるパッケージのカテゴリ。カンマで区切る。'
+            text: '入れるパッケージのカテゴリ。カンマで区切る。書かなければ、エディタ・git などのよく使うカテゴリ。'
           - name: '--plugins'
             type: 'string'
             text: '入れるプラグインの id。カンマで区切る。'
@@ -227,20 +226,20 @@ sections:
                 - text: '低い端末では答えの候補が出ません。狭い端末では、プラグインのような長い一覧で、カーソルが画面の外に出ます。ごく小さな端末では、題の行が隠れます。'
   - heading: '`cocoon gen`'
     parts:
-      - text: '設定ファイルを読み、`.devcontainer/` を書き出します。設定を変えたら、もう一度実行します。ネットワークは使いません。'
+      - text: '設定ファイルを読み、`.devcontainer/` を書き出します。設定を変えたら、もう一度実行します。生成にはネットワークを使いません。'
       - 'terminal':
           'steps':
             - 'run': 'cocoon gen'
-            - 'run': 'cocoon gen --config ./infra/cocoon.toml --output ./infra'
+            - 'run': |-
+                cocoon gen --config ./infra/cocoon.toml \
+                    --output ./infra
       - fields:
           - name: '--config'
             type: 'string'
-            default: '今のディレクトリから上へ探す'
-            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。'
+            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。書かなければ、今のディレクトリから上へ探す。'
           - name: '--output'
             type: 'string'
-            default: '設定ファイルのディレクトリ（.cocoon なら 1 つ上）'
-            text: '書き出す先のプロジェクトルート。'
+            text: '書き出す先のプロジェクトルート。書かなければ、設定ファイルのあるディレクトリ（それが `.cocoon` なら 1 つ上）。'
           - name: '--check'
             type: 'bool'
             default: 'false'
@@ -334,7 +333,9 @@ sections:
       - text: 'VS Code で複数のフォルダをまとめて開く `.code-workspace` ファイルを書き出します。中身は [`[code_workspace]`](configuration.html#code_workspace) に書きます。'
       - 'terminal':
           'steps':
-            - 'run': 'cocoon gen workspace --name my-stack --folder ../sibling-repo=Sibling'
+            - 'run': |-
+                cocoon gen workspace --name my-stack \
+                    --folder ../sibling-repo=Sibling
               'out': |-
                 my-stack.code-workspace を書き出しました
 
@@ -343,12 +344,10 @@ sections:
       - fields:
           - name: '--config'
             type: 'string'
-            default: '今のディレクトリから上へ探す'
-            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。'
+            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。書かなければ、今のディレクトリから上へ探す。'
           - name: '--output'
             type: 'string'
-            default: 'プロジェクトルート'
-            text: '書き出す先のディレクトリ。'
+            text: '書き出す先のディレクトリ。書かなければ、プロジェクトルート。'
           - name: '--name'
             type: 'string'
             text: 'ファイルの名前。拡張子は書かない。書かなければ、設定の `name`、それも無ければプロジェクトのディレクトリの名前。'
@@ -377,8 +376,7 @@ sections:
       - fields:
           - name: '--config'
             type: 'string'
-            default: '今のディレクトリから上へ探す'
-            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。'
+            text: '設定ファイルのパス。あなたのユーザーが読める通常のファイルにする（パイプなどは不可）。書かなければ、今のディレクトリから上へ探す。'
           - name: '--check'
             type: 'bool'
             default: 'false'
@@ -482,7 +480,7 @@ sections:
                 - 版を選べる（`version_capable` の）プラグインだけを記録します。
                 - 版を書いた物（`"<id>=x.y.z"`）は、その版と checksum を記録します。
                 - 版を書いていない物は、最新の版を記録します。[`min_release_age_days`](configuration.html#min_release_age_days) を書くと、公開からその日数が経った中でいちばん新しい版になります。
-                - もう記録した物は、上流に聞かずにそのまま使います。変わるのは、`--upgrade` を付けたときと、checksum を取り直すとき（プラグインにアーキテクチャが増えた、checksum の取り先が変わった、`--download` で足りない分を計算する）だけです。取り直しは、記録した版のままします。
+                - もう記録した物は、上流に聞かずにそのまま使います。設定（版・`[plugins.options]` など）を変えなければ、変わるのは、`--upgrade` を付けたときと、checksum を取り直すとき（プラグインにアーキテクチャが増えた、checksum の取り先が変わった、`--download` で足りない分を計算する）だけです。取り直しは、記録した版のままします。
                 - `--upgrade` は、版を書いた物を変えません。id で名指しした物が、版を書いた物か、記録しない物なら、警告してそのままにします。`[plugins].enable` に無い id なら、何も書かずに終了コード 2 で止まります。
                 - lock ファイルの名前は、[`[lockfile]`](configuration.html#lockfile) の `name` で変えられます。
       - fold:
@@ -746,9 +744,13 @@ sections:
       - 'terminal':
           'steps':
             - 'run': |-
-                cocoon plugin scaffold gh-cli --template installer --version-capable \
-                    --name "GitHub CLI" --description "GitHub CLI" \
-                    --url "https://cli.github.com" --non-interactive
+                cocoon plugin scaffold gh-cli \
+                    --template installer \
+                    --version-capable \
+                    --name "GitHub CLI" \
+                    --description "GitHub CLI" \
+                    --url "https://cli.github.com" \
+                    --non-interactive
               'out': 'OK: /home/alice/proj/.cocoon/plugins/gh-cli を生成 (2 ファイル)'
       - fields:
           - name: '<id>'
@@ -782,8 +784,7 @@ sections:
             text: '`install_user.sh` も作る。install スクリプトの後に、コンテナのユーザーで走る。'
           - name: '--plugins-dir'
             type: 'string'
-            default: '<プロジェクト>/.cocoon/plugins'
-            text: '作る場所。'
+            text: '作る場所。書かなければ、プロジェクトの `.cocoon/plugins`。'
           - name: '--non-interactive'
             type: 'bool'
             default: 'false'
@@ -841,7 +842,7 @@ sections:
               parts:
                 - text: |-
                     - 名前は、組み込みのプラグインの[入れ方の種類](plugins.html#method-名のカテゴリ規約)と同じです。
-                    - `binary` と `archive` は、`$PIN` と `$CHECKSUM_AMD64`・`$CHECKSUM_ARM64` を使います。`binary` は `uname -m` でアーキテクチャを分け、`archive` は `tar --strip-components=1` で展開します。
+                    - `binary` と `archive` は、`$CHECKSUM_AMD64` と `$CHECKSUM_ARM64` を使います。`$PIN` を使うのは、`--version-capable` を付けたときです。`binary` は `uname -m` でアーキテクチャを分け、`archive` は `tar --strip-components=1` で展開します。
                     - `installer` は、`--version-capable` を付けると `$PIN` を使います。
                     - `apt` には鍵と `sources.list` の行、`dnf` には署名の確認を付けた `/etc/yum.repos.d` のファイルの例が、コメントで入っています。ファイルを直接落とす例もあり、どちらかを選んで使います。
                     - どの雛形も、上流の URL は仮の物です。`TODO` の所を書き換えてください。
@@ -867,6 +868,10 @@ sections:
           title: '詳しく：置き換え方'
           parts:
             - text: '新しいファイルと一度に入れ替えるので、途中の状態は残りません。別のファイルシステムにあるときは、コピーしてから入れ替えます。cocoon のあるディレクトリに書けなければ、ダウンロードの前に止まります。`--check-only` は、書けなくても使えます。'
+      - fold:
+          title: '詳しく：新しい版の知らせ'
+          parts:
+            - text: 'cocoon は、端末でコマンドを実行したとき、1 日 1 回、GitHub に新しいリリースがあるかを確かめ、あれば 1 行で知らせます。確かめられなくても、コマンドは止まりません。`version`・`self-update`・`help` のときと、エラー出力が端末でないとき（CI など）は確かめません。止めるには `COCOON_NO_UPDATE_CHECK=1` を設定します。'
   - heading: '`cocoon version`'
     parts:
       - text: 'cocoon の版を表示します。`cocoon --version` と `cocoon -v` も同じです。'
@@ -919,11 +924,19 @@ sections:
       - fields:
           - name: 'COCOON_LANG'
             type: 'string'
-            default: 'LC_ALL、LC_MESSAGES、LANG の順に見る'
-            text: 'cocoon の表示と、書き出す TOML のコメントの言語。`ja` か `en` で始まる値。'
+            text: 'cocoon の表示と、書き出す TOML のコメントの言語。`ja` か `en` で始まる値。書かなければ、`LC_ALL`・`LC_MESSAGES`・`LANG` の順に見る。'
           - name: 'GITHUB_TOKEN'
             type: 'string'
             text: '`cocoon lock` が GitHub の API に渡すトークン。1 時間に使える回数が増える。'
+          - name: 'COCOON_NO_UPDATE_CHECK'
+            type: 'string'
+            text: '`1` にすると、[新しい版の確認](#cocoon-self-update)をしない。ほかの値では変わらない。'
+          - name: 'NO_COLOR'
+            type: 'string'
+            text: '空でない値にすると、色を付けない。`FORCE_COLOR` より優先する。'
+          - name: 'FORCE_COLOR'
+            type: 'string'
+            text: '空でない値にすると、端末でない所への出力にも色を付ける。'
           - name: 'COCOON_INSTALL_DIR'
             type: 'string'
             default: '$HOME/.local/bin'
