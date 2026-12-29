@@ -1,4 +1,9 @@
-# cocoon
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/cocoon-dark.svg">
+    <img alt="cocoon" src="assets/cocoon-light.svg" width="480">
+  </picture>
+</h1>
 
 [![Go CI](https://github.com/sukekyo26/cocoon/actions/workflows/go-ci.yml/badge.svg)](https://github.com/sukekyo26/cocoon/actions/workflows/go-ci.yml)
 [![E2E](https://github.com/sukekyo26/cocoon/actions/workflows/e2e.yml/badge.svg)](https://github.com/sukekyo26/cocoon/actions/workflows/e2e.yml)
