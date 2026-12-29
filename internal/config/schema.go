@@ -405,8 +405,7 @@ type AptSpec struct {
 	Sources  []AptSource `toml:"sources,omitempty"`
 }
 
-// AptMirror rewrites archive.ubuntu.com, security.ubuntu.com, and
-// ports.ubuntu.com to URL.
+// AptMirror rewrites the image's archive URLs (Image.AptArchives) to URL.
 type AptMirror struct {
 	URL string `toml:"url"`
 }

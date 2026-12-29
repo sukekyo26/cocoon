@@ -127,7 +127,7 @@ Image identity. `service_name`, `username`, `image`, `image_version` are all req
 
 `cocoon init` exposes these as **Tab-completion suggestions** on the version input — press Tab to cycle through them or type any other tag directly. `--image-version <tag>` accepts the same set on the non-interactive path. Validation only enforces the tag format (no slash, no colon) and, for `amazonlinux`, the release: `2023` or a dated tag of it such as `2023.12.20261219.0`. Other `amazonlinux` tags (`2`, `latest` and so on) are refused. Whether the tag actually exists in the upstream registry is left to `docker pull` at build time.
 
-The built-in plugins work on every image. `amazonlinux` installs packages with dnf, so its extra packages go in [`[dnf]`](#dnf); every other image uses apt and [`[apt]`](#apt). `cocoon gen` and `cocoon lock` stop when the config file has the section of the other one. See [Amazon Linux 2023](#amazon-linux-2023) for what else differs. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the other apt images are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. apt-mirror rewriting takes the archive URLs of each image from `AptArchives` (see `internal/config/images.go`).
+The built-in plugins work on every image. `amazonlinux` installs packages with dnf, so its extra packages go in [`[dnf]`](#dnf); every other image uses apt and [`[apt]`](#apt). `cocoon gen` and `cocoon lock` stop when the config file has the section of the other one. See [Amazon Linux 2023](#amazon-linux-2023) for what else differs. `ubuntu` pulls from Ubuntu archives (archive.ubuntu.com); the other apt images are Debian-based variants (bookworm or trixie) and pull from deb.debian.org. [`[apt.mirror]`](#aptmirror) rewrites the archive URLs listed for each image in `AptArchives` (see `internal/config/images.go`).
 
 **Image vs plugin (mutually exclusive pairs):** picking a language-runtime image that overlaps with an existing cocoon plugin is rejected at validation time, because the plugin would either overwrite the base layer (go) or shadow it on `$PATH` (rust). Either drop the plugin from `[plugins].enable`, or switch to `image = "ubuntu"`, `"debian"` or `"amazonlinux"` and pin the version inline in the `enable` array (e.g. `"go=1.23.4"`).
 
@@ -777,6 +777,8 @@ packages = ["libasound2t64 | libasound2", "fonts-noto-cjk"]
 | Field | Type | Validation |
 |---|---|---|
 | `url` | string | Must start with `http://` or `https://`. May not contain whitespace, `'`, `|`, `&`, or `\` (to avoid sed corruption in the generated Dockerfile). |
+
+On the Debian-based images, security updates still come from `http://deb.debian.org/debian-security`: Debian mirrors do not carry them under the same URL. On `ubuntu`, they come from the mirror too.
 
 ### `[apt.proxy]`
 

@@ -127,7 +127,7 @@ devcontainer = true
 
 `cocoon init` ではこれらがバージョン入力欄の **Tab 補完候補** として並びます。Tab キーで循環するか、任意のタグを直接入力できます。`--image-version <tag>` も非対話パスで同じものを受理します。バリデーションがチェックするのは、タグの形式 (スラッシュ・コロン禁止) と、`amazonlinux` のリリース（`2023` か、`2023.12.20261219.0` のような日付つきのタグ）だけです。`amazonlinux` のほかのタグ（`2`・`latest` など）は断ります。レジストリ上の実在性は `docker pull` (ビルド時) に委ねます。
 
-組み込みのプラグインは、どの image でも使えます。`amazonlinux` はパッケージを dnf で入れるので、追加のパッケージは [`[dnf]`](#dnf) に書きます。ほかの image は apt を使い、[`[apt]`](#apt) に書きます。image と合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。ほかの違いは [Amazon Linux 2023](#amazon-linux-2023) を参照してください。`ubuntu` は Ubuntu archives (archive.ubuntu.com) を引き、apt を使う残りの image は Debian ベース (bookworm または trixie) で deb.debian.org を引きます。apt mirror の書き換えは、image ごとの archive の URL を `AptArchives` から引きます (`internal/config/images.go` 参照)。
+組み込みのプラグインは、どの image でも使えます。`amazonlinux` はパッケージを dnf で入れるので、追加のパッケージは [`[dnf]`](#dnf) に書きます。ほかの image は apt を使い、[`[apt]`](#apt) に書きます。image と合わない方の節があると、`cocoon gen` と `cocoon lock` が止まります。ほかの違いは [Amazon Linux 2023](#amazon-linux-2023) を参照してください。`ubuntu` は Ubuntu archives (archive.ubuntu.com) を引き、apt を使う残りの image は Debian ベース (bookworm または trixie) で deb.debian.org を引きます。[`[apt.mirror]`](#aptmirror) は、image ごとに `AptArchives` に挙げた archive の URL を書き換えます (`internal/config/images.go` 参照)。
 
 **image とプラグインの mutually exclusive ルール:** ベースが言語ランタイムを既に提供している場合、同名の cocoon プラグインを併用すると、プラグインがベースを上書き (go) もしくは PATH で覆い隠す (rust) ため、validation で reject します。`[plugins].enable` から外すか、`image = "ubuntu"`・`"debian"`・`"amazonlinux"` のどれかに切り替えて `enable` 配列内でインライン pin（例: `"go=1.23.4"`）してください。
 
@@ -760,6 +760,8 @@ packages = ["libasound2t64 | libasound2", "fonts-noto-cjk"]
 | フィールド | 型 | バリデーション |
 |---|---|---|
 | `url` | string | `http://` または `https://` で始まる必要あり。生成 Dockerfile の sed 処理を壊さないため空白・`'`・`|`・`&`・`\` 不可。 |
+
+Debian ベースの image では、security の更新は元の `http://deb.debian.org/debian-security` から取ります。Debian のミラーは、同じ URL の下に security を持たないためです。`ubuntu` では、security もミラーから取ります。
 
 ### `[apt.proxy]`
 
