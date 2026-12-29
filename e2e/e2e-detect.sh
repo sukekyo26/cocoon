@@ -10,6 +10,8 @@
 # Stdout: run=true|false, for $GITHUB_OUTPUT
 # Exit:   0 ok, 1 an unknown EVENT
 set -euo pipefail
+echo "failing on purpose" >&2
+exit 1
 
 run=false
 case "${EVENT:?EVENT must be pull_request or workflow_dispatch}" in
