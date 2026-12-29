@@ -697,13 +697,13 @@ sections:
           - name: 'image'
             type: 'string'
             required: true
-            text: '元にするイメージ。[7 つから選ぶ](#image-と-version-の組合せ)。'
+            text: '元にするイメージ。[選べるイメージ](#image-と-version-の組合せ)。'
           - name: 'image_version'
             type: 'string'
             required: true
             text: '元にするイメージのタグ。[候補の表](#image-と-version-の組合せ)がある。'
       - fold:
-          title: '必要なときだけ：shared_image・docker_socket・group_add・devices・ipc・gpus'
+          title: '必要なときだけ：`shared_image`・`docker_socket`・`group_add`・`devices`・`ipc`・`gpus`'
           parts:
             - fields:
                 - name: 'shared_image'
@@ -712,7 +712,7 @@ sections:
                 - name: 'docker_socket'
                   type: 'bool'
                   default: 'false'
-                  text: 'コンテナの中から Docker を使う。クライアントは `docker-cli` プラグインで入れる。[別のプロジェクトを起動するとき](#コンテナの中から別のプロジェクトを起動する)'
+                  text: 'コンテナの中からホストの Docker を使う。Docker を全部操作できるので、コンテナの中のユーザーがホストの root と同じ力を持つ。クライアントは `docker-cli` プラグインで入れる。[別のプロジェクトを起動するとき](#コンテナの中から別のプロジェクトを起動する)'
                 - name: 'group_add'
                   type: '[]string'
                   text: 'ユーザーを足すグループ。名前・GID・`device:<パス>` で書く。[デバイスのグループ](#デバイスのグループに入る)'
@@ -793,7 +793,7 @@ sections:
                   - '`1.26-bookworm`・`1.26-trixie`'
                 - - '`rust`'
                   - '`1.96-bookworm`・`1.96-trixie`'
-          - text: '言語のイメージには、その言語がもう入っています。`golang` と `rust` のイメージで、同じ言語のプラグイン（`go`・`rust`）は使えません。'
+          - text: '言語のイメージには、その言語がもう入っています。`golang`・`rust`・`node` のイメージで、同じ言語のプラグイン（`go`・`rust`・`node`）は使えません。'
           - fold:
               title: '詳しく：タグの検査、パッケージの入れ方、プラグインとの組合せ'
               parts:
@@ -812,8 +812,8 @@ sections:
                     #### image とプラグインの組合せ
 
                     - 組み込みのプラグインは、下の組合せのほかは、どの image でも使えます。
-                    - 同じ言語のプラグインを断るのは、プラグインがイメージの物を上書きするか（go）、`PATH` で覆い隠す（rust）ためです。`enable` から外すか、image を `ubuntu`・`debian`・`amazonlinux` のどれかにして、版を `"go=1.23.4"` のように書いてください。
-                    - `node` と `python` のイメージには、対応するプラグインがありません。`python` で `uv` は使えます。バイナリを足すだけで、Python に触りません。
+                    - 同じ言語のプラグインを断るのは、`go` ではプラグインがイメージの Go を上書きし、`rust` と `node` では 2 つ目が別の場所に入って、どちらが動くかがシェルで変わるためです。`enable` から外すか、image を `ubuntu`・`debian`・`amazonlinux` のどれかにして、版を `"go=1.23.4"` のように書いてください。
+                    - `python` のイメージには、対応するプラグインがありません。`uv` は使えます。バイナリを足すだけで、Python に触りません。
       - heading: 'Amazon Linux 2023 を使いたいとき'
         anchor: 'amazon-linux-2023'
         parts:
@@ -1212,7 +1212,7 @@ sections:
             default: '制限なし'
             text: '使えるメモリの量。`shm_size` と同じ書き方。'
       - fold:
-          title: '必要なときだけ：pids_limit・stop_grace_period・nofile_soft・nofile_hard'
+          title: '必要なときだけ：`pids_limit`・`stop_grace_period`・`nofile_soft`・`nofile_hard`'
           parts:
             - fields:
                 - name: 'pids_limit'
