@@ -1775,7 +1775,7 @@ sections:
             - text: |-
                 #### 書ける設定
 
-                - プラグイン自身の版は、ここでなく `enable` に書きます。例の `14742923` は `cmdline-tools` の版です。SDK のどの部品がビルドのたびに変わらないかは、[`android-sdk`](plugins.html#catalog-ツアー) にあります。
+                - プラグイン自身の版は、ここでなく `enable` に書きます。例の `14742923` は `cmdline-tools` の版です。SDK のどの部品がビルドのたびに変わらないかは、[`android-sdk`](plugins.html#android-sdk) にあります。
                 - 書けるのは、プラグインが `[install.extra_versions]` に持つ設定だけです。`enable` に無い id や、知らない設定（書き誤りや、上流で消えたもの）があると、既定で済ませずに `cocoon gen` と `cocoon lock` が止まります。
                 - 値に `"`・`\`・`\n`・`\r`・`$`・バッククォートは書けません。Dockerfile の `RUN` の前に `KEY="..."` として入るためです。
 
