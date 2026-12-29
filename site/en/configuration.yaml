@@ -1641,7 +1641,7 @@ sections:
             - text: '`cocoon gen` and `cocoon lock` stop on an id that is not in `[plugins].enable`, and on a name the plugin does not have in `[install.methods]`. How to give a plugin several methods is in [Offering two or more methods](plugins.html#multiple-install-methods).'
   - heading: '`[plugins.options]`'
     parts:
-      - text: 'Extra settings of a plugin, such as the versions of its parts. What you can write for `android-sdk` is in [its section](plugins.html#android-sdk). For your own plugin, it is the names in [`[install.extra_versions]`](plugins.html#installextra_versions) of its `plugin.toml`.'
+      - text: 'Extra settings of a plugin, such as the versions of its parts. `options:` in [`cocoon plugin show <id>`](commands.html#cocoon-plugin-show-id) shows what you can write. The settings of `android-sdk` in the example are explained under [`android-sdk`](plugins.html#android-sdk).'
       - code:
           lang: toml
           text: |-

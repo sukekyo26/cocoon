@@ -1149,7 +1149,7 @@ sections:
                 - IDE の設定は `~/.config` のボリュームに、IDE から入れたプラグインは `~/.local` に残ります。`~/.cache`（インデックス）は、コンテナを作り直すと作り直しになります。
                 - `android-sdk` と一緒に使うなら、最初の画面で SDK の場所に `/usr/local/android-sdk` を選びます。既定の `~/Android/Sdk` は、コンテナを作り直すと消えます。
                 - NDK の `lldb` が要る ncurses のライブラリは入りません。ネイティブのデバッグをするなら、`[apt]` か `[dnf]` に足します。
-                - cocoon の CI では、ビルドを確かめていません。
+                - ビルドできるかは、確かめていません。
   - heading: 'コンテナの中で Chrome を起動する'
     parts:
       - text: '`google-chrome` の Chrome は、既定の設定では起動しません。画面の無い headless でも同じです。開くページによって、次のどちらかにします。'

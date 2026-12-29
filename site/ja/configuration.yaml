@@ -1641,7 +1641,7 @@ sections:
             - text: '`[plugins].enable` に無い id や、プラグインが `[install.methods]` に持っていない名前を書くと、`cocoon gen` と `cocoon lock` が止まります。プラグインに入れ方を持たせる書き方は、[複数インストール方式](plugins.html#複数インストール方式installmethods)にあります。'
   - heading: '`[plugins.options]`'
     parts:
-      - text: 'プラグインの部品の版など、追加の設定を書きます。`android-sdk` で書ける物は[その節](plugins.html#android-sdk)にあります。自作のプラグインで書けるのは、`plugin.toml` の [`[install.extra_versions]`](plugins.html#installextra_versions) にある名前です。'
+      - text: 'プラグインの部品の版など、追加の設定を書きます。何を書けるかは [`cocoon plugin show <id>`](commands.html#cocoon-plugin-show-id) の `options:` で分かります。例の `android-sdk` の設定は、[`android-sdk`](plugins.html#android-sdk) の節で説明しています。'
       - code:
           lang: toml
           text: |-

@@ -659,9 +659,16 @@ sections:
                 env:
                   GOPATH=/home/${USERNAME}/go
       - fold:
-          title: '詳しく：並び順、無い id'
+          title: '詳しく：`options:`、並び順、無い id'
           parts:
-            - text: '`apt_packages`・`dnf_packages`・`env` は、差分を見やすいようにアルファベット順です。`plugin.toml` に書いた順とは違います。どこにも無い id だと、終了コード 2 で止まります。'
+            - text: '[`[plugins.options]`](configuration.html#pluginsoptions) に書ける設定は、最後の `options:` に、既定値と一緒に並びます。設定の無いプラグインと、版を選べないプラグインでは出ません。`android-sdk` では次のとおりです。'
+            - code:
+                text: |-
+                  options:
+                    api_level=35
+                    build_tools=35.0.0
+                    extra_packages=[]
+            - text: '`apt_packages`・`dnf_packages`・`env`・`options` は、差分を見やすいようにアルファベット順です。`plugin.toml` に書いた順とは違います。どこにも無い id だと、終了コード 2 で止まります。'
   - heading: '`cocoon plugin pin <id> <ref>`'
     parts:
       - text: 'プラグインの版を固定する 1 行を作ります。`--write` を付けると、設定ファイルに書き込みます。'

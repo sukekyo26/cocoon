@@ -659,9 +659,16 @@ sections:
                 env:
                   GOPATH=/home/${USERNAME}/go
       - fold:
-          title: 'Details: order, and unknown ids'
+          title: 'Details: `options:`, order, and unknown ids'
           parts:
-            - text: '`apt_packages`, `dnf_packages` and `env` are in alphabetical order to make differences easy to see, not in the order of `plugin.toml`. An id that is nowhere stops it with exit code 2.'
+            - text: '`options:` at the end lists the settings you can write in [`[plugins.options]`](configuration.html#pluginsoptions), with their defaults. It does not appear for a plugin without settings, or one whose version cannot be chosen. For `android-sdk`:'
+            - code:
+                text: |-
+                  options:
+                    api_level=35
+                    build_tools=35.0.0
+                    extra_packages=[]
+            - text: '`apt_packages`, `dnf_packages`, `env` and `options` are in alphabetical order to make differences easy to see, not in the order of `plugin.toml`. An id that is nowhere stops it with exit code 2.'
   - heading: '`cocoon plugin pin <id> <ref>`'
     parts:
       - text: 'Makes the line that pins a plugin''s version. With `--write`, it is written to the config file.'

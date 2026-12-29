@@ -1149,7 +1149,7 @@ sections:
                 - The IDE's settings stay in the `~/.config` volume, and plugins installed from the IDE in `~/.local`. `~/.cache` (the indexes) is built again when the container is recreated.
                 - With `android-sdk`, choose `/usr/local/android-sdk` as the SDK location on the first screen. The default, `~/Android/Sdk`, is lost when the container is recreated.
                 - The ncurses library that `lldb` of the NDK needs is not installed. For native debugging, add it to `[apt]` or `[dnf]`.
-                - cocoon's CI does not check that it builds.
+                - It has not been tested whether it builds.
   - heading: 'Running Chrome in the container'
     parts:
       - text: 'Chrome from `google-chrome` does not start with the default settings, not even headless. Choose one of these by the pages you open.'
