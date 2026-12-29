@@ -1384,6 +1384,7 @@ sections:
                   - text: |-
                       - `[container.shell.env]` は、対話シェル（VS Code の端末、`docker exec -it … bash`）で前に足します。自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
                       - `[container.env]` は、イメージの `PATH` の後ろに足します。スクリプト・`bash -c`・`postCreateCommand`・`docker exec` でも、自分で入れたツールが見つかります。root にも見えるので後ろに足し、root の `PATH` ではシステムのディレクトリが先に残ります。これらのシェルでは、同じ名前のコマンドはイメージのものが先に見つかります。
+                  - text: '上にあるディレクトリから順に探します。'
                   - diagram:
                       title: 'PATH の中の順番。上が先に見つかる'
                       parts:
