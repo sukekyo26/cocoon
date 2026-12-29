@@ -1,6 +1,7 @@
 name: E2E
 
-# Real Docker round-trip on every PR: build the cocoon binary,
+# Real Docker round-trip on every PR that changes more than documents
+# (e2e/e2e-detect.sh decides): build the cocoon binary,
 # init a fresh project, generate .devcontainer/, then `docker buildx
 # bake` the image (via e2e/docker-roundtrip.sh, with GHA cache) and
 # `docker compose up -d` + `exec` into the running container so
@@ -20,8 +21,8 @@ name: E2E
 #     exploding queue time on the PR critical path).
 #
 # The `E2E result` job is the required check on develop, main and epic/*: it
-# fails unless every leg succeeded, so the rulesets need no change when a leg
-# is added or removed.
+# fails unless every leg succeeded or detect skipped them all, so the rulesets
+# need no change when a leg is added or removed.
 #
 # The heavier counterpart — per-plugin install-RUN builds — lives in
 # .github/workflows/plugin-e2e.yml: it builds each changed plugin (amd64 +
@@ -52,6 +53,8 @@ on:
   # no push run either: the pull_request run already gated the merge.
   # No branches filter: these checks are required on PRs into any base
   # (develop, main and the parent branch of a feature split over several PRs).
+  # No paths filter either: a workflow that does not run leaves the required
+  # check unreported, and the PR could never merge.
   pull_request:
   workflow_dispatch:
 
@@ -63,7 +66,29 @@ permissions:
   contents: read
 
 jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.set.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, for the common ancestor of the PR's two ends.
+          fetch-depth: 0
+      # pipefail: a git diff that fails midway must fail the job, not leave
+      # detect with the part of the paths it printed.
+      - id: set
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          bash e2e/changed-files.sh | bash e2e/e2e-detect.sh >>"$GITHUB_OUTPUT"
+
   docker-roundtrip:
+    needs: detect
+    if: needs.detect.outputs.run == 'true'
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 30
@@ -215,15 +240,22 @@ jobs:
   # reports a failure instead of a skipped check, which would count as passing.
   result:
     name: E2E result
-    needs: docker-roundtrip
+    needs: [detect, docker-roundtrip]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Gate on every leg
+      - name: Gate on detect + every leg
         env:
-          RESULT: ${{ needs.docker-roundtrip.result }}
+          DETECT_RESULT: ${{ needs.detect.result }}
+          RUN: ${{ needs.detect.outputs.run }}
+          LEGS_RESULT: ${{ needs.docker-roundtrip.result }}
         run: |
-          if [ "$RESULT" != success ]; then
-            echo "E2E failed: docker-roundtrip=$RESULT" >&2
-            exit 1
-          fi
+          set -euo pipefail
+          # The legs may be skipped only when detect chose that.
+          case "$DETECT_RESULT:$RUN:$LEGS_RESULT" in
+            success:true:success | success:false:skipped) echo "E2E OK (legs=$LEGS_RESULT)" ;;
+            *)
+              echo "E2E failed: detect=$DETECT_RESULT run=$RUN legs=$LEGS_RESULT" >&2
+              exit 1
+              ;;
+          esac
