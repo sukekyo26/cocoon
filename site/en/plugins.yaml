@@ -3,11 +3,12 @@ theme: docs
 lang: en
 title: 'Plugins'
 page: plugins
+lead: 'For people who create or change plugins.'
 sections:
   - group: 'Creating plugins'
-    heading: 'Introduction'
+    heading: 'Start from a template'
     parts:
-      - text: 'With your own plugin you can install a tool that is not built in. This page is for people who create or change plugins. To use one, just write its id in [`[plugins].enable`](configuration.html#plugins).'
+      - text: 'With your own plugin you can install a tool that is not built in. To use a plugin, just write its id in [`[plugins].enable`](configuration.html#plugins).'
       - terminal:
           steps:
             - run: |-
@@ -16,9 +17,6 @@ sections:
                     --description "My tool" \
                     --url "https://example.com" \
                     --non-interactive
-      - note:
-          tone: warn
-          text: 'cocoon is v0.x (alpha). Until 1.0, the format of `plugin.toml`, the environment variables passed to scripts and the way versions are written may change, and any release may include breaking changes. See the [CHANGELOG](https://github.com/sukekyo26/cocoon/blob/main/CHANGELOG.md) and "Project status" in the README.'
       - fold:
           title: 'Details: what to do with the new template'
           parts:
@@ -29,7 +27,7 @@ sections:
             - text: |-
                 - The command that creates a template: [`cocoon plugin scaffold <id>`](commands.html#cocoon-plugin-scaffold-id)
                 - Settings for people who use plugins: [`[plugins]`](configuration.html#plugins), [`[plugins.methods]`](configuration.html#pluginsmethods), [`[plugins.options]`](configuration.html#pluginsoptions)
-                - Why the locations and the passing of scripts are the way they are: [Architecture](architecture.html)
+                - How a tool reaches a volume at startup: [How volumes are updated](architecture.html#how-volumes-are-updated)
   - heading: 'What a plugin contains'
     parts:
       - text: 'One directory holds `plugin.toml`, which describes the plugin, and the scripts that install the tool. If writing package names is enough, use [`[apt]`](configuration.html#apt) or [`[dnf]`](configuration.html#dnf) instead of a plugin.'
@@ -37,7 +35,7 @@ sections:
           text: |-
             plugins/<id>/
             ├── plugin.toml        # required
-            ├── install.<name>.sh  # required, per method
+            ├── install.<name>.sh  # required
             └── install_user.sh    # only if needed
       - diagram:
           title: 'How a plugin gets into the image'
@@ -47,7 +45,7 @@ sections:
                 'y': 16
                 w: 212
                 h: 214
-                label: 'Plugins'
+                label: 'Plugin'
             - box:
                 name: toml
                 x: 32
@@ -138,8 +136,16 @@ sections:
           parts:
             - text: |-
                 - Each method written as [`[install.methods.<name>]`](#installmethodsname) needs its own `install.<name>.sh`. A plugin needs at least one method.
-                - Scripts run with `bash`. Their standard input is empty, and the file is mounted read-only, outside `/tmp`.
+                - Scripts run with `bash`. Their standard input is empty, and the file is mounted read-only, outside `/tmp`. It does not stay in the image.
                 - In a project with [`plugin_scripts = "inline"`](configuration.html#workspace), the scripts go inside the Dockerfile.
+      - fold:
+          title: 'Details: why the scripts are separate from the Dockerfile, and what is added when they are copied'
+          parts:
+            - text: |-
+                - A diff of the Dockerfile shows how the image changed, and a diff of `plugins/` shows how the scripts changed.
+                - When you change a script, only the step that runs it and the steps after it are built again.
+                - One line is added to the copy: a comment that says it is generated. A script that calls [`cocoon_rc_add`](#adding-a-line-to-the-shell-settings) also gets its definition. The rest is unchanged.
+                - The permissions are set at build time, so the container user can read a script even if its permissions on the host do not allow it.
   - heading: 'Where plugins are kept'
     parts:
       - text: 'Plugins are looked for in three places. If an id is in more than one, only the higher one is used. Their contents are not merged.'
@@ -147,21 +153,26 @@ sections:
           columns:
             - 'Priority'
             - 'Location'
+            - 'Who can use it'
             - 'Shown in `SOURCE`'
           rows:
             - - '1. Project'
               - '`<project>/.cocoon/plugins/<id>/`'
+              - 'Everyone who uses the repository, once committed'
               - '`project`'
             - - '2. User'
               - '`~/.cocoon/plugins/<id>/`'
+              - 'Only you'
               - '`user`'
             - - '3. Built-in'
               - 'In the cocoon binary'
+              - 'Everyone who uses cocoon'
               - '`embedded`'
       - fold:
           title: 'Details: which one is used, and changing a built-in plugin'
           parts:
             - text: |-
+                - Putting a plugin there does not turn it on. Write its id in [`[plugins].enable`](configuration.html#plugins).
                 - To see which place a plugin comes from, look at the `SOURCE` column of [`cocoon plugin list`](commands.html#cocoon-plugin-list), or run [`cocoon plugin show <id>`](commands.html#cocoon-plugin-show-id).
                 - To change a built-in plugin, create a new id with `cocoon plugin scaffold <new id>` and move the contents there. If you have a clone of the cocoon repository, or the source tarball of a GitHub Release, `cp -r internal/plugin/catalog/<id> ~/.cocoon/plugins/<id>/` is quicker. If you installed only the binary, the original files are not on your disk.
                 - Keep `plugin.toml` and the scripts in the same place. You cannot put only a script in another place.
@@ -206,7 +217,7 @@ sections:
       - fold:
           title: 'Details: when to write `arches`'
           parts:
-            - text: 'Write it when the install script fails on the other CPU (`android-studio` and `flutter` have `["amd64"]`). `cocoon gen` and `cocoon lock` then handle only the checksums of the CPUs you wrote. For a built-in plugin, add it to `e2e/arm64-exclude.txt` too. This is not [`[version.source.arch]`](#versionsourcearch), which sets the CPU names used in URLs.'
+            - text: 'Write it when the install script fails on the other CPU (`android-studio` and `flutter` have `["amd64"]`). `cocoon gen` and `cocoon lock` then handle only the checksums of the CPUs you wrote. This is not [`[version.source.arch]`](#versionsourcearch), which sets the CPU names used in URLs.'
   - heading: '`[apt]`'
     parts:
       - text: 'Packages to install with apt before the install script. Used on Debian and Ubuntu images.'
@@ -475,7 +486,6 @@ sections:
               parts:
                 - text: |-
                     - `apt` works only on images that use apt, and `dnf` only on `amazonlinux`. [Write them as a pair](#supporting-amazon-linux). Other names work on every image.
-                    - Built-in plugins always use one of these five.
                     - If none of them fits your own plugin, you can use another name (it starts with a lowercase letter and has only lowercase letters, digits, `_` and `-`). Do not use the plugin's name, such as `gh-cli`.
                     - `--template` of [`cocoon plugin scaffold`](commands.html#cocoon-plugin-scaffold-id) uses the same names.
       - heading: 'Offering two or more methods'
@@ -1139,7 +1149,7 @@ sections:
                 - The IDE's settings stay in the `~/.config` volume, and plugins installed from the IDE in `~/.local`. `~/.cache` (the indexes) is built again when the container is recreated.
                 - With `android-sdk`, choose `/usr/local/android-sdk` as the SDK location on the first screen. The default, `~/Android/Sdk`, is lost when the container is recreated.
                 - The ncurses library that `lldb` of the NDK needs is not installed. For native debugging, add it to `[apt]` or `[dnf]`.
-                - cocoon's automated tests (plugin-e2e) do not check that it builds (`e2e/plugin-e2e-exclude.txt`).
+                - cocoon's CI does not check that it builds.
   - heading: 'Running Chrome in the container'
     parts:
       - text: 'Chrome from `google-chrome` does not start with the default settings, not even headless. Choose one of these by the pages you open.'
@@ -1188,7 +1198,7 @@ sections:
               parts:
                 - text: 'The file is a copy of Docker''s default at the time you made it. After updating Docker, make it again.'
   - group: 'Troubleshooting'
-    heading: troubleshooting
+    heading: 'Troubleshooting'
     parts:
       - text: 'Find what to fix from the message.'
       - table:
@@ -1208,7 +1218,3 @@ sections:
           title: 'Details: when a path in `volumes` is rejected'
           parts:
             - text: 'Write a path of a single level, `/home/${USERNAME}/<name>`. Create deeper directories in a script (see "how `volumes` works" under [`[install]`](#install)).'
-      - fold:
-          title: 'Details: when you see `ErrNilPluginsFS`'
-          parts:
-            - text: 'This appears only when you are changing cocoon''s own code. Whatever created the `WorkspaceContext` did not connect the plugin locations.'
