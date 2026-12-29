@@ -155,3 +155,5 @@ pre-commit install      # hooks fire on each `git commit`
 ```
 
 Required on `$PATH`: `just`, `shellcheck`, `go`, `golangci-lint` (`just setup` installs the pinned version). For `shellcheck`, see [how to install it](https://github.com/koalaman/shellcheck#installing). `shfmt` and `govulncheck` are pinned as tools in `go.mod` and run via `go tool`.
+
+<!-- test -->
