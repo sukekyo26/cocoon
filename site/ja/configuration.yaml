@@ -1950,7 +1950,7 @@ sections:
                     - 改名があったのは、64bit の `time_t` への移行のためです。候補を使わない層の出力は変わりません。
   - heading: '`[apt.mirror]`'
     parts:
-      - text: 'apt の取得元を、近くのミラーに変えます。`image` と同じディストリビューションのミラーを書きます。'
+      - text: 'apt の取得元を、近くのミラーに変えます。`image` と同じディストリビューションのミラーを書きます。Debian ベースのイメージでは、security の更新だけは、元の `http://deb.debian.org/debian-security` から取ります。'
       - code:
           lang: toml
           text: |-
@@ -1963,9 +1963,12 @@ sections:
             required: true
             text: 'ミラーの URL。`http://` か `https://` で始める。空白と `''`・`|`・`&`・`\` は書けない。'
       - fold:
-          title: '詳しく：使えない文字がある理由'
+          title: '詳しく：security の更新、使えない文字'
           parts:
-            - text: '生成する Dockerfile が、`sed` で取得元を書き換えるためです。どの URL を書き換えるかは、[image とパッケージの入れ方](#image-とパッケージの入れ方)にあります。'
+            - text: |-
+                Debian のミラーは、同じ URL の下に security を持たないので、元の場所から取ります。`ubuntu` では、security もミラーから取ります。
+
+                使えない文字があるのは、生成する Dockerfile が、`sed` で取得元を書き換えるためです。どの URL を書き換えるかは、[image とパッケージの入れ方](#image-とパッケージの入れ方)にあります。
   - heading: '`[apt.proxy]`'
     parts:
       - text: 'apt-get が使うプロキシを書きます。イメージに残るので、ビルドのときも、起動したコンテナの中でも使います。'
