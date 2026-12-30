@@ -42,6 +42,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Fix `cocoon plugin pin`, `cocoon plugin show` and `cocoon self-update --check-only` ignoring that their
   output could not be written, such as to a file on a full disk: they ended with exit code 0, or 3 for a
   newer release. They now report the error and end with 1, as `cocoon plugin list` does.
+- Fix `cocoon self-update` blaming the checksum when the disk fails to store the end of the download. It
+  now reports the write error.
 - **Security**: Fix `cocoon init` recommending `password` sudo, as well as `none`, for running untrusted
   code or AI agents. The text now recommends only `none`: `password` prevents accidental `sudo`, but code
   in the container can still steal the password when you type it.
