@@ -44,8 +44,7 @@ func LoadWorkspace(path string) (*Workspace, error) {
 // id list) and PluginsSpec.Versions map. The enable array seeds each id's
 // Spec/Pin; the options table folds in a plugin's [install.extra_versions]
 // knobs (and, once enabled, manual checksums). Plugin ids are iterated in
-// array / sorted order so the FieldError sequence (and hence the "first
-// error" summary) is deterministic across runs.
+// array / sorted order so the FieldError sequence is deterministic across runs.
 func materializePlugins(path string, ws *Workspace) error {
 	a := NewAccumulator()
 	enable, versions := materializeEnable(a, ws.Plugins.EnableRaw)
@@ -249,22 +248,23 @@ func setOptionChecksum(a *Accumulator, id, key string, raw any, dst **string) {
 // "ERROR: <path>: <loc>: <msg>". Other packages (e.g. internal/plugin) use it
 // for their own TOML schemas that share the same strict-decode contract.
 func StrictUnmarshal(path string, data []byte, v any) error {
-	if err := CheckNameCase(path, data, v); err != nil {
+	names := walkNames(data, v)
+	if err := names.caseError(path); err != nil {
 		return err
 	}
 	dec := toml.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return toValidationError(path, err)
+		return toValidationError(path, err, names)
 	}
 	return nil
 }
 
 // toValidationError converts a go-toml error into a *ValidationError so the
 // downstream CLI can render uniform "<path>: <loc>: <msg>" messages.
-func toValidationError(path string, err error) error {
+func toValidationError(path string, err error, names *nameWalker) error {
 	if strict, ok := errors.AsType[*toml.StrictMissingError](err); ok {
-		return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
+		return decodeError(path, "err_toml_unknown_fields", strictWindows(strict, names))
 	}
 	if decErr, ok := errors.AsType[*toml.DecodeError](err); ok {
 		row, col := decErr.Position()

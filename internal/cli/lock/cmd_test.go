@@ -951,7 +951,9 @@ func TestLock_StopsOnMountOverlap(t *testing.T) {
 				out, err := runLockCmd(t, args...)
 				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
 				require.Contains(t, err.Error(), tc.want)
-				require.NotContains(t, err.Error(), "more)")
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1)
 				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
 				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
 			})
@@ -995,7 +997,9 @@ func TestLock_StopsOnVolumeNameClash(t *testing.T) {
 				out, err := runLockCmd(t, args...)
 				require.ErrorIs(t, err, clihelpers.ErrFailure, "out=%s", out)
 				require.Contains(t, err.Error(), tc.want)
-				require.NotContains(t, err.Error(), "more)")
+				var verr *config.ValidationError
+				require.ErrorAs(t, err, &verr)
+				require.Len(t, verr.Errors, 1)
 				_, statErr := os.Stat(filepath.Join(proj, config.DefaultLockFileName))
 				require.True(t, os.IsNotExist(statErr), "cocoon.lock must not be written")
 			})

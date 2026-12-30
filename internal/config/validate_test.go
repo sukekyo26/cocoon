@@ -2248,7 +2248,7 @@ func TestValidate_EnvKeyOwnedByOtherTableMessages(t *testing.T) {
 }
 
 // TestValidate_ContainerEnvKeyOrder pins one error per key in sorted key order,
-// so the first-error summary is the same on every run.
+// so the errors read the same on every run.
 func TestValidate_ContainerEnvKeyOrder(t *testing.T) {
 	t.Parallel()
 	for _, header := range []string{"[env]", "[container.shell.env]"} {

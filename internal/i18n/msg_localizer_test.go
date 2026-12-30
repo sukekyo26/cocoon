@@ -25,10 +25,10 @@ func TestMsgLocalizesLocalizerArgs(t *testing.T) {
 		arg  any
 		want string
 	}{
-		{name: "localizer-ja", cat: ja, arg: &langError{}, want: "使えないキーまたはテーブルがあります: loc:ja"},
-		{name: "localizer-en", cat: i18n.English(), arg: &langError{}, want: "unknown fields: loc:en"},
-		{name: "plain-string", cat: ja, arg: "x", want: "使えないキーまたはテーブルがあります: x"},
-		{name: "wrapped", cat: ja, arg: fmt.Errorf("wrap: %w", &langError{}), want: "使えないキーまたはテーブルがあります: wrap: english"},
+		{name: "localizer-ja", cat: ja, arg: &langError{}, want: "使えないキーまたはテーブルがあります:\nloc:ja"},
+		{name: "localizer-en", cat: i18n.English(), arg: &langError{}, want: "unknown fields:\nloc:en"},
+		{name: "plain-string", cat: ja, arg: "x", want: "使えないキーまたはテーブルがあります:\nx"},
+		{name: "wrapped", cat: ja, arg: fmt.Errorf("wrap: %w", &langError{}), want: "使えないキーまたはテーブルがあります:\nwrap: english"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -476,7 +476,7 @@ func (i *Install) validateExtraVersions(a *config.Accumulator) {
 	if len(i.ExtraVersions) == 0 {
 		return
 	}
-	// Sort keys so the first-error summary is stable across runs.
+	// Sort keys so the errors read the same on every run.
 	keys := slices.Sorted(maps.Keys(i.ExtraVersions))
 	seenEnv := make(map[string]string, len(keys))
 	for _, k := range keys {
@@ -576,8 +576,8 @@ func (i *Install) validateMethods(a *config.Accumulator) {
 	} else if _, ok := i.Methods[i.DefaultMethod]; !ok {
 		a.AddCode("err_pval_default_method_undeclared", []any{i.DefaultMethod}, "default_method")
 	}
-	// Sort method names so ValidationError.Error()'s "first error"
-	// summary stays stable across runs (map iteration is randomised).
+	// Sort method names so the errors read the same on every run (map
+	// iteration is randomised).
 	names := slices.Sorted(maps.Keys(i.Methods))
 	for _, name := range names {
 		m := i.Methods[name]

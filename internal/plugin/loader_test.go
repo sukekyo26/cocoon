@@ -11,6 +11,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/suggest"
 )
 
 func TestLoad_Sample(t *testing.T) {
@@ -107,21 +108,22 @@ func TestLoad_InstallShIsNotRead(t *testing.T) {
 
 // TestLoadEnabledFromFS_MissingPluginsAreOneConfigError pins that every enabled
 // id without a plugin.toml is reported, in enable order, as one
-// *config.ValidationError on the config path at plugins.enable.<index>.
+// *config.ValidationError on the config path at plugins.enable.<index>, with the
+// ids near it.
 func TestLoadEnabledFromFS_MissingPluginsAreOneConfigError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	writeSamplePlugin(t, dir, "sample")
 	const configPath = "/work/cocoon.toml"
 
-	out, err := plugin.LoadEnabledFromFS(os.DirFS(dir), []string{"sample", "nosuch", "nada"}, configPath, dir)
+	out, err := plugin.LoadEnabledFromFS(os.DirFS(dir), []string{"sample", "nosuch", "simple"}, configPath, dir)
 	var ve *config.ValidationError
 	require.ErrorAs(t, err, &ve)
 	require.Nil(t, out)
 	require.Equal(t, configPath, ve.Path)
 	require.Equal(t, []config.FieldError{
-		{Loc: []string{"plugins", "enable", "1"}, Code: "err_field_plugins_enable_unknown_plugin", Args: []any{"nosuch"}},
-		{Loc: []string{"plugins", "enable", "2"}, Code: "err_field_plugins_enable_unknown_plugin", Args: []any{"nada"}},
+		{Loc: []string{"plugins", "enable", "1"}, Code: "err_field_plugins_enable_unknown_plugin", Args: []any{"nosuch", suggest.Hint(nil)}},
+		{Loc: []string{"plugins", "enable", "2"}, Code: "err_field_plugins_enable_unknown_plugin", Args: []any{"simple", suggest.Hint{"sample"}}},
 	}, ve.Errors)
 }
 

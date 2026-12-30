@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sukekyo26/cocoon/internal/config"
+	"github.com/sukekyo26/cocoon/internal/i18n"
 )
 
 func TestLoadWorkspace_Minimal(t *testing.T) {
@@ -77,12 +78,19 @@ func TestValidationError_Error(t *testing.T) {
 	v := &config.ValidationError{
 		Path: "/tmp/x.toml",
 		Errors: []config.FieldError{
-			{Loc: []string{"container", "username"}, Code: "err_toml_mark_missing_table", Args: nil},
-			{Loc: []string{"plugins", "enable"}, Code: "err_toml_mark_unknown_field", Args: nil},
+			{Loc: []string{"container", "username"}, Code: "err_field_image_empty", Args: nil},
+			{Loc: []string{"plugins", "enable"}, Code: "err_field_plugins_enable_duplicate_entries", Args: nil},
 		},
 	}
-	require.Contains(t, v.Error(), "/tmp/x.toml")
-	require.Contains(t, v.Error(), "container.username")
+	for _, cat := range []*i18n.Catalog{i18n.English(), i18n.New(i18n.LangJA)} {
+		first := "container.username: " + cat.Msg("err_field_image_empty")
+		second := "plugins.enable: " + cat.Msg("err_field_plugins_enable_duplicate_entries")
+		head := map[i18n.Lang]string{i18n.LangEN: "2 errors", i18n.LangJA: "2 件の誤りがあります"}[cat.Lang()]
+		require.Equal(t, "/tmp/x.toml: "+head+"\n  "+first+"\n  "+second, v.Localize(cat))
+		one := &config.ValidationError{Path: v.Path, Errors: v.Errors[:1]}
+		require.Equal(t, "/tmp/x.toml: "+first, one.Localize(cat))
+	}
+	require.Equal(t, v.Localize(i18n.English()), v.Error())
 
 	sorted := v.Sort()
 	require.Equal(t, "container.username", sorted.Errors[0].LocString())

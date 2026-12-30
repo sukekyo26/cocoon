@@ -44,24 +44,27 @@ type ValidationError struct {
 	Errors []FieldError
 }
 
-// Error summarises the first failure in English; the full list is available
-// via Errors. Localize renders the same summary in a chosen language.
+// Error renders every failure in English. Localize renders the same text in a
+// chosen language.
 func (e *ValidationError) Error() string {
 	return e.Localize(i18n.English())
 }
 
-// Localize renders the first-failure summary in cat's language, satisfying
+// Localize renders the failures in cat's language: one on the line of the path,
+// more than one each on a line of its own under their count. It satisfies
 // i18n.Localizer so the CLI boundary localizes the config file validation errors.
 func (e *ValidationError) Localize(cat *i18n.Catalog) string {
 	if len(e.Errors) == 0 {
 		return cat.Msg("err_validation_failed", e.Path)
 	}
-	first := e.Errors[0]
-	base := e.Path + ": " + first.LocString() + ": " + first.Localize(cat)
-	if len(e.Errors) == 1 {
-		return base
+	lines := make([]string, len(e.Errors))
+	for i, fe := range e.Errors {
+		lines[i] = fe.LocString() + ": " + fe.Localize(cat)
 	}
-	return base + " " + cat.Msg("err_validation_more", len(e.Errors)-1)
+	if len(lines) == 1 {
+		return e.Path + ": " + lines[0]
+	}
+	return e.Path + ": " + cat.Msg("err_validation_count", len(lines)) + "\n  " + strings.Join(lines, "\n  ")
 }
 
 // Sort returns a copy of e with errors sorted lexicographically by location

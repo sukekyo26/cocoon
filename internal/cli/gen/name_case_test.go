@@ -31,7 +31,7 @@ func TestGen_StopsOnUnknownTableInJapanese(t *testing.T) {
 		t.Fatalf("err = %v (%T), want an i18n.Localizer", err, err)
 	}
 	got := loc.Localize(i18n.New(i18n.LangJA))
-	for _, want := range []string{"使えないキーまたはテーブルがあります: ", "| [containr]\n", "~~~~~~~~ このテーブルは使えません"} {
+	for _, want := range []string{"使えないキーまたはテーブルがあります:\n", "| [containr]\n", "~~~~~~~~ このテーブルは使えません（もしかして \"container\"）"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("ja = %q, want it to contain %q", got, want)
 		}

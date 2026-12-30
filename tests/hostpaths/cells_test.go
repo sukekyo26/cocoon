@@ -524,10 +524,16 @@ func wroteField(wrote []string, projRel string) string {
 	return "gen:all+" + strings.Join(rest, ",")
 }
 
+var errorCountRe = regexp.MustCompile(`^cocoon: .*: \d+ errors$`)
+
 // lastLine is the last stderr line, leaving out the warning a run inside a
-// container prints, which CI does not.
+// container prints, which CI does not. Of a file's errors listed one a line,
+// it is the line above them, which names the file.
 func lastLine(s string) string {
 	ls := strings.Split(strings.TrimSpace(s), "\n")
+	if i := slices.IndexFunc(ls, errorCountRe.MatchString); i >= 0 {
+		return ls[i]
+	}
 	for _, l := range slices.Backward(ls) {
 		l = strings.TrimSpace(l)
 		if l != "" && !strings.Contains(l, "/.dockerenv") {

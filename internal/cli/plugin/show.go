@@ -40,7 +40,7 @@ func runShow(stdout, stderr io.Writer, id string) error {
 	}
 	src := layered.Source(id)
 	if src == "" {
-		return clihelpers.UsageErr("err_pluginshow_not_found", id)
+		return clihelpers.UsageErr("err_pluginshow_not_found", id, plugin.SuggestIDs(layered, id))
 	}
 	p, err := loadPluginFromLayer(layered, id)
 	if err != nil {
