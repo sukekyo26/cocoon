@@ -27,6 +27,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
   address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
   are now there.
+- Change `cocoon init --help` to leave out the note on the internals of its prompts.
 - Change the errors about a mistyped name to offer the names close to it, as in
   `unknown plugin "terrafrom" (did you mean "terraform"?)`. This covers the keys and tables of `cocoon.toml`,
   `plugin.toml` and `cocoon.lock`, and the plugin ids in `[plugins].enable`, `cocoon init`,

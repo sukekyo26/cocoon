@@ -123,10 +123,7 @@ the cwd basename or your host $USER into a file you may commit.
 The interactive flow asks each question on its own screen. Empty
 service-name / username are rejected on submission. shift+tab does
 not navigate back across questions — re-run cocoon init to fix an
-earlier answer. (Each prompt being its own form sidesteps a class of
-viewport-sizing bugs in huh's multi-Group + OptionsFunc combination
-that caused the cursor indicator to stay pinned while options
-scrolled under it.)
+earlier answer.
 
 Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /
@@ -474,9 +471,6 @@ cocoon は cwd のディレクトリ名やホストの $USER を、コミット�
 対話フローは各質問を 1 画面ずつ表示します。service-name / username の
 空入力は送信時に拒否されます。shift+tab で前の質問へ戻ることは
 できません（前の回答を直すには cocoon init を再実行してください）。
-各プロンプトを独立フォームにしているのは、huh の multi-Group +
-OptionsFunc 組み合わせで発生する viewport サイジング起因のカーソル
-固定問題を回避するためです。
 
 CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
