@@ -366,7 +366,7 @@ func TestPickLatest_JSONList(t *testing.T) {
 			t.Parallel()
 			src := studioLatest()
 			src.Latest.DateField = "date"
-			f := &countingGets{mapFetcher: mapFetcher{bodies: map[string]string{listURL: tc.list}}}
+			f := &countingGets{bodies: map[string]string{listURL: tc.list}}
 			r := resolve.New(f)
 			req := resolve.Request{ID: "demo", Source: src, IsLatest: true, Arches: []string{"amd64"}}
 			got, err := r.PickLatest(t.Context(), req, week, pickNow)
@@ -436,7 +436,7 @@ func TestPickLatest_ListedReleaseHasChecksum(t *testing.T) {
 	res, err := r.Resolve(t.Context(), req)
 	require.NoError(t, err)
 	require.Equal(t, "1.0.0", res.Version)
-	require.Equal(t, ptr(shaA), res.ChecksumAMD64)
+	require.Equal(t, new(shaA), res.ChecksumAMD64)
 	require.Len(t, f.gets, 2)
 }
 

@@ -313,7 +313,7 @@ func compareGolden(t *testing.T, gold, got string, root bool) {
 
 func lines(s string) map[string]string {
 	m := map[string]string{}
-	for _, l := range strings.Split(strings.TrimRight(s, "\n"), "\n") {
+	for l := range strings.SplitSeq(strings.TrimRight(s, "\n"), "\n") {
 		if l == "" {
 			continue
 		}

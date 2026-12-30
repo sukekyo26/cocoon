@@ -275,7 +275,6 @@ packages = []
 	}
 
 	for _, c := range cases {
-		c := c
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -398,8 +397,7 @@ func TestRun_SidecarValueTypeFailsBeforeWriting(t *testing.T) {
 				t.Fatalf("write: %v", err)
 			}
 			err := runPipeline(t, wsPath, pluginsDir, work)
-			var ve *config.ValidationError
-			if !errors.As(err, &ve) {
+			if _, ok := errors.AsType[*config.ValidationError](err); !ok {
 				t.Fatalf("err = %v, want *config.ValidationError", err)
 			}
 			if !strings.Contains(err.Error(), "services.db.") {

@@ -710,7 +710,7 @@ func (r *Resolver) checksumShasums(
 		return "", err
 	}
 	want := expand(c.AssetName, version, arch)
-	for _, ln := range strings.Split(string(body), "\n") {
+	for ln := range strings.SplitSeq(string(body), "\n") {
 		fields := strings.Fields(ln)
 		if len(fields) < 2 {
 			continue
@@ -870,7 +870,7 @@ func parseTab(body []byte, ltsOnly bool) []Release {
 // is missing or the leaf is not a string.
 func jsonField(doc map[string]any, dotted string) (string, bool) {
 	var cur any = doc
-	for _, part := range strings.Split(dotted, ".") {
+	for part := range strings.SplitSeq(dotted, ".") {
 		m, ok := cur.(map[string]any)
 		if !ok {
 			return "", false

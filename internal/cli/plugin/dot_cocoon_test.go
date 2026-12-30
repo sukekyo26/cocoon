@@ -37,7 +37,7 @@ func TestPluginList_DotCocoonConfigReadsRootLayer(t *testing.T) {
 				t.Fatalf("list: %v\n%s", err, out)
 			}
 			var row string
-			for _, line := range strings.Split(out, "\n") {
+			for line := range strings.SplitSeq(out, "\n") {
 				if strings.HasPrefix(line, "uv ") {
 					row = line
 				}

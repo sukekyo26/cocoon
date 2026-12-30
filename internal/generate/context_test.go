@@ -14,7 +14,8 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-func ptr[T any](v T) *T { return &v }
+//go:fix inline
+func ptr[T any](v T) *T { return new(v) }
 
 // TestPluginVersionOverrides_NeverNil pins the documented "never returns nil"
 // contract on the nil-WS path and the nil-Versions-map path (a Workspace built
@@ -93,7 +94,7 @@ func TestWorkspaceContext_PopulatedAccessors(t *testing.T) {
 	ws := &config.Workspace{
 		Container: config.ContainerSpec{
 			ServiceName: "myapp", Username: "alice", Image: "ubuntu", ImageVersion: "24.04",
-			Resources: &config.Resources{Memory: ptr("8g")},
+			Resources: &config.Resources{Memory: new("8g")},
 		},
 		Plugins: config.PluginsSpec{
 			Enable: []string{"go", "node"},
@@ -114,12 +115,12 @@ func TestWorkspaceContext_PopulatedAccessors(t *testing.T) {
 			{Source: "/host", Target: "/cont", Readonly: false},
 		},
 		Locale: &config.LocaleSpec{
-			Lang:     ptr("ja_JP.UTF-8"),
-			Timezone: ptr("Asia/Tokyo"),
+			Lang:     new("ja_JP.UTF-8"),
+			Timezone: new("Asia/Tokyo"),
 		},
 		Dockerfile: &config.DockerfileSpec{
-			PreUserSetup: ptr("RUN echo pre"),
-			PostPlugins:  ptr("RUN echo post"),
+			PreUserSetup: new("RUN echo pre"),
+			PostPlugins:  new("RUN echo post"),
 		},
 		Services: map[string]config.SidecarService{
 			"db":    {Image: "postgres"},
@@ -233,9 +234,9 @@ func TestWorkspaceContext_ResolveLocale(t *testing.T) {
 		wantLanguage string
 	}{
 		{"unset", nil, "en_US.UTF-8", "en_US.UTF-8", "en_US:en"},
-		{"en_US.UTF-8", ptr("en_US.UTF-8"), "en_US.UTF-8", "en_US.UTF-8", "en_US:en"},
-		{"ja_JP.UTF-8", ptr("ja_JP.UTF-8"), "en_US.UTF-8 ja_JP.UTF-8", "ja_JP.UTF-8", "ja_JP:en"},
-		{"no_dot", ptr("ja_JP"), "en_US.UTF-8 ja_JP", "ja_JP", "ja_JP:en"},
+		{"en_US.UTF-8", new("en_US.UTF-8"), "en_US.UTF-8", "en_US.UTF-8", "en_US:en"},
+		{"ja_JP.UTF-8", new("ja_JP.UTF-8"), "en_US.UTF-8 ja_JP.UTF-8", "ja_JP.UTF-8", "ja_JP:en"},
+		{"no_dot", new("ja_JP"), "en_US.UTF-8 ja_JP", "ja_JP", "ja_JP:en"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -270,17 +271,17 @@ func TestWorkspaceContext_LocaleSedScript(t *testing.T) {
 			},
 			{
 				"en_US.UTF-8",
-				ptr("en_US.UTF-8"),
+				new("en_US.UTF-8"),
 				`-e 's|^# *(en_US\.UTF-8 UTF-8)$|\1|'`,
 			},
 			{
 				"ja_JP.UTF-8",
-				ptr("ja_JP.UTF-8"),
+				new("ja_JP.UTF-8"),
 				`-e 's|^# *(en_US\.UTF-8 UTF-8)$|\1|' -e 's|^# *(ja_JP\.UTF-8 UTF-8)$|\1|'`,
 			},
 			{
 				"no_dot",
-				ptr("ja_JP"),
+				new("ja_JP"),
 				`-e 's|^# *(en_US\.UTF-8 UTF-8)$|\1|' -e 's|^# *(ja_JP UTF-8)$|\1|'`,
 			},
 		}
@@ -319,7 +320,7 @@ func TestWorkspaceContext_LocaleSedScript(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
-				ws := &config.Workspace{Locale: &config.LocaleSpec{Lang: ptr(tc.lang)}}
+				ws := &config.Workspace{Locale: &config.LocaleSpec{Lang: new(tc.lang)}}
 				c := &generate.WorkspaceContext{WS: ws}
 				got, err := c.LocaleSedScript()
 				if err == nil {
@@ -342,7 +343,7 @@ func TestWorkspaceContext_BuildEnvironment(t *testing.T) {
 		t.Parallel()
 		ws := &config.Workspace{
 			Container: config.ContainerSpec{ServiceName: "svc"},
-			Locale:    &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
+			Locale:    &config.LocaleSpec{Timezone: new("Asia/Tokyo")},
 			Env:       map[string]string{"FOO": "bar"},
 		}
 		c := &generate.WorkspaceContext{WS: ws}
@@ -362,7 +363,7 @@ func TestWorkspaceContext_BuildEnvironment(t *testing.T) {
 		t.Parallel()
 		ws := &config.Workspace{
 			Container: config.ContainerSpec{ServiceName: "svc"},
-			Locale:    &config.LocaleSpec{Timezone: ptr("Asia/Tokyo")},
+			Locale:    &config.LocaleSpec{Timezone: new("Asia/Tokyo")},
 			Env:       map[string]string{"ZED": "1", "FOO": "bar"},
 		}
 		got := (&generate.WorkspaceContext{WS: ws}).BuildEnvironment()
@@ -375,7 +376,7 @@ func TestWorkspaceContext_BuildEnvironment(t *testing.T) {
 		t.Parallel()
 		ws := &config.Workspace{
 			Container: config.ContainerSpec{ServiceName: "svc"},
-			Locale:    &config.LocaleSpec{Lang: ptr("ja_JP.UTF-8")},
+			Locale:    &config.LocaleSpec{Lang: new("ja_JP.UTF-8")},
 			Env:       map[string]string{"FOO": "bar"},
 		}
 		got := (&generate.WorkspaceContext{WS: ws}).BuildEnvironment()
@@ -487,8 +488,8 @@ func TestWorkspaceContext_DevicesIPCGpus(t *testing.T) {
 	t.Parallel()
 	ws := &config.Workspace{}
 	ws.Container.Devices = []string{"/dev/dri:/dev/dri"}
-	ws.Container.IPC = ptr("host")
-	ws.Container.Gpus = ptr("all")
+	ws.Container.IPC = new("host")
+	ws.Container.Gpus = new("all")
 	c := &generate.WorkspaceContext{WS: ws}
 	if got := c.Devices(); len(got) != 1 || got[0] != "/dev/dri:/dev/dri" {
 		t.Errorf("Devices() = %v", got)
@@ -569,7 +570,7 @@ func TestEffectivePluginVersions_ManualChecksumWins(t *testing.T) {
 		plugin       *plugin.Plugin
 		amd64, arm64 *string
 	}{
-		{name: "per_arch", plugin: &plugin.Plugin{}, amd64: &manual, arm64: ptr("locked-arm64")},
+		{name: "per_arch", plugin: &plugin.Plugin{}, amd64: &manual, arm64: new("locked-arm64")},
 		{name: "shared", plugin: &plugin.Plugin{Version: plugin.Version{SharedChecksum: &shared}}, amd64: &manual},
 	}
 	for _, tc := range cases {

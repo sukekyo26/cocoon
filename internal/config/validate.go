@@ -142,7 +142,7 @@ func IsValidMountRoot(s string) bool {
 	if s == "" || s == "." {
 		return true
 	}
-	for _, seg := range strings.Split(s, "/") {
+	for seg := range strings.SplitSeq(s, "/") {
 		if seg != ".." {
 			return false
 		}
@@ -310,7 +310,7 @@ const (
 // firstSegFault reports the first fault among the /-joined segments of rel,
 // checked in the order empty, charset, then "." / "..".
 func firstSegFault(rel string, rx *regexp.Regexp) segFault {
-	for _, seg := range strings.Split(rel, "/") {
+	for seg := range strings.SplitSeq(rel, "/") {
 		switch {
 		case seg == "":
 			return segEmpty

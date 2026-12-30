@@ -151,7 +151,6 @@ func TestLoad_Errors(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), config.DefaultLockFileName)
@@ -183,7 +182,6 @@ func TestLoad_RejectsUnsafeVersion(t *testing.T) {
 		{"newline_extra", "version = '1.0'\n[plugins.extra]\napi_level = \"35\\nRUN touch /tmp/pwned\""},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), config.DefaultLockFileName)
@@ -214,7 +212,6 @@ func TestSave_RejectsUnsafeVersion(t *testing.T) {
 		{name: "unsafe_extra", version: "1.0", extra: map[string]string{"api_level": "35\nRUN touch /tmp/pwned"}},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			l := &lockfile.Lock{

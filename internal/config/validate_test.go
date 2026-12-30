@@ -121,7 +121,6 @@ func TestValidate_ImageWhitelist(t *testing.T) {
 		// Ranging over an empty list would pass without testing anything.
 		require.NotEmptyf(t, supported.Tags, "image %q has no Tags", image)
 		for _, version := range supported.Tags {
-			version := version
 			t.Run(image+"/"+version, func(t *testing.T) {
 				t.Parallel()
 				body := strings.ReplaceAll(
@@ -200,7 +199,6 @@ func TestValidate_ImageRejected(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := strings.ReplaceAll(
@@ -232,7 +230,6 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 		{"ubuntu", "27.04"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.image+"_"+tc.version, func(t *testing.T) {
 			t.Parallel()
 			body := strings.ReplaceAll(
@@ -304,7 +301,6 @@ func TestValidate_ImagePluginConflict(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := strings.ReplaceAll(
@@ -750,7 +746,6 @@ func TestValidate_AptMirrorRejectsSedDelimiter(t *testing.T) {
 		"http://example.com/x\ty",
 		"http://example.com/x\ny",
 	} {
-		bad := bad
 		t.Run(bad, func(t *testing.T) {
 			t.Parallel()
 			body := minimalWorkspace() +

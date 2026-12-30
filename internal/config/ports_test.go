@@ -91,7 +91,6 @@ func TestValidateShortForm(t *testing.T) {
 		"3000:3000/tcp",
 	}
 	for _, s := range accept {
-		s := s
 		t.Run("accept/"+s, func(t *testing.T) {
 			t.Parallel()
 			if err := config.ValidateShortForm(s); err != nil {
@@ -116,7 +115,6 @@ func TestValidateShortForm(t *testing.T) {
 		{"999.999.999.999:80:80", "is not a valid IPv4/IPv6 address"},
 	}
 	for _, tc := range reject {
-		tc := tc
 		t.Run("reject/"+tc.in, func(t *testing.T) {
 			t.Parallel()
 			err := config.ValidateShortForm(tc.in)

@@ -213,7 +213,6 @@ func TestInstallUserPromptDescription_ContainsUsageGuidance(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			cat := i18n.New(tc.lang)

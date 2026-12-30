@@ -215,7 +215,6 @@ func TestLoadWorkspace_EnableRejectsBadID(t *testing.T) {
 		{"bad_charset", `"Go=1.2"`, "plugin id does not match"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := pluginsTestWorkspace("[plugins]\nenable = [" + tc.entry + "]")
@@ -377,7 +376,6 @@ android-sdk = { ` + extraExpr + ` }`)
 		{"item_with_space", `extra_packages = ["emulator ndk;27.0.0"]`, "must be a single token"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			_, err := load(t, tc.extraExpr)
@@ -412,7 +410,6 @@ func TestLoadWorkspace_OptionsExtraUnsafeValue(t *testing.T) {
 		{"backtick", "api_level = \"`whoami`\""},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := pluginsTestWorkspace(`[plugins]
@@ -453,7 +450,6 @@ func TestLoadWorkspace_EnableConstraintRejectsUnsafe(t *testing.T) {
 		{"backtick", "go=`whoami`", true},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := pluginsTestWorkspace("[plugins]\nenable = [\"" + tc.entry + "\"]")

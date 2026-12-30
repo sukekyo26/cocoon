@@ -109,8 +109,7 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, version, metho
 		return clihelpers.UsageErr("err_pin_write_needs_workspace")
 	}
 	if uErr := plugin.UpsertPinAndMethod(wsPath, id, version, method); uErr != nil {
-		var pe *plugin.PinWriteError
-		if errors.As(uErr, &pe) {
+		if pe, ok := errors.AsType[*plugin.PinWriteError](uErr); ok {
 			return clihelpers.FailureErr("err_pin_write_refused", pe.Localize(cat), wsPath)
 		}
 		return clihelpers.FailureWrap(uErr, "")

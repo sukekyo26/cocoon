@@ -86,7 +86,7 @@ func makeStrictValidator(pattern *regexp.Regexp, charsKey string, cat *i18n.Cata
 // parsePackageCategories rejects unknown ids. Used by --package-categories.
 func parsePackageCategories(raw string) ([]string, error) {
 	var ids []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		id := strings.TrimSpace(part)
 		if id == "" {
 			continue
@@ -105,7 +105,7 @@ func parsePackageCategories(raw string) ([]string, error) {
 // [ports] template.
 func parsePorts(raw string) ([]string, error) {
 	var ports []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		p := strings.TrimSpace(part)
 		if p == "" {
 			continue
@@ -121,7 +121,7 @@ func parsePorts(raw string) ([]string, error) {
 // parseAliasBundles rejects unknown ids. Used by --alias-bundles.
 func parseAliasBundles(raw string) ([]string, error) {
 	var ids []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		id := strings.TrimSpace(part)
 		if id == "" {
 			continue
@@ -140,7 +140,7 @@ func parseAliasBundles(raw string) ([]string, error) {
 func parsePlugins(raw string, plugins map[string]*plugin.Plugin) ([]string, error) {
 	var ids []string
 	seen := make(map[string]struct{})
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		id := strings.TrimSpace(part)
 		if id == "" {
 			continue
@@ -170,7 +170,7 @@ func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled 
 		enabledSet[id] = struct{}{}
 	}
 	out := map[string]string{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		token := strings.TrimSpace(part)
 		if token == "" {
 			continue
@@ -222,7 +222,7 @@ func parsePluginMethods(raw string, plugins map[string]*plugin.Plugin, enabled [
 		enabledSet[id] = struct{}{}
 	}
 	out := map[string]string{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		token := strings.TrimSpace(part)
 		if token == "" {
 			continue

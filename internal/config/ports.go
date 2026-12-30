@@ -278,7 +278,7 @@ func shortFormReason(s string) (code string, args []any, ok bool) {
 		if raw == "" {
 			continue
 		}
-		for _, part := range strings.Split(raw, "-") {
+		for part := range strings.SplitSeq(raw, "-") {
 			n, err := strconv.Atoi(part)
 			if err != nil || n < portMin || n > portMax {
 				return "err_portfld_short_form_range", []any{portMin, portMax, part}, false
@@ -359,7 +359,7 @@ func validateLongFormPublished(a *Accumulator, v any, idx string) {
 			idx, "published")
 		return
 	}
-	for _, part := range strings.Split(s, "-") {
+	for part := range strings.SplitSeq(s, "-") {
 		n, err := strconv.Atoi(part)
 		if err != nil || n < portMin || n > portMax {
 			a.AddCode("err_portfld_published_port_range",

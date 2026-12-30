@@ -275,7 +275,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 
 // logHasArgs reports whether any logged invocation of cmd contains argSub.
 func logHasArgs(log, cmd, argSub string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		name, args, ok := strings.Cut(line, "\t")
 		if ok && name == cmd && strings.Contains(args, argSub) {
 			return true
@@ -286,7 +286,7 @@ func logHasArgs(log, cmd, argSub string) bool {
 
 // logHasCmd reports whether cmd was invoked at all.
 func logHasCmd(log, cmd string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		if name, _, ok := strings.Cut(line, "\t"); ok && name == cmd {
 			return true
 		}

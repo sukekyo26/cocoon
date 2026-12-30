@@ -527,8 +527,8 @@ func wroteField(wrote []string, projRel string) string {
 // container prints, which CI does not.
 func lastLine(s string) string {
 	ls := strings.Split(strings.TrimSpace(s), "\n")
-	for i := len(ls) - 1; i >= 0; i-- {
-		l := strings.TrimSpace(ls[i])
+	for _, l := range slices.Backward(ls) {
+		l := strings.TrimSpace(l)
 		if l != "" && !strings.Contains(l, "/.dockerenv") {
 			return l
 		}

@@ -274,7 +274,7 @@ func portsInput(cat *i18n.Catalog, target *string) *huh.Input {
 // CLI boundary.
 func portsInputValidator(cat *i18n.Catalog) func(string) error {
 	return func(s string) error {
-		for _, part := range strings.Split(s, ",") {
+		for part := range strings.SplitSeq(s, ",") {
 			p := strings.TrimSpace(part)
 			if p == "" {
 				continue

@@ -532,7 +532,6 @@ func TestPluginContracts(t *testing.T) {
 	}
 
 	for _, s := range specs {
-		s := s
 		t.Run(s.id, func(t *testing.T) {
 			t.Parallel()
 
@@ -665,7 +664,6 @@ func TestInstallScriptsMatchDeclaredMethods(t *testing.T) {
 		t.Fatalf("glob plugins: %v", err)
 	}
 	for _, e := range entries {
-		e := e
 		id := filepath.Base(filepath.Dir(e))
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
@@ -724,7 +722,6 @@ func TestCatalogMetadataURL(t *testing.T) {
 		t.Fatalf("no catalog plugin.toml files found under %s", pluginsDir)
 	}
 	for _, e := range entries {
-		e := e
 		id := filepath.Base(filepath.Dir(e))
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()

@@ -77,7 +77,6 @@ func TestResolveMethod_DefaultsWhenNoOverride(t *testing.T) {
 		{"unrelated_id_set", map[string]string{"other": "binary"}},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := plugin.ResolveMethod(p, "x", tc.methods, config.FamilyApt)
@@ -136,7 +135,6 @@ func TestMethodVerifiesByChecksum(t *testing.T) {
 		{"custom_category", "custom", true},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			if got := plugin.MethodVerifiesByChecksum(tc.method); got != tc.want {

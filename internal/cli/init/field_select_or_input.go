@@ -271,10 +271,7 @@ func (f *selectOrInputField) View() string {
 		st.Focused.Placeholder = styles.TextInput.Placeholder
 		f.input.SetStyles(st)
 		f.input.Placeholder = f.otherLabel
-		w := maxW - cw - 1
-		if w < 8 {
-			w = 8
-		}
+		w := max(maxW-cw-1, 8)
 		f.input.SetWidth(w)
 		sb.WriteString(lipgloss.JoinHorizontal(lipgloss.Left, cursorIndicator, f.input.View()))
 	} else {

@@ -147,9 +147,7 @@ func (l *LayeredFS) HiddenLayer(id string) (name, dir string) {
 // visible through the layered view.
 func (l *LayeredFS) Sources() map[string]string {
 	out := make(map[string]string, len(l.sources))
-	for k, v := range l.sources {
-		out[k] = v
-	}
+	maps.Copy(out, l.sources)
 	return out
 }
 
@@ -338,10 +336,7 @@ func (r *layeredRootFile) ReadDir(n int) ([]fs.DirEntry, error) {
 	if r.pos >= len(r.entries) {
 		return nil, io.EOF
 	}
-	end := r.pos + n
-	if end > len(r.entries) {
-		end = len(r.entries)
-	}
+	end := min(r.pos+n, len(r.entries))
 	out := r.entries[r.pos:end]
 	r.pos = end
 	return out, nil

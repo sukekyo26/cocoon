@@ -429,7 +429,7 @@ func (i *Install) validatePath(a *config.Accumulator) {
 // can be had. Unknown variables stay as written for the author to resolve.
 func pathMigration(value string, env map[string]string) string {
 	var dirs []string
-	for _, d := range strings.Split(value, ":") {
+	for d := range strings.SplitSeq(value, ":") {
 		if d == "" || d == "$PATH" || d == "${PATH}" {
 			continue
 		}

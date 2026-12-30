@@ -79,7 +79,6 @@ func TestUpsertPin(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "ws.toml")
@@ -212,7 +211,6 @@ func TestFormatMethodLine(t *testing.T) {
 		{"foo", "gh-cli", "foo = \"gh-cli\"\n"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.id+"="+tc.method, func(t *testing.T) {
 			t.Parallel()
 			if got := plugin.FormatMethodLine(tc.id, tc.method); got != tc.want {
@@ -258,7 +256,6 @@ func TestUpsertPinAndMethod(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "ws.toml")

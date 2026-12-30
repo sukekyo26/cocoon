@@ -45,7 +45,7 @@ func PinEntries(t *testing.T, path string) []string {
 	}
 	var pins []string
 	for line := range strings.SplitSeq(array, "\n") {
-		for _, field := range strings.Fields(line) {
+		for field := range strings.FieldsSeq(line) {
 			if strings.HasPrefix(field, "#") {
 				break
 			}
