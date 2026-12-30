@@ -15,10 +15,7 @@ the cwd basename or your host $USER into a file you may commit.
 The interactive flow asks each question on its own screen. Empty
 service-name / username are rejected on submission. shift+tab does
 not navigate back across questions — re-run cocoon init to fix an
-earlier answer. (Each prompt being its own form sidesteps a class of
-viewport-sizing bugs in huh's multi-Group + OptionsFunc combination
-that caused the cursor indicator to stay pinned while options
-scrolled under it.)
+earlier answer.
 
 Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /

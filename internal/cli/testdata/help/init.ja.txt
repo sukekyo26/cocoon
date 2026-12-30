@@ -15,9 +15,6 @@ cocoon は cwd のディレクトリ名やホストの $USER を、コミット�
 対話フローは各質問を 1 画面ずつ表示します。service-name / username の
 空入力は送信時に拒否されます。shift+tab で前の質問へ戻ることは
 できません（前の回答を直すには cocoon init を再実行してください）。
-各プロンプトを独立フォームにしているのは、huh の multi-Group +
-OptionsFunc 組み合わせで発生する viewport サイジング起因のカーソル
-固定問題を回避するためです。
 
 CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
