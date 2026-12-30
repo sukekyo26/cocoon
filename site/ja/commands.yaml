@@ -494,7 +494,7 @@ sections:
                     - 上流が、最新の版を機械で読める形で公開していないためです。`aws-cli` には版の無いダウンロード先だけが、`zig` には毎日変わる `master` だけがあります。
                     - 版を書かないと `cocoon lock` は飛ばし、ビルドのときの最新が入ります。`cocoon gen` は警告し、`cocoon gen --locked` は止まります。
                     - `zig` の `master` を使うには `"zig"` と書きます。`"zig=master"` では `cocoon lock` が失敗します。中身と checksum が毎日変わるためです。
-                    - `zig` の 0.5.0 以前も、arm64 のビルドが無いので止まります。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書きます。
+                    - `zig` の 0.5.0 以前も、arm64 のビルドが無いので失敗します。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書きます。
       - heading: '上流につながらない機械で使いたいとき'
         anchor: '上流につながらないときの-lock'
         parts:

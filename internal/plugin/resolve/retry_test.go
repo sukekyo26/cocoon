@@ -22,7 +22,10 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
 
-var errReset = errors.New("connection reset by peer")
+var (
+	errReset     = errors.New("connection reset by peer")
+	errRedirects = errors.New("stopped after 10 redirects")
+)
 
 // answers serves one after the other, the last one from then on: an error, or a
 // status whose body is "ok".
@@ -136,6 +139,68 @@ func TestHTTPFetcher_RetryEndsWithTheContext(t *testing.T) {
 	})
 }
 
+// slowPath answers 504 after 20 seconds for /slow, a redirect to itself for /loop,
+// and 200 at once for any other path.
+type slowPath struct{}
+
+func (slowPath) RoundTrip(req *http.Request) (*http.Response, error) {
+	code, header := http.StatusOK, http.Header{}
+	switch req.URL.Path {
+	case "/slow":
+		select {
+		case <-req.Context().Done():
+			return nil, req.Context().Err() // as a transport may, instead of the cause
+		case <-time.After(20 * time.Second):
+		}
+		code = http.StatusGatewayTimeout
+	case "/loop":
+		code = http.StatusFound
+		header.Set("Location", "/loop")
+	}
+	return &http.Response{
+		StatusCode: code, Status: http.StatusText(code), Header: header, Request: req,
+		Body: io.NopCloser(strings.NewReader("2.0.0")), ContentLength: 5,
+	}, nil
+}
+
+// TestHTTPFetcher_SlowErrorIsNotATimeout pins that when the time runs out in a later
+// attempt, the error is the answer of the one before.
+func TestHTTPFetcher_SlowErrorIsNotATimeout(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		f := fetcherOf(slowPath{})
+		var status *resolve.StatusError
+		_, err := f.Get(t.Context(), "https://up.test/slow")
+		require.ErrorAs(t, err, &status)
+		require.Equal(t, http.StatusGatewayTimeout, status.Code)
+		_, err = f.SHA256(t.Context(), "https://up.test/slow")
+		require.NotErrorIs(t, err, resolve.ErrStalled)
+		require.ErrorAs(t, err, &status)
+		f.StallTimeout = 10 * time.Second
+		_, err = f.SHA256(t.Context(), "https://up.test/slow")
+		require.ErrorIs(t, err, resolve.ErrStalled, "no answer at all")
+	})
+}
+
+// TestResolver_AsksAgainAfterAFailureOfOneURL pins, with the production Fetcher, that
+// a slow error and a loop of redirects leave the other URLs of the host alone.
+func TestResolver_AsksAgainAfterAFailureOfOneURL(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{"/slow", "/loop"} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				r := resolve.New(fetcherOf(slowPath{}))
+				_, err := r.Resolve(t.Context(), latestText("a", "https://up.test"+path))
+				require.Error(t, err)
+				res, err := r.Resolve(t.Context(), latestText("b", "https://up.test/latest"))
+				require.NoError(t, err)
+				require.Equal(t, "2.0.0", res.Version)
+			})
+		})
+	}
+}
+
 // cutBody answers 200 with a body that breaks off.
 type cutBody struct{ asked int }
 
@@ -176,36 +241,43 @@ func latestText(id, rawURL string) resolve.Request {
 	}}
 }
 
-// TestResolver_AsksASilentHostOnce pins after which failures of one plugin its host
-// is not asked for the next, and that the error then is the same one with the URL
-// that was not asked.
-func TestResolver_AsksASilentHostOnce(t *testing.T) {
+// TestResolver_AsksAnUnreachableHostOnce pins after which failures of one plugin its
+// host is not asked for the next, and that the error then is the same one with the
+// URL that was not asked.
+func TestResolver_AsksAnUnreachableHostOnce(t *testing.T) {
 	t.Parallel()
 	const api = "https://api.github.com/repos/acme/"
-	status := func(code int, token bool) func(string) error {
+	status := func(code int) func(string) error {
 		return func(rawURL string) error {
-			return &resolve.StatusError{Code: code, Status: http.StatusText(code), URL: rawURL, TokenSent: token}
+			return &resolve.StatusError{Code: code, Status: http.StatusText(code), URL: rawURL}
 		}
 	}
-	noAnswer := func(rawURL string) error { return &url.Error{Op: "Get", URL: rawURL, Err: errReset} }
+	failsWith := func(cause error) func(string) error {
+		return func(rawURL string) error { return &url.Error{Op: "Get", URL: rawURL, Err: cause} }
+	}
+	noAnswer := failsWith(&net.OpError{Op: "dial", Err: errReset})
 	for _, tc := range []struct {
 		name, first, second string
 		fail                func(string) error
 		again               bool
 	}{
 		{"no_answer", "https://up.test/a", "https://up.test/b", noAnswer, false},
+		{"timeout", "https://up.test/a", "https://up.test/b", failsWith(context.DeadlineExceeded), false},
+		{"name", "https://up.test/a", "https://up.test/b", failsWith(&net.DNSError{Err: "no such host", Name: "up.test"}), false},
+		{
+			"certificate", "https://up.test/a", "https://up.test/b",
+			failsWith(&tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{}}), false,
+		},
+		{"redirect_loop", "https://up.test/a", "https://up.test/b", failsWith(errRedirects), true},
 		{"no_answer_other_host", "https://up.test/a", "https://other.test/b", noAnswer, true},
 		{
 			"no_answer_after_redirect", "https://up.test/a", "https://up.test/b",
 			func(string) error { return noAnswer("https://files.test/a") }, true,
 		},
-		{"api_401", api + "a", api + "b", status(401, true), false},
-		{"api_429", api + "a", api + "b", status(429, true), false},
-		{"api_403", api + "a", api + "b", status(403, false), false},
-		{"api_403_token", api + "a", api + "b", status(403, true), true},
-		{"api_404", api + "a", api + "b", status(404, false), true},
-		{"api_502", api + "a", api + "b", status(502, false), true},
-		{"host_429", "https://up.test/a", "https://up.test/b", status(429, false), true},
+		{"api_401", api + "a", api + "b", status(401), true},
+		{"api_403", api + "a", api + "b", status(403), true},
+		{"api_429", api + "a", api + "b", status(429), true},
+		{"api_502", api + "a", api + "b", status(502), true},
 		{"body", "https://up.test/a", "https://up.test/b", func(string) error { return errReset }, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -238,7 +310,7 @@ func TestResolver_FailedHeadSaysNothingOfTheHost(t *testing.T) {
 	const file, latest = "https://up.test/file", "https://up.test/latest"
 	r := resolve.New(mapFetcher{
 		bodies: map[string]string{latest: "2.0.0"},
-		errs:   map[string]error{"size:" + file: &url.Error{Op: "Head", URL: file, Err: errReset}},
+		errs:   map[string]error{"size:" + file: &url.Error{Op: "Head", URL: file, Err: &net.OpError{Op: "dial", Err: errReset}}},
 	})
 	res, err := r.Resolve(t.Context(), resolve.Request{ID: "a", Version: "1", Arches: []string{"amd64"}, Source: &plugin.VersionSource{
 		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumDownload, AssetURL: file},

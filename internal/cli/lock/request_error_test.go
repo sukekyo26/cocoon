@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
@@ -17,7 +18,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin/resolve"
 )
 
-var errNoRoute = errors.New("no route to host")
+var errNoRoute = &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("no route to host")}
 
 // upstream answers the production fetcher offline: a status for "<METHOD> <URL>",
 // 0 being a connection that fails, and 404 for anything else.

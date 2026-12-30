@@ -50,19 +50,15 @@ type unverified struct {
 	bytes       int64
 }
 
-// unconfirmed are the pins not known to exist, and the failure that kept cocoon
-// lock from asking.
-type unconfirmed struct {
-	pins  []unconfirmedPin
+// unconfirmedPin is a pin not known to exist, and the failure that kept cocoon lock
+// from asking.
+type unconfirmedPin struct {
+	spec  generate.LockSpec
+	req   resolve.Request
 	cause error
 }
 
-type unconfirmedPin struct {
-	spec generate.LockSpec
-	req  resolve.Request
-}
-
-// errUnconfirmed is returned by lockPlugin for a plugin it put in unconfirmed.
+// errUnconfirmed is returned by lockPlugin for a plugin it put in undecided.
 var errUnconfirmed = errors.New("lock: version not confirmed")
 
 // builder locks the plugins one by one (lockAll), collecting what becomes of them.
@@ -76,7 +72,8 @@ type builder struct {
 
 	entries     []lockfile.LockPlugin
 	without     []unverified
-	unconfirmed unconfirmed
+	undecided   []unconfirmedPin // lockAll records them or not, last
+	unconfirmed []unconfirmedPin // recorded
 	failures    []error
 }
 
@@ -92,14 +89,16 @@ func (b *builder) lockAll(ctx context.Context, specs []generate.LockSpec) {
 	// A recorded pin is not asked about again. As another run is needed anyway, it
 	// can ask about the unconfirmed ones.
 	partial := len(b.failures) > 0
-	for _, p := range b.unconfirmed.pins {
+	for _, p := range b.undecided {
 		if partial {
-			b.fail(p.spec, clihelpers.FailureWrap(
-				b.unconfirmed.cause, "err_lockcmd_unconfirmed", p.spec.ID, p.spec.Override.Pin))
+			b.fail(p.spec, clihelpers.FailureWrap(p.cause, "err_lockcmd_unconfirmed", p.spec.ID, p.spec.Override.Pin))
 			continue
 		}
 		entry, missing, err := b.fetch(ctx, p.spec, p.req, "")
 		b.add(p.spec, entry, missing, err)
+		if err == nil {
+			b.unconfirmed = append(b.unconfirmed, p)
+		}
 	}
 }
 
@@ -129,27 +128,26 @@ func (b *builder) fail(s generate.LockSpec, err error) {
 	b.add(s, entry, missing, nil)
 }
 
-// save writes the lock of the entries, unless every plugin failed and left none. It
-// returns the failures as one error, total being how many plugins there are.
-func (b *builder) save(total int) error {
+// save writes the lock of the entries, unless every plugin failed and left none, and
+// reports whether it did. It returns the failures as one error, total being how many
+// plugins there are.
+func (b *builder) save(total int) (bool, error) {
 	incomplete := &incompleteError{failed: len(b.failures), total: total, failures: b.failures}
 	if incomplete.failed > 0 && len(b.entries) == 0 {
-		return incomplete
+		return false, incomplete
 	}
 	if err := lockfile.Save(b.lockPath, b.lock()); err != nil {
 		failure := clihelpers.FailureWrap(err, "")
 		if incomplete.failed == 0 {
-			return failure
+			return false, failure
 		}
 		incomplete.failures = append(incomplete.failures, failure)
-		return incomplete
+		return false, incomplete
 	}
-	b.log.Success(b.cat.Msg("lock_wrote", b.lockPath, len(b.entries)))
-	warnUnverified(b.log, b.cat, b.without)
 	if incomplete.failed > 0 {
-		return incomplete
+		return true, incomplete
 	}
-	return nil
+	return true, nil
 }
 
 // lock is the lock of the entries. Its inputs are those of the entries, not of
@@ -286,22 +284,18 @@ func refreshed(entry lockfile.LockPlugin, s generate.LockSpec) (lockfile.LockPlu
 
 // confirmPin fails when the version pinned for s does not exist. Being unable to
 // ask is errUnconfirmed, for lockAll to decide on, as no setting would lock the
-// pin without asking. The pins after it are not asked about either, so that a
-// host that does not answer is waited for once.
+// pin without asking.
 func (b *builder) confirmPin(ctx context.Context, s generate.LockSpec, req resolve.Request) error {
-	if b.unconfirmed.cause == nil {
-		err := b.resolver.CheckPin(ctx, req)
-		if err == nil {
-			return nil
-		}
-		failure := resolveFailure(err, s, req)
-		var failed *resolve.Error
-		if errors.As(err, &failed) && failed.VersionMissing {
-			return failure
-		}
-		b.unconfirmed.cause = failure
+	err := b.resolver.CheckPin(ctx, req)
+	if err == nil {
+		return nil
 	}
-	b.unconfirmed.pins = append(b.unconfirmed.pins, unconfirmedPin{spec: s, req: req})
+	failure := resolveFailure(err, s, req)
+	var failed *resolve.Error
+	if errors.As(err, &failed) && failed.VersionMissing {
+		return failure
+	}
+	b.undecided = append(b.undecided, unconfirmedPin{spec: s, req: req, cause: failure})
 	return errUnconfirmed
 }
 
@@ -457,17 +451,17 @@ func warnUnverified(log *logx.Logger, cat *i18n.Catalog, without []unverified) {
 	}
 }
 
-// warnUnconfirmed names the pins whose version may not exist, and why it is not
-// known.
-func warnUnconfirmed(log *logx.Logger, cat *i18n.Catalog, u unconfirmed) {
-	if len(u.pins) == 0 {
+// warnUnconfirmed names the pins recorded although the version may not exist, and
+// why that is not known, for the first of them.
+func warnUnconfirmed(log *logx.Logger, cat *i18n.Catalog, unconfirmed []unconfirmedPin) {
+	if len(unconfirmed) == 0 {
 		return
 	}
-	pins := make([]string, len(u.pins))
-	for i, p := range u.pins {
+	pins := make([]string, len(unconfirmed))
+	for i, p := range unconfirmed {
 		pins[i] = p.spec.ID + " " + p.spec.Override.Pin
 	}
-	log.Warn(cat.Msg("lock_unconfirmed", strings.Join(pins, ", "), u.cause))
+	log.Warn(cat.Msg("lock_unconfirmed", strings.Join(pins, ", "), unconfirmed[0].cause))
 }
 
 // announceDownload says what is about to be downloaded; bytes is 0 when unknown.

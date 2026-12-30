@@ -494,7 +494,7 @@ sections:
                     - Their upstreams do not publish the newest version in a form a program can read. `aws-cli` has only a download URL without a version, and `zig` only `master`, which changes daily.
                     - Without a version, `cocoon lock` skips it and the newest at build time is installed. `cocoon gen` warns, and `cocoon gen --locked` stops.
                     - To use `master` of `zig`, write `"zig"`. `cocoon lock` fails on `"zig=master"`, because its content and checksum change daily.
-                    - `zig` 0.5.0 and earlier also stops, because there is no arm64 build. Use 0.6.0 or later, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
+                    - It also fails on `zig` 0.5.0 and earlier, because there is no arm64 build. Use 0.6.0 or later, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
       - heading: 'Using it on a machine that cannot reach the upstream'
         anchor: 'lock-without-upstream-access'
         parts:

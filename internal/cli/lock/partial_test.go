@@ -229,6 +229,65 @@ func TestLock_UnconfirmedPinIsNotRecorded(t *testing.T) {
 	}
 }
 
+// TestLock_UnconfirmedPinsHaveTheirOwnReason pins that each pin that could not be
+// asked about is listed with the request for it.
+func TestLock_UnconfirmedPinsHaveTheirOwnReason(t *testing.T) {
+	demoURL := demoReleases + "tags/v9.9.9"
+	const otherURL = "https://api.github.com/repos/acme/other/releases/tags/v1.0.0"
+	for name, code := range map[string]int{"no_connection": 0, "403": 403} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("COCOON_LANG", "en")
+			t.Setenv("GITHUB_TOKEN", "")
+			seedProject(t, `"demo=9.9.9", "other=1.0.0", "alpha"`, map[string]string{
+				"demo": noChecksumTOML(t), "other": strings.ReplaceAll(noChecksumTOML(t), "demo", "other"), "alpha": acmePlugin("alpha"),
+			})
+			swapRecorder(t, upstream{
+				"GET " + demoURL: code, "GET " + otherURL: code, "GET https://api.github.com/repos/acme/alpha/releases/latest": code,
+			})
+			_, err := runLockCmd(t)
+			require.ErrorIs(t, err, clihelpers.ErrFailure)
+			for id, url := range map[string]string{"demo": demoURL, "other": otherURL} {
+				_, reason, ok := strings.Cut(err.Error(), "\n  "+id+": not recorded")
+				require.True(t, ok, err.Error())
+				reason, _, _ = strings.Cut(reason, "\n")
+				require.Contains(t, reason, "exists: "+id+": ")
+				require.Contains(t, reason, url)
+			}
+		})
+	}
+}
+
+// TestLock_WarnsOfTheUnconfirmedPinsItRecorded pins the warning about a pin that was
+// recorded, and only about that, when one after it then fails.
+func TestLock_WarnsOfTheUnconfirmedPinsItRecorded(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	lockPath := seedProject(t, `"demo=1.2.3", "other=v"`, map[string]string{
+		"demo": noChecksumTOML(t), "other": strings.ReplaceAll(noChecksumTOML(t), "demo", "other"),
+	})
+	swapRecorder(t, upstream{
+		"GET " + demoReleases + "tags/v1.2.3":                         500,
+		"GET https://api.github.com/repos/acme/other/releases/tags/v": 500,
+	})
+	out, err := runLockCmd(t)
+	require.ErrorIs(t, err, lockfile.ErrEmptyVersion)
+	require.Equal(t, map[string]string{"demo": "1.2.3"}, lockedVersions(t, lockPath))
+	require.Contains(t, out, "Locked without confirming that the version exists: demo 1.2.3. ")
+}
+
+// TestLock_UpgradeFailureStillSaysWhatWasNotUpgraded pins that the warning about a
+// named plugin whose version is pinned comes also when another one failed.
+func TestLock_UpgradeFailureStillSaysWhatWasNotUpgraded(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	seedProject(t, `"alpha=1.0.0", "beta"`, abcPlugins())
+	swapFetcher(t, acmeFetcher("1.0.0", "alpha", "beta"))
+	_, err := runLockCmd(t)
+	require.NoError(t, err)
+	swapFetcher(t, acmeFetcher("2.0.0"))
+	out, err := runLockCmd(t, "--upgrade", "alpha", "beta")
+	require.ErrorIs(t, err, clihelpers.ErrFailure)
+	require.Contains(t, out, `"alpha" was not upgraded: [plugins].enable pins its version`)
+}
+
 // TestLock_UnlockableVersionFailsAlone pins that a version the lock file does not
 // take, as an upstream can publish anything, does not keep the others out of it.
 func TestLock_UnlockableVersionFailsAlone(t *testing.T) {
@@ -309,9 +368,9 @@ func TestLock_SaveFailureKeepsTheOthers(t *testing.T) {
 	}
 }
 
-// TestLock_SilentHostIsAskedOnce pins that a host that does not answer the first
+// TestLock_UnreachableHostIsAskedOnce pins that a host that does not answer the first
 // plugin is not asked for the next, whose failure names its own URL.
-func TestLock_SilentHostIsAskedOnce(t *testing.T) {
+func TestLock_UnreachableHostIsAskedOnce(t *testing.T) {
 	t.Setenv("COCOON_LANG", "en")
 	t.Setenv("GITHUB_TOKEN", "")
 	const alpha, gamma = "https://api.github.com/repos/acme/alpha/releases/latest", "https://api.github.com/repos/acme/gamma/releases/latest"

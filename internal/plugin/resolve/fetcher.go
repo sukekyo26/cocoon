@@ -48,20 +48,6 @@ func (e *StatusError) Unwrap() error {
 // host that counts requests against GITHUB_TOKEN.
 func (e *StatusError) FromGitHubAPI() bool { return strings.HasPrefix(e.URL, githubAPI) }
 
-// refusesAll reports whether the GitHub API will refuse any other request too. A
-// 403 of a request with a token is not such a one: the token may only lack access
-// to that repository.
-func (e *StatusError) refusesAll() bool {
-	switch e.Code {
-	case http.StatusUnauthorized, http.StatusTooManyRequests:
-		return e.FromGitHubAPI()
-	case http.StatusForbidden:
-		return e.FromGitHubAPI() && !e.TokenSent
-	default:
-		return false
-	}
-}
-
 // ErrBodyTooLarge is returned when a response exceeds maxBody. Get reads
 // maxBody+1 bytes and checks the length so an oversized or misconfigured
 // endpoint fails fast here instead of being silently truncated and surfacing
@@ -211,18 +197,24 @@ func (f HTTPFetcher) do(ctx context.Context, method, url, acceptEncoding string)
 	if sendToken {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	for _, delay := range retryDelays {
+	var earlier error
+	for attempt := 0; ; attempt++ {
 		resp, err := f.send(req, sendToken)
-		if err == nil || !temporary(err) {
+		if err != nil && earlier != nil && ctx.Err() != nil {
+			// The attempts share the time of ctx: that it ran out in this one says
+			// less than how the one before failed.
+			return nil, earlier
+		}
+		if err == nil || attempt == len(retryDelays) || !temporary(err) {
 			return resp, err
 		}
+		earlier = err
 		select {
 		case <-ctx.Done():
 			return nil, err
-		case <-time.After(delay):
+		case <-time.After(retryDelays[attempt]):
 		}
 	}
-	return f.send(req, sendToken)
 }
 
 // send issues req once.
@@ -272,7 +264,10 @@ func (f HTTPFetcher) SHA256(ctx context.Context, url string) (string, error) {
 	defer timer.Stop()
 	resp, err := f.do(ctx, http.MethodGet, url, identity)
 	if err != nil {
-		return "", stalled(ctx, url, err)
+		if errors.Is(err, context.Canceled) || errors.Is(err, ErrStalled) {
+			err = stalled(ctx, url, err) // else do failed before the stall
+		}
+		return "", err
 	}
 	defer closeBody(resp)
 	h := sha256.New()

@@ -105,15 +105,17 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	}
 	b := builder{
 		resolver: resolve.New(defaultFetcher), existing: existing, opts: opts, lockPath: lockPath, log: log, cat: cat,
-		entries: nil, without: nil, unconfirmed: unconfirmed{pins: nil, cause: nil}, failures: nil,
+		entries: nil, without: nil, undecided: nil, unconfirmed: nil, failures: nil,
 	}
 	b.lockAll(ctx, requested)
-	if err := b.save(len(requested)); err != nil {
-		return err
+	wrote, err := b.save(len(requested))
+	if wrote {
+		log.Success(cat.Msg("lock_wrote", lockPath, len(b.entries)))
+		warnUnverified(log, cat, b.without)
+		warnUnconfirmed(log, cat, b.unconfirmed)
+		warnNotUpgraded(log, cat, wctx, existing, opts.ids, filepath.Base(lockPath))
 	}
-	warnUnconfirmed(log, cat, b.unconfirmed)
-	warnNotUpgraded(log, cat, wctx, existing, opts.ids, filepath.Base(lockPath))
-	return nil
+	return err
 }
 
 // loadExistingLock returns the current lock for reuse, with "no lock yet" as a

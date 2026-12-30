@@ -103,10 +103,11 @@ func TestLock_LatestWithoutChecksumNotAskedAbout(t *testing.T) {
 }
 
 // TestLock_PinWithoutChecksumUnconfirmed pins that failing to ask does not stop
-// the command, that the next plugin is then not asked about, and that one warning
-// names both and the reason.
+// the command, that the next plugin is asked about too unless its host cannot be
+// reached, and that one warning names both and the reason of the first.
 func TestLock_PinWithoutChecksumUnconfirmed(t *testing.T) {
 	tagURL := demoReleases + "tags/v1.2.3"
+	const otherURL = "https://api.github.com/repos/acme/other/releases/tags/v4"
 	for _, tc := range []struct {
 		name, token string
 		code        int
@@ -127,12 +128,16 @@ func TestLock_PinWithoutChecksumUnconfirmed(t *testing.T) {
 				lockPath := seedProject(t, `"demo=1.2.3", "nosrc=1", "other=4"`, map[string]string{
 					"demo": noChecksumTOML(t), "nosrc": noSourcePluginTOML, "other": other,
 				})
-				up := swapRecorder(t, upstream{"GET " + tagURL: tc.code})
+				up := swapRecorder(t, upstream{"GET " + tagURL: tc.code, "GET " + otherURL: tc.code})
 				out, err := runLockCmd(t)
 				require.NoError(t, err, out)
 				require.Equal(t, 1, strings.Count(out, ": demo 1.2.3, other 4"), out)
 				require.Contains(t, out, reason)
-				require.Equal(t, []string{tagURL}, slices.Compact(up.asked), "but for the attempts at the same URL")
+				asked := []string{tagURL, otherURL}
+				if tc.code == 0 {
+					asked = asked[:1]
+				}
+				require.Equal(t, asked, slices.Compact(up.asked), "but for the attempts at the same URL")
 				require.Equal(t, "1.2.3", demoEntry(t, lockPath).Version)
 			})
 		}

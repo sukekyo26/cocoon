@@ -7,10 +7,12 @@ package resolve
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/url"
 	"regexp"
 	"slices"
@@ -159,53 +161,45 @@ type Resolver struct {
 	releases map[string]githubRelease
 	// lists keeps every json-list fetched, by URL, for the same reason.
 	lists map[string]any
-	// silent holds the hosts not to ask again (noteSilent), each with the error
-	// that get returns for a URL of it instead.
-	silent map[string]func(rawURL string) error
+	// unreachable holds the hosts that a Get could not reach, with how it failed.
+	unreachable map[string]*url.Error
 }
 
 // New returns a Resolver backed by fetch.
 func New(fetch Fetcher) *Resolver {
 	return &Resolver{
 		fetch: fetch, releases: map[string]githubRelease{}, lists: map[string]any{},
-		silent: map[string]func(string) error{},
+		unreachable: map[string]*url.Error{},
 	}
 }
 
 // get asks the injected Fetcher, whose error already names the URL. A host that
-// did not answer, or a GitHub API that refuses every request, is not asked again,
-// so that many plugins of one host do not each wait for it.
+// could not be reached is not asked again, so that many plugins of one host do not
+// each wait for it.
 func (r *Resolver) get(ctx context.Context, rawURL string) ([]byte, error) {
-	if failure, ok := r.silent[hostOf(rawURL)]; ok {
-		return nil, failure(rawURL)
+	if before, ok := r.unreachable[hostOf(rawURL)]; ok {
+		return nil, &url.Error{Op: before.Op, URL: rawURL, Err: before.Err}
 	}
 	body, err := r.fetch.Get(ctx, rawURL)
 	if err != nil {
-		r.noteSilent(err)
+		var failed *url.Error
+		if errors.As(err, &failed) && isUnreachable(failed) {
+			// After a redirect this is the host that failed, not the one asked.
+			r.unreachable[hostOf(failed.URL)] = failed
+		}
 		return nil, err //nolint:wrapcheck // see above
 	}
 	return body, nil
 }
 
-// noteSilent remembers the host of err, a failed Get, when asking it again is of
-// no use. After a redirect that is the host that failed, not the one asked.
-func (r *Resolver) noteSilent(err error) {
-	var status *StatusError
-	var transport *url.Error
-	switch {
-	case errors.As(err, &status):
-		if status.refusesAll() {
-			r.silent[hostOf(status.URL)] = func(rawURL string) error {
-				again := *status
-				again.URL = rawURL
-				return &again
-			}
-		}
-	case errors.As(err, &transport):
-		r.silent[hostOf(transport.URL)] = func(rawURL string) error {
-			return &url.Error{Op: transport.Op, URL: rawURL, Err: transport.Err}
-		}
-	}
+// isUnreachable reports whether err is of a host that will not answer another URL
+// either. It names the failures that say so: any other, such as a loop of
+// redirects, may be of the one URL.
+func isUnreachable(err *url.Error) bool {
+	var connection *net.OpError
+	var name *net.DNSError
+	var certificate *tls.CertificateVerificationError
+	return err.Timeout() || errors.As(err, &connection) || errors.As(err, &name) || errors.As(err, &certificate)
 }
 
 // hostOf returns the host of rawURL, "" when it is no URL.
