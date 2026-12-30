@@ -3,6 +3,7 @@ package clihelpers
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ const overflowTitle = "Pick one"
 func overflowForm() *huh.Form {
 	options := make([]huh.Option[string], 40)
 	for i := range options {
-		options[i] = huh.NewOption(fmt.Sprintf("option %d", i), fmt.Sprint(i))
+		options[i] = huh.NewOption(fmt.Sprintf("option %d", i), strconv.Itoa(i))
 	}
 	var target string
 	return huh.NewForm(huh.NewGroup(huh.NewSelect[string]().Title(overflowTitle).Options(options...).Value(&target)))

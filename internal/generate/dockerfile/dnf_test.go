@@ -44,12 +44,11 @@ func dockerfileRuns(df string) []string {
 		if !strings.HasPrefix(lines[i], "RUN ") {
 			continue
 		}
-		run := lines[i]
+		start := i
 		for strings.HasSuffix(lines[i], "\\") && i+1 < len(lines) {
 			i++
-			run += "\n" + lines[i]
 		}
-		runs = append(runs, run)
+		runs = append(runs, strings.Join(lines[start:i+1], "\n"))
 	}
 	return runs
 }

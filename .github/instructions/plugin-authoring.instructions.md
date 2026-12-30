@@ -27,7 +27,7 @@ applyTo: "internal/plugin/catalog/**"
 - `requiresRoot` / `versionCapable` / `verify` / `firstVolume` を plugin.toml と
   一致させ、`mustContain` で install スクリプトの要点（上流ドメイン・
   `sha256sum -c -`・`tlsv1.2`・`uname -m` 等）を pin、
-  `mustNotContain` で `noPlaceholders` / `noApiNoJq` を否定する。
+  `mustNotContain` で `noPlaceholders` / `noAPINoJq` を否定する。
 
 ## 3. e2e への登録
 

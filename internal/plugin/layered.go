@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -295,12 +296,8 @@ func layerDirFS(dir string) (fs.FS, error) {
 }
 
 func firstSegment(p string) string {
-	for i := 0; i < len(p); i++ {
-		if p[i] == '/' {
-			return p[:i]
-		}
-	}
-	return p
+	seg, _, _ := strings.Cut(p, "/")
+	return seg
 }
 
 // layeredRootFile is the synthetic directory returned for ".".

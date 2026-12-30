@@ -186,7 +186,8 @@ func TestCheck_FutureTimestampRefetches(t *testing.T) {
 func TestCheck_NilContextReturnsNil(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	n := updatecheck.Check(nil, "0.1.0", updatecheck.Options{ //nolint:staticcheck // intentionally testing nil ctx
+	var nilCtx context.Context
+	n := updatecheck.Check(nilCtx, "0.1.0", updatecheck.Options{
 		CacheDir: dir,
 	})
 	if n != nil {

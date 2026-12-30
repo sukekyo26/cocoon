@@ -1,6 +1,9 @@
 package dockerfile
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // curlLimits bound a download that stops: 30 seconds to connect, then 60
 // seconds without a byte. A slow download goes on as long as anything comes.
@@ -28,7 +31,7 @@ func curlrcCopy() string {
 	var b strings.Builder
 	b.WriteString("COPY --chmod=644 <<'COCOON_CURLRC_EOF' /.curlrc\n")
 	for _, l := range curlLimits {
-		b.WriteString(l.option + " = " + l.value + "\n")
+		fmt.Fprintf(&b, "%s = %s\n", l.option, l.value)
 	}
 	b.WriteString("COCOON_CURLRC_EOF")
 	return b.String()

@@ -1,17 +1,15 @@
 package i18n
 
 func init() {
-	register(LangEN, messagesEN_initTemplates)
-	register(LangJA, messagesJA_initTemplates)
+	register(LangEN, messagesENInitTemplates)
+	register(LangJA, messagesJAInitTemplates)
 }
 
-// messagesEN_initTemplates holds the commented-out section templates that
+// messagesENInitTemplates holds the commented-out section templates that
 // `cocoon init` inserts into the generated cocoon.toml so users can
 // discover opt-in features without leaving the file. Each value is the
 // raw `# ...` block (no trailing newline — the renderer appends `\n\n`).
-//
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesEN_initTemplates = map[string]string{
+var messagesENInitTemplates = map[string]string{
 	// [container.*] extras (rendered immediately after [container]).
 	"init_toml_template_container_resources": "# [container.resources] — compose resource limits. Left out, cocoon writes its defaults for\n" +
 		"#   shm_size, pids_limit, stop_grace_period and nofile_soft/hard; cpus and memory stay unlimited.\n" +
@@ -200,12 +198,10 @@ var messagesEN_initTemplates = map[string]string{
 		"# recommendations = [\"golang.go\", \"ms-azuretools.vscode-docker\"]",
 }
 
-// messagesJA_initTemplates mirrors messagesEN_initTemplates in Japanese.
+// messagesJAInitTemplates mirrors messagesENInitTemplates in Japanese.
 // Section identifiers themselves stay English (they are the TOML schema)
 // — only the surrounding prose is localized.
-//
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesJA_initTemplates = map[string]string{
+var messagesJAInitTemplates = map[string]string{
 	// [container.*] extras
 	"init_toml_template_container_resources": "# [container.resources] — Compose のリソース上限。書かないと shm_size・pids_limit・\n" +
 		"#   stop_grace_period・nofile_soft/hard は cocoon の既定、cpus・memory は無制限。\n" +

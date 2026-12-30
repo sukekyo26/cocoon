@@ -549,7 +549,7 @@ func TestInstallSh_GHESPathPrefix(t *testing.T) {
 	mux.HandleFunc(fmt.Sprintf("/api/v3/repos/%s/releases/latest", mockRepo),
 		func(w http.ResponseWriter, _ *http.Request) {
 			apiHits.Add(1)
-			writeMock(w, []byte(fmt.Sprintf(`{"tag_name":"%s"}`, mockTag)))
+			writeMock(w, fmt.Appendf(nil, `{"tag_name":"%s"}`, mockTag))
 		})
 	mux.HandleFunc(fmt.Sprintf("/%s/releases/download/%s/%s", mockRepo, mockTag, asset),
 		func(w http.ResponseWriter, _ *http.Request) { writeMock(w, binary) })

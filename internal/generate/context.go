@@ -442,7 +442,7 @@ func validateLocaleName(name string) error {
 	if name == "" {
 		return fmt.Errorf("%w: %q", ErrInvalidLocale, name)
 	}
-	for i := 0; i < len(name); i++ {
+	for i := range len(name) {
 		b := name[i]
 		switch {
 		case b >= 'A' && b <= 'Z':

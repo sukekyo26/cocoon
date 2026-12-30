@@ -1,16 +1,16 @@
 package i18n
 
 func init() {
-	register(LangEN, messagesEN_init)
-	register(LangJA, messagesJA_init)
+	register(LangEN, messagesENInit)
+	register(LangJA, messagesJAInit)
 }
 
-// messagesEN_init holds prompt / status strings emitted by `cocoon init`
+// messagesENInit holds prompt / status strings emitted by `cocoon init`
 // and `cocoon gen`. Keys are deliberately scoped with `init_` / `gen_`
 // prefixes so they do not collide with the legacy `setup_*` table.
 //
-//nolint:revive,gosec // catalog tables are file-scoped by design; G101 false positive on sudo-password message values.
-var messagesEN_init = map[string]string{
+//nolint:gosec // G101 false positive on sudo-password message values.
+var messagesENInit = map[string]string{
 	// init prompts
 	"init_prompt_service_name":         "Service name",
 	"init_desc_service_name":           "Compose service name (e.g. \"my-api\").",
@@ -186,12 +186,12 @@ var messagesEN_init = map[string]string{
 	"gen_workspace_next_step":    "  Open in VS Code: code %s",
 }
 
-// messagesJA_init mirrors messagesEN_init in Japanese. Untranslated keys
+// messagesJAInit mirrors messagesENInit in Japanese. Untranslated keys
 // (typically command-name examples like `cocoon gen`) intentionally keep
 // the English form because the command name itself is not localized.
 //
-//nolint:revive,gosec // catalog tables are file-scoped by design; G101 false positive on sudo-password message values.
-var messagesJA_init = map[string]string{
+//nolint:gosec // G101 false positive on sudo-password message values.
+var messagesJAInit = map[string]string{
 	// init prompts
 	"init_prompt_service_name":         "サービス名",
 	"init_desc_service_name":           "Compose のサービス名 (例: \"my-api\")。",

@@ -274,7 +274,7 @@ vendor ドメインが落ちる環境向けの「代替経路」設計の参考�
   `plugin.toml` と一致させ（`upstreamChecksum` は lock が checksum を記録できないプラグインで
   スクリプトの `verification skipped` の有無と照らされる）、`mustContain` で install スクリプトの要点（上流ドメイン・`sha256sum -c -`・
   `tlsv1.2`・`uname -m` 等）を pin、`mustNotContain` で
-  `noPlaceholders` / `noApiNoJq` を否定する。
+  `noPlaceholders` / `noAPINoJq` を否定する。
 - **e2e** — プラグインは `e2e/docker-roundtrip.sh` が catalog から自動検出して全
   プリセットで enable するため、`.github/workflows/e2e.yml` の編集は不要。未 pin なら
   LATEST でテストされる（pin は必須ではない）。再現性のため version_capable は慣例的に

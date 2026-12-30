@@ -8,6 +8,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -362,7 +363,7 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	CheckMapKeys(a.At("volumes"), w.Volumes, rxVolumeKey)
 	w.validateVolumes(a.At("volumes"))
 	for i, m := range w.Mounts {
-		m.validate(a.At("mounts", fmt.Sprintf("%d", i)))
+		m.validate(a.At("mounts", strconv.Itoa(i)))
 	}
 	if w.HomeFiles != nil {
 		w.HomeFiles.validate(a.At("home_files"))
@@ -428,7 +429,7 @@ func (c *CodeWorkspaceSpec) validate(a *Accumulator) {
 		}
 	}
 	for i, f := range c.Folders {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		if f.Path == "" {
 			a.At("folders", idx).AddCode("err_field_path_empty", nil, "path")
 		}
@@ -501,7 +502,7 @@ func validateGroupAdd(a *Accumulator, groups, devices []string) {
 		a.AddCode("err_field_duplicate_entries", nil)
 	}
 	for i, g := range groups {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		switch {
 		case g == "":
 			a.AddCode("err_field_must_not_be_empty", nil, idx)
@@ -552,7 +553,7 @@ func validateDevices(a *Accumulator, devices []string) {
 		a.AddCode("err_field_duplicate_entries", nil)
 	}
 	for i, d := range devices {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		parts := strings.Split(d, ":")
 		if len(parts) < 2 || len(parts) > 3 {
 			a.AddCode("err_field_device_format", nil, idx)
@@ -618,7 +619,7 @@ func validateSkel(a *Accumulator, entries []SkelEntry) {
 	seenSrc := map[string]int{}
 	seenTgt := map[string]int{}
 	for i, e := range entries {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		checkSkelPath(a.At(idx, "source"), e.Source)
 		if strings.HasSuffix(e.Target, "/") {
 			a.AddCode("err_field_skel_target_trailing_slash", nil, idx, "target")
@@ -833,7 +834,7 @@ func (cs *CapabilitiesSpec) validate(a *Accumulator) {
 	cs.validateCommon(a)
 	for i, c := range cs.Drop {
 		if _, required := entrypointRequiredCaps[strings.TrimPrefix(c, "CAP_")]; required {
-			a.AddCode("err_field_cap_required_drop", []any{c}, "drop", fmt.Sprintf("%d", i))
+			a.AddCode("err_field_cap_required_drop", []any{c}, "drop", strconv.Itoa(i))
 		}
 	}
 }
@@ -863,7 +864,7 @@ func checkCapList(a *Accumulator, caps []string) {
 	}
 	for i, c := range caps {
 		if !rxCapability.MatchString(c) {
-			a.AddCode("err_field_capability_pattern", []any{rxCapability.String()}, fmt.Sprintf("%d", i))
+			a.AddCode("err_field_capability_pattern", []any{rxCapability.String()}, strconv.Itoa(i))
 		}
 	}
 }
@@ -892,7 +893,7 @@ func (d *DNSSpec) validate(a *Accumulator) {
 	}
 	for i, ip := range d.Servers {
 		if net.ParseIP(ip) == nil {
-			a.AddCode("err_field_invalid_ip", []any{ip}, "servers", fmt.Sprintf("%d", i))
+			a.AddCode("err_field_invalid_ip", []any{ip}, "servers", strconv.Itoa(i))
 		}
 	}
 	if HasDuplicates(d.Search) {
@@ -900,7 +901,7 @@ func (d *DNSSpec) validate(a *Accumulator) {
 	}
 	for i, dom := range d.Search {
 		if !rxHostname.MatchString(dom) {
-			a.AddCode("err_field_search_domain_pattern", []any{rxHostname.String()}, "search", fmt.Sprintf("%d", i))
+			a.AddCode("err_field_search_domain_pattern", []any{rxHostname.String()}, "search", strconv.Itoa(i))
 		}
 	}
 }
@@ -1201,7 +1202,7 @@ func (s *AptSpec) validate(a *Accumulator) {
 	ValidateAptPackages(a, s.Packages)
 	seenNames := map[string]int{}
 	for i, src := range s.Sources {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		src.validate(a.At("sources", idx), i, seenNames)
 	}
 }
@@ -1222,7 +1223,7 @@ func SplitAptAlternatives(entry string) []string {
 // this is also the injection gate for both cocoon.toml and plugin.toml.
 func ValidateAptPackages(a *Accumulator, pkgs []string) {
 	for i, entry := range pkgs {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		for _, c := range SplitAptAlternatives(entry) {
 			if c == "" {
 				a.AddCode("err_field_apt_package_empty_alternative", []any{entry}, "packages", idx)
@@ -1291,7 +1292,7 @@ func (src *AptSource) validate(a *Accumulator, i int, seen map[string]int) {
 	for ci, comp := range src.Components {
 		if !rxAptComponent.MatchString(comp) {
 			a.AddCode("err_field_apt_component_pattern", []any{rxAptComponent.String()},
-				"components", fmt.Sprintf("%d", ci))
+				"components", strconv.Itoa(ci))
 		}
 	}
 	if !isHTTPURL(src.URL) {
@@ -1313,7 +1314,7 @@ func (s *DnfSpec) validate(a *Accumulator) {
 	}
 	seen := map[string]int{}
 	for i, repo := range s.Repos {
-		repo.validate(a.At("repos", fmt.Sprintf("%d", i)), i, seen)
+		repo.validate(a.At("repos", strconv.Itoa(i)), i, seen)
 	}
 }
 
@@ -1323,7 +1324,7 @@ func (s *DnfSpec) validate(a *Accumulator) {
 func ValidateDnfPackages(a *Accumulator, key string, pkgs []string) {
 	for i, pkg := range pkgs {
 		if !rxDnfPackage.MatchString(pkg) {
-			a.AddCode("err_field_dnf_package_pattern", []any{pkg}, key, fmt.Sprintf("%d", i))
+			a.AddCode("err_field_dnf_package_pattern", []any{pkg}, key, strconv.Itoa(i))
 		}
 	}
 }
@@ -1442,7 +1443,7 @@ func (h *HomeFilesSpec) validate(a *Accumulator) {
 		a.AddCode("err_field_files_duplicate_entries", nil, "files")
 	}
 	for i, p := range h.Files {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		if p != "" && strings.HasSuffix(p, "/") {
 			a.AddCode("err_field_home_files_entry_trailing_slash", nil, "files", idx)
 			continue
@@ -1494,7 +1495,7 @@ func (w *Workspace) validateServices(a *Accumulator) {
 			checkContainerPath(scope, spec.Volumes[k], "volumes", k)
 		}
 		for i, m := range spec.Mounts {
-			m.validate(scope.At("mounts", fmt.Sprintf("%d", i)))
+			m.validate(scope.At("mounts", strconv.Itoa(i)))
 		}
 		validateComposePorts(scope.At("ports"), spec.Ports)
 		validateSidecarCommand(scope.At("command"), spec.Command)
@@ -1523,7 +1524,7 @@ func validateSidecarCommand(a *Accumulator, v any) {
 	case []any:
 		for i, e := range x {
 			if _, ok := e.(string); !ok {
-				a.AddCode("err_field_command_item_type", []any{e}, fmt.Sprintf("%d", i))
+				a.AddCode("err_field_command_item_type", []any{e}, strconv.Itoa(i))
 			}
 		}
 	default:
@@ -1539,7 +1540,7 @@ func validateHealthcheckValue(a *Accumulator, v any) {
 	case string, bool, int64, float64:
 	case []any:
 		for i, e := range x {
-			validateHealthcheckValue(a.At(fmt.Sprintf("%d", i)), e)
+			validateHealthcheckValue(a.At(strconv.Itoa(i)), e)
 		}
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(x)) {

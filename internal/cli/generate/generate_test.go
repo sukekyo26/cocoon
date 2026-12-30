@@ -2,6 +2,7 @@ package generatecli_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -430,12 +431,12 @@ func tomlBase(serviceName, username string, plugins []string) string {
 
 	var b strings.Builder
 	b.WriteString("[container]\n")
-	b.WriteString(`service_name = "` + serviceName + "\"\n")
-	b.WriteString(`username = "` + username + "\"\n")
+	fmt.Fprintf(&b, "service_name = \"%s\"\n", serviceName)
+	fmt.Fprintf(&b, "username = \"%s\"\n", username)
 	b.WriteString("image = \"ubuntu\"\n")
 	b.WriteString("image_version = \"24.04\"\n\n")
 	b.WriteString("[plugins]\n")
-	b.WriteString("enable = " + pluginsList.String() + "\n\n")
+	fmt.Fprintf(&b, "enable = %s\n\n", pluginsList.String())
 	b.WriteString("[ports]\n")
 	b.WriteString("forward = []\n")
 	return b.String()

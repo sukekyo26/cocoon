@@ -71,9 +71,6 @@ func (m mapFetcher) Modified(ctx context.Context, url string) (time.Time, error)
 	return time.Parse(time.RFC3339, string(b))
 }
 
-//go:fix inline
-func ptr(s string) *string { return new(s) }
-
 func TestResolve_GitHubReleasePlusShasums(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{

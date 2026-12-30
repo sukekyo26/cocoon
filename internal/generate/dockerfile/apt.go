@@ -169,7 +169,7 @@ func aptInstallArgs(packages []string) (pick, args string) {
 	for _, entry := range packages {
 		cands := config.SplitAptAlternatives(entry)
 		if len(cands) == 1 {
-			b.WriteString("    " + shellx.ShellQuote(cands[0]) + " \\\n")
+			fmt.Fprintf(&b, "    %s \\\n", shellx.ShellQuote(cands[0]))
 			continue
 		}
 		n++
@@ -265,13 +265,13 @@ func buildAptMirrorRewrite(ctx *generate.WorkspaceContext) string {
 	var sedLines strings.Builder
 	for _, archive := range image.AptArchives {
 		if strings.HasSuffix(archive, "/") {
-			sedLines.WriteString("    -e 's|" + archive + "|" + url + "|g' \\\n")
+			fmt.Fprintf(&sedLines, "    -e 's|%s|%s|g' \\\n", archive, url)
 			continue
 		}
 		// Match only a whole path segment: .../debian is also the start of
 		// .../debian-security, which has to stay as it is.
-		sedLines.WriteString("    -e 's|" + archive + "\\([/[:space:]]\\)|" + url + "\\1|g' \\\n")
-		sedLines.WriteString("    -e 's|" + archive + "$|" + url + "|' \\\n")
+		fmt.Fprintf(&sedLines, "    -e 's|%s\\([/[:space:]]\\)|%s\\1|g' \\\n", archive, url)
+		fmt.Fprintf(&sedLines, "    -e 's|%s$|%s|' \\\n", archive, url)
 	}
 	return "# Rewrite upstream apt archive URLs to the configured [apt.mirror].url\n" +
 		"RUN sed -i \\\n" +
@@ -299,7 +299,7 @@ func buildAptProxyConf(ctx *generate.WorkspaceContext) string {
 		if i > 0 {
 			cmd.WriteString(" ")
 		}
-		cmd.WriteString("echo " + shellx.ShellQuote(l) + ";")
+		fmt.Fprintf(&cmd, "echo %s;", shellx.ShellQuote(l))
 	}
 	cmd.WriteString(" } > /etc/apt/apt.conf.d/95proxy")
 	return "# Configure apt HTTP(S) proxy from [apt.proxy]\n" + cmd.String()

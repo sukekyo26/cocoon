@@ -528,16 +528,16 @@ func runMountCell(t *testing.T, c *cellConfig) string {
 	if err != nil {
 		return "load" + fieldErrs(t, err)
 	}
-	got := "pass"
+	got := []string{"pass"}
 	if _, err := generatecli.BuildArtifacts(ctx); err != nil {
-		got = "generate" + fieldErrs(t, err)
+		got[0] = "generate" + fieldErrs(t, err)
 	}
 	for _, w := range ctx.Warnings.All() {
 		if w.Code != warn.PluginOverridden {
-			got += " " + w.Code
+			got = append(got, w.Code)
 		}
 	}
-	return got
+	return strings.Join(got, " ")
 }
 
 func fieldErrs(t *testing.T, err error) string {

@@ -9,9 +9,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/generate/shellrc"
 )
 
-//go:fix inline
-func ptr(s string) *string { return new(s) }
-
 func TestRenderEmptyStillEmitsBootstrap(t *testing.T) {
 	t.Parallel()
 	got, err := shellrc.RenderDockerfileBlock(&generate.WorkspaceContext{WS: &config.Workspace{}})

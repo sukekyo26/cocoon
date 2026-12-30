@@ -1,8 +1,8 @@
 package i18n
 
 func init() {
-	register(LangEN, messagesEN_cliHelp)
-	register(LangJA, messagesJA_cliHelp)
+	register(LangEN, messagesENCliHelp)
+	register(LangJA, messagesJACliHelp)
 }
 
 // helpTemplateEN mirrors cobra v1.10's defaultHelpTemplate verbatim so
@@ -79,13 +79,11 @@ const usageTemplateJA = `使い方:{{if .Runnable}}
 各サブコマンドの詳細は "{{.CommandPath}} [command] --help" で確認できます。{{end}}
 `
 
-// messagesEN_cliHelp holds cobra `--help` output for every cocoon
+// messagesENCliHelp holds cobra `--help` output for every cocoon
 // subcommand: Short / Long / Example, Flag usages, and the full help /
 // usage templates. Keys use a `cmd_<name>_*` /
 // `flag_<cmd>_<flag>_usage` / `help_*` / `usage_*` namespace.
-//
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesEN_cliHelp = map[string]string{
+var messagesENCliHelp = map[string]string{
 	"help_template_full":  helpTemplateEN,
 	"usage_template_full": usageTemplateEN,
 
@@ -437,8 +435,7 @@ to your powershell profile.
 Simply type %s help [path to command] for full details.`,
 }
 
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesJA_cliHelp = map[string]string{
+var messagesJACliHelp = map[string]string{
 	"help_template_full":  helpTemplateEN, // structure-only; no literal headers to translate
 	"usage_template_full": usageTemplateJA,
 

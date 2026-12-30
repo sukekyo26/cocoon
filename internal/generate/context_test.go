@@ -14,9 +14,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
-//go:fix inline
-func ptr[T any](v T) *T { return new(v) }
-
 // TestPluginVersionOverrides_NeverNil pins the documented "never returns nil"
 // contract on the nil-WS path and the nil-Versions-map path (a Workspace built
 // without config.LoadWorkspace leaves Plugins.Versions nil).
