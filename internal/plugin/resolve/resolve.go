@@ -159,20 +159,62 @@ type Resolver struct {
 	releases map[string]githubRelease
 	// lists keeps every json-list fetched, by URL, for the same reason.
 	lists map[string]any
+	// silent holds the hosts not to ask again (noteSilent), each with the error
+	// that get returns for a URL of it instead.
+	silent map[string]func(rawURL string) error
 }
 
 // New returns a Resolver backed by fetch.
 func New(fetch Fetcher) *Resolver {
-	return &Resolver{fetch: fetch, releases: map[string]githubRelease{}, lists: map[string]any{}}
+	return &Resolver{
+		fetch: fetch, releases: map[string]githubRelease{}, lists: map[string]any{},
+		silent: map[string]func(string) error{},
+	}
 }
 
-// get asks the injected Fetcher, whose error already names the URL.
+// get asks the injected Fetcher, whose error already names the URL. A host that
+// did not answer, or a GitHub API that refuses every request, is not asked again,
+// so that many plugins of one host do not each wait for it.
 func (r *Resolver) get(ctx context.Context, rawURL string) ([]byte, error) {
+	if failure, ok := r.silent[hostOf(rawURL)]; ok {
+		return nil, failure(rawURL)
+	}
 	body, err := r.fetch.Get(ctx, rawURL)
 	if err != nil {
+		r.noteSilent(err)
 		return nil, err //nolint:wrapcheck // see above
 	}
 	return body, nil
+}
+
+// noteSilent remembers the host of err, a failed Get, when asking it again is of
+// no use. After a redirect that is the host that failed, not the one asked.
+func (r *Resolver) noteSilent(err error) {
+	var status *StatusError
+	var transport *url.Error
+	switch {
+	case errors.As(err, &status):
+		if status.refusesAll() {
+			r.silent[hostOf(status.URL)] = func(rawURL string) error {
+				again := *status
+				again.URL = rawURL
+				return &again
+			}
+		}
+	case errors.As(err, &transport):
+		r.silent[hostOf(transport.URL)] = func(rawURL string) error {
+			return &url.Error{Op: transport.Op, URL: rawURL, Err: transport.Err}
+		}
+	}
+}
+
+// hostOf returns the host of rawURL, "" when it is no URL.
+func hostOf(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return u.Host
 }
 
 // Resolve produces the concrete version and checksums for req. When

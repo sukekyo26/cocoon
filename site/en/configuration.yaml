@@ -1711,7 +1711,7 @@ sections:
             - text: |-
                 - The value is 64 lowercase hex digits and belongs to one version. Write a new one when you change the version.
                 - One value is enough in two cases. A plugin with `[metadata].arches` needs only those architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`). A plugin with `shared_checksum` uses the same file on every architecture (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
-                - For `flutter`, `zig` and `android-studio`, `cocoon lock` records the value from upstream's list. It stops on a version that is not in the list; write the value by hand only then.
+                - For `flutter`, `zig` and `android-studio`, `cocoon lock` records the value from upstream's list. It cannot record a version that is not in the list; write the value by hand only then.
                 - You cannot write it for plugins with `verify = "pgp"` (checked by signature), or for plugins installed with `installer`, `apt` or `dnf` (they do not use `$CHECKSUM_*`).
                 - How a plugin declares this is in [`[version]`](plugins.html#version).
   - heading: '`[lockfile]`'
@@ -1784,7 +1784,7 @@ sections:
                         - 'Keep the version in the lock, and warn'
                       - - 'None, or upstream gives no date for the newest'
                         - 'None, or locked from a version you wrote'
-                        - 'Stop, and leave the lock file unchanged. Write a version in `enable`'
+                        - 'Fail, and keep the record from before, if any. Write a version in `enable`'
                 - text: |-
                     - For your own plugin that does not [declare](plugins.html#versioned-plugins) where to find release dates, upstream gives no date.
                     - This setting is not part of `inputs_hash` either, and versions already in the lock stay. To pick again, delete the lock file and run `cocoon lock`.
@@ -1793,7 +1793,7 @@ sections:
               parts:
                 - text: |-
                     1. Write the version, as in `"uv=0.13.17"`, and run `cocoon lock`. The date of a version you wrote is not checked.
-                    2. When you go back to `"uv"`, the next `cocoon lock` picks as in the table above. As long as no newer version is old enough, it keeps this one; it goes back to an older one only if upstream withdraws this one. While no version at all is old enough, it stops, so keep the version written until then.
+                    2. When you go back to `"uv"`, the next `cocoon lock` picks as in the table above. As long as no newer version is old enough, it keeps this one; it goes back to an older one only if upstream withdraws this one. While no version at all is old enough, it fails, so keep the version written until then.
                     3. The version it kept or picked stays in later `cocoon lock` runs. When a newer version is old enough, move up with `cocoon lock --upgrade` (`cocoon lock --upgrade uv` for this plugin only).
           - fold:
               title: 'Details: what this does not protect, and GitHub API calls'

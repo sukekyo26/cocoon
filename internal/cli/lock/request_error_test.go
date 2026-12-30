@@ -45,16 +45,25 @@ func upstreamFetcher(u upstream) resolve.Fetcher {
 	return resolve.HTTPFetcher{Client: &http.Client{Transport: u}, StallTimeout: 0}
 }
 
-// requireFailure checks err in both languages: its start, that it names url
-// once, and that it exits 1.
-func requireFailure(t *testing.T, err error, url string, want map[i18n.Lang]string) {
+// onlyFailure returns what err, of one plugin that failed out of one, says about it
+// in lang: the lines below the first, without their indent.
+func onlyFailure(t *testing.T, err error, lang i18n.Lang) string {
 	t.Helper()
 	require.ErrorIs(t, err, clihelpers.ErrFailure)
 	var loc i18n.Localizer
 	require.ErrorAs(t, err, &loc)
+	head, failure, _ := strings.Cut(loc.Localize(i18n.New(lang)), "\n  ")
+	require.Equal(t, i18n.New(lang).Msg("err_lockcmd_incomplete", 1, 1), head)
+	return strings.ReplaceAll(failure, "\n  ", "\n")
+}
+
+// requireFailure checks err in both languages: the start of its failure, that it
+// names url once, and that it exits 1.
+func requireFailure(t *testing.T, err error, url string, want map[i18n.Lang]string) {
+	t.Helper()
 	require.Len(t, want, 2)
 	for lang, start := range want {
-		got := loc.Localize(i18n.New(lang))
+		got := onlyFailure(t, err, lang)
 		require.Truef(t, strings.HasPrefix(got, start), "got  %s\nwant %s", got, start)
 		require.Equal(t, 1, strings.Count(got, url), got)
 	}

@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -33,10 +32,7 @@ var (
 // manualPart returns what err adds below the failure, "" for nothing.
 func manualPart(t *testing.T, err error, lang i18n.Lang) string {
 	t.Helper()
-	require.ErrorIs(t, err, clihelpers.ErrFailure)
-	var loc i18n.Localizer
-	require.ErrorAs(t, err, &loc)
-	_, part, _ := strings.Cut(loc.Localize(i18n.New(lang)), "\n")
+	_, part, _ := strings.Cut(onlyFailure(t, err, lang), "\n")
 	return part
 }
 
@@ -251,7 +247,7 @@ func TestResolveFailure_NoManualLines(t *testing.T) {
 	uv.Version.Source = &plugin.VersionSource{Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone}}
 	spec := generate.LockSpec{ID: "uv", Requested: "=0.5.7", Plugin: uv}
 	err := resolveFailure(&resolve.Error{ID: "uv", Err: errors.New("no route")}, spec, resolve.Request{Version: "0.5.7"})
-	require.Empty(t, manualPart(t, err, i18n.LangEN))
+	require.Equal(t, "uv: no route", err.Error())
 }
 
 // TestManualLines_CodenameNeedsTheList pins that <codename> is named only where

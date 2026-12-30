@@ -3,6 +3,7 @@ package lockcli
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -131,7 +132,7 @@ func TestLock_PinWithoutChecksumUnconfirmed(t *testing.T) {
 				require.NoError(t, err, out)
 				require.Equal(t, 1, strings.Count(out, ": demo 1.2.3, other 4"), out)
 				require.Contains(t, out, reason)
-				require.Equal(t, []string{tagURL}, up.asked)
+				require.Equal(t, []string{tagURL}, slices.Compact(up.asked), "but for the attempts at the same URL")
 				require.Equal(t, "1.2.3", demoEntry(t, lockPath).Version)
 			})
 		}

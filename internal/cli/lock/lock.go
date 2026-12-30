@@ -50,56 +50,147 @@ type unverified struct {
 	bytes       int64
 }
 
-// unconfirmed are the pins locked without knowing that the version exists, as
-// "<id> <version>", and the failure that kept cocoon lock from asking.
+// unconfirmed are the pins not known to exist, and the failure that kept cocoon
+// lock from asking.
 type unconfirmed struct {
-	pins  []string
+	pins  []unconfirmedPin
 	cause error
 }
 
-// buildLock locks each plugin and assembles the new lock. It also returns the
-// plugins left unverified, in enable order, and the pins left unconfirmed.
-func buildLock(
-	ctx context.Context,
-	specs []generate.LockSpec,
-	existing *lockfile.Lock,
-	opts lockOptions,
-	log *logx.Logger,
-	cat *i18n.Catalog,
-) (*lockfile.Lock, []unverified, unconfirmed, error) {
-	b := builder{
-		resolver: resolve.New(defaultFetcher), existing: existing, opts: opts, log: log, cat: cat,
-		unconfirmed: unconfirmed{pins: nil, cause: nil},
-	}
-	entries := make([]lockfile.LockPlugin, 0, len(specs))
-	var without []unverified
-	for _, s := range specs {
-		entry, missing, err := b.lockPlugin(ctx, s)
-		if err != nil {
-			return nil, nil, unconfirmed{}, err
-		}
-		entries = append(entries, entry)
-		if len(missing.arches) > 0 {
-			without = append(without, missing)
-		}
-	}
-	return &lockfile.Lock{
-		LockVersion: lockfile.Version,
-		InputsHash:  lockfile.ComputeInputsHash(requestedByID(specs)),
-		Plugins:     entries,
-	}, without, b.unconfirmed, nil
+type unconfirmedPin struct {
+	spec generate.LockSpec
+	req  resolve.Request
 }
 
-// builder is what locking one plugin needs besides the plugin.
+// errUnconfirmed is returned by lockPlugin for a plugin it put in unconfirmed.
+var errUnconfirmed = errors.New("lock: version not confirmed")
+
+// builder locks the plugins one by one (lockAll), collecting what becomes of them.
 type builder struct {
 	resolver *resolve.Resolver
 	existing *lockfile.Lock
 	opts     lockOptions
+	lockPath string
 	log      *logx.Logger
 	cat      *i18n.Catalog
-	// unconfirmed collects over the plugins.
+
+	entries     []lockfile.LockPlugin
+	without     []unverified
 	unconfirmed unconfirmed
+	failures    []error
 }
+
+// lockAll locks each of specs, going on after a failure. A plugin that fails
+// keeps the entry it has, if any.
+func (b *builder) lockAll(ctx context.Context, specs []generate.LockSpec) {
+	for _, s := range specs {
+		entry, missing, err := b.lockPlugin(ctx, s)
+		if !errors.Is(err, errUnconfirmed) {
+			b.add(s, entry, missing, err)
+		}
+	}
+	// A recorded pin is not asked about again. As another run is needed anyway, it
+	// can ask about the unconfirmed ones.
+	partial := len(b.failures) > 0
+	for _, p := range b.unconfirmed.pins {
+		if partial {
+			b.fail(p.spec, clihelpers.FailureWrap(
+				b.unconfirmed.cause, "err_lockcmd_unconfirmed", p.spec.ID, p.spec.Override.Pin))
+			continue
+		}
+		entry, missing, err := b.fetch(ctx, p.spec, p.req, "")
+		b.add(p.spec, entry, missing, err)
+	}
+}
+
+// add takes the outcome of locking s.
+func (b *builder) add(s generate.LockSpec, entry lockfile.LockPlugin, missing unverified, err error) {
+	if err != nil {
+		b.fail(s, err)
+		return
+	}
+	b.entries = append(b.entries, entry)
+	if len(missing.arches) > 0 {
+		b.without = append(b.without, missing)
+	}
+}
+
+// fail notes that s could not be locked, says so at once, as the reason comes only
+// at the end, and keeps the entry s has.
+func (b *builder) fail(s generate.LockSpec, err error) {
+	b.failures = append(b.failures, err)
+	entry, ok := b.existing.Find(s.ID)
+	if !ok {
+		b.log.Warn(b.cat.Msg("lock_failed", s.ID))
+		return
+	}
+	b.log.Warn(b.cat.Msg("lock_failed_kept", s.ID, entry.Version))
+	entry, missing := refreshed(entry, s)
+	b.add(s, entry, missing, nil)
+}
+
+// save writes the lock of the entries, unless every plugin failed and left none. It
+// returns the failures as one error, total being how many plugins there are.
+func (b *builder) save(total int) error {
+	incomplete := &incompleteError{failed: len(b.failures), total: total, failures: b.failures}
+	if incomplete.failed > 0 && len(b.entries) == 0 {
+		return incomplete
+	}
+	if err := lockfile.Save(b.lockPath, b.lock()); err != nil {
+		failure := clihelpers.FailureWrap(err, "")
+		if incomplete.failed == 0 {
+			return failure
+		}
+		incomplete.failures = append(incomplete.failures, failure)
+		return incomplete
+	}
+	b.log.Success(b.cat.Msg("lock_wrote", b.lockPath, len(b.entries)))
+	warnUnverified(b.log, b.cat, b.without)
+	if incomplete.failed > 0 {
+		return incomplete
+	}
+	return nil
+}
+
+// lock is the lock of the entries. Its inputs are those of the entries, not of
+// the config file, which one kept after a failure may not match.
+func (b *builder) lock() *lockfile.Lock {
+	requested := make(map[string]string, len(b.entries))
+	for _, entry := range b.entries {
+		requested[entry.ID] = entry.Requested
+	}
+	return &lockfile.Lock{
+		LockVersion: lockfile.Version,
+		InputsHash:  lockfile.ComputeInputsHash(requested),
+		Plugins:     b.entries,
+	}
+}
+
+// incompleteError is why some plugins could not be locked: a line that says how
+// many, then each failure.
+type incompleteError struct {
+	failed, total int
+	failures      []error
+}
+
+func (e *incompleteError) Error() string { return e.Localize(i18n.English()) }
+
+func (e *incompleteError) Localize(cat *i18n.Catalog) string {
+	var out strings.Builder
+	out.WriteString(cat.Msg("err_lockcmd_incomplete", e.failed, e.total))
+	for _, failure := range e.failures {
+		reason := failure.Error()
+		var loc i18n.Localizer
+		if errors.As(failure, &loc) {
+			reason = loc.Localize(cat)
+		}
+		out.WriteString("\n  ")
+		out.WriteString(strings.ReplaceAll(reason, "\n", "\n  "))
+	}
+	return out.String()
+}
+
+func (e *incompleteError) Unwrap() []error { return e.failures }
 
 // lockPlugin returns the entry of s, reusing an unchanged existing one unless
 // --upgrade forces a floating re-resolution, and what of it stays unverified.
@@ -134,18 +225,11 @@ func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile
 	}
 	if reuse {
 		if b.reusable(reused, s) {
-			// The pinned version + checksums are still valid, but the
-			// [plugins.options] knobs (Extra) are not network-resolved — refresh
-			// them from the current workspace so a changed option is reflected in
-			// the output lock without forcing a re-resolution.
-			reused.Extra = s.Override.Extra
-			dropUndeclaredChecksums(&reused, s.Plugin)
 			if !kept {
 				b.log.Success(b.cat.Msg("lock_reused", s.ID, reused.Version))
 			}
-			return reused, unverified{
-				id: s.ID, version: reused.Version, arches: generate.UnavailableChecksumArches(reused, s), bytes: 0,
-			}, nil
+			entry, missing := refreshed(reused, s)
+			return entry, missing, nil
 		}
 		// The plugin now declares an architecture the entry has no checksum
 		// for, or fetches its checksums from another source (or none), or
@@ -159,10 +243,24 @@ func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile
 			return none, unverified{}, err
 		}
 	}
+	return b.fetch(ctx, s, req, older)
+}
+
+// fetch asks the upstream for the entry of s. older says why the version of req is
+// not the latest, "" when it is.
+func (b *builder) fetch(
+	ctx context.Context, s generate.LockSpec, req resolve.Request, older string,
+) (lockfile.LockPlugin, unverified, error) {
+	none := lockfile.LockPlugin{} //nolint:exhaustruct_v5 // returned with an error
 	res, err := b.resolver.Resolve(ctx, req)
 	if err != nil {
 		// A "latest" without [version.source.latest] never reaches here: LockSpecs skips it.
 		return none, unverified{}, resolveFailure(err, s, req)
+	}
+	entry := toLockPlugin(s, res)
+	// Save checks it too, but refuses the whole lock.
+	if err := entry.Validate(b.lockPath); err != nil {
+		return none, unverified{}, clihelpers.FailureWrap(err, "")
 	}
 	note := b.comparedToLocked(s.ID, res.Version) + older
 	if len(res.Computed) > 0 {
@@ -170,15 +268,26 @@ func (b *builder) lockPlugin(ctx context.Context, s generate.LockSpec) (lockfile
 	} else {
 		b.log.Success(b.cat.Msg("lock_locked", s.ID, res.Version) + note)
 	}
-	return toLockPlugin(s, res), unverified{
+	return entry, unverified{
 		id: s.ID, version: res.Version, arches: res.Unavailable, bytes: res.UnavailableBytes,
 	}, nil
 }
 
+// refreshed returns entry, which stays for s without asking the upstream, and what
+// of it stays unverified. What the entry has from the config file ([plugins.options])
+// and from the architectures of the plugin follows their changes.
+func refreshed(entry lockfile.LockPlugin, s generate.LockSpec) (lockfile.LockPlugin, unverified) {
+	entry.Extra = s.Override.Extra
+	dropUndeclaredChecksums(&entry, s.Plugin)
+	return entry, unverified{
+		id: s.ID, version: entry.Version, arches: generate.UnavailableChecksumArches(entry, s), bytes: 0,
+	}
+}
+
 // confirmPin fails when the version pinned for s does not exist. Being unable to
-// ask is no failure, as no setting would lock the pin without asking. The pins
-// after it are not asked about either, so that a host that does not answer
-// is waited for once.
+// ask is errUnconfirmed, for lockAll to decide on, as no setting would lock the
+// pin without asking. The pins after it are not asked about either, so that a
+// host that does not answer is waited for once.
 func (b *builder) confirmPin(ctx context.Context, s generate.LockSpec, req resolve.Request) error {
 	if b.unconfirmed.cause == nil {
 		err := b.resolver.CheckPin(ctx, req)
@@ -192,8 +301,8 @@ func (b *builder) confirmPin(ctx context.Context, s generate.LockSpec, req resol
 		}
 		b.unconfirmed.cause = failure
 	}
-	b.unconfirmed.pins = append(b.unconfirmed.pins, s.ID+" "+s.Override.Pin)
-	return nil
+	b.unconfirmed.pins = append(b.unconfirmed.pins, unconfirmedPin{spec: s, req: req})
+	return errUnconfirmed
 }
 
 // reusable reports whether entry, of the version s is to have, needs no request.
@@ -351,9 +460,14 @@ func warnUnverified(log *logx.Logger, cat *i18n.Catalog, without []unverified) {
 // warnUnconfirmed names the pins whose version may not exist, and why it is not
 // known.
 func warnUnconfirmed(log *logx.Logger, cat *i18n.Catalog, u unconfirmed) {
-	if len(u.pins) > 0 {
-		log.Warn(cat.Msg("lock_unconfirmed", strings.Join(u.pins, ", "), u.cause))
+	if len(u.pins) == 0 {
+		return
 	}
+	pins := make([]string, len(u.pins))
+	for i, p := range u.pins {
+		pins[i] = p.spec.ID + " " + p.spec.Override.Pin
+	}
+	log.Warn(cat.Msg("lock_unconfirmed", strings.Join(pins, ", "), u.cause))
 }
 
 // announceDownload says what is about to be downloaded; bytes is 0 when unknown.
@@ -420,14 +534,6 @@ func toLockPlugin(s generate.LockSpec, res resolve.Resolved) lockfile.LockPlugin
 		ChecksumSourceHash: s.Plugin.Version.Source.ChecksumSourceHash(),
 		Extra:              s.Override.Extra,
 	}
-}
-
-func requestedByID(specs []generate.LockSpec) map[string]string {
-	m := make(map[string]string, len(specs))
-	for _, s := range specs {
-		m[s.ID] = s.Requested
-	}
-	return m
 }
 
 func derefOr(p *string) string {

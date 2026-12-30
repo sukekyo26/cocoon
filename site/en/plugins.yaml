@@ -747,7 +747,7 @@ sections:
               title: 'Details: `github-release` without recording a checksum'
               parts:
                 - text: |-
-                    - With `checksum.type = "none"`, `cocoon lock` asks GitHub, for each newly written version, whether there is a release with the tag `strip_prefix` + version, and stops if there is none.
+                    - With `checksum.type = "none"`, `cocoon lock` asks GitHub, for each newly written version, whether there is a release with the tag `strip_prefix` + version, and fails if there is none.
                     - For a private repository, set `GITHUB_TOKEN`. Without it, GitHub answers that there is no release.
                     - Leave out `[version.source]` if the plugin also installs from tags without a release, if old tags have another prefix, or if versions are distributed before the GitHub release. A version the user writes in `[plugins].enable` is then recorded without asking the upstream. If the user writes none, nothing is recorded.
           - fold:
@@ -757,7 +757,7 @@ sections:
                     - Set `checksum.type` to `json-list` too. Both read the same list.
                     - Of the entries that have both `version_field` and `channel_field`, and whose channel is in `channels`, the one with the highest version is chosen.
                     - Write exactly one `asset_paths`, without `${arch}`. The codename is taken from that file's name.
-                    - If the chosen version cannot be read, `cocoon lock` stops instead of recording an older one. A version that is not only digits and dots, such as `v1.12.13+hotfix.9`, is not chosen: if its number is lower than the highest version it is ignored, otherwise `cocoon lock` stops.
+                    - If the chosen version cannot be read, `cocoon lock` fails instead of recording an older one. A version that is not only digits and dots, such as `v1.12.13+hotfix.9`, is not chosen: if its number is lower than the highest version it is ignored, otherwise `cocoon lock` fails.
                     - The value of `date_field` looks like `December 7, 2026` or `2026-12-10T23:52:27Z`. With it, [`min_release_age_days`](configuration.html#min_release_age_days) works too.
           - fold:
               title: 'Details: `sdk-repository`'
@@ -765,7 +765,7 @@ sections:
                 - text: |-
                     - The digits of the version are taken from the file name of the package in `field` (such as `"cmdline-tools;latest"`).
                     - `checksum.type` is `sidecar` or `download`, and the file name in `asset_url` has exactly one `${version}`. `${arch}` is not allowed.
-                    - Previews, obsolete packages and channels other than stable are not chosen. If the package is not in the list, `cocoon lock` stops.
+                    - Previews, obsolete packages and channels other than stable are not chosen. If the package is not in the list, `cocoon lock` fails.
                     - [`min_release_age_days`](configuration.html#min_release_age_days) works too. Older versions are looked for in the same list, and the release date is the file's `Last-Modified`.
   - heading: '`[version.source.checksum]`'
     parts:
@@ -847,7 +847,7 @@ sections:
                 - text: |-
                     - At any depth, cocoon looks for an entry whose `asset_field` equals one of `asset_paths`, or ends with `/` and one of them, and takes its `checksum_field`.
                     - For versions like `<version>-<codename>`, `asset_paths` can also use `${version_before_dash}` and `${version_after_dash}`.
-                    - For a version that is not in the list, `cocoon lock` stops.
+                    - For a version that is not in the list, `cocoon lock` fails.
   - heading: '`[version.source.arch]`'
     parts:
       - text: 'The upstream''s names for the CPUs, used for `${arch}`. Required if a URL or a file name uses `${arch}`.'
@@ -1139,7 +1139,7 @@ sections:
                 - Write it as `<version>-<codename>`. Both are in the URLs `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` on the [archive page](https://developer.android.com/studio/archive).
                 - Without it, the newest version in the `Release` and `Patch` channels is used. It is the same as on the [download page](https://developer.android.com/studio).
                 - The newest version and its SHA-256 come from JetBrains's [list of every release](https://jb.gg/android-studio-releases-list.json), both for `cocoon lock` and for a build without a lock. A new version takes a few hours to appear there.
-                - If the version is not in the list, or the list cannot be reached, `cocoon lock` stops, and a build without a lock also stops before the download. To go on, write the version, and its SHA-256 as `checksum_amd64` of `android-studio` in `[plugins.options]`. The upstream's download page has only the SHA-256 of the current release. Without the version, it stops matching at the next release.
+                - If the version is not in the list, or the list cannot be reached, `cocoon lock` fails, and a build without a lock also stops before the download. To go on, write the version, and its SHA-256 as `checksum_amd64` of `android-studio` in `[plugins.options]`. The upstream's download page has only the SHA-256 of the current release. Without the version, it stops matching at the next release.
                 - If the version is in `cocoon.lock`, neither `cocoon gen` nor the build reads the list.
       - fold:
           title: 'Details: fonts, settings, and where the SDK is'

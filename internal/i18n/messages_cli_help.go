@@ -199,6 +199,10 @@ network call unless --upgrade is passed. With plugin ids (--upgrade go uv), only
 those are upgraded; one that is pinned or that the lock file does not record is
 left as it is, with a warning.
 
+When a plugin cannot be locked, the others are still written, one locked before
+keeps its entry, and the command lists every failure and exits 1. Run it again
+after fixing them.
+
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
@@ -542,6 +546,9 @@ exact バージョンへの pin が必要です。再実行はべき等で、既
 --upgrade を付けない限りネットワークアクセスなしで再利用されます。プラグインの id を書くと
 （--upgrade go uv）、それだけを上げます。版を固定した物と、lock ファイルに記録しない物は、
 警告してそのままにします。
+
+lock できないプラグインがあっても、残りは書き出します。前に lock した物は、その記録のまま
+残します。最後に失敗を全部並べ、終了コード 1 で終わります。直して、もう一度実行してください。
 
 --download を付けない限り、プラグインのファイルは落としません。付けないと、その版の
 SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。

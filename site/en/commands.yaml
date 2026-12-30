@@ -436,6 +436,15 @@ sections:
                 - `--upgrade` does not change plugins with a version. If you name one of those, or one that is not recorded, it warns and leaves it. If you name an id that is not in `[plugins].enable`, it writes nothing and stops with exit code 2.
                 - To rename the lock file, set `name` in [`[lockfile]`](configuration.html#lockfile).
       - fold:
+          title: 'Details: when some plugins could not be recorded'
+          parts:
+            - text: |-
+                When a plugin fails, because the upstream cannot be reached or the version you wrote does not exist, for example, the others are still recorded. The command then lists every failure and ends with exit code 1. Fix what is listed and run the same command again.
+
+                - A plugin that was recorded before keeps its version. With `--upgrade`, only the plugins that could be upgraded get a new version.
+                - While a plugin has no record, or the version you wrote differs from the record, `cocoon gen` stops.
+                - After a lost connection or a server error (such as 502), it tries again by itself, up to two times.
+      - fold:
           title: 'Details: when you need to run `cocoon lock` again'
           parts:
             - text: |-
@@ -454,8 +463,8 @@ sections:
                 - If the upstream does not publish a SHA-256 for the version, only the version is recorded, with a warning. GitHub has none for files uploaded before June 2025. The build then downloads the file without checking it.
                 - `--download` downloads that file once and records its SHA-256. It cannot tell whether the first download is right, but later builds get the same file. The computed value is used as long as the version and the place it comes from stay the same.
                 - `--download` computes only missing checksums. It does not change versions, so add `--upgrade` to move to the newest. Even with ids after `--upgrade`, `--download` applies to every plugin.
-                - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests an hour without a token. Setting `GITHUB_TOKEN` raises the limit. An invalid or expired token stops it even when it would work without one.
-                - For plugins that find their newest version in GitHub releases and record no checksum (such as `mise` and `uv`), after you write a new version, `cocoon lock` asks the API once whether it exists, and stops if it does not. If it cannot ask (no connection, the rate limit, an invalid token), it records the version anyway and warns about all the versions it could not check.
+                - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests an hour without a token. Setting `GITHUB_TOKEN` raises the limit. With an invalid or expired token it fails even when it would work without one.
+                - For plugins that find their newest version in GitHub releases and record no checksum (such as `mise` and `uv`), after you write a new version, `cocoon lock` asks the API once whether it exists, and fails if it does not. If it cannot ask (no connection, the rate limit, an invalid token), it records the version anyway and warns about all the versions it could not check. When another plugin failed, it does not record them, and the next `cocoon lock` asks again.
       - fold:
           title: 'Details: what `--check` looks at'
           parts:
@@ -484,7 +493,7 @@ sections:
                 - text: |-
                     - Their upstreams do not publish the newest version in a form a program can read. `aws-cli` has only a download URL without a version, and `zig` only `master`, which changes daily.
                     - Without a version, `cocoon lock` skips it and the newest at build time is installed. `cocoon gen` warns, and `cocoon gen --locked` stops.
-                    - To use `master` of `zig`, write `"zig"`. `"zig=master"` stops `cocoon lock`, because its content and checksum change daily.
+                    - To use `master` of `zig`, write `"zig"`. `cocoon lock` fails on `"zig=master"`, because its content and checksum change daily.
                     - `zig` 0.5.0 and earlier also stops, because there is no arm64 build. Use 0.6.0 or later, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
       - heading: 'Using it on a machine that cannot reach the upstream'
         anchor: 'lock-without-upstream-access'
@@ -991,6 +1000,7 @@ sections:
                 #### 1: failure
 
                 - A config file with a value cocoon rejects, or that cannot be read as TOML.
+                - A plugin that `cocoon lock` could not record. [The others are in the lock file](#cocoon-lock).
                 - A broken lock file can be rewritten with `cocoon lock`. If a newer cocoon wrote it, update cocoon.
 
                 #### 2: usage error

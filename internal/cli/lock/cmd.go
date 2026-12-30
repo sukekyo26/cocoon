@@ -103,16 +103,15 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if err != nil {
 		return err
 	}
-	lock, without, unasked, err := buildLock(ctx, requested, existing, opts, log, cat)
-	if err != nil {
+	b := builder{
+		resolver: resolve.New(defaultFetcher), existing: existing, opts: opts, lockPath: lockPath, log: log, cat: cat,
+		entries: nil, without: nil, unconfirmed: unconfirmed{pins: nil, cause: nil}, failures: nil,
+	}
+	b.lockAll(ctx, requested)
+	if err := b.save(len(requested)); err != nil {
 		return err
 	}
-	if saveErr := lockfile.Save(lockPath, lock); saveErr != nil {
-		return clihelpers.FailureWrap(saveErr, "")
-	}
-	log.Success(cat.Msg("lock_wrote", lockPath, len(lock.Plugins)))
-	warnUnverified(log, cat, without)
-	warnUnconfirmed(log, cat, unasked)
+	warnUnconfirmed(log, cat, b.unconfirmed)
 	warnNotUpgraded(log, cat, wctx, existing, opts.ids, filepath.Base(lockPath))
 	return nil
 }

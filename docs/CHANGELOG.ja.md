@@ -31,6 +31,12 @@ cocoon の主要な変更を記録します。フォーマットは
   `[plugins].enable`・`cocoon init`・`cocoon plugin show`・`cocoon plugin pin` のプラグインの id である。
 - `cocoon.toml` か `plugin.toml` に誤った値がいくつかあるとき、最初の 1 つと「(他 1 件)」でなく、全部を
   1 行に 1 つずつ出すように変更した。
+- `cocoon lock` が、最初の失敗で止まって何も書かないのをやめ、残りのプラグインを続けるように変更した。
+  lock できた物を書き、最後に失敗を全部並べる。終了コードは今までどおり 1 なので、直してもう一度実行する。
+  前に lock した物は、前の版のまま残す。そのため、失敗した `--upgrade` でも、一部のプラグインだけが新しい版に
+  なることがある。初めての `cocoon lock` が一部で失敗すると、`cocoon lock` が成功するまで `cocoon gen` が
+  止まる。今までは警告だけで進んでいた。
+- `cocoon lock` が、接続が切れたときと、502 などのサーバーのエラーのときに、2 回までやり直すように変更した。
 - **BREAKING**: `plugin.toml` の `[version.source]` のうち、書いたまま使う欄（`latest` の `url`、`releases` の
   `list_url`、`checksum` の `suffix` と `json-list` の `manifest_url`）に、`${version}`・`${arch}` などの `${...}` が
   あると断るように変更した。今までは `cocoon lock` が、置き換えないままの URL を取りに行っていた。どの版・

@@ -163,39 +163,50 @@ func unsupportedVersion(path string, got int) error {
 
 // validate returns an *InvalidError naming path for the first rule l breaks.
 func (l *Lock) validate(path string) error {
-	invalid := func(sentinel error, code string, args ...any) error {
-		return &InvalidError{Path: path, Code: code, Args: args, Err: sentinel}
-	}
 	switch {
 	case l.LockVersion < 1:
-		return invalid(ErrMissingVersion, "err_lockfile_missing_version")
+		return &InvalidError{Path: path, Code: "err_lockfile_missing_version", Args: nil, Err: ErrMissingVersion}
 	case l.LockVersion > Version:
 		return unsupportedVersion(path, l.LockVersion)
 	}
 	seen := make(map[string]struct{}, len(l.Plugins))
 	for _, p := range l.Plugins {
 		if _, dup := seen[p.ID]; dup {
-			return invalid(ErrDuplicatePlugin, "err_lockfile_duplicate_plugin", p.ID)
+			return &InvalidError{
+				Path: path, Code: "err_lockfile_duplicate_plugin", Args: []any{p.ID}, Err: ErrDuplicatePlugin,
+			}
 		}
 		seen[p.ID] = struct{}{}
-		if p.Version == "" {
-			return invalid(ErrEmptyVersion, "err_lockfile_empty_version", p.ID)
+		if err := p.Validate(path); err != nil {
+			return err
 		}
-		if bad, r := config.UnsafeExtraVersionRune(p.Version); bad {
-			return invalid(ErrUnsafeVersion, "err_lockfile_unsafe_version", p.ID, r)
+	}
+	return nil
+}
+
+// Validate returns an *InvalidError naming path, the lock file p is for, for the
+// first rule p breaks, or nil when Save and Load accept it.
+func (p LockPlugin) Validate(path string) error {
+	invalid := func(sentinel error, code string, args ...any) error {
+		return &InvalidError{Path: path, Code: code, Args: args, Err: sentinel}
+	}
+	if p.Version == "" {
+		return invalid(ErrEmptyVersion, "err_lockfile_empty_version", p.ID)
+	}
+	if bad, r := config.UnsafeExtraVersionRune(p.Version); bad {
+		return invalid(ErrUnsafeVersion, "err_lockfile_unsafe_version", p.ID, r)
+	}
+	// Extra values land in the same Dockerfile env pairs as the version
+	// (the per-plugin [install.extra_versions] vars), so they need the same
+	// guard. Sorted so the reported rune is deterministic across runs.
+	for _, k := range slices.Sorted(maps.Keys(p.Extra)) {
+		if bad, r := config.UnsafeExtraVersionRune(p.Extra[k]); bad {
+			return invalid(ErrUnsafeVersion, "err_lockfile_unsafe_extra", p.ID, k, r)
 		}
-		// Extra values land in the same Dockerfile env pairs as the version
-		// (the per-plugin [install.extra_versions] vars), so they need the same
-		// guard. Sorted so the reported rune is deterministic across runs.
-		for _, k := range slices.Sorted(maps.Keys(p.Extra)) {
-			if bad, r := config.UnsafeExtraVersionRune(p.Extra[k]); bad {
-				return invalid(ErrUnsafeVersion, "err_lockfile_unsafe_extra", p.ID, k, r)
-			}
-		}
-		for _, cs := range []string{p.ChecksumAMD64, p.ChecksumARM64} {
-			if cs != "" && !rxSha256.MatchString(cs) {
-				return invalid(ErrBadChecksum, "err_lockfile_bad_checksum", p.ID)
-			}
+	}
+	for _, cs := range []string{p.ChecksumAMD64, p.ChecksumARM64} {
+		if cs != "" && !rxSha256.MatchString(cs) {
+			return invalid(ErrBadChecksum, "err_lockfile_bad_checksum", p.ID)
 		}
 	}
 	return nil
