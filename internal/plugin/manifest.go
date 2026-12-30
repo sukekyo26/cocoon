@@ -248,7 +248,7 @@ const (
 	// LatestText GETs URL and takes the first line (e.g. go.dev/VERSION).
 	LatestText = "text"
 	// LatestJSONField GETs URL, decodes JSON, and reads the dotted Field
-	// (e.g. HashiCorp's checkpoint API .current_version).
+	// (e.g. "version" of HashiCorp's releases API).
 	LatestJSONField = "json-field"
 	// LatestTab GETs a TSV index (Node's dist/index.tab); with LTSOnly it
 	// takes the first row whose LTS column is non-"-".

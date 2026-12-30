@@ -11,6 +11,8 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -119,16 +121,20 @@ func TestResolve_TextPlusSidecar(t *testing.T) {
 	require.Equal(t, new(shaB), got.ChecksumARM64)
 }
 
+// TestResolve_JSONFieldNoChecksum resolves the terraform plugin as it is in the
+// catalog against a real answer of its URL.
 func TestResolve_JSONFieldNoChecksum(t *testing.T) {
 	t.Parallel()
-	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://checkpoint-api.hashicorp.com/v1/check/terraform", Field: "current_version"},
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
-		Arch:     nil,
-	}
+	p, err := plugin.Load(filepath.Join("..", "catalog", "terraform", "plugin.toml"))
+	require.NoError(t, err)
+	src := p.Version.Source
+	require.Equal(t, plugin.LatestJSONField, src.Latest.Type)
+	require.Equal(t, plugin.ChecksumNone, src.Checksum.Type)
+	body, err := os.ReadFile(filepath.Join("..", "testdata", "terraform-latest.json"))
+	require.NoError(t, err)
 	f := mapFetcher{
 		bodies: map[string]string{
-			"https://checkpoint-api.hashicorp.com/v1/check/terraform": `{"product":"terraform","current_version":"1.10.5"}`,
+			"https://api.releases.hashicorp.com/v1/releases/terraform/latest": string(body),
 		},
 		errs: nil,
 	}
@@ -136,7 +142,7 @@ func TestResolve_JSONFieldNoChecksum(t *testing.T) {
 		ID: "terraform", Source: src, IsLatest: true, Arches: []string{"amd64", "arm64"}, Version: "",
 	})
 	require.NoError(t, err)
-	require.Equal(t, "1.10.5", got.Version)
+	require.Equal(t, "1.17.3", got.Version)
 	require.Nil(t, got.ChecksumAMD64)
 	require.Nil(t, got.ChecksumARM64)
 }

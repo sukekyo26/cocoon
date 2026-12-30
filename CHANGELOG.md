@@ -35,6 +35,11 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ### Fixed
 
+- Fix `terraform` without a version stopping `cocoon lock` and, with no entry in `cocoon.lock`, the image
+  build. The HashiCorp service that cocoon asked for the latest version now answers only with errors
+  (502). cocoon asks the API of the site that terraform is downloaded from instead. If you build without a
+  version and without an entry in `cocoon.lock`, run `cocoon gen` once more: the build runs the install
+  script that is already in `.devcontainer/`.
 - Fix the "Image version" screen of `cocoon init` saying that Tab cycles through the suggestions. Tab
   accepts the current one and goes on. The text now says to pick with the arrow keys, or to type another
   tag at "Other (manual input)". In Japanese, the screens for `devcontainer.json` and certificates now
