@@ -25,7 +25,7 @@ cocoon の主要な変更を記録します。フォーマットは
   プロジェクトで `mount_root = ".."` にしたときなどである。
 - cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
-- `cocoon init --help` から、質問の画面の内部の仕組みの説明を削除した。
+- `cocoon init --help` に、質問の画面の内部の仕組みの説明を載せないように変更した。
 - 打ち間違えた名前のエラーで、近い名前を出すように変更した。`不明なプラグイン "terrafrom" です（もしかして
   "terraform"）` のように出る。対象は、`cocoon.toml`・`plugin.toml`・`cocoon.lock` のキーとテーブル、
   `[plugins].enable`・`cocoon init`・`cocoon plugin show`・`cocoon plugin pin` のプラグインの id である。
