@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/sukekyo26/cocoon/internal/plugin"
 )
 
 // cutFakeCurl is a curl that tries FAKE_URL again after a download cut at
@@ -115,10 +117,13 @@ func TestInstallersRunOnceAfterCutDownload(t *testing.T) {
 
 // TestLatestAfterCutDownload pins that a version or list download cut midway
 // and tried again still gives the right URL to install from, and that the
-// script stops before that when the download fails or is empty.
+// script stops before that when the download fails or is empty. The script must
+// ask the URL that cocoon lock asks, where plugin.toml names one.
 //
 //nolint:paralleltest // stubtest.Write refuses parallel tests
 func TestLatestAfterCutDownload(t *testing.T) {
+	terraformLatest, err := os.ReadFile(filepath.Join("testdata", "terraform-latest.json"))
+	require.NoError(t, err)
 	cases := []struct {
 		id, method, url, body, cut, next string
 	}{
@@ -154,9 +159,9 @@ func TestLatestAfterCutDownload(t *testing.T) {
 			"https://s3.amazonaws.com/session-manager-downloads/plugin/1.2.835.0/ubuntu_64bit/session-manager-plugin.deb",
 		},
 		{
-			"terraform", "binary", "https://checkpoint-api.hashicorp.com/v1/check/terraform",
-			`{"product":"terraform","current_version":"1.15.0","alerts":[]}`, "45",
-			"https://releases.hashicorp.com/terraform/1.15.0/terraform_1.15.0_linux_amd64.zip",
+			"terraform", "binary", "https://api.releases.hashicorp.com/v1/releases/terraform/latest",
+			string(terraformLatest), "45",
+			"https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_linux_amd64.zip",
 		},
 		{
 			"zig", "archive", "https://ziglang.org/download/index.json",
@@ -183,6 +188,13 @@ func TestLatestAfterCutDownload(t *testing.T) {
 			require.NotZero(t, r.exit)
 			return r
 		}
+		t.Run(tc.id+"/same URL as cocoon lock", func(t *testing.T) {
+			p, err := plugin.Load(filepath.Join("catalog", tc.id, "plugin.toml"))
+			require.NoError(t, err)
+			if p.Version.Source != nil && p.Version.Source.Latest.URL != "" {
+				require.Equal(t, p.Version.Source.Latest.URL, tc.url)
+			}
+		})
 		t.Run(tc.id+"/cut", func(t *testing.T) {
 			r := run(t, &tc.body)
 			require.Equal(t, []string{tc.url, tc.next}, r.urls, "stderr: %s", r.stderr)

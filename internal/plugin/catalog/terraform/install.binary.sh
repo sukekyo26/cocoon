@@ -31,10 +31,10 @@ trap 'rm -rf "$workdir" "$GNUPGHOME"' EXIT
 if [ -n "$PIN" ]; then
   VERSION="$PIN"
 else
-  latest_url="https://checkpoint-api.hashicorp.com/v1/check/terraform"
+  latest_url="https://api.releases.hashicorp.com/v1/releases/terraform/latest"
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
     "$latest_url" -o "${workdir}/latest.json"
-  VERSION=$(sed -n 's/.*"current_version":"\([^"]*\)".*/\1/p' "${workdir}/latest.json")
+  VERSION=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "${workdir}/latest.json")
   if [ -z "$VERSION" ]; then
     echo "terraform: ${latest_url} has no version; pin one in [plugins].enable (\"terraform=<version>\")" >&2
     exit 1
