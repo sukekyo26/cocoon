@@ -116,7 +116,7 @@ func (f HTTPFetcher) Get(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer closeBody(resp)
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
 		return nil, fmt.Errorf("read body %s: %w", url, err)
@@ -135,7 +135,7 @@ func (f HTTPFetcher) Size(ctx context.Context, url string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	_ = resp.Body.Close()
+	closeBody(resp)
 	if resp.ContentLength <= 0 {
 		return 0, fmt.Errorf("%w: %s", ErrNoSize, url)
 	}
@@ -151,12 +151,17 @@ func (f HTTPFetcher) Modified(ctx context.Context, url string) (time.Time, error
 	if err != nil {
 		return time.Time{}, err
 	}
-	_ = resp.Body.Close()
+	closeBody(resp)
 	modified, err := http.ParseTime(resp.Header.Get("Last-Modified"))
 	if err != nil {
 		return time.Time{}, nil
 	}
 	return modified, nil
+}
+
+// closeBody drops the error: a body is only read, so closing it loses nothing.
+func closeBody(resp *http.Response) {
+	_ = resp.Body.Close() //nolint:errcheck // see above
 }
 
 // withDefaultTimeout gives ctx the defaultTimeout when it has no deadline.
@@ -193,7 +198,7 @@ func (f HTTPFetcher) do(ctx context.Context, method, url, acceptEncoding string)
 		return nil, err //nolint:wrapcheck // a *url.Error, which names the method and the URL
 	}
 	if resp.StatusCode/100 != 2 {
-		_ = resp.Body.Close()
+		closeBody(resp)
 		return nil, &StatusError{Code: resp.StatusCode, Status: resp.Status, URL: url, TokenSent: sendToken}
 	}
 	return resp, nil
@@ -214,7 +219,7 @@ func (f HTTPFetcher) SHA256(ctx context.Context, url string) (string, error) {
 	if err != nil {
 		return "", stalled(ctx, url, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer closeBody(resp)
 	h := sha256.New()
 	if _, err := io.Copy(h, &resettingReader{r: resp.Body, timer: timer, stall: stall}); err != nil {
 		return "", stalled(ctx, url, fmt.Errorf("read body %s: %w", url, err))

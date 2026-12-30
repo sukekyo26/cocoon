@@ -68,7 +68,7 @@ func generatorFiles(t *testing.T) []string {
 // returns its exit code, its stdout and its stderr.
 func runDetect(t *testing.T, root, event, dispatch, changed string) (int, string, string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, detectPath)) //nolint:gosec // a copy of the repo's own script
+	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, detectPath))
 	cmd.Env = []string{"EVENT=" + event, "DISPATCH_PLUGIN=" + dispatch, "PATH=" + os.Getenv("PATH")}
 	cmd.Stdin = strings.NewReader(changed)
 	return runCommand(t, cmd)

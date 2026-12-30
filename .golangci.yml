@@ -216,10 +216,6 @@ linters:
 
   exclusions:
     generated: lax
-    presets:
-      - common-false-positives
-      - legacy
-      - std-error-handling
     rules:
       # Tests get a relaxed profile but still benefit from bug catchers.
       - path: _test\.go
@@ -234,6 +230,15 @@ linters:
           - wrapcheck
           - forbidigo
           - revive
+      # What a test runs, opens and leaves behind is its own. golangci-lint's presets would loosen this for all code.
+      - path: _test\.go
+        linters:
+          - gosec
+        text: G(204|301|302|304)
+      - path: _test\.go
+        linters:
+          - errcheck
+        text: 'Error return value of .(.*\.Close|os\.Remove(All)?|fmt\.Fprintf|os\.Stderr\.WriteString). is not checked'
       # logx is the print seam that wraps fmt.Fprint*; it must be allowed to
       # call them directly so the rest of the tree can stay forbidigo-clean.
       - path: internal/logx/.*

@@ -88,6 +88,7 @@ func runGenWorkspace(
 	if err != nil {
 		return clihelpers.TargetErr(err, fsx.RoleCodeWorkspace, command)
 	}
+	//nolint:gosec // a directory of the project, as readable as the rest of it
 	if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
 		return clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, mkErr), fsx.RoleCodeWorkspace, command)
 	}

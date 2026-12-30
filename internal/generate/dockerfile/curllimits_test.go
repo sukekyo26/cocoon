@@ -49,7 +49,7 @@ func TestCurlrcCopy_StopsSilentDownload(t *testing.T) {
 
 	// --max-time ends the test with the same 28 but another message when the
 	// limits do not work.
-	cmd := exec.CommandContext(t.Context(), "curl", "-fsSL", "--max-time", "30", srv.URL) //nolint:gosec // the test's own server
+	cmd := exec.CommandContext(t.Context(), "curl", "-fsSL", "--max-time", "30", srv.URL)
 	cmd.Env = append(os.Environ(), "CURL_HOME="+curlHome, "no_proxy=127.0.0.1")
 	out, err := cmd.CombinedOutput()
 	var exit *exec.ExitError

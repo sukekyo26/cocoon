@@ -64,7 +64,7 @@ func TestE2EDetectUnknownEvent(t *testing.T) {
 
 func runE2EDetect(t *testing.T, event, changed string) (int, string, string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), e2eDetectPath)) //nolint:gosec // the repo's own script
+	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), e2eDetectPath))
 	cmd.Env = []string{"EVENT=" + event, "PATH=" + os.Getenv("PATH")}
 	cmd.Stdin = strings.NewReader(changed)
 	return runCommand(t, cmd)
@@ -142,7 +142,7 @@ func TestChangedFiles(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, changedFilesPath)) //nolint:gosec // a copy of the repo's own script
+			cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, changedFilesPath))
 			cmd.Env = slices.Concat(env, []string{"EVENT=" + tc.event, "BASE_SHA=" + tc.base, "HEAD_SHA=" + head})
 			exit, stdout, stderr := runCommand(t, cmd)
 			if (exit == 0) != tc.wantOK {

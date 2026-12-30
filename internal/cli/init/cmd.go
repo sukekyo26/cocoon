@@ -196,6 +196,7 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content string, skel *pathFixSkel) error {
 	if skel != nil {
 		p := filepath.Join(root, filepath.FromSlash(skel.Source))
+		//nolint:gosec // a directory of the project, as readable as the rest of it
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return clihelpers.TargetErr(fsx.Classify(p, fsx.OpCreate, err), fsx.RoleSkelSeed, initCommand)
 		}

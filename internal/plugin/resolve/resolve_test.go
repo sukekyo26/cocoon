@@ -606,7 +606,7 @@ func TestHTTPFetcher_AsksForTheFileItself(t *testing.T) {
 	mux.HandleFunc("/file", serve(body))
 	mux.HandleFunc("/cut", serve(body[:10]))
 	mux.HandleFunc("/unsized", func(w http.ResponseWriter, _ *http.Request) {
-		_ = http.NewResponseController(w).Flush()
+		_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -758,15 +758,15 @@ func TestHTTPFetcher_SHA256(t *testing.T) {
 		_, _ = w.Write([]byte("short")) //nolint:errcheck // test mock server response
 	})
 	mux.HandleFunc("/stall", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte("x")) //nolint:errcheck // test mock server response
-		_ = http.NewResponseController(w).Flush()
+		_, _ = w.Write([]byte("x"))               //nolint:errcheck // test mock server response
+		_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
 		<-r.Context().Done()
 	})
 	slow := strings.Repeat("x", 10)
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, _ *http.Request) {
 		for _, b := range []byte(slow) {
-			_, _ = w.Write([]byte{b}) //nolint:errcheck // test mock server response
-			_ = http.NewResponseController(w).Flush()
+			_, _ = w.Write([]byte{b})                 //nolint:errcheck // test mock server response
+			_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
 			time.Sleep(50 * time.Millisecond)
 		}
 	})

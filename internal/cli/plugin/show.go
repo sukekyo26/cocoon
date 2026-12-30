@@ -1,6 +1,7 @@
 package plugincli
 
 import (
+	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -87,6 +88,9 @@ func runShow(stdout, stderr io.Writer, id string) error {
 		}
 	}
 	printOptions(log, p)
+	if err := log.StdoutErr(); err != nil {
+		return fmt.Errorf("print plugin: %w", err)
+	}
 	return nil
 }
 

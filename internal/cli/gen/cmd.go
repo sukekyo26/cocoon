@@ -424,6 +424,7 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		if mkErr := os.MkdirAll(filepath.Dir(path), 0o700); mkErr != nil {
 			return homeFileErr(ctx, i, path, fsx.Classify(path, fsx.OpCreate, mkErr))
 		}
+		//nolint:gosec // [home_files] names the path
 		f, openErr := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if errors.Is(openErr, os.ErrExist) {
 			// Lost a TOCTOU race against another writer; the desired

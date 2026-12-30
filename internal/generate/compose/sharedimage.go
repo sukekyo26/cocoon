@@ -41,7 +41,7 @@ func SharedImageRef(ctx *generate.WorkspaceContext, files []BuildInput) (string,
 	// Each field goes in with its length, so no two lists of fields read alike.
 	add := func(fields ...string) {
 		for _, f := range fields {
-			fmt.Fprintf(h, "%d:%s", len(f), f)
+			h.Write(fmt.Appendf(nil, "%d:%s", len(f), f))
 		}
 	}
 	for _, f := range files {

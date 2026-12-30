@@ -117,7 +117,7 @@ func TestDockerRoundtrip_PluginScripts(t *testing.T) {
 			t.Parallel()
 			fakes := t.TempDir()
 			cocoon := roundtripCocoon(t, fakes, tc.honorInline)
-			cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), "e2e", "docker-roundtrip.sh")) //nolint:gosec // the repo's own script
+			cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), "e2e", "docker-roundtrip.sh"))
 			cmd.Dir = t.TempDir()
 			cmd.Env = append([]string{
 				"COCOON=" + cocoon, "PRESET=single", "PLUGIN=helm", "IMAGE=debian", "IMAGE_VERSION=12",

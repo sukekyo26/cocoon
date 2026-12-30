@@ -29,9 +29,9 @@ func EnsurePromptable(key string) error {
 	}
 	if os.Getenv("TERM") != "dumb" {
 		if in, out, err := openTTY(); err == nil {
-			_ = in.Close()
+			_ = in.Close() //nolint:errcheck // opened only to see whether it opens
 			if out != in {
-				_ = out.Close()
+				_ = out.Close() //nolint:errcheck // opened only to see whether it opens
 			}
 			return nil
 		}
