@@ -206,6 +206,10 @@ func MissingPluginError(src fs.FS, id string, fromEnable bool) (code string, arg
 // SuggestIDs returns the plugin ids of src near id, for an error about an id that
 // src lacks. A src that cannot be listed gives none: the error stands without them.
 func SuggestIDs(src fs.FS, id string) suggest.Hint {
+	// Not ReadDir, which one broken link in a layer makes fail.
+	if l, ok := src.(*LayeredFS); ok {
+		return suggest.Near(id, slices.Collect(maps.Keys(l.sources)))
+	}
 	entries, err := fs.ReadDir(src, ".")
 	if err != nil {
 		return nil
