@@ -11,6 +11,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -284,12 +285,17 @@ func TestLock_DevcontainerSettingsWithDevcontainerFalse(t *testing.T) {
 	}
 }
 
+// runLockCmd runs cocoon lock on a fake clock, on which the waits between the
+// attempts of a failing request take no time.
 func runLockCmd(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	cmd := NewCommand(&stdout, &stderr)
-	cmd.SetArgs(args)
-	err := cmd.Execute()
+	var err error
+	synctest.Test(t, func(*testing.T) {
+		cmd := NewCommand(&stdout, &stderr)
+		cmd.SetArgs(args)
+		err = cmd.Execute()
+	})
 	return stdout.String() + stderr.String(), err
 }
 

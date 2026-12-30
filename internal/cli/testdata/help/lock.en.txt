@@ -13,6 +13,10 @@ network call unless --upgrade is passed. With plugin ids (--upgrade go uv), only
 those are upgraded; one that is pinned or that the lock file does not record is
 left as it is, with a warning.
 
+When a plugin cannot be locked, the others are still written, one locked before
+keeps its entry, and the command lists every failure and exits 1. Run it again
+after fixing them.
+
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.

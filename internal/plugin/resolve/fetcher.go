@@ -3,10 +3,12 @@ package resolve
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -79,6 +81,9 @@ const (
 // unnoticed.
 const identity = "identity"
 
+// retryDelays are the waits before the attempts after the first one.
+var retryDelays = [...]time.Duration{time.Second, 2 * time.Second}
+
 // Fetcher performs HTTP requests. Tests inject a fake so the resolver runs with
 // zero network. An error names the URL once; callers do not add it.
 type Fetcher interface {
@@ -96,6 +101,8 @@ type Fetcher interface {
 }
 
 // HTTPFetcher is the production Fetcher. A nil Client uses http.DefaultClient.
+// A request that failed in a way that may pass (temporary) is sent again, up to
+// two times, until the response starts: a body that breaks off is an error.
 // When ctx has no deadline a per-request defaultTimeout applies. When
 // GITHUB_TOKEN is set it is sent as a bearer token to api.github.com to lift
 // the unauthenticated rate limit (60 req/hr) that a large `cocoon lock` over
@@ -172,13 +179,10 @@ func withDefaultTimeout(ctx context.Context) (context.Context, context.CancelFun
 	return context.WithTimeout(ctx, defaultTimeout)
 }
 
-// do issues the request and returns the 2xx response, whose body the caller
-// closes. An empty acceptEncoding leaves compression to Go's transport.
+// do issues the request, again after a temporary failure, and returns the 2xx
+// response, whose body the caller closes. An empty acceptEncoding leaves
+// compression to Go's transport.
 func (f HTTPFetcher) do(ctx context.Context, method, url, acceptEncoding string) (*http.Response, error) {
-	client := f.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
 	req, err := http.NewRequestWithContext(ctx, method, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
@@ -193,15 +197,58 @@ func (f HTTPFetcher) do(ctx context.Context, method, url, acceptEncoding string)
 	if sendToken {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	resp, err := client.Do(req)
+	var earlier error
+	for attempt := 0; ; attempt++ {
+		resp, err := f.send(req, sendToken)
+		if err != nil && earlier != nil && ctx.Err() != nil {
+			// The attempts share the time of ctx: that it ran out in this one says
+			// less than how the one before failed.
+			return nil, earlier
+		}
+		if err == nil || attempt == len(retryDelays) || !temporary(err) {
+			return resp, err
+		}
+		earlier = err
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(retryDelays[attempt]):
+		}
+	}
+}
+
+// send issues req once.
+func (f HTTPFetcher) send(req *http.Request, tokenSent bool) (*http.Response, error) {
+	client := f.Client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	resp, err := client.Do(req) //nolint:gosec // asking the URLs a plugin declares is what cocoon lock is for
 	if err != nil {
 		return nil, err //nolint:wrapcheck // a *url.Error, which names the method and the URL
 	}
 	if resp.StatusCode/100 != 2 {
 		closeBody(resp)
-		return nil, &StatusError{Code: resp.StatusCode, Status: resp.Status, URL: url, TokenSent: sendToken}
+		return nil, &StatusError{
+			Code: resp.StatusCode, Status: resp.Status, URL: req.URL.String(), TokenSent: tokenSent,
+		}
 	}
 	return resp, nil
+}
+
+// temporary reports whether the request that failed with err may succeed a moment
+// later. It names the failures that do not, as those of a broken connection come
+// in many shapes. A timeout is one: the wait was long already.
+func temporary(err error) bool {
+	if status, ok := errors.AsType[*StatusError](err); ok {
+		return status.Code >= http.StatusInternalServerError
+	}
+	var timeout net.Error
+	var name *net.DNSError
+	var certificate *tls.CertificateVerificationError
+	return !errors.Is(err, context.Canceled) &&
+		(!errors.As(err, &timeout) || !timeout.Timeout()) &&
+		!errors.As(err, &name) && !errors.As(err, &certificate)
 }
 
 // SHA256 streams the body through the hash. A body cut short of its
@@ -217,7 +264,10 @@ func (f HTTPFetcher) SHA256(ctx context.Context, url string) (string, error) {
 	defer timer.Stop()
 	resp, err := f.do(ctx, http.MethodGet, url, identity)
 	if err != nil {
-		return "", stalled(ctx, url, err)
+		if errors.Is(err, context.Canceled) || errors.Is(err, ErrStalled) {
+			err = stalled(ctx, url, err) // else do failed before the stall
+		}
+		return "", err
 	}
 	defer closeBody(resp)
 	h := sha256.New()

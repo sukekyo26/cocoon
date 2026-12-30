@@ -34,6 +34,12 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `cocoon plugin show` and `cocoon plugin pin`.
 - Change the error for several wrong values in `cocoon.toml` or `plugin.toml` to list them all, one per
   line, instead of the first one and `(and 1 more)`.
+- Change `cocoon lock` to go on when a plugin fails, instead of stopping at the first one and writing
+  nothing. It writes the plugins it could lock, lists every failure at the end, and still ends with exit
+  code 1. Run it again after fixing them. A plugin that was locked before keeps its version, so a failed
+  `--upgrade` can now upgrade some plugins and not others. After a first `cocoon lock` that failed in part,
+  `cocoon gen` now stops until `cocoon lock` succeeds; before, it went on with a warning.
+- Change `cocoon lock` to try again, up to two times, after a lost connection or a server error such as 502.
 - **BREAKING**: Change a plugin's `plugin.toml` to reject `${version}`, `${arch}` and any other `${...}` in
   the fields of `[version.source]` that are used as written: `url` of `latest`, `list_url` of `releases`,
   and `suffix` and the `manifest_url` of `json-list` in `checksum`. `cocoon lock` asked for a URL with the

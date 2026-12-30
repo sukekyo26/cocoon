@@ -747,7 +747,7 @@ sections:
               title: '詳しく：`github-release` で、checksum を記録しないとき'
               parts:
                 - text: |-
-                    - `checksum.type = "none"` なら、`cocoon lock` は、新しく書いた版ごとに、`strip_prefix` と版をつないだタグのリリースがあるかを GitHub に聞き、無ければ止まります。
+                    - `checksum.type = "none"` なら、`cocoon lock` は、新しく書いた版ごとに、`strip_prefix` と版をつないだタグのリリースがあるかを GitHub に聞き、無ければ失敗します。
                     - 非公開のリポジトリでは `GITHUB_TOKEN` を設定します。無いと、GitHub はリリースが無いと答えます。
                     - リリースの無いタグからも入れる、古いタグの接頭辞が違う、GitHub のリリースより先に配られる、というプラグインでは、`[version.source]` を外します。使う人が `[plugins].enable` に版を書けば、上流に聞かずに記録し、書かなければ記録しません。
           - fold:
@@ -757,7 +757,7 @@ sections:
                     - `checksum.type` も `json-list` にします。同じ一覧を読みます。
                     - `version_field` と `channel_field` の両方を持つ物のうち、`channels` にあって番号がいちばん大きい版を選びます。
                     - `asset_paths` は 1 つだけ書き、`${arch}` は使えません。コードネームを、そのファイルの名前から取ります。
-                    - 選んだ版を読めなければ、古い版を記録せずに `cocoon lock` が止まります。`v1.12.13+hotfix.9` のような、数字と点だけでない版は選びません。その番号がいちばん大きい版より小さければ無視し、そうでなければ止まります。
+                    - 選んだ版を読めなければ、`cocoon lock` は古い版を記録せずに失敗します。`v1.12.13+hotfix.9` のような、数字と点だけでない版は選びません。その番号がいちばん大きい版より小さければ無視し、そうでなければ失敗します。
                     - `date_field` の値は、`December 7, 2026` か `2026-12-10T23:52:27Z` の形です。書くと [`min_release_age_days`](configuration.html#min_release_age_days) も使えます。
           - fold:
               title: '詳しく：`sdk-repository` のとき'
@@ -765,7 +765,7 @@ sections:
                 - text: |-
                     - `field` に書いたパッケージ（`"cmdline-tools;latest"` など）のファイルの名前から、版の数字を取ります。
                     - `checksum.type` は `sidecar` か `download` で、`asset_url` のファイルの名前に `${version}` を 1 つ書きます。`${arch}` は使えません。
-                    - プレビュー、廃止になったパッケージ、安定版でないチャンネルは選びません。一覧に無ければ `cocoon lock` が止まります。
+                    - プレビュー、廃止になったパッケージ、安定版でないチャンネルは選びません。一覧に無ければ `cocoon lock` が失敗します。
                     - [`min_release_age_days`](configuration.html#min_release_age_days) も使えます。古い版も同じ一覧から探し、公開日はファイルの `Last-Modified` から読みます。
   - heading: '`[version.source.checksum]`'
     parts:
@@ -847,7 +847,7 @@ sections:
                 - text: |-
                     - どの深さでも、`asset_field` の値が `asset_paths` のどれかと同じか、`/` とそれで終わる物を探し、その `checksum_field` を取ります。
                     - `asset_paths` では、`<version>-<codename>` の形の版のために、`${version_before_dash}` と `${version_after_dash}` も使えます。
-                    - 一覧に無い版では、`cocoon lock` が止まります。
+                    - 一覧に無い版では、`cocoon lock` が失敗します。
   - heading: '`[version.source.arch]`'
     parts:
       - text: '`${arch}` に入れる、上流での CPU の名前を書きます。URL かファイルの名前に `${arch}` を使うときは必須です。'
@@ -1139,7 +1139,7 @@ sections:
                 - `<version>-<codename>` の形で書きます。どちらも、[アーカイブのページ](https://developer.android.com/studio/archive)の `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` の URL にあります。
                 - 書かなければ、`Release` と `Patch` のチャンネルでいちばん新しい版です。[ダウンロードのページ](https://developer.android.com/studio)と同じ版です。
                 - 最新の版と SHA-256 は、`cocoon lock` でも、lock 無しのビルドでも、JetBrains の[全リリースの一覧](https://jb.gg/android-studio-releases-list.json)から取ります。新しい版が載るまで数時間かかります。
-                - 一覧に版が無いか、つながらなければ、`cocoon lock` は止まり、lock 無しのビルドもダウンロードの前に止まります。進めるには、版を書き、その SHA-256 を `[plugins.options]` の `android-studio` の `checksum_amd64` に書きます。上流のダウンロードのページにあるのは、今のリリースの SHA-256 です。版を書かないと、次のリリースで合わなくなります。
+                - 一覧に版が無いか、つながらなければ、`cocoon lock` は失敗し、lock 無しのビルドもダウンロードの前に止まります。進めるには、版を書き、その SHA-256 を `[plugins.options]` の `android-studio` の `checksum_amd64` に書きます。上流のダウンロードのページにあるのは、今のリリースの SHA-256 です。版を書かないと、次のリリースで合わなくなります。
                 - 版が `cocoon.lock` にあれば、`cocoon gen` もビルドも一覧を読みません。
       - fold:
           title: '詳しく：文字、設定、SDK の場所'
