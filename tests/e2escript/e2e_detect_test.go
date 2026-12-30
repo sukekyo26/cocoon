@@ -6,11 +6,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/sukekyo26/cocoon/internal/config"
 )
@@ -85,6 +86,9 @@ func TestE2EDetect(t *testing.T) {
 		{"e2e below another directory", "pull_request", "develop", "internal/e2e/x.go\n", common},
 		{"another workflow", "pull_request", "develop", ".github/workflows/ci.yml\n", common},
 		{"code into main", "pull_request", "main", "go.mod\n", all},
+		{"the image table", "pull_request", "develop", "internal/config/images.go\n", all},
+		{"the PATH fix", "pull_request", "develop", "internal/cli/init/image_path_fix.go\n", all},
+		{"what writes the PATH fix", "pull_request", "develop", "internal/cli/init/render.go\n", all},
 		{"the workflow", "pull_request", "develop", e2eWorkflowPath + "\n", all},
 		{"an E2E script, without a newline", "pull_request", "develop", "e2e/docker-roundtrip.sh", all},
 		{"an E2E script between others", "pull_request", "develop", "go.mod\ne2e/check-npm-prefix.sh\nREADME.md\n", all},
@@ -94,30 +98,30 @@ func TestE2EDetect(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			wantE2ELegs(t, tc.event, tc.base, tc.changed, tc.want)
+			if got := e2eLegs(t, tc.event, tc.base, tc.changed); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("legs = %v\nwant %v", got, tc.want)
+			}
 		})
 	}
 }
 
-// wantE2ELegs fails the test unless e2e-detect.sh picks exactly want, and says
-// run=false only when it picks none.
-func wantE2ELegs(t *testing.T, event, base, changed string, want []map[string]any) {
+// e2eLegs returns the legs e2e-detect.sh picks. It fails the test unless the
+// script says run=false when it picks none, and run=true else.
+func e2eLegs(t *testing.T, event, base, changed string) []map[string]any {
 	t.Helper()
 	code, stdout, stderr := runE2EDetect(t, event, base, changed)
 	if code != 0 {
 		t.Fatalf("exit %d\nstderr:\n%s", code, stderr)
 	}
-	run, include, ok := strings.Cut(stdout, "\ninclude=")
-	if wantRun := "run=" + strconv.FormatBool(len(want) > 0); !ok || run != wantRun {
-		t.Fatalf("stdout = %q, want %s and include=", stdout, wantRun)
+	run, include, _ := strings.Cut(stdout, "\ninclude=")
+	var legs []map[string]any
+	if err := json.Unmarshal([]byte(include), &legs); err != nil {
+		t.Fatalf("include= is not a JSON list: %v\nstdout:\n%s", err, stdout)
 	}
-	var got []map[string]any
-	if err := json.Unmarshal([]byte(include), &got); err != nil {
-		t.Fatalf("include= is not a JSON list: %v\n%s", err, include)
+	if want := "run=" + strconv.FormatBool(len(legs) > 0); run != want {
+		t.Fatalf("stdout = %q, want %s for %d leg(s)", stdout, want, len(legs))
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("legs = %v\nwant %v", got, want)
-	}
+	return legs
 }
 
 // TestE2EDetectFails pins what stops detect, and with it the required check,
@@ -143,28 +147,68 @@ func TestE2EDetectFails(t *testing.T) {
 // the tag cocoon init picks.
 func TestE2ELegsCoverSupportedImages(t *testing.T) {
 	t.Parallel()
-	legs := slices.Concat(osLegs(), languageLegs())
+	legs := e2eLegs(t, "workflow_dispatch", "", "")
 	for _, image := range config.SupportedImages {
 		if !slices.ContainsFunc(legs, func(leg map[string]any) bool {
 			return leg["image"] == image.Name && leg["image-version"] == image.Tags[0] && leg["runs-on"] == "ubuntu-latest"
 		}) {
-			t.Errorf("no amd64 leg builds %s:%s; add it to %s", image.Name, image.Tags[0], e2eDetectPath)
+			t.Errorf("no amd64 leg builds %s:%s; add or update it in %s, and in the lists of this file", image.Name, image.Tags[0], e2eDetectPath)
 		}
 	}
 }
 
-// TestE2EWorkflowReadsLegs pins that e2e.yml reads every value a leg has: one it
-// does not read would change nothing.
+// TestE2EWorkflowReadsLegs pins where e2e.yml puts each value of a leg, by the
+// name docker-roundtrip.sh reads: under another name the value is lost, and the
+// leg passes without testing what it is for.
 func TestE2EWorkflowReadsLegs(t *testing.T) {
 	t.Parallel()
-	workflow, err := os.ReadFile(filepath.Join(repoRoot(t), e2eWorkflowPath))
+	body, err := os.ReadFile(filepath.Join(repoRoot(t), e2eWorkflowPath))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, leg := range slices.Concat(osLegs(), languageLegs()) {
+	type step struct {
+		If  string            `yaml:"if"`
+		Env map[string]string `yaml:"env"`
+		Run string            `yaml:"run"`
+	}
+	var wf struct {
+		Jobs map[string]struct {
+			Name   string `yaml:"name"`
+			RunsOn string `yaml:"runs-on"`
+			Steps  []step `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(body, &wf); err != nil {
+		t.Fatal(err)
+	}
+	job := wf.Jobs["docker-roundtrip"]
+	stepOf := func(script string) step {
+		i := slices.IndexFunc(job.Steps, func(s step) bool { return strings.Contains(s.Run, script) })
+		if i < 0 {
+			t.Fatalf("no docker-roundtrip step of %s runs %s", e2eWorkflowPath, script)
+		}
+		return job.Steps[i]
+	}
+	env := stepOf("e2e/docker-roundtrip.sh").Env
+	got := map[string]string{
+		"label":         job.Name,
+		"runs-on":       job.RunsOn,
+		"image":         env["IMAGE"],
+		"image-version": env["IMAGE_VERSION"],
+		"sudo-mode":     env["SUDO_MODE"],
+		"pre-home":      env["PRE_HOME"],
+		"user-sections": env["USER_SECTIONS"],
+		"scan-image":    "${{ " + stepOf("just trivy-image").If + " }}",
+	}
+	for key, value := range got {
+		if want := "${{ matrix." + key + " }}"; value != want {
+			t.Errorf("%s reads %q where %q belongs", e2eWorkflowPath, value, want)
+		}
+	}
+	for _, leg := range e2eLegs(t, "workflow_dispatch", "", "") {
 		for key := range leg {
-			if !regexp.MustCompile(`\bmatrix\.` + regexp.QuoteMeta(key) + `(\s|$)`).Match(workflow) {
-				t.Errorf("%s does not read matrix.%s of the leg %s", e2eWorkflowPath, key, leg["label"])
+			if _, ok := got[key]; !ok {
+				t.Errorf("the leg %s has %s, which this test does not look for in %s", leg["label"], key, e2eWorkflowPath)
 			}
 		}
 	}
@@ -181,7 +225,9 @@ func TestE2ELanguageFiles(t *testing.T) {
 		if err != nil || !info.Mode().IsRegular() {
 			t.Errorf("%s lists %s, which is not a file in the repo (renamed or removed?): %v", e2eDetectPath, p, err)
 		}
-		wantE2ELegs(t, "pull_request", "develop", p+"\n", slices.Concat(osLegs(), languageLegs()))
+		if got := len(e2eLegs(t, "pull_request", "develop", p+"\n")); got != len(osLegs())+len(languageLegs()) {
+			t.Errorf("a change to %s runs %d leg(s), want all", p, got)
+		}
 	}
 }
 

@@ -367,8 +367,8 @@ esac
 # Package categories. minimal and the full presets install EVERY catalog
 # category (package-categories.txt) so a package missing from the target's
 # repositories — the yq-not-on-jammy class of failure — breaks CI here, not for a
-# user; minimal carries that availability canary across every base
-# image. single omits the flag and uses cocoon's default-on categories
+# user; minimal carries that availability canary across the
+# base images e2e.yml runs it on. single omits the flag and uses cocoon's default-on categories
 # (what a user gets by default). Those can supply a package the plugin
 # forgot to list, so one run per arch sets PLUGIN_PACKAGES_ONLY instead.
 package_cats_arg=()
@@ -427,14 +427,16 @@ pre_user_setup = """USER root
 RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
 EOF_PRE_HOME
 fi
-# The PATH dir is in both env sections, as cocoon init writes it for a language
-# image, so the PATH checks below compare them too.
+# As cocoon init writes them for a language image: a variable next to PATH in
+# [container.env] (GOPATH there), and the PATH dir in both env sections, so the
+# PATH checks below compare them too.
 if [ -n "${USER_SECTIONS:-}" ]; then
   mkdir -p .cocoon/skel
   echo cocoon-e2e-skel >.cocoon/skel/e2e
   cat >>cocoon.toml <<'EOF_USER_SECTIONS'
 
 [container.env]
+COCOON_E2E_DIR = "/home/${USERNAME}/.cocoon-e2e-vol"
 PATH = "$PATH:/home/${USERNAME}/.cocoon-e2e-vol/bin"
 
 [container.shell.env]
@@ -920,6 +922,7 @@ rc=0
 bad() { echo "user-sections: $1" >&2; rc=1; }
 dir=/home/dev/.cocoon-e2e-vol
 case "$PATH" in *":$dir/bin") ;; *) bad "[container.env] is not in docker exec: PATH=$PATH" ;; esac
+[ "${COCOON_E2E_DIR-}" = "$dir" ] || bad "[container.env] is not in docker exec: COCOON_E2E_DIR=${COCOON_E2E_DIR-}, want $dir"
 seen="$("$1" -ic 'printf "\n%s\n" "$PATH"' </dev/null 2>/dev/null | tail -n 1)"
 case "$seen" in "$dir/bin:"*) ;; *) bad "[container.shell.env] is not in the interactive $1: PATH=$seen" ;; esac
 [ "$(cat /home/dev/.cocoon-e2e-skel)" = cocoon-e2e-skel ] || bad "[[container.skel]] did not put its file in the home"

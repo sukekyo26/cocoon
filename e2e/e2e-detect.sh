@@ -3,8 +3,8 @@
 # matrix. A pull request that changes only documents, which no leg reads, runs
 # none. Any other runs the OS legs; the language images (node, python, golang,
 # rust) are Debian with a toolchain, so their legs run too only for a pull
-# request into main, one that changes a file only they build or the E2E
-# scripts, and a workflow_dispatch.
+# request into main, one that changes the language images' configuration or the
+# E2E scripts, and a workflow_dispatch.
 #
 #   e2e/changed-files.sh | EVENT=pull_request BASE_REF=<branch> e2e/e2e-detect.sh
 #   EVENT=workflow_dispatch e2e/e2e-detect.sh
@@ -55,8 +55,9 @@ language_legs=(
   '{"label":"amd64 / rust","runs-on":"ubuntu-latest","image":"rust","image-version":"1.96-bookworm","scan-image":true}'
 )
 
-# The files that hold what cocoon does for the language images alone: their
-# names and tags, their PATH fix, and the code that writes it.
+# The files that hold the language images' configuration: their names and tags,
+# their PATH fix, and the code that writes it. images.go and render.go serve the
+# OS images too, so some changes there run the language legs for nothing.
 language_files=(
   internal/config/images.go
   internal/cli/init/image_path_fix.go
