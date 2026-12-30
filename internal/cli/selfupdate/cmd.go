@@ -112,18 +112,23 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 	log.Infof("%s %s", log.Bold(cat.Msg("selfupdate_label_current")), current)
 	log.Infof("%s %s", log.Bold(cat.Msg("selfupdate_label_latest")), latest)
 
-	if !force && latest == current {
+	upToDate := latest == current
+	if upToDate && (checkOnly || !force) {
 		log.Success(cat.Msg("selfupdate_up_to_date"))
-		return nil
 	}
 	if checkOnly {
-		// --force reaches here with the same version too: only a different
-		// release is out of date.
-		if latest == current {
-			log.Success(cat.Msg("selfupdate_up_to_date"))
-			return nil
+		// Before the out-of-date error: its exit code would say that the versions
+		// were printed.
+		if err := log.StdoutErr(); err != nil {
+			return fmt.Errorf("print versions: %w", err)
 		}
-		return clihelpers.OutOfDateErr("selfupdate_newer_available", latest)
+		if !upToDate {
+			return clihelpers.OutOfDateErr("selfupdate_newer_available", latest)
+		}
+		return nil
+	}
+	if upToDate && !force {
+		return nil
 	}
 
 	assetName := fmt.Sprintf("cocoon-%s-%s", runtime.GOOS, runtime.GOARCH)

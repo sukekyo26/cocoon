@@ -365,6 +365,50 @@ func TestRunSelfUpdate_CheckOnly(t *testing.T) {
 	}
 }
 
+// errDiskFull is what a write to fullWriter returns.
+var errDiskFull = errors.New("no space left on device")
+
+// fullWriter stands in for a stdout on a full disk.
+type fullWriter struct{}
+
+func (fullWriter) Write([]byte) (int, error) { return 0, errDiskFull }
+
+// TestRunSelfUpdate_StdoutFails: --check-only fails when its result does not
+// reach stdout, before it reports a newer release as out of date. An update
+// only tells the versions along the way, so it goes on: here to the missing
+// asset.
+//
+//nolint:paralleltest // mutates the package-level fetchLatest seam
+func TestRunSelfUpdate_StdoutFails(t *testing.T) {
+	for _, tc := range []struct {
+		name, latest string
+		checkOnly    bool
+		want         error
+	}{
+		{"check_newer", "v2.0.0", true, errDiskFull},
+		{"check_same", "v1.0.0", true, errDiskFull},
+		{"update_newer", "v2.0.0", false, clihelpers.ErrFailure},
+		{"update_same", "v1.0.0", false, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			withSelfUpdateSeams(t)
+			withVersion(t, "1.0.0")
+			self := filepath.Join(t.TempDir(), "cocoon")
+			executablePath = func() (string, error) { return self, nil }
+			fetchLatest = func(context.Context, ...release.Option) (*release.Release, error) {
+				return &release.Release{TagName: tc.latest}, nil
+			}
+			err := runSelfUpdate(context.Background(), fullWriter{}, &bytes.Buffer{}, tc.checkOnly, false)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+			if errors.Is(err, clihelpers.ErrOutOfDate) {
+				t.Errorf("err = %v is ErrOutOfDate, though the result did not reach stdout", err)
+			}
+		})
+	}
+}
+
 // TestRunSelfUpdate_AssetNotFound exercises the "release exists but has
 // no matching asset for this OS/arch" branch.
 //

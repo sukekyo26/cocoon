@@ -16,6 +16,7 @@ import (
 // Logger writes user-facing messages to the injected stdout/stderr sinks.
 type Logger struct {
 	stdout, stderr io.Writer
+	stdoutErr      error
 	// Per-sink ANSI sequences, empty when color is disabled for that sink.
 	stdoutBold, stdoutGreen, stdoutReset            string
 	stderrRed, stderrYellow, stderrCyan, stderrBold string
@@ -51,16 +52,32 @@ func NewWithMode(stdout, stderr io.Writer, mode ColorMode) *Logger {
 	return l
 }
 
+// toStdout keeps the first error for StdoutErr.
+func (l *Logger) toStdout(format string, args ...any) {
+	if _, err := fmt.Fprintf(l.stdout, format, args...); err != nil && l.stdoutErr == nil {
+		l.stdoutErr = err
+	}
+}
+
+func (l *Logger) toStderr(format string, args ...any) {
+	_, _ = fmt.Fprintf(l.stderr, format, args...) //nolint:errcheck // nowhere is left to report it
+}
+
+// StdoutErr returns the first error of writing to stdout, or nil. A command
+// whose result goes to stdout returns it; one that only tells what it did
+// ignores it.
+func (l *Logger) StdoutErr() error { return l.stdoutErr }
+
 // Info writes to stdout (no color).
-func (l *Logger) Info(msg string) { _, _ = fmt.Fprintln(l.stdout, msg) }
+func (l *Logger) Info(msg string) { l.toStdout("%s\n", msg) }
 
 func (l *Logger) Infof(format string, args ...any) {
-	_, _ = fmt.Fprintf(l.stdout, format+"\n", args...)
+	l.toStdout(format+"\n", args...)
 }
 
 // Success writes to stdout in green.
 func (l *Logger) Success(msg string) {
-	_, _ = fmt.Fprintf(l.stdout, "%s%s%s\n", l.stdoutGreen, msg, l.stdoutReset)
+	l.toStdout("%s%s%s\n", l.stdoutGreen, msg, l.stdoutReset)
 }
 
 func (l *Logger) Successf(format string, args ...any) {
@@ -69,12 +86,12 @@ func (l *Logger) Successf(format string, args ...any) {
 
 // Warn writes to stderr in yellow.
 func (l *Logger) Warn(msg string) {
-	_, _ = fmt.Fprintf(l.stderr, "%s%s%s\n", l.stderrYellow, msg, l.stderrReset)
+	l.toStderr("%s%s%s\n", l.stderrYellow, msg, l.stderrReset)
 }
 
 // Error writes to stderr in red.
 func (l *Logger) Error(msg string) {
-	_, _ = fmt.Fprintf(l.stderr, "%s%s%s\n", l.stderrRed, msg, l.stderrReset)
+	l.toStderr("%s%s%s\n", l.stderrRed, msg, l.stderrReset)
 }
 
 func (l *Logger) Errorf(format string, args ...any) {
@@ -83,13 +100,13 @@ func (l *Logger) Errorf(format string, args ...any) {
 
 // Notice writes to stderr in cyan (informational, e.g. update available).
 func (l *Logger) Notice(msg string) {
-	_, _ = fmt.Fprintf(l.stderr, "%s%s%s\n", l.stderrCyan, msg, l.stderrReset)
+	l.toStderr("%s%s%s\n", l.stderrCyan, msg, l.stderrReset)
 }
 
 // Progress writes to stderr in dim — transient lines that should not
 // pollute stdout (download spinners, "doing X..." steps).
 func (l *Logger) Progress(msg string) {
-	_, _ = fmt.Fprintf(l.stderr, "%s%s%s\n", l.stderrDim, msg, l.stderrReset)
+	l.toStderr("%s%s%s\n", l.stderrDim, msg, l.stderrReset)
 }
 
 func (l *Logger) Progressf(format string, args ...any) {

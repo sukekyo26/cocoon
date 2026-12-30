@@ -39,6 +39,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   accepts the current one and goes on. The text now says to pick with the arrow keys, or to type another
   tag at "Other (manual input)". In Japanese, the screens for `devcontainer.json` and certificates now
   call the button `はい`, as it is labeled, instead of `Yes`.
+- Fix `cocoon plugin pin`, `cocoon plugin show` and `cocoon self-update --check-only` ignoring that their
+  output could not be written, such as to a file on a full disk: they ended with exit code 0, or 3 for a
+  newer release. They now report the error and end with 1, as `cocoon plugin list` does.
 - **Security**: Fix `cocoon init` recommending `password` sudo, as well as `none`, for running untrusted
   code or AI agents. The text now recommends only `none`: `password` prevents accidental `sudo`, but code
   in the container can still steal the password when you type it.

@@ -75,7 +75,9 @@ func runPin(stdout, stderr io.Writer, id, ref, method string, write bool) error 
 	if write {
 		return runPinWrite(stdout, stderr, cat, id, version, method)
 	}
-	fmt.Fprint(stdout, renderPinSnippet(cat, id, version, method))
+	if _, err := io.WriteString(stdout, renderPinSnippet(cat, id, version, method)); err != nil {
+		return fmt.Errorf("print snippet: %w", err)
+	}
 	return nil
 }
 
