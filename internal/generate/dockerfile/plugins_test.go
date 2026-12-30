@@ -564,7 +564,6 @@ func TestGeneratePluginInstalls_MethodOverride(t *testing.T) {
 		{"override_to_binary", map[string]string{"tester": "binary"}, "source=tester/install.binary.sh,", "binary"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			out, _, err := generatePluginInstalls(
@@ -654,7 +653,6 @@ func TestBuildInstallEnvPairs_VerifyGatesChecksum(t *testing.T) {
 		{"not_version_capable_gets_neither", false, true, "binary", false, false},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			pairs := buildInstallEnvPairs(tc.versionCapable, tc.checksumVerify, true, override, nil, tc.method, sh)
@@ -750,7 +748,6 @@ func TestWarnMissingChecksums_PinWithoutChecksumWarning(t *testing.T) {
 		{"pgp_plugin_silent", plugin.VerifyPGP, nil, "binary", false, ""},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			plugins := map[string]*plugin.Plugin{

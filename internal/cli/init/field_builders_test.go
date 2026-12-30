@@ -105,7 +105,6 @@ func TestFormatPathFixEntries(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			if got := formatPathFixEntries(tc.entries); got != tc.want {
@@ -142,7 +141,6 @@ func TestFormatPathFixVolumes(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			if got := formatPathFixVolumes(tc.volumes); got != tc.want {
@@ -210,7 +208,6 @@ func TestImagePathFixConfirm_BuildsForFixImages(t *testing.T) {
 	t.Parallel()
 	cat := i18n.New(i18n.LangEN)
 	for _, image := range []string{"node", "python", "golang", "rust"} {
-		image := image
 		t.Run(image, func(t *testing.T) {
 			t.Parallel()
 			var target bool

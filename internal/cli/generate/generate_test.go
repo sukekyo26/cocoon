@@ -2,6 +2,7 @@ package generatecli_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -275,7 +276,6 @@ packages = []
 	}
 
 	for _, c := range cases {
-		c := c
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -398,8 +398,7 @@ func TestRun_SidecarValueTypeFailsBeforeWriting(t *testing.T) {
 				t.Fatalf("write: %v", err)
 			}
 			err := runPipeline(t, wsPath, pluginsDir, work)
-			var ve *config.ValidationError
-			if !errors.As(err, &ve) {
+			if _, ok := errors.AsType[*config.ValidationError](err); !ok {
 				t.Fatalf("err = %v, want *config.ValidationError", err)
 			}
 			if !strings.Contains(err.Error(), "services.db.") {
@@ -432,12 +431,12 @@ func tomlBase(serviceName, username string, plugins []string) string {
 
 	var b strings.Builder
 	b.WriteString("[container]\n")
-	b.WriteString(`service_name = "` + serviceName + "\"\n")
-	b.WriteString(`username = "` + username + "\"\n")
+	fmt.Fprintf(&b, "service_name = \"%s\"\n", serviceName)
+	fmt.Fprintf(&b, "username = \"%s\"\n", username)
 	b.WriteString("image = \"ubuntu\"\n")
 	b.WriteString("image_version = \"24.04\"\n\n")
 	b.WriteString("[plugins]\n")
-	b.WriteString("enable = " + pluginsList.String() + "\n\n")
+	fmt.Fprintf(&b, "enable = %s\n\n", pluginsList.String())
 	b.WriteString("[ports]\n")
 	b.WriteString("forward = []\n")
 	return b.String()

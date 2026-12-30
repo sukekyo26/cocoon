@@ -9,8 +9,6 @@ import (
 	"github.com/sukekyo26/cocoon/internal/generate/shellrc"
 )
 
-func ptr(s string) *string { return &s }
-
 func TestRenderEmptyStillEmitsBootstrap(t *testing.T) {
 	t.Parallel()
 	got, err := shellrc.RenderDockerfileBlock(&generate.WorkspaceContext{WS: &config.Workspace{}})
@@ -74,7 +72,7 @@ func TestRenderBash(t *testing.T) {
 func TestRenderZshTargetsZshrc(t *testing.T) {
 	t.Parallel()
 	ctx := bashCtx()
-	ctx.WS.Container.Shell.Default = ptr("zsh")
+	ctx.WS.Container.Shell.Default = new("zsh")
 	got, err := shellrc.RenderDockerfileBlock(ctx)
 	if err != nil {
 		t.Fatalf("RenderDockerfileBlock: %v", err)

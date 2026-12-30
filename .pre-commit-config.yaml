@@ -38,7 +38,7 @@ repos:
         pass_filenames: false
 
       - id: golangci-lint
-        name: golangci-lint run ./...
+        name: golangci-lint run ./... + gopls check
         entry: just lint
         language: system
         types: [go]

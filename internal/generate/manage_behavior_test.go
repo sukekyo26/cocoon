@@ -189,7 +189,7 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 // logHasDocker reports whether any logged docker invocation contains argSub.
 // Every stub call is `docker`, so the command name is implicit.
 func logHasDocker(log, argSub string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		_, args, ok := strings.Cut(line, "\t")
 		if ok && strings.Contains(args, argSub) {
 			return true
@@ -556,7 +556,7 @@ func TestManage_PinsProjectNameOverShellEnv(t *testing.T) {
 				t.Errorf("a docker call used the shell's project name\nlog:\n%s", r.log)
 			}
 			calls := 0
-			for _, line := range strings.Split(r.log, "\n") {
+			for line := range strings.SplitSeq(r.log, "\n") {
 				if !strings.HasPrefix(line, "docker\tcompose ") || line == "docker\tcompose version" {
 					continue
 				}
@@ -636,7 +636,7 @@ func TestManage_ExecStopsOnDuplicateUsername(t *testing.T) {
 // probe, with the project directory written as $D.
 func composeCalls(r manageRun) []string {
 	var calls []string
-	for _, line := range strings.Split(r.log, "\n") {
+	for line := range strings.SplitSeq(r.log, "\n") {
 		args, ok := strings.CutPrefix(line, "docker\t")
 		if !ok || !strings.HasPrefix(args, "compose ") || args == "compose version" {
 			continue

@@ -100,7 +100,6 @@ func TestParsePluginMethods_Errors(t *testing.T) {
 		{"duplicate_id", "multi=binary,multi=official", []string{"multi"}, "duplicate id"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			_, err := parsePluginMethods(tc.raw, plugins, tc.enabled)

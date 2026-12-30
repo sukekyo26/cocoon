@@ -335,7 +335,6 @@ func TestValidate_URLBadShape(t *testing.T) {
 		{"bare_word", "example.com"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			tmp := t.TempDir() + "/plugin.toml"
@@ -462,7 +461,6 @@ func TestValidate_VersionSourceAccepted(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			src := tc.src
@@ -563,7 +561,6 @@ func TestValidate_VersionSourceRejected(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			src := tc.src
@@ -589,7 +586,6 @@ func TestValidate_MethodsBadName(t *testing.T) {
 		{"contains_space", "a b"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			p := &plugin.Plugin{
@@ -685,7 +681,6 @@ func TestValidate_VerifyAccepted(t *testing.T) {
 		{"pgp", "pgp"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			p := &plugin.Plugin{
@@ -712,7 +707,6 @@ func TestValidate_VerifyBadValue(t *testing.T) {
 		{"arbitrary", "none"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			p := &plugin.Plugin{
@@ -754,7 +748,6 @@ func TestVersion_VerifiesByChecksum(t *testing.T) {
 		{"pgp", "pgp", false},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			v := plugin.Version{VersionCapable: true, Verify: tc.verify}
@@ -1010,7 +1003,6 @@ func TestValidate_ExtraVersionsRejects(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			p := &plugin.Plugin{

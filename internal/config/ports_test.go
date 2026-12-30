@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -91,7 +92,6 @@ func TestValidateShortForm(t *testing.T) {
 		"3000:3000/tcp",
 	}
 	for _, s := range accept {
-		s := s
 		t.Run("accept/"+s, func(t *testing.T) {
 			t.Parallel()
 			if err := config.ValidateShortForm(s); err != nil {
@@ -116,7 +116,6 @@ func TestValidateShortForm(t *testing.T) {
 		{"999.999.999.999:80:80", "is not a valid IPv4/IPv6 address"},
 	}
 	for _, tc := range reject {
-		tc := tc
 		t.Run("reject/"+tc.in, func(t *testing.T) {
 			t.Parallel()
 			err := config.ValidateShortForm(tc.in)
@@ -451,15 +450,21 @@ func TestPortsSpec_Validate_TypeMismatches(t *testing.T) {
 			if !errors.As(err, &ve) {
 				t.Fatalf("expected ValidationError")
 			}
-			joined := ""
-			for _, fe := range ve.Errors {
-				joined += fe.LocString() + ": " + fe.Localize(i18n.English()) + "\n"
-			}
+			joined := joinFieldErrors(ve)
 			if !strings.Contains(joined, tc.wantMsg) {
 				t.Errorf("error messages do not contain %q:\n%s", tc.wantMsg, joined)
 			}
 		})
 	}
+}
+
+// joinFieldErrors is ve's errors, one "<loc>: <message>" a line.
+func joinFieldErrors(ve *config.ValidationError) string {
+	var b strings.Builder
+	for _, fe := range ve.Errors {
+		fmt.Fprintf(&b, "%s: %s\n", fe.LocString(), fe.Localize(i18n.English()))
+	}
+	return b.String()
 }
 
 func TestPortsSpec_Validate(t *testing.T) {
@@ -639,10 +644,7 @@ func TestPortsSpec_Validate(t *testing.T) {
 			if !errors.As(err, &ve) {
 				t.Fatalf("expected ValidationError, got %T", err)
 			}
-			joined := ""
-			for _, fe := range ve.Errors {
-				joined += fe.LocString() + ": " + fe.Localize(i18n.English()) + "\n"
-			}
+			joined := joinFieldErrors(ve)
 			if !strings.Contains(joined, tc.wantMsg) {
 				t.Errorf("error messages do not contain %q:\n%s", tc.wantMsg, joined)
 			}

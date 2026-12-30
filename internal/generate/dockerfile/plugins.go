@@ -501,8 +501,8 @@ func pluginInstallOrder(plugins map[string]*plugin.Plugin, enabled []string) []s
 // its own, and a plugin's dirs in the order it wrote them.
 func pluginPathDirs(plugins map[string]*plugin.Plugin, ids []string) []string {
 	var out []string
-	for i := len(ids) - 1; i >= 0; i-- {
-		for _, d := range plugins[ids[i]].Install.Path {
+	for _, id := range slices.Backward(ids) {
+		for _, d := range plugins[id].Install.Path {
 			if !slices.Contains(out, d) {
 				out = append(out, d)
 			}

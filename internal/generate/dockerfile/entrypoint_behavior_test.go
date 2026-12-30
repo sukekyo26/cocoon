@@ -142,15 +142,16 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	if groups.sock == "" {
 		groups.sock = filepath.Join(t.TempDir(), "no-docker.sock")
 	}
-	statBody := "case \"$3\" in\n"
+	var statBody strings.Builder
+	statBody.WriteString("case \"$3\" in\n")
 	for p, gid := range groups.gids {
 		if gid == "" {
-			statBody += "'" + p + "') echo \"stat: cannot stat '$3'\" >&2; exit 1 ;;\n"
+			fmt.Fprintf(&statBody, "'%s') echo \"stat: cannot stat '$3'\" >&2; exit 1 ;;\n", p)
 		} else {
-			statBody += "'" + p + "') echo " + gid + " ;;\n"
+			fmt.Fprintf(&statBody, "'%s') echo %s ;;\n", p, gid)
 		}
 	}
-	statBody += "*) echo 1000 ;;\nesac"
+	statBody.WriteString("*) echo 1000 ;;\nesac")
 	failBody := func(name, group string) string {
 		if groups.fail != name {
 			return ""
@@ -173,7 +174,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 			"if [ \"$1\" = \"-G\" ]; then printf 1000; while read -r g; do printf ' %s' \"$g\"; done <'" + groups.memberFile + "'; echo; exit 0; fi\necho 0",
 		"getent": "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::" + home + ":/bin/bash\"; fi\n" +
 			"if [ \"$1\" = \"group\" ]; then while IFS=: read -r n x g; do [ \"$g\" != \"$2\" ] || echo \"$n:$x:$g:\"; done <'" + groups.groupFile + "'; fi",
-		"stat":   statBody,
+		"stat":   statBody.String(),
 		"cut":    realCmd["cut"] + " \"$@\"",
 		"tar":    realCmd["tar"] + " \"$@\"",
 		"mkdir":  realCmd["mkdir"] + " \"$@\"",
@@ -275,7 +276,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 
 // logHasArgs reports whether any logged invocation of cmd contains argSub.
 func logHasArgs(log, cmd, argSub string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		name, args, ok := strings.Cut(line, "\t")
 		if ok && name == cmd && strings.Contains(args, argSub) {
 			return true
@@ -286,7 +287,7 @@ func logHasArgs(log, cmd, argSub string) bool {
 
 // logHasCmd reports whether cmd was invoked at all.
 func logHasCmd(log, cmd string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		if name, _, ok := strings.Cut(line, "\t"); ok && name == cmd {
 			return true
 		}

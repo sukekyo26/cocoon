@@ -17,7 +17,6 @@ func TestNormalizeKey(t *testing.T) {
 		{"bool_passthrough", true, true},
 	}
 	for _, c := range cases {
-		c := c
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			got := normalizeKey(c.in)

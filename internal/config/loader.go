@@ -263,12 +263,10 @@ func StrictUnmarshal(path string, data []byte, v any) error {
 // toValidationError converts a go-toml error into a *ValidationError so the
 // downstream CLI can render uniform "<path>: <loc>: <msg>" messages.
 func toValidationError(path string, err error) error {
-	var strict *toml.StrictMissingError
-	if errors.As(err, &strict) {
+	if strict, ok := errors.AsType[*toml.StrictMissingError](err); ok {
 		return decodeError(path, "err_toml_unknown_fields", strictWindows(strict))
 	}
-	var decErr *toml.DecodeError
-	if errors.As(err, &decErr) {
+	if decErr, ok := errors.AsType[*toml.DecodeError](err); ok {
 		row, col := decErr.Position()
 		return decodeError(path, "err_toml_decode_at", row, col, decErr.Error())
 	}

@@ -374,8 +374,8 @@ func (c *WorkspaceContext) ResolveLocale() (genList, lang, language string) {
 		return "en_US.UTF-8", "en_US.UTF-8", "en_US:en"
 	}
 	base := l
-	if i := strings.Index(l, "."); i >= 0 {
-		base = l[:i]
+	if before, _, ok := strings.Cut(l, "."); ok {
+		base = before
 	}
 	language = base + ":en"
 	if l == "en_US.UTF-8" {
@@ -418,7 +418,7 @@ func (c *WorkspaceContext) LocaleSedScript() (string, error) {
 func (c *WorkspaceContext) LocaleLanguages() ([]string, error) {
 	genList, _, _ := c.ResolveLocale()
 	var out []string
-	for _, loc := range strings.Fields(genList) {
+	for loc := range strings.FieldsSeq(genList) {
 		if err := validateLocaleName(loc); err != nil {
 			return nil, err
 		}
@@ -442,7 +442,7 @@ func validateLocaleName(name string) error {
 	if name == "" {
 		return fmt.Errorf("%w: %q", ErrInvalidLocale, name)
 	}
-	for i := 0; i < len(name); i++ {
+	for i := range len(name) {
 		b := name[i]
 		switch {
 		case b >= 'A' && b <= 'Z':
@@ -645,9 +645,7 @@ func (c *WorkspaceContext) EffectivePluginVersions() map[string]config.PluginVer
 		return base
 	}
 	out := make(map[string]config.PluginVersionOverride, len(base)+len(c.Lock.Plugins))
-	for id, ov := range base {
-		out[id] = ov
-	}
+	maps.Copy(out, base)
 	for _, lp := range c.Lock.Plugins {
 		ov := out[lp.ID]
 		ov.Pin = lp.Version
@@ -739,8 +737,6 @@ func (c *WorkspaceContext) DevcontainerOverrides() map[string]any {
 		return map[string]any{}
 	}
 	out := make(map[string]any, len(c.WS.Devcontainer))
-	for k, v := range c.WS.Devcontainer {
-		out[k] = v
-	}
+	maps.Copy(out, c.WS.Devcontainer)
 	return out
 }

@@ -27,6 +27,18 @@ linters:
     - bodyclose
     - contextcheck
     - errorlint
+    - asasalint
+    - bidichk
+    - copyloopvar
+    - durationcheck
+    - fatcontext
+    - gocheckcompilerdirectives
+    - gochecksumtype
+    - iotamixing
+    - nilnesserr
+    - nosprintfhostport
+    - reassign
+    - wastedassign
     - exhaustive
     - exhaustruct_v5
     - makezero
@@ -51,6 +63,14 @@ linters:
     - lll
     - misspell
     - dupl
+    - canonicalheader
+    - exptostd
+    - intrange
+    - mirror
+    - modernize
+    - perfsprint
+    - usestdlibvars
+    - whitespace
     # error wrapping discipline
     - wrapcheck
     - err113
@@ -65,6 +85,8 @@ linters:
     - tparallel
     - thelper
     - testpackage
+    - testableexamples
+    - usetesting
     # logging
     - sloglint
     # nolint hygiene
@@ -85,6 +107,8 @@ linters:
         # readability of config schema structs that mirror Pydantic models.
         # Memory savings are negligible for short-lived CLI process state.
         - fieldalignment
+    staticcheck:
+      checks: ["all"]
     revive:
       rules:
         - name: var-naming

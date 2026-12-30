@@ -221,7 +221,7 @@ func readChecksum(sumsPath, asset string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read SHA256SUMS: %w", err)
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) != 2 {
 			continue

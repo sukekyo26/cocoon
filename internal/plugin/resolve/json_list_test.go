@@ -94,7 +94,7 @@ func TestResolve_JSONList(t *testing.T) {
 					require.Nil(t, sum)
 					continue
 				}
-				require.Equal(t, ptr(digest(tc.want[i])), sum)
+				require.Equal(t, new(digest(tc.want[i])), sum)
 			}
 			require.Empty(t, got.Unavailable)
 		})
@@ -133,7 +133,7 @@ func TestResolve_JSONListFails(t *testing.T) {
 		for _, download := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/download_%t", tc.name, download), func(t *testing.T) {
 				t.Parallel()
-				f := &countingMapFetcher{mapFetcher: mapFetcher{bodies: map[string]string{listURL: tc.list}}}
+				f := &countingMapFetcher{bodies: map[string]string{listURL: tc.list}}
 				_, err := resolve.New(f).Resolve(t.Context(), resolve.Request{
 					ID: "demo", Source: tc.src, Version: tc.version, Arches: []string{"amd64"}, Download: download,
 				})
@@ -205,7 +205,7 @@ func TestResolve_JSONListLatest(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := &countingGets{mapFetcher: mapFetcher{bodies: map[string]string{listURL: tc.list}}}
+			f := &countingGets{bodies: map[string]string{listURL: tc.list}}
 			got, err := resolve.New(f).Resolve(t.Context(), resolve.Request{
 				ID: "demo", Source: studioLatest(), IsLatest: true, Arches: []string{"amd64"},
 			})
@@ -226,7 +226,7 @@ func TestResolve_JSONListLatestWithoutCodename(t *testing.T) {
 	got, err := r.Resolve(t.Context(), resolve.Request{ID: "demo", Source: flutterLatest(), IsLatest: true, Arches: []string{"amd64"}})
 	require.NoError(t, err)
 	require.Equal(t, "3.13.9", got.Version)
-	require.Equal(t, ptr(digest(2)), got.ChecksumAMD64)
+	require.Equal(t, new(digest(2)), got.ChecksumAMD64)
 }
 
 // TestResolve_JSONListOtherForms pins that a version that is not dotted numbers is

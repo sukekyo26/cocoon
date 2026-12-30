@@ -79,7 +79,6 @@ func TestReadCache(t *testing.T) {
 		{"valid", true, mustJSON(valid), true},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "update_check.json")

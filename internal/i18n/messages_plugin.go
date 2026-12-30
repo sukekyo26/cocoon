@@ -1,8 +1,8 @@
 package i18n
 
 func init() {
-	register(LangEN, messagesEN_plugin)
-	register(LangJA, messagesJA_plugin)
+	register(LangEN, messagesENPlugin)
+	register(LangJA, messagesJAPlugin)
 }
 
 // Where the docs site tells how to name an install method.
@@ -11,8 +11,7 @@ const (
 	methodNamesDocJA = "https://sukekyo26.github.io/cocoon/ja/plugins.html#installmethodsname"
 )
 
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesEN_plugin = map[string]string{
+var messagesENPlugin = map[string]string{
 	"plugin_scaffold_prompt_name":      "Display name (e.g. \"GitHub CLI\")",
 	"plugin_scaffold_prompt_desc":      "Description (no URL)",
 	"plugin_scaffold_prompt_url":       "Upstream URL (e.g. https://github.com/owner/repo)",
@@ -53,8 +52,7 @@ var messagesEN_plugin = map[string]string{
 		"  - pass --plugins-dir <path> explicitly.",
 }
 
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesJA_plugin = map[string]string{
+var messagesJAPlugin = map[string]string{
 	"plugin_scaffold_prompt_name":      "表示名 (例: \"GitHub CLI\")",
 	"plugin_scaffold_prompt_desc":      "説明 (URL は含めない)",
 	"plugin_scaffold_prompt_url":       "上流 URL (例: https://github.com/owner/repo)",

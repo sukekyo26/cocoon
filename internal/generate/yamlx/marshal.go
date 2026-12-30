@@ -12,6 +12,7 @@ package yamlx
 import (
 	"bytes"
 	"fmt"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 )
@@ -55,7 +56,7 @@ func Int(i int) *yaml.Node {
 	return &yaml.Node{
 		Kind:  yaml.ScalarNode,
 		Tag:   "!!int",
-		Value: fmt.Sprintf("%d", i),
+		Value: strconv.Itoa(i),
 	}
 }
 

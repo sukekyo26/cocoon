@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -458,7 +459,7 @@ func runCell(cl cell) (line string, err error) {
 			wrote = append(wrote, p)
 		}
 	}
-	exit := fmt.Sprint(res.exit)
+	exit := strconv.Itoa(res.exit)
 	if res.timeout {
 		exit = "timeout"
 	}
@@ -527,8 +528,8 @@ func wroteField(wrote []string, projRel string) string {
 // container prints, which CI does not.
 func lastLine(s string) string {
 	ls := strings.Split(strings.TrimSpace(s), "\n")
-	for i := len(ls) - 1; i >= 0; i-- {
-		l := strings.TrimSpace(ls[i])
+	for _, l := range slices.Backward(ls) {
+		l = strings.TrimSpace(l)
 		if l != "" && !strings.Contains(l, "/.dockerenv") {
 			return l
 		}

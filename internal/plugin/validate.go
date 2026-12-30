@@ -399,7 +399,7 @@ func (i *Install) validate(a *config.Accumulator) {
 	}
 	for idx, v := range i.Volumes {
 		if config.ContainerPathProblem(v) != "" || !rxHomeVolume.MatchString(v) {
-			a.AddCode("err_pval_volume_pattern", []any{v}, "volumes", fmt.Sprintf("%d", idx))
+			a.AddCode("err_pval_volume_pattern", []any{v}, "volumes", strconv.Itoa(idx))
 		}
 	}
 	i.validateRefreshVolumes(a)
@@ -418,7 +418,7 @@ func (i *Install) validatePath(a *config.Accumulator) {
 	}
 	for idx, p := range i.Path {
 		if config.ContainerPathProblem(p) != "" || strings.HasSuffix(p, "/") {
-			a.AddCode("err_pval_path_pattern", []any{p}, "path", fmt.Sprintf("%d", idx))
+			a.AddCode("err_pval_path_pattern", []any{p}, "path", strconv.Itoa(idx))
 		}
 	}
 }
@@ -429,7 +429,7 @@ func (i *Install) validatePath(a *config.Accumulator) {
 // can be had. Unknown variables stay as written for the author to resolve.
 func pathMigration(value string, env map[string]string) string {
 	var dirs []string
-	for _, d := range strings.Split(value, ":") {
+	for d := range strings.SplitSeq(value, ":") {
 		if d == "" || d == "$PATH" || d == "${PATH}" {
 			continue
 		}
@@ -460,7 +460,7 @@ func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
 		a.AddCode("err_pval_duplicate_entries", nil, "refresh_volumes")
 	}
 	for idx, v := range i.RefreshVolumes {
-		loc := fmt.Sprintf("%d", idx)
+		loc := strconv.Itoa(idx)
 		name := v[strings.LastIndex(v, "/")+1:]
 		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxHomeVolume.MatchString(v) {
 			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxHomeVolume.String()}, "refresh_volumes", loc)

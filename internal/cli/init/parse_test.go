@@ -290,7 +290,6 @@ func TestParsePorts(t *testing.T) {
 		{"rejects_unknown_proto", "3000:3000/sctp", nil, true},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := parsePorts(tc.raw)
@@ -349,7 +348,6 @@ func TestPortsInputValidator(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			cat := i18n.New(tc.lang)

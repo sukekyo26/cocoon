@@ -6,6 +6,8 @@ pkgs       := "./..."
 cover_file := "coverage.out"
 # The only golangci-lint pin: `setup` installs it, and `_golangci-lint` checks it.
 golangci_lint_version := "2.16.0"
+# The only gopls pin: `lint` runs it with `go run`, so there is nothing to install.
+gopls_version := "0.24.0"
 # Default version is the trimmed contents of the repo-root VERSION file.
 # Override at build time with e.g. `VERSION=1.2.3 just build`.
 version    := env_var_or_default("VERSION", trim(`cat VERSION 2>/dev/null || echo 0.0.0-dev`))
@@ -73,9 +75,59 @@ fmt: _golangci-lint
 fmt-check: _golangci-lint
     golangci-lint fmt --diff {{pkgs}}
 
-# Run golangci-lint with the strict config
-lint: _golangci-lint
+# LIMIT: the go fix of the Go on PATH runs: one newer than go.mod's may know
+# more fixes and fail fix-check on a clean tree.
+# Rewrite Go to the newer forms go fix knows, and format, until nothing changes
+fix: _golangci-lint
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for _ in 1 2 3 4 5; do
+        go fix {{pkgs}}
+        golangci-lint fmt {{pkgs}}
+        if go fix -diff {{pkgs}} >/dev/null; then exit 0; fi
+    done
+    echo "fix: go fix still changes the code after 5 runs: read git diff" >&2
+    exit 1
+
+# Fail when go fix would change the code (CI gate)
+fix-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    go fix -diff {{pkgs}} || {
+        echo "fix-check: go fix failed or would change the code: run 'just fix' for a diff above; with no diff, fix the compiler's errors above" >&2
+        exit 1
+    }
+
+# Run golangci-lint with the strict config, then gopls
+lint: _golangci-lint && _gopls
     golangci-lint run {{pkgs}}
+
+# gopls exits 0 whatever it finds, a file that does not parse included, so any
+# line it prints fails. Files not yet added to git are checked too; a deleted
+# one that git still lists is left out.
+_gopls:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=()
+    while IFS= read -r -d '' f; do
+        if [ -e "$f" ]; then files+=("$f"); fi
+    done < <(git ls-files -z --cached --others --exclude-standard -- '*.go')
+    # A failure inside <(...) does not stop the script, and gopls given no file
+    # finds nothing.
+    if [ "${#files[@]}" -eq 0 ]; then
+        echo "lint: git listed no .go file for gopls: see git's error above" >&2
+        exit 1
+    fi
+    # stderr is not captured: `go run` writes "go: downloading ..." there.
+    found="$(go run golang.org/x/tools/gopls@v{{gopls_version}} check -severity=hint "${files[@]}")" || {
+        echo "lint: gopls failed: see its error above" >&2
+        exit 1
+    }
+    if [ -n "$found" ]; then
+        printf '%s\n' "$found"
+        echo "lint: fix what gopls reports above" >&2
+        exit 1
+    fi
 
 # Run `go vet`
 vet:
@@ -245,4 +297,4 @@ site-images: build
 # this repo does not carry and CI produces via e2e/docker-roundtrip.sh (which
 # local WSL2 cannot run). Use `just trivy-golden` for the build-free local
 # smoke test.
-ci: fmt-check vet lint test cover-check vuln mod-verify mod-tidy-check shellcheck shfmt-check
+ci: fmt-check fix-check vet lint test cover-check vuln mod-verify mod-tidy-check shellcheck shfmt-check

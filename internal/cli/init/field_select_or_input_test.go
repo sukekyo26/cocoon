@@ -118,7 +118,7 @@ func TestSelectOrInputField_URLLineEmptyOmitsRow(t *testing.T) {
 	}
 	// Exactly three lines before the suggestion list: title, description,
 	// suggestions (no URL row). Tolerate trailing whitespace.
-	prefix := strings.SplitN(got, "1. LATEST", 2)[0]
+	prefix, _, _ := strings.Cut(got, "1. LATEST")
 	lines := strings.Split(strings.TrimRight(prefix, "\n"), "\n")
 	if len(lines) != 2 {
 		t.Errorf("expected 2 header lines (title, description); got %d:\n%q", len(lines), lines)
@@ -148,7 +148,6 @@ func TestSelectOrInputField_NewPrefill(t *testing.T) {
 		{"off_list_empty_suggestions", []string{}, "x", false, 0, "x"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target *string
@@ -240,7 +239,6 @@ func TestSelectOrInputField_UpdateNonKeyMsg(t *testing.T) {
 		{"on_suggestion_row", false},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target string
@@ -298,7 +296,6 @@ func TestSelectOrInputField_HandleNav(t *testing.T) {
 		{"gotobottom_G_rune", 1, false, runeKey("G"), 2, true, false},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target string
@@ -328,7 +325,6 @@ func TestSelectOrInputField_HandleNav(t *testing.T) {
 func TestSelectOrInputField_InputRowAcceptsNavRunes(t *testing.T) {
 	t.Parallel()
 	for _, r := range []string{"j", "k", "g", "G"} {
-		r := r
 		t.Run(r, func(t *testing.T) {
 			t.Parallel()
 			var target string
@@ -366,7 +362,6 @@ func TestSelectOrInputField_HandleSubmit(t *testing.T) {
 		{"shift_tab_goes_prev", 0, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}, "prev", ""},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target string
@@ -408,7 +403,6 @@ func TestSelectOrInputField_Commit(t *testing.T) {
 		{"nil_target", 0, "", nil, true, "next", "", false},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target *string
@@ -501,7 +495,6 @@ func TestSelectOrInputField_View(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target string
@@ -703,7 +696,6 @@ func TestSelectOrInputField_NoKeymapInert(t *testing.T) {
 		{"shift_tab", tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target string
@@ -799,7 +791,6 @@ func TestSelectOrInputField_Paste(t *testing.T) {
 		{"on_suggestion_row", false, "", 0},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var target string

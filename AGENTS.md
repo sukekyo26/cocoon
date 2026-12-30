@@ -20,7 +20,8 @@ cocoon は `cocoon.toml` から `.devcontainer/` を生成する Go CLI です�
 - `just --list`: 利用可能な recipe を確認する。
 - `just build`: `bin/cocoon` をビルドする。
 - `just test`: ビルド後に `go test -shuffle=on ./...` を実行する。
-- `just lint`: `.golangci.yml` に従って lint を実行する。
+- `just fix`: `go fix` と整形でコードを新しい書き方に直す。Go のコードを変えたら、コミットの前に毎回実行する。
+- `just lint`: golangci-lint と gopls の警告を調べる。1 件でもあれば落ちる。Go のコードを変えたら、コミットの前に毎回実行する。
 - `just ci`: push 前の総合チェックを実行する。
 - `just trivy-golden`: 生成 Dockerfile のスナップショットに Trivy misconfig スキャンをかける。実際の生成物への gate は E2E ワークフローが `just trivy-static` で実行する。
 - `just site-check`: docs サイト（`site/`）を描き、テンプレート・ページ・リンクを検査する。`.floe/repository.yaml` の版の floe が要る。`site/` か `.floe/` を変えたら実行する。

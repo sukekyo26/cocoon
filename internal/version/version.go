@@ -1,3 +1,4 @@
+// Package version holds the version of this cocoon.
 package version
 
 // Version is the source-baked default returned by `cocoon version` and

@@ -109,7 +109,7 @@ func TestGenerate_OmitsHostSpecificKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	for _, line := range strings.Split(body, "\n") {
+	for line := range strings.SplitSeq(body, "\n") {
 		key, _, _ := strings.Cut(line, "=")
 		switch key {
 		case "UID", "GID", "DOCKER_GID":
@@ -128,7 +128,7 @@ func TestGenerate_WritesOnlyReadKeys(t *testing.T) {
 		t.Fatalf("Generate: %v", err)
 	}
 	var got []string
-	for _, line := range strings.Split(body, "\n") {
+	for line := range strings.SplitSeq(body, "\n") {
 		if line != "" && !strings.HasPrefix(line, "#") {
 			got = append(got, line)
 		}

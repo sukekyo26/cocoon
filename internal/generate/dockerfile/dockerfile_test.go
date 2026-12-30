@@ -500,11 +500,11 @@ func runBlockAfter(t *testing.T, dockerfileText, anchor string) string {
 		t.Fatalf("anchor %q not found", anchor)
 	}
 	rest := dockerfileText[idx:]
-	end := strings.Index(rest, "&& rm -rf /tmp")
-	if end < 0 {
+	before, _, ok := strings.Cut(rest, "&& rm -rf /tmp")
+	if !ok {
 		t.Fatalf("RUN tail not found after anchor %q", anchor)
 	}
-	return rest[:end]
+	return before
 }
 
 func aptInstallPackages(t *testing.T, dockerfileText string) []string {
@@ -1478,7 +1478,7 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(line, "ENV COCOON_BIND_PATHS=") {
 			if !strings.Contains(line, "/home/testuser\"") && !strings.Contains(line, "/home/testuser:") {
 				t.Errorf("home-root mount missing from COCOON_BIND_PATHS: %s", line)
@@ -1515,7 +1515,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(line, "ENV COCOON_BIND_PATHS=") {
 			if !strings.Contains(line, "/home/testuser/.x\"") && !strings.Contains(line, "/home/testuser/.x:") {
 				t.Errorf("cleaned mount path missing from COCOON_BIND_PATHS: %s", line)
@@ -1930,7 +1930,7 @@ func runImageSyncOwnership(t *testing.T, home, username string) (chowned []strin
 
 	allH, beforeTar = true, true
 	sawTar := false
-	for _, line := range strings.Split(readFile(t, logPath), "\n") {
+	for line := range strings.SplitSeq(readFile(t, logPath), "\n") {
 		if strings.HasPrefix(line, "tar ") {
 			sawTar = true
 			continue

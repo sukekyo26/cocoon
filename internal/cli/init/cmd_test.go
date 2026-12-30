@@ -917,7 +917,7 @@ func TestRunInit_NoPorts_EmitsCommentedTemplate(t *testing.T) {
 	got := string(body)
 	// No --ports = template commented out; no live `forward = [...]`
 	// (the active line would lack a leading `#`).
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "forward = ") &&
 			!strings.HasPrefix(strings.TrimSpace(line), "#") {
 			t.Errorf("unexpected active forward line: %q", line)
@@ -939,7 +939,6 @@ func TestRunInit_PortsFlagRejectsInvalid(t *testing.T) {
 		{"bad_ip", "999.999.999.999:80:80"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			work := t.TempDir()
 			t.Chdir(work)
@@ -1245,8 +1244,7 @@ func TestRunInit_ConfigTable(t *testing.T) {
 					}
 				case os.IsNotExist(readErr):
 				default:
-					var pe *fs.PathError
-					if !errors.As(readErr, &pe) { // a seeded directory reads as an error
+					if _, ok := errors.AsType[*fs.PathError](readErr); !ok { // a seeded directory reads as an error
 						t.Errorf("%s created: %q", rel, body)
 					}
 				}

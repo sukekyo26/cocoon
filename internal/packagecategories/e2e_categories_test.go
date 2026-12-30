@@ -24,7 +24,7 @@ func readE2EPackageCategories(t *testing.T) []string {
 		t.Fatalf("read %s: %v", e2ePackageCategoriesPath, err)
 	}
 	var ids []string
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
