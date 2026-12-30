@@ -7,7 +7,7 @@ cover_file := "coverage.out"
 # The only golangci-lint pin: `setup` installs it, and `_golangci-lint` checks it.
 golangci_lint_version := "2.16.0"
 # The only gopls pin: `lint` runs it with `go run`, so there is nothing to install.
-gopls_version := "0.24.0"
+gopls_version := "0.25.0"
 # Default version is the trimmed contents of the repo-root VERSION file.
 # Override at build time with e.g. `VERSION=1.2.3 just build`.
 version    := env_var_or_default("VERSION", trim(`cat VERSION 2>/dev/null || echo 0.0.0-dev`))
