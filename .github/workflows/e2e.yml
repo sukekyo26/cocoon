@@ -13,16 +13,14 @@ name: E2E
 #
 # This workflow runs the lightweight half of the e2e coverage:
 #   - preset = minimal (0 plugins)
-#   - matrix axis = base image — every entry in
-#     internal/config/images.go's SupportedImages, each at the first
-#     (default-recommended) of its Tags.
-#   - amd64 for all images + arm64 for ubuntu and amazonlinux (one arm64 job
-#     per package manager to surface arm64-specific generator drift without
-#     exploding queue time on the PR critical path).
+#   - matrix axis = base image. e2e/e2e-detect.sh holds the legs and picks
+#     them: the OS images on every such PR; the language images (node, python,
+#     golang, rust) only on a PR into main, one that changes their
+#     configuration or the E2E scripts, and a workflow_dispatch.
 #
 # The `E2E result` job is the required check on develop, main and epic/*: it
-# fails unless every leg succeeded or detect skipped them all, so the rulesets
-# need no change when a leg is added or removed.
+# fails unless every leg detect picked succeeded or detect picked none, so the
+# rulesets need no change when a leg is added or removed.
 #
 # The heavier counterpart — per-plugin install-RUN builds — lives in
 # .github/workflows/plugin-e2e.yml: it builds each changed plugin (amd64 +
@@ -70,6 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.set.outputs.run }}
+      include: ${{ steps.set.outputs.include }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +79,7 @@ jobs:
       - id: set
         env:
           EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -95,83 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # scan-image marks the legs whose base image is distinct. The CVE
-        # report is per base image, so the arm64 and sudo=* ubuntu legs below
-        # would only re-report ubuntu 26.04 three more times, and the arm64
-        # amazonlinux leg its amd64 one.
-        include:
-          - label: amd64 / ubuntu
-            runs-on: ubuntu-latest
-            image: ubuntu
-            image-version: "26.04"
-            scan-image: true
-          - label: amd64 / debian
-            runs-on: ubuntu-latest
-            image: debian
-            image-version: "12"
-            scan-image: true
-          - label: amd64 / node
-            runs-on: ubuntu-latest
-            image: node
-            image-version: "26-bookworm-slim"
-            scan-image: true
-          - label: amd64 / python
-            runs-on: ubuntu-latest
-            image: python
-            image-version: "3.14-slim-bookworm"
-            scan-image: true
-          - label: amd64 / golang
-            runs-on: ubuntu-latest
-            image: golang
-            image-version: "1.26-bookworm"
-            scan-image: true
-          - label: amd64 / rust
-            runs-on: ubuntu-latest
-            image: rust
-            image-version: "1.96-bookworm"
-            scan-image: true
-          - label: amd64 / amazonlinux
-            runs-on: ubuntu-latest
-            image: amazonlinux
-            image-version: "2023"
-            scan-image: true
-          - label: arm64 / ubuntu
-            runs-on: ubuntu-24.04-arm
-            image: ubuntu
-            image-version: "26.04"
-          - label: arm64 / amazonlinux
-            runs-on: ubuntu-24.04-arm
-            image: amazonlinux
-            image-version: "2023"
-          # Extra ubuntu jobs exercise the non-default sudo postures end to
-          # end (compose artifact + live kernel flag + sudo behaviour):
-          #   none     -> no-new-privileges blocks escalation.
-          #   password -> the entrypoint sets the password from the hash in
-          #               ~/.cocoon/sudo-password at each start; without one sudo
-          #               refuses (no silent passwordless fallback), and the
-          #               container cannot change the file.
-          # The other entries leave SUDO_MODE unset for the default posture, so
-          # all three paths get a real Docker round-trip.
-          # pre-home: the sudo=none leg also builds with a pre_user_setup that
-          # makes the home before useradd (PRE_HOME in docker-roundtrip.sh),
-          # on ubuntu so the removal of its uid-1000 account runs too; the
-          # other legs keep the usual path where useradd makes the home.
-          - label: amd64 / ubuntu / sudo=none
-            runs-on: ubuntu-latest
-            image: ubuntu
-            image-version: "26.04"
-            sudo-mode: none
-            pre-home: "1"
-          - label: amd64 / ubuntu / sudo=password
-            runs-on: ubuntu-latest
-            image: ubuntu
-            image-version: "26.04"
-            sudo-mode: password
-          - label: arm64 / ubuntu / sudo=password
-            runs-on: ubuntu-24.04-arm
-            image: ubuntu
-            image-version: "26.04"
-            sudo-mode: password
+        include: ${{ fromJSON(needs.detect.outputs.include) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -201,6 +125,7 @@ jobs:
           IMAGE_VERSION: ${{ matrix.image-version }}
           SUDO_MODE: ${{ matrix.sudo-mode }}
           PRE_HOME: ${{ matrix.pre-home }}
+          USER_SECTIONS: ${{ matrix.user-sections }}
         run: bash "$GITHUB_WORKSPACE/e2e/docker-roundtrip.sh"
 
       # Build-free Trivy gates on the tree `cocoon gen` just wrote. The script

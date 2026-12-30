@@ -1,12 +1,18 @@
 package e2escript_test
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/sukekyo26/cocoon/internal/config"
 )
 
 const (
@@ -15,57 +21,190 @@ const (
 	changedFilesPath = "e2e/changed-files.sh"
 )
 
-// TestE2EDetect pins which changes run the Docker legs of e2e.yml: all but a
-// pull request whose every path is known to be a document.
+// osLegs and languageLegs are the legs of e2e.yml with every value they give
+// the matrix: one left out is empty there, and its leg passes without testing
+// what it is for.
+func osLegs() []map[string]any {
+	return []map[string]any{
+		{"label": "amd64 / ubuntu", "runs-on": "ubuntu-latest", "image": "ubuntu", "image-version": "26.04", "scan-image": true},
+		{"label": "amd64 / debian", "runs-on": "ubuntu-latest", "image": "debian", "image-version": "12", "scan-image": true, "user-sections": "1"},
+		{"label": "amd64 / amazonlinux", "runs-on": "ubuntu-latest", "image": "amazonlinux", "image-version": "2023", "scan-image": true},
+		{"label": "arm64 / amazonlinux", "runs-on": "ubuntu-24.04-arm", "image": "amazonlinux", "image-version": "2023"},
+		{"label": "amd64 / ubuntu / sudo=none", "runs-on": "ubuntu-latest", "image": "ubuntu", "image-version": "26.04", "sudo-mode": "none", "pre-home": "1"},
+		{"label": "amd64 / ubuntu / sudo=password", "runs-on": "ubuntu-latest", "image": "ubuntu", "image-version": "26.04", "sudo-mode": "password"},
+		{"label": "arm64 / ubuntu / sudo=password", "runs-on": "ubuntu-24.04-arm", "image": "ubuntu", "image-version": "26.04", "sudo-mode": "password"},
+	}
+}
+
+func languageLegs() []map[string]any {
+	return []map[string]any{
+		{"label": "amd64 / node", "runs-on": "ubuntu-latest", "image": "node", "image-version": "26-bookworm-slim", "scan-image": true},
+		{"label": "amd64 / python", "runs-on": "ubuntu-latest", "image": "python", "image-version": "3.14-slim-bookworm", "scan-image": true},
+		{"label": "amd64 / golang", "runs-on": "ubuntu-latest", "image": "golang", "image-version": "1.26-bookworm", "scan-image": true},
+		{"label": "amd64 / rust", "runs-on": "ubuntu-latest", "image": "rust", "image-version": "1.96-bookworm", "scan-image": true},
+	}
+}
+
+// TestE2EDetect pins which changes run which Docker legs of e2e.yml: none for a
+// pull request whose every path is known to be a document, else those of the
+// OS images, and those of the language images too for a pull request into main
+// or one that may change what only they test.
 func TestE2EDetect(t *testing.T) {
 	t.Parallel()
+	var (
+		none   = []map[string]any{}
+		common = osLegs()
+		all    = slices.Concat(osLegs(), languageLegs())
+	)
 	for _, tc := range []struct {
-		name, event, changed string
-		want                 string
+		name, event, base, changed string
+		want                       []map[string]any
 	}{
-		{"documents of every kind", "pull_request", "README.md\ninternal/config/testdata/README.md\ndocs/assets/a.svg\nsite/en/index.yaml\n.floe/repository.yaml\nLICENSE\n", "false"},
-		{"one document", "pull_request", "docs/README.ja.md\n", "false"},
-		{"no newline at the end", "pull_request", "README.md", "false"},
-		{"a non-ASCII document", "pull_request", "docs/é.png\n", "false"},
-		{"a document with spaces", "pull_request", "docs/ a b .png\n", "false"},
-		{"Go code", "pull_request", "internal/cli/gen/cmd.go\n", "true"},
-		{"code first, then a document", "pull_request", "go.mod\nREADME.md\n", "true"},
-		{"code last, without a newline", "pull_request", "README.md\ngo.mod", "true"},
-		{"the workflow", "pull_request", e2eWorkflowPath + "\n", "true"},
-		{"VERSION", "pull_request", "CHANGELOG.md\nVERSION\n", "true"},
-		{"a file named like a document directory", "pull_request", "docs.go\n", "true"},
-		{"docs below another directory", "pull_request", "internal/docs/x.go\n", "true"},
-		{"a directory that ends in docs", "pull_request", "mydocs/x\n", "true"},
-		{"a directory that starts with .floe", "pull_request", ".floe2/x\n", "true"},
-		{"LICENSE below a directory", "pull_request", "internal/LICENSE\n", "true"},
-		{"LICENSE with an extension", "pull_request", "LICENSE.go\n", "true"},
-		{".md inside the name", "pull_request", "README.md.sh\n", "true"},
-		{"a document git quotes", "pull_request", "\"docs/a\\tb.md\"\n", "true"},
-		{"no path", "pull_request", "", "true"},
-		{"dispatch", "workflow_dispatch", "", "true"},
+		{"documents of every kind", "pull_request", "develop", "README.md\ninternal/config/testdata/README.md\ndocs/assets/a.svg\nsite/en/index.yaml\n.floe/repository.yaml\nLICENSE\n", none},
+		{"one document", "pull_request", "develop", "docs/README.ja.md\n", none},
+		{"no newline at the end", "pull_request", "develop", "README.md", none},
+		{"a non-ASCII document", "pull_request", "develop", "docs/é.png\n", none},
+		{"a document with spaces", "pull_request", "develop", "docs/ a b .png\n", none},
+		{"documents into main", "pull_request", "main", "README.md\n", none},
+		{"a document in e2e", "pull_request", "develop", "e2e/README.md\n", none},
+		{"Go code", "pull_request", "develop", "internal/cli/gen/cmd.go\n", common},
+		{"code first, then a document", "pull_request", "develop", "go.mod\nREADME.md\n", common},
+		{"code last, without a newline", "pull_request", "develop", "README.md\ngo.mod", common},
+		{"VERSION", "pull_request", "develop", "CHANGELOG.md\nVERSION\n", common},
+		{"a file named like a document directory", "pull_request", "develop", "docs.go\n", common},
+		{"docs below another directory", "pull_request", "develop", "internal/docs/x.go\n", common},
+		{"a directory that ends in docs", "pull_request", "develop", "mydocs/x\n", common},
+		{"a directory that starts with .floe", "pull_request", "develop", ".floe2/x\n", common},
+		{"LICENSE below a directory", "pull_request", "develop", "internal/LICENSE\n", common},
+		{"LICENSE with an extension", "pull_request", "develop", "LICENSE.go\n", common},
+		{".md inside the name", "pull_request", "develop", "README.md.sh\n", common},
+		{"code into an epic branch", "pull_request", "epic/x", "go.mod\n", common},
+		{"a base that starts with main", "pull_request", "main2", "go.mod\n", common},
+		{"the test of a language file", "pull_request", "develop", "internal/config/images_test.go\n", common},
+		{"a directory that starts with e2e", "pull_request", "develop", "e2e2/x\n", common},
+		{"e2e below another directory", "pull_request", "develop", "internal/e2e/x.go\n", common},
+		{"another workflow", "pull_request", "develop", ".github/workflows/ci.yml\n", common},
+		{"code into main", "pull_request", "main", "go.mod\n", all},
+		{"the workflow", "pull_request", "develop", e2eWorkflowPath + "\n", all},
+		{"an E2E script, without a newline", "pull_request", "develop", "e2e/docker-roundtrip.sh", all},
+		{"an E2E script between others", "pull_request", "develop", "go.mod\ne2e/check-npm-prefix.sh\nREADME.md\n", all},
+		{"a path git quotes", "pull_request", "develop", "\"docs/a\\tb.md\"\n", all},
+		{"no path", "pull_request", "develop", "", all},
+		{"dispatch", "workflow_dispatch", "", "", all},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			code, stdout, stderr := runE2EDetect(t, tc.event, tc.changed)
-			if want := "run=" + tc.want + "\n"; code != 0 || stdout != want {
-				t.Errorf("exit %d, stdout = %q, want 0 and %q\nstderr:\n%s", code, stdout, want, stderr)
+			wantE2ELegs(t, tc.event, tc.base, tc.changed, tc.want)
+		})
+	}
+}
+
+// wantE2ELegs fails the test unless e2e-detect.sh picks exactly want, and says
+// run=false only when it picks none.
+func wantE2ELegs(t *testing.T, event, base, changed string, want []map[string]any) {
+	t.Helper()
+	code, stdout, stderr := runE2EDetect(t, event, base, changed)
+	if code != 0 {
+		t.Fatalf("exit %d\nstderr:\n%s", code, stderr)
+	}
+	run, include, ok := strings.Cut(stdout, "\ninclude=")
+	if wantRun := "run=" + strconv.FormatBool(len(want) > 0); !ok || run != wantRun {
+		t.Fatalf("stdout = %q, want %s and include=", stdout, wantRun)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal([]byte(include), &got); err != nil {
+		t.Fatalf("include= is not a JSON list: %v\n%s", err, include)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("legs = %v\nwant %v", got, want)
+	}
+}
+
+// TestE2EDetectFails pins what stops detect, and with it the required check,
+// instead of running fewer legs.
+func TestE2EDetectFails(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, event, base, want string }{
+		{"unknown event", "push", "develop", "unsupported event: push"},
+		{"no event", "", "develop", "EVENT must be"},
+		{"pull request without its base", "pull_request", "", "BASE_REF must be"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			code, stdout, stderr := runE2EDetect(t, tc.event, tc.base, "go.mod\n")
+			if code == 0 || stdout != "" || !strings.Contains(stderr, tc.want) {
+				t.Errorf("exit %d, stdout = %q, want a failure, nothing and %q\nstderr:\n%s", code, stdout, tc.want, stderr)
 			}
 		})
 	}
 }
 
-func TestE2EDetectUnknownEvent(t *testing.T) {
+// TestE2ELegsCoverSupportedImages keeps a leg on amd64 for each base image, at
+// the tag cocoon init picks.
+func TestE2ELegsCoverSupportedImages(t *testing.T) {
 	t.Parallel()
-	code, stdout, stderr := runE2EDetect(t, "push", "README.md\n")
-	if code != 1 || stdout != "" || !strings.Contains(stderr, "unsupported event: push") {
-		t.Errorf("exit %d, stdout = %q, want 1 and nothing\nstderr:\n%s", code, stdout, stderr)
+	legs := slices.Concat(osLegs(), languageLegs())
+	for _, image := range config.SupportedImages {
+		if !slices.ContainsFunc(legs, func(leg map[string]any) bool {
+			return leg["image"] == image.Name && leg["image-version"] == image.Tags[0] && leg["runs-on"] == "ubuntu-latest"
+		}) {
+			t.Errorf("no amd64 leg builds %s:%s; add it to %s", image.Name, image.Tags[0], e2eDetectPath)
+		}
 	}
 }
 
-func runE2EDetect(t *testing.T, event, changed string) (int, string, string) {
+// TestE2EWorkflowReadsLegs pins that e2e.yml reads every value a leg has: one it
+// does not read would change nothing.
+func TestE2EWorkflowReadsLegs(t *testing.T) {
+	t.Parallel()
+	workflow, err := os.ReadFile(filepath.Join(repoRoot(t), e2eWorkflowPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leg := range slices.Concat(osLegs(), languageLegs()) {
+		for key := range leg {
+			if !regexp.MustCompile(`\bmatrix\.` + regexp.QuoteMeta(key) + `(\s|$)`).Match(workflow) {
+				t.Errorf("%s does not read matrix.%s of the leg %s", e2eWorkflowPath, key, leg["label"])
+			}
+		}
+	}
+}
+
+// TestE2ELanguageFiles pins that a change to any of the language_files of
+// e2e-detect.sh runs the language legs, and that each is a file in the repo:
+// after a rename or a removal, later changes come under the new name only, so a
+// stale entry would leave those legs out.
+func TestE2ELanguageFiles(t *testing.T) {
+	t.Parallel()
+	for _, p := range languageFiles(t) {
+		info, err := os.Stat(filepath.Join(repoRoot(t), p))
+		if err != nil || !info.Mode().IsRegular() {
+			t.Errorf("%s lists %s, which is not a file in the repo (renamed or removed?): %v", e2eDetectPath, p, err)
+		}
+		wantE2ELegs(t, "pull_request", "develop", p+"\n", slices.Concat(osLegs(), languageLegs()))
+	}
+}
+
+// languageFiles returns the language_files of e2e-detect.sh.
+func languageFiles(t *testing.T) []string {
+	t.Helper()
+	script, err := os.ReadFile(filepath.Join(repoRoot(t), e2eDetectPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(script), "\nlanguage_files=(\n")
+	list, _, ok := strings.Cut(rest, "\n)\n")
+	files := strings.Fields(list)
+	if !ok || len(files) == 0 {
+		t.Fatalf("%s has no language_files=( ) with one file per line", e2eDetectPath)
+	}
+	return files
+}
+
+func runE2EDetect(t *testing.T, event, base, changed string) (int, string, string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), e2eDetectPath))
-	cmd.Env = []string{"EVENT=" + event, "PATH=" + os.Getenv("PATH")}
+	cmd.Env = []string{"EVENT=" + event, "BASE_REF=" + base, "PATH=" + os.Getenv("PATH")}
 	cmd.Stdin = strings.NewReader(changed)
 	return runCommand(t, cmd)
 }

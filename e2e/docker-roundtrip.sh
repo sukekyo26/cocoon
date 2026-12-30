@@ -39,6 +39,11 @@
 #                   before useradd does, and the home-owner check also looks
 #                   at what it made. Unset keeps the usual path (useradd
 #                   makes the home), which every other run builds.
+#   USER_SECTIONS   non-empty: add the sections `cocoon init` writes by itself
+#                   only for a language image ([container.env],
+#                   [container.shell.env], [[container.skel]] and [volumes])
+#                   and check what they do. Not for a language image, whose
+#                   cocoon.toml has them already.
 #   PLUGIN_PACKAGES_ONLY
 #                   non-empty: drop the [apt] or [dnf] table `cocoon init`
 #                   writes, so the image has only cocoon's base packages, the
@@ -52,9 +57,10 @@
 #                   keeps the default "files".
 #
 # The presets differ in cost / coverage:
-#   - minimal (PR e2e.yml)  — 0 plugins, runs across every supported
-#     base image so generator image-family branching (apt-mirror, OS
-#     family, dnf) is exercised on every PR that changes more than documents.
+#   - minimal (PR e2e.yml)  — 0 plugins, runs across the base images
+#     e2e/e2e-detect.sh picks, those of every OS on each PR that changes more
+#     than documents, so generator image-family branching (apt-mirror, OS
+#     family, dnf) is exercised there.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
 #     image on debian 12 or amazonlinux 2023, build-only (BUILD_ONLY): the install RUN succeeding
 #     and the rc-file and login PATH checks below passing are the checks, so
@@ -420,6 +426,27 @@ if [ -n "${PRE_HOME:-}" ]; then
 pre_user_setup = """USER root
 RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
 EOF_PRE_HOME
+fi
+# The PATH dir is in both env sections, as cocoon init writes it for a language
+# image, so the PATH checks below compare them too.
+if [ -n "${USER_SECTIONS:-}" ]; then
+  mkdir -p .cocoon/skel
+  echo cocoon-e2e-skel >.cocoon/skel/e2e
+  cat >>cocoon.toml <<'EOF_USER_SECTIONS'
+
+[container.env]
+PATH = "$PATH:/home/${USERNAME}/.cocoon-e2e-vol/bin"
+
+[container.shell.env]
+PATH = "$HOME/.cocoon-e2e-vol/bin:$PATH"
+
+[[container.skel]]
+source = ".cocoon/skel/e2e"
+target = ".cocoon-e2e-skel"
+
+[volumes]
+cocoon-e2e-vol = "/home/${USERNAME}/.cocoon-e2e-vol"
+EOF_USER_SECTIONS
 fi
 # A bind mount below ~/.local for the image-sync check at the end: the copy
 # into the ~/.local volume must leave what is mounted below it as it is.
@@ -791,10 +818,13 @@ fi
 
 # The home is the user's and has the skel files. With PRE_HOME, what
 # pre_user_setup made under it is the user's too and its ~/.bashrc was kept.
+# With USER_SECTIONS, so are the volume's dir, whose owner a new volume takes,
+# and the [[container.skel]] file.
 home_owner_rc=0
-docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" --entrypoint sh "$image_name" -c '
+docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" -e USER_SECTIONS="${USER_SECTIONS:-}" --entrypoint sh "$image_name" -c '
   h=/home/dev; rc=0; paths="$h"
   [ -z "$PRE_HOME" ] || paths="$h $h/.local $h/.local/share $h/.local/share/cocoon-e2e-pre $h/.bashrc"
+  [ -z "$USER_SECTIONS" ] || paths="$paths $h/.cocoon-e2e-vol $h/.cocoon-e2e-skel"
   for p in $paths; do
     o="$(stat -c %u:%g "$p")" || { rc=1; continue; }
     [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
@@ -881,6 +911,27 @@ test "$host_gid" = "$container_gid" ||
 # /run/cocoon so the saved [env] values never reach the container's disk.
 dc exec -T -u root dev \
   bash -s dev tmpfs <"$script_dir/check-login-env.sh"
+
+# USER_SECTIONS: each section's effect in the running container.
+if [ -n "${USER_SECTIONS:-}" ]; then
+  # shellcheck disable=SC2016 # expands in the container
+  dc exec -T -u dev dev bash -s "$LOGIN_SHELL" <<'EOF_USER_SECTIONS_CHECK' ||
+rc=0
+bad() { echo "user-sections: $1" >&2; rc=1; }
+dir=/home/dev/.cocoon-e2e-vol
+case "$PATH" in *":$dir/bin") ;; *) bad "[container.env] is not in docker exec: PATH=$PATH" ;; esac
+seen="$("$1" -ic 'printf "\n%s\n" "$PATH"' </dev/null 2>/dev/null | tail -n 1)"
+case "$seen" in "$dir/bin:"*) ;; *) bad "[container.shell.env] is not in the interactive $1: PATH=$seen" ;; esac
+[ "$(cat /home/dev/.cocoon-e2e-skel)" = cocoon-e2e-skel ] || bad "[[container.skel]] did not put its file in the home"
+grep -q " $dir " /proc/mounts || bad "[volumes] did not mount $dir"
+touch "$dir/w" || bad "the user cannot write in the volume $dir"
+exit "$rc"
+EOF_USER_SECTIONS_CHECK
+    {
+      echo "::error::user-sections check failed: image=${IMAGE}:${IMAGE_VERSION}"
+      exit 1
+    }
+fi
 
 # Runtime proof of the requested sudo posture. The UID/GID poll above already
 # proves the hardened modes do NOT break the root-phase entrypoint remap (the
