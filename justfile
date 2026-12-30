@@ -112,6 +112,12 @@ _gopls:
     while IFS= read -r -d '' f; do
         if [ -e "$f" ]; then files+=("$f"); fi
     done < <(git ls-files -z --cached --others --exclude-standard -- '*.go')
+    # A failure inside <(...) does not stop the script, and gopls given no file
+    # finds nothing.
+    if [ "${#files[@]}" -eq 0 ]; then
+        echo "lint: git listed no .go file for gopls: see git's error above" >&2
+        exit 1
+    fi
     # stderr is not captured: `go run` writes "go: downloading ..." there.
     found="$(go run golang.org/x/tools/gopls@v{{gopls_version}} check -severity=hint "${files[@]}")" || {
         echo "lint: gopls failed: see its error above" >&2

@@ -1,7 +1,7 @@
-// Package aptbase lists the apt packages every cocoon-built image installs.
+// Package aptbase lists the apt packages every apt-based image installs.
 package aptbase
 
-// MinimalBasePackages is the strict minimum apt set every cocoon-built
+// MinimalBasePackages is the strict minimum apt set every apt-based
 // image installs unconditionally. It is intentionally tiny: anything
 // the user wants beyond this goes through `cocoon init`'s
 // package categories picker (or by hand in [apt] packages).
