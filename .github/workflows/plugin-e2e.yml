@@ -16,7 +16,7 @@ name: Plugin E2E
 # so only one small image is on the runner at a time — no
 # all-plugins-in-one-image disk exhaustion like the old amd64-full job.
 # Entrypoint / identity / --sudo behaviour is plugin-independent and already
-# covered by the minimal preset in e2e.yml across every base image.
+# covered by the minimal preset in e2e.yml across the base images.
 #
 # One matrix, three triggers, gated by a change-detection step (detect):
 #   - pull_request: runs on EVERY PR (no paths filter) so the stable
