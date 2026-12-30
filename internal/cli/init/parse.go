@@ -2,7 +2,9 @@ package initcli
 
 import (
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
@@ -11,6 +13,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/suggest"
 )
 
 var (
@@ -146,7 +149,7 @@ func parsePlugins(raw string, plugins map[string]*plugin.Plugin) ([]string, erro
 			continue
 		}
 		if _, ok := plugins[id]; !ok {
-			return nil, clihelpers.UsageErr("err_initparse_unknown_plugin", id)
+			return nil, clihelpers.UsageErr("err_initparse_unknown_plugin", id, suggestPlugin(id, plugins))
 		}
 		if _, dup := seen[id]; dup {
 			return nil, clihelpers.UsageErr("err_initparse_plugins_duplicate", id)
@@ -182,7 +185,7 @@ func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled 
 		}
 		p, ok := plugins[id]
 		if !ok {
-			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_unknown_plugin", id)
+			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_unknown_plugin", id, suggestPlugin(id, plugins))
 		}
 		if !p.Version.VersionCapable {
 			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_not_capable", id)
@@ -238,7 +241,7 @@ func parsePluginMethods(raw string, plugins map[string]*plugin.Plugin, enabled [
 		}
 		p, ok := plugins[id]
 		if !ok {
-			return nil, clihelpers.UsageErr("err_initparse_plugin_methods_unknown_plugin", id)
+			return nil, clihelpers.UsageErr("err_initparse_plugin_methods_unknown_plugin", id, suggestPlugin(id, plugins))
 		}
 		if _, on := enabledSet[id]; !on {
 			return nil, clihelpers.UsageErr("err_initparse_plugin_methods_not_enabled", id)
@@ -255,4 +258,8 @@ func parsePluginMethods(raw string, plugins map[string]*plugin.Plugin, enabled [
 		out[id] = method
 	}
 	return out, nil
+}
+
+func suggestPlugin(id string, plugins map[string]*plugin.Plugin) suggest.Hint {
+	return suggest.Near(id, slices.Collect(maps.Keys(plugins)))
 }

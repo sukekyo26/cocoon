@@ -308,15 +308,16 @@ func validateLongForm(a *Accumulator, m map[string]any, idx string) {
 }
 
 func rejectUnknownLongFormKeys(a *Accumulator, m map[string]any, idx string) bool {
-	for k := range m {
+	unknown := false
+	for _, k := range slices.Sorted(maps.Keys(m)) {
 		if _, ok := allowedLongFormKeys[k]; !ok {
 			a.AddCode("err_portfld_unknown_key",
 				[]any{k, strings.Join(longFormKeyOrder, ", ")},
 				idx)
-			return true
+			unknown = true
 		}
 	}
-	return false
+	return unknown
 }
 
 func validateLongFormPortFields(a *Accumulator, m map[string]any, idx string) {

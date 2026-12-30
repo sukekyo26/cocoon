@@ -25,7 +25,7 @@ func TestSplitDecodeWindowKeepsUnknownShapesWhole(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			w := splitDecodeWindow(tc.human, tc.mark)
+			w := splitDecodeWindow(tc.human, tc.mark, nil)
 			require.Empty(t, w.code)
 			require.Equal(t, tc.human, w.render(i18n.New(i18n.LangJA)))
 			require.Equal(t, tc.human, w.render(i18n.English()))
@@ -38,7 +38,7 @@ func TestSplitDecodeWindowKeepsUnknownShapesWhole(t *testing.T) {
 func TestSplitDecodeWindowCutsAtTheUnderline(t *testing.T) {
 	t.Parallel()
 	human := "1| # unknown field\n2| bogus = 1\n | ~~~~~ unknown field\n3| x = 2"
-	w := splitDecodeWindow(human, "unknown field")
+	w := splitDecodeWindow(human, "unknown field", nil)
 	require.Equal(t, "1| # unknown field\n2| bogus = 1\n | ~~~~~ ", w.head)
 	require.Equal(t, "\n3| x = 2", w.tail)
 	require.Equal(t, human, w.render(i18n.English()))

@@ -55,7 +55,7 @@ func runPin(stdout, stderr io.Writer, id, ref, method string, write bool) error 
 		return err
 	}
 	if layered.Source(id) == "" {
-		return clihelpers.UsageErr("err_pin_not_in_layer", id)
+		return clihelpers.UsageErr("err_pin_not_in_layer", id, plugin.SuggestIDs(layered, id))
 	}
 	p, lErr := loadPluginFromLayer(layered, id)
 	if lErr != nil {

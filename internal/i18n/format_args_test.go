@@ -53,6 +53,10 @@ var uncountedMessages = []struct {
 		"err_field_rel_path_empty",
 		"err_field_rel_path_empty_segment",
 	}},
+	{"config.strictMarks: splitDecodeWindow adds the names to offer", 1, []string{
+		"err_toml_mark_missing_table",
+		"err_toml_mark_unknown_field",
+	}},
 	{"plugin.NotDirectoryError: picks the key", 3, []string{
 		"err_plugin_entry_dir",
 		"err_plugin_entry_enable",

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/fsx"
 	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/suggest"
 	"github.com/sukekyo26/cocoon/internal/warn"
 )
 
@@ -359,24 +361,16 @@ func TestLayeredFS_MethodScriptsResolveInWinningLayer(t *testing.T) {
 		// End-to-end: LoadEnabledFromFS surfaces this as a method-script
 		// validation failure, so cross-layer splits fail loud at load
 		// time instead of silently shipping a half-installed plugin.
-		// The validator aggregates multiple "does not exist" errors and
-		// renders the trailing ones as "(and N more)", so the assertion
-		// checks for the leading entry + the aggregation marker.
+		// Both scripts are missing from the winning layer, so both are named.
 		_, err := plugin.LoadEnabledFromFS(layered, []string{"multi"}, "", "")
 		if err == nil {
 			t.Fatal("LoadEnabledFromFS unexpectedly succeeded for cross-layer split")
 		}
 		msg := err.Error()
-		for _, want := range []string{"does not exist", "and 1 more"} {
+		for _, want := range []string{"2 errors", "install.official.sh", "install.binary.sh"} {
 			if !strings.Contains(msg, want) {
 				t.Errorf("error %q missing substring %q", msg, want)
 			}
-		}
-		// At least one of the two method script names must appear by
-		// name; the validator picks one deterministically as the
-		// "leader" and stuffs the other into "and N more".
-		if !strings.Contains(msg, "install.official.sh") && !strings.Contains(msg, "install.binary.sh") {
-			t.Errorf("error %q must name at least one of install.official.sh / install.binary.sh", msg)
 		}
 	})
 }
@@ -759,13 +753,16 @@ func TestLoadEnabledFromFS_LayerDirWithoutPluginTOML(t *testing.T) {
 				t.Fatalf("err = %v, want one *config.ValidationError", err)
 			}
 			want := []any{tc.id}
+			if tc.wantOwner == "" {
+				want = append(want, suggest.Hint(nil))
+			}
 			if tc.wantOwner != "" {
 				want = append(want, filepath.Join(dirs[tc.wantOwner], tc.id))
 			}
 			if tc.wantHides != "" {
 				want = append(want, filepath.Join(dirs[tc.wantHides], tc.id))
 			}
-			if got := ve.Errors[0]; got.Code != tc.wantCode || !slices.Equal(got.Args, want) {
+			if got := ve.Errors[0]; got.Code != tc.wantCode || !reflect.DeepEqual(got.Args, want) {
 				t.Errorf("FieldError = %s %v, want %s %v", got.Code, got.Args, tc.wantCode, want)
 			}
 		})

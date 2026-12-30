@@ -873,7 +873,8 @@ func checkCapList(a *Accumulator, caps []string) {
 // transparently). Anything else is rejected so users notice typos before
 // docker compose up complains.
 func validateSysctls(a *Accumulator, sysctls map[string]any) {
-	for key, val := range sysctls {
+	for _, key := range slices.Sorted(maps.Keys(sysctls)) {
+		val := sysctls[key]
 		if !rxSysctlKey.MatchString(key) {
 			a.AddCode("err_field_sysctl_key_pattern", []any{rxSysctlKey.String()}, key)
 			continue
@@ -909,7 +910,8 @@ func (d *DNSSpec) validate(a *Accumulator) {
 // validateExtraHosts enforces hostname keys plus IP-or-"host-gateway" values.
 // Empty maps are skipped so the generator can omit extra_hosts entirely.
 func validateExtraHosts(a *Accumulator, hosts map[string]string) {
-	for host, addr := range hosts {
+	for _, host := range slices.Sorted(maps.Keys(hosts)) {
+		addr := hosts[host]
 		if !rxHostname.MatchString(host) {
 			a.AddCode("err_field_hostname_pattern", []any{rxHostname.String()}, host)
 			continue
@@ -1162,8 +1164,8 @@ func (p *PluginsSpec) validate(a *Accumulator) {
 	// Enable entries and the [plugins.options] table are parsed in
 	// materializePlugins before validate runs, so Enable holds clean ids here.
 	// This is the one place [plugins.methods] and [plugins.options] keys are
-	// checked against those ids. Ids are sorted so ValidationError.Error()'s
-	// "first error" summary stays stable (map iteration is randomised).
+	// checked against those ids. Ids are sorted so the errors read the same on
+	// every run (map iteration is randomised).
 	enabled := make(map[string]struct{}, len(p.Enable))
 	for _, id := range p.Enable {
 		enabled[id] = struct{}{}
@@ -1461,7 +1463,8 @@ func (w *Workspace) validateServices(a *Accumulator) {
 	if _, collide := w.Services[main]; collide {
 		a.AddCode("err_field_service_name_collides", []any{main, main}, "services")
 	}
-	for name, spec := range w.Services {
+	for _, name := range slices.Sorted(maps.Keys(w.Services)) {
+		spec := w.Services[name]
 		scope := a.At("services", name)
 		if !rxSidecarName.MatchString(name) {
 			a.AddCode("err_field_service_name_pattern_services", []any{rxSidecarName.String()}, "services", name)
@@ -1555,9 +1558,10 @@ func (sm *SidecarMount) validate(a *Accumulator) {
 	validateMount(a, sm.Source, sm.Target)
 }
 
-// CheckMapKeys records a FieldError for every key of m that fails rx.
+// CheckMapKeys records a FieldError for every key of m that fails rx, in sorted
+// order so the errors read the same on every run.
 func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp) {
-	for k := range m {
+	for _, k := range slices.Sorted(maps.Keys(m)) {
 		if !rx.MatchString(k) {
 			a.AddCode("err_field_map_key_pattern", []any{rx.String()}, k)
 		}
@@ -1569,7 +1573,7 @@ func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp) {
 // that would break out of the generated artifact the value is interpolated
 // into (e.g. a newline forging a Dockerfile heredoc terminator or escaping an
 // ENV line). reason explains the hazard in the rejection message. Keys are
-// visited in sorted order so the first-error summary is stable across runs.
+// visited in sorted order so the errors read the same on every run.
 func CheckMapValues(a *Accumulator, m map[string]string, unsafe, reason string) {
 	for _, k := range slices.Sorted(maps.Keys(m)) {
 		for _, r := range m[k] {

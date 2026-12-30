@@ -570,6 +570,25 @@ func TestRunInit_PluginsFlagWritesEnable(t *testing.T) {
 	}
 }
 
+// TestRunInit_SuggestsPluginIDs pins that each flag that takes plugin ids offers
+// the id near an unknown one, as a usage error.
+func TestRunInit_SuggestsPluginIDs(t *testing.T) {
+	pinEnglish(t)
+	t.Chdir(t.TempDir())
+	for _, flags := range [][]string{
+		{"--plugins", "terrafrom"},
+		{"--plugins", "go", "--plugin-versions", "terrafrom=1.0.0"},
+		{"--plugins", "go", "--plugin-methods", "terrafrom=binary"},
+	} {
+		cmd := NewCommand(io.Discard, io.Discard)
+		cmd.SetArgs(append([]string{"--yes", "--service-name", "svc", "--username", "y"}, flags...))
+		err := cmd.Execute()
+		if want := `unknown plugin "terrafrom" (did you mean "terraform"?): run`; !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v: err = %v, want ErrUsage with %q", flags, err, want)
+		}
+	}
+}
+
 func TestRunInit_PluginsFlagRejectsUnknown(t *testing.T) {
 	pinEnglish(t)
 	work := t.TempDir()

@@ -1892,7 +1892,8 @@ func TestGen_RejectsMountOverlap(t *testing.T) {
 				if !errors.Is(err, clihelpers.ErrFailure) {
 					t.Fatalf("expected ErrFailure, got %v", err)
 				}
-				if !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "more)") {
+				var verr *config.ValidationError
+				if !errors.As(err, &verr) || len(verr.Errors) != 1 || !strings.Contains(err.Error(), tc.want) {
 					t.Errorf("error = %q, want only %q", err.Error(), tc.want)
 				}
 				entries, readErr := os.ReadDir(work)
@@ -1948,7 +1949,8 @@ func TestGen_RejectsVolumeNameClash(t *testing.T) {
 				if !errors.Is(err, clihelpers.ErrFailure) {
 					t.Fatalf("expected ErrFailure, got %v", err)
 				}
-				if !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "more)") {
+				var verr *config.ValidationError
+				if !errors.As(err, &verr) || len(verr.Errors) != 1 || !strings.Contains(err.Error(), tc.want) {
 					t.Errorf("error = %q, want only %q", err.Error(), tc.want)
 				}
 				entries, readErr := os.ReadDir(work)

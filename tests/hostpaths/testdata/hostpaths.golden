@@ -27,7 +27,7 @@ A2/missing/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent
 A2/missing/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
 A2/missing/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
 A2/missing/list	0	-	-	-
-A2/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A2/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A2/missing/pin	0	-	-	-
 A2/missing/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A2/missing/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -131,13 +131,13 @@ A4/normal/pin	0	-	-	-
 A4/normal/pin-write	0	home/p/cocoon.toml	-	-
 A4/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
 A4/missing/init	0	home/p/.cocoon,home/p/.cocoon/skel,home/p/.cocoon/skel/npmrc,home/p/cocoon.toml	-	-
-A4/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A4/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A4/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A4/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A4/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A4/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A4/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A4/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A4/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A4/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
 A4/missing/list	0	-	-	-
-A4/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A4/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A4/missing/pin	0	-	-	-
 A4/missing/pin-write	0	home/p/cocoon.toml	-	-
 A4/missing/scaffold	0	home/p/.cocoon,home/p/.cocoon/plugins,home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
@@ -247,7 +247,7 @@ A5/missing/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent
 A5/missing/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
 A5/missing/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p or any parent (try `cocoon init`)
 A5/missing/list	0	-	-	-
-A5/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A5/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A5/missing/pin	0	-	-	-
 A5/missing/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A5/missing/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -378,7 +378,7 @@ A6/normal/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any par
 A6/normal/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/normal/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/normal/list	0	-	-	-
-A6/normal/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A6/normal/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A6/normal/pin	0	-	-	-
 A6/normal/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/normal/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -398,7 +398,7 @@ A6/other/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any pare
 A6/other/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/other/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/other/list	0	-	-	-
-A6/other/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A6/other/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A6/other/pin	0	-	-	-
 A6/other/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/other/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -428,7 +428,7 @@ A6/good_link/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any 
 A6/good_link/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/good_link/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/good_link/list	0	-	-	-
-A6/good_link/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A6/good_link/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A6/good_link/pin	0	-	-	-
 A6/good_link/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/good_link/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -448,7 +448,7 @@ A6/unreadable/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any
 A6/unreadable/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unreadable/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unreadable/list	0	-	-	-
-A6/unreadable/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A6/unreadable/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A6/unreadable/pin	0	-	-	-
 A6/unreadable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/unreadable/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -458,7 +458,7 @@ A6/unsearchable/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or a
 A6/unsearchable/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unsearchable/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unsearchable/list	0	-	-	-
-A6/unsearchable/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A6/unsearchable/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A6/unsearchable/pin	0	-	-	-
 A6/unsearchable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/unsearchable/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -468,7 +468,7 @@ A6/unwritable/gen-ws	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any
 A6/unwritable/lock	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unwritable/lock-check	2	-	-	cocoon: no cocoon.toml found in <r>/home/p/sub or any parent (try `cocoon init`)
 A6/unwritable/list	0	-	-	-
-A6/unwritable/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A6/unwritable/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A6/unwritable/pin	0	-	-	-
 A6/unwritable/pin-write	2	-	-	cocoon: --write needs a discoverable config file (cocoon.toml); run inside a cocoon project
 A6/unwritable/scaffold	2	-	-	- pass --plugins-dir <path> explicitly.
@@ -484,11 +484,11 @@ A7/normal/pin	0	-	-	-
 A7/normal/pin-write	0	p/cocoon.toml	-	-
 A7/normal/scaffold	0	p/.cocoon/plugins/newp,p/.cocoon/plugins/newp/install.installer.sh,p/.cocoon/plugins/newp/plugin.toml	-	-
 A7/missing/init	0	p/cocoon.toml	-	-
-A7/missing/gen	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A7/missing/gen-check	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A7/missing/gen-ws	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A7/missing/lock	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-A7/missing/lock-check	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A7/missing/gen	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A7/missing/gen-check	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A7/missing/gen-ws	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A7/missing/lock	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+A7/missing/lock-check	1	-	-	cocoon: <r>/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
 A7/missing/list	0	-	-	-
 A7/missing/show	0	-	-	-
 A7/missing/pin	0	-	-	-
@@ -708,13 +708,13 @@ A10/loop/show	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml is a symbolic link that l
 A10/loop/pin	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A10/loop/pin-write	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
 A10/loop/scaffold	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml is a symbolic link that leads back to itself (a loop). So cocoon cannot read it as the config file. Fix the link, or remove it. Then run the command again.
-A10/good_link/gen	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/good_link/gen-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/good_link/gen-ws	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/good_link/lock	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/good_link/lock-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
+A10/good_link/gen	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/good_link/gen-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/good_link/gen-ws	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/good_link/lock	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/good_link/lock-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
 A10/good_link/list	0	-	-	-
-A10/good_link/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A10/good_link/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A10/good_link/pin	0	-	-	-
 A10/good_link/pin-write	0	home/p/sub/cocoon.toml.real	-	-
 A10/good_link/scaffold	0	home/p/sub/.cocoon,home/p/sub/.cocoon/plugins,home/p/sub/.cocoon/plugins/newp,home/p/sub/.cocoon/plugins/newp/install.installer.sh,home/p/sub/.cocoon/plugins/newp/plugin.toml	-	-
@@ -748,13 +748,13 @@ A10/unreadable/show	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.to
 A10/unreadable/pin	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A10/unreadable/pin-write	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
 A10/unreadable/scaffold	1	-	-	cocoon: Your user cannot read <r>/home/p/sub/cocoon.toml (permission denied). So cocoon cannot read it as the config file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run the command again.
-A10/unwritable/gen	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/unwritable/gen-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/unwritable/gen-ws	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/unwritable/lock	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
-A10/unwritable/lock-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: container.service_name: service_name does not match ^[a-z][a-z0-9_-]+$: use 2 or more characters, starting with a lowercase letter; only lowercase letters, digits, _ and - are allowed (and 2 more)
+A10/unwritable/gen	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/unwritable/gen-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/unwritable/gen-ws	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/unwritable/lock	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
+A10/unwritable/lock-check	1	-	-	cocoon: <r>/home/p/sub/cocoon.toml: 3 errors
 A10/unwritable/list	0	-	-	-
-A10/unwritable/show	2	-	-	cocoon: plugin "myp" not found in any layer
+A10/unwritable/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 A10/unwritable/pin	0	-	-	-
 A10/unwritable/pin-write	0	home/p/sub/cocoon.toml	-	-
 A10/unwritable/scaffold	0	home/p/sub/.cocoon,home/p/sub/.cocoon/plugins,home/p/sub/.cocoon/plugins/newp,home/p/sub/.cocoon/plugins/newp/install.installer.sh,home/p/sub/.cocoon/plugins/newp/plugin.toml	-	-
@@ -1099,13 +1099,13 @@ D1/normal/show	0	-	-	-
 D1/normal/pin	0	-	-	-
 D1/normal/pin-write	0	home/p/cocoon.toml	-	-
 D1/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-D1/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D1/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D1/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D1/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D1/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D1/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D1/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D1/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D1/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D1/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
 D1/missing/list	0	-	-	-
-D1/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
+D1/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 D1/missing/pin	0	-	-	-
 D1/missing/pin-write	0	home/p/cocoon.toml	-	-
 D1/missing/scaffold	0	home/p/.cocoon/plugins,home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
@@ -1209,13 +1209,13 @@ D2/normal/show	0	-	-	-
 D2/normal/pin	0	-	-	-
 D2/normal/pin-write	0	home/p/cocoon.toml	-	-
 D2/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-D2/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D2/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D2/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D2/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D2/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp": no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D2/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D2/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D2/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D2/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D2/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.0: unknown plugin "myp" (did you mean "myu"?): no project (.cocoon/plugins/myp/), user (~/.cocoon/plugins/myp/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
 D2/missing/list	0	-	-	-
-D2/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer
+D2/missing/show	2	-	-	cocoon: plugin "myp" not found in any layer (did you mean "myu"?)
 D2/missing/pin	0	-	-	-
 D2/missing/pin-write	0	home/p/cocoon.toml	-	-
 D2/missing/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
@@ -1559,11 +1559,11 @@ D5/normal/show	0	-	-	-
 D5/normal/pin	0	-	-	-
 D5/normal/pin-write	0	home/p/cocoon.toml	-	-
 D5/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-D5/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D5/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D5/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D5/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D5/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D5/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D5/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D5/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D5/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D5/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
 D5/missing/list	0	-	-	-
 D5/missing/show	0	-	-	-
 D5/missing/pin	0	-	-	-
@@ -1659,11 +1659,11 @@ D6/normal/show	0	-	-	-
 D6/normal/pin	0	-	-	-
 D6/normal/pin-write	0	home/p/cocoon.toml	-	-
 D6/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-D6/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D6/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D6/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D6/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D6/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D6/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D6/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D6/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D6/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D6/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
 D6/missing/list	0	-	-	-
 D6/missing/show	0	-	-	-
 D6/missing/pin	0	-	-	-
@@ -1769,11 +1769,11 @@ D7/normal/show	0	-	-	-
 D7/normal/pin	0	-	-	-
 D7/normal/pin-write	0	home/p/cocoon.toml	-	-
 D7/normal/scaffold	0	home/p/.cocoon/plugins/newp,home/p/.cocoon/plugins/newp/install.installer.sh,home/p/.cocoon/plugins/newp/plugin.toml	-	-
-D7/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D7/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D7/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D7/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
-D7/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu": no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D7/missing/gen	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D7/missing/gen-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D7/missing/gen-ws	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D7/missing/lock	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
+D7/missing/lock-check	1	-	-	cocoon: <r>/home/p/cocoon.toml: plugins.enable.1: unknown plugin "myu" (did you mean "myp"?): no project (.cocoon/plugins/myu/), user (~/.cocoon/plugins/myu/) or built-in plugin has this id; check the spelling with `cocoon plugin list`, put your own plugin in one of those directories, or remove it from [plugins].enable
 D7/missing/list	0	-	-	-
 D7/missing/show	0	-	-	-
 D7/missing/pin	0	-	-	-

@@ -25,6 +25,11 @@ cocoon の主要な変更を記録します。フォーマットは
   プロジェクトで `mount_root = ".."` にしたときなどである。
 - cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
+- 打ち間違えた名前のエラーで、近い名前を出すように変更した。`不明なプラグイン "terrafrom" です（もしかして
+  "terraform"）` のように出る。対象は、`cocoon.toml`・`plugin.toml`・`cocoon.lock` のキーとテーブル、
+  `[plugins].enable`・`cocoon init`・`cocoon plugin show`・`cocoon plugin pin` のプラグインの id である。
+- `cocoon.toml` か `plugin.toml` に誤った値がいくつかあるとき、最初の 1 つと「(他 1 件)」でなく、全部を
+  1 行に 1 つずつ出すように変更した。
 - **BREAKING**: `plugin.toml` の `[version.source]` のうち、書いたまま使う欄（`latest` の `url`、`releases` の
   `list_url`、`checksum` の `suffix` と `json-list` の `manifest_url`）に、`${version}`・`${arch}` などの `${...}` が
   あると断るように変更した。今までは `cocoon lock` が、置き換えないままの URL を取りに行っていた。どの版・

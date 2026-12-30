@@ -15,7 +15,8 @@ import (
 // rendering that differs from the English one only in these texts is shown to
 // keep the line windows as they were.
 var jaToEnglish = strings.NewReplacer(
-	"使えないキーまたはテーブルがあります: ", "unknown fields: ",
+	"使えないキーまたはテーブルがあります:\n", "unknown fields:\n",
+	"（もしかして ", " (did you mean ", "）", "?)",
 	"このテーブルは使えません", "missing table",
 	"このキーは使えません。名前は大文字と小文字を区別します: \"container\" と書いてください",
 	"unknown field; names are case-sensitive: write \"container\"",
@@ -30,12 +31,12 @@ func goTomlUnknownFields(t *testing.T, doc string) string {
 	dec.DisallowUnknownFields()
 	var strict *toml.StrictMissingError
 	require.ErrorAs(t, dec.Decode(&ws), &strict)
-	return "p.toml: (root): unknown fields: " + strict.String()
+	return "p.toml: (root): unknown fields:\n" + strict.String()
 }
 
 // TestStrictUnmarshal_LocalizesUnknownFields pins that the windows of unknown
-// keys and tables read in English exactly as go-toml writes them, and in
-// Japanese with only the head and the marks translated.
+// keys and tables read in English exactly as go-toml writes them but for the
+// names offered, and in Japanese with only the head and the marks translated.
 func TestStrictUnmarshal_LocalizesUnknownFields(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -63,9 +64,9 @@ func TestStrictUnmarshal_LocalizesUnknownFields(t *testing.T) {
 			err := config.StrictUnmarshal("p.toml", []byte(tc.doc), &ws)
 			var verr *config.ValidationError
 			require.ErrorAs(t, err, &verr)
-			require.Equal(t, goTomlUnknownFields(t, tc.doc), verr.Error())
+			require.Equal(t, goTomlUnknownFields(t, tc.doc), rxHint.ReplaceAllString(verr.Error(), ""))
 			ja := verr.Localize(i18n.New(i18n.LangJA))
-			require.Contains(t, ja, "使えないキーまたはテーブルがあります: ")
+			require.Contains(t, ja, "使えないキーまたはテーブルがあります:\n")
 			require.Contains(t, ja, tc.jaMark)
 			require.Equal(t, verr.Error(), jaToEnglish.Replace(ja))
 		})
@@ -73,14 +74,14 @@ func TestStrictUnmarshal_LocalizesUnknownFields(t *testing.T) {
 }
 
 // TestStrictUnmarshal_LocalizesNameCase pins the same for a table spelled in
-// another case, which CheckNameCase reports before go-toml decodes.
+// another case, which cocoon reports before go-toml decodes.
 func TestStrictUnmarshal_LocalizesNameCase(t *testing.T) {
 	t.Parallel()
 	var ws config.Workspace
 	err := config.StrictUnmarshal("p.toml", []byte("[CONTAINER]\nimage = \"u\"\n"), &ws)
 	var verr *config.ValidationError
 	require.ErrorAs(t, err, &verr)
-	want := "p.toml: (root): unknown fields: 1| [CONTAINER]\n" +
+	want := "p.toml: (root): unknown fields:\n1| [CONTAINER]\n" +
 		" |  ~~~~~~~~~ unknown field; names are case-sensitive: write \"container\"\n" +
 		"2| image = \"u\""
 	require.Equal(t, want, verr.Error())
