@@ -238,7 +238,7 @@ func runInstallSh(t *testing.T, env map[string]string) (stderr string, exit int)
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not on PATH")
 	}
-	cmd := exec.CommandContext(t.Context(), "sh", installShPath(t)) //nolint:gosec // installShPath is repo-internal, not user input
+	cmd := exec.CommandContext(t.Context(), "sh", installShPath(t))
 	cmd.Env = mergedEnv(env)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb

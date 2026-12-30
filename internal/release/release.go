@@ -88,7 +88,7 @@ func FetchLatest(ctx context.Context, opts ...Option) (*Release, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get %s: %w", url, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // only read
 	if resp.StatusCode/100 != 2 {
 		return nil, fmt.Errorf("%w: github releases api: %s", ErrHTTPStatus, resp.Status)
 	}

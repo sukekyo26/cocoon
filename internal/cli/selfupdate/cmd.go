@@ -119,7 +119,7 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 	if checkOnly {
 		// Before the out-of-date error: its exit code would say that the versions
 		// were printed.
-		if err := log.StdoutErr(); err != nil {
+		if err = log.StdoutErr(); err != nil {
 			return fmt.Errorf("print versions: %w", err)
 		}
 		if !upToDate {
@@ -147,7 +147,7 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 		at := filepath.Join(os.TempDir(), "cocoon-update-")
 		return clihelpers.FailureWrap(fsx.Classify(at, fsx.OpCreate, err), "err_selfupdate_mktemp")
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
+	defer func() { _ = os.RemoveAll(tmp) }() //nolint:errcheck // a leftover in TMPDIR harms nothing
 
 	binPath := filepath.Join(tmp, assetName)
 	sumsPath := filepath.Join(tmp, "SHA256SUMS")
@@ -173,7 +173,7 @@ func runSelfUpdate(ctx context.Context, stdout, stderr io.Writer, checkOnly, for
 		return clihelpers.FailureErr("err_selfupdate_checksum_mismatch", actual, expected)
 	}
 
-	if err = os.Chmod(binPath, 0o755); err != nil {
+	if err = os.Chmod(binPath, 0o755); err != nil { //nolint:gosec // every user runs the binary
 		return clihelpers.FailureWrap(err, "err_selfupdate_chmod")
 	}
 
@@ -206,11 +206,11 @@ func downloadFile(ctx context.Context, url, dst string) error {
 	if err != nil {
 		return fmt.Errorf("get %s: %w", url, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer closeRead(resp.Body)
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("%w: download %s: %s", release.ErrHTTPStatus, url, resp.Status)
 	}
-	f, err := os.Create(dst)
+	f, err := os.Create(dst) //nolint:gosec // in the temporary directory self-update made
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dst, err)
 	}
@@ -225,8 +225,13 @@ func downloadFile(ctx context.Context, url, dst string) error {
 	return nil
 }
 
+// closeRead drops the error: c was only read, so closing it loses nothing.
+func closeRead(c io.Closer) {
+	_ = c.Close() //nolint:errcheck // see above
+}
+
 func readChecksum(sumsPath, asset string) (string, error) {
-	data, err := os.ReadFile(sumsPath) //nolint:forbidigo // a temporary file self-update downloaded itself
+	data, err := os.ReadFile(sumsPath) //nolint:forbidigo,gosec // a temporary file self-update downloaded itself
 	if err != nil {
 		return "", fmt.Errorf("read SHA256SUMS: %w", err)
 	}
@@ -243,11 +248,11 @@ func readChecksum(sumsPath, asset string) (string, error) {
 }
 
 func sha256File(path string) (string, error) {
-	f, err := os.Open(path) //nolint:forbidigo // a temporary file self-update downloaded itself
+	f, err := os.Open(path) //nolint:forbidigo,gosec // a temporary file self-update downloaded itself
 	if err != nil {
 		return "", fmt.Errorf("open %s: %w", path, err)
 	}
-	defer func() { _ = f.Close() }()
+	defer closeRead(f)
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return "", fmt.Errorf("hash %s: %w", path, err)
@@ -292,7 +297,7 @@ func checkInstallDirWritable(selfPath string) error {
 	}
 	name := f.Name()
 	if cerr := f.Close(); cerr != nil {
-		_ = os.Remove(name)
+		_ = os.Remove(name) //nolint:errcheck // the close error is returned
 		return fmt.Errorf("preflight close %s: %w", name, cerr)
 	}
 	if rerr := os.Remove(name); rerr != nil {
@@ -307,27 +312,31 @@ func atomicReplace(src, dst string) error {
 	if err := renameFn(src, dst); err == nil {
 		return nil
 	}
-	in, err := os.Open(src) //nolint:forbidigo // a temporary file self-update downloaded itself
+	in, err := os.Open(src) //nolint:forbidigo,gosec // a temporary file self-update downloaded itself
 	if err != nil {
 		return fmt.Errorf("open src: %w", err)
 	}
-	defer func() { _ = in.Close() }()
+	defer closeRead(in)
 	tmp := dst + ".cocoon-update.tmp"
+	//nolint:gosec // next to the cocoon that runs, and every user runs it
 	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", tmp, err)
 	}
+	removeTmp := func() {
+		_ = os.Remove(tmp) //nolint:errcheck // the earlier error is returned
+	}
 	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		_ = os.Remove(tmp)
+		_ = out.Close() //nolint:errcheck // the copy error is returned
+		removeTmp()
 		return fmt.Errorf("copy: %w", err)
 	}
 	if err := out.Close(); err != nil {
-		_ = os.Remove(tmp)
+		removeTmp()
 		return fmt.Errorf("close %s: %w", tmp, err)
 	}
 	if err := renameFn(tmp, dst); err != nil {
-		_ = os.Remove(tmp)
+		removeTmp()
 		return fmt.Errorf("rename %s -> %s: %w", tmp, dst, err)
 	}
 	return nil

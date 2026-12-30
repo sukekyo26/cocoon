@@ -24,7 +24,7 @@ func Marshal(v any) ([]byte, error) {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(v); err != nil {
-		_ = enc.Close()
+		_ = enc.Close() //nolint:errcheck // the encode error is returned
 		return nil, fmt.Errorf("yamlx: encode: %w", err)
 	}
 	if err := enc.Close(); err != nil {

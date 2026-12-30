@@ -36,19 +36,18 @@ func AtomicWriteFile(path string, data []byte, perm os.FileMode) (retErr error) 
 	tmpName := f.Name()
 	defer func() {
 		if retErr != nil {
-			_ = os.Remove(tmpName)
+			_ = os.Remove(tmpName) //nolint:errcheck // the earlier error is returned
 		}
 	}()
 
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return Classify(path, OpCreate, err)
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
 	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return Classify(path, OpCreate, err)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
 	}
-	if err := f.Close(); err != nil {
+	if err != nil {
 		return Classify(path, OpCreate, err)
 	}
 	if err := chmodFn(tmpName, perm); err != nil {

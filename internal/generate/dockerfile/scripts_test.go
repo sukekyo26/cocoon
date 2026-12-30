@@ -135,7 +135,7 @@ func runRCAdd(t *testing.T, rc, prelude string, calls [][]string) int {
 	for _, args := range calls {
 		script := rcAddFunc + "\n" + prelude + "\nifs=$IFS\ncocoon_rc_add \"$@\"\nrc=$?\n" +
 			"[ \"$IFS\" = \"$ifs\" ] || { echo 'cocoon_rc_add: changed IFS' >&2; exit 9; }\nexit $rc"
-		cmd := exec.CommandContext(t.Context(), "bash", append([]string{"-c", script, "bash"}, args...)...) //nolint:gosec // the test's own fixed arguments
+		cmd := exec.CommandContext(t.Context(), "bash", append([]string{"-c", script, "bash"}, args...)...)
 		cmd.Env = append(os.Environ(), "RC_FILE="+rc)
 		out, err := cmd.CombinedOutput()
 		if err == nil {

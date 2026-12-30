@@ -63,7 +63,7 @@ func runBuildStep(t *testing.T, script, image, arch, plugin string) ([]string, s
 		"e2e/arm64-pin-only.txt":  "# latest does not install on arm64\npinonly\n",
 		"step.sh":                 script,
 	})
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, "step.sh")) //nolint:gosec // the repo's own workflow step
+	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, "step.sh"))
 	cmd.Env = []string{"GITHUB_WORKSPACE=" + root, "IMAGE=" + image, "ARCH=" + arch, "PLUGIN=" + plugin, "PATH=" + os.Getenv("PATH")}
 	out, err := combinedOutput(cmd)
 	calls, rerr := os.ReadFile(filepath.Join(root, "calls"))

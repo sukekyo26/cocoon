@@ -59,8 +59,8 @@ func (l *Logger) toStdout(format string, args ...any) {
 	}
 }
 
-func (l *Logger) toStderr(format string, args ...any) {
-	_, _ = fmt.Fprintf(l.stderr, format, args...) //nolint:errcheck // nowhere is left to report it
+func (l *Logger) toStderr(color, msg string) {
+	_, _ = fmt.Fprintf(l.stderr, "%s%s%s\n", color, msg, l.stderrReset) //nolint:errcheck // nowhere is left to report it
 }
 
 // StdoutErr returns the first error of writing to stdout, or nil. A command
@@ -86,12 +86,12 @@ func (l *Logger) Successf(format string, args ...any) {
 
 // Warn writes to stderr in yellow.
 func (l *Logger) Warn(msg string) {
-	l.toStderr("%s%s%s\n", l.stderrYellow, msg, l.stderrReset)
+	l.toStderr(l.stderrYellow, msg)
 }
 
 // Error writes to stderr in red.
 func (l *Logger) Error(msg string) {
-	l.toStderr("%s%s%s\n", l.stderrRed, msg, l.stderrReset)
+	l.toStderr(l.stderrRed, msg)
 }
 
 func (l *Logger) Errorf(format string, args ...any) {
@@ -100,13 +100,13 @@ func (l *Logger) Errorf(format string, args ...any) {
 
 // Notice writes to stderr in cyan (informational, e.g. update available).
 func (l *Logger) Notice(msg string) {
-	l.toStderr("%s%s%s\n", l.stderrCyan, msg, l.stderrReset)
+	l.toStderr(l.stderrCyan, msg)
 }
 
 // Progress writes to stderr in dim — transient lines that should not
 // pollute stdout (download spinners, "doing X..." steps).
 func (l *Logger) Progress(msg string) {
-	l.toStderr("%s%s%s\n", l.stderrDim, msg, l.stderrReset)
+	l.toStderr(l.stderrDim, msg)
 }
 
 func (l *Logger) Progressf(format string, args ...any) {

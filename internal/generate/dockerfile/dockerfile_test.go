@@ -1876,7 +1876,7 @@ func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
 	}
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home))
 	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=root", "HOME=/check/home"}
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
@@ -1890,7 +1890,7 @@ func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 		want := readFile(t, filepath.Join(home, ".image-sync", "stamps", d))
 		require.NotEmpty(t, strings.TrimSpace(want))
 		require.Equal(t, want, readFile(t, stamp))
-		list, listErr := exec.CommandContext(t.Context(), "tar", "-tf", filepath.Join(home, ".image-sync", "files", d+".tar")).CombinedOutput() //nolint:gosec // test-owned temp path
+		list, listErr := exec.CommandContext(t.Context(), "tar", "-tf", filepath.Join(home, ".image-sync", "files", d+".tar")).CombinedOutput()
 		require.NoError(t, listErr, string(list))
 		require.NotContains(t, string(list), ".cocoon-image-stamp", "the stamp must not be in the snapshot")
 		if d == ".bun" {
@@ -1923,7 +1923,7 @@ func runImageSyncOwnership(t *testing.T, home, username string) (chowned []strin
 		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
 	}
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home))
 	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=" + username, "HOME=/check/home"}
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))

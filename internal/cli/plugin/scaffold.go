@@ -302,6 +302,7 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 	if err := checkScaffoldFiles(dir, opts); err != nil {
 		return err
 	}
+	//nolint:gosec // a plugin directory is no secret, and the image build reads it
 	if mkErr := os.MkdirAll(dir, 0o755); mkErr != nil {
 		return clihelpers.TargetErr(fsx.Classify(dir, fsx.OpMkdir, mkErr), fsx.RolePluginDir, scaffoldCommand)
 	}
@@ -324,7 +325,7 @@ func runScaffold(opts scaffoldOpts, cat *i18n.Catalog, stdout, stderr io.Writer)
 			// caller used --force and is in charge.
 			return
 		}
-		_ = os.RemoveAll(dir)
+		_ = os.RemoveAll(dir) //nolint:errcheck // the caller returns the earlier error
 	}
 
 	written := make([]string, 0, 3)

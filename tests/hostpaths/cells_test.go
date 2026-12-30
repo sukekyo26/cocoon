@@ -444,7 +444,7 @@ func runCell(cl cell) (line string, err error) {
 	defer cancel()
 	var res result
 	if cl.r.special == "cwd_gone" {
-		sh := exec.CommandContext(ctx, "/bin/sh", append([]string{"-c", "cd \"$1\" && rmdir \"$1\" && shift && exec \"$@\"", "sh", cwd, bin}, c.args...)...) //nolint:gosec // the cell's own temp dir and the built cocoon
+		sh := exec.CommandContext(ctx, "/bin/sh", append([]string{"-c", "cd \"$1\" && rmdir \"$1\" && shift && exec \"$@\"", "sh", cwd, bin}, c.args...)...)
 		res = runCmd(ctx, sh, root, home)
 	} else {
 		res = run(ctx, cwd, home, c.args)

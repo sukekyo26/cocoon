@@ -294,6 +294,7 @@ func WriteArtifacts(arts []Artifact, outDir string) (removed []string, err error
 	}
 	for _, a := range arts {
 		target := filepath.Join(outDir, a.Rel)
+		//nolint:gosec // a directory of the project, as readable as the rest of it
 		if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
 			return nil, clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, mkErr), fsx.RoleGenerated, GenCommand)
 		}

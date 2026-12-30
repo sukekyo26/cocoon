@@ -26,7 +26,7 @@ func checkScript(t *testing.T) string {
 func runCheck(t *testing.T, shell string, home, skel map[string]string) (int, string) {
 	t.Helper()
 	homeDir, skelDir := writeTree(t, home), writeTree(t, skel)
-	cmd := exec.CommandContext(t.Context(), "bash", checkScript(t), shell) //nolint:gosec // repo-internal script and a test-chosen shell name
+	cmd := exec.CommandContext(t.Context(), "bash", checkScript(t), shell)
 	cmd.Env = []string{"HOME=" + homeDir, "SKEL_DIR=" + skelDir, "PATH=" + os.Getenv("PATH")}
 	out, err := combinedOutput(cmd)
 	var exit *exec.ExitError

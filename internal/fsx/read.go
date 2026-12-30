@@ -10,17 +10,18 @@ import (
 // a directory opens: anything else (a FIFO, a device, a socket) is
 // KindNotRegular, so a reader never waits on a FIFO with no writer.
 func Open(path string) (*os.File, error) {
+	//nolint:gosec // to read the path the caller names is what it is for
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, Classify(path, OpRead, err)
 	}
 	info, err := f.Stat()
 	if err != nil {
-		_ = f.Close()
+		closeRead(f)
 		return nil, Classify(path, OpRead, err)
 	}
 	if !info.Mode().IsRegular() && !info.IsDir() {
-		_ = f.Close()
+		closeRead(f)
 		return nil, notRegular(path)
 	}
 	return f, nil
@@ -33,12 +34,17 @@ func ReadFile(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer closeRead(f)
 	b, err := io.ReadAll(f)
 	if err != nil {
 		return nil, Classify(path, OpRead, err)
 	}
 	return b, nil
+}
+
+// closeRead drops the error: f was only read, so closing it loses nothing.
+func closeRead(f *os.File) {
+	_ = f.Close() //nolint:errcheck // see above
 }
 
 func notRegular(path string) *PathError {
