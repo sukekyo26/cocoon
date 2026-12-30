@@ -436,7 +436,7 @@ if [ -n "${USER_SECTIONS:-}" ]; then
   cat >>cocoon.toml <<'EOF_USER_SECTIONS'
 
 [container.env]
-COCOON_E2E_DIR = "/home/${USERNAME}/.cocoon-e2e-vol"
+E2E_DIR = "/home/${USERNAME}/.cocoon-e2e-vol"
 PATH = "$PATH:/home/${USERNAME}/.cocoon-e2e-vol/bin"
 
 [container.shell.env]
@@ -922,7 +922,7 @@ rc=0
 bad() { echo "user-sections: $1" >&2; rc=1; }
 dir=/home/dev/.cocoon-e2e-vol
 case "$PATH" in *":$dir/bin") ;; *) bad "[container.env] is not in docker exec: PATH=$PATH" ;; esac
-[ "${COCOON_E2E_DIR-}" = "$dir" ] || bad "[container.env] is not in docker exec: COCOON_E2E_DIR=${COCOON_E2E_DIR-}, want $dir"
+[ "${E2E_DIR-}" = "$dir" ] || bad "[container.env] is not in docker exec: E2E_DIR=${E2E_DIR-}, want $dir"
 seen="$("$1" -ic 'printf "\n%s\n" "$PATH"' </dev/null 2>/dev/null | tail -n 1)"
 case "$seen" in "$dir/bin:"*) ;; *) bad "[container.shell.env] is not in the interactive $1: PATH=$seen" ;; esac
 [ "$(cat /home/dev/.cocoon-e2e-skel)" = cocoon-e2e-skel ] || bad "[[container.skel]] did not put its file in the home"
