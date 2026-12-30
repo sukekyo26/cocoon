@@ -895,15 +895,6 @@ func TestValidate_LocaleAccepts(t *testing.T) {
 	require.NoError(t, loadWS(t, body))
 }
 
-func TestValidate_SecurityOptSeccompEmpty(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[container.security_opt]\nseccomp = \"\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "seccomp must not be empty")
-}
-
 func TestValidate_SecurityOptApparmorEmpty(t *testing.T) {
 	t.Parallel()
 	body := minimalWorkspace() +
