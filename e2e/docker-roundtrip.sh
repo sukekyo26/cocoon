@@ -169,6 +169,7 @@ pin_entries=(
   ast-grep=0.45.3
   aws-cli=2.34.48
   aws-sam-cli=1.160.1
+  betterleaks=2.0.2
   bun=1.3.3
   cocoon=0.7.4
   codex=0.135.0

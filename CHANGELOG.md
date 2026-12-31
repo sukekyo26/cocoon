@@ -11,6 +11,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Add `cocoon sudo-password`, which sets the password for `mode = "password"` in `[container.sudo]`. Run
   it once on the host: all your projects use the same password. It asks twice, or reads the first line
   of stdin when stdin is not a terminal.
+- Add the `betterleaks` plugin ([betterleaks/betterleaks](https://github.com/betterleaks/betterleaks)), a
+  secret scanner for git repositories, files and container images.
 
 ### Changed
 

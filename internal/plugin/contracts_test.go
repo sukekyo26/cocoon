@@ -147,6 +147,19 @@ func TestPluginContracts(t *testing.T) {
 			mustNotContain: []string{"sha256sum -c -"},
 		},
 		{
+			id: "betterleaks", name: "betterleaks",
+			requiresRoot: true, versionCapable: true,
+			mustContain: []string{
+				"github.com/betterleaks/betterleaks", "sha256sum -c -",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
+				// asset names use x64 / arm64, not x86_64 / aarch64
+				`DOWNLOAD_ARCH="x64"`,
+				// unlike gitleaks, the name has no version in it
+				"${base}/checksums.txt",
+			},
+			mustNotContain: append(append([]string{"_checksums.txt"}, noPlaceholders...), noAPINoJq...),
+		},
+		{
 			id: "bun", name: "bun",
 			requiresRoot: false, versionCapable: true, firstVolume: "bun",
 			mustContain: []string{
