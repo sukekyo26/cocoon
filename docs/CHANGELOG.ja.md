@@ -11,6 +11,8 @@ cocoon の主要な変更を記録します。フォーマットは
 - `[container.sudo]` の `mode = "password"` で使うパスワードを決める `cocoon sudo-password` を追加した。
   全プロジェクトで共通なので、ホストで 1 回だけ実行する。パスワードは 2 回聞く。標準入力がターミナルで
   なければ、その 1 行目を読む。
+- git リポジトリ・ファイル・コンテナイメージから秘密情報を探す `betterleaks` プラグイン
+  （[betterleaks/betterleaks](https://github.com/betterleaks/betterleaks)）を追加した。
 
 ### 変更
 
