@@ -1,4 +1,4 @@
-package initcli
+package clihelpers
 
 import (
 	"io"
@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// fitMultiSelect sizes a huh.MultiSelect so every option row stays visible.
+// FitMultiSelect sizes a huh.MultiSelect so every option row stays visible.
 // huh v2.0.3 sizes the options viewport, when no height is set, as the
 // options' line count minus the title and description lines, so a short
 // list under a wrapped description shows no options at all. WithWidth sets
@@ -21,7 +21,7 @@ import (
 // Remove this wrapper once huh both sizes the viewport and fits option rows
 // itself (TestHuhMultiSelect_StillHidesOptions and
 // TestHuhMultiSelect_StillWrapsOptions both fail then).
-type fitMultiSelect struct {
+type FitMultiSelect struct {
 	*huh.MultiSelect[string]
 	title, description string
 	options            int
@@ -29,8 +29,11 @@ type fitMultiSelect struct {
 	optionWidth int
 }
 
-func newFitMultiSelect(title, description string, options []huh.Option[string], target *[]string) *fitMultiSelect {
-	f := &fitMultiSelect{
+// NewFitMultiSelect is a multi-select over options that starts with *target
+// chosen and puts the choice there, in the order of options. huh toggles an
+// option by its text, so no two options may have the same text.
+func NewFitMultiSelect(title, description string, options []huh.Option[string], target *[]string) *FitMultiSelect {
+	f := &FitMultiSelect{
 		MultiSelect: huh.NewMultiSelect[string]().
 			Title(title).
 			Description(description).
@@ -50,7 +53,7 @@ func newFitMultiSelect(title, description string, options []huh.Option[string], 
 // Cutting in the style leaves the option's text whole for "/" to match.
 // The text input styles are the ones the "/" filter input has without a
 // theme, as MultiSelect.WithTheme copies them into it.
-func (f *fitMultiSelect) theme(isDark bool) *huh.Styles {
+func (f *FitMultiSelect) theme(isDark bool) *huh.Styles {
 	s := huh.ThemeCharm(isDark)
 	filter := textinput.DefaultDarkStyles()
 	s.Focused.TextInput.Prompt = filter.Focused.Prompt
@@ -69,7 +72,7 @@ func (f *fitMultiSelect) theme(isDark bool) *huh.Styles {
 
 // RunAccessible prints every option whole: the accessible prompt (TERM=dumb)
 // lists one option per numbered line and draws no screen, so a cut only hides text.
-func (f *fitMultiSelect) RunAccessible(w io.Writer, r io.Reader) error {
+func (f *FitMultiSelect) RunAccessible(w io.Writer, r io.Reader) error {
 	f.optionWidth = 0
 	return f.MultiSelect.RunAccessible(w, r) //nolint:wrapcheck // the Form wraps the prompt's error
 }
@@ -77,13 +80,13 @@ func (f *fitMultiSelect) RunAccessible(w io.Writer, r io.Reader) error {
 // Update keeps the wrapper in the group: huh's Group swaps a field for what
 // its Update returns, and MultiSelect returns itself, which would drop
 // WithWidth on the next resize.
-func (f *fitMultiSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
+func (f *FitMultiSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
 	_, cmd := f.MultiSelect.Update(msg)
 	return f, cmd
 }
 
 // WithWidth mirrors huh's own title and description wrapping to size the field.
-func (f *fitMultiSelect) WithWidth(width int) huh.Field {
+func (f *FitMultiSelect) WithWidth(width int) huh.Field {
 	f.MultiSelect.WithWidth(width)
 	f.optionWidth = 0
 	if width <= 0 {

@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/cli/formtest"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -40,7 +41,7 @@ func TestPluginsMultiSelect_LeavesOutWhatTheImageCannotTake(t *testing.T) {
 			var target []string
 			form := huh.NewForm(huh.NewGroup(pluginsMultiSelect(i18n.New(i18n.LangEN), plugins, image, &target)))
 			form.Init()
-			_, view := resizeForm(t, form, 80)
+			_, view := formtest.Resize(t, form, 80)
 			var got []string
 			for word := range strings.FieldsSeq(view) {
 				if _, ok := plugins[word]; ok {

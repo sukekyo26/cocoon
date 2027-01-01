@@ -11,6 +11,7 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
+	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/packagecategories"
@@ -30,7 +31,7 @@ func identInput(cat *i18n.Catalog, titleKey, descKey, charsKey string,
 // Select helpers omit Height() intentionally: explicit Height(len+2) breaks
 // when title+description wraps to two lines (cursor stuck under a scrolling
 // viewport), and huh sizes a Select's viewport to its options. MultiSelect
-// helpers go through newFitMultiSelect, which sets the height huh needs.
+// helpers go through clihelpers.NewFitMultiSelect, which sets the height huh needs.
 
 func imageSelect(cat *i18n.Catalog, target *string) *huh.Select[string] {
 	options := make([]huh.Option[string], len(config.SupportedImages))
@@ -239,21 +240,21 @@ func formatPathFixVolumes(volumes []pathFixVolume) string {
 	return sb.String()
 }
 
-func packageCategoriesMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *fitMultiSelect {
+func packageCategoriesMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *clihelpers.FitMultiSelect {
 	options := make([]huh.Option[string], len(packagecategories.All))
 	for i, c := range packagecategories.All {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.DescriptionOn(image)), c.ID)
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_package_categories", string(image.Family)),
+	return clihelpers.NewFitMultiSelect(cat.Msg("init_prompt_package_categories", string(image.Family)),
 		cat.Msg("init_desc_package_categories"), options, target)
 }
 
-func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {
+func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *clihelpers.FitMultiSelect {
 	options := make([]huh.Option[string], len(aliasbundles.AliasBundles))
 	for i, b := range aliasbundles.AliasBundles {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", b.Label, b.Description), b.ID)
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_alias_bundles"), cat.Msg("init_desc_alias_bundles"), options, target)
+	return clihelpers.NewFitMultiSelect(cat.Msg("init_prompt_alias_bundles"), cat.Msg("init_desc_alias_bundles"), options, target)
 }
 
 // portsInput accepts blank input (renderer emits the commented template).
@@ -292,7 +293,7 @@ func portsInputValidator(cat *i18n.Catalog) func(string) error {
 // are left out.
 func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
 	image config.Image, target *[]string,
-) *fitMultiSelect {
+) *clihelpers.FitMultiSelect {
 	ids := slices.Sorted(maps.Keys(plugins))
 	options := make([]huh.Option[string], 0, len(ids))
 	for _, id := range ids {
@@ -301,5 +302,5 @@ func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
 		}
 		options = append(options, huh.NewOption(formatPluginLabel(id, plugins[id]), id))
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_plugins"), cat.Msg("init_desc_plugins"), options, target)
+	return clihelpers.NewFitMultiSelect(cat.Msg("init_prompt_plugins"), cat.Msg("init_desc_plugins"), options, target)
 }
