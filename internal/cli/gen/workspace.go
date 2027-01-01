@@ -92,11 +92,13 @@ func runGenWorkspace(
 	if err != nil {
 		return err
 	}
-	change := changeToFolders(current.entries(), wanted, outDir)
+	var change codeworkspace.Change
 	if ask {
 		if change, err = askFolders(cat, ctx, outDir, current); err != nil {
 			return err
 		}
+	} else {
+		change = changeToFolders(current.entries(), wanted, outDir)
 	}
 	return writeWorkspaceFile(log, cat, current, change)
 }
@@ -258,6 +260,8 @@ func resolveFolderFlags(flags []string, projectDir, outDir string) ([]wantedFold
 			return nil, clihelpers.UsageErr("err_genws_folder_empty_path", raw)
 		case errors.Is(err, codeworkspace.ErrUserHome):
 			return nil, clihelpers.UsageErr("err_genws_folder_user_home", raw)
+		case errors.Is(err, codeworkspace.ErrNotUTF8):
+			return nil, clihelpers.UsageErr("err_genws_folder_not_utf8", raw)
 		case err != nil:
 			return nil, clihelpers.UsageWrap(err, "err_genws_folder", raw)
 		}

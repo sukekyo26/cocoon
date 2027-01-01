@@ -147,9 +147,10 @@ func IsValidMountRoot(s string) bool {
 }
 
 // IsValidFileName reports whether s can name a file of `cocoon gen workspace`:
-// one segment of [A-Za-z0-9._-] that is not "." or "..".
+// one segment of [A-Za-z0-9._-] that is not "." or ".." and leaves out the
+// extension, which the command adds.
 func IsValidFileName(s string) bool {
-	if !rxFileName.MatchString(s) {
+	if !rxFileName.MatchString(s) || strings.HasSuffix(strings.ToLower(s), ".code-workspace") {
 		return false
 	}
 	return s != "." && s != ".."

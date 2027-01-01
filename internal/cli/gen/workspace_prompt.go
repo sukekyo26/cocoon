@@ -1,6 +1,7 @@
 package gencli
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"path/filepath"
@@ -25,11 +26,13 @@ var (
 	runField         = clihelpers.RunField
 )
 
-// askWorkspaceName asks for the name of the file, and again in the same prompt
-// when the file of that name cannot be edited.
+// askWorkspaceName asks for the name of the file, an empty answer being
+// suggested, and again in the same prompt when the file of that name cannot be
+// edited.
 func askWorkspaceName(cat *i18n.Catalog, outDir, suggested string) (string, error) {
 	name := suggested
 	check := func(s string) error {
+		s = cmp.Or(s, suggested)
 		if !config.IsValidFileName(s) {
 			return errors.New(cat.Msg("gen_workspace_name_chars")) //nolint:err113 // user-facing prompt
 		}
@@ -41,18 +44,14 @@ func askWorkspaceName(cat *i18n.Catalog, outDir, suggested string) (string, erro
 		return err
 	}
 	err := runField(huh.NewInput().
-		Title(cat.Msg("gen_workspace_prompt_name")).
+		Title(cat.Msg("gen_workspace_prompt_name", suggested)). // TERM=dumb shows the title alone
 		Description(cat.Msg("gen_workspace_desc_name")).
 		Validate(check).
 		Value(&name))
 	if err != nil {
 		return "", err
 	}
-	// With TERM=dumb huh checks an empty answer before it puts the suggested name in.
-	if !config.IsValidFileName(name) {
-		return "", clihelpers.UsageErr("gen_workspace_invalid_name", name)
-	}
-	return name, nil
+	return cmp.Or(name, suggested), nil
 }
 
 // folderRow is one row of the folder prompt: folder number entry of the file,
@@ -112,7 +111,8 @@ func changeToRows(rows []folderRow, picked []string, outDir string) (codeworkspa
 		case r.entry < 0 && chosen:
 			entry, err := codeworkspace.Resolve(r.path, "", outDir, outDir, "")
 			if err != nil {
-				return change, clihelpers.FailureWrap(err, "")
+				// The only error an absolute path is left with.
+				return change, clihelpers.FailureErr("err_genws_folder_not_utf8", r.path)
 			}
 			change.Add = append(change.Add, entry)
 		}
@@ -228,7 +228,7 @@ func entryLabel(cat *i18n.Catalog, e codeworkspace.Entry, outDir string) string 
 // or not show: names come from files cocoon did not write.
 func printable(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsPrint(r) {
+		if unicode.IsGraphic(r) {
 			return r
 		}
 		return unicode.ReplacementChar

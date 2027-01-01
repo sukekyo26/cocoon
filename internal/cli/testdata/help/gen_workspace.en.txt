@@ -11,7 +11,8 @@ With the name of a file that is there, its folders are chosen already, and only
 With --folder nothing is asked: the file gets exactly the folders you pass, and
 a folder that is in the file and not passed is taken out. A relative path starts
 at the project root, and "~" is your home. VS Code shows the last element of the
-path as the name; "<path>=<name>" gives another.
+path as the name; "<path>=<name>" gives another. To change the name of a folder
+in the file, cocoon writes its { } anew, without the comments and keys you added.
 
 Examples:
 

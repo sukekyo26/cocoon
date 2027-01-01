@@ -226,7 +226,8 @@ With the name of a file that is there, its folders are chosen already, and only
 With --folder nothing is asked: the file gets exactly the folders you pass, and
 a folder that is in the file and not passed is taken out. A relative path starts
 at the project root, and "~" is your home. VS Code shows the last element of the
-path as the name; "<path>=<name>" gives another.
+path as the name; "<path>=<name>" gives another. To change the name of a folder
+in the file, cocoon writes its { } anew, without the comments and keys you added.
 
 Examples:
 
@@ -571,6 +572,8 @@ SHA-256 を上流が公開していないプラグインは検証なしのまま
 --folder を付けると何も聞かず、渡したフォルダだけにします。ファイルにあって渡さな
 かったフォルダは外れます。相対パスはプロジェクトルートから見ます。"~" はあなたの
 ホームです。VS Code に出る名前はパスの最後の部分で、"<path>=<name>" で変えられます。
+ファイルにあるフォルダの名前を変えると、その { } を書き直すので、中に足したコメントと
+ほかのキーは消えます。
 
 例:
 

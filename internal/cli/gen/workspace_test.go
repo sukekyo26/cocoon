@@ -148,7 +148,7 @@ func TestGenWorkspace_ChooseNewFile(t *testing.T) {
 	p := typeInto(t, append(text("-1"), enter), keys{down, down, space, enter})
 	stdout, _, err := runGenArgs(t, "workspace")
 	mustDo(t, err)
-	wantContains(t, p.first[0], "File name", "> app")
+	wantContains(t, p.first[0], "File name (app if left empty)", "> app")
 	wantLabels(t, p.first[1], "*app (this project)", "api", "web")
 	wantEntries(t, "app-1.code-workspace", appEntry, webEntry)
 	wantContains(t, stdout, "created app-1.code-workspace", "code ./app-1.code-workspace")
@@ -283,6 +283,19 @@ func TestGenWorkspace_NameFlagAsksForFoldersOnly(t *testing.T) {
 	wantEntries(t, "stack.code-workspace", appEntry)
 }
 
+// TestGenWorkspace_EmptiedName pins that a name field left empty means the name
+// its title shows.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_EmptiedName(t *testing.T) {
+	setupWorkspace(t, ".")
+	back := tea.KeyPressMsg{Code: tea.KeyBackspace}
+	typeInto(t, keys{back, back, back, enter}, keys{enter})
+	_, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantEntries(t, "app.code-workspace", appEntry)
+}
+
 // TestGenWorkspace_PromptStays pins what keeps a prompt open: no folder chosen,
 // a name no file can have, and a file that cannot be edited.
 //
@@ -296,6 +309,7 @@ func TestGenWorkspace_PromptStays(t *testing.T) {
 	}{
 		{"no folder", []keys{append(text("-1"), enter), {space, enter}}, "Choose at least one folder"},
 		{"a slash in the name", []keys{append(text("/x"), enter)}, "Use only letters, digits"},
+		{"the extension in the name", []keys{append(text(".code-workspace"), enter)}, "without .code-workspace"},
 		{"a file that is not JSON", []keys{{enter}}, "cannot be read as JSON near line 2"},
 	}
 	for _, tc := range cases {
@@ -464,10 +478,11 @@ func TestGenWorkspace_UsageErrors(t *testing.T) {
 		{"an empty folder", []string{"--folder", ""}, "--folder"},
 		{"a name without a path", []string{"--folder", "=x"}, "path"},
 		{"the home of another user", []string{"--folder", "~bob/x"}, `"~bob/x": the home of another user`},
-		{"a path not in UTF-8", []string{"--folder", "a\xff"}, "not valid UTF-8"},
+		{"a path not in UTF-8", []string{"--folder", "a\xff"}, "Rename the folder"},
 		{"a name with a slash", []string{"--folder", ".", "--name", "../x"}, `invalid name "../x"`},
 		{"a name with a space", []string{"--folder", ".", "--name", "a b"}, "invalid name"},
 		{"a name of a dot", []string{"--folder", ".", "--name", "."}, "invalid name"},
+		{"a name with the extension", []string{"--folder", ".", "--name", "app.code-workspace"}, "leave out .code-workspace"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -580,4 +595,109 @@ func TestGenWorkspace_IgnoresLockFile(t *testing.T) {
 	_, _, err := runGenArgs(t, "workspace", "--folder", ".")
 	mustDo(t, err)
 	wantEntries(t, "app.code-workspace", appEntry)
+}
+
+// TestGenWorkspace_DumbTerminal pins that an empty answer takes the name that
+// the prompt shows, where huh reads lines instead of keys.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_DumbTerminal(t *testing.T) {
+	setupWorkspace(t, ".")
+	var screen strings.Builder
+	answers := []string{"\n", "2\n0\n"}
+	gencli.StubPrompts(t, func(field huh.Field) error {
+		answer := answers[0]
+		answers = answers[1:]
+		return field.RunAccessible(&screen, strings.NewReader(answer))
+	})
+	_, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantContains(t, screen.String(), "File name (app if left empty)")
+	wantEntries(t, "app.code-workspace", appEntry, apiEntry)
+
+	// The name taken for an empty answer is checked like one typed.
+	mustDo(t, os.WriteFile("app.code-workspace", []byte("oops"), 0o600))
+	screen.Reset()
+	answers = []string{"\nother\n", "0\n"}
+	_, _, err = runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantContains(t, screen.String(), "near line 1")
+	wantEntries(t, "other.code-workspace", appEntry)
+}
+
+// TestGenWorkspace_ScreenIsPrintable pins that no name, path or URI reaches
+// the screen with a control character in it, and that other text does.
+func TestGenWorkspace_ScreenIsPrintable(t *testing.T) {
+	ws := setupWorkspace(t, ".")
+	const wide = "\xe3\x80\x80" // the ideographic space
+	mustDo(t, os.Rename(filepath.Join(ws, "app"), filepath.Join(ws, "app"+csi)))
+	mustDo(t, os.Rename(filepath.Join(ws, "api"), filepath.Join(ws, "api"+csi)))
+	mustDo(t, os.Rename(filepath.Join(ws, "web"), filepath.Join(ws, "web"+wide+"x")))
+	t.Chdir(filepath.Join(ws, "app"+csi))
+	mustDo(t, os.WriteFile("f.code-workspace", []byte(`{"folders": [
+  {"name": "p", "path": "../p`+csi+`"}, {"name": "u", "uri": "x:`+csi+`"}, {"uri": "y:`+csi+`"}
+]}`), 0o600))
+	p := typeInto(t, keys{enter})
+	_, _, err := runGenArgs(t, "workspace", "--name", "f")
+	mustDo(t, err)
+	bad := string(unicode.ReplacementChar)
+	wantLabels(t, p.first[0], "*p (../p"+bad+", not found)", "*u (x:"+bad+")", "*y:"+bad,
+		"app"+bad+" (this project)", "api"+bad, "web"+wide+"x")
+	wantContains(t, p.first[0], "Only app"+bad+" can be opened")
+}
+
+// TestGenWorkspace_FolderFlagKeepsBothAlike pins that a folder the file has
+// twice stays twice.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_FolderFlagKeepsBothAlike(t *testing.T) {
+	setupWorkspace(t, ".")
+	const src = `{"folders": [{"path": "../api"}, {"path": "."}, {"name": "again", "path": "../api/"}]}`
+	mustDo(t, os.WriteFile("app.code-workspace", []byte(src), 0o600))
+	stdout, _, err := runGenArgs(t, "workspace", "--folder", ".", "--folder", "../api")
+	mustDo(t, err)
+	wantContains(t, stdout, "is unchanged")
+}
+
+// TestGenWorkspace_UnwritableDirectory pins that a directory the file cannot be
+// written in stops the command before it asks for folders.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_UnwritableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes in every directory")
+	}
+	ws := setupWorkspace(t, ".")
+	app := filepath.Join(ws, "app")
+	mustDo(t, os.Chmod(app, 0o500))
+	t.Cleanup(func() { mustDo(t, os.Chmod(app, 0o700)) })
+	p := typeInto(t, keys{enter})
+	_, _, err := runGenArgs(t, "workspace", "--name", "app")
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
+	}
+	wantContains(t, err.Error(), "app.code-workspace")
+	if len(p.first) != 0 {
+		t.Errorf("asked first:\n%s", p.first[0])
+	}
+}
+
+// TestGenWorkspace_ChosenNameNotUTF8 pins that a folder JSON cannot name stops
+// the command in the language of the user, with what to do.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_ChosenNameNotUTF8(t *testing.T) {
+	ws := setupWorkspace(t, ".")
+	if err := os.Mkdir(filepath.Join(ws, "a\xff"), 0o755); err != nil {
+		t.Skipf("the file system refuses the name: %v", err)
+	}
+	typeInto(t, keys{down, down, space, enter})
+	_, _, err := runGenArgs(t, "workspace", "--name", "app")
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
+	}
+	wantContains(t, err.Error(), `a\xff" is not valid UTF-8`, "Rename the folder")
+	if _, err := os.Lstat("app.code-workspace"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("wrote a file: %v", err)
+	}
 }

@@ -361,6 +361,12 @@ func TestIsValidFileName(t *testing.T) {
 		{"a:b", false},
 		{"with space", false},
 		{"~tilde", false},
+		// The extension is added to the name.
+		{"app.code-workspace", false},
+		{"app.Code-Workspace", false},
+		{".code-workspace", false},
+		{"app.code-workspace.bak", true},
+		{"app-code-workspace", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.in, func(t *testing.T) {

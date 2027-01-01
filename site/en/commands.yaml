@@ -371,7 +371,7 @@ sections:
           steps:
             - run: 'cocoon gen workspace'
               out: |-
-                File name
+                File name (app if left empty)
                 > my-stack
 
                 Choose the folders to open with my-stack.code-workspace
@@ -413,9 +413,9 @@ sections:
           parts:
             - text: |-
                 - The list has the project and the folders beside it. If [`mount_root`](configuration.html#workspace) goes further up than `".."`, it has the folders right below that directory. Symbolic links and folders starting with `.` are not in it. Pass a folder that is not in the list with `--folder`.
-                - A folder you do not pass with `--folder` is taken out of the file. One you pass that is there already stays as it is written.
+                - A folder you do not pass with `--folder` is taken out of the file. One you pass that is there already stays as it is written, unless `=<name>` changes its name: then its `{ }` is written anew, without the comments and keys you added there.
                 - cocoon stops, without changing it, on a file it cannot read as JSON and on a symbolic link. Comments, and a comma after the last value, are fine.
-                - A name can have letters, digits, `.`, `_` and `-`.
+                - A name can have letters, digits, `.`, `_` and `-`. cocoon refuses one that ends in `.code-workspace`.
                 - Without a terminal (in CI, for example) cocoon cannot ask, so `--folder` is needed.
                 - `cocoon gen` does not write this file.
     sections:

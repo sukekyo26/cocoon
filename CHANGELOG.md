@@ -43,7 +43,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Change `cocoon gen workspace` to keep what is in a `.code-workspace` file that is there. It used to
   write the whole file anew; now it changes only `folders`, and settings, extensions and comments stay.
   The folders in the file become exactly those you choose or pass with `--folder`. It stops on a file it
-  cannot read as JSON and on a symbolic link, instead of replacing them.
+  cannot read as JSON and on a symbolic link, instead of replacing them. Only a folder whose name you
+  change with `--folder <path>=<name>` is written anew, without the comments and keys you added to it.
 - Change `cocoon init --help` to leave out the note on the internals of its prompts.
 - Change the errors about a mistyped name to offer the names close to it, as in
   `unknown plugin "terrafrom" (did you mean "terraform"?)`. This covers the keys and tables of `cocoon.toml`,
