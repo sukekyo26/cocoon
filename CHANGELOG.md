@@ -33,7 +33,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
   cocoon makes. Use `image` and `image_version` in `[container]`, and `[dockerfile]`, instead.
 - Change `cocoon gen` to warn about a top-level key of `[devcontainer]` that is misspelled, such as
   `forwardPort`, is written the old way, such as `settings`, or has no effect under Docker Compose, such as
-  `runArgs`. The warning says which key to use or where to write it. The files are still written.
+  `runArgs`. For a misspelled key it offers a close name when there is one, and for the others it says where
+  to write the setting. The files are still written.
 - Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
   address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
   are now there.

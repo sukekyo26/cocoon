@@ -31,8 +31,8 @@ cocoon の主要な変更を記録します。フォーマットは
   `dockerFile` は消す。VS Code が、cocoon の作るコンテナとは別のコンテナを開くことがあった。代わりに、
   `[container]` の `image` と `image_version`、`[dockerfile]` を使う。
 - `[devcontainer]` のいちばん上の段に、`forwardPort` のようなつづりの違うキー、`settings` のような古い書き方のキー、
-  `runArgs` のような Docker Compose では効かないキーがあると、`cocoon gen` が警告するように変更した。近い名前か、
-  書く場所を伝える。ファイルは今までどおり書き出す。
+  `runArgs` のような Docker Compose では効かないキーがあると、`cocoon gen` が警告するように変更した。つづりの違う
+  キーには、近い名前があればそれを出し、ほかの 2 つには、書く場所を出す。ファイルは今までどおり書き出す。
 - cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
 - `cocoon init --help` に、質問の画面の内部の仕組みの説明を載せないように変更した。
