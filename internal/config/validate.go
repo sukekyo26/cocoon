@@ -346,6 +346,10 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	w.validatePasswordSudoVsNoNewPrivileges(a.At("container", "sudo"))
 	w.validateSharedImageVsCertificates(a.At("container"))
 	w.validateDevcontainerDisabled(a.At("workspace"))
+	// With devcontainer = false the whole table is refused already.
+	if w.Workspace.DevContainerOrDefault() {
+		w.Devcontainer.validate(a.At("devcontainer"))
+	}
 	if w.Container.IPC != nil {
 		w.validateContainerIPC(a.At("container", "ipc"))
 	}

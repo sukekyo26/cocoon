@@ -2597,12 +2597,19 @@ sections:
             type: 'any'
             text: '`devcontainer.json` の同じ名前のキーに入れる値。'
       - fold:
-          title: '詳しく：置き換わらないキー、`devcontainer.json` を作らないとき'
+          title: '詳しく：置き換わらないキー、使えないキー、`devcontainer.json` を作らないとき'
           parts:
             - text: |-
                 cocoon が書くキーと同じでも、値がどちらも表なら、中のキーごとに合わせます。`forwardPorts` は、cocoon が書くポートに足します（重なりは 1 つにする）。
 
-                `[workspace]` の `devcontainer = false` とは併用できず、`cocoon gen` と `cocoon lock` が止まります。この表を消すか、`devcontainer = true` にしてください。
+                次のキーがあると、`cocoon gen` と `cocoon lock` が止まります。
+
+                - `[devcontainer.customizations]` のすぐ下の `settings`・`extensions`・`devPort`・`mcp`：VS Code は読みません。`[devcontainer.customizations.vscode]` の下に書いてください。
+                - `image`・`build`・`dockerFile`：cocoon が作るコンテナには効かず、VS Code が別のコンテナを開くことがあります。コンテナの元は [`[container]`](#container-必須) の `image` と `image_version` で選び、Dockerfile に足したい命令は [`[dockerfile]`](#dockerfile) に書いてください。
+
+                いちばん上の段に、つづりの違うキー、古い書き方のキー（`settings` など）、Docker Compose では効かないキー（`runArgs` など）があると、`cocoon gen` が警告します。ファイルは書き出します。
+
+                `[devcontainer.*]` は、`[workspace]` の `devcontainer = false` とは併用できず、`cocoon gen` と `cocoon lock` が止まります。この表を消すか、`devcontainer = true` にしてください。
   - heading: '`[code_workspace]`'
     parts:
       - text: 'VS Code で複数のフォルダをまとめて開く `.code-workspace` ファイルを決めます。書き出すのは `cocoon gen workspace` だけで、`cocoon gen` では書きません。'

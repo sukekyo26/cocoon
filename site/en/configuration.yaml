@@ -2597,12 +2597,19 @@ sections:
             type: any
             text: 'The value for the key of the same name in `devcontainer.json`.'
       - fold:
-          title: 'Details: keys that are not replaced, and working without `devcontainer.json`'
+          title: 'Details: keys that are not replaced, keys you cannot use, and working without `devcontainer.json`'
           parts:
             - text: |-
                 When cocoon writes the same key and both values are tables, they are merged key by key. `forwardPorts` is added to the ports cocoon writes (duplicates become one).
 
-                It cannot be combined with `devcontainer = false` in `[workspace]`: `cocoon gen` and `cocoon lock` stop. Remove this table or set `devcontainer = true`.
+                `cocoon gen` and `cocoon lock` stop on these keys:
+
+                - `settings`, `extensions`, `devPort` and `mcp` right under `[devcontainer.customizations]`: VS Code does not read them there. Write them under `[devcontainer.customizations.vscode]`.
+                - `image`, `build` and `dockerFile`: they do not change the container cocoon makes, and can make VS Code open another one. Choose what the container is built from with `image` and `image_version` in [`[container]`](#container-required), and write the instructions to add to the Dockerfile in [`[dockerfile]`](#dockerfile).
+
+                `cocoon gen` warns about a misspelled key at the top level, one written the old way (such as `settings`) and one without effect under Docker Compose (such as `runArgs`). It still writes the files.
+
+                `[devcontainer.*]` cannot be combined with `devcontainer = false` in `[workspace]`: `cocoon gen` and `cocoon lock` stop. Remove this table or set `devcontainer = true`.
   - heading: '`[code_workspace]`'
     parts:
       - text: 'Describes the `.code-workspace` file, which opens several folders together in VS Code. Only `cocoon gen workspace` writes it, not `cocoon gen`.'

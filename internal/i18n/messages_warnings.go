@@ -45,6 +45,11 @@ var warningsEN = map[string]string{
 	"warn_port_reason_missing_target":    "is missing target",
 	"warn_port_reason_noninteger_target": "has a non-integer target %v",
 
+	// Top-level keys of [devcontainer].
+	"warn_devcontainer_unknown": "WARNING: devcontainer.%s is not a devcontainer.json key that cocoon knows%s. It is written as it is, but a misspelled key has no effect.",
+	"warn_devcontainer_ignored": "WARNING: devcontainer.%s has no effect: it is a key for running without Docker Compose, and cocoon always uses Docker Compose. Remove it and use %s instead.",
+	"warn_devcontainer_moved":   "WARNING: devcontainer.%s is the old way to write it. Move it to %s.",
+
 	// Plugin loader / layering.
 	"info_plugin_overridden": "INFO: plugin %s overridden by %s",
 }
@@ -83,6 +88,11 @@ var warningsJA = map[string]string{
 	"warn_port_reason_long_udp":          "は protocol = \"udp\" を使用しています",
 	"warn_port_reason_missing_target":    "は target が指定されていません",
 	"warn_port_reason_noninteger_target": "は整数でない target %v を持っています",
+
+	// Top-level keys of [devcontainer].
+	"warn_devcontainer_unknown": "警告: devcontainer.%s は、cocoon が知っている devcontainer.json のキーにありません%s。そのまま書き出しますが、つづりが違うと効きません。",
+	"warn_devcontainer_ignored": "警告: devcontainer.%s は効きません。Docker Compose を使わないときのキーですが、cocoon はいつも Docker Compose を使います。消して、代わりに %s を使ってください。",
+	"warn_devcontainer_moved":   "警告: devcontainer.%s は古い書き方です。%s に移してください。",
 
 	// Plugin loader / layering.
 	"info_plugin_overridden": "情報: プラグイン %s は %s によって上書きされます",

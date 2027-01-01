@@ -550,7 +550,7 @@ type SidecarService struct {
 
 // Devcontainer is a passthrough map merged into devcontainer.json verbatim.
 // Validate refuses it with [workspace] devcontainer = false, which writes no
-// devcontainer.json.
+// devcontainer.json, and refuses a few keys; WarnKeys warns about others.
 type Devcontainer map[string]any
 
 // CodeWorkspaceSpec models the optional [code_workspace] section consumed by

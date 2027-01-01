@@ -48,6 +48,11 @@ const (
 	PortReasonMissingTarget    = "warn_port_reason_missing_target"    // Ref
 	PortReasonNonIntegerTarget = "warn_port_reason_noninteger_target" // Ref
 
+	// Top-level keys of [devcontainer] (internal/config).
+	DevcontainerUnknown = "warn_devcontainer_unknown"
+	DevcontainerIgnored = "warn_devcontainer_ignored"
+	DevcontainerMoved   = "warn_devcontainer_moved"
+
 	// Plugin layering (internal/plugin).
 	PluginOverridden = "info_plugin_overridden"
 )
@@ -63,6 +68,7 @@ func Codes() []string {
 		PortSkip, PortReasonType, PortReasonShortInvalid, PortReasonShortUDP,
 		PortReasonRange, PortReasonUnparseable, PortReasonHostMode,
 		PortReasonLongUDP, PortReasonMissingTarget, PortReasonNonIntegerTarget,
+		DevcontainerUnknown, DevcontainerIgnored, DevcontainerMoved,
 		PluginOverridden,
 	}
 }
