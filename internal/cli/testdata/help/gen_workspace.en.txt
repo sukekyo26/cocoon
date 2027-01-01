@@ -1,29 +1,30 @@
-cocoon gen workspace — generate a VS Code .code-workspace file
+cocoon gen workspace — write a VS Code .code-workspace file
 
-Reads [code_workspace] from your config file and writes <name>.code-workspace
-at the project root (not under .devcontainer/). Folder paths are "~"-expanded
-and relativized against the directory the .code-workspace file is written to
-(the project root by default, or --output when set), so an entry
-like "~/.claude" resolves to a relative path that VS Code can traverse from
-that location.
+Asks for the name of the file and for the folders to open, and writes
+<name>.code-workspace at the project root. The list offers this project and the
+folders beside it, or those right below the directory the container mounts when
+mount_root reaches further up.
 
-Use --folder to add ad-hoc folders without editing your config file; flag
-entries are appended after the declarative [code_workspace].folders list.
-A folder name is auto-derived from the basename of the resolved path; pass
-"<path>=<name>" via --folder to override (e.g. --folder ~/.claude=Claude).
+With the name of a file that is there, its folders are chosen already, and only
+"folders" in it changes: settings, extensions and comments stay as they are.
+
+With --folder nothing is asked: the file gets exactly the folders you pass, and
+a folder that is in the file and not passed is taken out. A relative path starts
+at the project root, and "~" is your home. VS Code shows the last element of the
+path as the name; "<path>=<name>" gives another.
 
 Examples:
 
   cocoon gen workspace
-  cocoon gen workspace --folder ~/.config/nvim
-  cocoon gen workspace --folder ~/.claude=Claude --name my-stack
+  cocoon gen workspace --folder . --folder ../api
+  cocoon gen workspace --folder . --folder ~/.claude=Claude --name my-stack
 
 Usage:
   cocoon gen workspace [flags]
 
 Flags:
       --config string        path to the config file (default: discovered from cwd)
-      --folder stringArray   extra folder, appended after [code_workspace].folders; pass "<path>=<name>" to override the auto-derived name
+      --folder stringArray   folder to open, as many times as you need; "<path>=<name>" gives the name VS Code shows (default: asked)
   -h, --help[=true|false]    help for workspace
-      --name string          output file basename without extension (default: [code_workspace].name or project directory basename)
-      --output string        project root to write under (default: the config file's directory, or its parent when that is .cocoon)
+      --name string          name of the file without its extension (default: asked; with --folder, the name of the project directory)
+      --output string        directory to write to (default: the config file's directory, or its parent when that is .cocoon)

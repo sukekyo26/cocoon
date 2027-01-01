@@ -103,15 +103,10 @@ var (
 	// lowercase hex characters (a raw sha256 digest), matching the form
 	// cocoon.lock records and sha256sum -c expects.
 	rxSha256 = regexp.MustCompile(`^[a-f0-9]{64}$`)
-	// rxCodeWorkspaceName validates [code_workspace].name: a single portable
-	// filename segment used verbatim as the output file basename
-	// (<name>.code-workspace). Slash, backslash, colon, and whitespace are
-	// rejected so the name cannot escape the project directory or break
-	// filesystem semantics. "." and ".." pass the charset regex (both
-	// consist of allowed chars) but would produce a broken output path, so
-	// IsValidCodeWorkspaceName / CodeWorkspaceSpec.validate strip them with
-	// an explicit per-string check.
-	rxCodeWorkspaceName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	// rxFileName is a portable file name of one path segment: no slash,
+	// backslash, colon or white space. It lets "." and ".." through, which
+	// name no file, so every check also refuses those.
+	rxFileName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 )
 
 // portMin and portMax bound ports forwarded into the dev container.
@@ -151,11 +146,10 @@ func IsValidMountRoot(s string) bool {
 	return true
 }
 
-// IsValidCodeWorkspaceName lets `cocoon gen workspace --name` reject bad
-// input before the output path is computed. Mirrors
-// CodeWorkspaceSpec.validate's two-step check (charset + "not `.` or `..`").
-func IsValidCodeWorkspaceName(s string) bool {
-	if !rxCodeWorkspaceName.MatchString(s) {
+// IsValidFileName reports whether s can name a file of `cocoon gen workspace`:
+// one segment of [A-Za-z0-9._-] that is not "." or "..".
+func IsValidFileName(s string) bool {
+	if !rxFileName.MatchString(s) {
 		return false
 	}
 	return s != "." && s != ".."
@@ -373,9 +367,6 @@ func (w *Workspace) runValidate(a *Accumulator) {
 		w.HomeFiles.validate(a.At("home_files"))
 	}
 	w.validateServices(a)
-	if w.CodeWorkspace != nil {
-		w.CodeWorkspace.validate(a.At("code_workspace"))
-	}
 	if w.Lockfile != nil {
 		w.Lockfile.validate(a.At("lockfile"))
 	}
@@ -389,7 +380,7 @@ const (
 // validate checks [lockfile].name is a single safe basename. An unset or empty
 // name defaults to DefaultLockFileName (matching [workspace].dir's "empty =
 // default" policy), so only a non-empty value is checked. The charset reuses
-// rxCodeWorkspaceName (no slash, so the lock always lands beside the config
+// rxFileName (no slash, so the lock always lands beside the config
 // file and cannot traverse out); "." / ".." are rejected explicitly; and the
 // name must end in ".lock" in any letter case, so the lock never lands on the
 // config file or another file cocoon keeps beside it (a .code-workspace,
@@ -407,36 +398,12 @@ func (l *LockFileSpec) validate(a *Accumulator) {
 	}
 	name := *l.Name
 	switch {
-	case !rxCodeWorkspaceName.MatchString(name):
+	case !rxFileName.MatchString(name):
 		a.AddCode("err_field_lockfile_name_charset", nil, "name")
 	case name == "." || name == "..":
 		a.AddCode("err_field_name_dot_dotdot", nil, "name")
 	case !strings.HasSuffix(strings.ToLower(name), lockFileSuffix):
 		a.AddCode("err_field_lockfile_name_suffix", nil, "name")
-	}
-}
-
-// validate checks [code_workspace] structurally. Path-level semantics — "~"
-// expansion against $HOME, "~user" rejection, relativization against the
-// project directory — are enforced by the generator in
-// internal/generate/codeworkspace. The generator does NOT stat each path
-// (cocoon is a pure generator and a path that does not exist yet on the
-// current host is still a legal entry), so validation here only ensures the
-// config file can be safely consumed.
-func (c *CodeWorkspaceSpec) validate(a *Accumulator) {
-	if c.Name != "" {
-		switch {
-		case !rxCodeWorkspaceName.MatchString(c.Name):
-			a.AddCode("err_field_code_workspace_name_charset", nil, "name")
-		case c.Name == "." || c.Name == "..":
-			a.AddCode("err_field_name_dot_dotdot", nil, "name")
-		}
-	}
-	for i, f := range c.Folders {
-		idx := strconv.Itoa(i)
-		if f.Path == "" {
-			a.At("folders", idx).AddCode("err_field_path_empty", nil, "path")
-		}
 	}
 }
 

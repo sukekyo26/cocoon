@@ -366,14 +366,32 @@ sections:
                 - text: 'プロジェクトルートの `.dockerignore` が、全部（`*`）か、すべての `plugins`（`**/plugins`）を除いているときに起きます。ファイルを変えられないなら、[`plugin_scripts = "inline"`](configuration.html#workspace) にします。'
   - heading: '`cocoon gen workspace`'
     parts:
-      - text: 'VS Code で複数のフォルダをまとめて開く `.code-workspace` ファイルを書き出します。中身は [`[code_workspace]`](configuration.html#code_workspace) に書きます。'
+      - text: '複数のフォルダを VS Code でまとめて開く `.code-workspace` ファイルを書き出します。ファイルの名前と、開くフォルダを聞きます。'
       - 'terminal':
           'steps':
-            - 'run': |-
-                cocoon gen workspace --name my-stack \
-                    --folder ../sibling-repo=Sibling
+            - 'run': 'cocoon gen workspace'
               'out': |-
-                my-stack.code-workspace を書き出しました
+                ファイル名
+                > my-stack
+
+                my-stack.code-workspace で開くフォルダを選んでください
+                > ✓ app（このプロジェクト）
+                  ✓ api
+                  • web
+
+                my-stack.code-workspace を作りました
+
+                次のステップ:
+                  VS Code で開く: code ./my-stack.code-workspace
+      - text: 'もうあるファイルの名前なら、今のフォルダを選んだ状態で出します。書き換えるのは `folders` だけで、設定・拡張・コメントは残ります。'
+      - text: '`--folder` を付けると、何も聞かずに、渡したフォルダだけにします。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon gen workspace --name my-stack --folder . --folder ../web'
+              'out': |-
+                my-stack.code-workspace のフォルダを直しました
+                  + web
+                  - api
 
                 次のステップ:
                   VS Code で開く: code ./my-stack.code-workspace
@@ -386,18 +404,49 @@ sections:
             text: '書き出す先のディレクトリ。書かなければ、プロジェクトルート。'
           - name: '--name'
             type: 'string'
-            text: 'ファイルの名前。拡張子は書かない。書かなければ、設定の `name`、それも無ければプロジェクトのディレクトリの名前。'
+            text: 'ファイルの名前。拡張子は書かない。書かなければ聞く。`--folder` があれば聞かずに、プロジェクトのディレクトリの名前にする。'
           - name: '--folder'
             type: 'string'
-            text: '足すフォルダ。何回でも書ける。`=<名前>` を付けると、VS Code に出る名前になる。'
+            text: '開くフォルダ。何回でも書ける。`=<名前>` を付けると、VS Code に出る名前になる。書かなければ聞く。'
       - fold:
-          title: '詳しく：フォルダのパス、名前の決まり'
+          title: '詳しく：一覧に出るフォルダ、直せないファイル、名前の決まり'
           parts:
             - text: |-
-                - `--folder` のフォルダは、設定ファイルの `folders` の後ろに並びます。設定ファイルは変えません。`~` も使えます。
-                - パスは、書き出すディレクトリからの相対パスに直します。`--output` で場所を変えても、VS Code が正しく開けます。[直し方](configuration.html#パス解決)
-                - `--name` は 1 つのファイル名です。`/` で区切ったパスは書けません。
+                - 一覧に出るのは、プロジェクトと、その隣のフォルダです。[`mount_root`](configuration.html#workspace) が `".."` より上なら、そのディレクトリの直下のフォルダが出ます。シンボリックリンクと、`.` で始まるフォルダは出ません。一覧に無いフォルダは `--folder` で渡します。
+                - `--folder` で渡さなかったフォルダは、ファイルから外れます。渡したフォルダがもうあれば、その書き方のまま残します。
+                - JSON として読めないファイルとシンボリックリンクは、書き換えずに止まります。コメントと、最後の値の後ろのカンマはあってもかまいません。
+                - 名前に使えるのは、英数字と `.`・`_`・`-` です。
+                - ターミナルが無い所（CI など）では聞けないので、`--folder` が要ります。
                 - `cocoon gen` は、このファイルを書きません。
+    sections:
+      - heading: 'フォルダのパスの書き方'
+        anchor: 'パス解決'
+        parts:
+          - text: '`--folder` の相対パスは、プロジェクトルートから見て書きます。ファイルには、それを置くディレクトリからのパスが入ります。'
+          - table:
+              columns:
+                - '書いたパス'
+                - 'ファイルに入るパス'
+              rows:
+                - - '`.`'
+                  - '`.`'
+                - - '`../api`'
+                  - '`../api`'
+                - - '`~/.claude`'
+                  - '`../.claude`'
+                - - '`/etc/nginx`'
+                  - '`../../../etc/nginx`'
+          - fold:
+              title: '詳しく：表の前提、プロジェクトの外に置くとき、`~`'
+              parts:
+                - text: |-
+                    - 表は、プロジェクトが `/home/u/proj`、`$HOME` が `/home/u` で、既定の場所に書き出すときです。
+                    - `--output` を付けても、書いたパスの意味は変わりません。
+                    - `~` は、今のユーザーの `~` と `~/<rest>` だけ使えます。`~user`（ほかのユーザーのホーム）は断ります。
+                - text: '設定ファイルが `workspace/main/` にあるとき、リポジトリの直下で次のように実行すると、そこに書き出せます。'
+                - code:
+                    lang: bash
+                    text: 'cocoon gen workspace --config workspace/main/cocoon.toml --output .'
   - heading: '`cocoon lock`'
     parts:
       - text: 'プラグインの版と checksum を調べ、設定ファイルの隣の `cocoon.lock` に記録します。後の `cocoon gen` は、記録した版を使います。'

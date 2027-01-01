@@ -24,7 +24,7 @@ cocoon lock を走らせてから gen し直してください。
 
 サブコマンド:
   help        このコマンドの使い方を表示
-  workspace   設定ファイルから <name>.code-workspace をプロジェクトルートに生成
+  workspace   VS Code でまとめて開くフォルダを選び、<name>.code-workspace を書き出す
 
 フラグ:
       --check[=true|false]    何も書かず、.devcontainer/ が gen の書く内容と違えば終了コード 3（CI 用）

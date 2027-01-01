@@ -19,7 +19,7 @@ func startDevcontainerKeys(t *testing.T, extra string) string {
 	t.Setenv("HOME", t.TempDir())
 	pinEnglish(t)
 	t.Chdir(work)
-	body := minimalWorkspaceTOML + "\n[code_workspace]\nfolders = [{ path = \".\" }]\n" + extra
+	body := minimalWorkspaceTOML + "\n" + extra
 	require.NoError(t, os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(body), 0o600))
 	return work
 }
@@ -39,7 +39,7 @@ func TestGen_DevcontainerRefusedKeys(t *testing.T) {
 		{"dockerFile", "\n[devcontainer]\ndockerFile = \"Dockerfile\"\n", "in [dockerfile]"},
 	}
 	for _, tc := range cases {
-		for _, args := range [][]string{nil, {"--check"}, {"workspace"}} {
+		for _, args := range [][]string{nil, {"--check"}, {"workspace", "--folder", "."}} {
 			t.Run(strings.Join(append([]string{tc.name, "gen"}, args...), " "), func(t *testing.T) {
 				work := startDevcontainerKeys(t, tc.extra)
 				_, _, err := runGenArgs(t, args...)
@@ -76,7 +76,7 @@ func TestGen_DevcontainerKeyWarnings(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(data), "\"forwardPort\"")
 
-	_, stderr, err := runGenArgs(t, "workspace")
+	_, stderr, err := runGenArgs(t, "workspace", "--folder", ".")
 	require.NoError(t, err)
 	require.NotContains(t, stderr, "devcontainer.")
 }

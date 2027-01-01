@@ -254,7 +254,8 @@ func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *clihelpers.Fi
 	for i, b := range aliasbundles.AliasBundles {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", b.Label, b.Description), b.ID)
 	}
-	return clihelpers.NewFitMultiSelect(cat.Msg("init_prompt_alias_bundles"), cat.Msg("init_desc_alias_bundles"), options, target)
+	return clihelpers.NewFitMultiSelect(
+		cat.Msg("init_prompt_alias_bundles"), cat.Msg("init_desc_alias_bundles"), options, target)
 }
 
 // portsInput accepts blank input (renderer emits the commented template).

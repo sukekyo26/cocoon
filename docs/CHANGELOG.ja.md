@@ -13,6 +13,8 @@ cocoon の主要な変更を記録します。フォーマットは
   なければ、その 1 行目を読む。
 - git リポジトリ・ファイル・コンテナイメージから秘密情報を探す `betterleaks` プラグイン
   （[betterleaks/betterleaks](https://github.com/betterleaks/betterleaks)）を追加した。
+- `cocoon gen workspace` に、ファイルの名前と開くフォルダを聞く画面を追加した。プロジェクトと、その隣の
+  フォルダから選べる。`--folder` を付けると何も聞かない。
 
 ### 変更
 
@@ -35,6 +37,9 @@ cocoon の主要な変更を記録します。フォーマットは
   キーには、近い名前があればそれを出し、ほかの 2 つには、書く場所を出す。ファイルは今までどおり書き出す。
 - cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
+- `cocoon gen workspace` が、もうある `.code-workspace` ファイルの中身を残すように変更した。今までは全部を
+  書き直していた。書き換えるのは `folders` だけで、設定・拡張・コメントは残る。ファイルのフォルダは、選んだ物か
+  `--folder` で渡した物だけになる。JSON として読めないファイルとシンボリックリンクは、置き換えずに止まる。
 - `cocoon init --help` に、質問の画面の内部の仕組みの説明を載せないように変更した。
 - 打ち間違えた名前のエラーで、近い名前を出すように変更した。`不明なプラグイン "terrafrom" です（もしかして
   "terraform"）` のように出る。対象は、`cocoon.toml`・`plugin.toml`・`cocoon.lock` のキーとテーブル、
@@ -72,6 +77,12 @@ cocoon の主要な変更を記録します。フォーマットは
   コンテナの中のコードは、入力されるパスワードを盗める。
 - **セキュリティ**: password sudo で、コンテナの中のコードが、平文で見えるパスワードを読むか、次の起動のために
   別のパスワードを書いて、root になれる不具合を修正した。コンテナから見えるのはハッシュだけで、書き換えもできない。
+
+### 削除
+
+- **BREAKING**: `[code_workspace]` を削除した。`cocoon.toml` にあると cocoon が止まる。`[code_workspace]`・
+  `[code_workspace.settings]`・`[code_workspace.extensions]` を消し、フォルダは `cocoon gen workspace` で選ぶ。
+  もうある `.code-workspace` ファイルの設定と拡張は残る。新しい設定は、そのファイルに書く。
 
 ## [0.22.1] - 2026-12-29
 

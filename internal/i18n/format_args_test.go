@@ -73,6 +73,18 @@ var uncountedMessages = []struct {
 	{"plugin.checkEnableElems: the fix stands between the key and the values", 3, []string{
 		"err_pin_form_duplicate_id",
 	}},
+	{"codeworkspace.FileError.Localize: has the key in a field", 1, []string{
+		"code_workspace_bad_folder",
+		"code_workspace_syntax",
+	}},
+	{"gen.folderCandidates: picks the key first", 1, []string{
+		"gen_workspace_holds_project",
+		"gen_workspace_this_project",
+	}},
+	{"gen.entryLabel: picks the key first", 2, []string{
+		"gen_workspace_folder_at",
+		"gen_workspace_folder_missing",
+	}},
 	{"compose.checkSkelEntry: picks the key first", 3, []string{
 		"err_mount_skel_hidden",
 		"err_mount_skel_hidden_npmrc",

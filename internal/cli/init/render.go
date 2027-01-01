@@ -373,7 +373,6 @@ func writeTrailingTemplates(sb *strings.Builder, cat *i18n.Catalog, s containerS
 	for _, key := range []string{
 		"init_toml_template_services",
 		"init_toml_template_devcontainer",
-		"init_toml_template_code_workspace",
 	} {
 		emitTemplate(sb, cat, key)
 	}

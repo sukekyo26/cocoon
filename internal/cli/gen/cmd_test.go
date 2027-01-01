@@ -721,9 +721,8 @@ func TestGen_RebuildHint(t *testing.T) {
 // workspace stop on a [container.resources] value Compose does not read.
 func TestGen_ResourcesRefusesBrokenValue(t *testing.T) {
 	body := minimalWorkspaceTOML +
-		"\n[container.resources]\nshm_size = \"abc\"\n" +
-		"\n[code_workspace]\nfolders = [{ path = \".\" }]\n"
-	for _, args := range [][]string{nil, {"--check"}, {"workspace"}} {
+		"\n[container.resources]\nshm_size = \"abc\"\n"
+	for _, args := range [][]string{nil, {"--check"}, {"workspace", "--folder", "."}} {
 		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
 			work := t.TempDir()
 			t.Setenv("HOME", filepath.Join(work, "home"))
@@ -749,9 +748,8 @@ func TestGen_ResourcesRefusesBrokenValue(t *testing.T) {
 // before writing anything.
 func TestGen_DevcontainerSettingsWithDevcontainerFalse(t *testing.T) {
 	body := strings.Replace(minimalWorkspaceTOML, "devcontainer = true", "devcontainer = false", 1) +
-		"\n[devcontainer.customizations.vscode]\nextensions = [\"a.b\"]\n" +
-		"\n[code_workspace]\nfolders = [{ path = \".\" }]\n"
-	for _, args := range [][]string{nil, {"--check"}, {"workspace"}} {
+		"\n[devcontainer.customizations.vscode]\nextensions = [\"a.b\"]\n"
+	for _, args := range [][]string{nil, {"--check"}, {"workspace", "--folder", "."}} {
 		t.Run(strings.Join(append([]string{"gen"}, args...), " "), func(t *testing.T) {
 			work := t.TempDir()
 			t.Setenv("HOME", filepath.Join(work, "home"))
@@ -1719,7 +1717,7 @@ func TestGen_RejectsVolumeOutsideHome(t *testing.T) {
 		{name: "inside-local", value: "/home/${USERNAME}/.local/share", want: "volumes.data: /home/${USERNAME}/.local/share is inside ~/.local, a volume of cocoon's"},
 		{name: "inside-plugin", value: "/home/${USERNAME}/.bun/install/cache", enable: `"bun"`, want: "volumes.data: /home/${USERNAME}/.bun/install/cache is inside ~/.bun, the volume of plugin"},
 	}
-	for _, args := range [][]string{nil, {"workspace"}} {
+	for _, args := range [][]string{nil, {"workspace", "--folder", "."}} {
 		for _, tc := range cases {
 			t.Run(strings.Join(append([]string{"gen"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
 				work := t.TempDir()
@@ -1870,7 +1868,7 @@ func TestGen_RejectsMountOverlap(t *testing.T) {
 			want:  "volumes.data: /home/alice/workspace/demo is also mounted by workspace.dir. Docker Compose keeps one mount per place and silently drops the other: remove one of the two entries",
 		},
 	}
-	for _, args := range [][]string{nil, {"workspace"}} {
+	for _, args := range [][]string{nil, {"workspace", "--folder", "."}} {
 		for _, tc := range cases {
 			t.Run(strings.Join(append([]string{"gen"}, args...), " ")+"/"+tc.name, func(t *testing.T) {
 				work := t.TempDir()

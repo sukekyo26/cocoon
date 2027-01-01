@@ -1026,12 +1026,12 @@ B5/unwritable/gen-check	0	-	-	-
 B8/normal/gen-ws	0	home/p/p.code-workspace	-	-
 B8/missing/gen-ws	0	home/p/p.code-workspace	-	-
 B8/other/gen-ws	1	-	-	cocoon: <r>/home/p/p.code-workspace is a directory, not a file. So cocoon cannot write the .code-workspace file there. Remove or rename it. Then run `cocoon gen workspace`.
-B8/broken_link/gen-ws	0	home/p/p.code-workspace	-	-
-B8/loop/gen-ws	0	home/p/p.code-workspace	-	-
-B8/good_link/gen-ws	0	home/p/p.code-workspace	-	-
-B8/through_file/gen-ws	0	home/p/p.code-workspace	-	-
-B8/fifo/gen-ws	0	home/p/p.code-workspace	-	-
-B8/unreadable/gen-ws	0	home/p/p.code-workspace	-	-
+B8/broken_link/gen-ws	1	-	-	cocoon: <r>/home/p/p.code-workspace is a symbolic link to <r>/home/p/p.code-workspace.nowhere, and cocoon does not write through a link. Name the file it leads to with --output <directory> and --name <name>, or remove the link
+B8/loop/gen-ws	1	-	-	cocoon: <r>/home/p/p.code-workspace is a symbolic link to <r>/home/p/p.code-workspace, and cocoon does not write through a link. Name the file it leads to with --output <directory> and --name <name>, or remove the link
+B8/good_link/gen-ws	1	-	-	cocoon: <r>/home/p/p.code-workspace is a symbolic link to <r>/home/p/p.code-workspace.real, and cocoon does not write through a link. Name the file it leads to with --output <directory> and --name <name>, or remove the link
+B8/through_file/gen-ws	1	-	-	cocoon: <r>/home/p/p.code-workspace is a symbolic link to <r>/f/x, and cocoon does not write through a link. Name the file it leads to with --output <directory> and --name <name>, or remove the link
+B8/fifo/gen-ws	1	-	-	cocoon: <r>/home/p/p.code-workspace is not a regular file. So cocoon cannot read it as the .code-workspace file. Remove or rename it. Then run `cocoon gen workspace`.
+B8/unreadable/gen-ws	1	-	-	cocoon: Your user cannot read <r>/home/p/p.code-workspace (permission denied). So cocoon cannot read it as the .code-workspace file. Let your user read it (`chmod u+r`, and `u+x` too for a directory; if root owns it, change its owner with `sudo chown`). Then run `cocoon gen workspace`.
 B8/unwritable/gen-ws	0	home/p/p.code-workspace	-	-
 B8/toolong/gen-ws	1	-	-	cocoon: <r>/home/p/<256>.code-workspace is longer than the file system allows. So cocoon cannot write the .code-workspace file there. Use a shorter path. Then run `cocoon gen workspace`.
 C1/normal/gen	0	gen:all	-	-

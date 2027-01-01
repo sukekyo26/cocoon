@@ -1,6 +1,6 @@
 # The project every hostpaths cell starts from: password sudo (so gen reads
 # ~/.cocoon/sudo-password), a skel source, a project and
-# a user plugin, certificates, a [home_files] entry and a code workspace.
+# a user plugin, certificates and a [home_files] entry.
 [workspace]
 mount_root = "."
 dir = "workspace"
@@ -27,6 +27,3 @@ enable = true
 
 [home_files]
 files = [".cfg/foo"]
-
-[code_workspace]
-folders = [{ path = "." }]

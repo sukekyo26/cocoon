@@ -74,7 +74,6 @@ func TestStrictUnmarshal_KeepsMapKeysAsWritten(t *testing.T) {
 		"[volumes]\nMyCache = \"/c\"\n" +
 		"[plugins.options.lazygit]\nSomeKnob = \"x\"\n" +
 		"[devcontainer]\nforwardPorts = [3000]\n" +
-		"[code_workspace.settings]\n\"editor.tabSize\" = 2\n" +
 		"[services.db]\nimage = \"postgres\"\nports = [\"5432:5432\"]\n[services.db.env]\nPGDATA = \"/d\"\n"
 	if err := config.StrictUnmarshal("x.toml", []byte(doc), &w); err != nil {
 		t.Fatalf("StrictUnmarshal: %v", err)

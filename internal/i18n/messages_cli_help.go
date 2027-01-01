@@ -212,32 +212,31 @@ warning; with it, the file is downloaded once and its SHA-256 recorded.`,
 	"flag_lock_download_usage": "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
-	"cmd_gen_workspace_short": "Generate <name>.code-workspace at the project root from your config file",
-	"cmd_gen_workspace_long": `cocoon gen workspace — generate a VS Code .code-workspace file
+	"cmd_gen_workspace_short": "Choose folders to open together in VS Code, and write <name>.code-workspace",
+	"cmd_gen_workspace_long": `cocoon gen workspace — write a VS Code .code-workspace file
 
-Reads [code_workspace] from your config file and writes <name>.code-workspace
-at the project root (not under .devcontainer/). Folder paths are "~"-expanded
-and relativized against the directory the .code-workspace file is written to
-(the project root by default, or --output when set), so an entry
-like "~/.claude" resolves to a relative path that VS Code can traverse from
-that location.
+Asks for the name of the file and for the folders to open, and writes
+<name>.code-workspace at the project root. The list offers this project and the
+folders beside it, or those right below the directory the container mounts when
+mount_root reaches further up.
 
-Use --folder to add ad-hoc folders without editing your config file; flag
-entries are appended after the declarative [code_workspace].folders list.
-A folder name is auto-derived from the basename of the resolved path; pass
-"<path>=<name>" via --folder to override (e.g. --folder ~/.claude=Claude).
+With the name of a file that is there, its folders are chosen already, and only
+"folders" in it changes: settings, extensions and comments stay as they are.
+
+With --folder nothing is asked: the file gets exactly the folders you pass, and
+a folder that is in the file and not passed is taken out. A relative path starts
+at the project root, and "~" is your home. VS Code shows the last element of the
+path as the name; "<path>=<name>" gives another.
 
 Examples:
 
   cocoon gen workspace
-  cocoon gen workspace --folder ~/.config/nvim
-  cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
+  cocoon gen workspace --folder . --folder ../api
+  cocoon gen workspace --folder . --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_config_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_workspace_output_usage": "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
-	"flag_gen_workspace_name_usage": "output file basename without extension " +
-		"(default: [code_workspace].name or project directory basename)",
-	"flag_gen_workspace_folder_usage": `extra folder, appended after [code_workspace].folders; ` +
-		`pass "<path>=<name>" to override the auto-derived name`,
+	"flag_gen_workspace_output_usage": "directory to write to (default: the config file's directory, or its parent when that is .cocoon)",
+	"flag_gen_workspace_name_usage":   "name of the file without its extension (default: asked; with --folder, the name of the project directory)",
+	"flag_gen_workspace_folder_usage": `folder to open, as many times as you need; "<path>=<name>" gives the name VS Code shows (default: asked)`,
 
 	// cocoon plugin (parent)
 	"cmd_plugin_short": "Inspect and author cocoon plugins (list / show / pin / scaffold)",
@@ -559,32 +558,29 @@ SHA-256 を上流が公開していないプラグインは検証なしのまま
 	"flag_lock_download_usage": "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace
-	"cmd_gen_workspace_short": "設定ファイルから <name>.code-workspace をプロジェクトルートに生成",
-	"cmd_gen_workspace_long": `cocoon gen workspace — VS Code の .code-workspace ファイルを生成
+	"cmd_gen_workspace_short": "VS Code でまとめて開くフォルダを選び、<name>.code-workspace を書き出す",
+	"cmd_gen_workspace_long": `cocoon gen workspace — VS Code の .code-workspace ファイルを書き出す
 
-設定ファイルの [code_workspace] を読み取り、<name>.code-workspace を
-プロジェクトルート（.devcontainer/ 配下ではない）に書き出します。
-folders[].path は "~" 展開され、.code-workspace の書き出し先ディレクトリ
-（既定でプロジェクトルート、--output 指定時はそのディレクトリ）を
-基準に相対化されるため、"~/.claude" のようなエントリは VS Code が
-その場所から辿れる相対パスに解決されます。
+ファイルの名前と、開くフォルダを聞き、<name>.code-workspace をプロジェクトルートに
+書き出します。一覧には、このプロジェクトと隣のフォルダが出ます。mount_root が
+もっと上を指すときは、コンテナに見せるディレクトリの直下のフォルダが出ます。
 
-設定ファイルを編集せずに一時的なフォルダを追加したい場合は --folder を使います。
-フラグ指定エントリは宣言済みの [code_workspace].folders の後ろに追記されます。
-フォルダ名は解決されたパスの basename から自動導出されますが、
---folder "<path>=<name>" で上書きできます（例: --folder ~/.claude=Claude）。
+もうあるファイルの名前なら、今のフォルダを選んだ状態で出し、"folders" だけを
+書き換えます。設定・拡張・コメントは、そのまま残ります。
+
+--folder を付けると何も聞かず、渡したフォルダだけにします。ファイルにあって渡さな
+かったフォルダは外れます。相対パスはプロジェクトルートから見ます。"~" はあなたの
+ホームです。VS Code に出る名前はパスの最後の部分で、"<path>=<name>" で変えられます。
 
 例:
 
   cocoon gen workspace
-  cocoon gen workspace --folder ~/.config/nvim
-  cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
+  cocoon gen workspace --folder . --folder ../api
+  cocoon gen workspace --folder . --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_config_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_workspace_output_usage": "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
-	"flag_gen_workspace_name_usage": "出力ファイルの basename（拡張子なし）" +
-		"（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）",
-	"flag_gen_workspace_folder_usage": `[code_workspace].folders の後ろに追加するフォルダ。` +
-		`"<path>=<name>" 形式で自動導出名を上書き可`,
+	"flag_gen_workspace_output_usage": "書き出すディレクトリ（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
+	"flag_gen_workspace_name_usage":   "ファイルの名前。拡張子は書かない（省くと聞く。--folder があればプロジェクトのディレクトリの名前）",
+	"flag_gen_workspace_folder_usage": `開くフォルダ。何回でも書ける。"<path>=<name>" で VS Code に出る名前を決める（省くと聞く）`,
 
 	// cocoon plugin (parent)
 	"cmd_plugin_short": "cocoon プラグインを参照・作成 (list / show / pin / scaffold)",

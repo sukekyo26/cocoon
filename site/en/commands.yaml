@@ -366,14 +366,32 @@ sections:
                 - text: 'This happens when `.dockerignore` in the project root leaves out everything (`*`) or every `plugins` (`**/plugins`). If you cannot change that file, use [`plugin_scripts = "inline"`](configuration.html#workspace).'
   - heading: '`cocoon gen workspace`'
     parts:
-      - text: 'Writes a `.code-workspace` file, which opens several folders together in VS Code. Describe its contents in [`[code_workspace]`](configuration.html#code_workspace).'
+      - text: 'Writes a `.code-workspace` file, which opens several folders together in VS Code. It asks for the name of the file and for the folders to open.'
       - terminal:
           steps:
-            - run: |-
-                cocoon gen workspace --name my-stack \
-                    --folder ../sibling-repo=Sibling
+            - run: 'cocoon gen workspace'
               out: |-
-                wrote my-stack.code-workspace
+                File name
+                > my-stack
+
+                Choose the folders to open with my-stack.code-workspace
+                > ✓ app (this project)
+                  ✓ api
+                  • web
+
+                created my-stack.code-workspace
+
+                Next steps:
+                  Open in VS Code: code ./my-stack.code-workspace
+      - text: 'With the name of a file that is there, its folders are chosen already. Only `folders` changes: settings, extensions and comments stay.'
+      - text: 'With `--folder`, nothing is asked, and the file gets exactly the folders you pass.'
+      - terminal:
+          steps:
+            - run: 'cocoon gen workspace --name my-stack --folder . --folder ../web'
+              out: |-
+                changed the folders of my-stack.code-workspace
+                  + web
+                  - api
 
                 Next steps:
                   Open in VS Code: code ./my-stack.code-workspace
@@ -386,18 +404,49 @@ sections:
             text: 'The directory to write to. Without it, the project root.'
           - name: '--name'
             type: string
-            text: 'Name of the file, without the extension. Without it, `name` in the config, or else the name of the project directory.'
+            text: 'Name of the file, without the extension. Without it, cocoon asks. With `--folder`, it does not ask, and uses the name of the project directory.'
           - name: '--folder'
             type: string
-            text: 'A folder to add. You can repeat it. `=<name>` sets the name shown in VS Code.'
+            text: 'A folder to open. You can repeat it. `=<name>` sets the name shown in VS Code. Without it, cocoon asks.'
       - fold:
-          title: 'Details: folder paths, and rules for the name'
+          title: 'Details: the folders in the list, files it cannot change, and rules for the name'
           parts:
             - text: |-
-                - Folders from `--folder` come after `folders` in the config file. The config file is not changed. `~` works too.
-                - Paths are changed to paths from the directory the file is written in, so VS Code opens the right folders even with `--output`. [How they are changed](configuration.html#path-resolution)
-                - `--name` is a single file name. A path with `/` does not work.
+                - The list has the project and the folders beside it. If [`mount_root`](configuration.html#workspace) goes further up than `".."`, it has the folders right below that directory. Symbolic links and folders starting with `.` are not in it. Pass a folder that is not in the list with `--folder`.
+                - A folder you do not pass with `--folder` is taken out of the file. One you pass that is there already stays as it is written.
+                - cocoon stops, without changing it, on a file it cannot read as JSON and on a symbolic link. Comments, and a comma after the last value, are fine.
+                - A name can have letters, digits, `.`, `_` and `-`.
+                - Without a terminal (in CI, for example) cocoon cannot ask, so `--folder` is needed.
                 - `cocoon gen` does not write this file.
+    sections:
+      - heading: 'Writing folder paths'
+        anchor: 'path-resolution'
+        parts:
+          - text: 'Write relative paths of `--folder` from the project root. The file gets paths from the directory it is in.'
+          - table:
+              columns:
+                - 'Path you write'
+                - 'Path in the file'
+              rows:
+                - - '`.`'
+                  - '`.`'
+                - - '`../api`'
+                  - '`../api`'
+                - - '`~/.claude`'
+                  - '`../.claude`'
+                - - '`/etc/nginx`'
+                  - '`../../../etc/nginx`'
+          - fold:
+              title: 'Details: what the table assumes, a file outside the project, and `~`'
+              parts:
+                - text: |-
+                    - The table is for a project at `/home/u/proj` with `$HOME` at `/home/u`, written to the default place.
+                    - `--output` does not change what your paths mean.
+                    - Only `~` and `~/<rest>` of the current user work. `~user` (another user's home) is rejected.
+                - text: 'When the config file is in `workspace/main/`, run this at the root of the repository to write the file there.'
+                - code:
+                    lang: bash
+                    text: 'cocoon gen workspace --config workspace/main/cocoon.toml --output .'
   - heading: '`cocoon lock`'
     parts:
       - text: 'Looks up the versions and checksums of the plugins, and records them in `cocoon.lock` next to the config file. Later runs of `cocoon gen` use the recorded versions.'
