@@ -175,7 +175,6 @@ regen-snapshots:
     go test ./internal/generate/dockerfile       -update-golden
     go test ./internal/generate/compose          -update-golden
     go test ./internal/generate/devcontainerjson -update-golden
-    go test ./internal/generate/codeworkspace    -update-golden
     go test ./internal/cli/init                  -update-golden
     go test ./internal/cli/plugin                -run TestScaffoldGolden -update-golden
     go test ./internal/cli                       -run TestHelpGolden -update-golden

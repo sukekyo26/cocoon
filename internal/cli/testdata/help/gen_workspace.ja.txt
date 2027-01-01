@@ -1,29 +1,30 @@
-cocoon gen workspace — VS Code の .code-workspace ファイルを生成
+cocoon gen workspace — VS Code の .code-workspace ファイルを書き出す
 
-設定ファイルの [code_workspace] を読み取り、<name>.code-workspace を
-プロジェクトルート（.devcontainer/ 配下ではない）に書き出します。
-folders[].path は "~" 展開され、.code-workspace の書き出し先ディレクトリ
-（既定でプロジェクトルート、--output 指定時はそのディレクトリ）を
-基準に相対化されるため、"~/.claude" のようなエントリは VS Code が
-その場所から辿れる相対パスに解決されます。
+ファイルの名前と、開くフォルダを聞き、<name>.code-workspace をプロジェクトルートに
+書き出します。一覧には、このプロジェクトと隣のフォルダが出ます。mount_root が
+もっと上を指すときは、コンテナに見せるディレクトリの直下のフォルダが出ます。
 
-設定ファイルを編集せずに一時的なフォルダを追加したい場合は --folder を使います。
-フラグ指定エントリは宣言済みの [code_workspace].folders の後ろに追記されます。
-フォルダ名は解決されたパスの basename から自動導出されますが、
---folder "<path>=<name>" で上書きできます（例: --folder ~/.claude=Claude）。
+もうあるファイルの名前なら、今のフォルダを選んだ状態で出し、"folders" だけを
+書き換えます。設定・拡張・コメントは、そのまま残ります。
+
+--folder を付けると何も聞かず、渡したフォルダだけにします。ファイルにあって渡さな
+かったフォルダは外れます。相対パスはプロジェクトルートから見ます。"~" はあなたの
+ホームです。VS Code に出る名前はパスの最後の部分で、"<path>=<name>" で変えられます。
+ファイルにあるフォルダの名前を変えると、その { } を書き直すので、中に足したコメントと
+ほかのキーは消えます。
 
 例:
 
   cocoon gen workspace
-  cocoon gen workspace --folder ~/.config/nvim
-  cocoon gen workspace --folder ~/.claude=Claude --name my-stack
+  cocoon gen workspace --folder . --folder ../api
+  cocoon gen workspace --folder . --folder ~/.claude=Claude --name my-stack
 
 使い方:
   cocoon gen workspace [flags]
 
 フラグ:
       --config string        設定ファイルのパス（既定: cwd から探索）
-      --folder stringArray   [code_workspace].folders の後ろに追加するフォルダ。"<path>=<name>" 形式で自動導出名を上書き可
+      --folder stringArray   開くフォルダ。何回でも書ける。"<path>=<name>" で VS Code に出る名前を決める（省くと聞く）
   -h, --help[=true|false]    workspace のヘルプを表示
-      --name string          出力ファイルの basename（拡張子なし）（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）
-      --output string        出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）
+      --name string          ファイルの名前。拡張子は書かない（省くと聞く。--folder があればプロジェクトのディレクトリの名前）
+      --output string        書き出すディレクトリ（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）

@@ -21,7 +21,7 @@ var commands = map[string][]string{
 	"init":           {"init", "--yes", "--service-name", "dev", "--username", "dev", "--image", "node"},
 	"gen":            {"gen"},
 	"gen-check":      {"gen", "--check"},
-	"gen-ws":         {"gen", "workspace"},
+	"gen-ws":         {"gen", "workspace", "--folder", "."},
 	"lock":           {"lock"},
 	"lock-check":     {"lock", "--check"},
 	"list":           {"plugin", "list"},
@@ -300,7 +300,11 @@ func (c *cellRun) ensure() {
 		c.mkdir(c.x)
 		return
 	}
-	c.write(c.x, "")
+	body := ""
+	if c.r.id == "B8" {
+		body = "{}" // cocoon edits the file that is there
+	}
+	c.write(c.x, body)
 }
 
 func (c *cellRun) config() string {

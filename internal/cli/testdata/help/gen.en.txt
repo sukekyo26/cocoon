@@ -25,7 +25,7 @@ Usage:
 
 Available Commands:
   help        Show usage for this command
-  workspace   Generate <name>.code-workspace at the project root from your config file
+  workspace   Choose folders to open together in VS Code, and write <name>.code-workspace
 
 Flags:
       --check[=true|false]    write nothing; exit 3 when .devcontainer/ differs from what gen writes (for CI)

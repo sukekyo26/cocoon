@@ -13,6 +13,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
   of stdin when stdin is not a terminal.
 - Add the `betterleaks` plugin ([betterleaks/betterleaks](https://github.com/betterleaks/betterleaks)), a
   secret scanner for git repositories, files and container images.
+- Add prompts to `cocoon gen workspace`: it asks for the name of the file and for the folders to open, and
+  offers the project and the folders beside it. With `--folder` nothing is asked.
 
 ### Changed
 
@@ -38,6 +40,11 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
   address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
   are now there.
+- Change `cocoon gen workspace` to keep what is in a `.code-workspace` file that is there. It used to
+  write the whole file anew; now it changes only `folders`, and settings, extensions and comments stay.
+  The folders in the file become exactly those you choose or pass with `--folder`. It stops on a file it
+  cannot read as JSON and on a symbolic link, instead of replacing them. Only a folder whose name you
+  change with `--folder <path>=<name>` is written anew, without the comments and keys you added to it.
 - Change `cocoon init --help` to leave out the note on the internals of its prompts.
 - Change the errors about a mistyped name to offer the names close to it, as in
   `unknown plugin "terrafrom" (did you mean "terraform"?)`. This covers the keys and tables of `cocoon.toml`,
@@ -79,6 +86,13 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - **Security**: Fix code in the container being able to become root with password sudo by reading the
   password, which was there in plain text, or by writing another one for the next start. The container now
   sees only a hash and cannot change it.
+
+### Removed
+
+- **BREAKING**: Remove the `[code_workspace]` table. cocoon now stops when `cocoon.toml` has it. Delete
+  `[code_workspace]`, `[code_workspace.settings]` and `[code_workspace.extensions]`, and choose the folders
+  with `cocoon gen workspace`. A `.code-workspace` file you have keeps its settings and extensions; write
+  new ones in that file.
 
 ## [0.22.1] - 2026-12-29
 

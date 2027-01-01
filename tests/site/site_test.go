@@ -305,11 +305,7 @@ func genConfig(t *testing.T, text string, doc map[string]any) {
 		}
 	}
 	files := map[string]string{"cocoon.toml": text, ".cocoon/skel/example.bashrc": "# x\n"}
-	args := [][]string{{"gen"}}
-	if _, ok := doc["code_workspace"]; ok {
-		args = append(args, []string{"gen", "workspace"})
-	}
-	runCocoon(t, files, args...)
+	runCocoon(t, files, []string{"gen"})
 }
 
 // genPlugin adds to a plugin.toml example the required tables it leaves out,

@@ -17,7 +17,7 @@ import (
 )
 
 // dotCocoonLayoutTOML enables a project-layer plugin and sets the entries read
-// relative to the project root (skel, code_workspace folders, a relative mount).
+// relative to the project root (skel, a relative mount).
 var dotCocoonLayoutTOML = strings.Replace(minimalWorkspaceTOML, "enable = []", `enable = ["linked"]`, 1) + `
 [[container.skel]]
 source = ".cocoon/skel/demo.rc"
@@ -26,9 +26,6 @@ target = ".demo.rc"
 [[mounts]]
 source = "./data"
 target = "/data"
-
-[code_workspace]
-folders = [{ path = "." }, { path = "../sib" }]
 `
 
 // seedDotCocoonLayout writes the same config under root, in root/cocoon.toml or
@@ -132,7 +129,7 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 	rootForm := filepath.Join(base, "p1", "proj")
 	seedDotCocoonLayout(t, rootForm, false)
 	runGenIn(t, rootForm)
-	runGenIn(t, rootForm, "workspace")
+	runGenIn(t, rootForm, "workspace", "--folder", ".", "--folder", "../sib")
 	seedSkelInBuildContext(t, filepath.Join(base, "out1"))
 	runGenIn(t, base, "--config", filepath.Join(rootForm, "cocoon.toml"), "--output", filepath.Join(base, "out1"))
 	if !strings.Contains(readTree(t, filepath.Join(rootForm, ".devcontainer"))[filepath.Join("plugins", "linked", "install.binary.sh")], "linked-plugin-marker") {
@@ -171,7 +168,7 @@ func TestGen_DotCocoonMatchesRootLayout(t *testing.T) {
 			root := filepath.Join(base, "p3-"+strconv.Itoa(i), "proj")
 			seedDotCocoonLayout(t, root, true)
 			fsxtest.LinkOtherCase(t, root, ".cocoon", ".COCOON")
-			runGenIn(t, filepath.Join(root, dot), "workspace")
+			runGenIn(t, filepath.Join(root, dot), "workspace", "--folder", ".", "--folder", "../sib")
 			want, err := os.ReadFile(filepath.Join(rootForm, "proj.code-workspace"))
 			if err != nil {
 				t.Fatal(err)
