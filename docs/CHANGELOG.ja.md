@@ -25,6 +25,14 @@ cocoon の主要な変更を記録します。フォーマットは
 - **BREAKING**: password sudo のとき、`mount_root`・`[[mounts]]`・`[home_files]`・`[[services.<name>.mounts]]` の
   どれかで `~/.cocoon/sudo-password` がコンテナから見えると、`cocoon gen` が止まるように変更した。ホームの直下の
   プロジェクトで `mount_root = ".."` にしたときなどである。
+- **BREAKING**: 書いたとおりに働かない `[devcontainer]` のキーがあると、`cocoon gen` と `cocoon lock` が止まるように
+  変更した。`[devcontainer.customizations]` のすぐ下の `settings`・`extensions`・`devPort`・`mcp` は、
+  `[devcontainer.customizations.vscode]` の下に移す。今までは VS Code が読んでいなかった。`image`・`build`・
+  `dockerFile` は消す。VS Code が、cocoon の作るコンテナとは別のコンテナを開くことがあった。代わりに、
+  `[container]` の `image` と `image_version`、`[dockerfile]` を使う。
+- `[devcontainer]` のいちばん上の段に、`forwardPort` のようなつづりの違うキー、`settings` のような古い書き方のキー、
+  `runArgs` のような Docker Compose では効かないキーがあると、`cocoon gen` が警告するように変更した。近い名前か、
+  書く場所を伝える。ファイルは今までどおり書き出す。
 - cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
   https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
 - `cocoon init --help` に、質問の画面の内部の仕組みの説明を載せないように変更した。

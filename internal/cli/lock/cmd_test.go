@@ -285,6 +285,43 @@ func TestLock_DevcontainerSettingsWithDevcontainerFalse(t *testing.T) {
 	}
 }
 
+// TestLock_DevcontainerRefusedKeys pins that lock and lock --check stop on each
+// refused [devcontainer] key.
+func TestLock_DevcontainerRefusedKeys(t *testing.T) {
+	cases := []struct{ name, extra, want string }{
+		{"settings", "\n[devcontainer.customizations.settings]\n", "as devcontainer.customizations.vscode.settings."},
+		{"extensions", "\n[devcontainer.customizations]\nextensions = []\n", "as devcontainer.customizations.vscode.extensions."},
+		{"devPort", "\n[devcontainer.customizations]\ndevPort = 1\n", "as devcontainer.customizations.vscode.devPort."},
+		{"mcp", "\n[devcontainer.customizations.mcp]\n", "as devcontainer.customizations.vscode.mcp."},
+		{"image", "\n[devcontainer]\nimage = \"node:22\"\n", "use image and image_version in [container]"},
+		{"build", "\n[devcontainer.build]\ntarget = \"dev\"\n", "in [dockerfile]"},
+		{"dockerFile", "\n[devcontainer]\ndockerFile = \"Dockerfile\"\n", "in [dockerfile]"},
+	}
+	for _, tc := range cases {
+		for _, args := range [][]string{nil, {"--check"}} {
+			t.Run(strings.Join(append([]string{tc.name, "lock"}, args...), " "), func(t *testing.T) {
+				t.Setenv("COCOON_LANG", "en")
+				lockPath := filepath.Join(seedProjectExtra(t, "", tc.extra, nil), config.DefaultLockFileName)
+				_, err := runLockCmd(t, args...)
+				require.ErrorIs(t, err, clihelpers.ErrFailure)
+				require.Contains(t, err.Error(), tc.want)
+				_, statErr := os.Stat(lockPath)
+				require.ErrorIs(t, statErr, os.ErrNotExist)
+			})
+		}
+	}
+}
+
+// TestLock_DevcontainerKeyWarningsLeftToGen pins that lock, which writes no
+// devcontainer.json, is quiet on a key gen warns about.
+func TestLock_DevcontainerKeyWarningsLeftToGen(t *testing.T) {
+	t.Setenv("COCOON_LANG", "en")
+	seedProjectExtra(t, "", "\n[devcontainer]\nforwardPort = [3000]\n", nil)
+	out, err := runLockCmd(t)
+	require.NoError(t, err)
+	require.NotContains(t, out, "forwardPort")
+}
+
 // runLockCmd runs cocoon lock on a fake clock, on which the waits between the
 // attempts of a failing request take no time.
 func runLockCmd(t *testing.T, args ...string) (string, error) {

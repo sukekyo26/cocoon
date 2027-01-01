@@ -26,6 +26,14 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - **BREAKING**: Change `cocoon gen` to stop when password sudo is on and `mount_root`, `[[mounts]]`,
   `[home_files]` or `[[services.<name>.mounts]]` shows `~/.cocoon/sudo-password` to a container, such as
   `mount_root = ".."` in a project directly under your home.
+- **BREAKING**: Change `cocoon gen` and `cocoon lock` to stop on keys of `[devcontainer]` that did not do what
+  they say. Move `settings`, `extensions`, `devPort` and `mcp` from right under
+  `[devcontainer.customizations]` to `[devcontainer.customizations.vscode]`: VS Code did not read them.
+  Remove `image`, `build` and `dockerFile`, which could make VS Code open a container other than the one
+  cocoon makes. Use `image` and `image_version` in `[container]`, and `[dockerfile]`, instead.
+- Change `cocoon gen` to warn about a top-level key of `[devcontainer]` that is misspelled, such as
+  `forwardPort`, is written the old way, such as `settings`, or has no effect under Docker Compose, such as
+  `runArgs`. The warning says which key to use or where to write it. The files are still written.
 - Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
   address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
   are now there.
