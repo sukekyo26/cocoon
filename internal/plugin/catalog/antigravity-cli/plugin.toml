@@ -1,0 +1,33 @@
+[metadata]
+name = "Antigravity CLI"
+description = "Google's coding agent that runs in your terminal"
+url = "https://github.com/google-antigravity/antigravity-cli"
+
+[install]
+requires_root = false
+path = ["/home/${USERNAME}/.local/bin"]
+volumes = ["/home/${USERNAME}/.gemini", "/home/${USERNAME}/.config"]
+default_method = "binary"
+
+# agy updates itself in the background, which would move a pinned version.
+# `agy update` still works with this set.
+[install.env]
+AGY_CLI_DISABLE_AUTO_UPDATE = "true"
+
+[install.methods.binary]
+description = "Single agy binary extracted from a GitHub Release tarball"
+
+[version]
+version_capable = true
+
+[version.source.latest]
+type = "github-release"
+repo = "google-antigravity/antigravity-cli"
+
+[version.source.checksum]
+type = "github-asset"
+asset_name = "agy_cli_linux_${arch}.tar.gz"
+
+[version.source.arch]
+amd64 = "x64"
+arm64 = "arm64"

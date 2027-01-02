@@ -106,6 +106,7 @@ func TestInstallScriptsRefuseOtherArches(t *testing.T) {
 	}{
 		{"android-studio", "archive", "arm64", androidStudio("arm64")},
 		{"android-studio", "archive", "armv7l", androidStudio("armv7l")},
+		{"antigravity-cli", "binary", "armv7l", "antigravity-cli: unsupported architecture: armv7l\n"},
 		{"ast-grep", "binary", "armv7l", "ast-grep: unsupported architecture: armv7l\n"},
 		{"betterleaks", "binary", "armv7l", "betterleaks: unsupported architecture: armv7l\n"},
 		{"cocoon", "binary", "armv7l", "cocoon plugin: unsupported architecture 'armv7l' — releases have linux-amd64 and linux-arm64 only\n"},
