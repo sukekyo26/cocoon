@@ -40,7 +40,7 @@ func TestPages(t *testing.T) {
 	}
 	ids, links := map[string]map[string]bool{}, map[string][]string{}
 	site := os.DirFS(siteDir)
-	picture := regexp.MustCompile(`^(ja|en)/images/[^/]+\.png$`)
+	picture := regexp.MustCompile(`^(ja|en)/images/[^/]+\.(png|svg)$`)
 	require.NoError(t, fs.WalkDir(site, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err

@@ -83,9 +83,22 @@ func TestLanguagesMatch(t *testing.T) {
 			assert.Equal(t, "en", en["lang"])
 			delete(ja, "lang")
 			delete(en, "lang")
+			assert.Equal(t, []any{map[string]any{"lang": "en", "title": "English", "dir": "../en"}}, takeLanguages(t, ja))
+			assert.Equal(t, []any{map[string]any{"lang": "ja", "title": "日本語", "dir": "../ja"}}, takeLanguages(t, en))
 			compare(t, name, ja, en)
 		})
 	}
+}
+
+// takeLanguages removes from page its links to the other languages, which
+// differ by language, and returns them.
+func takeLanguages(t *testing.T, page map[string]any) any {
+	t.Helper()
+	site, ok := page["site"].(map[string]any)
+	require.True(t, ok, "the page has no site:")
+	languages := site["languages"]
+	delete(site, "languages")
+	return languages
 }
 
 var japanese = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}・、（）]`)

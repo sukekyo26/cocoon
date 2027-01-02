@@ -1,6 +1,0 @@
-:scope { background: none; border: 0; border-radius: 0; --table-head-bg: none; font-size: 0.95rem; }
-:scope :is(th, td):first-child { padding-left: 0; }
-:scope thead th { font-weight: 400; border-bottom: 1px solid var(--line); }
-:scope tbody tr:last-child td { border-bottom: 1px solid var(--line); }
-:scope code { background: none; padding: 0; }
-:scope th code { font-size: inherit; }
