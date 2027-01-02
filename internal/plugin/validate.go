@@ -22,8 +22,8 @@ var (
 	// whose name also names the Docker volume (DeriveVolumeName strips the
 	// leading dots), so no + and not dots only.
 	rxHomeVolume = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
-	// rxRefreshVolume: an [install].refresh_volumes entry is such a dir or one below it.
-	rxRefreshVolume       = regexp.MustCompile(`^/home/\$\{USERNAME\}(/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*)+$`)
+	// rxRefreshVolume: an [install].refresh_volumes entry is such a dir or one right below it.
+	rxRefreshVolume       = regexp.MustCompile(`^/home/\$\{USERNAME\}(/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*){1,2}$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -456,7 +456,9 @@ var refreshVolumeReservedNames = map[string]struct{}{
 }
 
 // validateRefreshVolumes keeps each refresh_volumes entry one of volumes or a
-// dir below one, whose names are safe to splice unquoted into the generated Dockerfile RUN.
+// dir right below one (the snapshot RUN would leave a dir between them to
+// root), whose names are safe to splice unquoted into the generated Dockerfile
+// RUN.
 func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
 	if config.HasDuplicates(i.RefreshVolumes) {
 		a.AddCode("err_pval_duplicate_entries", nil, "refresh_volumes")

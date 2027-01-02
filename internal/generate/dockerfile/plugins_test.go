@@ -1095,7 +1095,7 @@ func TestReplacedRefreshDirsDeepestMount(t *testing.T) {
 		{name: "at-the-volume", mounts: []string{h + ".c"}, want: []ReplacedRefreshDir{{PluginID: "a", Dir: ".c/pkg", Mount: 0, Target: ".c"}}},
 		{name: "at-the-dir", mounts: []string{h + ".c/pkg"}, want: []ReplacedRefreshDir{{PluginID: "a", Dir: ".c/pkg", Mount: 0, Target: ".c/pkg"}}},
 		{name: "both", mounts: []string{h + ".c/pkg", h + ".c"}, want: []ReplacedRefreshDir{{PluginID: "a", Dir: ".c/pkg", Mount: 0, Target: ".c/pkg"}}},
-		{name: "beside-and-inside", mounts: []string{h + ".c/skills", h + ".c/pkg/x", h + ".c/pkg2"}},
+		{name: "beside-and-inside", mounts: []string{h + ".c/skills", h + ".c/pkg/x", h + ".c/pkg2", h + ".c/pk"}},
 		{name: "above-the-volume", mounts: []string{"/home"}},
 		{name: "volume-on-the-bind", mounts: []string{h + ".c"}, volumes: map[string]string{"v": "/home/dev/.c/pkg/"}},
 	}

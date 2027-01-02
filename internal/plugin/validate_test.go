@@ -1114,7 +1114,7 @@ func TestValidate_RefreshVolumes(t *testing.T) {
 		{name: "stamp-suffix", volumes: []string{h + "foo.stamp"}, refresh: []string{h + "foo.stamp"}},
 		{name: "not-in-volumes", volumes: []string{h + ".bun"}, refresh: []string{h + ".local"}, code: "err_pval_refresh_volume_not_declared"},
 		{name: "below-a-volume", volumes: []string{h + ".codex"}, refresh: []string{h + ".codex/packages"}},
-		{name: "two-below-a-volume", volumes: []string{h + ".codex"}, refresh: []string{h + ".codex/a/b"}},
+		{name: "two-below-a-volume", volumes: []string{h + ".codex"}, refresh: []string{h + ".codex/a/b"}, code: "err_pval_refresh_volume_pattern"},
 		{name: "below-another-name", volumes: []string{h + ".codex"}, refresh: []string{h + ".codex2/packages"}, code: "err_pval_refresh_volume_not_declared"},
 		{name: "below-dotdot", volumes: []string{h + ".codex"}, refresh: []string{h + ".codex/../.ssh"}, code: "err_pval_refresh_volume_pattern"},
 		{name: "below-plus", volumes: []string{h + ".codex"}, refresh: []string{h + ".codex/a+b"}, code: "err_pval_refresh_volume_pattern"},

@@ -1118,8 +1118,8 @@ func TestEntrypoint_ChownsMountParents(t *testing.T) {
 }
 
 // TestEntrypoint_ChownsNestedSyncDir pins that a synced dir below a volume is
-// given to the user when Docker may have made it for a mount inside it, with
-// its parents up to the volume, and is left alone when nothing is mounted in
+// given to the user when Docker may have made it for a mount inside it, but not
+// the volume itself, and is left alone when nothing is mounted in
 // it or it is a mount itself.
 //
 //nolint:paralleltest // subprocess + PATH stubs
@@ -1130,8 +1130,6 @@ func TestEntrypoint_ChownsNestedSyncDir(t *testing.T) {
 	}{
 		{"mount-in-dir", ".codex+packages", []string{".codex", ".codex/packages/x/y"}, []string{".codex/packages/x", ".codex/packages"}},
 		{"mount-right-below", ".codex+packages", []string{".codex", ".codex/packages/x"}, []string{".codex/packages"}},
-		{"two-below-the-volume", ".c+a+b", []string{".c", ".c/a/b/x"}, []string{".c/a/b", ".c/a"}},
-		{"volume-halfway", ".c+a+b", []string{".c", ".c/a", ".c/a/b/x"}, []string{".c/a/b"}},
 		{"dir-is-a-mount", ".codex+packages", []string{".codex", ".codex/packages", ".codex/packages/x"}, nil},
 		{"mount-beside", ".codex+packages", []string{".codex", ".codex/skills/x"}, nil},
 	}

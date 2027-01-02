@@ -29,10 +29,10 @@ cocoon の主要な変更を記録します。フォーマットは
     `codex-package-…` の値に書き換える。`~/.codex` のログインと設定は残る。
   - 0.133.0 より古い版は入れられなくなった。
   - イメージを作り直すと、codex はイメージの版に戻る。前の版は 1 つにつき約 480 MB ずつボリュームに残り、次に
-    `codex update` で新しい版が入ったときに片付く。
+    `codex update` で新しい版が入ったときに、1 つ前の版を残して片付く。
   - ホストの `~/.codex` を `[[mounts]]` でコンテナに見せていると、イメージの codex が隠れる。このとき codex が動くのは、
     ホストが Linux で、公式インストーラーの codex があり、ホームのパスと CPU の種類が同じ場合だけである。
-- プラグインの `[install].refresh_volumes` に、`volumes` の下のディレクトリも書けるように変更した。
+- プラグインの `[install].refresh_volumes` に、`volumes` のすぐ下のディレクトリも書けるように変更した。
 - 上流に checksum の無い版で止まる `cocoon lock` のエラーが、新しい版の指定も勧めるように変更した。
 - **BREAKING**: password sudo のパスワードを、プロジェクトごとの `.devcontainer/.env.local` の平文でなく、ホストの
   `~/.cocoon/sudo-password` から読むように変更した。このファイルにはハッシュだけを置く。`mode = "password"` を

@@ -94,7 +94,7 @@ applyTo: "internal/plugin/catalog/**"
   `PATH` は書かない（拒まれる）。並びは cocoon が決める。
 - ツールの本体を `volumes` のボリュームに置くなら、本体のディレクトリを
   `refresh_volumes` にも書く（書かないと、版を変えて作り直しても古い版が残る）。
-  `volumes` と同じパスか、その下。設定やログインも入るボリュームなら、codex の
+  `volumes` と同じパスか、そのすぐ下。設定やログインも入るボリュームなら、codex の
   `~/.codex/packages` のように本体だけを書く。rust の `~/.rustup`
   のように自分を上書きで更新するものや、node の `~/.npm-global` のように利用者が
   パッケージを入れるものは書かない（上書きで 2 つの版のファイルが混ざる）。
