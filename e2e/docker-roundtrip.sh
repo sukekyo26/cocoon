@@ -741,6 +741,20 @@ if [ "$rc_check_rc" -ne 0 ]; then
   exit 1
 fi
 
+# codex update works only while codex sees itself as installed by OpenAI's
+# installer. The install script only warns. doctor exits 1 without a sign-in.
+case ",${plugins}," in
+  *,codex,*)
+    codex_doctor="$(docker run --rm -u dev -e HOME=/home/dev --entrypoint /home/dev/.local/bin/codex \
+      "$image_name" doctor --json || true)"
+    if ! grep -qF '"update action": "standalone installer"' <<<"$codex_doctor"; then
+      echo "::error::codex does not see itself as installed by OpenAI's installer, so codex update would fail"
+      printf '%s\n' "$codex_doctor"
+      exit 1
+    fi
+    ;;
+esac
+
 # A login shell (bash -lc, sh -lc) must keep every directory of the image's
 # PATH; Debian's /etc/profile resets it.
 login_path_rc=0

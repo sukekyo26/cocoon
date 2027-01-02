@@ -364,10 +364,10 @@ sections:
           - name: 'refresh_volumes'
             type: '[]string'
             default: '[]'
-            text: 'Those of `volumes` whose contents are copied again when the image changes. [How to choose](#refresh_volumes)'
+            text: 'Those of `volumes`, or directories right below them, whose contents are copied again when the image changes. [How to choose](#refresh_volumes)'
       - note:
           tone: warn
-          text: '`refresh_volumes` overwrites the files that the image also has. Do not list a directory where the tool updates itself in the container, or where users install packages: files of two versions would mix.'
+          text: '`refresh_volumes` overwrites the files that the image also has. Do not list a directory where the tool updates itself in place in the container, or where users install packages: files of two versions would mix.'
       - fold:
           title: 'Details: what `path` takes'
           parts:
@@ -443,7 +443,10 @@ sections:
                 - - 'The tool itself'
                   - 'Yes'
                   - '`~/.bun` of `bun`'
-                - - 'Something the tool updates itself'
+                - - 'Something the tool updates itself, with each version in its own directory'
+                  - 'Yes'
+                  - '`~/.codex/packages` of `codex`'
+                - - 'Something the tool updates itself in place'
                   - 'No'
                   - '`~/.rustup` of `rust`'
                 - - 'Packages users install'
@@ -453,7 +456,9 @@ sections:
               title: 'Details: how to write it, and when files are copied'
               parts:
                 - text: |-
-                    - Every entry must also be in `volumes`. The name `.image-sync` is not allowed.
+                    - Every entry is one of `volumes` or a directory right below one. If the tool shares a volume with settings or a sign-in, list only the tool's directory.
+                    - A version the tool updated itself to goes back to the image's version when the image is rebuilt.
+                    - The name `.image-sync` is not allowed.
                     - When files are copied, and which, is in [How volumes are updated](architecture.html#how-volumes-are-updated).
   - heading: '`[install.methods.<name>]`'
     parts:

@@ -217,16 +217,16 @@ func TestPluginContracts(t *testing.T) {
 		},
 		{
 			id: "codex", name: "OpenAI Codex CLI",
-			requiresRoot: true, versionCapable: true, firstVolume: "codex",
+			requiresRoot: false, versionCapable: true, firstVolume: "codex",
 			mustContain: []string{
 				"codex", "github.com/openai/codex", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz", "codex-package_SHA256SUMS",
 				// musl target triple + the rust-v<semver> release tag scheme.
 				"unknown-linux-musl", "rust-v",
 			},
-			// No upstream checksum manifest: warn-and-skip like shfmt/shellcheck,
-			// so the API-digest fallback (api.github.com + jq) must stay absent.
-			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
+			// OpenAI's installer asks api.github.com, whose rate limit would stop
+			// builds, so the script lays the files out itself.
+			mustNotContain: append([]string{"install.sh"}, append(append([]string{}, noPlaceholders...), noAPINoJq...)...),
 		},
 		{
 			id: "copilot-cli", name: "GitHub Copilot CLI",
@@ -973,8 +973,10 @@ func TestCatalogInstallEnvLeavesNPMPrefixToUser(t *testing.T) {
 
 // TestCatalogRefreshVolumes pins which catalog plugins refresh a volume from
 // the image. Only plugins whose tool binary lives in the volume belong here;
-// self-updating trees (rust's toolchains) or user package dirs (node's
-// ~/.npm-global) would mix files of two versions if overwritten.
+// trees updated in place (rust's toolchains) or user package dirs (node's
+// ~/.npm-global) would mix files of two versions if overwritten. codex updates
+// itself too, but keeps each version in a dir of its own, and only that tree is
+// listed: the rest of ~/.codex is the user's.
 func TestCatalogRefreshVolumes(t *testing.T) {
 	t.Parallel()
 	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
@@ -991,6 +993,7 @@ func TestCatalogRefreshVolumes(t *testing.T) {
 	}
 	want := map[string][]string{
 		"bun":        {"/home/${USERNAME}/.bun"},
+		"codex":      {"/home/${USERNAME}/.codex/packages"},
 		"proto":      {"/home/${USERNAME}/.proto"},
 		"nerd-fonts": {"/home/${USERNAME}/.fonts"},
 	}

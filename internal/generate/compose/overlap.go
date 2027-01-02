@@ -504,7 +504,7 @@ func checkSkelVolume(
 		}
 	}
 	if deepest != nil {
-		if _, ok := synced[deepest.target]; !ok {
+		if !refreshed(target, synced) {
 			warnSkelVolume(warnings, *deepest, i, "~"+strings.TrimPrefix(target, home))
 			return nil
 		}
@@ -526,6 +526,19 @@ func checkSkelVolume(
 		}
 	}
 	return nil
+}
+
+// refreshed reports whether the entrypoint refreshes target from the image: a
+// dir in synced holds it. No volume can lie between the two: CheckMounts stops
+// on a [volumes] place inside ~/.local or a plugin's volume, and on a skel
+// target under the [[mounts]] entry that would allow one.
+func refreshed(target string, synced map[string]struct{}) bool {
+	for dir := range synced {
+		if under(target, dir) {
+			return true
+		}
+	}
+	return false
 }
 
 func warnSkelVolume(warnings *warn.Sink, v mountEntry, i int, seeded string) {

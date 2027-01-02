@@ -21,6 +21,19 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ### Changed
 
+- **BREAKING**: Change the `codex` plugin to lay codex out as OpenAI's installer does, so `codex update` works
+  in the container. codex moves from `/usr/local/bin` to `~/.local/bin`, and the image grows by about 700 MB.
+  - To move: remove `codex = "binary"` from `[plugins.methods]` if you have it, run `cocoon lock` if you have
+    a `cocoon.lock`, then run `cocoon gen` and rebuild the image. If `[plugins.options]` has checksums for
+    codex, replace them with those of `codex-package-…`. Your sign-in and settings in `~/.codex` stay.
+  - Versions before 0.133.0 can no longer be installed.
+  - Rebuilding the image takes codex back to the image's version. Earlier versions stay in the volume, about
+    480 MB each, until `codex update` next installs a newer one; it then keeps
+    only the version before it.
+  - If `[[mounts]]` shows the host's `~/.codex` to the container, it hides the image's codex. codex then works
+    only when the host runs Linux, has codex from OpenAI's installer, and has the same home path and CPU type.
+- Change `[install].refresh_volumes` of a plugin to also take a directory right below one of its `volumes`.
+- Change the error of `cocoon lock` for a version without a checksum upstream to also suggest a newer version.
 - **BREAKING**: Change password sudo to take the password from `~/.cocoon/sudo-password` on the host, which
   holds only a hash, instead of the plain text in each project's `.devcontainer/.env.local`. If you use
   `mode = "password"`, run `cocoon sudo-password` and then `cocoon gen`, and recreate the container with a

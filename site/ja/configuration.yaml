@@ -1308,7 +1308,7 @@ sections:
                 - text: |-
                     - 対話シェル（VS Code のターミナル、`docker exec -it … bash`）では前に足すので、自分で上げたツール（`npm install -g npm`）が、イメージのものより先に見つかります。
                     - スクリプト・`bash -c`・`postCreateCommand`・`docker exec` では後ろに足すので、同じ名前のコマンドはイメージのものが先です。root にも見えるため、root の `PATH` でシステムのディレクトリを先に残します。
-                    - 対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じ所を足すプラグイン（`~/.local/bin` を足す uv・mise・rtk・claude-code・copilot-cli・antigravity-cli）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。
+                    - 対話シェルの `PATH` には同じディレクトリが 2 回入りますが、害はありません。同じ所を足すプラグイン（`~/.local/bin` を足す uv・mise・rtk・claude-code・copilot-cli・antigravity-cli・codex）を使うと、イメージの `PATH` と対話シェルに、もう 1 回入ります。cocoon は、プラグインのディレクトリとこれらの表の値をまとめません。
                     - ログインシェル（`bash -l`・`sh -l`・`su -`）では、このディレクトリがシステムのディレクトリより前に来ます。Debian の `/etc/profile` が決める並びの前に、`/etc/profile.d/cocoon-path.sh` がイメージのディレクトリを戻すためです。
           - fold:
               title: '詳しく：`golang`・`rust`・`node` の入れ先'
@@ -2290,7 +2290,7 @@ sections:
                 #### 同じ場所
 
                 - コンテナの 1 つのパスに使えるマウントは 1 つです。ほかの `[[mounts]]` の項・[`[home_files]`](#home_files)・[`[volumes]`](#volumes)・ワークスペース・`docker_socket`・cocoon が使う `~/.local`・`~/.cocoon`・`~/.image-sync` と同じ `target` は、`cocoon gen` と `cocoon lock` が止めます。
-                - プラグインのボリュームと同じ `target` は、そのボリュームの代わりになります。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync はそこを飛ばすので、ホストのファイルは変わりません。イメージにあるそのプラグインの道具がコンテナに無くなることを、`cocoon gen` が警告します。
+                - プラグインのボリュームと同じ `target` は、そのボリュームの代わりになります。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`、codex なら `~/.codex/packages`）か、それを含むボリューム（codex なら `~/.codex`）なら、image-sync はそこを飛ばすので、ホストのファイルは変わりません。イメージにあるそのプラグインの道具がコンテナに無くなることを、`cocoon gen` が警告します。
 
                 #### マウントの中
 

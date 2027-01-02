@@ -1070,9 +1070,54 @@ func TestImageSyncDirsSkipsReplaced(t *testing.T) {
 	if got, want := ImageSyncDirs(ctx, plugins, enabled), []string{".local", "go"}; !slices.Equal(got, want) {
 		t.Errorf("ImageSyncDirs = %v, want %v", got, want)
 	}
-	want := []ReplacedRefreshDir{{PluginID: "a", Dir: ".x", Mount: 1}}
+	want := []ReplacedRefreshDir{{PluginID: "a", Dir: ".x", Mount: 1, Target: ".x"}}
 	if got := ReplacedRefreshDirs(ctx, plugins, enabled); !slices.Equal(got, want) {
 		t.Errorf("ReplacedRefreshDirs = %v, want %v", got, want)
+	}
+}
+
+// TestReplacedRefreshDirsDeepestMount pins that the deepest mount at or above a
+// refresh dir below a volume decides whether a [[mounts]] entry hides it, and
+// that the entry's own target is reported.
+func TestReplacedRefreshDirsDeepestMount(t *testing.T) {
+	t.Parallel()
+	const h = "/home/${USERNAME}/"
+	plugins := map[string]*plugin.Plugin{"a": {Install: plugin.Install{
+		Volumes: []string{h + ".c"}, RefreshVolumes: []string{h + ".c/pkg"},
+	}}}
+	cases := []struct {
+		name    string
+		mounts  []string
+		volumes map[string]string
+		want    []ReplacedRefreshDir
+	}{
+		{name: "none"},
+		{name: "at-the-volume", mounts: []string{h + ".c"}, want: []ReplacedRefreshDir{{PluginID: "a", Dir: ".c/pkg", Mount: 0, Target: ".c"}}},
+		{name: "at-the-dir", mounts: []string{h + ".c/pkg"}, want: []ReplacedRefreshDir{{PluginID: "a", Dir: ".c/pkg", Mount: 0, Target: ".c/pkg"}}},
+		{name: "both", mounts: []string{h + ".c/pkg", h + ".c"}, want: []ReplacedRefreshDir{{PluginID: "a", Dir: ".c/pkg", Mount: 0, Target: ".c/pkg"}}},
+		{name: "beside-and-inside", mounts: []string{h + ".c/skills", h + ".c/pkg/x", h + ".c/pkg2", h + ".c/pk"}},
+		{name: "above-the-volume", mounts: []string{"/home"}},
+		{name: "volume-on-the-bind", mounts: []string{h + ".c"}, volumes: map[string]string{"v": "/home/dev/.c/pkg/"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := &config.Workspace{Container: config.ContainerSpec{Username: "dev"}, Volumes: tc.volumes}
+			for _, m := range tc.mounts {
+				ws.Mounts = append(ws.Mounts, config.Mount{Source: "/h", Target: m})
+			}
+			ctx := &generate.WorkspaceContext{WS: ws}
+			if got := ReplacedRefreshDirs(ctx, plugins, []string{"a"}); !slices.Equal(got, tc.want) {
+				t.Errorf("ReplacedRefreshDirs = %v, want %v", got, tc.want)
+			}
+			wantDirs := []string{".local"}
+			if tc.want == nil {
+				wantDirs = append(wantDirs, ".c/pkg")
+			}
+			if got := ImageSyncDirs(ctx, plugins, []string{"a"}); !slices.Equal(got, wantDirs) {
+				t.Errorf("ImageSyncDirs = %v, want %v", got, wantDirs)
+			}
+		})
 	}
 }
 

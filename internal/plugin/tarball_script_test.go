@@ -64,7 +64,8 @@ func scriptWithTmp(t *testing.T, id, method, tmp string) string {
 	body, err := os.ReadFile(src)
 	require.NoError(t, err)
 	// fnm's rc line has this one, which the script itself does not write to.
-	paths := strings.ReplaceAll(string(body), "XDG_RUNTIME_DIR=/tmp ", "")
+	// codex's own ~/.codex/tmp is not the system's /tmp.
+	paths := strings.NewReplacer("XDG_RUNTIME_DIR=/tmp ", "", "/.codex/tmp\"", "").Replace(string(body))
 	require.Equalf(t, strings.Count(paths, "/tmp"), strings.Count(paths, "/tmp/"),
 		"%s has a /tmp path the rewrite misses", src)
 	script := filepath.Join(t.TempDir(), filepath.Base(src))

@@ -21,7 +21,9 @@ var (
 	// rxHomeVolume: an [install].volumes entry is one dir below the home
 	// whose name also names the Docker volume (DeriveVolumeName strips the
 	// leading dots), so no + and not dots only.
-	rxHomeVolume          = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
+	rxHomeVolume = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
+	// rxRefreshVolume: an [install].refresh_volumes entry is such a dir or one right below it.
+	rxRefreshVolume       = regexp.MustCompile(`^/home/\$\{USERNAME\}(/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*){1,2}$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -453,20 +455,22 @@ var refreshVolumeReservedNames = map[string]struct{}{
 	".image-sync": {},
 }
 
-// validateRefreshVolumes keeps refresh_volumes a subset of volumes whose
-// names are safe to splice unquoted into the generated Dockerfile RUN.
+// validateRefreshVolumes keeps each refresh_volumes entry one of volumes or a
+// dir right below one (the snapshot RUN would leave a dir between them to
+// root), whose names are safe to splice unquoted into the generated Dockerfile
+// RUN.
 func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
 	if config.HasDuplicates(i.RefreshVolumes) {
 		a.AddCode("err_pval_duplicate_entries", nil, "refresh_volumes")
 	}
 	for idx, v := range i.RefreshVolumes {
 		loc := strconv.Itoa(idx)
-		name := v[strings.LastIndex(v, "/")+1:]
-		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxHomeVolume.MatchString(v) {
-			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxHomeVolume.String()}, "refresh_volumes", loc)
+		name, _, _ := strings.Cut(strings.TrimPrefix(v, "/home/${USERNAME}/"), "/")
+		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxRefreshVolume.MatchString(v) {
+			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxRefreshVolume.String()}, "refresh_volumes", loc)
 			continue
 		}
-		if !slices.Contains(i.Volumes, v) {
+		if !slices.ContainsFunc(i.Volumes, func(vol string) bool { return v == vol || strings.HasPrefix(v, vol+"/") }) {
 			a.AddCode("err_pval_refresh_volume_not_declared", []any{v}, "refresh_volumes", loc)
 		}
 	}

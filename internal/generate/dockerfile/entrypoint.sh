@@ -56,7 +56,8 @@ mounts_under() {
 # password sudo no password is set, so sudo refuses.
 if [ "$(id -u)" -ne 0 ]; then
   for stamp_file in "$HOME"/.image-sync/stamps/*; do
-    name="${stamp_file##*/}"
+    key="${stamp_file##*/}"
+    name="${key//+//}"
     dst="$HOME/$name"
     want="" have=""
     read -r want <"$stamp_file" || true
@@ -74,7 +75,7 @@ if [ "$(id -u)" -ne 0 ]; then
       mkdir -p "$dst" &&
       tar -C "$dst" --no-same-owner --no-wildcards --warning=no-timestamp \
         "${mps[@]/#/--exclude=./}" \
-        -xpf "$HOME/.image-sync/files/$name.tar" &&
+        -xpf "$HOME/.image-sync/files/$key.tar" &&
       printf '%s\n' "$want" >"$dst/.cocoon-image-stamp"; then
       :
     else
@@ -243,9 +244,13 @@ fi
 # Docker creates a missing mount point's parents root-owned, also inside a
 # synced volume, where the user then could not extract the snapshot. Give
 # the user every dir on the way from the outermost mounts up to the volume.
+# A synced dir below a volume (+ in the stamp's name stands for /) may be one
+# of the dirs Docker made.
 # A failure only warns: a container that never starts cannot be fixed.
 for stamp_file in "$user_home"/.image-sync/stamps/*; do
-  dst="$user_home/${stamp_file##*/}"
+  key="${stamp_file##*/}"
+  name="${key//+//}"
+  dst="$user_home/$name"
   if ! mounts_under "$dst"; then
     echo "docker-entrypoint.sh: could not read the mounts under $dst; the dirs Docker made for them stay root-owned." >&2
     continue
@@ -261,6 +266,15 @@ for stamp_file in "$user_home"/.image-sync/stamps/*; do
         echo "docker-entrypoint.sh: could not chown $dst/$p; the image-sync copy may fail." >&2
     done
   done
+  if [ "${#mps[@]}" -gt 0 ] && [ "${name%/*}" != "$name" ] && mounts_under "${dst%/*}"; then
+    for q in "${mps[@]}"; do
+      if [ "$q" = "${dst##*/}" ]; then
+        continue 2
+      fi
+    done
+    chown -h "$target_uid:$target_gid" "$dst" ||
+      echo "docker-entrypoint.sh: could not chown $dst; the image-sync copy may fail." >&2
+  fi
 done
 
 # join_gid GID adds the user to the group that has GID, creating host-<GID>
