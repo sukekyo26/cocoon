@@ -21,19 +21,6 @@ cocoon の主要な変更を記録します。フォーマットは
 
 ### 変更
 
-- **BREAKING**: `codex` プラグインを、OpenAI の公式インストーラーと同じ置き方に変更した。コンテナの中で
-  `codex update` を使える。codex の場所は `/usr/local/bin` から `~/.local/bin` に変わり、イメージは約 700 MB
-  大きくなる。
-  - 移し方：`[plugins.methods]` に `codex = "binary"` があれば消し、`cocoon.lock` があれば `cocoon lock` を実行して
-    から、`cocoon gen` とイメージのビルドをし直す。`[plugins.options]` に codex の checksum を書いているなら、
-    `codex-package-…` の値に書き換える。`~/.codex` のログインと設定は残る。
-  - 0.133.0 より古い版は入れられなくなった。
-  - イメージを作り直すと、codex はイメージの版に戻る。前の版は 1 つにつき約 480 MB ずつボリュームに残り、次に
-    `codex update` で新しい版が入ったときに、1 つ前の版を残して片付く。
-  - ホストの `~/.codex` を `[[mounts]]` でコンテナに見せていると、イメージの codex が隠れる。このとき codex が動くのは、
-    ホストが Linux で、公式インストーラーの codex があり、ホームのパスと CPU の種類が同じ場合だけである。
-- プラグインの `[install].refresh_volumes` に、`volumes` のすぐ下のディレクトリも書けるように変更した。
-- 上流に checksum の無い版で止まる `cocoon lock` のエラーが、新しい版の指定も勧めるように変更した。
 - **BREAKING**: password sudo のパスワードを、プロジェクトごとの `.devcontainer/.env.local` の平文でなく、ホストの
   `~/.cocoon/sudo-password` から読むように変更した。このファイルにはハッシュだけを置く。`mode = "password"` を
   使っているなら、`cocoon sudo-password` と `cocoon gen` を実行し、イメージをビルドし直してコンテナを作り直す
@@ -43,6 +30,32 @@ cocoon の主要な変更を記録します。フォーマットは
 - **BREAKING**: password sudo のとき、`mount_root`・`[[mounts]]`・`[home_files]`・`[[services.<name>.mounts]]` の
   どれかで `~/.cocoon/sudo-password` がコンテナから見えると、`cocoon gen` が止まるように変更した。ホームの直下の
   プロジェクトで `mount_root = ".."` にしたときなどである。
+- **BREAKING**: `codex` プラグインを、OpenAI の公式インストーラーと同じ置き方に変更した。コンテナの中で
+  `codex update` を使える。codex の場所は `/usr/local/bin` から `~/.local/bin` に変わり、イメージは約 700 MB
+  大きくなる。
+  - 移し方：`[plugins.methods]` に `codex = "binary"` があれば消し、`cocoon.lock` があれば `cocoon lock` を実行して
+    から、`cocoon gen` とイメージのビルドをし直す。`[plugins.options]` に codex の checksum を書いているなら、
+    `codex-package-…` の値に書き換える。`~/.codex` のログインと設定は残る。
+  - 0.133.0 より古い版は入れられなくなった。
+  - `cocoon.lock` に checksum の記録が無いビルドでも、リリースと一緒に公開されている checksum と照らし、違えば
+    止まる。今までは、確かめていないと警告するだけだった。
+  - イメージが変わると、codex はイメージの版に戻る。`manage.sh rebuild` のときは、何も変えていなくても戻る。
+    前の版は 1 つにつき約 500 MB ずつボリュームに残り、次に `codex update` で新しい版が入ったときに、1 つ前の版を
+    残して片付く。
+  - ホストの `~/.codex` を `[[mounts]]` でコンテナに見せていると、イメージの codex が隠れる。このとき codex が動くのは、
+    ホストが Linux で、公式インストーラーの codex があり、ホームのパスと CPU の種類が同じ場合だけである。
+- **BREAKING**: `plugin.toml` の `[version.source]` のうち、書いたまま使う欄（`latest` の `url`、`releases` の
+  `list_url`、`checksum` の `suffix` と `json-list` の `manifest_url`）に、`${version}`・`${arch}` などの `${...}` が
+  あると断るように変更した。今までは `cocoon lock` が、置き換えないままの URL を取りに行っていた。どの版・
+  どのアーキテクチャでも同じ値に書き直す。組み込みのプラグインには影響しない。
+- プラグインの `[install].refresh_volumes` に、`volumes` のすぐ下のディレクトリも書けるように変更した。
+- `cocoon lock` が、最初の失敗で止まって何も書かないのをやめ、残りのプラグインを続けるように変更した。
+  lock できた物を書き、最後に失敗を全部並べる。終了コードは今までどおり 1 なので、直してもう一度実行する。
+  前に lock した物は、前の版のまま残す。そのため、失敗した `--upgrade` でも、一部のプラグインだけが新しい版に
+  なることがある。初めての `cocoon lock` が一部で失敗すると、`cocoon lock` が成功するまで `cocoon gen` が
+  止まる。今までは警告だけで進んでいた。
+- `cocoon lock` が、接続が切れたときと、502 などのサーバーのエラーのときに、2 回までやり直すように変更した。
+- 上流に checksum の無い版で止まる `cocoon lock` のエラーが、新しい版の指定も勧めるように変更した。
 - **BREAKING**: 書いたとおりに働かない `[devcontainer]` のキーがあると、`cocoon gen` と `cocoon lock` が止まるように
   変更した。`[devcontainer.customizations]` のすぐ下の `settings`・`extensions`・`devPort`・`mcp` は、
   `[devcontainer.customizations.vscode]` の下に移す。今までは VS Code が読んでいなかった。`image`・`build`・
@@ -51,36 +64,29 @@ cocoon の主要な変更を記録します。フォーマットは
 - `[devcontainer]` のいちばん上の段に、`forwardPort` のようなつづりの違うキー、`settings` のような古い書き方のキー、
   `runArgs` のような Docker Compose では効かないキーがあると、`cocoon gen` が警告するように変更した。つづりの違う
   キーには、近い名前があればそれを出し、ほかの 2 つには、書く場所を出す。ファイルは今までどおり書き出す。
-- cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
-  https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
 - `cocoon gen workspace` が、もうある `.code-workspace` ファイルの中身を残すように変更した。今までは全部を
   書き直していた。書き換えるのは `folders` だけで、設定・拡張・コメントは残る。ファイルのフォルダは、選んだ物か
   `--folder` で渡した物だけになる。JSON として読めないファイルとシンボリックリンクは、置き換えずに止まる。
   `--folder <path>=<name>` で名前を変えたフォルダだけは書き直すので、そこに足したコメントとほかのキーは消える。
-- `cocoon init --help` に、質問の画面の内部の仕組みの説明を載せないように変更した。
 - 打ち間違えた名前のエラーで、近い名前を出すように変更した。`不明なプラグイン "terrafrom" です（もしかして
   "terraform"）` のように出る。対象は、`cocoon.toml`・`plugin.toml`・`cocoon.lock` のキーとテーブル、
   `[plugins].enable`・`cocoon init`・`cocoon plugin show`・`cocoon plugin pin` のプラグインの id である。
 - `cocoon.toml` か `plugin.toml` に誤った値がいくつかあるとき、最初の 1 つと「(他 1 件)」でなく、全部を
   1 行に 1 つずつ出すように変更した。
-- `cocoon lock` が、最初の失敗で止まって何も書かないのをやめ、残りのプラグインを続けるように変更した。
-  lock できた物を書き、最後に失敗を全部並べる。終了コードは今までどおり 1 なので、直してもう一度実行する。
-  前に lock した物は、前の版のまま残す。そのため、失敗した `--upgrade` でも、一部のプラグインだけが新しい版に
-  なることがある。初めての `cocoon lock` が一部で失敗すると、`cocoon lock` が成功するまで `cocoon gen` が
-  止まる。今までは警告だけで進んでいた。
-- `cocoon lock` が、接続が切れたときと、502 などのサーバーのエラーのときに、2 回までやり直すように変更した。
-- **BREAKING**: `plugin.toml` の `[version.source]` のうち、書いたまま使う欄（`latest` の `url`、`releases` の
-  `list_url`、`checksum` の `suffix` と `json-list` の `manifest_url`）に、`${version}`・`${arch}` などの `${...}` が
-  あると断るように変更した。今までは `cocoon lock` が、置き換えないままの URL を取りに行っていた。どの版・
-  どのアーキテクチャでも同じ値に書き直す。組み込みのプラグインには影響しない。
+- cocoon のヘルプとエラーのうち、`docs/plugins.md` のように説明の文書を指していた物を、docs サイト
+  https://sukekyo26.github.io/cocoon/ のページの URL に変更した。`docs/` にあった説明は、サイトに移した。
 
 ### 修正
 
-- `terraform` をバージョンなしで書くと、`cocoon lock` が止まり、`cocoon.lock` に記録が無ければイメージの
-  ビルドも止まる不具合を修正した。最新のバージョンを聞いていた HashiCorp のサービスが、エラー（502）しか
-  返さなくなったため。代わりに、terraform の配布元の API に聞く。バージョンも `cocoon.lock` の記録も無しで
-  ビルドしているなら、`cocoon gen` をもう一度実行する。ビルドは、`.devcontainer/` に書き出し済みの
-  インストールスクリプトを使うため。
+- **セキュリティ**: password sudo で、コンテナの中のコードが、平文で見えるパスワードを読むか、次の起動のために
+  別のパスワードを書いて、root になれる不具合を修正した。コンテナから見えるのはハッシュだけで、書き換えもできない。
+- **セキュリティ**: `cocoon init` が、未信頼コードや AI エージェントを動かすときに、`none` だけでなく `password` の
+  sudo も勧めていた不具合を修正した。`none` だけを勧める。`password` はうっかり `sudo` を実行するのを防ぐ物で、
+  コンテナの中のコードは、入力されるパスワードを盗める。
+- `terraform` をバージョンなしで書くと、最新のバージョンを聞いていた HashiCorp のサービスが落ちている間、
+  `cocoon lock` が止まり、`cocoon.lock` に記録が無ければイメージのビルドも止まる不具合を修正した。このサービスは、
+  一時期エラー（502）しか返さなかった。代わりに、terraform の配布元の API に聞く。`cocoon.lock` の記録無しで
+  ビルドしているプロジェクトには、次の `cocoon gen` から効く。
 - `cocoon init` の「イメージのバージョン」の画面が、Tab キーで候補を循環できると案内していた不具合を修正した。
   Tab は今の候補で確定して次へ進む。矢印キーで選ぶことと、ほかのタグは「その他 (手動入力)」で入力することを案内する。
   `devcontainer.json` と証明書の画面の説明も、ボタンの名前を `Yes` でなく、画面のとおり「はい」と書く。
@@ -89,16 +95,12 @@ cocoon の主要な変更を記録します。フォーマットは
   `cocoon plugin list` と同じく、エラーを出して 1 で終わる。
 - `cocoon self-update` が、ダウンロードの終わりをディスクに書けなかったときに、チェックサムが合わないと
   言っていた不具合を修正した。書き込みのエラーを出す。
-- **セキュリティ**: `cocoon init` が、未信頼コードや AI エージェントを動かすときに、`none` だけでなく `password` の
-  sudo も勧めていた不具合を修正した。`none` だけを勧める。`password` はうっかり `sudo` を実行するのを防ぐ物で、
-  コンテナの中のコードは、入力されるパスワードを盗める。
-- **セキュリティ**: password sudo で、コンテナの中のコードが、平文で見えるパスワードを読むか、次の起動のために
-  別のパスワードを書いて、root になれる不具合を修正した。コンテナから見えるのはハッシュだけで、書き換えもできない。
 
 ### 削除
 
 - **BREAKING**: `[code_workspace]` を削除した。`cocoon.toml` にあると cocoon が止まる。`[code_workspace]`・
   `[code_workspace.settings]`・`[code_workspace.extensions]` を消し、フォルダは `cocoon gen workspace` で選ぶ。
+  ターミナルの無いスクリプトや CI では、`--folder` で渡す。
   もうある `.code-workspace` ファイルの設定と拡張は残る。新しい設定は、そのファイルに書く。
 
 ## [0.22.1] - 2026-12-29

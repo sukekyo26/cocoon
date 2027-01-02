@@ -21,19 +21,6 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ### Changed
 
-- **BREAKING**: Change the `codex` plugin to lay codex out as OpenAI's installer does, so `codex update` works
-  in the container. codex moves from `/usr/local/bin` to `~/.local/bin`, and the image grows by about 700 MB.
-  - To move: remove `codex = "binary"` from `[plugins.methods]` if you have it, run `cocoon lock` if you have
-    a `cocoon.lock`, then run `cocoon gen` and rebuild the image. If `[plugins.options]` has checksums for
-    codex, replace them with those of `codex-package-…`. Your sign-in and settings in `~/.codex` stay.
-  - Versions before 0.133.0 can no longer be installed.
-  - Rebuilding the image takes codex back to the image's version. Earlier versions stay in the volume, about
-    480 MB each, until `codex update` next installs a newer one; it then keeps
-    only the version before it.
-  - If `[[mounts]]` shows the host's `~/.codex` to the container, it hides the image's codex. codex then works
-    only when the host runs Linux, has codex from OpenAI's installer, and has the same home path and CPU type.
-- Change `[install].refresh_volumes` of a plugin to also take a directory right below one of its `volumes`.
-- Change the error of `cocoon lock` for a version without a checksum upstream to also suggest a newer version.
 - **BREAKING**: Change password sudo to take the password from `~/.cocoon/sudo-password` on the host, which
   holds only a hash, instead of the plain text in each project's `.devcontainer/.env.local`. If you use
   `mode = "password"`, run `cocoon sudo-password` and then `cocoon gen`, and recreate the container with a
@@ -44,6 +31,32 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - **BREAKING**: Change `cocoon gen` to stop when password sudo is on and `mount_root`, `[[mounts]]`,
   `[home_files]` or `[[services.<name>.mounts]]` shows `~/.cocoon/sudo-password` to a container, such as
   `mount_root = ".."` in a project directly under your home.
+- **BREAKING**: Change the `codex` plugin to lay codex out as OpenAI's installer does, so `codex update` works
+  in the container. codex moves from `/usr/local/bin` to `~/.local/bin`, and the image grows by about 700 MB.
+  - To move: remove `codex = "binary"` from `[plugins.methods]` if you have it, run `cocoon lock` if you have
+    a `cocoon.lock`, then run `cocoon gen` and rebuild the image. If `[plugins.options]` has checksums for
+    codex, replace them with those of `codex-package-…`. Your sign-in and settings in `~/.codex` stay.
+  - Versions before 0.133.0 can no longer be installed.
+  - Without a checksum in `cocoon.lock`, the build now checks the download against the checksums published
+    with the release, and stops when they differ. It used to only warn that nothing was checked.
+  - When the image changes, codex goes back to the image's version. `manage.sh rebuild` always makes a new
+    image, so it does too. Earlier versions stay in the volume, about 500 MB each, until `codex update` next
+    installs a newer one; it then keeps only the version before it.
+  - If `[[mounts]]` shows the host's `~/.codex` to the container, it hides the image's codex. codex then works
+    only when the host runs Linux, has codex from OpenAI's installer, and has the same home path and CPU type.
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `${version}`, `${arch}` and any other `${...}` in
+  the fields of `[version.source]` that are used as written: `url` of `latest`, `list_url` of `releases`,
+  and `suffix` and the `manifest_url` of `json-list` in `checksum`. `cocoon lock` asked for a URL with the
+  placeholder still in it. Write a value that is the same for every version and architecture. The
+  built-in plugins are not affected.
+- Change `[install].refresh_volumes` of a plugin to also take a directory right below one of its `volumes`.
+- Change `cocoon lock` to go on when a plugin fails, instead of stopping at the first one and writing
+  nothing. It writes the plugins it could lock, lists every failure at the end, and still ends with exit
+  code 1. Run it again after fixing them. A plugin that was locked before keeps its version, so a failed
+  `--upgrade` can now upgrade some plugins and not others. After a first `cocoon lock` that failed in part,
+  `cocoon gen` now stops until `cocoon lock` succeeds; before, it went on with a warning.
+- Change `cocoon lock` to try again, up to two times, after a lost connection or a server error such as 502.
+- Change the error of `cocoon lock` for a version without a checksum upstream to also suggest a newer version.
 - **BREAKING**: Change `cocoon gen` and `cocoon lock` to stop on keys of `[devcontainer]` that did not do what
   they say. Move `settings`, `extensions`, `devPort` and `mcp` from right under
   `[devcontainer.customizations]` to `[devcontainer.customizations.vscode]`: VS Code did not read them.
@@ -53,40 +66,33 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `forwardPort`, is written the old way, such as `settings`, or has no effect under Docker Compose, such as
   `runArgs`. For a misspelled key it offers a close name when there is one, and for the others it says where
   to write the setting. The files are still written.
-- Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
-  address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
-  are now there.
 - Change `cocoon gen workspace` to keep what is in a `.code-workspace` file that is there. It used to
   write the whole file anew; now it changes only `folders`, and settings, extensions and comments stay.
   The folders in the file become exactly those you choose or pass with `--folder`. It stops on a file it
   cannot read as JSON and on a symbolic link, instead of replacing them. Only a folder whose name you
   change with `--folder <path>=<name>` is written anew, without the comments and keys you added to it.
-- Change `cocoon init --help` to leave out the note on the internals of its prompts.
 - Change the errors about a mistyped name to offer the names close to it, as in
   `unknown plugin "terrafrom" (did you mean "terraform"?)`. This covers the keys and tables of `cocoon.toml`,
   `plugin.toml` and `cocoon.lock`, and the plugin ids in `[plugins].enable`, `cocoon init`,
   `cocoon plugin show` and `cocoon plugin pin`.
 - Change the error for several wrong values in `cocoon.toml` or `plugin.toml` to list them all, one per
   line, instead of the first one and `(and 1 more)`.
-- Change `cocoon lock` to go on when a plugin fails, instead of stopping at the first one and writing
-  nothing. It writes the plugins it could lock, lists every failure at the end, and still ends with exit
-  code 1. Run it again after fixing them. A plugin that was locked before keeps its version, so a failed
-  `--upgrade` can now upgrade some plugins and not others. After a first `cocoon lock` that failed in part,
-  `cocoon gen` now stops until `cocoon lock` succeeds; before, it went on with a warning.
-- Change `cocoon lock` to try again, up to two times, after a lost connection or a server error such as 502.
-- **BREAKING**: Change a plugin's `plugin.toml` to reject `${version}`, `${arch}` and any other `${...}` in
-  the fields of `[version.source]` that are used as written: `url` of `latest`, `list_url` of `releases`,
-  and `suffix` and the `manifest_url` of `json-list` in `checksum`. `cocoon lock` asked for a URL with the
-  placeholder still in it. Write a value that is the same for every version and architecture. The
-  built-in plugins are not affected.
+- Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
+  address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
+  are now there.
 
 ### Fixed
 
+- **Security**: Fix code in the container being able to become root with password sudo by reading the
+  password, which was there in plain text, or by writing another one for the next start. The container now
+  sees only a hash and cannot change it.
+- **Security**: Fix `cocoon init` recommending `password` sudo, as well as `none`, for running untrusted
+  code or AI agents. The text now recommends only `none`: `password` prevents accidental `sudo`, but code
+  in the container can still steal the password when you type it.
 - Fix `terraform` without a version stopping `cocoon lock` and, with no entry in `cocoon.lock`, the image
-  build. The HashiCorp service that cocoon asked for the latest version now answers only with errors
-  (502). cocoon asks the API of the site that terraform is downloaded from instead. If you build without a
-  version and without an entry in `cocoon.lock`, run `cocoon gen` once more: the build runs the install
-  script that is already in `.devcontainer/`.
+  build, while the HashiCorp service that cocoon asked for the latest version is down. It answered only with
+  errors (502) for a time. cocoon now asks the API of the site that terraform is downloaded from instead. A
+  project that builds without an entry in `cocoon.lock` gets the fix with the next `cocoon gen`.
 - Fix the "Image version" screen of `cocoon init` saying that Tab cycles through the suggestions. Tab
   accepts the current one and goes on. The text now says to pick with the arrow keys, or to type another
   tag at "Other (manual input)". In Japanese, the screens for `devcontainer.json` and certificates now
@@ -96,19 +102,13 @@ release, may contain breaking changes; they are marked **BREAKING**.
   newer release. They now report the error and end with 1, as `cocoon plugin list` does.
 - Fix `cocoon self-update` blaming the checksum when the disk fails to store the end of the download. It
   now reports the write error.
-- **Security**: Fix `cocoon init` recommending `password` sudo, as well as `none`, for running untrusted
-  code or AI agents. The text now recommends only `none`: `password` prevents accidental `sudo`, but code
-  in the container can still steal the password when you type it.
-- **Security**: Fix code in the container being able to become root with password sudo by reading the
-  password, which was there in plain text, or by writing another one for the next start. The container now
-  sees only a hash and cannot change it.
 
 ### Removed
 
 - **BREAKING**: Remove the `[code_workspace]` table. cocoon now stops when `cocoon.toml` has it. Delete
   `[code_workspace]`, `[code_workspace.settings]` and `[code_workspace.extensions]`, and choose the folders
-  with `cocoon gen workspace`. A `.code-workspace` file you have keeps its settings and extensions; write
-  new ones in that file.
+  with `cocoon gen workspace`. In a script or CI, where there is no terminal, pass them with `--folder`. A
+  `.code-workspace` file you have keeps its settings and extensions; write new ones in that file.
 
 ## [0.22.1] - 2026-12-29
 
