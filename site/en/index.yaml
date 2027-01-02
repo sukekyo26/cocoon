@@ -107,7 +107,7 @@ sections:
                       Write the version in [`COCOON_VERSION`](commands.html#environment-variables).
                   - terminal:
                       steps:
-                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.1 sh'
+                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.2 sh'
               - parts:
                   - text: |-
                       **From source**

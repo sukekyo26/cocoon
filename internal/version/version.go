@@ -11,6 +11,6 @@ package version
 // `just build` overrides this at link time via:
 //
 //	go build -ldflags "-X github.com/sukekyo26/cocoon/internal/version.Version=$(cat VERSION)"
-var Version = "0.22.1"
+var Version = "0.22.2"
 
 func Get() string { return Version }

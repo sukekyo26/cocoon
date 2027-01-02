@@ -952,7 +952,7 @@ sections:
       - terminal:
           steps:
             - run: 'cocoon version'
-              out: '0.22.1'
+              out: '0.22.2'
   - heading: '`cocoon help [command]`'
     parts:
       - text: 'Shows how to use a command. `cocoon <command> --help` does the same.'
