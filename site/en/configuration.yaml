@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: en
 title: 'Configuring cocoon.toml'
-page: configuration
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'Home' }
+    - { file: architecture.html, title: 'Architecture' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'Commands' }
+    - { file: plugins.html, title: 'Plugins' }
+  languages:
+    - { lang: ja, title: '日本語', dir: '../ja' }
+examples_beside: true
 lead: 'Every key you can write in `cocoon.toml`.'
 sections:
   - group: 'The config file'

@@ -275,14 +275,21 @@ _floe:
 
 # The pages are not committed: site.yml draws and publishes them.
 # Draw the docs site's pages (site/*/*.html) from their data files.
-site: _floe
+site: _floe && _site-icon
     floe repository render
+
+# floe's template docs has no setting for the tab's icon, so the pages take
+# the one of site/index.html once they are drawn.
+_site-icon:
+    icon="$(grep -o '<link rel="icon"[^>]*>' site/index.html)" perl -0pi -e 's{</title>}{</title>$ENV{icon}}' site/*/*.html
 
 # The checks that need no floe (both languages match, the examples work) are
 # in `just test`. Not part of `just ci`, which must run without floe.
 # Draw the docs site and check its templates, pages and links (CI gate).
-site-check: site
+site-check: _floe
+    floe repository render
     floe repository check
+    just _site-icon
     SITE_DRAWN=1 go test -count=1 -run '^TestPages$' ./tests/site
 
 # Not run in CI: it needs Chrome and the network. Run it when the screens of

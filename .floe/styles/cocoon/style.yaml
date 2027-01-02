@@ -1,0 +1,5 @@
+description: 'silk, with its typefaces loaded from Google Fonts'
+extends: silk
+fonts:
+  - { family: 'LINE Seed JP', weights: [400, 700] }
+  - { family: 'DM Mono', weights: [400, 500] }

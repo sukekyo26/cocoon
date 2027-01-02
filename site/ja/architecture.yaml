@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: ja
 title: 'アーキテクチャ'
-page: 'architecture'
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'ホーム' }
+    - { file: architecture.html, title: 'アーキテクチャ' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'コマンド' }
+    - { file: plugins.html, title: 'プラグイン' }
+  languages:
+    - { lang: en, title: 'English', dir: '../en' }
+examples_beside: true
 'lead': '何が書き出され、コンテナの中で何が起きるかの説明です。'
 sections:
   - group: '全体'

@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: en
 title: 'Plugins'
-page: plugins
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'Home' }
+    - { file: architecture.html, title: 'Architecture' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'Commands' }
+    - { file: plugins.html, title: 'Plugins' }
+  languages:
+    - { lang: ja, title: '日本語', dir: '../ja' }
+examples_beside: true
 lead: 'For people who create or change plugins, and for people who use the Android or Chrome tools.'
 sections:
   - group: 'Creating plugins'

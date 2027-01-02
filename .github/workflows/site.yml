@@ -44,15 +44,23 @@ jobs:
           tool: just
       # The version comes from .floe/repository.yaml. Change the checksum with
       # it: the release's own SHA256SUMS would not tell a replaced release.
+      # floe is a private repository, which GITHUB_TOKEN cannot read. The token
+      # is a fine-grained one that reads floe's contents alone. It is kept twice,
+      # as a secret of Actions and of Dependabot; a fork's PR gets neither.
       - name: Install floe
         env:
-          FLOE_SHA256: 2b80e2c0c37db883b2687d5abd9b945163e7cd431c6d0cd3aee32b1d0570eab9
+          FLOE_SHA256: e554396f2469a84484f6516efe6cf72f5c3ee11e1e567d7405d701bb5081b4c7
+          GH_TOKEN: ${{ secrets.FLOE_REPOSITORY_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::no FLOE_REPOSITORY_TOKEN to download floe with; set it by gh secret set FLOE_REPOSITORY_TOKEN, with --app dependabot too for Dependabot's PRs" >&2
+            exit 1
+          fi
           version=$(sed -n "s/^version: '\(.*\)'$/\1/p" .floe/repository.yaml)
           floe="$RUNNER_TEMP/bin/floe"
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 -o "$floe" \
-            "https://github.com/sukekyo26/floe/releases/download/v${version:?no version in .floe/repository.yaml}/floe-linux-amd64"
+          gh release download "v${version:?no version in .floe/repository.yaml}" \
+            --repo sukekyo26/floe --pattern floe-linux-amd64 --output "$floe"
           if ! echo "$FLOE_SHA256  $floe" | sha256sum -c -; then
             echo "::error::floe v${version} is not the file FLOE_SHA256 in site.yml names; when the version changed, change the checksum too" >&2
             exit 1

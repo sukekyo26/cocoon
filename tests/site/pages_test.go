@@ -20,6 +20,7 @@ const siteURL = "https://sukekyo26.github.io/cocoon/"
 var (
 	scripts  = regexp.MustCompile(`(?s)<(script|style)\b.*?</(script|style)>`)
 	idAttr   = regexp.MustCompile(`<[a-z][^<>]* id="([^"]*)"`)
+	iconLink = regexp.MustCompile(`<link rel="icon"[^>]*>`)
 	hrefAttr = regexp.MustCompile(`<a [^<>]*?href="([^"]*)"`)
 )
 
@@ -38,9 +39,9 @@ func TestPages(t *testing.T) {
 			want[lang+"/"+name+".html"] = true
 		}
 	}
-	ids, links := map[string]map[string]bool{}, map[string][]string{}
+	ids, links, icons := map[string]map[string]bool{}, map[string][]string{}, map[string][]string{}
 	site := os.DirFS(siteDir)
-	picture := regexp.MustCompile(`^(ja|en)/images/[^/]+\.png$`)
+	picture := regexp.MustCompile(`^(ja|en)/images/[^/]+\.(png|svg)$`)
 	require.NoError(t, fs.WalkDir(site, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -57,6 +58,7 @@ func TestPages(t *testing.T) {
 		}
 		body := scripts.ReplaceAllString(string(b), "")
 		ids[name] = map[string]bool{"": true}
+		icons[name] = iconLink.FindAllString(body, -1)
 		for _, m := range idAttr.FindAllStringSubmatch(body, -1) {
 			ids[name][html.UnescapeString(m[1])] = true
 		}
@@ -68,6 +70,8 @@ func TestPages(t *testing.T) {
 	for page := range want {
 		assert.Containsf(t, ids, page, "site/%s is not drawn", page)
 		assert.NotEmptyf(t, links[page], "site/%s has no link", page)
+		assert.Lenf(t, icons[page], 1, "site/%s must name one icon for the tab", page)
+		assert.Equalf(t, icons["index.html"], icons[page], "site/%s has another icon than site/index.html", page)
 	}
 	for place, addresses := range siteAddresses(t) {
 		for _, address := range addresses {
