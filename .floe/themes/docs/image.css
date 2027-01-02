@@ -1,4 +1,0 @@
-:scope .floe-zoom, :scope img { border-radius: var(--radius); }
-:scope img { border: 0; }
-/* A click or a tap on the picture zooms it already */
-:scope .floe-zoom-tools { display: none; }

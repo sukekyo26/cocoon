@@ -1,7 +1,6 @@
 package initcli
 
 import (
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/logx"
 	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/sudopass"
 )
 
 func NewCommand(stdout, stderr io.Writer) *cobra.Command {
@@ -67,7 +67,7 @@ func NewCommand(stdout, stderr io.Writer) *cobra.Command {
 const initCommand = "cocoon init"
 
 // collectAnswersFn is a test seam: the sudo password prompt reads only from a
-// terminal, so tests of the password seed replace the answers.
+// terminal, so tests of the password file replace the answers.
 var collectAnswersFn = collectAnswers
 
 func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) error {
@@ -97,7 +97,7 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	if err != nil {
 		return err
 	}
-	if err := checkSudoSeedTargets(root, ans); err != nil {
+	if err := checkSudoPasswordTarget(ans); err != nil {
 		return err
 	}
 
@@ -127,7 +127,7 @@ func runInit(cmd *cobra.Command, stdout, stderr io.Writer, flags *initFlags) err
 	if err := writeInitFiles(log, cat, root, target, content, skel); err != nil {
 		return err
 	}
-	if err := seedSudoPasswordIfRequested(target, ans, log, cat); err != nil {
+	if err := finishSudoPassword(ans, log, cat); err != nil {
 		return err
 	}
 	managePath := clihelpers.CommandPath(cwd, filepath.Join(root, ".devcontainer", "manage.sh"))
@@ -196,6 +196,7 @@ func skelFileToWrite(root string, skel *pathFixSkel, force bool) (*pathFixSkel, 
 func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content string, skel *pathFixSkel) error {
 	if skel != nil {
 		p := filepath.Join(root, filepath.FromSlash(skel.Source))
+		//nolint:gosec // a directory of the project, as readable as the rest of it
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return clihelpers.TargetErr(fsx.Classify(p, fsx.OpCreate, err), fsx.RoleSkelSeed, initCommand)
 		}
@@ -215,82 +216,45 @@ func writeInitFiles(log *logx.Logger, cat *i18n.Catalog, root, target, content s
 	return nil
 }
 
-// seedsSudoPassword reports whether init seeds .env.local: only when password
-// sudo was chosen interactively (a password was collected). `--yes --sudo
-// password` sets the mode but collects no password, so it leaves the file to
-// the user.
-func seedsSudoPassword(ans initAnswers) bool {
-	return ans.Sudo == config.SudoModePassword && ans.SudoPassword != ""
-}
-
-// checkSudoSeedTargets fails, before init writes anything, where
-// seedSudoPasswordEnvLocal cannot write the .gitignore or .env.local: the
-// .gitignore is read through a symlink and written when it lacks the entry,
-// and .env.local is left as it is when anything is there, but made in its
-// directory otherwise.
-func checkSudoSeedTargets(root string, ans initAnswers) error {
-	if !seedsSudoPassword(ans) {
+// checkSudoPasswordTarget fails, before init writes anything, where
+// finishSudoPassword could not write the password file.
+func checkSudoPasswordTarget(ans initAnswers) error {
+	if ans.SudoPassword == "" {
 		return nil
 	}
-	devDir := filepath.Join(root, ".devcontainer")
-	if err := fsx.CheckGitignoreEntry(filepath.Join(devDir, ".gitignore"), generate.SudoPasswordSecretFile); err != nil {
-		return clihelpers.TargetErr(err, fsx.RoleGitignore, initCommand)
-	}
-	err := fsx.CheckWrite(filepath.Join(devDir, generate.SudoPasswordSecretFile), fsx.Target{
-		Want: fsx.WantFile, There: fsx.ThereUse, Missing: fsx.MissingCreate,
-	})
-	return clihelpers.TargetErr(err, fsx.RoleSudoSecret, initCommand)
-}
-
-// seedSudoPasswordIfRequested seeds .env.local when seedsSudoPassword.
-func seedSudoPasswordIfRequested(cfgPath string, ans initAnswers, log *logx.Logger, cat *i18n.Catalog) error {
-	if !seedsSudoPassword(ans) {
-		return nil
-	}
-	return seedSudoPasswordEnvLocal(config.ProjectRoot(cfgPath), ans.SudoPassword, log, cat)
-}
-
-// seedSudoPasswordEnvLocal writes the interactively-entered sudo password into
-// .devcontainer/.env.local (mode 0600) and upserts the .env.local line into the
-// matching .gitignore so the secret is excluded from git from the moment it is
-// created. .env.local is NEVER overwritten (it is the user's secret); the
-// .gitignore is upserted (existing rules preserved), not rewritten.
-func seedSudoPasswordEnvLocal(root, password string, log *logx.Logger, cat *i18n.Catalog) error {
-	devDir := filepath.Join(root, ".devcontainer")
-	if err := os.MkdirAll(devDir, 0o755); err != nil {
+	path, err := sudopass.Path()
+	if err != nil {
 		return clihelpers.FailureWrap(err, "")
 	}
-	gitignore := filepath.Join(devDir, ".gitignore")
-	// Upsert rather than overwrite so an existing user-managed .gitignore keeps
-	// its rules (cocoon gen does the same host-side).
-	if _, err := fsx.EnsureGitignoreEntry(
-		gitignore, generate.SudoPasswordSecretFile, generate.SudoPasswordGitignoreComment); err != nil {
-		return clihelpers.TargetErr(err, fsx.RoleGitignore, initCommand)
-	}
-	envLocal := filepath.Join(devDir, generate.SudoPasswordSecretFile)
-	f, err := os.OpenFile(envLocal, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if errors.Is(err, os.ErrExist) {
-		log.Warn(cat.Msg("init_sudo_env_local_exists", envLocal))
+	return clihelpers.TargetErr(sudopass.CheckWrite(path), fsx.RoleSudoSecret, initCommand)
+}
+
+// finishSudoPassword writes the password asked for, or says what is left to do
+// on the host when none was.
+func finishSudoPassword(ans initAnswers, log *logx.Logger, cat *i18n.Catalog) error {
+	if ans.Sudo != config.SudoModePassword {
 		return nil
 	}
+	if generate.InContainer() {
+		log.Warn(cat.Msg("init_sudo_password_in_container"))
+		return nil
+	}
+	path, err := sudopass.Path()
 	if err != nil {
-		return clihelpers.FailureWrap(err, "err_initcmd_create_env_local", envLocal)
+		return clihelpers.FailureWrap(err, "")
 	}
-	_, writeErr := f.WriteString(generate.SudoPasswordEnvKey + "=" + password + "\n")
-	closeErr := f.Close()
-	if writeErr != nil || closeErr != nil {
-		// Roll back the file we just created so a failed seed leaves "secret
-		// missing", not a partial/empty .env.local — the latter would look
-		// present to `cocoon gen` (and to this function's overwrite guard on a
-		// retry), masking the real cause. Best-effort: the write/close error is
-		// the one worth surfacing.
-		_ = os.Remove(envLocal)
-		if writeErr != nil {
-			return clihelpers.FailureWrap(writeErr, "err_initcmd_write_env_local", envLocal)
+	if ans.SudoPassword != "" {
+		if err := sudopass.Write(path, ans.SudoPassword); err != nil {
+			return clihelpers.TargetErr(err, fsx.RoleSudoSecret, initCommand)
 		}
-		return clihelpers.FailureWrap(closeErr, "err_initcmd_close_env_local", envLocal)
+		log.Success(cat.Msg("sudo_password_wrote", path))
+		return nil
 	}
-	log.Success(cat.Msg("init_sudo_env_local_wrote", envLocal))
+	if sudopass.Check(path) == nil {
+		log.Info(cat.Msg("init_sudo_password_kept", path))
+		return nil
+	}
+	log.Warn(cat.Msg("init_sudo_password_needed", path))
 	return nil
 }
 

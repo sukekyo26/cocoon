@@ -2,7 +2,9 @@ package initcli
 
 import (
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
@@ -11,6 +13,7 @@ import (
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/packagecategories"
 	"github.com/sukekyo26/cocoon/internal/plugin"
+	"github.com/sukekyo26/cocoon/internal/suggest"
 )
 
 var (
@@ -86,7 +89,7 @@ func makeStrictValidator(pattern *regexp.Regexp, charsKey string, cat *i18n.Cata
 // parsePackageCategories rejects unknown ids. Used by --package-categories.
 func parsePackageCategories(raw string) ([]string, error) {
 	var ids []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		id := strings.TrimSpace(part)
 		if id == "" {
 			continue
@@ -105,7 +108,7 @@ func parsePackageCategories(raw string) ([]string, error) {
 // [ports] template.
 func parsePorts(raw string) ([]string, error) {
 	var ports []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		p := strings.TrimSpace(part)
 		if p == "" {
 			continue
@@ -121,7 +124,7 @@ func parsePorts(raw string) ([]string, error) {
 // parseAliasBundles rejects unknown ids. Used by --alias-bundles.
 func parseAliasBundles(raw string) ([]string, error) {
 	var ids []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		id := strings.TrimSpace(part)
 		if id == "" {
 			continue
@@ -140,13 +143,13 @@ func parseAliasBundles(raw string) ([]string, error) {
 func parsePlugins(raw string, plugins map[string]*plugin.Plugin) ([]string, error) {
 	var ids []string
 	seen := make(map[string]struct{})
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		id := strings.TrimSpace(part)
 		if id == "" {
 			continue
 		}
 		if _, ok := plugins[id]; !ok {
-			return nil, clihelpers.UsageErr("err_initparse_unknown_plugin", id)
+			return nil, clihelpers.UsageErr("err_initparse_unknown_plugin", id, suggestPlugin(id, plugins))
 		}
 		if _, dup := seen[id]; dup {
 			return nil, clihelpers.UsageErr("err_initparse_plugins_duplicate", id)
@@ -170,7 +173,7 @@ func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled 
 		enabledSet[id] = struct{}{}
 	}
 	out := map[string]string{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		token := strings.TrimSpace(part)
 		if token == "" {
 			continue
@@ -182,7 +185,7 @@ func parsePluginVersions(raw string, plugins map[string]*plugin.Plugin, enabled 
 		}
 		p, ok := plugins[id]
 		if !ok {
-			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_unknown_plugin", id)
+			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_unknown_plugin", id, suggestPlugin(id, plugins))
 		}
 		if !p.Version.VersionCapable {
 			return nil, clihelpers.UsageErr("err_initparse_plugin_versions_not_capable", id)
@@ -222,7 +225,7 @@ func parsePluginMethods(raw string, plugins map[string]*plugin.Plugin, enabled [
 		enabledSet[id] = struct{}{}
 	}
 	out := map[string]string{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		token := strings.TrimSpace(part)
 		if token == "" {
 			continue
@@ -238,7 +241,7 @@ func parsePluginMethods(raw string, plugins map[string]*plugin.Plugin, enabled [
 		}
 		p, ok := plugins[id]
 		if !ok {
-			return nil, clihelpers.UsageErr("err_initparse_plugin_methods_unknown_plugin", id)
+			return nil, clihelpers.UsageErr("err_initparse_plugin_methods_unknown_plugin", id, suggestPlugin(id, plugins))
 		}
 		if _, on := enabledSet[id]; !on {
 			return nil, clihelpers.UsageErr("err_initparse_plugin_methods_not_enabled", id)
@@ -255,4 +258,8 @@ func parsePluginMethods(raw string, plugins map[string]*plugin.Plugin, enabled [
 		out[id] = method
 	}
 	return out, nil
+}
+
+func suggestPlugin(id string, plugins map[string]*plugin.Plugin) suggest.Hint {
+	return suggest.Near(id, slices.Collect(maps.Keys(plugins)))
 }

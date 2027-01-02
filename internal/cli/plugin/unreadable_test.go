@@ -69,7 +69,7 @@ func TestPluginShowPinList_UnloadablePlugin(t *testing.T) {
 		how  string
 		want string // DIR stands for the plugin's directory
 	}{
-		{how: "unknown table", want: "DIR/plugin.toml: (root): unknown fields: "},
+		{how: "unknown table", want: "DIR/plugin.toml: (root): unknown fields:\n"},
 		{how: "syntax error", want: "DIR/plugin.toml: (root): toml decode error at "},
 		{how: "no plugin.toml", want: "DIR has no plugin.toml; add plugin.toml there, or remove the directory"},
 		{how: "file", want: "DIR is not a directory. So cocoon cannot read it as the plugin directory."},
@@ -125,6 +125,26 @@ func TestPluginShowPinList_UnloadablePlugin(t *testing.T) {
 					}
 				}
 			})
+		}
+	}
+}
+
+// TestPluginShowPin_SuggestID pins that show and pin offer the id near one that
+// no layer has, from the built-in and the project plugins, as a usage error.
+func TestPluginShowPin_SuggestID(t *testing.T) {
+	withIsolatedHome(t)
+	work := t.TempDir()
+	seedWorkspace(t, work, "[plugins]\nenable = []\n")
+	if err := os.MkdirAll(filepath.Join(work, ".cocoon", "plugins", "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(work)
+	for id, near := range map[string]string{"terrafrom": "terraform", "ntoes": "notes"} {
+		for _, args := range [][]string{{"show", id}, {"pin", id, "1.0.0"}} {
+			_, err := runPluginCmd(t, args...)
+			if want := `(did you mean "` + near + `"?)`; !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), want) {
+				t.Errorf("%v: err = %v, want ErrUsage with %q", args, err, want)
+			}
 		}
 	}
 }

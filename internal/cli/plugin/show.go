@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -39,7 +40,7 @@ func runShow(stdout, stderr io.Writer, id string) error {
 	}
 	src := layered.Source(id)
 	if src == "" {
-		return clihelpers.UsageErr("err_pluginshow_not_found", id)
+		return clihelpers.UsageErr("err_pluginshow_not_found", id, plugin.SuggestIDs(layered, id))
 	}
 	p, err := loadPluginFromLayer(layered, id)
 	if err != nil {
@@ -55,8 +56,8 @@ func runShow(stdout, stderr io.Writer, id string) error {
 	row("name:         ", p.Metadata.Name)
 	row("description:  ", p.Metadata.Description)
 	row("url:          ", p.Metadata.URL)
-	row("requires_root: ", fmt.Sprintf("%t", p.Install.RequiresRoot))
-	row("version_capable: ", fmt.Sprintf("%t", p.Version.VersionCapable))
+	row("requires_root: ", strconv.FormatBool(p.Install.RequiresRoot))
+	row("version_capable: ", strconv.FormatBool(p.Version.VersionCapable))
 	if p.Version.VersionCapable {
 		verify := p.Version.Verify
 		if verify == "" {
@@ -87,6 +88,9 @@ func runShow(stdout, stderr io.Writer, id string) error {
 		}
 	}
 	printOptions(log, p)
+	if err := log.StdoutErr(); err != nil {
+		return fmt.Errorf("print plugin: %w", err)
+	}
 	return nil
 }
 

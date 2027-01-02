@@ -6,6 +6,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/sukekyo26/cocoon/internal/i18n"
+	"github.com/sukekyo26/cocoon/internal/suggest"
 )
 
 // tomlWindow is one go-toml-style context window around a key: the source
@@ -44,11 +45,12 @@ var strictMarks = map[string]string{
 	"unknown field": "err_toml_mark_unknown_field",
 }
 
-func strictWindows(strict *toml.StrictMissingError) tomlWindows {
+// strictWindows gives each mark the names w found near the key at its place.
+func strictWindows(strict *toml.StrictMissingError, w *nameWalker) tomlWindows {
 	ws := make(tomlWindows, len(strict.Errors))
 	for i := range strict.Errors {
 		e := &strict.Errors[i]
-		ws[i] = splitDecodeWindow(e.String(), strings.TrimPrefix(e.Error(), "toml: "))
+		ws[i] = splitDecodeWindow(e.String(), strings.TrimPrefix(e.Error(), "toml: "), w.hintAt(e.Position()))
 	}
 	return ws
 }
@@ -56,7 +58,7 @@ func strictWindows(strict *toml.StrictMissingError) tomlWindows {
 // splitDecodeWindow cuts go-toml's window text human at the mark after its
 // underline, the one line with no line number before its "|". A text without
 // that line, or whose mark strictMarks does not know, is kept whole (English).
-func splitDecodeWindow(human, mark string) tomlWindow {
+func splitDecodeWindow(human, mark string, hint suggest.Hint) tomlWindow {
 	whole := tomlWindow{head: human, tail: "", code: "", args: nil}
 	code, ok := strictMarks[mark]
 	if !ok {
@@ -69,7 +71,7 @@ func splitDecodeWindow(human, mark string) tomlWindow {
 			if !strings.HasSuffix(line, " "+mark) {
 				return whole
 			}
-			return tomlWindow{head: human[:end-len(mark)], tail: human[end:], code: code, args: nil}
+			return tomlWindow{head: human[:end-len(mark)], tail: human[end:], code: code, args: []any{hint}}
 		}
 		start = end + 1
 	}

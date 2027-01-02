@@ -45,7 +45,7 @@ func PinEntries(t *testing.T, path string) []string {
 	}
 	var pins []string
 	for line := range strings.SplitSeq(array, "\n") {
-		for _, field := range strings.Fields(line) {
+		for field := range strings.FieldsSeq(line) {
 			if strings.HasPrefix(field, "#") {
 				break
 			}
@@ -60,7 +60,7 @@ func PinEntries(t *testing.T, path string) []string {
 
 func read(t *testing.T, path string) string {
 	t.Helper()
-	data, err := os.ReadFile(path) //nolint:forbidigo // the E2E data file of this repo, not a host path
+	data, err := os.ReadFile(path) //nolint:forbidigo,gosec // the E2E data file of this repo, not a host path
 	if err != nil {
 		t.Fatal(err)
 	}

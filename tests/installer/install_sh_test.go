@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -237,7 +238,7 @@ func runInstallSh(t *testing.T, env map[string]string) (stderr string, exit int)
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not on PATH")
 	}
-	cmd := exec.CommandContext(t.Context(), "sh", installShPath(t)) //nolint:gosec // installShPath is repo-internal, not user input
+	cmd := exec.CommandContext(t.Context(), "sh", installShPath(t))
 	cmd.Env = mergedEnv(env)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
@@ -245,8 +246,7 @@ func runInstallSh(t *testing.T, env map[string]string) (stderr string, exit int)
 	if err == nil {
 		return errb.String(), 0
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		return errb.String(), exitErr.ExitCode()
 	}
 	t.Fatalf("run sh install.sh: %v", err)
@@ -263,9 +263,7 @@ func mergedEnv(overrides map[string]string) []string {
 		}
 	}
 	merged["no_proxy"] = "127.0.0.1" // the mock's; curl reads this name before NO_PROXY
-	for k, v := range overrides {
-		merged[k] = v
-	}
+	maps.Copy(merged, overrides)
 	out := make([]string, 0, len(merged))
 	for k, v := range merged {
 		out = append(out, k+"="+v)
@@ -547,11 +545,11 @@ func TestInstallSh_GHESPathPrefix(t *testing.T) {
 	sumsBody := fmt.Sprintf("%s  %s\n", hex.EncodeToString(sum[:]), asset)
 
 	mux := http.NewServeMux()
-	var apiHits int32
+	var apiHits atomic.Int32
 	mux.HandleFunc(fmt.Sprintf("/api/v3/repos/%s/releases/latest", mockRepo),
 		func(w http.ResponseWriter, _ *http.Request) {
-			atomic.AddInt32(&apiHits, 1)
-			writeMock(w, []byte(fmt.Sprintf(`{"tag_name":"%s"}`, mockTag)))
+			apiHits.Add(1)
+			writeMock(w, fmt.Appendf(nil, `{"tag_name":"%s"}`, mockTag))
 		})
 	mux.HandleFunc(fmt.Sprintf("/%s/releases/download/%s/%s", mockRepo, mockTag, asset),
 		func(w http.ResponseWriter, _ *http.Request) { writeMock(w, binary) })
@@ -572,7 +570,7 @@ func TestInstallSh_GHESPathPrefix(t *testing.T) {
 	if exit != 0 {
 		t.Fatalf("exit=%d, stderr=%q", exit, stderr)
 	}
-	if hits := atomic.LoadInt32(&apiHits); hits != 1 {
+	if hits := apiHits.Load(); hits != 1 {
 		t.Errorf("/api/v3 prefix not honoured: API endpoint hit %d times", hits)
 	}
 	got, err := os.ReadFile(filepath.Join(dst, "cocoon"))

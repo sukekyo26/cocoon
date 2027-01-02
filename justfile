@@ -6,6 +6,8 @@ pkgs       := "./..."
 cover_file := "coverage.out"
 # The only golangci-lint pin: `setup` installs it, and `_golangci-lint` checks it.
 golangci_lint_version := "2.16.0"
+# The only gopls pin: `lint` runs it with `go run`, so there is nothing to install.
+gopls_version := "0.25.0"
 # Default version is the trimmed contents of the repo-root VERSION file.
 # Override at build time with e.g. `VERSION=1.2.3 just build`.
 version    := env_var_or_default("VERSION", trim(`cat VERSION 2>/dev/null || echo 0.0.0-dev`))
@@ -73,9 +75,59 @@ fmt: _golangci-lint
 fmt-check: _golangci-lint
     golangci-lint fmt --diff {{pkgs}}
 
-# Run golangci-lint with the strict config
-lint: _golangci-lint
+# LIMIT: the go fix of the Go on PATH runs: one newer than go.mod's may know
+# more fixes and fail fix-check on a clean tree.
+# Rewrite Go to the newer forms go fix knows, and format, until nothing changes
+fix: _golangci-lint
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for _ in 1 2 3 4 5; do
+        go fix {{pkgs}}
+        golangci-lint fmt {{pkgs}}
+        if go fix -diff {{pkgs}} >/dev/null; then exit 0; fi
+    done
+    echo "fix: go fix still changes the code after 5 runs: read git diff" >&2
+    exit 1
+
+# Fail when go fix would change the code (CI gate)
+fix-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    go fix -diff {{pkgs}} || {
+        echo "fix-check: go fix failed or would change the code: run 'just fix' for a diff above; with no diff, fix the compiler's errors above" >&2
+        exit 1
+    }
+
+# Run golangci-lint with the strict config, then gopls
+lint: _golangci-lint && _gopls
     golangci-lint run {{pkgs}}
+
+# gopls exits 0 whatever it finds, a file that does not parse included, so any
+# line it prints fails. Files not yet added to git are checked too; a deleted
+# one that git still lists is left out.
+_gopls:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=()
+    while IFS= read -r -d '' f; do
+        if [ -e "$f" ]; then files+=("$f"); fi
+    done < <(git ls-files -z --cached --others --exclude-standard -- '*.go')
+    # A failure inside <(...) does not stop the script, and gopls given no file
+    # finds nothing.
+    if [ "${#files[@]}" -eq 0 ]; then
+        echo "lint: git listed no .go file for gopls: see git's error above" >&2
+        exit 1
+    fi
+    # stderr is not captured: `go run` writes "go: downloading ..." there.
+    found="$(go run golang.org/x/tools/gopls@v{{gopls_version}} check -severity=hint "${files[@]}")" || {
+        echo "lint: gopls failed: see its error above" >&2
+        exit 1
+    }
+    if [ -n "$found" ]; then
+        printf '%s\n' "$found"
+        echo "lint: fix what gopls reports above" >&2
+        exit 1
+    fi
 
 # Run `go vet`
 vet:
@@ -114,18 +166,17 @@ cover-check:
 vuln:
     go tool govulncheck ./...
 
-# Run after intentional changes to generators or `cocoon init` output,
-# then commit the updated golden / snapshot files under each package's
-# testdata/ along with the source change (covers `*.expected` and
-# `testdata/init/*.cocoon.toml`). CI runs without -update-golden,
-# so any drift fails the test job.
+# Run after intentional changes to generators, help, or the output of
+# `cocoon init` or `cocoon plugin scaffold`, then commit the updated golden /
+# snapshot files under each package's testdata/ along with the source change.
+# CI runs without -update-golden, so any drift fails the test job.
 # Regenerate all golden / snapshot files in one shot.
 regen-snapshots:
     go test ./internal/generate/dockerfile       -update-golden
     go test ./internal/generate/compose          -update-golden
     go test ./internal/generate/devcontainerjson -update-golden
-    go test ./internal/generate/codeworkspace    -update-golden
     go test ./internal/cli/init                  -update-golden
+    go test ./internal/cli/plugin                -run TestScaffoldGolden -update-golden
     go test ./internal/cli                       -run TestHelpGolden -update-golden
 
 # Build a cocoon binary for the host OS/arch.
@@ -224,14 +275,21 @@ _floe:
 
 # The pages are not committed: site.yml draws and publishes them.
 # Draw the docs site's pages (site/*/*.html) from their data files.
-site: _floe
+site: _floe && _site-icon
     floe repository render
+
+# floe's template docs has no setting for the tab's icon, so the pages take
+# the one of site/index.html once they are drawn.
+_site-icon:
+    icon="$(grep -o '<link rel="icon"[^>]*>' site/index.html)" perl -0pi -e 's{</title>}{</title>$ENV{icon}}' site/*/*.html
 
 # The checks that need no floe (both languages match, the examples work) are
 # in `just test`. Not part of `just ci`, which must run without floe.
 # Draw the docs site and check its templates, pages and links (CI gate).
-site-check: site
+site-check: _floe
+    floe repository render
     floe repository check
+    just _site-icon
     SITE_DRAWN=1 go test -count=1 -run '^TestPages$' ./tests/site
 
 # Not run in CI: it needs Chrome and the network. Run it when the screens of
@@ -245,4 +303,4 @@ site-images: build
 # this repo does not carry and CI produces via e2e/docker-roundtrip.sh (which
 # local WSL2 cannot run). Use `just trivy-golden` for the build-free local
 # smoke test.
-ci: fmt-check vet lint test cover-check vuln mod-verify mod-tidy-check shellcheck shfmt-check
+ci: fmt-check fix-check vet lint test cover-check vuln mod-verify mod-tidy-check shellcheck shfmt-check

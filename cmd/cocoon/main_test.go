@@ -301,7 +301,7 @@ func TestRunHelpOfKnownTopicExitsZero(t *testing.T) {
 	}{
 		{[]string{"help"}, root},
 		{[]string{"help", "gen"}, gen},
-		{[]string{"help", "gen", "workspace"}, "cocoon gen workspace — generate a VS Code .code-workspace file"},
+		{[]string{"help", "gen", "workspace"}, "cocoon gen workspace — write a VS Code .code-workspace file"},
 		{[]string{"help", "help"}, "Help provides help for any command in the application."},
 		{[]string{"gen", "help"}, gen},
 		{[]string{"plugin", "help"}, "cocoon plugin — inspect and author cocoon plugins"},

@@ -8,23 +8,22 @@ import "time"
 
 // Workspace mirrors the config file.
 type Workspace struct {
-	Workspace     *WorkspaceSpec            `toml:"workspace,omitempty"`
-	Container     ContainerSpec             `toml:"container"`
-	Plugins       PluginsSpec               `toml:"plugins"`
-	Ports         *PortsSpec                `toml:"ports,omitempty"`
-	Apt           *AptSpec                  `toml:"apt,omitempty"`
-	Dnf           *DnfSpec                  `toml:"dnf,omitempty"`
-	Volumes       map[string]string         `toml:"volumes,omitempty"`
-	Env           map[string]string         `toml:"env,omitempty"`
-	Mounts        []Mount                   `toml:"mounts,omitempty"`
-	HomeFiles     *HomeFilesSpec            `toml:"home_files,omitempty"`
-	Locale        *LocaleSpec               `toml:"locale,omitempty"`
-	Certificates  *CertificatesSpec         `toml:"certificates,omitempty"`
-	Dockerfile    *DockerfileSpec           `toml:"dockerfile,omitempty"`
-	Services      map[string]SidecarService `toml:"services,omitempty"`
-	Devcontainer  Devcontainer              `toml:"devcontainer,omitempty"`
-	CodeWorkspace *CodeWorkspaceSpec        `toml:"code_workspace,omitempty"`
-	Lockfile      *LockFileSpec             `toml:"lockfile,omitempty"`
+	Workspace    *WorkspaceSpec            `toml:"workspace,omitempty"`
+	Container    ContainerSpec             `toml:"container"`
+	Plugins      PluginsSpec               `toml:"plugins"`
+	Ports        *PortsSpec                `toml:"ports,omitempty"`
+	Apt          *AptSpec                  `toml:"apt,omitempty"`
+	Dnf          *DnfSpec                  `toml:"dnf,omitempty"`
+	Volumes      map[string]string         `toml:"volumes,omitempty"`
+	Env          map[string]string         `toml:"env,omitempty"`
+	Mounts       []Mount                   `toml:"mounts,omitempty"`
+	HomeFiles    *HomeFilesSpec            `toml:"home_files,omitempty"`
+	Locale       *LocaleSpec               `toml:"locale,omitempty"`
+	Certificates *CertificatesSpec         `toml:"certificates,omitempty"`
+	Dockerfile   *DockerfileSpec           `toml:"dockerfile,omitempty"`
+	Services     map[string]SidecarService `toml:"services,omitempty"`
+	Devcontainer Devcontainer              `toml:"devcontainer,omitempty"`
+	Lockfile     *LockFileSpec             `toml:"lockfile,omitempty"`
 }
 
 func (w *Workspace) HasDevcontainer() bool { return len(w.Devcontainer) > 0 }
@@ -269,7 +268,7 @@ func (s *SecurityOptSpec) ComposeArgs() []string {
 
 // Sudo mode values for [container.sudo].mode. The set is intentionally just
 // two: "nopasswd" (the default, passwordless sudo) and "password" (sudo
-// requires a password the entrypoint sets from .env.local). There is NO
+// requires a password the entrypoint sets from ~/.cocoon/sudo-password). There is NO
 // "none"/"disabled" value — disabling sudo is expressed by
 // [container.security_opt] no_new_privileges = true, so encoding "no sudo"
 // here too would be two sources of truth for one fact (DRY).
@@ -279,9 +278,9 @@ const (
 )
 
 // SudoSpec models [container.sudo]. mode selects the sudoers policy baked into
-// the image. When mode = "password" the entrypoint reads the user's password
-// from .env.local (key SUDO_PASSWORD) at each start and sets it via chpasswd; a
-// missing/empty password leaves the account locked, so sudo refuses rather than
+// the image. When mode = "password" the entrypoint reads the hash of the
+// user's password from the host's ~/.cocoon/sudo-password at each start and
+// sets it via chpasswd -e; without one it leaves the account locked, so sudo refuses rather than
 // degrading to passwordless.
 type SudoSpec struct {
 	// Pointer distinguishes "field omitted" (default "nopasswd") from an
@@ -456,7 +455,7 @@ type LocaleSpec struct {
 }
 
 // CertificatesSpec gates TLS certificate auto-bake from ~/.cocoon/certs/.
-// See docs/configuration.md `[certificates]`.
+// See `[certificates]` in site/en/configuration.yaml.
 type CertificatesSpec struct {
 	// Pointer distinguishes "field omitted" (default false) from explicit
 	// `enable = false`.
@@ -550,43 +549,5 @@ type SidecarService struct {
 
 // Devcontainer is a passthrough map merged into devcontainer.json verbatim.
 // Validate refuses it with [workspace] devcontainer = false, which writes no
-// devcontainer.json.
+// devcontainer.json, and refuses a few keys; WarnKeys warns about others.
 type Devcontainer map[string]any
-
-// CodeWorkspaceSpec models the optional [code_workspace] section consumed by
-// `cocoon gen workspace`. Output is a <name>.code-workspace file written at
-// the project root (not under .devcontainer/), since VS Code's convention is
-// to keep workspace files alongside the project they describe.
-//
-//   - Name: output file basename (without the .code-workspace extension).
-//     Empty falls back to filepath.Base(projectDir).
-//   - Folders: inline-table array of {path, name}. name is optional and
-//     defaults to the basename of the resolved path. path supports "~"
-//     home expansion and is relativized against the directory the
-//     .code-workspace file is written to (the project root by
-//     default, or `cocoon gen workspace --output <dir>` when set).
-//   - Settings: VS Code workspace "settings" object, passed through verbatim
-//     as JSON. Empty map is elided from the output.
-//   - Extensions.Recommendations: VS Code recommended extension IDs, emitted
-//     as `"extensions": { "recommendations": [...] }`. Empty list is elided.
-type CodeWorkspaceSpec struct {
-	Name       string                `toml:"name,omitempty"`
-	Folders    []CodeWorkspaceFolder `toml:"folders,omitempty"`
-	Settings   map[string]any        `toml:"settings,omitempty"`
-	Extensions *CodeWorkspaceExtSpec `toml:"extensions,omitempty"`
-}
-
-// CodeWorkspaceFolder models one [[code_workspace.folders]] inline-table
-// entry. Path is required; Name is optional and defaults to the basename of
-// the resolved path at generation time.
-type CodeWorkspaceFolder struct {
-	Path string `toml:"path"`
-	Name string `toml:"name,omitempty"`
-}
-
-// CodeWorkspaceExtSpec models [code_workspace.extensions]. Only the
-// `recommendations` array is supported today; other VS Code extension keys
-// (e.g. `unwantedRecommendations`) can be added later if requested.
-type CodeWorkspaceExtSpec struct {
-	Recommendations []string `toml:"recommendations,omitempty"`
-}

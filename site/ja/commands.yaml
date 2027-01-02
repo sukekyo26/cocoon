@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: ja
 title: 'コマンドリファレンス'
-page: 'commands'
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'ホーム' }
+    - { file: architecture.html, title: 'アーキテクチャ' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'コマンド' }
+    - { file: plugins.html, title: 'プラグイン' }
+  languages:
+    - { lang: en, title: 'English', dir: '../en' }
+examples_beside: true
 'lead': '全部のコマンドとフラグの説明です。'
 sections:
   - group: 'コマンドの一覧'
@@ -23,6 +34,8 @@ sections:
               - 'プラグインの版を記録する'
             - - '[`manage.sh`](#managesh)'
               - 'コンテナを起動・ビルド・掃除する'
+            - - '[`cocoon sudo-password`](#cocoon-sudo-password)'
+              - 'sudo のパスワードを決める'
             - - '[`cocoon plugin list`](#cocoon-plugin-list)'
               - '使えるプラグインを並べる'
             - - '[`cocoon plugin show <id>`](#cocoon-plugin-show-id)'
@@ -139,7 +152,7 @@ sections:
             - text: |-
                 - `cocoon.toml` か `.cocoon/cocoon.toml` がもうあると止まります。`--force` を付けると、その場所のファイルを書き直します。両方にあるときは、`--force` でも止まります。
                 - `--force` は、`node` のイメージのために書く `.cocoon/skel/npmrc` も上書きします。
-                - `.cocoon` という名前のディレクトリの中で実行すると、プロジェクトルートはその親です。設定のほかに書くファイル（`.cocoon/skel/npmrc`、`.devcontainer/.env.local`）も、プロジェクトルートの下に置きます。
+                - `.cocoon` という名前のディレクトリの中で実行すると、プロジェクトルートはその親です。設定のほかに書く `.cocoon/skel/npmrc` も、プロジェクトルートの下に置きます。
       - fold:
           title: '詳しく：質問の順番'
           parts:
@@ -157,7 +170,7 @@ sections:
                 9. コンテナの中の置き場所
                 10. `devcontainer.json` を作るか
                 11. `~/.cocoon/certs/` の証明書を取り込むか
-                12. sudo の方針（`password` なら、パスワードも）
+                12. sudo の方針（`password` で、パスワードをまだ決めていなければ、パスワードも）
                 13. 開くポート（空のまま Enter を押すと、コメントの雛形だけを書く）
                 14. パッケージのカテゴリ
                 15. プラグイン
@@ -250,10 +263,10 @@ sections:
                   - 'パスワード無しで使える'
                   - '無し'
                 - - '`password`'
-                  - 'パスワードを求める'
+                  - 'パスワードを求める。うっかり使うのを防ぐだけ'
                   - '[`[container.sudo]`](configuration.html#containersudo)'
                 - - '`none`'
-                  - '使えない'
+                  - '使えない。AI エージェントや信頼できないコードを動かすときに選ぶ'
                   - '[`no_new_privileges = true`](configuration.html#containersecurity_opt)'
       - heading: '小さなターミナルで、質問が画面に収まらないとき'
         anchor: '小さなターミナル'
@@ -333,9 +346,8 @@ sections:
                     - `cocoon gen` がファイルを書く所に、シンボリックリンクなど、通常のファイルでない物がある。
                     - 所有者の実行の権限が違う。ほかの権限は比べません。git が記録するのは、実行できるかどうかだけだからです。
                     - `cocoon gen` が消すファイル。`.devcontainer/plugins/` のもう使わないスクリプトと、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) をやめた後の `docker-compose.build.yml` です。
-                    - `[container.sudo]` が `mode = "password"` のときの、`.devcontainer/.gitignore`。ファイルか、`.env.local` の行が無いときに並びます。
 
-                    `.devcontainer/.env.local` や自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べません。
+                    自分で置いたファイルなど、`cocoon gen` が書かないファイルは比べません。
           - fold:
               title: '詳しく：止まるとき、`cocoon gen` との違い'
               parts:
@@ -365,14 +377,32 @@ sections:
                 - text: 'プロジェクトルートの `.dockerignore` が、全部（`*`）か、すべての `plugins`（`**/plugins`）を除いているときに起きます。ファイルを変えられないなら、[`plugin_scripts = "inline"`](configuration.html#workspace) にします。'
   - heading: '`cocoon gen workspace`'
     parts:
-      - text: 'VS Code で複数のフォルダをまとめて開く `.code-workspace` ファイルを書き出します。中身は [`[code_workspace]`](configuration.html#code_workspace) に書きます。'
+      - text: '複数のフォルダを VS Code でまとめて開く `.code-workspace` ファイルを書き出します。ファイルの名前と、開くフォルダを聞きます。'
       - 'terminal':
           'steps':
-            - 'run': |-
-                cocoon gen workspace --name my-stack \
-                    --folder ../sibling-repo=Sibling
+            - 'run': 'cocoon gen workspace'
               'out': |-
-                my-stack.code-workspace を書き出しました
+                ファイル名（空なら app）
+                > my-stack
+
+                my-stack.code-workspace で開くフォルダを選んでください
+                > ✓ app（このプロジェクト）
+                  ✓ api
+                  • web
+
+                my-stack.code-workspace を作りました
+
+                次のステップ:
+                  VS Code で開く: code ./my-stack.code-workspace
+      - text: 'もうあるファイルの名前なら、今のフォルダを選んだ状態で出します。書き換えるのは `folders` だけで、設定・拡張・コメントは残ります。'
+      - text: '`--folder` を付けると、何も聞かずに、渡したフォルダだけにします。'
+      - 'terminal':
+          'steps':
+            - 'run': 'cocoon gen workspace --name my-stack --folder . --folder ../web'
+              'out': |-
+                my-stack.code-workspace のフォルダを直しました
+                  + web
+                  - api
 
                 次のステップ:
                   VS Code で開く: code ./my-stack.code-workspace
@@ -385,18 +415,49 @@ sections:
             text: '書き出す先のディレクトリ。書かなければ、プロジェクトルート。'
           - name: '--name'
             type: 'string'
-            text: 'ファイルの名前。拡張子は書かない。書かなければ、設定の `name`、それも無ければプロジェクトのディレクトリの名前。'
+            text: 'ファイルの名前。拡張子は書かない。書かなければ聞く。`--folder` があれば聞かずに、プロジェクトのディレクトリの名前にする。'
           - name: '--folder'
             type: 'string'
-            text: '足すフォルダ。何回でも書ける。`=<名前>` を付けると、VS Code に出る名前になる。'
+            text: '開くフォルダ。何回でも書ける。`=<名前>` を付けると、VS Code に出る名前になる。書かなければ聞く。'
       - fold:
-          title: '詳しく：フォルダのパス、名前の決まり'
+          title: '詳しく：一覧に出るフォルダ、直せないファイル、名前の決まり'
           parts:
             - text: |-
-                - `--folder` のフォルダは、設定ファイルの `folders` の後ろに並びます。設定ファイルは変えません。`~` も使えます。
-                - パスは、書き出すディレクトリからの相対パスに直します。`--output` で場所を変えても、VS Code が正しく開けます。[直し方](configuration.html#パス解決)
-                - `--name` は 1 つのファイル名です。`/` で区切ったパスは書けません。
+                - 一覧に出るのは、プロジェクトと、その隣のフォルダです。[`mount_root`](configuration.html#workspace) が `".."` より上なら、そのディレクトリの直下のフォルダが出ます。シンボリックリンクと、`.` で始まるフォルダは出ません。一覧に無いフォルダは `--folder` で渡します。
+                - `--folder` で渡さなかったフォルダは、ファイルから外れます。渡したフォルダがもうあれば、その書き方のまま残します。ただし `=<名前>` で名前を変えると、その `{ }` を書き直すので、中に足したコメントとほかのキーは消えます。
+                - JSON として読めないファイルとシンボリックリンクは、書き換えずに止まります。コメントと、最後の値の後ろのカンマはあってもかまいません。
+                - 名前に使えるのは、英数字と `.`・`_`・`-` です。末尾が `.code-workspace` の名前は断ります。
+                - ターミナルが無い所（CI など）では聞けないので、`--folder` が要ります。
                 - `cocoon gen` は、このファイルを書きません。
+    sections:
+      - heading: 'フォルダのパスの書き方'
+        anchor: 'パス解決'
+        parts:
+          - text: '`--folder` の相対パスは、プロジェクトルートから見て書きます。ファイルには、それを置くディレクトリからのパスが入ります。'
+          - table:
+              columns:
+                - '書いたパス'
+                - 'ファイルに入るパス'
+              rows:
+                - - '`.`'
+                  - '`.`'
+                - - '`../api`'
+                  - '`../api`'
+                - - '`~/.claude`'
+                  - '`../.claude`'
+                - - '`/etc/nginx`'
+                  - '`../../../etc/nginx`'
+          - fold:
+              title: '詳しく：表の前提、プロジェクトの外に置くとき、`~`'
+              parts:
+                - text: |-
+                    - 表は、プロジェクトが `/home/u/proj`、`$HOME` が `/home/u` で、既定の場所に書き出すときです。
+                    - `--output` を付けても、書いたパスの意味は変わりません。
+                    - `~` は、今のユーザーの `~` と `~/<rest>` だけ使えます。`~user`（ほかのユーザーのホーム）は断ります。
+                - text: '設定ファイルが `workspace/main/` にあるとき、リポジトリの直下で次のように実行すると、そこに書き出せます。'
+                - code:
+                    lang: bash
+                    text: 'cocoon gen workspace --config workspace/main/cocoon.toml --output .'
   - heading: '`cocoon lock`'
     parts:
       - text: 'プラグインの版と checksum を調べ、設定ファイルの隣の `cocoon.lock` に記録します。後の `cocoon gen` は、記録した版を使います。'
@@ -435,6 +496,15 @@ sections:
                 - `--upgrade` は、版を書いた物を変えません。id で名指しした物が、版を書いた物か、記録しない物なら、警告してそのままにします。`[plugins].enable` に無い id なら、何も書かずに終了コード 2 で止まります。
                 - lock ファイルの名前は、[`[lockfile]`](configuration.html#lockfile) の `name` で変えられます。
       - fold:
+          title: '詳しく：一部のプラグインを記録できなかったとき'
+          parts:
+            - text: |-
+                上流につながらない、書いた版が無いなどで失敗したプラグインがあっても、残りは記録します。最後に失敗を全部並べ、終了コード 1 で終わります。並んだ所を直して、同じコマンドをもう一度実行してください。
+
+                - 前から記録のあるプラグインは、前の版のまま残ります。`--upgrade` なら、上げられた物だけが新しい版になります。
+                - 記録の無いプラグインがあるか、書いた版が記録と違う間は、`cocoon gen` が止まります。
+                - 接続が切れたときと、サーバーのエラー（502 など）では、2 回まで自動でやり直します。
+      - fold:
           title: '詳しく：もう一度 `cocoon lock` が要るとき'
           parts:
             - text: |-
@@ -453,8 +523,8 @@ sections:
                 - 上流がその版の SHA-256 を公開していなければ、版だけを記録して警告します。GitHub には、2025 年 6 月より前に上げたファイルの値がありません。ビルドは、それを検証なしでダウンロードします。
                 - `--download` は、そのファイルを 1 回だけ落として SHA-256 を記録します。最初のダウンロードが正しいことは確かめられませんが、以後のビルドは同じファイルになります。版と取り先が同じ間は、計算した値を使い続けます。
                 - `--download` が計算するのは、まだ無い checksum だけです。版は変えないので、最新にするなら `--upgrade` も付けます。`--upgrade` に id を書いても、`--download` は全部のプラグインに効きます。
-                - GitHub でリリースされるプラグインの checksum は、GitHub の API から取ります。トークン無しでは 1 時間に 60 回までです。`GITHUB_TOKEN` を設定すると増えます。無効か期限切れのトークンだと、トークン無しなら通るときでも止まります。
-                - 最新の版を GitHub のリリースで調べ、checksum を記録しないプラグイン（`mise`・`uv` など）に新しく版を書いたときは、次の `cocoon lock` が、その版があるかを API に 1 回聞き、無ければ止まります。聞けなければ（つながらない、回数の上限、無効なトークン）そのまま記録し、確かめられなかった版をまとめて警告します。
+                - GitHub でリリースされるプラグインの checksum は、GitHub の API から取ります。トークン無しでは 1 時間に 60 回までです。`GITHUB_TOKEN` を設定すると増えます。無効か期限切れのトークンだと、トークン無しなら通るときでも失敗します。
+                - 最新の版を GitHub のリリースで調べ、checksum を記録しないプラグイン（`mise`・`uv` など）に新しく版を書いたときは、次の `cocoon lock` が、その版があるかを API に 1 回聞き、無ければ失敗します。聞けなければ（つながらない、回数の上限、無効なトークン）そのまま記録し、確かめられなかった版をまとめて警告します。ほかに失敗したプラグインがあるときは記録せず、次の `cocoon lock` でまた聞きます。
       - fold:
           title: '詳しく：`--check` が見ること'
           parts:
@@ -483,8 +553,8 @@ sections:
                 - text: |-
                     - 上流が、最新の版を機械で読める形で公開していないためです。`aws-cli` には版の無いダウンロード先だけが、`zig` には毎日変わる `master` だけがあります。
                     - 版を書かないと `cocoon lock` は飛ばし、ビルドのときの最新が入ります。`cocoon gen` は警告し、`cocoon gen --locked` は止まります。
-                    - `zig` の `master` を使うには `"zig"` と書きます。`"zig=master"` では `cocoon lock` が止まります。中身と checksum が毎日変わるためです。
-                    - `zig` の 0.5.0 以前も、arm64 のビルドが無いので止まります。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書きます。
+                    - `zig` の `master` を使うには `"zig"` と書きます。`"zig=master"` では `cocoon lock` が失敗します。中身と checksum が毎日変わるためです。
+                    - `zig` の 0.5.0 以前も、arm64 のビルドが無いので失敗します。0.6.0 以降にするか、`[plugins.options]` に `checksum_amd64` と `checksum_arm64` を書きます。
       - heading: '上流につながらない機械で使いたいとき'
         anchor: '上流につながらないときの-lock'
         parts:
@@ -600,7 +670,7 @@ sections:
             - text: |-
                 - `up` は、イメージが既にあればビルドしません。`cocoon gen` で `Dockerfile` が変わったら、`build` の後に `up` を実行します。
                 - `clean`・`rebuild`・`prune-cache` は、実行する前に確認の質問をします。CI のようにターミナルが無い所では、`-y` を付けないと止まります。
-                - `prepare` は、[sudo のパスワード](configuration.html#containersudo)を使うならそれが書いてあるかを確かめ、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) を使うならそのイメージを取ってきます。
+                - `prepare` は、[sudo のパスワード](configuration.html#containersudo)を使うなら、決めてあるかを確かめ、[`shared_image`](configuration.html#チームで-1-つのイメージを共有する) を使うならそのイメージを取ってきます。
                 - `shared_image` を使うときの `up` は、イメージをビルドせずに取ってきます。レジストリにまだ無いときだけビルドします。
                 - ビルドには Docker の buildx が要ります。無ければ、入れ方を示して止まります。
     sections:
@@ -612,6 +682,26 @@ sections:
               title: '詳しく：なぜ起きるか'
               parts:
                 - text: '「Reopen in Container」は、プロジェクトの名前を、VS Code の環境の `COMPOSE_PROJECT_NAME`、プロジェクトの直下の `.env`、`.devcontainer/.env` の順に探します。先の 2 つのどちらかにあると、`cocoon gen` が書いた名前は使われません。VS Code は、起動したシェルから環境変数を受け継いでいることがあります。`manage.sh` は、いつも `.devcontainer/.env` の名前を使います。'
+  - heading: '`cocoon sudo-password`'
+    parts:
+      - text: 'コンテナの `sudo` で使うパスワードを決めます。[`[container.sudo]`](configuration.html#containersudo) が `mode = "password"` の全プロジェクトで共通なので、ホストで 1 回だけ実行します。変えるときも、同じコマンドです。'
+      - terminal:
+          steps:
+            - run: 'cocoon sudo-password'
+              out: |-
+                /home/alice/.cocoon/sudo-password に sudo のパスワードのハッシュを書きました
+      - note:
+          tone: accent
+          text: '起動中のコンテナは、起動し直すまで前のパスワードのままです。VS Code なら、ウィンドウを閉じて「Reopen in Container」で開き直します。`manage.sh up` で起動したなら、プロジェクトで `docker compose -f .devcontainer/docker-compose.yml restart` を実行します。'
+      - fold:
+          title: '詳しく：使える文字、CI で決めるとき、コンテナの中で実行したとき'
+          parts:
+            - text: |-
+                - パスワードは 2 回聞かれ、画面には出ません。保存するのはハッシュ（bcrypt）だけです。元のパスワードは、どこにも残りません。
+                - 使えるのは 72 バイトまでの 1 行です。空や、空白だけの物は使えません。
+                - 標準入力がターミナルでなければ、質問せずに、標準入力の 1 行目をパスワードとして読みます。
+                - `~/.cocoon/sudo-password` がシンボリックリンクなら、リンク先には書かず、通常のファイルに置き換えます。
+                - コンテナの中で実行すると、コンテナの中のファイルに書くだけなので、警告が出ます。ホストで実行してください。
   - group: 'プラグイン'
     heading: '`cocoon plugin`'
     parts:
@@ -862,7 +952,7 @@ sections:
       - 'terminal':
           'steps':
             - 'run': 'cocoon version'
-              'out': '0.22.1'
+              'out': '0.22.2'
   - heading: '`cocoon help [command]`'
     parts:
       - text: 'コマンドの使い方を表示します。`cocoon <command> --help` も同じです。'
@@ -970,6 +1060,7 @@ sections:
                 #### 1：失敗
 
                 - cocoon が断る値や、TOML として読めない設定ファイル。
+                - `cocoon lock` が記録できなかったプラグインがある。[記録できた物は lock ファイルに入ります](#cocoon-lock)。
                 - 壊れた lock ファイルは `cocoon lock` で書き直せます。新しい cocoon が書いた lock ファイルなら、cocoon を新しくします。
 
                 #### 2：使い方の誤り

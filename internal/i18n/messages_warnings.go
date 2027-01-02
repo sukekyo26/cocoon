@@ -20,7 +20,7 @@ var warningsEN = map[string]string{
 	// Mount overlaps.
 	"warn_rc_hidden":              "WARNING: %s hides %s, so what cocoon and plugins wrote there (PATH, completion, history, loading ~/.cocoon/.shellrc) does not take effect.",
 	"warn_skel_in_volume":         "WARNING: the named volume of %s (%s) holds what [[container.skel]][%d] seeds at %s. A named volume takes the image's files only while it is empty, so after the first start a changed skel file reaches the container only once the volume is removed (.devcontainer/manage.sh clean volumes, which deletes its data). Move the target out of the volume to have every rebuild bring it.",
-	"warn_refresh_volume_mounted": "WARNING: %s replaces the volume of plugin '%s' at %s, so the plugin's files from the image there (its tool) are not in the container. Keep them in the host dir, or choose another target.",
+	"warn_refresh_volume_mounted": "WARNING: %s hides the files that the image has for plugin '%s' in %s, so the plugin's tool is not in the container. Keep the tool in the host dir, or choose another target.",
 
 	// Dockerfile.
 	"warn_apt_redundant":         "WARNING: [apt] packages contains '%s', which cocoon already installs as a base package. Remove it from [apt] packages in your config file to avoid redundant installs.",
@@ -45,6 +45,11 @@ var warningsEN = map[string]string{
 	"warn_port_reason_missing_target":    "is missing target",
 	"warn_port_reason_noninteger_target": "has a non-integer target %v",
 
+	// Top-level keys of [devcontainer].
+	"warn_devcontainer_unknown": "WARNING: devcontainer.%s is not a devcontainer.json key that cocoon knows%s. It is written as it is, but a misspelled key has no effect.",
+	"warn_devcontainer_ignored": "WARNING: devcontainer.%s has no effect: it is a key for running without Docker Compose, and cocoon always uses Docker Compose. Remove it and use %s instead.",
+	"warn_devcontainer_moved":   "WARNING: devcontainer.%s is the old way to write it. Move it to %s.",
+
 	// Plugin loader / layering.
 	"info_plugin_overridden": "INFO: plugin %s overridden by %s",
 }
@@ -59,7 +64,7 @@ var warningsJA = map[string]string{
 	// Mount overlaps.
 	"warn_rc_hidden":              "警告: %s が %s を隠すので、cocoon とプラグインがそこに書いた設定（PATH・補完・履歴、~/.cocoon/.shellrc の読み込み）が効きません。",
 	"warn_skel_in_volume":         "警告: %s の名前付きボリューム（%s）が、[[container.skel]][%d] が %s に置く物を持ちます。名前付きボリュームは空のときだけイメージの中身を受け取るので、最初の起動の後は、skel のファイルを変えても、ボリュームを消すまで（.devcontainer/manage.sh clean volumes。中のデータも消えます）届きません。作り直しのたびに届けたいなら、target をボリュームの外に置いてください。",
-	"warn_refresh_volume_mounted": "警告: %s がプラグイン '%s' の %s のボリュームの代わりになるので、イメージにあるそのプラグインのファイル（道具そのもの）はコンテナにありません。ホストのディレクトリに置くか、target を変えてください。",
+	"warn_refresh_volume_mounted": "警告: %s が、イメージにあるプラグイン '%s' のファイルを %s で隠すので、そのプラグインの道具そのものがコンテナにありません。道具をホストのディレクトリに置くか、target を変えてください。",
 
 	// Dockerfile.
 	"warn_apt_redundant":         "警告: [apt] packages に '%s' が含まれていますが、cocoon がベースパッケージとして既にインストールします。重複インストールを避けるため設定ファイルの [apt] packages から削除してください。",
@@ -83,6 +88,11 @@ var warningsJA = map[string]string{
 	"warn_port_reason_long_udp":          "は protocol = \"udp\" を使用しています",
 	"warn_port_reason_missing_target":    "は target が指定されていません",
 	"warn_port_reason_noninteger_target": "は整数でない target %v を持っています",
+
+	// Top-level keys of [devcontainer].
+	"warn_devcontainer_unknown": "警告: devcontainer.%s は、cocoon が知っている devcontainer.json のキーにありません%s。そのまま書き出しますが、つづりが違うと効きません。",
+	"warn_devcontainer_ignored": "警告: devcontainer.%s は効きません。Docker Compose を使わないときのキーですが、cocoon はいつも Docker Compose を使います。消して、代わりに %s を使ってください。",
+	"warn_devcontainer_moved":   "警告: devcontainer.%s は古い書き方です。%s に移してください。",
 
 	// Plugin loader / layering.
 	"info_plugin_overridden": "情報: プラグイン %s は %s によって上書きされます",

@@ -43,14 +43,14 @@ type entrypointRun struct {
 // the setpriv stub so `command -v setpriv` fails.
 func runEntrypoint(t *testing.T, env map[string]string, omitSetpriv bool) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, failSudo: ""})
+	return runEntrypointWith(t, entrypointOpts{env: env, omitSetpriv: omitSetpriv, asUser: false, home: "", mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, secretMounts: nil, failSudo: ""})
 }
 
 // runEntrypointAsUser runs the unprivileged re-entry (bare `id -u` reports
 // 1000) with HOME=home, so the image-sync loop copies real files.
 func runEntrypointAsUser(t *testing.T, home string) entrypointRun {
 	t.Helper()
-	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, failSudo: ""})
+	return runEntrypointWith(t, entrypointOpts{env: nil, omitSetpriv: false, asUser: true, home: home, mounts: nil, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: nil, secretDir: false, secretMounts: nil, failSudo: ""})
 }
 
 type entrypointOpts struct {
@@ -74,6 +74,9 @@ type entrypointOpts struct {
 	secret *string
 	// secretDir makes the sudo password file a directory.
 	secretDir bool
+	// secretMounts are lines of the fake mountinfo; SECRET stands for the
+	// path the entrypoint reads the password file at.
+	secretMounts []string
 	// failSudo names a command (usermod or chpasswd) that fails when the
 	// password is locked or set.
 	failSudo string
@@ -139,15 +142,16 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 	if groups.sock == "" {
 		groups.sock = filepath.Join(t.TempDir(), "no-docker.sock")
 	}
-	statBody := "case \"$3\" in\n"
+	var statBody strings.Builder
+	statBody.WriteString("case \"$3\" in\n")
 	for p, gid := range groups.gids {
 		if gid == "" {
-			statBody += "'" + p + "') echo \"stat: cannot stat '$3'\" >&2; exit 1 ;;\n"
+			fmt.Fprintf(&statBody, "'%s') echo \"stat: cannot stat '$3'\" >&2; exit 1 ;;\n", p)
 		} else {
-			statBody += "'" + p + "') echo " + gid + " ;;\n"
+			fmt.Fprintf(&statBody, "'%s') echo %s ;;\n", p, gid)
 		}
 	}
-	statBody += "*) echo 1000 ;;\nesac"
+	statBody.WriteString("*) echo 1000 ;;\nesac")
 	failBody := func(name, group string) string {
 		if groups.fail != name {
 			return ""
@@ -170,7 +174,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 			"if [ \"$1\" = \"-G\" ]; then printf 1000; while read -r g; do printf ' %s' \"$g\"; done <'" + groups.memberFile + "'; echo; exit 0; fi\necho 0",
 		"getent": "if [ \"$1\" = \"passwd\" ]; then echo \"developer:x:1000:1000::" + home + ":/bin/bash\"; fi\n" +
 			"if [ \"$1\" = \"group\" ]; then while IFS=: read -r n x g; do [ \"$g\" != \"$2\" ] || echo \"$n:$x:$g:\"; done <'" + groups.groupFile + "'; fi",
-		"stat":   statBody,
+		"stat":   statBody.String(),
 		"cut":    realCmd["cut"] + " \"$@\"",
 		"tar":    realCmd["tar"] + " \"$@\"",
 		"mkdir":  realCmd["mkdir"] + " \"$@\"",
@@ -236,6 +240,12 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 		}
 	}
 	script = strings.Replace(script, secretPath, "'"+secret+"'", 1)
+	if len(o.secretMounts) > 0 {
+		lines := strings.ReplaceAll(strings.Join(o.secretMounts, "\n")+"\n", "SECRET", secret)
+		if writeErr := os.WriteFile(mountinfo, []byte(lines), 0o600); writeErr != nil {
+			t.Fatalf("write mountinfo: %v", writeErr)
+		}
+	}
 	if writeErr := os.WriteFile(scriptPath, []byte(script), 0o600); writeErr != nil {
 		t.Fatalf("write entrypoint: %v", writeErr)
 	}
@@ -266,7 +276,7 @@ func runEntrypointWith(t *testing.T, o entrypointOpts) entrypointRun {
 
 // logHasArgs reports whether any logged invocation of cmd contains argSub.
 func logHasArgs(log, cmd, argSub string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		name, args, ok := strings.Cut(line, "\t")
 		if ok && name == cmd && strings.Contains(args, argSub) {
 			return true
@@ -277,7 +287,7 @@ func logHasArgs(log, cmd, argSub string) bool {
 
 // logHasCmd reports whether cmd was invoked at all.
 func logHasCmd(log, cmd string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		if name, _, ok := strings.Cut(line, "\t"); ok && name == cmd {
 			return true
 		}
@@ -1107,6 +1117,83 @@ func TestEntrypoint_ChownsMountParents(t *testing.T) {
 	}
 }
 
+// TestEntrypoint_ChownsNestedSyncDir pins that a synced dir below a volume is
+// given to the user when Docker may have made it for a mount inside it, but not
+// the volume itself, and is left alone when nothing is mounted in
+// it or it is a mount itself.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ChownsNestedSyncDir(t *testing.T) {
+	cases := []struct {
+		name, stamp  string
+		mounts, want []string
+	}{
+		{"mount-in-dir", ".codex+packages", []string{".codex", ".codex/packages/x/y"}, []string{".codex/packages/x", ".codex/packages"}},
+		{"mount-right-below", ".codex+packages", []string{".codex", ".codex/packages/x"}, []string{".codex/packages"}},
+		{"dir-is-a-mount", ".codex+packages", []string{".codex", ".codex/packages", ".codex/packages/x"}, nil},
+		{"mount-beside", ".codex+packages", []string{".codex", ".codex/skills/x"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			writeTree(t, home, map[string]string{".image-sync/stamps/" + tc.stamp: "s2\n"})
+			var mounts, want []string
+			for _, m := range tc.mounts {
+				mounts = append(mounts, home+"/"+m)
+			}
+			for _, w := range tc.want {
+				want = append(want, "-h 1000:1000 "+home+"/"+w)
+			}
+			r := runEntrypointWith(t, entrypointOpts{
+				env: nil, omitSetpriv: false, asUser: false, home: home,
+				mounts: mounts, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil,
+			})
+			if r.exitCode != 0 || r.stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+			}
+			if got := chownsOutside(r.log, r.loginEnvDir); !slices.Equal(got, want) {
+				t.Errorf("chown calls = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestEntrypoint_ImageSyncNestedDir pins that a snapshot named with + refreshes
+// only the dir below the volume, and that the warning names the real dir.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncNestedDir(t *testing.T) {
+	home := t.TempDir()
+	writeTree(t, home, map[string]string{
+		".image-sync/files/.codex+packages/current": "new",
+		".image-sync/stamps/.codex+packages":        "s2\n",
+		".codex/config.toml":                        "mine",
+	})
+	packSnapshots(t, home)
+	r := runEntrypointAsUser(t, home)
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+	}
+	for name, want := range map[string]string{
+		".codex/config.toml":                  "mine",
+		".codex/packages/current":             "new",
+		".codex/packages/.cocoon-image-stamp": "s2\n",
+	} {
+		if got := readFile(t, filepath.Join(home, name)); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+
+	if err := os.Remove(filepath.Join(home, ".image-sync", "files", ".codex+packages.tar")); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, home, map[string]string{".image-sync/stamps/.codex+packages": "s3\n"})
+	r = runEntrypointAsUser(t, home)
+	if !strings.Contains(r.stderr, "could not refresh ~/.codex/packages from") {
+		t.Errorf("stderr does not name the dir:\n%s", r.stderr)
+	}
+}
+
 // TestEntrypoint_MountParentsFailureWarnsAndStarts pins that neither an
 // unreadable mountinfo nor a failed chown stops the container.
 //
@@ -1148,37 +1235,60 @@ func TestEntrypoint_MountParentsFailureWarnsAndStarts(t *testing.T) {
 }
 
 // TestEntrypoint_SudoPassword pins that password sudo locks the account before
-// it sets the password of the file, that a password it cannot set leaves the
-// account locked with a warning, and that the container starts either way.
+// it sets the hash of the file, that nothing but one hash reaches chpasswd, that
+// a file the container can also reach through a mount is refused, and that the
+// container starts either way.
 //
-//nolint:paralleltest // subprocess + PATH stubs
+//nolint:paralleltest,gosec // subprocess + PATH stubs; G101: a made-up hash
 func TestEntrypoint_SudoPassword(t *testing.T) {
-	const locked = "usermod\t-p ! developer\n"
-	const refuses = "sudo refuses every password"
+	const (
+		hash    = "$2a$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234"
+		set     = "developer:" + hash
+		locked  = "usermod\t-p ! developer\n"
+		notHash = "does not hold the hash of a password"
+		inReach = "is also in reach through /home/developer/workspace"
+	)
 	text := func(s string) *string { return &s }
+	// Lines as Docker makes them for a compose secret and a workspace.
+	const secretMount = "778 672 8:48 /home/u/.cocoon/sudo-password SECRET ro,relatime - ext4 /dev/sdd rw"
+	workspace := func(dev, root string) []string {
+		return []string{
+			"774 672 " + dev + " " + root + " /home/developer/workspace rw,relatime - ext4 /dev/sdd rw", secretMount,
+		}
+	}
 	for _, tc := range []struct {
 		name      string
 		mode      string
 		secret    *string
 		secretDir bool
+		mounts    []string
 		failSudo  string
 		wantSet   string // the line chpasswd reads; "" means it does not run
 		warn      string
 	}{
-		{"mode off", "", text("SUDO_PASSWORD=x\n"), false, "", "", ""},
-		{"set, value kept as written", "password", text("# mine\nSUDO_PASSWORD= p@s:w=r\\d $x \r\nSUDO_PASSWORD=second\n"), false, "", "developer: p@s:w=r\\d $x ", ""},
-		{"no final newline", "password", text("SUDO_PASSWORD=x"), false, "", "developer:x", ""},
-		{"no file", "password", nil, false, "", "", "cannot read the sudo password file"},
-		{"a directory", "password", nil, true, "", "", "cannot read the sudo password file"},
-		{"no line", "password", text("OTHER=x\n"), false, "", "", "no sudo password is set"},
-		{"empty value", "password", text("SUDO_PASSWORD=\r\n"), false, "", "", refuses},
-		{"chpasswd fails", "password", text("SUDO_PASSWORD=x\n"), false, "chpasswd", "developer:x", refuses},
-		{"lock fails", "password", text("SUDO_PASSWORD=x\n"), false, "usermod", "developer:x", "sudo may still accept it"},
+		{"mode off", "", text(hash), false, nil, "", "", ""},
+		{"a hash", "password", text(hash + "\n"), false, nil, "", set, ""},
+		{"no final newline", "password", text(hash), false, nil, "", set, ""},
+		{"no file", "password", nil, false, nil, "", "", "cannot read the sudo password file"},
+		{"a directory", "password", nil, true, nil, "", "", "cannot read the sudo password file"},
+		{"empty", "password", text(""), false, nil, "", "", notHash},
+		{"the line of older versions", "password", text("SUDO_PASSWORD=x\n"), false, nil, "", "", notHash},
+		{"a line for root", "password", text(hash + "\nroot:" + hash + "\n"), false, nil, "", "", notHash},
+		{"chpasswd fails", "password", text(hash), false, nil, "chpasswd", set, "could not set the sudo password"},
+		{"lock fails", "password", text(hash), false, nil, "usermod", set, "sudo may still accept it"},
+		{"only the project mounted", "password", text(hash), false, workspace("8:48", "/home/u/work/p"), "", set, ""},
+		{"home mounted", "password", text(hash), false, workspace("8:48", "/home/u"), "", "", inReach},
+		{"the whole file system mounted", "password", text(hash), false, workspace("8:48", "/"), "", "", inReach},
+		{"~/.cocoon mounted", "password", text(hash), false, workspace("8:48", "/home/u/.cocoon"), "", "", inReach},
+		{"the file mounted again", "password", text(hash), false, workspace("8:48", "/home/u/.cocoon/sudo-password"), "", "", inReach},
+		{"a name that starts the same", "password", text(hash), false, workspace("8:48", "/home/u/.coc"), "", set, ""},
+		{"the same path on another device", "password", text(hash), false, workspace("8:16", "/home/u"), "", set, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := runEntrypointWith(t, entrypointOpts{
 				env: map[string]string{"COCOON_SUDO": tc.mode}, omitSetpriv: false, asUser: false, home: "", mounts: nil,
-				mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: tc.secret, secretDir: tc.secretDir, failSudo: tc.failSudo,
+				mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil, secret: tc.secret, secretDir: tc.secretDir,
+				secretMounts: tc.mounts, failSudo: tc.failSudo,
 			})
 			if r.exitCode != 0 || !logHasCmd(r.log, "setpriv") {
 				t.Fatalf("exit = %d, want 0 and the command run\nstderr: %s\nlog:\n%s", r.exitCode, r.stderr, r.log)
@@ -1191,8 +1301,8 @@ func TestEntrypoint_SudoPassword(t *testing.T) {
 			switch {
 			case tc.wantSet == "" && logHasCmd(r.log, "chpasswd"):
 				t.Errorf("chpasswd ran\nlog:\n%s", r.log)
-			case tc.wantSet != "" && setAt < lockAt:
-				t.Errorf("want the lock, then chpasswd reading %q\nlog:\n%s", tc.wantSet, r.log)
+			case tc.wantSet != "" && (setAt < lockAt || !logHasArgs(r.log, "chpasswd", "-e")):
+				t.Errorf("want the lock, then chpasswd -e reading %q\nlog:\n%s", tc.wantSet, r.log)
 			}
 			if tc.warn == "" && r.stderr != "" || !strings.Contains(r.stderr, tc.warn) {
 				t.Errorf("stderr = %q, want %q", r.stderr, tc.warn)

@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/sukekyo26/cocoon/internal/config"
@@ -147,9 +148,7 @@ func (l *LayeredFS) HiddenLayer(id string) (name, dir string) {
 // visible through the layered view.
 func (l *LayeredFS) Sources() map[string]string {
 	out := make(map[string]string, len(l.sources))
-	for k, v := range l.sources {
-		out[k] = v
-	}
+	maps.Copy(out, l.sources)
 	return out
 }
 
@@ -297,12 +296,8 @@ func layerDirFS(dir string) (fs.FS, error) {
 }
 
 func firstSegment(p string) string {
-	for i := 0; i < len(p); i++ {
-		if p[i] == '/' {
-			return p[:i]
-		}
-	}
-	return p
+	seg, _, _ := strings.Cut(p, "/")
+	return seg
 }
 
 // layeredRootFile is the synthetic directory returned for ".".
@@ -338,10 +333,7 @@ func (r *layeredRootFile) ReadDir(n int) ([]fs.DirEntry, error) {
 	if r.pos >= len(r.entries) {
 		return nil, io.EOF
 	}
-	end := r.pos + n
-	if end > len(r.entries) {
-		end = len(r.entries)
-	}
+	end := min(r.pos+n, len(r.entries))
 	out := r.entries[r.pos:end]
 	r.pos = end
 	return out, nil

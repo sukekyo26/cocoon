@@ -351,7 +351,7 @@ func TestGenerate_GroupAddDevice(t *testing.T) {
 
 // TestGenerate_PasswordSudo pins the secret wiring for password sudo: the
 // service, not its build, references the secret (short syntax) and a top-level
-// secrets: block sources it from the gitignored .env.local. The default
+// secrets: block sources it from the user's HOME, outside the project. The default
 // (no [container.sudo]) emits neither.
 func TestGenerate_PasswordSudo(t *testing.T) {
 	t.Parallel()
@@ -370,7 +370,7 @@ func TestGenerate_PasswordSudo(t *testing.T) {
 	if !strings.Contains(got, "\n    secrets:\n      - \"sudo_password\"\n") {
 		t.Errorf("password compose missing the service secrets reference:\n%s", got)
 	}
-	if !strings.Contains(got, "\nsecrets:\n  sudo_password:\n    file: \".env.local\"\n") {
+	if !strings.Contains(got, "\nsecrets:\n  sudo_password:\n    file: \"${HOME:?HOME must be set on the host}/.cocoon/sudo-password\"\n") {
 		t.Errorf("password compose missing top-level secrets block:\n%s", got)
 	}
 

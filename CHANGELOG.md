@@ -6,6 +6,112 @@ release, may contain breaking changes; they are marked **BREAKING**.
 
 ## [Unreleased]
 
+## [0.22.2] - 2027-01-02
+
+### Added
+
+- Add `cocoon sudo-password`, which sets the password for `mode = "password"` in `[container.sudo]`. Run
+  it once on the host: all your projects use the same password. It asks twice, or reads the first line
+  of stdin when stdin is not a terminal.
+- Add the `betterleaks` plugin ([betterleaks/betterleaks](https://github.com/betterleaks/betterleaks)), a
+  secret scanner for git repositories, files and container images.
+- Add the `antigravity-cli` plugin ([google-antigravity/antigravity-cli](https://github.com/google-antigravity/antigravity-cli)),
+  Google's coding agent for the terminal (`agy`). Its automatic updates are off, so the version you pin or
+  lock stays until you run `agy update`.
+- Add prompts to `cocoon gen workspace`: it asks for the name of the file and for the folders to open, and
+  offers the project and the folders beside it. With `--folder` nothing is asked.
+
+### Changed
+
+- **BREAKING**: Change password sudo to take the password from `~/.cocoon/sudo-password` on the host, which
+  holds only a hash, instead of the plain text in each project's `.devcontainer/.env.local`. If you use
+  `mode = "password"`, run `cocoon sudo-password` and then `cocoon gen`, and recreate the container with a
+  newly built image (`./.devcontainer/manage.sh rebuild`, or "Rebuild Container" in VS Code). An image built
+  before refuses every password. Then delete `.devcontainer/.env.local`: nothing reads it, and it still
+  holds the password in plain text. Only after that, remove its line from `.devcontainer/.gitignore`.
+  cocoon leaves both files as they are.
+- **BREAKING**: Change `cocoon gen` to stop when password sudo is on and `mount_root`, `[[mounts]]`,
+  `[home_files]` or `[[services.<name>.mounts]]` shows `~/.cocoon/sudo-password` to a container, such as
+  `mount_root = ".."` in a project directly under your home.
+- **BREAKING**: Change the `codex` plugin to lay codex out as OpenAI's installer does, so `codex update` works
+  in the container. codex moves from `/usr/local/bin` to `~/.local/bin`, and the image grows by about 700 MB.
+  - To move: remove `codex = "binary"` from `[plugins.methods]` if you have it, run `cocoon lock` if you have
+    a `cocoon.lock`, then run `cocoon gen` and rebuild the image. If `[plugins.options]` has checksums for
+    codex, replace them with those of `codex-package-…`. Your sign-in and settings in `~/.codex` stay.
+  - Versions before 0.133.0 can no longer be installed.
+  - Without a checksum in `cocoon.lock`, the build now checks the download against the checksums published
+    with the release, and stops when they differ. It used to only warn that nothing was checked.
+  - When the image changes, codex goes back to the image's version. `manage.sh rebuild` always makes a new
+    image, so it does too. Earlier versions stay in the volume, about 500 MB each, until `codex update` next
+    installs a newer one; it then keeps only the version before it.
+  - If `[[mounts]]` shows the host's `~/.codex` to the container, it hides the image's codex. codex then works
+    only when the host runs Linux, has codex from OpenAI's installer, and has the same home path and CPU type.
+- **BREAKING**: Change a plugin's `plugin.toml` to reject `${version}`, `${arch}` and any other `${...}` in
+  the fields of `[version.source]` that are used as written: `url` of `latest`, `list_url` of `releases`,
+  and `suffix` and the `manifest_url` of `json-list` in `checksum`. `cocoon lock` asked for a URL with the
+  placeholder still in it. Write a value that is the same for every version and architecture. The
+  built-in plugins are not affected.
+- Change `[install].refresh_volumes` of a plugin to also take a directory right below one of its `volumes`.
+- Change `cocoon lock` to go on when a plugin fails, instead of stopping at the first one and writing
+  nothing. It writes the plugins it could lock, lists every failure at the end, and still ends with exit
+  code 1. Run it again after fixing them. A plugin that was locked before keeps its version, so a failed
+  `--upgrade` can now upgrade some plugins and not others. After a first `cocoon lock` that failed in part,
+  `cocoon gen` now stops until `cocoon lock` succeeds; before, it went on with a warning.
+- Change `cocoon lock` to try again, up to two times, after a lost connection or a server error such as 502.
+- Change the error of `cocoon lock` for a version without a checksum upstream to also suggest a newer version.
+- **BREAKING**: Change `cocoon gen` and `cocoon lock` to stop on keys of `[devcontainer]` that did not do what
+  they say. Move `settings`, `extensions`, `devPort` and `mcp` from right under
+  `[devcontainer.customizations]` to `[devcontainer.customizations.vscode]`: VS Code did not read them.
+  Remove `image`, `build` and `dockerFile`, which could make VS Code open a container other than the one
+  cocoon makes. Use `image` and `image_version` in `[container]`, and `[dockerfile]`, instead.
+- Change `cocoon gen` to warn about a top-level key of `[devcontainer]` that is misspelled, such as
+  `forwardPort`, is written the old way, such as `settings`, or has no effect under Docker Compose, such as
+  `runArgs`. For a misspelled key it offers a close name when there is one, and for the others it says where
+  to write the setting. The files are still written.
+- Change `cocoon gen workspace` to keep what is in a `.code-workspace` file that is there. It used to
+  write the whole file anew; now it changes only `folders`, and settings, extensions and comments stay.
+  The folders in the file become exactly those you choose or pass with `--folder`. It stops on a file it
+  cannot read as JSON and on a symbolic link, instead of replacing them. Only a folder whose name you
+  change with `--folder <path>=<name>` is written anew, without the comments and keys you added to it.
+- Change the errors about a mistyped name to offer the names close to it, as in
+  `unknown plugin "terrafrom" (did you mean "terraform"?)`. This covers the keys and tables of `cocoon.toml`,
+  `plugin.toml` and `cocoon.lock`, and the plugin ids in `[plugins].enable`, `cocoon init`,
+  `cocoon plugin show` and `cocoon plugin pin`.
+- Change the error for several wrong values in `cocoon.toml` or `plugin.toml` to list them all, one per
+  line, instead of the first one and `(and 1 more)`.
+- Change the help and the errors of cocoon that named a guide, such as `docs/plugins.md`, to give the
+  address of its page on the docs website, https://sukekyo26.github.io/cocoon/. The guides in `docs/`
+  are now there.
+
+### Fixed
+
+- **Security**: Fix code in the container being able to become root with password sudo by reading the
+  password, which was there in plain text, or by writing another one for the next start. The container now
+  sees only a hash and cannot change it.
+- **Security**: Fix `cocoon init` recommending `password` sudo, as well as `none`, for running untrusted
+  code or AI agents. The text now recommends only `none`: `password` prevents accidental `sudo`, but code
+  in the container can still steal the password when you type it.
+- Fix `terraform` without a version stopping `cocoon lock` and, with no entry in `cocoon.lock`, the image
+  build, while the HashiCorp service that cocoon asked for the latest version is down. It answered only with
+  errors (502) for a time. cocoon now asks the API of the site that terraform is downloaded from instead. A
+  project that builds without an entry in `cocoon.lock` gets the fix with the next `cocoon gen`.
+- Fix the "Image version" screen of `cocoon init` saying that Tab cycles through the suggestions. Tab
+  accepts the current one and goes on. The text now says to pick with the arrow keys, or to type another
+  tag at "Other (manual input)". In Japanese, the screens for `devcontainer.json` and certificates now
+  call the button `はい`, as it is labeled, instead of `Yes`.
+- Fix `cocoon plugin pin`, `cocoon plugin show` and `cocoon self-update --check-only` ignoring that their
+  output could not be written, such as to a file on a full disk: they ended with exit code 0, or 3 for a
+  newer release. They now report the error and end with 1, as `cocoon plugin list` does.
+- Fix `cocoon self-update` blaming the checksum when the disk fails to store the end of the download. It
+  now reports the write error.
+
+### Removed
+
+- **BREAKING**: Remove the `[code_workspace]` table. cocoon now stops when `cocoon.toml` has it. Delete
+  `[code_workspace]`, `[code_workspace.settings]` and `[code_workspace.extensions]`, and choose the folders
+  with `cocoon gen workspace`. In a script or CI, where there is no terminal, pass them with `--folder`. A
+  `.code-workspace` file you have keeps its settings and extensions; write new ones in that file.
+
 ## [0.22.1] - 2026-12-29
 
 ### Added
@@ -34,12 +140,12 @@ release, may contain breaking changes; they are marked **BREAKING**.
   go in the new `[dnf]` and `[[dnf.repos]]` instead of `[apt]`; `cocoon init` writes `[dnf]` for this
   image. Every built-in plugin installs there on amd64. On arm64, those that install on the other images are
   expected to, but no build has checked it. What differs from Debian and Ubuntu is in
-  [Amazon Linux 2023](docs/configuration.md#amazon-linux-2023).
+  [Amazon Linux 2023](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#amazon-linux-2023).
 - Add the install method `dnf` (`install.dnf.sh`) and `[dnf].packages` to `plugin.toml`, for Amazon
   Linux. A plugin of your own that has `[apt].packages` or only the method `apt` cannot be used there
   without them; the other images do not need them. An older cocoon rejects a `plugin.toml` that has
   `[dnf]`. `cocoon plugin scaffold --template dnf` makes a template, and `cocoon plugin show` lists the
-  dnf packages. See [Images that use dnf](docs/plugins.md#images-that-use-dnf).
+  dnf packages. See [Images that use dnf](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/plugins.md#images-that-use-dnf).
 - Add plugin ids to `cocoon lock --upgrade`: `cocoon lock --upgrade go uv` upgrades only these two and
   handles the others as `cocoon lock` without `--upgrade` does. A plugin that is pinned, or that
   `cocoon.lock` does not record, is left as it is with a warning.
@@ -1175,7 +1281,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `[install].volumes` entries that hold its tool, and the container copies the
   image's files into those volumes on the first start after the image changes.
   Files you added to the volume are kept. See
-  [`docs/plugins.md`](docs/plugins.md).
+  [`docs/plugins.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/plugins.md).
 
 - Add `[metadata].arches` to `plugin.toml`: a plugin that installs only on
   some architectures lists them (`arches = ["amd64"]`), and `cocoon gen` and
@@ -1183,7 +1289,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   out, a plugin supports both `amd64` and `arm64`, as before. When you add an
   architecture to `arches`, `cocoon lock` fetches its missing checksum at the
   locked version, and `cocoon lock --check` reports the lock as out of date
-  until then. See [`docs/plugins.md`](docs/plugins.md).
+  until then. See [`docs/plugins.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/plugins.md).
 
 - Add `[version].upstream_checksum` to `plugin.toml`: a plugin whose checksum
   `cocoon lock` cannot record, but whose install script verifies the download
@@ -1191,21 +1297,21 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `upstream_checksum = true`. `cocoon gen` then prints an info note instead of
   the unverified-download warning. `cocoon plugin scaffold` writes it for the
   binary and archive templates. A `plugin.toml` that sets it is rejected by
-  older cocoon versions. See [`docs/plugins.md`](docs/plugins.md).
+  older cocoon versions. See [`docs/plugins.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/plugins.md).
 
 - Add `[version].shared_checksum` to `plugin.toml`: a plugin whose install
   script downloads the same file on every architecture sets
   `shared_checksum = true`, and `cocoon gen` then passes its one checksum to
   both architectures. `android-sdk` and `nerd-fonts` set it. Two different checksums for such a plugin stop `cocoon gen`.
   It is rejected with `verify = "pgp"`, without `version_capable = true`, and
-  when `[version.source]` uses `${arch}`. See [`docs/plugins.md`](docs/plugins.md).
+  when `[version.source]` uses `${arch}`. See [`docs/plugins.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/plugins.md).
 
 - Add `[container.env]` to `cocoon.toml`: environment variables written into
   the image as a Dockerfile `ENV`, so non-interactive shells, `docker exec`
   and root see them too (`[container.shell.env]` only reaches the shell rc
   file). Values that the build cannot expand (`$HOME`, `$USER`, `$(cmd)`,
   `~`) and a `PATH` without `$PATH` are rejected with a hint. See
-  [`docs/configuration.md`](docs/configuration.md#containerenv).
+  [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#containerenv).
 
 ### Changed
 
@@ -1223,7 +1329,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   For your own plugins: an `[install].volumes` entry must be
   `/home/${USERNAME}/<name>` with `<name>` of `[A-Za-z0-9._-]` holding a character
   other than `.` (`[install].path` keeps its rule, now shared with these).
-  See [`docs/configuration.md`](docs/configuration.md#volumes).
+  See [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#volumes).
 
 - Change how `~/.local` receives the image's files: the container copies them
   into the `~/.local` volume only on the first start after the image changes,
@@ -1285,7 +1391,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   interactive shells. Install scripts keep finding the earlier plugins'
   tools by name during the build, and no plugin writes `PATH` lines into the
   login shell's rc file any more. See
-  [`docs/plugins.md`](docs/plugins.md#plugin-directories-on-path).
+  [`docs/plugins.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/plugins.md#plugin-directories-on-path).
 
 - Change where the plugins' directories sit in `PATH`: the image's `PATH`
   now ends with them, after the system directories. Interactive shells (the
@@ -1297,7 +1403,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   uv installed, or an apt `java`, `git` or `cmake` over mise's or proto's.
   Run such a command from an interactive or login shell (`bash -lc`), call it
   by its full path, or prepend its directory in `[container.env]` (see
-  [`docs/configuration.md`](docs/configuration.md#containerenv) for the
+  [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#containerenv) for the
   caveat for root).
 
 - Change the `[dockerfile]` fragments so that a `USER` or `SHELL` set in one
@@ -1308,7 +1414,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   need it. A fragment that sets `HOME` or `USERNAME` (with `ENV` or `ARG`) now
   stops the build with a message naming the fragment; starting a stage with
   `FROM` in a fragment is not supported. See
-  [`docs/configuration.md`](docs/configuration.md#dockerfile).
+  [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#dockerfile).
 
 - **BREAKING**: Change the `android-studio` plugin to stop the build when it
   cannot verify the download, instead of installing it unverified. Without
@@ -1351,7 +1457,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   has `NPM_CONFIG_PREFIX`. If you share the host's `~/.npmrc` through
   `[home_files]`, it hides the image's file, and the user's `npm install -g`
   fails with `EACCES` until the host file has the `prefix=` line. See
-  [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection).
+  [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#language-image-path-auto-injection).
 
 ### Removed
 
@@ -1361,7 +1467,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `cocoon lock` with an error: remove it, or copy
   `internal/plugin/catalog/deno/` from cocoon v0.20.0 to
   `~/.cocoon/plugins/deno/` or `.cocoon/plugins/deno/` (see
-  [`docs/plugins.md`](docs/plugins.md)) and use it with another base image.
+  [`docs/plugins.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/plugins.md)) and use it with another base image.
 
 ### Fixed
 
@@ -1399,7 +1505,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   keeping comments and layout, and reads the result back before writing.
   Forms it cannot edit, an id listed twice in `enable`, and files that are not
   valid TOML are refused with the line and the form to write instead, and the
-  file is left unchanged. See [`docs/commands.md`](docs/commands.md).
+  file is left unchanged. See [`docs/commands.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/commands.md).
 
 - Fix `cocoon gen` letting Docker Compose silently drop one of two mounts at
   the same container path (`[[mounts]]`, `[home_files]`, `[volumes]`, the
@@ -1449,7 +1555,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   them. Interactive shells keep the bin dir first as before. To apply it to
   an existing `cocoon.toml`, add the one line for your image under
   `[container.env]` (for `node`: `PATH = "$PATH:/home/${USERNAME}/.npm-global/bin"`;
-  see the table in [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection))
+  see the table in [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#language-image-path-auto-injection))
   and keep `[container.shell.env]` as it is.
 
 - Fix `npm install -g` failing with `EACCES` outside the interactive shell
@@ -1471,7 +1577,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `CARGO_INSTALL_ROOT` into `[container.shell.env]`. Root sees these too: a
   root install leaves root-owned files there, which can make the user's next
   install fail (see
-  [`docs/configuration.md`](docs/configuration.md#language-image-path-auto-injection)).
+  [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#language-image-path-auto-injection)).
   In an existing `cocoon.toml`, rerun `cocoon init --force` or add the line.
 
 - Fix root running a user-writable plugin directory before the system
@@ -1512,7 +1618,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   readable only by the container user, and the user's login shell (bash, zsh
   or fish) sets them before `~/.profile` and the rc files, also over
   Ubuntu's `LANG` from PAM. Root's login shell does not get them. See
-  [`docs/configuration.md`](docs/configuration.md#containerenv).
+  [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#containerenv).
 
 - Fix the image build failing when `[dockerfile].pre_user_setup` sets a
   `SHELL` with `pipefail` (for example
@@ -1592,7 +1698,7 @@ release, may contain breaking changes; they are marked **BREAKING**.
   `sdkmanager` in the container still downloads the Android CLI into
   `~/.android` and sends usage metrics; to install packages without sending
   them, run `android --no-metrics sdk install <package>` instead. See
-  [`docs/configuration.md`](docs/configuration.md#pluginsoptions).
+  [`docs/configuration.md`](https://github.com/sukekyo26/cocoon/blob/v0.22.1/docs/configuration.md#pluginsoptions).
 
 - **Security**: Build cocoon with Go 1.27.5 (was 1.27.1) to pick up the
   `net/http`, `net/textproto`, `crypto/tls`, `crypto/x509` and `encoding/json`
@@ -2516,7 +2622,8 @@ release, may contain breaking changes; they are marked **BREAKING**.
 - Add `COMPOSE_PROJECT_NAME` derivation from the project directory basename so docker compose namespacing matches the host directory.
 - Add i18n catalog (English / Japanese) covering every CLI prompt, error message, and inline `workspace.toml` comment, switched via `WORKSPACE_LANG` / `LC_ALL` / `LC_MESSAGES` / `LANG`.
 
-[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/sukekyo26/cocoon/compare/v0.22.2...HEAD
+[0.22.2]: https://github.com/sukekyo26/cocoon/compare/v0.22.1...v0.22.2
 [0.22.1]: https://github.com/sukekyo26/cocoon/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/sukekyo26/cocoon/compare/v0.21.5...v0.22.0
 [0.21.5]: https://github.com/sukekyo26/cocoon/compare/v0.21.4...v0.21.5

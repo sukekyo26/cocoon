@@ -11,6 +11,8 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -71,8 +73,6 @@ func (m mapFetcher) Modified(ctx context.Context, url string) (time.Time, error)
 	return time.Parse(time.RFC3339, string(b))
 }
 
-func ptr(s string) *string { return &s }
-
 func TestResolve_GitHubReleasePlusShasums(t *testing.T) {
 	t.Parallel()
 	src := &plugin.VersionSource{
@@ -93,8 +93,8 @@ func TestResolve_GitHubReleasePlusShasums(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "1.51.0", got.Version)
-	require.Equal(t, ptr(shaA), got.ChecksumAMD64)
-	require.Equal(t, ptr(shaB), got.ChecksumARM64)
+	require.Equal(t, new(shaA), got.ChecksumAMD64)
+	require.Equal(t, new(shaB), got.ChecksumARM64)
 }
 
 func TestResolve_TextPlusSidecar(t *testing.T) {
@@ -117,20 +117,24 @@ func TestResolve_TextPlusSidecar(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "1.23.4", got.Version)
-	require.Equal(t, ptr(shaA), got.ChecksumAMD64)
-	require.Equal(t, ptr(shaB), got.ChecksumARM64)
+	require.Equal(t, new(shaA), got.ChecksumAMD64)
+	require.Equal(t, new(shaB), got.ChecksumARM64)
 }
 
+// TestResolve_JSONFieldNoChecksum resolves the terraform plugin as it is in the
+// catalog against a real answer of its URL.
 func TestResolve_JSONFieldNoChecksum(t *testing.T) {
 	t.Parallel()
-	src := &plugin.VersionSource{
-		Latest:   plugin.LatestSpec{Type: plugin.LatestJSONField, URL: "https://checkpoint-api.hashicorp.com/v1/check/terraform", Field: "current_version"},
-		Checksum: plugin.ChecksumSpec{Type: plugin.ChecksumNone},
-		Arch:     nil,
-	}
+	p, err := plugin.Load(filepath.Join("..", "catalog", "terraform", "plugin.toml"))
+	require.NoError(t, err)
+	src := p.Version.Source
+	require.Equal(t, plugin.LatestJSONField, src.Latest.Type)
+	require.Equal(t, plugin.ChecksumNone, src.Checksum.Type)
+	body, err := os.ReadFile(filepath.Join("..", "testdata", "terraform-latest.json"))
+	require.NoError(t, err)
 	f := mapFetcher{
 		bodies: map[string]string{
-			"https://checkpoint-api.hashicorp.com/v1/check/terraform": `{"product":"terraform","current_version":"1.10.5"}`,
+			"https://api.releases.hashicorp.com/v1/releases/terraform/latest": string(body),
 		},
 		errs: nil,
 	}
@@ -138,7 +142,7 @@ func TestResolve_JSONFieldNoChecksum(t *testing.T) {
 		ID: "terraform", Source: src, IsLatest: true, Arches: []string{"amd64", "arm64"}, Version: "",
 	})
 	require.NoError(t, err)
-	require.Equal(t, "1.10.5", got.Version)
+	require.Equal(t, "1.17.3", got.Version)
 	require.Nil(t, got.ChecksumAMD64)
 	require.Nil(t, got.ChecksumARM64)
 }
@@ -181,7 +185,7 @@ func TestResolve_ExactPinFetchesChecksum(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "1.22.5", got.Version)
-	require.Equal(t, ptr(shaA), got.ChecksumAMD64)
+	require.Equal(t, new(shaA), got.ChecksumAMD64)
 }
 
 // TestResolve_ExactPinStripsPrefix pins the Request.Version contract: an exact
@@ -208,7 +212,7 @@ func TestResolve_ExactPinStripsPrefix(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "1.30.0", got.Version) // recorded clean, no leading "v"
-	require.Equal(t, ptr(shaA), got.ChecksumAMD64)
+	require.Equal(t, new(shaA), got.ChecksumAMD64)
 }
 
 func TestResolve_NoSourceLatestUnsupported(t *testing.T) {
@@ -306,7 +310,7 @@ func TestResolve_ShasumsBinaryMarker(t *testing.T) {
 		ID: "node", Source: src, IsLatest: true, Arches: []string{"amd64"}, Version: "",
 	})
 	require.NoError(t, err)
-	require.Equal(t, ptr(shaA), got.ChecksumAMD64)
+	require.Equal(t, new(shaA), got.ChecksumAMD64)
 }
 
 // TestHTTPFetcher exercises the production Fetcher against a local server so
@@ -462,11 +466,11 @@ func TestResolve_Download(t *testing.T) {
 		},
 		{
 			name: "shared_download", url: shared, bodies: files, download: true, sizes: 1, downloads: 1, announced: []int64{500},
-			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaA), Computed: both},
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: new(shaA), ChecksumARM64: new(shaA), Computed: both},
 		},
 		{
 			name: "per_arch_download", url: perArch, bodies: files, download: true, sizes: 2, downloads: 2, announced: []int64{300},
-			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaB), Computed: both},
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: new(shaA), ChecksumARM64: new(shaB), Computed: both},
 		},
 		{
 			name: "size_unknown", url: shared, bodies: without("size:https://dl.test/x-1.zip"), sizes: 1,
@@ -475,17 +479,17 @@ func TestResolve_Download(t *testing.T) {
 		{
 			name: "size_unknown_download", url: shared, bodies: without("size:https://dl.test/x-1.zip"), download: true,
 			sizes: 1, downloads: 1, announced: []int64{0},
-			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaA), Computed: both},
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: new(shaA), ChecksumARM64: new(shaA), Computed: both},
 		},
 		{
 			name: "computed_earlier", url: shared, bodies: files, download: true, computed: computed,
-			want: resolve.Resolved{Version: "1", ChecksumAMD64: ptr(shaB), ChecksumARM64: ptr(shaB), Computed: both},
+			want: resolve.Resolved{Version: "1", ChecksumAMD64: new(shaB), ChecksumARM64: new(shaB), Computed: both},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := &countingMapFetcher{mapFetcher: mapFetcher{bodies: tc.bodies}}
+			f := &countingMapFetcher{bodies: tc.bodies}
 			var announced []int64
 			got, err := resolve.New(f).Resolve(t.Context(), resolve.Request{
 				ID: "x", Version: "1", Arches: both, Download: tc.download, Computed: tc.computed,
@@ -608,7 +612,7 @@ func TestHTTPFetcher_AsksForTheFileItself(t *testing.T) {
 	mux.HandleFunc("/file", serve(body))
 	mux.HandleFunc("/cut", serve(body[:10]))
 	mux.HandleFunc("/unsized", func(w http.ResponseWriter, _ *http.Request) {
-		_ = http.NewResponseController(w).Flush()
+		_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -636,12 +640,12 @@ func TestHTTPFetcher_AsksForTheFileItself(t *testing.T) {
 func TestResolve_GitHubAssetDigests(t *testing.T) {
 	t.Parallel()
 	for url, latest := range map[string]bool{ghLatest: true, ghTag: false} {
-		f := &countingMapFetcher{mapFetcher: mapFetcher{bodies: map[string]string{url: ghDigests}}}
+		f := &countingMapFetcher{bodies: map[string]string{url: ghDigests}}
 		req := githubAssetRequest(latest)
 		req.Download = true // nothing is missing, so nothing is downloaded
 		got, err := resolve.New(f).Resolve(context.Background(), req)
 		require.NoError(t, err)
-		require.Equal(t, resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaB)}, got)
+		require.Equal(t, resolve.Resolved{Version: "1.2.3", ChecksumAMD64: new(shaA), ChecksumARM64: new(shaB)}, got)
 		require.Equal(t, 1, f.gets)
 		require.Zero(t, f.downloads)
 	}
@@ -669,7 +673,7 @@ func TestResolve_GitHubAssetWithoutDigest(t *testing.T) {
 		},
 		{
 			name: "download", edit: func(r *resolve.Request) { r.Download = true },
-			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaB), Computed: both},
+			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: new(shaA), ChecksumARM64: new(shaB), Computed: both},
 			downloads: 2, announced: 300,
 		},
 		{
@@ -677,7 +681,7 @@ func TestResolve_GitHubAssetWithoutDigest(t *testing.T) {
 				r.Download = true
 				r.Computed = resolve.ComputedChecksums{Version: "1.2.3", ByArch: map[string]string{"amd64": shaB}}
 			},
-			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaB), ChecksumARM64: ptr(shaB), Computed: both},
+			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: new(shaB), ChecksumARM64: new(shaB), Computed: both},
 			downloads: 1, announced: 200,
 		},
 		{
@@ -691,14 +695,14 @@ func TestResolve_GitHubAssetWithoutDigest(t *testing.T) {
 				r.Download = true
 				r.Source.Checksum.AssetName = "demo-x86_64.tgz"
 			},
-			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: ptr(shaA), ChecksumARM64: ptr(shaA), Computed: both},
+			want:      resolve.Resolved{Version: "1.2.3", ChecksumAMD64: new(shaA), ChecksumARM64: new(shaA), Computed: both},
 			downloads: 1, announced: 100,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := &countingMapFetcher{mapFetcher: mapFetcher{bodies: bodies}}
+			f := &countingMapFetcher{bodies: bodies}
 			req := githubAssetRequest(false)
 			var announced int64
 			req.OnDownload = func(version string, bytes int64) {
@@ -760,15 +764,15 @@ func TestHTTPFetcher_SHA256(t *testing.T) {
 		_, _ = w.Write([]byte("short")) //nolint:errcheck // test mock server response
 	})
 	mux.HandleFunc("/stall", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte("x")) //nolint:errcheck // test mock server response
-		_ = http.NewResponseController(w).Flush()
+		_, _ = w.Write([]byte("x"))               //nolint:errcheck // test mock server response
+		_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
 		<-r.Context().Done()
 	})
 	slow := strings.Repeat("x", 10)
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, _ *http.Request) {
 		for _, b := range []byte(slow) {
-			_, _ = w.Write([]byte{b}) //nolint:errcheck // test mock server response
-			_ = http.NewResponseController(w).Flush()
+			_, _ = w.Write([]byte{b})                 //nolint:errcheck // test mock server response
+			_ = http.NewResponseController(w).Flush() //nolint:errcheck // test mock server response
 			time.Sleep(50 * time.Millisecond)
 		}
 	})

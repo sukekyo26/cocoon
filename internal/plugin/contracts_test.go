@@ -92,7 +92,7 @@ func TestPluginContracts(t *testing.T) {
 	noPlaceholders := []string{
 		"{{VERSION}}", "{{FETCH}}", "{{CHECKSUM_AMD64}}", "{{CHECKSUM_ARM64}}",
 	}
-	noApiNoJq := []string{"api.github.com", "| jq "}
+	noAPINoJq := []string{"api.github.com", "| jq "}
 
 	specs := []spec{
 		{
@@ -125,7 +125,20 @@ func TestPluginContracts(t *testing.T) {
 				// 24.0+ exits 0 for an unknown package id; each id must land as a dir.
 				"${pkg//;//}", "exited 0 but did not install",
 			},
-			mustNotContain: append(append([]string{"developer.android.com/studio"}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{"developer.android.com/studio"}, noPlaceholders...), noAPINoJq...),
+		},
+		{
+			id: "antigravity-cli", name: "Antigravity CLI",
+			requiresRoot: false, versionCapable: true, firstVolume: "gemini",
+			mustContain: []string{
+				"github.com/google-antigravity/antigravity-cli", "sha256sum -c -",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
+				// without it agy replaces a pinned version in the background
+				`AGY_CLI_DISABLE_AUTO_UPDATE = "true"`,
+				// sign-ins of agy's own plugins are kept in ~/.config/antigravity
+				"/home/${USERNAME}/.config",
+			},
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "ast-grep", name: "ast-grep",
@@ -138,13 +151,26 @@ func TestPluginContracts(t *testing.T) {
 				// only ast-grep: the bundled sg clashes with the OS's /usr/bin/sg
 				"unzip -oq /tmp/ast-grep.zip ast-grep -d /usr/local/bin",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "aws-cli", name: "AWS CLI v2",
 			requiresRoot: false, versionCapable: true, verify: "pgp", firstVolume: "aws",
 			mustContain:    []string{"AWS", "retry 3", "tlsv1.2", "gpg --batch --verify", "PIN", `packages = ["gnupg", "unzip"]`},
 			mustNotContain: []string{"sha256sum -c -"},
+		},
+		{
+			id: "betterleaks", name: "betterleaks",
+			requiresRoot: true, versionCapable: true,
+			mustContain: []string{
+				"github.com/betterleaks/betterleaks", "sha256sum -c -",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
+				// asset names use x64 / arm64, not x86_64 / aarch64
+				`DOWNLOAD_ARCH="x64"`,
+				// unlike gitleaks, the name has no version in it
+				"${base}/checksums.txt",
+			},
+			mustNotContain: append(append([]string{"_checksums.txt"}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "bun", name: "bun",
@@ -187,20 +213,20 @@ func TestPluginContracts(t *testing.T) {
 				"cocoon", "github.com/sukekyo26/cocoon/releases/download",
 				"sha256sum -c -", "retry 3", "tlsv1.2", "PIN", "SHA256SUMS",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "codex", name: "OpenAI Codex CLI",
-			requiresRoot: true, versionCapable: true, firstVolume: "codex",
+			requiresRoot: false, versionCapable: true, firstVolume: "codex",
 			mustContain: []string{
 				"codex", "github.com/openai/codex", "sha256sum -c -",
-				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz", "codex-package_SHA256SUMS",
 				// musl target triple + the rust-v<semver> release tag scheme.
 				"unknown-linux-musl", "rust-v",
 			},
-			// No upstream checksum manifest: warn-and-skip like shfmt/shellcheck,
-			// so the API-digest fallback (api.github.com + jq) must stay absent.
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			// OpenAI's installer asks api.github.com, whose rate limit would stop
+			// builds, so the script lays the files out itself.
+			mustNotContain: append([]string{"install.sh"}, append(append([]string{}, noPlaceholders...), noAPINoJq...)...),
 		},
 		{
 			id: "copilot-cli", name: "GitHub Copilot CLI",
@@ -229,7 +255,7 @@ func TestPluginContracts(t *testing.T) {
 				// method-aware fail-fast
 				`COCOON_INSTALL_METHOD`,
 			},
-			mustNotContain: append(append([]string{"aarch64-unknown-linux-gnu"}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{"aarch64-unknown-linux-gnu"}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "docker-cli", name: "Docker CLI",
@@ -275,7 +301,7 @@ func TestPluginContracts(t *testing.T) {
 				`DOWNLOAD_ARCH="x64"`,
 				"[apt]\npackages = [\"git\"]",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "flutter", name: "Flutter",
@@ -285,7 +311,7 @@ func TestPluginContracts(t *testing.T) {
 				"tlsv1.2", "retry 3", "uname -m", "tar",
 				"linux/amd64", "releases_linux.json",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "fnm", name: "fnm",
@@ -302,7 +328,7 @@ func TestPluginContracts(t *testing.T) {
 				// bash and zsh cache where they found node; drop it after each fnm
 				`fnm() { command fnm "$@"; set -- $?; hash -r; return "$1"; }`,
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "go", name: "Go",
@@ -316,7 +342,7 @@ func TestPluginContracts(t *testing.T) {
 				"golangci-lint", "github.com/golangci/golangci-lint", "sha256sum -c -", "checksums.txt",
 				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "google-chrome", name: "Google Chrome",
@@ -339,7 +365,7 @@ func TestPluginContracts(t *testing.T) {
 			id: "lazygit", name: "lazygit",
 			requiresRoot: true, versionCapable: true,
 			mustContain:    []string{"lazygit", "sha256sum -c -", "tlsv1.2", "retry 3", "checksums.txt", `packages = ["git"]`},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "mise", name: "mise",
@@ -367,7 +393,7 @@ func TestPluginContracts(t *testing.T) {
 				"tlsv1.2", "retry 3", "uname -m", "tar",
 				"libatomic1", "/usr/local/node/bin/node --version",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "dart", name: "Dart",
@@ -376,7 +402,7 @@ func TestPluginContracts(t *testing.T) {
 				"dart-archive", "DART_ARCH", "sha256sum -c -", ".sha256sum",
 				"tlsv1.2", "retry 3", "uname -m", "unzip",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "opentofu", name: "OpenTofu",
@@ -417,7 +443,7 @@ func TestPluginContracts(t *testing.T) {
 				"kubectl", "dl.k8s.io", "sha256sum -c -", ".sha256",
 				"tlsv1.2", "retry 3", "uname -m",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "helm", name: "Helm",
@@ -426,7 +452,7 @@ func TestPluginContracts(t *testing.T) {
 				"helm", "get.helm.sh", "sha256sum -c -", ".sha256sum",
 				"tlsv1.2", "retry 3", "uname -m", "tar",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "shellcheck", name: "ShellCheck",
@@ -435,7 +461,7 @@ func TestPluginContracts(t *testing.T) {
 				"shellcheck", "github.com/koalaman/shellcheck", "sha256sum -c -",
 				"tlsv1.2", "retry 3", "uname -m", "tar -xJ",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "shfmt", name: "shfmt",
@@ -444,7 +470,7 @@ func TestPluginContracts(t *testing.T) {
 				"shfmt", "github.com/mvdan/sh", "sha256sum -c -",
 				"tlsv1.2", "retry 3", "uname -m",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "just", name: "just",
@@ -453,7 +479,7 @@ func TestPluginContracts(t *testing.T) {
 				"just", "github.com/casey/just", "sha256sum -c -", "SHA256SUMS",
 				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "docker-buildx", name: "Docker Buildx",
@@ -463,7 +489,7 @@ func TestPluginContracts(t *testing.T) {
 				"tlsv1.2", "retry 3", "uname -m",
 				"/usr/libexec/docker/cli-plugins",
 			},
-			mustNotContain: append(append([]string{}, noPlaceholders...), noApiNoJq...),
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
 		},
 		{
 			id: "terraform", name: "Terraform",
@@ -497,7 +523,7 @@ func TestPluginContracts(t *testing.T) {
 				"starship", "sha256sum", ".sha256", "tlsv1.2", "retry 3",
 				"cocoon_rc_add", "LOGIN_SHELL", "starship init",
 			},
-			mustNotContain: append(append([]string{}, noApiNoJq...), `>> ~/.bashrc`),
+			mustNotContain: append(append([]string{}, noAPINoJq...), `>> ~/.bashrc`),
 		},
 		{
 			id: "uv", name: "uv",
@@ -532,7 +558,6 @@ func TestPluginContracts(t *testing.T) {
 	}
 
 	for _, s := range specs {
-		s := s
 		t.Run(s.id, func(t *testing.T) {
 			t.Parallel()
 
@@ -665,7 +690,6 @@ func TestInstallScriptsMatchDeclaredMethods(t *testing.T) {
 		t.Fatalf("glob plugins: %v", err)
 	}
 	for _, e := range entries {
-		e := e
 		id := filepath.Base(filepath.Dir(e))
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
@@ -724,7 +748,6 @@ func TestCatalogMetadataURL(t *testing.T) {
 		t.Fatalf("no catalog plugin.toml files found under %s", pluginsDir)
 	}
 	for _, e := range entries {
-		e := e
 		id := filepath.Base(filepath.Dir(e))
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
@@ -950,8 +973,10 @@ func TestCatalogInstallEnvLeavesNPMPrefixToUser(t *testing.T) {
 
 // TestCatalogRefreshVolumes pins which catalog plugins refresh a volume from
 // the image. Only plugins whose tool binary lives in the volume belong here;
-// self-updating trees (rust's toolchains) or user package dirs (node's
-// ~/.npm-global) would mix files of two versions if overwritten.
+// trees updated in place (rust's toolchains) or user package dirs (node's
+// ~/.npm-global) would mix files of two versions if overwritten. codex updates
+// itself too, but keeps each version in a dir of its own, and only that tree is
+// listed: the rest of ~/.codex is the user's.
 func TestCatalogRefreshVolumes(t *testing.T) {
 	t.Parallel()
 	pluginsDir := filepath.Join(repoRoot(t), "internal", "plugin", "catalog")
@@ -968,6 +993,7 @@ func TestCatalogRefreshVolumes(t *testing.T) {
 	}
 	want := map[string][]string{
 		"bun":        {"/home/${USERNAME}/.bun"},
+		"codex":      {"/home/${USERNAME}/.codex/packages"},
 		"proto":      {"/home/${USERNAME}/.proto"},
 		"nerd-fonts": {"/home/${USERNAME}/.fonts"},
 	}

@@ -1,12 +1,17 @@
 package i18n
 
 func init() {
-	register(LangEN, messagesEN_plugin)
-	register(LangJA, messagesJA_plugin)
+	register(LangEN, messagesENPlugin)
+	register(LangJA, messagesJAPlugin)
 }
 
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesEN_plugin = map[string]string{
+// Where the docs site tells how to name an install method.
+const (
+	methodNamesDocEN = "https://sukekyo26.github.io/cocoon/en/plugins.html#installmethodsname"
+	methodNamesDocJA = "https://sukekyo26.github.io/cocoon/ja/plugins.html#installmethodsname"
+)
+
+var messagesENPlugin = map[string]string{
 	"plugin_scaffold_prompt_name":      "Display name (e.g. \"GitHub CLI\")",
 	"plugin_scaffold_prompt_desc":      "Description (no URL)",
 	"plugin_scaffold_prompt_url":       "Upstream URL (e.g. https://github.com/owner/repo)",
@@ -37,7 +42,7 @@ var messagesEN_plugin = map[string]string{
 	"plugin_scaffold_blank_description": "--description must not be blank or whitespace-only",
 	"plugin_scaffold_blank_url":         "--url must not be blank or whitespace-only",
 	"plugin_scaffold_invalid_url":       "--url must start with https:// and contain no whitespace (e.g. https://github.com/owner/repo)",
-	"plugin_scaffold_unknown_template":  "unknown template %q (want installer, binary, apt, dnf, or archive — see docs/plugins.md)",
+	"plugin_scaffold_unknown_template":  "unknown template %q (want installer, binary, apt, dnf, or archive — see " + methodNamesDocEN + ")",
 	"plugin_scaffold_binary_needs_ver":  "--template binary requires --version-capable",
 	"plugin_scaffold_dir_exists":        "%s already exists; pass --force to overwrite",
 	"plugin_scaffold_validation_failed": "generated plugin.toml failed strict validation; rolled back",
@@ -47,8 +52,7 @@ var messagesEN_plugin = map[string]string{
 		"  - pass --plugins-dir <path> explicitly.",
 }
 
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesJA_plugin = map[string]string{
+var messagesJAPlugin = map[string]string{
 	"plugin_scaffold_prompt_name":      "表示名 (例: \"GitHub CLI\")",
 	"plugin_scaffold_prompt_desc":      "説明 (URL は含めない)",
 	"plugin_scaffold_prompt_url":       "上流 URL (例: https://github.com/owner/repo)",
@@ -78,7 +82,7 @@ var messagesJA_plugin = map[string]string{
 	"plugin_scaffold_blank_description": "--description は空白だけにできません",
 	"plugin_scaffold_blank_url":         "--url は空白だけにできません",
 	"plugin_scaffold_invalid_url":       "--url は https:// で始まり空白を含まない URL である必要があります (例: https://github.com/owner/repo)",
-	"plugin_scaffold_unknown_template":  "未知のテンプレート %q (installer / binary / apt / dnf / archive のいずれかを指定 — 詳細は docs/plugins.ja.md)",
+	"plugin_scaffold_unknown_template":  "未知のテンプレート %q (installer / binary / apt / dnf / archive のいずれかを指定 — 詳細は " + methodNamesDocJA + " )",
 	"plugin_scaffold_binary_needs_ver":  "--template binary は --version-capable が必須です",
 	"plugin_scaffold_dir_exists":        "%s は既に存在します。上書きするには --force を指定してください",
 	"plugin_scaffold_validation_failed": "生成された plugin.toml が strict 検証に失敗したためロールバックしました",

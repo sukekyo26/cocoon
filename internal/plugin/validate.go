@@ -21,7 +21,9 @@ var (
 	// rxHomeVolume: an [install].volumes entry is one dir below the home
 	// whose name also names the Docker volume (DeriveVolumeName strips the
 	// leading dots), so no + and not dots only.
-	rxHomeVolume          = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
+	rxHomeVolume = regexp.MustCompile(`^/home/\$\{USERNAME\}/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
+	// rxRefreshVolume: an [install].refresh_volumes entry is such a dir or one right below it.
+	rxRefreshVolume       = regexp.MustCompile(`^/home/\$\{USERNAME\}(/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*){1,2}$`)
 	rxPluginURL           = regexp.MustCompile(`^https://[^\s]+$`)
 	rxMethodName          = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	rxExtraVersionKey     = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -169,7 +171,7 @@ func (s *VersionSource) validateReleases(a *config.Accumulator) {
 		a.AddCode("err_pval_releases_one_source", nil)
 	}
 	if s.Releases.ListURL != "" {
-		validateSourceURL(a, s.Releases.ListURL, "list_url")
+		validateSourceURL(a, s.Releases.ListURL, "list_url", notExpanded)
 		// The types that validate asset_url and download from it.
 		fromAssetURL := s.Checksum.Type == ChecksumSidecar || s.Checksum.Type == ChecksumDownload
 		if !fromAssetURL || !strings.Contains(s.Checksum.AssetURL, "${version}") {
@@ -183,10 +185,11 @@ func (s *VersionSource) validateReleases(a *config.Accumulator) {
 	}
 }
 
+// usesArch looks only at the fields the resolver expands: ${arch} in any other
+// is a mistake of its own, not a file per architecture.
 func (s *VersionSource) usesArch() bool {
-	return hasArch(s.Latest.URL) ||
-		hasArch(s.Checksum.AssetURL) ||
-		hasArch(s.Checksum.ManifestURL) ||
+	return hasArch(s.Checksum.AssetURL) ||
+		(s.Checksum.Type != ChecksumJSONList && hasArch(s.Checksum.ManifestURL)) ||
 		hasArch(s.Checksum.AssetName) ||
 		slices.ContainsFunc(s.Checksum.AssetPaths, hasArch)
 }
@@ -203,9 +206,9 @@ func (l *LatestSpec) validate(a *config.Accumulator) {
 			a.AddCode("err_pval_latest_repo_required", nil, "repo")
 		}
 	case LatestText, LatestTab:
-		validateSourceURL(a, l.URL, "url")
+		validateSourceURL(a, l.URL, "url", notExpanded)
 	case LatestJSONField, LatestSDKRepository:
-		validateSourceURL(a, l.URL, "url")
+		validateSourceURL(a, l.URL, "url", notExpanded)
 		if l.Field == "" {
 			a.AddCode("err_pval_latest_field_required", []any{l.Type}, "field")
 		}
@@ -242,14 +245,15 @@ func (c *ChecksumSpec) validate(a *config.Accumulator, verify string) {
 	switch c.Type {
 	case ChecksumNone:
 	case ChecksumSidecar:
-		validateSourceURL(a, c.AssetURL, "asset_url")
+		validateSourceURL(a, c.AssetURL, "asset_url", expandedVersionArch)
+		validatePlaceholders(a, c.Suffix, "suffix", notExpanded)
 	case ChecksumShasumsFile:
-		validateSourceURL(a, c.ManifestURL, "manifest_url")
+		validateSourceURL(a, c.ManifestURL, "manifest_url", expandedVersionArch)
 		c.validateAssetName(a)
 	case ChecksumGitHubAsset:
 		c.validateAssetName(a)
 	case ChecksumDownload:
-		validateSourceURL(a, c.AssetURL, "asset_url")
+		validateSourceURL(a, c.AssetURL, "asset_url", expandedVersionArch)
 	case ChecksumJSONList:
 		c.validateJSONList(a)
 	case "":
@@ -272,11 +276,11 @@ func (c *ChecksumSpec) validateAssetName(a *config.Accumulator) {
 		a.AddCode("err_pval_checksum_asset_required", []any{c.Type}, "asset_name")
 		return
 	}
-	validateTemplatePlaceholders(a, c.AssetName, "asset_name")
+	validatePlaceholders(a, c.AssetName, "asset_name", expandedVersionArch)
 }
 
 func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
-	validateSourceURL(a, c.ManifestURL, "manifest_url")
+	validateSourceURL(a, c.ManifestURL, "manifest_url", notExpanded)
 	if len(c.AssetPaths) == 0 {
 		a.AddCode("err_pval_field_required", nil, "asset_paths")
 	}
@@ -286,7 +290,7 @@ func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
 			at.AddCode("err_pval_field_required", nil, strconv.Itoa(i))
 			continue
 		}
-		validateTemplatePlaceholders(at, p, strconv.Itoa(i), "${version_before_dash}", "${version_after_dash}")
+		validatePlaceholders(at, p, strconv.Itoa(i), expandedVersionParts)
 	}
 	if c.AssetField == "" {
 		a.AddCode("err_pval_field_required", nil, "asset_field")
@@ -296,29 +300,42 @@ func (c *ChecksumSpec) validateJSONList(a *config.Accumulator) {
 	}
 }
 
-// validateTemplatePlaceholders rejects any ${...} the resolver does not expand
-// (only ${version} / ${arch}, and extra where the field takes more) in a
-// template-expanded field, so a typo fails at plugin.toml load instead of with
-// a confusing lock-time fetch / not-found.
-func validateTemplatePlaceholders(a *config.Accumulator, raw, field string, extra ...string) {
-	known := append([]string{"${version}", "${arch}"}, extra...)
-	for _, ph := range rxTemplatePlaceholder.FindAllString(raw, -1) {
-		if !slices.Contains(known, ph) {
-			a.AddCode("err_pval_unknown_placeholder", []any{ph, strings.Join(known, ", ")}, field)
+// What the resolver expands in a field of [version.source].
+var (
+	expandedVersionArch  = []string{"${version}", "${arch}"}
+	expandedVersionParts = append(slices.Clone(expandedVersionArch), "${version_before_dash}", "${version_after_dash}")
+	// notExpanded is for a field the resolver uses as written.
+	notExpanded []string
+)
+
+// validatePlaceholders rejects any ${...} not in expanded, so a mistake fails at
+// plugin.toml load instead of with a confusing lock-time fetch / not-found. A
+// field that is notExpanded gets one error for all of them.
+func validatePlaceholders(a *config.Accumulator, raw, field string, expanded []string) {
+	found := rxTemplatePlaceholder.FindAllString(raw, -1)
+	if len(expanded) == 0 {
+		if len(found) > 0 {
+			a.AddCode("err_pval_placeholder_not_expanded", []any{strings.Join(found, ", ")}, field)
+		}
+		return
+	}
+	for _, ph := range found {
+		if !slices.Contains(expanded, ph) {
+			a.AddCode("err_pval_unknown_placeholder", []any{ph, strings.Join(expanded, ", ")}, field)
 		}
 	}
 }
 
-// validateSourceURL checks a source URL: every ${...} placeholder must be one
-// the resolver expands (${version} / ${arch}), and after stripping them the
-// https-only / no-whitespace contract must hold for the literal parts a
-// third-party plugin.toml supplies. Untrusted-input gate per defensive-coding §5.
-func validateSourceURL(a *config.Accumulator, raw, field string) {
+// validateSourceURL checks a source URL: every ${...} placeholder must be in
+// expanded, and after stripping them the https-only / no-whitespace contract
+// must hold for the literal parts a third-party plugin.toml supplies.
+// Untrusted-input gate per defensive-coding §5.
+func validateSourceURL(a *config.Accumulator, raw, field string, expanded []string) {
 	if raw == "" {
 		a.AddCode("err_pval_field_required", nil, field)
 		return
 	}
-	validateTemplatePlaceholders(a, raw, field)
+	validatePlaceholders(a, raw, field, expanded)
 	stripped := rxTemplatePlaceholder.ReplaceAllString(raw, "x")
 	if !rxPluginURL.MatchString(stripped) {
 		a.AddCode("err_pval_field_https", nil, field)
@@ -384,7 +401,7 @@ func (i *Install) validate(a *config.Accumulator) {
 	}
 	for idx, v := range i.Volumes {
 		if config.ContainerPathProblem(v) != "" || !rxHomeVolume.MatchString(v) {
-			a.AddCode("err_pval_volume_pattern", []any{v}, "volumes", fmt.Sprintf("%d", idx))
+			a.AddCode("err_pval_volume_pattern", []any{v}, "volumes", strconv.Itoa(idx))
 		}
 	}
 	i.validateRefreshVolumes(a)
@@ -403,7 +420,7 @@ func (i *Install) validatePath(a *config.Accumulator) {
 	}
 	for idx, p := range i.Path {
 		if config.ContainerPathProblem(p) != "" || strings.HasSuffix(p, "/") {
-			a.AddCode("err_pval_path_pattern", []any{p}, "path", fmt.Sprintf("%d", idx))
+			a.AddCode("err_pval_path_pattern", []any{p}, "path", strconv.Itoa(idx))
 		}
 	}
 }
@@ -414,7 +431,7 @@ func (i *Install) validatePath(a *config.Accumulator) {
 // can be had. Unknown variables stay as written for the author to resolve.
 func pathMigration(value string, env map[string]string) string {
 	var dirs []string
-	for _, d := range strings.Split(value, ":") {
+	for d := range strings.SplitSeq(value, ":") {
 		if d == "" || d == "$PATH" || d == "${PATH}" {
 			continue
 		}
@@ -438,20 +455,22 @@ var refreshVolumeReservedNames = map[string]struct{}{
 	".image-sync": {},
 }
 
-// validateRefreshVolumes keeps refresh_volumes a subset of volumes whose
-// names are safe to splice unquoted into the generated Dockerfile RUN.
+// validateRefreshVolumes keeps each refresh_volumes entry one of volumes or a
+// dir right below one (the snapshot RUN would leave a dir between them to
+// root), whose names are safe to splice unquoted into the generated Dockerfile
+// RUN.
 func (i *Install) validateRefreshVolumes(a *config.Accumulator) {
 	if config.HasDuplicates(i.RefreshVolumes) {
 		a.AddCode("err_pval_duplicate_entries", nil, "refresh_volumes")
 	}
 	for idx, v := range i.RefreshVolumes {
-		loc := fmt.Sprintf("%d", idx)
-		name := v[strings.LastIndex(v, "/")+1:]
-		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxHomeVolume.MatchString(v) {
-			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxHomeVolume.String()}, "refresh_volumes", loc)
+		loc := strconv.Itoa(idx)
+		name, _, _ := strings.Cut(strings.TrimPrefix(v, "/home/${USERNAME}/"), "/")
+		if _, reserved := refreshVolumeReservedNames[name]; reserved || !rxRefreshVolume.MatchString(v) {
+			a.AddCode("err_pval_refresh_volume_pattern", []any{v, rxRefreshVolume.String()}, "refresh_volumes", loc)
 			continue
 		}
-		if !slices.Contains(i.Volumes, v) {
+		if !slices.ContainsFunc(i.Volumes, func(vol string) bool { return v == vol || strings.HasPrefix(v, vol+"/") }) {
 			a.AddCode("err_pval_refresh_volume_not_declared", []any{v}, "refresh_volumes", loc)
 		}
 	}
@@ -461,7 +480,7 @@ func (i *Install) validateExtraVersions(a *config.Accumulator) {
 	if len(i.ExtraVersions) == 0 {
 		return
 	}
-	// Sort keys so the first-error summary is stable across runs.
+	// Sort keys so the errors read the same on every run.
 	keys := slices.Sorted(maps.Keys(i.ExtraVersions))
 	seenEnv := make(map[string]string, len(keys))
 	for _, k := range keys {
@@ -561,8 +580,8 @@ func (i *Install) validateMethods(a *config.Accumulator) {
 	} else if _, ok := i.Methods[i.DefaultMethod]; !ok {
 		a.AddCode("err_pval_default_method_undeclared", []any{i.DefaultMethod}, "default_method")
 	}
-	// Sort method names so ValidationError.Error()'s "first error"
-	// summary stays stable across runs (map iteration is randomised).
+	// Sort method names so the errors read the same on every run (map
+	// iteration is randomised).
 	names := slices.Sorted(maps.Keys(i.Methods))
 	for _, name := range names {
 		m := i.Methods[name]

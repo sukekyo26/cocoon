@@ -53,6 +53,10 @@ var uncountedMessages = []struct {
 		"err_field_rel_path_empty",
 		"err_field_rel_path_empty_segment",
 	}},
+	{"config.strictMarks: splitDecodeWindow adds the names to offer", 1, []string{
+		"err_toml_mark_missing_table",
+		"err_toml_mark_unknown_field",
+	}},
 	{"plugin.NotDirectoryError: picks the key", 3, []string{
 		"err_plugin_entry_dir",
 		"err_plugin_entry_enable",
@@ -68,6 +72,18 @@ var uncountedMessages = []struct {
 	}},
 	{"plugin.checkEnableElems: the fix stands between the key and the values", 3, []string{
 		"err_pin_form_duplicate_id",
+	}},
+	{"codeworkspace.FileError.Localize: has the key in a field", 1, []string{
+		"code_workspace_bad_folder",
+		"code_workspace_syntax",
+	}},
+	{"gen.folderCandidates: picks the key first", 1, []string{
+		"gen_workspace_holds_project",
+		"gen_workspace_this_project",
+	}},
+	{"gen.entryLabel: picks the key first", 2, []string{
+		"gen_workspace_folder_at",
+		"gen_workspace_folder_missing",
 	}},
 	{"compose.checkSkelEntry: picks the key first", 3, []string{
 		"err_mount_skel_hidden",

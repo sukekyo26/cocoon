@@ -1,9 +1,7 @@
 package e2escript_test
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -70,27 +68,10 @@ func generatorFiles(t *testing.T) []string {
 // returns its exit code, its stdout and its stderr.
 func runDetect(t *testing.T, root, event, dispatch, changed string) (int, string, string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, detectPath)) //nolint:gosec // a copy of the repo's own script
+	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, detectPath))
 	cmd.Env = []string{"EVENT=" + event, "DISPATCH_PLUGIN=" + dispatch, "PATH=" + os.Getenv("PATH")}
 	cmd.Stdin = strings.NewReader(changed)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	forkMu.RLock()
-	err := cmd.Start()
-	forkMu.RUnlock()
-	if err == nil {
-		err = cmd.Wait()
-	}
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-		return 0, stdout.String(), stderr.String()
-	case errors.As(err, &exit):
-		return exit.ExitCode(), stdout.String(), stderr.String()
-	default:
-		t.Fatalf("run plugin-e2e-detect.sh: %v", err)
-		return 0, "", ""
-	}
+	return runCommand(t, cmd)
 }
 
 // detectJobs reads the include= and any= lines of stdout and returns the debian
@@ -237,6 +218,15 @@ func TestPluginE2EDetect(t *testing.T) {
 			changed: []string{detectPath}, want: []string{"helm/amd64", "helm/arm64"},
 		},
 		{
+			name: "changed-files.sh smokes helm", event: "pull_request",
+			changed: []string{changedFilesPath}, want: []string{"helm/amd64", "helm/arm64"},
+		},
+		{
+			name: "a plugin moved to another id builds the new one", event: "pull_request",
+			changed: []string{catalogPath + "/gone/plugin.toml", catalogPath + "/plain/plugin.toml", catalogPath + "/zgone/plugin.toml"},
+			want:    []string{"plain/amd64", "plain/arm64"},
+		},
+		{
 			name: "unrelated change builds nothing", event: "pull_request",
 			changed: []string{"README.md"}, want: []string{},
 		},
@@ -258,8 +248,8 @@ func TestPluginE2EDetect(t *testing.T) {
 			wantStderr: "skipping heavy",
 		},
 	}
-	// Each listed file, the generator directory's files, and a renamed one
-	// (git diff lists only its new name).
+	// Each listed file, the generator directory's files, and the new name of a
+	// renamed one.
 	paths := generatorFiles(t)
 	for _, f := range []string{"plugins.go", "dockerfile.go", "install.go"} {
 		paths = append(paths, "internal/generate/dockerfile/"+f)
@@ -362,8 +352,8 @@ func TestPluginE2EDetectFails(t *testing.T) {
 }
 
 // TestPluginE2EGeneratorFilesExist keeps the list of generator files from
-// naming a file a rename or a removal took away: detect sees only the new name,
-// so a stale entry would let the change build nothing.
+// naming a file a rename or a removal took away: later changes come under the
+// new name only, so a stale entry would let them build nothing.
 func TestPluginE2EGeneratorFilesExist(t *testing.T) {
 	t.Parallel()
 	inDir := regexp.MustCompile(`^internal/generate/dockerfile/[^/]+$`)

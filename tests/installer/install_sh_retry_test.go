@@ -179,7 +179,7 @@ func TestInstallSh_Signal(t *testing.T) {
 			t.Parallel()
 			srv := newMockServer(t, mockRelease{stall: true})
 			env, _, tmp, _ := retryEnv(t, srv)
-			cmd := exec.CommandContext(t.Context(), "sh", installShPath(t)) //nolint:gosec // installShPath is repo-internal, not user input
+			cmd := exec.CommandContext(t.Context(), "sh", installShPath(t))
 			cmd.Env = mergedEnv(env)
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			if err := cmd.Start(); err != nil {

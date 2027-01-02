@@ -1,6 +1,7 @@
 package devcontainerjson_test
 
 import (
+	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
@@ -272,7 +273,6 @@ func TestGenerateWorkspaceDirOverride(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := &generate.WorkspaceContext{WS: &config.Workspace{
@@ -433,5 +433,34 @@ func TestGenerateRemoteUserOverrideWins(t *testing.T) {
 	}
 	if strings.Contains(got, `"remoteUser": "developer"`) {
 		t.Errorf("the override must replace the default remoteUser:\n%s", got)
+	}
+}
+
+// TestGenerateOwnKeysAreKnown pins that no key cocoon writes itself would bring
+// a warning in [devcontainer].
+func TestGenerateOwnKeysAreKnown(t *testing.T) {
+	t.Parallel()
+	certsOn := true
+	got, err := devcontainerjson.Generate(&generate.WorkspaceContext{WS: &config.Workspace{
+		Certificates: &config.CertificatesSpec{Enable: &certsOn},
+		Ports:        &config.PortsSpec{Forward: []any{"3000:3000"}},
+	}})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	_, body, _ := strings.Cut(got, "\n")
+	var written config.Devcontainer
+	if err := json.Unmarshal([]byte(body), &written); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	for _, k := range []string{"initializeCommand", "forwardPorts", "customizations"} {
+		if _, ok := written[k]; !ok {
+			t.Fatalf("the fixture does not write %q", k)
+		}
+	}
+	sink := warn.New()
+	written.WarnKeys(sink)
+	if all := sink.All(); len(all) != 0 {
+		t.Errorf("warnings on cocoon's own keys: %+v", all)
 	}
 }

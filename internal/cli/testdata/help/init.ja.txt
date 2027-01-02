@@ -15,9 +15,6 @@ cocoon は cwd のディレクトリ名やホストの $USER を、コミット�
 対話フローは各質問を 1 画面ずつ表示します。service-name / username の
 空入力は送信時に拒否されます。shift+tab で前の質問へ戻ることは
 できません（前の回答を直すには cocoon init を再実行してください）。
-各プロンプトを独立フォームにしているのは、huh の multi-Group +
-OptionsFunc 組み合わせで発生する viewport サイジング起因のカーソル
-固定問題を回避するためです。
 
 CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
@@ -45,6 +42,6 @@ CI など非対話実行では --yes に加えて --service-name / --username
       --ports string                  docker-compose の short-form ポートマッピングをカンマ区切りで指定 — [HOST_IP:][HOST:]CONTAINER[/PROTOCOL]。数値レンジ (N-M) と tcp|udp 可（例: 3000,3000-3005,8000:8000,127.0.0.1:5432:5432/tcp,6060:6060/udp）。ports プロンプトをスキップ
       --service-name string           Compose サービス名（--yes 指定時は必須）
       --shell string                  コンテナのログインシェル: bash, zsh（既定: bash）
-      --sudo string                   コンテナ内 sudo の方針 — nopasswd, password, none のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（起動のたびに読む）/ none: no_new_privileges = true（sudo 無効化）
+      --sudo string                   コンテナ内 sudo の方針 — nopasswd, password, none のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: cocoon sudo-password で決めたパスワードを要求/ none: no_new_privileges = true（sudo 無効化）
       --username string               コンテナ内ユーザー名（--yes 指定時は必須）
       --yes[=true|false]              任意プロンプトをスキップ（--service-name と --username が必須になります）

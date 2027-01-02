@@ -31,6 +31,7 @@ var helpGoldenCases = []struct {
 	{"plugin_pin", []string{"plugin", "pin", "--help"}},
 	{"plugin_scaffold", []string{"plugin", "scaffold", "--help"}},
 	{"self_update", []string{"self-update", "--help"}},
+	{"sudo_password", []string{"sudo-password", "--help"}},
 	{"version", []string{"version", "--help"}},
 	{"completion", []string{"completion", "--help"}},
 	{"completion_bash", []string{"completion", "bash", "--help"}},

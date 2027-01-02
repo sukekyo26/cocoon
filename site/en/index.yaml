@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: en
 title: cocoon
-page: index
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'Home' }
+    - { file: architecture.html, title: 'Architecture' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'Commands' }
+    - { file: plugins.html, title: 'Plugins' }
+  languages:
+    - { lang: ja, title: '日本語', dir: '../ja' }
+logo: { file: images/title.svg, show_text: false }
 toc: true
 lead: 'Creates a Docker development environment from one config file.'
 sections:
@@ -96,7 +107,7 @@ sections:
                       Write the version in [`COCOON_VERSION`](commands.html#environment-variables).
                   - terminal:
                       steps:
-                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.1 sh'
+                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.2 sh'
               - parts:
                   - text: |-
                       **From source**

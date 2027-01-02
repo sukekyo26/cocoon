@@ -8,7 +8,7 @@ import (
 
 // templateKind selects which install.<category>.sh body is generated AND
 // determines the file's category suffix. The kinds correspond 1:1 to
-// the catalog method-name vocabulary (see docs/plugins.md):
+// the catalog method-name vocabulary (see site/en/plugins.yaml):
 //
 //	binary    — single ELF binary placed on PATH
 //	installer — vendor `curl ... | bash` installer script
@@ -172,8 +172,8 @@ if [ -n "$CHECKSUM" ]; then
 else
   # No user checksum: verify against the checksum the upstream publishes with
   # the release. Replace the URL + asset name to match your upstream's layout
-  # (a "<asset>.sha256" sidecar, a "checksums.txt", or "SHA256SUMS"); see
-  # docs/plugins.md. If the upstream ships no fetchable checksum and you make
+  # (a "<asset>.sha256" sidecar, a "checksums.txt", or "SHA256SUMS").
+  # If the upstream ships no fetchable checksum and you make
   # this branch warn and skip instead, remove upstream_checksum from plugin.toml.
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
     "https://github.com/OWNER/REPO/releases/download/v${VERSION}/checksums.txt" -o /tmp/{{ .ID }}.sums
@@ -282,7 +282,7 @@ if [ -n "$CHECKSUM" ]; then
 else
   # No user checksum: verify against the checksum the upstream publishes with
   # the release (a "<asset>.sha256" / ".sha256sum" sidecar, a "checksums.txt" /
-  # "SHA256SUMS", or a field in a release JSON); see docs/plugins.md.
+  # "SHA256SUMS", or a field in a release JSON).
   # Replace the URL below to match your upstream's layout. If the upstream ships
   # no fetchable checksum and you make this branch warn and skip instead,
   # remove upstream_checksum from plugin.toml.

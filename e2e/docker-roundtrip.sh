@@ -19,12 +19,15 @@
 #                     none     -> --sudo none; presets [container.security_opt]
 #                                 no_new_privileges=true (sudo escalation blocked).
 #                     password -> --sudo password; docker-entrypoint.sh sets the
-#                                 password from .devcontainer/.env.local at each
-#                                 start. This path also asserts the core invariant:
-#                                 the image builds without the file and holds no
-#                                 password, and without a SUDO_PASSWORD line
-#                                 manage.sh prepare stops and sudo refuses — no
-#                                 silent fallback to passwordless.
+#                                 password from the hash in the host's
+#                                 ~/.cocoon/sudo-password at each start (the run
+#                                 writes that file and removes it, and stops when
+#                                 there is one already). This path also asserts the
+#                                 core invariant: the image builds without the file
+#                                 and holds no password, without a hash manage.sh
+#                                 prepare stops and sudo refuses — no silent
+#                                 fallback to passwordless — and the container
+#                                 cannot change the file.
 #                     unset    -> default passwordless sudo posture.
 #                   The post-build / post-up checks assert the generated compose,
 #                   the live kernel flag, and sudo behaviour match the mode.
@@ -36,6 +39,11 @@
 #                   before useradd does, and the home-owner check also looks
 #                   at what it made. Unset keeps the usual path (useradd
 #                   makes the home), which every other run builds.
+#   USER_SECTIONS   non-empty: add the sections `cocoon init` writes by itself
+#                   only for a language image ([container.env],
+#                   [container.shell.env], [[container.skel]] and [volumes])
+#                   and check what they do. Not for a language image, whose
+#                   cocoon.toml has them already.
 #   PLUGIN_PACKAGES_ONLY
 #                   non-empty: drop the [apt] or [dnf] table `cocoon init`
 #                   writes, so the image has only cocoon's base packages, the
@@ -49,9 +57,10 @@
 #                   keeps the default "files".
 #
 # The presets differ in cost / coverage:
-#   - minimal (push/PR e2e.yml)  — 0 plugins, runs across every supported
-#     base image so generator image-family branching (apt-mirror, OS
-#     family, dnf) is exercised on every PR.
+#   - minimal (PR e2e.yml)  — 0 plugins, runs across the base images
+#     e2e/e2e-detect.sh picks, those of every OS on each PR that changes more
+#     than documents, so generator image-family branching (apt-mirror, OS
+#     family, dnf) is exercised there.
 #   - single (plugin-e2e.yml) — one plugin ($PLUGIN) in its own base+1-plugin
 #     image on debian 12 or amazonlinux 2023, build-only (BUILD_ONLY): the install RUN succeeding
 #     and the rc-file and login PATH checks below passing are the checks, so
@@ -157,9 +166,11 @@ done <"$script_dir/package-categories.txt"
 pin_entries=(
   android-sdk=14742923
   android-studio=2026.1.4.8-quail4-patch1
+  antigravity-cli=1.6.7
   ast-grep=0.45.3
   aws-cli=2.34.48
   aws-sam-cli=1.160.1
+  betterleaks=2.0.2
   bun=1.3.3
   cocoon=0.7.4
   codex=0.135.0
@@ -358,8 +369,8 @@ esac
 # Package categories. minimal and the full presets install EVERY catalog
 # category (package-categories.txt) so a package missing from the target's
 # repositories — the yq-not-on-jammy class of failure — breaks CI here, not for a
-# user; minimal carries that availability canary across every base
-# image. single omits the flag and uses cocoon's default-on categories
+# user; minimal carries that availability canary across the
+# base images e2e.yml runs it on. single omits the flag and uses cocoon's default-on categories
 # (what a user gets by default). Those can supply a package the plugin
 # forgot to list, so one run per arch sets PLUGIN_PACKAGES_ONLY instead.
 package_cats_arg=()
@@ -417,6 +428,29 @@ if [ -n "${PRE_HOME:-}" ]; then
 pre_user_setup = """USER root
 RUN mkdir -p /home/${USERNAME}/.local/share/cocoon-e2e-pre && { cat /etc/skel/.bashrc 2>/dev/null || true; echo '# cocoon-e2e: pre_user_setup'; } >/home/${USERNAME}/.bashrc && chown 1000:1000 /home/${USERNAME}"""
 EOF_PRE_HOME
+fi
+# As cocoon init writes them for a language image: a variable next to PATH in
+# [container.env] (GOPATH there), and the PATH dir in both env sections, so the
+# PATH checks below compare them too.
+if [ -n "${USER_SECTIONS:-}" ]; then
+  mkdir -p .cocoon/skel
+  echo cocoon-e2e-skel >.cocoon/skel/e2e
+  cat >>cocoon.toml <<'EOF_USER_SECTIONS'
+
+[container.env]
+E2E_DIR = "/home/${USERNAME}/.cocoon-e2e-vol"
+PATH = "$PATH:/home/${USERNAME}/.cocoon-e2e-vol/bin"
+
+[container.shell.env]
+PATH = "$HOME/.cocoon-e2e-vol/bin:$PATH"
+
+[[container.skel]]
+source = ".cocoon/skel/e2e"
+target = ".cocoon-e2e-skel"
+
+[volumes]
+cocoon-e2e-vol = "/home/${USERNAME}/.cocoon-e2e-vol"
+EOF_USER_SECTIONS
 fi
 # A bind mount below ~/.local for the image-sync check at the end: the copy
 # into the ~/.local volume must leave what is mounted below it as it is.
@@ -478,7 +512,7 @@ test ! -d config
 # the committed artifact a regression would ship. The live-container
 # counterpart (kernel flag + sudo) is asserted after `up -d` below.
 #   none     -> security_opt: ["no-new-privileges:true"]
-#   password -> a sudo_password secret sourced from .env.local; no no-new-privileges
+#   password -> a sudo_password secret sourced from ~/.cocoon/sudo-password; no no-new-privileges
 #   default  -> neither
 case "$SUDO_MODE" in
   none)
@@ -489,9 +523,9 @@ case "$SUDO_MODE" in
       }
     ;;
   password)
-    grep -q 'sudo_password' .devcontainer/docker-compose.yml ||
+    grep -qF '/.cocoon/sudo-password"' .devcontainer/docker-compose.yml ||
       {
-        echo "SUDO_MODE=password but compose is missing the sudo_password secret" >&2
+        echo "SUDO_MODE=password but compose does not take the secret from ~/.cocoon/sudo-password" >&2
         exit 1
       }
     ! grep -q no-new-privileges .devcontainer/docker-compose.yml ||
@@ -624,10 +658,9 @@ if [ "$LOGIN_SHELL" = bash ] && [ "$PRESET/$IMAGE" != single/amazonlinux ]; then
   cache_to_arg=(--set "*.cache-to=type=gha,scope=${cache_scope},mode=max")
 fi
 
-# A password with a space, ':' and '=' proves those survive the .env.local
-# round-trip: the entrypoint strips only the SUDO_PASSWORD= prefix, and chpasswd
-# splits user:pass on the FIRST colon, so a ':' in the value is preserved.
-e2e_sudo_password='e2e p@s:w=rd'
+# Spaces, also at an end, ':' and '=' must survive the way into the hash.
+e2e_sudo_password=' e2e p@s:w=rd'
+sudo_password_file="$HOME/.cocoon/sudo-password"
 
 env "${env_args[@]}" docker buildx bake \
   -f .devcontainer/docker-compose.yml \
@@ -640,10 +673,13 @@ env "${env_args[@]}" docker buildx bake \
   --set "*.platform=linux/${arch}" \
   dev
 
-# Password mode: the build above had no .env.local, so the image must hold a
-# locked account, and manage.sh prepare must stop until the file has the line.
+# Password mode: the build above had no password file, so the image must hold a
+# locked account, and manage.sh prepare must stop until the file holds a hash.
 if [ "$SUDO_MODE" = password ]; then
-  test ! -e .devcontainer/.env.local
+  if [ -e "$sudo_password_file" ]; then
+    echo "$sudo_password_file exists; this check replaces and removes it, so move it away first" >&2
+    exit 1
+  fi
   shadow="$(docker run --rm -u root --entrypoint getent "$image_name" shadow dev | cut -d: -f2)"
   case "$shadow" in
     '!'*) ;;
@@ -652,15 +688,41 @@ if [ "$SUDO_MODE" = password ]; then
       exit 1
       ;;
   esac
-  prepare_rc=0
-  .devcontainer/manage.sh prepare 2>prepare.log || prepare_rc=$?
-  if [ "$prepare_rc" -ne 1 ] || ! grep -q 'write the line SUDO_PASSWORD=' prepare.log; then
-    echo "manage.sh prepare without .env.local: rc=${prepare_rc}, want 1 and the line to write" >&2
-    cat prepare.log >&2
+  prepare_must_stop() {
+    local rc=0
+    .devcontainer/manage.sh prepare 2>prepare.log || rc=$?
+    if [ "$rc" -ne 1 ] || ! grep -qF "$1" prepare.log || ! grep -qF "run 'cocoon sudo-password'" prepare.log; then
+      echo "manage.sh prepare: rc=${rc}, want 1, '$1' and the command to run" >&2
+      cat prepare.log >&2
+      exit 1
+    fi
+  }
+  prepare_must_stop 'no sudo password yet'
+  trap 'rm -f "$sudo_password_file"' EXIT
+  printf '%s\n' "$e2e_sudo_password" >"$sudo_password_file"
+  prepare_must_stop 'does not hold the hash of a password'
+  printf '%s\n' "$e2e_sudo_password" | "$COCOON" sudo-password
+  test "$(stat -c %a "$sudo_password_file")" = 600
+  .devcontainer/manage.sh prepare
+
+  # Where the container also sees the file through another mount, the
+  # entrypoint must refuse the password.
+  in_reach="$(docker run -d -v "$sudo_password_file:/run/secrets/sudo_password:ro" -v "$HOME:/mnt" \
+    "$image_name" sleep infinity)"
+  for _ in $(seq 1 30); do
+    docker logs "$in_reach" 2>&1 | grep 'also in reach through /mnt' >/dev/null && break
+    sleep 1
+  done
+  in_reach_ok=1
+  docker logs "$in_reach" 2>&1 | grep 'also in reach through /mnt' >/dev/null || in_reach_ok=0
+  if printf '%s\n' "$e2e_sudo_password" | docker exec -i -u dev "$in_reach" sudo -S -k -p '' true; then
+    in_reach_ok=0
+  fi
+  docker rm -f "$in_reach" >/dev/null
+  if [ "$in_reach_ok" -ne 1 ]; then
+    echo "password sudo was not refused though the container could replace the password file" >&2
     exit 1
   fi
-  printf 'SUDO_PASSWORD=%s\n' "$e2e_sudo_password" >.devcontainer/.env.local
-  .devcontainer/manage.sh prepare
 fi
 
 # No setting may be written twice into the rc files the login shell reads
@@ -678,6 +740,20 @@ if [ "$rc_check_rc" -ne 0 ]; then
   echo "::endgroup::"
   exit 1
 fi
+
+# codex update works only while codex sees itself as installed by OpenAI's
+# installer. The install script only warns. doctor exits 1 without a sign-in.
+case ",${plugins}," in
+  *,codex,*)
+    codex_doctor="$(docker run --rm -u dev -e HOME=/home/dev --entrypoint /home/dev/.local/bin/codex \
+      "$image_name" doctor --json || true)"
+    if ! grep -qF '"update action": "standalone installer"' <<<"$codex_doctor"; then
+      echo "::error::codex does not see itself as installed by OpenAI's installer, so codex update would fail"
+      printf '%s\n' "$codex_doctor"
+      exit 1
+    fi
+    ;;
+esac
 
 # A login shell (bash -lc, sh -lc) must keep every directory of the image's
 # PATH; Debian's /etc/profile resets it.
@@ -760,10 +836,13 @@ fi
 
 # The home is the user's and has the skel files. With PRE_HOME, what
 # pre_user_setup made under it is the user's too and its ~/.bashrc was kept.
+# With USER_SECTIONS, so are the volume's dir, whose owner a new volume takes,
+# and the [[container.skel]] file.
 home_owner_rc=0
-docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" --entrypoint sh "$image_name" -c '
+docker run --rm -u root -e PRE_HOME="${PRE_HOME:-}" -e USER_SECTIONS="${USER_SECTIONS:-}" --entrypoint sh "$image_name" -c '
   h=/home/dev; rc=0; paths="$h"
   [ -z "$PRE_HOME" ] || paths="$h $h/.local $h/.local/share $h/.local/share/cocoon-e2e-pre $h/.bashrc"
+  [ -z "$USER_SECTIONS" ] || paths="$paths $h/.cocoon-e2e-vol $h/.cocoon-e2e-skel"
   for p in $paths; do
     o="$(stat -c %u:%g "$p")" || { rc=1; continue; }
     [ "$o" = 1000:1000 ] || { echo "home-owner: $p is $o, want 1000:1000" >&2; rc=1; }
@@ -809,7 +888,11 @@ dc up -d
 # mid-test failure leaves containers behind — irrelevant on
 # ephemeral GHA runners but matters for local reruns and any
 # future self-hosted runner.
-trap 'dc down -v >/dev/null 2>&1 || true' EXIT
+cleanup() {
+  dc down -v >/dev/null 2>&1 || true
+  [ "$SUDO_MODE" != password ] || rm -f "$sudo_password_file"
+}
+trap cleanup EXIT
 dc exec -T dev bash -lc 'echo cocoon-e2e-ok'
 
 # docker-entrypoint.sh remaps the fixed-uid/gid (1000:1000) container
@@ -846,6 +929,28 @@ test "$host_gid" = "$container_gid" ||
 # /run/cocoon so the saved [env] values never reach the container's disk.
 dc exec -T -u root dev \
   bash -s dev tmpfs <"$script_dir/check-login-env.sh"
+
+# USER_SECTIONS: each section's effect in the running container.
+if [ -n "${USER_SECTIONS:-}" ]; then
+  # shellcheck disable=SC2016 # expands in the container
+  dc exec -T -u dev dev bash -s "$LOGIN_SHELL" <<'EOF_USER_SECTIONS_CHECK' ||
+rc=0
+bad() { echo "user-sections: $1" >&2; rc=1; }
+dir=/home/dev/.cocoon-e2e-vol
+case "$PATH" in *":$dir/bin") ;; *) bad "[container.env] is not in docker exec: PATH=$PATH" ;; esac
+[ "${E2E_DIR-}" = "$dir" ] || bad "[container.env] is not in docker exec: E2E_DIR=${E2E_DIR-}, want $dir"
+seen="$("$1" -ic 'printf "\n%s\n" "$PATH"' </dev/null 2>/dev/null | tail -n 1)"
+case "$seen" in "$dir/bin:"*) ;; *) bad "[container.shell.env] is not in the interactive $1: PATH=$seen" ;; esac
+[ "$(cat /home/dev/.cocoon-e2e-skel)" = cocoon-e2e-skel ] || bad "[[container.skel]] did not put its file in the home"
+grep -q " $dir " /proc/mounts || bad "[volumes] did not mount $dir"
+touch "$dir/w" || bad "the user cannot write in the volume $dir"
+exit "$rc"
+EOF_USER_SECTIONS_CHECK
+    {
+      echo "::error::user-sections check failed: image=${IMAGE}:${IMAGE_VERSION}"
+      exit 1
+    }
+fi
 
 # Runtime proof of the requested sudo posture. The UID/GID poll above already
 # proves the hardened modes do NOT break the root-phase entrypoint remap (the
@@ -903,25 +1008,40 @@ case "$SUDO_MODE" in
         echo "SUDO_MODE=password but the seeded password failed to authenticate (rc=$pw_rc)" >&2
         exit 1
       }
-    # Without the line, a restart must drop the password of the start before.
+    # The user has the uid of the file's owner on the host, so only the
+    # read-only mount keeps it from putting in a hash of its own.
+    before="$(cat "$sudo_password_file")"
+    # shellcheck disable=SC2016 # expands in the container
+    if dc exec -T -u dev dev sh -c \
+      'f=/run/secrets/sudo_password; echo x >"$f" || rm -f "$f" || mv -f /etc/hostname "$f" || chmod 666 "$f"'; then
+      echo "the container's user changed /run/secrets/sudo_password" >&2
+      exit 1
+    fi
+    test "$(cat "$sudo_password_file")" = "$before" ||
+      {
+        echo "the container changed the password file on the host" >&2
+        exit 1
+      }
+    # Without a hash, a restart must drop the password of the start before.
     # The entrypoint warns after it locked the account, so wait for that.
-    printf '# no password\n' >.devcontainer/.env.local
+    printf 'not a hash\n' >"$sudo_password_file"
     dc restart dev
     for _ in $(seq 1 30); do
-      dc logs --no-log-prefix dev 2>&1 | grep 'no sudo password is set' >/dev/null && break
+      dc logs --no-log-prefix dev 2>&1 | grep 'does not hold the hash of a password' >/dev/null && break
       sleep 1
     done
-    dc logs --no-log-prefix dev 2>&1 | grep 'no sudo password is set' >/dev/null ||
+    dc logs --no-log-prefix dev 2>&1 | grep 'does not hold the hash of a password' >/dev/null ||
       {
-        echo "no warning from the entrypoint after the SUDO_PASSWORD line was removed" >&2
+        echo "no warning from the entrypoint about a password file without a hash" >&2
         exit 1
       }
     if printf '%s\n' "$e2e_sudo_password" | dc exec -T -u dev dev sudo -S -k -p '' true; then
-      echo "the previous sudo password still works after its line was removed and the container restarted" >&2
+      echo "the previous sudo password still works after its hash was removed and the container restarted" >&2
       exit 1
     fi
-    # A new password takes a restart, not a rebuild.
-    printf 'SUDO_PASSWORD=changed\n' >.devcontainer/.env.local
+    # A new password takes a restart, not a new container, though the command
+    # replaces the file the container has mounted.
+    printf 'changed\n' | "$COCOON" sudo-password
     dc restart dev
     pw_rc=1
     for _ in $(seq 1 30); do
@@ -981,7 +1101,7 @@ fi
 # the snapshot over them without a warning. COCOON_SUDO is off because plain
 # docker run mounts no password file, which would warn in password mode.
 noremap_vol="cocoon-e2e-noremap-$$"
-trap 'dc down -v >/dev/null 2>&1 || true; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
+trap 'cleanup; docker volume rm -f "$noremap_vol" >/dev/null 2>&1 || true' EXIT
 noremap_run=(docker run --rm -v "$noremap_vol:/home/dev/.local" -e HOST_UID=1000 -e HOST_GID=1000 -e COCOON_SUDO= "$image_name")
 "${noremap_run[@]}" sh -c 'printf "stale\n" >~/.local/.cocoon-image-stamp'
 noremap_rc=0

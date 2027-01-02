@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: en
 title: 'Plugins'
-page: plugins
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'Home' }
+    - { file: architecture.html, title: 'Architecture' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'Commands' }
+    - { file: plugins.html, title: 'Plugins' }
+  languages:
+    - { lang: ja, title: '日本語', dir: '../ja' }
+examples_beside: true
 lead: 'For people who create or change plugins, and for people who use the Android or Chrome tools.'
 sections:
   - group: 'Creating plugins'
@@ -353,10 +364,10 @@ sections:
           - name: 'refresh_volumes'
             type: '[]string'
             default: '[]'
-            text: 'Those of `volumes` whose contents are copied again when the image changes. [How to choose](#refresh_volumes)'
+            text: 'Those of `volumes`, or directories right below them, whose contents are copied again when the image changes. [How to choose](#refresh_volumes)'
       - note:
           tone: warn
-          text: '`refresh_volumes` overwrites the files that the image also has. Do not list a directory where the tool updates itself in the container, or where users install packages: files of two versions would mix.'
+          text: '`refresh_volumes` overwrites the files that the image also has. Do not list a directory where the tool updates itself in place in the container, or where users install packages: files of two versions would mix.'
       - fold:
           title: 'Details: what `path` takes'
           parts:
@@ -432,7 +443,10 @@ sections:
                 - - 'The tool itself'
                   - 'Yes'
                   - '`~/.bun` of `bun`'
-                - - 'Something the tool updates itself'
+                - - 'Something the tool updates itself, with each version in its own directory'
+                  - 'Yes'
+                  - '`~/.codex/packages` of `codex`'
+                - - 'Something the tool updates itself in place'
                   - 'No'
                   - '`~/.rustup` of `rust`'
                 - - 'Packages users install'
@@ -442,7 +456,9 @@ sections:
               title: 'Details: how to write it, and when files are copied'
               parts:
                 - text: |-
-                    - Every entry must also be in `volumes`. The name `.image-sync` is not allowed.
+                    - Every entry is one of `volumes` or a directory right below one. If the tool shares a volume with settings or a sign-in, list only the tool's directory.
+                    - A version the tool updated itself to goes back to the image's version when the image is rebuilt.
+                    - The name `.image-sync` is not allowed.
                     - When files are copied, and which, is in [How volumes are updated](architecture.html#how-volumes-are-updated).
   - heading: '`[install.methods.<name>]`'
     parts:
@@ -691,7 +707,7 @@ sections:
             text: 'The GitHub repository (`owner/name`). Required for `github-release`.'
           - name: url
             type: string
-            text: 'The URL to look at. Required for `text`, `json-field`, `tab` and `sdk-repository`.'
+            text: 'The URL to look at. Required for `text`, `json-field`, `tab` and `sdk-repository`. It cannot use `${version}` or `${arch}`.'
           - name: 'strip_prefix'
             type: string
             text: 'Characters in front of the version, such as `v` or `go`.'
@@ -747,7 +763,7 @@ sections:
               title: 'Details: `github-release` without recording a checksum'
               parts:
                 - text: |-
-                    - With `checksum.type = "none"`, `cocoon lock` asks GitHub, for each newly written version, whether there is a release with the tag `strip_prefix` + version, and stops if there is none.
+                    - With `checksum.type = "none"`, `cocoon lock` asks GitHub, for each newly written version, whether there is a release with the tag `strip_prefix` + version, and fails if there is none.
                     - For a private repository, set `GITHUB_TOKEN`. Without it, GitHub answers that there is no release.
                     - Leave out `[version.source]` if the plugin also installs from tags without a release, if old tags have another prefix, or if versions are distributed before the GitHub release. A version the user writes in `[plugins].enable` is then recorded without asking the upstream. If the user writes none, nothing is recorded.
           - fold:
@@ -757,7 +773,7 @@ sections:
                     - Set `checksum.type` to `json-list` too. Both read the same list.
                     - Of the entries that have both `version_field` and `channel_field`, and whose channel is in `channels`, the one with the highest version is chosen.
                     - Write exactly one `asset_paths`, without `${arch}`. The codename is taken from that file's name.
-                    - If the chosen version cannot be read, `cocoon lock` stops instead of recording an older one. A version that is not only digits and dots, such as `v1.12.13+hotfix.9`, is not chosen: if its number is lower than the highest version it is ignored, otherwise `cocoon lock` stops.
+                    - If the chosen version cannot be read, `cocoon lock` fails instead of recording an older one. A version that is not only digits and dots, such as `v1.12.13+hotfix.9`, is not chosen: if its number is lower than the highest version it is ignored, otherwise `cocoon lock` fails.
                     - The value of `date_field` looks like `December 7, 2026` or `2026-12-10T23:52:27Z`. With it, [`min_release_age_days`](configuration.html#min_release_age_days) works too.
           - fold:
               title: 'Details: `sdk-repository`'
@@ -765,7 +781,7 @@ sections:
                 - text: |-
                     - The digits of the version are taken from the file name of the package in `field` (such as `"cmdline-tools;latest"`).
                     - `checksum.type` is `sidecar` or `download`, and the file name in `asset_url` has exactly one `${version}`. `${arch}` is not allowed.
-                    - Previews, obsolete packages and channels other than stable are not chosen. If the package is not in the list, `cocoon lock` stops.
+                    - Previews, obsolete packages and channels other than stable are not chosen. If the package is not in the list, `cocoon lock` fails.
                     - [`min_release_age_days`](configuration.html#min_release_age_days) works too. Older versions are looked for in the same list, and the release date is the file's `Last-Modified`.
   - heading: '`[version.source.checksum]`'
     parts:
@@ -787,7 +803,7 @@ sections:
             text: 'URL of the file to download. Required for `sidecar` and `download`.'
           - name: suffix
             type: string
-            text: 'For `sidecar`, what to add to the end of the URL, such as `.sha256`.'
+            text: 'For `sidecar`, what to add to the end of the URL, such as `.sha256`. It cannot use `${version}` or `${arch}`.'
           - name: 'manifest_url'
             type: string
             text: 'URL of the checksum list. Required for `shasums-file` and `json-list`.'
@@ -847,7 +863,7 @@ sections:
                 - text: |-
                     - At any depth, cocoon looks for an entry whose `asset_field` equals one of `asset_paths`, or ends with `/` and one of them, and takes its `checksum_field`.
                     - For versions like `<version>-<codename>`, `asset_paths` can also use `${version_before_dash}` and `${version_after_dash}`.
-                    - For a version that is not in the list, `cocoon lock` stops.
+                    - For a version that is not in the list, `cocoon lock` fails.
   - heading: '`[version.source.arch]`'
     parts:
       - text: 'The upstream''s names for the CPUs, used for `${arch}`. Required if a URL or a file name uses `${arch}`.'
@@ -879,7 +895,7 @@ sections:
             text: 'The GitHub repository. Write either this or `list_url`.'
           - name: 'list_url'
             type: string
-            text: 'URL of a JSON file that has every version.'
+            text: 'URL of a JSON file that has every version. It cannot use `${version}` or `${arch}`.'
           - name: 'strip_prefix'
             type: string
             text: 'Characters in front of the version.'
@@ -1139,7 +1155,7 @@ sections:
                 - Write it as `<version>-<codename>`. Both are in the URLs `…/ide-zips/<version>/android-studio-<codename>-linux.tar.gz` on the [archive page](https://developer.android.com/studio/archive).
                 - Without it, the newest version in the `Release` and `Patch` channels is used. It is the same as on the [download page](https://developer.android.com/studio).
                 - The newest version and its SHA-256 come from JetBrains's [list of every release](https://jb.gg/android-studio-releases-list.json), both for `cocoon lock` and for a build without a lock. A new version takes a few hours to appear there.
-                - If the version is not in the list, or the list cannot be reached, `cocoon lock` stops, and a build without a lock also stops before the download. To go on, write the version, and its SHA-256 as `checksum_amd64` of `android-studio` in `[plugins.options]`. The upstream's download page has only the SHA-256 of the current release. Without the version, it stops matching at the next release.
+                - If the version is not in the list, or the list cannot be reached, `cocoon lock` fails, and a build without a lock also stops before the download. To go on, write the version, and its SHA-256 as `checksum_amd64` of `android-studio` in `[plugins.options]`. The upstream's download page has only the SHA-256 of the current release. Without the version, it stops matching at the next release.
                 - If the version is in `cocoon.lock`, neither `cocoon gen` nor the build reads the list.
       - fold:
           title: 'Details: fonts, settings, and where the SDK is'

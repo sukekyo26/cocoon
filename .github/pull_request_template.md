@@ -25,7 +25,7 @@ Scope = package or subsystem (cli / gen / plugin / dockerfile / config / ...).
 - [ ] 🔒 Security fix (security) — vulnerability or hardening
 - [ ] ⚡ Performance improvement (perf) — measurable end-user gain
 - [ ] ♻️ Refactor (refactor) — internal cleanup with no observable behaviour change
-- [ ] 📝 Docs (docs) — README / docs/*.md / inline godoc only
+- [ ] 📝 Docs (docs) — README / site/ / inline godoc only
 - [ ] ✅ Tests (test) — adding or improving tests
 - [ ] 🔧 Build / CI / chore (chore) — tooling, lint config, workflow, dependency bump
 
@@ -49,7 +49,7 @@ None
 
 ## Documentation
 <!-- cocoon ships paired English / Japanese docs and CHANGELOG. Tick the boxes that apply. -->
-- [ ] User-facing `docs/*.md` and `docs/*.ja.md` updated and kept in sync
+- [ ] User-facing `site/en/*.yaml` and `site/ja/*.yaml` updated and kept in sync
 - [ ] `README.md` and `docs/README.ja.md` updated when the install / entry surface changed
 - [ ] No doc change needed (internal-only refactor / test / CI)
 

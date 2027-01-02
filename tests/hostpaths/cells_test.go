@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -20,13 +21,14 @@ var commands = map[string][]string{
 	"init":           {"init", "--yes", "--service-name", "dev", "--username", "dev", "--image", "node"},
 	"gen":            {"gen"},
 	"gen-check":      {"gen", "--check"},
-	"gen-ws":         {"gen", "workspace"},
+	"gen-ws":         {"gen", "workspace", "--folder", "."},
 	"lock":           {"lock"},
 	"lock-check":     {"lock", "--check"},
 	"list":           {"plugin", "list"},
 	"show":           {"plugin", "show", "myp"},
 	"pin":            {"plugin", "pin", "go", "1.23.4"},
 	"pin-write":      {"plugin", "pin", "go", "1.23.4", "--write"},
+	"sudo-password":  {"sudo-password"},
 	"scaffold":       {"plugin", "scaffold", "newp", "--non-interactive", "--name", "N", "--description", "D", "--url", "https://example.com"},
 	"scaffold-force": {"plugin", "scaffold", "newp", "--non-interactive", "--name", "N", "--description", "D", "--url", "https://example.com", "--force"},
 }
@@ -68,8 +70,6 @@ var rows = []row{
 	{id: "B3", rel: "home/p/.devcontainer/Dockerfile", cmds: []string{"gen", "gen-check"}, variant: "freshhost"},
 	{id: "B4", rel: "home/p/.devcontainer/plugins", dir: true, cmds: []string{"gen", "gen-check"}, variant: "freshhost"},
 	{id: "B5", rel: "home/p/.devcontainer/plugins/myp/install.installer.sh", cmds: []string{"gen", "gen-check"}, variant: "freshhost"},
-	{id: "B6", rel: "home/p/.devcontainer/.gitignore", cmds: []string{"gen", "gen-check"}, variant: "freshhost"},
-	{id: "B7", rel: "home/p/.devcontainer/.env.local", cmds: []string{"gen", "gen-check"}, variant: "freshhost"},
 	{id: "B8", rel: "home/p/p.code-workspace", cmds: []string{"gen-ws"}},
 	{id: "C1", rel: "home/p/cocoon.lock", cmds: []string{"gen", "gen-check", "lock", "lock-check", "pin-write"}},
 	{id: "D1", rel: "home/p/.cocoon/plugins", dir: true, cmds: discovering},
@@ -81,6 +81,7 @@ var rows = []row{
 	{id: "D7", rel: "home/.cocoon/plugins/myu", dir: true, cmds: discovering},
 	{id: "D8", rel: "home/.cocoon/plugins/myu/plugin.toml", cmds: discovering},
 	{id: "E1", rel: "home/.cocoon/certs", dir: true, cmds: []string{"gen", "gen-check"}},
+	{id: "E4", rel: "home/.cocoon/sudo-password", cmds: []string{"gen", "gen-check", "sudo-password"}},
 	{id: "E2", rel: "home/.cfg/foo", cmds: []string{"gen", "gen-check"}, homeFile: true},
 	{id: "E3", rel: "home/p/.cocoon/skel/npmrc", cmds: []string{"gen", "gen-check", "init"}},
 	{id: "F1", rel: "pd", dir: true, cmds: []string{"scaffold"}, flag: "plugins-dir"},
@@ -299,7 +300,11 @@ func (c *cellRun) ensure() {
 		c.mkdir(c.x)
 		return
 	}
-	c.write(c.x, "")
+	body := ""
+	if c.r.id == "B8" {
+		body = "{}" // cocoon edits the file that is there
+	}
+	c.write(c.x, body)
 }
 
 func (c *cellRun) config() string {
@@ -443,7 +448,7 @@ func runCell(cl cell) (line string, err error) {
 	defer cancel()
 	var res result
 	if cl.r.special == "cwd_gone" {
-		sh := exec.CommandContext(ctx, "/bin/sh", append([]string{"-c", "cd \"$1\" && rmdir \"$1\" && shift && exec \"$@\"", "sh", cwd, bin}, c.args...)...) //nolint:gosec // the cell's own temp dir and the built cocoon
+		sh := exec.CommandContext(ctx, "/bin/sh", append([]string{"-c", "cd \"$1\" && rmdir \"$1\" && shift && exec \"$@\"", "sh", cwd, bin}, c.args...)...)
 		res = runCmd(ctx, sh, root, home)
 	} else {
 		res = run(ctx, cwd, home, c.args)
@@ -458,7 +463,7 @@ func runCell(cl cell) (line string, err error) {
 			wrote = append(wrote, p)
 		}
 	}
-	exit := fmt.Sprint(res.exit)
+	exit := strconv.Itoa(res.exit)
 	if res.timeout {
 		exit = "timeout"
 	}
@@ -523,12 +528,18 @@ func wroteField(wrote []string, projRel string) string {
 	return "gen:all+" + strings.Join(rest, ",")
 }
 
+var errorCountRe = regexp.MustCompile(`^cocoon: .*: \d+ errors$`)
+
 // lastLine is the last stderr line, leaving out the warning a run inside a
-// container prints, which CI does not.
+// container prints, which CI does not. Of a file's errors listed one a line,
+// it is the line above them, which names the file.
 func lastLine(s string) string {
 	ls := strings.Split(strings.TrimSpace(s), "\n")
-	for i := len(ls) - 1; i >= 0; i-- {
-		l := strings.TrimSpace(ls[i])
+	if i := slices.IndexFunc(ls, errorCountRe.MatchString); i >= 0 {
+		return ls[i]
+	}
+	for _, l := range slices.Backward(ls) {
+		l = strings.TrimSpace(l)
 		if l != "" && !strings.Contains(l, "/.dockerenv") {
 			return l
 		}

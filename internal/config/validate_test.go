@@ -121,7 +121,6 @@ func TestValidate_ImageWhitelist(t *testing.T) {
 		// Ranging over an empty list would pass without testing anything.
 		require.NotEmptyf(t, supported.Tags, "image %q has no Tags", image)
 		for _, version := range supported.Tags {
-			version := version
 			t.Run(image+"/"+version, func(t *testing.T) {
 				t.Parallel()
 				body := strings.ReplaceAll(
@@ -200,7 +199,6 @@ func TestValidate_ImageRejected(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := strings.ReplaceAll(
@@ -232,7 +230,6 @@ func TestValidate_ImageAcceptsOffWhitelist(t *testing.T) {
 		{"ubuntu", "27.04"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.image+"_"+tc.version, func(t *testing.T) {
 			t.Parallel()
 			body := strings.ReplaceAll(
@@ -304,7 +301,6 @@ func TestValidate_ImagePluginConflict(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			body := strings.ReplaceAll(
@@ -750,7 +746,6 @@ func TestValidate_AptMirrorRejectsSedDelimiter(t *testing.T) {
 		"http://example.com/x\ty",
 		"http://example.com/x\ny",
 	} {
-		bad := bad
 		t.Run(bad, func(t *testing.T) {
 			t.Parallel()
 			body := minimalWorkspace() +
@@ -898,15 +893,6 @@ func TestValidate_LocaleAccepts(t *testing.T) {
 	body := minimalWorkspace() +
 		"\n[locale]\nlang = \"en_US.UTF-8\"\n"
 	require.NoError(t, loadWS(t, body))
-}
-
-func TestValidate_SecurityOptSeccompEmpty(t *testing.T) {
-	t.Parallel()
-	body := minimalWorkspace() +
-		"\n[container.security_opt]\nseccomp = \"\"\n"
-	err := loadWS(t, body)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "seccomp must not be empty")
 }
 
 func TestValidate_SecurityOptApparmorEmpty(t *testing.T) {
@@ -2262,7 +2248,7 @@ func TestValidate_EnvKeyOwnedByOtherTableMessages(t *testing.T) {
 }
 
 // TestValidate_ContainerEnvKeyOrder pins one error per key in sorted key order,
-// so the first-error summary is the same on every run.
+// so the errors read the same on every run.
 func TestValidate_ContainerEnvKeyOrder(t *testing.T) {
 	t.Parallel()
 	for _, header := range []string{"[env]", "[container.shell.env]"} {

@@ -283,18 +283,20 @@ SHELL ["/bin/sh", "-c"]
 # the user's (a root step or plugin may leave some) is given to the user first:
 # the user extracts the snapshot and could not replace it in the volume. A
 # hard-linked file is first replaced by a copy, so the chown cannot reach its
-# other names outside the dir on a storage driver that keeps the link.
+# other names outside the dir on a storage driver that keeps the link. A dir
+# below a volume has / in its name, which the snapshot and the stamp write as +.
 USER root
 RUN {{ .FragmentChecks.PostRoot }}stamp="$(cat /proc/sys/kernel/random/uuid)" && \
     mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
     for d in {{ .ImageSyncDirs }}; do \
       dir="/home/${USERNAME}/$d"; \
+      key="$(printf '%s' "$d" | tr / +)"; \
       { [ -d "$dir" ] || install -d -o "${USERNAME}" -g "${USERNAME}" "$dir"; } && \
 {{ template "giveToUser" }}
-      tar --numeric-owner -C "$dir" -cf "/home/${USERNAME}/.image-sync/files/$d.tar" . && \
+      tar --numeric-owner -C "$dir" -cf "/home/${USERNAME}/.image-sync/files/$key.tar" . && \
       printf '%s\n' "$stamp" >"$dir/.cocoon-image-stamp" && \
       chown "${USERNAME}:${USERNAME}" "$dir/.cocoon-image-stamp" && \
-      printf '%s\n' "$stamp" >"/home/${USERNAME}/.image-sync/stamps/$d" || exit 1; \
+      printf '%s\n' "$stamp" >"/home/${USERNAME}/.image-sync/stamps/$key" || exit 1; \
     done
 USER ${USERNAME}
 
@@ -388,7 +390,7 @@ func Generate(ctx *generate.WorkspaceContext, opts Options) (string, []Script, e
 	cocoonWorkspace, bindPaths := cocoonEntrypointPaths(ctx)
 	enabled := ctx.EnabledPlugins()
 	for _, r := range ReplacedRefreshDirs(ctx, opts.Plugins, enabled) {
-		opts.Warnings.Warn(warn.RefreshVolumeMounted, "mounts."+strconv.Itoa(r.Mount)+".target", r.PluginID, "~/"+r.Dir)
+		opts.Warnings.Warn(warn.RefreshVolumeMounted, "mounts."+strconv.Itoa(r.Mount)+".target", r.PluginID, "~/"+r.Target)
 	}
 
 	plugins, err := renderPlugins(ctx, opts, enabled, bindPaths)

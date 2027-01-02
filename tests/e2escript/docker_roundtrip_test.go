@@ -35,7 +35,7 @@ func TestDockerRoundtrip_ComposeGoesThroughDC(t *testing.T) {
 	}
 	const want = `docker compose -p "$project" -f .devcontainer/docker-compose.yml "$@"`
 	var calls []string
-	for _, line := range strings.Split(string(body), "\n") {
+	for line := range strings.SplitSeq(string(body), "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "#") || !composeCallRe.MatchString(line) {
 			continue
@@ -117,7 +117,7 @@ func TestDockerRoundtrip_PluginScripts(t *testing.T) {
 			t.Parallel()
 			fakes := t.TempDir()
 			cocoon := roundtripCocoon(t, fakes, tc.honorInline)
-			cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), "e2e", "docker-roundtrip.sh")) //nolint:gosec // the repo's own script
+			cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), "e2e", "docker-roundtrip.sh"))
 			cmd.Dir = t.TempDir()
 			cmd.Env = append([]string{
 				"COCOON=" + cocoon, "PRESET=single", "PLUGIN=helm", "IMAGE=debian", "IMAGE_VERSION=12",

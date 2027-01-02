@@ -500,11 +500,11 @@ func runBlockAfter(t *testing.T, dockerfileText, anchor string) string {
 		t.Fatalf("anchor %q not found", anchor)
 	}
 	rest := dockerfileText[idx:]
-	end := strings.Index(rest, "&& rm -rf /tmp")
-	if end < 0 {
+	before, _, ok := strings.Cut(rest, "&& rm -rf /tmp")
+	if !ok {
 		t.Fatalf("RUN tail not found after anchor %q", anchor)
 	}
-	return rest[:end]
+	return before
 }
 
 func aptInstallPackages(t *testing.T, dockerfileText string) []string {
@@ -1478,7 +1478,7 @@ func TestGenerate_BindPathsIncludeHomeRootMount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(line, "ENV COCOON_BIND_PATHS=") {
 			if !strings.Contains(line, "/home/testuser\"") && !strings.Contains(line, "/home/testuser:") {
 				t.Errorf("home-root mount missing from COCOON_BIND_PATHS: %s", line)
@@ -1515,7 +1515,7 @@ func TestGenerate_BindPathsAreCleaned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(line, "ENV COCOON_BIND_PATHS=") {
 			if !strings.Contains(line, "/home/testuser/.x\"") && !strings.Contains(line, "/home/testuser/.x:") {
 				t.Errorf("cleaned mount path missing from COCOON_BIND_PATHS: %s", line)
@@ -1754,6 +1754,7 @@ func TestGenerate_ImageSyncDirs(t *testing.T) {
 		want   string
 	}{
 		{name: "bun-and-rust", enable: []string{"bun", "rust"}, want: "for d in .local .bun; do"},
+		{name: "codex", enable: []string{"codex"}, want: "for d in .local .codex/packages; do"},
 		{name: "rust-only", enable: []string{"rust"}, want: "for d in .local; do"},
 		{name: "all-three", enable: []string{"nerd-fonts", "bun", "proto"}, want: "for d in .local .fonts .bun .proto; do"},
 	}
@@ -1800,6 +1801,18 @@ func TestGenerate_WarnsRefreshVolumeMounted(t *testing.T) {
 		{
 			name: "at-bun-literal-user-trailing-slash", enable: []string{"bun"}, target: "/home/testuser/.bun/",
 			wantArgs: []any{"mounts.0.target", "bun", "~/.bun"}, wantDirs: "for d in .local; do",
+		},
+		{
+			name: "codex-home", enable: []string{"codex"}, target: "/home/${USERNAME}/.codex",
+			wantArgs: []any{"mounts.0.target", "codex", "~/.codex"}, wantDirs: "for d in .local; do",
+		},
+		{
+			name: "codex-packages", enable: []string{"codex"}, target: "/home/${USERNAME}/.codex/packages",
+			wantArgs: []any{"mounts.0.target", "codex", "~/.codex/packages"}, wantDirs: "for d in .local; do",
+		},
+		{
+			name: "codex-skills", enable: []string{"codex"}, target: "/home/${USERNAME}/.codex/skills",
+			wantDirs: "for d in .local .codex/packages; do",
 		},
 		{
 			name: "inside-bun", enable: []string{"bun"}, target: "/home/${USERNAME}/.bun/inside",
@@ -1858,7 +1871,7 @@ func imageSyncRun(t *testing.T, got, home string) string {
 func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 	got := generateFixture(t, func(ws *config.Workspace) {
 		ws.Container.Username = "root"
-		ws.Plugins.Enable = []string{"bun"}
+		ws.Plugins.Enable = []string{"bun", "codex"}
 		ws.Plugins.Versions = nil
 		ws.Plugins.OptionsRaw = nil
 	}, nil, warn.New())
@@ -1876,7 +1889,7 @@ func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
 	}
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home))
 	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=root", "HOME=/check/home"}
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
@@ -1884,13 +1897,13 @@ func TestGenerate_ImageSyncSnapshotRun(t *testing.T) {
 	log := readFile(t, logPath)
 	require.Contains(t, log, "install -d -o root -g root "+filepath.Join(home, ".local")+"\n")
 	require.NotContains(t, log, "install -d -o root -g root "+filepath.Join(home, ".bun"), "an existing dir must be left alone")
-	for _, d := range []string{".local", ".bun"} {
+	for d, key := range map[string]string{".local": ".local", ".bun": ".bun", ".codex/packages": ".codex+packages"} {
 		stamp := filepath.Join(home, d, ".cocoon-image-stamp")
 		require.Contains(t, log, "chown root:root "+stamp+"\n")
-		want := readFile(t, filepath.Join(home, ".image-sync", "stamps", d))
+		want := readFile(t, filepath.Join(home, ".image-sync", "stamps", key))
 		require.NotEmpty(t, strings.TrimSpace(want))
 		require.Equal(t, want, readFile(t, stamp))
-		list, listErr := exec.CommandContext(t.Context(), "tar", "-tf", filepath.Join(home, ".image-sync", "files", d+".tar")).CombinedOutput() //nolint:gosec // test-owned temp path
+		list, listErr := exec.CommandContext(t.Context(), "tar", "-tf", filepath.Join(home, ".image-sync", "files", key+".tar")).CombinedOutput()
 		require.NoError(t, listErr, string(list))
 		require.NotContains(t, string(list), ".cocoon-image-stamp", "the stamp must not be in the snapshot")
 		if d == ".bun" {
@@ -1923,14 +1936,14 @@ func runImageSyncOwnership(t *testing.T, home, username string) (chowned []strin
 		script := "#!/bin/sh\nprintf '%s %s\\n' '" + name + "' \"$*\" >> \"$STUB_LOG\"\n" + body + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(stubDir, name), []byte(script), 0o700)) //nolint:gosec // test stub must be executable
 	}
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home)) //nolint:gosec // runs the generator's own RUN against a temp home
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", imageSyncRun(t, got, home))
 	cmd.Env = []string{"PATH=" + stubDir + ":" + os.Getenv("PATH"), "STUB_LOG=" + logPath, "USERNAME=" + username, "HOME=/check/home"}
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 
 	allH, beforeTar = true, true
 	sawTar := false
-	for _, line := range strings.Split(readFile(t, logPath), "\n") {
+	for line := range strings.SplitSeq(readFile(t, logPath), "\n") {
 		if strings.HasPrefix(line, "tar ") {
 			sawTar = true
 			continue

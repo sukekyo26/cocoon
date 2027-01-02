@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: en
 title: 'Command reference'
-page: commands
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'Home' }
+    - { file: architecture.html, title: 'Architecture' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'Commands' }
+    - { file: plugins.html, title: 'Plugins' }
+  languages:
+    - { lang: ja, title: '日本語', dir: '../ja' }
+examples_beside: true
 lead: 'Every command and flag.'
 sections:
   - group: 'Commands'
@@ -23,6 +34,8 @@ sections:
               - 'Record plugin versions'
             - - '[`manage.sh`](#managesh)'
               - 'Start, build or clean up the container'
+            - - '[`cocoon sudo-password`](#cocoon-sudo-password)'
+              - 'Set the sudo password'
             - - '[`cocoon plugin list`](#cocoon-plugin-list)'
               - 'List the plugins you can use'
             - - '[`cocoon plugin show <id>`](#cocoon-plugin-show-id)'
@@ -139,7 +152,7 @@ sections:
             - text: |-
                 - It stops if `cocoon.toml` or `.cocoon/cocoon.toml` already exists. With `--force`, it rewrites the file where it is. If both exist, it stops even with `--force`.
                 - `--force` also overwrites `.cocoon/skel/npmrc`, which it writes for the `node` image.
-                - When you run it in a directory named `.cocoon`, the project root is the parent. Files it writes besides the config (`.cocoon/skel/npmrc`, `.devcontainer/.env.local`) also go under the project root.
+                - When you run it in a directory named `.cocoon`, the project root is the parent. `.cocoon/skel/npmrc`, which it may write besides the config, also goes under the project root.
       - fold:
           title: 'Details: the order of the questions'
           parts:
@@ -157,7 +170,7 @@ sections:
                 9. Where the project goes in the container
                 10. Whether to create `devcontainer.json`
                 11. Whether to bring in the certificates of `~/.cocoon/certs/`
-                12. sudo policy (for `password`, also the password)
+                12. sudo policy (for `password`, also the password if you have not set one yet)
                 13. Ports to open (pressing Enter on an empty line writes only a commented template)
                 14. Package categories
                 15. Plugins
@@ -250,10 +263,10 @@ sections:
                   - 'Works without a password'
                   - 'None'
                 - - '`password`'
-                  - 'Asks for a password'
+                  - 'Asks for a password. Only prevents accidental use'
                   - '[`[container.sudo]`](configuration.html#containersudo)'
                 - - '`none`'
-                  - 'Does not work'
+                  - 'Does not work. Choose it to run AI agents or untrusted code'
                   - '[`no_new_privileges = true`](configuration.html#containersecurity_opt)'
       - heading: 'When a question does not fit a small terminal'
         anchor: 'small-terminals'
@@ -333,9 +346,8 @@ sections:
                     - Something other than a regular file, such as a symlink, is where `cocoon gen` writes a file.
                     - The owner's execute permission differs. Other permissions are not compared, because git records only whether a file is executable.
                     - Files `cocoon gen` would delete: scripts in `.devcontainer/plugins/` that are no longer used, and `docker-compose.build.yml` after you stop using [`shared_image`](configuration.html#sharing-one-image-in-a-team).
-                    - `.devcontainer/.gitignore` when `[container.sudo]` has `mode = "password"` and the file, or its `.env.local` line, is missing.
 
-                    Files `cocoon gen` does not write, such as `.devcontainer/.env.local` and files you put there yourself, are not compared.
+                    Files `cocoon gen` does not write, such as files you put there yourself, are not compared.
           - fold:
               title: 'Details: when it stops, and how it differs from `cocoon gen`'
               parts:
@@ -365,14 +377,32 @@ sections:
                 - text: 'This happens when `.dockerignore` in the project root leaves out everything (`*`) or every `plugins` (`**/plugins`). If you cannot change that file, use [`plugin_scripts = "inline"`](configuration.html#workspace).'
   - heading: '`cocoon gen workspace`'
     parts:
-      - text: 'Writes a `.code-workspace` file, which opens several folders together in VS Code. Describe its contents in [`[code_workspace]`](configuration.html#code_workspace).'
+      - text: 'Writes a `.code-workspace` file, which opens several folders together in VS Code. It asks for the name of the file and for the folders to open.'
       - terminal:
           steps:
-            - run: |-
-                cocoon gen workspace --name my-stack \
-                    --folder ../sibling-repo=Sibling
+            - run: 'cocoon gen workspace'
               out: |-
-                wrote my-stack.code-workspace
+                File name (app if left empty)
+                > my-stack
+
+                Choose the folders to open with my-stack.code-workspace
+                > ✓ app (this project)
+                  ✓ api
+                  • web
+
+                created my-stack.code-workspace
+
+                Next steps:
+                  Open in VS Code: code ./my-stack.code-workspace
+      - text: 'With the name of a file that is there, its folders are chosen already. Only `folders` changes: settings, extensions and comments stay.'
+      - text: 'With `--folder`, nothing is asked, and the file gets exactly the folders you pass.'
+      - terminal:
+          steps:
+            - run: 'cocoon gen workspace --name my-stack --folder . --folder ../web'
+              out: |-
+                changed the folders of my-stack.code-workspace
+                  + web
+                  - api
 
                 Next steps:
                   Open in VS Code: code ./my-stack.code-workspace
@@ -385,18 +415,49 @@ sections:
             text: 'The directory to write to. Without it, the project root.'
           - name: '--name'
             type: string
-            text: 'Name of the file, without the extension. Without it, `name` in the config, or else the name of the project directory.'
+            text: 'Name of the file, without the extension. Without it, cocoon asks. With `--folder`, it does not ask, and uses the name of the project directory.'
           - name: '--folder'
             type: string
-            text: 'A folder to add. You can repeat it. `=<name>` sets the name shown in VS Code.'
+            text: 'A folder to open. You can repeat it. `=<name>` sets the name shown in VS Code. Without it, cocoon asks.'
       - fold:
-          title: 'Details: folder paths, and rules for the name'
+          title: 'Details: the folders in the list, files it cannot change, and rules for the name'
           parts:
             - text: |-
-                - Folders from `--folder` come after `folders` in the config file. The config file is not changed. `~` works too.
-                - Paths are changed to paths from the directory the file is written in, so VS Code opens the right folders even with `--output`. [How they are changed](configuration.html#path-resolution)
-                - `--name` is a single file name. A path with `/` does not work.
+                - The list has the project and the folders beside it. If [`mount_root`](configuration.html#workspace) goes further up than `".."`, it has the folders right below that directory. Symbolic links and folders starting with `.` are not in it. Pass a folder that is not in the list with `--folder`.
+                - A folder you do not pass with `--folder` is taken out of the file. One you pass that is there already stays as it is written, unless `=<name>` changes its name: then its `{ }` is written anew, without the comments and keys you added there.
+                - cocoon stops, without changing it, on a file it cannot read as JSON and on a symbolic link. Comments, and a comma after the last value, are fine.
+                - A name can have letters, digits, `.`, `_` and `-`. cocoon refuses one that ends in `.code-workspace`.
+                - Without a terminal (in CI, for example) cocoon cannot ask, so `--folder` is needed.
                 - `cocoon gen` does not write this file.
+    sections:
+      - heading: 'Writing folder paths'
+        anchor: 'path-resolution'
+        parts:
+          - text: 'Write relative paths of `--folder` from the project root. The file gets paths from the directory it is in.'
+          - table:
+              columns:
+                - 'Path you write'
+                - 'Path in the file'
+              rows:
+                - - '`.`'
+                  - '`.`'
+                - - '`../api`'
+                  - '`../api`'
+                - - '`~/.claude`'
+                  - '`../.claude`'
+                - - '`/etc/nginx`'
+                  - '`../../../etc/nginx`'
+          - fold:
+              title: 'Details: what the table assumes, a file outside the project, and `~`'
+              parts:
+                - text: |-
+                    - The table is for a project at `/home/u/proj` with `$HOME` at `/home/u`, written to the default place.
+                    - `--output` does not change what your paths mean.
+                    - Only `~` and `~/<rest>` of the current user work. `~user` (another user's home) is rejected.
+                - text: 'When the config file is in `workspace/main/`, run this at the root of the repository to write the file there.'
+                - code:
+                    lang: bash
+                    text: 'cocoon gen workspace --config workspace/main/cocoon.toml --output .'
   - heading: '`cocoon lock`'
     parts:
       - text: 'Looks up the versions and checksums of the plugins, and records them in `cocoon.lock` next to the config file. Later runs of `cocoon gen` use the recorded versions.'
@@ -435,6 +496,15 @@ sections:
                 - `--upgrade` does not change plugins with a version. If you name one of those, or one that is not recorded, it warns and leaves it. If you name an id that is not in `[plugins].enable`, it writes nothing and stops with exit code 2.
                 - To rename the lock file, set `name` in [`[lockfile]`](configuration.html#lockfile).
       - fold:
+          title: 'Details: when some plugins could not be recorded'
+          parts:
+            - text: |-
+                When a plugin fails, because the upstream cannot be reached or the version you wrote does not exist, for example, the others are still recorded. The command then lists every failure and ends with exit code 1. Fix what is listed and run the same command again.
+
+                - A plugin that was recorded before keeps its version. With `--upgrade`, only the plugins that could be upgraded get a new version.
+                - While a plugin has no record, or the version you wrote differs from the record, `cocoon gen` stops.
+                - After a lost connection or a server error (such as 502), it tries again by itself, up to two times.
+      - fold:
           title: 'Details: when you need to run `cocoon lock` again'
           parts:
             - text: |-
@@ -453,8 +523,8 @@ sections:
                 - If the upstream does not publish a SHA-256 for the version, only the version is recorded, with a warning. GitHub has none for files uploaded before June 2025. The build then downloads the file without checking it.
                 - `--download` downloads that file once and records its SHA-256. It cannot tell whether the first download is right, but later builds get the same file. The computed value is used as long as the version and the place it comes from stay the same.
                 - `--download` computes only missing checksums. It does not change versions, so add `--upgrade` to move to the newest. Even with ids after `--upgrade`, `--download` applies to every plugin.
-                - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests an hour without a token. Setting `GITHUB_TOKEN` raises the limit. An invalid or expired token stops it even when it would work without one.
-                - For plugins that find their newest version in GitHub releases and record no checksum (such as `mise` and `uv`), after you write a new version, `cocoon lock` asks the API once whether it exists, and stops if it does not. If it cannot ask (no connection, the rate limit, an invalid token), it records the version anyway and warns about all the versions it could not check.
+                - Checksums of plugins released on GitHub come from the GitHub API, which allows 60 requests an hour without a token. Setting `GITHUB_TOKEN` raises the limit. With an invalid or expired token it fails even when it would work without one.
+                - For plugins that find their newest version in GitHub releases and record no checksum (such as `mise` and `uv`), after you write a new version, `cocoon lock` asks the API once whether it exists, and fails if it does not. If it cannot ask (no connection, the rate limit, an invalid token), it records the version anyway and warns about all the versions it could not check. When another plugin failed, it does not record them, and the next `cocoon lock` asks again.
       - fold:
           title: 'Details: what `--check` looks at'
           parts:
@@ -483,8 +553,8 @@ sections:
                 - text: |-
                     - Their upstreams do not publish the newest version in a form a program can read. `aws-cli` has only a download URL without a version, and `zig` only `master`, which changes daily.
                     - Without a version, `cocoon lock` skips it and the newest at build time is installed. `cocoon gen` warns, and `cocoon gen --locked` stops.
-                    - To use `master` of `zig`, write `"zig"`. `"zig=master"` stops `cocoon lock`, because its content and checksum change daily.
-                    - `zig` 0.5.0 and earlier also stops, because there is no arm64 build. Use 0.6.0 or later, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
+                    - To use `master` of `zig`, write `"zig"`. `cocoon lock` fails on `"zig=master"`, because its content and checksum change daily.
+                    - It also fails on `zig` 0.5.0 and earlier, because there is no arm64 build. Use 0.6.0 or later, or write `checksum_amd64` and `checksum_arm64` in `[plugins.options]`.
       - heading: 'Using it on a machine that cannot reach the upstream'
         anchor: 'lock-without-upstream-access'
         parts:
@@ -600,7 +670,7 @@ sections:
             - text: |-
                 - `up` does not build when there is already an image. If `cocoon gen` changed the `Dockerfile`, run `build` and then `up`.
                 - `clean`, `rebuild` and `prune-cache` ask for confirmation before they run. Where there is no terminal, such as in CI, they stop without `-y`.
-                - `prepare` checks that the [sudo password](configuration.html#containersudo) is written, if you use one, and gets the image of [`shared_image`](configuration.html#sharing-one-image-in-a-team), if you use that.
+                - `prepare` checks that the [sudo password](configuration.html#containersudo) is set, if you use one, and gets the image of [`shared_image`](configuration.html#sharing-one-image-in-a-team), if you use that.
                 - With `shared_image`, `up` gets the image instead of building it. It builds only when the registry does not have the image yet.
                 - Building needs Docker's buildx. Without it, the script shows how to install it and stops.
     sections:
@@ -612,6 +682,26 @@ sections:
               title: 'Details: why it happens'
               parts:
                 - text: '"Reopen in Container" looks for the project name in `COMPOSE_PROJECT_NAME` in the environment of VS Code, then in the `.env` at the top of the project, then in `.devcontainer/.env`. If either of the first two has it, the name that `cocoon gen` wrote is not used. VS Code may have taken the variable from the shell it was started from. `manage.sh` always uses the name in `.devcontainer/.env`.'
+  - heading: '`cocoon sudo-password`'
+    parts:
+      - text: 'Sets the password for `sudo` in your containers. Run it on the host, only once: all your projects with `mode = "password"` in [`[container.sudo]`](configuration.html#containersudo) use the same password. To change it, run the same command.'
+      - terminal:
+          steps:
+            - run: 'cocoon sudo-password'
+              out: |-
+                wrote the hash of the sudo password to /home/alice/.cocoon/sudo-password
+      - note:
+          tone: accent
+          text: 'A running container keeps the old password until it is started again. In VS Code, close the window and open the project again with "Reopen in Container". If you started it with `manage.sh up`, run `docker compose -f .devcontainer/docker-compose.yml restart` in the project.'
+      - fold:
+          title: 'Details: what you can type, setting it in CI, and running it in a container'
+          parts:
+            - text: |-
+                - It asks for the password twice and does not show it. Only a hash (bcrypt) is saved. The password itself is not kept anywhere.
+                - The password is one line of up to 72 bytes. It cannot be empty or only spaces.
+                - When stdin is not a terminal, it asks nothing and takes the first line of stdin as the password.
+                - If `~/.cocoon/sudo-password` is a symlink, it is replaced with a regular file. The file it leads to is not written.
+                - In a container it only writes a file in that container, so it shows a warning. Run it on the host.
   - group: 'Plugins'
     heading: '`cocoon plugin`'
     parts:
@@ -862,7 +952,7 @@ sections:
       - terminal:
           steps:
             - run: 'cocoon version'
-              out: '0.22.1'
+              out: '0.22.2'
   - heading: '`cocoon help [command]`'
     parts:
       - text: 'Shows how to use a command. `cocoon <command> --help` does the same.'
@@ -970,6 +1060,7 @@ sections:
                 #### 1: failure
 
                 - A config file with a value cocoon rejects, or that cannot be read as TOML.
+                - A plugin that `cocoon lock` could not record. [The others are in the lock file](#cocoon-lock).
                 - A broken lock file can be rewritten with `cocoon lock`. If a newer cocoon wrote it, update cocoon.
 
                 #### 2: usage error

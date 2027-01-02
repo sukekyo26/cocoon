@@ -12,18 +12,20 @@ cocoon は `cocoon.toml` から `.devcontainer/` を生成する Go CLI です�
 - `internal/cli/`: cobra コマンド、CLI 入出力、help snapshot。
 - `internal/plugin/catalog/<id>/`: 組み込みプラグイン。
 - `tests/` と `e2e/`: 統合・E2E テスト。
-- `docs/`: 英日ペアのユーザー向けドキュメント。
+- `site/`: 利用者向けの docs サイト（日英）。
+- `docs/`: 日本語の README と変更履歴。
 
 ## Commands
 
 - `just --list`: 利用可能な recipe を確認する。
 - `just build`: `bin/cocoon` をビルドする。
 - `just test`: ビルド後に `go test -shuffle=on ./...` を実行する。
-- `just lint`: `.golangci.yml` に従って lint を実行する。
+- `just fix`: `go fix` と整形でコードを新しい書き方に直す。Go のコードを変えたら、コミットの前に毎回実行する。
+- `just lint`: golangci-lint と gopls の警告を調べる。1 件でもあれば落ちる。Go のコードを変えたら、コミットの前に毎回実行する。
 - `just ci`: push 前の総合チェックを実行する。
 - `just trivy-golden`: 生成 Dockerfile のスナップショットに Trivy misconfig スキャンをかける。実際の生成物への gate は E2E ワークフローが `just trivy-static` で実行する。
 - `just site-check`: docs サイト（`site/`）を描き、テンプレート・ページ・リンクを検査する。`.floe/repository.yaml` の版の floe が要る。`site/` か `.floe/` を変えたら実行する。
-- `just regen-snapshots`: generator、help、`cocoon init` 出力を意図的に変えた時だけ実行し、更新された `testdata/` を同じ変更に含める。
+- `just regen-snapshots`: generator、help、`cocoon init`・`cocoon plugin scaffold` の出力を意図的に変えた時だけ実行し、更新された `testdata/` を同じ変更に含める。
 
 ## Project-Specific Rules
 
@@ -33,5 +35,5 @@ cocoon は `cocoon.toml` から `.devcontainer/` を生成する Go CLI です�
 - 再現可能ビルドは `cocoon lock` で `cocoon.lock` を作り、その後 `cocoon gen` する二段構成を守る。
 - CLI exit code は `ErrCanceled` が 130、usage error が 2、設定も lock も読めたうえで生成物・lock か cocoon が古い（`ErrOutOfDate`）が 3、その他が 1。cobra 側は `SilenceErrors=true` の前提を崩さない。
 - ユーザー向け挙動を変えたら `CHANGELOG.md` と `docs/CHANGELOG.ja.md` を同期する。
-- `docs/<topic>.md` と `docs/<topic>.ja.md` は同じ内容に保つ。
+- `site/ja/<page>.yaml` と `site/en/<page>.yaml` は同じ内容に保つ。
 - ドキュメントにプラグイン数などの変動しやすい件数をハードコードしない。

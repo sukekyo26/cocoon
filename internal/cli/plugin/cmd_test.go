@@ -163,3 +163,34 @@ func TestPluginPin_PrintsConstraintLine(t *testing.T) {
 		}
 	}
 }
+
+// errDiskFull is what a write to fullWriter returns.
+var errDiskFull = errors.New("no space left on device")
+
+// fullWriter stands in for a stdout on a full disk.
+type fullWriter struct{}
+
+func (fullWriter) Write([]byte) (int, error) { return 0, errDiskFull }
+
+// TestPluginResults_FailWhenStdoutFails: a command whose result does not reach
+// stdout fails, so a script does not go on with an empty result.
+//
+//nolint:paralleltest // t.Setenv on HOME forbids t.Parallel.
+func TestPluginResults_FailWhenStdoutFails(t *testing.T) {
+	for _, args := range [][]string{
+		{"list"},
+		{"show", "uv"},
+		{"show", "android-sdk"},
+		{"pin", "go", "1.23.4"},
+		{"pin", "aws-cli", "2.15.0", "--method", "archive"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			withIsolatedHome(t)
+			cmd := plugincli.NewCommand(fullWriter{}, &bytes.Buffer{})
+			cmd.SetArgs(args)
+			if err := cmd.Execute(); !errors.Is(err, errDiskFull) {
+				t.Errorf("err = %v, want the write error", err)
+			}
+		})
+	}
+}

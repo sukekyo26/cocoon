@@ -9,14 +9,15 @@ Usage:
   cocoon [command]
 
 Available Commands:
-  completion  Generate the autocompletion script for the specified shell
-  gen         Generate .devcontainer/ artifacts from your config file
-  help        Help about any command
-  init        Create cocoon.toml in the current directory
-  lock        Resolve plugin versions and write the lock file for reproducible builds
-  plugin      Inspect and author cocoon plugins (list / show / pin / scaffold)
-  self-update Replace this binary with the latest released version
-  version     Print the cocoon binary version
+  completion    Generate the autocompletion script for the specified shell
+  gen           Generate .devcontainer/ artifacts from your config file
+  help          Help about any command
+  init          Create cocoon.toml in the current directory
+  lock          Resolve plugin versions and write the lock file for reproducible builds
+  plugin        Inspect and author cocoon plugins (list / show / pin / scaffold)
+  self-update   Replace this binary with the latest released version
+  sudo-password Set the password that password sudo asks for
+  version       Print the cocoon binary version
 
 Flags:
   -h, --help[=true|false]      help for cocoon

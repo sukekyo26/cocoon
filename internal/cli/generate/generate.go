@@ -176,10 +176,6 @@ func BuildArtifacts(ctx *generate.WorkspaceContext) ([]Artifact, error) {
 		return nil, clihelpers.FailureWrap(err, "")
 	}
 	arts = append(arts, Artifact{Rel: ".devcontainer/.env", Body: envBody, Mode: 0o600})
-	// NB: in password sudo mode .devcontainer/.gitignore is NOT a generated
-	// artifact — WriteArtifacts overwrites artifacts, which would clobber a
-	// user-managed .gitignore. `cocoon gen` upserts the .env.local ignore line
-	// host-side instead (ensureSudoGitignore), preserving existing rules.
 	return arts, nil
 }
 
@@ -230,9 +226,8 @@ type Difference struct {
 // deletes. It writes nothing and follows no symlink at an artifact's path. It
 // fails with CheckTargets' error where a path is not of the shape
 // WriteArtifacts needs, but does not ask whether your user may write there.
-// others are compared with nothing.
-func CheckArtifacts(arts []Artifact, outDir string, others ...string) ([]Difference, error) {
-	if err := checkTargetsWith(arts, outDir, others, fsx.Check); err != nil {
+func CheckArtifacts(arts []Artifact, outDir string) ([]Difference, error) {
+	if err := checkTargetsWith(arts, outDir, fsx.Check); err != nil {
 		return nil, err
 	}
 	var diffs []Difference
@@ -292,15 +287,14 @@ func artifactMode(a Artifact) fs.FileMode {
 // WriteArtifacts atomically lays the artifact set down under outDir, then
 // deletes the plugin scripts and the docker-compose.build.yml cocoon wrote
 // before that are not in arts, and returns their paths. Each artifact uses its own Mode (defaulting to 0o644
-// when unset). others are the paths, relative to outDir, of the other files
-// the caller writes there after arts; they are checked as arts are, and not
-// written. It writes nothing when CheckTargets fails.
-func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed []string, err error) {
-	if err := CheckTargets(arts, outDir, others); err != nil {
+// when unset). It writes nothing when CheckTargets fails.
+func WriteArtifacts(arts []Artifact, outDir string) (removed []string, err error) {
+	if err := CheckTargets(arts, outDir); err != nil {
 		return nil, err
 	}
 	for _, a := range arts {
 		target := filepath.Join(outDir, a.Rel)
+		//nolint:gosec // a directory of the project, as readable as the rest of it
 		if mkErr := os.MkdirAll(filepath.Dir(target), 0o755); mkErr != nil {
 			return nil, clihelpers.TargetErr(fsx.Classify(target, fsx.OpCreate, mkErr), fsx.RoleGenerated, GenCommand)
 		}
@@ -314,37 +308,28 @@ func WriteArtifacts(arts []Artifact, outDir string, others ...string) (removed [
 // GenCommand is the command named in the errors of CheckTargets.
 const GenCommand = "cocoon gen"
 
-// CheckTargets fails where arts or others cannot be written: a directory at
+// CheckTargets fails where arts cannot be written: a directory at
 // one's path, or something other than a directory (a file, or a symlink to one
 // or to nothing) at the nearest path above it that exists, outDir and
 // .devcontainer included. The artifacts outside the plugin scripts directory
 // go first: they always include one in .devcontainer, which then fails before
 // checkScriptDirs would lstat a path under a file. Then your user must be able
 // to write to the directory each artifact goes in and remove each stale
-// file. others are checked through a symlink, as the caller reads them
-// there, then renames a new file over the path itself, the symlink too;
-// whether it may write there is the caller's check (fsx.CheckGitignoreEntry),
-// as it may not write. WriteArtifacts
-// calls it first; a caller that writes elsewhere before WriteArtifacts calls
+// file. WriteArtifacts calls it first; a caller that writes elsewhere before WriteArtifacts calls
 // it before that too.
-func CheckTargets(arts []Artifact, outDir string, others []string) error {
-	if err := checkTargetsWith(arts, outDir, others, fsx.CheckWrite); err != nil {
+func CheckTargets(arts []Artifact, outDir string) error {
+	if err := checkTargetsWith(arts, outDir, fsx.CheckWrite); err != nil {
 		return err
 	}
 	return checkStaleRemovals(arts, outDir)
 }
 
-func checkTargetsWith(arts []Artifact, outDir string, others []string, check func(string, fsx.Target) error) error {
+func checkTargetsWith(arts []Artifact, outDir string, check func(string, fsx.Target) error) error {
 	for _, a := range arts {
 		if a.IsPluginScript() {
 			continue
 		}
-		if err := checkTarget(check, filepath.Join(outDir, a.Rel), fsx.ThereReplace, fsx.RoleGenerated); err != nil {
-			return err
-		}
-	}
-	for _, rel := range others {
-		if err := checkTarget(fsx.Check, filepath.Join(outDir, rel), fsx.ThereOverwrite, fsx.RoleGitignore); err != nil {
+		if err := checkTarget(check, filepath.Join(outDir, a.Rel)); err != nil {
 			return err
 		}
 	}
@@ -355,14 +340,14 @@ func checkTargetsWith(arts []Artifact, outDir string, others []string, check fun
 		if !a.IsPluginScript() {
 			continue
 		}
-		if err := checkTarget(check, filepath.Join(outDir, a.Rel), fsx.ThereReplace, fsx.RoleGenerated); err != nil {
+		if err := checkTarget(check, filepath.Join(outDir, a.Rel)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func checkTarget(check func(string, fsx.Target) error, target string, there fsx.IfThere, role fsx.Role) error {
-	err := check(target, fsx.Target{Want: fsx.WantFile, There: there, Missing: fsx.MissingCreate})
-	return clihelpers.TargetErr(err, role, GenCommand)
+func checkTarget(check func(string, fsx.Target) error, target string) error {
+	err := check(target, fsx.Target{Want: fsx.WantFile, There: fsx.ThereReplace, Missing: fsx.MissingCreate})
+	return clihelpers.TargetErr(err, fsx.RoleGenerated, GenCommand)
 }

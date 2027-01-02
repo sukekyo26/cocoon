@@ -59,8 +59,8 @@ esac
 # Resolve the BUILD_NUMBER from the SDK repository XML that sdkmanager itself
 # reads: the stable (channel-0) cmdline-tools;latest package names its linux
 # archive commandlinetools-linux-<BUILD_NUMBER>_latest.zip. This is the
-# "upstream latest" the version_capable contract (docs/plugins.md) requires
-# when $PIN is empty. If it cannot be read, fail loud rather than guessing.
+# "upstream latest" the version_capable contract requires when $PIN is empty.
+# If it cannot be read, fail loud rather than guessing.
 # LIMIT: reads repository2-3.xml only; if Google stops updating it in favour of
 # a newer repository2-N.xml, latest goes stale silently. Switch to that one then.
 if [ -n "$PIN" ]; then

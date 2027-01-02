@@ -39,7 +39,8 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 		{name: "unknown pinned", enable: `"nosuch=1.0.0"`, want: `plugins.enable.0: unknown plugin "nosuch"`},
 		{name: "unknown with lock entry", enable: `"nosuch"`, lock: unknownPluginLock, want: `plugins.enable.0: unknown plugin "nosuch"`},
 		{name: "unknown locked", enable: `"nosuch=1.0.0"`, lock: unknownPluginLock, args: []string{"--locked"}, want: `plugins.enable.0: unknown plugin "nosuch"`},
-		{name: "second of two unknown", enable: `"go", "nosuch", "nada"`, want: `plugins.enable.1: unknown plugin "nosuch"`},
+		{name: "unknown after a known one", enable: `"go", "nosuch"`, want: `plugins.enable.1: unknown plugin "nosuch": no project`},
+		{name: "near a built-in", enable: `"terrafrom"`, want: `plugins.enable.0: unknown plugin "terrafrom" (did you mean "terraform"?): no project`},
 		{name: "empty project dir hides built-in", enable: `"go"`, emptyDir: "project", want: `has no plugin.toml, so it hides the built-in plugin "go"`},
 		{name: "empty user dir hides built-in", enable: `"go"`, emptyDir: "user", want: `has no plugin.toml, so it hides the built-in plugin "go"`},
 		{name: "empty dir of unknown id", enable: `"nosuch"`, emptyDir: "project", want: `has no plugin.toml; add plugin.toml there, or remove the directory and remove "nosuch" from [plugins].enable`},
@@ -94,6 +95,55 @@ func TestGen_StopsOnPluginNoLayerResolves(t *testing.T) {
 			}
 			if _, statErr := os.Stat(filepath.Join(work, ".devcontainer")); !os.IsNotExist(statErr) {
 				t.Errorf(".devcontainer/ must not be written, stat err = %v", statErr)
+			}
+		})
+	}
+}
+
+// TestGen_ListsEveryError pins that gen names every wrong value and every unknown
+// plugin of a config file, each on a line of its own, as a config error (exit 1).
+func TestGen_ListsEveryError(t *testing.T) {
+	cases := []struct {
+		name     string
+		old, new string
+		want     []string
+	}{
+		{
+			name: "values",
+			old:  "enable = []", new: "enable = []\n[container.hosts]\nb = \"x\"\na = \"x\"",
+			want: []string{"container.hosts.a: ", "container.hosts.b: "},
+		},
+		{
+			name: "plugins",
+			old:  "enable = []", new: `enable = ["nosuch", "go", "terrafrom"]`,
+			want: []string{`plugins.enable.0: unknown plugin "nosuch": `, `plugins.enable.2: unknown plugin "terrafrom" (did you mean "terraform"?): `},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			t.Setenv("HOME", filepath.Join(work, "home"))
+			pinEnglish(t)
+			t.Chdir(work)
+			ws := strings.Replace(minimalWorkspaceTOML, tc.old, tc.new, 1)
+			if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(ws), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			cmd := gencli.NewCommand(&stdout, &stderr)
+			cmd.SetArgs(nil)
+			err := cmd.Execute()
+			if !errors.Is(err, clihelpers.ErrFailure) || errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrFailure (exit 1)", err)
+			}
+			lines := strings.Split(err.Error(), "\n")
+			if head := filepath.Join(work, "cocoon.toml") + ": 2 errors"; len(lines) != 3 || lines[0] != head {
+				t.Fatalf("err = %q, want %q and two lines", err.Error(), head)
+			}
+			for i, want := range tc.want {
+				if !strings.HasPrefix(lines[i+1], "  "+want) {
+					t.Errorf("line %d = %q, want it to start with %q", i+1, lines[i+1], "  "+want)
+				}
 			}
 		})
 	}

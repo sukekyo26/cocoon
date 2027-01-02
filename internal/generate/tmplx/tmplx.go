@@ -6,6 +6,7 @@ package tmplx
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"text/template"
 
 	"github.com/sukekyo26/cocoon/internal/generate/shellx"
@@ -23,12 +24,8 @@ func BaseFuncs() template.FuncMap {
 // key conflicts, allowing a generator to override a base helper if needed.
 func Extend(base, extra template.FuncMap) template.FuncMap {
 	out := make(template.FuncMap, len(base)+len(extra))
-	for k, v := range base {
-		out[k] = v
-	}
-	for k, v := range extra {
-		out[k] = v
-	}
+	maps.Copy(out, base)
+	maps.Copy(out, extra)
 	return out
 }
 

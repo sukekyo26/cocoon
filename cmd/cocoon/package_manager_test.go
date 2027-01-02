@@ -19,13 +19,15 @@ func pmPlugin(t *testing.T, dir, id, sections string, methods ...string) {
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	toml := fmt.Sprintf("[metadata]\nname = %q\ndescription = \"x\"\nurl = \"https://example.com\"\n%s"+
+	var toml strings.Builder
+	fmt.Fprintf(&toml, "[metadata]\nname = %q\ndescription = \"x\"\nurl = \"https://example.com\"\n%s"+
 		"[install]\nrequires_root = true\ndefault_method = %q\n", id, sections, methods[0])
 	for _, m := range methods {
-		toml += "[install.methods." + m + "]\ndescription = \"x\"\n"
+		fmt.Fprintf(&toml, "[install.methods.%s]\ndescription = \"x\"\n", m)
 		writeExitTestFile(t, filepath.Join(pluginDir, "install."+m+".sh"), "#!/usr/bin/env bash\nset -euo pipefail\necho "+m+"\n")
 	}
-	writeExitTestFile(t, filepath.Join(pluginDir, "plugin.toml"), toml+"[version]\nversion_capable = false\n")
+	toml.WriteString("[version]\nversion_capable = false\n")
+	writeExitTestFile(t, filepath.Join(pluginDir, "plugin.toml"), toml.String())
 }
 
 // TestRunPackageManagerMismatch pins, for each setting the base image's package

@@ -323,3 +323,25 @@ func chmod(t *testing.T, dir string, mode os.FileMode) {
 		}
 	})
 }
+
+// TestSuggestIDs_BrokenLinkInLayer pins that a broken link in a layer does not
+// take away the ids offered from every layer.
+func TestSuggestIDs_BrokenLinkInLayer(t *testing.T) {
+	t.Parallel()
+	for _, layer := range []string{"project", "user"} {
+		t.Run(layer, func(t *testing.T) {
+			t.Parallel()
+			dirs := map[string]string{"project": t.TempDir(), "user": t.TempDir()}
+			writeSamplePlugin(t, dirs["user"], "notes")
+			if err := os.Symlink(filepath.Join(dirs[layer], "nowhere"), filepath.Join(dirs[layer], "dead")); err != nil {
+				t.Fatal(err)
+			}
+			layered := newLayered(t, makeEmbedded(), dirs["user"], dirs["project"])
+			for id, want := range map[string]string{"alhpa": "alpha", "ntoes": "notes"} {
+				if got := plugin.SuggestIDs(layered, id); !slices.Equal(got, []string{want}) {
+					t.Errorf("SuggestIDs(%q) = %v, want %q", id, got, want)
+				}
+			}
+		})
+	}
+}

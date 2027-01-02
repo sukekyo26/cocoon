@@ -83,8 +83,9 @@ type Install struct {
 	// order: behind the image's PATH in ENV, in front in interactive shells.
 	Path    []string `toml:"path,omitempty"`
 	Volumes []string `toml:"volumes,omitempty"`
-	// RefreshVolumes names the Volumes entries whose image-provided files
-	// docker-entrypoint.sh copies into the named volume once per image build.
+	// RefreshVolumes names the Volumes entries, or dirs right below them, whose
+	// image-provided files docker-entrypoint.sh copies into the named volume
+	// once per image build.
 	RefreshVolumes []string                    `toml:"refresh_volumes,omitempty"`
 	DefaultMethod  string                      `toml:"default_method,omitempty"`
 	Methods        map[string]InstallMethod    `toml:"methods,omitempty"`
@@ -170,8 +171,9 @@ func (v Version) VerifiesByChecksum() bool {
 // The two axes are independent: Latest answers "what is the newest version",
 // Checksum answers "what is the SHA256 of the <version>/<arch> artifact". A
 // plugin with no Source or no Latest cannot resolve "latest" (the user must pin
-// an exact version), and one with no Source records no checksum. URLs may use ${version} and ${arch}
-// placeholders; ${arch} is substituted via the Arch map (e.g. node needs
+// an exact version), and one with no Source records no checksum. Checksum.AssetURL and the
+// ManifestURL of a shasums-file may use ${version} and ${arch}
+// placeholders, any other URL is used as written; ${arch} is substituted via the Arch map (e.g. node needs
 // x64/arm64, just needs x86_64/aarch64). ${version} is always the clean
 // version with no leading "v"; templates spell out a literal "v${version}"
 // where the upstream tag carries one.
@@ -247,7 +249,7 @@ const (
 	// LatestText GETs URL and takes the first line (e.g. go.dev/VERSION).
 	LatestText = "text"
 	// LatestJSONField GETs URL, decodes JSON, and reads the dotted Field
-	// (e.g. HashiCorp's checkpoint API .current_version).
+	// (e.g. "version" of HashiCorp's releases API).
 	LatestJSONField = "json-field"
 	// LatestTab GETs a TSV index (Node's dist/index.tab); with LTSOnly it
 	// takes the first row whose LTS column is non-"-".

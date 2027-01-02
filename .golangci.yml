@@ -27,6 +27,18 @@ linters:
     - bodyclose
     - contextcheck
     - errorlint
+    - asasalint
+    - bidichk
+    - copyloopvar
+    - durationcheck
+    - fatcontext
+    - gocheckcompilerdirectives
+    - gochecksumtype
+    - iotamixing
+    - nilnesserr
+    - nosprintfhostport
+    - reassign
+    - wastedassign
     - exhaustive
     - exhaustruct_v5
     - makezero
@@ -51,6 +63,14 @@ linters:
     - lll
     - misspell
     - dupl
+    - canonicalheader
+    - exptostd
+    - intrange
+    - mirror
+    - modernize
+    - perfsprint
+    - usestdlibvars
+    - whitespace
     # error wrapping discipline
     - wrapcheck
     - err113
@@ -65,6 +85,8 @@ linters:
     - tparallel
     - thelper
     - testpackage
+    - testableexamples
+    - usetesting
     # logging
     - sloglint
     # nolint hygiene
@@ -85,6 +107,8 @@ linters:
         # readability of config schema structs that mirror Pydantic models.
         # Memory savings are negligible for short-lived CLI process state.
         - fieldalignment
+    staticcheck:
+      checks: ["all"]
     revive:
       rules:
         - name: var-naming
@@ -192,10 +216,6 @@ linters:
 
   exclusions:
     generated: lax
-    presets:
-      - common-false-positives
-      - legacy
-      - std-error-handling
     rules:
       # Tests get a relaxed profile but still benefit from bug catchers.
       - path: _test\.go
@@ -210,6 +230,15 @@ linters:
           - wrapcheck
           - forbidigo
           - revive
+      # What a test runs, opens and leaves behind is its own. golangci-lint's presets would loosen this for all code.
+      - path: _test\.go
+        linters:
+          - gosec
+        text: G(204|301|302|304)
+      - path: _test\.go
+        linters:
+          - errcheck
+        text: 'Error return value of .(.*\.Close|os\.Remove(All)?|fmt\.Fprintf|os\.Stderr\.WriteString). is not checked'
       # logx is the print seam that wraps fmt.Fprint*; it must be allowed to
       # call them directly so the rest of the tree can stay forbidigo-clean.
       - path: internal/logx/.*

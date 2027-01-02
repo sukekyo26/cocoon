@@ -11,6 +11,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/generate"
 	"github.com/sukekyo26/cocoon/internal/generate/stubtest"
+	"github.com/sukekyo26/cocoon/internal/sudopass"
 )
 
 // manage.sh drives `docker` against the host daemon, which a unit test must
@@ -34,6 +35,7 @@ type manageRun struct {
 	stderr   string
 	log      string
 	projDir  string
+	home     string
 }
 
 type manageOpts struct {
@@ -46,7 +48,7 @@ type manageOpts struct {
 	replaceEnv    bool
 	shellEnv      []string // extra KEY=value entries in manage.sh's environment
 	upExit        int      // exit code of `docker compose ... up`
-	secret        *string  // content of .env.local; nil means no file
+	secret        *string  // content of ~/.cocoon/sudo-password; nil means no file
 	secretDir     bool     // make that file a directory
 	inContainer   bool     // whether the /.dockerenv manage.sh looks for exists
 	imageHere     bool     // whether `docker image inspect` finds the image
@@ -131,19 +133,24 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		}
 	}
 
+	home := t.TempDir()
+	secret := filepath.Join(home, filepath.FromSlash(sudopass.RelPath))
+	if mkErr := os.Mkdir(filepath.Dir(secret), 0o700); mkErr != nil {
+		t.Fatalf("mkdir .cocoon: %v", mkErr)
+	}
 	if o.secretDir {
-		if mkErr := os.Mkdir(filepath.Join(projDir, generate.SudoPasswordSecretFile), 0o700); mkErr != nil {
+		if mkErr := os.Mkdir(secret, 0o700); mkErr != nil {
 			t.Fatalf("mkdir secret: %v", mkErr)
 		}
 	}
 	if o.secret != nil {
-		if writeErr := os.WriteFile(filepath.Join(projDir, generate.SudoPasswordSecretFile), []byte(*o.secret), 0o600); writeErr != nil {
+		if writeErr := os.WriteFile(secret, []byte(*o.secret), 0o600); writeErr != nil {
 			t.Fatalf("write secret: %v", writeErr)
 		}
 	}
 
 	cmd := exec.CommandContext(t.Context(), bashPath, append([]string{managePath}, o.args...)...)
-	cmd.Env = append([]string{"PATH=" + stubDir, "STUB_LOG=" + logPath}, o.shellEnv...)
+	cmd.Env = append([]string{"PATH=" + stubDir, "STUB_LOG=" + logPath, "HOME=" + home}, o.shellEnv...)
 	if o.upExit != 0 {
 		cmd.Env = append(cmd.Env, "STUB_UP_EXIT="+strconv.Itoa(o.upExit))
 	}
@@ -175,13 +182,14 @@ func runManage(t *testing.T, o manageOpts) manageRun {
 		stderr:   stderr.String(),
 		log:      string(logBytes),
 		projDir:  projDir,
+		home:     home,
 	}
 }
 
 // logHasDocker reports whether any logged docker invocation contains argSub.
 // Every stub call is `docker`, so the command name is implicit.
 func logHasDocker(log, argSub string) bool {
-	for _, line := range strings.Split(log, "\n") {
+	for line := range strings.SplitSeq(log, "\n") {
 		_, args, ok := strings.Cut(line, "\t")
 		if ok && strings.Contains(args, argSub) {
 			return true
@@ -548,7 +556,7 @@ func TestManage_PinsProjectNameOverShellEnv(t *testing.T) {
 				t.Errorf("a docker call used the shell's project name\nlog:\n%s", r.log)
 			}
 			calls := 0
-			for _, line := range strings.Split(r.log, "\n") {
+			for line := range strings.SplitSeq(r.log, "\n") {
 				if !strings.HasPrefix(line, "docker\tcompose ") || line == "docker\tcompose version" {
 					continue
 				}
@@ -628,7 +636,7 @@ func TestManage_ExecStopsOnDuplicateUsername(t *testing.T) {
 // probe, with the project directory written as $D.
 func composeCalls(r manageRun) []string {
 	var calls []string
-	for _, line := range strings.Split(r.log, "\n") {
+	for line := range strings.SplitSeq(r.log, "\n") {
 		args, ok := strings.CutPrefix(line, "docker\t")
 		if !ok || !strings.HasPrefix(args, "compose ") || args == "compose version" {
 			continue
@@ -806,41 +814,48 @@ func TestManage_FailedUpInContainerSaysWhereToRun(t *testing.T) {
 	}
 }
 
+const sudoHash = "$2a$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234"
+
 // TestManage_PreparePasswordSudo pins which contents of the password file
-// prepare accepts, by the rule the entrypoint reads it with.
+// prepare accepts, by the rule the entrypoint reads it with, and that it never
+// shows what the file holds.
 //
 //nolint:paralleltest // subprocess + PATH stubs
 func TestManage_PreparePasswordSudo(t *testing.T) {
 	text := func(s string) *string { return &s }
+	const (
+		mode    = "SUDO_MODE=password\n"
+		notHash = "does not hold the hash of a password"
+	)
 	for _, tc := range []struct {
 		name   string
 		env    string
 		secret *string
-		ok     bool
+		want   string // "" when prepare passes
 	}{
-		{"not password mode", "", nil, true},
-		{"one line", "SUDO_MODE=password\n", text("SUDO_PASSWORD=x\n"), true},
-		{"no final newline", "SUDO_MODE=password\n", text("SUDO_PASSWORD=x"), true},
-		{"after other lines, CRLF", "SUDO_MODE=password\n", text("# mine\r\n\r\nSUDO_PASSWORD=x\r\n"), true},
-		{"no file", "SUDO_MODE=password\n", nil, false},
-		{"empty file", "SUDO_MODE=password\n", text(""), false},
-		{"no such line", "SUDO_MODE=password\n", text("PASSWORD=x\n"), false},
-		{"commented out", "SUDO_MODE=password\n", text("#SUDO_PASSWORD=x\n"), false},
-		{"empty value", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\n"), false},
-		{"empty value, CRLF", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\r\n"), false},
-		{"first line wins", "SUDO_MODE=password\n", text("SUDO_PASSWORD=\nSUDO_PASSWORD=x\n"), false},
+		{"not password mode", "", nil, ""},
+		{"a hash", mode, text(sudoHash + "\n"), ""},
+		{"no final newline", mode, text(sudoHash), ""},
+		{"no file", mode, nil, "no sudo password yet"},
+		{"empty file", mode, text(""), notHash},
+		{"a password in plain text", mode, text("hunter2\n"), notHash},
+		{"the line of older versions", mode, text("SUDO_PASSWORD=hunter2\n"), notHash},
+		{"a second line", mode, text(sudoHash + "\nroot:x\n"), notHash},
+		{"CRLF", mode, text(sudoHash + "\r\n"), notHash},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: tc.env, secret: tc.secret})
-			if tc.ok {
+			if tc.want == "" {
 				if r.exitCode != 0 || r.stderr != "" {
 					t.Errorf("exit = %d, want 0 and no message\nstderr: %s", r.exitCode, r.stderr)
 				}
 				return
 			}
-			want := "write the line SUDO_PASSWORD=<your password> in " + filepath.Join(r.projDir, generate.SudoPasswordSecretFile)
-			if r.exitCode != 1 || !strings.Contains(r.stderr, want) {
-				t.Errorf("exit = %d, want 1 and %q\nstderr: %s", r.exitCode, want, r.stderr)
+			if r.exitCode != 1 || !strings.Contains(r.stderr, tc.want) || !strings.Contains(r.stderr, "run 'cocoon sudo-password' on the host") {
+				t.Errorf("exit = %d, want 1 and %q\nstderr: %s", r.exitCode, tc.want, r.stderr)
+			}
+			if strings.Contains(r.stderr, "hunter2") {
+				t.Errorf("stderr shows the file's content: %s", r.stderr)
 			}
 		})
 	}
@@ -866,12 +881,12 @@ func TestManage_UpAndRebuildStopWithoutPassword(t *testing.T) {
 }
 
 // TestManage_PrepareRefusesAPasswordFileThatIsADirectory pins that prepare says
-// it cannot read the file instead of asking for a line in it.
+// it cannot read the file instead of that there is none.
 //
 //nolint:paralleltest // subprocess + PATH stubs
 func TestManage_PrepareRefusesAPasswordFileThatIsADirectory(t *testing.T) {
 	r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: "SUDO_MODE=password\n", secretDir: true})
-	want := "cannot read " + filepath.Join(r.projDir, generate.SudoPasswordSecretFile)
+	want := "cannot read " + filepath.Join(r.home, ".cocoon", "sudo-password")
 	if r.exitCode != 1 || !strings.Contains(r.stderr, want) {
 		t.Errorf("exit = %d, want 1 and %q\nstderr: %s", r.exitCode, want, r.stderr)
 	}
@@ -882,7 +897,7 @@ func TestManage_PrepareRefusesAPasswordFileThatIsADirectory(t *testing.T) {
 //
 //nolint:paralleltest // subprocess + PATH stubs
 func TestManage_PrepareRunsWithoutDocker(t *testing.T) {
-	secret := "SUDO_PASSWORD=x\n"
+	secret := sudoHash
 	r := runManage(t, manageOpts{args: []string{"prepare"}, envExtra: "SUDO_MODE=password\n", secret: &secret, omitDocker: true})
 	if r.exitCode != 0 || r.stderr != "" {
 		t.Errorf("exit = %d, want 0 and no message\nstderr: %s", r.exitCode, r.stderr)

@@ -6,6 +6,7 @@ package i18n
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 )
@@ -115,7 +116,5 @@ var messages = map[Lang]map[string]string{
 
 func register(lang Lang, table map[string]string) {
 	dst := messages[lang]
-	for k, v := range table {
-		dst[k] = v
-	}
+	maps.Copy(dst, table)
 }

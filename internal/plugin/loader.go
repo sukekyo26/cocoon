@@ -13,6 +13,7 @@ import (
 
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/fsx"
+	"github.com/sukekyo26/cocoon/internal/suggest"
 )
 
 // Load parses and validates a single plugin TOML file. The parameter is
@@ -89,7 +90,7 @@ func parsePluginTOML(label string, data []byte) (*Plugin, error) {
 //
 //  1. [install.methods] is non-empty — every plugin declares at least one
 //     install method by category name (binary / installer / apt / dnf / archive
-//     per the docs/plugins.md convention; arbitrary names also accepted).
+//     per the convention in site/en/plugins.yaml; arbitrary names also accepted).
 //  2. each declared method has a matching install.<name>.sh file in scriptDir.
 //
 // hostDir is the directory on disk fsys reads, for the errors fsys does not
@@ -99,10 +100,7 @@ func validateMethodScripts(label string, p *Plugin, fsys fs.FS, scriptDir, hostD
 	if len(p.Install.Methods) == 0 {
 		a.AddCode("err_pval_methods_required", nil, "install", "methods")
 	}
-	// Sort method names so the accumulator's FieldError ordering is
-	// stable across runs — ValidationError.Error() summarises the first
-	// entry, and a map-iteration order would make the "leading" error
-	// flicker between runs.
+	// Sort method names so the errors read the same on every run.
 	names := slices.Sorted(maps.Keys(p.Install.Methods))
 	for _, name := range names {
 		scriptPath := path.Join(scriptDir, "install."+name+".sh")
@@ -187,11 +185,11 @@ func LoadEnabledFromFS(
 func MissingPluginError(src fs.FS, id string, fromEnable bool) (code string, args []any) {
 	l, ok := src.(*LayeredFS)
 	if !ok {
-		return "err_field_plugins_enable_unknown_plugin", []any{id}
+		return "err_field_plugins_enable_unknown_plugin", []any{id, SuggestIDs(src, id)}
 	}
 	dir := l.PluginDir(id)
 	if dir == "" {
-		return "err_field_plugins_enable_unknown_plugin", []any{id}
+		return "err_field_plugins_enable_unknown_plugin", []any{id, SuggestIDs(src, id)}
 	}
 	switch hidden, hiddenDir := l.HiddenLayer(id); hidden {
 	case SourceUser:
@@ -203,6 +201,24 @@ func MissingPluginError(src fs.FS, id string, fromEnable bool) (code string, arg
 		return "err_plugin_dir_no_plugin_toml", []any{id, dir}
 	}
 	return "err_field_plugins_enable_no_plugin_toml", []any{id, dir}
+}
+
+// SuggestIDs returns the plugin ids of src near id, for an error about an id that
+// src lacks. A src that cannot be listed gives none: the error stands without them.
+func SuggestIDs(src fs.FS, id string) suggest.Hint {
+	// Not ReadDir, which one broken link in a layer makes fail.
+	if l, ok := src.(*LayeredFS); ok {
+		return suggest.Near(id, slices.Collect(maps.Keys(l.sources)))
+	}
+	entries, err := fs.ReadDir(src, ".")
+	if err != nil {
+		return nil
+	}
+	ids := make([]string, len(entries))
+	for i, e := range entries {
+		ids[i] = e.Name()
+	}
+	return suggest.Near(id, ids)
 }
 
 // NotDirectoryError returns the i18n code and args when the project or user

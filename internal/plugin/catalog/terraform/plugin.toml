@@ -25,8 +25,8 @@ verify = "pgp"
 
 [version.source.latest]
 type = "json-field"
-url = "https://checkpoint-api.hashicorp.com/v1/check/terraform"
-field = "current_version"
+url = "https://api.releases.hashicorp.com/v1/releases/terraform/latest"
+field = "version"
 
 [version.source.releases]
 repo = "hashicorp/terraform"

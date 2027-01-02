@@ -11,6 +11,7 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/sukekyo26/cocoon/internal/aliasbundles"
+	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/packagecategories"
@@ -30,7 +31,7 @@ func identInput(cat *i18n.Catalog, titleKey, descKey, charsKey string,
 // Select helpers omit Height() intentionally: explicit Height(len+2) breaks
 // when title+description wraps to two lines (cursor stuck under a scrolling
 // viewport), and huh sizes a Select's viewport to its options. MultiSelect
-// helpers go through newFitMultiSelect, which sets the height huh needs.
+// helpers go through clihelpers.NewFitMultiSelect, which sets the height huh needs.
 
 func imageSelect(cat *i18n.Catalog, target *string) *huh.Select[string] {
 	options := make([]huh.Option[string], len(config.SupportedImages))
@@ -154,35 +155,6 @@ func sudoSelect(cat *i18n.Catalog, target *string) *huh.Select[string] {
 		Value(target)
 }
 
-// sudoPasswordInput collects the sudo password when password mode is chosen
-// interactively. EchoMode hides the typed characters; the value seeds
-// .devcontainer/.env.local. A blank password is rejected — password mode
-// requires one (with an empty SUDO_PASSWORD the container is not started).
-func sudoPasswordInput(cat *i18n.Catalog, target *string) *huh.Input {
-	return huh.NewInput().
-		Title(cat.Msg("init_prompt_sudo_password")).
-		Description(cat.Msg("init_desc_sudo_password")).
-		EchoMode(huh.EchoModePassword).
-		Validate(func(s string) error { return validateSudoPassword(cat, s) }).
-		Value(target)
-}
-
-// validateSudoPassword rejects a sudo password that is blank or spans more
-// than one line. .devcontainer/.env.local must carry exactly one
-// `SUDO_PASSWORD=<value>` line; a pasted value with an embedded newline or
-// carriage return would be silently truncated at container start (the entrypoint
-// reads only the first SUDO_PASSWORD= line), so it is rejected at input rather
-// than surfacing as a surprising password mismatch in the container.
-func validateSudoPassword(cat *i18n.Catalog, s string) error {
-	if strings.TrimSpace(s) == "" {
-		return errors.New(cat.Msg("init_err_sudo_password_empty")) //nolint:err113 // user-facing prompt
-	}
-	if strings.ContainsAny(s, "\r\n") {
-		return errors.New(cat.Msg("init_err_sudo_password_multiline")) //nolint:err113 // user-facing prompt
-	}
-	return nil
-}
-
 // imagePathFixConfirm builds the prompt that asks whether to auto-inject
 // the user-local install prefix / PATH for a language base image. The
 // description spells out the exact entries ([container.shell.env],
@@ -268,21 +240,22 @@ func formatPathFixVolumes(volumes []pathFixVolume) string {
 	return sb.String()
 }
 
-func packageCategoriesMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *fitMultiSelect {
+func packageCategoriesMultiSelect(cat *i18n.Catalog, image config.Image, target *[]string) *clihelpers.FitMultiSelect {
 	options := make([]huh.Option[string], len(packagecategories.All))
 	for i, c := range packagecategories.All {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", c.Label, c.DescriptionOn(image)), c.ID)
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_package_categories", string(image.Family)),
+	return clihelpers.NewFitMultiSelect(cat.Msg("init_prompt_package_categories", string(image.Family)),
 		cat.Msg("init_desc_package_categories"), options, target)
 }
 
-func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *fitMultiSelect {
+func aliasBundlesMultiSelect(cat *i18n.Catalog, target *[]string) *clihelpers.FitMultiSelect {
 	options := make([]huh.Option[string], len(aliasbundles.AliasBundles))
 	for i, b := range aliasbundles.AliasBundles {
 		options[i] = huh.NewOption(fmt.Sprintf("%s (%s)", b.Label, b.Description), b.ID)
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_alias_bundles"), cat.Msg("init_desc_alias_bundles"), options, target)
+	return clihelpers.NewFitMultiSelect(
+		cat.Msg("init_prompt_alias_bundles"), cat.Msg("init_desc_alias_bundles"), options, target)
 }
 
 // portsInput accepts blank input (renderer emits the commented template).
@@ -303,7 +276,7 @@ func portsInput(cat *i18n.Catalog, target *string) *huh.Input {
 // CLI boundary.
 func portsInputValidator(cat *i18n.Catalog) func(string) error {
 	return func(s string) error {
-		for _, part := range strings.Split(s, ",") {
+		for part := range strings.SplitSeq(s, ",") {
 			p := strings.TrimSpace(part)
 			if p == "" {
 				continue
@@ -321,7 +294,7 @@ func portsInputValidator(cat *i18n.Catalog) func(string) error {
 // are left out.
 func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
 	image config.Image, target *[]string,
-) *fitMultiSelect {
+) *clihelpers.FitMultiSelect {
 	ids := slices.Sorted(maps.Keys(plugins))
 	options := make([]huh.Option[string], 0, len(ids))
 	for _, id := range ids {
@@ -330,5 +303,5 @@ func pluginsMultiSelect(cat *i18n.Catalog, plugins map[string]*plugin.Plugin,
 		}
 		options = append(options, huh.NewOption(formatPluginLabel(id, plugins[id]), id))
 	}
-	return newFitMultiSelect(cat.Msg("init_prompt_plugins"), cat.Msg("init_desc_plugins"), options, target)
+	return clihelpers.NewFitMultiSelect(cat.Msg("init_prompt_plugins"), cat.Msg("init_desc_plugins"), options, target)
 }

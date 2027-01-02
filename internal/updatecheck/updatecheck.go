@@ -152,7 +152,7 @@ func readCache(path string) (cacheState, bool) {
 }
 
 func writeCache(path string, c cacheState) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { //nolint:gosec // the cache holds only a version
 		return fmt.Errorf("mkdir cache: %w", err)
 	}
 	data, err := json.Marshal(c)

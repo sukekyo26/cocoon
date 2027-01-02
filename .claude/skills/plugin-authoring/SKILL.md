@@ -7,8 +7,8 @@ description: 'cocoon プラグインの新規作成・改修ガイド。plugins/
 
 cocoon プラグインの新規追加・改修をエージェントが進めるための作業手順。
 
-**仕様の単一ソースは [`docs/plugins.ja.md`](../../../docs/plugins.ja.md)
-（英語版: [`docs/plugins.md`](../../../docs/plugins.md)）**。
+**仕様の単一ソースは [`site/ja/plugins.yaml`](../../../site/ja/plugins.yaml)
+（英語版: [`site/en/plugins.yaml`](../../../site/en/plugins.yaml)）**。
 `plugin.toml` の全フィールド、`install.<category>.sh` / `install_user.sh`
 の使い分け、渡される環境変数、`$PIN` / `$CHECKSUM_*` の契約、
 トラブルシューティングはすべてそちらにまとまっている。本スキルは
@@ -72,12 +72,12 @@ cocoon plugin scaffold my-tool \
 `apt` で作ったら `[install.methods.dnf]` と `install.dnf.sh` は手で足す。
 
 `--with-install-user` を聞かれたときは、対話プロンプトの説明文を読んで判断する
-（`docs/plugins.ja.md` §5 の判断マトリクスを反映している）。迷ったら **付けない**。
+（`site/ja/plugins.yaml` の「ユーザーの設定をしたいとき」の表を反映している）。迷ったら **付けない**。
 ほとんどのプラグインは `install.<category>.sh` だけで完結する。
 
 ## ステップ 2: scaffold が埋めない部分を手書きする
 
-`docs/plugins.ja.md` §4 / §6 / §7 を参照しながら次を埋める:
+`site/ja/plugins.yaml` の `[metadata]`〜`[version.source.releases]` の各節・「使える環境変数」・「版を選べるプラグインにしたいとき」を参照しながら次を埋める:
 
 - `[apt].packages` と `[dnf].packages` — 必要な OS パッケージ。`[apt].packages` を書いたら、dnf で入れるイメージのために rpm の名前で `[dnf].packages` も書く。dnf では何も要らないなら、見出しの `[dnf]` だけを書く（`[dnf]` が無いと、`cocoon gen` は「使えるか分からない」としてそのイメージで止まる）。どちらでも要る物が無いなら両方書かない。名前は `docker run --rm amazonlinux:2023 dnf repoquery --whatprovides '*/bin/<コマンド名>'`（ライブラリは `'libfoo.so.N()(64bit)'`）で引く。`libfoo.so` だけでは何も出ない
 - `[install.env]` — `ENV` として出力したい変数（`PATH` は書けない）
@@ -160,7 +160,8 @@ install スクリプトがアーキテクチャによらず同じファイルを
 
 ### `${version}` / `${arch}` テンプレート
 
-`url` / `asset_url` / `manifest_url` / `asset_name` では次を展開できる:
+`asset_url` / `asset_name` / `asset_paths` / `manifest_url`（`shasums-file` だけ）では次を展開できる。
+`latest` の `url`・`list_url`・`json-list` の `manifest_url`・`suffix` は書いたまま使うので、`${...}` があると拒否する:
 
 - `${version}` — 解決後のクリーンなバージョン（先頭の `v` は付かない）。上流タグが
   `v` を持つ URL には **リテラルで** `v${version}` と書く。
@@ -273,7 +274,7 @@ vendor ドメインが落ちる環境向けの「代替経路」設計の参考�
   `plugin.toml` と一致させ（`upstreamChecksum` は lock が checksum を記録できないプラグインで
   スクリプトの `verification skipped` の有無と照らされる）、`mustContain` で install スクリプトの要点（上流ドメイン・`sha256sum -c -`・
   `tlsv1.2`・`uname -m` 等）を pin、`mustNotContain` で
-  `noPlaceholders` / `noApiNoJq` を否定する。
+  `noPlaceholders` / `noAPINoJq` を否定する。
 - **e2e** — プラグインは `e2e/docker-roundtrip.sh` が catalog から自動検出して全
   プリセットで enable するため、`.github/workflows/e2e.yml` の編集は不要。未 pin なら
   LATEST でテストされる（pin は必須ではない）。再現性のため version_capable は慣例的に
@@ -319,5 +320,5 @@ just ci
 ## 補足: 仕様で迷ったら
 
 仕様面の質問（フィールドの意味、env 変数、層解決、
-カテゴリの選び方の具体例）は **すべて [`docs/plugins.ja.md`](../../../docs/plugins.ja.md) で答えが出る**
+カテゴリの選び方の具体例）は **すべて [`site/ja/plugins.yaml`](../../../site/ja/plugins.yaml) で答えが出る**
 ので、このスキルの中で重複説明しない。

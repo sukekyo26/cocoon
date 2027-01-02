@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: en
 title: 'Configuring cocoon.toml'
-page: configuration
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'Home' }
+    - { file: architecture.html, title: 'Architecture' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'Commands' }
+    - { file: plugins.html, title: 'Plugins' }
+  languages:
+    - { lang: ja, title: '日本語', dir: '../ja' }
+examples_beside: true
 lead: 'Every key you can write in `cocoon.toml`.'
 sections:
   - group: 'The config file'
@@ -78,8 +89,6 @@ sections:
               - 'Sidecars'
             - - '[`[devcontainer.*]`](#devcontainer)'
               - 'Values in `devcontainer.json`'
-            - - '[`[code_workspace]`](#code_workspace)'
-              - 'The `.code-workspace` file'
   - heading: 'Discovery order'
     parts:
       - text: '`cocoon gen` looks for `cocoon.toml` or `.cocoon/cocoon.toml`, from the current directory upwards. It stops with an error if it finds none up to the directory that has `.git`, or `$HOME`. To use another file, pass `--config <path>` to `cocoon gen`, `cocoon gen workspace` or `cocoon lock`.'
@@ -609,7 +618,7 @@ sections:
                 - `service_name` becomes the key under `services:` and the `container_name` in Compose. `devices`, `ipc` and `gpus` go to the Compose keys of the same name; the names and numbers in `group_add` go to `group_add:`.
                 - `username` may be the name of the image's uid 1000 account (`ubuntu` in ubuntu:24.04, `node` in the node images). It replaces that account. The build fails with a name the image uses for another id (`root`, `daemon`, `users`).
                 - A group given by name in `group_add` must be in the image's `/etc/group`. A numeric GID need not be.
-                - `docker_socket` mounts the host's `/var/run/docker.sock` in the container.
+                - `docker_socket` mounts the host's `/var/run/docker.sock` in the container. Code in the container can then do anything root can on the host. Do not turn it on in [a container that runs untrusted code or AI agents](#containersecurity_opt).
     sections:
       - heading: 'Choosing the image and version'
         anchor: 'image-and-version'
@@ -1299,7 +1308,7 @@ sections:
                 - text: |-
                     - Interactive shells (the VS Code terminal, `docker exec -it … bash`) put them in front, so a tool you upgraded yourself (`npm install -g npm`) is found before the image's.
                     - Scripts, `bash -c`, `postCreateCommand` and `docker exec` put them at the end, so the image's command of the same name comes first. Root sees them too, and this keeps the system directories first in root's `PATH`.
-                    - The same directory appears twice in the `PATH` of an interactive shell, which is harmless. Plugins that add the same place (uv, mise, rtk, claude-code and copilot-cli add `~/.local/bin`) add it once more to the image's `PATH` and to interactive shells. cocoon does not merge plugin directories with the values in these tables.
+                    - The same directory appears twice in the `PATH` of an interactive shell, which is harmless. Plugins that add the same place (uv, mise, rtk, claude-code, copilot-cli, antigravity-cli and codex add `~/.local/bin`) add it once more to the image's `PATH` and to interactive shells. cocoon does not merge plugin directories with the values in these tables.
                     - In login shells (`bash -l`, `sh -l`, `su -`), these directories come before the system ones. `/etc/profile.d/cocoon-path.sh` puts the image's directories back in front of the list that Debian's `/etc/profile` sets.
           - fold:
               title: 'Details: where `golang`, `rust` and `node` install'
@@ -1488,6 +1497,7 @@ sections:
             - text: |-
                 - cocoon images install `sudo` and let the user run it without a password. `cocoon init --sudo none` writes this section with `no_new_privileges = true`. A compromised process then cannot become root through `sudo`.
                 - Matching the UID, GID and DOCKER_GID still works, because the entrypoint does it as root before it drops privileges. Only `sudo` after startup stops working.
+                - With [`docker_socket = true`](#container-required), code in the container can control the host's Docker and do anything root can on the host, even with `no_new_privileges = true`. Do not turn it on in a container that runs untrusted code or AI agents.
                 - When you need root, run `docker exec -u root -it <container> su -` on the host. This does not work from inside a container without the docker socket.
                 - It goes through `su -` because root's `PATH` in `docker exec` ends with plugin directories the user can write to ([plugin directories in `PATH`](plugins.html#plugin-directories-in-path)). `su -`, `sudo -i` and `sudo` do not add them. `bash -l` keeps them on Ubuntu and Amazon Linux.
                 - `seccomp` and `apparmor` cannot be an empty string.
@@ -1506,23 +1516,37 @@ sections:
             text: '`"nopasswd"` asks for no password, `"password"` asks for one.'
       - note:
           tone: warn
-          text: 'With `"password"`, write `SUDO_PASSWORD=<password>` in `.devcontainer/.env.local`. Without a usable line, `sudo` refuses every password. Without the file, the container does not start.'
+          text: '`"password"` prevents running `sudo` by accident. It does not protect against code in the container. To run AI agents or untrusted code, set [`no_new_privileges = true`](#containersecurity_opt) instead.'
+      - note:
+          tone: warn
+          text: 'With `"password"`, run [`cocoon sudo-password`](commands.html#cocoon-sudo-password) on the host to set the password. Once is enough: all your projects use the same one. Until you do, the container does not start.'
       - fold:
-          title: 'Details: the password file, checks before startup, and turning `sudo` off'
+          title: 'Details: the password file, what it does not stop, settings that do not go with it, checks before startup, and turning `sudo` off'
           parts:
             - text: |-
                 #### The password file
 
-                - It is read every time the container starts. Compose mounts it as a secret and the entrypoint sets the password. To change it, edit the file and restart the container.
-                - The password does not appear in the image, the container's environment or `docker inspect`, and neither does a hash. The image builds without the file.
-                - The file is on each person's host, so every developer creates their own. If you choose `password` in the questions of `cocoon init`, or pass `--sudo password`, it asks for the password and creates the file (mode 0600). With `--yes` it does not ask, so create the file yourself.
-                - If the file already exists, `cocoon init` only warns and does not overwrite it, not even with `--force`. `cocoon gen` does not rewrite it either.
-                - `cocoon init` and `cocoon gen` add a line to `.devcontainer/.gitignore` that keeps the file out of git. The earlier lines and the file's permissions are kept.
-                - If you stop using `"password"`, cocoon does not delete `.devcontainer/.gitignore`. Delete it yourself if you do not need it.
+                - `~/.cocoon/sudo-password` on the host holds only the hash of the password. Nothing is written in the project, so it cannot be committed.
+                - It is read every time the container starts. Compose mounts it as a read-only secret and the entrypoint sets the password.
+                - Neither the password nor its hash appears in the image, the container's environment or `docker inspect`. The image builds without the file.
+                - Every developer sets their own password on their host. `cocoon init` also asks for it when you choose `password` and have not set one yet. With `--yes` it does not ask.
+                - If the file already exists, `cocoon init` does not ask and does not overwrite it.
+
+                #### What `"password"` does not stop
+
+                - The container user can read the hash in `/run/secrets/sudo_password`. A weak password can be guessed from it.
+                - Code in the container can put a fake `sudo` in place and steal the password the next time you type it.
+                - The project's files can be changed from the container. A change to `cocoon.toml` or `.devcontainer/` takes effect the next time you recreate the container. This is the same with `no_new_privileges = true`. Look at `git diff` before you recreate it.
+
+                #### Settings that do not go with it
+
+                - If the container could see `~/.cocoon`, code in it could replace the hash with its own. With `"password"`, `cocoon gen` stops and names the setting when [`mount_root`](#workspace), [`[[mounts]]`](#mounts), [`[home_files]`](#home_files) or [`[[services.<name>.mounts]]`](#servicesname) does that. It stops with `readonly = true` too.
+                - For example, `mount_root = ".."` in the project `~/app` shows the whole home, so it stops. In `~/work/app` it shows only `~/work`, so it works.
+                - When the container starts, the entrypoint also looks at the real mounts. If the file can be seen, `sudo` refuses every password, and the reason is in the container's log.
 
                 #### Checks before startup
 
-                - If `.env.local` is missing or empty, `cocoon gen` warns, and `./.devcontainer/manage.sh prepare` shows the line to write and stops. `manage.sh up`, `rebuild` and VS Code (through the generated `initializeCommand`) run it first.
+                - If you have not set a password, or the file does not hold a hash, `cocoon gen` warns, and `./.devcontainer/manage.sh prepare` shows what to do and stops. `manage.sh up`, `rebuild` and VS Code (through the generated `initializeCommand`) run it first.
                 - Your own `initializeCommand` in [`[devcontainer]`](#devcontainer) replaces the generated one. To keep the check, add `./.devcontainer/manage.sh prepare`.
                 - Do not drop `DAC_OVERRIDE` in [`[container.capabilities]`](#containercapabilities). The entrypoint could not read a file only you can read, and `sudo` would refuse.
 
@@ -1696,7 +1720,7 @@ sections:
             - text: |-
                 - The value is 64 lowercase hex digits and belongs to one version. Write a new one when you change the version.
                 - One value is enough in two cases. A plugin with `[metadata].arches` needs only those architectures (`android-studio = { checksum_amd64 = "<64-hex>" }`). A plugin with `shared_checksum` uses the same file on every architecture (`android-sdk = { checksum_amd64 = "<64-hex>" }`).
-                - For `flutter`, `zig` and `android-studio`, `cocoon lock` records the value from upstream's list. It stops on a version that is not in the list; write the value by hand only then.
+                - For `flutter`, `zig` and `android-studio`, `cocoon lock` records the value from upstream's list. It cannot record a version that is not in the list; write the value by hand only then.
                 - You cannot write it for plugins with `verify = "pgp"` (checked by signature), or for plugins installed with `installer`, `apt` or `dnf` (they do not use `$CHECKSUM_*`).
                 - How a plugin declares this is in [`[version]`](plugins.html#version).
   - heading: '`[lockfile]`'
@@ -1769,7 +1793,7 @@ sections:
                         - 'Keep the version in the lock, and warn'
                       - - 'None, or upstream gives no date for the newest'
                         - 'None, or locked from a version you wrote'
-                        - 'Stop, and leave the lock file unchanged. Write a version in `enable`'
+                        - 'Fail, and keep the record from before, if any. Write a version in `enable`'
                 - text: |-
                     - For your own plugin that does not [declare](plugins.html#versioned-plugins) where to find release dates, upstream gives no date.
                     - This setting is not part of `inputs_hash` either, and versions already in the lock stay. To pick again, delete the lock file and run `cocoon lock`.
@@ -1778,7 +1802,7 @@ sections:
               parts:
                 - text: |-
                     1. Write the version, as in `"uv=0.13.17"`, and run `cocoon lock`. The date of a version you wrote is not checked.
-                    2. When you go back to `"uv"`, the next `cocoon lock` picks as in the table above. As long as no newer version is old enough, it keeps this one; it goes back to an older one only if upstream withdraws this one. While no version at all is old enough, it stops, so keep the version written until then.
+                    2. When you go back to `"uv"`, the next `cocoon lock` picks as in the table above. As long as no newer version is old enough, it keeps this one; it goes back to an older one only if upstream withdraws this one. While no version at all is old enough, it fails, so keep the version written until then.
                     3. The version it kept or picked stays in later `cocoon lock` runs. When a newer version is old enough, move up with `cocoon lock --upgrade` (`cocoon lock --upgrade uv` for this plugin only).
           - fold:
               title: 'Details: what this does not protect, and GitHub API calls'
@@ -2266,7 +2290,7 @@ sections:
                 #### The same place
 
                 - One path in the container takes one mount. `cocoon gen` and `cocoon lock` stop on a `target` equal to that of another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon uses.
-                - A `target` equal to a plugin volume replaces that volume. At a path in the plugin's `refresh_volumes` (`~/.bun` for bun), image-sync skips it, so the host's files do not change. `cocoon gen` warns that the plugin's tools from the image are then missing in the container.
+                - A `target` equal to a plugin volume replaces that volume. At a path in the plugin's `refresh_volumes` (`~/.bun` for bun, `~/.codex/packages` for codex), or at the volume that holds it (`~/.codex` for codex), image-sync skips it, so the host's files do not change. `cocoon gen` warns that the plugin's tools from the image are then missing in the container.
 
                 #### Inside a mount
 
@@ -2582,77 +2606,16 @@ sections:
             type: any
             text: 'The value for the key of the same name in `devcontainer.json`.'
       - fold:
-          title: 'Details: keys that are not replaced, and working without `devcontainer.json`'
+          title: 'Details: keys that are not replaced, keys you cannot use, and working without `devcontainer.json`'
           parts:
             - text: |-
                 When cocoon writes the same key and both values are tables, they are merged key by key. `forwardPorts` is added to the ports cocoon writes (duplicates become one).
 
-                It cannot be combined with `devcontainer = false` in `[workspace]`: `cocoon gen` and `cocoon lock` stop. Remove this table or set `devcontainer = true`.
-  - heading: '`[code_workspace]`'
-    parts:
-      - text: 'Describes the `.code-workspace` file, which opens several folders together in VS Code. Only `cocoon gen workspace` writes it, not `cocoon gen`.'
-      - code:
-          lang: toml
-          text: |-
-            [code_workspace]
-            name = "my-stack"
-            folders = [
-                { path = "." },
-                { path = "~/.claude" },
-                { path = "../sibling-repo" },
-                { path = "~/.config/nvim", name = "Neovim" },
-            ]
+                `cocoon gen` and `cocoon lock` stop on these keys:
 
-            [code_workspace.settings]
-            "editor.tabSize" = 2
-            "files.autoSave" = "afterDelay"
+                - `settings`, `extensions`, `devPort` and `mcp` right under `[devcontainer.customizations]`: VS Code does not read them there. Write them under `[devcontainer.customizations.vscode]`.
+                - `image`, `build` and `dockerFile`: they do not change the container cocoon makes, and can make VS Code open another one. Choose what the container is built from with `image` and `image_version` in [`[container]`](#container-required), and write the instructions to add to the Dockerfile in [`[dockerfile]`](#dockerfile).
 
-            [code_workspace.extensions]
-            recommendations = ["golang.go"]
-      - fields:
-          - name: name
-            type: string
-            text: 'Name of the file, without the extension `.code-workspace`. Without it, the name of the project directory.'
-          - name: folders
-            type: array
-            text: 'Folders to open: `path` (required), and `name` to show in VS Code.'
-          - name: settings
-            type: table
-            text: 'Workspace settings. They go into `"settings"` of the file as they are.'
-          - name: extensions
-            type: table
-            text: 'In `recommendations`, the ids of extensions to recommend.'
-      - fold:
-          title: 'Details: where it is written, and keys you leave out'
-          parts:
-            - text: |-
-                - By default it goes in the project root, not in `.devcontainer/`. `cocoon gen workspace --output <dir>` changes that. The flags are under [`cocoon gen workspace`](commands.html#cocoon-gen-workspace).
-                - Without `name` in `folders`, the last part of the resolved path is used (for `.`, the name of the project directory).
-                - If `settings` or `recommendations` is empty, the file does not have that key. `recommendations` becomes `"extensions": { "recommendations": [...] }`.
-    sections:
-      - heading: 'Writing folder paths'
-        anchor: 'path-resolution'
-        parts:
-          - text: 'Write relative paths from the project root. `cocoon gen workspace` changes them to paths from the directory it writes the file in.'
-          - table:
-              columns:
-                - 'Path you write'
-                - 'Path in the file'
-              rows:
-                - - '`.`'
-                  - '`.`'
-                - - '`../sibling-repo`'
-                  - '`../sibling-repo`'
-                - - '`~/.claude`'
-                  - '`../.claude`'
-                - - '`~/.config/nvim`'
-                  - '`../.config/nvim`'
-                - - '`/etc/nginx`'
-                  - '`../../../etc/nginx`'
-          - fold:
-              title: 'Details: what the table assumes, `--output`, and `~`'
-              parts:
-                - text: |-
-                    - The table is for a project at `/home/u/proj` with `$HOME` at `/home/u`, written to the default place.
-                    - `--output` does not change what your paths mean. They are changed to paths from where the file is written, so VS Code opens the right folders.
-                    - Only `~` and `~/<rest>` of the current user work. `~user` (another user's home) is rejected.
+                `cocoon gen` warns about a misspelled key at the top level, one written the old way (such as `settings`) and one without effect under Docker Compose (such as `runArgs`). It still writes the files.
+
+                `[devcontainer.*]` cannot be combined with `devcontainer = false` in `[workspace]`: `cocoon gen` and `cocoon lock` stop. Remove this table or set `devcontainer = true`.

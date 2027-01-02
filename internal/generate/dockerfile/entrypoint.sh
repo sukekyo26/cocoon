@@ -56,7 +56,8 @@ mounts_under() {
 # password sudo no password is set, so sudo refuses.
 if [ "$(id -u)" -ne 0 ]; then
   for stamp_file in "$HOME"/.image-sync/stamps/*; do
-    name="${stamp_file##*/}"
+    key="${stamp_file##*/}"
+    name="${key//+//}"
     dst="$HOME/$name"
     want="" have=""
     read -r want <"$stamp_file" || true
@@ -74,7 +75,7 @@ if [ "$(id -u)" -ne 0 ]; then
       mkdir -p "$dst" &&
       tar -C "$dst" --no-same-owner --no-wildcards --warning=no-timestamp \
         "${mps[@]/#/--exclude=./}" \
-        -xpf "$HOME/.image-sync/files/$name.tar" &&
+        -xpf "$HOME/.image-sync/files/$key.tar" &&
       printf '%s\n' "$want" >"$dst/.cocoon-image-stamp"; then
       :
     else
@@ -120,45 +121,70 @@ if [ "$target_uid" != "$cur_uid" ]; then
   usermod -o -u "$target_uid" "$COCOON_USER"
 fi
 
-# sudo_password prints the value of the first SUDO_PASSWORD= line of the
-# secret, without a trailing CR, and fails when the file cannot be read.
-# manage.sh reads the file by the same rule.
-sudo_password() {
-  local line file=/run/secrets/sudo_password
-  [ -f "$file" ] && [ -r "$file" ] || return 1
-  while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-      SUDO_PASSWORD=*)
-        line="${line#*=}"
-        printf '%s' "${line%$'\r'}"
+# The hash of the sudo password, one for every project of the host's user.
+sudo_secret=/run/secrets/sudo_password
+
+# is_hash reports whether $1 is one bcrypt hash. manage.sh takes the same file;
+# what is not a hash never reaches chpasswd.
+is_hash() {
+  local LC_ALL=C # another locale's [A-Za-z] can hold more letters
+  # shellcheck disable=SC2016 # a regular expression, not an expansion
+  local re='^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$'
+  [[ "$1" =~ $re ]]
+}
+
+# secret_seen_at prints the mount point, if any, through which the user could
+# replace the file behind $sudo_secret: one of the same file system whose root
+# is that file or a directory above it. It fails when mountinfo cannot be read.
+# Fields: 2 is the device, 3 the root in that file system, 4 the mount point.
+secret_seen_at() {
+  local info f top dev="" root=""
+  info="$(cat /proc/self/mountinfo)" || return 1
+  while read -r -a f; do
+    if [ "${f[4]-}" = "$sudo_secret" ]; then dev="${f[2]}" root="${f[3]}"; fi
+  done <<<"$info"
+  [ -n "$root" ] || return 0
+  while read -r -a f; do
+    if [ "${f[2]-}" != "$dev" ] || [ "${f[4]}" = "$sudo_secret" ]; then continue; fi
+    top="${f[3]%/}" # "/" becomes ""; bash misreads the expansion inside the pattern
+    case "$root" in
+      "$top" | "$top"/*)
+        printf '%s\n' "${f[4]}"
         return 0
         ;;
     esac
-  done <"$file"
+  done <<<"$info"
 }
 
 # [container.sudo] mode = "password": the image has no password, so set it at
 # each start. Lock the account first: a restarted container still has the
-# password of the start before, which must not outlive its line in the file.
-# A failure warns instead of exiting: sudo refuses, and the container can still
-# be entered to fix the cause.
+# password of the start before, which must not outlive a file that is no longer
+# usable. A failure warns instead of exiting: sudo refuses, and the container
+# can still be entered to fix the cause.
 if [ "${COCOON_SUDO:-}" = password ]; then
   if ! usermod -p '!' "$COCOON_USER"; then
     echo "docker-entrypoint.sh: could not clear the previous sudo password, so sudo may still accept it." \
       "Fix the error above and restart the container." >&2
   fi
-  if ! sudo_pass="$(sudo_password)"; then
+  if [ ! -f "$sudo_secret" ] || [ ! -r "$sudo_secret" ] || ! sudo_hash="$(<"$sudo_secret")"; then
     echo "docker-entrypoint.sh: cannot read the sudo password file, so sudo refuses every password." \
-      "Make .devcontainer/.env.local on the host a regular file, and do not drop DAC_OVERRIDE" \
+      "Run 'cocoon sudo-password' on the host, and do not drop DAC_OVERRIDE" \
       "([container.capabilities]): without it root cannot read your file. Then recreate the container." >&2
-  elif [ -z "$sudo_pass" ]; then
-    echo "docker-entrypoint.sh: no sudo password is set, so sudo refuses every password." \
-      "Write the line SUDO_PASSWORD=<your password> in .devcontainer/.env.local on the host and restart the container." >&2
-  elif ! printf '%s:%s\n' "$COCOON_USER" "$sudo_pass" | chpasswd; then
+  elif ! is_hash "$sudo_hash"; then
+    echo "docker-entrypoint.sh: the sudo password file does not hold the hash of a password, so sudo refuses every password." \
+      "Run 'cocoon sudo-password' on the host and restart the container." >&2
+  elif ! seen_at="$(secret_seen_at)"; then
+    echo "docker-entrypoint.sh: could not read this container's mounts to check that the sudo password file is out of reach," \
+      "so sudo refuses every password. Fix the error above and restart the container." >&2
+  elif [ -n "$seen_at" ]; then
+    echo "docker-entrypoint.sh: the sudo password file on the host is also in reach through $seen_at, where code in this" \
+      "container could replace it, so sudo refuses every password. Do not mount a directory that holds ~/.cocoon" \
+      "(mount_root, [[mounts]]): run 'cocoon gen' on the host, which names the setting, and recreate the container." >&2
+  elif ! printf '%s:%s\n' "$COCOON_USER" "$sudo_hash" | chpasswd -e; then
     echo "docker-entrypoint.sh: could not set the sudo password, so sudo refuses every password." \
       "Fix the error above and restart the container." >&2
   fi
-  unset sudo_pass
+  unset sudo_hash seen_at
 fi
 
 # su - and sudo -i start the user's login shell from a clean environment;
@@ -218,9 +244,13 @@ fi
 # Docker creates a missing mount point's parents root-owned, also inside a
 # synced volume, where the user then could not extract the snapshot. Give
 # the user every dir on the way from the outermost mounts up to the volume.
+# A synced dir below a volume (+ in the stamp's name stands for /) may be one
+# of the dirs Docker made.
 # A failure only warns: a container that never starts cannot be fixed.
 for stamp_file in "$user_home"/.image-sync/stamps/*; do
-  dst="$user_home/${stamp_file##*/}"
+  key="${stamp_file##*/}"
+  name="${key//+//}"
+  dst="$user_home/$name"
   if ! mounts_under "$dst"; then
     echo "docker-entrypoint.sh: could not read the mounts under $dst; the dirs Docker made for them stay root-owned." >&2
     continue
@@ -236,6 +266,15 @@ for stamp_file in "$user_home"/.image-sync/stamps/*; do
         echo "docker-entrypoint.sh: could not chown $dst/$p; the image-sync copy may fail." >&2
     done
   done
+  if [ "${#mps[@]}" -gt 0 ] && [ "${name%/*}" != "$name" ] && mounts_under "${dst%/*}"; then
+    for q in "${mps[@]}"; do
+      if [ "$q" = "${dst##*/}" ]; then
+        continue 2
+      fi
+    done
+    chown -h "$target_uid:$target_gid" "$dst" ||
+      echo "docker-entrypoint.sh: could not chown $dst; the image-sync copy may fail." >&2
+  fi
 done
 
 # join_gid GID adds the user to the group that has GID, creating host-<GID>

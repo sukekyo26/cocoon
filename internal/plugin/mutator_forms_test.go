@@ -17,7 +17,7 @@ import (
 // formCase is one cocoon.toml layout run through UpsertPinAndMethod for
 // lazygit=0.44.1 (and method, when set). want is the exact file afterwards;
 // wantErr instead means the call must fail with that sentinel, wantNameCase
-// with config.CheckNameCase's error naming that fix, and wantGen with the
+// with config.StrictUnmarshal's error naming that fix, and wantGen with the
 // error cocoon gen's decode gives for the file, in English and Japanese;
 // either way the file must stay byte-for-byte unchanged.
 type formCase struct {
@@ -228,7 +228,7 @@ func TestUpsertPinEnableForms(t *testing.T) {
 			wantErr: plugin.ErrPinWriteVerify,
 		},
 		{name: "refuse_unknown_key_dotted", seed: "[plugins]\nenable = [\"go\"]\nextra.go = \"=1.22.5\"\n", wantGen: true},
-		// Versions is toml:"-", so CheckNameCase leaves it to the decoder,
+		// Versions is toml:"-", so the name-case check leaves it to the decoder,
 		// which refuses it as an unknown field, as gen does.
 		{name: "refuse_upper_case_versions", seed: "[plugins]\nenable = [\"lazygit\"]\n\n[plugins.Versions]\ngo = \"=1.22.5\"\n", wantGen: true},
 	})

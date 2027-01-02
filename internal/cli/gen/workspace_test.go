@@ -1,568 +1,703 @@
 package gencli_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+	"unicode"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/cli/formtest"
 	gencli "github.com/sukekyo26/cocoon/internal/cli/gen"
 	"github.com/sukekyo26/cocoon/internal/generate/codeworkspace"
 )
 
-// codeWorkspaceTOML mirrors minimalWorkspaceTOML with a [code_workspace]
-// section that exercises the all-features path: home expansion, explicit
-// name override, settings, and extensions. The HOME-dependent rel paths
-// are asserted in the test body, not in this fixture.
-const codeWorkspaceTOML = minimalWorkspaceTOML + `
-[code_workspace]
-name = "ws-stack"
-folders = [
-    { path = "." },
-    { path = "~/.claude" },
-    { path = "~/.config/nvim", name = "Neovim" },
-]
-
-[code_workspace.settings]
-"editor.tabSize" = 2
-
-[code_workspace.extensions]
-recommendations = ["golang.go"]
-`
-
-// TestGenWorkspace_DefaultRun verifies the happy path: `cocoon gen
-// workspace` reads cocoon.toml, writes <name>.code-workspace at the
-// project root (not under .devcontainer/), and prints the next-step hint.
-// The folders' relative paths are asserted via JSON parse so the test
-// stays robust against whitespace tweaks in the generator.
-func TestGenWorkspace_DefaultRun(t *testing.T) {
-	// No t.Parallel(): t.Setenv blocks parallel execution.
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
+// setupWorkspace makes <root>/ws/app, a project that mounts mountRoot, beside
+// api and web, a hidden directory, a file and a link; makes <root>/home the
+// home, and moves to the project. It returns <root>/ws.
+func setupWorkspace(t *testing.T, mountRoot string) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	mustDo(t, err)
+	ws := filepath.Join(root, "ws")
+	for _, d := range []string{"ws/app/cmd", "ws/api", "ws/web", "ws/.hidden", "home/.claude"} {
+		mustDo(t, os.MkdirAll(filepath.Join(root, filepath.FromSlash(d)), 0o755))
 	}
-	t.Setenv("HOME", home)
+	mustDo(t, os.WriteFile(filepath.Join(ws, "file"), nil, 0o600))
+	mustDo(t, os.Symlink("api", filepath.Join(ws, "link")))
+	body := strings.Replace(minimalWorkspaceTOML, `mount_root = "."`, `mount_root = "`+mountRoot+`"`, 1)
+	mustDo(t, os.WriteFile(filepath.Join(ws, "app", "cocoon.toml"), []byte(body), 0o600))
+	t.Setenv("HOME", filepath.Join(root, "home"))
 	pinEnglish(t)
-	t.Chdir(work)
+	t.Chdir(filepath.Join(ws, "app"))
+	return ws
+}
 
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
+type keys = []tea.KeyPressMsg
 
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace: %v\nstderr:\n%s", err, stderr.String())
-	}
+var (
+	enter = tea.KeyPressMsg{Code: tea.KeyEnter}
+	down  = tea.KeyPressMsg{Code: tea.KeyDown}
+	space = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+)
 
-	target := filepath.Join(work, "ws-stack.code-workspace")
-	info, err := os.Stat(target)
-	if err != nil {
-		t.Fatalf("expected %s to exist: %v", target, err)
-	}
-	if perm := info.Mode().Perm(); perm != 0o644 {
-		t.Errorf(".code-workspace mode = %o, want 0644", perm)
-	}
+// prompts has the first and the last screen of each prompt.
+type prompts struct{ first, last []string }
 
-	raw, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatalf("read .code-workspace: %v", err)
-	}
-	switch {
-	case len(raw) == 0:
-		t.Fatalf("expected non-empty .code-workspace, got 0 bytes")
-	case !bytes.HasSuffix(raw, []byte{'\n'}):
-		t.Errorf("expected trailing newline; last byte = %x", raw[len(raw)-1])
-	}
+// typeInto types the answers into the prompts in turn. A prompt that its answer
+// does not finish counts as canceled.
+func typeInto(t *testing.T, answers ...keys) *prompts {
+	t.Helper()
+	p := &prompts{}
+	gencli.StubPrompts(t, func(field huh.Field) error {
+		if len(p.first) == len(answers) {
+			t.Fatalf("prompt %d was not expected", len(answers)+1)
+		}
+		answer := answers[len(p.first)]
+		form := huh.NewForm(huh.NewGroup(field))
+		form.Init()
+		form, view := formtest.Resize(t, form, 200)
+		p.first = append(p.first, ansi.Strip(view))
+		done := false
+		for _, k := range answer {
+			model, cmd := form.Update(k)
+			form = model.(*huh.Form) //nolint:errcheck,forcetypeassert // Update of a Form returns it
+			done = k.Code == tea.KeyEnter && cmd != nil && field.Error() == nil
+		}
+		p.last = append(p.last, ansi.Strip(form.View()))
+		if !done {
+			return clihelpers.ErrCanceled
+		}
+		return nil
+	})
+	return p
+}
 
-	var parsed struct {
-		Folders []struct {
-			Name string `json:"name"`
-			Path string `json:"path"`
-		} `json:"folders"`
-		Settings   map[string]any `json:"settings"`
-		Extensions struct {
-			Recommendations []string `json:"recommendations"`
-		} `json:"extensions"`
+func text(s string) keys {
+	out := make(keys, 0, len(s))
+	for _, r := range s {
+		out = append(out, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	if err := json.Unmarshal(raw, &parsed); err != nil {
-		t.Fatalf("output is not valid JSON: %v\n%s", err, string(raw))
-	}
-	if len(parsed.Folders) != 3 {
-		t.Fatalf("folders count = %d, want 3", len(parsed.Folders))
-	}
-	// Folder 0: project itself, name auto-derived from filepath.Base(projectDir).
-	if parsed.Folders[0].Path != "." {
-		t.Errorf("folders[0].path = %q, want \".\"", parsed.Folders[0].Path)
-	}
-	// Folder 1: ~/.claude. With ProjectDir == work and HomeDir == work/home,
-	// the rel path is "home/.claude".
-	if parsed.Folders[1].Path != "home/.claude" {
-		t.Errorf("folders[1].path = %q, want \"home/.claude\"", parsed.Folders[1].Path)
-	}
-	// Folder 2: explicit name override.
-	if parsed.Folders[2].Name != "Neovim" {
-		t.Errorf("folders[2].name = %q, want \"Neovim\"", parsed.Folders[2].Name)
-	}
-	if parsed.Settings["editor.tabSize"] == nil {
-		t.Errorf("settings.editor.tabSize missing")
-	}
-	if len(parsed.Extensions.Recommendations) != 1 || parsed.Extensions.Recommendations[0] != "golang.go" {
-		t.Errorf("extensions.recommendations = %v, want [golang.go]", parsed.Extensions.Recommendations)
-	}
+	return out
+}
 
-	out := stdout.String()
-	for _, want := range []string{
-		"wrote ws-stack.code-workspace",
-		"Next steps:",
-		"code ./ws-stack.code-workspace",
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("stdout missing %q\n--- got ---\n%s", want, out)
+// labels are the options of a folder screen, those chosen with a "*" before.
+func labels(view string) []string {
+	var out []string
+	for _, row := range formtest.OptionRows(view) {
+		row = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(row, "┃")), ">"))
+		if rest, ok := strings.CutPrefix(row, "✓ "); ok {
+			out = append(out, "*"+rest)
+		} else {
+			out = append(out, strings.TrimPrefix(row, "• "))
+		}
+	}
+	return out
+}
+
+func wantLabels(t *testing.T, view string, want ...string) {
+	t.Helper()
+	if got := labels(view); !slices.Equal(got, want) {
+		t.Errorf("offered %q, want %q\n%s", got, want, view)
+	}
+}
+
+func readBack(t *testing.T, path string) (string, []codeworkspace.Entry) {
+	t.Helper()
+	src, err := os.ReadFile(path)
+	mustDo(t, err)
+	f, err := codeworkspace.Parse(src)
+	mustDo(t, err)
+	return string(src), f.Entries()
+}
+
+func wantEntries(t *testing.T, path string, want ...codeworkspace.Entry) {
+	t.Helper()
+	if src, got := readBack(t, path); !slices.Equal(got, want) {
+		t.Errorf("folders = %+v, want %+v\n%s", got, want, src)
+	}
+}
+
+func wantContains(t *testing.T, got string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in:\n%s", w, got)
 		}
 	}
 }
 
-// TestGenWorkspace_FolderFlagAppendsAndOverridesName covers the
-// "--folder <path>=<name>" CLI surface: a flag-supplied folder lands after
-// the cocoon.toml entries and its name is taken from the "=NAME" half.
-func TestGenWorkspace_FolderFlagAppendsAndOverridesName(t *testing.T) {
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
+var (
+	appEntry = codeworkspace.Entry{Name: "app", Path: "."}
+	apiEntry = codeworkspace.Entry{Name: "api", Path: "../api"}
+	webEntry = codeworkspace.Entry{Name: "web", Path: "../web"}
+)
 
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace", "--folder", "~/.config/zsh=Zsh", "--name", "from-flag"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace: %v\nstderr:\n%s", err, stderr.String())
-	}
-
-	target := filepath.Join(work, "from-flag.code-workspace")
-	raw, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatalf("expected %s: %v", target, err)
-	}
-	body := string(raw)
-	if !strings.Contains(body, `"name": "Zsh"`) {
-		t.Errorf("body missing flag-supplied name override; got:\n%s", body)
-	}
-	if !strings.Contains(body, `"path": "home/.config/zsh"`) {
-		t.Errorf("body missing flag-supplied path (relativized); got:\n%s", body)
-	}
-	// Flag entry must follow the toml entries (last folder in the list).
-	idxNeovim := strings.Index(body, `"name": "Neovim"`)
-	idxZsh := strings.Index(body, `"name": "Zsh"`)
-	if idxNeovim < 0 || idxZsh < 0 || idxZsh < idxNeovim {
-		t.Errorf("--folder entry must appear after toml entries; got:\n%s", body)
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_ChooseNewFile(t *testing.T) {
+	setupWorkspace(t, "..")
+	p := typeInto(t, append(text("-1"), enter), keys{down, down, space, enter})
+	stdout, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantContains(t, p.first[0], "File name (app if left empty)", "> app")
+	wantLabels(t, p.first[1], "*app (this project)", "api", "web")
+	wantEntries(t, "app-1.code-workspace", appEntry, webEntry)
+	wantContains(t, stdout, "created app-1.code-workspace", "code ./app-1.code-workspace")
+	info, err := os.Stat("app-1.code-workspace")
+	mustDo(t, err)
+	if info.Mode().Perm() != 0o644 {
+		t.Errorf("mode = %o, want 0644", info.Mode().Perm())
 	}
 }
 
-// TestGenWorkspace_NoFoldersReturnsUsage exercises the empty-folders
-// failure path: cocoon.toml with no [code_workspace] block at all and
-// no --folder flags must surface ErrNoFolders as an ErrUsage-classified
-// CLI error, not a generic ErrFailure.
-func TestGenWorkspace_NoFoldersReturnsUsage(t *testing.T) {
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
-
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace"})
-	err := cmd.Execute()
-	if err == nil {
-		t.Fatalf("expected error, got nil; stdout:\n%s", stdout.String())
-	}
-	if !errors.Is(err, clihelpers.ErrUsage) {
-		t.Errorf("err = %v, want errors.Is clihelpers.ErrUsage", err)
-	}
-	// The CLI's gen_workspace_no_folders message references the user-fix.
-	if !strings.Contains(err.Error(), "[code_workspace].folders") {
-		t.Errorf("err message missing fix hint; got: %s", err.Error())
-	}
-}
-
-// TestGenWorkspace_InvalidNameReturnsUsage verifies the --name validator
-// catches path-separator characters before the output target is computed.
-// A "/", "\", ":", or whitespace in --name would let a malicious or
-// careless invocation write the .code-workspace outside the project root.
+// TestGenWorkspace_Candidates pins the directories offered for each
+// mount_root, and the sentence where the container has the project alone.
 //
-//nolint:paralleltest // t.Chdir + t.Setenv mutate process state.
-func TestGenWorkspace_InvalidNameReturnsUsage(t *testing.T) {
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_Candidates(t *testing.T) {
+	cases := []struct {
+		mountRoot string
+		want      []string
+		only      bool
+	}{
+		{".", []string{"*app (this project)", "api", "web"}, true},
+		{"..", []string{"*app (this project)", "api", "web"}, false},
+		{"../..", []string{"*ws (holds this project)", "home"}, false},
 	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
-
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-
-	cases := []string{"../escape", "with space", "name:colon", "."}
-	for _, badName := range cases {
-		t.Run(badName, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			cmd := gencli.NewCommand(&stdout, &stderr)
-			cmd.SetArgs([]string{"workspace", "--name", badName})
-			err := cmd.Execute()
-			if err == nil {
-				t.Fatalf("expected error for --name %q, got nil", badName)
-			}
-			if !errors.Is(err, clihelpers.ErrUsage) {
-				t.Errorf("err = %v, want errors.Is clihelpers.ErrUsage", err)
+	for _, tc := range cases {
+		t.Run(tc.mountRoot, func(t *testing.T) {
+			setupWorkspace(t, tc.mountRoot)
+			p := typeInto(t, keys{enter}, keys{enter})
+			_, _, err := runGenArgs(t, "workspace")
+			mustDo(t, err)
+			wantLabels(t, p.first[1], tc.want...)
+			if got := strings.Contains(p.first[1], "Only app can be opened inside the container"); got != tc.only {
+				t.Errorf("says that only the project is in the container: %v, want %v\n%s", got, tc.only, p.first[1])
 			}
 		})
 	}
 }
 
-// TestGenWorkspace_HomeTraversalReachesUpward is the user-visible
-// contract: a "~/.foo" entry must resolve to a relative path that
-// traverses *upward* from the project root, not the literal "~" or an
-// absolute "/home/...". The test sets HOME and project at parallel
-// depths so the result is deterministic.
-func TestGenWorkspace_HomeTraversalReachesUpward(t *testing.T) {
-	root := t.TempDir()
-	project := filepath.Join(root, "ws", "myproject")
-	home := filepath.Join(root, "home", "alice")
-	if err := os.MkdirAll(project, 0o755); err != nil {
-		t.Fatalf("mkdir project: %v", err)
-	}
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(project)
+func TestGenWorkspace_HiddenProjectIsOffered(t *testing.T) {
+	ws := setupWorkspace(t, "..")
+	mustDo(t, os.Rename(filepath.Join(ws, "app"), filepath.Join(ws, ".dot")))
+	t.Chdir(filepath.Join(ws, ".dot"))
+	p := typeInto(t, keys{enter}, keys{enter})
+	_, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantLabels(t, p.first[1], "*.dot (this project)", "api", "web")
+}
 
-	const minimal = `[container]
-service_name = "demo"
-username = "alice"
-image = "ubuntu"
-image_version = "24.04"
+// csi is one character that starts an escape sequence on some terminals.
+const csi = "\xc2\x9b"
 
-[plugins]
-enable = []
-
-[code_workspace]
-folders = [{ path = "~/.claude" }]
+const existingFile = `{
+  // work
+  "folders": [
+    { "path": "../api" },
+    { "name": "Claude", "path": "../../home/.claude", "mine": true }, // notes
+    { "path": "../docs" },
+    { "uri": "vscode-remote://ssh-remote+h/x" },
+    { "path": "../api" },
+    { "name": "` + csi + `31mred", "path": "../web" }
+  ],
+  "settings": { "editor.tabSize": 2, }, // mine
+}
 `
-	if err := os.WriteFile(filepath.Join(project, "cocoon.toml"), []byte(minimal), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
+
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_ChangeFile(t *testing.T) {
+	setupWorkspace(t, ".")
+	const path = "app.code-workspace"
+	mustDo(t, os.WriteFile(path, []byte(existingFile), 0o600))
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	mustDo(t, os.Chtimes(path, old, old))
+
+	p := typeInto(t, keys{enter}, keys{enter})
+	stdout, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantLabels(t, p.first[1],
+		"*api", "*Claude (../../home/.claude)", "*docs (../docs, not found)", "*vscode-remote://ssh-remote+h/x",
+		"*api (../api)", "*"+string(unicode.ReplacementChar)+"31mred (../web)", "app (this project)")
+	wantContains(t, stdout, "app.code-workspace is unchanged")
+	info, err := os.Stat(path)
+	mustDo(t, err)
+	if src, _ := readBack(t, path); src != existingFile || !info.ModTime().Equal(old) {
+		t.Errorf("the file was written at %v\n%s", info.ModTime(), src)
 	}
 
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace: %v\nstderr:\n%s", err, stderr.String())
+	// Take out one of the two alike, docs and the one with the odd name, and add the project.
+	typeInto(t, keys{enter}, keys{space, down, down, space, down, down, down, space, down, space, enter})
+	stdout, _, err = runGenArgs(t, "workspace")
+	mustDo(t, err)
+	want := strings.NewReplacer(
+		"  \"folders\": [\n    { \"path\": \"../api\" },\n", "  \"folders\": [\n",
+		"    { \"path\": \"../docs\" },\n", "",
+		"    { \"name\": \""+csi+"31mred\", \"path\": \"../web\" }\n",
+		"    {\n      \"name\": \"app\",\n      \"path\": \".\"\n    }\n",
+	).Replace(existingFile)
+	if src, _ := readBack(t, path); src != want {
+		t.Errorf("file =\n%s\nwant\n%s", src, want)
 	}
-
-	target := filepath.Join(project, "myproject.code-workspace")
-	raw, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatalf("expected %s: %v", target, err)
-	}
-	// project = <root>/ws/myproject, ~/.claude = <root>/home/alice/.claude.
-	// filepath.Rel = ../../home/alice/.claude.
-	if !strings.Contains(string(raw), `"path": "../../home/alice/.claude"`) {
-		t.Errorf("expected upward-traversing rel path; got:\n%s", string(raw))
-	}
-	// And the literal "~" must not survive into the output.
-	if strings.Contains(string(raw), "~") {
-		t.Errorf("output must not contain literal \"~\"; got:\n%s", string(raw))
+	wantContains(t, stdout, "changed the folders of app.code-workspace\n  + app\n  - api\n  - docs\n  - "+
+		string(unicode.ReplacementChar)+"31mred\n")
+	info, err = os.Stat(path)
+	mustDo(t, err)
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %o, want it kept at 0600", info.Mode().Perm())
 	}
 }
 
-// TestGenWorkspace_OutputFlagAnchorsRelPathsOnTargetDir verifies that
-// passing `--output <dir>` writes the .code-workspace under that dir AND
-// relativizes folder paths against it. The previous implementation
-// anchored on the cocoon.toml directory regardless of --output, which
-// produced broken paths whenever the two diverged.
-func TestGenWorkspace_OutputFlagAnchorsRelPathsOnTargetDir(t *testing.T) {
-	root := t.TempDir()
-	project := filepath.Join(root, "ws", "proj")
-	out := filepath.Join(root, "elsewhere")
-	home := filepath.Join(root, "home", "alice")
-	for _, d := range []string{project, out, home} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatalf("mkdir %s: %v", d, err)
+// TestGenWorkspace_LabelsDiffer pins that no two rows read the same, as huh
+// toggles every option with the text of the one under the cursor.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_LabelsDiffer(t *testing.T) {
+	setupWorkspace(t, ".")
+	const path = "app.code-workspace"
+	mustDo(t, os.WriteFile(path, []byte(`{"folders": [{"path": "../x"}, {"path": "../x"}, {"path": "../x"}]}`), 0o600))
+	p := typeInto(t, keys{enter}, keys{down, space, enter})
+	_, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantLabels(t, p.first[1],
+		"*x (../x, not found)", "*x (../x, not found) #2", "*x (../x, not found) #3", "app (this project)", "api", "web")
+	wantEntries(t, path, codeworkspace.Entry{Path: "../x"}, codeworkspace.Entry{Path: "../x"})
+}
+
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_NameFlagAsksForFoldersOnly(t *testing.T) {
+	setupWorkspace(t, ".")
+	p := typeInto(t, keys{enter})
+	_, _, err := runGenArgs(t, "workspace", "--name", "stack")
+	mustDo(t, err)
+	wantContains(t, p.first[0], "Choose the folders to open with stack.code-workspace")
+	wantEntries(t, "stack.code-workspace", appEntry)
+}
+
+// TestGenWorkspace_EmptiedName pins that a name field left empty means the name
+// its title shows.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_EmptiedName(t *testing.T) {
+	setupWorkspace(t, ".")
+	back := tea.KeyPressMsg{Code: tea.KeyBackspace}
+	typeInto(t, keys{back, back, back, enter}, keys{enter})
+	_, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantEntries(t, "app.code-workspace", appEntry)
+}
+
+// TestGenWorkspace_PromptStays pins what keeps a prompt open: no folder chosen,
+// a name no file can have, and a file that cannot be edited.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_PromptStays(t *testing.T) {
+	const broken = "{\n  oops\n}"
+	cases := []struct {
+		name    string
+		answers []keys
+		want    string
+	}{
+		{"no folder", []keys{append(text("-1"), enter), {space, enter}}, "Choose at least one folder"},
+		{"a slash in the name", []keys{append(text("/x"), enter)}, "Use only letters, digits"},
+		{"the extension in the name", []keys{append(text(".code-workspace"), enter)}, "without .code-workspace"},
+		{"a file that is not JSON", []keys{{enter}}, "cannot be read as JSON near line 2"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setupWorkspace(t, ".")
+			mustDo(t, os.WriteFile("app.code-workspace", []byte(broken), 0o600))
+			p := typeInto(t, tc.answers...)
+			_, _, err := runGenArgs(t, "workspace")
+			if !errors.Is(err, clihelpers.ErrCanceled) {
+				t.Fatalf("err = %v, want ErrCanceled", err)
+			}
+			if len(p.last) != len(tc.answers) {
+				t.Fatalf("%d prompts, want %d", len(p.last), len(tc.answers))
+			}
+			wantContains(t, p.last[len(p.last)-1], tc.want)
+			files, err := filepath.Glob("*.code-workspace")
+			mustDo(t, err)
+			src, err := os.ReadFile("app.code-workspace")
+			mustDo(t, err)
+			if len(files) != 1 || string(src) != broken {
+				t.Errorf("wrote a file: %q, %q", files, src)
+			}
+		})
+	}
+}
+
+// TestGenWorkspace_ChecksTheAnswers pins the checks after the prompts, which a
+// prompt that skips its own check (TERM=dumb) needs.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_ChecksTheAnswers(t *testing.T) {
+	setupWorkspace(t, ".")
+	mustDo(t, os.WriteFile("app.code-workspace", []byte("oops"), 0o600))
+	gencli.StubPrompts(t, func(huh.Field) error { return nil })
+	_, _, err := runGenArgs(t, "workspace")
+	if !errors.Is(err, clihelpers.ErrFailure) || !strings.Contains(err.Error(), "near line 1") {
+		t.Errorf("err = %v, want a failure naming line 1", err)
+	}
+
+	mustDo(t, os.WriteFile("app.code-workspace", []byte("{}"), 0o600))
+	gencli.StubPrompts(t, func(field huh.Field) error {
+		if _, ok := field.(*clihelpers.FitMultiSelect); ok {
+			form := huh.NewForm(huh.NewGroup(field))
+			form.Init()
+			form, _ = formtest.Resize(t, form, 200)
+			formtest.Press(t, form, space)
 		}
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(project)
-
-	const minimal = `[container]
-service_name = "demo"
-username = "alice"
-image = "ubuntu"
-image_version = "24.04"
-
-[plugins]
-enable = []
-
-[code_workspace]
-name = "stack"
-folders = [{ path = "~/.claude" }]
-`
-	if err := os.WriteFile(filepath.Join(project, "cocoon.toml"), []byte(minimal), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace", "--output", out})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace --output: %v\nstderr:\n%s", err, stderr.String())
-	}
-
-	target := filepath.Join(out, "stack.code-workspace")
-	raw, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatalf("expected %s: %v", target, err)
-	}
-	// project = <root>/ws/proj, out = <root>/elsewhere, ~/.claude = <root>/home/alice/.claude.
-	// filepath.Rel(out, "~/.claude") = ../home/alice/.claude.
-	if !strings.Contains(string(raw), `"path": "../home/alice/.claude"`) {
-		t.Errorf("expected rel path anchored on --output dir; got:\n%s", string(raw))
-	}
-	// The buggy form (anchored on project, two more "../") would be
-	// "../../../home/alice/.claude". Make sure that did not slip through.
-	if strings.Contains(string(raw), `"../../../home/alice/.claude"`) {
-		t.Errorf("rel path is still anchored on cocoon.toml directory; got:\n%s", string(raw))
+		return nil
+	})
+	_, _, err = runGenArgs(t, "workspace")
+	if !errors.Is(err, clihelpers.ErrUsage) || !strings.Contains(err.Error(), "Choose at least one folder") {
+		t.Errorf("err = %v, want a usage error that asks for a folder", err)
 	}
 }
 
-// TestGenWorkspace_RelativeOutputResolvesToAbs guards against a regression
-// where `--output ./rel` left the anchor relative and made the generator's
-// filepath.Rel(relative, absolute) call fail. The CLI must normalize the
-// output dir to an absolute path before invoking Generate.
-func TestGenWorkspace_RelativeOutputResolvesToAbs(t *testing.T) {
-	root := t.TempDir()
-	project := filepath.Join(root, "ws", "proj")
-	home := filepath.Join(root, "home", "alice")
-	out := filepath.Join(project, "out") // resolves to <project>/out via "./out".
-	for _, d := range []string{project, home, out} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatalf("mkdir %s: %v", d, err)
-		}
+// TestGenWorkspace_ChangedMeanwhile pins that a file changed, made or removed
+// while the prompts are open is not written over.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_ChangedMeanwhile(t *testing.T) {
+	const path = "app.code-workspace"
+	cases := []struct{ name, before, after string }{
+		{"changed", `{"folders": []}`, `{"folders": [], "settings": {}}`},
+		{"made", "", `{"folders": []}`},
+		{"removed", `{"folders": []}`, ""},
 	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(project)
-
-	const minimal = `[container]
-service_name = "demo"
-username = "alice"
-image = "ubuntu"
-image_version = "24.04"
-
-[plugins]
-enable = []
-
-[code_workspace]
-name = "stack"
-folders = [{ path = "~/.claude" }]
-`
-	if err := os.WriteFile(filepath.Join(project, "cocoon.toml"), []byte(minimal), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace", "--output", "./out"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace --output ./out: %v\nstderr:\n%s", err, stderr.String())
-	}
-
-	target := filepath.Join(out, "stack.code-workspace")
-	raw, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatalf("expected %s: %v", target, err)
-	}
-	// project = <root>/ws/proj, out = <root>/ws/proj/out, ~/.claude = <root>/home/alice/.claude.
-	// filepath.Rel(out, "~/.claude") = ../../../home/alice/.claude.
-	if !strings.Contains(string(raw), `"path": "../../../home/alice/.claude"`) {
-		t.Errorf("expected rel path anchored on absolutized --output dir; got:\n%s", string(raw))
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setupWorkspace(t, ".")
+			put := func(body string) {
+				mustDo(t, os.RemoveAll(path))
+				if body != "" {
+					mustDo(t, os.WriteFile(path, []byte(body), 0o600))
+				}
+			}
+			put(tc.before)
+			asked := 0
+			gencli.StubPrompts(t, func(huh.Field) error {
+				if asked++; asked == 2 {
+					put(tc.after)
+				}
+				return nil
+			})
+			_, _, err := runGenArgs(t, "workspace")
+			if !errors.Is(err, clihelpers.ErrFailure) || !strings.Contains(err.Error(), "Run the command again") {
+				t.Errorf("err = %v, want a failure that says to run again", err)
+			}
+			got, err := os.ReadFile(path)
+			if string(got) != tc.after || (tc.after == "") != errors.Is(err, os.ErrNotExist) {
+				t.Errorf("file = %q (%v), want %q", got, err, tc.after)
+			}
+		})
 	}
 }
 
-// TestGenWorkspace_NoCodeWorkspaceSectionWithFolderFlagSucceeds covers the
-// "TOML has no [code_workspace] at all, but --folder is passed" path: the
-// CLI must accept the flag-only input without complaint.
-func TestGenWorkspace_NoCodeWorkspaceSectionWithFolderFlagSucceeds(t *testing.T) {
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
-
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(minimalWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace", "--folder", "."})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace: %v\nstderr:\n%s", err, stderr.String())
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_FolderFlags(t *testing.T) {
+	setupWorkspace(t, ".")
+	const path = "app.code-workspace"
+	claude := codeworkspace.Entry{Name: "Claude", Path: "../../home/.claude"}
+	gencli.StubTerminalCheck(t, func(string) error {
+		t.Error("looked for a terminal")
+		return nil
+	})
+	run := func(args ...string) string {
+		t.Helper()
+		stdout, _, err := runGenArgs(t, append([]string{"workspace"}, args...)...)
+		mustDo(t, err)
+		return stdout
 	}
 
-	// Default name = filepath.Base(projectDir). projectDir is `work` (the
-	// tempdir); its basename varies but the file must exist.
-	entries, err := os.ReadDir(work)
-	if err != nil {
-		t.Fatalf("read project dir: %v", err)
+	run("--folder", "../web", "--folder", "~/.claude=Claude", "--folder", ".", "--folder", "../web/")
+	wantEntries(t, path, webEntry, claude, appEntry) // the order of the flags, a folder given twice once
+
+	// What the user adds stays, and so does the order of the file.
+	src, _ := readBack(t, path)
+	const mine = "\"settings\": { \"a\": 1 } // mine"
+	mustDo(t, os.WriteFile(path, []byte(strings.Replace(src, "\n  ]\n}", "\n  ],\n  "+mine+"\n}", 1)), 0o600))
+	stdout := run("--folder", "../api", "--folder", ".", "--folder", "../web")
+	wantContains(t, stdout, "changed the folders of app.code-workspace\n  + api\n  - Claude\n")
+	wantEntries(t, path, webEntry, appEntry, apiEntry)
+	src, _ = readBack(t, path)
+	wantContains(t, src, mine)
+
+	wantContains(t, run("--folder", "../api", "--folder", ".", "--folder", "../web"), "is unchanged")
+
+	stdout = run("--folder", "../api=A", "--folder", "../api=B", "--folder", ".", "--folder", "../web")
+	wantContains(t, stdout, "changed the folders of app.code-workspace\n  api → B\n")
+	wantEntries(t, path, webEntry, appEntry, codeworkspace.Entry{Name: "B", Path: "../api"})
+	wantContains(t, run("--folder", "../api", "--folder", ".", "--folder", "../web"), "is unchanged")
+
+	// A flag that gives the name VS Code shows already leaves the folder as it is written.
+	mustDo(t, os.WriteFile(path, []byte(`{"folders": [{"path": "../api", "mine": 1}]}`), 0o600))
+	wantContains(t, run("--folder", "../api=api"), "is unchanged")
+}
+
+// TestGenWorkspace_Output pins the two starting points of a path: --folder
+// starts at the project root, and the file holds paths from where it is. A
+// relative --output works too.
+func TestGenWorkspace_Output(t *testing.T) {
+	ws := setupWorkspace(t, "../..")
+	t.Chdir(ws)
+	app, api := codeworkspace.Entry{Name: "app", Path: "app"}, codeworkspace.Entry{Name: "api", Path: "api"}
+	args := []string{"workspace", "--config", "app/cocoon.toml", "--output", "."}
+	_, _, err := runGenArgs(t, append(args, "--folder", ".", "--folder", "../api")...)
+	mustDo(t, err)
+	wantEntries(t, "app.code-workspace", app, api)
+
+	p := typeInto(t, keys{enter}, keys{down, down, space, enter})
+	_, _, err = runGenArgs(t, args...)
+	mustDo(t, err)
+	wantLabels(t, p.first[1], "*app (app)", "*api (api)", "ws (holds this project)", "home")
+	wantEntries(t, "app.code-workspace", app, api, codeworkspace.Entry{Name: "ws", Path: "."})
+}
+
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_UsageErrors(t *testing.T) {
+	setupWorkspace(t, ".")
+	gencli.StubTerminalCheck(t, func(key string) error { return clihelpers.UsageErr(key) })
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"no terminal and no folder", nil, "--folder . --folder ../api"},
+		{"an empty folder", []string{"--folder", ""}, "--folder"},
+		{"a name without a path", []string{"--folder", "=x"}, "path"},
+		{"the home of another user", []string{"--folder", "~bob/x"}, `"~bob/x": the home of another user`},
+		{"a path not in UTF-8", []string{"--folder", "a\xff"}, "Rename the folder"},
+		{"a name with a slash", []string{"--folder", ".", "--name", "../x"}, `invalid name "../x"`},
+		{"a name with a space", []string{"--folder", ".", "--name", "a b"}, "invalid name"},
+		{"a name of a dot", []string{"--folder", ".", "--name", "."}, "invalid name"},
+		{"a name with the extension", []string{"--folder", ".", "--name", "app.code-workspace"}, "leave out .code-workspace"},
 	}
-	found := false
-	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".code-workspace") {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("no .code-workspace file in %s; entries: %v", work, entries)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := runGenArgs(t, append([]string{"workspace"}, tc.args...)...)
+			if !errors.Is(err, clihelpers.ErrUsage) {
+				t.Fatalf("err = %v, want ErrUsage", err)
+			}
+			wantContains(t, err.Error(), tc.want)
+			if files, _ := filepath.Glob("*.code-workspace"); len(files) > 0 { //nolint:errcheck // the pattern is valid
+				t.Errorf("wrote %q", files)
+			}
+		})
 	}
 }
 
-// TestGenWorkspaceErrorSentinels exposes the sentinels so other packages
-// can match on classification. The test is a smoke check — if a future
-// refactor drops the export, this file stops compiling.
-func TestGenWorkspaceErrorSentinels(t *testing.T) {
-	t.Parallel()
-	_ = codeworkspace.ErrNoFolders
-	_ = codeworkspace.ErrInvalidFolderPath
-	_ = codeworkspace.ErrMissingHomeDir
+// TestGenWorkspace_RefusesWhatIsThere pins that what is not a plain file cocoon
+// can edit stops it and stays as it is.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_RefusesWhatIsThere(t *testing.T) {
+	const path = "app.code-workspace"
+	cases := []struct {
+		name string
+		make func(ws string) error
+		want []string
+	}{
+		{
+			"not JSON", func(string) error { return os.WriteFile(path, []byte("{\n\"folders\": [\n"), 0o600) },
+			[]string{"near line 2", "--name"},
+		},
+		{"empty", func(string) error { return os.WriteFile(path, nil, 0o600) }, []string{"near line 1"}},
+		{"a link", func(ws string) error {
+			return errors.Join(os.WriteFile(filepath.Join(ws, "real.code-workspace"), []byte("{}"), 0o600),
+				os.Symlink("../real.code-workspace", path))
+		}, []string{"symbolic link to ", "/ws/real.code-workspace", "--output", "--name"}},
+		{
+			"a broken link", func(string) error { return os.Symlink("nowhere", path) },
+			[]string{"symbolic link to ", "/ws/app/nowhere"},
+		},
+		{"a directory", func(string) error { return os.Mkdir(path, 0o755) }, []string{"directory"}},
+		{"a pipe", func(string) error { return syscall.Mkfifo(path, 0o600) }, []string{path}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mustDo(t, tc.make(setupWorkspace(t, ".")))
+			before, err := os.Lstat(path)
+			mustDo(t, err)
+			_, _, err = runGenArgs(t, "workspace", "--folder", ".")
+			if !errors.Is(err, clihelpers.ErrFailure) {
+				t.Fatalf("err = %v, want ErrFailure", err)
+			}
+			t.Log(err)
+			wantContains(t, err.Error(), tc.want...)
+			after, err := os.Lstat(path)
+			mustDo(t, err)
+			if after.Mode() != before.Mode() || after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+				t.Errorf("the file changed: %v %d, was %v %d", after.Mode(), after.Size(), before.Mode(), before.Size())
+			}
+		})
+	}
 }
 
-// TestGenWorkspace_IgnoresLockFile pins that cocoon gen workspace does not read
-// cocoon.lock (it does not use it), so even a lock this cocoon cannot read does
-// not stop it.
-func TestGenWorkspace_IgnoresLockFile(t *testing.T) {
-	// No t.Parallel(): t.Setenv/t.Chdir block parallel execution.
-	work := t.TempDir()
-	t.Setenv("HOME", filepath.Join(work, "home"))
-	pinEnglish(t)
-	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
+// TestGenWorkspace_UnreadableDirectory pins that a directory whose folders
+// cannot be listed stops the prompt, which would offer too few of them.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_UnreadableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory")
 	}
-	if err := os.WriteFile(filepath.Join(work, "cocoon.lock"), []byte("lock_version = 99\ninputs_hash = 'x'\n"), 0o600); err != nil {
-		t.Fatalf("write cocoon.lock: %v", err)
-	}
-	var stdout, stderr bytes.Buffer
-	cmd := gencli.NewCommand(&stdout, &stderr)
-	cmd.SetArgs([]string{"workspace"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(work, "ws-stack.code-workspace")); err != nil {
-		t.Errorf("ws-stack.code-workspace not written: %v", err)
-	}
-}
-
-// TestGenWorkspace_DirectoryAtTargetFails pins that a directory where gen
-// workspace writes the .code-workspace stops it with a failure that names the
-// path and says to remove or rename it, not with the raw rename error.
-func TestGenWorkspace_DirectoryAtTargetFails(t *testing.T) {
-	// No t.Parallel(): t.Setenv blocks parallel execution.
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-	target := filepath.Join(work, "ws-stack.code-workspace")
-	if err := os.MkdirAll(filepath.Join(target, "sub"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	cmd := gencli.NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"workspace"})
-	err := cmd.Execute()
+	ws := setupWorkspace(t, "..")
+	typeInto(t, keys{enter})
+	mustDo(t, os.Chmod(ws, 0o300))
+	t.Cleanup(func() { mustDo(t, os.Chmod(ws, 0o700)) })
+	_, _, err := runGenArgs(t, "workspace")
 	if !errors.Is(err, clihelpers.ErrFailure) {
 		t.Fatalf("err = %v, want ErrFailure", err)
 	}
-	want := target + " is a directory, not a file. So cocoon cannot write the .code-workspace file there. " +
-		"Remove or rename it. Then run `cocoon gen workspace`."
-	if err.Error() != want {
-		t.Errorf("err = %q, want %q", err.Error(), want)
+	t.Log(err)
+	wantContains(t, err.Error(), "cannot list the folders in "+ws, "--folder <path>")
+}
+
+// TestGenWorkspace_CodeWorkspaceTableRefused pins that the [code_workspace]
+// table, which no longer exists, stops each command, with no other table
+// offered in its place.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_CodeWorkspaceTableRefused(t *testing.T) {
+	setupWorkspace(t, ".")
+	mustDo(t, os.WriteFile("cocoon.toml", []byte(minimalWorkspaceTOML+"\n[code_workspace]\nname = \"x\"\n"), 0o600))
+	for _, args := range [][]string{nil, {"--check"}, {"workspace", "--folder", "."}} {
+		_, _, err := runGenArgs(t, args...)
+		if !errors.Is(err, clihelpers.ErrFailure) {
+			t.Fatalf("gen %v = %v, want ErrFailure", args, err)
+		}
+		wantContains(t, err.Error(), "code_workspace")
+		if strings.Contains(err.Error(), "did you mean") {
+			t.Errorf("gen %v offers another table:\n%s", args, err)
+		}
 	}
 }
 
-// TestGenWorkspace_SymlinkToDirectoryAtTargetIsReplaced pins that a symlink to
-// a directory where gen workspace writes the .code-workspace is not followed:
-// the file replaces the symlink and the directory is left alone.
-func TestGenWorkspace_SymlinkToDirectoryAtTargetIsReplaced(t *testing.T) {
-	// No t.Parallel(): t.Setenv blocks parallel execution.
-	work := t.TempDir()
-	home := filepath.Join(work, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir home: %v", err)
-	}
-	t.Setenv("HOME", home)
-	pinEnglish(t)
-	t.Chdir(work)
-	if err := os.WriteFile(filepath.Join(work, "cocoon.toml"), []byte(codeWorkspaceTOML), 0o600); err != nil {
-		t.Fatalf("write cocoon.toml: %v", err)
-	}
-	dir := filepath.Join(work, "elsewhere")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	target := filepath.Join(work, "ws-stack.code-workspace")
-	if err := os.Symlink(dir, target); err != nil {
-		t.Fatal(err)
-	}
+// TestGenWorkspace_IgnoresLockFile pins that gen workspace, which does not use
+// cocoon.lock, runs with one this cocoon cannot read.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_IgnoresLockFile(t *testing.T) {
+	setupWorkspace(t, ".")
+	mustDo(t, os.WriteFile("cocoon.lock", []byte("lock_version = 99\ninputs_hash = 'x'\n"), 0o600))
+	_, _, err := runGenArgs(t, "workspace", "--folder", ".")
+	mustDo(t, err)
+	wantEntries(t, "app.code-workspace", appEntry)
+}
 
-	cmd := gencli.NewCommand(io.Discard, io.Discard)
-	cmd.SetArgs([]string{"workspace"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("gen workspace: %v", err)
+// TestGenWorkspace_DumbTerminal pins that an empty answer takes the name that
+// the prompt shows, where huh reads lines instead of keys.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_DumbTerminal(t *testing.T) {
+	setupWorkspace(t, ".")
+	var screen strings.Builder
+	answers := []string{"\n", "2\n0\n"}
+	gencli.StubPrompts(t, func(field huh.Field) error {
+		answer := answers[0]
+		answers = answers[1:]
+		return field.RunAccessible(&screen, strings.NewReader(answer))
+	})
+	_, _, err := runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantContains(t, screen.String(), "File name (app if left empty)")
+	wantEntries(t, "app.code-workspace", appEntry, apiEntry)
+
+	// The name taken for an empty answer is checked like one typed.
+	mustDo(t, os.WriteFile("app.code-workspace", []byte("oops"), 0o600))
+	screen.Reset()
+	answers = []string{"\nother\n", "0\n"}
+	_, _, err = runGenArgs(t, "workspace")
+	mustDo(t, err)
+	wantContains(t, screen.String(), "near line 1")
+	wantEntries(t, "other.code-workspace", appEntry)
+}
+
+// TestGenWorkspace_ScreenIsPrintable pins that no name, path or URI reaches
+// the screen with a control character in it, and that other text does.
+func TestGenWorkspace_ScreenIsPrintable(t *testing.T) {
+	ws := setupWorkspace(t, ".")
+	const wide = "\xe3\x80\x80" // the ideographic space
+	mustDo(t, os.Rename(filepath.Join(ws, "app"), filepath.Join(ws, "app"+csi)))
+	mustDo(t, os.Rename(filepath.Join(ws, "api"), filepath.Join(ws, "api"+csi)))
+	mustDo(t, os.Rename(filepath.Join(ws, "web"), filepath.Join(ws, "web"+wide+"x")))
+	t.Chdir(filepath.Join(ws, "app"+csi))
+	mustDo(t, os.WriteFile("f.code-workspace", []byte(`{"folders": [
+  {"name": "p", "path": "../p`+csi+`"}, {"name": "u", "uri": "x:`+csi+`"}, {"uri": "y:`+csi+`"}
+]}`), 0o600))
+	p := typeInto(t, keys{enter})
+	_, _, err := runGenArgs(t, "workspace", "--name", "f")
+	mustDo(t, err)
+	bad := string(unicode.ReplacementChar)
+	wantLabels(t, p.first[0], "*p (../p"+bad+", not found)", "*u (x:"+bad+")", "*y:"+bad,
+		"app"+bad+" (this project)", "api"+bad, "web"+wide+"x")
+	wantContains(t, p.first[0], "Only app"+bad+" can be opened")
+}
+
+// TestGenWorkspace_FolderFlagKeepsBothAlike pins that a folder the file has
+// twice stays twice.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_FolderFlagKeepsBothAlike(t *testing.T) {
+	setupWorkspace(t, ".")
+	const src = `{"folders": [{"path": "../api"}, {"path": "."}, {"name": "again", "path": "../api/"}]}`
+	mustDo(t, os.WriteFile("app.code-workspace", []byte(src), 0o600))
+	stdout, _, err := runGenArgs(t, "workspace", "--folder", ".", "--folder", "../api")
+	mustDo(t, err)
+	wantContains(t, stdout, "is unchanged")
+}
+
+// TestGenWorkspace_UnwritableDirectory pins that a directory the file cannot be
+// written in stops the command before it asks for folders.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_UnwritableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes in every directory")
 	}
-	if fi, err := os.Lstat(target); err != nil || !fi.Mode().IsRegular() {
-		t.Errorf("%s is not a regular file (err = %v)", target, err)
+	ws := setupWorkspace(t, ".")
+	app := filepath.Join(ws, "app")
+	mustDo(t, os.Chmod(app, 0o500))
+	t.Cleanup(func() { mustDo(t, os.Chmod(app, 0o700)) })
+	p := typeInto(t, keys{enter})
+	_, _, err := runGenArgs(t, "workspace", "--name", "app")
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
 	}
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		t.Errorf("%s is not left as a directory (err = %v)", dir, err)
+	wantContains(t, err.Error(), "app.code-workspace")
+	if len(p.first) != 0 {
+		t.Errorf("asked first:\n%s", p.first[0])
+	}
+}
+
+// TestGenWorkspace_ChosenNameNotUTF8 pins that a folder JSON cannot name stops
+// the command in the language of the user, with what to do.
+//
+//nolint:paralleltest // setupWorkspace uses t.Setenv + t.Chdir
+func TestGenWorkspace_ChosenNameNotUTF8(t *testing.T) {
+	ws := setupWorkspace(t, ".")
+	if err := os.Mkdir(filepath.Join(ws, "a\xff"), 0o755); err != nil {
+		t.Skipf("the file system refuses the name: %v", err)
+	}
+	typeInto(t, keys{down, down, space, enter})
+	_, _, err := runGenArgs(t, "workspace", "--name", "app")
+	if !errors.Is(err, clihelpers.ErrFailure) {
+		t.Fatalf("err = %v, want ErrFailure", err)
+	}
+	wantContains(t, err.Error(), `a\xff" is not valid UTF-8`, "Rename the folder")
+	if _, err := os.Lstat("app.code-workspace"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("wrote a file: %v", err)
 	}
 }

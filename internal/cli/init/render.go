@@ -106,7 +106,7 @@ func writeContainerSection(sb *strings.Builder, cat *i18n.Catalog, s containerSp
 //   - "none": active [container.security_opt] no_new_privileges = true (the
 //     header comment spells out the sudo trade-off), sudo template commented;
 //   - "password": active [container.sudo] mode = "password" (the
-//     entrypoint reads the password from .devcontainer/.env.local at each
+//     entrypoint reads its hash from ~/.cocoon/sudo-password at each
 //     start), security_opt template commented;
 //   - "nopasswd" (default): both stay commented-out templates so the sections
 //     remain discoverable.
@@ -373,7 +373,6 @@ func writeTrailingTemplates(sb *strings.Builder, cat *i18n.Catalog, s containerS
 	for _, key := range []string{
 		"init_toml_template_services",
 		"init_toml_template_devcontainer",
-		"init_toml_template_code_workspace",
 	} {
 		emitTemplate(sb, cat, key)
 	}

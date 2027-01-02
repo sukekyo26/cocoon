@@ -4,7 +4,10 @@
 // in the generated cocoon.toml.
 package aliasbundles
 
-import "sort"
+import (
+	"maps"
+	"sort"
+)
 
 // AliasBundle groups a themed set of shell aliases. Description shows the
 // alias keys (not values) so the picker stays scannable in one terminal width.
@@ -97,9 +100,7 @@ func ExpandAliasBundles(ids []string) map[string]string {
 		if b == nil {
 			continue
 		}
-		for k, v := range b.Aliases {
-			out[k] = v
-		}
+		maps.Copy(out, b.Aliases)
 	}
 	return out
 }

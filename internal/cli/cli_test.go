@@ -81,7 +81,7 @@ func TestExecuteSubcommandDispatch(t *testing.T) {
 	t.Parallel()
 	subs := []string{
 		// Generator commands.
-		"init", "gen", "self-update",
+		"init", "gen", "self-update", "sudo-password",
 		// Noun groups
 		"plugin",
 	}

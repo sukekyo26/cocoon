@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: ja
 title: 'cocoon'
-page: 'index'
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'ホーム' }
+    - { file: architecture.html, title: 'アーキテクチャ' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'コマンド' }
+    - { file: plugins.html, title: 'プラグイン' }
+  languages:
+    - { lang: en, title: 'English', dir: '../en' }
+logo: { file: images/title.svg, show_text: false }
 'toc': true
 'lead': '1 つの設定ファイルから、Docker の開発環境を作る道具です。'
 sections:
@@ -96,7 +107,7 @@ sections:
                       [`COCOON_VERSION`](commands.html#環境変数) に版を書きます。
                   - terminal:
                       steps:
-                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.1 sh'
+                        - run: 'curl -fsSL https://raw.githubusercontent.com/sukekyo26/cocoon/main/install.sh | COCOON_VERSION=0.22.2 sh'
               - parts:
                   - text: |-
                       **ソースから入れるとき**

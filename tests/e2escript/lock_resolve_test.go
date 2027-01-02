@@ -2,6 +2,7 @@ package e2escript_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -317,7 +318,7 @@ func TestLockResolve_DatesNeedNoDownload(t *testing.T) {
 func datedCocoon(calls string, answers map[string]string) string {
 	var arms strings.Builder
 	for days, answer := range answers {
-		arms.WriteString("'" + days + "') " + answer + " ;;\n")
+		fmt.Fprintf(&arms, "'%s') %s ;;\n", days, answer)
 	}
 	return "#!/bin/sh\n" +
 		"lock() { printf \"id = '%s'\\nversion = '%s'\\n\" \"${PWD##*/}\" \"$1\" >cocoon.lock; }\n" +

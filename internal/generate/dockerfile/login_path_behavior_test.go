@@ -219,7 +219,7 @@ export B='saved b'
 					t.Fatal(err)
 				}
 			}
-			c := exec.CommandContext(t.Context(), sh, "-c", `. "$1" && exec env`, "sh", filepath.Join(dir, "cocoon-env.sh")) //nolint:gosec // sources the generated file under t.TempDir
+			c := exec.CommandContext(t.Context(), sh, "-c", `. "$1" && exec env`, "sh", filepath.Join(dir, "cocoon-env.sh"))
 			c.Env = []string{"PATH=/usr/bin:/bin", "B=mine"}
 			out, err := c.CombinedOutput()
 			if err != nil {

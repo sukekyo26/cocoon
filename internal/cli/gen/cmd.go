@@ -127,10 +127,12 @@ func runGen(stdout, stderr io.Writer, configFlag, outputFlag string, locked, che
 	// the order they appeared in when written inline.
 	clihelpers.DrainWarnings(log, cat, ctx.Warnings)
 	if check {
-		return checkGen(ctx, log, cat, outDir, arts)
+		return checkGen(log, cat, outDir, arts)
 	}
-	others := sudoGitignoreRels(ctx)
-	if checkErr := checkWriteTargets(ctx, arts, outDir, others); checkErr != nil {
+	if visErr := checkSudoPasswordHidden(ctx, outDir); visErr != nil {
+		return visErr
+	}
+	if checkErr := checkWriteTargets(ctx, arts, outDir); checkErr != nil {
 		return checkErr
 	}
 	if ctx.CertificatesEnabled() {
@@ -143,16 +145,13 @@ func runGen(stdout, stderr io.Writer, configFlag, outputFlag string, locked, che
 			return clihelpers.FailureWrap(homeErr, "")
 		}
 	}
-	removed, err := generatecli.WriteArtifacts(arts, outDir, others...)
+	removed, err := generatecli.WriteArtifacts(arts, outDir)
 	if err != nil {
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
 	}
-	if err := ensureSudoGitignore(ctx, outDir, log, cat); err != nil {
-		return clihelpers.TargetErr(err, fsx.RoleGitignore, generatecli.GenCommand)
-	}
 
 	warnDockerCLIWithoutSocket(ctx, log, cat)
-	warnPasswordSudoMissingSecret(ctx, outDir, log, cat)
+	warnUnusableSudoPassword(ctx, log, cat)
 
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
 	printArtifacts(log, cat, cwd, outDir, arts, removed)
@@ -167,27 +166,12 @@ func runGen(stdout, stderr io.Writer, configFlag, outputFlag string, locked, che
 	return nil
 }
 
-// checkGen is runGen with --check: it reports what writing arts and the
-// .gitignore line would change under outDir, and writes nothing, neither
-// there nor on the host.
-func checkGen(
-	ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n.Catalog, outDir string, arts []generatecli.Artifact,
-) error {
-	diffs, err := generatecli.CheckArtifacts(arts, outDir, sudoGitignoreRels(ctx)...)
+// checkGen is runGen with --check: it reports what writing arts would
+// change under outDir, and writes nothing, neither there nor on the host.
+func checkGen(log *logx.Logger, cat *i18n.Catalog, outDir string, arts []generatecli.Artifact) error {
+	diffs, err := generatecli.CheckArtifacts(arts, outDir)
 	if err != nil {
 		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
-	}
-	if ctx.PasswordSudoEnabled() {
-		path := filepath.Join(outDir, filepath.FromSlash(sudoGitignoreRel))
-		has, hasErr := fsx.HasGitignoreEntry(path, generate.SudoPasswordSecretFile)
-		switch {
-		case fsx.Is(hasErr, fsx.KindMissing, fsx.KindBrokenLink):
-			diffs = append(diffs, generatecli.Difference{Path: path, Kind: generatecli.DiffMissing})
-		case hasErr != nil:
-			return clihelpers.TargetErr(hasErr, fsx.RoleGitignore, generatecli.GenCommand)
-		case !has:
-			diffs = append(diffs, generatecli.Difference{Path: path, Kind: generatecli.DiffChanged})
-		}
 	}
 	cwd, _ := os.Getwd() //nolint:errcheck // cwd is best-effort for pretty-printing only.
 	dir := clihelpers.DisplayPath(cwd, filepath.Join(outDir, ".devcontainer"))
@@ -256,21 +240,11 @@ func printArtifacts(
 // are checked before either is written, so a refusal writes nothing; the host
 // goes first so a permission error there does not stop gen after it has
 // written .devcontainer/.
-func checkWriteTargets(
-	ctx *generate.WorkspaceContext, arts []generatecli.Artifact, outDir string, others []string,
-) error {
+func checkWriteTargets(ctx *generate.WorkspaceContext, arts []generatecli.Artifact, outDir string) error {
 	if err := checkHostTargets(ctx); err != nil {
 		return err
 	}
-	if err := generatecli.CheckTargets(arts, outDir, others); err != nil {
-		return err //nolint:wrapcheck // ErrFailure already attached by generatecli
-	}
-	if !ctx.PasswordSudoEnabled() {
-		return nil
-	}
-	path := filepath.Join(outDir, filepath.FromSlash(sudoGitignoreRel))
-	err := fsx.CheckGitignoreEntry(path, generate.SudoPasswordSecretFile)
-	return clihelpers.TargetErr(err, fsx.RoleGitignore, generatecli.GenCommand)
+	return generatecli.CheckTargets(arts, outDir) //nolint:wrapcheck // ErrFailure already attached by generatecli
 }
 
 // checkHostTargets fails, before gen writes anything, where it cannot make
@@ -406,70 +380,6 @@ func warnDockerCLIWithoutSocket(ctx *generate.WorkspaceContext, log *logx.Logger
 	}
 }
 
-// sudoGitignoreRel is the .gitignore, relative to outDir, that gen upserts
-// the .env.local line into when password sudo is on.
-const sudoGitignoreRel = ".devcontainer/.gitignore"
-
-// sudoGitignoreRels returns the files gen writes besides the artifacts, for
-// WriteArtifacts and CheckArtifacts to check before anything is written.
-func sudoGitignoreRels(ctx *generate.WorkspaceContext) []string {
-	if !ctx.PasswordSudoEnabled() {
-		return nil
-	}
-	return []string{sudoGitignoreRel}
-}
-
-// ensureSudoGitignore upserts the .env.local ignore line into
-// .devcontainer/.gitignore when password sudo is enabled, preserving any
-// existing user rules (it appends rather than overwriting, so a user-managed
-// .gitignore is never clobbered). No-op when the line is already present or
-// password sudo is off.
-func ensureSudoGitignore(
-	ctx *generate.WorkspaceContext, outDir string, log *logx.Logger, cat *i18n.Catalog,
-) error {
-	if !ctx.PasswordSudoEnabled() {
-		return nil
-	}
-	path := filepath.Join(outDir, filepath.FromSlash(sudoGitignoreRel))
-	changed, err := fsx.EnsureGitignoreEntry(
-		path, generate.SudoPasswordSecretFile, generate.SudoPasswordGitignoreComment)
-	if err != nil {
-		return err // runGen attaches ErrFailure once.
-	}
-	if changed {
-		log.Success(cat.Msg("gen_sudo_gitignore_ensured", path))
-	}
-	return nil
-}
-
-// warnPasswordSudoMissingSecret flags password sudo enabled without a usable
-// .env.local secret file — absent or empty (size 0); `manage.sh prepare` stops
-// the start in both cases. This surfaces the cause early. Only a warning —
-// cocoon does not create the file (it is the user's secret) and does not read
-// its contents; a non-empty file with no usable SUDO_PASSWORD= line is left for
-// `manage.sh prepare` to reject. A path that cannot be read as a file (a directory, a named pipe, a bad link, a
-// file your user cannot read) gets its own warning, naming how to fix it.
-func warnPasswordSudoMissingSecret(
-	ctx *generate.WorkspaceContext, outDir string, log *logx.Logger, cat *i18n.Catalog,
-) {
-	if !ctx.PasswordSudoEnabled() {
-		return
-	}
-	secret := filepath.Join(outDir, ".devcontainer", generate.SudoPasswordSecretFile)
-	usable := fsx.Target{Want: fsx.WantFile, There: fsx.ThereRead, Missing: fsx.MissingSkip}
-	if err := fsx.Check(secret, usable); err != nil {
-		d := fsx.Description{Role: "", Entry: false, Command: "", NoRerun: true}
-		log.Warn(cat.Msg("gen_password_sudo_secret_unusable", fsx.Describe(err, d)))
-		return
-	}
-	info, err := os.Stat(secret)
-	missing := fsx.Is(err, fsx.KindMissing)
-	empty := err == nil && info.Size() == 0
-	if missing || empty {
-		log.Warn(cat.Msg("gen_password_sudo_missing_secret", secret))
-	}
-}
-
 // printCertNotice surfaces ~/.cocoon/certs/ as the user-CA drop zone.
 func printCertNotice(log *logx.Logger, cat *i18n.Catalog) {
 	log.Info("")
@@ -514,6 +424,7 @@ func ensureHomeFiles(ctx *generate.WorkspaceContext, log *logx.Logger, cat *i18n
 		if mkErr := os.MkdirAll(filepath.Dir(path), 0o700); mkErr != nil {
 			return homeFileErr(ctx, i, path, fsx.Classify(path, fsx.OpCreate, mkErr))
 		}
+		//nolint:gosec // [home_files] names the path
 		f, openErr := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if errors.Is(openErr, os.ErrExist) {
 			// Lost a TOCTOU race against another writer; the desired

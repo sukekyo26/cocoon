@@ -314,10 +314,10 @@ func collectAllUserDirs(plugins map[string]*plugin.Plugin, enabled, extra []stri
 // entrypoint refreshes into their named volumes: ~/.local first, then each
 // enabled plugin's [install].refresh_volumes in `enabled` order, deduplicated,
 // leaving out those ReplacedRefreshDirs returns.
-// plugin validation restricts these names to [A-Za-z0-9_.-], so they are
-// safe to splice unquoted into the Dockerfile RUN.
+// plugin validation restricts these names to [A-Za-z0-9_.-] segments joined by
+// /, so they are safe to splice unquoted into the Dockerfile RUN.
 // LIMIT: each snapshot duplicates its dir in the image (bun ~100M, nerd-fonts
-// ~200M). Move the files instead if image size becomes a problem; that needs
+// ~200M, codex ~500M). Move the files instead if image size becomes a problem; that needs
 // the move inside each install RUN.
 func ImageSyncDirs(ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string) []string {
 	replaced := ReplacedRefreshDirs(ctx, plugins, enabled)
@@ -341,21 +341,31 @@ func ImageSyncDirs(ctx *generate.WorkspaceContext, plugins map[string]*plugin.Pl
 const refreshHomePrefix = "/home/${USERNAME}/"
 
 // ReplacedRefreshDir is an enabled plugin's refresh_volumes dir that a
-// [[mounts]] entry targets.
+// [[mounts]] entry hides.
 type ReplacedRefreshDir struct {
 	PluginID string
 	Dir      string // home-relative, as in ImageSyncDirs
 	Mount    int    // index in [[mounts]]
+	Target   string // the entry's target, home-relative
 }
 
 // ReplacedRefreshDirs returns the refresh_volumes dirs of enabled plugins that
-// a [[mounts]] entry targets, compared after ctx.ContainerPath. The bind
-// replaces the plugin volume there (compose), so the image-sync copy must
-// skip it, or it would overwrite the host's files, and the plugin's files
-// from the image are not in the container. In `enabled` order.
+// lie on a [[mounts]] entry, compared after ctx.ContainerPath: the deepest
+// mount at or above the dir is the entry, not a volume of a plugin or of
+// [volumes]. The bind replaces a plugin volume at the same path (compose), so
+// the image-sync copy must skip the dir, or it would overwrite the host's
+// files, and the plugin's files from the image are not in the container. In
+// `enabled` order.
 func ReplacedRefreshDirs(
 	ctx *generate.WorkspaceContext, plugins map[string]*plugin.Plugin, enabled []string,
 ) []ReplacedRefreshDir {
+	volumes := slices.Collect(maps.Values(ctx.CustomVolumes()))
+	for _, id := range enabled {
+		if p, ok := plugins[id]; ok {
+			volumes = append(volumes, p.Install.Volumes...)
+		}
+	}
+	home := ctx.ContainerPath(refreshHomePrefix) + "/"
 	var out []ReplacedRefreshDir
 	for _, id := range enabled {
 		p, ok := plugins[id]
@@ -363,14 +373,33 @@ func ReplacedRefreshDirs(
 			continue
 		}
 		for _, v := range p.Install.RefreshVolumes {
-			for i, m := range ctx.Mounts() {
-				if ctx.ContainerPath(m.Target) == ctx.ContainerPath(v) {
-					out = append(out, ReplacedRefreshDir{PluginID: id, Dir: strings.TrimPrefix(v, refreshHomePrefix), Mount: i})
-				}
+			if i, target := mountHolding(ctx, ctx.ContainerPath(v), volumes); i >= 0 {
+				out = append(out, ReplacedRefreshDir{
+					PluginID: id, Dir: strings.TrimPrefix(v, refreshHomePrefix),
+					Mount: i, Target: strings.TrimPrefix(target, home),
+				})
 			}
 		}
 	}
 	return out
+}
+
+// mountHolding returns the index and the container path of the [[mounts]]
+// entry dir lies on, or -1 when a deeper one of volumes, or no entry, holds it.
+func mountHolding(ctx *generate.WorkspaceContext, dir string, volumes []string) (int, string) {
+	index, deepest := -1, ""
+	holds := func(target string) bool { return dir == target || strings.HasPrefix(dir, target+"/") }
+	for i, m := range ctx.Mounts() {
+		if t := ctx.ContainerPath(m.Target); holds(t) && len(t) > len(deepest) {
+			index, deepest = i, t
+		}
+	}
+	for _, v := range volumes {
+		if t := ctx.ContainerPath(v); holds(t) && len(t) > len(deepest) {
+			return -1, ""
+		}
+	}
+	return index, deepest
 }
 
 type snippetGroups struct {
@@ -501,8 +530,8 @@ func pluginInstallOrder(plugins map[string]*plugin.Plugin, enabled []string) []s
 // its own, and a plugin's dirs in the order it wrote them.
 func pluginPathDirs(plugins map[string]*plugin.Plugin, ids []string) []string {
 	var out []string
-	for i := len(ids) - 1; i >= 0; i-- {
-		for _, d := range plugins[ids[i]].Install.Path {
+	for _, id := range slices.Backward(ids) {
+		for _, d := range plugins[id].Install.Path {
 			if !slices.Contains(out, d) {
 				out = append(out, d)
 			}
@@ -579,7 +608,7 @@ func buildInstallEnvPairs(
 ) []string {
 	// RC_FILE / LOGIN_SHELL are passed unconditionally so plugin
 	// install scripts can append shell-aware lines to the right rc file
-	// without hardcoding ~/.bashrc. See docs/plugins.md for the contract.
+	// without hardcoding ~/.bashrc. See site/en/plugins.yaml for the contract.
 	pairs := []string{
 		fmt.Sprintf(`RC_FILE="%s"`, sh.rcFileAbs),
 		fmt.Sprintf(`LOGIN_SHELL="%s"`, sh.loginShell),

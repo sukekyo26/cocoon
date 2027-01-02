@@ -5,7 +5,7 @@ applyTo: "internal/plugin/catalog/**"
 # プラグイン追加・改修レビュー観点
 
 `internal/plugin/catalog/<id>/` の新規追加・改修 PR をレビューする際の確認観点。
-仕様の単一ソースは [`docs/plugins.ja.md`](../../docs/plugins.ja.md)、作業手順は
+仕様の単一ソースは [`site/ja/plugins.yaml`](../../site/ja/plugins.yaml)、作業手順は
 `plugin-authoring` スキル。本ファイルは **レビューで落とすべき点** に絞る。
 
 ## 1. method カテゴリ語彙
@@ -27,7 +27,7 @@ applyTo: "internal/plugin/catalog/**"
 - `requiresRoot` / `versionCapable` / `verify` / `firstVolume` を plugin.toml と
   一致させ、`mustContain` で install スクリプトの要点（上流ドメイン・
   `sha256sum -c -`・`tlsv1.2`・`uname -m` 等）を pin、
-  `mustNotContain` で `noPlaceholders` / `noApiNoJq` を否定する。
+  `mustNotContain` で `noPlaceholders` / `noAPINoJq` を否定する。
 
 ## 3. e2e への登録
 
@@ -56,7 +56,7 @@ applyTo: "internal/plugin/catalog/**"
 - 検証は次のいずれか。**黙ってスキップは禁止**:
   - pin 時: `echo "${CHECKSUM}  <file>" | sha256sum -c -`
   - 上流が `.sha256` / `SHA256SUMS` 等を公開: fetch して検証（CDN 破損対策）
-  - 上流が checksum のファイルを付けていない（例: openai/codex, shfmt, shellcheck）: **warn-and-skip**
+  - 上流が checksum のファイルを付けていない（例: shfmt, shellcheck）: **warn-and-skip**
     （`printf 'WARNING: ... verification skipped ...' >&2`）し、`plugin.toml` に
     `type = "github-asset"` を書いて `cocoon lock` で記録できるようにする
 - `api.github.com` + `jq` でのチェックサム取得は rate-limit を招く。代替
@@ -92,9 +92,11 @@ applyTo: "internal/plugin/catalog/**"
   `/home/${USERNAME}/...` 形式。
 - `PATH` に足すディレクトリは `[install].path` に書き、`[install.env]` に
   `PATH` は書かない（拒まれる）。並びは cocoon が決める。
-- ツールの本体を `volumes` のボリュームに置くなら、同じパスを `refresh_volumes`
-  にも書く（書かないと、版を変えて作り直しても古い版が残る）。rust の `~/.rustup`
-  のように中で自分で更新するものや、node の `~/.npm-global` のように利用者が
+- ツールの本体を `volumes` のボリュームに置くなら、本体のディレクトリを
+  `refresh_volumes` にも書く（書かないと、版を変えて作り直しても古い版が残る）。
+  `volumes` と同じパスか、そのすぐ下。設定やログインも入るボリュームなら、codex の
+  `~/.codex/packages` のように本体だけを書く。rust の `~/.rustup`
+  のように自分を上書きで更新するものや、node の `~/.npm-global` のように利用者が
   パッケージを入れるものは書かない（上書きで 2 つの版のファイルが混ざる）。
 
 ## 7. golden・CHANGELOG・docs
@@ -103,5 +105,5 @@ applyTo: "internal/plugin/catalog/**"
   ソース変更と同一コミットに入れる（CI は `-update-golden` 無しで落ちる）。
 - ユーザー可視の追加（新プラグイン）は `CHANGELOG.md` と `docs/CHANGELOG.ja.md` の
   `[Unreleased]` を **両言語同期**で更新（`### Added` / `### 追加`）。
-- `docs/plugins.md` / `docs/plugins.ja.md` の catalog tour は例示であり網羅リスト
+- `site/en/plugins.yaml` / `site/ja/plugins.yaml` の「参考になるプラグイン」は例示であり網羅リスト
   ではない。件数ハードコードや全プラグイン列挙を足さない。

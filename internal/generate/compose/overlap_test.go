@@ -39,7 +39,8 @@ func overlapWS() *config.Workspace {
 }
 
 // overlapPlugins declares one plugin per home dir, the shape of the catalog's
-// claude-code (~/.claude) and github-cli (~/.config).
+// claude-code (~/.claude) and github-cli (~/.config); codex refreshes a dir
+// below its volume.
 func overlapPlugins() map[string]*plugin.Plugin {
 	return map[string]*plugin.Plugin{
 		"claude": {
@@ -53,6 +54,10 @@ func overlapPlugins() map[string]*plugin.Plugin {
 		"bun": {
 			Metadata: plugin.Metadata{Name: "Bun"},
 			Install:  plugin.Install{Volumes: []string{home(".bun")}, RefreshVolumes: []string{home(".bun")}},
+		},
+		"codex": {
+			Metadata: plugin.Metadata{Name: "Codex"},
+			Install:  plugin.Install{Volumes: []string{home(".codex")}, RefreshVolumes: []string{home(".codex/packages")}},
 		},
 	}
 }
@@ -1001,6 +1006,14 @@ func TestGenerate_WarnsSkelInVolume(t *testing.T) {
 		{name: "refresh-plugin", setup: func(ws *config.Workspace) {
 			ws.Plugins.Enable = []string{"bun"}
 			ws.Container.Skel = skel(".bun/x")
+		}},
+		{name: "beside-refresh-dir-in-volume", want: &want{warn.VolLabelPlugin, "Codex", "/home/u/.codex", "~/.codex/config.toml", 0}, setup: func(ws *config.Workspace) {
+			ws.Plugins.Enable = []string{"codex"}
+			ws.Container.Skel = skel(".codex/config.toml")
+		}},
+		{name: "in-refresh-dir-in-volume", setup: func(ws *config.Workspace) {
+			ws.Plugins.Enable = []string{"codex"}
+			ws.Container.Skel = skel(".codex/packages/x")
 		}},
 		{name: "volumes-merged-with-refresh-plugin", setup: func(ws *config.Workspace) {
 			ws.Plugins.Enable = []string{"bun"}

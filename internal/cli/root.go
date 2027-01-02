@@ -15,6 +15,7 @@ import (
 	lockcli "github.com/sukekyo26/cocoon/internal/cli/lock"
 	plugincli "github.com/sukekyo26/cocoon/internal/cli/plugin"
 	selfupdatecli "github.com/sukekyo26/cocoon/internal/cli/selfupdate"
+	sudopasswordcli "github.com/sukekyo26/cocoon/internal/cli/sudopassword"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/logx"
 	"github.com/sukekyo26/cocoon/internal/updatecheck"
@@ -60,6 +61,7 @@ func newRootCommand(version string, stdout, stderr io.Writer) *cobra.Command {
 		lockcli.NewCommand(stdout, stderr),
 		selfupdatecli.NewCommand(stdout, stderr),
 		plugincli.NewCommand(stdout, stderr),
+		sudopasswordcli.NewCommand(stdout, stderr),
 		newVersionSubcommand(version, stdout, cat),
 	)
 	// Eagerly materialize cobra's auto-registered `completion` and `help`

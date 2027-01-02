@@ -18,7 +18,7 @@ applyTo: "**/*"
 - 関数 docstring・関数本体内の inline コメント
 - 同パッケージ・他パッケージの呼び出し側コード
 - テスト関数宣言コメント・テスト本体の inline コメント
-- `docs/` 配下のドキュメント・anchor リンク
+- `site/`・`docs/` 配下のドキュメント・anchor リンク
 - `CHANGELOG.md` / `docs/CHANGELOG.ja.md`
 - PR description (`gh pr edit --body-file`)
 

@@ -278,7 +278,7 @@ func shortFormReason(s string) (code string, args []any, ok bool) {
 		if raw == "" {
 			continue
 		}
-		for _, part := range strings.Split(raw, "-") {
+		for part := range strings.SplitSeq(raw, "-") {
 			n, err := strconv.Atoi(part)
 			if err != nil || n < portMin || n > portMax {
 				return "err_portfld_short_form_range", []any{portMin, portMax, part}, false
@@ -308,15 +308,16 @@ func validateLongForm(a *Accumulator, m map[string]any, idx string) {
 }
 
 func rejectUnknownLongFormKeys(a *Accumulator, m map[string]any, idx string) bool {
-	for k := range m {
+	unknown := false
+	for _, k := range slices.Sorted(maps.Keys(m)) {
 		if _, ok := allowedLongFormKeys[k]; !ok {
 			a.AddCode("err_portfld_unknown_key",
 				[]any{k, strings.Join(longFormKeyOrder, ", ")},
 				idx)
-			return true
+			unknown = true
 		}
 	}
-	return false
+	return unknown
 }
 
 func validateLongFormPortFields(a *Accumulator, m map[string]any, idx string) {
@@ -359,7 +360,7 @@ func validateLongFormPublished(a *Accumulator, v any, idx string) {
 			idx, "published")
 		return
 	}
-	for _, part := range strings.Split(s, "-") {
+	for part := range strings.SplitSeq(s, "-") {
 		n, err := strconv.Atoi(part)
 		if err != nil || n < portMin || n > portMax {
 			a.AddCode("err_portfld_published_port_range",

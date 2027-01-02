@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sukekyo26/cocoon/internal/cli/clihelpers"
+	"github.com/sukekyo26/cocoon/internal/cli/formtest"
 	"github.com/sukekyo26/cocoon/internal/config"
 	"github.com/sukekyo26/cocoon/internal/i18n"
 	"github.com/sukekyo26/cocoon/internal/plugin"
@@ -40,7 +41,7 @@ func TestPluginsMultiSelect_LeavesOutWhatTheImageCannotTake(t *testing.T) {
 			var target []string
 			form := huh.NewForm(huh.NewGroup(pluginsMultiSelect(i18n.New(i18n.LangEN), plugins, image, &target)))
 			form.Init()
-			_, view := resizeForm(t, form, 80)
+			_, view := formtest.Resize(t, form, 80)
 			var got []string
 			for word := range strings.FieldsSeq(view) {
 				if _, ok := plugins[word]; ok {
@@ -93,15 +94,15 @@ func TestPromptPluginMethods_OnlyWhereThereIsAChoice(t *testing.T) {
 // cocoon plugin scaffold; any other prompt error is a failure.
 func TestFormErr(t *testing.T) {
 	t.Parallel()
-	if err := formErr(nil); err != nil {
-		t.Errorf("formErr(nil) = %v, want nil", err)
+	if err := clihelpers.FormErr(nil); err != nil {
+		t.Errorf("clihelpers.FormErr(nil) = %v, want nil", err)
 	}
-	aborted := formErr(huh.ErrUserAborted)
+	aborted := clihelpers.FormErr(huh.ErrUserAborted)
 	if !errors.Is(aborted, clihelpers.ErrCanceled) || errors.Is(aborted, clihelpers.ErrUsage) {
-		t.Errorf("formErr(ErrUserAborted) = %v, want ErrCanceled and not ErrUsage", aborted)
+		t.Errorf("clihelpers.FormErr(ErrUserAborted) = %v, want ErrCanceled and not ErrUsage", aborted)
 	}
-	if other := formErr(errors.New("tty gone")); !errors.Is(other, clihelpers.ErrFailure) {
-		t.Errorf("formErr(other) = %v, want ErrFailure", other)
+	if other := clihelpers.FormErr(errors.New("tty gone")); !errors.Is(other, clihelpers.ErrFailure) {
+		t.Errorf("clihelpers.FormErr(other) = %v, want ErrFailure", other)
 	}
 }
 
@@ -370,9 +371,6 @@ func TestPromptWorkspaceOptions_PromptsForEachMissing(t *testing.T) {
 		{"devcontainer_not_set", func(a *initAnswers) { a.DevcontainerSet = false }, 1},
 		{"certificates_not_set", func(a *initAnswers) { a.CertificatesSet = false }, 1},
 		{"sudo_not_set", func(a *initAnswers) { a.SudoSet = false }, 1},
-		// password mode with SudoSet=true skips the Select but still prompts
-		// for the password (SudoPassword empty) — exercises that second prompt.
-		{"sudo_password_needs_pw", func(a *initAnswers) { a.Sudo = config.SudoModePassword }, 1},
 		{"ports_not_set", func(a *initAnswers) { a.PortsSet = false }, 1},
 		{"package_categories_not_set", func(a *initAnswers) { a.PackageCategoriesSet = false }, 1},
 	}
@@ -519,7 +517,7 @@ func TestKeyMapWithoutPrevHelp_CtrlCAborts(t *testing.T) {
 	t.Parallel()
 	var target string
 	f := newSelectOrInputField("k", &target, []string{"A", "B"}, "Other")
-	form := huh.NewForm(huh.NewGroup(f)).WithKeyMap(keyMapWithoutPrevHelp())
+	form := huh.NewForm(huh.NewGroup(f)).WithKeyMap(clihelpers.KeyMapWithoutPrevHelp())
 	form.Init()
 	form.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if form.State != huh.StateAborted {

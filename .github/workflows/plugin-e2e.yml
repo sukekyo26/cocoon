@@ -16,7 +16,7 @@ name: Plugin E2E
 # so only one small image is on the runner at a time — no
 # all-plugins-in-one-image disk exhaustion like the old amd64-full job.
 # Entrypoint / identity / --sudo behaviour is plugin-independent and already
-# covered by the minimal preset in e2e.yml across every base image.
+# covered by the minimal preset in e2e.yml across the base images.
 #
 # One matrix, three triggers, gated by a change-detection step (detect):
 #   - pull_request: runs on EVERY PR (no paths filter) so the stable
@@ -35,15 +35,16 @@ name: Plugin E2E
 #     e2e/check-noninteractive-path.sh, e2e/check-npm-prefix.sh,
 #     e2e/check-install-prefix.sh, e2e/check-root-owned.sh,
 #     e2e/check-login-env.sh, e2e/check-mount-parents.sh, the shared data
-#     files, e2e/plugin-e2e-detect.sh, this workflow, or the cocoon_rc_add
-#     definition), it smoke-builds one representative plugin ('helm', whose
+#     files, e2e/changed-files.sh, e2e/plugin-e2e-detect.sh, this workflow, or
+#     the cocoon_rc_add definition), it smoke-builds one representative plugin ('helm', whose
 #     tarball is not root's, so check-root-owned.sh has something to catch) —
 #     a harness regression breaks ALL plugin builds, too costly to find only
 #     after a release. If nothing relevant changed it selects nothing, so
 #     build is skipped and the PR pays only the detect step. (The rest of the
-#     generator is built on every PR by e2e.yml's zero-plugin image. A
-#     generator change outside the files above that only a plugin build runs
-#     is first built by the weekly run, which builds main, after a release.)
+#     generator is built by e2e.yml's zero-plugin image, on every PR that
+#     changes more than documents. A generator change outside the files above
+#     that only a plugin build runs is first built by the weekly run, which
+#     builds main, after a release.)
 #   - schedule:     every plugin on main, the default branch — the weekly
 #     upstream-drift canary.
 #   - workflow_dispatch: one plugin (inputs.plugin, a catalog id; detect
@@ -121,10 +122,7 @@ jobs:
           # Full history so the PR diff has both endpoint commits locally.
           fetch-depth: 0
       # e2e/plugin-e2e-detect.sh picks the plugins; on a PR it reads the
-      # changed paths. core.quotePath=false passes a non-ASCII path as is, not
-      # quoted, so detect's rules match it.
-      # LIMIT: a path with a newline, tab, " or \ still comes quoted; use -z (and
-      # read NUL-separated paths in detect) if such a path is ever added.
+      # changed paths.
       - id: set
         env:
           EVENT: ${{ github.event_name }}
@@ -133,9 +131,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = pull_request ]; then
-            git -c core.quotePath=false diff --name-only "${BASE_SHA}...${HEAD_SHA}"
-          fi | bash e2e/plugin-e2e-detect.sh >>"$GITHUB_OUTPUT"
+          bash e2e/changed-files.sh | bash e2e/plugin-e2e-detect.sh >>"$GITHUB_OUTPUT"
 
   build:
     needs: detect

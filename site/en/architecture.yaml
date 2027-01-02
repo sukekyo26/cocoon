@@ -1,8 +1,19 @@
 template: docs
-theme: docs
+theme: { style: cocoon, color: mulberry }
 lang: en
 title: 'Architecture'
-page: architecture
+site:
+  name: 'cocoon'
+  logo: { file: images/logo.svg, show_text: false }
+  pages:
+    - { file: index.html, title: 'Home' }
+    - { file: architecture.html, title: 'Architecture' }
+    - { file: configuration.html, title: 'cocoon.toml' }
+    - { file: commands.html, title: 'Commands' }
+    - { file: plugins.html, title: 'Plugins' }
+  languages:
+    - { lang: ja, title: '日本語', dir: '../ja' }
+examples_beside: true
 lead: 'What is generated, and what happens inside the container.'
 sections:
   - group: 'Overview'
@@ -65,9 +76,6 @@ sections:
             - - '`devcontainer.json`'
               - 'The settings for VS Code'
               - 'Unless `devcontainer = false`'
-            - - '`.gitignore`'
-              - 'A line that ignores `.env.local`'
-              - 'sudo is `password`'
       - fold:
           title: 'Details: what to commit'
           parts:
@@ -77,7 +85,7 @@ sections:
                 - **Commit only the config**: commit `cocoon.toml`, and `cocoon.lock` and `.cocoon/` if you have them, and write `.devcontainer/` in `.gitignore`. Everyone installs cocoon and runs `cocoon gen`.
                 - **Commit `.devcontainer/` too**: people without cocoon can build and start it as it is. Whoever changes the config runs `cocoon gen` and commits the result with it. [CI can check](commands.html#checking-devcontainer-in-ci) that nobody forgot.
 
-                To [share one image](configuration.html#sharing-one-image-in-a-team), commit `.devcontainer/` too. Either way, do not commit `.devcontainer/.env.local`, which holds the sudo password.
+                To [share one image](configuration.html#sharing-one-image-in-a-team), commit `.devcontainer/` too. Either way, the sudo password is not committed, because it is not in `.devcontainer/`.
       - fold:
           title: 'Details: what is in each file'
           parts:
@@ -85,13 +93,12 @@ sections:
                 - `plugins/<id>/*.sh` is not generated with [`plugin_scripts = "inline"`](configuration.html#workspace).
                 - `docker-compose.build.yml` is combined with `docker-compose.yml` for a build.
                 - `.env` has `COMPOSE_PROJECT_NAME`, `CONTAINER_SERVICE_NAME` and `USERNAME`. It also has `SUDO_MODE` if sudo is `password`, and `SHARED_IMAGE` if there is a `shared_image`. `COMPOSE_PROJECT_NAME` comes from the name of the project directory. The UID and GID of the host are not in it.
-                - Lines are only added to `.gitignore`. The lines already there stay.
       - fold:
           title: 'Details: files that `cocoon init` writes'
           parts:
             - text: |-
                 - `cocoon init` normally writes only `cocoon.toml`.
-                - With `password` for sudo, it also writes `.devcontainer/.env.local` and `.devcontainer/.gitignore` ([`[container.sudo]`](configuration.html#containersudo)).
+                - With `password` for sudo, if you have not set a password yet, it asks for one and writes its hash to `~/.cocoon/sudo-password` ([`[container.sudo]`](configuration.html#containersudo)).
                 - If you make `npm install -g` install under the user's home on a `node` image, that setting is written to `.cocoon/skel/npmrc`. It becomes `~/.npmrc` in the container.
       - fold:
           title: 'Details: how files are written'
@@ -184,7 +191,7 @@ sections:
           title: 'Details: what is done as root'
           parts:
             - text: |-
-                - If [sudo](configuration.html#containersudo) is `password`, the password is set.
+                - If [sudo](configuration.html#containersudo) is `password`, the hash in `~/.cocoon/sudo-password` on the host is set.
                 - The environment variables for the shells of `su -` and `sudo -i` are saved.
                 - The user is added to the groups of the Docker socket, and of the devices written in [`group_add`](configuration.html#container-required).
                 - Directories that Docker created as root for a mount are given to the user.
@@ -251,7 +258,7 @@ sections:
           title: 'Details: how it copies, and what happens on failure'
           parts:
             - text: |-
-                - The copy is `~/.image-sync/files/<dir>.tar`. The stamps are `~/.image-sync/stamps/<dir>` and `.cocoon-image-stamp` in the directory.
+                - The copy is `~/.image-sync/files/<dir>.tar`. The stamps are `~/.image-sync/stamps/<dir>` and `.cocoon-image-stamp` in the directory. A `/` in `<dir>` becomes `+` (`.codex+packages.tar`).
                 - The container user unpacks the copy with `tar -xp`. File permissions are kept. A symlink in the volume is replaced, and nothing is written to where it points.
                 - If it fails, it prints a warning and the container still starts. The stamp stays old, so the next start tries again.
                 - The copy is owned by root. Its owner is not changed when the user's IDs are matched, so the copy never takes space again in the container's writable layer.

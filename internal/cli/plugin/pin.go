@@ -55,7 +55,7 @@ func runPin(stdout, stderr io.Writer, id, ref, method string, write bool) error 
 		return err
 	}
 	if layered.Source(id) == "" {
-		return clihelpers.UsageErr("err_pin_not_in_layer", id)
+		return clihelpers.UsageErr("err_pin_not_in_layer", id, plugin.SuggestIDs(layered, id))
 	}
 	p, lErr := loadPluginFromLayer(layered, id)
 	if lErr != nil {
@@ -75,7 +75,9 @@ func runPin(stdout, stderr io.Writer, id, ref, method string, write bool) error 
 	if write {
 		return runPinWrite(stdout, stderr, cat, id, version, method)
 	}
-	fmt.Fprint(stdout, renderPinSnippet(cat, id, version, method))
+	if _, err := io.WriteString(stdout, renderPinSnippet(cat, id, version, method)); err != nil {
+		return fmt.Errorf("print snippet: %w", err)
+	}
 	return nil
 }
 
@@ -109,8 +111,7 @@ func runPinWrite(stdout, stderr io.Writer, cat *i18n.Catalog, id, version, metho
 		return clihelpers.UsageErr("err_pin_write_needs_workspace")
 	}
 	if uErr := plugin.UpsertPinAndMethod(wsPath, id, version, method); uErr != nil {
-		var pe *plugin.PinWriteError
-		if errors.As(uErr, &pe) {
+		if pe, ok := errors.AsType[*plugin.PinWriteError](uErr); ok {
 			return clihelpers.FailureErr("err_pin_write_refused", pe.Localize(cat), wsPath)
 		}
 		return clihelpers.FailureWrap(uErr, "")

@@ -53,7 +53,6 @@ func TestChecksumSourceNamesTheInstalledFile(t *testing.T) {
 					"uname": fakeUname(arch),
 					"curl":  "#!/bin/sh\nfor a; do case \"$a\" in https://*) echo \"$a\" >>\"$URLS\" ;; esac; done\nexit 1\n",
 				})
-				//nolint:gosec // repo-internal script
 				cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(catalog, e.Name(), "install."+p.Install.DefaultMethod+".sh"))
 				cmd.Dir = home
 				cmd.Env = []string{

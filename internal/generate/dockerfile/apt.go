@@ -169,7 +169,7 @@ func aptInstallArgs(packages []string) (pick, args string) {
 	for _, entry := range packages {
 		cands := config.SplitAptAlternatives(entry)
 		if len(cands) == 1 {
-			b.WriteString("    " + shellx.ShellQuote(cands[0]) + " \\\n")
+			fmt.Fprintf(&b, "    %s \\\n", shellx.ShellQuote(cands[0]))
 			continue
 		}
 		n++
@@ -265,13 +265,13 @@ func buildAptMirrorRewrite(ctx *generate.WorkspaceContext) string {
 	var sedLines strings.Builder
 	for _, archive := range image.AptArchives {
 		if strings.HasSuffix(archive, "/") {
-			sedLines.WriteString("    -e 's|" + archive + "|" + url + "|g' \\\n")
+			fmt.Fprintf(&sedLines, "    -e 's|%s|%s|g' \\\n", archive, url)
 			continue
 		}
 		// Match only a whole path segment: .../debian is also the start of
 		// .../debian-security, which has to stay as it is.
-		sedLines.WriteString("    -e 's|" + archive + "\\([/[:space:]]\\)|" + url + "\\1|g' \\\n")
-		sedLines.WriteString("    -e 's|" + archive + "$|" + url + "|' \\\n")
+		fmt.Fprintf(&sedLines, "    -e 's|%s\\([/[:space:]]\\)|%s\\1|g' \\\n", archive, url)
+		fmt.Fprintf(&sedLines, "    -e 's|%s$|%s|' \\\n", archive, url)
 	}
 	return "# Rewrite upstream apt archive URLs to the configured [apt.mirror].url\n" +
 		"RUN sed -i \\\n" +
@@ -293,15 +293,16 @@ func buildAptProxyConf(ctx *generate.WorkspaceContext) string {
 	if p.HTTPS != nil {
 		lines = append(lines, fmt.Sprintf("Acquire::https::Proxy %q;", *p.HTTPS))
 	}
-	cmd := "RUN { "
+	var cmd strings.Builder
+	cmd.WriteString("RUN { ")
 	for i, l := range lines {
 		if i > 0 {
-			cmd += " "
+			cmd.WriteString(" ")
 		}
-		cmd += "echo " + shellx.ShellQuote(l) + ";"
+		fmt.Fprintf(&cmd, "echo %s;", shellx.ShellQuote(l))
 	}
-	cmd += " } > /etc/apt/apt.conf.d/95proxy"
-	return "# Configure apt HTTP(S) proxy from [apt.proxy]\n" + cmd
+	cmd.WriteString(" } > /etc/apt/apt.conf.d/95proxy")
+	return "# Configure apt HTTP(S) proxy from [apt.proxy]\n" + cmd.String()
 }
 
 // buildAptThirdParty installs ca-certificates / curl / gpg, then writes one
@@ -353,7 +354,7 @@ func baseAptPackagesBlock() string {
 
 func parseBasePackages(aptBase string) map[string]struct{} {
 	out := map[string]struct{}{}
-	for _, line := range strings.Split(aptBase, "\n") {
+	for line := range strings.SplitSeq(aptBase, "\n") {
 		s := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(line), `\`))
 		if s != "" {
 			out[s] = struct{}{}

@@ -111,7 +111,6 @@ const (
 	RolePluginFile    Role = "plugin_file"
 	RoleGenerated     Role = "generated"
 	RoleOutputDir     Role = "output_dir"
-	RoleGitignore     Role = "gitignore"
 	RoleSudoSecret    Role = "sudo_secret"
 	RoleCerts         Role = "certs"
 	RoleHomeFile      Role = "home_file"
@@ -124,7 +123,7 @@ const (
 // Roles lists every Role; the tests walk it.
 var Roles = []Role{
 	RoleConfig, RoleLock, RolePluginLayer, RolePluginDir, RolePluginFile, RoleGenerated, RoleOutputDir,
-	RoleGitignore, RoleSudoSecret, RoleCerts, RoleHomeFile, RoleSkelSource, RoleCodeWorkspace, RoleSkelSeed,
+	RoleSudoSecret, RoleCerts, RoleHomeFile, RoleSkelSource, RoleCodeWorkspace, RoleSkelSeed,
 	RoleBinary,
 }
 
@@ -200,8 +199,7 @@ func Is(err error, kinds ...Kind) bool {
 	if err == nil {
 		return false
 	}
-	var pe *PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*PathError](err); ok {
 		return slices.Contains(kinds, pe.Kind)
 	}
 	return slices.ContainsFunc(rawKinds(err), func(k Kind) bool { return slices.Contains(kinds, k) })
@@ -242,8 +240,7 @@ func Classify(path string, op Op, err error) error {
 	if err == nil {
 		return nil
 	}
-	var pe *PathError
-	if errors.As(err, &pe) {
+	if _, ok := errors.AsType[*PathError](err); ok {
 		return err
 	}
 	e := &PathError{
@@ -273,16 +270,13 @@ func Classify(path string, op Op, err error) error {
 // errnoOf drops the *fs.PathError (or *os.LinkError, *os.SyscallError) around
 // the errno: the message names the path itself.
 func errnoOf(err error) error {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return pe.Err
 	}
-	var le *os.LinkError
-	if errors.As(err, &le) {
+	if le, ok := errors.AsType[*os.LinkError](err); ok {
 		return le.Err
 	}
-	var se *os.SyscallError
-	if errors.As(err, &se) {
+	if se, ok := errors.AsType[*os.SyscallError](err); ok {
 		return se.Err
 	}
 	return err

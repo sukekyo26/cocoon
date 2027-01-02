@@ -12,6 +12,7 @@ package yamlx
 import (
 	"bytes"
 	"fmt"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 )
@@ -23,7 +24,7 @@ func Marshal(v any) ([]byte, error) {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(v); err != nil {
-		_ = enc.Close()
+		_ = enc.Close() //nolint:errcheck // the encode error is returned
 		return nil, fmt.Errorf("yamlx: encode: %w", err)
 	}
 	if err := enc.Close(); err != nil {
@@ -55,7 +56,7 @@ func Int(i int) *yaml.Node {
 	return &yaml.Node{
 		Kind:  yaml.ScalarNode,
 		Tag:   "!!int",
-		Value: fmt.Sprintf("%d", i),
+		Value: strconv.Itoa(i),
 	}
 }
 

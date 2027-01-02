@@ -307,7 +307,8 @@ ENV PATH="$PATH:/home/${USERNAME}/.cargo/bin:/home/${USERNAME}/.local/bin:/home/
 # the user's (a root step or plugin may leave some) is given to the user first:
 # the user extracts the snapshot and could not replace it in the volume. A
 # hard-linked file is first replaced by a copy, so the chown cannot reach its
-# other names outside the dir on a storage driver that keeps the link.
+# other names outside the dir on a storage driver that keeps the link. A dir
+# below a volume has / in its name, which the snapshot and the stamp write as +.
 USER root
 RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     if [ "$HOME" != "$home_want" ]; then echo "cocoon: HOME is '$HOME' before the image-sync snapshot, not '$home_want' (the passwd home). Nothing cocoon generates sets it after the user is created: look for an ENV or ARG HOME above this step in .devcontainer/Dockerfile, and run cocoon gen to rewrite the file." >&2; exit 1; fi && \
@@ -316,14 +317,15 @@ RUN home_want="$(getent passwd "$(id -u)" | cut -d: -f6)" && \
     mkdir -p "/home/${USERNAME}/.image-sync/files" "/home/${USERNAME}/.image-sync/stamps" && \
     for d in .local .proto; do \
       dir="/home/${USERNAME}/$d"; \
+      key="$(printf '%s' "$d" | tr / +)"; \
       { [ -d "$dir" ] || install -d -o "${USERNAME}" -g "${USERNAME}" "$dir"; } && \
       find "$dir/" -type f -links +1 \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) \
         -exec sh -c 'for f; do cp -p "$f" "$f.cocoon-unlink" && mv -f "$f.cocoon-unlink" "$f" || exit 1; done' sh {} + && \
       find "$dir/" \( ! -user "${USERNAME}" -o ! -group "${USERNAME}" \) -exec chown -h "${USERNAME}:${USERNAME}" {} + && \
-      tar --numeric-owner -C "$dir" -cf "/home/${USERNAME}/.image-sync/files/$d.tar" . && \
+      tar --numeric-owner -C "$dir" -cf "/home/${USERNAME}/.image-sync/files/$key.tar" . && \
       printf '%s\n' "$stamp" >"$dir/.cocoon-image-stamp" && \
       chown "${USERNAME}:${USERNAME}" "$dir/.cocoon-image-stamp" && \
-      printf '%s\n' "$stamp" >"/home/${USERNAME}/.image-sync/stamps/$d" || exit 1; \
+      printf '%s\n' "$stamp" >"/home/${USERNAME}/.image-sync/stamps/$key" || exit 1; \
     done
 USER ${USERNAME}
 

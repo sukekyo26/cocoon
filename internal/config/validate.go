@@ -8,6 +8,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -102,15 +103,10 @@ var (
 	// lowercase hex characters (a raw sha256 digest), matching the form
 	// cocoon.lock records and sha256sum -c expects.
 	rxSha256 = regexp.MustCompile(`^[a-f0-9]{64}$`)
-	// rxCodeWorkspaceName validates [code_workspace].name: a single portable
-	// filename segment used verbatim as the output file basename
-	// (<name>.code-workspace). Slash, backslash, colon, and whitespace are
-	// rejected so the name cannot escape the project directory or break
-	// filesystem semantics. "." and ".." pass the charset regex (both
-	// consist of allowed chars) but would produce a broken output path, so
-	// IsValidCodeWorkspaceName / CodeWorkspaceSpec.validate strip them with
-	// an explicit per-string check.
-	rxCodeWorkspaceName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	// rxFileName is a portable file name of one path segment: no slash,
+	// backslash, colon or white space. It lets "." and ".." through, which
+	// name no file, so every check also refuses those.
+	rxFileName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 )
 
 // portMin and portMax bound ports forwarded into the dev container.
@@ -142,7 +138,7 @@ func IsValidMountRoot(s string) bool {
 	if s == "" || s == "." {
 		return true
 	}
-	for _, seg := range strings.Split(s, "/") {
+	for seg := range strings.SplitSeq(s, "/") {
 		if seg != ".." {
 			return false
 		}
@@ -150,11 +146,11 @@ func IsValidMountRoot(s string) bool {
 	return true
 }
 
-// IsValidCodeWorkspaceName lets `cocoon gen workspace --name` reject bad
-// input before the output path is computed. Mirrors
-// CodeWorkspaceSpec.validate's two-step check (charset + "not `.` or `..`").
-func IsValidCodeWorkspaceName(s string) bool {
-	if !rxCodeWorkspaceName.MatchString(s) {
+// IsValidFileName reports whether s can name a file of `cocoon gen workspace`:
+// one segment of [A-Za-z0-9._-] that is not "." or ".." and leaves out the
+// extension, which the command adds.
+func IsValidFileName(s string) bool {
+	if !rxFileName.MatchString(s) || strings.HasSuffix(strings.ToLower(s), ".code-workspace") {
 		return false
 	}
 	return s != "." && s != ".."
@@ -310,7 +306,7 @@ const (
 // firstSegFault reports the first fault among the /-joined segments of rel,
 // checked in the order empty, charset, then "." / "..".
 func firstSegFault(rel string, rx *regexp.Regexp) segFault {
-	for _, seg := range strings.Split(rel, "/") {
+	for seg := range strings.SplitSeq(rel, "/") {
 		switch {
 		case seg == "":
 			return segEmpty
@@ -345,6 +341,10 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	w.validatePasswordSudoVsNoNewPrivileges(a.At("container", "sudo"))
 	w.validateSharedImageVsCertificates(a.At("container"))
 	w.validateDevcontainerDisabled(a.At("workspace"))
+	// With devcontainer = false the whole table is refused already.
+	if w.Workspace.DevContainerOrDefault() {
+		w.Devcontainer.validate(a.At("devcontainer"))
+	}
 	if w.Container.IPC != nil {
 		w.validateContainerIPC(a.At("container", "ipc"))
 	}
@@ -362,15 +362,12 @@ func (w *Workspace) runValidate(a *Accumulator) {
 	CheckMapKeys(a.At("volumes"), w.Volumes, rxVolumeKey)
 	w.validateVolumes(a.At("volumes"))
 	for i, m := range w.Mounts {
-		m.validate(a.At("mounts", fmt.Sprintf("%d", i)))
+		m.validate(a.At("mounts", strconv.Itoa(i)))
 	}
 	if w.HomeFiles != nil {
 		w.HomeFiles.validate(a.At("home_files"))
 	}
 	w.validateServices(a)
-	if w.CodeWorkspace != nil {
-		w.CodeWorkspace.validate(a.At("code_workspace"))
-	}
 	if w.Lockfile != nil {
 		w.Lockfile.validate(a.At("lockfile"))
 	}
@@ -384,7 +381,7 @@ const (
 // validate checks [lockfile].name is a single safe basename. An unset or empty
 // name defaults to DefaultLockFileName (matching [workspace].dir's "empty =
 // default" policy), so only a non-empty value is checked. The charset reuses
-// rxCodeWorkspaceName (no slash, so the lock always lands beside the config
+// rxFileName (no slash, so the lock always lands beside the config
 // file and cannot traverse out); "." / ".." are rejected explicitly; and the
 // name must end in ".lock" in any letter case, so the lock never lands on the
 // config file or another file cocoon keeps beside it (a .code-workspace,
@@ -402,36 +399,12 @@ func (l *LockFileSpec) validate(a *Accumulator) {
 	}
 	name := *l.Name
 	switch {
-	case !rxCodeWorkspaceName.MatchString(name):
+	case !rxFileName.MatchString(name):
 		a.AddCode("err_field_lockfile_name_charset", nil, "name")
 	case name == "." || name == "..":
 		a.AddCode("err_field_name_dot_dotdot", nil, "name")
 	case !strings.HasSuffix(strings.ToLower(name), lockFileSuffix):
 		a.AddCode("err_field_lockfile_name_suffix", nil, "name")
-	}
-}
-
-// validate checks [code_workspace] structurally. Path-level semantics — "~"
-// expansion against $HOME, "~user" rejection, relativization against the
-// project directory — are enforced by the generator in
-// internal/generate/codeworkspace. The generator does NOT stat each path
-// (cocoon is a pure generator and a path that does not exist yet on the
-// current host is still a legal entry), so validation here only ensures the
-// config file can be safely consumed.
-func (c *CodeWorkspaceSpec) validate(a *Accumulator) {
-	if c.Name != "" {
-		switch {
-		case !rxCodeWorkspaceName.MatchString(c.Name):
-			a.AddCode("err_field_code_workspace_name_charset", nil, "name")
-		case c.Name == "." || c.Name == "..":
-			a.AddCode("err_field_name_dot_dotdot", nil, "name")
-		}
-	}
-	for i, f := range c.Folders {
-		idx := fmt.Sprintf("%d", i)
-		if f.Path == "" {
-			a.At("folders", idx).AddCode("err_field_path_empty", nil, "path")
-		}
 	}
 }
 
@@ -501,7 +474,7 @@ func validateGroupAdd(a *Accumulator, groups, devices []string) {
 		a.AddCode("err_field_duplicate_entries", nil)
 	}
 	for i, g := range groups {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		switch {
 		case g == "":
 			a.AddCode("err_field_must_not_be_empty", nil, idx)
@@ -552,7 +525,7 @@ func validateDevices(a *Accumulator, devices []string) {
 		a.AddCode("err_field_duplicate_entries", nil)
 	}
 	for i, d := range devices {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		parts := strings.Split(d, ":")
 		if len(parts) < 2 || len(parts) > 3 {
 			a.AddCode("err_field_device_format", nil, idx)
@@ -618,7 +591,7 @@ func validateSkel(a *Accumulator, entries []SkelEntry) {
 	seenSrc := map[string]int{}
 	seenTgt := map[string]int{}
 	for i, e := range entries {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		checkSkelPath(a.At(idx, "source"), e.Source)
 		if strings.HasSuffix(e.Target, "/") {
 			a.AddCode("err_field_skel_target_trailing_slash", nil, idx, "target")
@@ -833,7 +806,7 @@ func (cs *CapabilitiesSpec) validate(a *Accumulator) {
 	cs.validateCommon(a)
 	for i, c := range cs.Drop {
 		if _, required := entrypointRequiredCaps[strings.TrimPrefix(c, "CAP_")]; required {
-			a.AddCode("err_field_cap_required_drop", []any{c}, "drop", fmt.Sprintf("%d", i))
+			a.AddCode("err_field_cap_required_drop", []any{c}, "drop", strconv.Itoa(i))
 		}
 	}
 }
@@ -863,7 +836,7 @@ func checkCapList(a *Accumulator, caps []string) {
 	}
 	for i, c := range caps {
 		if !rxCapability.MatchString(c) {
-			a.AddCode("err_field_capability_pattern", []any{rxCapability.String()}, fmt.Sprintf("%d", i))
+			a.AddCode("err_field_capability_pattern", []any{rxCapability.String()}, strconv.Itoa(i))
 		}
 	}
 }
@@ -872,7 +845,8 @@ func checkCapList(a *Accumulator, caps []string) {
 // transparently). Anything else is rejected so users notice typos before
 // docker compose up complains.
 func validateSysctls(a *Accumulator, sysctls map[string]any) {
-	for key, val := range sysctls {
+	for _, key := range slices.Sorted(maps.Keys(sysctls)) {
+		val := sysctls[key]
 		if !rxSysctlKey.MatchString(key) {
 			a.AddCode("err_field_sysctl_key_pattern", []any{rxSysctlKey.String()}, key)
 			continue
@@ -892,7 +866,7 @@ func (d *DNSSpec) validate(a *Accumulator) {
 	}
 	for i, ip := range d.Servers {
 		if net.ParseIP(ip) == nil {
-			a.AddCode("err_field_invalid_ip", []any{ip}, "servers", fmt.Sprintf("%d", i))
+			a.AddCode("err_field_invalid_ip", []any{ip}, "servers", strconv.Itoa(i))
 		}
 	}
 	if HasDuplicates(d.Search) {
@@ -900,7 +874,7 @@ func (d *DNSSpec) validate(a *Accumulator) {
 	}
 	for i, dom := range d.Search {
 		if !rxHostname.MatchString(dom) {
-			a.AddCode("err_field_search_domain_pattern", []any{rxHostname.String()}, "search", fmt.Sprintf("%d", i))
+			a.AddCode("err_field_search_domain_pattern", []any{rxHostname.String()}, "search", strconv.Itoa(i))
 		}
 	}
 }
@@ -908,7 +882,8 @@ func (d *DNSSpec) validate(a *Accumulator) {
 // validateExtraHosts enforces hostname keys plus IP-or-"host-gateway" values.
 // Empty maps are skipped so the generator can omit extra_hosts entirely.
 func validateExtraHosts(a *Accumulator, hosts map[string]string) {
-	for host, addr := range hosts {
+	for _, host := range slices.Sorted(maps.Keys(hosts)) {
+		addr := hosts[host]
 		if !rxHostname.MatchString(host) {
 			a.AddCode("err_field_hostname_pattern", []any{rxHostname.String()}, host)
 			continue
@@ -1161,8 +1136,8 @@ func (p *PluginsSpec) validate(a *Accumulator) {
 	// Enable entries and the [plugins.options] table are parsed in
 	// materializePlugins before validate runs, so Enable holds clean ids here.
 	// This is the one place [plugins.methods] and [plugins.options] keys are
-	// checked against those ids. Ids are sorted so ValidationError.Error()'s
-	// "first error" summary stays stable (map iteration is randomised).
+	// checked against those ids. Ids are sorted so the errors read the same on
+	// every run (map iteration is randomised).
 	enabled := make(map[string]struct{}, len(p.Enable))
 	for _, id := range p.Enable {
 		enabled[id] = struct{}{}
@@ -1201,7 +1176,7 @@ func (s *AptSpec) validate(a *Accumulator) {
 	ValidateAptPackages(a, s.Packages)
 	seenNames := map[string]int{}
 	for i, src := range s.Sources {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		src.validate(a.At("sources", idx), i, seenNames)
 	}
 }
@@ -1222,7 +1197,7 @@ func SplitAptAlternatives(entry string) []string {
 // this is also the injection gate for both cocoon.toml and plugin.toml.
 func ValidateAptPackages(a *Accumulator, pkgs []string) {
 	for i, entry := range pkgs {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		for _, c := range SplitAptAlternatives(entry) {
 			if c == "" {
 				a.AddCode("err_field_apt_package_empty_alternative", []any{entry}, "packages", idx)
@@ -1291,7 +1266,7 @@ func (src *AptSource) validate(a *Accumulator, i int, seen map[string]int) {
 	for ci, comp := range src.Components {
 		if !rxAptComponent.MatchString(comp) {
 			a.AddCode("err_field_apt_component_pattern", []any{rxAptComponent.String()},
-				"components", fmt.Sprintf("%d", ci))
+				"components", strconv.Itoa(ci))
 		}
 	}
 	if !isHTTPURL(src.URL) {
@@ -1313,7 +1288,7 @@ func (s *DnfSpec) validate(a *Accumulator) {
 	}
 	seen := map[string]int{}
 	for i, repo := range s.Repos {
-		repo.validate(a.At("repos", fmt.Sprintf("%d", i)), i, seen)
+		repo.validate(a.At("repos", strconv.Itoa(i)), i, seen)
 	}
 }
 
@@ -1323,7 +1298,7 @@ func (s *DnfSpec) validate(a *Accumulator) {
 func ValidateDnfPackages(a *Accumulator, key string, pkgs []string) {
 	for i, pkg := range pkgs {
 		if !rxDnfPackage.MatchString(pkg) {
-			a.AddCode("err_field_dnf_package_pattern", []any{pkg}, key, fmt.Sprintf("%d", i))
+			a.AddCode("err_field_dnf_package_pattern", []any{pkg}, key, strconv.Itoa(i))
 		}
 	}
 }
@@ -1442,7 +1417,7 @@ func (h *HomeFilesSpec) validate(a *Accumulator) {
 		a.AddCode("err_field_files_duplicate_entries", nil, "files")
 	}
 	for i, p := range h.Files {
-		idx := fmt.Sprintf("%d", i)
+		idx := strconv.Itoa(i)
 		if p != "" && strings.HasSuffix(p, "/") {
 			a.AddCode("err_field_home_files_entry_trailing_slash", nil, "files", idx)
 			continue
@@ -1460,7 +1435,8 @@ func (w *Workspace) validateServices(a *Accumulator) {
 	if _, collide := w.Services[main]; collide {
 		a.AddCode("err_field_service_name_collides", []any{main, main}, "services")
 	}
-	for name, spec := range w.Services {
+	for _, name := range slices.Sorted(maps.Keys(w.Services)) {
+		spec := w.Services[name]
 		scope := a.At("services", name)
 		if !rxSidecarName.MatchString(name) {
 			a.AddCode("err_field_service_name_pattern_services", []any{rxSidecarName.String()}, "services", name)
@@ -1494,7 +1470,7 @@ func (w *Workspace) validateServices(a *Accumulator) {
 			checkContainerPath(scope, spec.Volumes[k], "volumes", k)
 		}
 		for i, m := range spec.Mounts {
-			m.validate(scope.At("mounts", fmt.Sprintf("%d", i)))
+			m.validate(scope.At("mounts", strconv.Itoa(i)))
 		}
 		validateComposePorts(scope.At("ports"), spec.Ports)
 		validateSidecarCommand(scope.At("command"), spec.Command)
@@ -1523,7 +1499,7 @@ func validateSidecarCommand(a *Accumulator, v any) {
 	case []any:
 		for i, e := range x {
 			if _, ok := e.(string); !ok {
-				a.AddCode("err_field_command_item_type", []any{e}, fmt.Sprintf("%d", i))
+				a.AddCode("err_field_command_item_type", []any{e}, strconv.Itoa(i))
 			}
 		}
 	default:
@@ -1539,7 +1515,7 @@ func validateHealthcheckValue(a *Accumulator, v any) {
 	case string, bool, int64, float64:
 	case []any:
 		for i, e := range x {
-			validateHealthcheckValue(a.At(fmt.Sprintf("%d", i)), e)
+			validateHealthcheckValue(a.At(strconv.Itoa(i)), e)
 		}
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(x)) {
@@ -1554,9 +1530,10 @@ func (sm *SidecarMount) validate(a *Accumulator) {
 	validateMount(a, sm.Source, sm.Target)
 }
 
-// CheckMapKeys records a FieldError for every key of m that fails rx.
+// CheckMapKeys records a FieldError for every key of m that fails rx, in sorted
+// order so the errors read the same on every run.
 func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp) {
-	for k := range m {
+	for _, k := range slices.Sorted(maps.Keys(m)) {
 		if !rx.MatchString(k) {
 			a.AddCode("err_field_map_key_pattern", []any{rx.String()}, k)
 		}
@@ -1568,7 +1545,7 @@ func CheckMapKeys(a *Accumulator, m map[string]string, rx *regexp.Regexp) {
 // that would break out of the generated artifact the value is interpolated
 // into (e.g. a newline forging a Dockerfile heredoc terminator or escaping an
 // ENV line). reason explains the hazard in the rejection message. Keys are
-// visited in sorted order so the first-error summary is stable across runs.
+// visited in sorted order so the errors read the same on every run.
 func CheckMapValues(a *Accumulator, m map[string]string, unsafe, reason string) {
 	for _, k := range slices.Sorted(maps.Keys(m)) {
 		for _, r := range m[k] {

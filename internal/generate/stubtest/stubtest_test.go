@@ -38,7 +38,7 @@ exit 127
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(stubDir, "tool"), "a b") //nolint:gosec // test-owned temp path
+	cmd := exec.CommandContext(ctx, filepath.Join(stubDir, "tool"), "a b")
 	cmd.Env = []string{"PATH=" + stubDir}
 	out, err := cmd.CombinedOutput()
 	if err != nil || string(out) != "real a b" {

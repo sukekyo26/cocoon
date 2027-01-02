@@ -103,18 +103,19 @@ func runLock(ctx context.Context, stdout, stderr io.Writer, opts lockOptions) er
 	if err != nil {
 		return err
 	}
-	lock, without, unasked, err := buildLock(ctx, requested, existing, opts, log, cat)
-	if err != nil {
-		return err
+	b := builder{
+		resolver: resolve.New(defaultFetcher), existing: existing, opts: opts, lockPath: lockPath, log: log, cat: cat,
+		entries: nil, without: nil, undecided: nil, unconfirmed: nil, failures: nil,
 	}
-	if saveErr := lockfile.Save(lockPath, lock); saveErr != nil {
-		return clihelpers.FailureWrap(saveErr, "")
+	b.lockAll(ctx, requested)
+	wrote, err := b.save(len(requested))
+	if wrote {
+		log.Success(cat.Msg("lock_wrote", lockPath, len(b.entries)))
+		warnUnverified(log, cat, b.without)
+		warnUnconfirmed(log, cat, b.unconfirmed)
+		warnNotUpgraded(log, cat, wctx, existing, opts.ids, filepath.Base(lockPath))
 	}
-	log.Success(cat.Msg("lock_wrote", lockPath, len(lock.Plugins)))
-	warnUnverified(log, cat, without)
-	warnUnconfirmed(log, cat, unasked)
-	warnNotUpgraded(log, cat, wctx, existing, opts.ids, filepath.Base(lockPath))
-	return nil
+	return err
 }
 
 // loadExistingLock returns the current lock for reuse, with "no lock yet" as a

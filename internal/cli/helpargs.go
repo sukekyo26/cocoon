@@ -1,6 +1,10 @@
 package cli
 
-import "github.com/spf13/cobra"
+import (
+	"slices"
+
+	"github.com/spf13/cobra"
+)
 
 // helpArgsErr is the error --help would hide: with --help given, cmd's Args
 // rejecting words that dropping trailing words makes valid (a misspelt
@@ -15,7 +19,7 @@ func helpArgsErr(cmd *cobra.Command) error {
 	if err == nil {
 		return nil
 	}
-	for n := len(args) - 1; n >= 0; n-- {
+	for n := range slices.Backward(args) {
 		if cmd.ValidateArgs(args[:n]) == nil {
 			return err //nolint:wrapcheck // wrapArgsAsUsage made it a usage error already.
 		}

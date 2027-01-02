@@ -56,7 +56,7 @@ func TestStrictUnmarshal_RejectsNameCase(t *testing.T) {
 			if _, ok := errors.AsType[*config.ValidationError](err); !ok {
 				t.Fatalf("err = %v, want *config.ValidationError", err)
 			}
-			for _, w := range []string{"x.toml: (root): unknown fields: ", fmt.Sprintf("unknown field; names are case-sensitive: write %q", tc.field)} {
+			for _, w := range []string{"x.toml: (root): unknown fields:\n", fmt.Sprintf("unknown field; names are case-sensitive: write %q", tc.field)} {
 				if !strings.Contains(err.Error(), w) {
 					t.Errorf("err = %q, want it to contain %q", err, w)
 				}
@@ -74,7 +74,6 @@ func TestStrictUnmarshal_KeepsMapKeysAsWritten(t *testing.T) {
 		"[volumes]\nMyCache = \"/c\"\n" +
 		"[plugins.options.lazygit]\nSomeKnob = \"x\"\n" +
 		"[devcontainer]\nforwardPorts = [3000]\n" +
-		"[code_workspace.settings]\n\"editor.tabSize\" = 2\n" +
 		"[services.db]\nimage = \"postgres\"\nports = [\"5432:5432\"]\n[services.db.env]\nPGDATA = \"/d\"\n"
 	if err := config.StrictUnmarshal("x.toml", []byte(doc), &w); err != nil {
 		t.Fatalf("StrictUnmarshal: %v", err)
@@ -94,13 +93,13 @@ func TestStrictUnmarshal_KeepsMapKeysAsWritten(t *testing.T) {
 	}
 }
 
-// TestCheckNameCase_Layout pins the decoder's error layout (a window of lines,
+// TestStrictUnmarshal_NameCaseLayout pins the decoder's error layout (a window of lines,
 // the key underlined) and that every miss is listed, in document order.
-func TestCheckNameCase_Layout(t *testing.T) {
+func TestStrictUnmarshal_NameCaseLayout(t *testing.T) {
 	t.Parallel()
 	doc := "[CONTAINER]\nImage = \"ubuntu\"\nimage_version = \"24.04\"\n"
-	err := config.CheckNameCase("x.toml", []byte(doc), (*config.Workspace)(nil))
-	want := "x.toml: (root): unknown fields: " +
+	err := config.StrictUnmarshal("x.toml", []byte(doc), &config.Workspace{})
+	want := "x.toml: (root): unknown fields:\n" +
 		"1| [CONTAINER]\n |  ~~~~~~~~~ unknown field; names are case-sensitive: write \"container\"\n2| Image = \"ubuntu\"\n3| image_version = \"24.04\"\n" +
 		"---\n" +
 		"1| [CONTAINER]\n2| Image = \"ubuntu\"\n | ~~~~~ unknown field; names are case-sensitive: write \"image\"\n3| image_version = \"24.04\""

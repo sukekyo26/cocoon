@@ -57,7 +57,9 @@ func setup(m *testing.M) (int, error) {
 	}
 	defer os.RemoveAll(dir)
 	bin = filepath.Join(dir, "cocoon")
-	build := exec.CommandContext(context.Background(), "go", "build", "-o", bin, "./cmd/cocoon")
+	// The test may run in a container itself, where gen leaves the password file alone.
+	noSentinel := "-X github.com/sukekyo26/cocoon/internal/generate.ContainerSentinelPath=/nonexistent"
+	build := exec.CommandContext(context.Background(), "go", "build", "-ldflags", noSentinel, "-o", bin, "./cmd/cocoon")
 	build.Dir = filepath.Join("..", "..")
 	if out, err := build.CombinedOutput(); err != nil {
 		return 0, fmt.Errorf("go build: %w\n%s", err, out)
@@ -94,8 +96,8 @@ func makeTemplate(dst string) error {
 			return fmt.Errorf("template: cocoon %s: exit %d\n%s", strings.Join(args, " "), res.exit, res.stderr)
 		}
 	}
-	envLocal := filepath.Join(proj, ".devcontainer", ".env.local")
-	if err := os.WriteFile(envLocal, []byte("SUDO_PASSWORD=x\n"), 0o600); err != nil {
+	hash := "$2a$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234\n"
+	if err := os.WriteFile(filepath.Join(home, ".cocoon", "sudo-password"), []byte(hash), 0o600); err != nil {
 		return err
 	}
 	// genAll is what a plain cocoon gen rewrites, relative to the project.
@@ -311,7 +313,7 @@ func compareGolden(t *testing.T, gold, got string, root bool) {
 
 func lines(s string) map[string]string {
 	m := map[string]string{}
-	for _, l := range strings.Split(strings.TrimRight(s, "\n"), "\n") {
+	for l := range strings.SplitSeq(strings.TrimRight(s, "\n"), "\n") {
 		if l == "" {
 			continue
 		}

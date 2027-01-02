@@ -22,7 +22,7 @@ Flags:
       --non-interactive[=true|false]     skip interactive prompts; require all fields above
       --plugins-dir string               output directory (default: <workspace>/.cocoon/plugins, auto-discovered from the config file)
       --requires-root[=true|false]       install script runs as root
-      --template string                  install method category: installer | binary | apt | dnf | archive (catalog-canonical names — see docs/plugins.md) (default "installer")
+      --template string                  install method category: installer | binary | apt | dnf | archive (catalog-canonical names — see https://sukekyo26.github.io/cocoon/en/plugins.html#installmethodsname) (default "installer")
       --url string                       upstream URL (e.g. https://github.com/owner/repo)
       --version-capable[=true|false]     generate $PIN / $CHECKSUM_* boilerplate
       --with-install-user[=true|false]   also generate install_user.sh

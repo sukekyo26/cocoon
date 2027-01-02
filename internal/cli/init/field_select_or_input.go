@@ -271,10 +271,7 @@ func (f *selectOrInputField) View() string {
 		st.Focused.Placeholder = styles.TextInput.Placeholder
 		f.input.SetStyles(st)
 		f.input.Placeholder = f.otherLabel
-		w := maxW - cw - 1
-		if w < 8 {
-			w = 8
-		}
+		w := max(maxW-cw-1, 8)
 		f.input.SetWidth(w)
 		sb.WriteString(lipgloss.JoinHorizontal(lipgloss.Left, cursorIndicator, f.input.View()))
 	} else {
@@ -361,7 +358,7 @@ func (f *selectOrInputField) RunAccessible(w io.Writer, r io.Reader) error {
 	cat := i18n.New(i18n.Detect())
 	f.printAccessibleHeader(w, cat)
 	for {
-		fmt.Fprint(w, cat.Msg("init_accessible_choose"))
+		printPrompt(w, cat.Msg("init_accessible_choose"))
 		var choice string
 		_, err := fmt.Fscanln(r, &choice)
 		// EOF would spin the empty-input retry forever. "unexpected newline"
@@ -372,7 +369,7 @@ func (f *selectOrInputField) RunAccessible(w io.Writer, r io.Reader) error {
 		}
 		choice = strings.TrimSpace(choice)
 		if choice == "" {
-			fmt.Fprintln(w, cat.Msg("init_accessible_empty"))
+			printPrompt(w, cat.Msg("init_accessible_empty")+"\n")
 			continue
 		}
 		if val, ok := f.tryIndex(choice); ok {
@@ -383,7 +380,7 @@ func (f *selectOrInputField) RunAccessible(w io.Writer, r io.Reader) error {
 			return nil
 		}
 		if err := f.validate(choice); err != nil {
-			fmt.Fprintln(w, err.Error())
+			printPrompt(w, err.Error()+"\n")
 			continue
 		}
 		f.assignTarget(choice)
@@ -391,21 +388,27 @@ func (f *selectOrInputField) RunAccessible(w io.Writer, r io.Reader) error {
 	}
 }
 
+// printPrompt drops the error: the answer is still read when the prompt cannot
+// be shown.
+func printPrompt(w io.Writer, s string) {
+	_, _ = io.WriteString(w, s) //nolint:errcheck // see above
+}
+
 func (f *selectOrInputField) printAccessibleHeader(w io.Writer, cat *i18n.Catalog) {
 	if f.title != "" {
-		fmt.Fprintln(w, f.title)
+		printPrompt(w, f.title+"\n")
 	}
 	if f.description != "" {
-		fmt.Fprintln(w, f.description)
+		printPrompt(w, f.description+"\n")
 	}
 	if f.urlLine != "" {
-		fmt.Fprintln(w, f.urlLine)
-		fmt.Fprintln(w)
+		printPrompt(w, f.urlLine+"\n")
+		printPrompt(w, "\n")
 	}
 	for i, s := range f.suggestions {
-		fmt.Fprintf(w, "%d. %s\n", i+1, s)
+		printPrompt(w, fmt.Sprintf("%d. %s\n", i+1, s))
 	}
-	fmt.Fprintln(w, cat.Msg("init_accessible_type_tag"))
+	printPrompt(w, cat.Msg("init_accessible_type_tag")+"\n")
 }
 
 // tryIndex maps a 1- or 2-digit numeric answer to the matching suggestion.

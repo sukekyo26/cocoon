@@ -1,8 +1,8 @@
 package i18n
 
 func init() {
-	register(LangEN, messagesEN_cliHelp)
-	register(LangJA, messagesJA_cliHelp)
+	register(LangEN, messagesENCliHelp)
+	register(LangJA, messagesJACliHelp)
 }
 
 // helpTemplateEN mirrors cobra v1.10's defaultHelpTemplate verbatim so
@@ -79,13 +79,11 @@ const usageTemplateJA = `使い方:{{if .Runnable}}
 各サブコマンドの詳細は "{{.CommandPath}} [command] --help" で確認できます。{{end}}
 `
 
-// messagesEN_cliHelp holds cobra `--help` output for every cocoon
+// messagesENCliHelp holds cobra `--help` output for every cocoon
 // subcommand: Short / Long / Example, Flag usages, and the full help /
 // usage templates. Keys use a `cmd_<name>_*` /
 // `flag_<cmd>_<flag>_usage` / `help_*` / `usage_*` namespace.
-//
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesEN_cliHelp = map[string]string{
+var messagesENCliHelp = map[string]string{
 	"help_template_full":  helpTemplateEN,
 	"usage_template_full": usageTemplateEN,
 
@@ -125,10 +123,7 @@ the cwd basename or your host $USER into a file you may commit.
 The interactive flow asks each question on its own screen. Empty
 service-name / username are rejected on submission. shift+tab does
 not navigate back across questions — re-run cocoon init to fix an
-earlier answer. (Each prompt being its own form sidesteps a class of
-viewport-sizing bugs in huh's multi-Group + OptionsFunc combination
-that caused the cursor indicator to stay pinned while options
-scrolled under it.)
+earlier answer.
 
 Use --yes plus --service-name / --username (both required when --yes
 is set) and any of --image / --image-version / --shell / --mount-root /
@@ -144,7 +139,7 @@ to drive non-interactively from CI.`,
 	"flag_init_dir_usage":           `container workdir parent under /home/<user>/ (default "workspace"; slashes allowed for nested paths, e.g. "work/myproject")`,
 	"flag_init_devcontainer_usage":  "generate .devcontainer/devcontainer.json; --devcontainer=false skips it (asked when omitted; on with --yes)",
 	"flag_init_certificates_usage":  "auto-bake [certificates] from ~/.cocoon/certs/; --certificates=false omits the section (asked when omitted; off with --yes)",
-	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires SUDO_PASSWORD from .devcontainer/.env.local (read at each container start); none: no_new_privileges = true (disables sudo)",
+	"flag_init_sudo_usage":          "in-container sudo policy — one of: %s. nopasswd: passwordless sudo (default); password: sudo requires the password set with cocoon sudo-password; none: no_new_privileges = true (disables sudo)",
 	"flag_init_image_path_fix_usage": "language-image PATH/install-prefix auto-injection; --image-path-fix=false skips it " +
 		"(requires --image=node|python|golang|rust; asked when omitted; on with --yes)",
 	"flag_init_package_categories_usage": "comma-separated package category IDs (skips the multi-select prompt)",
@@ -204,6 +199,10 @@ network call unless --upgrade is passed. With plugin ids (--upgrade go uv), only
 those are upgraded; one that is pinned or that the lock file does not record is
 left as it is, with a warning.
 
+When a plugin cannot be locked, the others are still written, one locked before
+keeps its entry, and the command lists every failure and exits 1. Run it again
+after fixing them.
+
 No plugin file is downloaded unless --download is passed. Without it, a plugin
 whose upstream publishes no SHA-256 for the version is locked unverified, with a
 warning; with it, the file is downloaded once and its SHA-256 recorded.`,
@@ -213,32 +212,32 @@ warning; with it, the file is downloaded once and its SHA-256 recorded.`,
 	"flag_lock_download_usage": "download the plugins whose upstream publishes no SHA-256, to compute and record it (only those without one recorded)",
 
 	// cocoon gen workspace
-	"cmd_gen_workspace_short": "Generate <name>.code-workspace at the project root from your config file",
-	"cmd_gen_workspace_long": `cocoon gen workspace — generate a VS Code .code-workspace file
+	"cmd_gen_workspace_short": "Choose folders to open together in VS Code, and write <name>.code-workspace",
+	"cmd_gen_workspace_long": `cocoon gen workspace — write a VS Code .code-workspace file
 
-Reads [code_workspace] from your config file and writes <name>.code-workspace
-at the project root (not under .devcontainer/). Folder paths are "~"-expanded
-and relativized against the directory the .code-workspace file is written to
-(the project root by default, or --output when set), so an entry
-like "~/.claude" resolves to a relative path that VS Code can traverse from
-that location.
+Asks for the name of the file and for the folders to open, and writes
+<name>.code-workspace at the project root. The list offers this project and the
+folders beside it, or those right below the directory the container mounts when
+mount_root reaches further up.
 
-Use --folder to add ad-hoc folders without editing your config file; flag
-entries are appended after the declarative [code_workspace].folders list.
-A folder name is auto-derived from the basename of the resolved path; pass
-"<path>=<name>" via --folder to override (e.g. --folder ~/.claude=Claude).
+With the name of a file that is there, its folders are chosen already, and only
+"folders" in it changes: settings, extensions and comments stay as they are.
+
+With --folder nothing is asked: the file gets exactly the folders you pass, and
+a folder that is in the file and not passed is taken out. A relative path starts
+at the project root, and "~" is your home. VS Code shows the last element of the
+path as the name; "<path>=<name>" gives another. To change the name of a folder
+in the file, cocoon writes its { } anew, without the comments and keys you added.
 
 Examples:
 
   cocoon gen workspace
-  cocoon gen workspace --folder ~/.config/nvim
-  cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
+  cocoon gen workspace --folder . --folder ../api
+  cocoon gen workspace --folder . --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_config_usage": "path to the config file (default: discovered from cwd)",
-	"flag_gen_workspace_output_usage": "project root to write under (default: the config file's directory, or its parent when that is .cocoon)",
-	"flag_gen_workspace_name_usage": "output file basename without extension " +
-		"(default: [code_workspace].name or project directory basename)",
-	"flag_gen_workspace_folder_usage": `extra folder, appended after [code_workspace].folders; ` +
-		`pass "<path>=<name>" to override the auto-derived name`,
+	"flag_gen_workspace_output_usage": "directory to write to (default: the config file's directory, or its parent when that is .cocoon)",
+	"flag_gen_workspace_name_usage":   "name of the file without its extension (default: asked; with --folder, the name of the project directory)",
+	"flag_gen_workspace_folder_usage": `folder to open, as many times as you need; "<path>=<name>" gives the name VS Code shows (default: asked)`,
 
 	// cocoon plugin (parent)
 	"cmd_plugin_short": "Inspect and author cocoon plugins (list / show / pin / scaffold)",
@@ -323,12 +322,23 @@ emitted (kept plugin-scoped, not per-method).`,
 	"flag_plugin_scaffold_cmd_url_usage":               "upstream URL (e.g. https://github.com/owner/repo)",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install script runs as root",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "generate $PIN / $CHECKSUM_* boilerplate",
-	"flag_plugin_scaffold_cmd_template_usage":          "install method category: installer | binary | apt | dnf | archive (catalog-canonical names — see docs/plugins.md)",
+	"flag_plugin_scaffold_cmd_template_usage":          "install method category: installer | binary | apt | dnf | archive (catalog-canonical names — see " + methodNamesDocEN + ")",
 	"flag_plugin_scaffold_cmd_with_install_user_usage": "also generate install_user.sh",
 	"flag_plugin_scaffold_cmd_non_interactive_usage":   "skip interactive prompts; require all fields above",
 	"flag_plugin_scaffold_cmd_force_usage":             "overwrite <plugins-dir>/<id>/ if it already exists",
 
 	// cocoon self-update
+	"cmd_sudo_password_short": "Set the password that password sudo asks for",
+	"cmd_sudo_password_long": `cocoon sudo-password — set the password that password sudo asks for
+
+Run it on the host, once: the password is the same for all your projects with
+[container.sudo] mode = "password". Run it again to change the password; a
+running container takes the new one when it is started again.
+
+Asks for the password twice, without showing it, and saves only its hash
+(bcrypt) in ~/.cocoon/sudo-password. When stdin is not a terminal, the first
+line of stdin is the password.`,
+
 	"cmd_self_update_short": "Replace this binary with the latest released version",
 	"cmd_self_update_long": `cocoon self-update — replace the current binary with the latest release
 
@@ -426,8 +436,7 @@ to your powershell profile.
 Simply type %s help [path to command] for full details.`,
 }
 
-//nolint:revive // catalog tables are file-scoped by design.
-var messagesJA_cliHelp = map[string]string{
+var messagesJACliHelp = map[string]string{
 	"help_template_full":  helpTemplateEN, // structure-only; no literal headers to translate
 	"usage_template_full": usageTemplateJA,
 
@@ -466,9 +475,6 @@ cocoon は cwd のディレクトリ名やホストの $USER を、コミット�
 対話フローは各質問を 1 画面ずつ表示します。service-name / username の
 空入力は送信時に拒否されます。shift+tab で前の質問へ戻ることは
 できません（前の回答を直すには cocoon init を再実行してください）。
-各プロンプトを独立フォームにしているのは、huh の multi-Group +
-OptionsFunc 組み合わせで発生する viewport サイジング起因のカーソル
-固定問題を回避するためです。
 
 CI など非対話実行では --yes に加えて --service-name / --username
 （--yes 指定時は両方必須）と必要に応じて --image / --image-version /
@@ -484,7 +490,7 @@ CI など非対話実行では --yes に加えて --service-name / --username
 	"flag_init_dir_usage":           `/home/<user>/ 配下のコンテナ作業ディレクトリ親（既定 "workspace"。"work/myproject" のように "/" 区切りでネスト可）`,
 	"flag_init_devcontainer_usage":  ".devcontainer/devcontainer.json を生成。--devcontainer=false で生成しない（省くと問う。--yes では生成する）",
 	"flag_init_certificates_usage":  "~/.cocoon/certs/ からの [certificates] 自動取り込み。--certificates=false で取り込まない（省くと問う。--yes では取り込まない）",
-	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: .devcontainer/.env.local の SUDO_PASSWORD を要求（起動のたびに読む）/ none: no_new_privileges = true（sudo 無効化）",
+	"flag_init_sudo_usage":          "コンテナ内 sudo の方針 — %s のいずれか。nopasswd: パスワード不要 sudo（既定）/ password: cocoon sudo-password で決めたパスワードを要求/ none: no_new_privileges = true（sudo 無効化）",
 	"flag_init_image_path_fix_usage": "言語イメージの PATH / インストール先自動設定。--image-path-fix=false で設定しない" +
 		"（--image=node|python|golang|rust が必須。省くと問う。--yes では設定する）",
 	"flag_init_package_categories_usage": "カンマ区切りのパッケージカテゴリ ID（複数選択プロンプトをスキップ）",
@@ -541,6 +547,9 @@ exact バージョンへの pin が必要です。再実行はべき等で、既
 （--upgrade go uv）、それだけを上げます。版を固定した物と、lock ファイルに記録しない物は、
 警告してそのままにします。
 
+lock できないプラグインがあっても、残りは書き出します。前に lock した物は、その記録のまま
+残します。最後に失敗を全部並べ、終了コード 1 で終わります。直して、もう一度実行してください。
+
 --download を付けない限り、プラグインのファイルは落としません。付けないと、その版の
 SHA-256 を上流が公開していないプラグインは検証なしのまま lock し、警告を出します。
 付けると、ファイルを 1 回だけ落とし、計算した SHA-256 を記録します。`,
@@ -550,32 +559,31 @@ SHA-256 を上流が公開していないプラグインは検証なしのまま
 	"flag_lock_download_usage": "上流が SHA-256 を公開していないプラグインを落とし、計算して記録（まだ記録の無いものだけ）",
 
 	// cocoon gen workspace
-	"cmd_gen_workspace_short": "設定ファイルから <name>.code-workspace をプロジェクトルートに生成",
-	"cmd_gen_workspace_long": `cocoon gen workspace — VS Code の .code-workspace ファイルを生成
+	"cmd_gen_workspace_short": "VS Code でまとめて開くフォルダを選び、<name>.code-workspace を書き出す",
+	"cmd_gen_workspace_long": `cocoon gen workspace — VS Code の .code-workspace ファイルを書き出す
 
-設定ファイルの [code_workspace] を読み取り、<name>.code-workspace を
-プロジェクトルート（.devcontainer/ 配下ではない）に書き出します。
-folders[].path は "~" 展開され、.code-workspace の書き出し先ディレクトリ
-（既定でプロジェクトルート、--output 指定時はそのディレクトリ）を
-基準に相対化されるため、"~/.claude" のようなエントリは VS Code が
-その場所から辿れる相対パスに解決されます。
+ファイルの名前と、開くフォルダを聞き、<name>.code-workspace をプロジェクトルートに
+書き出します。一覧には、このプロジェクトと隣のフォルダが出ます。mount_root が
+もっと上を指すときは、コンテナに見せるディレクトリの直下のフォルダが出ます。
 
-設定ファイルを編集せずに一時的なフォルダを追加したい場合は --folder を使います。
-フラグ指定エントリは宣言済みの [code_workspace].folders の後ろに追記されます。
-フォルダ名は解決されたパスの basename から自動導出されますが、
---folder "<path>=<name>" で上書きできます（例: --folder ~/.claude=Claude）。
+もうあるファイルの名前なら、今のフォルダを選んだ状態で出し、"folders" だけを
+書き換えます。設定・拡張・コメントは、そのまま残ります。
+
+--folder を付けると何も聞かず、渡したフォルダだけにします。ファイルにあって渡さな
+かったフォルダは外れます。相対パスはプロジェクトルートから見ます。"~" はあなたの
+ホームです。VS Code に出る名前はパスの最後の部分で、"<path>=<name>" で変えられます。
+ファイルにあるフォルダの名前を変えると、その { } を書き直すので、中に足したコメントと
+ほかのキーは消えます。
 
 例:
 
   cocoon gen workspace
-  cocoon gen workspace --folder ~/.config/nvim
-  cocoon gen workspace --folder ~/.claude=Claude --name my-stack`,
+  cocoon gen workspace --folder . --folder ../api
+  cocoon gen workspace --folder . --folder ~/.claude=Claude --name my-stack`,
 	"flag_gen_workspace_config_usage": "設定ファイルのパス（既定: cwd から探索）",
-	"flag_gen_workspace_output_usage": "出力先（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
-	"flag_gen_workspace_name_usage": "出力ファイルの basename（拡張子なし）" +
-		"（既定: [code_workspace].name もしくはプロジェクトディレクトリの basename）",
-	"flag_gen_workspace_folder_usage": `[code_workspace].folders の後ろに追加するフォルダ。` +
-		`"<path>=<name>" 形式で自動導出名を上書き可`,
+	"flag_gen_workspace_output_usage": "書き出すディレクトリ（既定: 設定ファイルのあるディレクトリ。それが .cocoon なら 1 つ上）",
+	"flag_gen_workspace_name_usage":   "ファイルの名前。拡張子は書かない（省くと聞く。--folder があればプロジェクトのディレクトリの名前）",
+	"flag_gen_workspace_folder_usage": `開くフォルダ。何回でも書ける。"<path>=<name>" で VS Code に出る名前を決める（省くと聞く）`,
 
 	// cocoon plugin (parent)
 	"cmd_plugin_short": "cocoon プラグインを参照・作成 (list / show / pin / scaffold)",
@@ -659,12 +667,23 @@ apt (apt repo / .deb) / dnf (rpm repo / .rpm) / archive (複数ファイル展�
 	"flag_plugin_scaffold_cmd_url_usage":               "上流の URL（例: https://github.com/owner/repo）",
 	"flag_plugin_scaffold_cmd_requires_root_usage":     "install スクリプトを root で実行",
 	"flag_plugin_scaffold_cmd_version_capable_usage":   "$PIN / $CHECKSUM_* の雛形を生成",
-	"flag_plugin_scaffold_cmd_template_usage":          "install メソッドカテゴリ: installer | binary | apt | dnf | archive（カタログ正規名 — docs/plugins.md 参照）",
+	"flag_plugin_scaffold_cmd_template_usage":          "install メソッドカテゴリ: installer | binary | apt | dnf | archive（カタログ正規名 — " + methodNamesDocJA + " を参照）",
 	"flag_plugin_scaffold_cmd_with_install_user_usage": "install_user.sh も生成",
 	"flag_plugin_scaffold_cmd_non_interactive_usage":   "対話プロンプトをスキップ（上記フィールドの指定が必須）",
 	"flag_plugin_scaffold_cmd_force_usage":             "<plugins-dir>/<id>/ が既に存在しても上書き",
 
 	// cocoon self-update
+	"cmd_sudo_password_short": "password sudo で使うパスワードを決める",
+	"cmd_sudo_password_long": `cocoon sudo-password — password sudo で使うパスワードを決める
+
+ホストで 1 回実行します。[container.sudo] mode = "password" の全プロジェクトで
+共通のパスワードです。変えるときも同じコマンドを実行します。起動中のコンテナには、
+起動し直すと効きます。
+
+パスワードを 2 回聞き（画面には出しません）、~/.cocoon/sudo-password にハッシュ
+（bcrypt）だけを保存します。標準入力が端末でなければ、その 1 行目をパスワードとして
+読みます。`,
+
 	"cmd_self_update_short": "このバイナリを最新リリースで置き換える",
 	"cmd_self_update_long": `cocoon self-update — 現在のバイナリを最新リリースで置き換える
 

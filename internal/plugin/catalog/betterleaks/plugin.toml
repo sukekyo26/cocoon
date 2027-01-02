@@ -1,0 +1,28 @@
+[metadata]
+name = "betterleaks"
+description = "Secret scanner for git repositories, files and container images"
+url = "https://github.com/betterleaks/betterleaks"
+
+[install]
+requires_root = true
+default_method = "binary"
+
+[install.methods.binary]
+description = "Single binary extracted from a GitHub Release tarball"
+
+[version]
+version_capable = true
+
+[version.source.latest]
+type = "github-release"
+repo = "betterleaks/betterleaks"
+strip_prefix = "v"
+
+[version.source.checksum]
+type = "shasums-file"
+manifest_url = "https://github.com/betterleaks/betterleaks/releases/download/v${version}/checksums.txt"
+asset_name = "betterleaks_${version}_linux_${arch}.tar.gz"
+
+[version.source.arch]
+amd64 = "x64"
+arm64 = "arm64"

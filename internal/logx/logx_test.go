@@ -2,6 +2,9 @@ package logx_test
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"io"
 	"testing"
 
 	"github.com/sukekyo26/cocoon/internal/logx"
@@ -125,5 +128,49 @@ func TestColorAlways(t *testing.T) {
 	}
 	if got := l.Bold("hdr"); got != "\x1b[1mhdr\x1b[0m" {
 		t.Errorf("Bold w/ color = %q", got)
+	}
+}
+
+// failFrom fails every write from the nth (0-based) on, each with its own error.
+type failFrom struct {
+	n, writes int
+}
+
+var errWrite = errors.New("write failed")
+
+func (f *failFrom) Write(p []byte) (int, error) {
+	f.writes++
+	if f.writes > f.n {
+		return 0, fmt.Errorf("%w: %d", errWrite, f.writes)
+	}
+	return len(p), nil
+}
+
+func TestStdoutErr(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name           string
+		stdout, stderr io.Writer
+		want           string
+	}{
+		{"none", io.Discard, io.Discard, ""},
+		{"first of several", &failFrom{n: 1}, io.Discard, "write failed: 2"},
+		{"stderr does not count", io.Discard, &failFrom{n: 0}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			l := logx.NewWithMode(tc.stdout, tc.stderr, logx.ColorNever)
+			l.Info("a")
+			l.Infof("%s", "b")
+			l.Success("c")
+			l.Warn("d")
+			got := ""
+			if err := l.StdoutErr(); err != nil {
+				got = err.Error()
+			}
+			if got != tc.want {
+				t.Errorf("StdoutErr = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

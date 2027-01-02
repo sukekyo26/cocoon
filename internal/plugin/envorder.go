@@ -8,7 +8,7 @@ import (
 
 // EnvKeyOrder returns the keys of plugin.toml's [install.env] in declaration
 // order, whichever TOML form declares them: the [install.env] table, an inline
-// table, or dotted keys. Table names match exactly, as config.CheckNameCase
+// table, or dotted keys. Table names match exactly, as config.StrictUnmarshal
 // requires before decoding; key names are returned as written.
 func EnvKeyOrder(data []byte) ([]string, error) {
 	var keys []string
