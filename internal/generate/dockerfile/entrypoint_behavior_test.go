@@ -1117,6 +1117,85 @@ func TestEntrypoint_ChownsMountParents(t *testing.T) {
 	}
 }
 
+// TestEntrypoint_ChownsNestedSyncDir pins that a synced dir below a volume is
+// given to the user when Docker may have made it for a mount inside it, with
+// its parents up to the volume, and is left alone when nothing is mounted in
+// it or it is a mount itself.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ChownsNestedSyncDir(t *testing.T) {
+	cases := []struct {
+		name, stamp  string
+		mounts, want []string
+	}{
+		{"mount-in-dir", ".codex+packages", []string{".codex", ".codex/packages/x/y"}, []string{".codex/packages/x", ".codex/packages"}},
+		{"mount-right-below", ".codex+packages", []string{".codex", ".codex/packages/x"}, []string{".codex/packages"}},
+		{"two-below-the-volume", ".c+a+b", []string{".c", ".c/a/b/x"}, []string{".c/a/b", ".c/a"}},
+		{"volume-halfway", ".c+a+b", []string{".c", ".c/a", ".c/a/b/x"}, []string{".c/a/b"}},
+		{"dir-is-a-mount", ".codex+packages", []string{".codex", ".codex/packages", ".codex/packages/x"}, nil},
+		{"mount-beside", ".codex+packages", []string{".codex", ".codex/skills/x"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			writeTree(t, home, map[string]string{".image-sync/stamps/" + tc.stamp: "s2\n"})
+			var mounts, want []string
+			for _, m := range tc.mounts {
+				mounts = append(mounts, home+"/"+m)
+			}
+			for _, w := range tc.want {
+				want = append(want, "-h 1000:1000 "+home+"/"+w)
+			}
+			r := runEntrypointWith(t, entrypointOpts{
+				env: nil, omitSetpriv: false, asUser: false, home: home,
+				mounts: mounts, mountinfo: "", chownFails: false, loginEnvDir: "", groups: nil,
+			})
+			if r.exitCode != 0 || r.stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+			}
+			if got := chownsOutside(r.log, r.loginEnvDir); !slices.Equal(got, want) {
+				t.Errorf("chown calls = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestEntrypoint_ImageSyncNestedDir pins that a snapshot named with + refreshes
+// only the dir below the volume, and that the warning names the real dir.
+//
+//nolint:paralleltest // subprocess + PATH stubs
+func TestEntrypoint_ImageSyncNestedDir(t *testing.T) {
+	home := t.TempDir()
+	writeTree(t, home, map[string]string{
+		".image-sync/files/.codex+packages/current": "new",
+		".image-sync/stamps/.codex+packages":        "s2\n",
+		".codex/config.toml":                        "mine",
+	})
+	packSnapshots(t, home)
+	r := runEntrypointAsUser(t, home)
+	if r.exitCode != 0 || r.stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q, want 0 and empty", r.exitCode, r.stderr)
+	}
+	for name, want := range map[string]string{
+		".codex/config.toml":                  "mine",
+		".codex/packages/current":             "new",
+		".codex/packages/.cocoon-image-stamp": "s2\n",
+	} {
+		if got := readFile(t, filepath.Join(home, name)); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+
+	if err := os.Remove(filepath.Join(home, ".image-sync", "files", ".codex+packages.tar")); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, home, map[string]string{".image-sync/stamps/.codex+packages": "s3\n"})
+	r = runEntrypointAsUser(t, home)
+	if !strings.Contains(r.stderr, "could not refresh ~/.codex/packages from") {
+		t.Errorf("stderr does not name the dir:\n%s", r.stderr)
+	}
+}
+
 // TestEntrypoint_MountParentsFailureWarnsAndStarts pins that neither an
 // unreadable mountinfo nor a failed chown stops the container.
 //

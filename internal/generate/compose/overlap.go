@@ -504,7 +504,7 @@ func checkSkelVolume(
 		}
 	}
 	if deepest != nil {
-		if _, ok := synced[deepest.target]; !ok {
+		if !refreshedInVolume(target, deepest.target, synced) {
 			warnSkelVolume(warnings, *deepest, i, "~"+strings.TrimPrefix(target, home))
 			return nil
 		}
@@ -526,6 +526,18 @@ func checkSkelVolume(
 		}
 	}
 	return nil
+}
+
+// refreshedInVolume reports whether the entrypoint refreshes target, in the
+// volume at volume, from the image: the whole volume, or a dir below it that
+// holds target.
+func refreshedInVolume(target, volume string, synced map[string]struct{}) bool {
+	for dir := range synced {
+		if under(target, dir) && under(dir, volume) {
+			return true
+		}
+	}
+	return false
 }
 
 func warnSkelVolume(warnings *warn.Sink, v mountEntry, i int, seeded string) {

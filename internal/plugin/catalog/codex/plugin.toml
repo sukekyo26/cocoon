@@ -10,12 +10,14 @@ packages = ["bubblewrap"]
 packages = ["bubblewrap"]
 
 [install]
-requires_root = true
+requires_root = false
+path = ["/home/${USERNAME}/.local/bin"]
 volumes = ["/home/${USERNAME}/.codex"]
-default_method = "binary"
+refresh_volumes = ["/home/${USERNAME}/.codex/packages"]
+default_method = "archive"
 
-[install.methods.binary]
-description = "Single codex binary extracted from a GitHub Release tarball"
+[install.methods.archive]
+description = "Release package laid out as OpenAI's installer does, so codex update works"
 
 [version]
 version_capable = true
@@ -26,8 +28,9 @@ repo = "openai/codex"
 strip_prefix = "rust-v"
 
 [version.source.checksum]
-type = "github-asset"
-asset_name = "codex-${arch}-unknown-linux-musl.tar.gz"
+type = "shasums-file"
+manifest_url = "https://github.com/openai/codex/releases/download/rust-v${version}/codex-package_SHA256SUMS"
+asset_name = "codex-package-${arch}-unknown-linux-musl.tar.gz"
 
 [version.source.arch]
 amd64 = "x86_64"

@@ -258,7 +258,7 @@ sections:
           title: '詳しく：写し方、失敗したとき'
           parts:
             - text: |-
-                - 写しは `~/.image-sync/files/<dir>.tar`、印は `~/.image-sync/stamps/<dir>` とディレクトリの中の `.cocoon-image-stamp` です。
+                - 写しは `~/.image-sync/files/<dir>.tar`、印は `~/.image-sync/stamps/<dir>` とディレクトリの中の `.cocoon-image-stamp` です。`<dir>` の `/` は `+` に替えます（`.codex+packages.tar`）。
                 - 写しは、コンテナのユーザーが `tar -xp` で展開します。ファイルの権限はそのままです。ボリュームの中のシンボリックリンクは、リンク先に書かずに置き換えます。
                 - 失敗しても、警告を出してコンテナは起動します。印が古いままなので、次の起動でやり直します。
                 - 写しの持ち主は root です。ユーザーの番号を合わせるときも持ち主を変えないので、写しがコンテナの書き込み層に増えることはありません。

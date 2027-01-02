@@ -83,8 +83,9 @@ type Install struct {
 	// order: behind the image's PATH in ENV, in front in interactive shells.
 	Path    []string `toml:"path,omitempty"`
 	Volumes []string `toml:"volumes,omitempty"`
-	// RefreshVolumes names the Volumes entries whose image-provided files
-	// docker-entrypoint.sh copies into the named volume once per image build.
+	// RefreshVolumes names the Volumes entries, or dirs below them, whose
+	// image-provided files docker-entrypoint.sh copies into the named volume
+	// once per image build.
 	RefreshVolumes []string                    `toml:"refresh_volumes,omitempty"`
 	DefaultMethod  string                      `toml:"default_method,omitempty"`
 	Methods        map[string]InstallMethod    `toml:"methods,omitempty"`

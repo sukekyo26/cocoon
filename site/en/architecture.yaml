@@ -258,7 +258,7 @@ sections:
           title: 'Details: how it copies, and what happens on failure'
           parts:
             - text: |-
-                - The copy is `~/.image-sync/files/<dir>.tar`. The stamps are `~/.image-sync/stamps/<dir>` and `.cocoon-image-stamp` in the directory.
+                - The copy is `~/.image-sync/files/<dir>.tar`. The stamps are `~/.image-sync/stamps/<dir>` and `.cocoon-image-stamp` in the directory. A `/` in `<dir>` becomes `+` (`.codex+packages.tar`).
                 - The container user unpacks the copy with `tar -xp`. File permissions are kept. A symlink in the volume is replaced, and nothing is written to where it points.
                 - If it fails, it prints a warning and the container still starts. The stamp stays old, so the next start tries again.
                 - The copy is owned by root. Its owner is not changed when the user's IDs are matched, so the copy never takes space again in the container's writable layer.

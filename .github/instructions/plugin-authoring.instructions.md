@@ -56,7 +56,7 @@ applyTo: "internal/plugin/catalog/**"
 - 検証は次のいずれか。**黙ってスキップは禁止**:
   - pin 時: `echo "${CHECKSUM}  <file>" | sha256sum -c -`
   - 上流が `.sha256` / `SHA256SUMS` 等を公開: fetch して検証（CDN 破損対策）
-  - 上流が checksum のファイルを付けていない（例: openai/codex, shfmt, shellcheck）: **warn-and-skip**
+  - 上流が checksum のファイルを付けていない（例: shfmt, shellcheck）: **warn-and-skip**
     （`printf 'WARNING: ... verification skipped ...' >&2`）し、`plugin.toml` に
     `type = "github-asset"` を書いて `cocoon lock` で記録できるようにする
 - `api.github.com` + `jq` でのチェックサム取得は rate-limit を招く。代替
@@ -92,9 +92,11 @@ applyTo: "internal/plugin/catalog/**"
   `/home/${USERNAME}/...` 形式。
 - `PATH` に足すディレクトリは `[install].path` に書き、`[install.env]` に
   `PATH` は書かない（拒まれる）。並びは cocoon が決める。
-- ツールの本体を `volumes` のボリュームに置くなら、同じパスを `refresh_volumes`
-  にも書く（書かないと、版を変えて作り直しても古い版が残る）。rust の `~/.rustup`
-  のように中で自分で更新するものや、node の `~/.npm-global` のように利用者が
+- ツールの本体を `volumes` のボリュームに置くなら、本体のディレクトリを
+  `refresh_volumes` にも書く（書かないと、版を変えて作り直しても古い版が残る）。
+  `volumes` と同じパスか、その下。設定やログインも入るボリュームなら、codex の
+  `~/.codex/packages` のように本体だけを書く。rust の `~/.rustup`
+  のように自分を上書きで更新するものや、node の `~/.npm-global` のように利用者が
   パッケージを入れるものは書かない（上書きで 2 つの版のファイルが混ざる）。
 
 ## 7. golden・CHANGELOG・docs

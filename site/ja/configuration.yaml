@@ -2290,7 +2290,7 @@ sections:
                 #### 同じ場所
 
                 - コンテナの 1 つのパスに使えるマウントは 1 つです。ほかの `[[mounts]]` の項・[`[home_files]`](#home_files)・[`[volumes]`](#volumes)・ワークスペース・`docker_socket`・cocoon が使う `~/.local`・`~/.cocoon`・`~/.image-sync` と同じ `target` は、`cocoon gen` と `cocoon lock` が止めます。
-                - プラグインのボリュームと同じ `target` は、そのボリュームの代わりになります。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`）なら、image-sync はそこを飛ばすので、ホストのファイルは変わりません。イメージにあるそのプラグインの道具がコンテナに無くなることを、`cocoon gen` が警告します。
+                - プラグインのボリュームと同じ `target` は、そのボリュームの代わりになります。プラグインの `refresh_volumes` の場所（bun なら `~/.bun`、codex なら `~/.codex/packages`）か、それを含むボリューム（codex なら `~/.codex`）なら、image-sync はそこを飛ばすので、ホストのファイルは変わりません。イメージにあるそのプラグインの道具がコンテナに無くなることを、`cocoon gen` が警告します。
 
                 #### マウントの中
 

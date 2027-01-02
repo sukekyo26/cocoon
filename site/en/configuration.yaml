@@ -2290,7 +2290,7 @@ sections:
                 #### The same place
 
                 - One path in the container takes one mount. `cocoon gen` and `cocoon lock` stop on a `target` equal to that of another `[[mounts]]` entry, [`[home_files]`](#home_files), [`[volumes]`](#volumes), the workspace, `docker_socket`, or `~/.local`, `~/.cocoon` and `~/.image-sync`, which cocoon uses.
-                - A `target` equal to a plugin volume replaces that volume. At a path in the plugin's `refresh_volumes` (`~/.bun` for bun), image-sync skips it, so the host's files do not change. `cocoon gen` warns that the plugin's tools from the image are then missing in the container.
+                - A `target` equal to a plugin volume replaces that volume. At a path in the plugin's `refresh_volumes` (`~/.bun` for bun, `~/.codex/packages` for codex), or at the volume that holds it (`~/.codex` for codex), image-sync skips it, so the host's files do not change. `cocoon gen` warns that the plugin's tools from the image are then missing in the container.
 
                 #### Inside a mount
 

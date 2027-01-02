@@ -97,9 +97,11 @@ func TestLock_RequestErrors(t *testing.T) {
 	missing := func(subject, pin string) map[i18n.Lang]string {
 		return map[i18n.Lang]string{
 			i18n.LangEN: subject + ": version " + pin + " was not found upstream. Check the version in [plugins].enable. " +
-				"If it is right, the upstream has no checksum for it: write checksum_amd64 and checksum_arm64 in [plugins.options]: ",
+				"If it is right, the upstream has no checksum for it: pin a newer version, as an old one may not have the file this plugin installs, " +
+				"or, if the file is there, write checksum_amd64 and checksum_arm64 in [plugins.options]: ",
 			i18n.LangJA: subject + ": 版 " + pin + " が上流に見つかりません。[plugins].enable の版を確かめてください。" +
-				"版が正しければ、上流に checksum がありません。[plugins.options] に checksum_amd64 と checksum_arm64 を書いてください: ",
+				"版が正しければ、上流に checksum がありません。古い版には、このプラグインが入れるファイルが無いことがあるので、新しい版を指定してください。" +
+				"ファイルがあるなら、[plugins.options] に checksum_amd64 と checksum_arm64 を書いてください: ",
 		}
 	}
 	failed := func(subject, cause string) map[i18n.Lang]string {
