@@ -13,7 +13,7 @@ site:
     - { file: plugins.html, title: 'プラグイン' }
   languages:
     - { lang: en, title: 'English', dir: '../en' }
-logo: { file: images/logo.svg, show_text: false }
+logo: { file: images/title.svg, show_text: false }
 'toc': true
 'lead': '1 つの設定ファイルから、Docker の開発環境を作る道具です。'
 sections:

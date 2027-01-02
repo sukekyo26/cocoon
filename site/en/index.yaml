@@ -13,7 +13,7 @@ site:
     - { file: plugins.html, title: 'Plugins' }
   languages:
     - { lang: ja, title: '日本語', dir: '../ja' }
-logo: { file: images/logo.svg, show_text: false }
+logo: { file: images/title.svg, show_text: false }
 toc: true
 lead: 'Creates a Docker development environment from one config file.'
 sections:
