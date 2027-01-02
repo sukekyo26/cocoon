@@ -128,6 +128,19 @@ func TestPluginContracts(t *testing.T) {
 			mustNotContain: append(append([]string{"developer.android.com/studio"}, noPlaceholders...), noAPINoJq...),
 		},
 		{
+			id: "antigravity-cli", name: "Antigravity CLI",
+			requiresRoot: false, versionCapable: true, firstVolume: "gemini",
+			mustContain: []string{
+				"github.com/google-antigravity/antigravity-cli", "sha256sum -c -",
+				"tlsv1.2", "retry 3", "uname -m", "tar -xz",
+				// without it agy replaces a pinned version in the background
+				`AGY_CLI_DISABLE_AUTO_UPDATE = "true"`,
+				// sign-ins of agy's own plugins are kept in ~/.config/antigravity
+				"/home/${USERNAME}/.config",
+			},
+			mustNotContain: append(append([]string{}, noPlaceholders...), noAPINoJq...),
+		},
+		{
 			id: "ast-grep", name: "ast-grep",
 			requiresRoot: true, versionCapable: true,
 			mustContain: []string{

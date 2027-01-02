@@ -166,6 +166,7 @@ done <"$script_dir/package-categories.txt"
 pin_entries=(
   android-sdk=14742923
   android-studio=2026.1.4.8-quail4-patch1
+  antigravity-cli=1.6.7
   ast-grep=0.45.3
   aws-cli=2.34.48
   aws-sam-cli=1.160.1

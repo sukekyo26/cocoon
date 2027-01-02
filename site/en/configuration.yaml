@@ -1308,7 +1308,7 @@ sections:
                 - text: |-
                     - Interactive shells (the VS Code terminal, `docker exec -it … bash`) put them in front, so a tool you upgraded yourself (`npm install -g npm`) is found before the image's.
                     - Scripts, `bash -c`, `postCreateCommand` and `docker exec` put them at the end, so the image's command of the same name comes first. Root sees them too, and this keeps the system directories first in root's `PATH`.
-                    - The same directory appears twice in the `PATH` of an interactive shell, which is harmless. Plugins that add the same place (uv, mise, rtk, claude-code and copilot-cli add `~/.local/bin`) add it once more to the image's `PATH` and to interactive shells. cocoon does not merge plugin directories with the values in these tables.
+                    - The same directory appears twice in the `PATH` of an interactive shell, which is harmless. Plugins that add the same place (uv, mise, rtk, claude-code, copilot-cli and antigravity-cli add `~/.local/bin`) add it once more to the image's `PATH` and to interactive shells. cocoon does not merge plugin directories with the values in these tables.
                     - In login shells (`bash -l`, `sh -l`, `su -`), these directories come before the system ones. `/etc/profile.d/cocoon-path.sh` puts the image's directories back in front of the list that Debian's `/etc/profile` sets.
           - fold:
               title: 'Details: where `golang`, `rust` and `node` install'

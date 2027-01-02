@@ -13,6 +13,9 @@ release, may contain breaking changes; they are marked **BREAKING**.
   of stdin when stdin is not a terminal.
 - Add the `betterleaks` plugin ([betterleaks/betterleaks](https://github.com/betterleaks/betterleaks)), a
   secret scanner for git repositories, files and container images.
+- Add the `antigravity-cli` plugin ([google-antigravity/antigravity-cli](https://github.com/google-antigravity/antigravity-cli)),
+  Google's coding agent for the terminal (`agy`). Its automatic updates are off, so the version you pin or
+  lock stays until you run `agy update`.
 - Add prompts to `cocoon gen workspace`: it asks for the name of the file and for the folders to open, and
   offers the project and the folders beside it. With `--folder` nothing is asked.
 

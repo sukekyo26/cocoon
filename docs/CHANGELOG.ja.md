@@ -13,6 +13,9 @@ cocoon の主要な変更を記録します。フォーマットは
   なければ、その 1 行目を読む。
 - git リポジトリ・ファイル・コンテナイメージから秘密情報を探す `betterleaks` プラグイン
   （[betterleaks/betterleaks](https://github.com/betterleaks/betterleaks)）を追加した。
+- ターミナルで使う Google のコーディングエージェント（`agy`）を入れる `antigravity-cli` プラグイン
+  （[google-antigravity/antigravity-cli](https://github.com/google-antigravity/antigravity-cli)）を追加した。
+  自動更新は止めてあるので、固定・記録した版は `agy update` を実行するまで変わらない。
 - `cocoon gen workspace` に、ファイルの名前と開くフォルダを聞く画面を追加した。プロジェクトと、その隣の
   フォルダから選べる。`--folder` を付けると何も聞かない。
 
